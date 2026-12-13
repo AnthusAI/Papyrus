@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "674a5545-5728-42ad-bd36-7d39d01e491a",
+  "issue_id": "PPY-807e32c5-7e8c-4327-ad49-daedccad109b",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-13T12:57:51.025Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Ghost publish target",
+    "description": "Planned 2026-12-13, not started (Ryan: too much WIP now). Background: Papyrus-worktrees/competitive-lessons.md. Edisource ships a Ghost connector. Ghost Admin API (JWT from an admin key); same publish-target contract; feature image, tags from Concepts/Sections.",
+    "issue_type": "story",
+    "status": "open",
+    "priority": 3,
+    "assignee": null,
+    "parent": "PPY-c09ff15d-fed3-4045-80fc-b3e4384c1d46",
+    "labels": []
+  }
+}

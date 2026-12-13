@@ -31,10 +31,17 @@
       "text": "Closed in the PR itself (a develop-to-main release PR, #2536, is open, so board changes ride in the implementation PR). Merges to develop when the tests workflow's ts and python jobs pass; not released.",
       "created_at": "2026-12-12T00:10:58.056342Z",
       "comment_type": "default"
+    },
+    {
+      "id": "eac3959e-4d35-4c2d-9464-ef6909c90bfa",
+      "author": "home",
+      "text": "Ryan, 2026-12-13: 'Remove that rule, we will sort out the permissions system later.' The rule this issue built is removed completely, with no setting and no alias. An agent's publish, correction, unpublish, retire or schedule of a published Story now follows the site's own publishApproval setting (papyrus system config), exactly like a person's; translations stay exempt. Kept: the site setting and its review-request path, and require_approved_request, so the console can still carry out a person's approval of a request the old rule filed (rr-publish- or rr-unpublish-). Nothing files new ones. The permission design comes later (Dogwood). PR: fix/remove-agent-live-story-gate.",
+      "created_at": "2026-12-13T15:49:52.096335Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-11T23:37:11.441731Z",
-  "updated_at": "2026-12-12T00:10:58.222988Z",
+  "updated_at": "2026-12-13T15:49:52.097213Z",
   "closed_at": "2026-12-12T00:10:58.222745Z",
   "right_now_summary": null,
   "right_now_updated_at": null,

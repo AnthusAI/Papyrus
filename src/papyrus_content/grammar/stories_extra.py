@@ -9,6 +9,7 @@ from .knowledge import _options, _choice
 from ..command_registry import CLI_ANY, OPERATOR_WRITE, Positional, Verb
 
 S = Positional("story", "id")
+STALE_VERSION = "--version-id is the version-id that quality show printed (none for the first save); a stale one is refused, so read it again."
 
 VERBS: tuple[Verb, ...] = (
     Verb("stories:rating-suggest", "stories", "suggest", "Write & Edit", "Suggest stars for a Story nobody has rated.",
@@ -19,6 +20,29 @@ VERBS: tuple[Verb, ...] = (
          "Make the stars an agent suggested for a Story your rating, or give other stars with --stars instead. Only a person may confirm a rating: an agent is refused, "
          "so it should ask a person.",
          ("papyrus stories rating confirm story-1", "papyrus stories rating confirm story-1 --stars 3"), positionals=(S,), sub_noun="rating"),
+    Verb("stories:quality-show", "stories", "show", "Write & Edit", "Read the quality rubric for a Story type, or all of the site's rubrics.",
+         "Read the explicit quality rubric the star suggestion starts from. --type names a Story type and answers its own rubric, else the site-wide one (scope type or site); without --type it answers "
+         "the site-wide rubric and lists every type's. It prints the version-id that quality set-rubric must quote (none when the site has written none). The rubric is a person's: "
+         "the Cyclotron only adds learned criteria after it and never rewrites it.",
+         ("papyrus stories quality show", "papyrus stories quality show --type release"), sub_noun="quality"),
+    Verb("stories:quality-set-rubric", "stories", "set-rubric", "Write & Edit", "Write the quality rubric for a Story type, or for the whole site.",
+         "Write what a good Story is, as a rubric the star suggestion is judged against: --text for --type NAME, or for every type with none of its own when --type is left out; --clear removes it. "
+         f"It is saved as the next version of the site's quality-rubric guidelines. {STALE_VERSION} Only an admin saves, or an agent acting for one in the admin's signed-in session (--on-instruction-of names the person, --quote their words, --agent the agent; the version records them). The next star suggestion for that type uses the new text at once, and the type's track record says it was measured before the change until stories quality prove is run again. Give the text in the tool's text argument; on the command line --text 'TEXT'.",
+         ('papyrus stories quality set-rubric --type release --text "A release note names what changed and what it breaks." --reason "First rubric" --version-id none',),
+         sub_noun="quality", flags={"expectedCurrentVersionId": "version-id"}),
+    wrapped("stories", "teach", "story_quality_cli:stories_quality_teach", "Maintain", "Teach the star suggestion from the ratings people gave.",
+            "Teach the quality cyclotron of each Story type (or --type NAME) from the stars people rated published Stories three to five, with the comments they left, and save its store "
+            "to the site's own bucket, where the rating agent reads it. Ratings an agent wrote, suggestions and ratings under three stars never teach. Run it when a site is set up and "
+            "again after people have rated more Stories: the agent only decides. Needs AWS credentials, so run it as papyrus --auth iam stories quality teach; --tenant and --bucket name the site "
+            "when you are not signed in to it.", examples=("papyrus --auth iam stories quality teach --type release",),
+            sub_noun="quality", lane=OPERATOR_WRITE, writes=True, note="", options=_options(text="type tenant bucket", switch="json")),
+    wrapped("stories", "prove", "story_quality_cli:stories_quality_prove", "Maintain", "Measure the star suggestion against held-out person ratings.",
+            "Measure, for each Story type (or --type NAME), how often the quality decision behind the site's rubric agrees with held-out person ratings (cross-validated: every rated Story is "
+            "held out once), overall, for each star level and for each Section, and save the report to the site's bucket beside the type's store. A type with too few ratings is reported as "
+            "not yet provable with the reason and no numbers. The agent always suggests; the proof is the track record shown beside each suggestion, so run it again after the rubric, writing guidelines, mission or policy "
+            "change. Dry run by default: it lists what is provable and calls no model; --apply runs the proof and needs the decision model's key. --proof-id names it; --folds sets the fold "
+            "count. Needs AWS credentials, so run it as papyrus --auth iam stories quality prove.", examples=("papyrus --auth iam stories quality prove --proof-id q-2026-12 --type release --apply",),
+            sub_noun="quality", lane=OPERATOR_WRITE, writes=True, note="", options=_options(text="proof-id type tenant bucket", whole="folds", switch="apply json"), required=("proof-id",)),
     wrapped("stories", "raise-rating-review", "rating_cli:raise_review_command", "Write & Edit", "Raise the day's one review of suggested ratings.",
          "Raises the day's one grouped review of the suggested ratings, or adds Stories to it while it is open. --day is the day (YYYY-MM-DD); --input-file is a JSON file holding "
          "the suggestions; --dry-run shows what would be raised and writes nothing.", examples=("papyrus stories raise-rating-review --day 2026-12-08 --input-file suggestions.json --dry-run",),

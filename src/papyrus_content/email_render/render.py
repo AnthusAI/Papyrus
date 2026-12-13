@@ -49,6 +49,11 @@ def _body(markus: str, theme: EmailTheme, site_url: str) -> tuple[str, str]:
     return html, plain
 
 
+def render_body(markus: str, theme: EmailTheme, site_url: str) -> tuple[str, str]:
+    """A Markus body as the email's styled HTML and its plain text (what ``render_issue`` makes of ``markus``); a caller that lays out its own blocks (the roundup's pictures) joins these."""
+    return _body(markus, theme, site_url)
+
+
 _LEGACY_DARK = """@media (prefers-color-scheme: dark) {
   .em-bg { background-color: #111111 !important; }
   .em-card { background-color: #1c1c1c !important; }
@@ -288,12 +293,14 @@ def render_issue(
     preheader: str = "",
     site_url: str,
     list_name: str = "",
+    body: tuple[str, str] | None = None,
 ) -> RenderedEmail:
+    """``body`` is the issue's ``(html, plain text)`` when the caller laid it out itself (``render_body``); ``markus`` is then not read."""
     address = (footer.postal_address or "").strip()
     if not address:
         raise PostalAddressMissing("A postal address is required to render a newsletter issue")
     subject = _one_line(subject)
-    html_body, plain_body = _body(markus, theme, site_url)
+    html_body, plain_body = body if body is not None else _body(markus, theme, site_url)
     ls = _link_style(theme)
     address_html = "<br />".join(escape(line.strip()) for line in address.splitlines() if line.strip())
     archive = (footer.archive_url or "").strip()

@@ -19,10 +19,24 @@
       "text": "Partly done: MoM PR #532 (lists config) is merged and the board record is PR #2621 (04cc161de). Left: steps 2 to 4 (release Papyrus with #2619, bump MoM, lists check, dry-run set-rung, a person applies and approves the first issue).",
       "created_at": "2026-12-12T14:58:45.627639Z",
       "comment_type": "default"
+    },
+    {
+      "id": "3674625b-6a46-4674-b346-8b302b9b7088",
+      "author": "home",
+      "text": "Claude 2026-12-13: assembler set to draft (Ryan's instruction, applied). prepare is above the assembler's ceiling (assemble_issue.tac uses nothing above draft; set-rung refuses prepare with constraint_conflict); the lists' own rung: prepare checked fine. lists update (admin person) still pending; PR #2721 fixes 'lists show' not built yet.",
+      "created_at": "2026-12-13T15:05:04.997307Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "e61da8c4-0c8d-412f-bf8d-c51b1a5481fd",
+      "author": "home",
+      "text": "Claude 2026-12-13 correction: the assembler rung was NOT applied. set-rung --apply answered human_required (only a person signed in to the console changes the agent policy; an agent's CLI credential is refused even with Ryan's quote). A person must run it (draft; prepare is above the ceiling). The dry run at draft is clean (policy 8 to 9).",
+      "created_at": "2026-12-13T15:05:13.588447Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-12T13:30:36.618008Z",
-  "updated_at": "2026-12-12T14:58:45.821168Z",
+  "updated_at": "2026-12-13T15:05:13.588681Z",
   "closed_at": null,
   "agent": {
     "platform": "claude_code",

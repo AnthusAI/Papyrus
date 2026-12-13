@@ -61,6 +61,8 @@ export const IMAGE_SERVICE_FUNCTION_FIELDS = [
   // A Story saved with its pictures (`image_story_save`, PPY-beea64): each upload is completed and checked here, and a picture that fails its checks is given back to the upload
   // function, which deletes the file (the function itself deletes nothing).
   "Mutation/fields/abortModelAttachmentUpload",
+  // An issue Story's next version (PPY-2c29e5): the door's change is the site's `issueStorySave` mutation, which content-actions answers, so one function holds the Story tables for it and the runner and this door write the same way.
+  "Mutation/fields/issueStorySave",
 ];
 
 /**
@@ -155,6 +157,8 @@ export function wireImageService(backend: any, followUps?: ImageServiceFollowUps
     lambda.addEnvironment("PAPYRUS_SITE_BUCKET", bucket.bucketName);
     // The agent policy's body (`tenants/<tenant>/site/agents/<version>.json`), read only: the review of a person's X thread of a published Story (PPY-e05b8a).
     lambda.addToRolePolicy(new PolicyStatement({ effect: Effect.ALLOW, actions: ["s3:GetObject"], resources: [`${bucket.bucketArn}/tenants/${followUps.tenantId}/site/agents/*`] }));
+    // The site's lists document (`tenants/<tenant>/site/lists/<version>.json`), read only: a person's `lists assemble` runs the assembler here and reads each list's cadence and rule from it (PPY-dc5d9e).
+    lambda.addToRolePolicy(new PolicyStatement({ effect: Effect.ALLOW, actions: ["s3:GetObject"], resources: [`${bucket.bucketArn}/tenants/${followUps.tenantId}/site/lists/*`] }));
     lambda.addEnvironment("PAPYRUS_AWS_ACCOUNT_ID", stack.account);
     lambda.addEnvironment("PAPYRUS_AWS_PARTITION", stack.partition);
   }

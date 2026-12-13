@@ -1,16 +1,17 @@
 Feature: The rating agent looks at unrated published Stories each day and, at observe, only says what it would rate
   The rating agent is the first always-on agent. Once a day its schedule puts a wake on the site's queue and the procedure runner
-  takes it. The agent reads the published Stories that nobody has rated, by the site's head stage index, newest first, and for each asks the bulk-tier
-  model one question: three stars (the default), four (clearly better than the usual Story), or five (a candidate for a person). A five is never a
+  takes it. The agent reads the published Stories that nobody has rated, by the site's head stage index, newest first, and for each asks the site's quality
+  decision for the Story's type one question: three stars (the default), four (clearly better than the usual Story), or five (a candidate for a person). A five is never a
   rating: the run lists it as a candidate and nothing more. A person's rating is never touched, and a Story a person rated is never listed.
 
   What the agent may do is the site's agent policy, not its code. The run asks the one gate whether it may suggest stars (the operation
-  "ratings_suggest", which the operation table lets an agent call from the rung propose). At the rung observe the gate says a person would have to
-  do it, so the run records what it would suggest and why, writes nothing and raises no review. Raising the rung to propose is a change of the policy
+  "ratings_suggest", which the operation table lets an agent call from the rung propose). At the rung observe the gate says the agent would do it (the dry run, which
+  every agent has), so the run records what it would suggest and why, writes nothing and raises no review. Raising the rung to propose is a change of the policy
   document and changes no code: the same run then writes suggestions beside the ratings (rating-suggestions.feature). A machine never writes a rating.
 
   Every scenario goes through the procedure runner's own entry point with the real procedure file, the site's real policy document and run records.
-  Only the places the world is reached are stood in for: the site's Story index, the guidelines read, the Story store and the model.
+  Only the places the world is reached are stood in for: the site's Story index, the Story store and the quality decision (which has its own specification,
+  story-quality-cyclotron.feature, with the real store, proof and gate).
 
   Background:
     Given a site backend with the published procedure "rate_items"
@@ -32,13 +33,15 @@ Feature: The rating agent looks at unrated published Stories each day and, at ob
     And the Story index was read only as the published head partition
     And the run record names the responsibility "rate", policy version 1 and the rung "observe"
 
-  Scenario: At observe the gate is asked and says a person would have to suggest the stars, and no review request is filed
+  Scenario: At observe the gate is asked and says the agent would suggest the stars, the run lists the suggestion it would have made, and no review request is filed
     Given the policy sets "rate" to "observe"
     And the site has these published Stories nobody has rated
       | story  | title                  | model says |
       | story-a | A routine release note | 3          |
     When the daily wake arrives for the automation
-    Then the run record stores the gate's answer "human_required" for "ratings_suggest" needing the rung "propose"
+    Then the run record stores the gate's answer "would_do" for "ratings_suggest" needing the rung "propose"
+    And the run lists "ratings_suggest" as what it would have done for "story-a" at 3 stars
+    And the run lists no write
     And no review request is filed
     And no rating was written
 
@@ -104,15 +107,13 @@ Feature: The rating agent looks at unrated published Stories each day and, at ob
     And the model was asked about 0 Stories
     And no rating was written
 
-  Scenario: The site's writing guidelines are read through the gate and given to the model
+  Scenario: The site's writing guidelines are read through the gate
     Given the policy sets "rate" to "observe"
-    And the site's writing guidelines say "Plain words. Say what is known."
     And the site has these published Stories nobody has rated
       | story   | title                  | model says |
       | story-a | A routine release note | 3          |
     When the daily wake arrives for the automation
     Then the run record stores the gate's answer "allowed" for "guidelines_resolve"
-    And the model was given the guidelines "Plain words. Say what is known."
 
   Scenario: A run that is out of time stops between Stories and says so
     Given the policy sets "rate" to "observe"
@@ -127,6 +128,17 @@ Feature: The rating agent looks at unrated published Stories each day and, at ob
     Then the run proposes 2 ratings: "story-a" at 3 stars and "story-b" at 3 stars
     And the run record says it stopped because "deadline"
     And the model was asked about 2 Stories
+
+  Scenario: A Story the decision makes no suggestion for is listed with the reason, and a day of none ends nothing
+    Given the policy sets "rate" to "observe"
+    And the decision makes no suggestion for "story-a" because "no_story_type"
+    And the site has these published Stories nobody has rated
+      | story   | title                  | model says |
+      | story-a | A routine release note | 3          |
+    When the daily wake arrives for the automation
+    Then the run list shows "– Nothing to do (not_suggested)"
+    And the run lists "story-a" as not suggested because "no_story_type"
+    And no rating was written
 
   Scenario: A model that fails for every Story fails the run and rates nothing
     Given the policy sets "rate" to "draft"
@@ -157,7 +169,7 @@ Feature: The rating agent looks at unrated published Stories each day and, at ob
     And the run's error says "head stage index"
     And no rating was written
 
-  Scenario: The model is paid for and the run says what it cost
+  Scenario: The decision's model calls are paid for and the run says what they cost
     Given the policy sets "rate" to "observe"
     And the site has these published Stories nobody has rated
       | story   | title                  | model says |

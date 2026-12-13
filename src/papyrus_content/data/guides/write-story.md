@@ -5,7 +5,7 @@ Create a Story, save a new version of its text, move it between stages, and show
 ### Create a Story
 **Lane:** both. **Writes:** yes, immediately (`stories create` has no `--dry-run`).
 
-Before you create a Story for a lead, run `papyrus stories coverage "the lead in your words"` (see Find things, "Check what we already cover") and read the Stories it lists: the Story's first checklist step, `coverage`, records what you found. A source it reports NOT CHECKED is never "no prior coverage".
+Before you create a Story for a lead, run `papyrus stories coverage "the lead in your words"` (see Find things, "Check what we already cover") and read the Stories it lists: the Story's first checklist step, `coverage`, records what you found. A lookup that fails with an error is never "no prior coverage".
 
 ```sh
 papyrus stories create --title "Headline" --section security --stage reporting --summary "One sentence." --reference REFERENCE_ID

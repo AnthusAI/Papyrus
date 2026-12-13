@@ -215,18 +215,18 @@ def _(context):
     assert _hit(context, "Growing tomatoes") is None, context.answer["hits"]
 
 
-@then("the topic clusters were NOT CHECKED because no cluster context is stored, and nothing was embedded")
+@then("there is no topic source because no cluster context is stored, and nothing was embedded")
 def _(context):
-    topics = context.answer["sources"]["topics"]
-    assert topics["checked"] is False and "papyrus topics context" in topics["error"], topics
-    assert "topics" in context.answer["notChecked"] and "NOT CHECKED: topics" in context.answer["summary"], context.answer["summary"]
+    assert context.error is None, context.error
+    assert "topics" not in context.answer["sources"], context.answer["sources"]
+    assert "NOT CHECKED" not in str(context.answer) and "notChecked" not in context.answer, context.answer["summary"]
 
 
-@then("the topic clusters were checked and the Reference was placed inside the cluster")
+@then("the topic clusters were searched and the Reference was placed inside the cluster")
 def _(context):
     assert context.error is None, context.error
     topics = context.answer["sources"]["topics"]
-    assert topics["checked"] is True and topics["run"] == "topics-1", topics
+    assert topics["run"] == "topics-1" and "checked" not in topics, topics
     assert topics["placements"] == [{"via": "Reference reuters-report", "referenceLineageId": "reuters-report", "topicId": 3, "label": "Automation in newsrooms",
                                      "similarity": topics["placements"][0]["similarity"], "inside": True}], topics
 
@@ -244,32 +244,26 @@ def _(context):
     assert context.error is not None and context.error.code == "not_found" and "text as the lead" in str(context.error), (context.answer, context.error)
 
 
-@then("the keyword source is NOT CHECKED with the search-document error")
+@then('the check fails with an error that says "{message}"')
+def _(context, message):
+    assert context.error is not None and context.error.code == "unavailable" and message in str(context.error), (context.answer, context.error)
+
+
+@then("no answer is given")
+def _(context):
+    assert context.answer is None, context.answer   # a failed source gives no count that could be read as zero
+
+
+@then("there is no topic source")
 def _(context):
     assert context.error is None, context.error
-    keyword = context.answer["sources"]["keyword"]
-    assert keyword["checked"] is False and "Search is not built" in keyword["error"], keyword
+    assert "topics" not in context.answer["sources"], context.answer["sources"]
 
 
-@then("the summary says NOT CHECKED and tells the agent not to record no prior coverage")
+@then("the keyword and reference sources answered")
 def _(context):
-    summary = context.answer["summary"]
-    assert "NOT CHECKED: keyword" in summary and "do not record no prior coverage" in summary, summary
-    assert "every source was checked" not in summary, summary
-
-
-@then("no source claims to have found nothing")
-def _(context):
-    for name, state in context.answer["sources"].items():
-        assert state["checked"] is False and "found" not in state, (name, state)   # a failed source has no count to read as zero
-    assert context.answer["hits"] == [] and context.answer["total"] == 0
-
-
-@then("the topic clusters were NOT CHECKED and the error names papyrus topics context")
-def _(context):
-    topics = context.answer["sources"]["topics"]
-    assert topics["checked"] is False and "papyrus topics context" in topics["error"], topics
-    assert "do not record no prior coverage" in context.answer["summary"], context.answer["summary"]
+    assert set(context.answer["sources"]) == {"keyword", "references"}, context.answer["sources"]
+    assert context.answer["hits"] and "NOT CHECKED" not in context.answer["summary"], context.answer
 
 
 @then("the check is refused as an invalid argument asking for exactly one lead")
@@ -277,14 +271,14 @@ def _(context):
     assert context.error is not None and context.error.code == "invalid_argument" and "exactly one lead" in str(context.error), (context.answer, context.error)
 
 
-@then("the printed lines list the hit with its evidence and a NOT CHECKED source line for the topic clusters")
+@then("the printed lines list the hit with its evidence and a source line for the keyword source and none for the topic clusters")
 def _(context):
     assert context.status == 0, context.err
     lines = [line.split("\t") for line in context.out.splitlines()]
     assert any(columns[0] == "hit" and "Vibe Journalism" in columns for columns in lines), context.out
     assert any(columns[:2] == ["evidence", columns[1]] and columns[1].startswith("keywords") for columns in lines), context.out
-    assert any(columns[:3] == ["source", "topics", "NOT CHECKED"] for columns in lines), context.out
-    assert any(columns[:3] == ["source", "keyword", "checked"] for columns in lines), context.out
+    assert not any(columns[:2] == ["source", "topics"] for columns in lines) and "NOT CHECKED" not in context.out, context.out
+    assert any(columns[:2] == ["source", "keyword"] for columns in lines), context.out
 
 
 @then("the check is refused, saying finding Stories is for editors and admins")
@@ -329,10 +323,10 @@ def _(context):
     assert context.answer["sources"]["topics"]["embedding"]["model"] == "text-embedding-3-small"
 
 
-@then("the topic clusters were checked and the lead's text was placed inside the cluster")
+@then("the topic clusters were searched and the lead's text was placed inside the cluster")
 def _(context):
     topics = context.answer["sources"]["topics"]
-    assert topics["checked"] is True and topics["withoutVector"] == [], topics
+    assert "checked" not in topics and topics["withoutVector"] == [], topics
     assert [(p["via"], p["topicId"], p["inside"]) for p in topics["placements"]] == [("the lead's text", 3, True)], topics
 
 
@@ -344,17 +338,6 @@ def _(context):
 @then("the lead was not embedded")
 def _(context):
     assert _world(context).embedded == []
-    assert "embedding" not in context.answer["sources"]["topics"]
+    assert "topics" not in context.answer["sources"]
 
 
-@then('the topic clusters were NOT CHECKED and the error says "{message}"')
-def _(context, message):
-    assert context.error is None, context.error
-    topics = context.answer["sources"]["topics"]
-    assert topics["checked"] is False and message in topics["error"], topics
-    assert "topics" in context.answer["notChecked"] and "do not record no prior coverage" in context.answer["summary"]
-
-
-@then('"{title}" is left out of the list')
-def _(context, title):
-    assert _hit(context, title) is None, context.answer["hits"]

@@ -513,10 +513,6 @@ def _retire(client: Any, arguments: dict, caller: Caller, services: Services) ->
     if arguments.get("dryRun"):
         return {"lineageId": lineage, "applied": False, "scheduled": plan.scheduled,
                 "changes": [{"label": label, "text": text} for label, text in plan.changes]}
-    if plan.live_id:
-        from .publish_gate import ensure_unpublish_approval
-
-        ensure_unpublish_approval(client, client.get_record("Item", plan.live_id) or {"id": plan.live_id}, actor=caller.actor)   # before anything is written
     if plan.scheduled:
         services.schedule(client).clear_through(plan.lineage_id, None)
     apply_retire(client, plan, actor=caller.actor, now=_now(services))

@@ -4,7 +4,7 @@ Ryan 2026-12-13: an agent pitched an angle that Machines on Machines already cov
 question, "what do we already have on this?", with a short ranked list of published Stories and active drafts. It is a different question from the recent-Reference trend scan
 (which finds emerging leads); this checks one lead against the whole archive.
 
-Three sources, each reported as checked or NOT CHECKED with its error. A source that could not run never reads as "no prior coverage":
+Three sources. A source that is broken (a search that fails, an embedding that fails) makes the whole lookup fail with that error; it is never reported as "no prior coverage". A site with no stored topic analysis has no cluster source, which is not an error:
 
 * ``keyword``: the words of the lead against the Stories in the search document (``search_document.related``), published or not, any Section, any age.
 * ``references``: the Stories that share a Reference with the lead through the Story-Reference links (``topic_stories.reference_links``). A Story lead shares its own cited
@@ -12,7 +12,7 @@ Three sources, each reported as checked or NOT CHECKED with its error. A source 
   ranking) stand in and the evidence says so.
 * ``topics``: the lead's summary vector placed into the latest stored cluster context (``topic_context.place``, the placement the pending pile already uses) and the published
   Stories linked to that cluster's members. A Reference has a stored summary vector, so a Story is placed by the Reference vectors it cites; free text is embedded with the model
-  the summary vectors use (``lead_embedding``), and when it cannot be embedded the source is NOT CHECKED with the reason.
+  the summary vectors use (``lead_embedding``), and when it cannot be embedded the lookup fails with the reason.
 
 Pure functions here; ``mcp_coverage.StaffCoverage`` reads the site and calls them. Nothing scans a table and no model is called."""
 from __future__ import annotations
@@ -28,16 +28,10 @@ SOURCES = (KEYWORD, REFERENCES, TOPICS)
 ARCHIVED = ("spiked", "retired")
 MATCHED_SHOWN = 8   # the rarest matched words shown for one hit; the count says how many there were
 
-NO_CONTEXT = ("No cluster context is stored for the publication yet, so topic clusters were not looked at. Run papyrus topics context (it needs a finished analysis; "
-              "papyrus topics model starts one).")
 
-
-def checked(found: int, **extra: Any) -> dict[str, Any]:
-    return {"checked": True, "found": found, **extra}
-
-
-def not_checked(error: str) -> dict[str, Any]:
-    return {"checked": False, "error": " ".join(str(error).split())[:400]}
+def searched(found: int, **extra: Any) -> dict[str, Any]:
+    """One source that ran: how many Stories it named, and its own details."""
+    return {"found": found, **extra}
 
 
 def same_address(left: str | None, right: str | None) -> bool:
@@ -131,10 +125,8 @@ def ranking_key(row: Mapping[str, Any]) -> tuple:
 
 
 def summary_line(count: int, sources: Mapping[str, Mapping[str, Any]]) -> str:
-    """One sentence an agent reads first: how many Stories, and which sources were NOT CHECKED (never "no prior coverage" when one failed)."""
-    missing = [name for name in SOURCES if not sources[name]["checked"]]
-    found = f"{count} related Stor{'y' if count == 1 else 'ies'} found" if count else "No related Story found"
-    if missing:
-        return (f"{found} by the sources that ran. NOT CHECKED: {', '.join(missing)}. A source that was not checked says nothing about whether the newsroom has covered this; "
-                "do not record no prior coverage.")
-    return f"{found}; every source was checked." + ("" if count else " Nothing in the archive matched this lead through keywords, shared References or topic clusters.")
+    """One sentence an agent reads first: how many Stories the sources that ran named."""
+    names = ", ".join(name for name in SOURCES if name in sources)
+    if count:
+        return f"{count} related Stor{'y' if count == 1 else 'ies'} found by {names}."
+    return f"No related Story found by {names}: nothing in the archive matched this lead."

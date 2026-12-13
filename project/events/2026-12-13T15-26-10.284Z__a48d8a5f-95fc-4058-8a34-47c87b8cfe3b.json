@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "a48d8a5f-95fc-4058-8a34-47c87b8cfe3b",
+  "issue_id": "PPY-5a43ab94-b742-4812-9d7f-7d7631d2ad0f",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-13T15:26:10.284Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Verify a related_content step has the inline hyperlink for each stored Story relation",
+    "description": "Ryan 2026-12-13: a link between two Stories is both an inline hyperlink in the copy (from the other Story's public address, never a slug) and a stored see_also relation. The related_content step is 'live, by hand': its done rule does not check the copy. Make marking it done verify, for every see_also Story relation, that the current version body contains a link to the other Story's story_public_path; refuse with the missing targets. Needs Gherkin (done refused when a relation has no hyperlink; accepted when all present; Reference targets exempt). Guidance already states the rule (PR fix/link-both).",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": null,
+    "labels": []
+  }
+}

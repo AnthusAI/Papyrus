@@ -17,6 +17,7 @@ The floors under every rule (nothing under three stars, a five only from a perso
 from __future__ import annotations
 
 
+import json
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Any, Mapping
@@ -69,6 +70,7 @@ class StoryFacts:
     cover: str = ""   # the Story's own picture (front matter ``image``, the page's og:image), its Night counterpart and its alt text (``imageAlt``): one of the illustrations a thread may carry
     cover_dark: str = ""
     cover_alt: str = ""
+    doubts: tuple = ()   # what is recorded against this version's text (``agent_gate.floors.Doubt``): an unresolved error-level finding, a cited claim with no passing check. Doubt stops automatic review
 
 
 #: The front matter fields of a Story's own picture, its Night counterpart and its description, in the order the projector reads them (``projection/standard/entries.py``).
@@ -124,7 +126,20 @@ def load_story(client: Any, lineage_id: str, *, addresses: SiteAddresses | None)
         cover=_first(front, COVER_FIELDS),
         cover_dark=_first(front, COVER_DARK_FIELDS),
         cover_alt=_line(front.get(COVER_ALT_FIELD) or ""),
+        doubts=tuple(_doubts(client, source)),
     )
+
+
+def _doubts(client: Any, version: Mapping[str, Any]) -> list[Any]:
+    """The doubts recorded against one version's text (the hard floor of ``agent_gate/floors.py``): its stored editorial check's error-level violations. Read by key: one get of the
+    stored check, no scan. A version never checked has none. A contradicted claim and a legal-screen hit have no recorded source on a Story yet (see ``agent_policy/floors.py``)."""
+    from papyrus_content.agent_gate.floors import story_doubts
+
+    run = client.get_record("EditorialCheckRun", str(version["id"]))
+    findings = (run or {}).get("findings") or []
+    if isinstance(findings, str):
+        findings = json.loads(findings)
+    return story_doubts(findings)
 
 
 def story_path(addresses: SiteAddresses | None, *, item_type: str, section: str | None, slug: str, public_id: str) -> tuple[str | None, str]:

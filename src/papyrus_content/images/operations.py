@@ -185,6 +185,7 @@ ERRORS = (
     ErrorCode("not_implemented", "This operation is described but not built yet.", details="operation"),
     ErrorCode("not_authorized", "You are not an editor or admin of this site, or the grant lacks the permission."),
     ErrorCode("human_required", "A person has to do this one, or approve it; the agent's rung does not let it through. A review request is raised and the run ends asked."),
+    ErrorCode("would_do", "The agent is at the rung observe, the dry run: the call did not happen, and the run records it as what it would have done. No review request is raised."),
     ErrorCode("blocked", "No agent may do this at any rung: it changes policy, budget or accounts."),
     ErrorCode("set_needs_person", "A set of several pictures is for a person choosing. Unattended work gets one picture."),
     ErrorCode("not_found", "No such Story, Reference, round or picture in this publication."),
@@ -1018,9 +1019,10 @@ REVIEW_OPERATIONS: tuple[Operation, ...] = (
         "announcements_preview", ("deliveries", "preview"), "Show a Delivery's words (or words you have not saved) the way their channel will show them, with the checks that apply to that channel.", "read",
         obj({"delivery": text("The Delivery's id."), "version": whole("Show this saved version; the newest when left out."),
              "text": text("Show these words instead, before they are saved. Nothing is saved."),
-             "posts": many({"type": "object"}, "Show this thread instead, before it is saved: each post is text, kind and picture, as threads save-revision takes them. For a thread Delivery only. Nothing is saved."), "language": text("The language the words are written in, so rule files for that language are decided.")}, ("delivery",)),
+             "posts": many({"type": "object"}, "Show this thread instead, before it is saved: each post is text, kind and picture, as threads save-revision takes them. For a thread Delivery only. Nothing is saved."), "language": text("The language the words are written in, so rule files for that language are decided."),
+             "emailSettings": {"type": "object", "description": "For an issue of a roundup list: the site's email as it looks, so the preview can render the whole message. siteName and siteUrl (the public address), theme (the email theme, accent, text and background colours as the site's notifications settings hold them) and postalAddress (placeholder text when left out). An issue is refused without siteName and siteUrl."}}, ("delivery",)),
         record({"id": text(), "channel": text(), "version": whole(), "saved": flag("False when the words shown are the ones given, not a saved version."),
-                "rendering": {"type": "object", "description": "How the channel shows it: kind (x, email or plain), words, lines; X adds weight, limit, over and card; email adds subject, preview and url."},
+                "rendering": {"type": "object", "description": "How the channel shows it: kind (x, email or plain), words, lines; X adds weight, limit, over and card; email adds subject, preview and url; an issue of a roundup list adds intro, entries (title, url, text), html and text, the whole message as the site would send it with placeholder reader links."},
                 "checks": many({"type": "object"}, "Each check with its name, passed and problems: length for X and rules for every channel."),
                 "rules": {"type": "object", "description": "The channel's rule files laid over the writing guidelines: applied (name, severity, scope), findings (what a program decided) and notChecked (what needs judgement)."},
                 "passed": flag("False when a check failed, which a finding at error severity or a post over X's limit does."), "guidelines": many({"type": "object"}, "The guideline layers read."),
@@ -1330,6 +1332,25 @@ LIST_SETTINGS_OPERATIONS: tuple[Operation, ...] = (
                   "issue": {"announcement": None, "story": False}, "delivery": None, "adopts": None, "inserter": {"wouldOffer": ["tide-tables"], "refused": {}, "words": "1 Stories would be offered to the issue; 0 the list's rule refuses."}}),),
         group="announcements", positional=("list",),
         notes="Run it before `lists update` sets workingDocument to story. A period whose issue already went blocks the switch; a Delivery with words is adopted by the Story, which keeps each block's owner and pin and each removal by a person.",
+    ),
+    Operation(
+        "announcements_lists_assemble", ("lists", "assemble"),
+        "Make or refill the coming issue of one list now, instead of waiting for a Story to go live: the assembler's own run for that list, at the rung draft. It writes the issue's Announcement and a draft email Delivery and says what it made. Nothing is approved or sent.",
+        "write",
+        obj({"list": _LIST_ID}, ("list",)),
+        record({"list": text(), "issue": text("The coming issue's once-only key, for example roundup:weekly:2026-W51."), "delivery": text("The draft email Delivery's id; to approve it, `announcements release` it."),
+                "entries": many({"type": "object"}, "The issue's entries now, in order: story, title, url, owner (machine or person) and pinned."),
+                "added": many(text(), "The Stories this run added."), "removed": many(text(), "The Stories this run took out."),
+                "leftOut": {"type": "object", "description": "Each Story the run left out, with the reason."}, "version": whole("The Delivery version this run saved; left out when nothing changed."),
+                "code": text("filled, nothing_new, no_items_reached_bar, rung_below_draft, dropped or approved: why the run wrote what it did."), "note": text("The run's own words when it wrote nothing."),
+                "wouldAdd": many(text(), "At a list rung below draft: the Stories that would have been added."), "sent": flag("Always false: this never sends.")}, ("list", "sent")),
+        ("invalid_input", "constraint_conflict"),
+        (Example({"list": "weekly"}, {"list": "weekly", "issue": "roundup:weekly:2026-W51", "delivery": "announcement-roundup-weekly-2026-w51#email#site#g1", "added": ["tide-tables"],
+                                     "entries": [{"story": "tide-tables", "title": "Tide tables", "url": "https://machines.example/articles/tide-tables/", "owner": "machine", "pinned": False}], "leftOut": {}, "version": 1, "code": "filled", "sent": False}),),
+        group="announcements", positional=("list",), agent_rung="draft",
+        notes="The same fill as a wake of the assembler (best rated first, never over a person's slot or a removed Story), asked for by hand and always at the rung draft: the site's agent policy does not decide it, and a list's own "
+              "rung can still narrow it (below draft the run only says what it would add). A list that never sent an issue reads one cadence period (7 days weekly, 1 day daily). Release the draft with `announcements release`; "
+              "look at it with `deliveries preview`.",
     ),
     Operation(
         "announcements_lists_update", ("lists", "update"), "Add a list or replace one whole. A new list with a cadence and a time needs this and nothing else: no code and no deploy beyond the schedule reconcile.", "write",
@@ -1734,6 +1755,49 @@ AGENT_OPERATIONS: tuple[Operation, ...] = (
               "`papyrus procedures runs undo RUN --dry-run` shows this list instead of changing anything.",
      command_line="papyrus procedures runs show",),
     Operation(
+        "agents_runbook", ("runbook",), "Show one agent's runbook, generated from its definition, this site's agent policy and the operation table: what wakes it, how far it may go here and what that allows, what it may write and must never do, "
+        "how to pause it, how to undo a run, what Outcome unknown means for it and who it asks. Leave the id out to list the site's agents. Changes nothing.", "read",
+        obj({"id": text("The agent's id, such as announce. Leave it out to list the agents the site has.")}),
+        record({"agents": many(record({"id": text(), "responsibility": text(), "rung": text(), "paused": flag(), "running": flag("False when the agent is off or paused: nothing starts.")},
+                                      ("id", "responsibility", "rung", "paused", "running")), "Every agent registered on the site."),
+                "runbook": record({"agent": text(), "responsibility": text(), "rung": text(), "paused": flag(), "running": flag(),
+                                   "sections": many(record({"key": text(), "title": text(), "lines": many(text())}, ("key", "title", "lines")), "The runbook in order, in words and marks."),
+                                   "text": text("The same runbook as plain lines to print.")},
+                                  ("agent", "responsibility", "rung", "paused", "running", "sections", "text"), "Present when an id was given.")},
+               ("agents",)),
+        ("not_found",),
+        (Example({}, {"agents": [{"id": "announce", "responsibility": "announce", "rung": "draft", "paused": False, "running": True}]}),),
+        group="agents",
+        notes="Read by an admin: the runbook names the site's rung and pauses, which are in the agent policy document, so the command line reads that document and the registered definitions itself and the "
+              "hosted MCP tools read it with the tools function's own role. The commands in it are the operation table's own (pause, resume, wake, writes and undo), so it cannot name one that is not there. "
+              "Its text is the definition's own words and the table's, never a model's.",
+     command_line="papyrus procedures runbook show",),
+    Operation(
+        "agents_evidence", ("evidence",), "Show what a person sees before raising an agent's rung: how many of its proposals people accepted, changed or rejected, the agreement with its 95% interval and the verdict. "
+        "For the rating agent, also the breakdown by direction and by section. Changes nothing, and never changes a rung.", "read",
+        obj({"id": text("The agent's id, such as rate."),
+             "target": {"type": "number", "exclusiveMinimum": 0, "exclusiveMaximum": 1,
+                        "description": "The agreement the lower bound must meet, as a share such as 0.9. Left out: the site's automatic-acceptance precision (90%)."},
+             "allRungs": flag("Count the decisions made under every rung the agent has had, not only since its current rung began.")}, ("id",)),
+        record({"agent": text("The agent's responsibility."), "rung": text(), "since": {"type": ["string", "null"], "description": "When the current rung began; null when all rungs are counted."},
+                "target": {"type": "number"}, "accepted": whole(minimum=0), "changed": whole(minimum=0), "rejected": whole(minimum=0), "decided": whole(minimum=0),
+                "agreement": record({"agreed": whole(minimum=0), "decided": whole(minimum=0), "rate": {"type": ["number", "null"]}, "lower": {"type": ["number", "null"]},
+                                     "upper": {"type": ["number", "null"]}, "verdict": choice("no decisions yet", "ready to promote", "too little evidence", "below target")},
+                                    ("agreed", "decided", "verdict")),
+                "readyToPromote": flag("True only when the lower bound meets the target. Nothing is promoted by it: a person raises the rung."),
+                "says": text("The same verdict in a sentence."),
+                "ratings": record({}, (), "Present for the rating agent: suggested, pending and gone counts, agreement overall, by direction of change and by section, each with its interval.")},
+               ("agent", "rung", "target", "accepted", "changed", "rejected", "decided", "agreement", "readyToPromote", "says")),
+        ("not_found",),
+        (Example({"id": "rate"}, {"agent": "rate", "rung": "propose", "since": "2026-12-01T00:00:00Z", "target": 0.9, "accepted": 18, "changed": 2, "rejected": 0, "decided": 20,
+                                  "agreement": {"agreed": 18, "decided": 20, "rate": 0.9, "lower": 0.699, "upper": 0.972, "verdict": "too little evidence"}, "readyToPromote": False,
+                                  "says": "18 of 20 agreed, 95% interval 70% to 97%: the interval still reaches the 90% target but its lower bound does not. Too little evidence."}),),
+        group="agents",
+        notes="Read by an admin: the evidence names the site's rung and when it began, which are in the agent policy document. The decisions are the answers people recorded to the review requests the agent raised, "
+              "and for the rating agent each Story a person rated that it had suggested stars for; both are read by index. The page of an agent in the newsroom shows the same figures from this operation. "
+              "The system never promotes: a person raises the rung with `papyrus procedures set-rung`, and a demotion is the same command.",
+     command_line="papyrus procedures evidence show",),
+    Operation(
         "agents_undo", ("undo",), "Undo one run: take back what it wrote where the records still stand as it left them, and list what cannot be taken back.", "write",
         obj({"run": text("The run's id, as Today and the Automation page list it."), "reason": REASON}, ("run", "reason")),
         record({"runId": text(), "agent": {"type": ["string", "null"]}, "subject": {"type": ["string", "null"]}, "undoneBy": text(), "reason": text(),
@@ -1760,7 +1824,62 @@ AGENT_OPERATIONS: tuple[Operation, ...] = (
      command_line="papyrus procedures runs undo",),
 )
 
-OPERATIONS = OPERATIONS + AGENT_OPERATIONS
+# --- the issue Story (PPY-2c29e5, PPY-4108ef, PPY-849bf1): a weekly issue that is a Story, read and steered -----------------------------------------------------
+
+_ISSUE_ENTRY = record({"story": text("The Story's lineage id."), "title": text(), "url": text("The Story's own page."), "blurb": text("The entry's words."), "owner": choice("machine", "human"),
+                       "pinned": flag("True when a person wrote or pinned it: the inserter never changes it."), "block": whole("Its place in the Story body, counting from 1.")},
+                      ("story", "title", "url", "blurb", "owner", "pinned", "block"))
+_ISSUE_LEFT_OUT = record({"story": text(), "title": text(), "kind": choice("excluded", "below_floor", "retired", "duplicate", "other"), "reason": text("Why, in words."),
+                          "by": text("Who removed it, for a removal."), "at": text("When, for a removal.")}, ("story", "title", "kind", "reason"))
+_ISSUE_RESULT = record({"issue": text("The issue Story's lineage id."), "key": {"type": ["string", "null"], "description": "The issue's once-only key, roundup:<list>:<period>."}, "title": text(),
+                        "version": whole("The Story's newest version: the one a change names as replaces."), "status": choice("draft", "approved"),
+                        "approvedBy": {"type": ["string", "null"]}, "sendsAt": {"type": ["string", "null"], "description": "When the issue goes (UTC)."},
+                        "inserter": choice("running", "paused"), "entries": many(_ISSUE_ENTRY), "leftOut": many(_ISSUE_LEFT_OUT, "Each Story not in the issue, with the reason."),
+                        "note": {"type": ["string", "null"], "description": "Why the issue last returned to draft."}},
+                       ("issue", "version", "status", "entries", "leftOut"))
+_ISSUE_EXAMPLE = {"issue": "content-item-roundup-weekly-2026-w48", "key": "roundup:weekly:2026-W48", "title": "Weekly: 2026-W48", "version": 3, "status": "draft", "approvedBy": None,
+                  "sendsAt": "2026-11-23T09:00:00Z", "inserter": "running",
+                  "entries": [{"story": "tide-tables", "title": "Tide tables", "url": "https://machines.example/tide-tables", "blurb": "[Tide tables](https://machines.example/tide-tables) The tables are out.",
+                               "owner": "machine", "pinned": False, "block": 1}],
+                  "leftOut": [{"story": "slow-water", "title": "slow-water", "kind": "excluded", "reason": "off topic this week", "by": "ellie", "at": "2026-11-18T10:00:00Z"}], "note": None}
+_ISSUE_ID = {"issue": text("The issue Story's lineage id."), "replaces": whole("The Story version you read (show gives it).")}
+
+ISSUE_OPERATIONS = (
+    Operation(
+        "announcements_issue_show", ("issues", "show"), "Show a weekly issue that is a Story: its entries and who owns each, what was left out and why, what a person removed, and whether it is approved.", "read",
+        obj({"issue": text("The issue Story's lineage id.")}, ("issue",)), _ISSUE_RESULT, ("not_found",), (Example({"issue": "content-item-roundup-weekly-2026-w48"}, _ISSUE_EXAMPLE),),
+        group="announcements", positional=("issue",),
+        notes="Read this to know the version to name when you change the issue: a change names the version it replaces. An issue is approved for one Story version; an edit after it returns the issue to draft.",
+    ),
+    Operation(
+        "announcements_issue_remove", ("issues", "remove"), "Take an entry out of the issue, saying why in one line. The inserter never adds it back to this issue; it is listed as left out, with who, when and why.", "write",
+        obj({**_ISSUE_ID, "story": text("The entry's Story."), "reason": text("Why, in one line. Required.")}, ("issue", "replaces", "story", "reason")), _ISSUE_RESULT,
+        ("not_found", "stale_version", "constraint_conflict"), (Example({"issue": "content-item-roundup-weekly-2026-w48", "replaces": 3, "story": "slow-water", "reason": "off topic this week"}, _ISSUE_EXAMPLE),),
+        group="announcements", positional=("issue",), agent_rung="draft",
+        notes="An edit after approval returns the issue to draft: it needs approving again.",
+    ),
+    Operation(
+        "announcements_issue_restore", ("issues", "restore"), "Bring back an entry a person removed. A new record says it was restored; the removal stays in the history.", "write",
+        obj({**_ISSUE_ID, "story": text("The Story a person removed.")}, ("issue", "replaces", "story")), _ISSUE_RESULT, ("not_found", "stale_version", "constraint_conflict"),
+        (Example({"issue": "content-item-roundup-weekly-2026-w48", "replaces": 4, "story": "slow-water"}, _ISSUE_EXAMPLE),), group="announcements", positional=("issue",), agent_rung="draft",
+        notes="Only a Story a person removed can be restored. A Story under the floor, a duplicate or an already-sent one is the inserter's rule, not a removal.",
+    ),
+    Operation(
+        "announcements_issue_rewrite", ("issues", "rewrite"), "Rewrite an entry's words. The entry is then a person's and pinned: the inserter never changes, moves or removes it for ordinary reasons.", "write",
+        obj({**_ISSUE_ID, "story": text("The entry's Story."), "blurb": text("The entry's new words, one paragraph that links the Story's own page.")}, ("issue", "replaces", "story", "blurb")), _ISSUE_RESULT,
+        ("not_found", "stale_version", "constraint_conflict"), (Example({"issue": "content-item-roundup-weekly-2026-w48", "replaces": 3, "story": "tide-tables", "blurb": "[Tide tables](https://machines.example/tide-tables) Mine."}, _ISSUE_EXAMPLE),),
+        group="announcements", positional=("issue",), agent_rung="draft",
+        notes="An agent does not change an entry a person wrote or pinned: it is refused (constraint_conflict) and the agent posts a suggestion in the Story's conversation instead.",
+    ),
+    Operation(
+        "announcements_issue_approve", ("issues", "approve"), "Approve the issue as it reads now, for its send time. The inserter waits; an edit after this returns the issue to draft.", "write",
+        obj({"issue": text("The issue Story's lineage id.")}, ("issue",)), _ISSUE_RESULT, ("not_found", "constraint_conflict", "human_required"), (Example({"issue": "content-item-roundup-weekly-2026-w48"}, _ISSUE_EXAMPLE),),
+        group="announcements", positional=("issue",), agent_rung=PERSON_ONLY,
+        notes="An admin only; an agent is told human_required. An issue with no entries cannot be approved.",
+    ),
+)
+
+OPERATIONS = OPERATIONS + ISSUE_OPERATIONS + AGENT_OPERATIONS
 
 BY_NAME = {operation.name: operation for operation in OPERATIONS}
 BY_CLI = {(operation.group, operation.cli): operation for operation in OPERATIONS}

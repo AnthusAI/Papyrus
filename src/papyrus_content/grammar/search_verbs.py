@@ -32,8 +32,8 @@ VERBS: tuple[Verb, ...] = (
          "Before a pitch is committed, ask what the newsroom has already published or is drafting about a lead. Give exactly one lead: --story (a Story's lineage id or slug), --reference (a Reference id), "
          "--url (an address already in the corpus) or the lead's own words as the text. The answer is a short ranked list (--limit, 8 by default) of published Stories and active drafts of any Section and any age: "
          "each with its link, what it covers (its dek) and the evidence for it: the keywords it shares, the References both rest on (Story-Reference links) and the topic cluster the lead falls in "
-         "(the lead's summary vector placed into the latest stored cluster context; run papyrus topics context first). Every source is reported checked or NOT CHECKED with its error: a source that "
-         "could not run says nothing about coverage, so never record no prior coverage when anything is NOT CHECKED. Free text is embedded with the model the summary vectors use (it needs the site's OpenAI key; when it cannot be embedded its topic source is NOT CHECKED with the reason). "
+         "(the lead's summary vector placed into the latest stored cluster context; a site with no stored topic analysis has no cluster source, and papyrus topics context stores one). If any search is broken the command fails with that error: "
+         "fix or report it, and do not record no prior coverage. Free text is embedded with the model the summary vectors use (it needs the site's OpenAI key; when it cannot be embedded the command fails with the reason). "
          "Read the Stories it lists (papyrus stories show) before you decide whether the lead adds anything. This checks one lead against the whole archive; it is not the recent-Reference trend scan. Read only.",
          ("papyrus stories coverage 'Stuff treated an updated police release as a fresh story'", "papyrus stories coverage --reference ref-1 --limit 5", "papyrus stories coverage --url https://example.org/report", "papyrus stories coverage --story story-1"),
          positionals=(Positional("text", "text", variadic=True),), flags={"lineageId": "story"}),
@@ -114,15 +114,12 @@ def _coverage_lines(result: dict, arguments: dict) -> list[str]:
             lines.append("\t".join(["covers", str(row["covers"])]))
         lines.extend("\t".join(["evidence", _evidence_text(item)]) for item in row["evidence"])
     for name, state in result["sources"].items():
-        if state["checked"]:
-            detail = f"{state['found']} Stor{'y' if state['found'] == 1 else 'ies'}" + (f"; {state['note']}" if state.get("note") else "")
-            if state.get("placements"):
-                detail += "; " + "; ".join(f"{p['via']} " + (f"in cluster {p['label']}" if p["inside"] else "outside every cluster") for p in state["placements"])
-            if state.get("embedding"):
-                detail += f"; embedded the lead with {state['embedding']['model']} ({state['embedding']['tokens']} tokens, ${state['embedding']['costUsd']:.6f})"
-            lines.append("\t".join(["source", name, "checked", detail]))
-        else:
-            lines.append("\t".join(["source", name, "NOT CHECKED", state["error"]]))
+        detail = f"{state['found']} Stor{'y' if state['found'] == 1 else 'ies'}" + (f"; {state['note']}" if state.get("note") else "")
+        if state.get("placements"):
+            detail += "; " + "; ".join(f"{p['via']} " + (f"in cluster {p['label']}" if p["inside"] else "outside every cluster") for p in state["placements"])
+        if state.get("embedding"):
+            detail += f"; embedded the lead with {state['embedding']['model']} ({state['embedding']['tokens']} tokens, ${state['embedding']['costUsd']:.6f})"
+        lines.append("\t".join(["source", name, detail]))
     if result["total"] > len(result["hits"]):
         lines.append("\t".join(["stories", "coverage", f"{result['total']} related Stories; the {len(result['hits'])} best are shown, --limit shows more"]))
     if result.get("consoleNote"):

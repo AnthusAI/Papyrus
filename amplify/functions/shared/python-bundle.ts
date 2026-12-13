@@ -128,7 +128,8 @@ export function firstPipRequirements(
 /** Where finished pip trees are kept between builds. Set it to a directory the build host's cache keeps (Amplify's `cache.paths`); without it a tree is kept for this process only. */
 export const BUNDLE_CACHE_DIR_VARIABLE = "PAPYRUS_BUNDLE_CACHE_DIR";
 const BUNDLE_CACHE_LAYOUT = "bundle-v1";
-const PIP_PLATFORM_FLAGS = ["--platform", "manylinux2014_aarch64", "--implementation", "cp", "--python-version", "3.12", "--only-binary=:all:"];
+// Lambda's python3.12 runtime is Amazon Linux 2023 (glibc 2.34), so manylinux_2_28 wheels run there too; tiktoken 0.12 ships only those for aarch64.
+const PIP_PLATFORM_FLAGS = ["--platform", "manylinux2014_aarch64", "--platform", "manylinux_2_28_aarch64", "--implementation", "cp", "--python-version", "3.12", "--only-binary=:all:"];
 
 /**
  * The pip runs a package-mode bundle is made of, as the arguments after `pip install --target <dir>`. One run installs `papyrus-newsroom` with its dependencies and

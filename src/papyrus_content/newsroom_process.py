@@ -69,8 +69,8 @@ STEPS: tuple[Step, ...] = (
     Step("coverage", "idea", "Editor agent, reporter or a person", "Check existing coverage",
          "papyrus stories coverage --story {story}", LIVE, True,
          "Before the pitch or the research is committed, run the lookup on the lead (papyrus stories coverage: its text, --reference, --url or --story) and read the Stories it lists. Then mark this step done with a "
-         "findings note: what the new evidence adds, and one recommendation, update, follow-up or new story. A source reported NOT CHECKED is recorded as not checked, never as no prior coverage "
-         "(papyrus stories steps complete {story} --step coverage --state done --note <findings>), or skipped with a reason. Only a Story at the idea stage has this step, and it cannot leave the idea stage until the step is closed; it never blocks publishing.", True),
+         "findings note: what the new evidence adds, and one recommendation, update, follow-up or new story "
+         "(papyrus stories steps complete {story} --step coverage --state done --note <findings>), or skipped with a reason. If the lookup fails with an error, the step cannot be completed from it: fix the error and run it again. Only a Story at the idea stage has this step, and it cannot leave the idea stage until the step is closed; it never blocks publishing.", True),
     Step("choose", "idea", "Editor agent or a person", "Choose the idea", "papyrus ideas choose-for-sections --section <section>", LIVE, False,
          "The editor agent picks few, under a rate limit. A person can pick by hand with stories assign-research, or undo a pick by moving the Story back."),
     Step("direction", "assignment", "Editor", "Give the research direction",
@@ -123,7 +123,7 @@ STEPS: tuple[Step, ...] = (
     Step("related_content", "copywriting", "Editor or reviewing agent", "Add related associations",
          "papyrus stories links suggest {story}", LIVE, False,
          "Read only: ranked related articles, posts and References from the Story's concepts, other than what the Story already links or cites. Add the good ones as see-also associations "
-         "(papyrus stories related link <lineage> --to <lineage or Reference id>). Then mark this step done with a findings note that says what was linked and what was left out and why "
+         "(papyrus stories related link <lineage> --to <lineage or Reference id>). To link a Story to another Story always does both: work a natural inline hyperlink to the other Story into the body copy, built from its public address (the id address on id-address sites, never a slug), saved as a new draft version, and store the relation with stories related link. Then mark this step done with a findings note that says what was linked and what was left out and why "
          "(papyrus stories steps complete {story} --step related_content --state done --note <findings>), or skipped with a reason.", True),
     Step("illustration", "illustration", "Editor, or an agent following the figures skill", "Illustrate",
          "papyrus stories save-revision-from-files {story} --version-id <version-id> --body-file draft.md --images ./pictures", LIVE, False,

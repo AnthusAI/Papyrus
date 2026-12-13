@@ -533,6 +533,10 @@ Stories: read, write, check, link, rate, schedule and publish.
 | `papyrus stories coverage [<text...>] [--story VALUE] [--reference VALUE] [--url VALUE] [--limit N]` | Check what the newsroom already covers about a lead, before pitching it. | editorial | MCP and CLI |
 | `papyrus stories rating suggest <id> --stars N` | Suggest stars for a Story nobody has rated. | editorial | MCP and CLI |
 | `papyrus stories rating confirm <id> [--stars N]` | Make a Story's suggested stars your rating. | editorial | MCP and CLI |
+| `papyrus stories quality show [--type VALUE]` | Read the quality rubric for a Story type, or all of the site's rubrics. | editorial | MCP and CLI |
+| `papyrus stories quality set-rubric --reason VALUE --version-id VALUE [--text VALUE] [--type VALUE] [--clear] [--on-instruction-of VALUE] [--quote VALUE] [--agent VALUE]` | Write the quality rubric for a Story type, or for the whole site. | editorial | MCP and CLI |
+| `papyrus stories quality teach [--type VALUE] [--tenant VALUE] [--bucket VALUE] [--json]` | Teach the star suggestion from the ratings people gave. | operator | CLI only |
+| `papyrus stories quality prove --proof-id VALUE [--type VALUE] [--tenant VALUE] [--bucket VALUE] [--apply] [--json] [--folds N]` | Measure the star suggestion against held-out person ratings. | operator | CLI only |
 | `papyrus stories raise-rating-review --day VALUE [--input-file VALUE] [--dry-run]` | Raise the day's one review of suggested ratings. | cli | CLI only |
 | `papyrus stories backfill-reference-links --site VALUE [--json] [--dry-run] [--role consulted|cited|based_on]` | Link each Story to the References it used (operator backfill). | operator | CLI only |
 | `papyrus stories link-references --file VALUE [--json] [--dry-run]` | Link Stories to References in bulk, from the operator lane. | operator | CLI only |
@@ -596,8 +600,10 @@ Procedures, their runs and agents.
 | `papyrus procedures list` | List the site's procedures with their last run. | editorial | MCP and CLI |
 | `papyrus procedures show <id>` | Read one procedure. | editorial | MCP and CLI |
 | `papyrus procedures runs list <id> [--limit N]` | List a procedure's recent runs. | editorial | MCP and CLI |
-| `papyrus procedures runs show <run>` | Read one run, with what it wrote. | editorial | MCP and CLI |
-| `papyrus procedures pauses list` | Show what is paused on the site. | editorial | CLI only |
+| `papyrus procedures runs show <run>` | Read one run, with what it wrote and its conduct. | editorial | MCP and CLI |
+| `papyrus procedures pauses list` | Show what is paused on the site. | editorial | MCP and CLI |
+| `papyrus procedures runbook show [<id>]` | Show an agent's runbook, or list the site's agents. | editorial | MCP and CLI |
+| `papyrus procedures evidence show <id> [--all-rungs]` | Show the evidence for raising an agent's rung. | editorial | MCP and CLI |
 | `papyrus procedures run <id> [--input JSON]` | Start a run of a procedure now. | editorial | MCP and CLI |
 | `papyrus procedures wake <agent> --subject VALUE --reason VALUE` | Wake an agent now for one subject. | editorial | MCP and CLI |
 | `papyrus procedures redirect <agent> --subject VALUE --say VALUE` | Redirect an agent for one subject. | editorial | MCP and CLI |
@@ -611,7 +617,6 @@ Procedures, their runs and agents.
 | `papyrus procedures write-listeners [--dir VALUE] [--core VALUE] [--root VALUE] [--dry-run] [--check]` | Write the site's listener index from the agent definitions. | operator | CLI only |
 | `papyrus procedures set-rung --id VALUE --rung VALUE --reason VALUE [--dir VALUE] [--core VALUE] [--on-instruction-of VALUE] [--quote VALUE] [--agent VALUE] [--apply] [--scope VALUE]` | Set how far one agent may go on this site. | cli | CLI only |
 | `papyrus procedures set-budget --reason VALUE [--period VALUE] [--agent VALUE] [--apply] [--amount N] [--per-run N]` | Set the site's AI budget, or one agent's budget for a run. | cli | CLI only |
-| `papyrus procedures show-evidence --id VALUE [--dir VALUE] [--core VALUE] [--all-rungs] [--target N]` | Show the evidence for raising an agent's rung. | cli | CLI only |
 | `papyrus procedures seed-required [--site-registry VALUE] [--root VALUE] [--dry-run] [--check] [--json]` | Register the procedures every site needs. | operator | CLI only |
 | `papyrus procedures register --file VALUE --key VALUE [--root VALUE] [--title VALUE] [--description VALUE] [--dry-run] [--json]` | Register a Tactus procedure file on the site. | operator | CLI only |
 | `papyrus procedures check-wake-guard --procedure-key VALUE [--request-id VALUE] [--dry-run] [--json]` | Check that every procedure that wakes an agent has its wake guard. | operator | CLI only |
@@ -751,7 +756,7 @@ Social announcements.
 | `papyrus announcements scheduled list [--limit N] [--before VALUE] [--after VALUE]` | List the Deliveries waiting for a time, soonest first. | editorial | MCP and CLI |
 | `papyrus announcements history list [--limit N] [--before VALUE]` | List the Announcements, newest first, and what is overdue. | editorial | MCP and CLI |
 | `papyrus announcements preview <story>` | Build the exact post a Story would get, sending nothing. | editorial | CLI only |
-| `papyrus announcements deliveries preview <delivery> [--version N] [--text VALUE] [--language VALUE]` | Show a Delivery's words as its channel will show them. | editorial | MCP and CLI |
+| `papyrus announcements deliveries preview <delivery> [--version N] [--text VALUE] [--language VALUE] [--email-settings VALUE]` | Show a Delivery's words as its channel will show them. | editorial | MCP and CLI |
 | `papyrus announcements stories list <story>` | Where a Story was announced. | editorial | MCP and CLI |
 | `papyrus announcements opportunities search <reference> --query VALUE [--request-id VALUE]` | Run one X search for a Reference; list the posts and their links. | editorial | CLI only |
 | `papyrus announcements blocked list` | List the Stories that qualified and are waiting. | editorial | MCP and CLI |
@@ -782,6 +787,7 @@ Social announcements.
 | `papyrus announcements settings check [--mode off|dry_run|on] [--require-reviewed-source] [--require-native-image] [--budget VALUE] [--billing-cycle-day N] [--label-confirmed] [--changes VALUE]` | Check a settings change without saving it. | editorial | MCP and CLI |
 | `papyrus announcements lists show [<list>]` | Show the site's newsletter and subscription lists. | editorial | MCP and CLI |
 | `papyrus announcements lists check <list> [--entry VALUE]` | Check a list's settings without saving them. | editorial | MCP and CLI |
+| `papyrus announcements lists assemble <list>` | Make or refill a list's coming issue now. | editorial | MCP and CLI |
 | `papyrus announcements lists update <list> --reason VALUE [--entry VALUE]` | Add a list or replace one whole. | editorial | MCP and CLI |
 | `papyrus announcements lists delete <list> --reason VALUE` | Remove a list from the site's settings. | editorial | MCP and CLI |
 | `papyrus announcements review show [--channel VALUE] [--kind VALUE] [--list VALUE]` | Show the announcement review policy. | editorial | MCP and CLI |

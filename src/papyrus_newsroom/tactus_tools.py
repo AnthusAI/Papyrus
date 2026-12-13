@@ -947,3 +947,38 @@ def _licence_problem(credit: str, licence: str) -> str:
     """Why a picture from outside may not be put on a Story: it needs who made it and the licence it may be used under. Empty when it has both."""
     missing = [name for name, value in (("credit", credit), ("licence", licence)) if not (value or "").strip()]
     return f"A picture from outside needs its {' and '.join(missing)} before it is applied; never apply an image without a licence." if missing else ""
+
+
+def _conducted(tool: Any, operation: str) -> Any:
+    """The tool as a procedure calls it: the gate's answer and what the tool did are kept for the run record (``papyrus_content.agent_gate.story_write_gate``).
+
+    A run at the rung ``observe`` is the dry run: the gate answers ``would_do``, the tool changes nothing, the call is recorded as what the run would have done, and the procedure is
+    told so (``wouldDo``) and goes on with its real steps; a procedure that reads a field of a write's answer checks ``wouldDo`` first. A tool the gate allowed that writes adds the
+    Story it changed and the version it made to the run's conduct log. A person's own run is neither limited nor recorded."""
+    import functools
+    import inspect
+
+    from papyrus_content.agent_gate.story_write_gate import StoryWriteWouldDo, record_would_do, record_write
+    from papyrus_content.images.operations import operation as operation_row
+
+    writes = operation_row(operation).effect != "read"
+
+    @functools.wraps(tool)
+    def conducted(*args: Any, **kwargs: Any) -> Any:
+        arguments = dict(inspect.signature(tool).bind(*args, **kwargs).arguments)
+        try:
+            result = tool(*args, **kwargs)
+        except StoryWriteWouldDo as would:
+            record_would_do(would.answer.operation, arguments)
+            return {"wouldDo": True, "written": False, "operation": would.answer.operation,
+                    "note": f"The agent is at the rung observe: {would.answer.operation} was recorded as what this run would do, and nothing was written."}
+        if writes:
+            record_write(operation, arguments, result)
+        return result
+
+    return conducted
+
+
+for _name, _operation in STORY_WRITE_OPERATIONS.items():
+    globals()[_name] = _conducted(globals()[_name], _operation)
+del _name, _operation

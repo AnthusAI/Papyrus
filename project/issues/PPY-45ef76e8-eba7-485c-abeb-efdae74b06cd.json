@@ -3,7 +3,7 @@
   "title": "Alarms: dead letters, stuck unknowns, change feed lag, budget",
   "description": "One alarm each, defined in the templates and read by the operator listener: a message in any agent dead-letter queue; a run that stays `unknown` and unacknowledged; a change feed whose iterator age grows; the site budget reached. Each alarm names the runbook line that says what to do.\n\n**Acceptance criteria**\n- Each condition raises its alarm in a test.\n- Each alarm links to a runbook line.\n- Every behaviour change ships with narrative Gherkin specs (below).\n\n**Gherkin features needed**\n- agent-alarms.feature: a dead-lettered wake alarms; an old unknown alarms; a lagging feed alarms; the budget flag raises once per cycle.\n\n**Infrastructure as code touched:** Alarms in the site backend and the shared stack.\n\n**Part of:** Observability, safety and release readiness. Slice code J1 in `docs/design/always-on-agents-architecture.md` (section 12).\n**Standing rules:** no fallbacks, no workarounds, no interim systems, no arbitrary caps; no text in DynamoDB; indexes over scans; no AppSync subscriptions; nothing created by hand in AWS; no real email addresses in specs or fixtures; status shown as words and marks, never colour alone.",
   "type": "task",
-  "status": "open",
+  "status": "closed",
   "priority": 2,
   "assignee": null,
   "creator": null,
@@ -21,10 +21,18 @@
       "type": "blocked-by"
     }
   ],
-  "comments": [],
+  "comments": [
+    {
+      "id": "05bde7f8-c74d-4066-b1c7-c2507278624b",
+      "author": "home",
+      "text": "Built on branch feature/PPY-b7039f-always-on-observability, PR #2715 (merge pending; not released). Five alarms, none with an action, each with the runbook line the operator catalog holds (infra/monitoring/alarm-catalog.yaml, from src/papyrus_content/agent_alarms.py): WakeDeadLetterAlarm and DroppedTickAlarm (existing), FeedLagAlarm on both change feed functions (iterator age 15 min = the longest a wake may run), UnknownRunAlarm (unknown and unacknowledged for 32 min = the queue's limits; a new agent-health function reads the sparse attention index every 15 min) and BudgetReachedAlarm (the runner prints one metric line when it raises the cycle's one flag, so once per cycle). Specs: features_backend/agents/agent-alarms.feature, spend-stop.feature; scripts/test-agent-alarms.ts and test-agents-stack.ts. The shared tier has no agent resources yet, so no shared-stack alarm exists to add. Deploy needed: each site's next Amplify deploy adds the agent-health function, its schedule, 2 alarms and a feed-lag alarm per feed to the agents stack (second deploy); the next papyrus-monitoring release carries the catalog entries. Nothing created by hand.",
+      "created_at": "2026-12-13T13:53:33.196601Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-11-16T22:43:10.297249Z",
-  "updated_at": "2026-11-16T22:43:37.458756Z",
-  "closed_at": null,
+  "updated_at": "2026-12-13T13:53:33.328705Z",
+  "closed_at": "2026-12-13T13:53:33.328665Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {

@@ -37,15 +37,16 @@ from .settings import QUALITY_FLOOR_STARS
 
 CHANNEL = "email"
 ROUNDUP, STORY_PUBLISHED = "roundup", "story_published"
-APPROVAL_OF_RUNG = {"prepare": records.HARD, "publish_soft": records.SOFT, "publish_auto": records.NONE}
+#: An email draft is draft-level work (PPY-dc5d9e): from the rung draft up a list gets its Announcement and its email Delivery, and at draft and prepare a person must release it.
+APPROVAL_OF_RUNG = {"draft": records.HARD, "prepare": records.HARD, "publish_soft": records.SOFT, "publish_auto": records.NONE}
 #: How restrictive an approval is, so one Delivery for several lists takes the most restrictive of them.
 _STRICTNESS = {records.NONE: 0, records.SOFT: 1, records.HARD: 2}
 
 NO_ITEMS = "no items reached the list's bar"
-BELOW_PREPARE = "the rung is below prepare, so nothing is made"
+BELOW_DRAFT = "the rung is below draft, so nothing is made"
 DRAFT_WAITING = "no items reached the list's bar; a draft waits for a person to write it"
 #: The reason codes a run that made nothing records (``run_outcomes.REASON_CODE``): Today shows them beside "Nothing to do".
-NO_ITEMS_CODE, BELOW_PREPARE_CODE, ALREADY_DECIDED_CODE, NO_LIST_CODE = "no_items_reached_bar", "rung_below_prepare", "already_decided", "no_list_carries_story"
+NO_ITEMS_CODE, BELOW_DRAFT_CODE, ALREADY_DECIDED_CODE, NO_LIST_CODE = "no_items_reached_bar", "rung_below_draft", "already_decided", "no_list_carries_story"
 
 
 @dataclass(frozen=True)
@@ -157,7 +158,7 @@ def announce_period(announcements: Announcements, list_id: str, entry: Mapping[s
         raise ValueError(f"{list_id} is an every-item list; it is woken by a Story, not a clock (announce_story).")
     rung = effective_rung(entry, policy_rung)
     if rung not in APPROVAL_OF_RUNG:
-        return Result(None, BELOW_PREPARE, (list_id,), code=BELOW_PREPARE_CODE)
+        return Result(None, BELOW_DRAFT, (list_id,), code=BELOW_DRAFT_CODE)
     if entry.get("workingDocument") == "story":
         return _story_period(announcements, list_id, entry, scheduled_time, history=history, rung=rung, account_id=account_id, by=by, now=now, edit_settings=edit_settings)
     chosen = [candidate for candidate in candidates if qualifies(entry, candidate)[0]]
@@ -206,7 +207,7 @@ def add_note(announcements: Announcements, list_id: str, entry: Mapping[str, Any
         raise IssueNoteError("A note needs words.")
     rung = effective_rung(entry, policy_rung)
     if rung not in APPROVAL_OF_RUNG:
-        raise IssueNoteError(BELOW_PREPARE.capitalize() + ".")
+        raise IssueNoteError(BELOW_DRAFT.capitalize() + ".")
     key = records.roundup_key(list_id, local_period(entry, scheduled_time))
     announcement = announcements.by_dedupe_key(key)
     if announcement is None or announcement["state"] not in (records.PLANNED, records.RELEASED):

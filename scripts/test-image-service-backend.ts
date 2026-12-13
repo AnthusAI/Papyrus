@@ -61,7 +61,7 @@ assert.doesNotMatch(readFileSync(join(process.cwd(), "amplify/storage/resource.t
 // The function writes Item versions, the attachment rows of guideline documents, and Deliveries with their words and the relation of a correction: no other model is created or updated.
 // It also gives a failed picture upload back to the upload function (abort), which deletes that file.
 const mutations = IMAGE_SERVICE_FUNCTION_FIELDS.filter((field) => field.startsWith("Mutation/"));
-assert.deepEqual(mutations.sort(), ["Mutation/fields/abortModelAttachmentUpload", "Mutation/fields/completeModelAttachmentUpload", "Mutation/fields/createDelivery", "Mutation/fields/createItem", "Mutation/fields/createModelAttachment", "Mutation/fields/createModelAttachmentDownload", "Mutation/fields/createModelAttachmentUpload", "Mutation/fields/createSemanticRelation", "Mutation/fields/updateDelivery", "Mutation/fields/updateItem", "Mutation/fields/updateSemanticRelation"]);
+assert.deepEqual(mutations.sort(), ["Mutation/fields/abortModelAttachmentUpload", "Mutation/fields/completeModelAttachmentUpload", "Mutation/fields/createDelivery", "Mutation/fields/createItem", "Mutation/fields/createModelAttachment", "Mutation/fields/createModelAttachmentDownload", "Mutation/fields/createModelAttachmentUpload", "Mutation/fields/createSemanticRelation", "Mutation/fields/issueStorySave", "Mutation/fields/updateDelivery", "Mutation/fields/updateItem", "Mutation/fields/updateSemanticRelation"]);
 
 // Its role reaches only the payloads of Item versions in the bucket, to read and write, never delete (it lists the bucket only so a free key answers 404, PPY-3ff949).
 assert.equal(IMAGE_SERVICE_BUCKET_PREFIX, "newsroom/payloads/item/");
@@ -113,5 +113,6 @@ assert.match(python, /DeliveryTimers\.from_environment/, "the write door builds 
 // A person's X thread of a published Story goes out under the publication's review (PPY-e05b8a): the door reads the agent policy, its catalogue rows and its body, and nothing else of the site store.
 for (const field of ["Query/fields/getSiteDocument", "Query/fields/getSiteDocumentVersion"]) assert.ok(IMAGE_SERVICE_FUNCTION_FIELDS.includes(field), `the function may read ${field}`);
 assert.match(wire, /actions: \["s3:GetObject"\], resources: \[`\$\{bucket\.bucketArn\}\/tenants\/\$\{followUps\.tenantId\}\/site\/agents\/\*`\]/, "it reads the agent policy's body of its own tenant only");
+assert.match(wire, /actions: \["s3:GetObject"\], resources: \[`\$\{bucket\.bucketArn\}\/tenants\/\$\{followUps\.tenantId\}\/site\/lists\/\*`\]/, "it reads the lists document of its own tenant only, for lists assemble (PPY-dc5d9e)");
 
 console.log("image service backend: ok");

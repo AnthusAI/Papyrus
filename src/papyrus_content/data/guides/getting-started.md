@@ -47,7 +47,7 @@ export PAPYRUS_GRAPHQL_TIMEOUT_SECONDS=300
 | --- | --- | --- |
 | Who | A person or an agent working inside a person's session | Operators and scheduled jobs |
 | Needs | `papyrus login SITE` | `AWS_PROFILE`, an `amplify_outputs.json` or `PAPYRUS_GRAPHQL_ENDPOINT` |
-| Can | Search and read; file pending References; tag and link; create Stories, save versions, publish (an agent's change to a Story that is already published answers `approval-required` and waits for a person: `papyrus guide publish`); re-render pages the site's own function allows | Everything the editor can, plus model writes, procedures, knowledge runs, `retype`, `relations import-types`, local steering files |
+| Can | Search and read; file pending References; tag and link; create Stories, save versions, publish (where the site requires a person's approval, a publish answers `approval-required` and waits for one: `papyrus guide publish`); re-render pages the site's own function allows | Everything the editor can, plus model writes, procedures, knowledge runs, `retype`, `relations import-types`, local steering files |
 | Cannot | Write models directly (concepts and links go through the site's routes); `references prepare-catalog`; `references suggest-links` (no vector index ARN); relation updates | Nothing by design, so use `--dry-run` first |
 | Attribution | Records the person who signed in, with `via cli` | Needs `--author-label NAME` on the commands that are not in the new grammar yet; the `stories` commands in it take no `--author-label` |
 
@@ -72,14 +72,14 @@ Only these names exist; never invent one:
 
 | Relation | Used for |
 | --- | --- |
-| `see_also` | Story to Story or Story to accepted Reference (`stories related link`) |
+| `see_also` | Story to Story or Story to accepted Reference (`stories related link`); a Story-to-Story link also needs an inline hyperlink in the body copy |
 | `tagged_with` | Story or Reference to a concept (`stories concepts link`, `references concepts link`) |
 | `uses_evidence` | Story to the Reference it uses (`stories references link`; roles `consulted`, `cited`, `based_on`) |
 
 Reference-to-Reference links take a predicate (`related_to`, `cites`, `supports`, `contradicts`) and A Reference's or Story's tag on a concept is always written as `tagged_with`. Rows written before 2026-11-09 may still carry the legacy name `related_to` (`stories list-link-problems` reports them as "legacy: migrate"; an operator moves them with `papyrus knowledge concepts migrate-tags` (command line only)).
 
 ## Before you pitch: check what we already cover
-Before you pitch a lead, create its Story or assign research, run `papyrus stories coverage "the lead in your words"` (or `--reference`, `--url` for a page already in the corpus, `--story`). It lists the published Stories and active drafts we already have on it, with the evidence, and says which sources it could not check: a source marked NOT CHECKED is never "no prior coverage". Read the Stories it lists, then record what your evidence adds and a recommendation (update, follow-up or new story) on the Story's `coverage` checklist step. This is separate from the trend scan that finds emerging leads. `papyrus guide find` has the recipe.
+Before you pitch a lead, create its Story or assign research, run `papyrus stories coverage "the lead in your words"` (or `--reference`, `--url` for a page already in the corpus, `--story`). It lists the published Stories and active drafts we already have on it, with the evidence, and fails with an error when a search is broken, which is never "no prior coverage". Read the Stories it lists, then record what your evidence adds and a recommendation (update, follow-up or new story) on the Story's `coverage` checklist step. This is separate from the trend scan that finds emerging leads. `papyrus guide find` has the recipe.
 
 ## When in doubt
 1. Add `--dry-run` if the usage shows it.

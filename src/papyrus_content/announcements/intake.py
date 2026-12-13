@@ -146,7 +146,7 @@ def announce_story(
             return result
     plans: list[Plan] = []
     for target in targets:
-        choice = choose(policy, channel=target.channel, kind=kind, list_id=target.list_id)
+        choice = choose(policy, channel=target.channel, kind=kind, list_id=target.list_id, doubts=[doubt for story in stories for doubt in story.doubts])
         if not choice.prepares:
             result.held.append(Held(NO_DELIVERY, str(choice.reason), target.channel))
             continue

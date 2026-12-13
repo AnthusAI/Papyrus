@@ -7,7 +7,7 @@ centres', so a mismatched model never places a lead silently.
 
 The key is read the way the server-side calls read theirs: ``OPENAI_API_KEY`` when the process has one, else the SSM SecureString named by
 ``PAPYRUS_OPENAI_KEY_PARAMETER`` (the site's ``/amplify/shared/<appId>/OPENAI_API_KEY``; the hosted tools function is given it and the grant to read it; an operator on the
-command line sets it and reads with their own AWS credentials). There is no other path and no substitute: a lead that cannot be embedded is NOT CHECKED with the reason.
+command line sets it and reads with their own AWS credentials). There is no other path and no substitute: a lead that cannot be embedded fails the lookup with the reason.
 
 The call is billed to the site: its tokens go to the Prospectus usage sender (``papyrus_cost_usage``) like every other embedding, and the answer reports the model, the tokens
 and the cost (``monitoring_vectors.EMBEDDING_USD_PER_MILLION_TOKENS``).

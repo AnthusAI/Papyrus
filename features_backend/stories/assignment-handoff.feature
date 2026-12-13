@@ -114,9 +114,10 @@ Feature: An Assignment is the request one responsibility makes of another
     Then the Story "story-1" has 1 Assignment for "illustrate", open, asked by "agent:fact_check" for this reason: "Section 3 needs a figure."
     And the queue holds 0 wakes
 
-  Scenario: An agent whose rung does not allow asking is stopped by the gate
+  Scenario: An agent at observe is told what it would do and nothing is written
     When the agent "observer" asks "research" for work on the Story "story-1" because "Claim 3 cites no source. Find one."
-    Then the request is refused as "human_required"
+    Then the request is refused as "would_do"
+    And the gate answered would_do and the run wrote nothing and raised no review request
     And the request wrote nothing
 
   Scenario: An agent does not ask itself

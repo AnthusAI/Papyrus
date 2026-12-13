@@ -42,6 +42,7 @@ Editors and agents reach Stories through one command grammar, and the lists matc
 - [A Story keeps its star rating through every new version](story-stars.feature)
 - [Editors find Stories by star rating from the command line](story-stars-cli.feature)
 - [A rating whose page rewrite fails is rewritten on the retry](story-stars-retry.feature)
+- [A site writes what a good Story is, for each Story type, and the star suggestion starts from it](quality-rubric.feature)
 - [Rating is part of publishing](story-rated.feature)
 - [People write notes on a Story as themselves, agents write agent notes](story-notes.feature)
 - [Machine processes write no Messages](messages-only-from-people-writers.feature)
@@ -112,7 +113,7 @@ Review requests and approval gates put a person in the path where a site wants o
 - [The human review stamp is read from the lineage being published](story-review-stamp.feature)
 - [The reviewer of a published version is on the published record](published-reviewer.feature)
 - [A site can require a person's approval before anything publishes](publish-approval-gate.feature)
-- [An agent's change to a live Story waits for a person](live-story-change-approval.feature)
+- [An agent's change to a live Story follows the site's approval setting](agent-live-story-change.feature)
 - [A publish request works for a Story that was never saved](publish-request-never-saved.feature)
 - [Approving a publish request also confirms the review and the suggested stars](publish-review-and-rating-together.feature)
 - [A publish refused by the checklist says so in a way a script can read](publish-checklist-open.feature)
@@ -151,4 +152,5 @@ Added by scripts/generate_feature_chapters.py. Move each entry into the group it
 
 <!-- generated:chapter-features -->
 - [A review done for one version stays done when a later version changes only pictures](story-done-carry.feature)
+- [Linking one Story to another means an inline hyperlink and a stored relation](link-means-both.feature)
 <!-- /generated:chapter-features -->

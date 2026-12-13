@@ -1,0 +1,27 @@
+{
+  "id": "PPY-dc5d9ed2-98b8-4b7e-a1cd-0310a408a04c",
+  "title": "Manual newsletter issue: an assemble-now command, an assembler rung that can actually write, and a one-address test send",
+  "description": "Ryan 2026-12-13: manual sends today, work on the design and the assembly rules. Findings (PPY-de0b7a walkthrough, verified against code and MoM): (1) the assembler is an event automation; papyrus procedures run refuses it ('only monitor and schedule automations can be run now'), procedures wake is a person's re-send of one Story's wake, and the procedure is enabled:false on MoM. (2) Its definition ceiling is draft (set-rung refuses prepare with constraint_conflict) but list_cadence/assembler.py writes an issue only when the effective rung is in APPROVAL_OF_RUNG (prepare, publish_soft, publish_auto), so at the draft rung Ryan set the run records rung_below_prepare and writes nothing: the agent cannot make an issue as defined. (3) No command makes a roundup Announcement and email Delivery by hand: the newsletter plugin's newsletterCreateDraft does not exist on MoM (notifications plugin). (4) No test send to one address on the Announcement and Delivery path; the old newsletterTestSend is the newsletter plugin's. The email Delivery goes to Caducus as one story.published event for every confirmed subscriber of its audience lists. (5) The issue panel (/newsroom/announcements/issue) is for issue Stories (workingDocument story), not the MoM lists (workingDocument delivery), and is in neither 6.24 nor 6.25.0. Design questions: should the assembler write drafts at rung draft (a draft Delivery is seen only in the newsroom and approval stays hard) or should its ceiling rise to prepare; what is the manual command (for example papyrus announcements issues assemble --list weekly --dry-run) and who may run it; test send: the operator allow-list of the always-on design (N8) or a per-Delivery send-only-to override. Workaround today: MoM has 0 confirmed subscribers (counted), so Ryan subscribes himself to the weekly list and is the only recipient of a release.",
+  "type": "story",
+  "status": "open",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-79c915eb-2aff-4c77-9d00-042848ad6fa3",
+  "labels": [
+    "always-on-agents"
+  ],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-13T15:54:00.308213Z",
+  "updated_at": "2026-12-13T15:54:00.310249Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {},
+  "agent": {
+    "platform": "claude_code",
+    "model": "claude-opus-5-5",
+    "name": "claude"
+  }
+}

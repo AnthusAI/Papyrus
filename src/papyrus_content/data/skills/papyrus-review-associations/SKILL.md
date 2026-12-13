@@ -35,9 +35,11 @@ Use `papyrus guide curate-references` and each command's `--help` for exact synt
 | --- | --- |
 | Story, Article, or Post → Concept | `papyrus stories concepts link STORY --concept NAME --note WHY` |
 | Reference → Concept | `papyrus references concepts link REFERENCE --concept NAME --note WHY` |
-| Story ↔ Story, Article, Post, or accepted Reference for further reading | `papyrus stories related link STORY --to TARGET --note WHY` |
+| Story ↔ Story, Article, Post, or accepted Reference for further reading | `papyrus stories related link STORY --to TARGET --note WHY` (for a Story, Article or Post target also work an inline hyperlink to its public address into the body copy, saved as a new draft version) |
 | Story → Reference actually used | `papyrus stories references link STORY --reference REFERENCE --role consulted` (or `cited`, `based_on`) |
 | Reference → Reference | `papyrus references related link REFERENCE --to OTHER --predicate related_to` (or `cites`, `supports`, `contradicts`) |
+
+A "link" between two Stories is always both: a natural inline hyperlink in the copy (built from the other Story's public address, `story_public_path`, the id address on id-address sites, never a slug) and the stored relation. Flag a relation with no hyperlink in the copy, and a hyperlink with no relation, in the review.
 
 Use stable IDs or lineage keys and a short note that explains the connection. Respect predicate direction. Resolve ambiguous Concepts by key. A citation edge records source use and does not add a citation to the article text.
 

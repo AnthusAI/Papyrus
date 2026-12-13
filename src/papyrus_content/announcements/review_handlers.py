@@ -248,8 +248,44 @@ def release(client: Any, arguments: dict, caller: Caller, policy: AgentPolicySto
     return Outcome({"id": changed["id"]}, _publication(client))
 
 
+def lists_assemble(client: Any, arguments: dict, caller: Caller, policy: AgentPolicyStore | None = None, files: Any = None, timers: Any = None,
+                   environ: Mapping[str, str] | None = None, lists: Callable[[Any], tuple[str, Any]] | None = None, settings: Callable[[Any], dict] | None = None, now: str | None = None) -> Outcome:
+    """Make or refill the coming issue of one list now (PPY-dc5d9e): the assembler's own run (``list_cadence.assembler.assemble_now``) at the rung draft, so the Announcement and a draft email
+    Delivery are written and nothing is approved or sent. A person asks for it, so the site's agent policy does not decide whether it runs; the list's own rung can still narrow it.
+    The run reads the Stories and the lists as the site's function does (its ``SITE_ORIGIN`` and ``SITE_URLS_JSON`` name the Story pages), so it goes through the write door on the signed-in lane."""
+    from papyrus_content.agent_definitions.cli import list_settings_store_for_site
+    from papyrus_content.list_cadence import assembler
+
+    from .deliveries import Deliveries
+    from .records import RecordError
+
+    environment = os.environ if environ is None else environ
+    if lists is not None:   # a spec's stand-in for the site's lists store
+        tenant, store = lists(client)
+    else:
+        tenant = (environment.get("PAPYRUS_TENANT_ID") or "").strip() or getattr(client, "tenant_id", None)   # the function's own tenant, or the signed-in site's
+        if not tenant:
+            raise ImageOperationError("service_unavailable", "The site's tenant is not known: sign in to the site so the lists of one site are read.")
+        store = list_settings_store_for_site(client)
+    try:
+        services = assembler.services_for(client, environment, settings=store, tenant=str(tenant), deliveries=Deliveries(client, files, timers),
+                                          edit_settings=(lambda: settings(client)) if settings is not None else None)
+        run = assembler.assemble_now(services, arguments["list"], now=now)
+    except assembler.AssemblerError as refused:
+        raise ImageOperationError("invalid_input", str(refused)) from refused
+    except RecordError as refused:
+        raise ImageOperationError("constraint_conflict", str(refused)) from refused
+    answer = run.as_dict()
+    answer.setdefault("entries", [])
+    answer["leftOut"] = answer.pop("left_out", {})
+    answer["wouldAdd"] = answer.pop("would_add", None)
+    answer["sent"] = False
+    return Outcome({key: value for key, value in answer.items() if value is not None}, _publication(client))
+
+
 REVIEW_HANDLERS: dict[str, Callable[..., Outcome]] = {"announcements_release": release, "announcements_review_show": review_show, "announcements_review_set": review_set, "announcements_delivery_review_set": delivery_review_set,
-                                                 "announcements_record_manual": record_manual, "announcements_correct": correct, "announcements_withdraw": withdraw}
+                                                 "announcements_record_manual": record_manual, "announcements_correct": correct, "announcements_withdraw": withdraw,
+                                                 "announcements_lists_assemble": lists_assemble}
 
 
 def signed_in_handlers(client_factory: Callable[[], Any] | None = None, policy_factory: Callable[[Any], AgentPolicyStore] | None = None, files: Any = None, *, judge: Any = None, story: Any = None,
@@ -280,14 +316,15 @@ def signed_in_handlers(client_factory: Callable[[], Any] | None = None, policy_f
         return handler
 
     extras = {record_manual: {"files": files}, correct: {"files": files, "judge": judge, "story": story, "environ": environ, "removers": removers},
-              withdraw: {"files": files, "removers": removers, "environ": environ}}
+              withdraw: {"files": files, "removers": removers, "environ": environ}, lists_assemble: {"files": files, "environ": environ}}
     return {name: wrap(partial(function, **extras[function]) if function in extras else function, name) for name, function in REVIEW_HANDLERS.items()}
 
 
 #: What the announcements write door (``announcementsWrite``) serves: a person's decision about one Delivery, and the edits of its words (PPY-e7a232). The person's own credential may not write Delivery records,
 #: so the door checks who is asking and the image service function writes with its own role.
 DOOR_WRITE_OPERATIONS = ("announcements_delivery_review_set", "announcements_release", "announcements_draft", "announcements_candidate_choose", "announcements_pinned_change", "announcements_unlock", "announcements_thread_start", "announcements_thread_save", "announcements_schedule",
-                         "announcements_withdraw", "announcements_retry", "announcements_record_manual", "announcements_correct")
+                         "announcements_withdraw", "announcements_retry", "announcements_record_manual", "announcements_correct", "announcements_lists_assemble",
+                         "announcements_issue_remove", "announcements_issue_restore", "announcements_issue_rewrite", "announcements_issue_approve")
 WRITE_DOOR = "announcementsWrite"
 WRITE_DOOR_MUTATION = ("mutation AnnouncementsWrite($op: String!, $input: AWSJSON, $requestId: ID!, $actorKind: String) "
                        "{ announcementsWrite(op: $op, input: $input, requestId: $requestId, actorKind: $actorKind) }")
@@ -316,7 +353,8 @@ def retry_delivery(client: Any, arguments: dict, caller: Caller, policy: AgentPo
 
 
 def door_write_handlers(client: Any, files: Any = None, timers: Any = None, environ: Mapping[str, str] | None = None, settings: Callable[[Any], dict] | None = None,
-                        account: Callable[[Any], str | None] | None = None) -> dict[str, Handler]:
+                        account: Callable[[Any], str | None] | None = None, issue_persist: Callable[..., None] | None = None,
+                        lists: Callable[[Any], tuple[str, Any]] | None = None) -> dict[str, Handler]:
     """The door's handlers over the service function's own client. None of them reads the agent policy, so no policy store is opened; a Delivery's words are its own
     attachments (``deliveries.AttachmentFiles``), uploaded through presigned slots. ``timers`` are the site's follow-up timers for its Deliveries
     (``delivery_timers.DeliveryTimers``): a review change, a release, an edit or an unlock that moves a Delivery's due time moves its timer, so it is sent at its time."""
@@ -330,6 +368,14 @@ def door_write_handlers(client: Any, files: Any = None, timers: Any = None, envi
     # A correction's words are checked here, where the function's own model key and ``SITE_ORIGIN`` are (``environ``); the old post is not deleted (the door holds no X channel): the deliver side does it before it sends the new one.
     handlers["announcements_correct"] = lambda arguments, caller: correct(client, arguments, caller, None, files, environ=environ)
     handlers["announcements_retry"] = lambda arguments, caller: retry_delivery(client, arguments, caller, None, files, timers)
+    # The assembler's run for one list, on demand: it reads the Stories and writes the draft issue with this function's own role, on this function's SITE_ORIGIN and SITE_URLS_JSON.
+    handlers["announcements_lists_assemble"] = lambda arguments, caller: lists_assemble(client, arguments, caller, None, files, timers, environ, lists, settings)
+    # An issue that is a Story (PPY-2c29e5): the same operations as a person's and an agent's, over the function's own client; its write is the one atomic write of the Story's next version.
+    from . import issue_ops, issue_story_door
+
+    issue = issue_ops.handlers(lambda built: issue_persist or issue_story_door.through_graphql(built), files)   # one write path: the site's ``issueStorySave`` mutation (``issue_persist`` is a spec's in-memory stand-in for it)
+    for name in ("announcements_issue_remove", "announcements_issue_restore", "announcements_issue_rewrite", "announcements_issue_approve"):
+        handlers[name] = (lambda function: lambda arguments, caller: function(client, arguments, caller, None, files))(issue[name])
     for name in DOOR_EDIT_OPERATIONS:
         function = partial(EDIT_HANDLERS[name], settings=settings) if name == "announcements_schedule" else EDIT_HANDLERS[name]   # the post spacing a schedule reads is the site's settings
         if name == "announcements_thread_start":

@@ -842,6 +842,15 @@ const definitions = {
     .authorization((allow) => [allow.groups(contentWriteGroups), allow.authenticated("identityPool")])
     .handler(functionHandler("contentActions", contentActions)),
 
+  // The gated write door (PPY-eece43, agent_gate/door.py): one record write of an agent's run, checked against the site's live agent policy before it is made. It accepts only an IAM
+  // principal of the account (agent_gated_write_action).
+  agentGatedWrite: a
+    .mutation()
+    .arguments({ input: a.json().required() })
+    .returns(a.json())
+    .authorization((allow) => [allow.groups(contentWriteGroups), allow.authenticated("identityPool")])
+    .handler(functionHandler("contentActions", contentActions)),
+
   addStoryAgentNote: a
     .mutation()
     .arguments({ input: a.json().required() })

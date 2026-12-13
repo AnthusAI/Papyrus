@@ -1,0 +1,29 @@
+{
+  "id": "PPY-061a2a10-99f9-4587-9be2-edfe98f7640c",
+  "title": "Concept index: MoM Concept page layout, strings and removal of the tag scan [M]",
+  "description": "Size: M. Repo: ~/Projects/Machines-on-Machines (new worktree off the id-switch branch's base; the site is `web/`). Depends on: the block, strings and template tasks, and the id switch having shipped. Read the epic PPY-ad2321 comment \"Design\" first.\n\nDraw the Concept page index in the MoM design.\n\n1. `web/hooks.py` `_wiki_main(page)` (line ~1000) composes the page: it puts `_body_of(page)` in `.mom-wiki-body`, then an `in_flow_ad`, then its own \"Stories that use this term\" grid built by `_stories_using(page, term_key)`, which SCANS `page.entries` and matches hashtag tags (`_hashtag_key`). Remove `_stories_using` and the `stories_html` section: the Concept index now arrives inside the body from the stock block, from the Concept relations (not tags), ranked and sized like the news index. Keep the ad placement as it is (`in_flow_ad` stays after `_body_of`).\n2. The front needs width: the stock front is two thirds main column plus a side column. `.mom-wiki-layout` is the article column (with `.mom-has-rail` an ad rail beside it); check `web/css-src/site-theme.src.css` and `web/assets/mom-components.css` for the `.mom-wiki-*` rules and let `.papyrus-concept-index` take the full width of `.mom-wiki-body` (no extra max-width); verify on the LAN preview at desktop, tablet (768) and phone (375) widths. Edit the `.src.css` and rebuild the compiled `web/css/site-theme.css` the way `tools/` documents (check `AGENTS.md`).\n3. Headings: `.papyrus-concept-index h2` uses MoM's `.mom-panel-head` look (apply by CSS selector or by a `page_finish` rewrite; prefer CSS).\n4. Cards: MoM's `card` hook already takes `tier` (Story cards for lead, feature, minimum brief) and Reference front cards are the stock ones; make sure the wiki page includes the layout rules exactly once (`style_html`).\n5. Strings: add `concept.stories`, `concept.references`, `concept.empty` to `web/strings/en.json` and every public language file (`es-419` and the others the site serves), words per MoM style: \"Stories\", \"Findings\" (MoM calls References findings; check the home page label), \"Nothing is filed under this concept yet.\" and translations. No em dashes; no AI-slop phrasing.\n6. Remove nothing else. Bump the Papyrus pin to the version that carries the epic only in the release task.\nFiles: `web/hooks.py`, `web/css-src/site-theme.src.css`, `web/css/site-theme.css`, `web/strings/*.json`, MoM tests for the hook (`tests/`), MoM `features/` scenario \"a Concept page lists its Stories from the Concept relations\" if the repo has a feature for wiki pages.\nAcceptance: on the LAN preview, `/wiki/<concept>/` shows description, Stories (front), Findings, neighbourhood, trend in that order; no \"Stories that use this term\" section; a tag-only Story (hashtag but no Concept relation) is not listed.",
+  "type": "task",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-ad23216f-dc93-4bc5-b03d-00208bf1ae5f",
+  "labels": [],
+  "dependencies": [
+    {
+      "target": "PPY-f0ec8f7a-d544-42a9-8ff8-94f0755b4949",
+      "type": "blocked-by"
+    },
+    {
+      "target": "PPY-5066fec0-ea11-4136-bdf6-596af3076dfa",
+      "type": "blocked-by"
+    }
+  ],
+  "comments": [],
+  "created_at": "2026-12-13T15:55:29.419005Z",
+  "updated_at": "2026-12-13T15:55:35.280580Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

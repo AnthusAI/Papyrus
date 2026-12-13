@@ -56,13 +56,12 @@ def test_ranking_prefers_more_kinds_of_evidence_then_shared_references_then_keyw
     assert [item["lineageId"] for item in sorted(rows, key=coverage.ranking_key)] == ["three", "two", "kw-high", "kw-low"]
 
 
-def test_the_summary_never_reads_a_failed_source_as_no_coverage():
-    ok, bad = coverage.checked(0), coverage.not_checked("boom")
-    sources = {"keyword": ok, "references": ok, "topics": bad}
-    line = coverage.summary_line(0, sources)
-    assert "NOT CHECKED: topics" in line and "do not record no prior coverage" in line and "every source was checked" not in line
-    assert "every source was checked" in coverage.summary_line(0, {"keyword": ok, "references": ok, "topics": ok})
-    assert coverage.summary_line(1, sources).startswith("1 related Story found")
+def test_the_summary_names_the_sources_that_ran():
+    ran = coverage.searched(0)
+    line = coverage.summary_line(0, {"keyword": ran, "references": ran})
+    assert line.startswith("No related Story found by keyword, references") and "NOT CHECKED" not in line
+    assert coverage.summary_line(1, {"keyword": ran, "references": ran, "topics": ran}).startswith("1 related Story found by keyword, references, topics")
+    assert "checked" not in ran
 
 
 def test_a_hit_is_a_draft_until_its_head_is_published_and_covers_prefers_the_dek():

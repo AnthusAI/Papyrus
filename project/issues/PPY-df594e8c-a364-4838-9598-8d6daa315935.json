@@ -7,7 +7,7 @@
   "priority": 2,
   "assignee": null,
   "creator": null,
-  "parent": "PPY-a3fceb9c-2a88-4875-8e66-42d33025422f",
+  "parent": "PPY-074e8cce-bdb1-4305-8c69-865aea59941c",
   "labels": [],
   "dependencies": [],
   "comments": [
@@ -20,7 +20,7 @@
     }
   ],
   "created_at": "2026-12-11T00:34:13.169089Z",
-  "updated_at": "2026-12-11T14:53:48.566643Z",
+  "updated_at": "2026-12-13T13:10:00.035034Z",
   "closed_at": null,
   "agent": {
     "platform": "claude_code",

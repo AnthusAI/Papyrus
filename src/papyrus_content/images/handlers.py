@@ -132,7 +132,10 @@ def execute(name: str, arguments: Any, caller: Caller | None = None, handlers: d
     if item is None:
         return error_envelope(str(name), "unknown_operation", f"There is no image operation named {name}.", details={"operation": str(name)})
     if caller.kind == "agent" and caller.gate_run is not None:
-        answer = caller.gate_run.ask(name)
+        answer = caller.gate_run.ask(name, arguments=arguments if isinstance(arguments, dict) else None)
+        if answer.answer == "would_do":   # the rung observe, the dry run: the call is recorded as what the run would do and nothing is changed (agent_gate.gate)
+            caller.gate_run.would(name, arguments or {})
+            return error_envelope(name, answer.answer, answer.reason, details={"gate": answer.as_record()})
         if not answer.allowed:
             return error_envelope(name, answer.answer, answer.reason, details={"gate": answer.as_record()})
     elif caller.kind == "agent" and not item.agent_allowed and not item.delegable:
@@ -173,7 +176,7 @@ HANDLERS.update(_announcement_handlers())
 
 # Announcement review (PPY-97c0f2): the announce rung and its overrides, and one Delivery's review. They read the site's agent policy and the Delivery records, which the
 # monitoring router and the image service never do, so the module is imported by the call and not by this file (infra/monitoring/build.py leaves it out of the router zip).
-REVIEW_OPERATIONS = ("announcements_release", "announcements_review_show", "announcements_review_set", "announcements_delivery_review_set", "announcements_record_manual", "announcements_correct", "announcements_withdraw")
+REVIEW_OPERATIONS = ("announcements_lists_assemble", "announcements_release", "announcements_review_show", "announcements_review_set", "announcements_delivery_review_set", "announcements_record_manual", "announcements_correct", "announcements_withdraw")
 
 
 def _review_handler(name: str) -> Handler:
@@ -244,7 +247,7 @@ HANDLERS.update(_handoff_handlers())
 
 # The poke-in operations (PPY-e6f31e): pause, resume, the pauses, wake now and wake now on an Overdue record (PPY-97180c). They read the agent policy, the run index and the wake queue, which the image service and
 # the monitoring router never do, so the module is imported by the call.
-AGENT_OPERATIONS = ("agents_pause", "agents_resume", "agents_pauses", "agents_wake", "agents_redirect", "agents_wake_overdue", "agents_run_writes", "agents_undo")
+AGENT_OPERATIONS = ("agents_pause", "agents_resume", "agents_pauses", "agents_wake", "agents_redirect", "agents_wake_overdue", "agents_run_writes", "agents_undo", "agents_runbook", "agents_evidence")
 
 
 def _agent_handler(name: str) -> Handler:
