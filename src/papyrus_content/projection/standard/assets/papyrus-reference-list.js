@@ -71,6 +71,7 @@
       var hadFocus = document.activeElement === button;
       var shown = grid.children.length;
       if (!next) {
+        busy(false, idleText);   // the list is complete: the region is no longer loading (aria-busy stays set otherwise, and a reader's assistive technology holds back what follows)
         stopWatching();
         more.hidden = true;
         sentinel.remove();

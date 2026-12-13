@@ -239,6 +239,7 @@ def prepare_workspace() -> dict[str, str]:
         "PYTHONPATH": f"{REPO / 'src'}{os.pathsep}{REPO}",  # the venv's editable install points at the main checkout; this worktree's code wins
         "CI": "true",
         "PYTHONUNBUFFERED": "1",
+        "PYTHONDONTWRITEBYTECODE": "1",  # as .github/workflows/tests.yml: groups run side by side in this worktree, and a .pyc temp file that vanishes mid-walk fails a synth
         "FORCE_COLOR": "0",
         "NO_COLOR": "1",
     }

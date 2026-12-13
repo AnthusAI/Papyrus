@@ -80,6 +80,9 @@ const shot = async (page: Page, name: string, width: number) => {
   await page.screenshot({ path: join(screenshots, `${name}-${width}.png`) });
 };
 
+/** The list is not loading: the script sets aria-busy while it fetches a data file and clears it when the cards are in. */
+const untilIdle = (page: Page) => page.waitForFunction(() => document.querySelector('section[data-select="recent"]')?.getAttribute("aria-busy") !== "true");
+
 /** Scroll the end of the accepted list into view until the script stops loading by itself and asks for the button. */
 async function scrollUntilAsked(page: Page) {
   const status = accepted(page).locator("[data-reference-status]");
@@ -134,15 +137,20 @@ for (const width of [375, 1440]) {
       // Keep going to the end: every Reference once, and the control and the sentinel are gone.
       for (let turn = 0; turn < 40 && (await cards(page).count()) < ACCEPTED; turn += 1) {
         await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
-        const more = accepted(page).locator("button.home-page-load-more");
-        if ((await more.count()) && (await more.isVisible())) await more.click();
-        await page.waitForTimeout(150);
+        await untilIdle(page);
+        // Press the button in the one step that finds it: a separate check and click let the scroll start the last load in between, and the click then waited 30 seconds for a button the script had removed.
+        await page.evaluate(() => {
+          const button = document.querySelector<HTMLButtonElement>('section[data-select="recent"] button.home-page-load-more');
+          if (button && button.offsetParent !== null) button.click();
+        });
+        await untilIdle(page);
       }
       assert.equal(await cards(page).count(), ACCEPTED);
       const keys = await cards(page).evaluateAll((items) => items.map((item) => item.getAttribute("data-key")));
       assert.equal(new Set(keys).size, ACCEPTED, "no Reference twice");
       assert.match((await accepted(page).locator("[data-reference-status]").textContent()) ?? "", /All 130 are shown\./);
       assert.equal(await accepted(page).locator("[data-reference-more]").isHidden(), true);
+      assert.equal(await accepted(page).getAttribute("aria-busy"), null, "the finished list is not marked as loading");
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true, "no sideways scroll after loading");
       assert.deepEqual(problems, []);
     } finally {
