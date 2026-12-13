@@ -49,6 +49,7 @@ Titles, dates, previews, links and text captured when a Reference arrives or cha
 - [A person on a non-cloud connection captures video transcripts](reference-transcript-worker.feature)
 - [An agent reads the text captured for a Reference](reference-text-read.feature)
 - [A Reference whose text cannot be filtered fails, with no second extractor](no-fallbacks-reference-text.feature)
+- [Summarising a corpus skips a Reference without text and reports it](summarize-corpus-skips.feature)
 - [A Reference's summary is saved once with its author and inputs](reference-summary.feature)
 - [Finishing an attachment upload works on an older backend](attachment-upload-older-backends.feature)
 
