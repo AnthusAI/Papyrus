@@ -157,6 +157,8 @@ export function wireImageService(backend: any, followUps?: ImageServiceFollowUps
     lambda.addEnvironment("PAPYRUS_SITE_BUCKET", bucket.bucketName);
     // The agent policy's body (`tenants/<tenant>/site/agents/<version>.json`), read only: the review of a person's X thread of a published Story (PPY-e05b8a).
     lambda.addToRolePolicy(new PolicyStatement({ effect: Effect.ALLOW, actions: ["s3:GetObject"], resources: [`${bucket.bucketArn}/tenants/${followUps.tenantId}/site/agents/*`] }));
+    // The site's lists document (`tenants/<tenant>/site/lists/<version>.json`), read only: a person's `lists assemble` runs the assembler here and reads each list's cadence and rule from it (PPY-dc5d9e).
+    lambda.addToRolePolicy(new PolicyStatement({ effect: Effect.ALLOW, actions: ["s3:GetObject"], resources: [`${bucket.bucketArn}/tenants/${followUps.tenantId}/site/lists/*`] }));
     lambda.addEnvironment("PAPYRUS_AWS_ACCOUNT_ID", stack.account);
     lambda.addEnvironment("PAPYRUS_AWS_PARTITION", stack.partition);
   }

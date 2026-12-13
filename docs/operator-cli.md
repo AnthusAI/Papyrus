@@ -756,7 +756,7 @@ Social announcements.
 | `papyrus announcements scheduled list [--limit N] [--before VALUE] [--after VALUE]` | List the Deliveries waiting for a time, soonest first. | editorial | MCP and CLI |
 | `papyrus announcements history list [--limit N] [--before VALUE]` | List the Announcements, newest first, and what is overdue. | editorial | MCP and CLI |
 | `papyrus announcements preview <story>` | Build the exact post a Story would get, sending nothing. | editorial | CLI only |
-| `papyrus announcements deliveries preview <delivery> [--version N] [--text VALUE] [--language VALUE] [--email-settings VALUE] [--html VALUE] [--plain-text VALUE]` | Show a Delivery's words as its channel will show them. | editorial | MCP and CLI |
+| `papyrus announcements deliveries preview <delivery> [--version N] [--text VALUE] [--language VALUE] [--email-settings VALUE]` | Show a Delivery's words as its channel will show them. | editorial | MCP and CLI |
 | `papyrus announcements stories list <story>` | Where a Story was announced. | editorial | MCP and CLI |
 | `papyrus announcements opportunities search <reference> --query VALUE [--request-id VALUE]` | Run one X search for a Reference; list the posts and their links. | editorial | CLI only |
 | `papyrus announcements blocked list` | List the Stories that qualified and are waiting. | editorial | MCP and CLI |
@@ -787,6 +787,7 @@ Social announcements.
 | `papyrus announcements settings check [--mode off|dry_run|on] [--require-reviewed-source] [--require-native-image] [--budget VALUE] [--billing-cycle-day N] [--label-confirmed] [--changes VALUE]` | Check a settings change without saving it. | editorial | MCP and CLI |
 | `papyrus announcements lists show [<list>]` | Show the site's newsletter and subscription lists. | editorial | MCP and CLI |
 | `papyrus announcements lists check <list> [--entry VALUE]` | Check a list's settings without saving them. | editorial | MCP and CLI |
+| `papyrus announcements lists assemble <list>` | Make or refill a list's coming issue now. | editorial | MCP and CLI |
 | `papyrus announcements lists update <list> --reason VALUE [--entry VALUE]` | Add a list or replace one whole. | editorial | MCP and CLI |
 | `papyrus announcements lists delete <list> --reason VALUE` | Remove a list from the site's settings. | editorial | MCP and CLI |
 | `papyrus announcements review show [--channel VALUE] [--kind VALUE] [--list VALUE]` | Show the announcement review policy. | editorial | MCP and CLI |
