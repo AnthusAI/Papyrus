@@ -17,10 +17,17 @@
       "text": "Ryan 2026-12-13: 'We don't need the sign in feature just the federation.' Scope is workload identity federation only; Sign in with ChatGPT is out of scope.",
       "created_at": "2026-12-13T11:46:42.288867Z",
       "comment_type": "default"
+    },
+    {
+      "id": "3bcdd3a6-d1f2-45c5-85b2-96b7a3e67d24",
+      "author": "home",
+      "text": "Ryan 2026-12-13: 'If setting up federation is going to be a lot of admin work then we will also need to support normal keys, both.' Design: the shared credential provider supports two explicit modes, chosen per workload in config: workload identity federation (identity provider id + service account id) or a stored key (SSM/Secrets Manager parameter name, as today). Not a fallback: a workload uses the mode it is configured for, and a failure in that mode is reported as such, never retried with the other. Admin estimate: one OpenAI provider per AWS account (papyrus-production, cyclotron-production) and one mapping per IAM role (roughly 12-15 roles from the PPY-e7b825 inventory), all in the OpenAI dashboard.",
+      "created_at": "2026-12-13T11:56:31.144258Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-13T11:45:20.391554Z",
-  "updated_at": "2026-12-13T11:46:42.289359Z",
+  "updated_at": "2026-12-13T11:56:31.144801Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
