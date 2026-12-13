@@ -97,6 +97,7 @@ export type ImageOperationName =
   | "stories_record_citation_check"
   | "stories_check_version"
   | "references_curate"
+  | "references_section_assign"
   | "agents_pause"
   | "agents_resume"
   | "agents_pauses"
@@ -232,6 +233,12 @@ export type ImageProfileSaveInput = {
   reason: string;
   /** The profile's current version id when you read it. */
   expectedCurrentVersionId: string;
+  /** For an agent only: the admin it acts for. In that admin's own signed-in session it is that admin; on the operator lane (--auth iam) it is the person who asked. */
+  onInstructionOf?: string;
+  /** For an agent only: that person's own words, recorded with the version. */
+  quote?: string;
+  /** For an agent only: its name, recorded as the one who saved the version. Left out, the declared provenance names it. */
+  agent?: string;
 };
 
 export type ImageProfileSaveResult = {
@@ -254,6 +261,8 @@ export type ImageProfileHistoryResult = {
     at: string;
     by: string;
     byKind: "human" | "agent";
+    /** The person an agent saved it for. */
+    delegatedBy?: string;
     reason?: string;
     contentHash: string;
   })[];
@@ -925,6 +934,10 @@ export type ImageApplyInput = {
   /** A person says they looked at the picture. Only a person may; an agent is refused. Without it the picture stays unreviewed. */
   reviewed?: boolean;
   caption?: string;
+  /** An inline picture only: put it right below the heading with this text (case does not matter). Without this and afterParagraph it goes at the end of the first section. */
+  afterHeading?: string;
+  /** An inline picture only: put it after this paragraph of the text, counting prose paragraphs from 1. Not with afterHeading. */
+  afterParagraph?: number;
   /** The Story's current version id when you read it. The write is refused with stale_version if the Story has moved on. */
   expectedCurrentVersionId: string;
 };
@@ -933,6 +946,8 @@ export type ImageApplyResult = {
   patch: {
     bodyDirective: string;
     frontMatter: Record<string, unknown>;
+    /** Where an inline picture went: after a heading, after a paragraph, or at the end of the first section. */
+    placement?: Record<string, unknown>;
   };
   mediaAsset: Record<string, unknown>;
   /** The row of the dark twin, when the candidate has one. */
@@ -1117,6 +1132,12 @@ export type GuidelinesSaveInput = {
   reason: string;
   /** The current version id of that guideline lineage when you read it (guidelines_get returns it as expectedCurrentVersionId), or none for the first save. */
   expectedCurrentVersionId: string;
+  /** For an agent only: the admin it acts for. In that admin's own signed-in session it is that admin; on the operator lane (--auth iam) it is the person who asked. */
+  onInstructionOf?: string;
+  /** For an agent only: that person's own words, recorded with the version. */
+  quote?: string;
+  /** For an agent only: its name, recorded as the one who saved the version. Left out, the declared provenance names it. */
+  agent?: string;
 };
 
 export type GuidelinesSaveResult = {
@@ -2083,6 +2104,12 @@ export type AnnouncementsWhereResult = {
       attempts: number;
       /** The last attempt: number, at, outcome, code, words and mark. */
       lastAttempt?: Record<string, unknown> | null;
+      /** Every attempt, oldest first: number, at, outcome, words, mark, message (the provider's own message when it refused), postId and url. */
+      attemptLog?: Record<string, unknown>[];
+      /** What the Delivery cost X: amount (decimal dollars) and words. Null while nothing was charged. */
+      cost?: Record<string, unknown> | null;
+      /** The checks the words passed, in the order they ran: name and words. */
+      checksPassed?: Record<string, unknown>[];
       resultUrl?: string | null;
       /** The edit window in words and a mark: state (open, locked or closed), words, mark and until (the lock time, else the release time, while open). */
       editing?: Record<string, unknown>;
@@ -2151,6 +2178,12 @@ export type AnnouncementsRecentResult = {
       attempts: number;
       /** The last attempt: number, at, outcome, code, words and mark. */
       lastAttempt?: Record<string, unknown> | null;
+      /** Every attempt, oldest first: number, at, outcome, words, mark, message (the provider's own message when it refused), postId and url. */
+      attemptLog?: Record<string, unknown>[];
+      /** What the Delivery cost X: amount (decimal dollars) and words. Null while nothing was charged. */
+      cost?: Record<string, unknown> | null;
+      /** The checks the words passed, in the order they ran: name and words. */
+      checksPassed?: Record<string, unknown>[];
       resultUrl?: string | null;
       /** The edit window in words and a mark: state (open, locked or closed), words, mark and until (the lock time, else the release time, while open). */
       editing?: Record<string, unknown>;
@@ -2197,6 +2230,12 @@ export type AnnouncementsRecentResult = {
     attempts: number;
     /** The last attempt: number, at, outcome, code, words and mark. */
     lastAttempt?: Record<string, unknown> | null;
+    /** Every attempt, oldest first: number, at, outcome, words, mark, message (the provider's own message when it refused), postId and url. */
+    attemptLog?: Record<string, unknown>[];
+    /** What the Delivery cost X: amount (decimal dollars) and words. Null while nothing was charged. */
+    cost?: Record<string, unknown> | null;
+    /** The checks the words passed, in the order they ran: name and words. */
+    checksPassed?: Record<string, unknown>[];
     resultUrl?: string | null;
     /** The edit window in words and a mark: state (open, locked or closed), words, mark and until (the lock time, else the release time, while open). */
     editing?: Record<string, unknown>;
@@ -2717,6 +2756,17 @@ export type ReferencesCurateResult = {
   stages?: Record<string, unknown>;
 };
 
+/** Give one accepted Reference the Section the site's cyclotron is sure of, when its confidence is at or above the threshold learned from the site's approved Section proof. */
+export type ReferencesSectionAssignInput = {
+  /** The Reference's lineage id. */
+  reference: string;
+};
+
+export type ReferencesSectionAssignResult = {
+  id: string;
+  section?: string | null;
+};
+
 /** Pause one agent, or every agent on the site, with a reason: its next run starts nothing and its run record says why. */
 export type AgentsPauseInput = {
   /** The agent's name in the agent policy (its responsibility, such as announce). Leave it out for every agent on the site. */
@@ -3000,6 +3050,7 @@ export interface ImageOperations {
   stories_record_citation_check: { input: StoriesRecordCitationCheckInput; result: StoriesRecordCitationCheckResult };
   stories_check_version: { input: StoriesCheckVersionInput; result: StoriesCheckVersionResult };
   references_curate: { input: ReferencesCurateInput; result: ReferencesCurateResult };
+  references_section_assign: { input: ReferencesSectionAssignInput; result: ReferencesSectionAssignResult };
   agents_pause: { input: AgentsPauseInput; result: AgentsPauseResult };
   agents_resume: { input: AgentsResumeInput; result: AgentsResumeResult };
   agents_pauses: { input: AgentsPausesInput; result: AgentsPausesResult };
@@ -3106,6 +3157,7 @@ export const IMAGE_OPERATIONS = {
   stories_record_citation_check: { effect: "write", agentAllowed: true, agentRung: "draft", agentRefusal: "human_required", group: "stories", command: "papyrus stories citations record" },
   stories_check_version: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "stories", command: "papyrus images (no command offers it yet)" },
   references_curate: { effect: "spend", agentAllowed: true, agentRung: "propose", agentRefusal: "human_required", group: "references", command: "papyrus references curate" },
+  references_section_assign: { effect: "write", agentAllowed: true, agentRung: "publish_soft", agentRefusal: "human_required", group: "references", command: "papyrus images (no command offers it yet)" },
   agents_pause: { effect: "write", agentAllowed: false, agentRung: "person", agentRefusal: "blocked", group: "agents", command: "papyrus procedures pause" },
   agents_resume: { effect: "write", agentAllowed: false, agentRung: "person", agentRefusal: "blocked", group: "agents", command: "papyrus procedures resume" },
   agents_pauses: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "agents", command: "papyrus procedures pauses list" },

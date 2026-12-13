@@ -218,7 +218,7 @@ class StaffAutomationCommands:
     def monitors_list(self, principal, *, section: str = "feeds", cursor: str | None = None, held: bool = False, scope: str = "publication") -> dict:
         data = self._monitoring(principal, section, cursor, held, scope)
         if section == "feeds":
-            return {key: data.get(key) for key in ("state", "asOf", "scope", "notice", "router", "usage", "feeds") if key in data}
+            return {key: data.get(key) for key in ("state", "asOf", "scope", "notice", "router", "usage", "autoAccept", "feeds") if key in data}
         return data
 
     def monitor_get(self, principal, *, id: str) -> dict:

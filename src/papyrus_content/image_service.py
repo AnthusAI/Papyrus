@@ -28,6 +28,9 @@ from .images.profile_handlers import SECTION_STYLE_FIELD, with_client
 from .guidelines.handlers import with_client as guidelines_with_client
 from .guidelines.s3_files import S3DocumentFiles
 from .staff_groups import claim_groups, has_editor_rights
+from .bundled_settings import load_bundled_environment
+
+load_bundled_environment()  # the site's settings travel in the bundle, not the 4 KB Lambda environment (bundled_settings.py)
 
 LOG = logging.getLogger(__name__)
 DOORS = {"imageRead": ("read",), "imageWrite": ("write", "spend"), "guidelinesRead": ("read",), "guidelinesWrite": ("write",), "announcementsRead": ("read",),
@@ -225,7 +228,11 @@ def handle(event: dict, *, env: Any = None, client_factory: Callable[[], Any] | 
         client = (client_factory or default_client_factory(env))()
         files = (files_factory or (lambda built: S3DocumentFiles(built, env=env)))(client)
         if DOOR_GROUP[door] == "guidelines":
-            return execute(name, payload, caller, guidelines_with_client(client, files))
+            from .story_provenance import editing_as
+
+            payload, _, provenance = _declared(payload)   # the agent's declared provenance is recorded on the version it saves, beside the person whose session it runs in
+            with editing_as(provenance):
+                return execute(name, payload, caller, guidelines_with_client(client, files))
         if door == "announcementsWrite":
             # A person's decision about a Delivery, which the person's own credential may not write (Delivery records are the pipeline's): the door checks who is
             # asking and writes with this function's role (announcements/review_handlers.door_write_handlers).

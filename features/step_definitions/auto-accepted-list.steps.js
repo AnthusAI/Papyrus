@@ -24,6 +24,7 @@ for (const when of [
   "the editor taps Accept on an automatically accepted card and writes an explanation",
   "the editor taps Accept on an automatically accepted card and records it without a word",
   "the editor opens an automatically accepted reference and taps Accept",
+  "the editor opens an automatically accepted reference",
   "the first page of the list is read",
 ]) When(when, function () {});
 
@@ -36,6 +37,7 @@ const outcomes = [
   [["the reason box is offered, empty, and no reason is required", "nothing is sent until the editor records it, and then the Accept is sent with that explanation and the card leaves the list"], () => browser("confirm_with_explanation")],
   [["the Accept is sent with no explanation, rather than an empty one, and the card leaves the list", "an explanation typed before tapping Accept is sent with the tap"], () => browser("confirm_without_explanation")],
   [["the box is offered first and nothing is sent until Record"], () => browser("detail_matches_the_card")],
+  [["the detail pane writes out the reason the router stored, naming the Cyclotron and how sure it was"], () => browser("detail_names_who_and_why")],
   [["it says that nothing has been accepted automatically yet"], () => browser("empty_state")],
   [["nothing scrolls sideways, the tap targets are large and the icons are Lucide"], () => browser("phone")],
   [["the page holds the newest automatic acceptances and only a small part of the 5000 is read"], () => logic("a page is filled from the newest end and stops there")],

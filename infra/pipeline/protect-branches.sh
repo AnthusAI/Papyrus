@@ -5,19 +5,19 @@
 #
 # It asks no person for anything at merge time. The rules are all automatic, and the same on both branches:
 #   - main and develop take changes only through a pull request (no required reviewers, zero approvals)
-#   - the checks `ts` and `python` of tests.yml must have passed on the pull request's tip (a skipped check, which is how a reused green run
-#     reports, passes; a pull request that changes only the board is covered by tests-board-only.yml)
+#   - the commit statuses `ts` and `python` must be success on the pull request's tip. The local gate posts them from our own hardware
+#     (scripts/ci-worker, PPY-213725); the hosted tests.yml is dispatch-only and reports `ts (hosted)` and `python (hosted)`, which are not required
 #   - no force-push, no deletion
 # The bypass differs (Ryan, 2026-12-09):
 #   - main: repository admins may bypass it (Ryan, 2026-12-12: "We can't wait" for the hosted queue). A release PR is merged with the admin
 #     bypass only after the full suite passed locally (scripts/ci-local) on the release commit, until the local CI gate (PPY-a429d2) is on.
-#     release.yml's back-merge of main into develop is a pull request from a back-merge/vX branch, tests dispatched on
-#     it, auto-merge on. That needs the repository settings "Allow GitHub Actions to create pull requests" and "Allow auto-merge".
+#     release.yml's back-merge of main into develop is a pull request from a back-merge/vX branch, queued by the worker like any
+#     other, auto-merge on. That needs the repository settings "Allow GitHub Actions to create pull requests" and "Allow auto-merge".
 #   - develop: repository admins may push directly, so board-only commits (project/, Kanbus) go straight to develop without a pull request.
 #     GitHub cannot limit a bypass to paths, so the rule that code always goes through a pull request is a working rule, not an enforced one.
 #     develop also does not hold pull requests whose commits no person authored (require_extra_approval_for_unattributed_changes false), so the
 #     release workflow's back-merge pull requests merge on green tests; main keeps that hold.
-# The release workflow runs the same tests before it publishes (release.yml, job `tests`), so a direct push to develop still publishes nothing red.
+# The release workflow requires the local gate's success for the commit's code tree before it publishes (release.yml, job `tests`), so a direct push to develop still publishes nothing red.
 # Needs admin rights on the repository and the gh CLI (gh auth login). Safe to run again: it updates the rulesets of the same names, and turns
 # the older single ruleset (main-and-develop-need-green-tests) into the main one.
 set -u

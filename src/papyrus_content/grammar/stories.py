@@ -147,8 +147,8 @@ VERBS: tuple[Verb, ...] = (
          ("papyrus stories delete story-1 --version-id v-3 --revision '[\"2026-12-07T10:00:00Z\",null]' --reason \"Duplicate of story-2\"",), positionals=(ID,), flags=REV_FLAGS),
     # --- the stories operator commands that moved to the grammar ---------------------------------------------------------------------------------
     Verb("stories:notes-create", "stories", "create", "Write & Edit", "Add a note to a Story, as an agent's note or a person's.",
-         "Record a note on a Story's reporting trail; the caller decides the kind. --agent NAME saves an agent note, shown labelled as AI and never a message from a person; a hosted agent must give it. "
-         "Without --agent it is a person's note: signed in, the newsroom names the author from your sign-in. Give the text in the tool's body field (on the command line, --body-file PATH). "
+         "Record a note on a Story's reporting trail; the caller decides the kind. --agent NAME saves an agent note, shown labelled as AI and never a message from a person; leave it out and the declared provenance names the agent (vendor, product and model). "
+         "Without --agent, and with no agent declared, it is a person's note: signed in, the newsroom names the author from your sign-in. Give the text in the tool's body field (on the command line, --body-file PATH). "
          "--summary is the one-line summary (the first line of the text by default). --kind sets a person's note kind (the default is note; the usage lists the rest). "
          "--reference names a Reference the note is about and --version the Story version. With AWS credentials (papyrus --auth iam) a person's note needs --author-label, since nobody is signed in. "
          "--dry-run checks the note and writes nothing.",

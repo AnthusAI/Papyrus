@@ -53,6 +53,7 @@ TOOLS_THAT_DO_NOT_WRITE_STORIES = {
     "papyrus_editorial_context": "reads the editorial guidance",
     "papyrus_fetch_pdf_text": "reads a PDF",
     "papyrus_rate_items": "the rating agent asks the gate for ratings_suggest itself",
+    "papyrus_assign_section": "the section agent asks the gate for references_section_assign itself, and writes a Reference's Section, not a Story",
     "papyrus_review_deadline": "writes a review request's deadline, not a Story",
     "papyrus_deliver_due": "writes a Delivery's due time, not a Story",
     "papyrus_announce_story": "the announce run asks the gate for its own operations",
@@ -165,6 +166,16 @@ def papyrus_rate_items(story: str = "", change: str = "", what: str = "", stage:
     from papyrus_content.rating_agent import rate_items
 
     return rate_items(wake={"story": story, "change": change, "what": what, "stage": stage, "subjectKind": subject_kind, "subjectId": subject_id})
+
+
+def papyrus_assign_section(change: str = "", what: str = "", subject_kind: str = "", subject_id: str = "") -> dict:
+    """One wake's Section work, for a Reference that was accepted (change accepted, subject Reference). Decide its Section once with the site cyclotron's section
+    selector and, only at a rung the site's policy allows and when the confidence is at or above the threshold learned from the site's approved Section proof, set
+    it. Never changes a Section a person set or cleared. Returns the Reference, the Section or the reason none was set, the calibration and the gate's answers."""
+
+    from papyrus_content.section_on_accept import assign_section
+
+    return assign_section(wake={"change": change, "what": what, "subjectKind": subject_kind, "subjectId": subject_id})
 
 
 def papyrus_review_deadline(review_request_id: str, due_at: str) -> dict:

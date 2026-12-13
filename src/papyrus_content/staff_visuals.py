@@ -146,9 +146,11 @@ class StaffImageCommands(_Operations):
         return self._run(principal, "image_select", {"candidateId": candidateId, "reason": reason})
 
     def image_apply(self, principal, *, candidateId: str, use: str, alt: str, expectedCurrentVersionId: str, story: str | None = None, reference: str | None = None,
-                    imageType: str | None = None, caption: str | None = None, reviewed: bool | None = None) -> dict:
+                    imageType: str | None = None, caption: str | None = None, reviewed: bool | None = None, afterHeading: str | None = None,
+                    afterParagraph: int | None = None) -> dict:
         return self._run(principal, "image_apply", {"candidateId": candidateId, "target": target_of(story, reference, required=True), "use": use, "alt": alt,
-                                                    "expectedCurrentVersionId": expectedCurrentVersionId, "imageType": imageType, "caption": caption, "reviewed": reviewed})
+                                                    "expectedCurrentVersionId": expectedCurrentVersionId, "imageType": imageType, "caption": caption, "reviewed": reviewed,
+                                                    "afterHeading": afterHeading, "afterParagraph": afterParagraph})
 
     def image_unapply(self, principal, *, mediaAssetId: str, reason: str, expectedCurrentVersionId: str, story: str | None = None, reference: str | None = None) -> dict:
         return self._run(principal, "image_unapply", {"mediaAssetId": mediaAssetId, "target": target_of(story, reference, required=True), "reason": reason,

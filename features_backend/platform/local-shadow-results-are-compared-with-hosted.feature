@@ -1,5 +1,5 @@
 Feature: The local gate runs in shadow beside the hosted one before it is required
-  Before anything required changes (PPY-b02495) the worker checks every pull request and posts `ts (local, shadow)` and `python (local, shadow)`
+  Before anything required changes, the worker checks every pull request and posts `ts (local, shadow)` and `python (local, shadow)`
   while the hosted tests still gate. Those names are in no ruleset, so a wrong local result cannot merge or block anything. Then
   `scripts/ci-shadow-compare --since <time>` compares them with the hosted `ts` and `python` per commit, and the cutover waits until every
   pair agrees. A disagreement is never rounded away: each one is listed with what the local status said.

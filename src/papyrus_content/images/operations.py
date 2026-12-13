@@ -90,6 +90,10 @@ STOCK_CANDIDATE = record({
     "description": {"type": "string"}, "creator": text(), "licence": record({"kind": text(), "name": text(), "url": {"type": ["string", "null"]}}),
     "sourceUrl": text(), "imageUrl": text(), "width": whole(), "height": whole(),
 }, ("candidateRef", "id", "source", "title", "creator", "licence", "sourceUrl", "imageUrl"))
+#: What an agent adds to a guideline save to act for an admin: the person, their words and its own name (the delegation rule of ``agent_policy/delegation.py``).
+ACTING_FOR = {"onInstructionOf": text("For an agent only: the admin it acts for. In that admin's own signed-in session it is that admin; on the operator lane (--auth iam) it is the person who asked."),
+              "quote": text("For an agent only: that person's own words, recorded with the version."),
+              "agent": text("For an agent only: its name, recorded as the one who saved the version. Left out, the declared provenance names it.")}
 PAGE = {"nextToken": text("Pass this to get the next page. Absent when there is no more.")}
 
 # image_generate and image_prompt_preview take the same input.
@@ -262,7 +266,7 @@ OPERATIONS: tuple[Operation, ...] = (
     ),
     Operation(
         "image_profile_save", ("save-style",), "Save a style document as a new profile version.", "write",
-        obj({"document": PROFILE_DOCUMENT, "reason": REASON, "expectedCurrentVersionId": text("The profile's current version id when you read it.")},
+        obj({"document": PROFILE_DOCUMENT, "reason": REASON, "expectedCurrentVersionId": text("The profile's current version id when you read it."), **ACTING_FOR},
             ("document", "reason", "expectedCurrentVersionId")),
         record({"itemId": text(), "versionNumber": whole(), "contentHash": text()}, ("itemId", "versionNumber", "contentHash")),
         ("human_required", "stale_version", "constraint_conflict"),
@@ -277,7 +281,7 @@ OPERATIONS: tuple[Operation, ...] = (
     Operation(
         "image_profile_history", ("list-style-versions",), "List the profile's versions, newest first, with who changed it and why.", "read",
         obj({"limit": whole("How many versions to return."), "nextToken": PAGE["nextToken"]}),
-        record({"versions": many(record({"versionNumber": whole(), "at": text(), "by": text(), "byKind": choice("human", "agent"), "reason": text(),
+        record({"versions": many(record({"versionNumber": whole(), "at": text(), "by": text(), "byKind": choice("human", "agent"), "delegatedBy": text("The person an agent saved it for."), "reason": text(),
                                          "contentHash": text()}, ("versionNumber", "at", "by", "byKind", "contentHash"))), **PAGE}, ("versions",)),
         (), (Example({"limit": 2}, {"versions": [{"versionNumber": 3, "at": "2026-11-07T17:51:39Z", "by": "account-1", "byKind": "human", "reason": "First profile.",
                                                    "contentHash": "sha256:0f3a"}]}),),
@@ -559,9 +563,14 @@ OPERATIONS: tuple[Operation, ...] = (
         obj({"candidateId": text(), "candidateRef": text("A stock picture's reference from image_search."), "target": TARGET, "use": USE,
              "imageType": IMAGE_TYPE, "alt": text("Alt text written by someone who has seen the picture. Required: it describes what the picture shows, and is refused when empty or when it equals or contains the generation brief."),
              "reviewed": flag("A person says they looked at the picture. Only a person may; an agent is refused. Without it the picture stays unreviewed."),
-             "caption": text(), "expectedCurrentVersionId": VERSION_GUARD},
+             "caption": text(),
+             "afterHeading": text("An inline picture only: put it right below the heading with this text (case does not matter). Without this and afterParagraph it goes at the end of the first section."),
+             "afterParagraph": {"type": "integer", "minimum": 1, "description": "An inline picture only: put it after this paragraph of the text, counting prose paragraphs from 1. Not with afterHeading."},
+             "expectedCurrentVersionId": VERSION_GUARD},
             ("target", "use", "alt", "expectedCurrentVersionId"), **one_of("candidateId", "candidateRef")),
-        record({"patch": record({"bodyDirective": text(), "frontMatter": {"type": "object"}}, ("bodyDirective", "frontMatter")), "mediaAsset": {"type": "object"},
+        record({"patch": record({"bodyDirective": text(), "frontMatter": {"type": "object"},
+                                 "placement": {"type": "object", "description": "Where an inline picture went: after a heading, after a paragraph, or at the end of the first section."}}, ("bodyDirective", "frontMatter")),
+                "mediaAsset": {"type": "object"},
                 "darkMediaAsset": {"type": "object", "description": "The row of the dark twin, when the candidate has one."},
                 "replaced": {"type": "object", "description": "What a cover apply put aside, for images unapply: the front matter values and the body line the new cover took the place of."},
                 "imageType": text(), "reviewStatus": choice("unreviewed", "human-verified"),
@@ -576,7 +585,7 @@ OPERATIONS: tuple[Operation, ...] = (
         notes="Runs in the image function with the site's own rights for every caller, so the person needs only their sign-in. The candidate's file, and its dark twin, are copied to "
               "media/assets/<story slug>/ (numbered -2, -3 when the name holds other content, never overwritten; the same content keeps its path) and the Story's next draft version is saved with the "
               "picture's MediaAsset rows in one conditional step: a stale --version-id changes nothing. A cover sets front matter image, imageDark, imageAlt and coverImage; an inline picture "
-              "adds an ::image line. A third-party picture is applied with its credit, our own figure with none; a site that requires dark figures refuses a figure with no dark twin. "
+              "adds an ::image line at the end of the first section, or below --after-heading, or after paragraph --after-paragraph. A third-party picture is applied with its credit, our own figure with none; a site that requires dark figures refuses a figure with no dark twin. "
               "Alt text is required and must describe the picture: never copy the brief, which is an instruction to the model. A picture is human-verified only when a person passes reviewed "
               "(recorded with who and when). Every other apply, an agent's always, leaves it unreviewed and records the site's imageReview setting on the picture's row. "
               "If the copy succeeds and the save is refused, the copied file stays: it is named by its content, a retry reuses it and no row points at it.",
@@ -685,7 +694,7 @@ GUIDELINE_OPERATIONS: tuple[Operation, ...] = (
     ),
     Operation(
         "guidelines_save", ("save-revision",), "Save a guideline document as the next version of its kind and scope.", "write",
-        obj({"kind": KIND, "section": SECTION, "language": LANGUAGE, "document": GUIDELINE_DOCUMENT, "files": GUIDELINE_FILES, "reason": REASON, "expectedCurrentVersionId": GUIDELINE_GUARD},
+        obj({"kind": KIND, "section": SECTION, "language": LANGUAGE, "document": GUIDELINE_DOCUMENT, "files": GUIDELINE_FILES, "reason": REASON, "expectedCurrentVersionId": GUIDELINE_GUARD, **ACTING_FOR},
             ("kind", "reason", "expectedCurrentVersionId")),
         record({"kind": text(), "section": text(), "language": text(), "itemId": text(), "versionNumber": whole(), "contentHash": text(),
                 "unchanged": flag("True when the document equals the current version, so no version was made."),
@@ -694,7 +703,8 @@ GUIDELINE_OPERATIONS: tuple[Operation, ...] = (
         (Example({"kind": "writing", "document": _GUIDELINE_DOCUMENT, "reason": "Narrowed the audience.", "expectedCurrentVersionId": "item-editorial-doctrine-writing-v1"},
                  {"kind": "writing", **_GUIDELINE_REF}),),
         file_field="document", group="guidelines",
-        notes="Only an admin may save; an editor gets not_authorized. Adding, changing or removing a binding constraint needs an admin who is a person: an agent gets "
+        notes="Only an admin may save; an editor gets not_authorized. An agent saves for an admin: in that admin's signed-in session (the token is in the admin group), or on the operator "
+              "lane (--auth iam) by naming the person (onInstructionOf), their words (quote) and itself (agent); the version records the agent and the person with their words, and history shows both. Adding, changing or removing a binding constraint needs an admin who is a person: an agent gets "
               "human_required and nothing is saved. The first save of a lineage passes none as expectedCurrentVersionId. Give a document, or for writing guidelines the "
               "files (papyrus guidelines files save-revision DIR): the set is stored exactly as given and exports back byte for byte. Saving structured fields keeps the rule files "
               "the current version holds. Saving what equals the current version makes no version. Every problem with a document is listed by field in details.problems.",
@@ -1181,6 +1191,9 @@ DELIVERY_LINE = record({
     "releaseAt": {"type": ["string", "null"]}, "lockAt": {"type": ["string", "null"]}, "dueAt": {"type": ["string", "null"], "description": "The earliest time it is still waiting for."},
     "waitingFor": {"type": ["string", "null"]}, "nextAttemptAt": {"type": ["string", "null"]}, "blockedReason": {"type": ["string", "null"]},
     "attempts": whole("How many attempts were opened.", minimum=0), "lastAttempt": {"type": ["object", "null"], "description": "The last attempt: number, at, outcome, code, words and mark."},
+    "attemptLog": many({"type": "object"}, "Every attempt, oldest first: number, at, outcome, words, mark, message (the provider's own message when it refused), postId and url."),
+    "cost": {"type": ["object", "null"], "description": "What the Delivery cost X: amount (decimal dollars) and words. Null while nothing was charged."},
+    "checksPassed": many({"type": "object"}, "The checks the words passed, in the order they ran: name and words."),
     "resultUrl": {"type": ["string", "null"]},
     "editing": {"type": "object", "description": "The edit window in words and a mark: state (open, locked or closed), words, mark and until (the lock time, else the release time, while open)."},
     "lastEditor": {"type": ["object", "null"], "description": "Who saved the newest version: by, owner (human or machine), version, at and words. Null for a draft with no words yet."},
@@ -1552,6 +1565,18 @@ REFERENCE_OPERATIONS: tuple[Operation, ...] = (
         notes="It writes the Reference's curation card beside the Reference and calls a model for the summary. It never accepts, rejects or changes the Reference, and a person can run it again. "
               "The rung is propose: like a rating suggestion it adds facts beside a record for a person's decision and changes nothing a reader sees.", agent_rung="propose",
     ),
+    Operation(
+        "references_section_assign", ("assign-section",), "Give one accepted Reference the Section the site's cyclotron is sure of, when its confidence is at or above the threshold learned from the site's approved Section proof.", "write",
+        obj({"reference": text("The Reference's lineage id.")}, ("reference",)),
+        record({"id": text(), "section": {"type": ["string", "null"]}}, ("id",)),
+        ("not_found", "constraint_conflict"),
+        (Example({"reference": "reference-1"}, {"id": "reference-1", "section": "site#security"}),),
+        positional=("reference",), group="references", command_line=NOT_ON_THE_COMMAND_LINE,
+        notes="Only the section agent calls it, on a Reference's accept. A Section a person set or cleared is never changed (the site function refuses it again at the write). "
+              "The Section carries the evidence and the decision it came from, and a person can change or clear it with `papyrus references set-section`. The rung is publish_soft: "
+              "the Section is what the public pages group by, and an editor can change it at any time.", agent_rung="publish_soft",
+    ),
+
 )
 
 OPERATIONS = OPERATIONS + REFERENCE_OPERATIONS

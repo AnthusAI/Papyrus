@@ -1,0 +1,20 @@
+{
+  "id": "PPY-606cfd79-5ff9-4208-8636-33b35e7fbd20",
+  "title": "Data Parade auto-accept fails on an old Reference schema",
+  "description": "GraphQL FieldUndefined tenantId and curationSectionUpdatedAt on Data Parade's backend. It is mid-move to its own account (DataParade sessions own it). Hand off; resolved by its backend release.",
+  "type": "story",
+  "status": "open",
+  "priority": 3,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-1e3f99f4-69db-4510-8924-6decc038c283",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-12T19:06:37.318068Z",
+  "updated_at": "2026-12-12T19:06:37.318114Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

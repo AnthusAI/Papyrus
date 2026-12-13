@@ -19,10 +19,11 @@ def _today(time_zone: str | None):
 
 
 def default_vector_reader() -> Callable[[list[str]], Mapping[str, Mapping[str, Any]]]:
-    """The vector index's metadata read: the site's index from the environment (the hosted tools function) or from amplify_outputs.json (the command line)."""
+    """The vector index's metadata read: the site's index from ``env.vector_index_arn`` (the hosted function's environment, the outputs file, or the site file)."""
     from papyrus_knowledge_query import vector_index
+    from . import env
 
-    arn = (os.environ.get("PAPYRUS_S3_VECTOR_INDEX_ARN") or vector_index._vector_index_from_outputs() or "").strip()
+    arn = env.vector_index_arn()
     if not arn:
         from .command_runner import Unavailable
 
@@ -30,9 +31,24 @@ def default_vector_reader() -> Callable[[list[str]], Mapping[str, Mapping[str, A
     return lambda keys: vector_index._get_vector_metadata(arn, keys)
 
 
+def default_vector_data_reader() -> Callable[[list[str]], Any]:
+    """The vector index's data read (key, float32 data and metadata) for the site's index, the one ``topics fit`` uses."""
+    from papyrus_knowledge_query import vector_index
+    from . import env
+
+    arn = env.vector_index_arn()
+    if not arn:
+        from .command_runner import Unavailable
+
+        raise Unavailable("This site's vector index is not known here; sign in to the site with papyrus login.")
+    return lambda keys: vector_index._get_vectors(arn, keys)
+
+
 class StaffTopics:
     #: A stand-in for the vector metadata read (tests); None reads the site's index.
     vector_metadata_reader: Callable[[list[str]], Mapping[str, Mapping[str, Any]]] | None = None
+    #: A stand-in for the vector data read (tests); None reads the site's index.
+    vector_data_reader: Callable[[list[str]], Any] | None = None
 
     def topics_model(self, principal, *, section=None, period=None, fromDay=None, toDay=None, sample=None, seed=None, dryRun=False) -> dict:
         from . import topic_dry_run, topic_sample
@@ -71,7 +87,7 @@ class StaffTopics:
             self._topic_store(principal), site=publication["key"], scope=answer["scope"], section_id=section_id, first=first, last=last, period=label, requested_sample=size,
             seed=answer["seed"], sample=saved, ready_in_scope=answer["ready"], asked_by=getattr(principal, "subject", "") or "")
         run = started["run"]
-        return {"runId": run["runId"], "status": run["status"], "stored": started["stored"], "scope": answer["scope"], "period": answer["period"], "sampled": answer["sampled"], "counts": answer["counts"],
+        return {"runId": run["runId"], "status": run["status"], "stored": started["stored"], "scope": answer["scope"], "period": answer["period"], "sampled": answer["sampled"], "counts": answer["counts"], "placedBy": answer["placedBy"]["sampled"], "datePlacement": answer["datePlacement"],
                 "note": ("This request was asked before; its stored run is returned and nothing is fitted again." if started["stored"] else
                          "The run is recorded and waits for its fit. Until the shared job stack exists (PPY-4e2423) an operator runs it by hand: papyrus topics fit --run " + run["runId"] + ". Read it with topics list --run " + run["runId"] + ".")}
 
@@ -140,6 +156,29 @@ class StaffTopics:
             return record, None
         return record, topic_runs.read_analysis(store, record["runId"])
 
+    def topics_context(self, principal, *, run=None, section=None, period=None, fromDay=None, toDay=None, sample=None, seed=None) -> dict:
+        """Place the pending References into a finished analysis's clusters and store the context (PPY-2a8d9a): which cluster each falls in or that it is outside every cluster, and each cluster's
+        accepted References, pending References and published Stories with their stars. Read by index and by key; computed once per run and only extended afterward."""
+        from . import topic_context
+        from .command_runner import NotFound
+        from .editorial_context import hosted_publication
+
+        record, analysis = self._topic_analysis(principal, run=run, section=section, period=period, fromDay=fromDay, toDay=toDay, sample=sample, seed=seed)
+        if record is None:
+            raise NotFound("No finished analysis for those parameters; start one with papyrus topics model.")
+        if analysis is None:
+            return {"run": record["runId"], "status": record["status"], "note": f"The run is {record['status']}; place pending References once it is finished."}
+        publication = hosted_publication(self.client)
+        document = topic_context.context_run(self._topic_store(principal), record["runId"], client=self.client, corpus_id=publication["corpusId"],
+                                             read_vectors=self.vector_data_reader or default_vector_data_reader())
+        if document["outcome"] != "ok":
+            return {"run": record["runId"], **document}
+        return {"run": record["runId"], "analysisCreatedAt": document["analysisCreatedAt"], "placedAt": document["createdAt"], "pendingPlaced": document["pendingPlaced"],
+                "pendingRead": document["pendingRead"], "pendingWithoutVector": document["pendingWithoutVector"], "outsideEveryCluster": document["outsideEveryCluster"],
+                "clusters": [{"topicId": topic["topicId"], "label": topic["label"], "accepted": topic["accepted"], "pending": topic["pending"],
+                              "stories": topic["stories"]} for topic in document["topics"]],
+                "note": "Pending References are placed into the clusters of the accepted References' analysis (inside the nearest cluster they reach, else outside every cluster). Only new pending References were read."}
+
     def topics_list(self, principal, *, run=None, section=None, period=None, fromDay=None, toDay=None, sample=None, seed=None, uncovered=False) -> dict:
         from . import topic_analysis
 
@@ -171,7 +210,7 @@ class StaffTopics:
         from . import topic_stories
 
         joined = topic_stories.join_topics(self.client, [topic])[int(topic["topicId"])]
-        return {"run": record["runId"], "counts": analysis["counts"],
+        return {"run": record["runId"], "counts": analysis["counts"], "datePlacement": analysis["datePlacement"],
                 "topic": {**{key: value for key, value in topic.items() if key != "members"}, "stories": joined["stories"], "covered": bool(joined["stories"]), "newEvidence": joined["newEvidence"]}}
 
     def topics_members(self, principal, *, id, run=None, section=None, period=None, fromDay=None, toDay=None, sample=None, seed=None, limit=50, nextToken=None) -> dict:

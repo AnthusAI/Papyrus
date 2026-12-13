@@ -2,7 +2,7 @@ import pytest
 
 from papyrus_content.graphql_authoring import PapyrusGraphQLAuthoringClient
 from papyrus_content.site_cyclotron import (build_site_cyclotron, newsroom_sections_of_tenant,
-                                            section_fit_classifier_id, tenant_site_cyclotron_steering)
+                                            section_selector_classifier_id, tenant_site_cyclotron_steering)
 from papyrus_content.site_sweep import site_sweep_assignment_id
 from papyrus_content.site_sweep_test import CYCLOTRON_ID, SECTIONS, prepared, references, section, sweep
 from papyrus_content.tenant_section_ids_test import InMemoryNewsroomSectionBackend, section_record
@@ -62,8 +62,8 @@ def test_two_tenants_with_different_sections_each_get_a_cyclotron_with_only_thei
     beta_plan = build_site_cyclotron(tenant_site_cyclotron_steering(steering, "beta"), beta_sections)
     alpha_classifiers = {spec.id for spec in alpha_plan.definition.classifiers}
     beta_classifiers = {spec.id for spec in beta_plan.definition.classifiers}
-    assert section_fit_classifier_id("cloud") in alpha_classifiers - beta_classifiers
-    assert section_fit_classifier_id("policy") in beta_classifiers - alpha_classifiers
+    assert alpha_classifiers == {section_selector_classifier_id(["security", "cloud"])}
+    assert beta_classifiers == {section_selector_classifier_id(["security", "policy"])}
     assert alpha_plan.local_path != beta_plan.local_path
 
 
@@ -77,10 +77,10 @@ def test_each_tenants_sweep_decides_with_only_its_own_sections_and_leaves_the_ot
     sweep(beta_steering, client, tmp_path, sections=[section("security", 1), section("policy", 2)])
     assert decided_classifier_ids(client, f"{CYCLOTRON_ID}-alpha") == alpha_decisions
     beta_decisions = decided_classifier_ids(client, f"{CYCLOTRON_ID}-beta")
-    assert f"{CYCLOTRON_ID}-alpha/{section_fit_classifier_id('cloud')}" in alpha_decisions
-    assert f"{CYCLOTRON_ID}-beta/{section_fit_classifier_id('policy')}" in beta_decisions
-    assert f"{CYCLOTRON_ID}-beta/{section_fit_classifier_id('cloud')}" not in beta_decisions
-    assert f"{CYCLOTRON_ID}-alpha/{section_fit_classifier_id('policy')}" not in alpha_decisions
+    alpha_selector = f"{CYCLOTRON_ID}-alpha/{section_selector_classifier_id(['security', 'cloud'])}"
+    beta_selector = f"{CYCLOTRON_ID}-beta/{section_selector_classifier_id(['security', 'policy'])}"
+    assert alpha_selector in alpha_decisions and beta_selector in beta_decisions
+    assert beta_selector not in alpha_decisions and alpha_selector not in beta_decisions
     assert decided_classifier_ids(client, CYCLOTRON_ID) == set()
     current = [relation for relation in client.list_records("SemanticRelation")
                if relation.get("predicate") == "site_decision_is" and relation["relationState"] == "current"]

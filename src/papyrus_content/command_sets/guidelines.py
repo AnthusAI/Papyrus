@@ -9,6 +9,7 @@ from .figures import WITH_DESIGN_SYSTEM
 
 SCOPE = {"section": STRING, "language": STRING}
 VERSION = {"expectedCurrentVersionId": STRING}
+ACTING_FOR = {"onInstructionOf": STRING, "quote": STRING, "agent": STRING}
 DOCUMENT = {"body": STRING, "files": {"type": "object"}}
 CHECK_FILE_TARGET = {"findingId": STRING, "select": STRING}
 EDITORIAL_SCOPE = {"story": STRING, "section": STRING, "language": STRING}
@@ -23,7 +24,7 @@ COMMANDS: tuple[RegisteredCommand, ...] = (
     _command("resolve", "guideline_resolve", {"kind": STRING}, {**SCOPE, "channel": STRING}),
     _command("versions-list", "guideline_list_versions", {"kind": STRING}, SCOPE),
     _command("versions-diff", "guideline_diff", {"kind": STRING}, {**SCOPE, **DOCUMENT}),
-    _command("save-revision", "guideline_save_version", {"kind": STRING, "reason": STRING, **VERSION}, {**SCOPE, **DOCUMENT}, writes="writes"),
+    _command("save-revision", "guideline_save_version", {"kind": STRING, "reason": STRING, **VERSION}, {**SCOPE, **DOCUMENT, **ACTING_FOR}, writes="writes"),
     _command("drafts-check", "guideline_check_draft", {"body": STRING}, {"kind": STRING, **SCOPE, "channel": STRING}),
     _command("checks-run", "guideline_run_editorial_checks", {"body": STRING}, EDITORIAL_SCOPE),
     _command("rewrites-suggest", "guideline_suggest_rewrite", {"body": STRING}, {**CHECK_FILE_TARGET, "note": STRING, **EDITORIAL_SCOPE}),
@@ -34,7 +35,7 @@ COMMANDS: tuple[RegisteredCommand, ...] = (
                                            "dryRun": {"type": "boolean"}}, writes="writes"),
     _command("files-check", "guideline_check_files", {"dir": STRING, "files": STRING}, {"scopes": STRING, "language": STRING}),
     _command("files-diff", "guideline_diff_files", {"kind": STRING, "dir": STRING}, SCOPE),
-    _command("files-save-revision", "guideline_save_files", {"kind": STRING, "dir": STRING, "reason": STRING, **VERSION}, SCOPE, writes="writes"),
+    _command("files-save-revision", "guideline_save_files", {"kind": STRING, "dir": STRING, "reason": STRING, **VERSION}, {**SCOPE, **ACTING_FOR}, writes="writes"),
     _command("files-export", "guideline_export_files", {"kind": STRING, "dir": STRING}, {**SCOPE, "version": {"type": "integer", "minimum": 1}}),
     # --- guidelines operator commands (legacy-routes slice): the editorial context pack every procedure reads first ---
     _command("context-show", "guideline_editorial_context", {}, {"section": STRING, "story": STRING, "assignment": STRING, "maxCharacters": {"type": "integer", "minimum": 1}, **WITH_DESIGN_SYSTEM}),

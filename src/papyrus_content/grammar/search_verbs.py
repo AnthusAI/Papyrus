@@ -23,7 +23,7 @@ _FOUND = "Every word must appear; each row says whether it matched in the title 
 VERBS: tuple[Verb, ...] = (
     Verb("stories:list", "stories", "list", "Discover", "List Stories newest first.",
          "List Stories newest first, read from the table indexes. " + STORY_LIST_HELP + " --since takes today (from the start of the site's day), a date (2026-12-01) or a span (7d, 36h, 2w). " + PAGE_HELP,
-         ("papyrus stories list --stage reporting --since 7d", "papyrus stories list --type post --status published")),
+         ("papyrus stories list --stage reporting --since 7d", "papyrus stories list --type post --status published", "papyrus stories list --include-translations")),
     Verb("stories:search", "stories", "search", "Discover", "Find Stories by the words in any text field, best first.",
          "Find Stories by the words in their title, headline, dek, subtitle, blurb, address or text, best first. " + _FOUND + _STORY_HELP,
          ("papyrus stories search budget --sort recent", 'papyrus stories search "school board" --include-archived --language es-419'),

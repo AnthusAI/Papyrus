@@ -29,7 +29,7 @@ import {
   type DelegationStore,
 } from "../shared/curation-delegation-flow";
 import { rejectionReasonCodeForWrittenReason } from "../../../lib/reference-policy";
-import { referenceContentNeededKey, referenceFeedArrivalAt, referenceFeedKeys, referenceFeedStateKey, referenceMediumFeedKey, referenceMediumKeyPatch, referencePublicFeedKeys, referencePublicKeyPatch, referenceTopicScopeKey, referenceTopicScopePatch, starFeedKeyFor } from "../../../lib/reference-feed-keys";
+import { referenceContentNeededKey, referenceFeedArrivalAt, referenceFeedKeys, referenceFeedStateKey, referenceMediumFeedKey, referenceMediumKeyPatch, referencePublicFeedKeys, referencePublicKeyPatch, referenceTopicScopeFields, referenceTopicScopePatch, starFeedKeyFor, withoutNullIndexKeys } from "../../../lib/reference-feed-keys";
 import { claimGroups, hasEditorRights } from "../../../lib/staff-groups";
 import {
   classifyCurationCaller,
@@ -739,7 +739,7 @@ async function setReferenceStars(event: Parameters<ReferenceStarsHandler>[0]) {
  *   (`changed: false`, `skipped` says why) when a person set or cleared the section, and refused loudly when the decision does not name that section.
  */
 async function setReferenceSection(event: Parameters<ReferenceSectionHandler>[0]) {
-  if (getIdentitySub(event)) requireEditorGroups(event, "set a section");
+  if (signedInSessionSub(event)) requireEditorGroups(event, "set a section");
   const client = await getDataClient();
   const referenceId = normalizeRequiredString(event.arguments.referenceId, "referenceId");
   const requestedSectionId = normalizeOptionalString(event.arguments.sectionId);
@@ -782,8 +782,8 @@ async function setReferenceSection(event: Parameters<ReferenceSectionHandler>[0]
   }
   const actorKind = curationActorKind(event.identity);
   if (sectionId === previousSectionId && previousKind !== "cyclotron" && (sectionId || previousKind)) return unchanged;
-  const person = getIdentitySub(event)
-    ? (getIdentityLabel(event) ?? getIdentitySub(event) ?? "Papyrus newsroom")
+  const person = signedInSessionSub(event)
+    ? (getIdentityLabel(event) ?? signedInSessionSub(event) ?? "Papyrus newsroom")
     : `Papyrus operator (${normalizeOptionalString(String((event.identity as { userArn?: unknown } | null | undefined)?.userArn ?? "").split("/").pop()) ?? "AWS credentials"})`;
   const actor = withViaNote(person, event, normalizeOptionalString((event.arguments as { agentLabel?: string | null }).agentLabel));
   await requireDataResult(
@@ -1539,16 +1539,18 @@ async function moveReferenceCorpus(event: Parameters<MoveReferenceCorpusHandler>
         ...(current.mediumFeedKey ? { mediumFeedKey: null } : {}),   // nor in a medium list
         ...(current.contentNeededKey ? { contentNeededKey: null } : {}),   // nor in the list of videos waiting for content
         ...(current.publicFeedKey ? { publicFeedKey: null, publicOrderKey: null } : {}),   // nor in the public index
-        ...(current.topicScopeKey ? { topicScopeKey: null } : {}),   // nor in a topic scope
+        ...(current.topicScopeKey || current.topicDate ? { topicScopeKey: null, topicDate: null } : {}),   // nor in a topic scope
         updatedAt: now,
       }),
       "supersede current Reference version",
     );
   }
 
-  const movedTopicScopeKey = referenceTopicScopeKey({
+  const movedTopicScope = referenceTopicScopeFields({
     id: nextReferenceId, corpusId: targetCorpusId, curationStatus, versionState: "current",
     curationSectionId: normalizeOptionalString(current.curationSectionId), sourcePublishedAt: normalizeOptionalString(current.sourcePublishedAt),
+    feedArrivalAt: normalizeOptionalString(current.feedArrivalAt), createdAt: normalizeOptionalString(current.createdAt) ?? now,
+    importedAt: normalizeOptionalString(current.importedAt), retrievedAt: normalizeOptionalString(current.retrievedAt),
   });
   const movedPublicKeys = referencePublicFeedKeys({
     id: nextReferenceId,
@@ -1566,7 +1568,7 @@ async function moveReferenceCorpus(event: Parameters<MoveReferenceCorpusHandler>
     : null;
 
   await requireDataResult(
-    client.models.Reference.create({
+    client.models.Reference.create(withoutNullIndexKeys({
       id: nextReferenceId,
       lineageId: referenceLineageId,
       versionNumber: nextVersionNumber,
@@ -1634,11 +1636,11 @@ async function moveReferenceCorpus(event: Parameters<MoveReferenceCorpusHandler>
         sourcePublishedAt: normalizeOptionalString(current.sourcePublishedAt),
       }),
       ...(current.medium ? { mediumFeedKey: referenceMediumFeedKey({ id: nextReferenceId, corpusId: targetCorpusId, curationStatus, versionState: "current", medium: current.medium }) } : {}),
-      ...(movedTopicScopeKey ? { topicScopeKey: movedTopicScopeKey } : {}),   // sparse too: the Section and source date carry, the corpus is the target's
+      ...(movedTopicScope.topicScopeKey ? movedTopicScope : {}),   // sparse too: the Section and the topic date carry, the corpus is the target's
       ...(movedPublicKeys.publicFeedKey ? movedPublicKeys : {}),   // sparse too: no explicit null on a new row
       ...(movedContentKey ? { contentNeededKey: movedContentKey } : {}),   // never an explicit null on a new row: that is not a missing index key attribute
       updatedAt: now,
-    }),
+    }) as Parameters<typeof client.models.Reference.create>[0]),
     "create moved Reference version",
   );
 
@@ -3241,6 +3243,16 @@ function deriveShortTitle(value: unknown): string {
 function getIdentitySub(event: CategoryActionEvent): string | null {
   const identity = event.identity as { sub?: unknown; username?: unknown } | null | undefined;
   return normalizeOptionalString(identity?.sub) ?? normalizeOptionalString(identity?.username);
+}
+
+/**
+ * The subject of a signed-in (Cognito) session, or null for IAM credentials. AppSync gives an IAM caller a `username` (its role session id) but no
+ * `sub` and no claims, so `getIdentitySub`'s username fallback must not make an operator or the procedure runner look like a person: the editor-group
+ * check is for sessions, and an IAM caller is authorized by its IAM policy (the same rule `curationActorKind` uses).
+ */
+function signedInSessionSub(event: { identity?: unknown }): string | null {
+  const identity = event.identity as { sub?: unknown; claims?: Record<string, unknown> } | null | undefined;
+  return normalizeOptionalString(identity?.sub as string | null | undefined) ?? normalizeOptionalString(identity?.claims?.sub as string | null | undefined);
 }
 
 function getIdentityLabel(event: CategoryActionEvent): string | null {

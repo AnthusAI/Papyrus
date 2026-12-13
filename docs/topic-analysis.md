@@ -19,3 +19,15 @@ Spec: `features_backend/references/topic-analysis.feature`.
 It reads the links by the relation index on the Reference (25 keys to a request) for the topic's members only, then the linked Stories' versions without their text: reads grow with the members, never with the site. No model call, no new record. It complements the documents option (PPY-f1847d): the link join says which Stories editors tied to the evidence, not what the Stories are about.
 
 Spec: `features_backend/references/topics-joined-to-stories.feature`.
+
+## Cluster context for the pending pile (PPY-2a8d9a)
+
+`papyrus topics context [--run RUN | scope flags]` places the pending References into the clusters of a finished analysis, so the Cyclotron can be told what a pending Reference sits next to. Ryan 2026-12-12: a pending Reference in a cluster that holds one of our own published Stories, above all a well-rated one, is much more likely to be accepted. It records facts; no score is made and no model is called. The Cyclotron's decision model weighs them.
+
+- **Placement.** The analysis is fitted on accepted References (the only ones in the scope index). Each pending Reference is placed into those clusters, not fitted with them: a fit per ingestion would be linear in the whole site and would let pending References move the evidence. A cluster has a centre (mean of its members' stored summary vectors) and an extent (the cosine of its least similar member to that centre), both from its own members. A pending Reference is inside the nearest cluster whose extent it reaches, otherwise outside every cluster. No threshold is set by hand.
+- **What it records, per cluster:** its label, accepted count, the pending References inside it, and the published Stories linked to its members (the `uses_evidence` links) with their star ratings, best first. **Per pending Reference:** its cluster and similarity, or outside every cluster.
+- **Reads.** The pending References by the feed-state index (`<corpusId>#unrated`), their vectors by key 100 to a request. A second run under the same analysis reads vectors only for pending References it has not placed (and, once, the members of the clusters); a Reference with no vector yet is counted as `pendingWithoutVector` and tried again next time; one no longer pending is dropped.
+- **Storage.** `topics/context/<runId>.json` beside the run and a pointer `topics/context/latest/<publication|sectionId>.json`. DynamoDB holds nothing.
+- **Stories.** Only Stories an editor linked to a member Reference can show in a cluster; Stories have no stored vector yet (PPY-f1847d, then PPY-fae43b places them by vector).
+
+Spec: `features_backend/references/topic-cluster-context.feature`.

@@ -61,7 +61,8 @@ async function main() {
   assert.ok(handler);
   const editor = { sub: "editor-sub", claims: { sub: "editor-sub", email: "editor@example.org", "cognito:groups": ["editor"] } };
   const reader = { sub: "reader-sub", claims: { sub: "reader-sub", email: "reader@example.org", "cognito:groups": ["reader"] } };
-  const operator = { userArn: "arn:aws:sts::123456789012:assumed-role/papyrus-authoring/ryan-session" };
+  // AppSync gives an IAM caller a `username` (its role session id) as well as its ARN, but no `sub`: it must never be mistaken for a signed-in person.
+  const operator = { username: "AROAEXAMPLEROLEID:ryan-session", userArn: "arn:aws:sts::123456789012:assumed-role/papyrus-authoring/ryan-session" };
   const referenceId = "reference-fixture-v1";
   const invoke = (arguments_: Record<string, unknown>, identity: unknown = editor) =>
     handler({ info: { fieldName: "setReferenceSection" }, identity, arguments: { referenceId, ...arguments_ } });
@@ -84,7 +85,7 @@ async function main() {
   assert.equal(current().curationSectionUpdatedBy, "editor@example.org via signed-in (Claude)", "who: the signed-in person, with the plain note of the agent that acted through the session");
   assert.ok(typeof current().curationSectionUpdatedAt === "string");
   assert.deepEqual(Object.keys(writes[0].input).sort(), ["curationSectionActorKind", "curationSectionDecisionRelationId", "curationSectionId", "curationSectionReason",
-    "curationSectionUpdatedAt", "curationSectionUpdatedBy", "id", "topicScopeKey"], "only the section, who set it and the topic scope it moves to are written");
+    "curationSectionUpdatedAt", "curationSectionUpdatedBy", "id", "topicDate", "topicScopeKey"], "only the section, who set it and the topic scope it moves to are written");
   assert.equal(current().topicScopeKey, "corpus-fixture#machines-on-machines#security", "the Reference moves to the new Section's topic scope (PPY-bbb4d0)");
   assert.deepEqual([current().curationSectionActorKind, current().curationSectionReason, current().curationSectionDecisionRelationId], ["human", null, null], "a person's choice");
   assert.deepEqual(voteNow(), before, "acceptance, note, feedback and rating are identical");

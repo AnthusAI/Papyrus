@@ -51,7 +51,7 @@ export function ReferenceBody(props: DetailProps & { payload: Extract<NeedsMeEnt
         initialReason={referenceReasonCode(reference) ?? null}
         dek={dek}
         itemId={item.id}
-        meta={<><Heading item={item} /><span className="text-xs text-muted-foreground" data-reference-dates>{referenceDatesText(reference)}</span>{auto ? <AutoAcceptedBadge actor={reference.curationStatusUpdatedBy} reason={reference.curationStatusReason} /> : null}</>}
+        meta={<><Heading item={item} /><span className="text-xs text-muted-foreground" data-reference-dates>{referenceDatesText(reference)}</span>{auto ? <AutoAcceptedBadge actor={reference.curationStatusUpdatedBy} reason={reference.curationStatusReason} showReason="full" /> : null}</>}
         onDecide={async () => undefined}
         prediction={cardPrediction(item, predictionLoading)}
         ratings={ratings}

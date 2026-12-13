@@ -35,7 +35,7 @@ class StaffDiscovery:
     #: Set by the hosted tools function when its site has no search document bucket (PPY-27f8fb): search then answers "not built" instead of reading the command line's bucket.
     search_document_not_wired: bool = False
 
-    def story_list(self, principal, *, stage=None, status=None, type=None, since=None, limit=20, nextToken=None) -> dict:
+    def story_list(self, principal, *, stage=None, status=None, type=None, since=None, includeTranslations=False, limit=20, nextToken=None) -> dict:
         from .story_reference_list import list_time_zone, story_list_page
 
         from .command_runner import checked_type_argument
@@ -43,7 +43,7 @@ class StaffDiscovery:
         self._require_staff(principal)
         type = checked_type_argument(type)
         return story_list_page(self.client, stage=stage, status=status, type=type, since=since, limit=limit, next_token=nextToken,
-                               time_zone=list_time_zone(self.client, since, hosted=self.groups is not None))
+                               time_zone=list_time_zone(self.client, since, hosted=self.groups is not None), include_translations=bool(includeTranslations))
 
     def story_search(self, principal, *, query, stage=None, status=None, type=None, section=None, minStars=None, since=None, includeArchived=False,
                      language=None, sort="quality", limit=20, nextToken=None) -> dict:

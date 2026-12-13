@@ -120,6 +120,21 @@ def is_finished(statuses: dict[str, dict], names: dict[str, str] = GATE_NAMES) -
     return all(statuses.get(names[check], {}).get("state") in FINAL for check in CHECKS)
 
 
+def tested_success(github, tree: str, candidates: list[str], names: dict[str, str] = GATE_NAMES, skip: str | None = None) -> dict | None:
+    """The first of these commits whose `ts` and `python` are both success for this code tree. The tree is read from the status descriptions
+    (ci_status.statuses writes `tree <sha>` into them), so a success for other code never counts. Used by the worker (to reuse a result) and by
+    release.yml and stack-deploy.yml (to refuse to deploy a tree nobody tested)."""
+    seen = set()
+    for sha in candidates:
+        if sha in seen or sha == skip:
+            continue
+        seen.add(sha)
+        statuses = current_statuses(github, sha)
+        if all(statuses.get(names[check], {}).get("state") == "success" and f"tree {tree}" in statuses[names[check]].get("description", "") for check in CHECKS):
+            return {"sha": sha, "description": statuses[names["ts"]]["description"]}
+    return None
+
+
 def order(prs: list[PullRequest]) -> list[PullRequest]:
     return sorted(prs, key=lambda pr: (0 if pr.base_ref == "main" else 1, pr.updated_at, pr.number))
 
@@ -162,7 +177,7 @@ def main() -> int:
     parser.add_argument("command", choices=["status", "mark", "enqueue"])
     parser.add_argument("pr", nargs="?", type=int)
     parser.add_argument("--repo", help="OWNER/NAME; default the repository gh sees")
-    parser.add_argument("--mode", choices=sorted(MODES), default="shadow", help="which status names: shadow (not required) or gate (ts and python)")
+    parser.add_argument("--mode", choices=sorted(MODES), default="gate", help="which status names: gate (the required ts and python) or shadow (ts (local, shadow) and python (local, shadow))")
     options = parser.parse_args()
     repo = options.repo or current_repository()
     github = GitHub(repo)

@@ -139,7 +139,7 @@ const previewChecklistChanges = new Map<string, StoryStepRecord[]>();
 function previewChecklistOf(lineageId: string): StoryStepRecord[] {
   const changed = previewChecklistChanges.get(lineageId);
   if (changed) return changed;
-  const match = /^preview-item-lineage-(.+)-(\d+)$/.exec(lineageId);
+  const match = /^preview-item-lineage-(.+)-(\d+)$/.exec(lineageId.split("--")[0]);   // a sample localization (`{original}--{language}`) has its original's checklist
   return match ? previewChecklistFor(match[1], Number(match[2]), lineageId) : [];
 }
 
@@ -265,7 +265,41 @@ export function createLocalPreviewScheduledVersions(from: string, to: string, st
   });
 }
 
+/**
+ * The sample localizations: the first published Story told in Spanish (published) and Chinese (still a draft, so it has no board stage), the second in Japanese
+ * (published). Each is its own lineage in its original's language group, as the localization procedure writes them (src/papyrus_content/localize/record.py); the
+ * published one has the `published` stage the board's Published column reads, so the board has a localization to leave out.
+ */
+const PREVIEW_LOCALIZATIONS: ReadonlyArray<{ original: string; language: string; published: boolean; hoursAgo: number; headline: string }> = [
+  { original: "preview-item-lineage-published-0", language: "es-419", published: true, hoursAgo: 2, headline: "Titular en español" },
+  { original: "preview-item-lineage-published-0", language: "zh-Hans", published: false, hoursAgo: 1, headline: "中文标题" },
+  { original: "preview-item-lineage-published-1", language: "ja", published: true, hoursAgo: 5, headline: "日本語の見出し" },
+];
+
+function createLocalPreviewLocalizationVersions(): ContentItemVersionRecord[] {
+  return PREVIEW_LOCALIZATIONS.map(plan => {
+    const lineageId = `${plan.original}--${plan.language}`;
+    const stage = plan.published ? "published" : null;
+    return {
+      id: `preview-item-version-${plan.original.replace("preview-item-lineage-", "")}--${plan.language}`, lineageId, versionNumber: 1, stage,
+      headStageKey: contentItemHeadStageKey({ stage, versionState: "current" }), type: "article", status: plan.published ? "published" : "draft",
+      title: plan.headline, headline: plan.headline, slug: lineageId, section: "news", updatedAt: isoTimestampHoursBeforeBase(plan.hoursAgo), versionCreatedBy: "AI",
+      versionState: "current", language: plan.language, languageGroupId: plan.original, syncState: "current",
+      metadata: { checklist: summarizeStoryChecklist(previewChecklistOf(lineageId), PREVIEW_CHECKLIST_TEMPLATE.filter(entry => entry.required).map(entry => entry.key), PREVIEW_CHECKLIST_TEMPLATE_VERSION) },
+    };
+  });
+}
+
+/** The localizations of one sample Story's language group, as the language-group index returns them (lib/story-localizations.ts). */
+export function createLocalPreviewLocalizationRows(languageGroupId: string): ContentItemVersionRecord[] {
+  return createLocalPreviewLocalizationVersions().filter(version => version.languageGroupId === languageGroupId);
+}
+
 export function createLocalPreviewContentItemVersions(): ContentItemVersionRecord[] {
+  return [...createLocalPreviewOriginalVersions(), ...createLocalPreviewLocalizationVersions()];
+}
+
+function createLocalPreviewOriginalVersions(): ContentItemVersionRecord[] {
   const stageKeys = contentItemStageKeys(getContentItemStageDefinitions());
   return stageKeys.flatMap((stageKey, stageIndex) => {
     const tenantHeadlines = headlinesForSelectedTenant();
@@ -279,6 +313,7 @@ export function createLocalPreviewContentItemVersions(): ContentItemVersionRecor
         stage: stageKey,
         headStageKey: contentItemHeadStageKey({ stage: stageKey, versionState: "current" }),   // each sample story is its own one-row lineage
         type: "article",
+        language: "en", languageGroupId: `preview-item-lineage-${stageKey}-${headlineIndex}`,   // an original is its own language group
         status: stageKey === "published" ? "published" : "draft",
         title: headline,
         headline,

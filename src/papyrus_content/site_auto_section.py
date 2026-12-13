@@ -131,8 +131,10 @@ def calibration_from_proof(report: Mapping[str, Any] | None, *, model_identity: 
     learned = learn_threshold(pairs, precision)
     if learned["threshold"] is None:
         learned["reason"] = learned["reason"].replace("editor votes on positive verdicts", "held-out editor Section choices")
+    recall = ((report.get("selector") or {}).get("withTeaching") or {}).get("perSectionRecall")
+    provable = sorted(section_id for section_id, row in recall.items() if row.get("status") == "measured") if isinstance(recall, Mapping) else None
     return {**learned, "heldOut": len(pairs), "proofId": report.get("proofId"), "decisionModel": report.get("decisionModel"),
-            "targetPrecision": precision}
+            "targetPrecision": precision, "provableSections": provable}
 
 
 def reason_text(*, section_title: str, confidence: float, learned: Mapping[str, Any], relation: Mapping[str, Any]) -> str:
@@ -157,7 +159,9 @@ def proposal_for(reference: Mapping[str, Any], relation: Mapping[str, Any], lear
     section = sections_by_id.get(label)
     current = str(reference.get("curationSectionId") or "") or None
     machine_tagged = reference.get("curationSectionActorKind") == CYCLOTRON and current is not None
-    confident = confidence is not None and learned.get("threshold") is not None and confidence >= learned["threshold"]
+    provable = learned.get("provableSections")
+    unprovable = provable is not None and label not in provable   # a Section the proof could not measure (too few editor placements) is never set by the machine
+    confident = (confidence is not None and learned.get("threshold") is not None and confidence >= learned["threshold"] and not unprovable)
     top = sorted(((str(key), float(value)) for key, value in probabilities.items() if isinstance(value, (int, float))), key=lambda pair: -pair[1])[:3]
     base = {"referenceId": reference["id"], "lineageId": reference.get("lineageId") or reference["id"], "title": reference.get("title"),
             "medium": reference.get("medium"), "currentSectionId": current, "suggestedSectionId": label or None,
@@ -169,6 +173,7 @@ def proposal_for(reference: Mapping[str, Any], relation: Mapping[str, Any], lear
         return {**base, "action": "unchanged" if same else "set", "sectionId": label,
                 "reason": reason_text(section_title=base["sectionTitle"] or label, confidence=confidence, learned=learned, relation=relation)}
     why = ("the suggested Section is not an enabled Section" if confident else
+           f"the Section proof could not yet measure {base['sectionTitle'] or label} (too few editor placements)" if unprovable else
            f"below the learned threshold ({confidence:.1%} < {learned['threshold']:.1%})" if confidence is not None else "the decision has no confidence")
     if machine_tagged:
         return {**base, "action": "clear", "sectionId": None,
@@ -254,6 +259,9 @@ class AutoSectionResult:
                 "stoppedBecause": self.stopped_because, "warnings": self.warnings, "watermark": self.watermark}
 
 
+RUN_REQUEST_CEILING = "run decision request ceiling reached"
+
+
 def auto_section_phase(client, site, plan, *, references: Sequence[Mapping[str, Any]], learned: Mapping[str, Any],
                        sections: Sequence[Mapping[str, Any]], result: AutoSectionResult, now: Callable[[], str],
                        decisions_allowed: int | None) -> None:
@@ -278,6 +286,14 @@ def auto_section_phase(client, site, plan, *, references: Sequence[Mapping[str, 
             except ValueError as error:
                 result.warnings.append(f"{reference['lineageId']}: {error}")
                 continue
+            except RuntimeError as error:
+                if str(error) != RUN_REQUEST_CEILING:
+                    raise
+                # The engine's own ceiling on the model requests of one run (maxRequestsPerSweep). Stop cleanly: what was decided is kept, the watermark does not move,
+                # and the next pass carries on without repeating a decision or a write.
+                result.stopped_because = "run request ceiling"
+                result.warnings.append(f"{plan.definition.id} reached the engine's ceiling of {plan.max_requests} model requests for one run; the next pass carries on.")
+                break
             records = site_decision_records(
                 reference, decision.to_json(), cyclotron_id=plan.definition.id, classifier_questions=site.questions,
                 classifier_labels=site.labels, classifier_positive_labels=site.positive_labels, now=now(),
@@ -308,6 +324,14 @@ def _load_proof(path: str | None) -> dict[str, Any] | None:
         return None
     from .env import PAPYRUS_ROOT
 
+    if path.startswith("s3://"):   # the site's own proof in its bucket (section_on_accept): the same file the section agent reads
+        from .relevance_sweep import S3SnapshotStore
+        from .section_on_accept import _read_proof
+
+        proof = _read_proof(S3SnapshotStore(), path)
+        if proof is None:
+            raise ValueError(f"siteCyclotron.autoSection.proofPath names {path}, which does not exist: run `papyrus references prove-site-sections --apply`.")
+        return proof
     candidate = Path(path)
     for resolved in (candidate, Path.cwd() / candidate, PAPYRUS_ROOT / candidate):
         if resolved.is_file():
@@ -465,14 +489,22 @@ def references_auto_section(flags: list[str]) -> None:
 
     options = parse_options(flags)
     dry_run = bool(options.get("dry-run"))
-    if not dry_run:
-        require_explicit_doctrine(options, "references assign-sections-automatically")
-    config_path = options.get("config") if isinstance(options.get("config"), str) else None
-    steering_config = require_steering_config(config_path)
-    if not steering_config.get("siteCyclotron"):
-        raise ValueError("This publication's steering config has no siteCyclotron block; see docs/reference-auto-section.md.")
-    doctrine_file = options.get("doctrine") if isinstance(options.get("doctrine"), str) else None
-    doctrine = load_publication_doctrine_seed(doctrine_file)["doctrine"]
+    if options.get("corpus-key") and not options.get("config"):
+        # The site's own settings, derived (section_on_accept.derived_steering): the store and the approved proof are the ones the section agent reads, and the doctrine
+        # only fingerprints a decision's provenance, so none is needed.
+        from .section_on_accept import cli_steering
+
+        steering_config, _tenant, _bucket, _corpus = cli_steering(options, optimizer=True)
+        doctrine = []
+    else:
+        if not dry_run:
+            require_explicit_doctrine(options, "references assign-sections-automatically")
+        config_path = options.get("config") if isinstance(options.get("config"), str) else None
+        steering_config = require_steering_config(config_path)
+        if not steering_config.get("siteCyclotron"):
+            raise ValueError("This publication's steering config has no siteCyclotron block; see docs/reference-auto-section.md.")
+        doctrine_file = options.get("doctrine") if isinstance(options.get("doctrine"), str) else None
+        doctrine = load_publication_doctrine_seed(doctrine_file)["doctrine"]
     client, _ = create_authoring_client()
     sections = [{**row, "enabled": row.get("enabled") is not False and row.get("enabledStatus") != "disabled"} for row in sections_of(client)]
     worker = options.get("worker") if isinstance(options.get("worker"), str) else f"{socket.gethostname()}:{os.getpid()}"

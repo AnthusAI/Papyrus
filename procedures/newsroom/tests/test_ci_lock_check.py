@@ -85,3 +85,12 @@ def test_the_failure_text_names_each_package_and_the_exact_sync_command():
     text = lock.describe(found)
     assert "Tactus: installed 0.53.4, locked 0.56.0" in text and "react: installed 18.0.0, locked 19.1.0" in text
     assert lock.SYNC_PYTHON in text and "npm ci" in text and "scripts/ci-local --sync" in text
+
+
+def test_a_package_locked_at_two_versions_matches_either():
+    text = (
+        '[[package]]\nname = "click"\nversion = "8.3.1"\ngroups = ["main"]\n\n[[package]]\nname = "click"\nversion = "8.4.1"\ngroups = ["main"]\n'
+    )
+    assert lock.python_mismatches(text, {"click": "8.3.1"}) == [] and lock.python_mismatches(text, {"click": "8.4.1"}) == []
+    found = lock.python_mismatches(text, {"click": "8.0.0"})
+    assert [(m.installed, m.locked) for m in found] == [("8.0.0", "8.3.1 or 8.4.1")]

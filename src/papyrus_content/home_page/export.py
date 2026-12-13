@@ -105,6 +105,7 @@ EXCLUDED_REFERENCE_FIELDS = {
     "publicFeedKey": PLUMBING + " (the public-blocks index partition, PPY-7f1e54)",
     "publicOrderKey": PLUMBING + " (the public-blocks index sort key, PPY-7f1e54)",
     "topicScopeKey": PLUMBING + " (the topic scope index partition, PPY-bbb4d0)",
+    "topicDate": PLUMBING + " (the topic scope index sort value: source date, else arrival, PPY-2bb2a9)",
     "cardImage": "card copy: the picture address a card shows, stored on the row so a block needs no attachment read; published as image, never under this name",
     "cardSummary": "card copy: the preview description, scrubbed and not clipped; published (clipped) as summary, never under this name",
     "cardSiteName": "card copy: the preview site name, scrubbed; published as siteName, never under this name",

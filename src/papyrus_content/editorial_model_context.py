@@ -24,6 +24,19 @@ def checked_context(pack, *, section=None, publication=None, mode='cloud'):
     return pack
 
 
+def effective_rubric(classifier_id, rubric, guidance=None):
+    """The rubric a classifier's decision request carries: the one place that says what the model wrapper adds.
+
+    A Section selector carries its own short Section descriptions and nothing more, so the request stays inside the engine's byte budget; every other
+    classifier is preceded by its database guidance. The proof, teaching and deciding all measure and send this, never a rubric of their own."""
+    from .site_cyclotron import is_section_selector_classifier_id
+    if guidance is None or is_section_selector_classifier_id(classifier_id):
+        return rubric
+    return ('Current database editorial guidance governs this classifier. '
+            'Surface conflicts with supplementary learned criteria.\n'
+            + guidance + '\nSupplementary learned criteria:\n' + rubric)
+
+
 class ContextualDecisionModel:
     """Keep policy outside learned rubrics and include its hash in item identity.
 
@@ -64,11 +77,8 @@ class ContextualDecisionModel:
             raise ValueError('Editorial context changed; prepare the item again before deciding')
         if not set(configurations) <= set(contexts):
             raise ValueError('Classifier is outside the resolved editorial context')
-        scoped = {key: replace(config, rubric=(
-            'Current database editorial guidance governs this classifier. '
-            'Surface conflicts with supplementary learned criteria.\n'
-            + contexts[key]['text'] + '\nSupplementary learned criteria:\n' + config.rubric))
-            for key, config in configurations.items()}
+        scoped = {key: replace(config, rubric=effective_rubric(key, config.rubric, contexts[key]['text']))
+                  for key, config in configurations.items()}
         return await self.model.classify_many(scoped, target, training, **kwargs)
 
 

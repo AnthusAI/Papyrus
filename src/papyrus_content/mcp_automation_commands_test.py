@@ -205,11 +205,13 @@ def test_show_run_lists_writes_and_says_why_when_it_cannot(monkeypatch):
 # --- monitors --------------------------------------------------------------------------------------------------------------------------------
 
 def test_monitors_list_pages_each_section_and_show_finds_one_feed(monkeypatch):
-    overview = {"state": "ready", "asOf": "2026-12-07T00:00:00Z", "router": {"mode": "live"}, "feeds": [{"id": "hn", "enabled": True}], "runs": [{"runId": "x"}]}
+    overview = {"state": "ready", "asOf": "2026-12-07T00:00:00Z", "router": {"mode": "live"}, "feeds": [{"id": "hn", "enabled": True}], "runs": [{"runId": "x"}],
+                "autoAccept": [{"publicationId": "anth-us", "state": "active", "summary": "40 editor votes, bar 94%."}]}
     client = Client(MonitoringOverview=lambda v: answered("monitoringOverview", overview), MonitoringPage=lambda v: answered("monitoringPage", {"list": v["list"], "rows": [], "cursor": None}))
     adapter = staff(client)
     listed = as_tool(AGENT, "monitors_list", {}, adapter)
-    assert listed == {"state": "ready", "asOf": "2026-12-07T00:00:00Z", "router": {"mode": "live"}, "feeds": [{"id": "hn", "enabled": True}]}
+    assert listed == {"state": "ready", "asOf": "2026-12-07T00:00:00Z", "router": {"mode": "live"}, "feeds": [{"id": "hn", "enabled": True}],
+                      "autoAccept": [{"publicationId": "anth-us", "state": "active", "summary": "40 editor votes, bar 94%."}]}
     for section, name in (("runs", "runs"), ("router-runs", "routerRuns"), ("items", "items"), ("email-submissions", "emailSubmissions"), ("classifier-status", "cyclotronStatus")):
         as_tool(AGENT, "monitors_list", {"section": section, "cursor": "c-1"}, adapter)
         assert client.calls[-1][1] == {"list": name, "cursor": "c-1", "filter": None, "scope": "publication"}

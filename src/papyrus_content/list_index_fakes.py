@@ -18,6 +18,7 @@ class IndexOnlyClient:
 
     def __init__(self, partitions: dict[tuple[str, str], list[dict[str, Any]]], corpus_id: str = "knowledge-corpus-site", time_zone: str | None = None):
         self.partitions, self.corpus_id, self.index_calls, self.other_calls, self.time_zone = partitions, corpus_id, [], [], time_zone
+        self.batches: list[tuple[str, int]] = []   # (index, groups) of every batched request
 
     def graphql(self, query, variables=None):
         """The site's scheduling settings, the one read of its publication time zone; any other request is refused."""
@@ -34,6 +35,15 @@ class IndexOnlyClient:
         start = int(next_token or 0)
         page = rows[start:start + limit]
         return page, (str(start + limit) if start + limit < len(rows) else None)
+
+    def index_many(self, index_name, key_values, *, limit=100, fields=None):
+        """The language-group index for many groups, 25 to one request as the real client batches them; each batch is one entry of ``batches``."""
+        if index_name != "itemsByLanguageGroup":
+            raise AssertionError(f"Unexpected index {index_name}.")
+        keys = [key for key in dict.fromkeys(key_values) if key]
+        for offset in range(0, len(keys), 25):
+            self.batches.append((index_name, len(keys[offset:offset + 25])))
+        return {key: list(self.partitions.get((index_name, key), [])) for key in keys}
 
     def list_by_index(self, index_name, key_value, **options):
         self.other_calls.append(("list_by_index", index_name))

@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "9882c1a0-b9f3-4327-81a9-c39dfddc7152",
+  "issue_id": "PPY-3b3637d1-fa11-4c2e-b44f-24cb398742ea",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-12T19:06:36.590Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Auto-accept status per site in the console and CLI",
+    "description": "The receipts hold everything a person needs: votes, best lower bound, threshold or the reason there is none, wait time, accepted count. Show it per site (Monitoring page and papyrus monitors list), with what would move it, for example '173 votes, 54% now, needs 90%'. Today it is only in DynamoDB rows.",
+    "issue_type": "story",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-1e3f99f4-69db-4510-8924-6decc038c283",
+    "labels": []
+  }
+}

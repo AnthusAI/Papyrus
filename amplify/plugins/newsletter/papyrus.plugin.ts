@@ -14,6 +14,7 @@ import { SecureStringParameter } from "./secure-string-parameter";
 import { pythonLambdaCode } from "../../functions/shared/python-bundle";
 import type { PapyrusPlugin, PluginManifest, PluginWiringContext } from "../types";
 import { siteUrlsEnvironment } from "../../publication/site-urls";
+import { bundledEnvironmentFile } from "../../functions/shared/bundled-environment";
 import { resolveNewsletterConfig, type NewsletterConfig } from "./config";
 import { newsletterOps } from "./ops/resource";
 import { NEWSLETTER_MUTATIONS, NEWSLETTER_QUERIES, newsletterSchemaDefinitions } from "./schema";
@@ -72,7 +73,7 @@ export function newsletterAlarmNames(siteId: string): { bounce: string; complain
   return { bounce: `papyrus-newsletter-${siteId}-bounce-rate`, complaint: `papyrus-newsletter-${siteId}-complaint-rate` };
 }
 
-/** What the function reads from its environment. Lists carry only what it needs to name them in the email. */
+/** What the function reads from its environment: names and ids. The structured settings are in `newsletterBundledEnvironment`. */
 export function newsletterEnvironment(config: NewsletterConfig, tableName: string, keyParameter: string): Record<string, string> {
   return {
     TABLE_NAME: tableName,
@@ -84,8 +85,18 @@ export function newsletterEnvironment(config: NewsletterConfig, tableName: strin
     FROM_ADDRESS: config.fromAddress,
     FROM_NAME: config.fromName,
     CONFIGURATION_SET: config.configurationSet,
-    ...siteUrlsEnvironment(config.siteUrls),
     ...(config.floorStars === undefined ? {} : { FLOOR_STARS: String(config.floorStars) }),
+    ALARM_NAMES: Object.values(newsletterAlarmNames(config.siteId)).join(","),
+  };
+}
+
+/**
+ * The variables of unbounded size, delivered in the function bundle (`papyrus_environment.json`) and loaded into the environment at start: the site's `urls`, the lists
+ * (only what drafting needs to name them in the email) and the theme. They never count toward Lambda's 4 KB environment cap.
+ */
+export function newsletterBundledEnvironment(config: NewsletterConfig): Record<string, string> {
+  return {
+    ...siteUrlsEnvironment(config.siteUrls),
     LISTS_JSON: JSON.stringify(
       config.lists.map((list) => ({
         id: list.id,
@@ -99,7 +110,6 @@ export function newsletterEnvironment(config: NewsletterConfig, tableName: strin
       })),
     ),
     THEME_JSON: JSON.stringify(config.theme),
-    ALARM_NAMES: Object.values(newsletterAlarmNames(config.siteId)).join(","),
   };
 }
 
@@ -170,6 +180,7 @@ export const newsletterPlugin: PapyrusPlugin<NewsletterConfig, { newsletterOps: 
         requirements: NEWSLETTER_REQUIREMENTS,
         noDeps: true,
         checkoutExtras: (outputDir) => installRequirements(path.join(functionDirectory, "function", "requirements.txt"), outputDir),
+        siteFiles: [bundledEnvironmentFile(newsletterBundledEnvironment(config))!],
       },
       [
         "bash",

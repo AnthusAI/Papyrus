@@ -7,6 +7,7 @@ only short names and ids that are known at deploy time. The file is written by `
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 from typing import Any, Mapping
 
@@ -31,3 +32,27 @@ def plugin_settings(name: str, root: Path | None = None) -> Mapping[str, Any] | 
     plugins = bundled_settings(root).get("plugins") or {}
     settings = plugins.get(name)
     return settings if isinstance(settings, dict) else None
+
+
+ENVIRONMENT_FILE = "papyrus_environment.json"
+
+
+def load_bundled_environment(environ: dict[str, str] | None = None, root: Path | None = None) -> tuple[str, ...]:
+    """Put the variables the deploy bundled (`papyrus_environment.json`) into the process environment, and return their names.
+
+    Lambda caps a function's whole environment at 4 KB, so the site's URL settings, a newsletter's lists and its theme (each of any size) travel in the bundle with
+    the names and the text they would have had as environment variables (`amplify/functions/shared/bundled-environment.ts`). A function's entry module calls this once, before
+    anything reads them. No file means the function was bundled with none, so nothing is loaded. A variable the environment already holds with other text is an error.
+    """
+    target = os.environ if environ is None else environ
+    path = (root or BUNDLE_ROOT) / ENVIRONMENT_FILE
+    if not path.is_file():
+        return ()
+    document = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(document, dict) or not all(isinstance(value, str) for value in document.values()):
+        raise ValueError(f"{ENVIRONMENT_FILE} must hold a JSON object of text values.")
+    for name, value in document.items():
+        if name in target and target[name] != value:
+            raise ValueError(f"{name} is set in the environment and in {ENVIRONMENT_FILE} with different text.")
+        target[name] = value
+    return tuple(document)

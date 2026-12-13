@@ -246,8 +246,8 @@ test("the claim list is read from a version's metadata: each cited sentence with
 
 test("a Story card carries its claims, and one with none carries no claims field", () => {
   const [withClaims, without] = projectContentItemBoard({ contentItemVersions: [
-    { ...createLocalPreviewContentItemVersions()[0], lineageId: "a", id: "a-v1", metadata: { factCheckClaims: [{ passage: "p1", text: "A claim.", status: "unchecked", sources: [] }] } },
-    { ...createLocalPreviewContentItemVersions()[0], lineageId: "b", id: "b-v1", metadata: {} },
+    { ...createLocalPreviewContentItemVersions()[0], lineageId: "a", languageGroupId: "a", id: "a-v1", metadata: { factCheckClaims: [{ passage: "p1", text: "A claim.", status: "unchecked", sources: [] }] } },
+    { ...createLocalPreviewContentItemVersions()[0], lineageId: "b", languageGroupId: "b", id: "b-v1", metadata: {} },
   ] });
   assert.equal(withClaims.claims?.[0].text, "A claim.");
   assert.equal("claims" in without, false);

@@ -16,7 +16,7 @@ class Tools(StaffTopics):
 
     def __init__(self, bucket):
         self.search_store = type("Reader", (), {"s3": bucket, "bucket": "b"})()
-        self.vector_metadata_reader = lambda keys: {key: {"referenceSummaryMessageId": "m"} for key in keys}
+        self.vector_metadata_reader = lambda keys: {key: {"summarySource": "curation", "summary": "A summary."} for key in keys}
 
     def _require_staff(self, principal):
         return None

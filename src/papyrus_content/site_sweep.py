@@ -49,6 +49,8 @@ from .site_classifier_set import (apply_site_classifier_set, definition_with_cla
 from .site_cyclotron import (SECTION_FIT_POSITIVE_LABEL, SECTION_FIT_LABELS, build_site_cyclotron,
                              enabled_sections_in_order, is_section_selector_classifier_id, section_fit_classifier_id,
                              section_selector_classifier_id)
+from .editorial_model_context import effective_rubric
+from .section_teaching_selection import request_fits_engine_budget, select_bounded_teaching
 from .steering import require_corpus_config
 
 SITE_SWEEP_ASSIGNMENT_TYPE = "cyclotron.site"
@@ -288,25 +290,14 @@ def _teach_from_human_sections(client, cyclotron, plan, corpus_id: str, enabled_
     from decision_flywheel import Item, LabeledItem
 
     primed = reviewed = 0
+    to_prime = []
     for reference, section_id in _human_section_references(client, corpus_id, enabled_section_ids):
         labels = human_labels_for_section(section_id, enabled_section_ids)
         latest = latest_vote(reference)
         decisions = current_site_decisions(_site_decision_relations(client, reference["lineageId"]), reference["lineageId"])
         decision_id = _decision_id_of(decisions)
         if decision_id is None:
-            note = str(reference.get("curationStatusReason") or "").strip()
-            item = reference_item({**reference, "curationStatusReason": None})
-            examples = {classifier: [LabeledItem(Item(item.id, item.values), label, "trusted",
-                                                 {"human_feedback": note} if note else {})]
-                        for classifier, label in labels.items()}
-            examples = {classifier: values for classifier, values in examples.items() if classifier in cyclotron.specs}
-            try:
-                outcome = asyncio.run(cyclotron.add_priming_examples(
-                    examples, added_by=str(latest["authorLabel"] or "newsroom editor")))
-            except ValueError as error:
-                warnings.append(f"{reference['lineageId']}: {error}")
-                continue
-            primed += 1 if outcome["added"] else 0
+            to_prime.append((reference, section_id))
             continue
         labels = {classifier: label for classifier, label in labels.items()
                   if classifier in cyclotron.specs and classifier in decisions}
@@ -318,10 +309,65 @@ def _teach_from_human_sections(client, cyclotron, plan, corpus_id: str, enabled_
             warnings.append(f"{reference['lineageId']}: {error}")
             continue
         reviewed += 1
+    # The engine bounds priming per classifier: prime the choices the shared rule selects (section_teaching_selection) and take back earlier primed ones it no longer does.
+    selected = bounded_section_choices(to_prime, plan, enabled_section_ids)
+    selected_ids = {reference_item(reference).id for reference, _section_id in selected}
+    stale = {classifier: [row.item.id for row in rows if row.item.id not in selected_ids]
+             for classifier, rows in cyclotron.priming_examples.items() if classifier in cyclotron.specs}
+    stale = {classifier: ids for classifier, ids in stale.items() if ids}
+    if stale:
+        asyncio.run(cyclotron.retract_priming_examples(stale, retracted_by="papyrus: outside the bounded Section teaching selection"))
+    for reference, section_id in selected:
+        labels = human_labels_for_section(section_id, enabled_section_ids)
+        note = str(reference.get("curationStatusReason") or "").strip()
+        item = reference_item({**reference, "curationStatusReason": None})
+        examples = {classifier: [LabeledItem(Item(item.id, item.values), label, "trusted",
+                                             {"human_feedback": note} if note else {})]
+                    for classifier, label in labels.items()}
+        examples = {classifier: values for classifier, values in examples.items() if classifier in cyclotron.specs}
+        try:
+            outcome = asyncio.run(cyclotron.add_priming_examples(
+                examples, added_by=str(latest_vote(reference)["authorLabel"] or "newsroom editor")))
+        except ValueError as error:
+            warnings.append(f"{reference['lineageId']}: {error}")
+            continue
+        primed += 1 if outcome["added"] else 0
     return primed, reviewed
 
 
-def _prime_added_classifiers(client, cyclotron, corpus_id: str, enabled_section_ids: Sequence[str],
+def bounded_section_choices(placed: Sequence[tuple[Mapping[str, Any], str]], plan,
+                            enabled_section_ids: Sequence[str]) -> list[tuple[Mapping[str, Any], str]]:
+    """The human Section choices that prime the cyclotron: the shared bounded selection (section_teaching_selection), by Section and recency.
+
+    It stops at the engine's count bound and at the longest run that still makes a request the engine accepts for every classifier of the plan."""
+    from decision_flywheel import Item, LabeledItem
+
+    if not placed:
+        return []
+    items = {id(choice): reference_item({**choice[0], "curationStatusReason": None}) for choice in placed}
+    largest_values = max((item.values for item in items.values()), key=lambda values: len(json.dumps(values, ensure_ascii=False)))
+    classifiers = list(plan.definition.classifiers)
+    fits_by_classifier = {spec.id: request_fits_engine_budget(spec, effective_rubric(spec.id, plan.seed_rubrics.get(spec.id, "")), largest_values) for spec in classifiers}
+
+    def example(choice, classifier_id):
+        note = str(choice[0].get("curationStatusReason") or "").strip()
+        label = human_labels_for_section(choice[1], enabled_section_ids).get(classifier_id)
+        item = items[id(choice)]
+        return None if label is None else LabeledItem(Item(item.id, item.values), label, "trusted", {"human_feedback": note} if note else {})
+
+    def fits(prefix) -> bool:
+        for spec in classifiers:
+            examples = [row for row in (example(choice, spec.id) for choice in prefix) if row is not None]
+            if examples and not fits_by_classifier[spec.id](examples):
+                return False
+        return True
+
+    return select_bounded_teaching(placed, section=lambda choice: choice[1],
+                                   chosen_at=lambda choice: str(latest_vote(choice[0])["createdAt"] or ""),
+                                   identity=lambda choice: items[id(choice)].id, fits=fits)
+
+
+def _prime_added_classifiers(client, cyclotron, plan, corpus_id: str, enabled_section_ids: Sequence[str],
                              added_classifier_ids: Sequence[str], warnings: list[str]) -> int:
     """Teach newly added classifiers from the Section choices people made before they existed.
 
@@ -331,7 +377,7 @@ def _prime_added_classifiers(client, cyclotron, corpus_id: str, enabled_section_
     from decision_flywheel import Item, LabeledItem
 
     primed = 0
-    for reference, section_id in _human_section_references(client, corpus_id, enabled_section_ids):
+    for reference, section_id in bounded_section_choices(_human_section_references(client, corpus_id, enabled_section_ids), plan, enabled_section_ids):
         labels = {classifier: label for classifier, label in human_labels_for_section(section_id, enabled_section_ids).items()
                   if classifier in added_classifier_ids}
         if not labels:
@@ -462,7 +508,7 @@ class OpenedSiteCyclotron:
 def opened_site_cyclotron(client, plan, steering_config: Mapping[str, Any], sections: Sequence[Mapping[str, Any]],
                           doctrine: Sequence[Mapping[str, Any]], *, corpus_id: str, enabled_section_ids: Sequence[str],
                           set_plan, worker: str, model=None, optimizer=None, snapshots=None,
-                          now: Callable[[], str], result: SweepResult, scratch: bool = False) -> Iterator[OpenedSiteCyclotron]:
+                          now: Callable[[], str], result: SweepResult, scratch: bool = False, teach: bool = True) -> Iterator[OpenedSiteCyclotron]:
     """Open the site cyclotron for one pass: restore the store, follow the Section list, teach from human Section choices.
 
     The writing pass (``scratch=False``) holds the ``cyclotron.site`` claim, opens the worker's store and saves it to the bucket afterwards. A dry run
@@ -507,10 +553,11 @@ def opened_site_cyclotron(client, plan, steering_config: Mapping[str, Any], sect
             if not set_plan.unchanged:
                 asyncio.run(apply_site_classifier_set(cyclotron, set_plan, plan.seed_rubrics))
                 result.primed_from_human_reviews += _prime_added_classifiers(
-                    client, cyclotron, corpus_id, enabled_section_ids, [spec.id for spec in set_plan.added], result.warnings)
-            primed_by_teaching, result.reviews = _teach_from_human_sections(
-                client, cyclotron, plan, corpus_id, enabled_section_ids, result.warnings)
-            result.primed_from_human_reviews += primed_by_teaching
+                    client, cyclotron, plan, corpus_id, enabled_section_ids, [spec.id for spec in set_plan.added], result.warnings)
+            if teach:   # a pass that only decides one Reference (section_on_accept) opens the store as it was taught, and reads no labelled Reference
+                primed_by_teaching, result.reviews = _teach_from_human_sections(
+                    client, cyclotron, plan, corpus_id, enabled_section_ids, result.warnings)
+                result.primed_from_human_reviews += primed_by_teaching
             yield OpenedSiteCyclotron(cyclotron, model, site_provenance(plan, cyclotron, doctrine), plan)
             if not scratch and snapshots and snapshot_uri:
                 with tempfile.TemporaryDirectory() as upload_scratch:

@@ -9,6 +9,7 @@ import vm from "node:vm";
 import { schemaWithPlugins } from "../amplify/data/schema";
 import { resolveNewsletterConfig, type NewsletterConfig } from "../amplify/plugins/newsletter/config";
 import {
+  newsletterBundledEnvironment,
   newsletterEnvironment,
   newsletterKeyParameterName,
   newsletterManifest,
@@ -28,6 +29,8 @@ import {
 import { SECURE_STRING_PARAMETER_HANDLER_SOURCE } from "../amplify/plugins/newsletter/secure-string-parameter";
 import { KNOWN_PLUGINS, resolvePlugins } from "../amplify/plugins/registry";
 import { wirePlugins } from "../amplify/plugins/wire";
+import { bundledEnvironmentFile } from "../amplify/functions/shared/bundled-environment";
+import { environmentSize, LAMBDA_ENVIRONMENT_BUDGET_BYTES, LAMBDA_ENVIRONMENT_LIMIT_BYTES } from "../amplify/lambda-environment-budget";
 import { pluginSettings } from "../lib/plugin-settings";
 
 const computeRoleArn = "arn:aws:iam::123456789012:role/AmplifyComputeRole-abc";
@@ -234,22 +237,25 @@ assert.equal(pluginSettings({ custom: { papyrusPlugins: { newsletter: published 
 // The function environment.
 const environment = newsletterEnvironment(config, "table-name", "/papyrus/example/newsletter-key");
 assert.deepEqual(Object.keys(environment).sort(), [
-  "ALARM_NAMES", "CONFIGURATION_SET", "FROM_ADDRESS", "FROM_NAME", "KEY_PARAMETER", "LISTS_JSON", "SENDING_DOMAIN", "SITE_BASE_PATH", "SITE_ID",
-  "SITE_ORIGIN", "TABLE_NAME", "THEME_JSON",
+  "ALARM_NAMES", "CONFIGURATION_SET", "FROM_ADDRESS", "FROM_NAME", "KEY_PARAMETER", "SENDING_DOMAIN", "SITE_BASE_PATH", "SITE_ID",
+  "SITE_ORIGIN", "TABLE_NAME",
 ]);
 assert.equal(environment.SITE_ORIGIN, "https://news.example.com");
 assert.equal(environment.SITE_BASE_PATH, "");
 assert.equal(newsletterEnvironment(resolveNewsletterConfig(with_({ basePath: "/posts" })), "t", "k").SITE_BASE_PATH, "posts");
 assert.equal(environment.ITEM_URL_STYLE, undefined, "the style is part of the urls block");
-assert.equal(environment.SITE_URLS_JSON, undefined, "a site without projection.json hands over no URL settings");
+assert.equal(newsletterBundledEnvironment(config).SITE_URLS_JSON, undefined, "a site without projection.json hands over no URL settings");
+assert.equal(environment.SITE_URLS_JSON, undefined, "the urls block is never an environment variable");
 // A roundup names each Story's page from the site's own URL settings (PPY-8086a8): the urls block of projection.json, as the projector reads it.
 const siteDirectory = mkdtempSync(path.join(tmpdir(), "papyrus-site-urls-"));
 const siteUrls = { style: "directory", types: { article: { base: "articles", label: "Articles" } } };
 writeFileSync(path.join(siteDirectory, "projection.json"), JSON.stringify({ site: { name: "News" }, urls: siteUrls }));
 const withSite = resolveNewsletterConfig(with_({}), { staticDir: siteDirectory });
 assert.deepEqual(withSite.siteUrls, siteUrls);
-assert.deepEqual(JSON.parse(newsletterEnvironment(withSite, "t", "k").SITE_URLS_JSON), siteUrls, "the function gets the urls block, and only it");
-assert.deepEqual(JSON.parse(environment.LISTS_JSON), [
+assert.deepEqual(JSON.parse(newsletterBundledEnvironment(withSite).SITE_URLS_JSON), siteUrls, "the function gets the urls block, and only it");
+assert.equal(environment.LISTS_JSON, undefined, "the lists travel in the bundle");
+assert.equal(environment.THEME_JSON, undefined, "the theme travels in the bundle");
+assert.deepEqual(JSON.parse(newsletterBundledEnvironment(config).LISTS_JSON), [
   {
     id: "weekly", name: "Weekly roundup", description: "The week in review.", kind: "roundup",
     issueType: "post", types: ["article"], archivePath: "/roundup/", timezone: "America/New_York",
@@ -259,7 +265,7 @@ assert.deepEqual(JSON.parse(environment.LISTS_JSON), [
     rule: { sections: ["Security"], tags: ["breaking"] }, approval: "admin",
   },
 ]);
-assert.ok(!environment.LISTS_JSON.includes("cron("), "schedules stay out of the environment");
+assert.ok(!newsletterBundledEnvironment(config).LISTS_JSON.includes("cron("), "schedules stay out of the environment");
 
 // A site without plugins touches nothing.
 wirePlugins(new Proxy({}, { get: () => assert.fail("a site without plugins must not touch the backend") }), [], undefined as never);
@@ -334,7 +340,7 @@ assert.deepEqual(newsletter[0].Properties.Architectures, ["arm64"]);
 const variables = newsletter[0].Properties.Environment?.Variables ?? {};
 assert.equal(variables.ALARM_NAMES, "papyrus-newsletter-example-bounce-rate,papyrus-newsletter-example-complaint-rate");
 for (const name of [
-  "TABLE_NAME", "KEY_PARAMETER", "SITE_ID", "SITE_ORIGIN", "SENDING_DOMAIN", "FROM_ADDRESS", "FROM_NAME", "CONFIGURATION_SET", "LISTS_JSON", "THEME_JSON",
+  "TABLE_NAME", "KEY_PARAMETER", "SITE_ID", "SITE_ORIGIN", "SENDING_DOMAIN", "FROM_ADDRESS", "FROM_NAME", "CONFIGURATION_SET",
   "SITE_BASE_PATH", "FUNCTION_ARN", "SCHEDULER_ROLE_ARN", "QUEUE_URL", "CONTENT_ACTIONS_FUNCTION", "PAPYRUS_GRAPHQL_ENDPOINT",
 ]) {
   assert.ok(name in variables, `${name} is set`);
@@ -407,7 +413,7 @@ assert.equal(worker[0].Properties.FunctionName, newsletterWorkerName("example"))
 assert.equal(worker[0].Properties.ReservedConcurrentExecutions, 1);
 assert.equal(worker[0].Properties.Timeout, WORKER_TIMEOUT_SECONDS);
 assert.ok(WORKER_TIMEOUT_SECONDS * 6 >= worker[0].Properties.Timeout * 6, "visibility timeout is at least six times the function timeout");
-for (const name of ["TABLE_NAME", "KEY_PARAMETER", "QUEUE_URL", "CONTENT_ACTIONS_FUNCTION", "SITE_ID", "LISTS_JSON"]) {
+for (const name of ["TABLE_NAME", "KEY_PARAMETER", "QUEUE_URL", "CONTENT_ACTIONS_FUNCTION", "SITE_ID"]) {
   assert.ok(name in (worker[0].Properties.Environment?.Variables ?? {}), `the worker has ${name}`);
 }
 template.resourceCountIs("AWS::Lambda::EventSourceMapping", 1);
@@ -516,7 +522,7 @@ const operationsEnvironment = Object.values(operationsTemplate.findResources("AW
 assert.ok(operationsEnvironment.some((value) => value.NEWSLETTER_FUNCTION_NAME === "papyrus-newsletter-example"));
 
 // Alerts: the function knows each alert list's rule and approval.
-const listsInEnvironment = JSON.parse(String(variables.LISTS_JSON)) as Array<Record<string, unknown>>;
+const listsInEnvironment = JSON.parse(newsletterBundledEnvironment(config).LISTS_JSON) as Array<Record<string, unknown>>;
 const alertList = listsInEnvironment.find((entry) => entry.kind === "alert");
 assert.ok(alertList && "rule" in alertList && alertList.approval === "admin", "alert lists carry rule and approval");
 assert.ok(!("rule" in listsInEnvironment.find((entry) => entry.kind === "roundup")!), "roundup lists carry no rule");
@@ -579,3 +585,22 @@ assert.equal(contentActions.node.id, "ContentActions");
   console.error(error);
   process.exit(1);
 });
+
+// A site whose settings are large still fits Lambda's environment budget (Shipped on Papyrus 6.18.0: SITE_URLS_JSON 1,050 + LISTS_JSON 893 + THEME_JSON 553 took the function to 3,629 bytes).
+// The structured settings travel in the bundle with the text they had as variables, so the function reads the same settings.
+{
+  const bigUrls: Record<string, unknown> = { style: "directory", types: {} as Record<string, unknown> };
+  for (let index = 0; index < 200; index += 1) (bigUrls.types as Record<string, unknown>)[`type-${index}`] = { base: `base-${index}`, label: `Label number ${index}` };
+  const bigConfig = { ...config, siteUrls: bigUrls, theme: { ...config.theme, extra: "x".repeat(3000) } } as NewsletterConfig;
+  const small = newsletterEnvironment(bigConfig, "t", "k");
+  assert.ok(environmentSize(small).total < LAMBDA_ENVIRONMENT_BUDGET_BYTES / 2, "the environment holds names and ids only, whatever the settings weigh");
+  const bundled = newsletterBundledEnvironment(bigConfig);
+  assert.deepEqual(Object.keys(bundled).sort(), ["LISTS_JSON", "SITE_URLS_JSON", "THEME_JSON"]);
+  assert.deepEqual(JSON.parse(bundled.SITE_URLS_JSON), bigUrls, "the function reads the same urls block");
+  assert.deepEqual(JSON.parse(bundled.THEME_JSON), bigConfig.theme, "the function reads the same theme");
+  assert.ok(environmentSize(bundled).total > LAMBDA_ENVIRONMENT_LIMIT_BYTES, "as environment variables these settings would not have fit");
+  const file = bundledEnvironmentFile(bundled)!;
+  assert.equal(file.to, "papyrus_environment.json");
+  assert.deepEqual("content" in file ? JSON.parse(file.content) : undefined, bundled, "the bundle file holds the variables as they were");
+  assert.equal(bundledEnvironmentFile({}), undefined);
+}

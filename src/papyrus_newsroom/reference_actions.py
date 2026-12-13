@@ -40,6 +40,7 @@ query GetReference($id: ID!) {
     publicFeedKey
     publicOrderKey
     topicScopeKey
+    topicDate
     curationSectionId
   }
 }

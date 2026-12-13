@@ -115,7 +115,7 @@ def taught(steering):
             [addition["examples"] for addition in cyclotron.priming_additions()]
 
 
-def test_one_decision_yields_a_current_suggestion_for_every_classifier_and_the_selector(tmp_path):
+def test_one_decision_yields_a_current_suggestion_from_the_selector_alone(tmp_path):
     steering = prepared(tmp_path)
     first, second = references()
     client = SweepClient({"Reference": [first, second]})
@@ -123,9 +123,9 @@ def test_one_decision_yields_a_current_suggestion_for_every_classifier_and_the_s
     result = sweep(steering, client, tmp_path, model=model)
     assert result.decided == 2 and model.calls == 2
     decisions = current_site_decisions(site_relations(client, "reference-a"), "reference-a")
-    assert set(decisions) == {FIT_SECURITY, FIT_CLOUD, SELECTOR}
+    assert set(decisions) == {SELECTOR}
     labels = {classifier: json.loads(relation["metadata"])["label"] for classifier, relation in decisions.items()}
-    assert labels == {FIT_SECURITY: "fits", FIT_CLOUD: "does-not-fit", SELECTOR: "security"}
+    assert labels == {SELECTOR: "security"}
     selector = decisions[SELECTOR]
     assert selector["classifierId"] == f"{CYCLOTRON_ID}/{SELECTOR}" and selector["predicate"] == "site_decision_is"
     metadata = json.loads(selector["metadata"])
@@ -151,7 +151,7 @@ def test_dry_run_lists_pending_references_without_a_model_call(tmp_path):
     assert sorted(result.pending) == ["reference-a", "reference-bb"] and model.calls == 0
 
 
-def test_only_an_explicit_human_section_choice_teaches_every_classifier(tmp_path):
+def test_only_an_explicit_human_section_choice_teaches_the_selector(tmp_path):
     steering = prepared(tmp_path)
     human_item, agent_item = references()
     client = SweepClient({"Reference": [human_item, agent_item]})
@@ -161,8 +161,7 @@ def test_only_an_explicit_human_section_choice_teaches_every_classifier(tmp_path
     result = sweep(steering, client, tmp_path)
     labels, _ = taught(steering)
     assert result.reviews == 1
-    assert labels == {("reference-a", FIT_SECURITY): "fits", ("reference-a", FIT_CLOUD): "does-not-fit",
-                      ("reference-a", SELECTOR): "security"}
+    assert labels == {("reference-a", SELECTOR): "security"}
 
 
 def test_a_human_accept_without_a_section_or_with_an_unknown_actor_never_teaches(tmp_path):
@@ -184,9 +183,31 @@ def test_a_reference_nobody_decided_teaches_as_priming_from_a_human_section(tmp_
     result = sweep(steering, client, tmp_path)
     _, additions = taught(steering)
     assert result.primed_from_human_reviews == 1
-    assert additions and set(additions[0]) == {FIT_SECURITY, FIT_CLOUD, SELECTOR}
+    assert additions and set(additions[0]) == {SELECTOR}
     assert sweep(steering, client, tmp_path).primed_from_human_reviews == 0
     assert len(taught(steering)[1]) == 1
+
+
+def test_a_site_with_more_human_section_choices_than_the_engine_primes_teaches_the_bounded_selection(tmp_path):
+    from decision_flywheel import Cyclotron
+    from papyrus_content.site_cyclotron import build_site_cyclotron
+    from papyrus_content.section_teaching_selection import ENGINE_PRIMING_BOUND
+
+    steering = prepared(tmp_path)
+    rows = [reference(f"reference-{index:03d}", f"A {'security' if index % 3 else 'cloud'} article {index}", "accepted") for index in range(260)]
+    client = SweepClient({"Reference": rows})
+    for index, row in enumerate(rows):
+        curate_into_section(client, row, section_id="security" if index % 3 else "cloud", actor_kind="human", at=f"2026-01-01T00:{index // 60:02d}:{index % 60:02d}Z")
+    result = sweep(steering, client, tmp_path)
+    assert result.warnings == []
+    plan = build_site_cyclotron(steering, SECTIONS)
+    with Cyclotron.open(plan.local_path, plan.definition, SectionModel(), review_program=plan.review_program) as cyclotron:
+        primed = {classifier: {row.item.id for row in rows_} for classifier, rows_ in cyclotron.priming_examples.items()}
+    assert 0 < len(primed[SELECTOR]) <= ENGINE_PRIMING_BOUND
+    kept_labels = {"security" if int(identity.split("-")[1]) % 3 else "cloud" for identity in primed[SELECTOR]}
+    assert kept_labels == {"security", "cloud"}
+    newest = max(primed[SELECTOR])
+    assert newest == "reference-259"   # newest first within a Section
 
 
 def test_shadow_agreement_is_counted_per_classifier_for_honest_human_comparisons_only(tmp_path):
@@ -203,11 +224,7 @@ def test_shadow_agreement_is_counted_per_classifier_for_honest_human_comparisons
     selector = agreement["classifiers"][SELECTOR]
     assert (selector["comparisons"], selector["correct"], selector["agreement"]) == (2, 1, 0.5)
     assert agreement["selectorAccuracy"] == 0.5
-    security = agreement["classifiers"][FIT_SECURITY]
-    assert security["comparisons"] == 2 and security["confusion"]["truePositives"] == 1
-    assert security["confusion"]["falseNegatives"] == 1
-    cloud = agreement["classifiers"][FIT_CLOUD]
-    assert cloud["comparisons"] == 2 and cloud["confusion"]["trueNegatives"] == 1 and cloud["confusion"]["falsePositives"] == 1
+    assert set(agreement["classifiers"]) == {SELECTOR}
     payload = client.get_record("KnowledgeRawPayload", f"knowledge-raw-payload-cyclotron-shadow-agreement-{CYCLOTRON_ID}")
     assert payload is not None
 
@@ -263,13 +280,13 @@ def test_a_new_section_gets_a_classifier_and_a_new_selector_and_learns_from_earl
     with_policy = [*SECTIONS, section("policy", 3)]
     result = sweep(steering, client, tmp_path, sections=with_policy, now="2026-10-18T11:00:00Z")
     new_selector = section_selector_classifier_id(["security", "cloud", "policy"])
-    assert result.classifier_set["added"] == [FIT_POLICY, new_selector]
+    assert result.classifier_set["added"] == [new_selector]
     assert result.classifier_set["retired"] == [SELECTOR]
-    assert active_classifiers_of(steering, with_policy) == {FIT_SECURITY, FIT_CLOUD, FIT_POLICY, new_selector}
+    assert active_classifiers_of(steering, with_policy) == {new_selector}
     retired, labels = retired_and_labels(steering, with_policy)
     assert retired == [SELECTOR]
     assert result.primed_from_human_reviews >= 1
-    assert primed_classifiers(steering, with_policy) >= {FIT_POLICY, new_selector}
+    assert primed_classifiers(steering, with_policy) >= {new_selector}
 
 
 def primed_classifiers(steering, sections):
@@ -290,30 +307,30 @@ def active_classifiers_of(steering, sections):
     return {spec.id for spec in stored_active_specs(build_site_cyclotron(steering, sections).local_path)}
 
 
-def test_a_disabled_section_has_its_classifier_retired_and_keeps_its_labels(tmp_path):
+def test_a_disabled_section_leaves_one_section_so_the_selector_is_retired_for_its_fit_classifier_and_keeps_its_labels(tmp_path):
     steering = prepared(tmp_path)
     client = SweepClient({"Reference": references()})
     human_placed_security_reference(client, tmp_path, steering)
     sweep(steering, client, tmp_path)
     only_security = [section("security", 1), section("cloud", 2, enabled=False)]
     result = sweep(steering, client, tmp_path, sections=only_security, now="2026-10-18T11:00:00Z")
-    assert sorted(result.classifier_set["retired"]) == sorted([FIT_CLOUD, SELECTOR])
+    assert result.classifier_set["retired"] == [SELECTOR] and result.classifier_set["added"] == [FIT_SECURITY]
     assert active_classifiers_of(steering, only_security) == {FIT_SECURITY}
     retired, _ = retired_and_labels(steering, only_security)
-    assert set(retired) == {FIT_CLOUD, SELECTOR}
+    assert set(retired) == {SELECTOR}
 
 
-def test_enabling_a_section_again_brings_back_its_classifier_with_its_history(tmp_path):
+def test_enabling_a_section_again_brings_back_the_selector_with_its_history(tmp_path):
     steering = prepared(tmp_path)
     client = SweepClient({"Reference": references()})
     human_placed_security_reference(client, tmp_path, steering)
     sweep(steering, client, tmp_path)
     sweep(steering, client, tmp_path, sections=[section("security", 1), section("cloud", 2, enabled=False)])
     result = sweep(steering, client, tmp_path, now="2026-10-18T12:00:00Z")
-    assert set(result.classifier_set["added"]) == {FIT_CLOUD, SELECTOR}
-    assert active_classifiers_of(steering, SECTIONS) == {FIT_SECURITY, FIT_CLOUD, SELECTOR}
+    assert set(result.classifier_set["added"]) == {SELECTOR}
+    assert active_classifiers_of(steering, SECTIONS) == {SELECTOR}
     retired, _ = retired_and_labels(steering, SECTIONS)
-    assert retired == []
+    assert retired == [FIT_SECURITY]   # the stand-in of the one-Section site stays retired, its labels with it
 
 
 def test_a_dry_run_reports_what_a_section_change_would_do_and_changes_nothing(tmp_path):
@@ -321,8 +338,8 @@ def test_a_dry_run_reports_what_a_section_change_would_do_and_changes_nothing(tm
     client = SweepClient({"Reference": references()})
     sweep(steering, client, tmp_path)
     result = sweep(steering, client, tmp_path, sections=[*SECTIONS, section("policy", 3)], apply=False)
-    assert result.classifier_set["added"] and any("Section policy" in warning for warning in result.warnings)
-    assert active_classifiers_of(steering, SECTIONS) == {FIT_SECURITY, FIT_CLOUD, SELECTOR}
+    assert result.classifier_set["added"] and any("the Section selector" in warning for warning in result.warnings)
+    assert active_classifiers_of(steering, SECTIONS) == {SELECTOR}
 
 
 def test_an_unchanged_section_list_changes_no_classifiers(tmp_path):
@@ -330,7 +347,7 @@ def test_an_unchanged_section_list_changes_no_classifiers(tmp_path):
     client = SweepClient({"Reference": references()})
     sweep(steering, client, tmp_path)
     result = sweep(steering, client, tmp_path, now="2026-10-18T11:00:00Z")
-    assert result.classifier_set == {"added": [], "retired": [], "kept": [FIT_SECURITY, FIT_CLOUD, SELECTOR]}
+    assert result.classifier_set == {"added": [], "retired": [], "kept": [SELECTOR]}
 
 
 def test_a_claimed_site_cyclotron_refuses_a_second_worker(tmp_path):
@@ -350,8 +367,7 @@ def test_a_retired_classifiers_suggestion_stops_being_current_when_the_reference
     sweep(steering, client, tmp_path, sections=[*SECTIONS, section("policy", 3)], now="2026-10-18T11:00:00Z")
     new_selector = section_selector_classifier_id(["security", "cloud", "policy"])
     current = [relation for relation in site_relations(client, "reference-a") if relation["relationState"] == "current"]
-    assert {json.loads(relation["metadata"])["classifier"] for relation in current} == {
-        FIT_SECURITY, FIT_CLOUD, FIT_POLICY, new_selector}
+    assert {json.loads(relation["metadata"])["classifier"] for relation in current} == {new_selector}
 
 
 def test_site_sweep_apply_without_an_explicit_doctrine_exits_before_any_write_or_model_call(capsys, monkeypatch):

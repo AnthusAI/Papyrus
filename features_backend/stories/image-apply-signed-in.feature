@@ -42,6 +42,26 @@ Feature: Put a picture on a Story with sign-in only
     Then the body has an image line with the credit "Photo: A. Person" and the stored path
     And the row records the credit "Photo: A. Person" and the source "https://example.org/photo"
 
+  Scenario: An inline picture goes at the end of the first section, not after the sources
+    Given the text of story-1 has an opening, a section "What changed" and a section "Further sources"
+    When I apply "c-1" with --use inline
+    Then the picture's line is after the opening and before the heading "What changed"
+
+  Scenario: An inline picture can go right below a named heading
+    Given the text of story-1 has an opening, a section "What changed" and a section "Further sources"
+    When I apply "c-1" with --use inline and the option --after-heading "what changed"
+    Then the picture's line is right below the heading "What changed"
+
+  Scenario: An inline picture can go after a numbered paragraph
+    Given the text of story-1 has an opening, a section "What changed" and a section "Further sources"
+    When I apply "c-1" with --use inline and the option --after-paragraph 3
+    Then the picture's line is after the third paragraph
+
+  Scenario: A heading the Story does not have is refused and its headings are listed
+    Given the text of story-1 has an opening, a section "What changed" and a section "Further sources"
+    When I apply "c-1" with --use inline and the option --after-heading "Nowhere"
+    Then the answer is "invalid_argument" and the headings "What changed" and "Further sources" are listed
+
   Scenario: Our own figure carries no credit
     When I run "images apply c-1 --story story-1 --use cover --version-id V --alt 'A budget chart'" on the hosted tools
     Then the body has no credit

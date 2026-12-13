@@ -56,6 +56,8 @@ The machine's Section is written by the site function's automatic lane of `setRe
 same fields a person's Section uses, so every reader treats it the same:
 
 - `curationSectionId`: the Section.
+- A Section the proof could not measure (fewer editor placements than `MINIMUM_EXAMPLES_FOR_SECTION_RECALL`, status `not-yet-provable` in the proof) is never set automatically: its decisions are left with that reason.
+- The function treats a caller as a person only when it has a Cognito `sub`. An IAM caller (the CLI on `--auth iam`, the procedure runner) has a role-session `username` but no `sub`, and is authorized by its IAM policy, so it may use the automatic lane.
 - `curationSectionUpdatedBy`: `auto:cyclotron` (the automatic accept's signature), `curationSectionUpdatedAt`: when.
 - `curationSectionActorKind`: `cyclotron` (a person's choice records `human`, an operator's `agent`).
 - `curationSectionReason`: the evidence, for example "Section set automatically by the site cyclotron's section selector (papyrus-relevance-sections,
@@ -82,10 +84,29 @@ Section the same: the Section's label comes from the `NewsroomSection` record, a
 
 ## When it runs
 
-- **On accept: the site sweep.** `papyrus references decide-site-sections --apply` teaches the site cyclotron, decides pending References, and
-  then gives a Section to each Reference accepted (or given a new version) since its last completed pass. It reads the accepted-status index
-  (`referencesByCurationStatusKey`, sorted by `updatedAt`) newest first and stops at the stored watermark (`cyclotron-auto-section`
-  KnowledgeRawPayload of the cyclotron), so a pass reads only what changed. Its decisions count toward `maxDecisionsPerDay`.
+- **On accept: the section agent (every site, the same code).** A Reference becoming accepted, by a person, the automatic accept or an agent, is a change the
+  Reference change feed turns into a wake for the `section` agent (`agent_definitions/core/section.yaml`, procedure `assign_section`,
+  `papyrus_content/section_on_accept.py`). The wake names one Reference; the run decides it once with the site cyclotron's section selector and, when the site's rung
+  for `section` allows it (`publish_soft`, the operation `references_section_assign`) and the confidence is at or above the learned threshold, sets the Section. It reads
+  no partition, keeps no watermark and teaches nothing (the wake key `section|<lineage>|<version>|accepted` makes a repeated stream record one wake). At a lower rung
+  (`observe`) it decides in a throwaway copy of the store and records what it would set. Epic PPY-fa51b5.
+  A site is configured by data only, all found by the engine and none typed: its `NewsroomSection` records, its rung, and in its own bucket under
+  `tenants/<tenant>/site/cyclotron/` its taught store (`state.tar.gz`) and its approved proof (`section-proof.json`). The cyclotron id is `site-sections-<tenant>`; the decision
+  model, optimizer and review program are the engine's defaults; no doctrine is needed. What a site lacks, the run says and sets nothing: `no_learned_threshold` (no
+  approved proof, or too few or too disagreeing editor choices), `no_store` (not taught yet), `store_out_of_date` (its Sections changed since it was taught),
+  `fewer_than_two_sections`, `person_owns_section`, `below_threshold`, `unchanged`.
+  Setting a site up (a person or an agent in a person's session, once, and again when the Sections change):
+
+  ```bash
+  papyrus --site <site> --auth iam references prove-site-sections --proof-id sections-1 --corpus-key <corpus> --apply   # the selector's held-out evidence (model calls); saved as the site's approved proof
+  papyrus --site <site> --auth iam references teach-site-sections --corpus-key <corpus>                                  # teach the store from people's choices; saved to the bucket
+  papyrus --site <site> procedures set-rung --id section --rung publish_soft --reason "..." --apply                     # a person raises the rung; the agent starts at off
+  papyrus --site <site> --auth iam references assign-sections-automatically --corpus-key <corpus> --dry-run             # the backfill, then without --dry-run
+  ```
+  The decision model's key (`TYPESAFE_API_KEY`) is the shared SecureString `/papyrus/shared/typesafe-api-key` in the cloud and the environment on a workstation.
+- **The sweep.** `papyrus references decide-site-sections --apply` still teaches the site cyclotron, decides pending References, and then gives a Section to each Reference
+  accepted (or given a new version) since its last completed pass, newest first, stopping at the stored watermark (`cyclotron-auto-section`
+  KnowledgeRawPayload of the cyclotron). It is the by-hand pass for a workstation steering config; the agent replaces it for the cloud.
 - **The backfill: `papyrus references assign-sections-automatically`.** The same pass on its own. Writes by default; `--dry-run` decides in a throwaway copy of
   the cyclotron store and prints what it would set, with the confidence, the top three Sections and the evidence, and writes nothing to the site,
   the bucket or the store; `--json` prints the same as JSON. Without a watermark (the first run) or with `--all` it reads the whole accepted
@@ -120,5 +141,8 @@ and AWS credentials for the store snapshot in the private bucket, like `decide-s
 - Stories as labelled data: a Story an editor filed in a Section, and the References it is `based_on`, would add labels where References have
   few.
 - The console does not yet show who set a Section or offer a Section control; the CLI and the MCP tool do.
-- Nothing schedules the site sweep in the cloud yet: it runs where `decide-site-sections` runs.
+- Which choices prime a classifier (`src/papyrus_content/section_teaching_selection.py`): the engine accepts at most 200 primed examples per classifier and one decision request of at most 32,000 bytes, and every primed example is in each request, so a site with more placed choices than fit must choose. Teaching the live cyclotron and priming each proof fold choose through the same function: stratified by Section so every Section stays represented, newest choice first within a Section, dealt one per Section in turn, stopping at the count bound or at the longest run whose request the engine still accepts (room is left for a longer target). Teaching also takes back earlier primed choices the rule no longer selects. Neither bound is raised. The request holds the Section selector alone: the site cyclotron that teaches and decides has no `section-fit-*` classifiers, whose primed examples would count against the same request (ten Sections would never fit), and the proof's selector request is built from that same definition (`site_cyclotron.plan_for_one_classifier`).
+- Teaching on a person's Section choice: the store is taught by `references teach-site-sections`, so a choice made after it is not learned until it is run again (PPY-f4a7c0).
 - One threshold for all Sections: a Section the selector is worse at shares the threshold the others earn.
+
+The engine also caps the model requests of one run (`relevanceCyclotron.maxRequestsPerSweep`, 200 unless set). A pass over more candidates than that stops cleanly with `stoppedBecause: run request ceiling`: what it decided is kept, the watermark does not move, and the next pass carries on without repeating a decision or a write.

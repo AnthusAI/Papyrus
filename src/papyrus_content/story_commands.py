@@ -334,12 +334,14 @@ def add_story_note(client, lineage_id: str, *, body: str, summary: str | None = 
     ``author_label`` is required and the message is a system message from an operator. Raises ``ValueError`` for a refusal the caller may show."""
     from .operator_errors import GraphQLRequestError, OperatorError
     from .story_agent_notes import clean_agent_name, save_agent_note
-    from .story_provenance import current_provenance, declaration
+    from .story_provenance import agent_name_of, current_provenance, declaration
 
     if not body or not body.strip():
         raise ValueError("The note needs text: give the body.")
     reference_id = normalize_string(reference)
     actor = current_provenance()
+    if not (agent and str(agent).strip()):   # the declared provenance already says an agent is writing: its vendor, product and model are its name
+        agent = agent_name_of(actor) or agent
     if actor and actor.get("actorKind") == "agent" and not (agent and str(agent).strip()):
         raise ValueError("Name the agent with --agent to save an AI note on this story.")
     if agent is not None and str(agent).strip():

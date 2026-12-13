@@ -34,7 +34,7 @@ STORY_DISCOVERY = {"stage": STAGE, "status": STRING, "type": STORY_TYPE, "sectio
 REFERENCE_DISCOVERY = {"status": {"type": "string", "enum": ["pending", "accepted", "rejected"]}, "section": STRING, "minStars": STARS,
                        "minPrediction": {"type": "number", "minimum": 0, "maximum": 1}, "since": STRING,
                        "sort": {"type": "string", "enum": ["quality", "recent", "stars", "prediction"]}, **PAGE}
-STORY_LIST = {"stage": STAGE, "status": STRING, "type": STORY_TYPE, "since": STRING, **PAGE}
+STORY_LIST = {"stage": STAGE, "status": STRING, "type": STORY_TYPE, "since": STRING, "includeTranslations": {"type": "boolean"}, **PAGE}
 REFERENCE_LIST = {"status": {"type": "string", "enum": ["pending", "accepted", "rejected"]}, "since": STRING, "sort": {"type": "string", "enum": ["recent", "prediction"]}, **PAGE}
 # --- end ranked discovery ---
 
@@ -112,6 +112,7 @@ REGISTRY: tuple[RegisteredCommand, ...] = (
     _command("topics", "model", STAFF, "topics_model", {}, {"section": STRING, "period": {"type": "string", "enum": ["week", "month", "quarter", "year"]}, "fromDay": STRING, "toDay": STRING,
                                                             "sample": {"type": "integer", "minimum": 1}, "seed": STRING, "dryRun": {"type": "boolean"}}),
     _command("topics", "list", STAFF, "topics_list", {}, {**_TOPIC_SCOPE, "uncovered": {"type": "boolean"}}),
+    _command("topics", "context", STAFF, "topics_context", {}, _TOPIC_SCOPE),
     _command("topics", "show", STAFF, "topics_show", {"id": STRING}, _TOPIC_SCOPE),
     _command("topics", "members", STAFF, "topics_members", {"id": STRING}, {**_TOPIC_SCOPE, **PAGE}),
     _command("stories", "search", STAFF, "story_search", {"query": STRING}, STORY_DISCOVERY),
