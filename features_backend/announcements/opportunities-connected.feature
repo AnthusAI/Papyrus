@@ -1,6 +1,6 @@
 Feature: A newsroom editor can search X with the publication's existing connection
   The search does not post and does not give a credential to the caller.
-  An admin opts in with a separate budget; the server refuses unauthorized or over-budget searches before contacting X.
+  An admin opts in with a separate budget, and a signed-in editor or admin (or an agent working in that session) then searches with no further grant; the server refuses unauthorized or over-budget searches before contacting X.
 
   Scenario: A person sees only public posts and can replay the capture
     Given a dedicated site has an existing connected X account and a search cap for one page
@@ -10,7 +10,7 @@ Feature: A newsroom editor can search X with the publication's existing connecti
 
   Scenario: Agents and users from another tenant cannot spend the site's search allowance
     Given a dedicated site has an existing connected X account and a search cap for one page
-    When a CLI credential, a reader, an IAM role, and a foreign editor try to search
+    When a reader, an IAM role, and a foreign editor try to search
     Then the search is refused without reserving money or touching X
 
   Scenario: The stored cap cannot be exceeded by another search
@@ -99,44 +99,40 @@ Feature: A newsroom editor can search X with the publication's existing connecti
     When a run still has no outcome at 59 and 60 seconds
     Then the display changes from in progress to interrupted without retrying the run
 
-  Scenario: A granted command line runs one search for an accepted Reference rated four or five stars
+  Scenario: A signed-in editor's command line runs one search for an accepted Reference rated four or five stars
     Given a dedicated site has an existing connected X account and a search cap for one page
-    And the site's signed-in command line has its own app client
     And an accepted Reference rated 4 stars was accepted 3 days ago
-    And an admin granted their own signed-in command line the search
-    When the granted command line searches for the Reference
+    When a signed-in editor's command line searches for the Reference
     Then the answer is the public posts and a saved receipt, and X received one search
 
-  Scenario: Only the admin's own granted command line can spend the allowance
+  Scenario: A reader, an IAM role and another site's editor cannot spend the allowance
     Given a dedicated site has an existing connected X account and a search cap for one page
-    And the site's signed-in command line has its own app client
     And an accepted Reference rated 5 stars was accepted 1 days ago
-    And an admin granted their own signed-in command line the search
-    When an ungranted editor, another admin's command line, the hosted tools' client, a foreign site and a person without a grant try to search
+    When a reader, an IAM role and a foreign site's editor try to search for the Reference
     Then each is refused and nothing was reserved or sent to X
+
+  Scenario: An agent working in a signed-in admin's session searches with no further grant
+    Given a dedicated site has an existing connected X account and a search cap for one page
+    And an accepted Reference rated 4 stars was accepted 3 days ago
+    When an agent working in a signed-in admin's session searches for the Reference
+    Then the answer is the public posts and a saved receipt, and X received one search
 
   Scenario: Repeating a request does not reserve money or reach X again
     Given a dedicated site has an existing connected X account and a search cap for one page
-    And the site's signed-in command line has its own app client
     And an accepted Reference rated 4 stars was accepted 3 days ago
-    And an admin granted their own signed-in command line the search
-    When the granted command line sends the same request twice
+    When the command line sends the same request twice
     Then the repeat is refused naming the first run, and only one reservation and one X search were made
 
   Scenario: A new request after the allowance is used stops before X
     Given a dedicated site has an existing connected X account and a search cap for one page
-    And the site's signed-in command line has its own app client
     And an accepted Reference rated 4 stars was accepted 3 days ago
-    And an admin granted their own signed-in command line the search
-    When the granted command line searches with a different request id after the allowance is used
+    When the command line searches with a different request id after the allowance is used
     Then the second search is refused for the allowance without contacting X
 
   Scenario Outline: A Reference that is not accepted and rated four or five stars is refused first
     Given a dedicated site has an existing connected X account and a search cap for one page
-    And the site's signed-in command line has its own app client
     And an accepted Reference rated <stars> stars was accepted <days> days ago
-    And an admin granted their own signed-in command line the search
-    When the granted command line searches for a Reference that does not qualify
+    When the command line searches for a Reference that does not qualify
     Then it is refused before anything is reserved or any request id is used
 
     Examples:
@@ -145,27 +141,9 @@ Feature: A newsroom editor can search X with the publication's existing connecti
 
   Scenario: An older Reference rated five stars can still be searched for
     Given a dedicated site has an existing connected X account and a search cap for one page
-    And the site's signed-in command line has its own app client
     And an accepted Reference rated 5 stars was accepted 400 days ago
-    And an admin granted their own signed-in command line the search
-    When the granted command line searches for the Reference
+    When a signed-in editor's command line searches for the Reference
     Then the answer is the public posts and a saved receipt, and X received one search
-
-  Scenario: An admin revokes the command line without turning off the newsroom search
-    Given a dedicated site has an existing connected X account and a search cap for one page
-    And the site's signed-in command line has its own app client
-    And an accepted Reference rated 4 stars was accepted 3 days ago
-    And an admin granted their own signed-in command line the search
-    When the admin turns the grant off
-    Then the command line is refused and the newsroom editor can still search
-
-  Scenario: A command line cannot grant itself access
-    Given a dedicated site has an existing connected X account and a search cap for one page
-    And the site's signed-in command line has its own app client
-    And an accepted Reference rated 4 stars was accepted 3 days ago
-    And an admin granted their own signed-in command line the search
-    When the granted command line cannot grant itself or anyone else access
-    Then the grant is unchanged
 
   Scenario: A provider refusal is shown in plain words and is not retried
     Given a dedicated site has an existing connected X account and a search cap for one page

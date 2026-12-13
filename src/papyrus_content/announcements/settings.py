@@ -267,21 +267,8 @@ class AnnouncementSettings:
         checked["rules"] = stamp_effective_from(checked["rules"], current["rules"], utc_iso(self.clock()))
         return {**current, **checked}
 
-    def save(self, proposed: dict[str, Any], connection_status: str, *, search_grant_subject: str | None = None) -> dict[str, Any]:
-        """Check and store the settings. ``search_grant_subject`` is the signed-in admin making the change in the newsroom: turning command-line search access on names that admin as
-        the one session it admits (``opportunityCliGrantSubject``), and turning it off, or turning X search off, removes the grant. Anyone else's change leaves the grant as it was."""
-        from .opportunity_search import GRANT_SUBJECT
-
-        current = self.read()
+    def save(self, proposed: dict[str, Any], connection_status: str) -> dict[str, Any]:
         updated = self.checked(proposed, connection_status)
-        wanted = updated["opportunities"]
-        if wanted.get("allowCliSearch") and not (current.get("opportunities") or {}).get("allowCliSearch") and search_grant_subject is None:
-            raise _fail("person_only", "Only a newsroom admin signed in to the newsroom can grant access to their own command line.")
-        grant = (current.get(GRANT_SUBJECT) or search_grant_subject) if wanted.get("allowCliSearch") else None
-        if grant:
-            updated[GRANT_SUBJECT] = grant
-        else:
-            updated.pop(GRANT_SUBJECT, None)
         self.store.put(updated)
         return updated
 

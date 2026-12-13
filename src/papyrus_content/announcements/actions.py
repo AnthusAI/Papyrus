@@ -70,9 +70,10 @@ def handle_event(event: Mapping[str, Any], accounts: XAccounts, settings: Announ
             if not {"editor", "admin"}.intersection(groups):
                 raise AnnouncementError("forbidden", "Your role cannot search for this site.")
             person = credential_is_person(claims)
-            granted = opportunity_search.authorize(identity, person, settings if operation == PAID_SEARCH else None)
-            if granted is not None:   # a command-line session the admin granted: one search for one Reference, with its request id
-                return _command_line_search(payload, identity, accounts, settings, ledger, granted, run_store, reference_lookup)
+            if operation == PAID_SEARCH and not person:   # a signed-in session that is not the newsroom's own (command line, or an agent in it): one search for one Reference, with its request id
+                opportunity_search.authorize_signed_in_search(identity)
+                return _command_line_search(payload, identity, accounts, settings, ledger, run_store, reference_lookup)
+            opportunity_search.authorize(identity, person)
             if operation == RUN_HISTORY:
                 cursor = opportunity_runs.validated_cursor(payload)
                 try:
@@ -124,13 +125,12 @@ def handle_event(event: Mapping[str, Any], accounts: XAccounts, settings: Announ
             return {"ok": False, "error": error.code, "message": error.message}
     person = credential_is_person(claims)
     return handle(operation, payload, [g for g in groups if isinstance(g, str)], actor, accounts, settings, ledger,
-                  person_credential=person, authorize_search_settings=lambda: opportunity_search.authorize(identity, person),
-                  search_grant_subject=identity.get("sub") if person else None)
+                  person_credential=person, authorize_search_settings=lambda: opportunity_search.authorize(identity, person))
 
 
 def _command_line_search(payload: dict[str, Any], identity: Mapping[str, Any], accounts: XAccounts, settings: AnnouncementSettings, ledger: Callable[[], Any] | None,
-                         granted: Mapping[str, Any], run_store: Callable[[], Any] | None, reference_lookup: Callable[[str], Any] | None) -> dict[str, Any]:
-    """The one search a granted command-line session may make. Everything is checked before a request id is claimed, and the id is claimed before money is reserved, so a repeat
+                         run_store: Callable[[], Any] | None, reference_lookup: Callable[[str], Any] | None) -> dict[str, Any]:
+    """The one search a signed-in command-line or agent session may make. Everything is checked before a request id is claimed, and the id is claimed before money is reserved, so a repeat
     (or a replay of the same request) is refused without a second reservation or a second call to X. The run's receipt is the site's existing one."""
     from datetime import datetime, timezone
 
@@ -153,7 +153,7 @@ def _command_line_search(payload: dict[str, Any], identity: Mapping[str, Any], a
     opportunity_search.check_reference(row, datetime.now(timezone.utc))
     answer = opportunity_runs.record_search(
         store, query, limit, identity["sub"],
-        lambda reserve: opportunity_search.search(search_input, accounts, settings, ledger, on_reserved=reserve, authorized_settings=granted),
+        lambda reserve: opportunity_search.search(search_input, accounts, settings, ledger, on_reserved=reserve),
         request_id=request_id)
     _log_search_outcome("complete" if answer.get("ok") else str(answer.get("error")), **(answer.get("receipt") or {}))
     return answer
@@ -192,7 +192,7 @@ def changes_search_settings(proposed: Any, current: Mapping[str, Any]) -> bool:
 
 def handle(operation: str, payload: dict[str, Any], groups: list[str], actor: str, accounts: XAccounts, settings: AnnouncementSettings,
            ledger: Callable[[], Any] | None = None, *, person_credential: bool = True,
-           authorize_search_settings: Callable[[], None] | None = None, search_grant_subject: str | None = None) -> dict[str, Any]:
+           authorize_search_settings: Callable[[], None] | None = None) -> dict[str, Any]:
     try:
         if operation not in READS | CHANGES:
             raise AnnouncementError("unknown_operation", f"Unknown operation {operation}.")
@@ -214,25 +214,21 @@ def handle(operation: str, payload: dict[str, Any], groups: list[str], actor: st
                 if authorize_search_settings is None:
                     raise AnnouncementError("person_only", "Only an admin signed in to the newsroom can change X search settings.")
                 authorize_search_settings()
-        result = _run(operation, payload, actor, accounts, settings, ledger, search_grant_subject=search_grant_subject)
-        if "settings" in result:   # who holds the command-line grant is the server's: it is never sent out
-            result["settings"] = {key: value for key, value in result["settings"].items() if key != opportunity_search.GRANT_SUBJECT}
-        return {"ok": True, **result}
+        return {"ok": True, **_run(operation, payload, actor, accounts, settings, ledger)}
     except KeyError as error:
         return {"ok": False, "error": "missing_field", "message": f"The request is missing {error.args[0]}."}
     except AnnouncementError as error:
         return {"ok": False, "error": error.code, "message": error.message}
 
 
-def _run(operation: str, payload: dict[str, Any], actor: str, accounts: XAccounts, settings: AnnouncementSettings, ledger: Callable[[], Any] | None = None,
-         *, search_grant_subject: str | None = None) -> dict[str, Any]:
+def _run(operation: str, payload: dict[str, Any], actor: str, accounts: XAccounts, settings: AnnouncementSettings, ledger: Callable[[], Any] | None = None) -> dict[str, Any]:
     status = accounts.status
     table: dict[str, Callable[[], dict[str, Any]]] = {
         "announcementsSettings": lambda: {"settings": settings.read()},
         "announcementsXStatus": lambda: {"status": status()},
         "announcementsXUsage": lambda: {"usage": accounts.usage()},
         "announcementsXSpend": lambda: {"spent": _spent(ledger, payload["accountId"], payload["cycleStart"])},
-        "announcementsSaveSettings": lambda: {"settings": settings.save(payload["settings"], status()["connection"], search_grant_subject=search_grant_subject)},
+        "announcementsSaveSettings": lambda: {"settings": settings.save(payload["settings"], status()["connection"])},
         "announcementsPause": lambda: {"settings": settings.manual_pause(bool(payload["paused"]), actor, payload.get("reason"))},
         "announcementsXSaveApp": lambda: {"status": accounts.save_app(payload["clientId"], payload["clientSecret"], actor)},
         "announcementsXBegin": lambda: accounts.begin(payload["redirectUri"],

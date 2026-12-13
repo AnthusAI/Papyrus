@@ -34,13 +34,13 @@ papyrus announcements stories list slow-water
 
 ## Finding places to reply (Opportunities search)
 
-An admin opts the site in to paid X search in the newsroom (Administration, Announcements, Opportunities search): a separate allowance, the billing cycle day and X's read prices. From the same place the admin may grant their own signed-in command line the search; turning the grant off revokes it. A granted command line can then run one bounded search for a recent accepted Reference rated 4 or 5 stars:
+An admin opts the site in to paid X search in the newsroom (Administration, Announcements, Opportunities search): a separate allowance, the billing cycle day and X's read prices. A signed-in editor or admin, or an agent working in that session, can then run one bounded search for an accepted Reference rated 4 or 5 stars, with no other grant:
 
 ```
-papyrus announcements opportunities search reference-1 --query "independent audit -is:retweet"  # (command line only)
+papyrus announcements opportunities search reference-1 --query "independent audit -is:retweet"
 ```
 
-It lists the public posts with their exact links, their context (the conversation, the time and the links in the post) and a receipt, and keeps the receipt in the search history. It reserves the worst case from the allowance before X is asked, makes one GET, never retries and never posts. Each request carries a request id (made for you, or `--request-id`): the site admits an id once, so a repeat is refused with the first run's id before anything is reserved. To search again, run the command again. The command is refused for an ungranted session, another admin's session, a Reference that is not accepted, rated 4 or 5 stars, and when the allowance is used. An agent may run it only inside the granted signed-in session, on a person's named instruction.
+It lists the public posts with their exact links, their context (the conversation, the time and the links in the post) and a receipt, and keeps the receipt in the search history. It reserves the worst case from the allowance before X is asked, makes one GET, never retries and never posts. Each request carries a request id (made for you, or `--request-id`): the site admits an id once, so a repeat is refused with the first run's id before anything is reserved. To search again, run the command again. The command is refused for a reader, another site's editor, a Reference that is not accepted and rated 4 or 5 stars, and when the allowance is used.
 
 ## Review and approval
 

@@ -3,17 +3,25 @@
   "title": "Opportunities search through MCP for an agent acting for a named admin",
   "description": "Follow-up to PPY-676294 (#2708). The search runs only from an admin's granted signed-in command line; the hosted tools withhold it (COMMAND_LINE_ONLY). Add an MCP lane through established delegation (the agent names the admin and their words) and the same idempotent admission (REQUEST# row), never treating an MCP token as a person.",
   "type": "story",
-  "status": "open",
+  "status": "closed",
   "priority": 2,
   "assignee": null,
   "creator": null,
   "parent": null,
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "2d73f0a0-7f5b-4e3c-bfe8-0ce55f6b0763",
+      "author": "home",
+      "text": "Moot (PPY-881cbb, Ryan 2026-12-13): the Opportunities search no longer needs a grant or a named-admin delegation lane. A signed-in editor or admin session, and an agent working in it, runs it directly on the command line and on the hosted MCP tools (removed from COMMAND_LINE_ONLY); the request id admission and the site's search allowance still bound the spend. No MCP-token-as-person path is added.",
+      "created_at": "2026-12-13T14:45:57.663135Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-13T12:28:13.716150Z",
-  "updated_at": "2026-12-13T12:28:13.716469Z",
-  "closed_at": null,
+  "updated_at": "2026-12-13T14:45:57.855613Z",
+  "closed_at": "2026-12-13T14:45:57.855552Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {}
