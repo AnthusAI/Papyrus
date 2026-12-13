@@ -82,6 +82,28 @@ def show_pauses(client, arguments: dict, caller: Caller) -> dict:
     return agent_poke_in.pauses(AgentPolicyStore(_site_store(client)).read(_tenant(client)))
 
 
+def show_runbook(client, arguments: dict, caller: Caller) -> dict:
+    """One agent's runbook, or the list of the site's agents: the registered definitions (the site's live agents) laid over the site's agent policy, read as the person (an admin may read the policy)."""
+    from . import agent_runbook
+    from .agent_policy import AgentPolicyStore
+    from .agent_policy.console_rungs import registered_definitions
+    from .graphql_authoring import AUTOMATION_FIELDS
+
+    tenant_id = _tenant(client)
+    definitions = registered_definitions(client.list_tenant_rows("Automation", AUTOMATION_FIELDS))
+    policy = AgentPolicyStore(_site_store(client)).read(tenant_id).document
+    books = {item.id: agent_runbook.runbook(item.data, policy) for item in definitions}
+    agents = [{"id": agent, **{key: book[key] for key in ("responsibility", "rung", "paused", "running")}} for agent, book in books.items()]
+    wanted = arguments.get("id")
+    if wanted is None:
+        return {"agents": agents}
+    found = next((item for item in definitions if item.id == wanted), None)
+    if found is None:
+        known = ", ".join(sorted(item.id for item in definitions)) or "none: apply the definitions (papyrus procedures apply-definitions)"
+        raise ImageOperationError("not_found", f"{wanted} is not an agent registered on this site. The agents are: {known}.")
+    return {"agents": agents, "runbook": books[found.id]}
+
+
 def wake_now(client, arguments: dict, caller: Caller) -> dict:
     from . import agent_poke_in
     from .agent_wakes import wake_sender
@@ -174,6 +196,7 @@ POKE_IN_HANDLERS: dict[str, Callable[..., dict]] = {
     "agents_redirect": redirect_now,
     "agents_wake_overdue": wake_overdue_now,
     "agents_run_writes": show_run_writes,
+    "agents_runbook": show_runbook,
     "agents_undo": undo_run,
 }
 
