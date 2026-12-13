@@ -22,7 +22,7 @@ if str(STEPS) not in sys.path:
 
 from papyrus_content import model_usage, procedure_runner as pr, procedure_runner_child, rating_agent, rating_handlers, rating_suggestions, story_reporting, story_signals
 from papyrus_content.agent_gate import run_context
-from papyrus_content.images.handlers import Caller, execute
+from papyrus_content.images.handlers import Caller, Outcome, execute
 
 REPO = Path(__file__).resolve().parents[2]
 PROCEDURE = REPO / "procedures" / "newsroom" / "rate_items.tac"
@@ -141,12 +141,18 @@ def _judge(context):
 
 
 def _services(context):
-    handlers = rating_handlers.signed_in_handlers(lambda: StoryStore(context))
+    handlers = {"guidelines_resolve": _guidelines(context), **rating_handlers.signed_in_handlers(lambda: StoryStore(context))}
     client = FakeIndexClient(context)
     return rating_agent.Services(stories=lambda: rating_agent.published_unrated(client), judge=_judge(context),
                                  execute=execute, story=lambda lineage: rating_agent.story_as_it_is(StoryStore(context), lineage),
                                  stories_based_on=lambda reference: rating_agent.stories_based_on(StoryStore(context), reference),
                                  clock=lambda: context.clock[0], handlers=handlers, today=lambda: "2026-11-21")
+
+
+def _guidelines(context):
+    def read(arguments, caller):
+        return Outcome({"kind": "writing", "found": False, "document": {}, "fieldSources": {}, "layers": [], "warnings": []}, "site")
+    return read
 
 
 @given("the automation is not adopted")
@@ -421,7 +427,7 @@ def one_record(context):
 @when('an agent asks the operation "{operation}" for "{lineage}" at {stars:d} stars')
 def agent_asks(context, operation, lineage, stars):
     _begin(context)
-    handlers = rating_handlers.signed_in_handlers(lambda: StoryStore(context))
+    handlers = {"guidelines_resolve": _guidelines(context), **rating_handlers.signed_in_handlers(lambda: StoryStore(context))}
     context.answer = execute(operation, {"story": lineage, "stars": stars}, Caller(kind="agent", subject="rate"), handlers)
 
 
@@ -493,7 +499,7 @@ def review_exists(context, lineage, stars):
 
 @when('the agent raises the day\'s review for "{first}" at {first_stars:d} stars and "{second}" at {second_stars:d} stars')
 def raise_again(context, first, first_stars, second, second_stars):
-    handlers = rating_handlers.signed_in_handlers(lambda: StoryStore(context))
+    handlers = {"guidelines_resolve": _guidelines(context), **rating_handlers.signed_in_handlers(lambda: StoryStore(context))}
     context.answer = execute("ratings_suggestions_review", {"day": "2026-11-21", "suggestions": [{"story": first, "title": first, "stars": first_stars},
                                                                                               {"story": second, "title": second, "stars": second_stars}]}, _caller(), handlers)
     assert context.answer["ok"], context.answer
@@ -501,14 +507,14 @@ def raise_again(context, first, first_stars, second, second_stars):
 
 @when('a person confirms the suggestion for "{lineage}"')
 def confirm(context, lineage):
-    handlers = rating_handlers.signed_in_handlers(lambda: StoryStore(context))
+    handlers = {"guidelines_resolve": _guidelines(context), **rating_handlers.signed_in_handlers(lambda: StoryStore(context))}
     context.answer = execute("ratings_confirm", {"story": lineage}, Caller(kind="person", subject=ADMIN_NAME), handlers)
     assert context.answer["ok"], context.answer
 
 
 @when('a person confirms the suggestion for "{lineage}" with {stars:d} stars instead')
 def confirm_other(context, lineage, stars):
-    handlers = rating_handlers.signed_in_handlers(lambda: StoryStore(context))
+    handlers = {"guidelines_resolve": _guidelines(context), **rating_handlers.signed_in_handlers(lambda: StoryStore(context))}
     context.answer = execute("ratings_confirm", {"story": lineage, "stars": stars}, Caller(kind="person", subject=ADMIN_NAME), handlers)
     assert context.answer["ok"], context.answer
 

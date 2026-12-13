@@ -10,8 +10,8 @@ from papyrus_content.rating_agent import ModelFailed, NoSuggestion
 from papyrus_content.story_quality_cyclotron import (BODY_EXCERPT_CHARACTERS, classifier_id, cyclotron_id, decision_model, guidance_context, is_person_label, person_rated_stories,
                                                      quality_plan, rated_by_type, section_of, story_values)
 from papyrus_content.story_quality_decision import QualityDecider, QualityServices, read_proof, store_proof
-from papyrus_content.story_quality_fakes import HeldLease, ScriptedModel, QualitySite, SECTIONS, guidelines_of, note, save_rubric, story_row
-from papyrus_content.story_quality_proof import (MINIMUM_RATED_STORIES, NO_PROOF, NO_THRESHOLD, NOT_PROVABLE, QUALITY_PROOF_SCHEMA, STALE_PROOF, prove_story_type, quality_gate)
+from papyrus_content.story_quality_fakes import WRITING_RULE, save_writing_guidelines, HeldLease, ScriptedModel, QualitySite, SECTIONS, guidelines_of, note, save_rubric, story_row
+from papyrus_content.story_quality_proof import MINIMUM_RATED_STORIES, QUALITY_PROOF_SCHEMA, prove_story_type, track_record
 from papyrus_content.story_quality_teach import latest_decisions, opened_quality_store, teach
 
 TENANT, BUCKET = "alpha", "site-bucket"
@@ -84,6 +84,18 @@ def test_the_guidance_is_the_publication_doctrine_then_the_types_rubric_else_the
     assert "quality rubric" not in guidance_context(bare, "release", guidelines=guidelines_of(bare))["text"]
 
 
+def test_the_writing_guidelines_come_after_the_doctrine_and_before_the_rubric_and_a_change_makes_the_guidance_new():
+    site = rated_site(1)
+    save_writing_guidelines(site)
+    text = guidance_context(site, "release", guidelines=guidelines_of(site))["text"]
+    assert text.index("The publication's policy.") < text.index("## publication: writing guidelines") < text.index("A release note names what changed.")
+    assert "game-changing" in text
+    before = guidance_context(site, "release", guidelines=guidelines_of(site))["contextHash"]
+    current = guidelines_of(site).current_row("writing", None)["id"]
+    save_writing_guidelines(site, WRITING_RULE.replace("game-changing", "revolutionary"), version=current)
+    assert guidance_context(site, "release", guidelines=guidelines_of(site))["contextHash"] != before
+
+
 def test_a_change_to_the_rubric_changes_the_guidance_hash_and_nothing_else_does():
     site = rated_site(1)
     before = guidance_context(site, "release", guidelines=guidelines_of(site))["contextHash"]
@@ -109,7 +121,7 @@ def test_a_type_with_too_few_ratings_is_not_yet_provable_with_the_reason_and_no_
     report, model = prove(site, tmp_path)
     result = report["result"]
     assert result["status"] == "not-yet-provable" and f"at least {MINIMUM_RATED_STORIES}" in result["reason"] and model.calls == 0
-    assert not {"withTeaching", "withoutTeaching", "calibration", "bySection"} & set(result)
+    assert not {"withTeaching", "withoutTeaching", "bySection"} & set(result)
 
 
 def test_a_type_where_everyone_gave_the_same_stars_has_nothing_to_measure(tmp_path):
@@ -130,8 +142,8 @@ def test_the_proof_measures_agreement_with_held_out_person_ratings_by_star_level
     assert taught["perStarLevel"]["five"] == {"personRated": 4, "found": 4, "recall": 1.0}
     assert result["withoutTeaching"]["decided"] == 12 and result["majorityAnswerRate"] == 0.3333
     assert sorted(result["bySection"]) == ["news", "opinion"] and sum(row["decided"] for row in result["bySection"].values()) == 12
-    assert len(result["calibration"]["pairs"]) == 12 and result["guidanceHash"]
-    assert report["design"]["targetAgreement"] == 0.9 and model.calls == 24
+    assert result["guidanceHash"]
+    assert model.calls == 24
 
 
 def test_the_proof_puts_the_rubric_in_front_of_the_learned_rubric_and_reads_the_sections_guidance(tmp_path):
@@ -165,54 +177,49 @@ def test_a_dry_run_says_what_is_provable_and_calls_no_model(tmp_path):
     assert report["dryRun"] is True and report["result"]["status"] == "provable" and model.calls == 0
 
 
-# --- the gate ----------------------------------------------------------------------------------------------------------------------------------------
-
-
-ENOUGH = 14   # Stories for each star level: a decision that agrees with every held-out rating clears the 90% target (its 95% lower bound) from 35 ratings on
+# --- the track record ------------------------------------------------------------------------------------------------------------------------------
 
 
 def proven(tmp_path, site=None):
-    site = site or rated_site(ENOUGH)
+    site = site or rated_site(4)
     report, _ = prove(site, tmp_path, model_identity="scripted-quality")
     return site, report, guidance_context(site, "release", guidelines=guidelines_of(site))["contextHash"]
 
 
-def test_twelve_agreeing_ratings_are_too_few_to_clear_the_target_and_the_reason_says_so(tmp_path):
-    site = rated_site(4)
-    report, _ = prove(site, tmp_path, model_identity="scripted-quality")
-    assert report["result"]["withTeaching"]["agreement"] == 1.0
-    gate = quality_gate(report, "release", model_identity="scripted-quality", guidance_hash=report["result"]["guidanceHash"])
-    assert gate["threshold"] is None and gate["code"] == NO_THRESHOLD and "best 95% lower bound 75.7%" in gate["reason"]
+def test_with_no_proof_the_track_record_says_so_and_never_stops_a_suggestion():
+    record = track_record(None, "release", model_identity="scripted-quality", guidance_hash="x")
+    assert record["text"] == "no track record yet" and record["agreed"] is None
 
 
-def test_no_proof_no_suggestion_and_the_reason_says_what_to_run(tmp_path):
-    gate = quality_gate(None, "release", model_identity="scripted-quality", guidance_hash="x")
-    assert gate["threshold"] is None and gate["code"] == NO_PROOF and "stories quality prove --type release" in gate["reason"]
-
-
-def test_a_proof_of_another_type_or_not_yet_provable_gives_no_threshold(tmp_path):
+def test_a_proof_of_another_type_or_not_yet_provable_gives_no_track_record(tmp_path):
     site, report, hashed = proven(tmp_path)
-    assert quality_gate(report, "article", model_identity="scripted-quality", guidance_hash=hashed)["code"] == NO_PROOF
+    assert track_record(report, "article", model_identity="scripted-quality", guidance_hash=hashed)["text"] == "no track record yet"
     thin = prove(rated_site(1), tmp_path)[0]
-    gate = quality_gate(thin, "release", model_identity="scripted-quality", guidance_hash=hashed)
-    assert gate["code"] == NOT_PROVABLE and "at least 10" in gate["reason"]
+    record = track_record(thin, "release", model_identity="scripted-quality", guidance_hash=hashed)
+    assert record["text"] == "no track record yet" and "at least 10" in record["note"]
 
 
-def test_a_proof_is_stale_after_the_rubric_or_the_model_changed(tmp_path):
+def test_a_proof_says_how_often_the_decision_agreed_with_held_out_ratings(tmp_path):
     site, report, hashed = proven(tmp_path)
-    assert quality_gate(report, "release", model_identity="scripted-quality", guidance_hash=hashed)["code"] is None
-    changed = quality_gate(report, "release", model_identity="scripted-quality", guidance_hash="another-rubric")
-    assert changed["code"] == STALE_PROOF and "rubric, mission or policy changed" in changed["reason"]
-    assert quality_gate(report, "release", model_identity="another-model", guidance_hash=hashed)["code"] == STALE_PROOF
+    record = track_record(report, "release", model_identity="scripted-quality", guidance_hash=hashed)
+    assert record["text"] == "agreed with your ratings 12 of 12 times so far" and (record["agreed"], record["decided"], record["proofId"]) == (12, 12, "proof-a") and record["note"] is None
 
 
-def test_the_threshold_is_learned_from_held_out_decisions_and_a_type_that_never_agrees_gets_none(tmp_path):
+def test_a_proof_of_older_guidance_or_another_model_still_speaks_and_says_it_is_out_of_date(tmp_path):
     site, report, hashed = proven(tmp_path)
-    gate = quality_gate(report, "release", model_identity="scripted-quality", guidance_hash=hashed)
-    assert gate["threshold"] == pytest.approx(0.9) and gate["heldOut"] == 3 * ENOUGH and gate["targetAgreement"] == 0.9 and gate["proofId"] == "proof-a"
-    report["result"]["calibration"]["pairs"] = [[0.9, index % 2 == 0] for index in range(3 * ENOUGH)]
-    never = quality_gate(report, "release", model_identity="scripted-quality", guidance_hash=hashed)
-    assert never["threshold"] is None and never["code"] == NO_THRESHOLD and "held-out person ratings" in never["reason"]
+    changed = track_record(report, "release", model_identity="scripted-quality", guidance_hash="another")
+    assert changed["text"].startswith("agreed with your ratings 12 of 12") and "before the quality rubric, writing guidelines, mission or policy changed" in changed["text"]
+    assert "another decision model" in track_record(report, "release", model_identity="other", guidance_hash=hashed)["text"]
+
+
+def test_the_writing_guidelines_changing_makes_the_track_record_out_of_date(tmp_path):
+    site = rated_site(4)
+    save_writing_guidelines(site)
+    report, _ = prove(site, tmp_path, model_identity="scripted-quality")
+    current = guidelines_of(site).current_row("writing", None)["id"]
+    save_writing_guidelines(site, WRITING_RULE.replace("plainly", "carefully"), version=current)
+    changed = guidance_context(site, "release", guidelines=guidelines_of(site))["contextHash"]
+    assert "writing guidelines" in track_record(report, "release", model_identity="scripted-quality", guidance_hash=changed)["note"]
 
 
 # --- teaching ----------------------------------------------------------------------------------------------------------------------------------------
@@ -291,9 +298,9 @@ def decider(tmp_path, site, *, may_write=False, model=None, bucket=None):
                                           model=model or ScriptedModel(), worker="rate:run-1", now=lambda: "2026-12-08T10:00:00Z", guidelines=guidelines_of(site)))
 
 
-def ready_site(tmp_path):
+def ready_site(tmp_path, count=4):
     """A site with rated Stories, a taught store and a proof in its bucket, as `stories quality teach` and `prove` leave them."""
-    site = rated_site(ENOUGH)
+    site = rated_site(count)
     _plan, bucket, _result, _ = taught_store(tmp_path, site)
     report, _ = prove(site, tmp_path, model_identity="scripted-quality")
     store_proof(bucket, f"{plan_for(tmp_path).s3_prefix}/proof.json", report)
@@ -304,59 +311,44 @@ def unrated(lineage, words, **extra):
     return story_row(lineage, "release", title=f"{words} story {lineage}", body=f"{words} {lineage}", **extra)
 
 
-def test_with_no_proof_a_story_gets_no_suggestion_and_the_reason(tmp_path):
+def test_with_no_proof_and_no_store_a_story_is_still_suggested_for_and_says_no_track_record(tmp_path):
     site = rated_site(4)
-    taught_store(tmp_path, site)
-    with pytest.raises(NoSuggestion) as refusal:
-        decider(tmp_path, site).judge(unrated("new-1", "plain"))
-    assert refusal.value.code == NO_PROOF and "stories quality prove --type release" in refusal.value.detail
+    answer = decider(tmp_path, site).judge(unrated("new-1", "STRONG"))
+    assert answer["stars"] == 4 and answer["reason"].endswith("no track record yet.") and answer["trackRecord"]["agreed"] is None
 
 
-def test_with_a_proof_but_no_taught_store_the_reason_says_to_teach(tmp_path):
-    site = rated_site(ENOUGH)
-    report, _ = prove(site, tmp_path, model_identity="scripted-quality")
-    bucket = LocalBucket(tmp_path / "bucket")
-    store_proof(bucket, f"{plan_for(tmp_path).s3_prefix}/proof.json", report)
-    with pytest.raises(NoSuggestion) as refusal:
-        decider(tmp_path, site, bucket=bucket).judge(unrated("new-1", "plain"))
-    assert refusal.value.code == "no_store" and "stories quality teach --type release" in refusal.value.detail
-
-
-def test_a_proven_taught_type_suggests_stars_with_the_reason_and_the_sections_guidance(tmp_path):
+def test_a_proven_taught_type_suggests_stars_with_the_track_record_and_the_sections_guidance(tmp_path):
     site, bucket = ready_site(tmp_path)
     model = ScriptedModel()
     deciding = decider(tmp_path, site, bucket=bucket, model=model)
     answers = {name: deciding.judge(unrated(name, word)) for name, word in (("a", "plain"), ("b", "STRONG"), ("c", "EXCEPTIONAL"))}
     deciding.close()
     assert {name: answer["stars"] for name, answer in answers.items()} == {"a": 3, "b": 4, "c": 5}
-    assert "quality decision for release Stories" in answers["b"]["reason"] and "Section News" in answers["b"]["reason"] and "proof proof-a" in answers["b"]["reason"]
+    reason = answers["b"]["reason"]
+    assert "quality decision for release Stories" in reason and "Section News" in reason and "agreed with your ratings 12 of 12 times so far" in reason
+    assert answers["b"]["trackRecord"]["proofId"] == "proof-a"
     assert all("Reject when: Reject a press release rewritten as news." in target for target in model.targets)
 
 
-def test_a_decision_below_the_learned_confidence_is_not_suggested(tmp_path):
+def test_an_unsure_decision_is_still_suggested_and_says_how_sure(tmp_path):
     site, bucket = ready_site(tmp_path)
-    with pytest.raises(NoSuggestion) as refusal:
-        decider(tmp_path, site, bucket=bucket).judge(unrated("new-2", "UNSURE plain"))
-    assert refusal.value.code == "below_threshold" and "50.0% sure" in refusal.value.detail
+    answer = decider(tmp_path, site, bucket=bucket).judge(unrated("new-2", "UNSURE plain"))
+    assert answer["stars"] == 3 and "50% sure" in answer["reason"]
 
 
-def test_a_changed_rubric_stops_the_suggestions_until_the_type_is_proved_again(tmp_path):
+def test_a_changed_rubric_or_guideline_is_still_suggested_for_and_says_the_record_is_out_of_date(tmp_path):
     site, bucket = ready_site(tmp_path)
     save_rubric(site, {"types": {"release": "Another rubric."}}, version=guidelines_of(site).current_row("quality-rubric", None)["id"])
-    with pytest.raises(NoSuggestion) as refusal:
-        decider(tmp_path, site, bucket=bucket).judge(unrated("new-3", "plain"))
-    assert refusal.value.code == STALE_PROOF
+    answer = decider(tmp_path, site, bucket=bucket).judge(unrated("new-3", "plain"))
+    assert "before the quality rubric, writing guidelines, mission or policy changed" in answer["reason"]
 
 
-def test_a_type_with_no_ratings_gets_no_suggestion_while_another_type_is_suggested_for(tmp_path):
+def test_a_type_nobody_rated_is_suggested_for_with_no_track_record(tmp_path):
     site, bucket = ready_site(tmp_path)
     deciding = decider(tmp_path, site, bucket=bucket)
-    assert deciding.judge(unrated("new-4", "plain"))["stars"] == 3
-    with pytest.raises(NoSuggestion) as refusal:
-        deciding.judge(story_row("post-1", "post"))
-    assert refusal.value.code == NO_PROOF and "post" in refusal.value.detail
-    with pytest.raises(NoSuggestion):
-        deciding.judge(story_row("post-2", "post"))   # remembered: the type is not opened or proved again for the run
+    assert "agreed with your ratings" in deciding.judge(unrated("new-4", "plain"))["reason"]
+    post = deciding.judge(story_row("post-1", "post"))
+    assert post["stars"] == 3 and post["reason"].endswith("no track record yet.")
     deciding.close()
 
 

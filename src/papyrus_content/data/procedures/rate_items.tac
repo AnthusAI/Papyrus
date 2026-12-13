@@ -5,7 +5,7 @@
 -- by the site's head stage index, newest first. A Story's page going live (the Item change feed's stage_entered into published, after the site's quiet window)
 -- rates that one Story. A Reference being accepted (the Reference change feed's accepted) rates the Stories based on it. The wake only names its subject: the run
 -- re-reads each Story and skips one a person rated or that has a suggestion waiting. For each Story it asks the site's quality decision for the Story's type (a learned Cyclotron decision, story_quality_decision.py): three stars (the default), four
--- (clearly better than the usual Story) or five, a five-star candidate, only where the type's proof against held-out person ratings allows it; a Story with no suggestion is listed with the reason. Every answer is a suggestion for a person, never a rating. What it may write is the site's
+-- (clearly better than the usual Story) or five, a five-star candidate, always, with the type's track record from its proof against held-out person ratings in the reason (a proof measures and never gates). Every answer is a suggestion for a person, never a rating. What it may write is the site's
 -- agent policy, answered by the one gate: at the rung observe it writes nothing and records what it would suggest and why; at the rung propose it writes each
 -- suggestion beside the Story's rating and adds it to the day's one soft review. It never writes a rating and never publishes. The run ends `acted` (with the
 -- counts) or `nothing` (reason nothing_unrated).

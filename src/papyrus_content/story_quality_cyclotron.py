@@ -114,17 +114,25 @@ def quality_plan(*, tenant_id: str, bucket: str, story_type: str, local_path: st
 
 
 def guidance_context(client: Any, story_type: str, *, guidelines: Any = None) -> dict[str, Any]:
-    """The editorial context pack of one Story type's decision: the publication's mission and policy, then the site's quality rubric for the type.
+    """The editorial context pack of one Story type's decision: the publication's mission and policy, the site's writing guidelines, then the site's quality rubric for the type.
 
     The rubric is the type's own, else the site-wide one, else absent (the decision then has the doctrine and what it has learned). The pack's hash changes when either
     changes, which is what makes a decision, and a proof, stale."""
     from .editorial_context import _entry as context_entry, build_context, resolve_editorial_context
+    from .guidelines.agent_text import writing_text
+    from .guidelines.layering import resolve_guidelines
     from .guidelines.quality_rubric import FOR_TYPE, read_quality_rubric
     from .guidelines.store import GuidelineStore
 
     pack = resolve_editorial_context(client, endpoint=getattr(client, "endpoint", None) or "unknown", optional_publication_doctrine=True)
     rubric = read_quality_rubric(client, story_type, guidelines or GuidelineStore(client))
     entries = list(pack["entries"])
+    writing = resolve_guidelines(guidelines or GuidelineStore(client), "writing")
+    if writing["found"] and writing_text(writing["document"]):
+        layers = writing["layers"]
+        entries.append(context_entry("publication", "writing guidelines", writing_text(writing["document"]),
+                                     {"id": "writing-guidelines", "lineageId": "writing-guidelines", "versionNumber": max((int(layer.get("versionNumber") or 0) for layer in layers), default=None),
+                                      "contentHash": fingerprint(*(f"{layer.get('scope')}:{layer.get('versionNumber')}:{layer.get('contentHash')}" for layer in layers))}))
     if rubric["text"]:
         reference = rubric["reference"] or {}
         label = f"quality rubric for {story_type} Stories" if rubric["scope"] == FOR_TYPE else "quality rubric for every Story type"

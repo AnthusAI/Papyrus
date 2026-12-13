@@ -9,11 +9,11 @@ Story that a person rated, that has a suggestion waiting, that is not published 
 
 It reads the published Stories nobody has rated and nobody has suggested stars for, newest first, by the site's head stage index, and for each asks the site's quality
 decision for the Story's type (``story_quality_decision.py``, PPY-d1e586): a learned Cyclotron decision for each site and Story type, taught only from the star ratings
-and comments of that site's people, behind the site's own quality rubric, with the Story's Section and its guidelines, and proven against held-out person ratings before
-it suggests anything. Its answer is three stars (the default), four (clearly better than the usual Story) or five, a five-star candidate. Every answer is a
-suggestion for a person, never a rating: a machine never writes ``starRating`` (``rating_suggestions.py``). A Story of a type with no proof (too few ratings, or a
-rubric, mission or policy that changed since), or whose decision is not sure enough, gets **no suggestion and the run says why**. A model answer that is none of
-these is listed as unjudged and suggests nothing.
+and comments of that site's people, behind the site's writing guidelines and own quality rubric, with the Story's Section and its guidelines. Its answer is three stars (the default), four (clearly better than the usual Story) or five, a five-star candidate. Every answer is a
+suggestion for a person, never a rating: a machine never writes ``starRating`` (``rating_suggestions.py``). The decision **always suggests** and carries its track record in the
+reason (how often it agreed with held-out person ratings, "agreed with your ratings 7 of 10 times so far", or "no track record yet" when no proof measured the type), also on the
+run record as ``trackRecord``; a proof measures and never gates. Only a Story the decision cannot judge (no type, or its rating was taught and cleared since) is listed with a reason
+and no suggestion. A model answer that is none of these is listed as unjudged and suggests nothing.
 
 What the agent may *write* is the site's agent policy, never this module. The run asks the one gate whether it may call ``ratings_suggest`` (the rung the
 operation table names, ``propose``). At ``observe`` the gate says a person would have to; the run then records what it would suggest and why, writes
@@ -50,7 +50,7 @@ from papyrus_content.item_stars import item_stars
 RESPONSIBILITY = "rate"
 INDEX = "itemsByHeadStageForRating"   # graphql_authoring.INDEX_DEFINITIONS: one row per Story, the published partition, newest first
 PUBLISHED = "published"
-WRITE_OPERATION, REVIEW_OPERATION = "ratings_suggest", "ratings_suggestions_review"
+WRITE_OPERATION, REVIEW_OPERATION, GUIDELINES_OPERATION = "ratings_suggest", "ratings_suggestions_review", "guidelines_resolve"
 MACHINE_STARS = (3, 4)
 FIVE = 5
 NOTHING_UNRATED, NOT_SUGGESTED, PROPOSED, SUGGESTED = "nothing_unrated", "not_suggested", "proposed", "suggested"
@@ -231,10 +231,18 @@ def stories_based_on(client: Any, reference_lineage: str) -> list[str]:
     return [str(entry["storyLineageId"]) for entry in stories_based_on_reference(client, reference_lineage) if entry.get("storyLineageId")]
 
 
+def _read_guidelines(services: Services, caller: Caller) -> None:
+    """The site's writing guidelines, read through the gate (a read, allowed from observe) so the run record shows the agent was allowed to read what its decision is judged against.
+    The decision reads the same layers itself (``story_quality_cyclotron.guidance_context``), and its proof goes stale when they change."""
+    answer = services.execute(GUIDELINES_OPERATION, {"kind": "writing"}, caller, services.handlers)
+    if not answer.get("ok"):
+        raise RatingError(f"The site's writing guidelines could not be read: {answer['error']['code']}: {answer['error']['message']}")
+
+
 def _suggest(services: Services, caller: Caller, proposal: dict[str, Any], tally: Tally) -> None:
     answer = services.execute(WRITE_OPERATION, {"story": proposal["story"], "stars": proposal["stars"]}, caller, services.handlers)
     if answer.get("ok"):
-        tally.written.append({"story": proposal["story"], "title": proposal["title"], "stars": proposal["stars"], "reason": proposal.get("reason") or "",
+        tally.written.append({"story": proposal["story"], "title": proposal["title"], "stars": proposal["stars"], "reason": proposal.get("reason") or "", "trackRecord": proposal.get("trackRecord"),
                               "suggestedBy": answer["result"]["suggestedBy"]})
     elif answer["error"]["code"] == "constraint_conflict":   # a person rated it while the run was working: theirs stands
         tally.left_alone.append({"story": proposal["story"], "reason": "already_rated"})
@@ -266,6 +274,7 @@ def _raise_review(services: Services, caller: Caller, tally: Tally) -> None:
 def work(run: AgentRun, services: Services, wake: RatingWake | None = None) -> tuple[Tally, GateRun, bool]:
     caller = Caller(kind="agent", subject=RESPONSIBILITY, gate_run=GateRun(run.policy, run.responsibility, run.run_id))
     gate_run: GateRun = caller.gate_run
+    _read_guidelines(services, caller)
     may_write = gate_run.ask(WRITE_OPERATION).allowed   # the one question: what the site's policy lets this agent do, answered by the one gate
     tally, longest = Tally(), 0.0
     wake = wake or RatingWake()
@@ -289,7 +298,7 @@ def work(run: AgentRun, services: Services, wake: RatingWake | None = None) -> t
                 continue
             longest = max(longest, services.clock() - started)
             stars, reason = decided.get("stars"), str(decided.get("reason") or "")
-            entry = {"story": story_id(row), "title": _title(row), "reason": reason}
+            entry = {"story": story_id(row), "title": _title(row), "reason": reason, **({"trackRecord": decided["trackRecord"]} if decided.get("trackRecord") else {})}
             if stars == FIVE and not isinstance(stars, bool):
                 tally.candidates.append(entry)   # a person decides a five: suggested as a candidate, never a rating
                 if may_write:

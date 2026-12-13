@@ -1,17 +1,13 @@
 """The rating agent's star suggestion, decided by the site's quality cyclotron for the Story's type (PPY-d1e586).
 
-``QualityDecider`` is what the rating agent's ``Services.judge`` is now. For a Story it:
+``QualityDecider`` is what the rating agent's ``Services.judge`` is. For a Story it opens the type's store (restored from the site's bucket; a type nobody has taught yet starts
+from the guidance alone), decides the Story once, with its Section's guidance (the cyclotron keeps and never repeats the decision of an unchanged Story), and **always suggests**.
+Beside the stars it carries the type's track record from its proof, in words an editor reads (``story_quality_proof.track_record``): "agreed with your ratings 7 of 10 times so
+far", or "no track record yet" when no proof measured the type (Ryan, 2026-12-13). The proof measures; it never decides whether a suggestion is made.
 
-1. finds the type's proof in the site's own bucket and asks ``quality_gate`` whether a suggestion may be made for this type at all: a proof that was run for the type,
-   with this decision model and behind the guidance (quality rubric, mission and policy) as it is now, and a confidence at which the held-out decisions agreed with people
-   at the target. With none of these there is **no suggestion, and the reason is said** (``NoSuggestion``): a Story is never guessed at;
-2. opens the type's taught store, restored from the bucket, and decides the Story once (its Section's guidance with it), which the cyclotron keeps and never repeats for an
-   unchanged Story;
-3. suggests only when the decision's confidence is at or above the threshold the proof learned. A decision below it is not suggested.
-
-A rung that does not let the agent write opens a throwaway copy of the store and keeps nothing; a rung that does holds the store's Assignment claim and saves the store
-back to the bucket when the run ends, so a Story decided today can be reviewed by the person's rating tomorrow (``story_quality_teach.teach``). Every type is opened once for the run and
-only when a Story of that type is met, so nothing here grows with the number of types a site has or of ratings it holds.
+A rung that does not let the agent write opens a throwaway copy of the store and keeps nothing; a rung that does holds the store's Assignment claim and saves the store back to the
+bucket when the run ends, so a Story decided today can be reviewed by the person's rating tomorrow (``story_quality_teach.teach``). A type is opened once for the run and only when
+a Story of that type is met, so nothing here grows with the number of types a site has or of ratings it holds.
 """
 from __future__ import annotations
 
@@ -27,10 +23,10 @@ from typing import Any, Callable, Mapping, Sequence
 from .agent_definitions.definition import core_definition
 from .ids import safe_id
 from .rating_agent import RESPONSIBILITY, ModelFailed, NoSuggestion
-from .story_quality_cyclotron import STARS_BY_LABEL, decision_model, guidance_context, proof_uri, quality_plan, section_of, snapshot_uri, story_item
-from .story_quality_proof import quality_gate
+from .story_quality_cyclotron import STARS_BY_LABEL, decision_model, guidance_context, proof_uri, quality_plan, section_of, story_item
+from .story_quality_proof import track_record
 
-NO_STORE, BELOW_THRESHOLD, NOT_A_TYPE, TAUGHT_FROM_RATING = "no_store", "below_threshold", "no_story_type", "taught_from_a_rating"
+NOT_A_TYPE, TAUGHT_FROM_RATING = "no_story_type", "taught_from_a_rating"
 
 
 def read_proof(snapshots: Any, location: str) -> dict[str, Any] | None:
@@ -91,8 +87,7 @@ class TypeState:
     cyclotron: Any
     model: Any
     classifier: str
-    gate: Mapping[str, Any]
-    threshold: float
+    record: Mapping[str, Any]
 
 
 class QualityDecider:
@@ -101,7 +96,7 @@ class QualityDecider:
     def __init__(self, services: QualityServices):
         self.services = services
         self.stack = ExitStack()
-        self.types: dict[str, TypeState | NoSuggestion] = {}
+        self.types: dict[str, TypeState] = {}
         self.sections: Sequence[Mapping[str, Any]] | None = None
 
     def __call__(self, row: dict[str, Any], _guidelines: str = "") -> dict[str, Any]:
@@ -116,12 +111,7 @@ class QualityDecider:
             raise NoSuggestion(NOT_A_TYPE, "The Story has no type, and the suggestion is made for a Story type.")
         state = self.types.get(story_type)
         if state is None:
-            try:
-                state = self.types[story_type] = self._open(story_type)
-            except NoSuggestion as refusal:
-                state = self.types[story_type] = refusal
-        if isinstance(state, NoSuggestion):
-            raise state
+            state = self.types[story_type] = self._open(story_type)
         if self.sections is None:
             self.sections = list(self.services.sections())
         section = section_of(self.sections, row.get("section"))
@@ -136,39 +126,30 @@ class QualityDecider:
         result = decision.results[state.classifier]
         if result.label not in STARS_BY_LABEL:
             raise ModelFailed("model_answer_invalid")
-        confidence = float(result.confidence) if result.confidence is not None else None
-        if confidence is None or confidence < state.threshold:
-            shown = "no confidence" if confidence is None else f"{confidence:.1%} sure"
-            raise NoSuggestion(BELOW_THRESHOLD, f"The {story_type} decision answered {result.label} with {shown}, below the {state.threshold:.1%} learned from held-out person ratings.")
-        return {"stars": STARS_BY_LABEL[result.label], "reason": self._reason(row, story_type, section, result.label, confidence, state)}
+        return {"stars": STARS_BY_LABEL[result.label], "reason": self._reason(story_type, section, result.label, result.confidence, state.record), "trackRecord": dict(state.record)}
 
     @staticmethod
-    def _reason(row: Mapping[str, Any], story_type: str, section: Mapping[str, Any] | None, label: str, confidence: float, state: TypeState) -> str:
-        gate = state.gate
+    def _reason(story_type: str, section: Mapping[str, Any] | None, label: str, confidence: float | None, record: Mapping[str, Any]) -> str:
         where = f", read with the guidelines of the Section {section.get('title') or section.get('id')}" if section else ""
-        return (f"{STARS_BY_LABEL[label]} stars from the quality decision for {story_type} Stories{where}: {confidence:.1%} sure, at or above the {state.threshold:.1%} learned from "
-                f"{gate['heldOut']} held-out person ratings (the {gate['votes']} at or above it agreed {gate['rate']:.1%}, target {gate['targetAgreement']:.0%}; proof {gate['proofId']}).")
+        sure = f", {confidence:.0%} sure" if confidence is not None else ""
+        return f"{STARS_BY_LABEL[label]} stars from the quality decision for {story_type} Stories{where}{sure}; {record['text']}."
 
     def _open(self, story_type: str) -> TypeState:
         from .relevance_cyclotron import decision_model_from_environment, decision_model_identity
-        from .site_sweep import _stored_site_specs
-
+        
         services = self.services
         plan = quality_plan(tenant_id=services.tenant_id, bucket=services.bucket, story_type=story_type, local_path=os.path.join(services.scratch, safe_id(story_type)), optimizer=False)
         base = services.model if services.model is not None else decision_model_from_environment(plan)
         identity = getattr(base, "model_identity", None) if services.model is not None else decision_model_identity(plan)
-        gate = quality_gate(read_proof(services.snapshots, proof_uri(plan.s3_prefix)), story_type, model_identity=identity, guidance_hash=guidance_context(services.client, story_type, guidelines=services.guidelines)["contextHash"])
-        if gate["threshold"] is None:
-            raise NoSuggestion(gate["code"], gate["reason"])
-        if _stored_site_specs(Path(plan.local_path), services.snapshots, snapshot_uri(plan.s3_prefix)) is None:
-            raise NoSuggestion(NO_STORE, f"The {story_type} cyclotron has not been taught from the site's ratings yet: run `papyrus stories quality teach --type {story_type}`.")
+        record = track_record(read_proof(services.snapshots, proof_uri(plan.s3_prefix)), story_type, model_identity=identity,
+                              guidance_hash=guidance_context(services.client, story_type, guidelines=services.guidelines)["contextHash"])
         contextual = decision_model(UsageReportingModel(base, tier=core_definition(RESPONSIBILITY)["tier"]), services.client, story_type, guidelines=services.guidelines)
         contextual.verify_context()
         from .story_quality_teach import opened_quality_store
 
         cyclotron = self.stack.enter_context(opened_quality_store(plan, client=services.client, snapshots=services.snapshots, model=contextual, optimizer=None, worker=services.worker,
                                                                   now=services.now or _now, scratch=not services.may_write))
-        return TypeState(cyclotron, contextual, plan.definition.classifiers[0].id, gate, float(gate["threshold"]))
+        return TypeState(cyclotron, contextual, plan.definition.classifiers[0].id, record)
 
 
 def _now() -> str:

@@ -57,8 +57,8 @@ papyrus stories quality set-rubric --type release --clear --reason "Use the site
 ```
 
 - `show` prints the rubric that governs a type (its own, else the site-wide one; the scope says which) and the `--version-id` the next `set-rubric` must quote (`none` for the first). A stale one is refused: read it again.
-- Only an admin saves, or an agent acting for one in the admin's signed-in session. The next suggestion for that type uses the new text at once, and the type's proof is stale until it is run again.
-- A type with no proof, too few ratings from people, a rubric that changed since its proof, or a decision that is not sure enough gets no suggestion, and the run lists the Story with the reason. Set a site up with `papyrus --auth iam stories quality teach` and `papyrus --auth iam stories quality prove --proof-id ID --apply` (dry run without `--apply`).
+- Only an admin saves, or an agent acting for one in the admin's signed-in session. The next suggestion for that type uses the new text at once, and the type's track record says it was measured before the change until the proof is run again.
+- A suggestion is always made, with the type's track record in its reason ("agreed with your ratings 7 of 10 times so far", or "no track record yet" when no proof measured the type). The guidance, in order, is the mission and policy, the writing guidelines, then the rubric, and the Story's Section guidelines go with the Story. Measure with `papyrus --auth iam stories quality teach` and `papyrus --auth iam stories quality prove --proof-id ID --apply` (dry run without `--apply`).
 
 ## Whose decision wins
 

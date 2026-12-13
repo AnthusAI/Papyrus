@@ -126,3 +126,23 @@ def guidelines_of(site: QualitySite):
 
 def json_size(value: Any) -> int:
     return len(json.dumps(value))
+
+
+WRITING_RULE = """---
+id: https://example.org/id/plain
+type: papyrus:Guideline
+name: plain-claims
+description: No hype words.
+kind: writing
+scope: publication
+severity: error
+avoid:
+  - game-changing
+maxLength: 400
+---
+Say what happened, plainly.
+"""
+
+
+def save_writing_guidelines(site: QualitySite, rule: str = WRITING_RULE, *, version: str = "none") -> None:
+    guidelines_of(site).save("writing", None, files={"plain-claims/GUIDELINE.md": rule}, expected_current_version_id=version, actor="Ada Admin", reason="Rules", now="2026-12-01T08:00:00Z")

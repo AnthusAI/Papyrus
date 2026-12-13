@@ -49,7 +49,7 @@ site's identity and never typed: there is no per-site code and no list of types 
 
 - **Store and proof, in the site's own bucket**, beside the Section cyclotron's, one folder for each type: `s3://<site bucket>/tenants/<tenant>/site/cyclotron/quality/<type>/state.tar.gz`
   (the store) and `.../proof.json` (the proof).
-- **Guidance.** The decision's guidance is the publication's mission and policy, then the site's quality rubric for the type (else the site-wide one), put in front of the learned rubric by
+- **Guidance.** The decision's guidance is, in this order, the publication's mission and policy, the site's writing guidelines (alignment with them is a key factor; the whole resolved publication document, voice, audience, rules and all), then the site's quality rubric for the type (else the site-wide one), put in front of the learned rubric by
   `ContextualDecisionModel`. The learned rubric starts neutral (`story_quality_cyclotron.seed_rubric`) and grows from the ratings and comments as supplementary criteria.
 - **Section context.** The Story being decided carries its Section, when it has one, with the Section's mission, policy, assignment guidance and kill criteria, so alignment with them counts. A
   Story that teaches, or is held out to prove, carries the Section's name only, so a request holds many examples and one Section's guidance once.
@@ -74,34 +74,35 @@ read through the thread and message indexes. They go with the rating as the expl
 shared bounded selection (every star level represented, newest rating first, within the engine's count and request-size bounds). Teaching the same ratings again changes nothing; a person who
 changes a rating replaces what taught the old one. The agent only decides: it never reads ratings, so teaching is a setup step, run again after people have rated more Stories.
 
-## The proof, and what it takes to suggest
+## The proof is a track record, not a gate
 
 `papyrus --auth iam stories quality prove --proof-id ID [--type T] [--apply]` measures each type against held-out person ratings (dry run by default; it lists what is provable and calls no model).
-Every person-rated Story of the type is held out exactly once, taught only by the ratings outside its own fold, and decided behind the type's guidance, with and without that teaching. The report
+Every person-rated Story of the type is held out exactly once, taught only by the ratings outside its own fold, and decided behind the type's guidance (mission, policy, writing guidelines, rubric), with and without that teaching. The report
 (`cyclotron-story-quality-proof/v1`) says how often the decision matched the person overall, **for each star level and for each Section**, the majority-answer rate to compare it with, the guidance hash
-and the decision model it measured, and one `(confidence, agreed)` pair for each held-out Story. It holds aggregate numbers only: no Story text, no comment, no name.
+and the decision model it measured. It holds aggregate numbers only: no Story text, no comment, no name.
 
 A type with fewer than 10 person-rated Stories, or where fewer than two star levels have at least two Stories each, is `not-yet-provable`: the report gives the reason and no numbers.
 
-**No proof, no suggestion** (`story_quality_proof.quality_gate`). The rating agent suggests for a Story only when its type's proof
+**A suggestion is always made** (Ryan, 2026-12-13). There is no agreement target, no learned confidence cutoff and no "no suggestion without a proof". The proof is shown beside every
+suggestion instead (`story_quality_proof.track_record`): the reason of the suggestion ends with how often the decision agreed with held-out person ratings of that type,
+*"Suggested: 4 stars ... agreed with your ratings 7 of 10 times so far"*, or *"no track record yet"* when no proof measured the type (too few ratings, or none run). A proof run before the quality
+rubric, writing guidelines, mission or policy changed, or with another decision model, still speaks and says so in brackets ("measured before the quality rubric, writing guidelines, mission or
+policy changed"); run `stories quality prove` again to bring it up to date. A type nobody has taught is decided from the guidance alone.
 
-1. exists and was run for that type (`no_proof`),
-2. was not `not-yet-provable` (`not_yet_provable`, with the reason),
-3. measured the decision model the agent uses and the guidance as it is now (`stale_proof`: a changed rubric, mission or policy, or model, makes the proof stale, and so does editing the rubric),
-4. and has a confidence at which the held-out decisions at or above it agreed with people at the target, 90% by its 95% lower bound, the target the live agreement report holds the agent to
-   (`no_threshold` otherwise).
+**Where the track record goes.** Into the suggestion's `reason` and, as data, `trackRecord` (`text`, `agreed`, `decided`, `proofId`, `note`) on the run record's proposal and on each written suggestion. The
+reason is the text the existing surfaces already show: the daily review's row for the Story, the run record (CLI and MCP `procedures` runs), and the undo list. The Story's own suggestion fields store
+only stars, who, when and the run (a new field would be a schema change), so the editor's suggestion beside the rating does not show it yet: **UI follow-up for Ryan's preview**, below.
 
-The confidence is **learned** from the proof's pairs, as the automatic Section's is, never fixed. A decision below it is not suggested (`below_threshold`). With a 90% lower bound the proof needs about
-35 held-out ratings that all agree to clear the target, so a small or noisy type is correctly given no suggestion until people have rated more of it.
-
-Every Story the agent looks at but makes no suggestion for is listed in the run record with its code and the words above; a run that suggested for none of them ends `nothing` with the reason
-`not_suggested`.
+The only Stories the agent lists without a suggestion are those the decision cannot judge: a Story with no type (`no_story_type`), and a Story whose rating taught the store and was since cleared
+(`taught_from_a_rating`, until the next `stories quality teach`). A run that suggested for none of them ends `nothing` with the reason `not_suggested`.
 
 ## The rate agent
 
+The agent reads the site's writing guidelines through the gate first (`guidelines_resolve`, allowed from observe), so the run record shows the read; the decision resolves the same layers itself for its guidance.
+
 `agent_definitions/core/rate.yaml`, procedure `rate_items`, operation `ratings_suggest`: unchanged contract. It suggests, never rates, never gives five itself (a five is a candidate for a person), only
 beside the rating of a Story nobody has rated, only at a rung that allows it. What changed is how the stars are decided: `rating_agent.Services.judge` is now `QualityDecider`
-(`story_quality_decision.py`): it opens a type's store the first time a Story of that type is met, decides each Story once (the cyclotron keeps the decision of an unchanged Story), reports each
+(`story_quality_decision.py`): it always suggests, with the type's track record, opens a type's store the first time a Story of that type is met, decides each Story once (the cyclotron keeps the decision of an unchanged Story), reports each
 call's tokens to the run under the definition's tier, and, at a rung that allows writes, holds the store's Assignment claim and saves the store back to the bucket so the next rating of that Story is a
 review of this decision. At a rung that does not, it decides in a throwaway copy and keeps nothing.
 
@@ -109,12 +110,13 @@ review of this decision. At a rung that does not, it decides in a throwaway copy
 
 Two reports, both read from indexes:
 
-- **Before suggesting:** the proof's `result.withTeaching` and `result.bySection` for each type, as above.
+- **Measured on held-out ratings:** the proof's `result.withTeaching` and `result.bySection` for each type, as above; the same numbers are the track record beside each suggestion.
 - **After suggesting:** `rating_agreement.report` (the agent's evidence): of the Stories the agent suggested for that a person then rated, how many kept the suggestion, with the 95% interval, overall,
   `byType` and `bySection`.
 
 ## Not built yet
 
+- Showing the track record in the editor beside a Story's suggested stars (a new place in the console, so a layout change that needs Ryan's local preview; the data is on the run record and in the review reason today).
 - The admin text box beside the mission and policy (PPY-0d690a), pending Ryan's local preview.
 - Teaching on each rating as it happens (a `rated` wake) so the store never waits for `stories quality teach`.
 - Whether the relevance cyclotron should move to the same per-site storage (open for Ryan).

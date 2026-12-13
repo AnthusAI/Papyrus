@@ -37,7 +37,7 @@ Feature: The rating agent is the first core agent definition
   Scenario: papyrus procedures validate-definitions accepts the engine's core definitions
     When papyrus procedures validate-definitions is run on the engine's core definitions with the network closed
     Then the command exits with status 0
-    And the answer lists "rate" among the definitions using the operation "ratings_suggest"
+    And the answer lists "rate" among the definitions using the operation "guidelines_resolve"
 
   Scenario: A site may add a must-never rule to the rating agent and cannot remove one
     Given a site definitions folder that extends the core definition "rate" with the must-never rule "Rate an item from a source the site has rejected"

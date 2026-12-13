@@ -22,7 +22,7 @@ from papyrus_content import model_usage  # noqa: E402
 from papyrus_content.rating_agent import NoSuggestion  # noqa: E402
 from papyrus_content.story_quality_cyclotron import classifier_id, decision_model, guidance_context, person_rated_stories, quality_plan  # noqa: E402
 from papyrus_content.story_quality_decision import QualityDecider, QualityServices, store_proof  # noqa: E402
-from papyrus_content.story_quality_fakes import HeldLease, QualitySite, SECTIONS, ScriptedModel, guidelines_of, note, save_rubric, story_row  # noqa: E402
+from papyrus_content.story_quality_fakes import WRITING_RULE, save_writing_guidelines, HeldLease, QualitySite, SECTIONS, ScriptedModel, guidelines_of, note, save_rubric, story_row  # noqa: E402
 from papyrus_content.story_quality_proof import prove_story_type  # noqa: E402
 from papyrus_content.story_quality_teach import opened_quality_store, teach  # noqa: E402
 
@@ -277,33 +277,39 @@ def decide_with_writing(context):
         decider.close()
 
 
-@then('there is no suggestion because "{code}"')
-def no_suggestion(context, code):
-    assert isinstance(context.quality_answer, NoSuggestion) and context.quality_answer.code == code, context.quality_answer
+def _answer(answer):
+    assert not isinstance(answer, NoSuggestion), answer
+    return answer
 
 
-@then('the reason says to run "{command}"')
-def reason_runs(context, command):
-    assert command in context.quality_answer.detail, context.quality_answer.detail
+@then('the suggestion is {stars:d} stars and its reason ends "{words}"')
+def suggestion_ends(context, stars, words):
+    answer = _answer(context.quality_answer)
+    assert answer["stars"] == stars and answer["reason"].endswith(words), answer
 
 
-@then("the suggestions are 3, 4 and 5 stars, each with a reason that names the proof")
-def suggestions(context):
+@then('the suggestion is {stars:d} stars and its reason says the record was "{words}"')
+def suggestion_out_of_date(context, stars, words):
+    answer = _answer(context.quality_answer)
+    assert answer["stars"] == stars and words in answer["reason"], answer
+
+
+@then('the suggestions are 3, 4, 5 and 3 stars, each with a reason that says "{words}"')
+def suggestions(context, words):
     answers = context.quality_answers
-    assert [answers[word]["stars"] for word in ("plain", "STRONG", "EXCEPTIONAL")] == [3, 4, 5]
-    assert all("proof proof-a" in answers[word]["reason"] for word in ("plain", "STRONG", "EXCEPTIONAL"))
+    assert [_answer(answers[word])["stars"] for word in ("plain", "STRONG", "EXCEPTIONAL", "UNSURE plain")] == [3, 4, 5, 3]
+    assert all(words in answer["reason"] for answer in answers.values()), answers
 
 
-@then('there is no suggestion for the unsure Story because "{code}"')
-def unsure(context, code):
-    answer = context.quality_answers["UNSURE plain"]
-    assert isinstance(answer, NoSuggestion) and answer.code == code, answer
+@then('each suggestion carries the track record {agreed:d} of {decided:d} from the proof "{proof}"')
+def carries_record(context, agreed, decided, proof):
+    assert all((a["trackRecord"]["agreed"], a["trackRecord"]["decided"], a["trackRecord"]["proofId"]) == (agreed, decided, proof) for a in context.quality_answers.values())
 
 
-@then('the release Story has a suggestion and the post Story has none because "{code}"')
-def two_types(context, code):
+@then('the release Story has a track record and the post Story has "{words}"')
+def two_types(context, words):
     answers = context.quality_answers
-    assert answers["release"]["stars"] == 3 and isinstance(answers["post"], NoSuggestion) and answers["post"].code == code, answers
+    assert "agreed with your ratings" in answers["release"]["reason"] and answers["post"]["trackRecord"]["text"] == words and answers["post"]["stars"] == 3, answers
 
 
 @then("the proof and the store of \"release\" are in the site's own bucket under the type's own folder")
@@ -326,3 +332,20 @@ def store_saved(context):
 @then('the run is told of {count:d} model call at the tier "{tier}"')
 def usage_told(context, count, tier):
     assert len(context.quality_usage) == count and context.quality_usage[0]["tier"] == tier, context.quality_usage
+
+
+@given('the site\'s writing guidelines say "{words}"')
+def site_writing_guidelines(context, words):
+    save_writing_guidelines(_site(context), WRITING_RULE.replace("Say what happened, plainly.", words))
+
+
+@when("the site's people change the writing guidelines")
+def change_writing_guidelines(context):
+    site = _site(context)
+    save_writing_guidelines(site, WRITING_RULE.replace("game-changing", "revolutionary"), version=guidelines_of(site).current_row("writing", None)["id"])
+
+
+@then("the guidance reads the policy, then the writing guidelines, then the rubric")
+def guidance_order(context):
+    text = guidance_context(_site(context), "release", guidelines=guidelines_of(_site(context)))["text"]
+    assert text.index("The publication's policy.") < text.index("## publication: writing guidelines") < text.index("A release note names what changed."), text

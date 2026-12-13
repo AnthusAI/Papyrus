@@ -18,20 +18,16 @@ import json
 from datetime import datetime, timezone
 from typing import Any, Mapping, Sequence
 
-from .auto_accept import DEFAULT_PRECISION, learn_threshold
 from .priming_proof import (CROSS_VALIDATION_SET_VERSION, DEFAULT_FOLD_COUNT, _assembled_held_out_set, cross_validation_fingerprint, held_out_selection_rank,
                             run_priming_proof, verify_cross_validation_set)
 from .story_quality_cyclotron import LABELS, NO_SECTION_NAME, RatedStory, classifier_id, decision_model, label_counts, section_of, story_item, story_values
 
 QUALITY_PROOF_SCHEMA = "cyclotron-story-quality-proof/v1"
-QUALITY_CALIBRATION_SCHEMA = "cyclotron-story-quality-calibration/v1"
 #: The evidence floors, as the Section proof's are: fewer ratings than this and a percentage would be noise, so the type is reported as not yet provable.
 MINIMUM_RATED_STORIES = 10
 MINIMUM_STORIES_PER_STAR_LEVEL = 2
 MINIMUM_STAR_LEVELS = 2
 SMALL_SAMPLE_RATED_STORIES = 30
-#: The agreement a suggestion must reach on held-out ratings: the target the live agreement report holds the agent to (``rating_agreement.report``).
-TARGET_AGREEMENT = DEFAULT_PRECISION
 
 
 def why_not_provable(counts: Mapping[str, int]) -> str | None:
@@ -164,10 +160,7 @@ def prove_story_type(story_type: str, rated: Sequence[RatedStory], *, plan, clie
                    "withoutTeaching": metrics([(row["human"], row["without"]) for row in rows]),
                    "withTeaching": metrics([(row["human"], row["with"]) for row in taught]) if len(taught) == len(rows) else None,
                    "bySection": by_section(taught, "with") if len(taught) == len(rows) else None,
-                   "sampleSizeCaveats": sample_size_caveats(len(rated)),
-                   "calibration": ({"schema": QUALITY_CALIBRATION_SCHEMA, "arm": "withTeaching",
-                                    "pairs": sorted([round(float(row["confidence"]), 6), row["human"] == row["with"]] for row in taught if row["confidence"] is not None)}
-                                   if len(taught) == len(rows) else None)}
+                   "sampleSizeCaveats": sample_size_caveats(len(rated))}
     return {"schema": QUALITY_PROOF_SCHEMA, "proofId": proof_id, "publication": publication, "storyType": story_type, "cyclotronId": plan.definition.id,
             "decisionModel": model_identity or getattr(model, "model_identity", None), "ranAt": ran_at, "dryRun": dry_run,
             "labels": {"source": "Stories a person rated three, four or five stars (and the comments people left on them); an agent's rating, a suggestion and a rating under three stars are never used",
@@ -176,7 +169,7 @@ def prove_story_type(story_type: str, rated: Sequence[RatedStory], *, plan, clie
                                  "folds are pooled.",
                        "conditions": {"freshStorePerFold": True, "rubric": "the site's quality rubric for the type in front of a neutral learned rubric", "optimizer": False, "reviewProgram": False},
                        "minimums": {"ratedStories": MINIMUM_RATED_STORIES, "storiesPerStarLevel": MINIMUM_STORIES_PER_STAR_LEVEL, "starLevels": MINIMUM_STAR_LEVELS},
-                       "targetAgreement": TARGET_AGREEMENT},
+                       },
             "result": verdict,
             "caveats": ["Every number is measured against what people rated, not against an independent truth.",
                         "A type with few ratings is reported as not yet provable instead of as a number.",
@@ -190,33 +183,27 @@ def sample_size_caveats(rated_count: int) -> list[str]:
     return caveats
 
 
-# --- the gate: a suggestion only where the proof earns it -------------------------------------------------------------------------------------------
+# --- the track record: what the proof says beside each suggestion ------------------------------------------------------------------------------------
 
-NO_PROOF, STALE_PROOF, NOT_PROVABLE, NO_THRESHOLD = "no_proof", "stale_proof", "not_yet_provable", "no_threshold"
+NO_TRACK_RECORD = "no track record yet"
 
 
-def quality_gate(report: Mapping[str, Any] | None, story_type: str, *, model_identity: str | None, guidance_hash: str, target: float = TARGET_AGREEMENT) -> dict[str, Any]:
-    """The confidence from which a suggestion for this Story type may be made, learned from the held-out ratings of its proof, or ``{"threshold": None, "code", "reason"}``.
+def track_record(report: Mapping[str, Any] | None, story_type: str, *, model_identity: str | None, guidance_hash: str) -> dict[str, Any]:
+    """How often the decision for this Story type agreed with held-out person ratings, in words and numbers, to show beside every suggestion (Ryan, 2026-12-13: always suggest, and
+    say how well it has done). ``{"text", "agreed", "decided", "proofId", "note"}``; with no proof that measured the type there are no numbers and the text says ``no track record yet``.
 
-    Nothing is suggested without a proof that was run for this type, with this decision model and behind this guidance (the quality rubric, mission and policy as they are
-    now): a proof of another rubric measured another decision."""
-    if not report:
-        return {"threshold": None, "code": NO_PROOF, "reason": f"no quality proof for {story_type} Stories: run `papyrus stories quality prove --type {story_type} --apply`"}
-    if report.get("schema") != QUALITY_PROOF_SCHEMA or report.get("dryRun") or report.get("storyType") != story_type:
-        return {"threshold": None, "code": NO_PROOF, "reason": f"the stored proof is not a {QUALITY_PROOF_SCHEMA} report that was run for {story_type} Stories"}
-    result = report.get("result") or {}
-    if result.get("status") != "proven":
-        return {"threshold": None, "code": NOT_PROVABLE, "reason": result.get("reason") or f"the {story_type} proof measured nothing"}
+    A proof of another decision model, or of guidance (mission, policy, writing guidelines, quality rubric) that has changed since, still says what it measured and says it is out of
+    date in ``note``: it is a measurement, never a gate."""
+    result = (report or {}).get("result") or {}
+    measured = result.get("withTeaching") if report and report.get("schema") == QUALITY_PROOF_SCHEMA and not report.get("dryRun") and report.get("storyType") == story_type else None
+    if result.get("status") != "proven" or not measured:
+        reason = result.get("reason") if report and result.get("status") == "not-yet-provable" else None
+        return {"text": NO_TRACK_RECORD, "agreed": None, "decided": None, "proofId": (report or {}).get("proofId"), "note": reason}
+    notes = []
     if model_identity and report.get("decisionModel") and report["decisionModel"] != model_identity:
-        return {"threshold": None, "code": STALE_PROOF, "reason": f"the proof measured {report['decisionModel']}, but the decision uses {model_identity}; run the proof again"}
+        notes.append("measured with another decision model")
     if result.get("guidanceHash") != guidance_hash:
-        return {"threshold": None, "code": STALE_PROOF,
-                "reason": f"the quality rubric, mission or policy changed since the {story_type} proof ({report.get('proofId')}); run the proof again"}
-    calibration = result.get("calibration") or {}
-    if calibration.get("schema") != QUALITY_CALIBRATION_SCHEMA or not calibration.get("pairs"):
-        return {"threshold": None, "code": NOT_PROVABLE, "reason": "the proof holds no held-out decisions to learn a confidence from"}
-    learned = learn_threshold([(float(confidence), bool(agreed)) for confidence, agreed in calibration["pairs"]], target)
-    if learned["threshold"] is None:
-        return {**learned, "code": NO_THRESHOLD, "reason": f"the {story_type} decision does not agree with people at the target at any confidence: "
-                                                           + learned["reason"].replace("editor votes on positive verdicts", "held-out person ratings")}
-    return {**learned, "code": None, "heldOut": len(calibration["pairs"]), "proofId": report.get("proofId"), "decisionModel": report.get("decisionModel"), "targetAgreement": target}
+        notes.append("measured before the quality rubric, writing guidelines, mission or policy changed")
+    text = f"agreed with your ratings {measured['correct']} of {measured['decided']} times so far"
+    return {"text": text + (f" ({'; '.join(notes)})" if notes else ""), "agreed": measured["correct"], "decided": measured["decided"], "proofId": report.get("proofId"),
+            "note": "; ".join(notes) or None}

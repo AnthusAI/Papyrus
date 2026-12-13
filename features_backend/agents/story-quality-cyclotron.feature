@@ -1,10 +1,11 @@
-Feature: The star suggestion is a learned decision for each site and Story type, proven against people's ratings before it suggests
+Feature: The star suggestion is a learned decision for each site and Story type, always made, with its track record beside it
   Different publications have different ideas of what a good Story is, and one publication has very different kinds of Story. The rating agent's suggestion (three
   stars, four stars, or a five-star candidate that a person decides) is therefore a Cyclotron decision for each site and each Story type, kept in the site's own bucket.
-  It starts from the quality rubric the site's people wrote for the type, in front of what it learns, and it learns only from the star ratings people gave and the
-  comments they left: an agent's rating and its own suggestions never teach it. The decided Story carries its Section's mission, policy, assignment guidance and kill
-  criteria. Before a type gets any suggestion a proof measures how often the decision agrees with held-out person ratings; a type with no proof, too few ratings, or
-  a rubric that changed since gets no suggestion, and the run says why. Agreement is reported for each star level and for each Section.
+  Its guidance, in front of what it learns, is the publication's mission and policy, the site's writing guidelines (alignment with them is a key factor), then the quality
+  rubric the site's people wrote for the type. It learns only from the star ratings people gave and the comments they left: an agent's rating and its own suggestions never
+  teach it. The decided Story carries its Section's mission, policy, assignment guidance and kill criteria. A suggestion is always made. Beside it goes the type's track
+  record, how often the decision agreed with held-out person ratings ("agreed with your ratings 7 of 10 times so far"), or "no track record yet" when no proof measured the
+  type. A proof only measures: it never decides whether a suggestion is made. Agreement is reported for each star level and for each Section.
 
   Scenario: Only the ratings of people teach, and only three, four and five stars
     Given a site whose people rated 2 release Stories at each of 3, 4 and 5 stars
@@ -49,33 +50,33 @@ Feature: The star suggestion is a learned decision for each site and Story type,
     Then every request carried the rubric ahead of "Supplementary learned criteria:"
     And every decided Story carried the Section's mission, policy, assignment guidance and kill criteria
 
-  Scenario: Without a proof a Story gets no suggestion and the reason says what to run
+  Scenario: The writing guidelines stand between the doctrine and the rubric, and a change to them makes the track record out of date
     Given a site whose people rated 14 release Stories at each of 3, 4 and 5 stars
-    And the quality cyclotron of the type "release" was taught
-    When the agent decides an unrated release Story with no proof stored
-    Then there is no suggestion because "no_proof"
-    And the reason says to run "stories quality prove --type release"
+    And the site's quality rubric for "release" is "A release note names what changed."
+    And the site's writing guidelines say "Say what happened, plainly."
+    And the quality cyclotron of the type "release" was taught and proved
+    Then the guidance reads the policy, then the writing guidelines, then the rubric
+    When the site's people change the writing guidelines
+    And the agent decides an unrated release Story
+    Then the suggestion is 3 stars and its reason says the record was "measured before the quality rubric, writing guidelines, mission or policy changed"
 
-  Scenario: With a proof and a taught store the agent suggests stars, with the reason, and only when sure enough
+  Scenario: With no proof a Story is still suggested for, and the suggestion says there is no track record yet
+    Given a site whose people rated 14 release Stories at each of 3, 4 and 5 stars
+    When the agent decides an unrated release Story
+    Then the suggestion is 3 stars and its reason ends "no track record yet."
+
+  Scenario: With a proof the suggestion carries how often the decision agreed with people, also as data
     Given a site whose people rated 14 release Stories at each of 3, 4 and 5 stars
     And the quality cyclotron of the type "release" was taught and proved
     When the agent decides unrated release Stories that read plain, STRONG, EXCEPTIONAL and UNSURE
-    Then the suggestions are 3, 4 and 5 stars, each with a reason that names the proof
-    And there is no suggestion for the unsure Story because "below_threshold"
+    Then the suggestions are 3, 4, 5 and 3 stars, each with a reason that says "agreed with your ratings 42 of 42 times so far"
+    And each suggestion carries the track record 42 of 42 from the proof "proof-a"
 
-  Scenario: A changed rubric makes the proof stale until the type is proved again
-    Given a site whose people rated 14 release Stories at each of 3, 4 and 5 stars
-    And the site's quality rubric for "release" is "A release note names what changed."
-    And the quality cyclotron of the type "release" was taught and proved
-    When the site's people change the quality rubric for "release"
-    And the agent decides an unrated release Story
-    Then there is no suggestion because "stale_proof"
-
-  Scenario: Each Story type has its own proof and store, and a type nobody rated is never guessed at
+  Scenario: Each Story type has its own proof and store, and a type nobody rated is suggested for with no track record
     Given a site whose people rated 14 release Stories at each of 3, 4 and 5 stars
     And the quality cyclotron of the type "release" was taught and proved
     When the agent decides an unrated release Story and an unrated post Story
-    Then the release Story has a suggestion and the post Story has none because "no_proof"
+    Then the release Story has a track record and the post Story has "no track record yet"
     And the proof and the store of "release" are in the site's own bucket under the type's own folder
 
   Scenario: A run that may not write keeps nothing, and one that may saves the store for the next rating to review

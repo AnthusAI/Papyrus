@@ -107,6 +107,14 @@ Feature: The rating agent looks at unrated published Stories each day and, at ob
     And the model was asked about 0 Stories
     And no rating was written
 
+  Scenario: The site's writing guidelines are read through the gate
+    Given the policy sets "rate" to "observe"
+    And the site has these published Stories nobody has rated
+      | story   | title                  | model says |
+      | story-a | A routine release note | 3          |
+    When the daily wake arrives for the automation
+    Then the run record stores the gate's answer "allowed" for "guidelines_resolve"
+
   Scenario: A run that is out of time stops between Stories and says so
     Given the policy sets "rate" to "observe"
     And each model call takes 40 seconds and the run has 100 seconds left
@@ -123,13 +131,13 @@ Feature: The rating agent looks at unrated published Stories each day and, at ob
 
   Scenario: A Story the decision makes no suggestion for is listed with the reason, and a day of none ends nothing
     Given the policy sets "rate" to "observe"
-    And the decision makes no suggestion for "story-a" because "no_proof"
+    And the decision makes no suggestion for "story-a" because "no_story_type"
     And the site has these published Stories nobody has rated
       | story   | title                  | model says |
       | story-a | A routine release note | 3          |
     When the daily wake arrives for the automation
     Then the run list shows "– Nothing to do (not_suggested)"
-    And the run lists "story-a" as not suggested because "no_proof"
+    And the run lists "story-a" as not suggested because "no_story_type"
     And no rating was written
 
   Scenario: A model that fails for every Story fails the run and rates nothing
