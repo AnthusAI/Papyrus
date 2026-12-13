@@ -99,7 +99,38 @@ A site's graph holds nodes that are not subjects: paper authors, the editorial c
 | `superseded_by` | Optional, set by an editor and kept by the sync. See "Stamps". |
 | `review`, `updated` | Written by `wiki publish`. See "Stamps". |
 
-The body is the name as a heading, the description (or the factual line), then `::include{kind="block" name="knowledge-entity" key=... part="trend"}`, `part="neighbourhood"` and `part="related"` under a "Related coverage" heading. The Markdown twin keeps those lines as written.
+The body of a page of any kind but a Concept is the name as a heading, the description (or the factual line), then `::include{kind="block" name="knowledge-entity" key=... part="trend"}`, `part="neighbourhood"` and `part="related"` under a "Related coverage" heading. The Markdown twin keeps those lines as written. The body of a Concept's page (an entity of kind `editor_concept`) is different: see [the index of a Concept page](#the-index-of-a-concept-page).
+
+### The index of a Concept page
+
+A Concept page is an index: the Concept's description, then the Stories tagged with it, then the References tagged with it, then (secondary) the Concepts it is mentioned with and its trend chart. The body the sync writes for an `editor_concept` entity is
+
+```
+# Human oversight
+
+People staying in charge of what machines decide.
+
+::include{kind="block" name="knowledge-concept-index" key="human-oversight"}
+
+::include{kind="block" name="knowledge-entity" key="human-oversight" part="neighbourhood"}
+
+::include{kind="block" name="knowledge-entity" key="human-oversight" part="trend"}
+```
+
+`key` is the page's `entityKey` (the bare slug of an editor Concept). The old "Related coverage" list is gone for Concepts: it was a list of titles and addresses baked into the snapshot when it was built, capped at 12, newest first with no stars, and it went stale when a Story's address or slug changed (see [the knowledge snapshot](knowledge-snapshot.md)). Other kinds keep the body above.
+
+What the block lists, and in what order:
+
+- **Stories.** The published Stories tagged with the Concept: a `tagged_with`, `related_to` or `mentions` relation from the Story to the Concept (the same relations that put the Concept chip on a Story page, so the chip and the index agree). They are read by index with the other Story relations (`papyrus_content/projection/site_relations.py`, `SiteRelations.concept_stories`), never by scanning. A Story that is a draft, unpublished, withdrawn or under the site's [quality floor](quality-floor.md) is not listed. They are ranked as the news index ranks them (the editors' stars inside the rolling bucket, newest first) and drawn as a newspaper front by the `listing` block kind of [Story prominence](standard-site.md#story-prominence-on-index-pages-listingsprominence): an in-window five-star Story leads, an in-window four-star Story is a feature, every other Story is a brief in the side column. **Nothing caps the list**: every related Story is a candidate and the browser shows as many whole briefs as fit; there is no continuation page. A site with no ratings draws the plain card grid a listing include draws. Every Story link is the entry's address from the projector, so on a site that addresses Stories by id it is `/<base>/<id>/<slug>/` with the current slug.
+- **References.** The accepted References, above the quality floor, that an editor tagged with the Concept (`tagged_with`, or its legacy name `related_to`; `mentions` is text an extractor found, not an editor's association, and `related_to` between two References is not a tag). The tags are read with one more indexed read per 25 Concepts (`SiteRelations.concept_references`, public Reference keys only); the records shown (title, address, summary, picture, stars) come from the already-public `_data/home-page/references.json`, so a pending, rejected or below-floor Reference is simply absent and no Reference row or captured text is read. They are ranked and sized by the Reference prominence rule ([home page](home-page.md)). A card links out to its source with the Reference's own summary; the seam `reference_page_path(key)` on the projector (None until the site has public Reference pages) is where a card will link to our own page with a "Read the original" link. A site with no `homePage` setting lists no References.
+- **Headings and empty states.** The headings are interface strings, `concept.stories` and `concept.references`, required in every public language of a site that has a wiki section (a missing key is a build error naming the language and the key; there is no English fallback). A section with nothing draws nothing (no heading, no empty box, the [quality floor](quality-floor.md) rule), and a Concept with neither Stories nor References draws no index at all and no sentence about it. The Reference cards show in every language edition in English (a Reference is a source in its own language), under the edition's heading.
+- **Language editions.** Each edition draws its own list: `/es/concepts/<slug>/` lists the Spanish translations of the tagged Stories, at their own addresses, and a Story with no translation there is absent.
+- **The Markdown twin and `llms-full.txt`** list the same Stories and References as links under the same headings, in the order the page reads them (lead, features, briefs), instead of the include line.
+- **Re-rendering.** A new tag, a changed rating, the end of a display window and an edited Story or Reference change what the Concept pages are drawn from, so they are drawn again; an unrelated Story changes nothing.
+
+The block belongs on a wiki page: on any other page it is a build error. Specs: `features_backend/site/concept-page-index.feature`, `features_backend/knowledge/wiki-concept-page-body.feature`.
+
+**Moving existing pages to the new body (layout-only changes).** A page that is live and reviewed carries a `review` stamp that attests its words. When the sync finds that only the body template differs (the title, the description and the rest of the front matter are the same), the new version is written as a pending revision that **keeps** the `review` and `updated` of the live page, and the dry run says how many pages are in that case on a line `layout-only: N`. `papyrus knowledge wiki publish --all-drafts --keep-stamps --actor ai --apply` then puts such a revision live **without** replacing its stamp (so "Reviewed by an editor" stays), and stamps every other pending page as `--actor` says. A page whose description changed is not a layout-only change: it has no stamp and is stamped as the command says. `--keep-stamps` goes only with `--all-drafts`; naming a page always re-stamps it.
 
 ### Topic pages
 
@@ -125,7 +156,7 @@ papyrus knowledge wiki publish item-wiki-maker-acme-loom --actor human --apply
 
 The target is an item id or a slug (`--section` disambiguates), or `--all-drafts`: every wiki page whose current version is not what is live. `--actor ai` says an AI agent edited the page; `--actor human` says a person reviewed it, with `--actor-name` for their name (never an email address). `--on YYYY-MM-DD` sets the date (default today, UTC). The command writes the stamp into the front matter and publishes through the normal publish path, so the usual project and rebuild triggers run (`--no-trigger` skips them).
 
-Naming a page explicitly always re-stamps it, which is how a person takes over from the AI: publish it again with `--actor human`.
+Naming a page explicitly always re-stamps it, which is how a person takes over from the AI: publish it again with `--actor human`. With `--all-drafts`, `--keep-stamps` leaves the stamp of a draft that carries a valid one and whose words (front matter but for the stamp) are the live page's words: the layout-only revisions of [a Concept page's index](#the-index-of-a-concept-page).
 
 ## Stamps
 

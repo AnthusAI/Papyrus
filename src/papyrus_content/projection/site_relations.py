@@ -11,9 +11,15 @@ Three facts about a Story live in ``SemanticRelation`` rows, not in its front ma
 * **Which concepts a Story is about.** ``mentions`` and ``related_to`` relations point from the Story to a ``SemanticNode`` whose ``nodeKey`` is
   ``editor_concept--<slug>``. When a published wiki page has that slug as its ``entityKey`` the Story page links to it.
 
+* **Which Stories and References a concept page lists** (the Concept index, ``SiteRelations.concept_stories`` and ``concept_references``). The Stories are the
+  inverse of ``concepts``: no new read. The References are one more indexed read: the concept nodes that have a public page by ``semanticNodesByNodeKey``
+  (25 to a request) and the edges that point at them by ``semanticRelationsByObjectState`` (25 to a request). Only ``tagged_with`` and its legacy name
+  ``related_to`` count there: ``mentions`` is text an extractor found, not an editor's association. Only keys are read, never a Reference row.
+
 The read is bounded and goes through indexes only: the relations of the published Stories by ``semanticRelationsBySubjectState`` (25 Stories to a
 request), the Reference rows of the ``based_on`` and ``see_also`` relations, one fetch for their union (25 to a request), and the SemanticNode rows of the concepts that have a public page
-(25 to a request, to skip a rejected one). Machines on Machines (122 published Stories) costs about ten requests. No table is scanned.
+(25 to a request, to skip a rejected one). Machines on Machines (122 published Stories) costs about ten requests. The Concept index adds ``2 * ceil(Concepts with a
+page / 25)`` requests. No table is scanned.
 
 The result rides on the :class:`~papyrus_content.projection.model.SiteIndex` and is part of the projector's shared inputs, so a Story published
 or withdrawn, a Reference accepted, or a concept page added changes the digest and the item pages are rendered again; a page whose bytes do not
@@ -28,7 +34,8 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from ..batched_reads import references_by_id
-from ..concept_link_predicates import CONCEPT_KIND, CONCEPT_LINK_PREDICATES
+from ..concept_link_predicates import CONCEPT_KIND, CONCEPT_LINK_PREDICATES, REFERENCE_KIND
+from ..reference_links import CONCEPT_TAG_PREDICATES
 from ..story_from_reference import url_key
 from ..story_reporting import BASED_ON, STORY_REFERENCE_PREDICATE
 
@@ -49,6 +56,12 @@ class SiteRelations:
     #: ``{item id: references}`` of the accepted References each published Story points a reader to with a current ``see_also`` edge, newest linked first, each a
     #: plain mapping (:func:`_reference_entry`): never the captured text, never a Reference that is not accepted.
     references: Mapping[str, tuple[Mapping[str, Any], ...]] = field(default_factory=dict)
+    #: ``{concept slug: item ids}`` of the published Stories each concept page lists: the inverse of ``concepts``, the item ids in the order of the published Stories.
+    #: Derived from ``concepts``, so it is not part of :meth:`digest_input`.
+    concept_stories: Mapping[str, tuple[str, ...]] = field(default_factory=dict)
+    #: ``{concept slug: public Reference keys}`` of the References an editor tagged with each concept that has a page (``tagged_with``, or the legacy ``related_to``). Keys only
+    #: (:func:`papyrus_content.home_page.export.public_key`): the records come from the public snapshot, so a Reference that is not public is simply not found there.
+    concept_references: Mapping[str, tuple[str, ...]] = field(default_factory=dict)
 
     def digest_input(self) -> list:
         return [
@@ -56,6 +69,7 @@ class SiteRelations:
             sorted((item, list(slugs)) for item, slugs in self.concepts.items()),
             sorted((item, list(ids)) for item, ids in self.related.items()),
             sorted((item, [sorted(entry.items()) for entry in found]) for item, found in self.references.items()),
+            *([sorted((slug, sorted(keys)) for slug, keys in self.concept_references.items())] if self.concept_references else []),
         ]
 
 
@@ -171,7 +185,67 @@ def read_site_relations(client: Any, stories: Iterable[tuple], page_slugs: Itera
         concepts={item: tuple(slugs) for item, slugs in concepts.items()},
         related=_related_stories(client, published, rows),
         references=_see_also_references(published, see_also, references),
+        concept_stories=_concept_stories(published, concepts),
+        concept_references=_concept_references(client, wanted),
     )
+
+
+def _concept_stories(published: Mapping[str, tuple[str, str]], concepts: Mapping[str, list[str]]) -> dict[str, tuple[str, ...]]:
+    """The inverse of ``concepts``: ``{slug: item ids}``, item ids in the order of ``published`` (the order the caller gave the Stories), so the result is stable."""
+    found: dict[str, list[str]] = {}
+    for item_id, _published_at in published.values():
+        for slug in concepts.get(item_id, ()):
+            found.setdefault(slug, []).append(item_id)
+    return {slug: tuple(ids) for slug, ids in found.items()}
+
+
+NODE_KEY_INDEX = "semanticNodesByNodeKey"
+BATCH = 25
+
+
+def _batches(values: list[str]) -> Iterable[list[str]]:
+    for start in range(0, len(values), BATCH):
+        yield values[start:start + BATCH]
+
+
+def _index_rows(client: Any, index: str, keys: list[str]) -> dict[str, list[dict[str, Any]]]:
+    """``{key: rows}`` of an index read, batched 25 to a request through ``index_many`` when the client has it, else one ``list_by_index`` call per key."""
+    found: dict[str, list[dict[str, Any]]] = {}
+    for batch in _batches(keys):
+        if hasattr(client, "index_many"):
+            found.update(client.index_many(index, batch))
+        else:
+            found.update({key: list(client.list_by_index(index, key)) for key in batch})
+    return found
+
+
+def _concept_references(client: Any, slugs: set[str]) -> dict[str, tuple[str, ...]]:
+    """``{slug: public Reference keys}`` of the References tagged with each concept that has a page.
+
+    Two index reads, 25 keys a request: the concept node of each slug (``semanticNodesByNodeKey``, ``editor_concept--<slug>``; a rejected node is skipped) and the edges that point at it
+    (``semanticRelationsByObjectState``, ``semanticNode#<lineage>#current``). A row counts when it is current (or has no state), goes from a Reference to the node and is a concept tag
+    (``tagged_with``, legacy ``related_to``); ``related_to`` between two References is a different edge and its object is a Reference, so it never matches. Only the keys are
+    read: nothing of a Reference row is fetched here. A client with neither index method has none (the offline build)."""
+    if not slugs or not can_read_relations(client) or not (hasattr(client, "index_many") or hasattr(client, "list_by_index")):
+        return {}
+    from ..home_page.export import public_key
+
+    node_keys = {f"{CONCEPT_NODE_PREFIX}{slug}": slug for slug in sorted(slugs)}
+    lineage_of: dict[str, str] = {}   # node state key -> slug
+    for key, rows in _index_rows(client, NODE_KEY_INDEX, list(node_keys)).items():
+        for node in rows:
+            if node.get("versionState", "current") != "current" or str(node.get("status") or "") == STATE_REJECTED:
+                continue
+            lineage = str(node.get("lineageId") or node.get("id") or "")
+            if lineage and key in node_keys:
+                lineage_of[f"semanticNode#{lineage}#current"] = node_keys[key]
+    found: dict[str, dict[str, None]] = {}
+    for state_key, rows in _index_rows(client, "semanticRelationsByObjectState", list(lineage_of)).items():
+        for relation in rows:
+            if (relation.get("relationState") in (None, "current") and relation.get("subjectKind") == REFERENCE_KIND and relation.get("objectKind") == CONCEPT_KIND
+                    and relation.get("predicate") in CONCEPT_TAG_PREDICATES and relation.get("subjectLineageId")):
+                found.setdefault(lineage_of[state_key], {})[public_key(str(relation["subjectLineageId"]))] = None
+    return {slug: tuple(keys) for slug, keys in found.items()}
 
 
 def _see_also_references(published: Mapping[str, tuple[str, str]], links: list[tuple[str, str, str, str]], rows: Mapping[str, Mapping[str, Any]]) -> dict[str, tuple[dict, ...]]:

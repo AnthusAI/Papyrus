@@ -15,9 +15,17 @@
       "type": "blocked-by"
     }
   ],
-  "comments": [],
+  "comments": [
+    {
+      "id": "b282c60f-6edb-40de-837c-084ee2d2bf87",
+      "author": "home",
+      "text": "Preview up (Papyrus feat/concept-page-index, MoM concept-index) on port 5492, in-memory demo tags only. Concepts: most Stories human-oversight (141); one Story model-poisoning (demo: one Story tagged in memory); none steganography (demo: tags hidden in memory, no production Concept page is empty); in-window 5-star Story human-oversight. Demo Reference tags: model-poisoning gets 3 and human-oversight 1 real accepted Findings (in memory). Production has no Spanish Concept page, so the Spanish edition is a stock Papyrus fixture at /fixture-spanish/es/concepts/human-oversight/. Screenshots in the session scratchpad concept-preview folder.",
+      "created_at": "2026-12-13T19:42:58.136845Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-13T15:55:29.786864Z",
-  "updated_at": "2026-12-13T15:55:35.509333Z",
+  "updated_at": "2026-12-13T19:42:58.137434Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

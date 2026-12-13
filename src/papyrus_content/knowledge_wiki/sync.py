@@ -23,9 +23,9 @@ from ..knowledge_snapshot.publish_run import json_object
 from ..machine_writes import RETIRED_STAGE, machine_write
 from ..publishing import ItemFields, item_id_for, published_item_id_for, save_item
 from ..story_reporting import save_story_version
-from ..wiki_stamp import WIKI_PAGE_ITEM_TYPE
+from ..wiki_stamp import REVIEW_KEY, WIKI_PAGE_ITEM_TYPE
 from .kinds import display_name, is_public_kind
-from .pages import KIND_BEAT, KIND_ENTITY, KIND_SUBTOPIC, PageSpec, comparable, entity_page, front_matter_yaml, topic_page
+from .pages import KIND_BEAT, KIND_ENTITY, KIND_SUBTOPIC, STAMP_KEYS, PageSpec, comparable, entity_page, front_matter_yaml, topic_page
 
 ACCEPTED = "accepted"
 PUBLISHABLE_DESCRIPTIONS = ("reviewed", "ai_edited")
@@ -49,6 +49,7 @@ class PagePlan:
     item_id: str | None
     front_matter_yaml: str
     note: str = ""
+    layout_only: bool = False   # only the body template changed: the words are the same, so the new version keeps the review stamp that attests them
 
 
 @dataclass(frozen=True)
@@ -62,6 +63,11 @@ class SyncPlan:
         for page in self.pages:
             counts[f"{page.spec.kind}:{page.action}"] += 1
         return dict(sorted(counts.items()))
+
+    @property
+    def layout_only(self) -> int:
+        """How many pages only had their body template changed (they keep their review stamp)."""
+        return sum(1 for page in self.pages if page.layout_only)
 
 
 @dataclass(frozen=True)
@@ -125,10 +131,18 @@ def _plan_page(
     same = comparable(front_matter_of(working)) == comparable(spec.front_matter) and (working.get("bodyMarkus") or "") == spec.body
     if same:
         return PagePlan(UNCHANGED, section, spec, lineage_id, working["id"], text)
+    # Only the layout changed (the body template; the title, description and the rest of the front matter are the same words): the review stamp still attests
+    # those words, so the new version keeps it, and a stamp-keeping publish (``wiki publish --keep-stamps``) puts it live with "Reviewed by" intact.
+    working_front = front_matter_of(working)
+    stamp = {name: working_front[name] for name in STAMP_KEYS if working_front.get(name) is not None}
+    layout_only = comparable(working_front) == comparable(spec.front_matter) and REVIEW_KEY in stamp
+    if layout_only:
+        text = front_matter_yaml({**spec.front_matter, **stamp})
     live_source = published_sources.get(lineage_id)
     if live_source is not None and live_source == working["id"]:
-        return PagePlan(REVISE, section, spec, lineage_id, working["id"], text, "pending revision beside the live page")
-    return PagePlan(UPDATE, section, spec, lineage_id, working["id"], text)
+        note = "pending revision beside the live page" + ("; layout only, the review stamp is kept" if layout_only else "")
+        return PagePlan(REVISE, section, spec, lineage_id, working["id"], text, note, layout_only)
+    return PagePlan(UPDATE, section, spec, lineage_id, working["id"], text, layout_only=layout_only)
 
 
 def _carry(lineage_for_key: Mapping[str, str], lineages: Mapping[str, list[dict[str, Any]]], key: str):
