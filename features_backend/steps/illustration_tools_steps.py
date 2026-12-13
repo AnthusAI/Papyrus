@@ -15,7 +15,7 @@ for entry in (REPO_ROOT / "src", REPO_ROOT / "procedures" / "newsroom" / "tests"
         sys.path.insert(0, str(entry))
 
 from papyrus_content.agent_gate import run_context  # noqa: E402
-from papyrus_content.agent_gate.story_write_gate import REFUSAL_LOG_KEY, StoryWriteRefused, refused_operations  # noqa: E402
+from papyrus_content.agent_gate.story_write_gate import CONDUCT_LOG_KEY, StoryWriteRefused, refused_operations  # noqa: E402
 from papyrus_content.images.apply import apply_handlers  # noqa: E402
 from papyrus_content.images.candidates import InMemoryCandidateStore  # noqa: E402
 from papyrus_content.images.generation import generation_handlers  # noqa: E402
@@ -42,7 +42,7 @@ def _call(context, tool, **arguments):
     if not hasattr(context, "picture_log"):
         context.picture_log = Path(tempfile.mkdtemp(prefix="picture-gate-")) / "refusals.jsonl"
     context.picture_refused, context.picture_error, context.picture_result = None, None, None
-    environment = {**run_context.to_environment("run-1", "illustrate", context.policy.read(TENANT), None), REFUSAL_LOG_KEY: str(context.picture_log)}
+    environment = {**run_context.to_environment("run-1", "illustrate", context.policy.read(TENANT), None), CONDUCT_LOG_KEY: str(context.picture_log)}
     if not hasattr(context, "provider"):
         context.provider = mock.Mock(requests=[])
     with mock.patch.dict("os.environ", environment, clear=False), mock.patch.dict(HANDLERS, _handlers(context)), \
@@ -74,7 +74,7 @@ def guidance_types(context):
 def agent_generates(context, use, image_type, story, brief):
     context.versions_before = len(_versions(context))
     _call(context, "papyrus_generate_story_picture", story=story, brief=brief, author_label="Illustrator", image_type=image_type, use=use)
-    if context.picture_result:
+    if context.picture_result and not context.picture_result.get("wouldDo"):
         context.generated_id = context.picture_result["candidates"][0]["id"]
 
 
@@ -127,7 +127,13 @@ def no_new_version(context):
 @then('the picture tool call is refused by the gate with the answer "{word}"')
 def picture_refused(context, word):
     assert context.picture_refused is not None, "the tool was not refused"
-    assert json.loads(context.picture_log.read_text().splitlines()[-1])["answer"] == word
+    assert json.loads(context.picture_log.read_text().splitlines()[-1])["answer"]["answer"] == word
+
+
+@then("the picture tool answers that the call was recorded as what the run would do and nothing was done")
+def picture_would_do(context):
+    assert context.picture_refused is None and context.picture_error is None, (context.picture_refused, context.picture_error)
+    assert context.picture_result["wouldDo"] is True and context.picture_result["written"] is False, context.picture_result
 
 
 @then('the run\'s picture gate refusals name "{operation}"')

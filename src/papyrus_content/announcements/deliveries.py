@@ -640,6 +640,15 @@ class Deliveries:
         """The content hash a Delivery made from this plan carries (None for a draft with no words)."""
         return content_hash(self.files.describe(row_id, plan.text)["sha256"], plan.image_key) if plan.text else None
 
+    def finish_correction(self, old: Mapping[str, Any], successor: Mapping[str, Any], *, by: str, now: str | None = None) -> None:
+        """Finish the second and third writes of a correction whose successor exists: mark the old Delivery superseded and write the ``supersedes`` relation. The invariant check
+        (``invariants.py``) calls it for a correction a crash left half done; a retry of ``supersede`` reaches the same code."""
+        self._finish_supersede(old, successor, by=by, now=now or now_iso())
+
+    def clear_due(self, row: Mapping[str, Any], *, by: str, now: str | None = None) -> dict[str, Any]:
+        """Take a Delivery out of the due index when nothing is pending for it: ``dueAt`` and ``dueKey`` are recomputed from its state, so a superseded Delivery that kept them loses them."""
+        return self._change(row, {}, by=by, note="left the due index: nothing is pending", now=now)
+
     def _finish_supersede(self, old: Mapping[str, Any], successor: Mapping[str, Any], *, by: str, now: str) -> None:
         current = self.get(old["id"]) or dict(old)
         if current.get("supersededBy") is None:

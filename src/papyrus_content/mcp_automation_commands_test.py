@@ -196,8 +196,10 @@ def test_show_run_lists_writes_and_says_why_when_it_cannot(monkeypatch):
     monkeypatch.setattr(automations, "read_run", lambda client, run_id: dict(row) if run_id == "run-1" else ({**row, "runStatus": "failed"} if run_id == "run-2" else None))
     shown = as_tool(AGENT, "procedures_runs-show", {"run": "run-1"}, staff())["run"]
     assert shown["writes"] == [{"kind": "rating_suggestion", "id": "story-1", "operation": "ratings_suggest", "says": "Suggested 4 stars for story-1."}] and shown["writesNote"] is None
+    assert shown["conduct"]["writes"][0]["says"] == "Suggested 4 stars for story-1." and shown["conduct"]["refused"] == []
     failed = as_tool(AGENT, "procedures_runs-show", {"run": "run-2"}, staff())["run"]
     assert failed["writes"] is None and "not completed" in failed["writesNote"]
+    assert failed["conduct"]["writes"], "a run that did not complete still shows what it asked and wrote"
     with pytest.raises(command_runner.NotFound):
         as_tool(AGENT, "procedures_runs-show", {"run": "run-9"}, staff())
 

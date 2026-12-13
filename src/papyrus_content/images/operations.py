@@ -185,6 +185,7 @@ ERRORS = (
     ErrorCode("not_implemented", "This operation is described but not built yet.", details="operation"),
     ErrorCode("not_authorized", "You are not an editor or admin of this site, or the grant lacks the permission."),
     ErrorCode("human_required", "A person has to do this one, or approve it; the agent's rung does not let it through. A review request is raised and the run ends asked."),
+    ErrorCode("would_do", "The agent is at the rung observe, the dry run: the call did not happen, and the run records it as what it would have done. No review request is raised."),
     ErrorCode("blocked", "No agent may do this at any rung: it changes policy, budget or accounts."),
     ErrorCode("set_needs_person", "A set of several pictures is for a person choosing. Unattended work gets one picture."),
     ErrorCode("not_found", "No such Story, Reference, round or picture in this publication."),

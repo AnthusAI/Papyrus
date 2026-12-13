@@ -133,6 +133,9 @@ def execute(name: str, arguments: Any, caller: Caller | None = None, handlers: d
         return error_envelope(str(name), "unknown_operation", f"There is no image operation named {name}.", details={"operation": str(name)})
     if caller.kind == "agent" and caller.gate_run is not None:
         answer = caller.gate_run.ask(name)
+        if answer.answer == "would_do":   # the rung observe, the dry run: the call is recorded as what the run would do and nothing is changed (agent_gate.gate)
+            caller.gate_run.would(name, arguments or {})
+            return error_envelope(name, answer.answer, answer.reason, details={"gate": answer.as_record()})
         if not answer.allowed:
             return error_envelope(name, answer.answer, answer.reason, details={"gate": answer.as_record()})
     elif caller.kind == "agent" and not item.agent_allowed and not item.delegable:

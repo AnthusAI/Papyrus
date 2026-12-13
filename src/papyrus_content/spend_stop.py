@@ -77,16 +77,22 @@ def clear_wait(client, run_id: str) -> None:
     _update(client, {"id": run_id, "runStatus": "started", "waitingFor": None, "dueAt": None, "wake": None})
 
 
-def raise_cycle_flag(client, stop: Any) -> dict[str, Any]:
-    """The one flag of this cycle: raised by the first wake that waits, and returned unchanged to every later one."""
+def raise_cycle_flag(client, stop: Any, *, site: str) -> dict[str, Any]:
+    """The one flag of this cycle: raised by the first wake that waits, and returned unchanged to every later one. The first also prints the budget-reached metric line of ``site``
+    (``agent_alarms.budget_reached_line``), so the budget alarm raises once for each cycle, as the flag does (PPY-45ef76)."""
+    from . import agent_alarms
     from .review_requests import raise_review
 
-    return raise_review(
+    new = client.get_record("ReviewRequest", flag_id(stop.period, stop.cycle_start)) is None
+    flag = raise_review(
         client, subject={"type": "batch", "id": f"budget-{stop.period}-{stop.cycle_start.isoformat()}"}, mode="flag", raised_by=FLAG_RAISED_BY,
         reason=f"{stop.reason} Free checks, reading, editing and serving continue.",
         ask=f"Nothing is lost: the waiting agent work runs at {stop.due_at}, in the order it arrived. To run it now, an admin raises the budget "
             "in the newsroom: Administration, Automation, AI budget.",
         request_id=flag_id(stop.period, stop.cycle_start))
+    if new:
+        print(agent_alarms.budget_reached_line(site, stop.period, stop.cycle_start.isoformat()))
+    return flag
 
 
 def waiting_runs(client, tenant_id: str | None) -> list[dict[str, Any]]:
@@ -155,7 +161,7 @@ class SpendStop:
             "waitingFor": WAITING_FOR, "dueAt": stop.due_at, "wake": json.dumps(wake, sort_keys=True, default=str)})
         timer_wake = {**wake, "trigger": {**wake["trigger"], "waitingFor": WAITING_FOR, "dueAt": stop.due_at}}
         self.timers(request).wake_again_at(TIMER_RECORD_KIND, timer_record_id(str(request.get("tenantId")), stop.due_at), timer_wake, due_at=stop.due_at)
-        flag = raise_cycle_flag(client, stop)
+        flag = raise_cycle_flag(client, stop, site=str(request.get("publicationId") or ""))
         print(json.dumps({"spendStop": "waiting", "tenantId": request.get("tenantId"), "runId": run_id, "wakeKey": request.get("wakeKey"), "dueAt": stop.due_at}))
         return {"runId": run_id, "procedureKey": request["procedureKey"], "wakeKey": request["wakeKey"], "waiting": True, "runStatus": WAITING,
                 "outcome": None, "outcomeReason": None, "waitingFor": WAITING_FOR, "dueAt": stop.due_at, "reason": stop.reason, "flag": flag.get("id"),

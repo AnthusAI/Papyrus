@@ -3,7 +3,7 @@
   "title": "Invariant checks on Today for Announcements and Deliveries",
   "description": "Corrections are three ordered conditional writes that a retry finishes, because AppSync has no transaction across writes. Add checks, read by index for one Announcement at a time and run whenever the announce agent wakes for it: a successor Delivery whose predecessor is not marked superseded (finish it); a superseded Delivery still in the due index (clear it); two generations of one channel and account that are both not superseded (never open an attempt on the lower one); a Delivery row whose text file is missing or does not match its hash (do not send; flag); a missing `supersedes` relation (write it). Anything the wake cannot finish shows on Today as 'needs attention' with the two Delivery ids.\n\n**Acceptance criteria**\n- A half-finished correction is completed on the next wake without a second post.\n- No attempt opens on a Delivery that is not the highest generation.\n- An inconsistency a wake cannot fix is on Today.\n- Every behaviour change ships with narrative Gherkin specs (below).\n\n**Gherkin features needed**\n- delivery-invariants.feature: a crash after the successor is created is finished on the next wake; the old Delivery leaves the due index; the lower generation is never sent; a row with no text file is not sent and is flagged.\n\n**Infrastructure as code touched:** None.\n\n**Part of:** Observability, safety and release readiness. Slice code J6 in `docs/design/always-on-agents-architecture.md` (section 12).\n**Standing rules:** no fallbacks, no workarounds, no interim systems, no arbitrary caps; no text in DynamoDB; indexes over scans; no AppSync subscriptions; nothing created by hand in AWS; no real email addresses in specs or fixtures; status shown as words and marks, never colour alone.",
   "type": "task",
-  "status": "open",
+  "status": "closed",
   "priority": 2,
   "assignee": null,
   "creator": null,
@@ -21,10 +21,18 @@
       "type": "blocked-by"
     }
   ],
-  "comments": [],
+  "comments": [
+    {
+      "id": "ee49a177-7020-4a7e-a9c8-a3b23a0e713c",
+      "author": "home",
+      "text": "Built on branch feature/PPY-b7039f-always-on-observability, PR #2715 (merge pending; not released). src/papyrus_content/announcements/invariants.py runs on every announce wake and every Delivery timer wake, before anything is sent: a half-finished correction is finished (old Delivery superseded, leaves the due index, supersedes relation written) with no second post; two live generations with no correction between them, a correction naming a missing or already-replaced Delivery, and a Delivery whose words file is missing or mismatched are one flag each, with the Delivery ids, listed on Today under Needs attention. The attempt guard still never opens an attempt on a lower generation. Spec: features_backend/announcements/delivery-invariants.feature; unit tests in deliver_due_test.py and story_wake_test.py. Deploy: the next engine release; the announce and deliver procedures run it.",
+      "created_at": "2026-12-13T13:53:32.926583Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-11-16T22:43:11.645695Z",
-  "updated_at": "2026-11-16T22:43:39.612618Z",
-  "closed_at": null,
+  "updated_at": "2026-12-13T13:53:33.061688Z",
+  "closed_at": "2026-12-13T13:53:33.061651Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {
