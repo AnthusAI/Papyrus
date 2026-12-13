@@ -73,7 +73,8 @@ def test_rows_use_the_priming_shape_with_the_explanation():
 
 
 def test_link_features():
-    first = {"sourceUri": "https://www.x.example/a", "sourcePublishedAt": "2026-10-01", "curationStatus": "accepted", "curationStatusUpdatedBy": "user:s"}
+    first = {"sourceUri": "https://www.x.example/a", "sourcePublishedAt": "2026-10-01", "curationStatus": "accepted", "curationStatusUpdatedBy": "user:s",
+             "curationActorKind": "human"}
     second = {**first, "sourceUri": "https://x.example/b", "sourcePublishedAt": "2026-10-11"}
     features = link_features(0.7, first, second, {"c1", "c2"}, {"c2"})
     assert features == {"similarity": 0.7, "sharedConcepts": 1, "sharedHost": True, "publicationGapDays": 10, "bothHumanAccepted": True}

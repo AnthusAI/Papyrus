@@ -423,8 +423,9 @@ read it). The code is `papyrus_content.priming_export`; the behaviour is specifi
 * A TTAB item never gets `distinctive-relevance` from its draft. Only a curation decision on its Reference is a
   judgement of relevance, and that decision comes out as its own `ref-` row.
 * `modelMade` is true when the actor that set the state is a machine and no editor confirmed it. For curation the test is
-  the monitoring router's `human_actor` (a `user:` subject, an editor's sign-in or a Cognito identity are people; the
-  monitoring worker, `agent:*`, `system:*`, `*-import`, "Papyrus content CLI" and an empty actor are not). For a story
+  the shared vote rule `reference_vote.vote_standing` (the recorded `curationActorKind`: a person's own vote, or an agent's on a named person's recorded
+  instruction, is an editor's; an agent's own vote, the Cyclotron, a rule and the catalog are machines; a vote with no recorded actor kind is
+  unclassified, so it is exported with no label and no explanation, not guessed from the name; see [Feedback](monitoring-cloud.md#feedback)). For a story
   stage, `automation:*`, `agent:*`, `system:*`, `worker:*` and `(Tactus)` bots are machines; the operator's CLI and any
   person are editors. A machine-set state keeps its label, with `modelMade: true` and an empty explanation, so the lab
   can weigh it apart from an editor.

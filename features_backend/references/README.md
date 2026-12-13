@@ -64,6 +64,7 @@ Enrichment, prediction and automatic decisions that run before or instead of an 
 - [An accepted Reference gets its Section automatically when sure enough](reference-auto-section.feature)
 - [An accepted Reference is given its Section by its site's own cyclotron, once, woken by the accept, the same way on every site](section-on-accept.feature)
 - [A Section set with more placed choices than the engine primes still proves, taught the way the live cyclotron is taught](section-proof-priming-bound.feature)
+- [The Section selector describes each Section briefly, so its request fits the engine whatever the editorial guidance weighs](section-selector-short-descriptions.feature)
 - [An editor changes only the section of an accepted Reference](reference-set-section.feature)
 - [Review cards say what actually happened](review-card.feature)
 
@@ -114,4 +115,5 @@ Added by scripts/generate_feature_chapters.py. Move each entry into the group it
 <!-- generated:chapter-features -->
 - [A Reference with no source date is placed by its arrival date](topic-date.feature)
 - [The Section decide path asks the engine for the Section selector alone, so a site with many Sections decides within the engine's request budget](section-decide-request-budget.feature)
+- [The router sends the Cyclotron only the votes a person cast, decided by the recorded actor kind](router-feedback-by-actor-kind.feature)
 <!-- /generated:chapter-features -->

@@ -120,6 +120,38 @@ Feature: A confident prediction nobody voted on is accepted automatically, on a 
     When the router runs its automatic acceptance
     Then the Reference stays pending
 
+  Scenario: A vote counts by the actor kind it recorded, whatever name is on it
+    Given 3 References the Cyclotron was 90% sure were relevant were accepted by "Papyrus content CLI" with the recorded actor kind "human"
+    And 2 References the Cyclotron was 90% sure were relevant were rejected by "Ryan via TI-c46828 E2E agent" with the recorded actor kind "human"
+    When the operator dry-runs the automatic acceptance for "anth-us"
+    Then the log line counts 5 votes and 0 unclassified
+
+  Scenario: An agent's vote on a named person's recorded instruction counts as that person's
+    Given 2 References the Cyclotron was 90% sure were relevant were accepted by the agent "Claude" on the recorded instruction of "user:sub-1"
+    When the operator dry-runs the automatic acceptance for "anth-us"
+    Then the log line counts 2 votes and 0 unclassified
+
+  Scenario: An agent's own vote and a Cyclotron, rule or catalog acceptance never count
+    Given 2 References the Cyclotron was 90% sure were relevant were accepted by "ChatGPT" with the recorded actor kind "agent"
+    And 2 References the Cyclotron was 90% sure were relevant were accepted by "auto:cyclotron" with the recorded actor kind "cyclotron"
+    And 2 References the Cyclotron was 90% sure were relevant were accepted by "auto:rule" with the recorded actor kind "rule"
+    And 2 References the Cyclotron was 90% sure were relevant were accepted by "biblicus-import" with the recorded actor kind "catalog"
+    When the operator dry-runs the automatic acceptance for "anth-us"
+    Then the log line counts 0 votes and 0 unclassified
+
+  Scenario: A vote with no recorded actor kind is left out and counted as unclassified, never guessed from its name
+    Given 4 References the Cyclotron was 90% sure were relevant were accepted by "Ryan via TI-c46828 E2E agent" with no recorded actor kind
+    And 3 References the Cyclotron was 90% sure were relevant were rejected by "Papyrus content CLI" with no recorded actor kind
+    And 2 References the Cyclotron was 90% sure were relevant were accepted by "editor@example.test" with no recorded actor kind
+    When the operator dry-runs the automatic acceptance for "anth-us"
+    Then the log line counts 0 votes and 9 unclassified
+    And the log line has no learned delay
+
+  Scenario: The system's own machine labels with no recorded actor kind are machines, not unclassified
+    Given 3 References the Cyclotron was 90% sure were relevant were accepted by "auto:cyclotron" with no recorded actor kind
+    When the operator dry-runs the automatic acceptance for "anth-us"
+    Then the log line counts 0 votes and 0 unclassified
+
   Scenario: An automatic acceptance does not slide the bar
     Given the editors accepted 40 References the Cyclotron was 90% sure were relevant, each within 2 days
     And the Cyclotron accepted 30 more References automatically that it was 95% sure about
