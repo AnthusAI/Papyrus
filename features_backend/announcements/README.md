@@ -160,4 +160,5 @@ Added by scripts/generate_feature_chapters.py. Move each entry into the group it
 <!-- generated:chapter-features -->
 - [One working document per list: an issue Story or the Delivery](list-working-document.feature)
 - [Switching a weekly list to an issue Story is checked first, over the command line and the MCP tools](list-switch-check.feature)
+- [A weekly issue that is a Story is read and steered through the operation table](issue-story-operations.feature)
 <!-- /generated:chapter-features -->
