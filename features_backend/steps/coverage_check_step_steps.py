@@ -38,10 +38,10 @@ def skill_before_pitch(context, command):
     assert command in section and "Before you pitch a lead" in section and "pitch only after that" in section.lower(), section[:300]
 
 
-@then("the reporting skill says a source that is NOT CHECKED is never no prior coverage")
-def skill_not_checked(context):
+@then("the reporting skill says a failed lookup is never no prior coverage")
+def skill_lookup_fails(context):
     text = _read("skills", "reporting", "SKILL.md")
-    assert "`NOT CHECKED`" in text and "you may not conclude there is no prior coverage" in text, text[:200]
+    assert "NOT CHECKED" not in text and "fails with an error" in text and "you may not conclude there is no prior coverage" in text, text[:200]
 
 
 @then("the reporting skill keeps the coverage check separate from the trend scan")
@@ -58,7 +58,7 @@ def guide_teaches(context, name, command):
 @then('the guide "{name}" tells an agent to check coverage before it pitches')
 def guide_before_pitch(context, name):
     text = _read("guides", f"{name}.md")
-    assert "Before you pitch a lead" in text and "NOT CHECKED" in text and "`coverage` checklist step" in text
+    assert "Before you pitch a lead" in text and "NOT CHECKED" not in text and "`coverage` checklist step" in text
 
 
 @when('I run "stories set-stage" for the Story to "{stage}", quoting the version-id and revision it has now')

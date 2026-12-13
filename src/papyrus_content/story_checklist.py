@@ -784,7 +784,7 @@ def require_coverage_recorded(client, lineage: str) -> None:
         raise ChecklistError(
             f"Check existing coverage (coverage) is open: before this Story leaves the idea stage, ask what the newsroom already covers with papyrus stories coverage --story {lineage}, "
             f"read the Stories it lists, then record what your evidence adds and update, follow-up or new story: papyrus stories steps complete {lineage} --step coverage --state done --note <findings> "
-            "(or --state skipped --reason <why>). A source it reports NOT CHECKED is recorded as not checked, never as no prior coverage.",
+            "(or --state skipped --reason <why>). If the lookup fails with an error, the step cannot be completed from it: fix the error and run it again.",
             [{"key": COVERAGE_KEY, "label": "Check existing coverage"}])
 
 
