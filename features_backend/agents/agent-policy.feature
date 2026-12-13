@@ -3,8 +3,8 @@ Feature: A site's agent policy says how far each agent may go
   "agents", holds the rung of each responsibility: off, observe, propose, draft, prepare, publish_soft, publish_auto. It can narrow
   a rung by section, story type, channel, announcement kind or list, and the narrowest override decides. It also holds a pause for
   each agent and for the whole site, and the quiet window, the loop limit, the budget and the model tiers that later tasks read.
-  Every change is a new version that says who made it, when and why. Only an admin who is a person changes it: an editor is
-  refused and an agent is blocked at every rung. A deploy never writes it, so a deploy can never change a rung or lift a pause.
+  Every change is a new version that says who made it, when and why. Only an admin changes it: an editor is
+  refused, and so is an agent that has no admin behind it (an agent in an admin's session sets a rung as that admin does; pausing and the budget stay a person's). A deploy never writes it, so a deploy can never change a rung or lift a pause.
   Each run, started or skipped, names the policy version and the rung it was decided under.
 
   Scenario: A new site starts quiet
@@ -31,10 +31,10 @@ Feature: A site's agent policy says how far each agent may go
     Then the change is refused as not authorized
     And the policy is still version 1 and the rung of "rate" is "observe"
 
-  Scenario: An agent cannot change the policy, even at the top rung
+  Scenario: An agent that has no admin behind it cannot change a rung, even at the top rung
     Given a site where "rate" is at "publish_auto"
     When an agent tries to set "rate" to "off" because "I would rather not"
-    Then the change is blocked
+    Then the change is refused as not authorized
     And the policy is still version 1 and the rung of "rate" is "publish_auto"
 
   Scenario: A change with no reason is refused

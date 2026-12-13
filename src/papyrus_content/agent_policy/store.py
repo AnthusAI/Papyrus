@@ -32,8 +32,9 @@ SITE_FIELDS = ("quietWindow", "coalescing", "budget", "tiers")
 AGENT_FIELDS = ("loopLimit", "budgetUsdPerRun")
 
 
-def may_change(caller: Caller) -> None:
-    if caller.kind == "agent":
+def may_change(caller: Caller, *, agent_may: bool = False) -> None:
+    """Who may change the policy: an admin, and not an agent unless the change is one an agent may make (``agent_may``: setting a rung)."""
+    if caller.kind == "agent" and not agent_may:
         raise PolicyError("blocked", "An agent may never change the agent policy, at any rung.")
     if not caller.is_admin:
         raise PolicyError("not_authorized", "Only an admin changes the agent policy.")
@@ -64,9 +65,9 @@ class AgentPolicyStore:
         row = self._store.version_record(tenant_id, KIND, version)
         return {"version": version, "by": row.get("createdBy"), "at": row.get("createdAt"), "reason": row.get("note")}
 
-    def prepare(self, tenant_id: str, caller: Caller, reason: str, edit: Callable[[dict], None]) -> tuple[PolicyState, dict]:
+    def prepare(self, tenant_id: str, caller: Caller, reason: str, edit: Callable[[dict], None], *, agent_may: bool = False) -> tuple[PolicyState, dict]:
         """What ``change`` would save, written nowhere: the live state and the document after ``edit``, checked as ``change`` checks it."""
-        may_change(caller)
+        may_change(caller, agent_may=agent_may)
         if not isinstance(reason, str) or not reason.strip():
             raise PolicyError("invalid_input", "A policy change needs a reason.")
         state = self.read(tenant_id)
@@ -75,9 +76,9 @@ class AgentPolicyStore:
         validate_document(document)
         return state, document
 
-    def change(self, tenant_id: str, caller: Caller, reason: str, edit: Callable[[dict], None]) -> PolicyState:
+    def change(self, tenant_id: str, caller: Caller, reason: str, edit: Callable[[dict], None], *, agent_may: bool = False) -> PolicyState:
         """Apply ``edit`` to a copy of the live document and save it as the next version. Returns the live state afterwards."""
-        state, document = self.prepare(tenant_id, caller, reason, edit)
+        state, document = self.prepare(tenant_id, caller, reason, edit, agent_may=agent_may)
         if document == state.document:
             return state
         try:
@@ -111,7 +112,7 @@ class AgentPolicyStore:
     def set_rung(self, tenant_id: str, caller: Caller, responsibility: str, rung: str, *, reason: str,
                  scope: Mapping[str, str] | None = None) -> PolicyState:
         """Set an agent's rung, or with ``scope`` the rung of the override for exactly that scope. Raising and lowering are the same operation."""
-        return self.change(tenant_id, caller, reason, self.rung_edit(responsibility, rung, scope))
+        return self.change(tenant_id, caller, reason, self.rung_edit(responsibility, rung, scope), agent_may=True)
 
     def remove_override(self, tenant_id: str, caller: Caller, responsibility: str, scope: Mapping[str, str], *, reason: str) -> PolicyState:
         scope = check_scope(scope, "scope")

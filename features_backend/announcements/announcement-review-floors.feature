@@ -68,22 +68,6 @@ Feature: The three-star floor and the rule that a machine never supplies a five 
       | none   | 5     |
       | hard   | 5     |
 
-  Scenario Outline: The floors hold when the publication also announces only reviewed Stories
-    Given a publication whose announcement review is "<review>"
-    And the publication announces only Stories a person has reviewed
-    And the Story "slow-water" at version 3 has 2 stars given by "ellie"
-    And a person has reviewed version 3 of the Story "slow-water"
-    When the announce agent announces the Story "slow-water" as "story_published" on these channels
-      | channel | account  |
-      | x       | handle-1 |
-    Then nothing was announced because "nothing under three stars is announced"
-
-    Examples:
-      | review |
-      | none   |
-      | soft   |
-      | hard   |
-
   Scenario: A roundup is not announced when any Story in it is under the floor
     Given a publication whose announcement review is "none"
     And the Story "good-one" at version 1 has 4 stars given by "ellie"

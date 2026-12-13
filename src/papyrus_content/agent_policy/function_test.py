@@ -66,16 +66,27 @@ def test_an_admin_on_a_person_client_changes_the_policy_and_the_version_is_their
     assert policy.version_record("alpha", 1)["by"] == "ryan@example.test"
 
 
-def test_a_credential_from_another_client_changes_nothing():
+BUDGET = {"op": "set_value", "field": "budget", "value": {"usd": 5}, "reason": "a little more"}
+
+
+def test_a_credential_from_another_client_changes_nothing_but_a_rung():
     policy = store()
-    answer = handle(event(RAISE, client="cli-client"), policy, ENVIRONMENT, "alpha")
+    answer = handle(event(BUDGET, client="cli-client"), policy, ENVIRONMENT, "alpha")
     assert answer["error"] == "human_required" and policy.read("alpha").version == 0
 
 
-def test_with_no_person_client_configured_nobody_changes_the_policy():
+def test_with_no_person_client_configured_nobody_changes_the_policy_but_a_rung():
     policy = store()
-    assert handle(event(RAISE), policy, {}, "alpha")["error"] == "human_required"
+    assert handle(event(BUDGET), policy, {}, "alpha")["error"] == "human_required"
     assert policy.read("alpha").version == 0
+
+
+def test_an_admin_on_any_credential_sets_a_rung_whoever_the_actor_is():
+    policy = store()
+    answer = handle(event(RAISE, client="cli-client"), policy, ENVIRONMENT, "alpha")
+    assert answer["ok"] is True and policy.read("alpha").document["agents"]["improve"]["rung"] == "prepare"
+    assert handle(event({**RAISE, "rung": "draft", "reason": "back a step"}), policy, {}, "alpha")["ok"] is True
+    assert policy.read("alpha").document["agents"]["improve"]["rung"] == "draft"
 
 
 def test_an_editor_cannot_change_the_policy():

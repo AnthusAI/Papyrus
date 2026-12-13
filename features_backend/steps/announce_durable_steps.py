@@ -149,7 +149,7 @@ def _read_story(context):
         state = context.world.get(lineage)
         if not state or not state["live"]:
             return None
-        return Candidate(StoryRef(lineage, f"{lineage}-v3", 3), "science", "article", [], state["stars"], True)
+        return Candidate(StoryRef(lineage, f"{lineage}-v3", 3), "science", "article", [], state["stars"])
 
     return read
 

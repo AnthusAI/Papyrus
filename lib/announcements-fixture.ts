@@ -9,7 +9,6 @@ export function createFixtureApi(initial?: { connected?: boolean }): Announcemen
     mode: "off",
     pause: { paused: false, reason: null, detail: null, by: null, at: null },
     rules: [{ storyTypes: ["article"], sections: [], minStars: 5, effectiveFrom: "2026-11-12T00:00:00Z" }],
-    requireReviewedSource: true,
     budget: null,
     prices: { createPost: 0.015, createPostWithUrl: 0.2, deletePost: 0.01, readPost: 0.005, asOf: "2026-11-12" },
     labelConfirmed: false,

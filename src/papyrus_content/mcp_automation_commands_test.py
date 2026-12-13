@@ -65,7 +65,7 @@ def test_operation_backed_verbs_derive_their_flags_from_the_operation_table():
     budget = BY_ROUTE["announcements:set-budget"]
     assert set(budget.required) == {"budget"} and set(budget.optional) == {"billingCycleDay"}
     update = BY_ROUTE["announcements:settings-update"]
-    assert {"changes", "mode", "budget", "billingCycleDay", "requireReviewedSource", "labelConfirmed"} <= set(update.optional) and not update.required
+    assert {"changes", "mode", "budget", "billingCycleDay", "labelConfirmed"} <= set(update.optional) and not update.required
 
 
 def test_every_new_command_is_reached_by_its_words_and_refuses_a_named_call():

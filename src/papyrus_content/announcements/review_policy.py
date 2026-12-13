@@ -20,8 +20,8 @@ resolver answers every responsibility; this module only reads the ``announce`` e
 The choice is written to each Delivery as ``approval`` and ``approvalPolicy`` (where it came from: the publication, or which override, and the version of the policy
 document). It applies to Announcements created afterwards: a Delivery keeps what it was created with unless an editor changes that one (``Deliveries.change_approval``).
 
-**``requireReviewedSource`` is not a rung.** It is a condition on the input and lives in the announcement settings (``settings.py``, ``rules.requireReviewedSource``,
-off unless a person turns it on): when on, an Announcement is created only for a Story a person has reviewed on its current version (``intake.py``).
+A Story's sources are checked once, by the Story checklist (its fact check, its reference review and the publish rule). An Announcement is only ever made for a published Story, so
+announcing adds no source check of its own.
 
 No value here is a default of the code: the only data this module names are the two sets the ticket lists for a publication that has just been made
 (``NEW_PUBLICATION``) and for Machines on Machines (``MACHINES_ON_MACHINES``), and neither is applied to any site by a deploy.
@@ -48,8 +48,8 @@ RUNG_OF = {HARD: "prepare", SOFT: "publish_soft", NONE: "publish_auto"}
 APPROVAL_OF = {rung: approval for approval, rung in RUNG_OF.items()}
 
 #: What the ticket lists for a publication made from now on, and for Machines on Machines. Plain data for the person who applies it; a deploy never writes the policy document.
-NEW_PUBLICATION: dict[str, Any] = {"announce": {"rung": RUNG_OF[SOFT]}, "requireReviewedSource": False}
-MACHINES_ON_MACHINES: dict[str, Any] = {"announce": {"rung": RUNG_OF[SOFT], "overrides": [{"kind": "roundup", "rung": RUNG_OF[HARD]}]}, "requireReviewedSource": True}
+NEW_PUBLICATION: dict[str, Any] = {"announce": {"rung": RUNG_OF[SOFT]}}
+MACHINES_ON_MACHINES: dict[str, Any] = {"announce": {"rung": RUNG_OF[SOFT], "overrides": [{"kind": "roundup", "rung": RUNG_OF[HARD]}]}}
 
 #: Why a channel gets no Delivery, in the words the Announcements list shows.
 OFF_WORDS = "the announce agent is off, so no Delivery is prepared"

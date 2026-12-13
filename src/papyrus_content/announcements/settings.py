@@ -7,8 +7,10 @@ the owner turns the mode on.
 **The rules are an ordered list.** Each rule says which Stories it announces: ``storyTypes`` (at least one), ``sections`` (empty: every section) and ``minStars`` (3 to 5; the floors
 in ``intake.py`` still apply on top of every rule). A Story is announced when ANY rule matches, so for one type the lowest matching bar wins. Each rule also carries
 ``effectiveFrom``, a UTC time the server sets (never the client): when the rule was created, or when its types, sections or bar last changed. A Story is announced under a rule
-only if it was published, or reached the rule's bar, at or after that time (``eligibility.py``), so turning a rule on announces no backlog. ``requireReviewedSource`` is not part of a
-rule: it is a condition on the input for the whole site (``intake.py``), the same for every rule, so it is a setting of its own beside ``rules``.
+only if it was published, or reached the rule's bar, at or after that time (``eligibility.py``), so turning a rule on announces no backlog. No rule and no setting checks a Story's
+sources: the Story checklist (fact check, reference review, the publish rule) is the one place that does, and an Announcement is only made for a published Story. The old
+``requireReviewedSource`` setting is gone (``RETIRED_SETTINGS``): a stored document that still has it is refused by the pipeline in words, and the next save through ``AnnouncementSettings``
+rewrites the document without it.
 """
 
 from __future__ import annotations
@@ -39,7 +41,6 @@ DEFAULT_SETTINGS: dict[str, Any] = {
     "pause": {"paused": False, "reason": None, "detail": None, "by": None, "at": None},
     # No rule announces nothing: the owner adds the rules (``validate`` asks for one before Dry run or On).
     "rules": [],
-    "requireReviewedSource": False,
     # Optional opt-in. When enabled, single-Story X deliveries must carry a verified cover.
     "requireNativeImage": False,
     "budget": None,
@@ -78,9 +79,17 @@ def with_defaults(stored: dict[str, Any] | None) -> dict[str, Any]:
     return settings
 
 
+def without_retired(document: dict[str, Any]) -> dict[str, Any]:
+    """The document without the settings that no longer exist: what every write through ``AnnouncementSettings`` stores."""
+    return {key: value for key, value in document.items() if key not in RETIRED_SETTINGS}
+
+
 def _fail(code: str, message: str) -> AnnouncementError:
     return AnnouncementError(code, message)
 
+
+#: Settings that no longer exist, with the words a person is told. Never read, never kept: ``without_retired`` takes them out of a stored document and ``rules.view`` refuses a document that still has one.
+RETIRED_SETTINGS = {"requireReviewedSource": "Reviewed only is gone: the Story checklist (fact check, reference review, the publish rule) is the one place a Story's sources are checked, and a published Story has passed it."}
 
 RULE_KEYS = ("storyTypes", "sections", "minStars", "effectiveFrom")
 
@@ -106,8 +115,6 @@ def _rule(number: int, rule: Any) -> dict[str, Any]:
     if not isinstance(rule, dict):
         raise _fail("rules_invalid", f"Rule {number} is not a rule: give its Story types and a star minimum.")
     for key in rule:
-        if key == "requireReviewedSource":
-            raise _fail("rule_field_unknown", f"Rule {number} has reviewed only. That is one setting for the whole site, not a rule.")
         if key not in RULE_KEYS:
             raise _fail("rule_field_unknown", f"Rule {number} has a setting this site does not know: {key!r}. A rule has storyTypes, sections and minStars.")
     types = rule.get("storyTypes")
@@ -147,9 +154,9 @@ def validate(proposed: dict[str, Any], connection_status: str) -> dict[str, Any]
     if mode not in MODES:
         raise _fail("mode_invalid", "Choose Off, Dry run or On.")
     rules = validate_rules(proposed.get("rules"))
-    require_reviewed = proposed.get("requireReviewedSource", False)
-    if not isinstance(require_reviewed, bool):
-        raise _fail("require_reviewed_source_invalid", "Reviewed only is on or off.")
+    for name in RETIRED_SETTINGS:
+        if name in proposed:
+            raise _fail("setting_removed", RETIRED_SETTINGS[name])
     require_native_image = proposed.get("requireNativeImage", False)
     if not isinstance(require_native_image, bool):
         raise _fail("native_image_setting_invalid", "Require a native cover image is on or off.")
@@ -194,7 +201,6 @@ def validate(proposed: dict[str, Any], connection_status: str) -> dict[str, Any]
     return {
         "mode": mode,
         "rules": rules,
-        "requireReviewedSource": require_reviewed,
         "requireNativeImage": require_native_image,
         "budget": budget,
         "billingCycleDay": cycle_day,
@@ -262,7 +268,7 @@ class AnnouncementSettings:
 
     def checked(self, proposed: dict[str, Any], connection_status: str) -> dict[str, Any]:
         """What ``save`` would store, with every rule checked and each rule's ``effectiveFrom`` set; nothing is written (a dry run reads this)."""
-        current = self.read()
+        current = without_retired(self.read())   # whatever is saved is saved without a retired setting
         checked = validate({**current, **proposed}, connection_status)
         checked["rules"] = stamp_effective_from(checked["rules"], current["rules"], utc_iso(self.clock()))
         return {**current, **checked}
@@ -292,7 +298,7 @@ class AnnouncementSettings:
             raise _fail("pause_reason_invalid", "A pause has a reason: budget, disconnected or manual.")
         current = self.read()
         kept = {key: current["pause"][key] for key in HISTORY_KEYS if current["pause"].get(key)}
-        self.store.put({**current, "pause": {"paused": True, "reason": reason, "detail": detail, "by": by, "at": at, **kept}})
+        self.store.put({**without_retired(current), "pause": {"paused": True, "reason": reason, "detail": detail, "by": by, "at": at, **kept}})
 
     def resume(self, by: str = "system", at: str | None = None, detail: str | None = None) -> None:
         """Lift the pause. The pause's own fields go back to their defaults, but the record keeps the pause that was lifted (``lastPause``) and who resumed it, when and why
@@ -304,7 +310,7 @@ class AnnouncementSettings:
         kept = {key: was[key] for key in HISTORY_KEYS if was.get(key)}
         kept["lastPause"] = {key: was.get(key) for key in ("reason", "detail", "by", "at")}
         kept["lastResume"] = {"by": by, "at": at or utc_iso(self.clock()), "detail": detail}
-        self.store.put({**current, "pause": {**copy.deepcopy(DEFAULT_SETTINGS["pause"]), **kept}})
+        self.store.put({**without_retired(current), "pause": {**copy.deepcopy(DEFAULT_SETTINGS["pause"]), **kept}})
 
     def resume_if(self, reason: str) -> None:
         if self.read()["pause"].get("reason") == reason:

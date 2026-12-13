@@ -4,7 +4,7 @@ A site announces its Stories on the publication's own X account: one Announcemen
 
 ## How a Story is chosen
 
-The announce agent wakes when a Story's page goes live or its rating changes, and asks the site's rules. A Story is announced when it is published, not retired, and any one rule matches. A rule names Story types (`article`, `post`), optional sections (none means every section), and a bar of 3, 4 or 5 stars. Floors sit under every rule and are not settings: nothing under three stars is announced, and a five counts only when a person gave it. References are never announced. A rule announces only what became announceable after the rule took effect, so a new rule announces no backlog. With `requireReviewedSource` on, a Story must also have been reviewed by a person on its current version.
+The announce agent wakes when a Story's page goes live or its rating changes, and asks the site's rules. A Story is announced when it is published, not retired, and any one rule matches. A rule names Story types (`article`, `post`), optional sections (none means every section), and a bar of 3, 4 or 5 stars. Floors sit under every rule and are not settings: nothing under three stars is announced, and a five counts only when a person gave it. References are never announced. A rule announces only what became announceable after the rule took effect, so a new rule announces no backlog. No setting checks a Story's sources: the Story checklist (fact check, reference review, the publish rule) is the one place that does, and a published Story has passed it.
 
 ```
 papyrus announcements settings show
@@ -87,7 +87,7 @@ papyrus announcements settings check --body-file settings.yaml
 papyrus announcements settings update --mode dry_run --body-file settings.yaml
 ```
 
-The scalars are flags (`--mode`, `--budget`, `--billing-cycle-day`, `--require-reviewed-source`, `--label-confirmed`); the lists and records are the YAML or JSON body: the rules, the prices, the spacing and the edit windows. A flag wins over the body. `settings check` takes the same input and shows the settings as they would be, saving nothing. Every problem is listed in words and nothing is saved when one fails.
+The scalars are flags (`--mode`, `--budget`, `--billing-cycle-day`, `--label-confirmed`); the lists and records are the YAML or JSON body: the rules, the prices, the spacing and the edit windows. A flag wins over the body. `settings check` takes the same input and shows the settings as they would be, saving nothing. Every problem is listed in words and nothing is saved when one fails.
 
 ## Corrections and withdrawals
 

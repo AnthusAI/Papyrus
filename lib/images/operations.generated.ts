@@ -1255,8 +1255,6 @@ export type AnnouncementsSettingsShowResult = {
       /** Set by the server, never by you: when the rule was added or last changed. A Story is announced under the rule only if it was published, or reached the bar, at or after this time. */
       effectiveFrom?: string;
     })[];
-    /** On: an Announcement is made only for a Story a person has reviewed on its current version. One setting for the whole site, not a rule. */
-    requireReviewedSource?: boolean;
     /** On: each automatic single-Story X post carries the Story's verified cover as an uploaded picture, or is not sent. Off by default. */
     requireNativeImage?: boolean;
     /** Dollars for each X billing cycle. No default. */
@@ -1323,8 +1321,6 @@ export type AnnouncementsSettingsSetInput = {
   })[];
   /** Rules to remove, by number. */
   removeRules?: number[];
-  /** On: an Announcement is made only for a Story a person has reviewed on its current version (its review step done by a person, or by an agent on a person's recorded instruction). Off by default. One setting for the whole site. */
-  requireReviewedSource?: boolean;
   /** On: each automatic single-Story X post carries the Story's verified cover as an uploaded picture, and is not sent without it (no text-only post). Refused until the connected X account has the permission to upload media and the prices hold a mediaUpload price. Off by default. */
   requireNativeImage?: boolean;
   /** Dollars for each X billing cycle, such as 10.00. No default. */
@@ -1364,8 +1360,6 @@ export type AnnouncementsSettingsSetResult = {
       /** Set by the server, never by you: when the rule was added or last changed. A Story is announced under the rule only if it was published, or reached the bar, at or after this time. */
       effectiveFrom?: string;
     })[];
-    /** On: an Announcement is made only for a Story a person has reviewed on its current version. One setting for the whole site, not a rule. */
-    requireReviewedSource?: boolean;
     /** On: each automatic single-Story X post carries the Story's verified cover as an uploaded picture, or is not sent. Off by default. */
     requireNativeImage?: boolean;
     /** Dollars for each X billing cycle. No default. */
@@ -1431,8 +1425,6 @@ export type AnnouncementsSettingsCheckInput = {
   })[];
   /** Rules to remove, by number. */
   removeRules?: number[];
-  /** On: an Announcement is made only for a Story a person has reviewed on its current version (its review step done by a person, or by an agent on a person's recorded instruction). Off by default. One setting for the whole site. */
-  requireReviewedSource?: boolean;
   /** On: each automatic single-Story X post carries the Story's verified cover as an uploaded picture, and is not sent without it (no text-only post). Refused until the connected X account has the permission to upload media and the prices hold a mediaUpload price. Off by default. */
   requireNativeImage?: boolean;
   /** Dollars for each X billing cycle, such as 10.00. No default. */
@@ -1472,8 +1464,6 @@ export type AnnouncementsSettingsCheckResult = {
       /** Set by the server, never by you: when the rule was added or last changed. A Story is announced under the rule only if it was published, or reached the bar, at or after this time. */
       effectiveFrom?: string;
     })[];
-    /** On: an Announcement is made only for a Story a person has reviewed on its current version. One setting for the whole site, not a rule. */
-    requireReviewedSource?: boolean;
     /** On: each automatic single-Story X post carries the Story's verified cover as an uploaded picture, or is not sent. Off by default. */
     requireNativeImage?: boolean;
     /** Dollars for each X billing cycle. No default. */
@@ -2361,13 +2351,15 @@ export type AnnouncementsListsShowResult = {
   lists: Record<string, unknown>;
   /** Whether this call saved a new version. */
   changed?: boolean;
+  /** Present only while the stored document still carries a field that was removed (requireReviewedSource): the field, with the lists that carry it. `lists` is shown as the next save stores it, without the field; any `lists update` rewrites the whole document that way. */
+  retired?: Record<string, unknown>;
 };
 
 /** Check a list's settings without saving them: every check a save makes, and what would change. */
 export type AnnouncementsListsCheckInput = {
   /** The list's id: lowercase letters, digits and hyphens, starting with a letter (at most 40 characters). */
   list: string;
-  /** One list's settings, as a whole: name, cadence (each, daily or weekly), sendAt and timeZone for a periodic list, rule (sections, types, tags, minStars of 3 or more), requireReviewedSource, workingDocument, template, agent, optionally rung, family, issueType (a story list), and emptyPeriod. The entry replaces the list. */
+  /** One list's settings, as a whole: name, cadence (each, daily or weekly), sendAt and timeZone for a periodic list, rule (sections, types, tags, minStars of 3 or more), workingDocument, template, agent, optionally rung, family, issueType (a story list), and emptyPeriod. The entry replaces the list. */
   entry: Record<string, unknown>;
 };
 
@@ -2379,6 +2371,8 @@ export type AnnouncementsListsCheckResult = {
   changed: Record<string, unknown>;
   unchanged: boolean;
   entry?: Record<string, unknown> | null;
+  /** Present only while the stored document still carries a removed field: the field, with the lists that carry it. */
+  retired?: Record<string, unknown>;
 };
 
 /** Show what switching a weekly list to an issue Story would produce for the current period, and what stops it. Reads and writes nothing. */
@@ -2450,7 +2444,7 @@ export type AnnouncementsListsAssembleResult = {
 export type AnnouncementsListsUpdateInput = {
   /** The list's id: lowercase letters, digits and hyphens, starting with a letter (at most 40 characters). */
   list: string;
-  /** One list's settings, as a whole: name, cadence (each, daily or weekly), sendAt and timeZone for a periodic list, rule (sections, types, tags, minStars of 3 or more), requireReviewedSource, workingDocument, template, agent, optionally rung, family, issueType (a story list), and emptyPeriod. The entry replaces the list. */
+  /** One list's settings, as a whole: name, cadence (each, daily or weekly), sendAt and timeZone for a periodic list, rule (sections, types, tags, minStars of 3 or more), workingDocument, template, agent, optionally rung, family, issueType (a story list), and emptyPeriod. The entry replaces the list. */
   entry: Record<string, unknown>;
   /** Why, in plain words. It is recorded with who and when. */
   reason: string;
@@ -2463,6 +2457,8 @@ export type AnnouncementsListsUpdateResult = {
   lists: Record<string, unknown>;
   /** Whether this call saved a new version. */
   changed?: boolean;
+  /** Present only while the stored document still carries a field that was removed (requireReviewedSource): the field, with the lists that carry it. `lists` is shown as the next save stores it, without the field; any `lists update` rewrites the whole document that way. */
+  retired?: Record<string, unknown>;
 };
 
 /** Remove a list from the site's settings. Its schedule entry goes at the next reconcile; what it already decided stays. */
@@ -2480,6 +2476,8 @@ export type AnnouncementsListsDeleteResult = {
   lists: Record<string, unknown>;
   /** Whether this call saved a new version. */
   changed?: boolean;
+  /** Present only while the stored document still carries a field that was removed (requireReviewedSource): the field, with the lists that carry it. `lists` is shown as the next save stores it, without the field; any `lists update` rewrites the whole document that way. */
+  retired?: Record<string, unknown>;
 };
 
 /** Give a Story a star rating, 1 to 5. Only a person rates; an agent suggests with ratings_suggest. */
@@ -3561,8 +3559,8 @@ export const IMAGE_OPERATIONS = {
   announcements_lists_check: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements lists check" },
   announcements_lists_switch_check: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements lists switch-check" },
   announcements_lists_assemble: { effect: "write", agentAllowed: true, agentRung: "draft", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements lists assemble" },
-  announcements_lists_update: { effect: "write", agentAllowed: false, agentRung: "person", agentRefusal: "blocked", group: "announcements", command: "papyrus announcements lists update" },
-  announcements_lists_delete: { effect: "write", agentAllowed: false, agentRung: "person", agentRefusal: "blocked", group: "announcements", command: "papyrus announcements lists delete" },
+  announcements_lists_update: { effect: "write", agentAllowed: true, agentRung: "prepare", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements lists update" },
+  announcements_lists_delete: { effect: "write", agentAllowed: true, agentRung: "prepare", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements lists delete" },
   ratings_set: { effect: "write", agentAllowed: false, agentRung: "person", agentRefusal: "human_required", group: "ratings", command: "papyrus stories set-rating" },
   ratings_suggest: { effect: "write", agentAllowed: true, agentRung: "propose", agentRefusal: "human_required", group: "ratings", command: "papyrus stories rating suggest" },
   ratings_confirm: { effect: "write", agentAllowed: false, agentRung: "person", agentRefusal: "human_required", group: "ratings", command: "papyrus stories rating confirm" },

@@ -237,7 +237,6 @@ async function ruleListBehaviour(): Promise<void> {
   assert.deepEqual(await refusal([first[0], { storyTypes: ["post"], sections: [], minStars: 4 }, { storyTypes: ["article"], sections: [], minStars: 5 }]), { ok: false, error: "rule_repeated", message: "Rule 3 repeats rule 1." });
   assert.deepEqual(await refusal([], "dry_run"), { ok: false, error: "rules_needed", message: "Add at least one rule before choosing Dry run or On." });
   assert.equal((await refusal([], "off")).ok, true, "no rules is fine while the mode is Off");
-  assert.equal((await read()).requireReviewedSource, true, "the site-wide setting is kept");
 }
 
 /** The demo's pause keeps the last pause and the last resume, as the site's settings do. */

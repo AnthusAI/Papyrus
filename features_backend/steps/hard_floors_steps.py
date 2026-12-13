@@ -114,8 +114,8 @@ def doubts_of_kind(context, count, kind):
 def announce_with_stars(context, stars, by):
     story = StoryFacts(lineage_id="story-1", item_id="story-1-v1", version_number=1, story_type="article", section=None, published=True, retired=False, stars=stars,
                        title="Story", dek="", summary="", body="", path="/story-1", rated_by="" if by == "nobody" else by)
-    # The floors are checked before any Delivery is planned: with a floor held the announcements and the stamps are never touched.
-    context.intake = intake.announce_story(None, context.announce_state, None, [story], dedupe_key="story-published:story-1", kind="story_published", targets=[], require_reviewed_source=False,
+    # The floors are checked before any Delivery is planned: with a floor held the announcements are never touched.
+    context.intake = intake.announce_story(None, context.announce_state, [story], dedupe_key="story-published:story-1", kind="story_published", targets=[],
                                            created_by="announce", trigger="published")
 
 
