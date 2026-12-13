@@ -90,6 +90,10 @@ STOCK_CANDIDATE = record({
     "description": {"type": "string"}, "creator": text(), "licence": record({"kind": text(), "name": text(), "url": {"type": ["string", "null"]}}),
     "sourceUrl": text(), "imageUrl": text(), "width": whole(), "height": whole(),
 }, ("candidateRef", "id", "source", "title", "creator", "licence", "sourceUrl", "imageUrl"))
+#: What an agent adds to a guideline save to act for an admin: the person, their words and its own name (the delegation rule of ``agent_policy/delegation.py``).
+ACTING_FOR = {"onInstructionOf": text("For an agent only: the admin it acts for. In that admin's own signed-in session it is that admin; on the operator lane (--auth iam) it is the person who asked."),
+              "quote": text("For an agent only: that person's own words, recorded with the version."),
+              "agent": text("For an agent only: its name, recorded as the one who saved the version. Left out, the declared provenance names it.")}
 PAGE = {"nextToken": text("Pass this to get the next page. Absent when there is no more.")}
 
 # image_generate and image_prompt_preview take the same input.
@@ -262,7 +266,7 @@ OPERATIONS: tuple[Operation, ...] = (
     ),
     Operation(
         "image_profile_save", ("save-style",), "Save a style document as a new profile version.", "write",
-        obj({"document": PROFILE_DOCUMENT, "reason": REASON, "expectedCurrentVersionId": text("The profile's current version id when you read it.")},
+        obj({"document": PROFILE_DOCUMENT, "reason": REASON, "expectedCurrentVersionId": text("The profile's current version id when you read it."), **ACTING_FOR},
             ("document", "reason", "expectedCurrentVersionId")),
         record({"itemId": text(), "versionNumber": whole(), "contentHash": text()}, ("itemId", "versionNumber", "contentHash")),
         ("human_required", "stale_version", "constraint_conflict"),
@@ -277,7 +281,7 @@ OPERATIONS: tuple[Operation, ...] = (
     Operation(
         "image_profile_history", ("list-style-versions",), "List the profile's versions, newest first, with who changed it and why.", "read",
         obj({"limit": whole("How many versions to return."), "nextToken": PAGE["nextToken"]}),
-        record({"versions": many(record({"versionNumber": whole(), "at": text(), "by": text(), "byKind": choice("human", "agent"), "reason": text(),
+        record({"versions": many(record({"versionNumber": whole(), "at": text(), "by": text(), "byKind": choice("human", "agent"), "delegatedBy": text("The person an agent saved it for."), "reason": text(),
                                          "contentHash": text()}, ("versionNumber", "at", "by", "byKind", "contentHash"))), **PAGE}, ("versions",)),
         (), (Example({"limit": 2}, {"versions": [{"versionNumber": 3, "at": "2026-11-07T17:51:39Z", "by": "account-1", "byKind": "human", "reason": "First profile.",
                                                    "contentHash": "sha256:0f3a"}]}),),
@@ -690,7 +694,7 @@ GUIDELINE_OPERATIONS: tuple[Operation, ...] = (
     ),
     Operation(
         "guidelines_save", ("save-revision",), "Save a guideline document as the next version of its kind and scope.", "write",
-        obj({"kind": KIND, "section": SECTION, "language": LANGUAGE, "document": GUIDELINE_DOCUMENT, "files": GUIDELINE_FILES, "reason": REASON, "expectedCurrentVersionId": GUIDELINE_GUARD},
+        obj({"kind": KIND, "section": SECTION, "language": LANGUAGE, "document": GUIDELINE_DOCUMENT, "files": GUIDELINE_FILES, "reason": REASON, "expectedCurrentVersionId": GUIDELINE_GUARD, **ACTING_FOR},
             ("kind", "reason", "expectedCurrentVersionId")),
         record({"kind": text(), "section": text(), "language": text(), "itemId": text(), "versionNumber": whole(), "contentHash": text(),
                 "unchanged": flag("True when the document equals the current version, so no version was made."),
@@ -699,7 +703,8 @@ GUIDELINE_OPERATIONS: tuple[Operation, ...] = (
         (Example({"kind": "writing", "document": _GUIDELINE_DOCUMENT, "reason": "Narrowed the audience.", "expectedCurrentVersionId": "item-editorial-doctrine-writing-v1"},
                  {"kind": "writing", **_GUIDELINE_REF}),),
         file_field="document", group="guidelines",
-        notes="Only an admin may save; an editor gets not_authorized. Adding, changing or removing a binding constraint needs an admin who is a person: an agent gets "
+        notes="Only an admin may save; an editor gets not_authorized. An agent saves for an admin: in that admin's signed-in session (the token is in the admin group), or on the operator "
+              "lane (--auth iam) by naming the person (onInstructionOf), their words (quote) and itself (agent); the version records the agent and the person with their words, and history shows both. Adding, changing or removing a binding constraint needs an admin who is a person: an agent gets "
               "human_required and nothing is saved. The first save of a lineage passes none as expectedCurrentVersionId. Give a document, or for writing guidelines the "
               "files (papyrus guidelines files save-revision DIR): the set is stored exactly as given and exports back byte for byte. Saving structured fields keeps the rule files "
               "the current version holds. Saving what equals the current version makes no version. Every problem with a document is listed by field in details.problems.",
