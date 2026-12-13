@@ -1,0 +1,20 @@
+{
+  "id": "PPY-617f751a-0c8c-47e2-a0b1-9548cbdddf17",
+  "title": "Spike: one Lambda calls OpenAI with workload identity federation",
+  "description": "Prove the AWS path end to end on one low-risk workload: IAM outbound identity federation (sts:GetWebIdentityToken) for its role, OpenAI federation trust for that role and audience, token exchange to a short-lived OpenAI access token, a Responses call; measure latency and token lifetime; confirm the OpenAI SDK accepts the exchanged token. Everything from code.",
+  "type": "task",
+  "status": "open",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-c6235408-3ec8-4501-b257-1516db102f17",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-13T11:45:20.922871Z",
+  "updated_at": "2026-12-13T11:45:20.922911Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

@@ -1,0 +1,20 @@
+{
+  "id": "PPY-c6235408-3ec8-4501-b257-1516db102f17",
+  "title": "Papyrus authenticates to OpenAI without long-lived API keys",
+  "description": "Ryan 2026-12-13: 'we need to set up support for Papyrus to be an OpenAI app so that we don't need to store long lived OpenAI keys.'\n\nWhy: long-lived keys have already hurt us. The MoM key expired early on 11-14; the Cyclotron optimizer key in cyclotron-production Secrets Manager (cyclotron/providers/openai-optimizer) expired and silently stopped every retrain until Ryan replaced it on 12-12. Keys also sit in per-site SSM parameters (/amplify/shared/<appId>/OPENAI_API_KEY), the router config (openaiKeyParameter), Cyclotron secrets and local .env files.\n\nWhat OpenAI offers (researched 2026-12-13):\n1. Workload identity federation (developers.openai.com/api/docs/guides/workload-identity-federation, AWS guide /workload-identity-federation/aws): a trusted workload presents a short-lived OIDC token from its own identity provider and OpenAI exchanges it for a short-lived OpenAI access token. On AWS: IAM outbound identity federation (STS GetWebIdentityToken issues an OIDC JWT for the role) or EKS projected service-account tokens. NOT supported: SigV4 requests or STS temporary access keys as subject tokens. One AWS identity per workload, matching audience on both sides, short lifetimes. This is the fit for Papyrus's servers (Lambdas, router, procedure runner/AgentCore, Cyclotron).\n2. 'Sign in with ChatGPT' (OAuth 2.0 / OIDC at auth.openai.com, announced DevDay 2026-09-29, preview): lets a person's ChatGPT plan pay for an app's requests. That is about users' own plans, not our servers' keys; secondary sources only so far.\n\nPlan of record: (1) inventory every place an OpenAI key is stored or read (Papyrus Lambdas and router, Tactus/AgentCore runner, Cyclotron incl. optimizer, CLI/local); (2) one shared credential provider in the engine that gets a short-lived token by workload identity federation, per workload role, no fallback to a stored key; (3) OpenAI org/project setup for the federation trust from code (CDK/config, nothing by hand), each site's project; (4) migrate workloads one by one, then delete the stored keys; (5) local/CLI developer path. Decide separately whether Sign in with ChatGPT has a role (e.g. editors' own plans).",
+  "type": "epic",
+  "status": "open",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": null,
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-13T11:45:20.391554Z",
+  "updated_at": "2026-12-13T11:45:20.391585Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}
