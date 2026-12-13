@@ -158,10 +158,10 @@ def stories(context):
 
 def stories_since(context, scheduled, since):
     """The Stories a reader of the site would hand the run: those that qualified after the list's last sent issue and by the time of the tick. A table with no
-    ``qualified`` column has no times, so every Story is read, and only when the list has never sent."""
+    ``qualified`` column has no times, so every Story is read, and only when the list has never sent (its window is then its own cadence period back)."""
     context.since_seen.append(since)
     if not context.qualified:
-        assert since is None, "the Stories in this period have no qualified times, but the list has sent before"
+        assert since is None or since < scheduled, "the Stories in this period have no qualified times, but the list has sent before"
         return list(context.candidates)
     return [c for c in context.candidates if (since is None or context.qualified[c.story.lineage_id] > since) and context.qualified[c.story.lineage_id] <= scheduled]
 
@@ -550,9 +550,9 @@ def looked_since(context, time):
     assert context.since_seen[-1] == time, context.since_seen
 
 
-@then("the run looked for Stories since the list's first issue")
-def looked_since_start(context):
-    assert context.since_seen[-1] is None, context.since_seen
+@then('the run looked for Stories since "{time}", one weekly period before the list\'s first issue')
+def looked_since_a_period_before_the_first_issue(context, time):
+    assert context.since_seen[-1] == time, context.since_seen
 
 
 @then("no email was sent")

@@ -21,7 +21,7 @@ from papyrus_content.announcements.deliveries import Deliveries
 
 from .announce import local_period, qualifies
 from .family import next_period_start
-from .periods import read_history
+from .periods import read_history, window_start
 from .settings import ListSettingsError, validate_list
 
 PUBLISHED = "published"
@@ -118,7 +118,7 @@ def switch_check(client: Any, state: Any, list_id: str, issue_type: str | None, 
     else:
         notes.append("There is no Delivery for this period yet: the first run after the switch makes the issue Story, its Announcement and its draft, and fills the Story.")
     types = {item["issueType"] for item in lists.values() if item.get("issueType")} | ({issue_type} if issue_type else set())
-    since = read_history(deliveries, str(getattr(client, "tenant_id", "") or ""), list_id).last_sent_at   # the window starts at the list's last sent issue
+    since = window_start(entry, read_history(deliveries, str(getattr(client, "tenant_id", "") or ""), list_id), moment)   # the window starts at the list's last sent issue, or one of its own periods back
     offered, refused = candidates(client, entry, since, types) if proposed is not None else ([], {})
     result["inserter"] = {"wouldOffer": offered, "refused": refused, "words": f"{len(offered)} Stories would be offered to the issue; {len(refused)} the list's rule refuses."}
     result["ok"] = not blockers and proposed is not None and entry.get("workingDocument") != "story"

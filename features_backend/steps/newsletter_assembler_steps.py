@@ -148,7 +148,7 @@ def _qualified(row, at):
 @given("these Stories have qualified")
 @when("these Stories have qualified")
 def qualified(context):
-    context.asm_qualified = [_qualified(row, row.get("at") or "2026-11-16T10:00:00Z") for row in context.table]
+    context.asm_qualified = [_qualified(row, row.get("at") or "2026-11-17T08:00:00Z") for row in context.table]
 
 
 def _services(context):
