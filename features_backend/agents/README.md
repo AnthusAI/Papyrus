@@ -13,6 +13,7 @@ This group covers what a definition holds, how a deploy registers it and how pro
 - [A deploy applies agent definitions and never moves what a person set](agent-definitions-on-release.feature)
 - [An untenanted site applies its agent definitions as a tenanted site does](agents-apply-untenanted-site.feature)
 - [A definition names a model tier and the site's policy names the model](model-tiers.feature)
+- [Every agent's run starts from the standard context pack and the site's added instructions](agent-context-load.feature)
 - [Every procedure file declares its kind and the registry agrees with the files](procedure-registry.feature)
 - [Tactus procedures ship in the wheel and are found by their kind](packaged-procedures.feature)
 - [A deploy registers every core and site procedure](procedures-registered-on-deploy.feature)

@@ -20,6 +20,7 @@ The command only reads. It prints what the agent would be given, what each layer
 | `reporter` | Yes | None |
 | `copywriter` | Yes | The section's resolved writing guidelines (`writing_guidelines`, first, in full), the site's editorial policies, and published Stories in full as examples of the voice (the guidelines' exemplars first) |
 | `editor` | No | The `writing_guidelines` layer (voice, audience and binding rules only), the section's Stories in progress, and the image types the publication has (the `visual_style` layer, types only) |
+| `agent` | No (a section, or the publication) | The standing memory of every always-on agent: `writing_guidelines`, `visual_style`, the site's `channel_guidelines`, then the section's concepts and what the section and the publication recently published and had accepted. See [the standard pack](#the-standard-pack-every-agent-starts-from) |
 | `illustrator` | Yes | The `visual_style` layer in full: the publication's image style, its rules that cannot be loosened and its image types; then the assignment, the Story, its place in the procedure, its References and its conversation |
 
 The `audience_lenses` layer is core, so it is never shed. It is generated from `src/papyrus_content/audience_lenses.py` and cut to the agent's role ([four-lens review](four-lens-review.md)).
@@ -47,7 +48,22 @@ A site rule is a small guideline kind that belongs to the publication alone (no 
 - **`figure-rules`** (PPY-cbc0f3): the whole text of the site's figure rules, in one field, `bodyMarkus`. It replaces the packaged general rules (`data/figures/rules.md`) for that site and is never merged with them; `papyrus figures rules show` prints the site's text when it has saved one, the packaged text otherwise (and says which). A site that must keep a rule of its own, for example that no generated image shows a real person, writes it here or as a binding constraint of its image profile; image prompts are built from the image profile only.
 - **`agent-instructions`** (PPY-c05a3c): `roles`, an object from agent (`reporter`, `copywriter`, `editor`, `illustrator`) to the complete role text. A role the site wrote **replaces** the default role of that agent whole (nothing is appended or merged); an agent it did not write keeps the default. The editorial context (mission, policy) and the layers still follow the role, and the pack records `role: {source: "site", slug, versionNumber, contentHash}`. `papyrus assignments context-pack --story LINEAGE --profile NAME` shows the system text an agent gets. Not covered yet: the system prompts inside the Tactus procedures (`procedures/newsroom/*.tac`) and the idea-drafting prompts of the monitoring router (`ideas/monitor_stories.py`, `ideas/pack_stories.py`), which stay in code.
 
+- **`agent-additions`** (PPY-dd0653): `additions`, an object from an agent's id (its definition's id, such as `announce`) to a list of instructions. The loader lays them after that agent's base rules in every run; they never replace or remove a base rule. `papyrus guidelines save-revision --kind agent-additions` saves it, and the MCP guidelines tools do the same.
+
 - **`procedure`** (PPY-8fe7e6): the site's own Story procedure, see [story procedure](story-procedure.md#a-sites-own-procedure). It is not a context-pack layer; the process layer and `papyrus stories procedure show` read it.
+
+## The standard pack every agent starts from
+
+Every always-on agent's run starts from one pack, loaded by one function (`agent_context.load`, PPY-dd0653, [procedure runner](procedure-runner.md)), so two agents working in one section are given the same pack and it is built by the same code. It is the `agent` profile: the writing guidelines resolved for the section, the image style, the site's **channel guidelines** (the `announcement` rules, one core layer that is empty, with the reason, when the site saved none), the section's core concepts and the References about them, and what the section and the publication recently published and had accepted. The section is the section of the Story the wake names; work that names no Story, or a Story in no section, gets the publication's pack. Nothing else is loaded by default: the agent looks the rest up.
+
+The pack's system text is `AGENT_ROLE`, then the editorial context. After it the loader adds the agent's rules and, last, the site's instructions:
+
+1. **Base**: the registered definition's must-never lines, then its own instructions (the engine's, with anything a site added to the definition in Git).
+2. **The site's additions**: the `agent-additions` site rule (below), laid after the base.
+
+A site cannot change the base. The loader reads it from the definition, never from the site's document, and a document that carries `base`, `removes`, `replaces`, `mustNever`, `instructions` or `role` is refused when it is saved (code `base_rule_removed`) and again when it is read. This is separate from `agent-instructions`, the role text of the four story agents, which a site still owns whole (PPY-c05a3c).
+
+The run record names what was read (`context` in the output: the hash of what was given, the pack's hash, each guideline layer's slug, version number and content hash, the definition's id, version and digest, and the site's document with its version and hash), never the text.
 
 ## Core concepts of a section
 

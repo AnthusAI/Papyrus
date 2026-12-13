@@ -19,7 +19,7 @@ from datetime import datetime, timezone
 from pathlib import Path, PurePosixPath
 from typing import Any, Callable
 
-from . import agent_wakes, model_usage, request_meter, run_continuation, run_outcomes, run_settle, unusual_cost, wake_keys
+from . import agent_context, agent_wakes, model_usage, request_meter, run_continuation, run_outcomes, run_settle, unusual_cost, wake_keys
 from .agent_gate import review_answers, run_context, run_end, story_write_gate
 from .cloud_procedures import (
     START_PROCEDURE_RUN_MUTATION, current_cloud_procedure_version, get_cloud_procedure_definition_by_key,
@@ -341,7 +341,7 @@ def handoff_of(request: dict) -> dict[str, str] | None:
 
 def run_procedure_request(request: dict, *, client, policy: Gate, execute: Callable[..., dict], seconds_available: float,
                           environment: dict, now: Callable[[], str] = utc_now, workroot: Path | None = None,
-                          run_recorded: Callable[[str], None] | None = None, run_started: Callable[[str], None] | None = None, receive_count: int = 1,
+                          load_context: Callable[[dict, Any], Any] | None = None, run_recorded: Callable[[str], None] | None = None, run_started: Callable[[str], None] | None = None, receive_count: int = 1,
                           schedule_continuation: Callable[[dict, str, str], None] | None = None, spend_brake: Any = None,
                           spend_stop: Any = None) -> dict:
     request = validate_request(request)
@@ -401,6 +401,15 @@ def run_procedure_request(request: dict, *, client, policy: Gate, execute: Calla
     if stop is not None:
         print(json.dumps({"spendBrake": stop.reason_code, "tenantId": request.get("tenantId"), "runId": run_id, "wakeKey": request.get("wakeKey")}))
         return skip_run(client, run_id, request, RunDecision(False, decision.responsibility, decision.rung, decision.policy_version, stop.reason_code, stop.reason), now=now)
+    loaded = None
+    if load_context is not None and decision.state is not None and decision.responsibility:   # every agent's run starts from the standard context pack and the site's instructions (PPY-dd0653)
+        try:
+            loaded = load_context(request, decision)
+        except agent_context.ContextUnreadable as error:
+            refuse_run(client, run_id, error, request, now=now, reason=error.code)
+            not_started = ProcedureNotRunnable(str(error))
+            not_started.run_id = run_id
+            raise not_started from error
     started_at = now()
     handoff = handoff_of(request) if decision.state is not None else None   # an agent's run for an Assignment another responsibility filed (PPY-51f96f)
     if handoff:
@@ -430,6 +439,9 @@ def run_procedure_request(request: dict, *, client, policy: Gate, execute: Calla
         environment = {**environment, story_write_gate.REFUSAL_LOG_KEY: str(refusal_log)}   # a Story write the gate refuses is written here, and settled with the gate when the run ends
         if decision.state is not None and decision.responsibility:   # an agent's run: the child gets the policy it was decided under and its deadline
             environment = {**environment, **run_context.to_environment(run_id, decision.responsibility, decision.state, time.time() + timeout)}
+        if loaded is not None:   # and the context it was given, in a file it can read
+            (workdir / agent_context.CONTEXT_FILE).write_text(loaded.file_body(), encoding="utf-8")
+            environment = {**environment, agent_context.CONTEXT_FILE_KEY: str(workdir / agent_context.CONTEXT_FILE)}
         outcome = execute(workdir, source_path, request["input"], timeout_seconds=timeout, environment=environment)
         refused = story_write_gate.refused_operations(refusal_log)
         if refused and outcome.get("success"):
@@ -464,7 +476,7 @@ def run_procedure_request(request: dict, *, client, policy: Gate, execute: Calla
         "startedAt": started_at, "finishedAt": now(), "attempt": attempt,
         "resultSummary": summarize_output(output, outcome.get("seconds", 0)) if succeeded else None,
         "errorSummary": None if succeeded else ended["error"][:MAX_SUMMARY_CHARACTERS],
-        "output": output if succeeded or gate is not None else None,   # a run the gate stopped keeps its answers
+        "output": agent_context.with_record(output if succeeded or gate is not None else None, loaded),   # a run the gate stopped keeps its answers; an agent's run names what it read
         "error": None if succeeded else {"message": ended["error"], "logTail": outcome.get("logTail")}, **kept_wake(request)}
     cost_recorded = usage is not None
     try:
@@ -693,6 +705,7 @@ def run_wake(event, context):
         result = run_procedure_request(request, client=client, policy=policy, execute=execute_in_child,
                                        seconds_available=seconds_available,
                                        environment=child_environment(request, openai_api_key), workroot=Path("/tmp"),
+                                       load_context=lambda request, decision: agent_context.load_for_run(client, request, decision),
                                        run_recorded=lambda run_id: name_trigger_run(table, trigger, run_id),
                                        run_started=lambda run_id: record_trigger_run(table, trigger, run_id),
                                        receive_count=agent_wakes.receive_count(event),

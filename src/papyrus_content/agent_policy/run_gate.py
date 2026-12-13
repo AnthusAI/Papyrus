@@ -50,6 +50,7 @@ class RunDecision:
     reason: str | None = None          # the same in words, for the run record and the person reading it
     state: Any = field(default=None, compare=False, repr=False)   # the policy as read for this run: the run's gate answers come from it
     paid: bool | None = None           # the registered definition's `paid`; None when no definition says, which the spend brake counts as paid (PPY-9376f8)
+    definition: Any = field(default=None, compare=False, repr=False)   # the registered copy of the agent's definition (``registered_definition``), for the context the run loads (PPY-dd0653)
 
     def run_fields(self) -> dict[str, Any]:
         """What the run's record carries, started or skipped. Absent for a person's own run."""
@@ -68,6 +69,19 @@ def registered_paid(row: dict[str, Any]) -> bool | None:
             return None
     paid = definition.get("paid") if isinstance(definition, dict) else None
     return paid if isinstance(paid, bool) else None
+
+
+def registered_definition(row: dict[str, Any]) -> dict[str, Any] | None:
+    """The definition registered on the automation as ``{id, version, digest, data}``, or None when it has none (``agent_definitions/registered.py``)."""
+    definition = row.get("definition")
+    if isinstance(definition, str):
+        try:
+            definition = json.loads(definition)
+        except ValueError:
+            return None
+    if not isinstance(definition, dict):
+        return None
+    return {"id": row.get("definitionId") or definition.get("id"), "version": row.get("definitionVersion"), "digest": row.get("definitionDigest"), "data": definition}
 
 
 class Gate(Protocol):
@@ -136,7 +150,7 @@ class PolicyGate:
             raise PolicyUnreadable(f"The agent policy could not be read: {type(error).__name__}: {error}") from error
         decision = decide_start(state, responsibility, {})
         if decision.start:
-            return RunDecision(True, responsibility, decision.rung, decision.policy_version, state=state, paid=registered_paid(row))
+            return RunDecision(True, responsibility, decision.rung, decision.policy_version, state=state, paid=registered_paid(row), definition=registered_definition(row))
         code = PAUSED if decision.reason_code == "paused" else RUNG_OFF
         return RunDecision(False, responsibility, decision.rung, decision.policy_version, code, decision.reason)
 
