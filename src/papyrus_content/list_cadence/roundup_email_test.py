@@ -68,3 +68,44 @@ def test_the_message_is_in_the_sites_theme_with_the_footer_the_address_and_the_r
 def test_an_issue_with_no_words_is_refused():
     with pytest.raises(roundup_email.RoundupError):
         roundup_email.parse("   ")
+
+
+PICTURE = '![A tide gauge at dusk](https://m.example/assets/responsive/assets/a/cover-1366.png "1366x768")'
+PICTURE_WORDS = f"[Lead](https://m.example/a/) Dek one.\n{PICTURE}\n\n[Second](https://m.example/b/) Dek two.\n![Second cover](https://m.example/assets/responsive/assets/b/cover-1024.png \"1024x576\")\n\n[Plain](https://m.example/c/) No cover."
+THEME = theme_from_config({"accent": "#1f2a44", "text": "#14181f", "background": "#f6f7f9"}, "Machines on Machines")
+
+
+def _mail(words):
+    facts = roundup_email.roundup_facts(ROW, words, {"weekly": LIST}, "Machines on Machines", "https://m.example/")
+    return roundup_email.render(facts, theme=THEME, site_name="Machines on Machines", site_url="https://m.example/", manage_url="#m", unsubscribe_url="#u", postal_address="1 Example Way")
+
+
+def test_a_pictures_line_is_read_as_the_entrys_picture_and_leaves_its_words_alone():
+    issue = roundup_email.parse(PICTURE_WORDS)
+    first = issue.entries[0]
+    assert first.text == "Dek one." and first.picture == roundup_email.Picture("https://m.example/assets/responsive/assets/a/cover-1366.png", "A tide gauge at dusk", 1366, 768)
+    assert issue.entries[2].picture is None and issue.entries[2].text == "No cover."
+
+
+def test_only_an_https_picture_with_its_size_is_a_picture():
+    for line in ('![x](http://m.example/a.png "10x10")', '![x](https://m.example/a.png)', '![x](data:image/png;base64,AAA "10x10")'):
+        assert roundup_email.parse(f"[T](https://m.example/a/) Words.\n{line}").entries[0].picture is None
+
+
+def test_the_lead_picture_is_full_width_and_a_later_one_is_a_small_table_cell_with_sizes_and_alt():
+    html = _mail(PICTURE_WORDS).html
+    assert 'src="https://m.example/assets/responsive/assets/a/cover-1366.png" alt="A tide gauge at dusk" width="536" height="301"' in html
+    assert 'src="https://m.example/assets/responsive/assets/b/cover-1024.png" alt="Second cover" width="168" height="94"' in html
+    assert html.count("<img ") == 2 and "background-image" not in html and "url(" not in html
+
+
+def test_a_story_with_no_picture_is_text_only_and_the_plain_text_is_the_same_with_or_without_pictures():
+    bare = "\n\n".join(block.split("\n")[0] for block in PICTURE_WORDS.split("\n\n"))
+    assert _mail(PICTURE_WORDS).text == _mail(bare).text
+    assert "assets/responsive" not in _mail(PICTURE_WORDS).text
+    assert _mail(bare).html.count("<img ") == 0
+
+
+def test_only_the_first_story_is_the_lead_even_when_it_has_no_picture():
+    html = _mail("[Plain](https://m.example/c/) No cover.\n\n[Second](https://m.example/b/) Dek.\n" + PICTURE).html
+    assert 'width="168"' in html and 'width="536"' not in html
