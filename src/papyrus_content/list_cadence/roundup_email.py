@@ -10,6 +10,7 @@ the facts of the one event Caducus gets, which the site's themed renderer turns 
 * Each **entry** is the Story's title linked to its own page (``story_public_path``: with id addresses the link is the Story's id address), then the words after the link.
   Entries keep the order of the blocks, which is best rated first as the assembler lays them, so the rating shows as position and no star count is written into the mail
   (the Delivery's words carry none, and no star label is public, Ryan 2026-12-10). A block that is not an entry after the first is a person's note and stays where it is.
+* A citation marker (``[@source-key]``) in the words is left out of the entry: it points into the Story's own references, which an issue does not carry.
 * The footer, the postal address and the reader's manage and unsubscribe links are the site's mail as for any message (``email_render.render_issue``).
 """
 from __future__ import annotations
@@ -27,6 +28,7 @@ from .settings import PERIODIC
 
 TEMPLATE = "roundup"
 ENTRY = re.compile(r"^\[(?P<title>(?:\\.|[^\]\\])+)\]\((?P<url>[^)\s]+)\)\s*(?P<text>.*)$", re.DOTALL)
+CITATION = re.compile(r"\s*\[@[^\]]+\]")   # a Story's citation marker ([@source-key]) points into the Story's own references, which an issue does not carry
 PERIOD_WORDS = {"weekly": "week", "daily": "day"}
 
 
@@ -68,7 +70,7 @@ def parse(words: str) -> Roundup:
     for block in blocks:
         found = ENTRY.match(block)
         if found:
-            entries.append(Entry(_unescape(found["title"]), found["url"], " ".join(found["text"].split())))
+            entries.append(Entry(_unescape(found["title"]), found["url"], " ".join(CITATION.sub("", found["text"]).split())))
         elif entries:
             entries.append(Entry("", "", block))
         else:
