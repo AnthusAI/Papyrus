@@ -17,10 +17,17 @@
       "text": "Implemented on branch feat/auto-accept-visibility. Gaps closed (the card badge, the References filter and the activity text already shipped): (1) the detail pane, the list card and the Needs-me detail now write the stored reason as visible text under the Accepted automatically badge (components/auto-accepted-badge.tsx showReason; lib/auto-accepted-references.ts autoAcceptedWhy), in the router's own words, e.g. 'Accepted automatically by the Cyclotron: it was 93.0% sure ... at or above the bar of 91.0%'. The sliding scale replaced the old 'site threshold', so the text says bar. (2) CLI and MCP: references show carries acceptance {decider automatic|person|agent|catalog|unrecorded, automaticBy cyclotron|rule, viaAgent, onInstructionOf, actorKind, by, at} beside curationStatusReason/curationActorKind; references list marks each accepted row the same way without the long reason (reference_vote.acceptance_of, from the recorded actor kind, never a name). (3) Actor-kind audit: auto_accept=cyclotron, accept_by_rule=rule, auto:linked=rule, agent relays = human with delegation (existing TS tests), agent own = agent (existing tests); GAP FOUND AND FIXED: a trusted catalog import that accepts recorded no actor kind, so it read as an unclassified vote; it now records catalog. Specs: features_backend/references/reference-acceptance-shown.feature, features/newsroom-auto-accepted-list.feature (detail pane). Not done: auto:linked acceptances (rule kind) are still not in the console Accepted automatically filter, which queries actors auto:cyclotron/auto:rule only; and old accepted catalog rows stay unrecorded until a backfill.",
       "created_at": "2026-12-13T08:50:53.020751Z",
       "comment_type": "default"
+    },
+    {
+      "id": "48a0b05d-a569-4948-b622-a5a0ca661a5c",
+      "author": "home",
+      "text": "PR: https://github.com/AnthusAI/Papyrus/pull/2697 (open, not merged, not released).",
+      "created_at": "2026-12-13T09:08:38.677663Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-12T19:06:36.345622Z",
-  "updated_at": "2026-12-13T08:50:53.021041Z",
+  "updated_at": "2026-12-13T09:08:38.677952Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
