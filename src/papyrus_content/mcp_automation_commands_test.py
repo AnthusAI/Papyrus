@@ -58,7 +58,9 @@ def test_operation_backed_verbs_derive_their_flags_from_the_operation_table():
         properties = item.input["properties"]
         arguments = {**command.required, **command.optional}
         scalar = {name for name, rule in properties.items() if isinstance(rule.get("type"), str) and rule["type"] in ("string", "integer", "boolean")}
-        assert set(arguments) - {"changes", "entry"} <= scalar, command.route   # the two documents a body carries: a settings change, and one list's entry
+        assert set(arguments) - {"changes", "entry", "emailSettings"} <= scalar, command.route   # the documents a body carries: a settings change, one list's entry, and the site's email look
+        if "emailSettings" in arguments:
+            assert properties["emailSettings"]["type"] == "object", command.route   # the flag is a YAML or JSON document that the command parses into the table's object
         assert command.writes == ("reads" if item.effect == "read" else "writes") and command.handler == "run_operation"
     budget = BY_ROUTE["announcements:set-budget"]
     assert set(budget.required) == {"budget"} and set(budget.optional) == {"billingCycleDay"}
