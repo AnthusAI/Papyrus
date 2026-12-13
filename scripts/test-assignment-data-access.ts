@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, writeFileSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, writeFileSync, rmSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { createRequire } from "node:module";
 import { pathToFileURL } from "node:url";
@@ -26,7 +26,9 @@ for (const [name, definition] of [
 }
 
 async function verifyGeneratedConfiguration() {
-  const directory = mkdtempSync(join(resolve("."), ".assignment-data-access-"));
+  // Amplify wants the entry under the project root; node_modules/.cache is under it but outside what a synth fingerprints.
+  mkdirSync(resolve("node_modules/.cache"), { recursive: true });
+  const directory = mkdtempSync(join(resolve("node_modules/.cache"), "assignment-data-access-"));
   const previousContext = process.env.CDK_CONTEXT_JSON;
   try {
     process.env.CDK_CONTEXT_JSON = JSON.stringify({

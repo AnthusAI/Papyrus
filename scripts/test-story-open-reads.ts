@@ -22,8 +22,8 @@ function loadTrailClient(): Promise<typeof TrailClient> {
       builder.onLoad({ filter: /.*/, namespace: "stub" }, () => ({ contents: "export const generateClient = () => { throw new Error('no Amplify in tests'); }; export const configureAmplifyClient = () => undefined;", loader: "js" }));
     } }],
   }).then(async (result) => {
-    mkdirSync(".papyrus-runs", { recursive: true });
-    const file = path.join(mkdtempSync(path.resolve(".papyrus-runs/story-open-reads-")), "trail-client.mjs");   // inside the project, so its packages resolve
+    mkdirSync("node_modules/.cache", { recursive: true });
+    const file = path.join(mkdtempSync(path.resolve("node_modules/.cache/story-open-reads-")), "trail-client.mjs");   // inside the project, so its packages resolve, and out of the repository root
     writeFileSync(file, result.outputFiles[0].text);
     return import(pathToFileURL(file).href) as Promise<typeof TrailClient>;
   });
