@@ -7,7 +7,7 @@
   "priority": 1,
   "assignee": null,
   "creator": null,
-  "parent": "PPY-9ff95ba9-0007-412d-9901-7a5c397a69bd",
+  "parent": "PPY-56e22744-740e-44a7-9221-a6df30a8215a",
   "labels": [
     "size-M"
   ],
@@ -31,7 +31,7 @@
     }
   ],
   "created_at": "2026-10-23T05:53:05.951581Z",
-  "updated_at": "2026-10-23T12:21:50.041555Z",
+  "updated_at": "2026-12-13T13:09:45.333594Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "cc25fba5-2c76-4f98-aeb4-db386e687f60",
+  "issue_id": "PPY-56e22744-740e-44a7-9221-a6df30a8215a",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-13T13:09:44.061Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Always-on: later (moved out to finish the standard sooner)",
+    "description": "Ryan 2026-12-13: 'Move the non critical stuff out so that we can finish the stuff that matters sooner.' Items moved here from initiative PPY-a3fceb are not needed for the Always-on standard to work (audit: Papyrus-worktrees/always-on-audit.md). They stay visible as backlog: Slack newsroom talk (15050c), announcements learning from edits and the learner proposals (f51641), Humorus ideation/selection (97e2db, 8ffd58, 69fbaa), the background-automation precursor leftovers (b3aaea, c4f8b8, bf381c, 54bd13, 433383, 93faf2), the shared tier with the tenant in every key (8cf5e2), Opportunities on a second site (dad008), tactus.session (98c767, waits on Tactus), Caducus nudges (e2d276, waits on Caducus M3), and the AgentCore move (df594e, another machine's project).",
+    "issue_type": "epic",
+    "status": "open",
+    "priority": 3,
+    "assignee": null,
+    "parent": null,
+    "labels": []
+  }
+}
