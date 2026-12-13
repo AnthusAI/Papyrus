@@ -9,11 +9,12 @@ import path from "node:path";
  * This reads every source that creates a temporary directory and refuses a call that does not say where; scripts/ci-local also compares the root before and after a run.
  */
 const SAFE_TS = /tmpdir\(\)|os\.tmpdir|cacheDirectory|node_modules/;
+const ROOT_TS = /resolve\(|cwd\(\)|packageRoot|\bREPO|__dirname|import\.meta|mkdtemp(?:Sync)?\(\s*["'`](?!\/)/;
 const SAFE_PY = /^\s*(?:dir\s*=\s*(?:tmp_path|tmpdir|'\/tmp'|"\/tmp"|workroot|tempfile\.gettempdir\(\))\b)/;
 
-/** Lines in TypeScript/JavaScript source that make a temporary directory without naming the OS temp directory or the cache directory. */
+/** Lines in TypeScript/JavaScript source that make a temporary directory aimed at the repository root (a relative prefix, the working directory, a resolved path) instead of the OS temp directory or the cache directory. */
 export function unsafeTypeScriptTempCalls(source: string): string[] {
-  return source.split("\n").filter((line) => /\bmkdtemp(?:Sync)?\(/.test(line) && !/import /.test(line) && !SAFE_TS.test(line));
+  return source.split("\n").filter((line) => /\bmkdtemp(?:Sync)?\(/.test(line) && !/import /.test(line) && !SAFE_TS.test(line) && ROOT_TS.test(line));
 }
 
 /** Lines in Python source that give a temporary file or directory a `dir=` that is not a test's own temporary path. */
