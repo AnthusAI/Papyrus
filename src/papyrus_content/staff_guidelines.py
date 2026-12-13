@@ -1,7 +1,7 @@
 """The handlers of ``papyrus guidelines`` (PPY-9ee137), mixed into ``command_runner.StaffReads``.
 
 Reading, diffing and saving a kind of guidelines run the guideline operations (``guidelines/handlers.py``) bound to the staff client, so the permission rules stay
-where they were: only an admin saves, and changing a binding rule needs a person. The checks of a draft, the editorial checks and the languages run the library
+where they were: only an admin saves (or an agent acting for one, recorded with the person), and changing a binding rule needs a person. The checks of a draft, the editorial checks and the languages run the library
 functions the old ``editorial`` commands used (``editorial_commands``), on the same client.
 """
 from __future__ import annotations
@@ -50,9 +50,10 @@ class StaffGuidelineCommands(_Operations):
         return self._run(principal, "guidelines_diff", {"kind": kind, "section": section, "language": language, **_document_of(body, files, kind)})
 
     def guideline_save_version(self, principal, *, kind: str, reason: str, expectedCurrentVersionId: str, section: str | None = None, language: str | None = None,
-                               body: str | None = None, files: dict | None = None) -> dict:
+                               body: str | None = None, files: dict | None = None, onInstructionOf: str | None = None, quote: str | None = None, agent: str | None = None) -> dict:
         return self._run(principal, "guidelines_save", {"kind": kind, "section": section, "language": language, "reason": reason,
-                                                        "expectedCurrentVersionId": expectedCurrentVersionId, **_document_of(body, files, kind)})
+                                                        "expectedCurrentVersionId": expectedCurrentVersionId, "onInstructionOf": onInstructionOf, "quote": quote, "agent": agent,
+                                                        **_document_of(body, files, kind)})
 
     def guideline_check_draft(self, principal, *, body: str, kind: str = "writing", section: str | None = None, language: str | None = None, channel: str | None = None) -> dict:
         from .guidelines.document import GuidelineError, kind_spec
@@ -174,9 +175,10 @@ class StaffGuidelineCommands(_Operations):
     def guideline_diff_files(self, principal, *, kind: str, dir: str, section: str | None = None, language: str | None = None) -> dict:
         return self._run(principal, "guidelines_diff", {"kind": kind, "section": section, "language": language, "files": self._read_directory(dir)})
 
-    def guideline_save_files(self, principal, *, kind: str, dir: str, reason: str, expectedCurrentVersionId: str, section: str | None = None, language: str | None = None) -> dict:
+    def guideline_save_files(self, principal, *, kind: str, dir: str, reason: str, expectedCurrentVersionId: str, section: str | None = None, language: str | None = None,
+                             onInstructionOf: str | None = None, quote: str | None = None, agent: str | None = None) -> dict:
         return self._run(principal, "guidelines_save", {"kind": kind, "section": section, "language": language, "files": self._read_directory(dir), "reason": reason,
-                                                        "expectedCurrentVersionId": expectedCurrentVersionId})
+                                                        "expectedCurrentVersionId": expectedCurrentVersionId, "onInstructionOf": onInstructionOf, "quote": quote, "agent": agent})
 
     def guideline_export_files(self, principal, *, kind: str, dir: str, section: str | None = None, language: str | None = None, version: int | None = None) -> dict:
         from .guidelines import files as guideline_files

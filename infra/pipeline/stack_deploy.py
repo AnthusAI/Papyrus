@@ -12,10 +12,10 @@ Subcommands (all read `infra/pipeline/stacks.json`):
   pipeline-check                  does the deployed papyrus-stack-pipeline match infra/pipeline/papyrus-stack-pipeline.yaml (exit 1 if not)
   local-apply [--stack NAME ...] [--group G] [--profile P] [--role-arn ARN]
                                   LOCAL OPERATOR MODE (no GitHub Actions): `deploy` for a person at a terminal. Every change set goes through the same
-                                  safety checks, is printed as a table and executes only after the operator types its name back; see local_operator.py
+                                  safety checks, is printed as a table and is printed as a table and executes with no prompt (allowed-changes.json still applies); see local_operator.py
   app-shell-local --site infra/site.json --stack-name NAME [--profile P] [--region R]
                                   LOCAL OPERATOR MODE for the app-shell CDK stack: synth, one-stack manifest check, the CDK creates the change set
-                                  (`--method prepare-change-set`, not executed), the same table and Remove/Replace review, executes only after the typed name
+                                  (`--method prepare-change-set`, not executed), the same table and Remove/Replace review, executes with no prompt
   first-build check|run ...       the Amplify first build by hand (amplify_first_build.py) under an AWS profile; see docs/account-pipeline.md
   plan --local [--profile P]      the read-only plan from a developer machine: the same checkout and account checks as local-apply
 
@@ -47,7 +47,7 @@ the exit code. A stack that reads a `fromStackOutput` from a skipped stack that 
 
 Local operator mode (`local-apply`, `first-build`, `plan --local`) adds, before anything else: an account check (the caller identity must be the account in
 PAPYRUS_AWS_ACCOUNT_ID or AWS_ACCOUNT_ID, and is the first AWS call), a fresh checkout (not behind or diverged from its upstream, no uncommitted infra
-files; apply also refuses unpushed commits) and, for apply, a terminal. The GitHub Actions mode does none of this and is unchanged.
+files; apply also refuses unpushed commits). The GitHub Actions mode does none of this and is unchanged.
 
 Exit codes: 0 done or nothing to do, 1 an update failed, 2 a safety check refused.
 Needs the AWS CLI. `plan` and `scope` need PyYAML only for templates.
@@ -227,7 +227,11 @@ def review_changes(stack: str, changes: list[dict], allowed: list[dict], importi
         if change.get("Replacement") == "Conditional" and "Replace" not in kinds:
             flag = f" ({benign_conditional(change, resource_changes)})"
         for kind in kinds:
-            if (stack, logical, kind) in permitted:
+            refusal = local_operator().protected_refusal(logical, change.get("ResourceType", ""), kind)
+            if refusal:   # hard stop: no entry in allowed-changes.json lifts it
+                violations.append(refusal)
+                flag = " (NOT ALLOWED: protected resource)"
+            elif (stack, logical, kind) in permitted:
                 flag = f" ({kind} allowed by allowed-changes.json)"
             else:
                 why = ""
@@ -539,7 +543,7 @@ class AwsCli:
 class Context:
     def __init__(self, cloud, config: dict, allowed: list[dict], run_tag: str, root: Path = ROOT, runner=subprocess.run, out=print,
                  summary: Path | None = None, check_pipeline: bool = False, change_set_timeout: float = 600, execute_timeout: float = 3000, poll: float = 10, start_grace: float = 180,
-                 config_dir: Path | None = None, env=None, resolver=None, confirm=None, role_arn: str | None = None):
+                 config_dir: Path | None = None, env=None, resolver=None, show=None, role_arn: str | None = None):
         self.cloud, self.config, self.allowed, self.run_tag, self.root, self.runner, self.out = cloud, config, allowed, run_tag, root, runner, out
         self.config_dir = config_dir if config_dir is not None else root
         self.env = os.environ if env is None else env
@@ -549,9 +553,9 @@ class Context:
         self.failed_checks: list[str] = []
         self.summary, self.check_pipeline, self.pipeline_said = summary, check_pipeline, None
         self.change_set_timeout, self.execute_timeout, self.poll, self.start_grace = change_set_timeout, execute_timeout, poll, start_grace
-        # Local-operator mode (local_operator.py): `confirm(stack, change_set, changes) -> bool` is asked after every safety check and before
-        # every execute; `role_arn` replaces the service role the config names. Both None (the GitHub Actions mode) changes nothing.
-        self.confirm, self.role_arn = confirm, role_arn
+        # Local-operator mode (local_operator.py): `show(stack, change_set, changes)` prints the change set after every safety check and before
+        # every execute (nothing is asked); `role_arn` replaces the service role the config names. Both None (the GitHub Actions mode) changes nothing.
+        self.show, self.role_arn = show, role_arn
 
     @property
     def prefix(self) -> str:
@@ -918,7 +922,7 @@ def service_role(ctx: Context, cfg: dict) -> str | None:
     a role passed once stays associated with the stack and every later update, that deployer's too, would run as it. Local operator mode only, where a
     person reads and types back every change set; the GitHub Actions mode refuses it, and so does `--role-arn` beside it."""
     if cfg.get("callerCredentials"):
-        if ctx.confirm is None:
+        if ctx.show is None:
             raise Stop(f"stack {cfg['name']} runs with the caller's credentials (callerCredentials), which only local-apply allows")
         if ctx.role_arn:
             raise Stop(f"stack {cfg['name']} runs with the caller's credentials (callerCredentials); --role-arn would associate a service role with it")
@@ -966,7 +970,7 @@ def run_change_set(ctx: Context, cfg: dict, stack: dict | None, kind: str, text:
         cloud.delete_change_set(name, change_set)
         if nothing:
             ctx.write_summary(f"### {name}\nNothing to deploy: the template and parameters match the live stack.")
-            if ctx.confirm is not None:
+            if ctx.show is not None:
                 ctx.out(f"{name}: no changes (change set deleted)")
             return "unchanged"
         hints = [EXISTENCE_HINT] if "ResourceExistenceCheck" in reason + " ".join(detail) else []
@@ -983,7 +987,7 @@ def no_resource_changes(ctx: Context, name: str, change_set: str, described: dic
 
       * Nothing differs from the stored template and parameters: nothing to deploy, the change set is deleted (as before).
       * Created, and the stored template or parameters differ: it is shown for what it is and goes through the same gate as any change set
-        (the typed name in local-apply; the normal checks in the pipeline), then executes, so the new template and parameters are stored.
+        (the printed table in local-apply; the normal checks in the pipeline), then executes, so the new template and parameters are stored.
       * Refused, and a parameter's definition or stored value differs: STOP. The stack still holds the old definition and value, and a later apply
         that keeps the previous value would send the old value under the new definition. Never reported as "nothing to deploy".
       * Refused, and only other template text differs (comments, descriptions): nothing to deploy, saying that the stack keeps its older text."""
@@ -1007,21 +1011,21 @@ def no_resource_changes(ctx: Context, name: str, change_set: str, described: dic
                           f"({'; '.join(template)}), so the stack keeps its older text.")
     else:
         ctx.write_summary(f"### {name}\nNothing to deploy: the template and parameters match the live stack.")
-    if ctx.confirm is not None:
+    if ctx.show is not None:
         ctx.out(f"{name}: no changes (change set deleted)")
     return "unchanged"
 
 
 def gate_and_execute(ctx: Context, name: str, change_set: str, described: dict, importing: bool = False, note: str = "") -> str:
     """What happens to a created change set, in one place for every deploy path (a stack template, the app-shell CDK stack): the Remove/Replace
-    review (a violation deletes the change set unexecuted and stops), the typed confirmation in local mode (a refusal deletes it too), then execute and watch.
-    `note` says what an empty table cannot: what else the change set changes (the stored template and parameters); it is printed before the question."""
+    review (a violation deletes the change set unexecuted and stops), the printed table in local mode, then execute and watch.
+    `note` says what an empty table cannot: what else the change set changes (the stored template and parameters); it is printed with the table."""
     cloud = ctx.cloud
     violations, lines = review_changes(name, described.get("Changes", []), ctx.allowed, importing=importing)
     table = "| Action | Logical id | Type | Replacement |\n| --- | --- | --- | --- |\n" + "\n".join(lines)
     if note:
         table = f"{note}\n\n{table}"
-        if ctx.confirm is not None:
+        if ctx.show is not None:
             ctx.out(f"\n{name}: {note}")
     if violations:
         cloud.delete_change_set(name, change_set)
@@ -1029,11 +1033,9 @@ def gate_and_execute(ctx: Context, name: str, change_set: str, described: dict, 
                           "\n\nTo go ahead on purpose, add the entry to `infra/pipeline/allowed-changes.json` in a reviewed pull request, release, and remove it afterwards.")
         raise Stop("; ".join(violations))
 
-    if ctx.confirm is not None:
-        # A person reads the change set and types its name back. Every check above has already passed; a "no" leaves nothing behind.
-        if not ctx.confirm(name, change_set, described.get("Changes", [])):
-            cloud.delete_change_set(name, change_set)
-            raise Stop(f"change set {change_set} for {name} was not confirmed; it was deleted unexecuted")
+    if ctx.show is not None:
+        # Every check above has already passed; the table goes to the run log and the change set executes.
+        ctx.show(name, change_set, described.get("Changes", []))
     ctx.write_summary(f"### {name}: {'importing' if importing else 'executing'}\n{table}")
     try:
         known = {e["EventId"] for e in cloud.stack_events(name)}
@@ -1114,15 +1116,15 @@ def discard_change_set(ctx: Context, stack: str, change_set: str) -> None:
 
 
 def app_shell_local(ctx: Context, stack_name: str, site: str, out_dir: Path, cwd: Path | None = None, part: str = "shell") -> str:
-    """The app-shell CDK stack, deployed by a person at a terminal through a CloudFormation change set that is shown and typed back.
+    """The app-shell CDK stack, deployed from a local checkout through a CloudFormation change set that is shown and executed.
     `part="chat"` deploys the site's private chat data stack (`papyrus-infra synth --part chat`) through the same gate instead.
 
-    The caller has already done the local preflight (terminal, account, fresh checkout). Order: synthesize with `papyrus-infra synth` (no AWS), refuse any
+    The caller has already done the local preflight (account, fresh checkout). Order: synthesize with `papyrus-infra synth` (no AWS), refuse any
     assembly that is not exactly the one expected stack, let the CDK publish its assets and create the change set WITHOUT executing it
-    (`--method prepare-change-set`), then the same gate as every other stack (gate_and_execute: Remove/Replace review, typed name, execute, watch).
+    (`--method prepare-change-set`), then the same gate as every other stack (gate_and_execute: Remove/Replace review, printed table, execute, watch).
     """
-    if ctx.confirm is None:
-        raise Stop("the app-shell deploy has no confirmation to ask: it never runs without a person typing the change set name")
+    if ctx.show is None:
+        raise Stop("the app-shell deploy runs only in local-operator mode (Context.show is not set)")
     cloud, run = ctx.cloud, ctx.runner
     synth = run(["npx", "papyrus-infra", "synth", "--site", site, *(["--part", "chat"] if part == "chat" else []), "--out", str(out_dir)], cwd=cwd)
     if synth.returncode != 0:
@@ -1137,7 +1139,7 @@ def app_shell_local(ctx: Context, stack_name: str, site: str, out_dir: Path, cwd
         delete_own_stale_change_sets(ctx, stack_name)
     change_set = f"{ctx.prefix}{ctx.run_tag}"[:128]
     # --method prepare-change-set: publish the assets, create the change set, stop. The CDK never executes it, and `--require-approval never` is safe here
-    # only because nothing executes until the operator has read the change set below and typed its name.
+    # only because nothing executes until the Remove/Replace review below has passed.
     created = run(["npx", "--yes", f"aws-cdk@{CDK_VERSION}", "deploy", "--all", "--app", str(out_dir), "--method", "prepare-change-set",
                    "--change-set-name", change_set, "--require-approval", "never", "--no-notices"], cwd=cwd)
     if created.returncode != 0:
@@ -1188,13 +1190,16 @@ def plan_stack(ctx: Context, cfg: dict) -> None:
     if kind == "blocked":
         pass
     elif stack is not None and kind != "create":
-        diff = diff_templates(parse_template(cloud.get_template(name)), new)
+        live_template = parse_template(cloud.get_template(name))
+        diff = diff_templates(live_template, new)
         lines.append(f"Resources added: {len(diff['added'])}, removed: {len(diff['removed'])}, modified: {len(diff['modified'])}")
         for logical in diff["added"]:
             lines.append(f"- add `{logical}`")
         for logical in diff["removed"]:
             allowed = (name, logical, "Remove") in permitted
-            lines.append(f"- remove `{logical}`" + (" (allowed by allowed-changes.json)" if allowed else " **(would STOP the release: not on allowed-changes.json)**"))
+            protected = local_operator().protected_refusal(logical, str(live_template.get("Resources", {}).get(logical, {}).get("Type", "")), "Remove")
+            lines.append(f"- remove `{logical}`" + (" **(would STOP the release: a protected resource, which allowed-changes.json cannot allow)**" if protected else
+                                                 " (allowed by allowed-changes.json)" if allowed else " **(would STOP the release: not on allowed-changes.json)**"))
         for logical, props in diff["modified"].items():
             lines.append(f"- modify `{logical}`: {', '.join(props)}")
         lines += [f"- new parameter `{p}`" for p in diff["parameters_added"]] + [f"- parameter `{p}` removed from the template" for p in diff["parameters_removed"]]
@@ -1372,10 +1377,8 @@ def local_operator():
 
 
 def local_preflight(lo, cloud, config_path: Path, root: Path, command: str, action: str | None = None) -> str | None:
-    """Everything a local run checks before it creates anything. Order: a terminal (apply), then the account (the first AWS call), then the
+    """Everything a local run checks before it creates anything. Order: the account (the first AWS call), then the
     checkout. Returns the short sha of the deployment checkout (None for a first-build `check`, which reads only)."""
-    if command in ("local-apply", "app-shell-local"):
-        lo.require_terminal()
     lo.assert_account(cloud)
     if command == "first-build" and action == "check":
         return None
@@ -1434,7 +1437,7 @@ def app_shell_local_command(args, root: Path) -> int:
         print(f"::error::STOPPED, nothing executed: {refused}")
         return 2
     allowed_path = args.allowed or ALLOWED_PATH
-    ctx = Context(cloud, {"region": region, "stacks": []}, load_json(allowed_path)["allowed"], lo.run_tag(short_sha), root=root, confirm=lo.Confirmer())
+    ctx = Context(cloud, {"region": region, "stacks": []}, load_json(allowed_path)["allowed"], lo.run_tag(short_sha), root=root, show=lo.show_and_record)
     scratch = None if args.out else Path(tempfile.mkdtemp(prefix="app-shell-cdk-out-"))
     out_dir = Path(args.out).resolve() if args.out else scratch
     try:
@@ -1486,7 +1489,7 @@ def main(argv: list[str] | None = None) -> int:
     fb.add_argument("--timeout-minutes", type=float, default=None)
     fb.add_argument("--retry-failed", action="store_true")
     sub.add_parser("changed", parents=[common]).add_argument("--group", default="default")
-    shell = sub.add_parser("app-shell-local", help="deploy the app-shell CDK stack by hand: change set shown, typed name to execute")
+    shell = sub.add_parser("app-shell-local", help="deploy the app-shell CDK stack by hand: change set shown, then executed")
     shell.add_argument("--site", required=True, help="the site's own site.json, relative to the deployment checkout (the working directory)")
     shell.add_argument("--stack-name", required=True, help="the one CloudFormation stack name the synth must produce (the same as the app-shell workflow's stack-name)")
     shell.add_argument("--profile", help="AWS CLI profile (an SSO profile); AWS_PROFILE works too")
@@ -1538,7 +1541,7 @@ def main(argv: list[str] | None = None) -> int:
     if getattr(args, "profile", None):
         os.environ["AWS_PROFILE"] = args.profile
     cloud = AwsCli(config["region"])
-    confirm, short_sha = None, None
+    show, short_sha = None, None
     if local:
         lo = local_operator()
         try:
@@ -1549,7 +1552,7 @@ def main(argv: list[str] | None = None) -> int:
         if args.command == "first-build":
             return first_build_command(args, config, root)
         if args.command == "local-apply":
-            confirm = lo.Confirmer()
+            show = lo.show_and_record
     else:
         expected = os.environ.get("AWS_ACCOUNT_ID", "")
         if not expected or cloud.account() != expected:
@@ -1559,7 +1562,7 @@ def main(argv: list[str] | None = None) -> int:
     tag = lo.run_tag(short_sha) if local else f"{os.environ.get('GITHUB_SHA', 'local')[:12]}-{os.environ.get('GITHUB_RUN_ID', '0')}-{os.environ.get('GITHUB_RUN_ATTEMPT', '1')}"
     allowed_path = args.allowed or (config_path.parent / "allowed-changes.json")
     ctx = Context(cloud, config, load_json(allowed_path)["allowed"], tag, root=root, summary=Path(summary) if summary else None,
-                  check_pipeline=config.get("pipelineCheck", True), config_dir=config_path.parent, confirm=confirm, role_arn=getattr(args, "role_arn", None))
+                  check_pipeline=config.get("pipelineCheck", True), config_dir=config_path.parent, show=show, role_arn=getattr(args, "role_arn", None))
     if args.command == "pipeline-check":
         state, detail = pipeline_state(cloud, PIPELINE_TEMPLATE.read_text(encoding="utf-8"))
         print(f"{state}: {detail}")
@@ -1574,7 +1577,7 @@ def main(argv: list[str] | None = None) -> int:
             github_output("changed", "true" if any(flags) else "false")
             return 0
         for cfg in in_scope(ctx, selected(config, args.stack, args.group, include_held=args.command == "plan")):
-            (plan_stack if args.command == "plan" else deploy_stack)(ctx, cfg)   # deploy and local-apply: the same code, local-apply with ctx.confirm
+            (plan_stack if args.command == "plan" else deploy_stack)(ctx, cfg)   # deploy and local-apply: the same code, local-apply with ctx.show
         if ctx.failed_checks:
             print("::error::CHECK FAILED: " + "; ".join(ctx.failed_checks))
             return 1

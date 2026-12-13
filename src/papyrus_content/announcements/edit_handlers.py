@@ -299,12 +299,53 @@ def thread_show(client: Any, arguments: dict, caller: Caller, policy: AgentPolic
                     "illustrations": document["illustrations"], "yaml": thread.document_yaml(document)}, _publication(client))
 
 
+#: What a thread of a published Story that is not ready says (PPY-e05b8a).
+WAITS_FOR_SAVE = "It waits for its first complete save: two or more posts that pass every check"
+
+
+def _publication_policy(client: Any, environ: Any = None) -> Any:
+    """The site's agent policy, read the way the announce agent's run reads it (``PolicyGate.for_site``): the site store in this function's ``PAPYRUS_SITE_BUCKET`` for its
+    ``PAPYRUS_TENANT_ID``, found through the site's own API. Raises ``ImageOperationError`` when this function was not told where the policy is."""
+    import os
+
+    environment = os.environ if environ is None else environ
+    bucket, tenant = str(environment.get("PAPYRUS_SITE_BUCKET") or "").strip(), str(environment.get("PAPYRUS_TENANT_ID") or "").strip()
+    if not bucket or not tenant:
+        raise ImageOperationError("service_unavailable", "The publication's review cannot be read here (this function has no PAPYRUS_SITE_BUCKET or PAPYRUS_TENANT_ID)")
+    import boto3
+
+    from papyrus_content.agent_policy import AgentPolicyStore as Store
+    from papyrus_content.agent_policy.run_gate import SiteCatalogue
+    from papyrus_content.site_store import SiteStore
+
+    return Store(SiteStore(boto3.client("s3"), bucket, SiteCatalogue(client))).read(tenant)
+
+
+def _release_published_thread(client: Any, deliveries: Any, row: dict[str, Any], story: Any, *, by: str, now: str | None,
+                              policy_of: Callable[[Any], Any] | None, environ: Any) -> tuple[dict[str, Any], str | None]:
+    """A person's thread of a Story that is already published goes out when it is complete, as publish makes a thread written before it ready (``story_thread.release``):
+    ready under the publication's review, read from the site's policy now, at the time ``schedule`` gave it (PPY-e05b8a). A thread that is not complete stays a draft and
+    says why. Returns the Delivery and, when it is not made ready, why in words."""
+    from . import story_thread
+    from .review_policy import choose
+
+    if not (story.published and story_thread.is_hand_written(row) and row.get("state") == "drafted"):
+        return row, None
+    try:
+        state = policy_of(client) if policy_of is not None else _publication_policy(client, environ)
+    except ImageOperationError as unreadable:
+        return row, f"{unreadable.message}, so it was saved as a draft and is not ready yet"
+    ready, why = story_thread.release(deliveries, row, choice=choose(state, channel=story_thread.CHANNEL, kind=story_thread.STORY_PUBLISHED), text=deliveries.text(row) or "", by=by, now=now)
+    return ready, (f"{WAITS_FOR_SAVE} ({why})" if why else None)
+
+
 def thread_save(client: Any, arguments: dict, caller: Caller, policy: AgentPolicyStore, files: Any = None, now: str | None = None, timers: Any = None, *,
-                stories: Callable | None = None, environ: Any = None) -> Outcome:
+                stories: Callable | None = None, environ: Any = None, policy_of: Callable[[Any], Any] | None = None) -> Outcome:
     """Save the whole thread as the next version: the posts as given, refused with every problem in words (and nothing saved) when the thread that would be saved breaks a rule. The link
     the last post must carry is the Story's published canonical URL (``_story_link``), so a thread started with a wrong one is corrected by saving the right one. A person's save is
     theirs and pinned; an agent's (recorded as ``{person} via cli (NAME)``) replaces what it or threads create wrote and keeps what a person pinned. A thread draft whose Story is already
-    published is ready once it meets every rule, under the review it has (a person releases a hand-written thread), so nothing waits for the Story to publish again."""
+    published is ready once it meets every rule, under the publication's review read from the site's policy (``policy_of`` for a spec), at the time it was scheduled for, so
+    nothing waits for the Story to publish again (PPY-e05b8a)."""
     from dataclasses import replace
 
     from . import delivery_text as dt
@@ -325,13 +366,16 @@ def thread_save(client: Any, arguments: dict, caller: Caller, policy: AgentPolic
         carried = thread.canonical_link(versions.thread_posts(row))
         saved = versions.save_thread(row["id"], replaces=int(arguments["replaces"]), posts=arguments.get("posts"), available=available, by=by, owner=_owner(caller), now=now,
                                      link=_thread_link(story, carried, environ))
-        if saved.saved and story.published and story_thread.is_hand_written(saved.row) and saved.row.get("state") == "drafted":
-            ready, _ = story_thread.release(deliveries, saved.row, choice=None, text=deliveries.text(saved.row) or "", by=by, now=now)
+        waits = None
+        if saved.saved:
+            ready, waits = _release_published_thread(client, deliveries, saved.row, story, by=by, now=now, policy_of=policy_of, environ=environ)
             saved = replace(saved, row=ready)
     except RecordError as refused:
         raise _refused(refused) from refused
     result = _result(saved.row, saved.status, saved.entry, saved.reason)
     result["state"] = saved.row.get("state")
+    if waits:
+        result["waits"] = waits
     head = dt.head_entry(saved.row)
     result["posts"] = len((head or {}).get(thread.POSTS) or [])
     return Outcome(result, _publication(client))
@@ -347,7 +391,8 @@ def _account_of(client: Any, account: Callable[[Any], str | None] | None = None)
 
 
 def thread_start(client: Any, arguments: dict, caller: Caller, policy: AgentPolicyStore, files: Any = None, now: str | None = None, timers: Any = None, *,
-                 stories: Callable | None = None, account: Callable[[Any], str | None] | None = None, environ: Any = None) -> Outcome:
+                 stories: Callable | None = None, account: Callable[[Any], str | None] | None = None, environ: Any = None,
+                 policy_of: Callable[[Any], Any] | None = None) -> Outcome:
     """A person, or an agent acting for the signed-in person, writes the Story's X thread before the Story publishes (PPY-0459bb): the Story's X Delivery as a draft, made by the person (recorded as ``{person} via cli (agent)`` for an agent), on the Story's one Announcement. With no ``posts`` it
     starts empty (the one post that carries the Story's link, for the posts to be written before it); with ``posts`` they are saved as given, refused with every problem in words. Review still decides whether it goes out.
 
@@ -385,13 +430,24 @@ def thread_start(client: Any, arguments: dict, caller: Caller, policy: AgentPoli
         deliveries = Deliveries(client, files, timers)
         started = story_thread.start(Announcements(client, deliveries), StoryRef(lineage, story.item_id, story.version_number), link=link, posts=posts, account_id=str(account_id),
                                      by=acting, now=now, published=story.published, owner=_owner(caller))
+        row = started.row
+        waits = None
+        if story.published:
+            # A Story already published has no publish left to release the thread: it is released when it is complete, now or at its first complete save (PPY-e05b8a).
+            row, waits = (_release_published_thread(client, deliveries, row, story, by=acting, now=now, policy_of=policy_of, environ=environ) if posts is not None
+                          else (row, WAITS_FOR_SAVE))
     except RecordError as refused:
         raise _refused(refused) from refused
-    row = started.row
     replaced = f"; it replaces the single post {started.replaced}, which can no longer send" if started.replaced else ""
+    if row["state"] == "ready":
+        when = f"It goes out at {row['releaseAt']}."
+    elif story.published:
+        when = (waits or WAITS_FOR_SAVE) + "."
+    else:
+        when = "It goes out when the Story publishes."
     return Outcome({"id": row["id"], "announcement": row["announcementId"], "version": int(row["version"]), "state": row["state"], "link": link, "replaced": started.replaced,
-                    "releaseAt": row.get("releaseAt"), "words": f"The X thread for {lineage} is {'ready' if row['state'] == 'ready' else 'a draft'}. Delivery id: {row['id']}{replaced}. "
-                    + (f"It goes out at {row['releaseAt']}." if row["state"] == "ready" else "It goes out when the Story publishes.")}, _publication(client))
+                    "releaseAt": row.get("releaseAt"), **({"waits": waits} if waits and row["state"] != "ready" else {}),
+                    "words": f"The X thread for {lineage} is {'ready' if row['state'] == 'ready' else 'a draft'}. Delivery id: {row['id']}{replaced}. {when}"}, _publication(client))
 
 
 def _thread_preview(client: Any, row: dict[str, Any], versions: Any, arguments: dict, number: int, settings: Callable | None, stories: Callable | None,

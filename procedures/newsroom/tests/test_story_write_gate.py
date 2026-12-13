@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import inspect
 import json
 import pathlib
 import sys
@@ -41,25 +42,14 @@ class EveryStoryWritingToolAsksTheGateTests(unittest.TestCase):
         self.assertIn(tactus_tools.STORY_STAGE_OPERATION, BY_NAME)
 
     def test_each_story_tool_asks_the_gate_before_it_does_anything_else(self):
+        # The gate is asked before anything else, so any value that binds will do: each required parameter gets a placeholder, derived from the tool's own signature.
         arguments = {
-            "papyrus_create_story": {"title": "T", "section": "s", "author_label": "a"},
-            "papyrus_save_story_version": {"story": LINEAGE, "body_markus": "b", "reason": "r", "author_label": "a"},
-            "papyrus_copy_edit_story_version": {"story": LINEAGE},
-            "papyrus_set_story_slug": {"story": LINEAGE, "slug": "x", "author_label": "a"},
-            "papyrus_find_or_register_source": {"url": "https://example.com/a", "title": "t", "corpus": "c", "author_label": "a"},
-            "papyrus_link_story_reference": {"story": LINEAGE, "reference": "r", "role": "cited", "author_label": "a"},
-            "papyrus_link_stories": {"story": LINEAGE, "see_also_stories": "x", "author_label": "a"},
-            "papyrus_link_concepts": {"target_kind": "story", "target": LINEAGE, "concepts": "x", "author_label": "a"},
-            "papyrus_record_editor_review": {"story": LINEAGE, "version": "v", "review": {}, "model": "m", "context_hash": "h"},
-            "papyrus_check_story_version": {"story": LINEAGE},
-            "papyrus_record_story_citation_check": {"story": LINEAGE, "answers": {}, "author_label": "a"},
-            "papyrus_complete_story_step": {"story": LINEAGE, "step": "concepts", "note": "n", "author_label": "a"},
-            "papyrus_open_story_assignment": {"story": LINEAGE, "direction": "d", "author_label": "a"},
-            "papyrus_record_story_research": {"assignment": "assignment-1", "summary": "s", "sources": [], "author_label": "a"},
-            "papyrus_save_story_outline": {"story": LINEAGE, "body_markus": "b", "reason": "r", "author_label": "a"},
-            "papyrus_localize_story": {"story": LINEAGE, "language": "es"},
-            "papyrus_curate_reference": {"reference_id": "reference-1"},
-            "papyrus_suggest_story_rating": {"story": LINEAGE, "stars": 4, "author_label": "a"},
+            tool: {
+                name: "x"
+                for name, parameter in inspect.signature(getattr(tactus_tools, tool)).parameters.items()
+                if parameter.default is inspect.Parameter.empty
+            }
+            for tool in tactus_tools.STORY_WRITE_OPERATIONS
         }
         self.assertEqual(set(arguments), set(tactus_tools.STORY_WRITE_OPERATIONS))
         import tempfile

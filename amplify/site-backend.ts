@@ -60,7 +60,7 @@ import { addAgentsStack } from "./agents/stack";
 import { isBootstrapStage, resolveExcludedModelGroups } from "./data/schema";
 import { editorialChecks } from "./functions/editorial-checks/resource";
 import { automationView } from "./functions/automation-view/resource";
-import { imageService } from "./functions/image-service/resource";
+import { imageService, setSiteFilesForImageServiceBundle } from "./functions/image-service/resource";
 import { wireImageService } from "./functions/image-service/wire";
 import { wireAutomationView } from "./functions/automation-view/wire";
 import { wireEntityLabelSync } from "./functions/entity-label-sync/wire";
@@ -87,7 +87,7 @@ import { contentActions, contentActionsBundledSettings, contentActionsRequiremen
 import { knowledgeQuery } from "./functions/knowledge-query/resource";
 import { wireReferenceWordIndex } from "./functions/reference-word-index/wire";
 import { allowSearchDocumentBuild, addSearchDocumentOnDeploy } from "./functions/search-document/build-on-deploy";
-import { allowSearchDocumentRead, allowSearchDocumentRelay, itemStreamPlan, wireSearchDocument } from "./functions/search-document/wire";
+import { allowStoryLeadsRead, allowSearchDocumentRead, allowTopicRunsAccess, allowSearchDocumentRelay, itemStreamPlan, wireSearchDocument } from "./functions/search-document/wire";
 import { manageUserRole } from "./functions/manage-user-role/resource";
 import { tenantClaims } from "./functions/tenant-claims/resource";
 import { applyTenantSessionClaims } from "./auth/tenant-session-claims";
@@ -120,7 +120,8 @@ import { addStorageBackups } from "./storage-backups/construct";
 import { storage } from "./storage/resource";
 import type { PapyrusSite } from "../lib/define-site";
 import { connectToSiteApi } from "./site-api-access";
-import { readSiteUrls } from "./publication/site-urls";
+import { readSiteProductionUrl, readSiteUrls, siteUrlsEnvironment } from "./publication/site-urls";
+import { bundledEnvironmentFile } from "./functions/shared/bundled-environment";
 
 export type DefineSiteBackendOptions = {
   /**
@@ -190,6 +191,9 @@ export function defineSiteBackend(papyrusSite: PapyrusSite, options: DefineSiteB
   // A plugin's structured settings travel in the bundle (papyrus_settings.json), never in the environment, which Lambda caps at 4 KB.
   const bundledSettings = contentActionsBundledSettings(plugins, { livePrefixes: publication?.cache?.livePrefixes });
   const publicationFiles = sharedTier ? [] : publicationPlan.enabled ? publicationPlan.siteFiles : undefined;
+  // The site's URL settings (a thread's link and a preview's link name the Story's page from them) travel in the image-service bundle too (papyrus_environment.json).
+  const imageServiceEnvironment = bundledEnvironmentFile(siteUrlsEnvironment(readSiteUrls(publication?.staticDir)));
+  setSiteFilesForImageServiceBundle(imageServiceEnvironment ? [imageServiceEnvironment] : undefined);
   setSiteFilesForContentActionsBundle(bundledSettings ? [...(publicationFiles ?? []), bundledSettings] : publicationFiles);
   const pluginDefinitions = Object.assign({}, ...plugins.map(({ plugin }) => plugin.schemaDefinitions()));
   const pluginFunctions: Record<never, never> = Object.assign({}, ...plugins.map(({ plugin }) => plugin.functions()));
@@ -741,7 +745,7 @@ export function defineSiteBackend(papyrusSite: PapyrusSite, options: DefineSiteB
     s3ProjectionPublication = addS3ProjectionPublication(backend.createStack("s3-projection"), publication, {
       mediaBucket: storageBucket,
       renditions: renditionsPlan,
-    });
+    }, { sharedEdgeOrigin: readSiteProductionUrl(publication.staticDir) });
     (contentActionsLambda.node.defaultChild as CfnFunction).memorySize = publicationPlan.contentActionsMemorySize;
     if (publication.reprojectOnDeploy === true) {
       (contentActionsLambda.node.defaultChild as CfnFunction).timeout = REPROJECT_ON_DEPLOY_TIMEOUT_SECONDS;
@@ -1129,7 +1133,7 @@ export function defineSiteBackend(papyrusSite: PapyrusSite, options: DefineSiteB
   // A pending Reference someone links to a Story, a concept or another Reference is accepted: a stream consumer on the SemanticRelation records.
   if (tenancyMode !== "shared") wireLinkedReferenceAcceptance(backend);
   wireImageService(backend, tenancyMode !== "shared" ? { brandId: siteBackendIdentity.brandId, tenantId: backendTenantId } : undefined,
-    { openAiKeyParameter: site.agents?.openAiKeyParameter, siteOrigin: (process.env.PAPYRUS_SITE_ORIGIN ?? "").trim() || undefined, siteUrls: readSiteUrls(publication?.staticDir) },
+    { openAiKeyParameter: site.agents?.openAiKeyParameter, siteOrigin: (process.env.PAPYRUS_SITE_ORIGIN ?? "").trim() || undefined },
     // Apply saves the Story's next version with its pictures' rows in one conditional transaction, as the stories commands do, and tells the command line, the hosted tools and the
     // newsroom apart by the sign-in client the token names. The bucket name is already on this function (wire.ts), so it is not set again here.
     (imageLambda) => {
@@ -1259,6 +1263,8 @@ export function defineSiteBackend(papyrusSite: PapyrusSite, options: DefineSiteB
       allowSearchDocumentRelay(referenceWordIndex.consumer, sharedSearch ? searchDocument.fn.functionName : searchDocument.functionName, [referenceStreamArn]);
     }
     if (mcpTools) allowSearchDocumentRead(mcpTools.fn, storageBucket, { removeStories: true, tenantDocuments: sharedSearch });
+    if (mcpTools) allowStoryLeadsRead(mcpTools.fn, storageBucket);   // `ideas leads list` reads the one file the router writes (PPY-92e946)
+    if (mcpTools) allowTopicRunsAccess(mcpTools.fn, storageBucket);   // `topics model | list | show | members` keep runs and analyses under topics/ (PPY-db5dfc)
   }
   // `--since today` on the lists starts the day in the site's own time zone, the one `papyrus today` reads.
   if (mcpTools && publication?.timeZone !== undefined) mcpTools.fn.addEnvironment(PUBLICATION_TIME_ZONE_ENV, publication.timeZone);
@@ -1271,7 +1277,11 @@ export function defineSiteBackend(papyrusSite: PapyrusSite, options: DefineSiteB
       backend.auth.resources.groups[ADMIN_AGENT_POLICY_GROUP].role,
       storageBucket.bucketArn,
     );
-    wireAgentPolicy(backend, storageBucket.bucketName, storageBucket.bucketArn, [backend.auth.resources.userPoolClient.userPoolClientId], siteBackendIdentity.brandId);
+    wireAgentPolicy(backend, storageBucket.bucketName, storageBucket.bucketArn, [backend.auth.resources.userPoolClient.userPoolClientId], siteBackendIdentity.brandId, {
+      web: backend.auth.resources.userPoolClient.userPoolClientId,
+      cli: prospectusGoogleOnlyClient && featureFlags.cliOnFederationClient ? prospectusGoogleOnlyClient.ref : undefined,
+      mcp: mcpStaffClient?.ref,
+    });
   }
   wirePlugins(backend, plugins, contentActionsLambda, s3ProjectionPublication !== undefined);
   if (feedStreams !== undefined) {

@@ -1,0 +1,20 @@
+{
+  "id": "PPY-f6f19d0a-ef73-4f90-9319-1da2dfa9a7a3",
+  "title": "Checklist step: Check existing coverage, before the pitch",
+  "description": "New Story checklist step early (before research/pitch is committed), every site: run the coverage lookup, read the overlapping Stories, record findings: what the new evidence adds, and a recommendation update / follow-up / new story. A lookup that failed is recorded not checked. Keep separate from the trend scan. Update the reporting skill and agent guide so agents run it before pitching.",
+  "type": "story",
+  "status": "open",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-f6ee8838-7398-4bba-8f08-7e10aed12629",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-13T10:49:16.843760Z",
+  "updated_at": "2026-12-13T10:49:16.843792Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

@@ -170,8 +170,9 @@ def ensure_sweep_assignment(client, plan: RelevanceCyclotronPlan, corpus_id: str
     return assignment_id
 
 
-def reference_item(reference: Mapping[str, Any], *, source_content: Mapping[str, str] | None = None):
-    """The cyclotron item for a candidate reference: what an editor sees when deciding."""
+def reference_item(reference: Mapping[str, Any], *, source_content: Mapping[str, str] | None = None, context_lines: Sequence[str] = ()):
+    """The cyclotron item for a candidate reference: what an editor sees when deciding. ``context_lines`` are evidence about it that is not part of it, one
+    plain sentence each (the Section decision gets its neighbours', ``reference_neighbours.evidence_sentence``)."""
     from decision_flywheel import Item
 
     reference = {**reference, **({"title": source_content["title"]} if source_content else {})}
@@ -192,6 +193,7 @@ def reference_item(reference: Mapping[str, Any], *, source_content: Mapping[str,
         lines.append(f"Why it was proposed: {reference['curationStatusReason']}")
     if source_content:
         lines.append(source_content["abstract"])
+    lines.extend(context_lines)
     values = {"text": "\n".join(str(line) for line in lines), "title": reference.get("title"),
               "source_uri": source or None, "domain": domain or None,
               "published_at": reference.get("sourcePublishedAt"),

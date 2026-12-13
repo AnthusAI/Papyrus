@@ -40,8 +40,8 @@ NONE, SOFT, HARD = "none", "soft", "hard"
 APPROVALS = (NONE, SOFT, HARD)
 AUTOMATIC, MANUAL = "automatic", "manual"
 MODES = (AUTOMATIC, MANUAL)
-RATE_LIMIT, BUDGET_CYCLE, RELEASE, POST_SPACING = "rate limit", "budget cycle", "release", "post spacing"
-WAITING_FOR = (RATE_LIMIT, BUDGET_CYCLE, RELEASE, POST_SPACING)
+RATE_LIMIT, BUDGET_CYCLE, RELEASE, POST_SPACING, QUIET_HOURS = "rate limit", "budget cycle", "release", "post spacing", "quiet hours"
+WAITING_FOR = (RATE_LIMIT, BUDGET_CYCLE, RELEASE, POST_SPACING, QUIET_HOURS)
 # An attempt's outcome (the always-on standard's words, PPY-f58445). An attempt opens ``started`` and closes ``sent``, ``refused`` or ``unknown``; ``started`` and
 # ``unknown`` are both open, and only settling (reading what the provider recorded) closes them.
 STARTED, ATTEMPT_SENT, ATTEMPT_REFUSED, UNKNOWN = "started", "sent", "refused", "unknown"
@@ -146,8 +146,8 @@ def pending_named_times(row: Mapping[str, Any]) -> list[tuple[str, str]]:
     if state not in LIVE_STATES:
         return []
     names: list[str] = []
-    # Post spacing holds a Delivery whose release time has already come, so while it is held only the end of the spacing is pending.
-    if state in BEFORE_SEND_STATES and not attempt_log(row) and row.get("waitingFor") != POST_SPACING:
+    # Post spacing and quiet hours hold a Delivery whose release time has already come, so while it is held only the end of the wait is pending.
+    if state in BEFORE_SEND_STATES and not attempt_log(row) and row.get("waitingFor") not in (POST_SPACING, QUIET_HOURS):
         names.append("releaseAt")
         if not row.get("lockedAt"):
             names.append("lockAt")

@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "a0cf4c43-ba28-4935-a470-197cd2b85eef",
+  "issue_id": "PPY-f4a7c05d-de0d-4d16-b51e-50e11d90f49e",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-12T19:07:29.842Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Follow-up: teach the site cyclotron from a person's Section choice on change",
+    "description": "",
+    "issue_type": "story",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": "PPY-fa51b5fc-d167-4d8f-9e5e-168acc91bc7e",
+    "labels": [],
+    "agent": {
+      "platform": "claude-code",
+      "model": "claude-opus-5-5",
+      "name": "Claude-Code"
+    }
+  }
+}

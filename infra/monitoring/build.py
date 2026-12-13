@@ -49,12 +49,13 @@ KNOWLEDGE_QUERY_EXCLUDED = frozenset({"cli.py", "lambda_handler.py"})
 # The announcement review handlers (announcements/review_handlers.py, PPY-97c0f2) are imported by their calls (images/handlers.py), which read the site's agent policy and the Delivery
 # records; the router never makes those calls, so they and what they import stay out of the zip (agent_definitions/cli would bring the automations CLI). The same holds for the Announcements list,
 # a Story's lines and `explain` (PPY-e4ae3a: list_handlers, lines, explain, blocked_drafts). The editing window (PPY-e8ec54: edit_handlers, delivery_versions, delivery_lock,
-# delivery_timers, delivery_text) is the same: it writes Delivery rows, which the router never does.
+# delivery_timers, delivery_text) is the same: it writes Delivery rows, which the router never does. So are the list settings (announcements/list_settings_handlers, which
+# brings list_cadence/*): images/handlers imports them inside a function, for the console's list-settings operations.
 # The monitoring workers neither publish reader-facing stories nor render their history. These
 # lazy imports are needed only by the publishing and projection Lambdas, where S3 retains snapshots.
 ROUTER_EXCLUDED = frozenset({"projection/standard/projector", "projection/spime_source", "spime_media", "biblicus_runner", "agent_definitions/cli", "agent_policy/__init__", "announcements/review_handlers", "announcements/review_policy", "announcements/deliveries", "announcements/records",
                          "announcements/list_handlers", "announcements/lines", "announcements/explain", "announcements/blocked_drafts",
-                         "announcements/edit_handlers", "announcements/delivery_versions", "announcements/delivery_lock", "announcements/delivery_timers", "announcements/delivery_text"})
+                         "announcements/edit_handlers", "announcements/delivery_versions", "announcements/delivery_lock", "announcements/delivery_timers", "announcements/delivery_text", "announcements/list_settings_handlers"})
 # Pure-Python packages copied into the worker zips (the Lambda runtime has boto3/botocore only): PyYAML and idna. (youtube-transcript-api and the
 # packages only it needed, requests and its imports, left in PPY-d294d8: YouTube refuses cloud addresses, so no Lambda reads transcripts.)
 # Compiled extensions are left out; each package runs in its pure-Python mode.
@@ -123,10 +124,23 @@ def package_modules(roots) -> list[str]:
         seen.add(name)
         parts = name.split("/")
         stack.extend("/".join(parts[:depth] + ["__init__"]) for depth in range(1, len(parts)) if (PACKAGE / "/".join(parts[:depth]) / "__init__.py").exists())
-        for node in ast.walk(ast.parse((PACKAGE / f"{name}.py").read_text())):
-            if isinstance(node, ast.ImportFrom):
-                stack.extend(_module_names(node, name))
+        for node in _imports_that_run(ast.parse((PACKAGE / f"{name}.py").read_text())):
+            stack.extend(_module_names(node, name))
     return sorted(seen)
+
+
+def _imports_that_run(tree: ast.AST):
+    """Every `from ... import` in the tree except those under `if TYPE_CHECKING:`, which never run: a type-only import of a heavy module
+    (agent_policy/store -> images/handlers) must not put that module, and everything it imports, into a zip that never loads it."""
+    stack = [tree]
+    while stack:
+        node = stack.pop()
+        if isinstance(node, ast.If) and (getattr(node.test, "id", None) == "TYPE_CHECKING" or getattr(node.test, "attr", None) == "TYPE_CHECKING"):
+            stack.extend(node.orelse)
+            continue
+        if isinstance(node, ast.ImportFrom):
+            yield node
+        stack.extend(ast.iter_child_nodes(node))
 
 
 def router_modules() -> list[str]:

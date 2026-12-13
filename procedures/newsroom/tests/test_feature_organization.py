@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import re
+import subprocess
+import sys
 from pathlib import Path
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[3]
@@ -151,6 +153,13 @@ def test_every_product_area_has_a_chapter_that_lists_each_of_its_features_once()
         problems += [f"{area_name}: the chapter links {name}, which does not exist" for name in linked if name not in present]
         problems += [f"{area_name}: the chapter lists {name} more than once" for name in sorted(set(linked)) if linked.count(name) > 1]
     assert problems == [], "Place every feature once in its area's reading order (features_backend/<area>/README.md)"
+
+
+def test_no_feature_is_missing_from_its_chapter_because_the_generator_has_not_run() -> None:
+    checked = subprocess.run(
+        [sys.executable, str(REPOSITORY_ROOT / "scripts" / "generate_feature_chapters.py"), "--check"], capture_output=True, text=True, check=False
+    )
+    assert checked.returncode == 0, checked.stdout
 
 
 def test_every_chapter_names_documentation_that_exists() -> None:

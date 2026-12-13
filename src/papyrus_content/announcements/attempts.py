@@ -327,7 +327,7 @@ class Attempts:
                 raise RecordError(f"{delivery} has no attempt {number}.")
             entry = dict(log[index])
             if entry["outcome"] == outcome:
-                return row
+                return self._published(row, outcome, by=by, now=now)
             if entry["outcome"] in (ATTEMPT_SENT, ATTEMPT_REFUSED):
                 raise AttemptClosed(f"Attempt {number} of {delivery} was already closed as {entry['outcome']}; an earlier entry never changes.")
             entry["outcome"] = outcome
@@ -350,7 +350,17 @@ class Attempts:
                 continue
             if outcome == ATTEMPT_REFUSED and self.posts is not None and entry.get("eventId"):
                 self.posts.release_post(row["accountId"], entry["eventId"])   # a refused attempt made no post, so it does not hold the account's next one
-            return written
+            return self._published(written, outcome, by=by, now=now)
+
+    def _published(self, row: dict[str, Any], outcome: str, *, by: str, now: str) -> dict[str, Any]:
+        """An issue that was rendered from a Story is, once sent, published as that Story (its archive page). Safe to run again: a Story already published is left as it is."""
+        if outcome == ATTEMPT_SENT and row.get("state") == SENT:
+            from . import issue_story
+
+            issue_story.record_sent_stories(self.deliveries, row, now=now)   # what the issue carried is what its Announcement announces (the memory of what was sent)
+            if issue_story.working_story_of(row) is not None:
+                issue_story.publish_sent(self.deliveries, row, by=by, now=now)
+        return row
 
     def _after(self, row: Mapping[str, Any], outcome: str, code: str | None, provider_id: str | None, cost: str | None, wait: Wait | None, *, block: bool = False,
                url: str | None = None) -> dict[str, Any]:

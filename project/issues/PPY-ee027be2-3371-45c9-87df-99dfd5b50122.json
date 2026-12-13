@@ -3,7 +3,7 @@
   "title": "Receipt-gated merges: tests run on our own hardware, verified by a signed receipt",
   "description": "Epic for PPY-a429d2: merges gated by checks computed on our own hardware. Revised 2026-12-12 after Ryan pointed at the private site repos: they run a local script (`npm run ci`, `scripts/ci-local.sh`) by written rule with workflows set to dispatch only and no GitHub-side gate. Papyrus reuses that and adds only what its public repo and rulesets need: commit statuses named `ts` and `python` posted from a queued run on whichever machine is the current coding machine (Ryan's answer; low priority, one run at a time, queue and lease on GitHub), fork exclusion, and tree-keyed reuse. The story PPY-a429d2 holds the findings (with repo and file paths), the design and the why.",
   "type": "epic",
-  "status": "open",
+  "status": "in_progress",
   "priority": 1,
   "assignee": null,
   "creator": null,
@@ -12,9 +12,17 @@
     "ci"
   ],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "43f10ccf-1e92-42d1-9b9b-09a1d40c13eb",
+      "author": "home",
+      "text": "In progress: PPY-257c18, PPY-9c048e, PPY-403a15 and PPY-61aec4 are closed (merged to develop in #2582, #2583, #2585). Open children: PPY-2232d5 (measurement), PPY-b02495, PPY-213725, PPY-f778d3, PPY-94eec0.",
+      "created_at": "2026-12-12T14:58:39.426396Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-12T06:59:32.462367Z",
-  "updated_at": "2026-12-12T07:13:06.010671Z",
+  "updated_at": "2026-12-12T14:58:39.651433Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

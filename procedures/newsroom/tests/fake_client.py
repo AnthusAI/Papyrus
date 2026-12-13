@@ -169,6 +169,21 @@ class FakeAuthoringClient(MemoryRunBodies):
         return [copy.deepcopy(row) for row in self._table(model_name).values()
                 if row.get(partition_key) == key_value and (sort_key is None or row.get(sort_key) == sort_eq)]
 
+    def get_many(self, model_name: str, record_ids: list[str], extra_fields: str = "") -> dict[str, dict[str, Any]]:
+        self.calls.append(("get_many", model_name, tuple(record_ids)))
+        return self.get_records_by_id(model_name, record_ids)
+
+    def index_many(self, index_name: str, key_values: list[str], *, limit: int = 100) -> dict[str, list[dict[str, Any]]]:
+        self.calls.append(("index_many", index_name, tuple(key_values)))
+        mark = len(self.calls)
+        found = {key: self.list_by_index(index_name, key, limit=limit) for key in dict.fromkeys(key_values) if key}
+        del self.calls[mark:]   # one batched request, however many keys it carried
+        return found
+
+    def create_model_attachment_downloads(self, attachment_ids: list[str]) -> dict[str, dict[str, Any]]:
+        self.calls.append(("create_model_attachment_downloads", tuple(attachment_ids)))
+        return {attachment_id: {"downloadUrl": f"https://download.example/{attachment_id}", "method": "GET", "requiredHeaders": {}} for attachment_id in dict.fromkeys(attachment_ids)}
+
     def get_records_by_id(self, model_name: str, record_ids: list[str]) -> dict[str, dict[str, Any]]:
         return {record_id: copy.deepcopy(row) for record_id in record_ids if (row := self._table(model_name).get(record_id)) is not None}
 

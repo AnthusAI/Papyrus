@@ -110,13 +110,13 @@ assert.deepEqual(referenceVoteFields({
   actorKind: "human", reasonCode: "out_of_scope", decisionRelationId: "semantic-relation-1", shareable: true,
 }), {
   curationActorKind: "human", curationReasonCode: "out_of_scope", curationSectionId: null, curationShareable: true,
-  curationDelegation: null, curationDecisionRelationId: "semantic-relation-1",
+  curationDelegation: null, curationDecisionRelationId: "semantic-relation-1", curationNeighbours: null,
 });
 
 // Without a decision there is nothing to share, and every field is still present so a new vote clears the last one.
 assert.deepEqual(referenceVoteFields({ actorKind: "human" }), {
   curationActorKind: "human", curationReasonCode: null, curationSectionId: null, curationShareable: null,
-  curationDelegation: null, curationDecisionRelationId: null,
+  curationDelegation: null, curationDecisionRelationId: null, curationNeighbours: null,
 });
 
 // Only a user-pool sign-in is a human curation; no argument can claim it.

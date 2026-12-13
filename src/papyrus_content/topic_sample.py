@@ -1,6 +1,7 @@
 """The period and the time-even sample of a topic analysis (PPY-5e07e7, plan of record PPY-2bb2a9).
 
-A period is a preset that ends today in the publication's time zone (week: the last 7 days, month: the last calendar month, quarter: 3 months, year: 12 months, each
+A Reference is placed on its topic date (``topicDate``: the source publication date, else the arrival date: Ryan 2026-12-12, PPY-2bb2a9), and the sample document and the answers say how
+many were placed by each. A period is a preset that ends today in the publication's time zone (week: the last 7 days, month: the last calendar month, quarter: 3 months, year: 12 months, each
 counting today) or a custom range of days. The sample keeps the SAME fraction of every day's References: when the scope holds no more ready References than the sample, all
 are taken (fraction 1); otherwise a day with ``t`` References keeps ``t * sample / total`` of them (whole numbers by largest remainder, so the days add up to the sample
 exactly), and within a day the References kept are those with the lowest hash of the lineage id and the run's seed. Keeping each day's share leaves every topic's share over
@@ -15,7 +16,7 @@ from calendar import monthrange
 from datetime import date, timedelta
 from typing import Any, Iterable, Mapping, Sequence
 
-from .reference_feed_keys import source_day
+from .reference_feed_keys import source_day, topic_date_basis
 
 DEFAULT_SAMPLE = 2000
 PERIODS = ("week", "month", "quarter", "year")
@@ -75,13 +76,13 @@ def share_per_day(totals: Mapping[str, int], sample: int, seed: str) -> dict[str
 
 
 def draw(rows: Iterable[Mapping[str, Any]], sample: int, seed: str) -> dict[str, Any]:
-    """The sample of ``rows`` (each with ``id``, ``lineageId`` and ``sourcePublishedAt``): ``{"rows", "fraction", "perDay", "total"}``. ``perDay`` is
-    ``[{"day", "total", "sampled"}]`` in day order. Rows with no ISO source day are not in a period and are ignored."""
+    """The sample of ``rows`` (each with ``id``, ``lineageId`` and ``topicDate``): ``{"rows", "fraction", "perDay", "total"}``. ``perDay`` is
+    ``[{"day", "total", "sampled"}]`` in day order, by topic date. A row with no ISO topic day is not in a period and is ignored."""
     if not isinstance(sample, int) or isinstance(sample, bool) or sample < 1:
         raise ValueError("The sample size must be a whole number of at least 1.")
     by_day: dict[str, list[Mapping[str, Any]]] = {}
     for row in rows:
-        day = source_day(row.get("sourcePublishedAt"))
+        day = source_day(row.get("topicDate"))
         if day is not None:
             by_day.setdefault(day, []).append(row)
     totals = {day: len(found) for day, found in by_day.items()}
@@ -95,11 +96,26 @@ def draw(rows: Iterable[Mapping[str, Any]], sample: int, seed: str) -> dict[str,
             "perDay": [{"day": day, "total": totals[day], "sampled": kept[day]} for day in sorted(by_day)]}
 
 
+def placed_by(rows: Iterable[Mapping[str, Any]]) -> dict[str, int]:
+    """``{"source": n, "arrival": m}`` for scope or sample rows: how many were placed by their source date and how many by the date they arrived."""
+    found = {"source": 0, "arrival": 0}
+    for row in rows:
+        found[topic_date_basis(row)] += 1
+    return found
+
+
+def placement_text(placed: Mapping[str, int], sampled: int) -> str:
+    """What an analysis and a dry run say about the dates that placed the sampled References (Ryan 2026-12-12: a Reference with no source publication date is placed by its arrival)."""
+    return (f"Placed by source publication date: {placed['source']} of the {sampled} sampled. "
+            f"Placed by arrival date (no source publication date): {placed['arrival']} of the {sampled} sampled.")
+
+
 def sample_document(drawn: Mapping[str, Any], *, site: str, scope: str, first: str, last: str, period: str, requested: int, seed: str) -> dict[str, Any]:
     """What is saved with a run so that it replays: the scope, the period, the seed, the fraction, the totals per day and the version id of every sampled Reference."""
-    return {"version": 1, "site": site, "scope": scope, "period": {"label": period, "from": first, "to": last}, "requestedSample": requested, "seed": seed,
-            "fraction": round(float(drawn["fraction"]), 6), "readyInScope": drawn["total"], "perDay": list(drawn["perDay"]),
-            "versions": [{"id": row["id"], "lineageId": row.get("lineageId"), "versionNumber": row.get("versionNumber")} for row in drawn["rows"]]}
+    return {"version": 2, "site": site, "scope": scope, "period": {"label": period, "from": first, "to": last}, "requestedSample": requested, "seed": seed,
+            "fraction": round(float(drawn["fraction"]), 6), "readyInScope": drawn["total"], "perDay": list(drawn["perDay"]), "placedBy": placed_by(drawn["rows"]),
+            "versions": [{"id": row["id"], "lineageId": row.get("lineageId"), "versionNumber": row.get("versionNumber"), "sourcePublishedAt": row.get("sourcePublishedAt"),
+                          "topicDate": row.get("topicDate"), "datedBy": topic_date_basis(row)} for row in drawn["rows"]]}
 
 
 def replay(document: Mapping[str, Any]) -> list[str]:

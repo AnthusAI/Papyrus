@@ -217,7 +217,6 @@ def next_lines_written(context):
 LEGACY_COMMANDS = {
     "stories assign-research": lambda flags: story_commands.stories_assign_research(flags),
     "stories backfill-checklists": lambda flags: story_commands.stories_checklist_backfill(flags),
-    "stories check-facts": lambda flags: story_commands.stories_fact_check(flags),
 }
 
 

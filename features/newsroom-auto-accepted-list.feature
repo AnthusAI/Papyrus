@@ -46,6 +46,11 @@ Feature: An editor can review everything that was accepted automatically, and re
     When the editor opens an automatically accepted reference and taps Accept
     Then the box is offered first and nothing is sent until Record
 
+  Scenario: The detail pane says who accepted it and why in words, not only on hover
+    Given a newsroom with Cyclotron acceptances, a rule acceptance and an editor's own acceptance
+    When the editor opens an automatically accepted reference
+    Then the detail pane writes out the reason the router stored, naming the Cyclotron and how sure it was
+
   Scenario: An empty list says so in plain words
     Given a newsroom where nothing has been accepted automatically
     When the editor opens the References page at the address ?status=auto-accepted

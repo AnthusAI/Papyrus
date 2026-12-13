@@ -25,6 +25,9 @@ NOT_DONE = "not_done"
 UNKNOWN = "unknown"
 SKIPPED = "skipped"
 NOT_APPLICABLE = "not_applicable"
+#: Versioned steps whose answer is the Story's pictures, not its words: an unchanged text carries a done review over, but never a done cover (a cover taken off in a
+#: later version leaves the step stale).
+PICTURE_STEPS = frozenset({"illustration"})
 #: Recorded done, but against an earlier version of the Story than the current one (only versioned steps).
 STALE = "stale"
 CLOSED_STATES = (DONE, SKIPPED, NOT_APPLICABLE)
@@ -75,12 +78,12 @@ STEPS: tuple[Step, ...] = (
          "papyrus stories write-draft --story {story}", LIVE, False,
          "A version newer than the outline; a person can save their own with papyrus stories save-revision. Share a review link: after each save, show the editor the Story's console link, which opens its current version (the story console row of stories save-revision, or papyrus links --story LINEAGE on the command line), before asking for anything."),
     Step("fact_check", "copywriting", "Fact-check agent", "Fact-check the draft",
-         "papyrus stories check-facts --story {story}", LIVE, False,
+         "papyrus stories citations worklist {story}", LIVE, False,
          "Every citation, by an agent following the citation-check skill (papyrus skills show citation-check), proved by code: confirm each cited source exists, quote the line in it that "
          "supports each passage citing it, and replace a blog or news write-up with the most primary source there is (official transcript, government record, "
-         "original paper, the organization's own report). A claim no source supports is fixed or cut. `papyrus stories check-facts --story {story}` prints the "
-         "worklist; `--record answers.yaml` checks the answers against the text and the sources and closes the step only when every one holds. It cannot be "
-         "marked done by hand; a person can record an exception with a reason. Recording the answers runs on the command line only.",
+         "original paper, the organization's own report). A claim no source supports is fixed or cut. `papyrus stories citations worklist {story}` returns the "
+         "worklist; `papyrus stories citations record {story}` (the filled-in answers are its body) checks them against the text and the sources and closes the step only when every one holds. It cannot be "
+         "marked done by hand; a person can record an exception with a reason.",
          versioned=True),
     Step("copy_edit", "copywriting", "Copywriter with Humanus", "Copy-edit the draft",
          "papyrus guidelines versions check --item <current version id>", LIVE, False,
@@ -323,7 +326,17 @@ def story_facts(client, lineage: str, read_check_run: Callable[[str], dict[str, 
         "illustration": illustration,
         "rating": rating,
         "versionTimes": {int(row.get("versionNumber") or 0): row.get("versionCreatedAt") for row in versions},
+        "textFingerprints": _text_fingerprints(versions),
     }
+
+
+def _text_fingerprints(versions: list[dict[str, Any]]) -> dict[int, str]:
+    from .story_change_kind import text_fingerprints_by_version
+
+    try:
+        return text_fingerprints_by_version(versions)
+    except Exception:  # noqa: BLE001 - without fingerprints a done step simply goes stale as before
+        return {}
 
 
 def _check_run_finished(run: dict[str, Any]) -> bool:
@@ -457,9 +470,13 @@ def resolve(assessment: dict[str, Any], stored: list[dict[str, Any]], facts: dic
             row["state"] = {"done": DONE, "skipped": SKIPPED, "not_applicable": NOT_APPLICABLE}.get(item.get("state"), NOT_DONE)
             number, basis = recorded_version(item, facts.get("versionTimes") or {})
             row["recordedVersion"], row["recordedBasis"] = number, basis
+            fingerprints = facts.get("textFingerprints") or {}
             if row["versioned"] and row["state"] == DONE and number != current:
                 recorded = f"v{number}" if number is not None else "an unknown version"
-                if not row["manual"] and row["evidence"] == DONE:   # the records prove this step for the current version itself (a passing copy-edit check)
+                if (row["key"] not in PICTURE_STEPS and number is not None
+                        and fingerprints.get(number) and fingerprints.get(number) == fingerprints.get(current)):
+                    row["freshness"] = f"carried: done on v{number}; the text is unchanged in v{current} (only pictures differ)"   # PPY-a2c230
+                elif not row["manual"] and row["evidence"] == DONE:   # the records prove this step for the current version itself (a passing copy-edit check)
                     row["freshness"] = f"current (recorded against {recorded}; the records prove it for v{current})"
                 else:
                     row["state"] = STALE

@@ -3,7 +3,7 @@
   "title": "Embed optional Cyclotron priming with existing reference curation planners",
   "description": "As a Papyrus editor I want reusable Cyclotron preview and explicit label controls in References, so I can curate representative examples before relevance operation.\nFeature: Optional reference priming\n  Scenario: Research source\n    Given the existing scholarly reference extraction path\n    When a configured HTTP curation service transforms a source for priming\n    Then existing extraction yields title and abstract without registering source content in GraphQL\n  Scenario: Web source\n    Given the existing web extraction and metadata/summary path\n    When a source is prepared for priming\n    Then the full validated decision representation is previewed and source provenance is retained\n  Scenario: Embedded controls\n    Given host-supplied authenticated priming transport\n    When the References view enables optional example import\n    Then the shared Cyclotron preview and label/rationale controls are rendered\n    And cancellation or rejection never commits an example\nLocal tested slice only; no schema plugin framework, IAM change, provider calls or deployment. Linked core initiative decision-flywheel-da886c09-7acb-45d3-acf8-c81585f26d8a.",
   "type": "story",
-  "status": "open",
+  "status": "closed",
   "priority": 2,
   "assignee": null,
   "creator": null,
@@ -29,11 +29,18 @@
       "text": "PR https://github.com/AnthusAI/Papyrus/pull/418 (branch feature/PPY-7227ac-add-a-reference) open against develop; not merged. Verification: typecheck, lint, npm test 121/121, build, pytest, behave green except 5 Keychain-login environmental failures (see PR).",
       "created_at": "2026-10-21T02:04:15.951123Z",
       "comment_type": "default"
+    },
+    {
+      "id": "0a95d736-55d5-45db-a975-22b5425255d6",
+      "author": "home",
+      "text": "Closed 2026-12-13: the priming work shipped as #418 (one Add a reference entry point); develop has reference-priming.tsx and publication-cyclotron-panel.tsx. The Codex branch feature/PPY-7227ac-cyclotron-priming was never merged and is superseded; its commits are archived locally. Codex no longer works on Papyrus (Ryan 12-13).",
+      "created_at": "2026-12-13T11:58:29.827980Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-10-20T14:02:30.121815Z",
-  "updated_at": "2026-10-21T02:04:15.951156Z",
-  "closed_at": null,
+  "updated_at": "2026-12-13T11:58:31.972337Z",
+  "closed_at": "2026-12-13T11:58:31.972174Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {}

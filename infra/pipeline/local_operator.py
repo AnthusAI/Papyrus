@@ -4,23 +4,53 @@ stack_deploy.py does the deploying; this module is what makes it safe to run fro
 
   * the checkout must be current: not behind or diverged from its upstream (apply also refuses unpushed commits), and the infra files must be committed;
   * the AWS credentials must be for the account the operator named (PAPYRUS_AWS_ACCOUNT_ID or AWS_ACCOUNT_ID), checked before any other call;
-  * every change set is printed as a table and executes only after the operator types its name back exactly.
+  * every change set is printed as a table and then executes, with no prompt; a Remove or Replace not on allowed-changes.json is still refused first.
 
 Nothing here talks to AWS and nothing here imports stack_deploy (stack_deploy imports this file, and may run as a script). Git goes through
 `runner`, which tests replace or point at a temporary repository.
 """
 from __future__ import annotations
 
+import json
 import os
 import subprocess
-import sys
-import termios
 from datetime import datetime, timezone
 from pathlib import Path
 
 
 class Refused(Exception):
     """A pre-flight check refused to go on. Nothing was created or executed."""
+
+
+# Hard stop (PPY-964ed6): a Remove or Replace of one of these resource types is never allowed, not even when allowed-changes.json lists it. Losing one
+# loses data or identity that cannot be rebuilt from Git (the rows, the objects, the users, the DNS zone, the key, the API), so a person does it by hand,
+# on purpose, outside this tool.
+PROTECTED_TYPES = {
+    "AWS::DynamoDB::Table": "DynamoDB table",
+    "AWS::DynamoDB::GlobalTable": "DynamoDB table",
+    "AWS::S3::Bucket": "S3 bucket",
+    "AWS::Cognito::UserPool": "Cognito user pool",
+    "AWS::Route53::HostedZone": "Route 53 hosted zone",
+    "AWS::KMS::Key": "KMS key",
+    "AWS::AppSync::GraphQLApi": "AppSync API",
+}
+
+
+def protected_refusal(logical_id: str, resource_type: str, kind: str) -> str | None:
+    """The plain refusal for a Remove or Replace (`kind`) of a protected resource type, else None. allowed-changes.json cannot lift it."""
+    label = PROTECTED_TYPES.get(resource_type)
+    if label is None or kind not in ("Remove", "Replace"):
+        return None
+    verb = "Removed" if kind == "Remove" else "Replaced"
+    return (f"{logical_id} is a {label} ({resource_type}) and would be {verb}. Papyrus never {'removes' if kind == 'Remove' else 'replaces'} a {label} by itself, and allowed-changes.json cannot allow it: "
+            "a person must do this by hand, outside the pipeline.")
+
+
+def run_log_path(env=None) -> Path:
+    """Where the local operator records each change set it executes: a JSON lines file in the user's Papyrus state folder (PAPYRUS_STATE_DIR, else ~/.papyrus)."""
+    env = os.environ if env is None else env
+    base = env.get("PAPYRUS_STATE_DIR") or str(Path.home() / ".papyrus")
+    return Path(base).expanduser() / "local-operator-runs.jsonl"
 
 
 def expected_account(env=None) -> str:
@@ -97,7 +127,7 @@ def run_tag(short_sha: str, now: datetime | None = None) -> str:
 
 
 def render_table(changes: list[dict]) -> str:
-    """The change set as a plain aligned table: action, logical id, type, replacement. Everything a person must read before typing the name."""
+    """The change set as a plain aligned table: action, logical id, type, replacement. What the run log shows about every change set before it executes."""
     rows = [("Action", "Logical id", "Type", "Replacement")]
     for item in changes:
         if item.get("Type") != "Resource":
@@ -110,50 +140,44 @@ def render_table(changes: list[dict]) -> str:
     return "\n".join(lines)
 
 
-def discard_pending_input(stdin) -> None:
-    """Throw away whatever was typed before now, so only keys pressed after the prompt appears can answer it.
+def print_change_set(stack: str, change_set: str, changes: list[dict], out=print) -> None:
+    """Callable for Context.show. Prints the change set as a table so the run log records what is about to change; nothing is asked.
 
-    A stray Return, or a word typed while a long step (an `npm ci`) ran before the prompt, is already buffered by the terminal and would
-    otherwise be read as the answer and cancel the change set. Standard input with no real file descriptor, or one that is not a terminal,
-    has nothing to discard.
+    Ryan decided on 2026-12-12 that a typed confirmation is not a useful safeguard here (nobody reads the tables), so a change set executes once
+    it is printed. The Remove/Replace review against allowed-changes.json and the account check are what still stop a run.
     """
-    try:
-        fd = stdin.fileno()
-    except (AttributeError, OSError, ValueError):
-        return
-    if os.isatty(fd):
-        termios.tcflush(fd, termios.TCIFLUSH)
+    out(f"\nChange set for {stack}:\n{render_table(changes)}\n")
+    out(f"Executing change set {change_set}")
 
 
-class Confirmer:
-    """Callable for Context.confirm. Prints the change set and returns True only when the operator types the change set name back exactly.
-
-    Anything else (other text, an empty line, end of input) is a refusal; the caller then deletes the unexecuted change set. There is no
-    default, no `--yes` and no environment switch: the only way to execute is to type the name. Input typed before the prompt appears is
-    discarded (`flush`), so it can neither confirm nor cancel.
-    """
-
-    def __init__(self, stdin=None, out=print, flush=discard_pending_input):
-        self.stdin = sys.stdin if stdin is None else stdin
-        self.out = out
-        self.flush = flush
-
-    def __call__(self, stack: str, change_set: str, changes: list[dict]) -> bool:
-        self.out(f"\nChange set for {stack}:\n{render_table(changes)}\n")
-        self.out(f"To execute it, type the change set name exactly and press return (anything else cancels):\n  {change_set}")
-        self.flush(self.stdin)
-        line = self.stdin.readline()
-        if line == "":
-            self.out("end of input: cancelled")
-            return False
-        answer = line.rstrip("\r\n")
-        if answer != change_set:
-            self.out("that is not the change set name: cancelled")
-            return False
-        return True
+def record_run(stack: str, change_set: str, changes: list[dict], log: Path | None = None, now: datetime | None = None) -> dict:
+    """Append one line to the run log for a change set that is about to execute: when, who, which stack, which change set and every resource change.
+    The daily authority digest (`papyrus system authority digest`) reads this file."""
+    entry = {
+        "at": (now or datetime.now(timezone.utc)).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "operator": os.environ.get("USER") or os.environ.get("USERNAME") or "unknown",
+        "stack": stack,
+        "changeSet": change_set,
+        "changes": [{"action": i["ResourceChange"]["Action"], "logicalId": i["ResourceChange"]["LogicalResourceId"],
+                     "type": i["ResourceChange"].get("ResourceType", ""), "replacement": i["ResourceChange"].get("Replacement", "")}
+                    for i in changes if i.get("Type") == "Resource"],
+    }
+    target = log or run_log_path()
+    target.parent.mkdir(parents=True, exist_ok=True)
+    with target.open("a", encoding="utf-8") as handle:
+        handle.write(json.dumps(entry, sort_keys=True) + "\n")
+    return entry
 
 
-def require_terminal(stdin=None) -> None:
-    stdin = sys.stdin if stdin is None else stdin
-    if not stdin.isatty():
-        raise Refused("local-apply needs a person at a terminal: it asks you to type each change set name and never runs unattended")
+def show_and_record(stack: str, change_set: str, changes: list[dict], out=print, log: Path | None = None) -> None:
+    """Callable for Context.show in a real local run: refuse a protected resource's Remove or Replace once more, print the table, record the run, and only then let it execute."""
+    for item in changes:
+        if item.get("Type") != "Resource":
+            continue
+        change = item["ResourceChange"]
+        kind = "Remove" if change["Action"] == "Remove" else "Replace" if change.get("Replacement") == "True" else ""
+        refusal = protected_refusal(change["LogicalResourceId"], change.get("ResourceType", ""), kind)
+        if refusal:
+            raise Refused(refusal)
+    print_change_set(stack, change_set, changes, out=out)
+    record_run(stack, change_set, changes, log=log)

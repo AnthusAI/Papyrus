@@ -6,7 +6,7 @@ Feature: Automation records describe what starts a procedure by itself
   the router reads it before each start, which is covered in automation-limits-and-run-now.feature.
   Editors and admins read an automation's recent runs, joined from the monitor's trigger rows and the
   procedure runs recorded in the site's backend. Monitor and schedule automations are live; the other kinds are
-  stored and say they are not yet supported. A schedule automation is started by the schedule trigger
+  stored and say they are not yet supported, unless a registered agent definition names the changes it wakes on: the change feeds start it, so it is supported. A schedule automation is started by the schedule trigger
   (schedule-trigger.feature): its time and zone come from its registered definition, so the record says when it
   starts in words, offers no router link to compare, and lists the runs that name it. Its input is static.
 
@@ -34,6 +34,17 @@ Feature: Automation records describe what starts a procedure by itself
     Then the automation is stored
     And the automation is marked "not yet supported"
     And the automation has no run history
+
+  Scenario: An agent that wakes on a change is shown as supported, because the runner runs it
+    Given a registered agent that wakes when a Reference is accepted
+    When the automation record is read
+    Then the automation is a supported event automation
+    And Run now is not offered because a change starts it, not a person
+
+  Scenario: A registered agent that listens for nothing stays marked as not yet supported
+    Given a registered agent that listens for no change
+    When the automation record is read
+    Then the automation is marked "not yet supported"
 
   Scenario: A schedule automation is live and is not shown as unsupported
     Given a site backend with no automations

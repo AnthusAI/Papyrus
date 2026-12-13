@@ -3,7 +3,7 @@
   "title": "Distinctive overdue email Delivery since 2026-10-25 (follow-up timers need a tenant)",
   "description": "**Finding (UX acceptance test 2026-12-10).** Distinctive has an overdue email Delivery `announcement-3f7429d296217034d57cad5b#email#distinctive#g1`, due 2026-10-25 12:00 PM ET. `follow_up_timers.py` needs `PAPYRUS_TENANT_ID` and `PAPYRUS_SITE_BUCKET`, which a site with no tenant does not have; the announce automation is disabled. Likely the same root cause as the TTAB bug (no tenant). After the tenant fix ships: read `papyrus procedures overdue` on the site and decide whether the Delivery is woken (`papyrus procedures overdue wake`, a person) or withdrawn; it is weeks late.",
   "type": "bug",
-  "status": "open",
+  "status": "closed",
   "priority": 2,
   "assignee": null,
   "creator": null,
@@ -22,11 +22,23 @@
         "model": "claude-sonnet-5-5",
         "name": "distinctive lead"
       }
+    },
+    {
+      "id": "e43f29b3-1fd9-47e2-a960-1a9a7bb78e06",
+      "author": "home",
+      "text": "Closed with evidence: Ryan withdrew announcement-3f7429d296217034d57cad5b#email#distinctive#g1 (2026-12-12): state withdrawn, withdrawnBy Ryan, announcementState cancelled. Reason recorded earlier: seven weeks late; tenant fix 12-11. The cause (follow-up timers need a tenant) was fixed 12-11. papyrus today on Distinctive no longer lists it.",
+      "created_at": "2026-12-12T13:17:18.069395Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-sonnet-5-5",
+        "name": "distinctive lead"
+      }
     }
   ],
   "created_at": "2026-12-10T21:26:36.040977Z",
-  "updated_at": "2026-12-12T12:48:45.612460Z",
-  "closed_at": null,
+  "updated_at": "2026-12-12T13:17:54.343035Z",
+  "closed_at": "2026-12-12T13:17:24.079261Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {}

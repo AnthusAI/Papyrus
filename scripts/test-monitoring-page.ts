@@ -69,6 +69,8 @@ async function main() {
     "Feeds watched", "hn", "news.ycombinator.com", "every 15 min", "Enabled",
     "Recent runs", "2026-10-21 02:33 UTC", "Complete", "Partial", "27 unchanged",
     "Router", "Live", "Feedback on",
+    "Automatic acceptance", "Sliding scale running", "at 53 votes it reaches 93% (13 more)", "Bar now", "94.0%", "Editor votes counted", "Learned wait", "2.0 days",
+    "3 since 2026-10-12 00:00 UTC (1 in the last run)", "Older pending left to editors",
     "Usage", "Observed router decisions", "Decisions today (2026-10-21)", "2", "Decisions in inspected history", "3",
     "Collected queue", "Fresh Show HN", "Collected, waiting for the router", "Routed", "Error", "invalid request: bad title",
     "Quantum paper on arXiv", "Relevant", "91% confidence", "In the References queue",
@@ -195,6 +197,18 @@ async function main() {
   const acceptedHtml = renderToStaticMarkup(createElement(EmailSubmissions, { items: [emailDetail.submission], detail: emailDetail,
     onImportCandidates: async () => ({ imported: 0, references: [] }) }));
   assert.ok(text(acceptedHtml).includes("Accepted by editor@example.test") && text(acceptedHtml).includes("Why: Known sender"));
+
+  // Automatic acceptance: a site that has not run, has it off or delivers by rule is told so in the server's words, with no figures; an older view with none shows no card.
+  const row = FIXTURE_MONITORING_OVERVIEW.autoAccept![0];
+  for (const [state, label, summary] of [["waiting", "Not run yet", "The sliding scale has not run yet."], ["off", "Turned off", "Automatic acceptance is turned off for this publication."],
+    ["rule", "Fixed rule, no bar", "This monitor delivers by a fixed rule."]] as const) {
+    const shown = text(render({ ...FIXTURE_MONITORING_OVERVIEW, autoAccept: [{ monitorId: "hn", publicationId: "desk-a", state, summary }] }));
+    assert.ok(shown.includes(label) && shown.includes(summary) && !shown.includes("Bar now") && !shown.includes("Editor votes counted"), `${state} shows its words and no figures`);
+  }
+  assert.ok(!text(render({ ...FIXTURE_MONITORING_OVERVIEW, autoAccept: undefined })).includes("Automatic acceptance"), "no card without rows");
+  assert.ok(!text(render(FIXTURE_MONITORING_OVERVIEW)).includes("desk-a · Sliding"), "the publication is named only in the whole-pipeline view");
+  assert.ok(text(render({ ...FIXTURE_MONITORING_OVERVIEW, scope: { ...FIXTURE_MONITORING_OVERVIEW.scope, mode: "all" }, autoAccept: [row] })).includes("desk-a · Sliding scale running"));
+  assert.ok(text(render({ ...FIXTURE_MONITORING_OVERVIEW, autoAccept: [{ ...row, delaySeconds: null, votes: 0, bar: 0.98 }] })).includes("None yet: no editor has voted"));
 
   // Only admins are offered the whole-pipeline switch.
   assert.ok(text(render(FIXTURE_MONITORING_OVERVIEW)).includes("Whole shared pipeline"));

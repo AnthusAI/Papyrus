@@ -59,20 +59,32 @@ def with_body(client, run: dict[str, Any]) -> dict[str, Any]:
     return {**run, **read_run_body(client, run["id"])}
 
 
-def with_body_or_note(client, run: dict[str, Any]) -> dict[str, Any]:
-    """For a list of runs, where one run with no stored body must not hide the rest: that run carries `bodyMissing`, the plain words, and empty bodies."""
+def with_body_or_note(client, run: dict[str, Any], attachments: list[dict[str, Any]] | None = None, slots: dict[str, dict[str, Any]] | None = None) -> dict[str, Any]:
+    """For a list of runs, where one run with no stored body must not hide the rest: that run carries `bodyMissing`, the plain words, and empty bodies.
+    ``attachments`` are the run's attachments when the caller listed them for many runs at once."""
     try:
-        return with_body(client, run)
+        return {**run, **body_from_attachments(client, run["id"], attachments, slots)} if attachments is not None else with_body(client, run)
     except RunBodyMissing as error:
         return {**run, **body_of({}), "bodyMissing": str(error)}
 
 
 def read_run_body(client, run_id: str) -> dict[str, Any]:
-    found = [attachment for attachment in client.list_by_index(ATTACHMENTS_BY_OWNER_INDEX, run_id, limit=100)
-             if attachment.get("ownerKind") == OWNER_KIND and attachment.get("role") == ROLE and attachment.get("status") == "active"]
-    if not found:
+    return body_from_attachments(client, run_id, client.list_by_index(ATTACHMENTS_BY_OWNER_INDEX, run_id, limit=100))
+
+
+def body_attachment(attachments: list[dict[str, Any]]) -> dict[str, Any] | None:
+    """The run's active stored-body attachment among those listed for it."""
+    return next((attachment for attachment in attachments
+                 if attachment.get("ownerKind") == OWNER_KIND and attachment.get("role") == ROLE and attachment.get("status") == "active"), None)
+
+
+def body_from_attachments(client, run_id: str, attachments: list[dict[str, Any]], slots: dict[str, dict[str, Any]] | None = None) -> dict[str, Any]:
+    """The run's stored body, from the attachments already listed for it (``read_run_body`` lists them one run at a time; a history lists many runs' together)."""
+    found = body_attachment(attachments)
+    if found is None:
         raise RunBodyMissing(f"run {run_id} has no stored body: its {ROLE} attachment does not exist")
-    buffer = download_attachment_buffer(client, found[0])
+    slot = (slots or {}).get(found["id"])
+    buffer = download_attachment_buffer(client, found, **({"slot": slot} if slot else {}))
     if buffer is None:
         raise RunBodyMissing(f"run {run_id} has no stored body: its {ROLE} attachment holds no file")
     return body_of(json.loads(buffer.decode("utf-8")))

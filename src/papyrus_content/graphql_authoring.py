@@ -14,6 +14,7 @@ from typing import Any, Callable
 from . import request_meter
 from .content_item_lifecycle import HEAD_STAGE_KEY_FIELD
 from .item_language import with_item_language
+from .reference_feed_keys import without_null_index_keys
 from .env import graphql_endpoint, graphql_timeout_seconds, site_tenant_id
 from .guest_auth import refuse_guest_auth
 from .graphql_http import CREDENTIAL_REJECTION_STATUS_CODES, graphql_request_headers
@@ -76,11 +77,12 @@ REFERENCE_FIELDS = (
     f"{VERSION_FIELDS} id tenantId corpusId externalItemId title authors sourceUri storagePath mediaType byteSize sha256 "
     "sourcePublishedAt sourceUpdatedAt retrievedAt inboundCitationCount outboundCitationCount "
     "importRunId importedAt createdAt curationStatus "
-    "curationStatusKey curationStatusUpdatedAt curationStatusUpdatedBy curationStatusReason curationReasonCode curationActorKind curationSectionId curationSectionUpdatedAt curationSectionUpdatedBy curationSectionActorKind curationSectionReason curationSectionDecisionRelationId curationShareable curationDelegation curationDecisionRelationId starRating starRatedAt starRatedBy newsroomFeedKey reviewedFeedKey "
-    "discoveredByMonitorId discoveryDetails discoveryRule feedStateKey feedArrivalAt predictedAcceptProbability predictionDecidedAt predictionSortKey starFeedKey captureState captureReason contentNeededKey medium evidenceLevel playlistUrl mediumFeedKey thumbnailPath publicFeedKey publicOrderKey cardImage cardSummary cardSiteName cardPageTitle topicScopeKey updatedAt"
+    "curationStatusKey curationStatusUpdatedAt curationStatusUpdatedBy curationStatusReason curationReasonCode curationActorKind curationSectionId curationSectionUpdatedAt curationSectionUpdatedBy curationSectionActorKind curationSectionReason curationSectionDecisionRelationId curationShareable curationDelegation curationDecisionRelationId curationNeighbours starRating starRatedAt starRatedBy newsroomFeedKey reviewedFeedKey "
+    "discoveredByMonitorId discoveryDetails discoveryRule feedStateKey feedArrivalAt predictedAcceptProbability predictionDecidedAt predictionSortKey starFeedKey captureState captureReason contentNeededKey medium evidenceLevel playlistUrl mediumFeedKey thumbnailPath publicFeedKey publicOrderKey cardImage cardSummary cardSiteName cardPageTitle topicScopeKey topicDate updatedAt"
 )
 # What the topic scope index projects (amplify/data/schema.ts, PPY-bbb4d0): a scope read asks for these and nothing else, so it reads index pages and no table rows.
-TOPIC_SCOPE_FIELDS = "id lineageId versionNumber contentHash topicScopeKey sourcePublishedAt"
+TOPIC_SCOPE_FIELDS = "id lineageId versionNumber contentHash topicScopeKey sourcePublishedAt"   # the earlier index (sort sourcePublishedAt); removed once the readers have moved
+TOPIC_DATE_FIELDS = "id lineageId versionNumber contentHash topicScopeKey topicDate sourcePublishedAt"
 REFERENCE_ATTACHMENT_FIELDS = (
     "id referenceId referenceLineageId referenceVersionNumber referenceVersionKey role sortKey storagePath "
     "sourceUri filename mediaType byteSize sha256 etag importRunId importedAt metadata"
@@ -504,6 +506,7 @@ mutation AbortModelAttachmentUpload(
 }
 """
 
+DOWNLOAD_SLOT_FIELDS = "ok attachmentId method downloadUrl storagePath mediaType byteSize expiresAt requiredHeaders"
 CREATE_MODEL_ATTACHMENT_DOWNLOAD_MUTATION = """
 mutation CreateModelAttachmentDownload($attachmentId: ID!) {
   createModelAttachmentDownload(attachmentId: $attachmentId) {
@@ -534,10 +537,11 @@ HEAD_INDEX_ROW_FIELDS = "id tenantId lineageId versionNumber versionState versio
 ITEM_DECK_ROW_FIELDS = "id tenantId lineageId versionNumber versionState type updatedAt deck metadata"
 ITEM_LANGUAGE_ROW_FIELDS = "id tenantId lineageId versionNumber versionState type updatedAt language languageGroupId"
 
-LIST_STORY_ROW_FIELDS = ("id tenantId lineageId versionNumber versionState type stage status section slug title headline deck language sourceLineageId "
+LIST_STORY_ROW_FIELDS = ("id tenantId lineageId versionNumber versionState type stage status section slug title headline deck language languageGroupId sourceLineageId "
                          "starRating starRevision starRatedBy updatedAt publishedAt")
 LIST_REFERENCE_ROW_FIELDS = ("id tenantId lineageId versionNumber versionState corpusId title sourceUri medium curationStatus curationSectionId starRating starRatedBy "
-                             "feedArrivalAt createdAt predictedAcceptProbability predictionDecidedAt sourcePublishedAt captureState cardSummary updatedAt")
+                             "feedArrivalAt createdAt predictedAcceptProbability predictionDecidedAt sourcePublishedAt captureState cardSummary updatedAt "
+                             "curationStatusUpdatedBy curationStatusUpdatedAt curationActorKind curationDelegation")
 
 INDEX_DEFINITIONS: dict[str, dict[str, str]] = {
     # A signed-in person's identity by their token's subject, to read their own profile's display name (signed_in_person.py). Global, never tenant-scoped.
@@ -601,6 +605,12 @@ INDEX_DEFINITIONS: dict[str, dict[str, str]] = {
         "partitionKey": "lineageId",
         "partitionType": "ID",
         "fields": ITEM_FIELDS,
+    },
+    "itemVersionsLightByLineage": {   # a Story's versions without their text (PPY-1d205c: the stage, status and when it last changed)
+        "field": "listItemsByLineageAndVersion",
+        "partitionKey": "lineageId",
+        "partitionType": "ID",
+        "fields": "id lineageId versionNumber versionState stage status title headline starRating versionCreatedAt updatedAt",
     },
     "itemScheduleByLineage": {
         "field": "listItemsByLineageAndVersion",
@@ -683,6 +693,12 @@ INDEX_DEFINITIONS: dict[str, dict[str, str]] = {
         "partitionKey": "topicScopeKey",
         "sortKey": "sourcePublishedAt",
         "fields": TOPIC_SCOPE_FIELDS,
+    },
+    "referencesByTopicScopeAndTopicDate": {
+        "field": "listReferencesByTopicScopeAndTopicDate",
+        "partitionKey": "topicScopeKey",
+        "sortKey": "topicDate",
+        "fields": TOPIC_DATE_FIELDS,
     },
     "referencesByContentNeededAndArrival": {
         "field": "listReferencesByContentNeededAndArrival",
@@ -963,13 +979,14 @@ MUTATIONS = {model: _model_mutations(model) for model in LIST_DEFINITIONS}
 # Reference, Item and NewsroomSection fields newer than some deployed sites (Stories got the same three star fields a Reference has; a section got coreConcepts). One router serves sites on different versions, so a site whose
 # schema does not have these yet is read without them instead of failing every Reference read.
 TOPIC_SCOPE_KEY_FIELD = "topicScopeKey"
+TOPIC_DATE_FIELD = "topicDate"
 PUBLIC_REFERENCE_FIELDS = ("publicFeedKey", "publicOrderKey", "cardImage", "cardSummary", "cardSiteName", "cardPageTitle")   # the public-blocks attributes (docs/plans/public-blocks-from-indexes.md)
-NEWER_REFERENCE_FIELDS = ("starRating", "starRatedAt", "starRatedBy", "starFeedKey", "captureState", "coreConcepts", "medium", "evidenceLevel", "playlistUrl", "mediumFeedKey", "captureReason", "contentNeededKey", "thumbnailPath", TOPIC_SCOPE_KEY_FIELD, *PUBLIC_REFERENCE_FIELDS)
+NEWER_REFERENCE_FIELDS = ("curationNeighbours", "starRating", "starRatedAt", "starRatedBy", "starFeedKey", "captureState", "coreConcepts", "medium", "evidenceLevel", "playlistUrl", "mediumFeedKey", "captureReason", "contentNeededKey", "thumbnailPath", TOPIC_SCOPE_KEY_FIELD, TOPIC_DATE_FIELD, *PUBLIC_REFERENCE_FIELDS)
 _UNDEFINED_NEWER_FIELD = re.compile(r"FieldUndefined: Field '(?:" + "|".join(NEWER_REFERENCE_FIELDS) + r")' in type")
 _NEWER_FIELD_SELECTION = re.compile(r"(?<![$\w])(?:" + "|".join(NEWER_REFERENCE_FIELDS) + r")\b\s*")
-# The medium fields are derived from the address and rebuilt by `papyrus references backfill-medium`, so a write that names them to a site whose data API does
+# The medium fields are derived from the address and rebuilt by `papyrus references backfill-medium` (a vote's neighbourhood, `curationNeighbours`, is as new), so a write that names them to a site whose data API does
 # not have them yet is sent again without them (one router serves sites on different versions) instead of failing the Reference write.
-MEDIUM_REFERENCE_FIELDS = ("medium", "evidenceLevel", "playlistUrl", "mediumFeedKey", "captureReason", "contentNeededKey", "thumbnailPath", TOPIC_SCOPE_KEY_FIELD, *PUBLIC_REFERENCE_FIELDS)
+MEDIUM_REFERENCE_FIELDS = ("curationNeighbours", "medium", "evidenceLevel", "playlistUrl", "mediumFeedKey", "captureReason", "contentNeededKey", "thumbnailPath", TOPIC_SCOPE_KEY_FIELD, TOPIC_DATE_FIELD, *PUBLIC_REFERENCE_FIELDS)
 _UNDEFINED_MEDIUM_INPUT = re.compile(r"field name '(?:" + "|".join(MEDIUM_REFERENCE_FIELDS) + r")'")
 
 
@@ -1438,9 +1455,12 @@ class PapyrusGraphQLAuthoringClient:
         by_id = {row["id"]: row for row in rows if row.get("id")}
         return {record_id: by_id[record_id] for record_id in unique_ids if record_id in by_id}
 
-    def get_many(self, model_name: str, record_ids: list[str]) -> dict[str, dict[str, Any]]:
-        """`get_record` for many ids with the same result (`{id: row}`, a missing or foreign-tenant row left out), 25 ids to one request."""
+    def get_many(self, model_name: str, record_ids: list[str], extra_fields: str = "") -> dict[str, dict[str, Any]]:
+        """`get_record` for many ids with the same result (`{id: row}`, a missing or foreign-tenant row left out), 25 ids to one request.
+        ``extra_fields`` are further fields of the model to select with each row, as ``get_record_with_fields`` selects them for one."""
         definition = GET_DEFINITIONS[model_name]
+        if extra_fields:
+            definition = {**definition, "fields": f"{definition['fields']} {extra_fields}"}
         unique_ids = [record_id for record_id in dict.fromkeys(record_ids) if record_id]
         resolved: dict[str, dict[str, Any]] = {}
         for offset in range(0, len(unique_ids), ALIAS_BATCH_SIZE):
@@ -1454,9 +1474,9 @@ class PapyrusGraphQLAuthoringClient:
                     resolved[record_id] = tenant_row_with_bare_record_id(model_name, self.tenant_id, row)
         return resolved
 
-    def index_many(self, index_name: str, key_values: list[str], *, limit: int = 100) -> dict[str, list[dict[str, Any]]]:
+    def index_many(self, index_name: str, key_values: list[str], *, limit: int = 100, fields: str | None = None) -> dict[str, list[dict[str, Any]]]:
         """`list_by_index` for many partition keys with the same rows for each (`{key: rows}`), 25 keys to one request. A key with more
-        than one page is finished on its own, so every key's list is complete."""
+        than one page is finished on its own, so every key's list is complete. ``fields`` asks for fewer fields than the index definition names."""
         unique_keys = [key for key in dict.fromkeys(key_values) if key]
         scoped_name = tenant_scoped_index(self.tenant_id, index_name, "")[0]   # the tenant's own index may be a different one
         definition = INDEX_DEFINITIONS[scoped_name]
@@ -1465,21 +1485,21 @@ class PapyrusGraphQLAuthoringClient:
         for offset in range(0, len(unique_keys), ALIAS_BATCH_SIZE):
             chunk = unique_keys[offset:offset + ALIAS_BATCH_SIZE]
             scoped = [tenant_scoped_index(self.tenant_id, index_name, key)[1] for key in chunk]
-            query = _aliased_index_query(definition["field"], definition["partitionKey"], partition_type, definition["fields"], len(chunk), limit)
+            query = _aliased_index_query(definition["field"], definition["partitionKey"], partition_type, fields or definition["fields"], len(chunk), limit)
             result = self.graphql(query, {f"k{index}": value for index, value in enumerate(scoped)})
             for index, key in enumerate(chunk):
                 connection = result.get(f"r{index}") or {}
                 rows = [entry for entry in connection.get("items") or [] if entry]
                 token = connection.get("nextToken")
                 if token:
-                    rows.extend(self._index_pages_after(index_name, key, token, limit=limit))
+                    rows.extend(self._index_pages_after(index_name, key, token, limit=limit, fields=fields))
                 results[key] = rows
         return results
 
-    def _index_pages_after(self, index_name: str, key_value: str, next_token: str, *, limit: int) -> list[dict[str, Any]]:
+    def _index_pages_after(self, index_name: str, key_value: str, next_token: str, *, limit: int, fields: str | None = None) -> list[dict[str, Any]]:
         index_name, key_value = tenant_scoped_index(self.tenant_id, index_name, key_value)
         definition = INDEX_DEFINITIONS[index_name]
-        query = _index_query(definition["field"], definition["partitionKey"], definition["fields"], definition.get("partitionType", "String"))
+        query = _index_query(definition["field"], definition["partitionKey"], fields or definition["fields"], definition.get("partitionType", "String"))
         rows: list[dict[str, Any]] = []
         while next_token:
             result = self.graphql(query, {definition["partitionKey"]: key_value, "limit": limit, "nextToken": next_token})
@@ -1526,6 +1546,38 @@ class PapyrusGraphQLAuthoringClient:
             if not next_token:
                 break
         return items
+
+    def reference_null_typed_fields(self, index_name: str, key_value: str, fields: tuple[str, ...]) -> dict[str, list[str]]:
+        """``{row id: [the named fields stored as the NULL type]}`` for one partition of a Reference index. A stored NULL reads back as null, exactly like an
+        absent attribute, so this asks DynamoDB which rows hold one (a filter on the attribute's type: it reads the partition, like ``list_by_index``, and returns
+        only those rows). One pass finds the rows with any NULL-typed field; one more pass for each field that reads null on one of them says which fields."""
+        candidates = self._null_typed_rows(index_name, key_value, fields)
+        found: dict[str, list[str]] = {}
+        for name in sorted({name for names in candidates.values() for name in names}):
+            for row_id in self._null_typed_rows(index_name, key_value, (name,)):
+                found.setdefault(row_id, []).append(name)
+        return found
+
+    def _null_typed_rows(self, index_name: str, key_value: str, fields: tuple[str, ...]) -> dict[str, list[str]]:
+        """The rows of one Reference index partition where any of ``fields`` is stored as the NULL type, with the fields that read null on each."""
+        index_name, key_value = tenant_scoped_index(self.tenant_id, index_name, key_value)
+        definition = INDEX_DEFINITIONS[index_name]
+        operation = definition["field"][0].upper() + definition["field"][1:]
+        query = (f"query {operation}NullTyped(${definition['partitionKey']}: {definition.get('partitionType', 'String')}!, $filter: ModelReferenceFilterInput, "
+                 f"$limit: Int, $nextToken: String) {{ {definition['field']}({definition['partitionKey']}: ${definition['partitionKey']}, filter: $filter, limit: $limit, "
+                 f"nextToken: $nextToken) {{ items {{ id {' '.join(fields)} }} nextToken }} }}")
+        null_filter = {"or": [{name: {"attributeType": "_null"}} for name in fields]}
+        found: dict[str, list[str]] = {}
+        next_token = None
+        while True:
+            result = self.graphql(query, {definition["partitionKey"]: key_value, "filter": null_filter, "limit": 100, "nextToken": next_token})
+            connection = result.get(definition["field"]) or {}
+            for entry in connection.get("items") or []:
+                if entry:
+                    found[entry["id"]] = [name for name in fields if entry.get(name) is None]
+            next_token = connection.get("nextToken")
+            if not next_token:
+                return found
 
     def iterate_newest_first(self, index_name: str, key_value: str, *, page_size: int = 50, sort_before: str | None = None):
         """Rows of an index by its sort key, newest first, one page at a time; stop reading and no further page is fetched. ``sort_before`` starts below that sort value."""
@@ -1662,13 +1714,15 @@ class PapyrusGraphQLAuthoringClient:
         if self.get_record(model_name, record_id) is None:
             raise TenantError(f"{model_name} {record_id} does not exist in tenant {self.tenant_id}.")
 
-    def _prepared_payload(self, model_name: str, input_payload: dict[str, Any]) -> dict[str, Any]:
+    def _prepared_payload(self, model_name: str, input_payload: dict[str, Any], *, creating: bool = False) -> dict[str, Any]:
         if model_name == "Item" and HEAD_STAGE_KEY_FIELD in input_payload and not self.has_head_stage_key():
             input_payload = {key: value for key, value in input_payload.items() if key != HEAD_STAGE_KEY_FIELD}
         stamped = tenant_stamped_payload(model_name, self.tenant_id, input_payload)
         if self.tenant_id and model_name in TENANT_FIELD_MODELS:
             stamped = tenant_field_stamped_payload(model_name, self.tenant_id, stamped)
-        return strip_unsupported_payload_fields(model_name, add_operational_index_fields(model_name, stamped))
+        prepared = strip_unsupported_payload_fields(model_name, add_operational_index_fields(model_name, stamped))
+        # A new Reference never carries an explicit null on an index key attribute: AppSync stores it as the NULL type, which is not a missing attribute.
+        return without_null_index_keys(prepared) if creating and model_name == "Reference" else prepared
 
     def primary_language(self) -> str:
         """The site's primary language (its editorial check settings' ``languages.primary``), read once per client. Every Item a writer creates
@@ -1693,7 +1747,7 @@ class PapyrusGraphQLAuthoringClient:
             raise ValueError(f"Unsupported model for create: {model_name}")
         if model_name == "Item":
             input_payload = with_item_language(input_payload, self._language_source(input_payload, None), self.primary_language())
-        prepared = self._prepared_payload(model_name, input_payload)
+        prepared = self._prepared_payload(model_name, input_payload, creating=True)
         self.graphql(MUTATIONS[model_name]["create"], {"input": prepared})
 
     def create_record_if_absent(self, model_name: str, input_payload: dict[str, Any]) -> bool:
@@ -1701,7 +1755,7 @@ class PapyrusGraphQLAuthoringClient:
         was already taken, so another writer got there first; any other failure raises."""
         if model_name not in MUTATIONS:
             raise ValueError(f"Unsupported model for create: {model_name}")
-        prepared = self._prepared_payload(model_name, input_payload)
+        prepared = self._prepared_payload(model_name, input_payload, creating=True)
         try:
             self.graphql(MUTATIONS[model_name]["create"], {"input": prepared})
         except Exception as error:   # noqa: BLE001 - only a failed condition is an answer; anything else is the caller's to see
@@ -1714,7 +1768,8 @@ class PapyrusGraphQLAuthoringClient:
         prepared = self._prepared_payload(model_name, input_payload)
         current = self.get_record(model_name, prepared["id"])
         if model_name == "Item":
-            prepared = self._prepared_payload(model_name, with_item_language(input_payload, self._language_source(input_payload, current), self.primary_language()))
+            input_payload = with_item_language(input_payload, self._language_source(input_payload, current), self.primary_language())
+        prepared = self._prepared_payload(model_name, input_payload, creating=not current)
         mutation = MUTATIONS[model_name]["update" if current else "create"]
         self.graphql(mutation, {"input": prepared})
         return "updated" if current else "created"
@@ -1803,14 +1858,30 @@ class PapyrusGraphQLAuthoringClient:
 
     def create_model_attachment_download(self, attachment_id: str) -> dict[str, Any]:
         result = self.graphql(CREATE_MODEL_ATTACHMENT_DOWNLOAD_MUTATION, {"attachmentId": attachment_id})
-        slot = result.get("createModelAttachmentDownload") or {}
-        headers = slot.get("requiredHeaders")
-        if isinstance(headers, str):
-            try:
-                slot["requiredHeaders"] = json.loads(headers)
-            except json.JSONDecodeError:
-                slot["requiredHeaders"] = {}
-        return slot
+        return _download_slot(result.get("createModelAttachmentDownload") or {})
+
+    def create_model_attachment_downloads(self, attachment_ids: list[str]) -> dict[str, dict[str, Any]]:
+        """``create_model_attachment_download`` for many attachments (``{id: slot}``), 25 to one request: the same field, aliased, so ten downloads are one round trip."""
+        ids = [attachment_id for attachment_id in dict.fromkeys(attachment_ids) if attachment_id]
+        slots: dict[str, dict[str, Any]] = {}
+        for offset in range(0, len(ids), ALIAS_BATCH_SIZE):
+            chunk = ids[offset:offset + ALIAS_BATCH_SIZE]
+            variables = ", ".join(f"$k{index}: ID!" for index in range(len(chunk)))
+            fields = "\n".join(f"  r{index}: createModelAttachmentDownload(attachmentId: $k{index}) {{ {DOWNLOAD_SLOT_FIELDS} }}" for index in range(len(chunk)))
+            result = self.graphql(f"mutation BatchCreateModelAttachmentDownload({variables}) {{\n{fields}\n}}", {f"k{index}": value for index, value in enumerate(chunk)})
+            for index, attachment_id in enumerate(chunk):
+                slots[attachment_id] = _download_slot(result.get(f"r{index}") or {})
+        return slots
+
+
+def _download_slot(slot: dict[str, Any]) -> dict[str, Any]:
+    headers = slot.get("requiredHeaders")
+    if isinstance(headers, str):
+        try:
+            slot["requiredHeaders"] = json.loads(headers)
+        except json.JSONDecodeError:
+            slot["requiredHeaders"] = {}
+    return slot
 
 
 def create_authoring_client(tenant_id: str | None = None, *, site_tenant: bool = True) -> tuple[PapyrusGraphQLAuthoringClient, dict[str, Any]]:

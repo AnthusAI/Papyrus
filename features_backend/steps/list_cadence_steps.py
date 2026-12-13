@@ -63,10 +63,10 @@ def attempt(context, action):
         return None
 
 
-def list_entry(cadence, *, agent="announce-lists", day=None, time=None, zone=None, stars=3, sections=(), reviewed=False, rung=None, empty=None):
+def list_entry(cadence, *, agent="announce-lists", day=None, time=None, zone=None, stars=3, sections=(), reviewed=False, rung=None, empty=None, working="delivery"):
     entry = {"name": "A list", "cadence": cadence, "rule": {"sections": list(sections), "types": [], "tags": [], "minStars": stars},
-             "requireReviewedSource": reviewed, "workingDocument": "story" if cadence == "weekly" else "delivery", "template": "roundup", "agent": agent}
-    if cadence == "weekly":
+             "requireReviewedSource": reviewed, "workingDocument": working, "template": "roundup", "agent": agent}
+    if working == "story":
         entry["issueType"] = "issue"
     if cadence != "each":
         entry["sendAt"] = {"time": time, **({"day": day} if day else {})}
@@ -174,7 +174,7 @@ def given_weekly(context, list_id, day, time, zone, rest):
     own = re.search(r'with its own rung "([^"]*)"', rest)
     empty = re.search(r'its empty period is "([^"]*)"', rest)
     entry = list_entry("weekly", day=day, time=time, zone=zone, reviewed="requires a reviewed source" in rest, rung=None if own is None or own.group(1) == "-" else own.group(1),
-                       empty=empty.group(1) if empty else None)
+                       empty=empty.group(1) if empty else None, working="story" if "writes its issue as a Story" in rest else "delivery")
     save(context, "ryan", list_id, entry, "Set up in the scenario")
     assert context.error is None, context.error
     reconcile(context)

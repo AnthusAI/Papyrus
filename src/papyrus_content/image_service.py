@@ -28,15 +28,18 @@ from .images.profile_handlers import SECTION_STYLE_FIELD, with_client
 from .guidelines.handlers import with_client as guidelines_with_client
 from .guidelines.s3_files import S3DocumentFiles
 from .staff_groups import claim_groups, has_editor_rights
+from .bundled_settings import load_bundled_environment
+
+load_bundled_environment()  # the site's settings travel in the bundle, not the 4 KB Lambda environment (bundled_settings.py)
 
 LOG = logging.getLogger(__name__)
 DOORS = {"imageRead": ("read",), "imageWrite": ("write", "spend"), "guidelinesRead": ("read",), "guidelinesWrite": ("write",), "announcementsRead": ("read",),
-         "announcementsWrite": ("write",)}
+         "announcementsWrite": ("write",), "topicsWrite": ("write",)}
 DOOR_GROUP = {"imageRead": "images", "imageWrite": "images", "guidelinesRead": "guidelines", "guidelinesWrite": "guidelines", "announcementsRead": "announcements",
-              "announcementsWrite": "announcements"}
+              "announcementsWrite": "announcements", "topicsWrite": "topics"}
 DOOR_FOR = {("images", True): "imageRead", ("images", False): "imageWrite", ("guidelines", True): "guidelinesRead", ("guidelines", False): "guidelinesWrite",
             ("announcements", True): "announcementsRead", ("announcements", False): "announcementsWrite"}
-WRITE_DOORS = ("imageWrite", "guidelinesWrite", "announcementsWrite")
+WRITE_DOORS = ("imageWrite", "guidelinesWrite", "announcementsWrite", "topicsWrite")
 # Reuse the staff doors. This explicit map cannot dispatch a paid search or
 # any operation outside private opportunity review.
 OPPORTUNITY_REVIEW_DOORS = {
@@ -200,9 +203,19 @@ def handle(event: dict, *, env: Any = None, client_factory: Callable[[], Any] | 
     except NoOperation as error:
         return error_envelope(str(name), "invalid_input", str(error))
     if door not in DOORS or not isinstance(name, str):
-        return error_envelope(str(name), "invalid_input", "Give an op, through imageRead, imageWrite, guidelinesRead, guidelinesWrite, announcementsRead or announcementsWrite.", details={"path": "op"})
+        return error_envelope(str(name), "invalid_input", "Give an op, through imageRead, imageWrite, guidelinesRead, guidelinesWrite, announcementsRead, announcementsWrite or topicsWrite.", details={"path": "op"})
     if not has_editor_rights(groups):
         return error_envelope(name, "not_authorized")
+    if door == "topicsWrite":   # a signed-in session records a topic analysis and places pending References: it gets an upload address for one object (topic_write_door.py)
+        from . import topic_write_door
+
+        if name != topic_write_door.OPERATION:
+            return error_envelope(name, "invalid_input", f"{name} is not run through topicsWrite: it gives an upload address for one topic object ({topic_write_door.OPERATION}).", details={"path": "op"})
+        try:
+            return topic_write_door.handle(_arguments(arguments.get("input")), env)
+        except Exception as error:   # the browser gets a state; the cause goes to the log
+            LOG.error("topic write failed: %s %s", type(error).__name__, str(error)[:300])
+            return error_envelope(name, "service_unavailable")
     if name in OPPORTUNITY_REVIEW_DOORS:
         return _opportunity_review(door, name, arguments, identity, opportunity_dispatch or
                                    (lambda field, who, payload: _invoke_opportunity_review(env, field, who, payload)))
@@ -225,7 +238,11 @@ def handle(event: dict, *, env: Any = None, client_factory: Callable[[], Any] | 
         client = (client_factory or default_client_factory(env))()
         files = (files_factory or (lambda built: S3DocumentFiles(built, env=env)))(client)
         if DOOR_GROUP[door] == "guidelines":
-            return execute(name, payload, caller, guidelines_with_client(client, files))
+            from .story_provenance import editing_as
+
+            payload, _, provenance = _declared(payload)   # the agent's declared provenance is recorded on the version it saves, beside the person whose session it runs in
+            with editing_as(provenance):
+                return execute(name, payload, caller, guidelines_with_client(client, files))
         if door == "announcementsWrite":
             # A person's decision about a Delivery, which the person's own credential may not write (Delivery records are the pipeline's): the door checks who is
             # asking and writes with this function's role (announcements/review_handlers.door_write_handlers).

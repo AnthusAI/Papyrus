@@ -59,6 +59,8 @@ OPERATIONS: dict[str, StoryOperation] = {operation.name: operation for operation
     _operation("unlink_concept", ("concept",)),
     _operation("link_story", ("to",), ("note",)),
     _operation("unlink_story", ("to",)),
+    _operation("citation_worklist", (), ("version",), writes=False),
+    _operation("record_citation_check", ("answers",), ("version",)),
 )}
 
 
@@ -808,10 +810,61 @@ def _delete(client: Any, arguments: dict, caller: Caller, services: Services) ->
 from .spime_suppression import suppress_history
 
 
+def _citation_version(client: Any, lineage: str, version: Any) -> dict:
+    from .story_reporting import current_story_version
+
+    rows = _versions(client, lineage)
+    if version is None:
+        return current_story_version(client, lineage)
+    found = next((row for row in rows if int(row.get("versionNumber") or 0) == int(version)), None)
+    if found is None:
+        raise Refused("not-found", f"Story {lineage!r} has no version {version}.")
+    return found
+
+
+def _citation_worklist(client: Any, arguments: dict, caller: Caller, services: Services) -> dict:
+    """The citation check's worklist for a version as data: each cited source and passage with its answers empty, and the digest that ties answers to this text."""
+    from .story_citation_check import story_version_facts, worklist
+
+    lineage = arguments["lineageId"]
+    row = _citation_version(client, lineage, arguments.get("version"))
+    _, entries, body, number = story_version_facts(row)
+    return worklist(lineage=lineage, version_id=row["id"], version_number=number, body=body, entries=entries)
+
+
+def _record_citation_check(client: Any, arguments: dict, caller: Caller, services: Services) -> dict:
+    """Check the answers against the version's text and its sources, and record the check on the version and close the fact-check step only when every one holds.
+    The answers are the filled-in worklist, as JSON (or YAML) text in ``answers``. Code proves each quoted line is in the source as read."""
+    import yaml
+
+    from .story_checklist import ACTOR_AGENT, ACTOR_PERSON
+    from .story_citation_check import CitationCheckError, check_and_record
+
+    lineage = arguments["lineageId"]
+    try:
+        answers = yaml.safe_load(arguments["answers"]) if isinstance(arguments["answers"], str) else arguments["answers"]
+    except yaml.YAMLError as error:
+        raise Refused("invalid-input", f"The answers are not valid JSON or YAML: {error}") from error
+    if not isinstance(answers, dict):
+        raise Refused("invalid-input", "The answers must be the worklist with its answers filled in (an object).")
+    row = _citation_version(client, lineage, arguments.get("version"))
+    actor = {"kind": ACTOR_PERSON if caller.person else ACTOR_AGENT, "label": caller.actor}
+    try:
+        outcome, step = check_and_record(client, lineage, row, answers, actor=actor, checked_at=_now(services))
+    except CitationCheckError as error:
+        raise Refused("invalid-input", str(error)) from error
+    number = int(row.get("versionNumber") or 1)
+    if not outcome.passed:
+        lines = "\n".join("\t".join(["finding", finding["scope"], finding["check"], finding["message"]]) for finding in outcome.findings)
+        raise Refused("citation-check-not-passed", f"The citation check of version {number} did not pass: {len(outcome.findings)} findings, nothing recorded. "
+                      f"Fix or cut each claim named, or answer what is missing, and record again.\n{lines}", {"findings": outcome.findings})
+    return {"lineageId": lineage, "versionNumber": number, "passed": True, "findings": [], "step": step}
+
+
 _RUNNERS: dict[str, Callable[[Any, dict, Caller, Services], dict]] = {
     "suppress_history": suppress_history,
     "create": _create, "update": _update, "move_stage": _move_stage, "spike": _spike, "retire": _retire, "delete": _delete, "publish": _publish,
     "unpublish": _unpublish, "localize": _localize, "list_localizations": _list_localizations, "preview": _preview, "link_reference": _link_reference,
     "unlink_reference": _unlink_reference, "link_concept": _link_concept, "unlink_concept": _unlink_concept, "link_story": _link_story,
-    "unlink_story": _unlink_story,
+    "unlink_story": _unlink_story, "citation_worklist": _citation_worklist, "record_citation_check": _record_citation_check,
 }

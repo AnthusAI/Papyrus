@@ -123,6 +123,16 @@ export type CorrectReferenceCaptureInput = {
 };
 export type CorrectReferenceCaptureResult = { ok: true; referenceId: string; status: string; edits: Array<{ sortKey?: string; via?: string }>; label: unknown; summaryStale: boolean };
 
+/** One enabled language of a published Story's translations, as the Stories operation table's `list_localizations` answers it (src/papyrus_content/story_operations.py). */
+export type StoryLanguageRow = {
+  language: string;
+  request: { state?: string | null; sourceVersionNumber?: number | null; reason?: string | null } | null;
+  translation: { lineageId?: string | null; versionId: string; status?: string | null } | null;
+  upToDate: boolean;
+};
+export type ListStoryLanguagesResult = { ok: true; lineageId: string; published: boolean; languages: StoryLanguageRow[] };
+export type LocalizeStoryResult = { ok: true; lineageId: string; language: string; request: { id: string; state: string; sourceVersionId: string; sourceVersionNumber: number; automation: string } };
+
 export class ContentActionFailure extends Error {
   readonly errors: ContentActionError[];
 
@@ -143,6 +153,7 @@ export type ContentActionsTransport = {
     unpublishItem: (args: { input: string }, options: { authMode: "userPool" }) => Promise<GraphqlEnvelope>;
     moveStoryStage: (args: { input: string }, options: { authMode: "userPool" }) => Promise<GraphqlEnvelope>;
     setStoryStep: (args: { input: string }, options: { authMode: "userPool" }) => Promise<GraphqlEnvelope>;
+    storyCommand: (args: { input: string }, options: { authMode: "userPool" }) => Promise<GraphqlEnvelope>;
     scheduleItem: (args: { input: string }, options: { authMode: "userPool" }) => Promise<GraphqlEnvelope>;
     createStoryFromReference: (args: { input: string }, options: { authMode: "userPool" }) => Promise<GraphqlEnvelope>;
     correctReferenceCapture: (args: { input: string }, options: { authMode: "userPool" }) => Promise<GraphqlEnvelope>;
@@ -207,6 +218,14 @@ export function createContentActionsClient(transport: ContentActionsTransport) {
     async setStoryStep(input: SetStoryStepInput): Promise<SetStoryStepResult> {
       return parseActionResponse(await transport.mutations.setStoryStep({ input: JSON.stringify(input) }, USER_POOL));
     },
+    /** The enabled languages of a Story and where each translation stands: the operation `papyrus stories localizations list` runs, from the Stories operation table. */
+    async listStoryLanguages(lineageId: string): Promise<ListStoryLanguagesResult> {
+      return parseActionResponse(await transport.mutations.storyCommand({ input: JSON.stringify({ operation: "list_localizations", arguments: { lineageId } }) }, USER_POOL));
+    },
+    /** Asks for a translation into one language: the operation `papyrus stories localizations create` runs. It writes the request; the site's runner translates, and nothing is published. */
+    async localizeStory(lineageId: string, language: string): Promise<LocalizeStoryResult> {
+      return parseActionResponse(await transport.mutations.storyCommand({ input: JSON.stringify({ operation: "localize", arguments: { lineageId, language } }) }, USER_POOL));
+    },
     async createStoryFromReference(input: CreateStoryFromReferenceInput): Promise<CreateStoryFromReferenceResult> {
       const { preview: _preview, ...sent } = input;
       return parseActionResponse(await transport.mutations.createStoryFromReference({ input: JSON.stringify(sent) }, USER_POOL));
@@ -227,6 +246,8 @@ function contentActionsClient() {
 }
 
 export const deriveMarkus = (input: DeriveMarkusInput) => contentActionsClient().deriveMarkus(input);
+export const listStoryLanguages = (lineageId: string) => contentActionsClient().listStoryLanguages(lineageId);
+export const localizeStory = (lineageId: string, language: string) => contentActionsClient().localizeStory(lineageId, language);
 export const saveItemDraft = (input: SaveItemDraftInput) => contentActionsClient().saveItemDraft(input);
 export const publishItem = (id: string, approvedRequestId?: string) => contentActionsClient().publishItem(id, approvedRequestId);
 export const createStoryFromReference = (input: CreateStoryFromReferenceInput) => contentActionsClient().createStoryFromReference(input);

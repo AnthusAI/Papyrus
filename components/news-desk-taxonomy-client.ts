@@ -72,6 +72,7 @@ import { LINK_MESSAGE_HASHTAGS_MUTATION, messageHasHashtag, postMessageArguments
 import { isStoryItemType, legacyStageKeysToLoad, type ContentItemVersionRecord } from "../lib/content-item-lifecycle";
 import { readPublishedRange, readScheduledRange, SCHEDULE_PAGE_STATES, type PublishedQueryFetch, type PublishedStoryRow, type ScheduleQueryFetch } from "../lib/story-schedule-query";
 import { ALWAYS_PROJECTED, siteStoryTypes } from "../lib/site-story-types";
+import { isTranslationRow } from "../lib/story-localizations";
 import { readStoryStageChangesSince, readStoryStagePage, STORY_STAGE_PAGE_LIMIT, type StageQueryFetch } from "../lib/story-stage-query";
 import { readWithStoryStageIndex } from "../lib/story-stage-mode";
 import { getContentItemStageDefinitions } from "../lib/site-brand";
@@ -2530,7 +2531,7 @@ export async function loadNewsroomContentItemStagePage(
   limit: number = CONTENT_ITEM_COLUMN_PAGE_LIMIT,
 ): Promise<ContentItemStagePage> {
   if (isLocalPreviewEnabled()) {
-    const versionsInStage = createLocalPreviewContentItemVersions().filter(version => version.stage === stage && isStoryItemType(version.type));
+    const versionsInStage = createLocalPreviewContentItemVersions().filter(version => version.stage === stage && isStoryItemType(version.type) && !isTranslationRow(version));
     const offset = nextToken ? Number(nextToken) : 0;
     const followingOffset = offset + limit;
     return {
@@ -2550,7 +2551,7 @@ export async function loadNewsroomContentItemStagePage(
  */
 export async function loadNewsroomContentItemsChangedSince(stage: string, since: string): Promise<ContentItemVersionRecord[]> {
   if (isLocalPreviewEnabled()) {
-    return createLocalPreviewContentItemVersions().filter(version => version.stage === stage && isStoryItemType(version.type) && String(version.updatedAt ?? "") >= since);
+    return createLocalPreviewContentItemVersions().filter(version => version.stage === stage && isStoryItemType(version.type) && !isTranslationRow(version) && String(version.updatedAt ?? "") >= since);
   }
   const fetch = contentItemStageFetch();
   return readWithStoryStageIndex(mode => readStoryStageChangesSince(fetch, mode, stage, since));

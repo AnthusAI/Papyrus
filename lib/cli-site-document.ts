@@ -29,6 +29,8 @@ export interface SiteDocument {
   media_bucket?: string;
   /** The Cognito identity pool a signed-in token is traded with for S3 credentials; absent when the outputs name none. */
   identity_pool_id?: string;
+  /** The ARN of the site's knowledge vector index (outputs `custom.knowledgeQuery.s3VectorIndexArn`), so `topics model` can read vector metadata from the command line as the hosted tool does. Public: reading the index needs IAM. Absent when the outputs name none. */
+  vector_index_arn?: string;
   /** Where the newsroom console is (its origin plus the path it is served at, no trailing slash), so a link to one item can be built without guessing. Absent when the site's origin is not configured. */
   console_url?: string;
 }
@@ -37,6 +39,7 @@ export interface SiteDocument {
 export interface SiteOutputs {
   storage?: { bucket_name?: string };
   auth?: { identity_pool_id?: string };
+  custom?: { knowledgeQuery?: { s3VectorIndexArn?: string } };
 }
 
 export interface SiteDocumentEnvironment {
@@ -54,6 +57,7 @@ export interface SiteDocumentEnvironment {
 const TENANT_ID_PATTERN = /^[a-z0-9][a-z0-9-]{0,62}$/;
 const BUCKET_PATTERN = /^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/;
 const IDENTITY_POOL_PATTERN = /^[a-z]{2}(?:-[a-z]+)+-\d:[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
+const VECTOR_INDEX_ARN_PATTERN = /^arn:aws:s3vectors:[a-z0-9-]+:\d{12}:bucket\/[A-Za-z0-9._-]+\/index\/[A-Za-z0-9._-]+$/;
 const HTTPS_ORIGIN_PATTERN = /^https:\/\/[a-z0-9]([a-z0-9.-]*[a-z0-9])?(:\d{1,5})?$/;
 const VERSION_PATTERN = /^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.+-]{1,40})?$/;
 
@@ -62,6 +66,7 @@ export function siteDocument(environment: SiteDocumentEnvironment, outputs: Site
   const version = (environment.PAPYRUS_ENGINE_VERSION ?? "").trim();
   const bucket = (outputs?.storage?.bucket_name ?? "").trim();
   const pool = (outputs?.auth?.identity_pool_id ?? "").trim();
+  const vectorIndex = (outputs?.custom?.knowledgeQuery?.s3VectorIndexArn ?? "").trim();
   const origin = (environment.PAPYRUS_CONSOLE_ORIGIN ?? "").trim() || (environment.PAPYRUS_SITE_ORIGIN ?? "").trim();
   const basePath = (environment.newsroomBasePath ?? "").trim().replace(/\/+$/, "");
   const consoleUrl = HTTPS_ORIGIN_PATTERN.test(origin) && (basePath === "" || /^\/[a-z0-9/-]+$/.test(basePath)) ? `${origin}${basePath}` : "";
@@ -74,6 +79,7 @@ export function siteDocument(environment: SiteDocumentEnvironment, outputs: Site
     ...(VERSION_PATTERN.test(version) ? { papyrus_version: version } : {}),
     ...(BUCKET_PATTERN.test(bucket) ? { media_bucket: bucket } : {}),
     ...(IDENTITY_POOL_PATTERN.test(pool) ? { identity_pool_id: pool } : {}),
+    ...(VECTOR_INDEX_ARN_PATTERN.test(vectorIndex) ? { vector_index_arn: vectorIndex } : {}),
     ...(consoleUrl ? { console_url: consoleUrl } : {}),
   };
 }

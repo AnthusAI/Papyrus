@@ -1,0 +1,134 @@
+"""The list settings operations on the signed-in lane (PPY-d99539): show the site's lists, check a list without saving it, set a list and remove one.
+
+The lists are the ``lists`` document of the site store (``list_cadence``): a list's cadence, time, time zone, rule, working document and rung. Reading and checking need
+no write and are open to an agent at any rung. Setting and removing are an admin who is a person (``list_cadence.store.may_change``): an agent is blocked; on the signed-in lane the
+change is a request to the site's agent-policy function, which checks the credential and writes with its own role, so the same operation table row serves the command line, the MCP
+tools and the console.
+"""
+from __future__ import annotations
+
+import copy
+from typing import Any, Callable, Mapping
+
+from papyrus_content.editorial_context import hosted_publication
+from papyrus_content.images.handlers import Caller, Handler, ImageOperationError, Outcome
+from papyrus_content.list_cadence.settings import ListSettingsError, validate_document, validate_list
+from papyrus_content.list_cadence.store import ListSettingsStore, ListState
+
+CODES = {"blocked": "blocked", "not_authorized": "not_authorized", "stale_version": "stale_version", "invalid_input": "invalid_input", "below_quality_floor": "constraint_conflict"}
+
+
+def _tenant(client: Any) -> str:
+    tenant = getattr(client, "tenant_id", None)
+    if not tenant:
+        raise ImageOperationError("service_unavailable", "The site's tenant is not known: sign in to the site so the lists of one site are read.")
+    return str(tenant)
+
+
+def _publication(client: Any) -> str:
+    try:
+        return hosted_publication(client)["key"]
+    except ValueError as error:
+        raise ImageOperationError("service_unavailable", str(error)) from error
+
+
+def refused(error: ListSettingsError) -> ImageOperationError:
+    return ImageOperationError(CODES.get(error.code, "invalid_input"), error.message, details={"code": error.code})
+
+
+def shown(state: ListState, only: str | None = None) -> dict[str, Any]:
+    lists = state.document["lists"]
+    if only is not None:
+        if only not in lists:
+            raise ImageOperationError("not_found", f"{only} is not a list of this site.")
+        lists = {only: lists[only]}
+    return {"version": state.version, "lists": lists}
+
+
+def lists_show(client: Any, arguments: dict, caller: Caller, store: ListSettingsStore) -> Outcome:
+    return Outcome(shown(store.read(_tenant(client)), arguments.get("list")), _publication(client))
+
+
+def check(state: ListState, list_id: str, entry: Mapping[str, Any] | None) -> dict[str, Any]:
+    """What the lists would be with this list set (or, with no entry, removed), every check a save makes run, nothing written. Raises ``ListSettingsError``."""
+    document = copy.deepcopy(state.document)
+    if entry is None:
+        if list_id not in document["lists"]:
+            raise ListSettingsError("invalid_input", f"{list_id} is not a list of this site.")
+        del document["lists"][list_id]
+    else:
+        validate_list(list_id, dict(entry))
+        document["lists"][list_id] = dict(entry)
+    after = validate_document(document)
+    before = state.document["lists"].get(list_id)
+    stored = after["lists"].get(list_id)
+    changed = {name: {"from": (before or {}).get(name), "to": (stored or {}).get(name)} for name in sorted(set(before or {}) | set(stored or {})) if (before or {}).get(name) != (stored or {}).get(name)}
+    return {"version": state.version, "list": list_id, "action": "remove" if entry is None else ("add" if before is None else "change"), "changed": changed, "unchanged": not changed,
+            "entry": stored}
+
+
+def lists_check(client: Any, arguments: dict, caller: Caller, store: ListSettingsStore) -> Outcome:
+    try:
+        return Outcome(check(store.read(_tenant(client)), arguments["list"], arguments["entry"]), _publication(client))
+    except ListSettingsError as error:
+        raise refused(error) from error
+
+
+def lists_update(client: Any, arguments: dict, caller: Caller, store: ListSettingsStore) -> Outcome:
+    tenant = _tenant(client)
+    try:
+        before = store.read(tenant)
+        state = store.set_list(tenant, caller, arguments["list"], arguments["entry"], reason=arguments["reason"])
+    except ListSettingsError as error:
+        raise refused(error) from error
+    return Outcome({**shown(state, arguments["list"]), "changed": state.version != before.version}, _publication(client))
+
+
+def lists_delete(client: Any, arguments: dict, caller: Caller, store: ListSettingsStore) -> Outcome:
+    tenant = _tenant(client)
+    try:
+        before = store.read(tenant)
+        state = store.remove_list(tenant, caller, arguments["list"], reason=arguments["reason"])
+    except ListSettingsError as error:
+        raise refused(error) from error
+    return Outcome({"version": state.version, "lists": state.document["lists"], "changed": state.version != before.version}, _publication(client))
+
+
+def lists_switch_check(client: Any, arguments: dict, caller: Caller, store: ListSettingsStore) -> Outcome:
+    """A dry run of switching a weekly list to an issue Story (``list_cadence.switch_check``): reads and writes nothing."""
+    from papyrus_content.announcements.records import now_iso
+    from papyrus_content.list_cadence.switch_check import switch_check
+
+    try:
+        return Outcome(switch_check(client, store.read(_tenant(client)), arguments["list"], arguments.get("issueType"), now_iso()), _publication(client))
+    except ListSettingsError as error:
+        raise refused(error) from error
+
+
+LIST_SETTINGS_HANDLERS: dict[str, Callable[..., Outcome]] = {"announcements_lists_show": lists_show, "announcements_lists_check": lists_check, "announcements_lists_update": lists_update,
+                                                             "announcements_lists_delete": lists_delete, "announcements_lists_switch_check": lists_switch_check}
+
+
+def signed_in_handlers(client_factory: Callable[[], Any] | None = None, store_factory: Callable[[Any], ListSettingsStore] | None = None) -> dict[str, Handler]:
+    """Each call opens the signed-in person's own client and the site's list settings store: the signed-in lane's, whose changes are requests to the site's function."""
+    def factory():
+        if client_factory is not None:
+            return client_factory()
+        from papyrus_content.graphql_authoring import create_authoring_client
+
+        return create_authoring_client()[0]
+
+    def store(client):
+        if store_factory is not None:
+            return store_factory(client)
+        from papyrus_content.agent_definitions.cli import list_settings_store_for_site
+
+        return list_settings_store_for_site(client)
+
+    def wrap(function):
+        def handler(arguments: dict, caller: Caller) -> Outcome:
+            client = factory()
+            return function(client, arguments, caller, store(client))
+        return handler
+
+    return {name: wrap(function) for name, function in LIST_SETTINGS_HANDLERS.items()}

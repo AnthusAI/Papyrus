@@ -141,3 +141,35 @@ Feature: The X thread is written with the article, and a Story is never announce
     When the deliver side sends what is due
     And the deliver side sends what is due
     Then exactly one event was handed to the X channel under the Delivery's first attempt id
+
+  Scenario: A thread written after its Story published goes out at its time under the publication's review
+    When a 3-star Article with three illustrations is published
+    And a person starts the thread for that Article
+    Then the thread is a draft that waits for its first complete save
+    When the person saves the thread with a text-only summary after the first picture
+    Then the X Delivery is ready under the review the publication's policy gives
+    And the Story has exactly one Announcement and one live X Delivery, the thread a person wrote
+    When the person moves the thread to "2026-11-13T12:00:00Z"
+    And the deliver side sends what is due
+    Then nothing was handed to the X channel
+    When the clock reads "2026-11-13T12:00:00Z"
+    And the deliver side sends what is due
+    Then exactly one event was handed to the X channel under the Delivery's first attempt id
+    And the Story has exactly one Announcement and one live X Delivery, the thread a person wrote
+
+  Scenario: A published Story's thread under a policy that asks a person to release it is ready and waits for that person
+    Given the announce agent is at the rung "prepare"
+    When a 3-star Article with three illustrations is published
+    And a person writes a thread for that Article with a text-only summary after the first picture
+    Then the X Delivery is ready under the review the publication's policy gives
+    And the X Delivery waits for a person to release it
+    When the clock reads "2026-11-14T12:00:00Z"
+    And the deliver side sends what is due
+    Then nothing was handed to the X channel
+
+  Scenario: A published Story's thread whose review cannot be read here stays a draft and says why
+    Given the publication's review cannot be read where the thread is saved
+    When a 3-star Article with three illustrations is published
+    And a person writes a thread for that Article with a text-only summary after the first picture
+    Then the Story has exactly one Announcement and one live X Delivery, a draft a person wrote
+    And the thread start says "The publication's review cannot be read here"

@@ -54,6 +54,7 @@ How the machine words a post and what it checks before a person sees it.
 - [A draft does not repeat what the account already said](announcements-x-no-repeat.feature)
 - [A Delivery blocked on its link check is rechecked when the site address changes](announcement-link-recheck.feature)
 - [An X post links to the address the site's URL settings give the Story, never a guessed one](announcement-link-address.feature)
+- [A newsletter roundup links each Story to the address the site's URL settings give it, never a guessed one](roundup-link-address.feature)
 - [Manual mode: Papyrus drafts, a person posts and records the address](delivery-manual-mode.feature)
 
 ## Editing a Delivery before it goes
@@ -114,6 +115,8 @@ The same records carry email: alerts, cadences, roundups and assembled issues.
 - [A list carries its cadence, time, time zone and rule as data](list-cadence.feature)
 - [A reader picks one cadence of the same items](cadence-family.feature)
 - [A daily summary list sends one summary a day through the weekly assembly, lock and send](daily-summary.feature)
+- [The site's lists are read and checked by anyone and changed by an admin who is a person, from the command line and the hosted tools](list-settings-commands.feature)
+- [An every-item list holds its messages through its quiet hours and sends them in order afterwards](quiet-hours.feature)
 - [An email alert is the email Delivery of a Story's Announcement](email-alerts-on-the-new-records.feature)
 - [An email Delivery holds counts that match Caducus's records](delivery-counts.feature)
 - [A newsletter is assembled: slots fill as Stories qualify](newsletter-assembly.feature)
@@ -148,3 +151,12 @@ Announcement history kept in pods, and searching X with the publication's connec
 - [The single announcement rule becomes a one-rule list](announcement-rules-migration.feature)
 - [Every call the Announcements page makes reaches its operation](announcements-appsync-requests.feature)
 - [The write door runs on what the image service function carries](announcements-write-door-bundle.feature)
+
+## Not yet placed in the reading order
+
+Added by scripts/generate_feature_chapters.py. Move each entry into the group it belongs to, and say in your own words what it specifies.
+
+<!-- generated:chapter-features -->
+- [One working document per list: an issue Story or the Delivery](list-working-document.feature)
+- [Switching a weekly list to an issue Story is checked first, over the command line and the MCP tools](list-switch-check.feature)
+<!-- /generated:chapter-features -->

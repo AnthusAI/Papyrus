@@ -1,0 +1,20 @@
+{
+  "id": "PPY-5be20415-9787-46ac-84a8-590501ee8a2e",
+  "title": "Translate action in the board's Localizations section",
+  "description": "Ryan, 2026-12-12: \"Good, yes, approved\" (the one-card board, PPY-d06deb); add the Translate action to the Localizations section: start a translation for a chosen language, and open one for editing, through the existing `stories localizations create` operation so the console, the CLI and MCP share it. The console calls the Stories operation table (`storyCommand`: `list_localizations` for the site languages, `localize` to ask), so the site checks (published Story, enabled language, translation automation) apply unchanged. Specs: features/newsroom-board-localizations.feature, features_backend/stories/stories-grammar.feature. Branch feat/localizations-translate-action.",
+  "type": "story",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": null,
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-12T16:32:11.921539Z",
+  "updated_at": "2026-12-12T16:32:11.922236Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

@@ -22,10 +22,17 @@
         "model": "claude-sonnet-5-5",
         "name": "distinctive lead"
       }
+    },
+    {
+      "id": "485cea2d-cd49-4a71-a1f2-630d4315f855",
+      "author": "home",
+      "text": "Partly done: PR #2570 (merge 436a7a87c) and #2580 (d142cd5cf), merged to develop: agent records its citation check and closes the fact-check step. Left: Distinctive-web ruling_fact_check.tac must call the new tools after release and bump, then verify a ruling Story shows fact-check done.",
+      "created_at": "2026-12-12T14:58:43.362449Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-12T06:24:51.479998Z",
-  "updated_at": "2026-12-12T06:46:23.370778Z",
+  "updated_at": "2026-12-12T14:58:43.362810Z",
   "closed_at": null,
   "agent": {
     "platform": "claude_code",

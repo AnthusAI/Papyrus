@@ -16,6 +16,7 @@ read once for each Announcement (``blocked_drafts.open_flag``).
 """
 from __future__ import annotations
 
+from decimal import ROUND_HALF_UP, Decimal
 from typing import Any, Iterator, Mapping
 
 from . import delivery_text as dt
@@ -25,7 +26,7 @@ from .blocked_drafts import blocked_for_check, open_flag
 from .decisions import Announcements
 from .deliveries import Deliveries
 from .records import (
-    ANNOUNCEMENT_STATES, BLOCKED, DELIVERY_WITHDRAWN, DRAFTED, DRY_RUN, FAILED, LIVE_STATES, READY, SENDING, SENT, SUPERSEDED, attempt_log, open_attempt_of, utc,
+    json_list, ANNOUNCEMENT_STATES, BLOCKED, DELIVERY_WITHDRAWN, DRAFTED, DRY_RUN, FAILED, LIVE_STATES, READY, SENDING, SENT, SUPERSEDED, attempt_log, open_attempt_of, utc,
 )
 from .approval_words import MARKS as APPROVAL_MARKS, approval_label
 
@@ -85,11 +86,30 @@ def delivery_line(row: Mapping[str, Any], now: str) -> dict[str, Any]:
         "approval": approval_label(row) if state in REVIEW_SHOWN_IN else None,
         "releaseAt": row.get("releaseAt"), "lockAt": row.get("lockAt"), "dueAt": row.get("dueAt"),
         "waitingFor": row.get("waitingFor"), "nextAttemptAt": row.get("nextAttemptAt"), "blockedReason": row.get("blockedReason"),
-        "attempts": len(log), "lastAttempt": _attempt(last) if last else None,
+        "attempts": len(log), "lastAttempt": _attempt(last) if last else None, "attemptLog": [_attempt(entry) for entry in log],
+        "cost": cost_of(row), "checksPassed": checks_passed(row),
         "resultUrl": row.get("resultUrl"), "attention": attention, "rule": matched_rule(row),
         "editing": editing_of(row), "lastEditor": last_editor_of(row), "humanTouched": human_touched_of(row),
     }
     return line
+
+
+#: The checks on a draft's words, in the words a person reads. The record of how hashtags were chosen and the record of what the draft was written under are not checks.
+CHECK_WORDS = {"length": "Fits X", "markup": "No invented markup", "repeats": "Does not repeat the last post", "rules": "Follows the writing guidelines", "facts": "Every claim is in the Story"}
+
+
+def checks_passed(row: Mapping[str, Any]) -> list[dict[str, str]]:
+    """The checks this Delivery's words passed, in the order they ran, each as its name and words. A failed check is not listed (it is why the draft was blocked)."""
+    return [{"name": str(check["name"]), "words": CHECK_WORDS[str(check["name"])]} for check in json_list(row.get("checks"))
+            if check.get("passed") is True and str(check.get("name")) in CHECK_WORDS]
+
+
+def cost_of(row: Mapping[str, Any]) -> dict[str, str] | None:
+    """What this Delivery cost X, as the decimal dollars Caducus charged and as words; None while nothing was charged (a Delivery that has not gone, or one that never will)."""
+    if row.get("cost") is None:
+        return None
+    amount = Decimal(str(row["cost"]))
+    return {"amount": str(row["cost"]), "words": "No charge" if amount == 0 else f"${amount.quantize(Decimal('0.01'), ROUND_HALF_UP) if amount >= Decimal('0.01') else amount.normalize():f}"}
 
 
 def editing_of(row: Mapping[str, Any]) -> dict[str, Any]:
@@ -133,7 +153,7 @@ def matched_rule(row: Mapping[str, Any]) -> str | None:
 def _attempt(entry: Mapping[str, Any]) -> dict[str, Any]:
     mark, words = shown(entry)
     return {"number": int(entry.get("number") or 0), "at": entry.get("at"), "outcome": entry["outcome"], "code": entry.get("code"), "words": words, "mark": mark,
-            "postId": entry.get("postId"), "url": entry.get("url")}
+            "postId": entry.get("postId"), "url": entry.get("url"), "message": entry.get("code")}
 
 
 def _flag(client: Any, announcement_id: str) -> dict[str, Any] | None:
@@ -173,12 +193,13 @@ def _newest_first(client: Any, before: str | None) -> Iterator[dict[str, Any]]:
     yield from merge(*streams, key=lambda row: (str(row["releaseAt"]), str(row["id"])), reverse=True)
 
 
-def _titles(client: Any, announcement_id: str) -> list[dict[str, Any]]:
-    stories = []
-    for link in link_reads.stories_of_announcement(client, announcement_id):
-        item = client.get_record("Item", link["objectId"]) if link.get("objectId") else None
-        stories.append({"lineageId": link["objectLineageId"], "title": str((item or {}).get("title") or link["objectLineageId"]), "versionLookedAt": link.get("objectVersionNumber")})
-    return stories
+def _titles(client: Any, announcement_ids: list[str]) -> dict[str, list[dict[str, Any]]]:
+    """The Stories of each Announcement with their titles, for a page at once: the relations and the Story rows in batched requests (25 to one request), never one each."""
+    links = link_reads.stories_of_announcements(client, list(dict.fromkeys(announcement_ids)))
+    items = client.get_many("Item", [link["objectId"] for found in links.values() for link in found if link.get("objectId")])
+    return {announcement_id: [{"lineageId": link["objectLineageId"], "title": str((items.get(link.get("objectId") or "") or {}).get("title") or link["objectLineageId"]),
+                               "versionLookedAt": link.get("objectVersionNumber")} for link in found]
+            for announcement_id, found in links.items()}
 
 
 def recent(client: Any, now: str, *, limit: int, before: str | None = None) -> dict[str, Any]:
@@ -186,17 +207,22 @@ def recent(client: Any, now: str, *, limit: int, before: str | None = None) -> d
 
     ``limit`` is the size of a page, not a cap on what exists. A page ends where the release time changes, so Announcements released at the same moment (a roundup for
     each list) are never split between two pages. ``next`` is the release time of the last Announcement shown: ask for ``before`` it and the index starts below it; it is
-    None on the last page. ``overdue`` is read from the sparse due index, so it holds only what is due and untouched, however old the Announcement."""
+    None on the last page. ``overdue`` is read from the sparse due index, so it holds only what is due and untouched, however old the Announcement.
+
+    The page's Deliveries, relations and Story titles are read in batched requests (``index_many``, ``get_many``: 25 keys to one request), so a page costs a handful of
+    requests whatever its size; one request per Announcement made a full page outlast the function's time and the console's list failed (Machines on Machines, 2026-12-12)."""
     deliveries = Deliveries(client)
-    page: list[dict[str, Any]] = []
+    rows: list[dict[str, Any]] = []
     more = False
     for row in _newest_first(client, before):
-        if len(page) >= limit and str(row["releaseAt"]) != page[-1]["releaseAt"]:
+        if len(rows) >= limit and str(row["releaseAt"]) != str(rows[-1]["releaseAt"]):
             more = True
             break
-        entry = announcement_entry(client, row, deliveries.live_for_announcement(row["id"]), now)
-        entry["stories"] = _titles(client, row["id"])
-        page.append(entry)
+        rows.append(row)
+    ids = [str(row["id"]) for row in rows]
+    live = deliveries.live_for_announcements(ids)
+    titles = _titles(client, ids)
+    page = [{**announcement_entry(client, row, live[str(row["id"])], now), "stories": titles[str(row["id"])]} for row in rows]
     overdue = [delivery_line(row, now) for row in deliveries.due(now) if is_overdue(row, now)]
     return {"announcements": page, "overdue": overdue, "next": page[-1]["releaseAt"] if more else None}
 
@@ -207,5 +233,6 @@ def scheduled(client: Any, now: str, *, limit: int, before: str | None = None, a
     deliveries = Deliveries(client)
     rows = [row for row in deliveries.upcoming(now, after=after, before=before) if row.get("state") in LIVE_STATES]
     page = rows[:limit]
-    scheduled_lines = [{**delivery_line(row, now), "stories": _titles(client, row["announcementId"]), "text": deliveries.text(row)} for row in page]
+    titles = _titles(client, [str(row["announcementId"]) for row in page])
+    scheduled_lines = [{**delivery_line(row, now), "stories": titles[str(row["announcementId"])], "text": deliveries.text(row)} for row in page]
     return {"scheduled": scheduled_lines, "next": str(page[-1]["dueAt"]) if len(rows) > limit else None}

@@ -26,11 +26,13 @@ The agent policy holds one rung per responsibility. Only a person changes it, on
 - [A site's agent policy says how far each agent may go](agent-policy.feature)
 - [Only a person signed in to the console changes the agent policy](agent-policy-change.feature)
 - [An admin sets an agent's rung with papyrus procedures set-rung](agent-set-rung.feature)
+- [A person on the operator lane sets an agent's rung](operator-lane-rung.feature)
 - [An admin sets an agent's rung in the newsroom](console-agent-rungs.feature)
 - [Resuming an agent the policy does not name is refused](agent-policy-resume.feature)
 - [A person sees the evidence before raising an agent's rung](promotion-evidence.feature)
 - [One gate answers every call an agent makes](operation-gate.feature)
 - [A Story-writing tool asks the gate, so an agent's rung says what its procedures may do to Stories](story-operations-gate.feature)
+- [An agent illustrates a ruling Story with the picture toolchain, held to its rung and to the picture licensing rules](illustration-tools.feature)
 - [Tactus tools a site's cataloging procedure uses](catalog-procedure-tools.feature)
 - [The runner reads the agent policy before it starts a run](runner-reads-policy.feature)
 - [Adopting an existing automation onto a standing responsibility](automation-adoption.feature)
@@ -95,6 +97,7 @@ Paid agent work is counted once, held at the site's budget and flagged when a ru
 An automation binds a trigger to a procedure. Editors can limit it, run it by hand and read what it did.
 
 - [Automation records describe what starts a procedure by itself](automation-records.feature)
+- [An automation's overview reads its runs together and only what it shows](automation-overview-reads.feature)
 - [Automations are enforced, costed and can be run by hand](automation-limits-and-run-now.feature)
 - [An editor can see everything a story-stage automation did](automation-run-listing.feature)
 - [The editor reviews a story version before it moves on](editor-review-stage-bot.feature)

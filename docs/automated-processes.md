@@ -60,7 +60,7 @@ A process that cannot fill a line says so in that line.
 - **Inputs.** The item as enriched (title, text where read), the publication's binding, and, for feedback, the editor's vote and written reason.
 - **Decision.** The Cyclotron returns a label per output (`include` or not) with a confidence. The labels are the Cyclotron's, not Papyrus's.
 - **May write.** Papyrus writes the decision relation on a delivered Reference and sends feedback labels. It trains nothing itself.
-- **Must never.** Send a machine actor's decision as a human vote (`auto:cyclotron`, `auto:rule`, `ai`, `system:*` are never votes); put an email address in the reviewer field.
+- **Must never.** Send a machine actor's decision as a human vote (the recorded actor kind decides, not the name: `cyclotron`, `rule`, `catalog` and an agent with no named person's instruction are never votes; a vote with no recorded actor kind is left out and counted as unclassified); put an email address in the reviewer field.
 - **Seen and reversed.** The Cyclotron panel on the newsroom home page (last change, latest evaluation, reviewed labels). A changed vote is a new label, never an edit.
 - **Records.** Decision receipts with item revision, request id and output; feedback receipts `FB#<requestId>` (`sent`, `stale`, `refused`, `invalid`).
 - **Fails.** Closed per story: an outage leaves the item collected and undecided; an old job after a Cyclotron run cutover is discarded and re-posted once; a story whose output is not ready waits.
@@ -71,7 +71,7 @@ A process that cannot fill a line says so in that line.
 ### 4. Automatic acceptance
 
 - **Trigger.** Hourly, one invocation per publication (`{"task":"auto-accept"}`), live mode only, for monitors whose decisions come from the Cyclotron; and on delivery for `direct` monitors (a rule acceptance).
-- **Inputs.** Pending References nobody voted on, their Cyclotron confidence, and the publication's human votes.
+- **Inputs.** Pending References nobody voted on, their Cyclotron confidence, and the publication's human votes (a vote counts by its recorded actor kind; votes with none are left out and shown as `unclassifiedVotes`).
 - **Decision.** Accept a pending Reference whose confidence reaches a threshold learned per publication: the smallest confidence at which the Wilson 95 percent lower bound of the accept rate is at least `precision` (default 0.9), after a delay learned from the publication's human voting latency. No threshold qualifies means nothing is accepted.
 - **May write.** On the Reference: `curationStatus=accepted`, the status keys, `curationStatusUpdatedBy` (`auto:cyclotron` or `auto:rule`), the reason with the numbers behind it, `curationActorKind`. Then a summary delta.
 - **Must never.** Touch a Reference a person was the last actor on; count an automatic acceptance as a vote or let it teach the threshold; send it to the Cyclotron as feedback.

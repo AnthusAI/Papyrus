@@ -1366,6 +1366,19 @@ Resources:
               - !Sub "arn:${AWS::Partition}:s3:::${ShippedStorageBucketName}/*"
               - !Sub "arn:${AWS::Partition}:s3:::${DistinctiveStorageBucketName}/*"
               - !Sub "arn:${AWS::Partition}:s3:::${MachinesOnMachinesStorageBucketName}/*"
+          # The day's story leads (PPY-92e946): one file the router writes to each site's own storage bucket, read by `papyrus ideas leads list`. Put on that prefix only.
+          - Sid: SiteStoryLeads
+            Effect: Allow
+            Action: s3:PutObject
+            Resource:
+              - !Sub "arn:${AWS::Partition}:s3:::${AnthUsStorageBucketName}/ideas/leads/*"
+              - !Sub "arn:${AWS::Partition}:s3:::${PapyrusStorageBucketName}/ideas/leads/*"
+              - !Sub "arn:${AWS::Partition}:s3:::${ThreatIntelStorageBucketName}/ideas/leads/*"
+              - !Sub "arn:${AWS::Partition}:s3:::${DataParadeStorageBucketName}/ideas/leads/*"
+              - !Sub "arn:${AWS::Partition}:s3:::${PilobolusStorageBucketName}/ideas/leads/*"
+              - !Sub "arn:${AWS::Partition}:s3:::${ShippedStorageBucketName}/ideas/leads/*"
+              - !Sub "arn:${AWS::Partition}:s3:::${DistinctiveStorageBucketName}/ideas/leads/*"
+              - !Sub "arn:${AWS::Partition}:s3:::${MachinesOnMachinesStorageBucketName}/ideas/leads/*"
 
   RouterEnrichmentKeyPolicy:
     Type: AWS::IAM::ManagedPolicy

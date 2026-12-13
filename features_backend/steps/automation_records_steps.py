@@ -367,3 +367,34 @@ def limits_kept(context, automation_id):
 def unchanged(context):
     stored = au.read_record(context.client.tables["Automation"]["distinctive.ttab"])
     assert stored["trigger"]["config"] == {"monitorId": "ttab", "publicationId": "distinctive"} and stored["inputTemplate"] == fx.TEMPLATE
+
+
+def registered_row(changes):
+    wakes = {"changes": changes} if changes else {}
+    return {"id": "shipped-release-catalog", "title": "shipped-release-catalog", "enabled": False, "trigger": json.dumps({"kind": "event", "config": {}}),
+            "procedureKey": "shipped.release.catalog", "definition": json.dumps({"id": "shipped-release-catalog", "wakes": wakes})}
+
+
+@given("a registered agent that wakes when a Reference is accepted")
+def agent_on_reference(context):
+    context.row = registered_row([{"kind": "Reference", "change": "accepted"}])
+
+
+@given("a registered agent that listens for no change")
+def agent_on_nothing(context):
+    context.row = registered_row([])
+
+
+@when("the automation record is read")
+def read_row(context):
+    context.created = au.read_record(context.row)
+
+
+@then("the automation is a supported event automation")
+def supported_event(context):
+    assert context.created["supported"] is True and context.created["supportNote"] is None and context.created["trigger"]["kind"] == "event", context.created
+
+
+@then("Run now is not offered because a change starts it, not a person")
+def no_run_now_change(context):
+    assert context.created["runNow"] == {"available": False, "reason": "starts when a change it listens for happens, not by hand", "needsInput": False, "inputNames": []}

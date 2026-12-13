@@ -45,3 +45,29 @@ def test_private_sources_are_named_by_model():
     assert private_source_models({}) == frozenset()
     assert source_model("ItemTag-abcdefghijklmnopqrstuvwxyz-NONE") == "ItemTag"
     assert source_model("Message") == "Message"
+
+
+def test_bundled_environment_loads_the_variables_with_the_text_they_had(tmp_path):
+    from papyrus_content.bundled_settings import ENVIRONMENT_FILE, load_bundled_environment
+    from papyrus_content.newsletter.handler import Settings
+    from papyrus_content.story_address import SiteAddresses, from_environment
+
+    urls = {"style": "directory", "types": {f"type-{n}": {"base": f"base-{n}"} for n in range(200)}}
+    lists = [{"id": "weekly", "name": "Weekly", "description": "", "kind": "roundup"}]
+    document = {"SITE_URLS_JSON": json.dumps(urls), "LISTS_JSON": json.dumps(lists), "THEME_JSON": json.dumps({"accent": "#C6F432"})}
+    (tmp_path / ENVIRONMENT_FILE).write_text(json.dumps(document), encoding="utf-8")
+    environment = {"SITE_ID": "x", "SITE_ORIGIN": "https://x.example", "SENDING_DOMAIN": "x.example", "FROM_ADDRESS": "a@x.example", "FROM_NAME": "X", "CONFIGURATION_SET": "c"}
+    assert load_bundled_environment(environment, tmp_path) == ("SITE_URLS_JSON", "LISTS_JSON", "THEME_JSON")
+    settings = Settings.from_environment(environment)
+    assert list(settings.lists) == lists and settings.theme == {"accent": "#C6F432"}
+    assert settings.addresses == SiteAddresses.from_urls(urls) == from_environment(environment)
+
+
+def test_bundled_environment_is_nothing_without_the_file_and_refuses_a_different_value(tmp_path):
+    from papyrus_content.bundled_settings import ENVIRONMENT_FILE, load_bundled_environment
+
+    environment: dict[str, str] = {}
+    assert load_bundled_environment(environment, tmp_path) == () and environment == {}
+    (tmp_path / ENVIRONMENT_FILE).write_text('{"THEME_JSON": "{}"}', encoding="utf-8")
+    with pytest.raises(ValueError, match="THEME_JSON"):
+        load_bundled_environment({"THEME_JSON": "[]"}, tmp_path)

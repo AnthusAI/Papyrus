@@ -35,6 +35,47 @@ Feature: A vote is recorded on the Reference, not in a Message
       | rule      | none    |
       | catalog   | none    |
 
+  Scenario Outline: Whether a vote is a person's comes from the recorded actor kind, never from the name on it
+    Given an accepted Reference voted by "<label>" with the recorded actor kind "<kind>" and the delegation <delegation>
+    When the vote is classified
+    Then the vote is a "<standing>" vote
+
+    Examples:
+      | label                        | kind      | delegation                                                       | standing |
+      | Papyrus content CLI          | human     | none                                                             | person   |
+      | Ryan via TI-c46828 E2E agent | human     | none                                                             | person   |
+      | Maya                         | human     | {"delegationId": "curation-delegation-1", "relayedBy": "Claude"} | person   |
+      | Claude                       | agent     | {"onInstructionOf": "user:sub-1", "instruction": "Accept it."}   | person   |
+      | Claude                       | agent     | {"onInstructionOf": "user:sub-1"}                                | machine  |
+      | ChatGPT                      | agent     | none                                                             | machine  |
+      | Ryan via TI-c46828 E2E agent | agent     | none                                                             | machine  |
+      | auto:cyclotron               | cyclotron | none                                                             | machine  |
+      | auto:rule                    | rule      | none                                                             | machine  |
+      | biblicus-import              | catalog   | none                                                             | machine  |
+
+  Scenario Outline: An old vote with no recorded actor kind is a machine's only when it carries the system's own machine label
+    Given a <status> Reference voted by "<label>" with no recorded actor kind
+    When the vote is classified
+    Then the vote is a "<standing>" vote
+
+    Examples:
+      | status   | label                        | standing     |
+      | accepted | auto:cyclotron               | machine      |
+      | accepted | auto:rule                    | machine      |
+      | accepted | auto:linked                  | machine      |
+      | accepted | papyrus-monitoring-worker    | machine      |
+      | accepted | Ryan via TI-c46828 E2E agent | unclassified |
+      | accepted | Papyrus content CLI          | unclassified |
+      | rejected | ChatGPT                      | unclassified |
+      | rejected | editor@example.test          | unclassified |
+      | pending  | papyrus-monitoring-worker    | machine      |
+      | pending  | editor@example.test          | machine      |
+
+  Scenario: A vote with no recorded actor kind is left out of the tally and counted
+    Given an accepted Reference voted by "Ryan via TI-c46828 E2E agent" with no recorded actor kind
+    When the votes are tallied
+    Then the tally has 0 person votes and 1 unclassified
+
   Scenario: A Reference nobody voted on teaches nothing
     Given a Reference with an accepted status and no recorded vote
     When its Cyclotron label is read from the vote

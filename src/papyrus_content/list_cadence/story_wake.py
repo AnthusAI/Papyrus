@@ -219,6 +219,8 @@ def deliver_steps(client: Any, environ: Mapping[str, str], deliveries: Any, anno
     from papyrus_content.announcements.x_runner import SpendControl
     from papyrus_content.announcements.email_channel import CaducusEmail
     from papyrus_content.announcements.email_delivery import send_due_email
+    from papyrus_content.announcements.records import EMAIL
+    from .quiet_hours import latest_quiet_end
     from papyrus_content.notifications.runtime import build_runtime
 
     functions = functions or Functions(client)
@@ -233,7 +235,8 @@ def deliver_steps(client: Any, environ: Mapping[str, str], deliveries: Any, anno
                  "fetch_page": fetch_page, "fetch_image": fetch_image, "fetch_sitemap": fetch_sitemap}
     if story_loader is not None:
         send_args["story_loader"] = story_loader
-    return (lambda now: send_due(deliveries, announcements, control, broadcaster, now, **send_args)), (lambda now: send_due_email(deliveries, email, now))
+    return (lambda now: send_due(deliveries, announcements, control, broadcaster, now, **send_args)), (lambda now: send_due_email(deliveries, email, now, settings=functions.read, posts=control.ledger.for_channel(EMAIL),
+                                                                                                   quiet_until=lambda row, moment: latest_quiet_end(lists(), row.get("audience") or (), moment)))
 
 
 def remote_broadcaster(environ: Mapping[str, str]) -> Any:

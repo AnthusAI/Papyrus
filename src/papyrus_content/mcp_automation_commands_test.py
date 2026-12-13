@@ -58,7 +58,7 @@ def test_operation_backed_verbs_derive_their_flags_from_the_operation_table():
         properties = item.input["properties"]
         arguments = {**command.required, **command.optional}
         scalar = {name for name, rule in properties.items() if isinstance(rule.get("type"), str) and rule["type"] in ("string", "integer", "boolean")}
-        assert set(arguments) - {"changes"} <= scalar, command.route
+        assert set(arguments) - {"changes", "entry"} <= scalar, command.route   # the two documents a body carries: a settings change, and one list's entry
         assert command.writes == ("reads" if item.effect == "read" else "writes") and command.handler == "run_operation"
     budget = BY_ROUTE["announcements:set-budget"]
     assert set(budget.required) == {"budget"} and set(budget.optional) == {"billingCycleDay"}
@@ -120,6 +120,19 @@ def test_update_settings_merges_the_body_document_with_flags(monkeypatch):
     assert seen[1]["mode"] == "dry_run"
     with pytest.raises(command_runner.InvalidArgument):
         as_tool(PERSON, "announcements_settings-update", {"changes": "- a\n- b\n"}, staff())
+
+
+def test_a_lists_entry_is_a_yaml_or_json_document_that_becomes_the_operations_object(monkeypatch):
+    seen = []
+    monkeypatch.setattr(StaffReads, "_operation_handlers", fake_handlers(announcements_lists_check=lambda arguments, caller: seen.append(arguments) or Outcome({"checked": True}, "pub"),
+                                                                       announcements_lists_update=lambda arguments, caller: seen.append(arguments) or Outcome({"saved": True}, "pub")))
+    entry = '{"name": "Daily summary", "cadence": "daily", "sendAt": {"time": "07:00"}}'
+    as_tool(AGENT, "announcements_lists-check", {"list": "daily", "entry": entry}, staff())
+    assert seen[0] == {"list": "daily", "entry": {"name": "Daily summary", "cadence": "daily", "sendAt": {"time": "07:00"}}}
+    as_tool(PERSON, "announcements_lists-update", {"list": "daily", "entry": "name: Daily\ncadence: daily\n", "reason": "x"}, staff())
+    assert seen[1]["entry"] == {"name": "Daily", "cadence": "daily"}
+    with pytest.raises(command_runner.InvalidArgument):
+        as_tool(PERSON, "announcements_lists-update", {"list": "daily", "entry": "- a\n- b\n", "reason": "x"}, staff())
 
 
 def test_set_budget_sends_only_budget_and_cycle_day(monkeypatch):
@@ -192,11 +205,13 @@ def test_show_run_lists_writes_and_says_why_when_it_cannot(monkeypatch):
 # --- monitors --------------------------------------------------------------------------------------------------------------------------------
 
 def test_monitors_list_pages_each_section_and_show_finds_one_feed(monkeypatch):
-    overview = {"state": "ready", "asOf": "2026-12-07T00:00:00Z", "router": {"mode": "live"}, "feeds": [{"id": "hn", "enabled": True}], "runs": [{"runId": "x"}]}
+    overview = {"state": "ready", "asOf": "2026-12-07T00:00:00Z", "router": {"mode": "live"}, "feeds": [{"id": "hn", "enabled": True}], "runs": [{"runId": "x"}],
+                "autoAccept": [{"publicationId": "anth-us", "state": "active", "summary": "40 editor votes, bar 94%."}]}
     client = Client(MonitoringOverview=lambda v: answered("monitoringOverview", overview), MonitoringPage=lambda v: answered("monitoringPage", {"list": v["list"], "rows": [], "cursor": None}))
     adapter = staff(client)
     listed = as_tool(AGENT, "monitors_list", {}, adapter)
-    assert listed == {"state": "ready", "asOf": "2026-12-07T00:00:00Z", "router": {"mode": "live"}, "feeds": [{"id": "hn", "enabled": True}]}
+    assert listed == {"state": "ready", "asOf": "2026-12-07T00:00:00Z", "router": {"mode": "live"}, "feeds": [{"id": "hn", "enabled": True}],
+                      "autoAccept": [{"publicationId": "anth-us", "state": "active", "summary": "40 editor votes, bar 94%."}]}
     for section, name in (("runs", "runs"), ("router-runs", "routerRuns"), ("items", "items"), ("email-submissions", "emailSubmissions"), ("classifier-status", "cyclotronStatus")):
         as_tool(AGENT, "monitors_list", {"section": section, "cursor": "c-1"}, adapter)
         assert client.calls[-1][1] == {"list": name, "cursor": "c-1", "filter": None, "scope": "publication"}

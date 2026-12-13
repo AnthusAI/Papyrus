@@ -166,11 +166,32 @@ class DueTimers(Protocol):
     def sync(self, row: Mapping[str, Any]) -> None: ...
 
 
+
+def live_of(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Of an Announcement's Deliveries, the ones no correction replaced: the highest generation of each channel and account."""
+    newest: dict[tuple[str, str], dict[str, Any]] = {}
+    for row in rows:
+        key = (row["channel"], row["accountId"])
+        if key not in newest or int(row["generation"]) > int(newest[key]["generation"]):
+            newest[key] = row
+    return list(newest.values())
+
 class Deliveries:
-    def __init__(self, client: Any, files: DeliveryFiles | None = None, timers: DueTimers | None = None):
+    def __init__(self, client: Any, files: DeliveryFiles | None = None, timers: DueTimers | None = None, documents: Any = None):
         self.client = client
         self.files = files or AttachmentFiles(client)
         self.timers = timers
+        self._documents = documents
+
+    @property
+    def documents(self) -> Any:
+        """The store of the issue Stories a Delivery may be rendered from (``issue_story.StoryVersions``): the one given, else the runner's, which writes through the site's ``issueStorySave`` mutation
+        (``issue_story_door.runner_documents``). There is no other way to write an issue Story from here."""
+        if self._documents is None:
+            from .issue_story_door import runner_documents
+
+            self._documents = runner_documents(self.client)
+        return self._documents
 
     # --- reads: every one is an index or a get ----------------------------------------------------------------------------------------------------
 
@@ -184,12 +205,12 @@ class Deliveries:
 
     def live_for_announcement(self, announcement: str) -> list[dict[str, Any]]:
         """The Deliveries of an Announcement that no correction replaced: the highest generation of each channel and account."""
-        newest: dict[tuple[str, str], dict[str, Any]] = {}
-        for row in self.for_announcement(announcement):
-            key = (row["channel"], row["accountId"])
-            if key not in newest or int(row["generation"]) > int(newest[key]["generation"]):
-                newest[key] = row
-        return list(newest.values())
+        return live_of(self.for_announcement(announcement))
+
+    def live_for_announcements(self, announcements: list[str]) -> dict[str, list[dict[str, Any]]]:
+        """``live_for_announcement`` for a page of Announcements, read in batched requests (``index_many``: 25 partitions to one request), not one request each."""
+        found = self.client.index_many(INDEX_BY_ANNOUNCEMENT, list(announcements))
+        return {announcement: live_of([dict(row) for row in found.get(announcement, [])]) for announcement in announcements}
 
     def for_account(self, channel: str, account_id: str) -> Iterator[dict[str, Any]]:
         """The account's Deliveries, newest first, one page at a time. Stop reading and no further page is fetched."""

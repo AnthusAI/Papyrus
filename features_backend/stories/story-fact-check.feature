@@ -6,9 +6,9 @@ Feature: Every citation is checked before a Story publishes
   government record, the original paper, the organization's own report) in place of a blog or a news write-up. A claim no source supports is fixed or
   cut before publishing.
 
-  "papyrus stories check-facts --story LINEAGE" prints the worklist: each cited source with its address and each cited passage with the sources it cites,
-  every answer empty. "--record ANSWERS" checks the filled-in answers against the version's text and against each source as fetched. The quoted line
-  must be in the source, word for word; a source that is gone fails; a site that refuses programs is read from a text file the checker saved; a source
+  "papyrus stories citations worklist LINEAGE" returns the worklist as data: each cited source with its address and each cited passage with the sources it cites,
+  every answer empty. "papyrus stories citations record LINEAGE" takes the filled-in answers as its body and checks them against the version's text and against each source as fetched. The quoted line
+  must be in the source, word for word; a source that is gone fails; a site that refuses programs is read from the text the checker copied into the answers; a source
   that is not primary needs a note saying where the checker looked for a more primary one. Only a check with no finding is recorded on the version and
   closes the step, with each supporting line in the step's note. The step cannot be marked done by hand. A person can record an exception with a reason.
 
@@ -53,7 +53,7 @@ Feature: Every citation is checked before a Story publishes
     Then the procedure command succeeded
     And the current version records a passing citation check of 2 passages and 2 sources
     And the checklist item "fact_check" is "done"
-    And the checklist item "fact_check" was changed by the agent "Fact-check agent"
+    And the checklist item "fact_check" was changed by the person "Editor"
     And the checklist item "fact_check" findings quote "Agencies shall use the term Super Intelligence in place of Artificial Intelligence" from "order" for "p1"
     And the checklist item "fact_check" findings say "[@paper] original paper, primary"
 
@@ -123,7 +123,7 @@ Feature: Every citation is checked before a Story publishes
     Then the procedure command was refused saying "did not pass"
     And the citation check found "has not confirmed the source exists" for "source paper"
 
-  Scenario: A site that refuses programs is read from a text file the checker saved
+  Scenario: A site that refuses programs is read from the text the checker gives
     Given the source at "https://example.org/paper.pdf" refuses programs with 403
     When the checker asks for the worklist
     And the checker answers every source as a primary "original paper"
@@ -131,7 +131,7 @@ Feature: Every citation is checked before a Story publishes
     And the checker records the answers
     Then the procedure command was refused saying "did not pass"
     And the citation check found "could not be read by a program" for "source paper"
-    When the checker saves the text of "paper" reading "Most researchers we surveyed disagree with renaming the field; the name is widely seen as misleading."
+    When the checker gives the text of "paper" reading "Most researchers we surveyed disagree with renaming the field; the name is widely seen as misleading."
     And the checker records the answers
     Then the procedure command succeeded
     And the current version records that "paper" was read from "checker-supplied text"
@@ -156,13 +156,13 @@ Feature: Every citation is checked before a Story publishes
     And the draft now reads "The order renames AI. [@order] Researchers disagree with the name. [@order; @paper]"
     And the checker records the answers
     Then the procedure command was refused saying "did not pass"
-    And the citation check found "Run `papyrus stories check-facts` again" for "story"
+    And the citation check found "Ask for the worklist again" for "story"
 
   Scenario: The step cannot be marked done by hand
     Given the Story's checklist exists
     When I run "stories steps complete" with "story-1 --step fact_check --state done --note 'Looks right'"
     Then the procedure command was refused saying "Fact-check cannot be marked done by hand"
-    And the procedure command was refused saying "papyrus stories check-facts --story story-1"
+    And the procedure command was refused saying "papyrus stories citations worklist story-1"
     And the checklist item "fact_check" is "open"
 
   Scenario: Only a person records an exception
@@ -177,7 +177,7 @@ Feature: Every citation is checked before a Story publishes
     When the Story is published by an editor
     Then publishing was refused saying "Fact-check the draft (fact_check)"
     And publishing was refused saying "no citation check is recorded for this version"
-    And publishing was refused saying "papyrus stories check-facts --story story-1"
+    And publishing was refused saying "papyrus stories citations worklist story-1"
 
   Scenario: A checked Story publishes
     Given every required step except Fact-check is closed
@@ -187,6 +187,30 @@ Feature: Every citation is checked before a Story publishes
     And the checker records the answers
     And the Story is published by an editor
     Then publishing succeeded
+
+  Scenario: An agent with only the hosted tools completes the fact-check step end to end
+    Given every required step except Fact-check is closed
+    And the checker is an agent on the hosted tools named "Claude Code"
+    When the checker asks for the worklist
+    And the checker answers every source as a primary "government record"
+    And the checker quotes every passage correctly
+    And the checker records the answers
+    Then the checklist item "fact_check" is "done"
+    And the checklist item "fact_check" was changed by the agent "Claude Code"
+    When the Story is published by an editor
+    Then publishing succeeded
+
+  Scenario: The same agent is told what to fix when an answer does not hold, and nothing is recorded
+    Given every required step except Fact-check is closed
+    And the checker is an agent on the hosted tools named "Claude Code"
+    When the checker asks for the worklist
+    And the checker answers every source as a primary "government record"
+    And the checker quotes "The order takes effect in thirty days" from "order" for "p1"
+    And the checker quotes "Agencies shall use the term Super Intelligence" from "order" for "p2"
+    And the checker quotes "Most researchers we surveyed disagree with renaming the field" from "paper" for "p2"
+    And the checker records the answers
+    Then the answer lists a finding "is not in the source's text" for "passage p1"
+    And the checklist item "fact_check" is "open"
 
   Scenario: Changing the text after the check blocks publishing, and adding a cover does not
     Given every required step is closed

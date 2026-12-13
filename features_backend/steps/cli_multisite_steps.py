@@ -223,7 +223,8 @@ def request_unknown(context):
 @when('the site "{host}" publishes the GraphQL endpoint of "{victim}" and the user signs in to it')
 def hijack(context, host, victim):
     config = site(host, graphql_endpoint=site(victim).graphql_endpoint)
-    context.multisite.sessions[config.publication] = SiteSession(config, store=context.multisite.stores['a.anth.us'].__class__(),
+    context.multisite.stores[host] = context.multisite.stores['a.anth.us'].__class__()
+    context.multisite.sessions[config.publication] = SiteSession(config, store=context.multisite.stores[host],
                                                             provider=context.multisite.sessions['https://a.anth.us'].provider,
                                                             clock=lambda: context.multisite.clock[0], receive=lambda *a: 'code')
     context.published[host] = {'body': asdict(config)}
@@ -427,3 +428,56 @@ def port_busy(context, port):
 @then('the sign-in fails saying port {port:d} is in use and to stop whatever uses it')
 def busy_message(context, port):
     assert f'port {port}' in context.error and 'already in use' in context.error and 'Stop whatever is using it' in context.error, context.error
+
+
+SHARED_API = 'https://shared.appsync-api.us-east-1.amazonaws.com/graphql'
+
+
+@given('"{host}" was registered earlier under its public host name, with a session')
+def registered_under_public_host(context, host):
+    _setup(context)
+    from papyrus_content.cli_user_auth import save_selection
+
+    config = site(host, graphql_endpoint=SHARED_API)
+    store = _legacy_store(context, host)
+    context.multisite.stores[host] = store
+    context.multisite.sessions[config.publication] = SiteSession(config, store=store, provider=context.multisite.sessions['https://a.anth.us'].provider,
+                                                            clock=lambda: context.multisite.clock[0], receive=lambda *a: 'code')
+    context.multisite.sessions[config.publication].login()
+    save_selection(config)
+    context.multisite.logins.clear()
+
+
+@given('"{host}" publishes CLI login metadata for the same API')
+def publishes_same_api(context, host):
+    _setup(context)
+    config = site(host, graphql_endpoint=SHARED_API)
+    context.published[host] = {'body': asdict(config)}
+
+
+@then('"{host}" is the only site registered')
+def only_registered(context, host):
+    assert [c.publication for c in load_registry()] == ['https://'+host], [c.publication for c in load_registry()]
+
+
+@then('"{host}" no longer holds a stored session')
+def no_session(context, host):
+    assert not context.multisite.stores[host].data, host
+
+
+@then('"{host}" holds a stored session')
+def has_session(context, host):
+    assert context.multisite.stores[host].data, host
+
+
+@then('the status line names "{host}"')
+def status_names(context, host):
+    assert context.error is None and context.exit_code == 0, (context.error, context.exit_code)
+    assert f'https://{host}' in context.output, context.output
+
+
+@when('the user tries to sign in to "{host}" and the sign-in is then refused')
+def sign_in_refused(context, host):
+    _setup(context)
+    _run(context, 'login', host)
+    assert context.error, context.output

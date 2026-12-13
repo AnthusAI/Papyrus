@@ -3,7 +3,7 @@ import "./announcement-lines.css";
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { ListChecks, Megaphone, Pencil, TriangleAlert } from "lucide-react";
+import { Coins, ListChecks, Megaphone, Pencil, ShieldCheck, TriangleAlert } from "lucide-react";
 import { channelName, kindName, readDoor, waitingWords, type AnnouncementEntry, type AnnouncementsDoor, type AnnouncementsRecent, type DeliveryLine } from "../lib/announcement-lines";
 import { formatWhen } from "../lib/announcements-model";
 import { MarkIcon } from "./announcement-marks";
@@ -17,11 +17,13 @@ const OUTCOME_MARK = { started: "circle-help", unknown: "circle-help", sent: "ci
 export function DeliveryLineView({ line, editHref }: { line: DeliveryLine; editHref?: (line: DeliveryLine) => string | null }) {
   const edit = editHref?.(line) ?? null;
   const waiting = waitingWords(line, formatWhen);
+  const attempts = line.attemptLog ?? (line.lastAttempt ? [line.lastAttempt] : []);
   return (
     <li className="ann-line" data-delivery-line={`${line.channel}#${line.accountId}`} data-delivery-state={line.state}>
       <p className="ann-line__head">
         <strong data-delivery-channel>{channelName(line.channel)} <span className="ann-line__account">{line.accountId}</span></strong>
         <span className="ann-line__state" data-delivery-state-words><MarkIcon mark={line.mark} /> {line.words}</span>
+        {line.cost ? <span className="ann-line__cost" data-delivery-cost={line.cost.amount}><Coins aria-hidden="true" size={13} /> {line.cost.words === "No charge" ? "No charge" : `Cost ${line.cost.words}`}</span> : null}
         {line.attention.map((item) => (
           <span className="ann-line__attention" data-attention={item.kind} key={item.kind}><MarkIcon mark={item.mark} /> {item.words}</span>
         ))}
@@ -37,13 +39,21 @@ export function DeliveryLineView({ line, editHref }: { line: DeliveryLine; editH
       {edit && line.lastEditor ? <p className="ann-line__quiet" data-delivery-edit><Link href={edit} className="ann-line__edit"><Pencil aria-hidden="true" size={14} /> Open the draft</Link></p> : null}
       {line.rule ? <p className="ann-line__review" data-delivery-rule><ListChecks aria-hidden="true" size={14} /> {line.rule}</p> : null}
       {waiting ? <p className="ann-line__quiet" data-delivery-waiting>{waiting}</p> : null}
-      {line.lastAttempt ? (
-        <p className="ann-line__quiet" data-delivery-attempt={line.lastAttempt.outcome}>
-          <MarkIcon mark={OUTCOME_MARK[line.lastAttempt.outcome]} /> Attempt {line.lastAttempt.number}: {line.lastAttempt.words}{line.lastAttempt.code ? ` (${line.lastAttempt.code})` : ""}
-          {line.lastAttempt.at ? `, ${formatWhen(line.lastAttempt.at)}` : ""}
-          {line.resultUrl ? <> &middot; <a href={line.resultUrl} target="_blank" rel="noreferrer">view</a></> : null}
-        </p>
+      {line.checksPassed?.length ? (
+        <p className="ann-line__quiet" data-delivery-checks><ShieldCheck aria-hidden="true" size={14} /> Checks passed: {line.checksPassed.map((check) => check.words).join(" · ")}</p>
       ) : null}
+      {attempts.length ? (
+        <ol className="ann-attempts" data-delivery-attempts>
+          {attempts.map((attempt) => (
+            <li className="ann-line__quiet" data-delivery-attempt={attempt.outcome} key={attempt.number}>
+              <MarkIcon mark={OUTCOME_MARK[attempt.outcome]} /> <span>Attempt {attempt.number}: {attempt.words}{attempt.at ? `, ${formatWhen(attempt.at)}` : ""}
+                {attempt.message ? <> &middot; <q data-delivery-attempt-message>{attempt.message}</q></> : null}
+                {attempt.url ? <> &middot; <a href={attempt.url} target="_blank" rel="noreferrer">view</a></> : null}</span>
+            </li>
+          ))}
+        </ol>
+      ) : null}
+      {line.resultUrl && !attempts.some((attempt) => attempt.url === line.resultUrl) ? <p className="ann-line__quiet"><a href={line.resultUrl} target="_blank" rel="noreferrer">View the post</a></p> : null}
     </li>
   );
 }

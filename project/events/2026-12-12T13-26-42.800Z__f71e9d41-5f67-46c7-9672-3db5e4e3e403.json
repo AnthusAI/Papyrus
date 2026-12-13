@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "f71e9d41-5f67-46c7-9672-3db5e4e3e403",
+  "issue_id": "PPY-bd137388-bb74-483f-b51d-07ed442d1f6b",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-12T13:26:42.800Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "The fact_check step cannot be completed over the hosted MCP tools: check-facts is command-line only",
+    "description": "Reported 2026-12-12 from a content session using the Anth.us MCP App (story content-item-same-engine-different-cars-a-field-guide-to-ai-coding-agents-01bcad747f4f0745, v5). `stories check-facts` answers {\"code\":\"unavailable\",\"message\":\"papyrus stories check-facts is not available on this site.\"} on both the read and write tools, is not listed by `stories --help`, and its flags take local files (--worklist-file, --record answers.yaml) that an MCP client cannot pass. `steps complete --step fact_check` refuses an agent ('no citation check is recorded for this version') and `stories publish` blocks and names check-facts, so only a person skipping the step gets past the gate.\n\nFix (PR feat/citation-check-hosted): two verbs from one operation, on the command line and the hosted tools. `stories citations worklist <id> [--version N]` returns the citation worklist as structured data (a read); `stories citations record <id>` takes the filled-in answers as its body (JSON or YAML, like a story's text) and records the check through the same `check_and_record`, so code still proves each quoted line is in the source and only a check with no finding closes the step, by the caller by name. The local-file path is removed, not wrapped: `check-facts` is gone and its `--worklist-file`/`--record`/`sourceTextFile` forms with it (a site that refuses programs is now read from `sourceText` in that source's answers). Every hint, guide, skill and refusal names the new verbs.",
+    "issue_type": "bug",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": null,
+    "labels": [],
+    "agent": {
+      "platform": "claude_code",
+      "model": "claude-sonnet-5-5",
+      "name": "distinctive lead"
+    }
+  }
+}

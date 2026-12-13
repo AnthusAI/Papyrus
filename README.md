@@ -124,7 +124,7 @@ The steps below are the real sequence; each links to the page that holds the det
    ```bash
    cd infra/amplify-app-shell && npm ci
    SITE=/absolute/path/to/site/infra/site.json AWS_PROFILE=papyrus-production npm run diff
-   # deploy, from the site's own repository after `npm ci` there (the change set is shown; you type its name to execute):
+   # deploy, from the site's own repository after `npm ci` there (the change set is printed, then executed; a Remove or Replace not on `allowed-changes.json` is refused):
    #   python <papyrus checkout>/infra/pipeline/stack_deploy.py app-shell-local --site infra/site.json --stack-name <stack name>
    ```
 

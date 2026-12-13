@@ -367,6 +367,8 @@ def reference_record(item: dict[str, Any], context: dict[str, Any]) -> dict[str,
     if curation_status == "rejected" and raw_metadata.get("reference_intake_status") == "rejected":
         # A catalog registration that rejects is a vote by the catalog; its details sit on the Reference, not in a Message.
         reference.update(vote_fields(CATALOG, reason_code=raw_metadata.get("curation_reason_code")))
+    elif curation_status == "accepted":
+        reference.update(vote_fields(CATALOG))   # a trusted import's acceptance is the catalog's own, not a person's: without a kind its decider reads as unknown
     reference.update(medium_fields(reference))   # the medium the address certainly says, if any (src/papyrus_content/reference_medium.py)
     reference.update(feed_keys({**reference, "versionState": "current"}))   # nobody has predicted it yet: it sorts as 0.5
     return _record(

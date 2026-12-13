@@ -161,6 +161,52 @@ export type MonitoringPage<L extends MonitoringListName = MonitoringListName> =
   | { list: L; rows: MonitoringListRows[L][]; cursor: string | null; hiddenNotRelevant?: number }
   | { error: "forbidden" | "bad_request" } | { state: "unavailable" | "not_configured" };
 
+/**
+ * One publication's automatic-acceptance status, as the Monitoring view serves it (src/papyrus_content/auto_accept_status.py `status_view`). `summary` is
+ * the server's own plain sentence (the bar, what would move it, the wait, what was accepted); the numbers beside it are the same facts. Only `active` has them.
+ */
+export type MonitoringAutoAccept = {
+  monitorId: string;
+  publicationId: string;
+  state: "active" | "waiting" | "off" | "rule";
+  summary: string;
+  checkedAt?: string | null;
+  since?: string | null;
+  votes?: number;
+  bar?: number;
+  startBar?: number;
+  floorBar?: number;
+  halfLifeVotes?: number;
+  latencyQuantile?: number;
+  /** The learned wait in seconds; null while no editor has voted. */
+  delaySeconds?: number | null;
+  candidates?: number;
+  accepted?: number;
+  acceptedTotal?: number;
+  trackedSince?: string | null;
+  olderPending?: number;
+  unclassifiedVotes?: number;
+  next?: { target: number; atVotes: number; moreVotes: number } | { floor: number };
+};
+
+const AUTO_ACCEPT_STATE_WORDS: Record<MonitoringAutoAccept["state"], string> = {
+  active: "Sliding scale running",
+  waiting: "Not run yet",
+  off: "Turned off",
+  rule: "Fixed rule, no bar",
+};
+
+export function autoAcceptStateLabel(state: MonitoringAutoAccept["state"]): string {
+  return AUTO_ACCEPT_STATE_WORDS[state] ?? state;
+}
+
+/** A learned wait in days, or hours under a day; null while no editor has voted. */
+export function autoAcceptWaitText(seconds: number | null | undefined): string {
+  if (seconds === null || seconds === undefined) return "None yet: no editor has voted";
+  const days = seconds / 86400;
+  return days >= 1 ? `${days.toFixed(1)} days` : `${(seconds / 3600).toFixed(1)} hours`;
+}
+
 export type MonitoringOverview = {
   state: "ready" | "empty";
   asOf: string;
@@ -181,6 +227,8 @@ export type MonitoringOverview = {
   otherMonitors?: string[];
   emailSubmissions?: MonitoringEmailSummary[];
   hiddenNotRelevant: number;
+  /** Automatic acceptance of each routed publication: the bar now, the votes behind it and what would move it. Absent from an older view. */
+  autoAccept?: MonitoringAutoAccept[];
   /** Where each list continues; null or missing when it has no more rows. */
   cursors?: MonitoringCursors;
 };

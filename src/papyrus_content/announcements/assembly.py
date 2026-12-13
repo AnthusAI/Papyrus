@@ -28,7 +28,7 @@ Nothing here decides when to run: the assembler agent (``list_cadence/assembler.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Any, Mapping, Sequence
+from typing import Any, Collection, Mapping, Sequence
 
 from papyrus_content.newsletter import slot_links
 
@@ -40,8 +40,10 @@ from .intake import QUALITY_FLOOR_STARS
 from .records import EMAIL, RecordError, now_iso
 
 
-EXCLUDED, BELOW_FLOOR = "excluded", "below_floor"
+EXCLUDED, BELOW_FLOOR, RETIRED = "excluded", "below_floor", "retired"
 #: Why a Story was left out of a refill, in the words a person reads.
+DUPLICATE_OF = "a duplicate of {story}, which is in the issue"
+DUPLICATE_SENT = "a duplicate of {story}, which an earlier issue sent"
 ALREADY_IN, REMOVED_BY_PERSON, UNDER_FLOOR, BAD_LINK, REPEATS_LAST = "already in the issue", "a person removed it from this issue", "under the three-star floor", "its link is not allowed", "repeats the last issue"
 
 
@@ -111,9 +113,13 @@ def _noticed(blocks: Sequence[str], stories: Mapping[str, str], removed: list[di
 class Assembly:
     """The fill and the curation of one issue, over the Delivery that holds its words."""
 
-    def __init__(self, deliveries: Deliveries):
+    def __init__(self, deliveries: Deliveries | None = None, versions: Any = None):
+        """``versions`` is the store of the issue's words: a Delivery's (``Versions``, the default) or an issue Story's (``issue_story.StoryVersions``). Both give ``row``, ``text`` and the
+        conditional ``_write``, so slots, pins and removals behave the same in both."""
+        if versions is None and deliveries is None:
+            raise ValueError("An assembly works over a Delivery's versions or an issue Story's.")
         self.deliveries = deliveries
-        self.versions = Versions(deliveries)
+        self.versions = versions if versions is not None else Versions(deliveries)
 
     # --- reads ----------------------------------------------------------------------------------------------------------------------------
 
@@ -121,7 +127,7 @@ class Assembly:
         """The issue's slots in order, each with its Story, its owner and whether it is pinned, and the Stories that left it."""
         row = self.versions.row(delivery_id)
         head = dt.head_entry(row)
-        blocks = dt.split_blocks(self.deliveries.text(row) or "")
+        blocks = dt.split_blocks(self.versions.text(row) or "")
         flags = dt.flags_of(head, blocks)
         found = []
         for url, story in slots_of(head).items():
@@ -133,16 +139,21 @@ class Assembly:
     def removed(self, delivery_id: str) -> list[dict[str, Any]]:
         row = self.versions.row(delivery_id)
         head = dt.head_entry(row)
-        blocks = dt.split_blocks(self.deliveries.text(row) or "")
+        blocks = dt.split_blocks(self.versions.text(row) or "")
         return _noticed(blocks, slots_of(head), removed_of(head), head)
 
     # --- the machine ----------------------------------------------------------------------------------------------------------------------
 
-    def fill(self, delivery_id: str, picks: Sequence[Pick], *, by: str, stars: Mapping[str, int] | None = None, last_issue: str | None = None, now: str | None = None) -> Filled:
+    def fill(self, delivery_id: str, picks: Sequence[Pick], *, by: str, stars: Mapping[str, int] | None = None, last_issue: str | None = None, now: str | None = None,
+             groups: Mapping[str, str] | None = None, retired: Collection[str] = (), sent_twins: Mapping[str, str] | None = None) -> Filled:
         """Add the picks that are new and allowed, and take out the slots whose Story fell under the floor. One version, or none when nothing changed. A refill that finds the Delivery
         has moved on (a person saved, it locked) is dropped and says so: the person's version is newer.
 
-        ``stars`` is the current rating of every Story that is in a slot (a Story that is not in it is not asked about); ``last_issue`` is the words of the list's last sent issue."""
+        ``stars`` is the current rating of every Story that is in a slot (a Story that is not in it is not asked about); ``last_issue`` is the words of the list's last sent issue.
+        ``sent_twins`` is ``{Story: a Story of its group that an earlier issue sent}``: a pick with one is left out as a duplicate of it, sent in an earlier issue (the same rule across issues).
+        ``retired`` names the Stories in slots that were retired: their page is down, so each leaves the issue, even when pinned, recorded as ``retired`` (not an exclusion by a person).
+        ``groups`` is ``{Story: its same-story group}`` for the picks and the Stories in slots: at most one entry per group, the first eligible wins (a Story already in a slot, or an earlier
+        pick of this fill), and the later one is left out as a duplicate of it, said (PPY-849bf1)."""
         answer = Filled()
         row = self.versions.row(delivery_id)
         replaces = int(row["version"])
@@ -155,12 +166,25 @@ class Assembly:
             texts, kept = list(blocks), list(flags)
             for url, story in list(stories.items()):
                 index = block_of(texts, url)
-                if index is not None and stars is not None and story in stars and stars[story] < QUALITY_FLOOR_STARS:
+                if index is not None and story in retired:
+                    removed.append({"story": story, "url": url, "kind": RETIRED, "by": by, "at": now or now_iso(), "reason": "the Story was retired"})
+                    del texts[index], kept[index]
+                    del stories[url]
+                    answer.removed.append(story)
+                elif index is not None and stars is not None and story in stars and stars[story] < QUALITY_FLOOR_STARS:
                     removed.append({"story": story, "url": url, "kind": BELOW_FLOOR, "by": by, "at": now or now_iso(), "reason": UNDER_FLOOR})
                     del texts[index], kept[index]
                     del stories[url]
                     answer.removed.append(story)
+            held_groups = {groups[story]: story for story in stories.values() if groups and story in groups}
             for pick in picks:
+                if sent_twins and pick.story in sent_twins and block_of(texts, pick.url) is None and not excluded(removed, pick.story) and pick.stars >= QUALITY_FLOOR_STARS:
+                    answer.left_out[pick.story] = DUPLICATE_SENT.format(story=sent_twins[pick.story])
+                    continue
+                twin = held_groups.get(groups[pick.story]) if groups and pick.story in groups else None
+                if twin is not None and twin != pick.story and block_of(texts, pick.url) is None and not excluded(removed, pick.story) and pick.stars >= QUALITY_FLOOR_STARS:
+                    answer.left_out[pick.story] = DUPLICATE_OF.format(story=twin)
+                    continue
                 if pick.stars < QUALITY_FLOOR_STARS:
                     answer.left_out[pick.story] = UNDER_FLOOR
                 elif excluded(removed, pick.story):
@@ -175,6 +199,8 @@ class Assembly:
                     texts.append(pick.blurb.strip())
                     kept.append(dt.MACHINE_FLAGS)
                     stories[pick.url] = pick.story
+                    if groups and pick.story in groups:
+                        held_groups[groups[pick.story]] = pick.story
                     removed = [record for record in removed if not (record["story"] == pick.story and record["kind"] == BELOW_FLOOR)]
                     answer.added.append(pick.story)
             return Composed(texts, kept, head.get("imageKey") if head else None, entry_extra={"stories": stories, "removed": removed},

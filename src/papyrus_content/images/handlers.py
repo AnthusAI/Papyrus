@@ -21,7 +21,19 @@ class Caller:
     is_admin: bool = False   # an admin of this site; only a person who is one may change a binding constraint
     request_id: str | None = None   # the door's requestId: a write repeated with the same id gives the first answer
     through: str = ""
+    instruction: str = ""   # an agent acting for an admin: that person's own words (``delegated_by`` is the person), recorded with the version it saves
     gate_run: Any = field(default=None, compare=False)   # an agent's run (agent_gate.GateRun): every call it makes is answered by the one gate
+
+
+def saved_by_note(caller: Caller) -> dict:
+    """The ``savedBy`` note a saved guideline version carries (every kind, the image profile included): who saved it and as what, the person an agent acted for with
+    their words, the agent's declared provenance, and the request id that makes a retry give the first answer."""
+    from papyrus_content.story_provenance import current_provenance
+
+    provenance = current_provenance() if caller.kind == "agent" else None
+    return {"sub": caller.subject, "kind": caller.kind, **({"delegatedBy": caller.delegated_by} if caller.delegated_by else {}),
+            **({"instruction": caller.instruction} if caller.instruction else {}), **({"provenance": provenance} if provenance else {}),
+            **({"requestId": caller.request_id} if caller.request_id else {})}
 
 
 @dataclass(frozen=True)
@@ -173,6 +185,20 @@ def _review_handler(name: str) -> Handler:
 
 
 HANDLERS.update({name: _review_handler(name) for name in REVIEW_OPERATIONS})
+
+# The list settings (PPY-d99539): show, check, set and remove the site's lists. They read the site store and, on the signed-in lane, send a change to the site's function; imported by the call like the review.
+LIST_SETTINGS_OPERATIONS = ("announcements_lists_show", "announcements_lists_check", "announcements_lists_update", "announcements_lists_delete", "announcements_lists_switch_check")
+
+
+def _list_settings_handler(name: str) -> Handler:
+    def handler(arguments: dict, caller: Caller) -> Outcome:
+        from papyrus_content.announcements.list_settings_handlers import signed_in_handlers
+
+        return signed_in_handlers()[name](arguments, caller)
+    return handler
+
+
+HANDLERS.update({name: _list_settings_handler(name) for name in LIST_SETTINGS_OPERATIONS})
 
 # The editing window (PPY-e8ec54): versions, candidates, pinned blocks and unlock of a Delivery, imported by the call for the same reason.
 EDIT_OPERATIONS = ("announcements_draft", "announcements_candidate_choose", "announcements_pinned_change", "announcements_versions", "announcements_preview", "announcements_unlock", "announcements_example", "announcements_preferred",

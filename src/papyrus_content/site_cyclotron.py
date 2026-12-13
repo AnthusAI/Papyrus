@@ -11,6 +11,7 @@ only from the explicit Section decisions of people.
 from __future__ import annotations
 
 import hashlib
+import re
 from typing import Any, Mapping, Sequence
 
 from .ids import safe_id
@@ -155,8 +156,24 @@ def section_seed_rubric(section: Mapping[str, Any]) -> str:
     return "\n".join(lines)
 
 
+SECTION_DESCRIPTION_LIMIT = 200
+
+
+def short_section_description(section: Mapping[str, Any]) -> str:
+    """One Section for the selector: its title and the first sentence of its mission, cut at a word boundary within ``SECTION_DESCRIPTION_LIMIT`` characters.
+
+    Deterministic, no model call. The selector's rubric is these descriptions and nothing else: the full editorial guidance of every Section would not fit the engine's
+    request budget beside the primed examples (``ContextualDecisionModel`` leaves a selector's rubric as it is)."""
+    mission = " ".join(str(section.get("editorialMission") or "").split())
+    sentence = re.split(r"(?<=[.!?])\s", mission, maxsplit=1)[0] if mission else ""
+    if len(sentence) > SECTION_DESCRIPTION_LIMIT:
+        sentence = sentence[:SECTION_DESCRIPTION_LIMIT].rsplit(" ", 1)[0].rstrip(",;:- ") + "..."
+    title = str(section["title"]).strip().rstrip(".")
+    return f"{title}. {sentence}" if sentence else f"{title}."
+
+
 def selector_seed_rubric(sections: Sequence[Mapping[str, Any]]) -> str:
-    descriptions = [f"- {section['id']}: {section['title']}. {section['editorialMission']}" for section in sections]
+    descriptions = [f"- {section['id']}: {short_section_description(section)}" for section in sections]
     return "Choose the one Section whose mission fits best:\n" + "\n".join(descriptions)
 
 
@@ -168,18 +185,21 @@ def learning_classifier_specs() -> list[Any]:
             ClassifierSpec(PACK_CLASSIFIER_ID, PACK_LABELS, PACK_QUESTION, positive_label=PACK_POSITIVE_LABEL)]
 
 
-def site_classifier_specs(sections: Sequence[Mapping[str, Any]], include_learning: bool = False) -> list[Any]:
-    """The Section classifiers and selector; with ``include_learning`` also ``reference-link-fit`` and ``idea-pack-fit``.
+def site_classifier_specs(sections: Sequence[Mapping[str, Any]], include_learning: bool = False, include_fit: bool = False) -> list[Any]:
+    """The classifiers of the site cyclotron: the Section selector, and with ``include_fit`` the binary ``section-fit-*`` classifiers too (with
+    ``include_learning`` also ``reference-link-fit`` and ``idea-pack-fit``).
 
-    The sweep decides every classifier of the definition on each pending Reference, so it keeps the Section-only set until it can skip the
-    learning classifiers."""
+    The engine decides every classifier of a definition in ONE request that may not exceed ``ENGINE_REQUEST_BYTES``, and every primed example of every classifier
+    counts against it. The automatic Section needs only the selector's answer, so the site cyclotron that teaches and decides holds the selector alone; the engine's
+    way to partition classifiers is a definition of its own, which is what ``include_fit`` builds (the Section proof). A site with a single enabled Section has no
+    selector, so its one fit classifier stands in."""
     from decision_flywheel import ClassifierSpec
 
     ordered = enabled_sections_in_order(sections)
     if not ordered:
         raise ValueError("The site cyclotron needs at least one enabled Section.")
     specs = [ClassifierSpec(section_fit_classifier_id(section["id"]), SECTION_FIT_LABELS, section_fit_question(section),
-                            positive_label=SECTION_FIT_POSITIVE_LABEL) for section in ordered]
+                            positive_label=SECTION_FIT_POSITIVE_LABEL) for section in ordered] if include_fit or len(ordered) < 2 else []
     if len(ordered) >= 2:
         selector_labels = tuple(sorted(str(section["id"]) for section in ordered))
         specs.append(ClassifierSpec(section_selector_classifier_id(selector_labels), selector_labels,
@@ -187,9 +207,22 @@ def site_classifier_specs(sections: Sequence[Mapping[str, Any]], include_learnin
     return specs + learning_classifier_specs() if include_learning else specs
 
 
+def plan_for_one_classifier(plan: RelevanceCyclotronPlan, classifier_id: str) -> RelevanceCyclotronPlan:
+    """The plan whose definition holds only one classifier of ``plan``: one request, the shape the proof measures and the engine accepts for it."""
+    from dataclasses import replace
+
+    from .site_classifier_set import definition_with_classifiers
+
+    specification = next(spec for spec in plan.definition.classifiers if spec.id == classifier_id)
+    return replace(plan, definition=definition_with_classifiers(plan.definition, [specification]),
+                   seed_rubrics={key: value for key, value in plan.seed_rubrics.items() if key == classifier_id})
+
+
 def build_site_cyclotron(steering_config: Mapping[str, Any], sections: Sequence[Mapping[str, Any]],
-                         include_learning: bool = False) -> RelevanceCyclotronPlan:
-    """Build the site cyclotron's plan from the steering config and the current Section list. No model call."""
+                         include_learning: bool = False, include_fit: bool = False) -> RelevanceCyclotronPlan:
+    """Build the site cyclotron's plan from the steering config and the current Section list. No model call.
+
+    The plan teaches and decides with the Section selector alone (see ``site_classifier_specs``); ``include_fit`` adds the fit classifiers for the proof."""
     from decision_flywheel import CyclotronDefinition, ReviewProgram
 
     from .relevance_cyclotron import REVIEW_PROGRAM_FIELDS
@@ -201,12 +234,13 @@ def build_site_cyclotron(steering_config: Mapping[str, Any], sections: Sequence[
     if not relevance_block:
         raise ValueError(f"This publication's steering config has no {RELEVANCE_FIELD} block.")
     ordered = enabled_sections_in_order(sections)
-    specs = site_classifier_specs(sections, include_learning)
+    specs = site_classifier_specs(sections, include_learning, include_fit)
     seed_rubrics = {section_fit_classifier_id(section["id"]): section_seed_rubric(section) for section in ordered}
     if len(ordered) >= 2:
         seed_rubrics[section_selector_classifier_id([str(section["id"]) for section in ordered])] = selector_seed_rubric(ordered)
     if include_learning:
         seed_rubrics.update(learning_seed_rubrics())
+    seed_rubrics = {identifier: rubric for identifier, rubric in seed_rubrics.items() if identifier in {spec.id for spec in specs}}
     definition = CyclotronDefinition(site_block["cyclotronId"], tuple(specs), seed=f"{site_block['cyclotronId']}-v1")
     program = ReviewProgram(**{REVIEW_PROGRAM_FIELDS[key]: (tuple(value) if key == "rates" else value)
                                for key, value in relevance_block["reviewProgram"].items()})

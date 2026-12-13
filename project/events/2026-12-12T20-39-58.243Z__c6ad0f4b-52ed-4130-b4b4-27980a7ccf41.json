@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "c6ad0f4b-52ed-4130-b4b4-27980a7ccf41",
+  "issue_id": "PPY-eb31f203-5023-4d20-8119-7fdad5f293fd",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-12T20:39:58.243Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Router sends each site's context field in the combined request",
+    "description": "Slice C of PPY-2a8d9a (after B).\n\nThe monitoring router (monitoring_router.py, build_combined_request / POST /machine/decisions) adds each site's context text to the item's values as `context_<publicationId>`. One combined request per item still goes to every site's binding; the common text is sent once. validate_request accepts the new optional keys. requestId rules unchanged: it already hashes the whole payload including values, so a changed context is a new request, which is correct; an item with no context sends no field and keeps its old request id, so nothing else changes.\n\nDesign reasoning: one shared engine path, per-site configuration only (no per-site code). A site with no analysis yet sends no context field. Held back until the Cyclotron side (D) is deployed, because the live classifiers must read the field; the router sends it only for a publication whose router config says it reads context (cyclotron.contextPublications), and that config moves with the binding revision.",
+    "issue_type": "story",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-1e3f99f4-69db-4510-8924-6decc038c283",
+    "labels": [],
+    "agent": {
+      "platform": "claude-code",
+      "model": "claude-sonnet",
+      "name": "cluster-context"
+    }
+  }
+}

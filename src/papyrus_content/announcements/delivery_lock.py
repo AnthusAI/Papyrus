@@ -29,8 +29,8 @@ from .deliveries import Conflict, Deliveries
 from .records import BLOCKED, DRAFTED, MANUAL, READY, SOFT, SYSTEM, RecordError, now_iso, open_attempt_of, utc
 
 ENGINE = "deliver"
-LOCKED, APPROVED_AND_LOCKED, WAITING_FOR_PERSON, NOT_YET, ALREADY_LOCKED, NOT_READY, BY_HAND, NOTHING = (
-    "locked", "approved_and_locked", "waiting_for_person", "not_yet", "already_locked", "not_ready", "by_hand", "nothing")
+LOCKED, APPROVED_AND_LOCKED, WAITING_FOR_PERSON, NOT_YET, ALREADY_LOCKED, NOT_READY, BY_HAND, NOTHING, EMPTY_ISSUE = (
+    "locked", "approved_and_locked", "waiting_for_person", "not_yet", "already_locked", "not_ready", "by_hand", "nothing", "empty_issue")
 
 
 @dataclass(frozen=True)
@@ -103,6 +103,9 @@ def lock_at_time(deliveries: Deliveries, delivery_id: str, *, now: str | None = 
         row = deliveries.get(delivery_id)
         if row is None:
             raise RecordError(f"There is no Delivery {delivery_id}.")
+        row = _rendered_at_lock(deliveries, row, now, by)
+        if isinstance(row, LockOutcome):
+            return row
         decision = decide(deliveries, row, now)
         if decision.changes is None:
             flag = raise_flag(deliveries, row, decision.reason or "") if decision.action == WAITING_FOR_PERSON else None
@@ -112,6 +115,20 @@ def lock_at_time(deliveries: Deliveries, delivery_id: str, *, now: str | None = 
         except Conflict:
             continue   # an edit or an approval won the row first: read it again and decide again
         return LockOutcome(decision.action, written)
+
+
+def _rendered_at_lock(deliveries: Deliveries, row: dict[str, Any], now: str, by: str) -> dict[str, Any] | LockOutcome:
+    """A Delivery that follows an issue Story (``issue_story``) says what the Story says when its lock time comes: it is rendered from the Story's newest version, after an approval of an
+    older version is taken back (an edit after approval returns the issue to draft). An issue with no entries is never locked, and the admins are told once. Any other Delivery is returned as it is."""
+    from . import issue_story
+
+    lineage = issue_story.working_story_of(row)
+    if lineage is None or row.get("lockedAt") or now < str(row.get("lockAt") or "") or row.get("state") not in (DRAFTED, READY):
+        return row
+    documents = deliveries.documents
+    if issue_story.entry_count(documents, lineage) == 0:
+        return LockOutcome(EMPTY_ISSUE, row, issue_story.EMPTY_ISSUE, flag=raise_flag(deliveries, row, "the issue has no entries, so there is nothing to send: nothing qualified this period"))
+    return issue_story.sync(deliveries, documents, row["id"], by=by, now=now)
 
 
 def _source(row: Mapping[str, Any]) -> str:

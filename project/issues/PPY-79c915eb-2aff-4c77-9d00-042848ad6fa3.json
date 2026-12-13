@@ -3,7 +3,7 @@
   "title": "Newsletters and subscriptions: weekly, daily and every new item",
   "description": "One system produces a weekly Distinctive Mark email, a weekly and a daily Machines on Machines newsletter, and a message for every new item, all as Announcements and Deliveries sent through Caducus. What differs between them is list data: cadence, time, time zone, rule, working document, rung. Done when all four run in production from settings alone, a reader never gets the same item twice from the daily and every-item lists, and an empty period sends nothing and says so.\n\n**Design:** `docs/design/always-on-agents-architecture.md`. Companion: `docs/design/announcement-delivery-design.md`.\n\n**Acceptance for the epic:** every child is closed with its acceptance criteria met; Gherkin specs (narrative, complete) for every behaviour change; nothing created by hand in AWS.",
   "type": "epic",
-  "status": "open",
+  "status": "in_progress",
   "priority": 2,
   "assignee": null,
   "creator": null,
@@ -12,9 +12,17 @@
     "always-on-agents"
   ],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "a1c8f272-8cb9-483d-a1bf-8a6e58f4eac8",
+      "author": "home",
+      "text": "Progress: children PPY-1d451f, 2c29e5, 2f9b22, 4d74d9, 769d1b, a19b9d, b53c09, b71153 closed. Left: PPY-3b928d, PPY-de0b7a, PPY-00817a.",
+      "created_at": "2026-12-12T14:58:46.019859Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-11-16T22:42:25.880031Z",
-  "updated_at": "2026-11-16T22:42:25.880063Z",
+  "updated_at": "2026-12-12T14:58:46.221738Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

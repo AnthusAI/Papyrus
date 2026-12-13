@@ -128,6 +128,10 @@ class Versions:
             raise RecordError(f"There is no Delivery {delivery_id}.")
         return found
 
+    def text(self, row: Mapping[str, Any]) -> str | None:
+        """The words of the Delivery's newest version."""
+        return self.deliveries.text(row)
+
     def listing(self, row: Mapping[str, Any]) -> dict[str, Any]:
         """The Delivery's versions and candidates as a person reads them: who saved each, when, what it replaced and which blocks are pinned. No words and no keys."""
         versions = [{"number": int(e["number"]), "by": e["by"], "owner": e["owner"], "at": e["at"], "replaces": e.get("replaces"), "preferred": bool(e.get("preferred")),
@@ -250,6 +254,11 @@ class Versions:
 
         ``released(row)`` names blocks that are pinned on the record but are nobody's words (a thread's seed, ``seed_blocks``): a machine's save is not laid over them. ``check(text)`` is
         called with the words that would be saved, after they are laid over what a person pinned, and refuses (raises) when they break a rule."""
+        row_now = self.row(delivery_id)
+        followed = (dt.head_entry(row_now) or {}).get("workingStory") if row_now.get("versions") else None
+        if followed:
+            raise NotEditable(f"{delivery_id} is rendered from the issue Story {followed}: its words are the Story's, so edit the Story (its blocks), not the Delivery.")
+
         def compose(row: dict[str, Any], head: dict[str, Any] | None, head_text: str, number: int) -> Composed:
             image = (head.get("imageKey") if head else row.get("imageKey")) if image_key is dt.KEEP else image_key
             given = head_text if text is None else text

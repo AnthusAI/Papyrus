@@ -1,7 +1,8 @@
 Feature: A Story and the Announcements list show each Delivery in words and marks
   One Announcement is the decision to say something, and each channel's version of it is a Delivery. The Story's drawer shows where the Story was announced as one line
   for each Delivery, read through the "announces" relation from the Story's side: one indexed query for the relation, then one Announcement and one Deliveries query for each.
-  The Announcements list shows the same lines newest first, from the planned-by-release-time index. Every line says its state, its review and what needs a person in
+  The Announcements list shows the same lines newest first, from the planned-by-release-time index; the Deliveries, relations and titles of a whole
+  page are read in batched requests, so a page costs a handful of requests and never one per Announcement. Every line says its state, its review and what needs a person in
   words, with a Lucide icon beside the words, so no line depends on colour. A Delivery that is due and has no attempt says "Overdue". A Delivery with an attempt that has
   no answer says "Outcome unknown" until Caducus's record settles it, and no clock decides. A blocked draft shows one open review flag for its Announcement, however many
   channels are blocked. Nothing here lists a table, opens a subscription or writes a row.
@@ -272,3 +273,43 @@ Feature: A Story and the Announcements list show each Delivery in words and mark
     And the default announcements commands include a handler for "announcements_recent"
     And the default announcements commands include a handler for "announcements_explain"
     And the default announcements commands include a handler for "announcements_review_show"
+
+  Scenario: A full page is read in a handful of requests, whatever its size
+    Given 60 Stories were each announced with one X Delivery, a minute apart
+    When the first page of the Announcements list is read through the door with 50 to a page
+    Then the answer holds 50 Announcements
+    And the page was read in at most 16 requests
+    And no Announcement on the page was read on its own
+    And every Announcement on the page names its Story's title
+
+  # --- the audit trail on a Delivery -----------------------------------------------------------------------------------------------------
+
+  Scenario: A line shows every attempt with its time and the provider's message, what it cost and the checks it passed
+    Given the decision "story-published:slow-water" of kind "story_published" is made for the Story "slow-water" with a release time "2026-11-17T08:00:00Z" and these Deliveries
+      | channel | account  | approval |
+      | x       | handle-1 | none     |
+    And the draft of "x" "handle-1" passed the checks "length, markup, facts" and failed none
+    And one worker serves the channel "x" account "handle-1"
+    And the channel answers the next new event with "failed" and "duplicate content"
+    And the clock reads "2026-11-17T09:00:00Z"
+    And the worker sends the Delivery "x" "handle-1"
+    And the person "ellie" sets the Delivery "x" "handle-1" ready to try again
+    And the clock reads "2026-11-17T10:00:00Z"
+    And the worker sends the Delivery "x" "handle-1"
+    When the Announcements list is read through the door
+    Then the line for "x" "handle-1" lists 2 attempts
+    And attempt 1 of the line for "x" "handle-1" is "Refused" at "2026-11-17T09:00:00Z" with the message "duplicate content"
+    And attempt 2 of the line for "x" "handle-1" is "Sent" at "2026-11-17T10:00:00Z" with no message
+    And the line for "x" "handle-1" shows the cost "$0.20" as "0.200"
+    And the line for "x" "handle-1" lists the checks passed "Fits X, No invented markup, Every claim is in the Story"
+    And the question wrote nothing
+
+  Scenario: A Delivery that has not gone shows no cost, no attempts and only the checks it passed
+    Given the decision "story-published:slow-water" of kind "story_published" is made for the Story "slow-water" with a release time "2026-11-17T09:20:00Z" and these Deliveries
+      | channel | account  | approval |
+      | x       | handle-1 | none     |
+    And the draft of "x" "handle-1" passed the checks "length, rules" and failed "facts"
+    When the Announcements list is read through the door
+    Then the line for "x" "handle-1" shows no cost
+    And the line for "x" "handle-1" lists 0 attempts
+    And the line for "x" "handle-1" lists the checks passed "Fits X, Follows the writing guidelines"

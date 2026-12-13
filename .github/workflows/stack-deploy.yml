@@ -1,7 +1,7 @@
 # Shared CloudFormation stacks (papyrus-monitoring, the operator sending stack) deploy from a release to main, never by hand (PPY-b8cc79).
 #
 #   pull request  a read-only dry run prints what the release would change, as a job summary
-#   push to main  tests pass, then each stack whose inputs changed since the last successful run is built, change-set, read and executed
+#   push to main  the local gate's ts and python succeeded for the commit's code tree, then each stack whose inputs changed since the last successful run is built, change-set, read and executed
 #
 # AWS access is GitHub OIDC only (no stored keys). The roles come from infra/pipeline/papyrus-stack-pipeline.yaml, which is changed only by the
 # workflow role-stack-deploy.yml (merge, a plan appears, its automatic check applies it). The dry run and the deploy both say, in the
@@ -126,14 +126,21 @@ jobs:
       - id: scope
         run: python3 infra/pipeline/stack_deploy.py scope --base "${{ steps.base.outputs.sha }}" --head "${{ github.sha }}"
 
+  # The local gate's `ts` and `python` must have succeeded for this commit's code tree (PPY-213725); the hosted suite is dispatch-only now. No result: stop and say so.
   tests:
     needs: scope
     if: needs.scope.outputs.deploy == 'true'
-    # actions: read lets the reuse check look up an earlier green run on the same tree; the tests themselves get contents: read.
+    runs-on: ubuntu-24.04
     permissions:
       contents: read
-      actions: read
-    uses: ./.github/workflows/tests.yml
+      statuses: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@v4
+      - name: ts and python succeeded for this code tree
+        run: python3 infra/pipeline/require_tested_tree.py
+        env:
+          GH_TOKEN: ${{ github.token }}
 
   deploy:
     needs: [scope, tests]
