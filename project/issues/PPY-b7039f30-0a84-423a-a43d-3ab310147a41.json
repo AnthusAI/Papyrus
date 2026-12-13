@@ -3,7 +3,7 @@
   "title": "Observability, safety and release readiness",
   "description": "Prove what an agent did and did not do; stop anything fast; turn things on in a safe order. Done when every refusal is on the run record, each kill switch is tested, the invariant checks show on Today, and the release readiness checklist is complete for the first site.\n\n**Design:** `docs/design/always-on-agents-architecture.md`. Companion: `docs/design/announcement-delivery-design.md`.\n\n**Acceptance for the epic:** every child is closed with its acceptance criteria met; Gherkin specs (narrative, complete) for every behaviour change; nothing created by hand in AWS.",
   "type": "epic",
-  "status": "open",
+  "status": "closed",
   "priority": 2,
   "assignee": null,
   "creator": null,
@@ -12,10 +12,18 @@
     "always-on-agents"
   ],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "2a569755-712a-438c-b7a2-875829f05366",
+      "author": "home",
+      "text": "All five children closed in PR #2715 (merge to develop pending; not released): every refusal and write is on the run record (J3), observe is the one dry run (J4), the invariant checks show on Today (J6), each alarm has a runbook line (J1), and the readiness checklist with its proof per line is in the repository (J5). The kill switches were closed earlier (J2, kill-switches.feature). Still open elsewhere and named in the checklist: PPY-36e7c9, PPY-7b05f7, PPY-8cf5e2, PPY-04c0d1.",
+      "created_at": "2026-12-13T13:53:33.726880Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-11-16T22:42:25.224795Z",
-  "updated_at": "2026-11-16T22:42:25.224834Z",
-  "closed_at": null,
+  "updated_at": "2026-12-13T13:53:33.876825Z",
+  "closed_at": "2026-12-13T13:53:33.876796Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {}

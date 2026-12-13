@@ -44,11 +44,24 @@ Feature: An agent illustrates a ruling Story with the picture toolchain, held to
     Then the choice is refused because it has no credit
     And the Story has no new version
 
-  Scenario: An agent above its rung is stopped before it makes or applies anything
+  Scenario: An agent at observe is on the dry run: nothing is made or applied and the run lists what it would have done
     Given an image publication "ours" whose guidelines approve spending on "gpt-image-2.5-flare"
     And a Story "story-1" in each publication
     And a fake image provider
     And a site where "illustrate" is at "observe"
+    When the illustrate agent generates a "cover" picture of type "cover-illustration" for the Story "story-1" with the brief "A locked filing cabinet"
+    Then the picture tool answers that the call was recorded as what the run would do and nothing was done
+    And the provider was not called
+    And the run's picture gate refusals name nothing
+    When the illustrate agent chooses the stock picture at "https://images.example/a.jpg" credited to "Photo: A. Person" with the licence "CC BY 4.0"
+    Then the picture tool answers that the call was recorded as what the run would do and nothing was done
+    And the Story has no new version
+
+  Scenario: An agent above its rung is stopped before it makes or applies anything
+    Given an image publication "ours" whose guidelines approve spending on "gpt-image-2.5-flare"
+    And a Story "story-1" in each publication
+    And a fake image provider
+    And a site where "illustrate" is at "propose"
     When the illustrate agent generates a "cover" picture of type "cover-illustration" for the Story "story-1" with the brief "A locked filing cabinet"
     Then the picture tool call is refused by the gate with the answer "human_required"
     And the provider was not called

@@ -745,3 +745,14 @@ def today_review_words(context, words):
 
     line = today_attention.review_line(read_review(_only_review(context)), "UTC", "2026-11-21")
     assert line["subjectWords"] == words, line["subjectWords"]
+
+
+@then('the run lists "{operation}" as what it would have done for "{story}" at {stars:d} stars')
+def run_lists_would_do(context, operation, story, stars):
+    listed = _result(context)["would_do"]
+    assert [(entry["kind"], entry["operation"], entry["id"], entry["stars"]) for entry in listed] == [("would_do", operation, story, stars)], listed
+
+
+@then("the run lists no write")
+def run_lists_no_write(context):
+    assert _result(context)["writes"] == [], _result(context)["writes"]

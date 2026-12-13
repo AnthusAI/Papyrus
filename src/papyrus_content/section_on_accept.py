@@ -270,9 +270,11 @@ def assign_section(environ: Mapping[str, str] | None = None, services: Services 
     rung = next((item.rung for item in gate_run.answers if item.rung), None)
     if answer.get("reason") == SET:
         gate_run.wrote(OPERATION, {"reference": woken.reference}, {"id": woken.reference})
+    elif answer.get("reason") == PROPOSED and not may_write:
+        gate_run.would(OPERATION, {"reference": woken.reference})   # the dry run: what the rung would have let it write, by name and id
     result = {"rung": rung, "reference": woken.reference, "mayWrite": may_write, "outcome": answer["outcome"], "reason": answer["reason"], "section": answer.get("section"),
               "detail": answer.get("detail"), "calibration": answer.get("calibration"), "proposal": answer.get("proposal"), "neighbourCheck": answer.get("neighbourCheck"), "warnings": answer.get("warnings") or [],
-              "gate_answers": compact_record(gate_run), agent_run_writes.KEY: gate_run.writes}
+              "gate_answers": compact_record(gate_run), agent_run_writes.KEY: gate_run.writes, agent_run_writes.WOULD_DO_KEY: gate_run.would_do}
     summary = {SET: f"Set the Section of Reference {woken.reference} to {answer.get('section')} (rung {rung}).",
                PROPOSED: f"Would set the Section of Reference {woken.reference} to {answer.get('section')}; the rung ({rung}) does not let the agent write it."
                }.get(answer["reason"]) or f"Reference {woken.reference}: no Section set ({answer['reason'].replace('_', ' ')}). {answer.get('detail') or ''}".strip()

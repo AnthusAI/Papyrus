@@ -86,6 +86,15 @@ A run has a status and one of five outcomes. This group covers how an outcome is
 - [A site's wakes can run on AgentCore, and the queue is answered the same way](agentcore-host.feature)
 - [The agent runtime is packaged, described in Git and created by the release](agent-runtime-in-the-pipeline.feature)
 
+## Proof of conduct, the dry run and the alarms
+
+A run's record proves what the agent asked for and did. The rung observe is the one dry run. Each way an agent can stall raises one alarm with a runbook line, and a checklist says what must be true before anything is turned on.
+
+- [A run's record proves what the agent asked for, what the gate answered, and what it wrote](proof-of-conduct.feature)
+- [Observe is the dry run: the agent runs its real procedure, its writes are answered "would do", and the run lists what it would have written](observe-rung.feature)
+- [Each way an agent can stall raises one alarm that names the line of the runbook that says what to do](agent-alarms.feature)
+- [Nothing in the Always-on initiative is turned on until each line of the readiness checklist names what proves it](release-readiness.feature)
+
 ## Spend and cost
 
 Paid agent work is counted once, held at the site's budget and flagged when a run costs far more than usual.

@@ -153,3 +153,27 @@ def test_a_wake_lists_what_it_wrote_for_undoing_the_run():
     assert [(write["kind"], write["id"]) for write in worker.writes_of(redrafted, [], "s")] == [("not_reversible", "s")]
     assert worker.writes_of(Result(None, "nothing", code="no_list"), [], "s") == []
     assert worker.writes_of(None, [{"id": "d9", "channel": "x"}]) == [{"kind": "delivery_sent", "id": "d9", "operation": "announce", "channel": "x"}]
+
+
+def test_a_wake_checks_every_announcement_of_the_story_before_it_sends_and_lists_what_it_finished():
+    from papyrus_content.agent_run_writes import invariant_writes
+    from papyrus_content.announcements.invariants import FINISHED_CORRECTION, Finding, Report
+
+    class Client:
+        def list_by_index(self, index, partition, **_):
+            assert (index, partition) == ("semanticRelationsByObjectState", "item#s#current")
+            return [{"subjectId": "announcement-1"}, {"subjectId": "announcement-2"}]
+
+    checked = []
+
+    def check(announcement):
+        checked.append(announcement)
+        return Report(announcement, [Finding(FINISHED_CORRECTION, ("d1", "d2"), True)] if announcement == "announcement-1" else [])
+
+    given = services()
+    given.announcements.client, given.invariants = Client(), check
+    reports = worker.checked_announcements(given, "s", "announcement-3")
+    assert checked == ["announcement-1", "announcement-2", "announcement-3"]
+    assert [(write["kind"], write["id"]) for write in invariant_writes(reports)] == [("not_reversible", "d1 and d2")]
+    given.invariants = None
+    assert worker.checked_announcements(given, "s", None) == []

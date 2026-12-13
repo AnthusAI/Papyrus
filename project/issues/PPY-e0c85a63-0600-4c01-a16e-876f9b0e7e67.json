@@ -3,7 +3,7 @@
   "title": "Proof of conduct: the run record lists every operation asked, allowed and refused",
   "description": "To prove an agent did nothing wrong, the run record holds the list of operations it asked for, the gate's answer to each, the versions it read and the versions it wrote (names and ids, never text). Together with immutable versions this answers 'what exactly did it do, and under which policy'.\n\n**Acceptance criteria**\n- A run's writes can be listed and matched to record versions.\n- A refused operation is visible on the run.\n- Every behaviour change ships with narrative Gherkin specs (below).\n\n**Gherkin features needed**\n- proof-of-conduct.feature: a run lists its allowed and refused operations; each write names the version it created; a run at `observe` lists zero writes.\n\n**Infrastructure as code touched:** None.\n\n**Part of:** Observability, safety and release readiness. Slice code J3 in `docs/design/always-on-agents-architecture.md` (section 12).\n**Standing rules:** no fallbacks, no workarounds, no interim systems, no arbitrary caps; no text in DynamoDB; indexes over scans; no AppSync subscriptions; nothing created by hand in AWS; no real email addresses in specs or fixtures; status shown as words and marks, never colour alone.",
   "type": "task",
-  "status": "open",
+  "status": "closed",
   "priority": 2,
   "assignee": null,
   "creator": null,
@@ -17,10 +17,18 @@
       "type": "blocked-by"
     }
   ],
-  "comments": [],
+  "comments": [
+    {
+      "id": "9224157a-9ed5-47a2-baf5-d5716d99af3e",
+      "author": "home",
+      "text": "Built on branch feature/PPY-b7039f-always-on-observability, PR #2715 (merge to develop pending; not released). A run's record now holds its conduct: the policy version and rung, every operation asked with the gate's answer and reason (the refused ones apart), its writes by record and version, and what it would have done at observe (src/papyrus_content/agent_run_conduct.py, agent_gate/story_write_gate.py, procedure_runner.py). `papyrus procedures runs show` and the MCP tool print it as conduct. Spec: features_backend/agents/proof-of-conduct.feature (plus the changed observe scenarios). Verified: behave agents+announcements+platform green except the four console-agent-live features (real models); pytest src. One deviation from the design text: versions READ are not listed (a read changes nothing; every operation asked, reads included, is listed by name); docs/design section 9 says so. Deploy: the next engine release; no infrastructure.",
+      "created_at": "2026-12-13T13:53:32.264178Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-11-16T22:43:10.772618Z",
-  "updated_at": "2026-11-16T22:43:38.112197Z",
-  "closed_at": null,
+  "updated_at": "2026-12-13T13:53:32.435081Z",
+  "closed_at": "2026-12-13T13:53:32.435041Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {
