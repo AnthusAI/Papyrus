@@ -67,6 +67,9 @@ export type PythonBundleOptions = {
 /** A site file copied into the asset (`from`), or a file the backend generates at synth (`content`, written as it is). */
 export type SiteBundleFile = { from: string; to: string } | { content: string; to: string };
 
+/** What a checkout fingerprint never reads: dependencies, git data, build output, generated files, and bytecode with its temp files (`x.pyc.<pid>`). */
+export const BUNDLE_FINGERPRINT_EXCLUDES = ["**/node_modules", ".git", ".next", ".amplify", "**/__pycache__", "**/*.pyc", "**/*.pyc.*"];
+
 function isBytecodeArtifact(sourcePath: string): boolean {
   return sourcePath.split(path.sep).includes("__pycache__") || sourcePath.endsWith(".pyc");
 }
@@ -316,6 +319,10 @@ export function pythonLambdaCode(options: PythonBundleOptions, dockerCommand: st
   const hasSiteFiles = (options.siteFiles ?? []).length > 0;
   const siteFilesSuffix = hasSiteFiles ? `:site-${siteFilesContentHash(options.siteFiles)}` : "";
   return Code.fromAsset(packageRoot, {
+    // Where the default (a fingerprint of the checkout) is used, it walks every file under the root: node_modules (some 235,000 files, minutes of reading under load) and the
+    // directories other processes write while the synth runs (`.next` from a build, `.amplify`, bytecode and its temp files). A file that vanishes between the listing and
+    // the stat fails the whole synth ("ENOENT"), and none of these is ever part of a bundle: tryBundle below builds it from `src/`, the handler and the extras.
+    exclude: BUNDLE_FINGERPRINT_EXCLUDES,
     ...(packageMode
       ? {
           assetHashType: AssetHashType.CUSTOM,
