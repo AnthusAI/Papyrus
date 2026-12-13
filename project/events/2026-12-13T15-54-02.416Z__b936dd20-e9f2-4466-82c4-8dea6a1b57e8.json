@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "event_id": "b936dd20-e9f2-4466-82c4-8dea6a1b57e8",
+  "issue_id": "PPY-2f14ef3c-237d-4d82-ba34-40339b9106d1",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-13T15:54:02.416Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Roundup email: the Delivery's words are not rendered as an issue by the Caducus path (alert_facts expects one Story's title link)",
+    "description": "Found 2026-12-13. A roundup Delivery's words are a list of Story blurbs ('[Title](url) dek paragraph') written by the assembler with no subject, intro or section headings. The send path (story_wake.deliver_steps, CaducusEmail with alert_facts) reads facts with alert_facts, which raises ValueError ('an alert's words begin with the Story's title as a link') for such words (verified), and the notifications ThemedRenderer renders one item per fact (story_block), not an issue. The list setting template: roundup is validated but no renderer uses it, and papyrus announcements has no email HTML preview (channel_preview shows only the subject and preview line). Needed: a roundup rendering of a Delivery's words (subject, preheader, intro, entries, footer with manage and unsubscribe links and the postal address) used by the send, by a preview command and by the console editor, in a multi-item event shape for Caducus; decide who writes the subject and intro (a person only today, the assembler never).",
+    "issue_type": "story",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": "PPY-79c915eb-2aff-4c77-9d00-042848ad6fa3",
+    "labels": [
+      "always-on-agents"
+    ],
+    "agent": {
+      "platform": "claude_code",
+      "model": "claude-opus-5-5",
+      "name": "claude"
+    }
+  }
+}
