@@ -7,6 +7,8 @@ when and the note (``curationStatus``, ``curationStatusUpdatedBy``, ``curationSt
 
 * ``curationActorKind``: ``human``, ``agent``, ``cyclotron``, ``rule`` or ``catalog``. Only ``human`` ever trains the Cyclotron.
 * ``curationReasonCode``, ``curationSectionId``, ``curationShareable``, ``curationDecisionRelationId``;
+* ``curationNeighbours``: the JSON of the neighbourhood when a person accepted or rejected (``reference_neighbours.vote_neighbour_numbers`` plus the Cyclotron's
+  confidence at that moment), written by the site function as it records the vote, or ``available: false`` with the reason. a vote that is not a person's accept or reject clears it;
 * ``curationDelegation``: the JSON ``{delegationId, relayedBy, instruction}`` of a delegated vote.
 
 A Reference keeps only its latest vote; the history of earlier votes lives in the Cyclotron's feedback. A Reference no
@@ -52,8 +54,8 @@ ACTION_FOR_STATUS = {"accepted": "accept", "rejected": "reject", "archived": "ar
 
 def vote_fields(actor_kind: str, *, reason_code: str | None = None, section_id: str | None = None,
                 shareable: bool | None = None, delegation: Mapping[str, Any] | None = None,
-                decision_relation_id: str | None = None) -> dict[str, Any]:
-    """The Reference fields a vote sets. Every field is always present, so a new vote clears what the last one carried."""
+                decision_relation_id: str | None = None, neighbours: Mapping[str, Any] | None = None) -> dict[str, Any]:
+    """The Reference fields a vote sets. Every field is always present, so a new vote clears what the last one carried (a machine's vote records no neighbourhood)."""
     if actor_kind not in ACTOR_KINDS:
         raise ValueError(f"A vote's actor kind must be one of {', '.join(ACTOR_KINDS)}, not {actor_kind!r}.")
     return {
@@ -63,6 +65,7 @@ def vote_fields(actor_kind: str, *, reason_code: str | None = None, section_id: 
         "curationShareable": shareable,
         "curationDelegation": json.dumps(dict(delegation), sort_keys=True) if delegation else None,
         "curationDecisionRelationId": (decision_relation_id or "").strip() or None,
+        "curationNeighbours": json.dumps(dict(neighbours), sort_keys=True) if neighbours else None,
     }
 
 
@@ -73,6 +76,10 @@ def _delegation_of(value: Any) -> dict[str, Any] | None:
         except json.JSONDecodeError:
             return None
     return dict(value) if isinstance(value, Mapping) and value else None
+
+
+def _neighbours_of(value: Any) -> dict[str, Any] | None:
+    return _delegation_of(value)   # the same stored shape: a JSON object in a string, or nothing
 
 
 def latest_vote(reference: Mapping[str, Any] | None) -> dict[str, Any] | None:
@@ -99,6 +106,7 @@ def latest_vote(reference: Mapping[str, Any] | None) -> dict[str, Any] | None:
         "shareable": reference.get("curationShareable"),
         "delegation": _delegation_of(reference.get("curationDelegation")),
         "decisionRelationId": reference.get("curationDecisionRelationId") or None,
+        "neighbours": _neighbours_of(reference.get("curationNeighbours")),
     }
 
 

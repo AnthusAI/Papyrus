@@ -16,6 +16,9 @@ run that ends ``nothing`` with a plain reason naming the gap. There is no fixed 
 The run does no work that grows with the number of References: it reads one Reference, the Sections, the proof and the store snapshot, and decides once. It does not
 read the accepted partition, keep a watermark or teach from every labelled Reference (the sweep's job, here done by ``references teach-site-sections``).
 
+The selector's choice is set only when the closest editor-filed References agree with it too (``reference_neighbours``, PPY-f41e27); where they cannot be asked the run says so and the
+threshold alone decides, as before.
+
 A person's choice always wins: a Reference whose Section a person set or cleared is left alone (``site_auto_section.person_owns_section``), and the site function
 refuses again at the write if a person got there first.
 
@@ -48,6 +51,7 @@ NO_LEARNED_THRESHOLD = "no_learned_threshold"
 NO_STORE = "no_store"
 STORE_OUT_OF_DATE = "store_out_of_date"
 BELOW_THRESHOLD = "below_threshold"
+NEIGHBOURS_DISAGREE = "neighbours_disagree"   # the selector cleared its threshold but the closest editor-filed References do not agree with it: left for an editor
 UNCHANGED = "unchanged"
 PERSON_OWNS = "person_owns_section"
 SET, PROPOSED = "set", "proposed"
@@ -95,6 +99,7 @@ class Services:
     client: Any
     sections: Callable[[], Sequence[Mapping[str, Any]]]
     snapshots: Any = None          # the bucket's snapshot store (S3SnapshotStore); proof and store are read through it
+    neighbours: Callable[[Mapping[str, Any]], Mapping[str, Any]] | None = None   # what a Reference's closest editor-filed neighbours chose (reference_neighbours); None: not asked
     model: Any = None              # the decision model; None means the engine's configured one, from the environment
     optimizer: Any = None
     now: Callable[[], str] = now_text
@@ -144,8 +149,10 @@ def default_services(environ: Mapping[str, str]) -> Services:
 
     os.environ["TYPESAFE_API_KEY"] = decision_model_key(environ)   # read by the Jev decision model from the environment, as the CLI's is
     client, _ = create_authoring_client()
+    from .reference_neighbours import remote_section_neighbours
+
     return Services(client, lambda: [{**row, "enabled": row.get("enabled") is not False and row.get("enabledStatus") != "disabled"} for row in sections_of(client)],
-                    snapshots=S3SnapshotStore())
+                    snapshots=S3SnapshotStore(), neighbours=remote_section_neighbours(client))
 
 
 def site_identity(environ: Mapping[str, str]) -> tuple[str, str]:
@@ -205,9 +212,11 @@ def decide_one(services: Services, steering: Mapping[str, Any], reference_token:
                                set_plan=plan_site_classifier_set(stored, plan.definition.classifiers), worker=services.worker, model=services.model,
                                optimizer=services.optimizer, snapshots=snapshots, now=services.now, result=SweepResult(applied=may_write),
                                scratch=not may_write, teach=False) as site:
-        auto_section_phase(client, site, plan, references=[reference], learned=learned, sections=sections, result=result, now=services.now, decisions_allowed=None)
+        auto_section_phase(client, site, plan, references=[reference], learned=learned, sections=sections, result=result, now=services.now, decisions_allowed=None,
+                           neighbours=services.neighbours)
     proposal = result.proposals[0] if result.proposals else None
-    base = {"reference": reference_token, "calibration": learned, "warnings": result.warnings, "proposal": proposal}
+    base = {"reference": reference_token, "calibration": learned, "warnings": result.warnings, "proposal": proposal,
+            "neighbourCheck": (proposal or {}).get("neighbourCheck")}
     if proposal is None:
         return {**base, "outcome": "nothing", "reason": NOT_FOUND, "detail": "; ".join(result.warnings) or "The selector gave no answer."}
     action = proposal["action"]
@@ -217,6 +226,9 @@ def decide_one(services: Services, steering: Mapping[str, Any], reference_token:
         return {**base, "outcome": "nothing", "reason": PERSON_OWNS, "detail": proposal["reason"]}
     if action == "unchanged":
         return {**base, "outcome": "nothing", "reason": UNCHANGED, "detail": "Its Section already follows this decision."}
+    check = proposal.get("neighbourCheck")
+    if check and check["available"] and not check["passes"]:
+        return {**base, "outcome": "nothing", "reason": NEIGHBOURS_DISAGREE, "detail": proposal["reason"]}
     return {**base, "outcome": "nothing", "reason": BELOW_THRESHOLD, "detail": proposal["reason"]}
 
 
@@ -259,7 +271,7 @@ def assign_section(environ: Mapping[str, str] | None = None, services: Services 
     if answer.get("reason") == SET:
         gate_run.wrote(OPERATION, {"reference": woken.reference}, {"id": woken.reference})
     result = {"rung": rung, "reference": woken.reference, "mayWrite": may_write, "outcome": answer["outcome"], "reason": answer["reason"], "section": answer.get("section"),
-              "detail": answer.get("detail"), "calibration": answer.get("calibration"), "proposal": answer.get("proposal"), "warnings": answer.get("warnings") or [],
+              "detail": answer.get("detail"), "calibration": answer.get("calibration"), "proposal": answer.get("proposal"), "neighbourCheck": answer.get("neighbourCheck"), "warnings": answer.get("warnings") or [],
               "gate_answers": compact_record(gate_run), agent_run_writes.KEY: gate_run.writes}
     summary = {SET: f"Set the Section of Reference {woken.reference} to {answer.get('section')} (rung {rung}).",
                PROPOSED: f"Would set the Section of Reference {woken.reference} to {answer.get('section')}; the rung ({rung}) does not let the agent write it."

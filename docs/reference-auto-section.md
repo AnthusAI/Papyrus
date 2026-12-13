@@ -4,9 +4,12 @@ A site's public pages group References by newsroom Section (on Machines on Machi
 Section cannot be grouped. Tagging used to be optional and by hand. Now an accepted Reference is given a Section automatically when the site
 cyclotron is sure enough, and never against a person's choice.
 
-Code: `src/papyrus_content/site_auto_section.py` (the rules, the phase and the command), the site function's automatic lane in
+Code: `src/papyrus_content/site_auto_section.py` (the rules, the phase and the command), `src/papyrus_content/reference_neighbours.py` (the neighbour evidence and the
+numbers a vote records), the site function's automatic lane in
 `setReferenceSection` (`amplify/functions/category-action/handler.ts`), the calibration pairs in `src/papyrus_content/section_proof.py`.
-Specs: `features_backend/references/reference-auto-section.feature`, `src/papyrus_content/site_auto_section_test.py`, `scripts/test-reference-section.ts`.
+Specs: `features_backend/references/reference-auto-section.feature`, `features_backend/references/section-neighbours.feature`,
+`features_backend/references/vote-neighbour-numbers.feature`, `src/papyrus_content/site_auto_section_test.py`, `src/papyrus_content/reference_neighbours_test.py`,
+`scripts/test-reference-section.ts`, `scripts/test-vote-neighbours.ts`.
 
 ## What decides the Section
 
@@ -45,10 +48,73 @@ the automatic accept uses for relevance (`auto_accept.learn_threshold`).
 | Which References | Current, accepted, and with a Section nobody but the machine has touched (`person_owns_section`). |
 | A person set a Section | Never changed. A Section recorded with an accept before the actor kind existed counts as a person's. |
 | A person cleared a Section | Never re-tagged: the clear records who and `curationSectionActorKind` (`human`, or `agent` for an operator on AWS credentials). |
-| Below the threshold | No Section. A Section the machine set earlier whose newest decision no longer reaches the threshold is cleared by the machine. |
+| Below the threshold, or the neighbours disagree | No Section. A Section the machine set earlier whose newest decision no longer reaches the threshold, or that the neighbours no longer support, is cleared by the machine. |
 | A new version | The selector's decision is about one version (`subjectVersionNumber`); a new version is decided again and the machine's own tag follows it. |
 | The Section list changes | The selector's id names its Section set, so a changed list is decided again by the new selector. |
 | Race with a person | The site function checks ownership again at the write and refuses quietly (`skipped`), so a person who acted first wins. |
+
+## Neighbour evidence: what editors did with the closest References (PPY-f41e27)
+
+The selector's confidence alone is not the only thing known about a Reference. The site's vector index also says which accepted References are closest to it, and
+editors have already filed many of those in Sections. So the section agent asks, once per Reference, **which Sections the 10 closest editor-filed References are in**,
+tells the selector in a plain sentence ("8 of the 10 closest editor-filed References are in Security, 2 in Music."; added to the Reference's text in the decision
+request, `reference_item(..., context_lines=...)`), and uses their agreement as a second condition for setting a Section.
+
+**Who votes.** Only a Reference that is accepted, current and whose Section a **person** set: actor kind `human`, or none recorded (a Section filed with an accept before the
+kind existed; the same rule as `person_owns_section`). A Section the cyclotron, an agent or a rule set never votes (`person_filed_section`), so the selector never
+learns from itself. The Reference itself is never its own neighbour. Each neighbour votes with its similarity (a negative similarity weighs nothing); the Section's
+**share** is its part of the total weight, and the **majority** is the Section with the largest share.
+
+**How they are found.** One S3 Vectors query for the Reference's own summary vector (read back by key, no embedding call) among the accepted References of its corpus, asking for
+the most one query returns (100). The index's metadata holds a Reference's status but not who set its Section, so the candidates' rows are read one at a time, nearest first, until 10
+have a person's Section: a bounded number of point reads, never a scan. Nothing in the index changes. Callers that are not the site's own function (the section agent, the Section proof, the
+commands) ask through the `referenceNeighbours` mutation of the site's data API, answered by the content-actions function, which already holds the index and its
+grants; no caller needs the index ARN or an IAM grant of its own.
+
+**The gate.** A Section is set automatically only when the selector's choice clears its learned threshold **and** equals the neighbours' majority with a share of at least
+`SECTION_AGREEMENT_SHARE` (70%). Otherwise the Reference is left for an editor and the run ends `nothing` with the reason `neighbours_disagree` and the words ("the closest
+editor-filed References favour Music (100% of their similarity-weighted vote), not Security", or "agree on Security with 55% of their similarity-weighted vote, below the 70% cut").
+A Section the machine set earlier whose newest decision the neighbours no longer support is cleared by the machine, like any other no-longer-supported tag. When the Section is set,
+`curationSectionReason` ends with the check ("Neighbour check: 8 of the 10 closest editor-filed References are in Security, 2 in Music. 87% of their similarity-weighted vote is for
+Security, at or above the 70% cut where neighbours agreed with editors 96% of the time in the backtest (PPY-f41e27).").
+
+**Where it cannot be asked** (no summary vector yet, fewer than 10 editor-filed References among the 100 nearest, a site whose data API has no `referenceNeighbours` yet, a failed
+lookup) the answer is `available: false` with a code and the reason, never an empty result. The threshold alone then decides, exactly as before, and the Section's reason records
+"Neighbour check: not available, <reason>."
+
+**Where the numbers come from.** `SECTION_NEIGHBOUR_COUNT = 10` and `SECTION_AGREEMENT_SHARE = 0.7` are the measurements of the read-only backtest on Machines on Machines (Kanbus PPY-f41e27,
+2026-12-13; 403 editor-filed References with a vector, leave-one-out): the 10 nearest editor-filed References' similarity-weighted majority matched the editor **84.6%** of the
+time (the selector's own proof, on a different sample of 671, was 79.0%); at a share of at least 70% it matched **96.0%** (247 of 403); when all 10 agreed **100%** (81); below 70%
+about **50%**. Nothing else is tuned. Caveats of that backtest: about 60% of References have a vector, most editor labels were placed on one day, and a Section with no editor placements
+(Law and policy then) has no neighbours to vote for it.
+
+**The Section proof reports it too.** `references prove-site-sections --apply` adds `selector.neighbourAgreement`: for each placed Reference, how often the majority of its
+closest editor-filed neighbours (itself left out) matched the editor: overall, at or above the cut, below it, and when unanimous, with the References whose neighbours could not be asked counted apart by
+reason. It is measured beside the selector's held-out decisions and changes none of them, so a site can see its own agreement at the cut and whether 96% holds there.
+
+**Known limit.** The learned threshold comes from the proof's held-out selector decisions, which are made without the neighbour sentence, while the live decision includes it. The
+second condition is the neighbours' own measured agreement, which does not depend on the sentence, so the combination is conservative, but the threshold itself is not re-measured with the sentence.
+Putting the sentence into the proof's held-out targets (and the teaching examples' own neighbours) is a follow-up.
+
+## Neighbour numbers on a vote (PPY-f41e27)
+
+Whether a neighbour score predicts an editor's accept or reject beyond the Cyclotron's confidence could not be answered from history: every person rejection fell in the first week and the
+features were not kept. So a **person's accept or reject** (a signed-in session, or a vote relayed under a person's delegation; never an agent's or a machine's) now records the neighbourhood it
+was cast in, in the vote's `curationNeighbours` field (JSON, `reference-vote-neighbours/v1`, written by the `category-action` function with the vote's other details):
+
+| | |
+| --- | --- |
+| `maxSimilarityAccepted`, `maxSimilarityRejected` | the highest similarity to a Reference the index holds as accepted, and as rejected (none when it holds none) |
+| `knnAcceptedShare`, `knnCount` | the similarity-weighted accepted share of the 10 nearest decided References (accepted or rejected), none when fewer than 10 are decided |
+| `cyclotronConfidence`, `cyclotronConfidenceDecidedAt` | the Reference's `predictedAcceptProbability` when the vote was cast, and when the Cyclotron decided it |
+| `computedAt`, `scope` | when it was computed (at the vote, once) and what the neighbours are |
+
+**Scope, honestly.** These come from the vectors alone (two queries and the stored vector), so the neighbours are the References the index holds as accepted or rejected, whoever decided them: a person's
+decision cannot be told from a machine's there (the backtest used person-decided neighbours only). A later backtest can recompute the person-only variant from the stored vectors and the
+decision times; what is recorded is what was known at the vote. A Reference keeps only its latest vote, so the field is the latest person vote's; a later vote of any other kind clears it.
+
+If the lookup fails, times out (the vote waits for it at most 4 seconds, a latency budget, not a measurement), or the site has no index, the vote records `available: false` with the reason (and still the
+confidence) and is never blocked. The numbers are read by `references show` as the vote's `neighbours` (`reference_vote.latest_vote`).
 
 ## What is recorded
 
@@ -94,7 +160,7 @@ Section the same: the Section's label comes from the `NewsroomSection` record, a
   `tenants/<tenant>/site/cyclotron/` its taught store (`state.tar.gz`) and its approved proof (`section-proof.json`). The cyclotron id is `site-sections-<tenant>`; the decision
   model, optimizer and review program are the engine's defaults; no doctrine is needed. What a site lacks, the run says and sets nothing: `no_learned_threshold` (no
   approved proof, or too few or too disagreeing editor choices), `no_store` (not taught yet), `store_out_of_date` (its Sections changed since it was taught),
-  `fewer_than_two_sections`, `person_owns_section`, `below_threshold`, `unchanged`.
+  `fewer_than_two_sections`, `person_owns_section`, `below_threshold`, `neighbours_disagree`, `unchanged`.
   Setting a site up (a person or an agent in a person's session, once, and again when the Sections change):
 
   ```bash
@@ -144,5 +210,7 @@ and AWS credentials for the store snapshot in the private bucket, like `decide-s
 - Which choices prime a classifier (`src/papyrus_content/section_teaching_selection.py`): the engine accepts at most 200 primed examples per classifier and one decision request of at most 32,000 bytes, and every primed example is in each request, so a site with more placed choices than fit must choose. Teaching the live cyclotron and priming each proof fold choose through the same function: stratified by Section so every Section stays represented, newest choice first within a Section, dealt one per Section in turn, stopping at the count bound or at the longest run whose request the engine still accepts (room is left for a longer target). Teaching also takes back earlier primed choices the rule no longer selects. Neither bound is raised. The request holds the Section selector alone: the site cyclotron that teaches and decides has no `section-fit-*` classifiers, whose primed examples would count against the same request (ten Sections would never fit), and the proof's selector request is built from that same definition (`site_cyclotron.plan_for_one_classifier`).
 - Teaching on a person's Section choice: the store is taught by `references teach-site-sections`, so a choice made after it is not learned until it is run again (PPY-f4a7c0).
 - One threshold for all Sections: a Section the selector is worse at shares the threshold the others earn.
+- Stories' star ratings as neighbour evidence (the stars of the Stories linked to the neighbours): the link and the ratings are not in the index and would cost reads per neighbour; not built.
+- Neighbour numbers for the person-decided neighbours only on a vote (the index cannot say who decided), and the Section proof's held-out decisions made with the neighbour sentence.
 
 The engine also caps the model requests of one run (`relevanceCyclotron.maxRequestsPerSweep`, 200 unless set). A pass over more candidates than that stops cleanly with `stoppedBecause: run request ceiling`: what it decided is kept, the watermark does not move, and the next pass carries on without repeating a decision or a write.
