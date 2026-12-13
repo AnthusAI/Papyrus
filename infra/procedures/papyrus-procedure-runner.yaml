@@ -127,6 +127,12 @@ Resources:
                 Action: s3:GetObject
                 # The body of a site's agent policy document, read before each run starts (PPY-c8175e). Only that document's objects, in any site's bucket.
                 Resource: !Sub "arn:${AWS::Partition}:s3:::*/tenants/*/site/agents/*"
+              - Sid: SiteListsDocument
+                Effect: Allow
+                Action: s3:GetObject
+                # The site's lists document (PPY-0bb72a): the announce agent and the roundup assembler read each list's cadence and rule from it (`ListSettingsStore`), as the
+                # signed-in lane does. Read only: a change to a list is a person's, through the site's agent-policy function. Only that document's objects, in any site's bucket.
+                Resource: !Sub "arn:${AWS::Partition}:s3:::*/tenants/*/site/lists/*"
               - Sid: SiteCyclotronStore
                 Effect: Allow
                 Action: [s3:GetObject, s3:PutObject]

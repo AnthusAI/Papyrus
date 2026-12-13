@@ -141,3 +141,4 @@ These scenarios run against a deployed site and a real model, and only when live
 An agent's record write is sent to the site's gated write door, which asks the site's live policy before it writes (PPY-eece43).
 
 - [An agent's record write is checked by the site's own gate before it is made](runner-least-privilege.feature)
+- [The procedure runner reads a site's lists document and can never change it](runner-reads-lists.feature)

@@ -20,6 +20,11 @@ def test_the_words_are_read_as_entries_with_the_title_link_and_the_text_after_it
     assert issue.entries[0].text == "Identities of their own. The agents sign in as themselves." and issue.intro == ""
 
 
+def test_a_citation_marker_in_an_entrys_words_is_left_out():
+    issue = roundup_email.parse("[A story](https://m.example/a/) Shares rose 10.1% on Monday. [@fortune2026] Then bitcoin slid. [@bitcoincom2026]")
+    assert issue.entries[0].text == "Shares rose 10.1% on Monday. Then bitcoin slid."
+
+
 def test_a_block_before_the_first_entry_is_the_persons_intro_and_a_later_plain_block_is_a_note():
     issue = roundup_email.parse("Welcome back.\n\n" + WORDS + "\n\nA note from Ada.")
     assert issue.intro == "Welcome back." and issue.stories == 2 and issue.entries[-1].url == "" and issue.entries[-1].text == "A note from Ada."

@@ -207,14 +207,6 @@ def test_a_story_published_a_month_ago_and_rated_today_is_new_for_the_next_issue
     assert [item.lineage for item in first] == ["old-tides"] and later == []
 
 
-def test_at_the_rung_draft_it_writes_the_draft_issue_and_leaves_its_release_to_a_person():
-    site = Site(qualified=[story("tide-tables")])
-    (done,) = site.run(rung="draft")
-    row = issue(site)
-    assert done.added == ["tide-tables"] and row["approval"] == records.HARD and row["state"] == "ready"
-
-
-
 def test_a_list_that_never_sent_starts_one_cadence_period_back_and_not_at_the_whole_archive():
     site = Site(qualified=[story("tide-tables")])
     site.run()
@@ -222,3 +214,10 @@ def test_a_list_that_never_sent_starts_one_cadence_period_back_and_not_at_the_wh
     daily = Site(lists=document(cadence="daily", sendAt={"time": "07:00"}))
     daily.run()
     assert daily.asked == [records.utc("2026-11-16T09:00:00Z")]
+
+
+def test_at_the_rung_draft_it_writes_the_draft_issue_and_leaves_its_release_to_a_person():
+    site = Site(qualified=[story("tide-tables")])
+    (done,) = site.run(rung="draft")
+    row = issue(site)
+    assert done.added == ["tide-tables"] and row["approval"] == records.HARD and row["state"] == "ready"
