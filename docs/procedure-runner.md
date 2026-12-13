@@ -118,6 +118,21 @@ same (`PAPYRUS_GRAPHQL_AUTH=iam`). The OpenAI key comes from the publication's A
 The runner keeps no state of its own. A failure never starts a second run: the wake key's run record is created once,
 and a second delivery of the same wake only finds it (`duplicate`).
 
+## The site's gated write door (PPY-eece43, slice E3)
+
+The runner's role may call every field of a site's API, so the gate that runs in a tool's own process could be written around. Each site's `content-actions` function therefore answers
+`agentGatedWrite` (`agent_gate/door.py`), one record write of an agent's run at a time:
+
+1. it reads the run's own `ProcedureRun` record: the responsibility is the one the runner recorded, and a request that names another, or another policy version, is refused;
+2. it reads the site's agent policy live and asks the one `GateRun` for every operation the request names, so a demotion applies at once. The answer records the version the run was decided under
+   (`runPolicyVersion`) and the live one the gate used (`policyVersion`);
+3. it makes the write with its own rights only when every operation is `allowed`; otherwise it writes nothing and returns the gate's answer.
+
+The door writes one record at a time (AppSync stops a resolver after 30 seconds, and a tool may wait on a model) and never writes `SiteDocument` or `SiteDocumentVersion`, which hold the agent
+policy. Only an IAM principal of the site's account may call the field. Spec: `features_backend/agents/runner-least-privilege.feature`.
+
+**The runner does not send its writes to the door yet.** That is a separate change, which must not ship before every site's backend has this field; the runner's role is narrowed after that.
+
 ## The wake queue
 
 Every site has one FIFO queue, `papyrus-<site>-agent-wakes.fifo`, with a dead-letter queue, `papyrus-<site>-agent-wakes-dead-letters.fifo`, and an

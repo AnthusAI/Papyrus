@@ -61,6 +61,8 @@ export const IMAGE_SERVICE_FUNCTION_FIELDS = [
   // A Story saved with its pictures (`image_story_save`, PPY-beea64): each upload is completed and checked here, and a picture that fails its checks is given back to the upload
   // function, which deletes the file (the function itself deletes nothing).
   "Mutation/fields/abortModelAttachmentUpload",
+  // An issue Story's next version (PPY-2c29e5): the door's change is the site's `issueStorySave` mutation, which content-actions answers, so one function holds the Story tables for it and the runner and this door write the same way.
+  "Mutation/fields/issueStorySave",
 ];
 
 /**

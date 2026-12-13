@@ -1,0 +1,20 @@
+{
+  "id": "PPY-881cbbe2-8409-4fc0-a67c-c9378fc94193",
+  "title": "Opportunities search: no extra grant for a signed-in admin",
+  "description": "Ryan 2026-12-13: 'I don't understand why there is an obstacle here where there is some permission that we created ourselves that prevents the agent from doing what I need it to do? How is that helpful? ... we need to design and implement a better system of policies (already going in that direction with Dogwood) and omnichannel HITL approval UI, which is out of scope right now. Little hassles like this should not be part of things right now.' Remove the 'Allow my signed-in command line to run this search' grant (#2708): a signed-in editor or admin session (and an agent working in it) runs the search directly; spending stays bounded by the site's search allowance and the request id keeps a repeat from spending twice. Remove the checkbox, the stored subject and its checks, docs and scenarios. Wider principle for now: don't add self-made permission steps; policy design waits for Dogwood.",
+  "type": "story",
+  "status": "open",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-a3fceb9c-2a88-4875-8e66-42d33025422f",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-13T14:37:26.038714Z",
+  "updated_at": "2026-12-13T14:37:26.038800Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

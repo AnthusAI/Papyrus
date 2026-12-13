@@ -178,7 +178,8 @@ def _ask(context, caller, responsibility, story, why):
 @given('the agent "{agent}" asked "{responsibility}" for work on the Story "{story}" because "{why}"')
 def agent_asks(context, agent, responsibility, story, why):
     state = _site(context) and context.policy_state
-    _ask(context, Caller(kind="agent", subject=agent, gate_run=GateRun(state, agent, f"run-{agent}-ask")), responsibility, story, why)
+    context.asking_run = GateRun(state, agent, f"run-{agent}-ask")
+    _ask(context, Caller(kind="agent", subject=agent, gate_run=context.asking_run), responsibility, story, why)
 
 
 @when('a person asks "{responsibility}" for work on the Story "{story}" because "{why}"')
@@ -201,6 +202,14 @@ def accepted_old(context):
 @then('the request is refused as "{code}"')
 def refused(context, code):
     assert not context.envelope["ok"] and context.envelope["error"]["code"] == code, context.envelope
+
+
+@then("the gate answered would_do and the run wrote nothing and raised no review request")
+def gate_would_do(context):
+    run = context.asking_run
+    assert [answer.answer for answer in run.answers] == ["would_do"], run.answers
+    assert run.writes == [] and [item["operation"] for item in run.would_do] == ["handoffs_request"], (run.writes, run.would_do)
+    assert not any(answer.answer == "human_required" for answer in run.answers)
 
 
 @then("the request wrote nothing")

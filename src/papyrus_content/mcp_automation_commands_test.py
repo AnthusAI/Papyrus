@@ -135,6 +135,13 @@ def test_a_lists_entry_is_a_yaml_or_json_document_that_becomes_the_operations_ob
         as_tool(PERSON, "announcements_lists-update", {"list": "daily", "entry": "- a\n- b\n", "reason": "x"}, staff())
 
 
+def test_the_command_runner_serves_every_list_settings_operation():
+    from .announcements.list_settings_handlers import LIST_SETTINGS_HANDLERS
+
+    served = StaffReads(Client())._operation_handlers()
+    assert not [name for name in LIST_SETTINGS_HANDLERS if name not in served]
+
+
 def test_set_budget_sends_only_budget_and_cycle_day(monkeypatch):
     seen = []
     monkeypatch.setattr(StaffReads, "_operation_handlers", fake_handlers(announcements_settings_set=lambda arguments, caller: seen.append(arguments) or Outcome({"saved": True}, "pub")))
