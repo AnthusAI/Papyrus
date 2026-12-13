@@ -297,3 +297,16 @@ def step_placed(context):
     listed = world(context).listed
     assert listed["placedBy"] == {"source": 20, "arrival": 10}, listed["placedBy"]
     assert "10 of the 30 sampled" in listed["datePlacement"] and "arrival" in listed["datePlacement"], listed["datePlacement"]
+
+
+@when("a fit is configured")
+def step_configured(context):
+    context.configuration = topic_analysis.analysis_configuration(sample=2000, vectors_path="v.json", dimension=3)
+
+
+@then("the label model is shown 8 documents with the keywords and asked for the theme they share, never one document's event")
+def step_label_prompt(context):
+    label = context.configuration["bertopic_analysis"]["representation_model"]
+    assert label["nr_docs"] == 8, label
+    assert "[KEYWORDS]" in label["prompt_template"] and "[DOCUMENTS]" in label["prompt_template"], label
+    assert "theme these documents share" in label["prompt_template"] and "never one document's event" in label["prompt_template"], label

@@ -67,7 +67,7 @@ class Tools(StaffTopics):
         return None
 
 
-def setup(context, *, pending, pending_vectors, relations=None, versions=None):
+def setup(context, *, pending, pending_vectors, relations=None, versions=None, members=None):
     import papyrus_content.editorial_context as editorial
 
     original = editorial.hosted_publication
@@ -75,11 +75,11 @@ def setup(context, *, pending, pending_vectors, relations=None, versions=None):
     editorial.hosted_publication = lambda client, *arguments, **options: {"key": "s", "corpusId": "corpus"}
     bucket = Bucket()
     store = topic_runs.Store(bucket, "b")
-    members = [("a1", [1.0, 0.0]), ("a2", [0.9, 0.1]), ("a3", [0.95, 0.05])]
+    members = members or [("a1", [1.0, 0.0]), ("a2", [0.9, 0.1]), ("a3", [0.95, 0.05])]
     rows = [{"id": lineage, "lineageId": lineage, "versionNumber": 1, "sourcePublishedAt": "2026-04-02", "title": lineage, "url": lineage} for lineage, _ in members]
-    report = {"topics": [{"topic_id": 0, "label": "Agents", "label_source": "llm", "keywords": [{"keyword": "agent", "score": 1}], "document_count": 3, "document_ids": [m[0] for m in members]}]}
+    report = {"topics": [{"topic_id": 0, "label": "Agents", "label_source": "llm", "keywords": [{"keyword": "agent", "score": 1}], "document_count": len(members), "document_ids": [m[0] for m in members]}]}
     analysis = topic_analysis.build_analysis(report, rows, dict(members), site="s", scope="the whole publication", first="2026-04-01", last="2026-06-30", period="quarter", requested_sample=2000,
-                                             ready_in_scope=3, seed="k", sample_digest="d", now=__import__("datetime").datetime(2026, 7, 1))
+                                             ready_in_scope=len(members), seed="k", sample_digest="d", now=__import__("datetime").datetime(2026, 7, 1))
     topic_runs.finish_run(store, {"runId": "topics-1", "status": "pending", "paramsDigest": "p", "site": "s", "scope": "the whole publication", "sectionId": None}, analysis, usage={})
     vectors = {vector_key(lineage): vector for lineage, vector in members}
     vectors.update({vector_key(lineage): vector for lineage, vector in pending_vectors.items()})
@@ -94,6 +94,12 @@ def pending_row(lineage):
 @given("a finished analysis with a cluster of 3 accepted References and 2 pending References, one near the cluster and one far from it")
 def step_near_far(context):
     setup(context, pending=[pending_row("near"), pending_row("far")], pending_vectors={"near": [0.97, 0.03], "far": [0.0, 1.0]})
+
+
+@given("a cluster of 5 close accepted References and 1 outlier, and a pending Reference between the close ones and the outlier")
+def step_outlier(context):
+    close = [("a1", [1.0, 0.0]), ("a2", [0.95, 0.05]), ("a3", [0.9, 0.1]), ("a4", [0.97, 0.03]), ("a5", [0.99, 0.01])]
+    setup(context, pending=[pending_row("between")], pending_vectors={"between": [0.6, 0.4]}, members=close + [("a6", [0.2, 1.0])])
 
 
 @given("a cluster whose members are linked to a published 4-star Story and to a draft Story")
@@ -128,6 +134,11 @@ def step_inside_outside(context):
 
     document = topic_context.read_context(topic_runs.Store(context.bucket, "b"))
     assert document["pending"]["near"]["inside"] is True and document["pending"]["far"]["inside"] is False, document["pending"]
+
+
+@then("the pending Reference is outside every cluster because the outlier does not set the cluster's reach")
+def step_outlier_outside(context):
+    assert context.answer["outsideEveryCluster"] == 1 and context.answer["clusters"][0]["pending"] == 0, context.answer
 
 
 @then("the cluster lists the published Story with 4 stars and not the draft")
