@@ -38,7 +38,7 @@ def with_findings(*overrides, **changes):
 
 
 def world(body=BODY, **metadata):
-    world = t.World(stage="copywriting", metadata=metadata or None)
+    world = t.World(stage="reporting", metadata=metadata or None)
     world.client.update_record("Item", {"id": t.LINEAGE, "bodyMarkus": body})
     return world
 
@@ -231,17 +231,17 @@ def started(w):
     return w.invoked[0]
 
 
-def test_an_approval_advances_the_story_and_a_revision_raises_a_flag_with_the_story_still_in_copywriting():
+def test_an_approval_advances_the_story_and_a_revision_raises_a_flag_with_the_story_still_in_reporting():
     approved = world()
     request = started(approved)
     result = approved.finish(request, output=record(approved, passing()))
-    assert result["status"] == "moved" and approved.stage() == "typesetting" and approved.reviews() == []
+    assert result["status"] == "moved" and approved.stage() == "review" and approved.reviews() == []
     assert latest_story_version(approved.client, t.LINEAGE)["versionState"] == "current"
 
     revised = world()
     request = started(revised)
     result = revised.finish(request, output=record(revised, with_findings(failing_finding("promises-kept"), verdict="revise", revisionNotes=["Link the rows."])))
-    assert result["status"] == "held" and revised.stage() == "copywriting"
+    assert result["status"] == "held" and revised.stage() == "reporting"
     (review,) = revised.reviews()
     assert review["mode"] == "flag" and "Link the rows." in review["reason"] and not revised.client.tables.get("Message")
 

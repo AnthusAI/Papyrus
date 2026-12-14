@@ -65,17 +65,16 @@ def entity_body(name: str, kind: str, aliases: Sequence[str], description: str |
         article = "an" if label[:1] in "aeiou" else "a"
         text = f"{name} is listed here as {article} {label}.{other}"
     extra = _annotation(annotations)
+    # No "# name" line: the page's title is its front matter ``title``, and the front end draws it once (a body heading would draw it twice).
     if kind_key(kind) == CONCEPT_KIND:
         # A Concept's page is an index (the Stories and References filed under it, drawn by the standard front end), then its neighbours and its trend.
         return (
-            f"# {name}\n\n"
             f"{text}\n\n"
             f"{INDEX_BLOCK.format(key=key)}\n\n"
             f"{BLOCK.format(key=key, part='neighbourhood', extra='')}\n\n"
             f"{BLOCK.format(key=key, part='trend', extra=extra)}\n"
         )
     return (
-        f"# {name}\n\n"
         f"{text}\n\n"
         f"{BLOCK.format(key=key, part='trend', extra=extra)}\n\n"
         f"{BLOCK.format(key=key, part='neighbourhood', extra='')}\n\n"
@@ -136,9 +135,7 @@ def topic_page(
     if clean_text(description):
         front["description"] = clean_text(description)
     front.update(preserved(existing))
-    parts = [f"# {clean_text(name)}"]
-    if clean_text(description):
-        parts.append(clean_text(description))
+    parts = [clean_text(description)] if clean_text(description) else []
     listed_in = f' sections="{",".join(sections)}"' if sections else ""
     parts.append(LISTING.format(sections=listed_in, tags=",".join(dict.fromkeys(tag.replace('"', "") for tag in tags if tag)), count=count))
     if subtopics:

@@ -44,6 +44,11 @@ Feature: The stories group on the unified grammar
     When a person in the newsroom asks for a translation into "es-419"
     Then the request for the published text is written for that person
 
+  Scenario: A translation a person asks for is published when the run saves it, because the site publishes clean translations
+    Given a published Story on a site that translates into Spanish
+    When the editor asks for a translation into "es-419"
+    Then the request asks for the clean translation to be published
+
   Scenario: The newsroom's Translate action is refused for a language the site does not translate into
     Given a published Story on a site that translates into Spanish
     When a person in the newsroom asks for a translation into "fr"

@@ -1,0 +1,20 @@
+{
+  "id": "PPY-54c573b6-9546-416c-b2db-d5a45510d7f5",
+  "title": "Citation check record times out on drafts with many sources",
+  "description": "stories citations record reads every cited source one after another; a 38-source article takes longer than the hosted call's ~30 s and answers Internal error, so the fact_check step can never be recorded. Fix: read the sources concurrently before judging the answers.",
+  "type": "bug",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": null,
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-13T16:54:53.836772Z",
+  "updated_at": "2026-12-13T16:54:53.837438Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

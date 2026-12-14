@@ -108,6 +108,13 @@ def maker_keeps(context, maker: str) -> None:
     assert body.index('part="trend"') < body.index('part="neighbourhood"') < body.index("## Related coverage") and BLOCK not in body
 
 
+@then('the page of "{title}" has the title "{expected}" in its front matter and no heading in its body')
+def title_once(context, title: str, expected: str) -> None:
+    page = _page(context, title)
+    assert front_matter_of(page)["title"] == expected
+    assert not any(line.startswith("#") and not line.startswith("##") for line in page["bodyMarkus"].splitlines()), page["bodyMarkus"]
+
+
 @then('it says "{line}" and writes nothing')
 def says(context, line: str) -> None:
     scene = _scene(context)

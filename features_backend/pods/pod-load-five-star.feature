@@ -13,7 +13,7 @@ Feature: A pod never grants five stars
       id: https://example.org/id/sample-0051
       type: papyrus:Article
       title: The best one
-      stage: copywriting
+      stage: reporting
       rating: 5
       ---
       Words.
@@ -24,7 +24,7 @@ Feature: A pod never grants five stars
       id: https://example.org/id/sample-0052
       type: papyrus:Article
       title: A good one
-      stage: copywriting
+      stage: reporting
       rating: 4
       ---
       Words.

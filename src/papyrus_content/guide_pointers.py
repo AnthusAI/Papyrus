@@ -35,7 +35,7 @@ GUIDE_COMMANDS: dict[str, tuple[str, ...]] = {
     ),
     "add-a-picture": ("images uploads create", "images candidates create"),
     "find": ("references search", "references list", "stories search", "stories links suggest"),
-    "write-story": ("stories create", "stories update", "stories set-stage", "stories export-files", "links"),
+    "write-story": ("stories create", "stories update", "stories set-stage", "stories export-files", "stories citations convert", "links"),
     "publish": ("stories publish", "stories schedule", "stories clear-schedule", "stories scheduled list", "stories times suggest", "stories page refresh", "stories retire",
                 "system pages update-live", "system pages rerender"),
     "checks": ("stories check-lenses", "stories citations worklist", "stories citations record", "stories measure-text", "stories list-link-problems", "references list-link-problems", "stories steps complete",

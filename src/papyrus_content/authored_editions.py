@@ -178,7 +178,7 @@ def import_edition(
         "section": primary.get("section"),
         "slug": slug,
         "aliases": [],
-        "stage": "copywriting",
+        "stage": "reporting",
         "status": "draft",
         **_status_keys(primary["type"], primary.get("section"), "draft"),
         **columns_from_front_matter(front),

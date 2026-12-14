@@ -590,7 +590,7 @@ def stories_assign_research(flags: list[str]) -> None:
 
     An editor's research assignment on a Story: an Assignment working on the Story's lineage, in the Story's section, with the direction as its
     instructions. The run searches the web, opens the sources it finds and reads as much of each as fits the model's input; its packet says which it read. Its context profile is ``reporter`` (``papyrus assignments context-pack`` shows what the reporting agent is given). A Story at the
-    idea stage moves to the assignment stage through the recorded stage move; a Story at any other stage stays where it is."""
+    idea stage moves to the reporting stage through the recorded stage move; a Story at any other stage stays where it is."""
     options = parse_options(flags)
     apply = resolve_mutation_apply(options, "stories assign-research")
     lineage_id = _required_option(options, "story")
@@ -616,9 +616,9 @@ def stories_assign_research(flags: list[str]) -> None:
     })
     print(f"stories\tassign-research\tnote\t{RESEARCH_RUN_NOTE}")
     moves = story.get("stage") == "idea"
-    print(f"stories\tassign-research\t{lineage_id}\t{result['assignmentId']}\t{'moves the Story to assignment' if moves else 'Story stays at ' + str(story.get('stage'))}\t{'write' if apply else 'dry run'}")
+    print(f"stories\tassign-research\t{lineage_id}\t{result['assignmentId']}\t{'moves the Story to reporting' if moves else 'Story stays at ' + str(story.get('stage'))}\t{'write' if apply else 'dry run'}")
     if apply and moves:
-        moved = move_story_stage(client, lineage_id, "assignment", actor=actor, reason=f"Research assignment {result['assignmentId']} created")
+        moved = move_story_stage(client, lineage_id, "reporting", actor=actor, reason=f"Research assignment {result['assignmentId']} created")
         print(f"stories\tassign-research\tmoved\t{moved['from']}\t{moved['stage']}")
     if apply:
         print_reminder(client, lineage_id)

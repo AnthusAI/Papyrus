@@ -33,7 +33,7 @@ from .records import DRAFTED, EMAIL, LIVE_STATES, READY, RecordError, now_iso, u
 #: What a Delivery's version log keeps beside its words when the Delivery is rendered from an issue Story.
 WORKING_STORY, STORY_VERSION = "workingStory", "storyVersion"
 ISSUE = "issue"   # the key of a Story version's metadata that holds the issue's block flags, slots and removals
-CREATED_STAGE = "copywriting"
+CREATED_STAGE = "reporting"
 EDITED_AFTER_APPROVAL = "edited after approval; approve again"
 EMPTY_ISSUE = "An issue with no entries cannot be approved: nothing qualified yet. It is sent only once a person or the inserter has put something in it."
 

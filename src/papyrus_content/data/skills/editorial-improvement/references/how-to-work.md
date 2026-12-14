@@ -123,6 +123,10 @@ names Markus accepts are `callout` (with `note`, `tip`, `warning` and
 and `::video` handle pictures and video (see
 [markus-content-markup.md and the
 Markus language reference for attributes).
+`::tweet{url="https://x.com/USER/status/ID"}` shows an X post as a static card:
+the save fetches it once and stores a snapshot, so write only the line (never
+the `tweets:` front matter) and cite it as `[@tweet-ID]`. Run
+`papyrus guide write-story` for refresh and the fallback.
 
 Good uses:
 - A short "the short version" note near the top of a long piece.

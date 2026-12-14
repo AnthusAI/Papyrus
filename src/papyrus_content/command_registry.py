@@ -91,7 +91,7 @@ def _command(group: str, command: str, audience: str, handler: str, required: di
 
 
 # --- stories group (PPY-617c64, PPY-802c06) ---
-STAGE3 = {"type": "string", "enum": ["idea", "assignment", "reporting"]}
+STAGE_AT_CREATE = {"type": "string", "enum": ["idea", "reporting"]}
 ROLE = {"type": "string", "enum": ["consulted", "cited", "based_on"]}
 STEP_STATE = {"type": "string", "enum": ["done", "skipped", "not_applicable"]}
 SLUG = {"type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"}
@@ -148,7 +148,7 @@ REGISTRY: tuple[RegisteredCommand, ...] = (
     _command("today", "show", STAFF, "today", {},
              {"day": STRING, "timeZone": STRING, "runs": {"type": "boolean"}, "attentionLimit": {"type": "integer", "minimum": 1, "maximum": 200}, "attentionNextToken": STRING}),
     # --- stories group (PPY-617c64, PPY-802c06): grammar-only commands; the others of the group keep their names ---
-    _command("stories", "create", STAFF, "story_create", {"title": STRING}, {"type": STRING, "section": STRING, "stage": STAGE3, "summary": STRING, "reference": STRING, "withAssignment": {"type": "boolean"}}, **_STORY_NEW),
+    _command("stories", "create", STAFF, "story_create", {"title": STRING}, {"type": STRING, "section": STRING, "stage": STAGE_AT_CREATE, "summary": STRING, "reference": STRING, "withAssignment": {"type": "boolean"}}, **_STORY_NEW),
     _command("stories", "update", STAFF, "story_update", REVISION,
              {"title": STRING, "subtitle": STRING, "blurb": STRING, "slug": SLUG, "section": STRING, "type": STRING, "reason": REASON}, **_STORY_NEW),
     _command("stories", "save-revision-from-files", STAFF, "story_save_revision_from_files", {**VERSION, "body": STRING, "reason": STRING}, {"images": STRING, "frontMatter": {"type": "string"}, "advance": {"type": "boolean"}, "stage": STRING, "dryRun": {"type": "boolean"}, "guidance": GUIDANCE}, **_STORY_NEW),
@@ -163,6 +163,8 @@ REGISTRY: tuple[RegisteredCommand, ...] = (
     _command("stories", "citations-worklist", STAFF, "story_citation_worklist", LINEAGE, {"version": {"type": "integer", "minimum": 1}},
              **{**_STORY_NEW, "writes": "reads"}),
     _command("stories", "citations-record", STAFF, "story_record_citation_check", {**LINEAGE, "body": STRING}, {"version": {"type": "integer", "minimum": 1}}, **_STORY_NEW),
+    _command("stories", "citations-convert", STAFF, "story_citations_convert", LINEAGE, {"apply": {"type": "boolean"}}, **_STORY_NEW),
+    _command("stories", "tweets-refresh", STAFF, "story_refresh_tweets", LINEAGE, {"post": STRING}, **_STORY_NEW),
     _command("stories", "references-unlink", STAFF, "story_unlink_reference", {**LINEAGE, "reference": STRING}, **_STORY_NEW),
     _command("stories", "concepts-link", STAFF, "story_link_concept", {**LINEAGE, "concept": STRING}, {"note": STRING}, **_STORY_NEW),
     _command("stories", "concepts-unlink", STAFF, "story_unlink_concept", {**LINEAGE, "concept": STRING}, **_STORY_NEW),

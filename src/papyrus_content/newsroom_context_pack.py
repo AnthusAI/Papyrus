@@ -55,7 +55,7 @@ WHOLE_MAX_CHARACTERS = 200_000
 STORY_THREAD_KINDS = ("story_reporting", "story_conversation")
 RETIRED_STAGE = "retired"
 IDEA_STAGE = "idea"
-IN_PROGRESS_STAGES = ("assignment", "reporting", "copywriting", "illustration", "typesetting")
+IN_PROGRESS_STAGES = ("reporting", "review")
 ACCEPTED = "accepted"
 HUMAN = "human"
 EDGE_PREDICATES = ("related_to", "cites", "supports", "contradicts")
@@ -346,7 +346,7 @@ def process_layer(situation: Situation) -> tuple[list[Entry], str | None]:
     """Where the Story is in the procedure (docs/story-procedure.md), so an agent started by anything knows what came before it and what comes after."""
     from .newsroom_process import process_text, reminder_assessment
 
-    assessment = reminder_assessment(situation.store, situation.lineage, getattr(situation.store, "read_check_run", None))
+    assessment = reminder_assessment(situation.store, situation.lineage, getattr(situation.store, "read_check_run", None), read_cover=False)
     if assessment is None:
         return [], "the Story's place in the procedure could not be worked out"
     text = process_text(assessment)

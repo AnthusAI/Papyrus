@@ -67,7 +67,7 @@ Feature: A Story-writing tool asks the gate, so an agent's rung says what its pr
     Then the Story is moved to the next stage
 
   Scenario: A definition's stage wake is checked against the automation's trigger and adds no second listener
-    Given an automation whose trigger starts it when a Story enters "reporting" and moves it to "copywriting"
+    Given an automation whose trigger starts it when a Story enters "reporting" and moves it to "review"
     When a definition names that automation and says the same stage wake
     Then the definition is registered onto that automation and not onto a new one
     And the site's listener index has no entry for the definition

@@ -10,8 +10,8 @@ line is in the source the agent named, that the source answers at its address, a
 
 A Story cites a source in any of three ways, and all are checked the same way: a ``[@key]`` marker naming an entry in the front matter
 ``citations``; an ordinary inline link to an outside address (``[words](https://...)``), where the sentence holding the link is the cited passage; or an
-MDX ``<Citation data={{...}}/>`` component (the Anth.us house format), read by ``story_citation_components`` the way the renderer reads it, where the
-text before the component is the cited passage. Which way a publication uses is its own editorial choice; the check does not depend on the Story's type.
+MDX ``<Citation data={{...}}/>`` component, which is not a Papyrus body syntax (a save or a publish refuses it; ``stories citations convert`` turns it into a
+``[@key]`` marker) but is still read, by ``story_citation_components``, in a version saved before it was refused, where the text before the component is the cited passage. Which way a publication uses is its own editorial choice; the check does not depend on the Story's type.
 Markup that looks like a citation but that none of these reads (a ``<Citation`` that does not parse, footnotes, reference-style links) is listed as
 ``uncovered`` in the worklist, and a check cannot pass while any is uncovered: a pass must not mean that none of the real citations was checked."""
 
@@ -41,6 +41,7 @@ MINIMUM_SUPPORTING_QUOTE_LETTERS = 20
 MINIMUM_SUPPORTING_QUOTE_CHARACTERS_IN_UNSPACED_SCRIPT = 8
 MINIMUM_PRIMARY_SEARCH_NOTE_CHARACTERS = 40
 SOURCE_FETCH_TIMEOUT_SECONDS = 45
+MAXIMUM_SOURCES_READ_AT_ONCE = 16
 SOURCE_FETCH_MAXIMUM_BYTES = 25 * 1024 * 1024
 SOURCE_FETCH_USER_AGENT = "Mozilla/5.0 (compatible; Papyrus citation check; +https://github.com/AnthusAI/Papyrus)"
 
@@ -105,7 +106,24 @@ def citation_entries_of_metadata(metadata: Mapping[str, Any]) -> dict[str, dict[
     except yaml.YAMLError:
         return {}
     entries = front_matter.get("citations") if isinstance(front_matter, Mapping) else None
-    return {str(key): dict(value) for key, value in entries.items() if isinstance(value, Mapping)} if isinstance(entries, Mapping) else {}
+    cited = {str(key): dict(value) for key, value in entries.items() if isinstance(value, Mapping)} if isinstance(entries, Mapping) else {}
+    return {**tweet_source_entries(front_matter if isinstance(front_matter, Mapping) else {}), **cited}
+
+
+TWEET_SNAPSHOT_TEXT_FIELD = "x-papyrus-snapshot-text"
+
+
+def tweet_source_entries(front_matter: Mapping[str, Any]) -> dict[str, dict[str, Any]]:
+    """The embedded X posts (front matter ``tweets:``) as citation sources keyed ``tweet-<id>``: what a ``[@tweet-<id>]`` cites. The entry carries the snapshot's
+    text, which is what the check reads in place of the post (it never asks X): a quote of the post has to be in the snapshot."""
+    from .markus_renderer.content_markup import snapshot_citation_entry, snapshot_citation_key
+
+    block = front_matter.get("tweets")
+    return {
+        snapshot_citation_key(str(post_id)): {**snapshot_citation_entry(snapshot), TWEET_SNAPSHOT_TEXT_FIELD: str(snapshot.get("text") or "")}
+        for post_id, snapshot in (block.items() if isinstance(block, Mapping) else [])
+        if isinstance(snapshot, Mapping)
+    }
 
 
 def is_inline_link_key(key: str) -> bool:
@@ -259,6 +277,7 @@ def worklist(*, lineage: str, version_id: str, version_number: int, body: str, e
         },
         "passages": [{"passage": passage.passage_id, "text": passage.text, "support": {key: None for key in passage.citation_keys}} for passage in passages],
         "uncovered": [row.as_dict() for row in scan_body(body).uncovered],
+        **({"embeddedPosts": embedded} if (embedded := {key: {"address": source_address(entry), "text": entry[TWEET_SNAPSHOT_TEXT_FIELD]} for key, entry in (entries or {}).items() if TWEET_SNAPSHOT_TEXT_FIELD in entry}) else {}),
     }
 
 
@@ -410,6 +429,18 @@ def _long_enough_to_show_support(quote: str) -> bool:
     return _letters_and_digits(quote) >= MINIMUM_SUPPORTING_QUOTE_LETTERS
 
 
+def readings_fetched_together(read_source: SourceReader, addresses: list[str]) -> SourceReader:
+    """Reads every source at once instead of one after another, so a draft with dozens of sources is checked within the time a hosted call is given.
+    Returns a reader that answers from those readings, and reads any other address as before."""
+    distinct_addresses = list(dict.fromkeys(addresses))
+    if len(distinct_addresses) < 2:
+        return read_source
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(max_workers=min(MAXIMUM_SOURCES_READ_AT_ONCE, len(distinct_addresses))) as pool:
+        readings_by_address = dict(zip(distinct_addresses, pool.map(read_source, distinct_addresses)))
+    return lambda address: readings_by_address[address] if address in readings_by_address else read_source(address)
+
+
 def verify_citation_check(answers: Mapping[str, Any], *, version_id: str, version_number: int, body: str, entries: Mapping[str, Mapping[str, Any]],
                           read_source: SourceReader | None = None, checked_by: str, checked_at: str) -> CitationCheckOutcome:
     """Checks an agent's answers against the version's text and against the sources, and returns every finding. Passes only with no finding; the record
@@ -425,6 +456,8 @@ def verify_citation_check(answers: Mapping[str, Any], *, version_id: str, versio
     answered_sources = answers.get("sources") if isinstance(answers.get("sources"), Mapping) else {}
     answered_passages = {(_text(row.get("passage"))): row for row in answers.get("passages") or [] if isinstance(row, Mapping)}
 
+    addresses_to_read = [source_address(sources_by_key[key]) for key in cited_keys if key in sources_by_key]
+    read_source = readings_fetched_together(read_source, [address for address in addresses_to_read if address])
     source_texts: dict[str, SourceText] = {}
     raw_source_texts: dict[str, str] = {}
     recorded_sources: dict[str, dict[str, Any]] = {}
@@ -441,7 +474,8 @@ def verify_citation_check(answers: Mapping[str, Any], *, version_id: str, versio
             continue
         if _text(answer.get("exists")).lower() != EXISTENCE_CONFIRMED:
             findings.append(_finding(scope, "exists", f"The checker has not confirmed the source exists (exists: {EXISTENCE_CONFIRMED}) after opening {address}."))
-        reading = read_source(address)
+        snapshot_text = entry.get(TWEET_SNAPSHOT_TEXT_FIELD)
+        reading = SourceReading("read", 200, address, str(snapshot_text)) if snapshot_text else read_source(address)   # an embedded post is read from its snapshot, never from X
         supplied_text = _text(answer.get("sourceText"))   # the source's text, pasted in by the checker, for a site that refuses programs
         read_via, text = None, ""
         moved_behind_sign_in = reading.outcome == "read" and redirected_to_sign_in(address, reading.final_url)

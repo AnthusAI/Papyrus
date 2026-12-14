@@ -40,7 +40,7 @@ Feature: A pod load publishes a Story whose front matter says it is published, t
       id: https://example.org/id/sample-0072
       type: papyrus:Page
       title: Draft
-      stage: copywriting
+      stage: reporting
       ---
       Not yet.
       """
@@ -87,7 +87,7 @@ Feature: A pod load publishes a Story whose front matter says it is published, t
       id: https://example.org/id/sample-0092
       type: papyrus:Article
       title: Slow water
-      stage: copywriting
+      stage: reporting
       ---
       Slow water keeps rain on the land a little longer.
       """

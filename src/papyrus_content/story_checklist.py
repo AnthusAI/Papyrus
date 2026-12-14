@@ -108,13 +108,13 @@ DELEGATION_REQUIRED = "delegation-required"
 
 #: The template of a translation's checklist. ``human_review`` is optional here and made required by :func:`translation_procedure` where the site requires it.
 TRANSLATION_STEPS: tuple[Step, ...] = (
-    Step(TRANSLATE_KEY, "copywriting", "Translation run", "Translated", "papyrus stories localizations create <original story> --language <language>", LIVE, False,
+    Step(TRANSLATE_KEY, "reporting", "Translation run", "Translated", "papyrus stories localizations create <original story> --language <language>", LIVE, False,
          "Proved by the run (or the finished copy a person imported) that saved the version: its provenance names the source version."),
-    Step(FAITHFULNESS_KEY, "copywriting", "Translation run", "Checked against the original", "papyrus stories localizations create <original story> --language <language>", LIVE, False,
+    Step(FAITHFULNESS_KEY, "reporting", "Translation run", "Checked against the original", "papyrus stories localizations create <original story> --language <language>", LIVE, False,
          "Proved by the run's parity rules and bilingual judge. The translator agent fixes or dismisses (with a recorded reason) every finding that blocks before the run ends; finished copy a person imported with an error finding left keeps this step open."),
-    Step(COPY_EDIT_KEY, "copywriting", "Translation run", "Copy-edited in its language", "papyrus stories localizations create <original story> --language <language>", LIVE, False,
+    Step(COPY_EDIT_KEY, "reporting", "Translation run", "Copy-edited in its language", "papyrus stories localizations create <original story> --language <language>", LIVE, False,
          "Proved by the run's final copy-edit check of every block."),
-    Step(HUMAN_REVIEW_KEY, "copywriting", "A person", "Reviewed by a person",
+    Step(HUMAN_REVIEW_KEY, "review", "A person", "Reviewed by a person",
          "papyrus stories steps complete {story} --step human_review --state done --note <findings>", LIVE, True,
          "A person reads the translation and records the findings; this is the translation's human review stamp. An agent records it only on a person's instruction "
          "(--on-instruction-of and --quote). Done against one version: an edit afterwards drops it. Required where the site's procedure requires "
@@ -373,7 +373,7 @@ def _reopened_by_person(row: dict[str, Any]) -> bool:
 
 
 def sync_checklist(client, lineage: str, *, facts: dict[str, Any] | None = None, assessment: dict[str, Any] | None = None,
-                   now: str | None = None, write_summary: bool = True, story: dict[str, Any] | None = None) -> dict[str, Any]:
+                   now: str | None = None, write_summary: bool = True, story: dict[str, Any] | None = None, read_cover: bool = True) -> dict[str, Any]:
     """Brings the Story's checklist up to date once, after a change: creates a missing item (the whole checklist for a new Story, a new
     template step for an unpublished one), marks an open item done when its evidence exists, and refreshes the summary.
 
@@ -382,7 +382,7 @@ def sync_checklist(client, lineage: str, *, facts: dict[str, Any] | None = None,
 
     ``story`` is the Story's row when the caller has just created it: the lineage index is eventually consistent and may not hold it yet, so the row is used as it is."""
     now = now or utc_now()
-    facts = facts or story_facts(client, lineage, versions=[story] if story else None)
+    facts = facts or story_facts(client, lineage, versions=[story] if story else None, read_cover=read_cover)
     if facts.get("localizationOf"):
         # A translation's rows are written by the run, the import or the correction that saved its version (``record_translation_steps``), or by a person; the
         # Story template (research, draft, review lenses, cover, rating) does not describe it, and the records it reads are the original's.
@@ -434,7 +434,7 @@ def sync_checklist(client, lineage: str, *, facts: dict[str, Any] | None = None,
 def sync_quietly(client, lineage: str, *, facts=None, assessment=None, write_summary: bool = True, read_cover: bool = True) -> dict[str, Any] | None:
     """``sync_checklist`` for a write that has already happened: a failure prints one line to stderr and never changes the write's result."""
     try:
-        return sync_checklist(client, lineage, facts=facts, assessment=assessment, write_summary=write_summary)
+        return sync_checklist(client, lineage, facts=facts, assessment=assessment, write_summary=write_summary, read_cover=read_cover)
     except Exception as error:  # noqa: BLE001 - the checklist follows the write; the write stands
         print(f"checklist\tnot updated\t{type(error).__name__}: {str(error)[:160]}", file=sys.stderr)
         return None
@@ -774,7 +774,7 @@ def open_required(rows: list[dict[str, Any]], procedure: Procedure = DEFAULT_PRO
 
 
 def require_coverage_recorded(client, lineage: str) -> None:
-    """A Story leaves the idea stage for a stage where its pitch is committed (assignment, reporting and later) only with the coverage step closed: done with a findings note,
+    """A Story leaves the idea stage for a stage where its pitch is committed (reporting and later) only with the coverage step closed: done with a findings note,
     or skipped with a reason. Not a publish gate (the step is optional and a Story past the idea stage has no item for it). A Story with no open coverage item (no checklist
     yet, or a Story that never had the step) is not held. Raises ``ChecklistError`` naming the commands."""
     from .newsroom_process import COVERAGE_KEY
@@ -786,6 +786,35 @@ def require_coverage_recorded(client, lineage: str) -> None:
             f"read the Stories it lists, then record what your evidence adds and update, follow-up or new story: papyrus stories steps complete {lineage} --step coverage --state done --note <findings> "
             "(or --state skipped --reason <why>). If the lookup fails with an error, the step cannot be completed from it: fix the error and run it again.",
             [{"key": COVERAGE_KEY, "label": "Check existing coverage"}])
+
+
+def require_development_complete(client, lineage: str) -> None:
+    """A Story enters the review stage only once every development step is closed (Ryan, 2026-12-14: "illustration and typesetting are both story development tasks that
+    need to happen before a story is ready for review"). The development steps are the live, required steps of the procedure that sit at the reporting stage (research,
+    outline, draft, copy edit and illustration in the default procedure; a step of the site's own at that stage counts too). Closed means done, skipped with a reason or
+    not applicable. A Story with no checklist yet gets one first, so nothing slips through for want of a record. A translation has no board stage of its own and is not
+    held. Raises ``ChecklistError`` naming each open step and the command that closes it."""
+    from .content_item_lifecycle import DEVELOPMENT_STAGE
+    from .item_language import localization_original
+    from .story_reporting import current_story_version
+
+    current = current_story_version(client, lineage)
+    if localization_original(current, getattr(client, "tenant_id", None)) is not None:
+        return
+    procedure = procedure_of(client)
+    rows = read_steps(client, lineage)
+    if not rows:
+        sync_checklist(client, lineage)
+        rows = read_steps(client, lineage)
+    development = {step.key: step for step in template_steps(procedure) if step.stage == DEVELOPMENT_STAGE and not step.optional}
+    blocking = [row for row in rows if row["stepKey"] in development and row.get("state") == OPEN]
+    if blocking:
+        raise ChecklistError(
+            "This Story is not ready for review: these development steps are open: "
+            + "; ".join(f"{development[row['stepKey']].title} ({row['stepKey']})" for row in blocking)
+            + f". Finish each, or mark it skipped with a reason or not applicable with a reason: papyrus stories steps complete {lineage} --step <step> --state <state> --reason <why>.",
+            [{"key": row["stepKey"], "label": development[row["stepKey"]].title} for row in blocking],
+        )
 
 
 def require_checklist_closed(client, item: dict[str, Any]) -> None:

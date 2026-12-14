@@ -6,7 +6,7 @@ from ._wrapped import wrapped
 from .knowledge import _options, _choice
 
 GROUP = Group("stories", "Editorial & Visuals", "Stories: read, write, check, link, rate, schedule and publish.",
-              ("Discover", "Write & Edit", "Checklist & Links", "Publish & Lifecycle", "Maintain"), cli_migrated=True, sub_nouns={"citations": "A Story's citation check: its worklist and its record.", "versions": "A Story's saved versions.", "preview": "A Story's draft in the site's layout.", "localizations": "A Story's translations.", "evidence": "The evidence linked to a Story.", "procedure": "Where a Story stands in its procedure and what is next.", "steps": "A Story's checklist steps.", "references": "The References a Story cites.", "concepts": "The Concepts a Story is tagged with.", "related": "The Stories a Story goes with.", "history": "A Story's public history.", "page": "A Story's published page.", "notes": "Notes on a Story.", "links": "Suggested links for a Story.", "scheduled": "Stories with a scheduled publish time.", "times": "Suggested publish times.", "rating": "A Story's star rating, suggested and confirmed.", "quality": "What a good Story is on this site, for each Story type, and how well the star suggestion agrees with its people."})
+              ("Discover", "Write & Edit", "Checklist & Links", "Publish & Lifecycle", "Maintain"), cli_migrated=True, sub_nouns={"tweets": "The X posts a Story embeds.", "citations": "A Story's citation check: its worklist and its record.", "versions": "A Story's saved versions.", "preview": "A Story's draft in the site's layout.", "localizations": "A Story's translations.", "evidence": "The evidence linked to a Story.", "procedure": "Where a Story stands in its procedure and what is next.", "steps": "A Story's checklist steps.", "references": "The References a Story cites.", "concepts": "The Concepts a Story is tagged with.", "related": "The Stories a Story goes with.", "history": "A Story's public history.", "page": "A Story's published page.", "notes": "Notes on a Story.", "links": "Suggested links for a Story.", "scheduled": "Stories with a scheduled publish time.", "times": "Suggested publish times.", "rating": "A Story's star rating, suggested and confirmed.", "quality": "What a good Story is on this site, for each Story type, and how well the star suggestion agrees with its people."})
 
 VER_FLAGS = {"expectedCurrentVersionId": "version-id"}
 VERSION_NOTE = "--version-id is the current version-id that stories show printed; a stale one is refused, so read the Story again and retry."
@@ -30,9 +30,9 @@ VERBS: tuple[Verb, ...] = (
          "For each language the site translates into: whether a translation is requested, the request's state and the source version it names, the translation's version-id and status, and whether it is up to date with the published text.",
          ("papyrus stories localizations list story-1",), positionals=(ID,), sub_noun="localizations"),
     # --- Write & Edit ---------------------------------------------------------------------------------------------------------------------------
-    Verb("stories:create", "stories", "create", "Write & Edit", "Create a Story at the idea, assignment or reporting stage.",
+    Verb("stories:create", "stories", "create", "Write & Edit", "Create a Story at the idea or reporting stage.",
          "Create a new Story and its checklist; it always makes a new one, so search first. --type sets the Story type, one the site offers (the Story types in its projection.json, for example release, article or post); without it the site's default applies. "
-         "--section names the section by id, slug or name. --stage is idea (the default), assignment or reporting. --summary is one line about the Story. "
+         "--section names the section by id, slug or name. --stage is idea (the default) or reporting. --summary is one line about the Story. "
          "--reference is the id of the Reference the Story is based on; it is linked as based_on. --with-assignment also opens a reporting assignment for it; if that fails the Story and its reference stay and the answer says so. "
          "--type is checked against the site's types where the site's projection.json can be read (run from the site checkout or set PAPYRUS_SITE_STATIC_DIR). Prints the new Story's id, version-id and revision, then the next step.",
          ('papyrus stories create --title "School board votes on budget" --section news --reference ref-1', 'papyrus stories create --title "Council vote" --with-assignment')),
@@ -91,6 +91,17 @@ VERBS: tuple[Verb, ...] = (
          "each source answers at its address, and every passage and source was answered. A check with no finding is recorded on the version and closes the fact-check step by you; any finding is listed and nothing is recorded. "
          "A change to the text afterwards leaves the step open until the check is recorded again.",
          ("papyrus stories citations record story-1",), positionals=(ID,), sub_noun="citations", flags={"version": "version"}, body="body"),
+    Verb("stories:citations-convert", "stories", "convert", "Checklist & Links", "Convert a Story's <Citation> components to [@key] citations.",
+         "A Papyrus body cites with a [@key] marker, a front matter citations entry and ::citations{format=\"apa\"}; the <Citation data={{...}}/> and <CitationsList/> components of the earlier Gatsby site print as plain text and are refused at save and publish. "
+         "This reads the current version, hoists each component's data (read as a plain object literal, never run) into front matter citations under a stable key (first author's family name and the year, such as zechner2025), "
+         "replaces it with [@key] and each list with ::citations{format=\"apa\"}, and prints the diffs. Nothing is saved unless you pass --apply, which saves the next version of the Story. "
+         "It refuses, converting nothing, while any component cannot be read.",
+         ("papyrus stories citations convert story-1", "papyrus stories citations convert story-1 --apply"), positionals=(ID,), sub_noun="citations", flags={"apply": "apply"}),
+    Verb("stories:tweets-refresh", "stories", "refresh", "Checklist & Links", "Fetch a Story's embedded X posts again.",
+         "Fetch the X posts the Story embeds (::tweet) once more and save the next version with the new snapshots: the author, text, date, avatar and pictures. "
+         "--post names one post (its id or its address); without it every embedded post is fetched again. A post that cannot be fetched (deleted, protected, X unreachable) keeps the snapshot it had and is reported. "
+         "Nothing is saved when no snapshot changed. A save fetches a new post by itself, and a later version reuses the snapshots; refresh only when the post's text or pictures changed on X.",
+         ("papyrus stories tweets refresh story-1", "papyrus stories tweets refresh story-1 --post 1445078208190291973"), positionals=(ID,), sub_noun="tweets", flags={"post": "post"}),
     Verb("stories:references-unlink", "stories", "unlink", "Checklist & Links", "Take a Reference link back from a Story.",
          "Take the link between the Story and the Reference --reference back. The link is kept as superseded and is written again if you link the pair again. A link that is not there is reported and nothing changes.",
          ("papyrus stories references unlink story-1 --reference ref-9",), positionals=(ID,), sub_noun="references"),
@@ -131,8 +142,8 @@ VERBS: tuple[Verb, ...] = (
          "Re-render the Story's page and the index pages that list it, then purge them from the edge cache, so an edit shows now instead of when the cache expires. More than five paths are a dry run until you repeat the command with --confirm.",
          ("papyrus stories page refresh story-1", "papyrus stories page refresh story-1 --confirm"), positionals=(ID,), sub_noun="page"),
     Verb("stories:set-stage", "stories", "set-stage", "Publish & Lifecycle", "Move a Story to another board stage.",
-         f"Move the Story to the board stage --stage (idea, assignment, reporting, copywriting, illustration, typesetting or held) and record who moved it and why. Publishing, spiking and retiring are their own commands. {STALE}",
-         ("papyrus stories set-stage story-1 --version-id v-3 --revision '[\"2026-12-07T10:00:00Z\",null]' --stage copywriting --reason \"Reporting is done\"",),
+         f"Move the Story to the board stage --stage (idea, reporting, review or held) and record who moved it and why. Review is refused while a development step (research, outline, draft, copy edit, illustration) is still open; the checklist says which. Publishing, spiking and retiring are their own commands. {STALE}",
+         ("papyrus stories set-stage story-1 --version-id v-3 --revision '[\"2026-12-07T10:00:00Z\",null]' --stage review --reason \"Development is done\"",),
          positionals=(ID,), flags=REV_FLAGS),
     Verb("stories:spike", "stories", "spike", "Publish & Lifecycle", "Spike a Story that is not published.",
          f"Move a Story that is not published to the spiked stage, with the reason recorded. A published Story is refused: unpublish it first. {STALE}",
@@ -186,7 +197,7 @@ VERBS: tuple[Verb, ...] = (
     wrapped("stories", "fire-triggers", "story_commands:stories_fire_triggers", "Publish & Lifecycle", "Deliver the stage-entry triggers of a Story's current stage.",
             "Operator: deliver the stage-entry triggers for the Story's current stage and version.", "--story story-1", lane=OPERATOR_WRITE, writes=True, options=_options(text="story"), required=("story",), note=""),
     wrapped("stories", "assign-research", "story_commands:stories_assign_research", "Write & Edit", "Open a research assignment for an idea Story.",
-            "Operator: an idea Story moves to the assignment stage and a research run opens.", "--story story-1 --direction-file direction.md", lane=OPERATOR_WRITE, writes=True, options=_options(text="story direction direction-file type title actor-label", switch="dry-run"), required=("story",), note=""),
+            "Operator: an idea Story moves to the reporting stage and a research run opens.", "--story story-1 --direction-file direction.md", lane=OPERATOR_WRITE, writes=True, options=_options(text="story direction direction-file type title actor-label", switch="dry-run"), required=("story",), note=""),
     wrapped("stories", "repair-versions", "story_commands:stories_repair_versions", "Maintain", "Repair a Story's version records.",
             "Operator repair of a Story's version records.", "--story story-1 --dry-run", lane=OPERATOR_WRITE, writes=True, options=_options(text="story", switch="dry-run"), required=("story",), note=""),
     wrapped("stories", "backfill-head-index", "story_commands:stories_head_index", "Maintain", "Fill in and check the head stage key of every Story.",

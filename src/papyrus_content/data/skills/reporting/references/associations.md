@@ -78,4 +78,4 @@ For every Story relation you stored, `done` means its hyperlink is in the copy o
 
 ### 4. Create a Story, a note
 
-`papyrus stories create --title TEXT --type post|article [--section KEY] [--stage idea|assignment|reporting] [--reference REFERENCE_ID] --dry-run` makes a Story at a stage (default `idea`); `--type` names the Story type, and a Story with no type cannot be published (`papyrus stories update LINEAGE --version-id <version-id> --revision <revision> --type post` fixes an unpublished one). A post has no byline: never put "By ..." in a post body. Write your reasoning on the record with `stories agent-note` (not `stories note`).
+`papyrus stories create --title TEXT --type post|article [--section KEY] [--stage idea|reporting] [--reference REFERENCE_ID] --dry-run` makes a Story at a stage (default `idea`); `--type` names the Story type, and a Story with no type cannot be published (`papyrus stories update LINEAGE --version-id <version-id> --revision <revision> --type post` fixes an unpublished one). A post has no byline: never put "By ..." in a post body. Write your reasoning on the record with `stories agent-note` (not `stories note`).

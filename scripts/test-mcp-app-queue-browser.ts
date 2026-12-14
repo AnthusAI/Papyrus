@@ -18,7 +18,7 @@ function queueHost(options: { hostContext: Record<string, unknown>; availableCom
     const words = argv.join(" ");
     if (tool === "papyrus" && words === "today") return today(revision);
     if (tool === "papyrus" && words.startsWith("stories list")) {
-      const stories = { "--stage=copywriting": [{ lineageId: "d1", title: "Budget draft", stage: "copywriting", updatedAt: "2026-12-10" }], "--stage=reporting": [{ lineageId: "d3", title: "Council vote report", stage: "reporting", updatedAt: "2026-12-11" }] }[argv[2]] ?? [];
+      const stories = { "--stage=review": [{ lineageId: "d1", title: "Budget draft", stage: "review", updatedAt: "2026-12-10" }], "--stage=reporting": [{ lineageId: "d3", title: "Council vote report", stage: "reporting", updatedAt: "2026-12-11" }] }[argv[2]] ?? [];
       return { structuredContent: { ok: true, result: { stories } }, _meta: queueMeta() };
     }
     if (tool === "papyrus" && words.startsWith("stories show")) return { structuredContent: { ok: true, result: { story: { id: "v1", lineageId: argv[2], title: "A Story", updatedAt: "t" } } }, _meta: { papyrus: { view: "story", availableCommands: ["stories show"] } } };

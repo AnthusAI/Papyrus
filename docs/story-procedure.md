@@ -4,37 +4,50 @@ Specifications: [the stories chapter](../features_backend/stories/README.md) lis
 
 One definition of how a Story moves through the newsroom. The command line reads it (`papyrus stories procedure show`, and the reminders printed after a write), and the context pack will read it later. It lives in `src/papyrus_content/newsroom_process.py` as an ordered list of steps. It applies to people and agents alike. It is also the **template** of every Story's editorial checklist, which records what was and was not done ([the checklist](#the-checklist)).
 
+## The board stages
+
+The Stories board is **idea, reporting, review, published, held and spiked** (epic PPY-7165d2; Ryan, 2026-12-13 and 2026-12-14). The checklist below is the detail; the stage says where the Story is on the board.
+
+- **Idea.** The pitch: `coverage`, `choose` and the research `direction`. Direction is part of committing the pitch, so it stays here.
+- **Reporting** is story development. `research`, `outline`, `draft`, `copy_edit`, `illustration` and `typesetting` are checklist steps here, not stages of their own. Ryan, 2026-12-14: "illustration and typesetting are both story development tasks that need to happen before a story is ready for review."
+- **Review** holds what is left once development is done: `fact_check`, the editor review, the four review lenses, `concepts`, `related_content` and `rated`, and a person's review. A Story **enters review only once every development step is closed** (done, skipped with a reason or not applicable): `papyrus stories set-stage ... --stage review` (and a bot's move, and a board drag) is refused naming the open steps. Moving back to reporting is always allowed. The checklist says what is left.
+- **Published, held, spiked** are unchanged. Spiked is the one decline state; a coverage "skip" is a spike whose reason names the Story that already covers it.
+
+Assignment, copywriting, illustration and typesetting are **removed as stages**, a hard break: `set-stage` refuses the old names with no alias and no hint, and nothing reads a stored old name as a new one. `papyrus system content migrate-board-stages` moves the Stories still on one (a dry run unless `--apply`): to reporting, or to review when every development step is closed.
+
+**A person's review is still a review request.** `review` is a board stage that the checklist gates; it is not a person's sign-off. The sign-off is `review_people` (a person closes it, or an agent on a person's recorded instruction) and, when a person is wanted, a [review request](review-requests.md). No code path records a person's decision as a stage value.
+
 ## The sequence
 
 | Step | Stage | Who | Command | Status |
 | --- | --- | --- | --- | --- |
 | coverage | idea | Editor agent, reporter or a person | `papyrus stories coverage --story LINEAGE` (or the lead's text, `--reference`, `--url`), read the Stories it lists, then `papyrus stories steps complete LINEAGE --step coverage --state done --note FINDINGS` | live, by hand; idea stage only, never a publish gate |
 | choose | idea | Editor agent or a person | `papyrus ideas choose-for-sections --section SECTION` | live |
-| direction | assignment | Editor | `papyrus stories assign-research --story LINEAGE --direction-file direction.md` | live |
+| direction | idea | Editor | `papyrus stories assign-research --story LINEAGE --direction-file direction.md` | live |
 | research | reporting | Reporter | `papyrus assignments research-multi ASSIGNMENT_ID` | live |
 | outline | reporting | Editor agent | `papyrus stories write-outline --story LINEAGE` | live |
-| draft | copywriting | Copywriter | `papyrus stories write-draft --story LINEAGE` | live |
-| fact_check | copywriting | Fact-check agent | `papyrus stories citations worklist LINEAGE`, then `papyrus stories citations record LINEAGE` (the answers are its body) | live, by evidence, required |
-| copy_edit | copywriting | Copywriter with Humanus | `papyrus guidelines versions check --item VERSION_ID` | live |
-| editor_review | copywriting | Editor agent | none (needs the `editor_review.tac` procedure, which no site has on) | off |
-| review_people | copywriting | A person, or an agent on a person's instruction | `papyrus stories steps complete LINEAGE --step review_people --state done --note FINDINGS` | live, by hand |
-| review_reader_agents | copywriting | Editor or reviewing agent | the same, with `--step review_reader_agents` | live, by hand |
-| review_search | copywriting | Editor or reviewing agent | the same, with `--step review_search` | live, by hand |
-| review_social | copywriting | Editor or reviewing agent | the same, with `--step review_social` | live, by hand |
-| concepts | copywriting | Editor or reviewing agent | `papyrus stories concepts link LINEAGE --concept NAME --note WHY`, then `papyrus stories steps complete LINEAGE --step concepts --state done --note FINDINGS` | live, by hand, required |
-| related_content | copywriting | Editor or reviewing agent | `papyrus stories links suggest LINEAGE`, link the good ones (a Story-to-Story link is both a natural inline hyperlink in the copy, built from the other Story's public address, and `stories related link`), then `--step related_content --state done --note FINDINGS` | live, by hand, required |
-| illustration | illustration | Editor, or an agent following the [figures skill](../src/papyrus_content/data/skills/figures/SKILL.md) | `papyrus stories save-revision-from-files LINEAGE --version-id <version-id> --body-file draft.md --images ./pictures` (a cover); or a person records an exception with `papyrus stories steps complete LINEAGE --step illustration --state skipped --reason WHY` | live, by evidence, required for the Story types that need a cover |
-| rated | illustration | An editor | `papyrus stories set-rating LINEAGE --version-id <version-id> --revision <revision> --stars N` | live, by evidence, required only for a site that turns on `publishRequiresRating` |
-| typesetting | typesetting | Editor | none yet | not built, optional |
+| draft | reporting | Copywriter | `papyrus stories write-draft --story LINEAGE` | live |
+| copy_edit | reporting | Copywriter with Humanus | `papyrus guidelines versions check --item VERSION_ID` | live |
+| illustration | reporting | Editor, or an agent following the [figures skill](../src/papyrus_content/data/skills/figures/SKILL.md) | `papyrus stories save-revision-from-files LINEAGE --version-id <version-id> --body-file draft.md --images ./pictures` (a cover); or a person records an exception with `papyrus stories steps complete LINEAGE --step illustration --state skipped --reason WHY` | live, by evidence, required for the Story types that need a cover |
+| typesetting | reporting | Editor | none yet | not built, optional |
+| fact_check | review | Fact-check agent | `papyrus stories citations worklist LINEAGE`, then `papyrus stories citations record LINEAGE` (the answers are its body) | live, by evidence, required |
+| editor_review | review | Editor agent | none (needs the `editor_review.tac` procedure, which no site has on) | off |
+| review_people | review | A person, or an agent on a person's instruction | `papyrus stories steps complete LINEAGE --step review_people --state done --note FINDINGS` | live, by hand |
+| review_reader_agents | review | Editor or reviewing agent | the same, with `--step review_reader_agents` | live, by hand |
+| review_search | review | Editor or reviewing agent | the same, with `--step review_search` | live, by hand |
+| review_social | review | Editor or reviewing agent | the same, with `--step review_social` | live, by hand |
+| concepts | review | Editor or reviewing agent | `papyrus stories concepts link LINEAGE --concept NAME --note WHY`, then `papyrus stories steps complete LINEAGE --step concepts --state done --note FINDINGS` | live, by hand, required |
+| related_content | review | Editor or reviewing agent | `papyrus stories links suggest LINEAGE`, link the good ones (a Story-to-Story link is both a natural inline hyperlink in the copy, built from the other Story's public address, and `stories related link`), then `--step related_content --state done --note FINDINGS` | live, by hand, required |
+| rated | review | An editor | `papyrus stories set-rating LINEAGE --version-id <version-id> --revision <revision> --stars N` | live, by evidence, required only for a site that turns on `publishRequiresRating` |
 | publish | published | A person | `papyrus stories publish --id ITEM_ID` | live |
 
 The `coverage` step comes first, before the pitch or the research is committed (template version 8, PPY-f6f19d, epic PPY-f6ee88). See [The Coverage step](#the-coverage-step).
 
 The `concepts` and `related_content` steps come after the four review lenses and before publishing (template version 4). Both are required like the reviews: done with a findings note (the Concepts added and those left out; what was linked and what was left out and why; a Story-to-Story link is both the stored relation and an inline hyperlink in the copy, and the done rule is not yet checked by the system, see the Kanbus follow-up), skipped with a reason, or not applicable with a reason. No Story command creates a Concept: make a missing one from a Reference (`references link --reference ID --concept NAME --create`) or in the newsroom.
 
-The `fact_check` step comes after the draft and before the copy edit (template version 7). See [The Fact-check step](#the-fact-check-step).
+The `fact_check` step belongs to the review stage: it checks the finished draft once development is done (template version 7; stage moved in version 9). See [The Fact-check step](#the-fact-check-step).
 
-The `illustration` step comes after `related_content` and before publishing (template version 5). See [The Illustration step](#the-illustration-step). The `rated` step follows it (template version 6). See [The Rated step](#the-rated-step). The illustration and typesetting stages are described in [story-illustration-typesetting.md](story-illustration-typesetting.md).
+The `illustration` step (template version 5) and `typesetting` are development steps at the reporting stage (version 9: they were stages of their own). See [The Illustration step](#the-illustration-step). The `rated` step (template version 6) is a review step. See [The Rated step](#the-rated-step). Illustration and typesetting are described in [story-illustration-typesetting.md](story-illustration-typesetting.md). Template version 9 moved each step to its new stage and ordered the list by stage.
 
 ## The Coverage step
 
@@ -45,7 +58,7 @@ Added in template version 8 after an agent pitched an angle that Machines on Mac
 - **Record the findings.** `papyrus stories steps complete LINEAGE --step coverage --state done --note FINDINGS`. The note says what the new evidence adds beyond what is already covered, and one recommendation: **update** (revise an existing Story), **follow-up** (a new Story that builds on one) or **new story**. A step with an empty note is refused. For an update or follow-up, link the Stories with both a natural inline hyperlink in the copy (built from the existing Story's public address, never a slug) and `stories related link`.
 - **A broken search is an error.** If a coverage search fails (the search document is not built, a free-text lead could not be embedded, the topic store cannot be read), `papyrus stories coverage` fails with that error and the step cannot be completed from it: fix the error and run it again. A site with no stored topic analysis simply has no cluster source; that is not an error. Skipping the step needs a reason.
 - **Not the trend scan.** The recent-Reference trend scan (`papyrus ideas generate-from-trends`, [idea pipeline](idea-pipeline.md)) finds emerging leads among new References. This step takes one lead and checks it against the whole archive. Neither replaces the other.
-- **Where it bites.** An idea cannot leave the idea stage with the step open: `papyrus stories assign-research` and the move to the next stage (`papyrus stories set-stage` to assignment or beyond) are refused with the command to run, and `assign-research` is refused before it makes an Assignment. Spiking or holding an idea needs nothing. The editor agent's own pick (`ideas choose-for-sections`) and story-trigger moves are not held by it. Nothing else is affected: the step is optional, so it never blocks publishing and is not in the required-open count; a Story past the idea stage (including every published one) has no item for it, a checklist brought up to date or `papyrus stories backfill-checklists` never adds one, and an item left open on a Story that is moved on by those paths reads not applicable.
+- **Where it bites.** An idea cannot leave the idea stage with the step open: `papyrus stories assign-research` and the move to the next stage (`papyrus stories set-stage` to reporting or beyond) are refused with the command to run, and `assign-research` is refused before it makes an Assignment. Spiking or holding an idea needs nothing. The editor agent's own pick (`ideas choose-for-sections`) and story-trigger moves are not held by it. Nothing else is affected: the step is optional, so it never blocks publishing and is not in the required-open count; a Story past the idea stage (including every published one) has no item for it, a checklist brought up to date or `papyrus stories backfill-checklists` never adds one, and an item left open on a Story that is moved on by those paths reads not applicable.
 
 Specs: `features_backend/stories/existing-coverage-lookup.feature` (the lookup) and `features_backend/stories/coverage-check-step.feature` (the step).
 
@@ -53,7 +66,7 @@ Specs: `features_backend/stories/existing-coverage-lookup.feature` (the lookup) 
 
 Live from template version 7 (PPY-719a02). Every Story, whatever its type, has every citation checked before it publishes, and it is a publish gate like the Illustration step. It is a standard agentic step: an agent (or a person) does the reading and the judging, following the [citation-check skill](../src/papyrus_content/data/skills/citation-check/SKILL.md), and code proves what it can. Module `src/papyrus_content/story_citation_check.py`, command `papyrus stories citations worklist` and `papyrus stories citations record`, spec `features_backend/stories/story-fact-check.feature`.
 
-A draft cites a source in any of three ways, and both are checked the same way: a `[@key]` marker naming an entry in the front matter `citations`, or an ordinary inline link to an outside address (`[words](https://...)`, keyed `inline-link-1`, `inline-link-2`... in reading order, one per distinct address). Links within the site and pictures are not sources. Which way a publication cites is its own editorial choice; nothing in the check depends on the Story's type. A `<Citation data={{...}}/>` component (the Anth.us house format, rendered by `<CitationsList/>`) is a source too, keyed `component-HASH` (a hash of its URL or DOI, so the same address cited twice is one source) or `component-position-N` when it has no address; its passage is the text right before it, as for a `[@key]` marker, and the worklist shows its title and author. `uncovered[]` lists citation-like markup the check cannot read (a `<Citation` that is not a plain object literal, footnotes, reference-style links): rewrite each as a component, a `[@key]` marker or an inline link, because `citations record` refuses while any is uncovered. A source whose address redirects to a sign-in page is its own finding, `Source moved behind sign-in`: find where it is public now, or replace or cut it. A quote that is not found shows the closest line found in the source and a similarity. Quotes match past curly versus straight quotes, dashes, white space and ellipsis characters, never past a different word. Text given as `sourceText` is recorded with who supplied it.
+A draft cites a source in any of three ways, and both are checked the same way: a `[@key]` marker naming an entry in the front matter `citations`, or an ordinary inline link to an outside address (`[words](https://...)`, keyed `inline-link-1`, `inline-link-2`... in reading order, one per distinct address). Links within the site and pictures are not sources. Which way a publication cites is its own editorial choice; nothing in the check depends on the Story's type. A `<Citation data={{...}}/>` component is not a Papyrus body syntax: a save or a publish refuses it, naming each one, and `papyrus stories citations convert LINEAGE` turns each into a `[@key]` marker and a front matter `citations:` entry (a dry run that prints the diffs; `--apply` saves it as the next version). A version saved earlier that still holds one is read as a source until it is converted, keyed `component-HASH` (a hash of its URL or DOI, so the same address cited twice is one source) or `component-position-N` when it has no address; its passage is the text right before it, as for a `[@key]` marker, and the worklist shows its title and author. `uncovered[]` lists citation-like markup the check cannot read (a `<Citation` that is not a plain object literal, footnotes, reference-style links): rewrite each as a `[@key]` marker or an inline link, because `citations record` refuses while any is uncovered. A source whose address redirects to a sign-in page is its own finding, `Source moved behind sign-in`: find where it is public now, or replace or cut it. A quote that is not found shows the closest line found in the source and a similarity. Quotes match past curly versus straight quotes, dashes, white space and ellipsis characters, never past a different word. Text given as `sourceText` is recorded with who supplied it.
 
 For every source the draft cites, the checker does three things:
 
@@ -168,7 +181,7 @@ How each step reads its record:
 - direction is done when an Assignment on the Story has a direction (or instructions).
 - research is done when an Assignment on the Story has a research packet.
 - outline is done when the Story's current version carries the outline marker.
-- draft is done when the current version number is above the outline's version number; with no outline, when the body is not empty and the Story is at copywriting or later.
+- draft is done when the current version number is above the outline's version number; with no outline, when the body is not empty and the Story is at review or later (a body at reporting is a pitch or a seeded start, not yet a draft; close the step by hand when the text is the draft).
 - copy_edit is done when the stored editorial check of the current version has finished and has no error-level violation.
 - editor_review is done when the stored review is for the current version and approves it.
 - illustration is done when the current version has a stored cover (see [The Illustration step](#the-illustration-step)); not applicable for a Story type the site does not list.
@@ -185,7 +198,7 @@ After a successful write (never on `--dry-run`), the checklist is brought up to 
 
 `papyrus stories write-outline --story <lineage>` and `papyrus stories write-draft --story <lineage>` each make one model call from the agent's [context pack](newsroom-context-packs.md) and save a new version, so nothing earlier is lost. `--dry-run` calls the model and saves nothing. Neither publishes.
 
-The draft moves a Story to copywriting if it was earlier, marks the References it cites and runs the check every save runs. A draft that cites a key it was not given, or cites nothing when the Story has References, is refused and saves nothing. Whether its claims are true of their sources is the fact check that follows (`papyrus stories citations worklist` and `papyrus stories citations record`, step `fact_check`; see [The Fact-check step](#the-fact-check-step)).
+The draft moves an idea Story to reporting, marks the References it cites and runs the check every save runs. A draft that cites a key it was not given, or cites nothing when the Story has References, is refused and saves nothing. Whether its claims are true of their sources is the fact check that follows (`papyrus stories citations worklist` and `papyrus stories citations record`, step `fact_check`; see [The Fact-check step](#the-fact-check-step)).
 
 A body with `[@key]` markers and no `::citations{}` line is flagged by the review check A5 (a warning, to be mentioned in the review step's note), naming the markers; the page appends the bibliography so no marker links to a missing anchor ([markus markup](markus-content-markup.md#the-bibliography)). A marker whose key is not among the Story's entries is flagged the same way and is refused when the Story is saved.
 
@@ -203,7 +216,7 @@ steps:
   - key: draft
     title: Write the piece
   - key: label_check          # a step of the site's own: it needs a title and a stage
-    stage: copywriting
+    stage: review
     title: Check the satire label
     role: Editor
     note: Confirm the label is on the page.

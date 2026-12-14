@@ -1,32 +1,37 @@
 Feature: A Story is one content item with one lifecycle
   Everything a publication makes is a Story: one content item that is created when work on it starts and keeps
-  the same identity through research, reporting, writing, illustration, typesetting and publication. There is no
+  the same identity through the idea, reporting, review and publication. There is no
   separate record for the idea, the draft and the published piece. The Story moves through a fixed list of
   stages, and the board in the newsroom shows one card for each Story in the column of its stage.
 
-  Three rules keep that simple. A person's review is never a stage: an agent that needs a person asks with a
-  review request and the Story stays where it is. Each new version of the copy replaces the one before it on the
+  Three rules keep that simple. A person's review is never recorded as a stage: review is a board stage that the
+  checklist gates (a Story enters it only once every development step is done), and an agent that needs a person asks
+  with a review request and the Story stays where it is. Each new version of the copy replaces the one before it on the
   board, so a Story is never listed twice. And the Assignments that research, report and write are work on a
   Story, so each one names the Story it belongs to.
 
-  Scenario: A Story moves through nine stages, in this order
+  Scenario: A Story moves through six stages, in this order
     When an editor asks which stages a Story can be in
     Then the stages of a Story are, in order:
-      | stage        |
-      | idea         |
+      | stage     |
+      | idea      |
+      | reporting |
+      | review    |
+      | published |
+      | held      |
+      | spiked    |
+
+  Scenario Outline: A stage the board no longer has is a hard break
+    When an editor asks which stages a Story can be in
+    Then no stage of a Story is called "<removed>"
+    And placing a new Story at the stage "<removed>" is refused, and the refusal lists the stages a Story can be in
+
+    Examples:
+      | removed      |
       | assignment   |
-      | reporting    |
       | copywriting  |
       | illustration |
       | typesetting  |
-      | published    |
-      | held         |
-      | spiked       |
-
-  Scenario: A person's review is not a stage
-    When an editor asks which stages a Story can be in
-    Then no stage of a Story is called "review"
-    And placing a new Story at the stage "review" is refused, and the refusal lists the stages a Story can be in
 
   Scenario: A new Story begins as the first draft version of its own lineage
     When the Story "Hospitals are paying ransoms" is created at the stage "idea" in the section "news"
@@ -46,7 +51,7 @@ Feature: A Story is one content item with one lifecycle
 
   Scenario: The first Assignment on a new subject creates its Story
     When the Assignment "assignment-reporting-1" is opened for the new subject "Hospitals are paying ransoms"
-    Then a Story titled "Hospitals are paying ransoms" is created at the stage "assignment"
+    Then a Story titled "Hospitals are paying ransoms" is created at the stage "reporting"
     And the Assignment works on that Story
 
   Scenario: A later Assignment on the same Story creates nothing
@@ -71,17 +76,15 @@ Feature: A Story is one content item with one lifecycle
     Then the Story is on the board in the column "<to>" and in no other column
 
     Examples:
-      | from        | to           |
-      | idea        | assignment   |
-      | assignment  | reporting    |
-      | reporting   | copywriting  |
-      | copywriting | illustration |
-      | typesetting | published    |
-      | copywriting | held         |
-      | idea        | spiked       |
+      | from      | to        |
+      | idea      | reporting |
+      | reporting | review    |
+      | review    | published |
+      | review    | held      |
+      | idea      | spiked    |
 
   Scenario: A version that a newer one replaced leaves the board
-    Given a Story on the board in the column "copywriting"
+    Given a Story on the board in the column "review"
     When a newer version of the Story replaces it
     Then the replaced version is in no column of the board
 

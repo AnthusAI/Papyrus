@@ -35,9 +35,9 @@ def review_with(*overrides, **changes):
     return tr.with_findings(*overrides, **changes)
 
 
-@given("a story in the copywriting stage with a table in its body and an editor-review bot that moves stories to typesetting")
+@given("a story in the reporting stage with a table in its body and an editor-review bot that moves stories to review")
 def setup(context):
-    context.world = t.World(t.stage_automation(BOT, "copywriting", "typesetting"), stage="copywriting")
+    context.world = t.World(t.stage_automation(BOT, "reporting", "review"), stage="reporting")
     context.world.client.update_record("Item", {"id": t.LINEAGE, "bodyMarkus": tr.BODY})
     context.body_before = dict(context.world.client.tables["Item"][t.LINEAGE])
     context.check, context.refused, context.attachment = None, None, None

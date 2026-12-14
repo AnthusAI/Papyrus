@@ -1,7 +1,7 @@
 """Editor review of a story version (a stage bot's records, no model calls).
 
 The editor-review procedure (`procedures/newsroom/editor_review.tac`) is a stage bot: it runs when a story enters a stage
-(`copywriting` by default), judges the version against acceptance criteria and answers the engine with the stage-bot contract
+(`review` by default), judges the version against acceptance criteria and answers the engine with the stage-bot contract
 `{version, hold, reason}` (docs/automations.md, "Story-state triggers").
 
 Everything deterministic lives here so it is testable without a model:

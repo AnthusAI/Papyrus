@@ -35,6 +35,7 @@ import json
 from dataclasses import dataclass, field
 from typing import Any, Callable, Mapping
 
+from . import site_origin as public_origin
 from . import wake_keys
 from . import agent_listeners as listener_index
 from .item_stars import item_stars
@@ -172,7 +173,7 @@ class Site:
 
         return cls(publication_id=value("PAPYRUS_AGENT_PUBLICATION_ID") or "", appsync_endpoint=value("PAPYRUS_GRAPHQL_ENDPOINT") or "",
                    tenant_id=value("PAPYRUS_TENANT_ID"), site_bucket=value("PAPYRUS_SITE_BUCKET"), openai_key_parameter=value("PAPYRUS_OPENAI_KEY_PARAMETER"),
-                   site_origin=value("PAPYRUS_SITE_ORIGIN"))
+                   site_origin=public_origin.from_environment(environment))
 
 
 def _reason(change: Change, agent: str) -> str:

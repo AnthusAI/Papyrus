@@ -12,7 +12,7 @@ import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const origin = "http://story-type.test";
-const DRAFT_ID = "preview-item-version-copywriting-0";
+const DRAFT_ID = "preview-item-version-review-0";
 const PUBLISHED_ID = "preview-item-version-published-0";
 /** article and post have a base; guide is offered by the site (storyTypes.types) but has no urls.types entry and no listing. */
 const SITE = { storyTypes: { default: "article", types: ["article", "post", "guide"] }, urls: { types: { article: { base: "articles" }, post: { base: "posts" } } }, listings: { types: ["article", "post"] } };

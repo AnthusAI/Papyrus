@@ -1,9 +1,10 @@
 @checklist-gate
 Feature: The fact-check reads the citations a Story really makes
-  The Anth.us house format cites a source with an MDX component placed right after the sentence it supports: <Citation data={{ type: "webpage", title: "...", URL: "..." }} />,
-  rendered as the bibliography by <CitationsList/>. The citation check reads those components the way the renderer reads them (the JSX tag and its JavaScript
-  object, not a pattern over the text), together with front matter [@key] markers and inline links. A component's source is keyed by a hash of its address (or by
-  its position when it has none), and its passage is the text before it, the same as for a [@key] marker.
+  A Papyrus body cites with a [@key] marker, a front matter citations entry and ::citations{format="apa"}. The MDX component of the earlier Gatsby site,
+  <Citation data={{ type: "webpage", title: "...", URL: "..." }} />, is not a body syntax: a save or a publish refuses it (see story-citation-convert.feature). A version
+  saved before that refusal can still hold components, so the citation check reads them the way the renderer read them (the JSX tag and its JavaScript object, not a
+  pattern over the text), together with front matter [@key] markers and inline links. A component's source is keyed by a hash of its address (or by its position when
+  it has none), and its passage is the text before it, the same as for a [@key] marker.
 
   A check must never pass while checking none of a Story's real citations. Markup that looks like a citation but that the check cannot read (a <Citation> that
   does not parse, a footnote, a reference-style link) is listed as uncovered in the worklist, and recording is refused while any is uncovered, naming each.

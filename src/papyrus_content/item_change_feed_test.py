@@ -181,3 +181,10 @@ def test_the_sites_public_address_goes_on_the_wake_when_the_stack_sets_it():
     [change] = feed.changes_of(story(), story(stage="draft"), "MODIFY")
     assert feed.wake_request(change, listener("announce"), site)["siteOrigin"] == "https://news.example"
     assert "siteOrigin" not in feed.wake_request(change, listener("announce"), SITE)
+
+
+def test_a_site_origin_that_is_not_a_plain_https_address_is_not_put_on_a_wake():
+    base = {"PAPYRUS_AGENT_PUBLICATION_ID": "sample", "PAPYRUS_GRAPHQL_ENDPOINT": SITE.appsync_endpoint}
+    assert feed.Site.from_environment({**base, "PAPYRUS_SITE_ORIGIN": "http://news.example"}).site_origin is None
+    assert feed.Site.from_environment({**base, "PAPYRUS_SITE_ORIGIN": "https://news.example/path"}).site_origin is None
+    assert feed.Site.from_environment({**base, "PAPYRUS_SITE_ORIGIN": " https://news.example "}).site_origin == "https://news.example"

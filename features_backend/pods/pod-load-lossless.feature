@@ -32,7 +32,7 @@ Feature: papyrus pods load puts a pod's notes into the newsroom, losing nothing 
       description: How a village learned to hold water in the ground.
       date: 2026-11-10
       section: "[[water]]"
-      stage: copywriting
+      stage: reporting
       format: explainer
       rating: 3
       reviewedBy: Ada Example
@@ -48,7 +48,7 @@ Feature: papyrus pods load puts a pod's notes into the newsroom, losing nothing 
     Then the pod command exits with status 0
     And the load signed in once
     And the story for the note "slow-water.md" has the type "article"
-    And the story for the note "slow-water.md" has the stage "copywriting"
+    And the story for the note "slow-water.md" has the stage "reporting"
     And the story for the note "slow-water.md" has the section "water"
     And the story for the note "slow-water.md" carries the pod key "format" with the value "explainer"
     And the story for the note "slow-water.md" carries the pod key "rating" with the value "3"
@@ -141,7 +141,7 @@ Feature: papyrus pods load puts a pod's notes into the newsroom, losing nothing 
     And nothing was written to the newsroom
 
   Scenario: A pod with a problem is not loaded and does not sign in
-    Given the pod file "slow-water.md" has "stage: copywriting" replaced by "stage: pubished"
+    Given the pod file "slow-water.md" has "stage: reporting" replaced by "stage: pubished"
     And the pod's changes are committed
     When I load the pod with "papyrus pods load POD"
     Then the pod command exits with status 1

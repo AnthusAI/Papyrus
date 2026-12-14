@@ -34,6 +34,25 @@ def real_checklist_gate(_checklist_gate_off, monkeypatch):
     monkeypatch.setattr(story_checklist, "require_checklist_closed", _checklist_gate_off)
 
 
+@pytest.fixture(scope="session", autouse=True)
+def _development_gate_off():
+    """A Story enters review only once its development steps are closed (docs/story-procedure.md). Tests about something else move Stories into review freely, so
+    the gate is off for the whole session; a test that exercises the rule asks for ``real_development_gate``."""
+    from papyrus_content import story_checklist
+
+    real = story_checklist.require_development_complete
+    story_checklist.require_development_complete = lambda client, lineage: None
+    yield real
+    story_checklist.require_development_complete = real
+
+
+@pytest.fixture
+def real_development_gate(_development_gate_off, monkeypatch):
+    from papyrus_content import story_checklist
+
+    monkeypatch.setattr(story_checklist, "require_development_complete", _development_gate_off)
+
+
 # Variables that choose a GraphQL lane or a signed-in site. A developer's machine often has a real `papyrus login` session in
 # ~/.config/papyrus and a lane in the shell; CI has neither. Every test starts like CI: signed out, in an empty sign-in directory,
 # with no lane named (the signed-in lane is the default). A test that wants a lane or a session sets it (PPY-5f119a).

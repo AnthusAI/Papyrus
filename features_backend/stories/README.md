@@ -10,6 +10,7 @@ Guide: `papyrus guide revise-story`
 This group covers what a Story is, what types it can have, and how it is created, described and deleted.
 
 - [A Story is one content item with one lifecycle](story-lifecycle.feature)
+- [The Story board is idea, reporting, review, published, held and spiked](board-stages.feature)
 - [A site defines its own Story types](story-types.feature)
 - [An editor chooses a Story's type from the command line](story-type-flag.feature)
 - [A Story's deck is always the dek of its front matter](item-deck.feature)
@@ -84,6 +85,7 @@ Code proves what it can and agents or people judge the rest.
 - [Everything a model writes from sources is fact checked in layers](fact-check.feature)
 - [Every citation is checked before a Story publishes](story-fact-check.feature)
 - [The fact-check reads the citations a Story really makes](story-citation-components.feature)
+- [A Story cites in one syntax, and a Gatsby component is converted to it](story-citation-convert.feature)
 - [An agent closes the checklist steps it did, under the checklist's own rules](agent-completes-checklist-steps.feature)
 - [A Story a run makes from a finding closes direction, research and outline by their records](story-real-steps.feature)
 - [check-lenses reports what code can check for the four audiences](lens-check.feature)
@@ -103,6 +105,7 @@ A Story that needs a cover or a figure cannot publish without it, and every pict
 - [Pictures are generated only where a person approved spending](image-generate.feature)
 - [Rounds and pictures are kept as catalog rows and private files](image-generate-persistence.feature)
 - [Figures are drawn once, rendered in light and dark, and checked](figures.feature)
+- [An X post written into a Story is shown as a card the page serves itself](embedded-posts.feature)
 
 ## People review before publishing
 
@@ -153,4 +156,6 @@ Added by scripts/generate_feature_chapters.py. Move each entry into the group it
 <!-- generated:chapter-features -->
 - [A review done for one version stays done when a later version changes only pictures](story-done-carry.feature)
 - [Linking one Story to another means an inline hyperlink and a stored relation](link-means-both.feature)
+- [A Story with many long versions is read across every page of its version index](story-versions-span-pages.feature)
+- [The citation check reads a draft's sources at the same time](story-fact-check-reads-sources-together.feature)
 <!-- /generated:chapter-features -->

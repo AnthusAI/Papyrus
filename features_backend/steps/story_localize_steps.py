@@ -86,7 +86,13 @@ class Scripted:
         self.spend.add("translate", self.model, USAGE)
         table = {**SPANISH, **self.world.translations}
         first = getattr(self.world, "first_answers", {})
-        return {"blocks": [{"id": block["id"], "text": first.pop(block["text"], None) or table.get(block["text"], block["text"])} for block in request["blocks"]]}
+        def answer(text):
+            scripted = first.get(text)
+            if isinstance(scripted, list):   # several wrong answers in a row
+                return scripted.pop(0) if scripted else None
+            return first.pop(text, None)
+
+        return {"blocks": [{"id": block["id"], "text": answer(block["text"]) or table.get(block["text"], block["text"])} for block in request["blocks"]]}
 
     def agent_turn(self, request):
         self.agent_requests.append(request)
@@ -349,6 +355,50 @@ def step_asked_again(context):
     assert "https://example.test/report" not in json.dumps(context.models.translate_requests, ensure_ascii=False)
 
 
+@then("the translator was not asked again about any block")
+def step_not_asked_again(context):
+    asked = [block for request in context.models.translate_requests for block in request["blocks"] if block.get("problem")]
+    assert not asked and len(context.models.translate_requests) == 1, context.models.translate_requests
+
+
+@given('the translator answers "{damaged}" for "{source}" twice and is right the third time')
+def step_damaged_twice(context, damaged, source):
+    context.first_answers = {source: [damaged, damaged]}
+
+
+@then("the translator was asked three times, each time as a new question, and shown its previous answer without the link target")
+def step_asked_three_times(context):
+    requests = context.models.translate_requests
+    assert [request.get("attempt") for request in requests] == [None, 2, 3], requests
+    shown = [block for block in requests[-1]["blocks"] if block.get("previousTranslation")]
+    assert shown and "El informe abarca" in shown[0]["previousTranslation"] and "https://example.test/report" not in json.dumps(requests, ensure_ascii=False), requests
+
+
+@given("a person saved the translation through the ordinary Story save with a rewritten dek")
+def step_ordinary_save(context):
+    from papyrus_content.story_reporting import save_story_version
+
+    row = _latest(context)
+    metadata = json.loads(row["metadata"])
+    front = metadata["frontMatterYaml"].replace(SPANISH[DECK], "Un informe sobre doce ciudades, revisado.")
+    assert front != metadata["frontMatterYaml"], front
+    with mock.patch("papyrus_content.model_attachments.upload_attachment_body", _upload(context)), \
+            mock.patch("papyrus_content.model_attachments.download_attachment_buffer", lambda client, row: context.files.get(row["storagePath"])):
+        context.saved = save_story_version(context.client, LINEAGE, front_matter_yaml=front, body_markus=row["bodyMarkus"], actor="a.person", change_reason="Match the English")
+
+
+@given("that save left no provenance record")
+def step_save_left_none(context):
+    """The save as an older release made it: the version is marked a person's copy, and no provenance record is attached to it."""
+    row = context.client.tables["Item"][context.saved["id"]]
+    metadata = json.loads(row["metadata"])
+    metadata.setdefault("localization", {})["translation"] = "imported"
+    row["metadata"] = json.dumps(metadata)
+    attachments = context.client.tables["ModelAttachment"]
+    for key in [key for key, value in attachments.items() if value["ownerId"] == row["id"] and value["role"] == "localization_provenance"]:
+        del attachments[key]
+
+
 @then('the saved translation has the link "{text}" with its target and no stray address')
 def step_link_whole(context, text):
     body = _latest(context)["bodyMarkus"]
@@ -605,7 +655,9 @@ def step_register(context, language, register):
 
 @given('the translator writes "{text}" for the second paragraph')
 def step_second_translation(context, text):
-    context.translations[re.sub(r"\]\((https?://[^)]+)\)", "]⟦1⟧", context.paragraphs[1])] = text
+    from papyrus_content.localize.blocks import protect
+
+    context.translations[protect(context.paragraphs[1]).text] = text   # what the translator is sent: the block with every fixed part held
 
 
 @given('the translator keeps the stock phrase as "{text}"')

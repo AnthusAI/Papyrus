@@ -178,7 +178,7 @@ def next_steps(context):
     steps = [{"key": key, "state": "not_done", "manual": key.startswith("review"), "status": "live"} for key in ("draft", "rated", "publish", "review_people")]
     from papyrus_content.hints import Facts, select
 
-    context.suggested = select(Facts("stories procedure show", result={"procedure": hint_facts("story-1", CURRENT, steps, next_stage="copywriting")}))
+    context.suggested = select(Facts("stories procedure show", result={"procedure": hint_facts("story-1", CURRENT, steps, next_stage="review")}))
 
 
 @then("every hinted command parses in the grammar")
@@ -195,6 +195,11 @@ def parses(context):
 @when('the editor asks for a translation into "{language}"')
 def localize(context, language):
     context.answer = context.world.run("localize", lineageId=LINEAGE, language=language)
+
+
+@then("the request asks for the clean translation to be published")
+def request_publishes(context):
+    assert context.world.client.tables["LocalizationRequest"][f"{LINEAGE}#es-419"]["publish"] is True
 
 
 @then("the request for the published text is written")
@@ -273,7 +278,7 @@ def retire(context):
 
 @then("the retirement is refused and nothing changes")
 def retire_refused(context):
-    assert context.answer["ok"] is False and context.world.current["stage"] == "copywriting"
+    assert context.answer["ok"] is False and context.world.current["stage"] == "reporting"
 
 
 # --- delete -----------------------------------------------------------------------------------------------------------------------------------------
@@ -394,7 +399,7 @@ def read_move_retitle(context):
     lineage, version = context.created["lineageId"], context.created["versionId"]
     context.read = Reading(context.world.client)._story_current(Principal("staff", "cli"), lineageId=lineage)
     coverage_recorded(context, lineage)
-    context.moved = context.world.run("move_stage", lineageId=lineage, expectedCurrentVersionId=version, expectedRevision=context.created["revision"], stage="assignment")
+    context.moved = context.world.run("move_stage", lineageId=lineage, expectedCurrentVersionId=version, expectedRevision=context.created["revision"], stage="reporting")
     context.retitled = context.world.run("update", lineageId=lineage, expectedCurrentVersionId=version, expectedRevision=context.moved["revision"], title="Fresh idea, retitled")
 
 
@@ -435,7 +440,7 @@ def move_then_save(context):
     with mock.patch.object(story_checklist, "sync_quietly", recording), \
             mock.patch("papyrus_content.editorial_commands.check_saved_version_best_effort", return_value={"notChecked": "test"}), \
             mock.patch("papyrus_content.story_triggers.deliver_from_environment"):
-        context.moved = context.world.run("move_stage", lineageId=lineage, expectedCurrentVersionId=version, expectedRevision=context.created["revision"], stage="assignment")
+        context.moved = context.world.run("move_stage", lineageId=lineage, expectedCurrentVersionId=version, expectedRevision=context.created["revision"], stage="reporting")
         context.after_move = list(synced)
         ran = save_revision_from_files(SiteOverFake(context.world.client), lineage, "A second version.\n", "Tighten", extra="--json", version_id=version)
         assert ran.status == 0, ran.text

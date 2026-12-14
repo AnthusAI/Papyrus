@@ -73,8 +73,8 @@ PLAIN_KEYS: tuple[Key, ...] = (
     Key("heldReason", "papyrus:heldReason", STRING),
 )
 
-# The ten stages of a content item. A note with a stage is built only at "published"; a note with none is built unless `draft: true`.
-STAGES = ("idea", "assignment", "reporting", "copywriting", "illustration", "typesetting", "published", "held", "spiked", "retired")
+# The seven stages of a content item. A note with a stage is built only at "published"; a note with none is built unless `draft: true`.
+STAGES = ("idea", "reporting", "review", "published", "held", "spiked", "retired")
 # A pod grants one to four stars. Five needs a person's approval in the newsroom, so a pod refuses it.
 RATINGS = (1, 2, 3, 4)
 REVIEW_HASH_PREFIX = "sha256:"
