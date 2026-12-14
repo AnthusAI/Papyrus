@@ -21,9 +21,17 @@
       "type": "blocked-by"
     }
   ],
-  "comments": [],
+  "comments": [
+    {
+      "id": "9f951279-144e-4a0f-b15f-ec88f02a0bd9",
+      "author": "home",
+      "text": "Design (2026-12-14, announcements hardening epic PPY-fb809ae7): the sweep reads each due index once a day, skips a Delivery that ran and waits for a person (overdue.awaits_a_person: hard review, lock time passed, no approved version; it has its own flag), re-sends the wake of every other overdue record with its original key (overdue.recover, already built and tested), raises one flag per record and due time, and writes one hygiene line to Today. The wake queue send and the due-index reads already exist; what is missing is the schedule entry that runs it daily and the Today line. Not built here: the dead-letter and deploy-job-log parts of PPY-50445c are larger.",
+      "created_at": "2026-12-14T22:12:51.323701Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-11-16T22:43:15.863806Z",
-  "updated_at": "2026-11-16T22:43:47.421706Z",
+  "updated_at": "2026-12-14T22:12:51.323904Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

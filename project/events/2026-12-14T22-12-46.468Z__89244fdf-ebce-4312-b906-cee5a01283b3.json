@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "89244fdf-ebce-4312-b906-cee5a01283b3",
+  "issue_id": "PPY-d238d797-f409-4f19-8ffd-d03dd3774470",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-14T22:12:46.468Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "An Announcement stays 'planned' after its only Delivery is blocked",
+    "description": "history list shows the 12-12 Announcement planned with its Delivery blocked since 12-12. State should say blocked or the history line should. Plan, not built.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 3,
+    "assignee": null,
+    "parent": "PPY-fb809ae7-26de-41d5-976c-c2cd72245b18",
+    "labels": []
+  }
+}

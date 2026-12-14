@@ -1,0 +1,20 @@
+{
+  "id": "PPY-33261676-8c09-42d6-b8c6-1f7ab1a08897",
+  "title": "Announcements docs, guide and help match the commands",
+  "description": "Done in PR docs/announcements-docs-vs-reality. Mismatches fixed: --dry-run claimed in four docs and one help text but no announcements command takes it; lists check help example fails without an entry; guide had no newsletter lists section; docs/announcements.md and notifications.md said off everywhere/nothing enabled; list-versions is versions list.",
+  "type": "task",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-fb809ae7-26de-41d5-976c-c2cd72245b18",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-14T22:12:45.652719Z",
+  "updated_at": "2026-12-14T22:12:45.652753Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}
