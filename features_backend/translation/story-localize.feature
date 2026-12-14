@@ -96,6 +96,14 @@ Feature: A published Story is translated by an agent that revises it against the
     Then exactly one block was sent to the translator
     And the dek is exactly as the corrector wrote it
 
+  Scenario: A caption that names the person its credit names does not stop the run
+    Given the English Story's second paragraph says "::video{src='https://example.test/v' credit='Scott Manley' caption='Scott Manley on the report.'}"
+    And the translator writes "::video{src='⟦1⟧' credit='⟦2⟧' caption='Scott Manley sobre el informe.'}" for the second paragraph
+    When the translation run for "es-419" runs
+    Then the run is saved
+    And the saved translation says "credit='Scott Manley' caption='Scott Manley sobre el informe.'"
+    And the translator was not asked again about any block
+
   Scenario: A certain repair is applied by code and checked against the English again
     Given the translator writes "86 %" where the English says "68 percent"
     When the translation run for "es-419" runs

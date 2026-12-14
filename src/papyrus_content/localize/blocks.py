@@ -211,7 +211,7 @@ class Protected:
           the text's own full stop in between, or the placeholder before or inside the bracket) is moved to stand directly after it."""
         text = translated
         for number, part in sorted(enumerate(self.parts, start=1), key=lambda pair: len(pair[1]), reverse=True):
-            if len(part) < _HELD_MINIMUM:
+            if len(part) < _HELD_MINIMUM or _written_text(part):
                 continue
             mark = f"⟦{number}⟧"
             echoed = re.compile(rf"{re.escape(part)}[ \t\u3000]*{re.escape(mark)}|{re.escape(mark)}[ \t\u3000]*{re.escape(part)}")
@@ -240,7 +240,7 @@ class Protected:
                 raise PlaceholderError(f"the link target ⟦{match.group(1)}⟧ must stand directly after the closing ] of its link text, as in [text]⟦{match.group(1)}⟧")
         without = _outside_placeholders(translated)
         for number, part in enumerate(self.parts, start=1):
-            if len(part) >= _HELD_MINIMUM and part in without:
+            if len(part) >= _HELD_MINIMUM and not _written_text(part) and part in without:
                 raise PlaceholderError(f"you wrote the held text of ⟦{number}⟧ yourself; write only the placeholder ⟦{number}⟧ and never its contents")
 
     def mask(self, text: str) -> str:
@@ -254,6 +254,14 @@ class Protected:
 
 
 _HELD_MINIMUM = 6   # a held part shorter than this is too likely to occur in ordinary words to tell a model's copy of it from them
+_STRUCTURAL = re.compile(r"[()\[\]<>/\\:@`]")
+
+
+def _written_text(part: str) -> bool:
+    """Whether a held part is plain words (a credit's name, a layout word) rather than a link target, an address, a citation, code or HTML. Plain words can
+    occur in the translation on their own account: a video's caption names the person its credit names, and a name stays as written. Such a part is
+    held by its placeholder, and its words appearing elsewhere are no sign that the model wrote the part out."""
+    return not _STRUCTURAL.search(part)
 
 
 def _outside_placeholders(text: str) -> str:

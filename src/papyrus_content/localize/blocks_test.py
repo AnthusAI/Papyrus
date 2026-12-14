@@ -121,3 +121,20 @@ def test_a_repair_never_guesses():
         protected.restore("这是[一宗案件]⟦1⟧录像。")                      # a placeholder the model dropped is not invented
     with pytest.raises(PlaceholderError, match="yourself"):
         protected.restore("这是[一宗案件]⟦1⟧[@ftc-ring]录像。 ⟦2⟧，参见[@ftc-ring]")   # a copy that is not beside its placeholder stays, and is refused
+
+
+VIDEO = '::video{src="https://www.youtube.com/watch?v=x2jU5W4ehPE" title="Why This Rocket Went Sideways" credit="Scott Manley" caption="Scott Manley on why this rocket went sideways."}'
+
+
+def test_a_name_held_as_a_credit_may_stand_in_the_caption_too():
+    """The 2026-12-03 failure: a caption names the person the credit names, and the check took the name for the held credit written out."""
+    protected = protect(VIDEO)
+    assert protected.text == '::video{src="⟦1⟧" title="Why This Rocket Went Sideways" credit="⟦2⟧" caption="Scott Manley on why this rocket went sideways."}'
+    translated = '::video{src="⟦1⟧" title="Por qué este cohete se fue de lado" credit="⟦2⟧" caption="Scott Manley explica por qué este cohete se fue de lado."}'
+    assert protected.restore(translated) == translated.replace("⟦1⟧", "https://www.youtube.com/watch?v=x2jU5W4ehPE").replace("⟦2⟧", "Scott Manley")
+
+
+def test_an_address_held_in_a_directive_still_may_not_be_written_out():
+    protected = protect(VIDEO)
+    with pytest.raises(PlaceholderError, match="yourself"):
+        protected.restore('::video{src="⟦1⟧" title="Por qué" credit="⟦2⟧" caption="Mira https://www.youtube.com/watch?v=x2jU5W4ehPE ahora."}')

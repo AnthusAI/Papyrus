@@ -655,7 +655,9 @@ def step_register(context, language, register):
 
 @given('the translator writes "{text}" for the second paragraph')
 def step_second_translation(context, text):
-    context.translations[re.sub(r"\]\((https?://[^)]+)\)", "]⟦1⟧", context.paragraphs[1])] = text
+    from papyrus_content.localize.blocks import protect
+
+    context.translations[protect(context.paragraphs[1]).text] = text   # what the translator is sent: the block with every fixed part held
 
 
 @given('the translator keeps the stock phrase as "{text}"')
