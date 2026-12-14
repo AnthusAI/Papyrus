@@ -100,6 +100,20 @@ papyrus announcements posts create delivery-9 --url https://x.com/example/status
 
 `correct` replaces a Delivery that went with a new one carrying the corrected text, checked like any new Delivery; the old post is deleted as part of it. `withdraw` stops a Delivery that has not gone and deletes a post that did. `retry` puts a failed Delivery back to ready. `posts create` is for a Delivery whose post a person made by hand: it records the address and the person's name.
 
+## Newsletter lists
+
+The same command group holds the site's periodic newsletter and subscription lists (a daily or weekly digest, say). A list has a cadence, a send time and zone, a rule for which Stories qualify, a working document and a rung; its coming issue is one Announcement with an email Delivery, reviewed and released like any Delivery.
+
+```
+papyrus announcements lists show               # every list, with the version of the lists
+papyrus announcements lists show weekly > weekly.yaml   # one list's entry, to edit
+papyrus announcements lists check weekly --body-file weekly.yaml   # every check a save makes; saves nothing
+papyrus announcements lists update weekly --reason "Send at 6" --body-file weekly.yaml
+papyrus announcements lists assemble weekly    # make or refill the coming issue now (a draft: it never approves or sends)
+```
+
+`check` and `update` both need the whole entry as the body (the entry under `lists.weekly` that `show` prints); there is no `--dry-run`, so `check` is the preview. `update` and `delete` are an editor's or an admin's, a person or an agent acting for one, and keep the reason. A change to a list's time is the next send's, never one already decided. A stored list that still carries a field that was removed (`requireReviewedSource`) is shown as `retired` by `lists show` and `check`, and the next `update` stores the lists without it. `lists assemble` and the email Delivery it makes are drafts: look at them with `deliveries preview` and release with `release` (only a person, unless the review is `none`). More: docs/notifications.md in the repository.
+
 ## Who may do what
 
 Only a person may: change the settings (`settings update`, `set-budget`), turn announcements on, set the review (`set-review`, `set-delivery-review`), `resume`, `retry`, `unlock`, `pins update`, `examples create`, `set-preferred-version` and `posts create`. An agent that tries one is refused as `human_required` and should ask a person. `schedule` and `threads create` are not on that list: an agent acting for the signed-in person may run them (`--agent NAME` records `{person} via cli (NAME)`), and review still decides whether the Delivery goes out. Saving the X app's keys needs a person who is an admin. An agent may withdraw a Delivery only when every Story it announces was retired. Whether an agent may release a Delivery depends on the review: only under `none`. Connecting the X account is a browser step (`papyrus announcements connection show` prints the page), and the CLI never takes a token or secret.
