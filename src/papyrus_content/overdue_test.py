@@ -81,3 +81,19 @@ def test_a_site_that_names_no_timers_is_refused_when_a_wake_is_built():
     with pytest.raises(overdue.OverdueWakeError) as refused:
         requests["Delivery"]({"id": "d1", "dueAt": "2026-11-19T09:00:00Z"})
     assert refused.value.code == "service_unavailable" and "PAPYRUS_AGENT_PUBLICATION_ID" in refused.value.message
+
+
+HARD_READY = {"id": "d1", "dueAt": "2026-11-19T09:00:00Z", "approval": "hard", "state": "ready", "version": 1, "approvedVersion": None}
+
+
+def test_a_hard_review_delivery_past_its_lock_says_it_waits_for_a_person_and_names_the_release():
+    entry = overdue.shown("Delivery", HARD_READY)
+    assert entry["awaitingPerson"] is True and entry["waitingFor"] == "waiting for a person's approval"
+    assert "nothing ran" not in entry["shown"]
+    assert "papyrus announcements release d1" in entry["shown"] and entry["approveCommand"] == "papyrus announcements release d1"
+
+
+def test_a_delivery_that_is_not_waiting_on_an_approval_still_says_nothing_ran():
+    for row in ({**HARD_READY, "approval": "soft"}, {**HARD_READY, "approvedVersion": 1}, {**HARD_READY, "lockedAt": "2026-11-19T08:55:00Z"}, {**HARD_READY, "state": "blocked"}):
+        entry = overdue.shown("Delivery", row)
+        assert entry["awaitingPerson"] is False and entry["shown"].endswith("and nothing ran"), row

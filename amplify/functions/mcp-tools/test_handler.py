@@ -549,3 +549,15 @@ def test_a_stale_refusal_carries_the_expected_and_actual_version_and_never_says_
     monkeypatch.setattr(module, "call_tool", bare)
     message = module.handler(request, None)["structuredContent"]["error"]["message"]
     assert "card" not in message.lower() and "Read it again" in message
+
+
+def test_an_unexpected_failure_is_answered_as_site_error_and_its_cause_is_logged(monkeypatch, capsys):
+    monkeypatch.setenv("PAPYRUS_GRAPHQL_ENDPOINT", "https://example.org/graphql")
+    def refused(*args, **kwargs):
+        raise RuntimeError("AccessDenied: s3:GetObject on tenants/news/site/lists/3.json")
+    monkeypatch.setattr(module, "call_tool", refused)
+    result = module.handler({"operation": "call", "principal": {"kind": "staff", "subject": "editor", "idToken": "token"},
+                             "name": "papyrus", "arguments": connection_arguments({"command": "announcements lists show"})}, None)
+    assert result["structuredContent"]["error"]["code"] == "site_error"
+    assert "AccessDenied" not in str(result), "the caller is not told the cause"
+    assert "AccessDenied: s3:GetObject" in capsys.readouterr().out, "the function's log is"

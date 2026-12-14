@@ -258,9 +258,15 @@ function AttentionItem({ entry, demo, onAcknowledge, onWakeOverdue }: { entry: T
         <div className="min-w-0 space-y-1">
           <Status icon={AlarmClockIcon} words="Overdue" />
           <p className="break-words font-semibold">{entry.record} {entry.id}</p>
-          <p className="text-xs text-muted-foreground">was due {entry.dueLocal ?? entry.dueAt}{entry.waitingFor ? ` (${entry.waitingFor})` : ""} and nothing ran</p>
+          {entry.awaitingPerson ? (
+            <p className="text-xs text-muted-foreground" data-today-overdue-awaiting-person>
+              was due {entry.dueLocal ?? entry.dueAt} and is {entry.waitingFor} (hard review). It ran and is held for a release: <code>{entry.approveCommand}</code>
+            </p>
+          ) : (
+            <p className="text-xs text-muted-foreground">was due {entry.dueLocal ?? entry.dueAt}{entry.waitingFor ? ` (${entry.waitingFor})` : ""} and nothing ran</p>
+          )}
         </div>
-        <WakeOverdueAction entry={entry} onWakeOverdue={onWakeOverdue} />
+        {entry.awaitingPerson ? null : <WakeOverdueAction entry={entry} onWakeOverdue={onWakeOverdue} />}
       </ItemCard>
     );
   }

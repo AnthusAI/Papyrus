@@ -68,6 +68,10 @@ export type TodayOverdue = {
   id: string;
   dueAt: string;
   waitingFor: string | null;
+  /** A hard-review Delivery that ran and is held for a person's release: it did not fail, so it is not "nothing ran". */
+  awaitingPerson?: boolean;
+  /** The command that releases it, when `awaitingPerson`. */
+  approveCommand?: string;
   /** The one flag raised for this record and the time it missed. */
   flagId: string;
   /** The words with their mark, as the command line prints it. */

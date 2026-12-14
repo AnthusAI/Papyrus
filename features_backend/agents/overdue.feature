@@ -16,6 +16,12 @@ Feature: A record that is due and untouched is shown as Overdue and flagged once
     Then Today lists the Delivery "weekly" as Overdue, in words with a mark
     And the Overdue lines come before what ran
 
+  Scenario: A hard-review Delivery that ran and waits for a person says so, not that nothing ran
+    Given the hard-review Delivery "held" reached its lock time at "2026-11-19T09:00:00Z" with no approved version and its wake ran
+    When an editor opens Today
+    Then Today lists the Delivery "held" as Overdue and waiting for a person's approval, naming the release command
+    And the hygiene agent's daily wake sends no wake again for it and raises no second flag
+
   Scenario: A Delivery that is only just due is not Overdue, because its wake is still in flight
     Given the Delivery "daily" waits for its release at "2026-11-19T11:45:00Z" and its timer has fired
     When an editor opens Today
