@@ -9,7 +9,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any, Callable, Mapping
 
-from .attempts import AccountWorker, LastPosts, NotReleasable
+from .attempts import AccountWorker, LastPosts, NotReleasable, send_unless_taken
 from .deliveries import Deliveries
 from .email_channel import CaducusEmail
 from .records import EMAIL, QUIET_HOURS, now_iso, utc
@@ -44,8 +44,11 @@ def send_due_email(deliveries: Deliveries, email: CaducusEmail | None, now: str 
                 deliveries.wait_until(row, utc(end), QUIET_HOURS, by=BY, now=now)
             continue
         minutes = spacing_minutes(document, EMAIL, row["accountId"])
+        worker = AccountWorker(deliveries, email, EMAIL, row["accountId"], spacing_minutes=minutes, posts=posts if minutes else None)
         try:
-            sent.append(AccountWorker(deliveries, email, EMAIL, row["accountId"], spacing_minutes=minutes, posts=posts if minutes else None).send(row["id"], by=BY, now=now))
+            written = send_unless_taken(deliveries, row["id"], lambda: worker.send(row["id"], by=BY, now=now))   # another runner sweeping the same moment may take it first
         except NotReleasable:
             continue
+        if written is not None:
+            sent.append(written)
     return sent

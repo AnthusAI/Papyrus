@@ -74,6 +74,20 @@ Feature: A Delivery under soft review posts by itself at its scheduled time
     Then the deliver run was acted with the reason "sent" and names no responsibility and no rung
     And Caducus was handed the drafted words
 
+  Scenario: A run that loses the Delivery's row to another writer reads it again and sends once
+    Given an X Delivery drafted at "2026-11-22T09:00:00Z" under "soft" review, released and locked at "2026-11-22T10:00:00Z"
+    And another writer changes the Delivery just as the run opens its attempt
+    When the time "2026-11-22T10:00:00Z" arrives and each wake reaches the runner
+    Then the deliver run was acted with the reason "sent" and names no responsibility and no rung
+    And Caducus was handed the drafted words
+
+  Scenario: A run that loses the Delivery to another run's attempt leaves it to that run and does not fail
+    Given an X Delivery drafted at "2026-11-22T09:00:00Z" under "soft" review, released and locked at "2026-11-22T10:00:00Z"
+    And another run opens the Delivery's attempt just as this run opens its own
+    When the time "2026-11-22T10:00:00Z" arrives and each wake reaches the runner
+    Then the deliver run did not fail
+    And Caducus was handed nothing
+
   Scenario: A deliver wake for a moved time does nothing
     Given an X Delivery drafted at "2026-11-22T09:00:00Z" under "soft" review, released and locked at "2026-11-22T10:00:00Z"
     And its timer fired at "2026-11-22T10:00:00Z" and the wake waits on the queue
