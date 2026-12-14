@@ -61,6 +61,7 @@ OPERATIONS: dict[str, StoryOperation] = {operation.name: operation for operation
     _operation("unlink_story", ("to",)),
     _operation("citation_worklist", (), ("version",), writes=False),
     _operation("record_citation_check", ("answers",), ("version",)),
+    _operation("refresh_tweets", (), ("post",)),
 )}
 
 
@@ -864,10 +865,41 @@ def _record_citation_check(client: Any, arguments: dict, caller: Caller, service
     return {"lineageId": lineage, "versionNumber": number, "passed": True, "findings": [], "step": step}
 
 
+def _refresh_tweets(client: Any, arguments: dict, caller: Caller, services: Services) -> dict:
+    """Fetch the embedded X posts again (every one, or the post ``post``) and save the Story's next version with the new snapshots; a post that cannot be
+    fetched keeps the snapshot it had. Nothing is saved when no snapshot changed."""
+    from .markus_renderer.tweet import post_id_of
+    from .publishing import PublishError, with_tweet_snapshots
+    from .story_reporting import save_story_version
+    from .tweet_snapshot import embedded_posts
+
+    lineage = arguments["lineageId"]
+    row = _citation_version(client, lineage, None)
+    body, front_matter = row.get("bodyMarkus") or "", _front_matter_text(row)
+    posts = embedded_posts(body)
+    if not posts:
+        raise Refused("no-embedded-posts", "This Story embeds no X post (::tweet).")
+    wanted = str(arguments.get("post") or "").strip()
+    if wanted:
+        wanted = post_id_of(wanted) or wanted   # an address is accepted as well as an id
+        if wanted not in {post.post_id for post in posts}:
+            raise Refused("unknown-post", f"This Story does not embed the post {wanted}. It embeds: {', '.join(post.post_id for post in posts)}.")
+    refreshed = with_tweet_snapshots(front_matter, body, None, refresh={wanted} if wanted else {"*"})
+    if refreshed == front_matter:
+        return {"changed": False, "lineageId": lineage, "versionId": row["id"], "posts": [post.post_id for post in posts],
+                "note": "Nothing changed: the posts could not be fetched again, or they read the same."}
+    try:
+        saved = save_story_version(client, lineage, front_matter_yaml=refreshed, body_markus=body, actor=caller.actor, change_reason="refreshed the embedded X posts")
+    except (ValueError, PublishError) as error:
+        raise Refused("story-not-saved", str(error)) from error
+    return {"changed": True, "lineageId": lineage, "versionId": saved["id"], "versionNumber": saved.get("versionNumber"), "posts": [wanted] if wanted else [post.post_id for post in posts]}
+
+
 _RUNNERS: dict[str, Callable[[Any, dict, Caller, Services], dict]] = {
     "suppress_history": suppress_history,
     "create": _create, "update": _update, "move_stage": _move_stage, "spike": _spike, "retire": _retire, "delete": _delete, "publish": _publish,
     "unpublish": _unpublish, "localize": _localize, "list_localizations": _list_localizations, "preview": _preview, "link_reference": _link_reference,
     "unlink_reference": _unlink_reference, "link_concept": _link_concept, "unlink_concept": _unlink_concept, "link_story": _link_story,
     "unlink_story": _unlink_story, "citation_worklist": _citation_worklist, "record_citation_check": _record_citation_check,
+    "refresh_tweets": _refresh_tweets,
 }

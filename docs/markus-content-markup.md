@@ -1110,6 +1110,20 @@ The Markdown copy of the Story keeps the directive exactly as written.
 
 **Checks.** The four-lens review has P16 (title and credit, a problem that blocks), P17 (caption), P18 (the site lists the video's provider) and A15 (a credited video is among the Story's citations).
 
+### `::tweet{…}`
+
+An X post is written on a line of its own:
+
+```
+::tweet{url="https://x.com/NASA/status/1445078208190291973"}
+```
+
+| Attribute | Required | Meaning |
+|-----------|----------|---------|
+| `url` | yes | The address of the post, on `x.com` or `twitter.com`. Query parameters and anything after the post id are dropped. Any other attribute, or an address that is not an X post, is refused with `tweet-attrs`. |
+
+Saving the Story fetches the post once and stores a snapshot in the version's front matter under `tweets:` (keyed by post id), with the avatar and pictures rehosted into the site's own media. The page shows a static card (a `<blockquote>` styled by the site's theme) and makes no request to X except the reader's own click on "View on X". A post that cannot be fetched shows a plain blockquote with its address and the warning `tweet-unavailable`. `[@tweet-<id>]` cites the post for the fact check, and `papyrus stories tweets refresh` fetches it again. All of it is in [embedded posts](embedded-posts.md).
+
 ## Citations
 
 ### Data lives in front matter

@@ -106,7 +106,24 @@ def citation_entries_of_metadata(metadata: Mapping[str, Any]) -> dict[str, dict[
     except yaml.YAMLError:
         return {}
     entries = front_matter.get("citations") if isinstance(front_matter, Mapping) else None
-    return {str(key): dict(value) for key, value in entries.items() if isinstance(value, Mapping)} if isinstance(entries, Mapping) else {}
+    cited = {str(key): dict(value) for key, value in entries.items() if isinstance(value, Mapping)} if isinstance(entries, Mapping) else {}
+    return {**tweet_source_entries(front_matter if isinstance(front_matter, Mapping) else {}), **cited}
+
+
+TWEET_SNAPSHOT_TEXT_FIELD = "x-papyrus-snapshot-text"
+
+
+def tweet_source_entries(front_matter: Mapping[str, Any]) -> dict[str, dict[str, Any]]:
+    """The embedded X posts (front matter ``tweets:``) as citation sources keyed ``tweet-<id>``: what a ``[@tweet-<id>]`` cites. The entry carries the snapshot's
+    text, which is what the check reads in place of the post (it never asks X): a quote of the post has to be in the snapshot."""
+    from .markus_renderer.content_markup import snapshot_citation_entry, snapshot_citation_key
+
+    block = front_matter.get("tweets")
+    return {
+        snapshot_citation_key(str(post_id)): {**snapshot_citation_entry(snapshot), TWEET_SNAPSHOT_TEXT_FIELD: str(snapshot.get("text") or "")}
+        for post_id, snapshot in (block.items() if isinstance(block, Mapping) else [])
+        if isinstance(snapshot, Mapping)
+    }
 
 
 def is_inline_link_key(key: str) -> bool:
@@ -260,6 +277,7 @@ def worklist(*, lineage: str, version_id: str, version_number: int, body: str, e
         },
         "passages": [{"passage": passage.passage_id, "text": passage.text, "support": {key: None for key in passage.citation_keys}} for passage in passages],
         "uncovered": [row.as_dict() for row in scan_body(body).uncovered],
+        **({"embeddedPosts": embedded} if (embedded := {key: {"address": source_address(entry), "text": entry[TWEET_SNAPSHOT_TEXT_FIELD]} for key, entry in (entries or {}).items() if TWEET_SNAPSHOT_TEXT_FIELD in entry}) else {}),
     }
 
 
@@ -456,7 +474,8 @@ def verify_citation_check(answers: Mapping[str, Any], *, version_id: str, versio
             continue
         if _text(answer.get("exists")).lower() != EXISTENCE_CONFIRMED:
             findings.append(_finding(scope, "exists", f"The checker has not confirmed the source exists (exists: {EXISTENCE_CONFIRMED}) after opening {address}."))
-        reading = read_source(address)
+        snapshot_text = entry.get(TWEET_SNAPSHOT_TEXT_FIELD)
+        reading = SourceReading("read", 200, address, str(snapshot_text)) if snapshot_text else read_source(address)   # an embedded post is read from its snapshot, never from X
         supplied_text = _text(answer.get("sourceText"))   # the source's text, pasted in by the checker, for a site that refuses programs
         read_via, text = None, ""
         moved_behind_sign_in = reading.outcome == "read" and redirected_to_sign_in(address, reading.final_url)

@@ -150,6 +150,8 @@ class StaffStoryCommands:
             return {**answer, "message": f"Dry run: nothing was saved. Save it with: papyrus stories citations convert {lineageId} --apply"}
         saved = self.story_save_revision(principal, lineageId=lineageId, expectedCurrentVersionId=row["id"], body=conversion.body, reason=CONVERT_REASON, frontMatter=conversion.front_matter)
         return {**answer, "applied": True, "saved": saved, "message": "Saved as the next version. The citation check reads the new keys; run it again."}
+    def story_refresh_tweets(self, principal, *, lineageId, post=None) -> dict:
+        return self._story_operation(principal, "refresh_tweets", {"lineageId": lineageId, "post": post})
 
     def story_link_reference(self, principal, *, lineageId, reference, role, note=None, citationKey=None) -> dict:
         return self._story_operation(principal, "link_reference", {"lineageId": lineageId, "reference": reference, "role": role, "note": note, "citationKey": citationKey})

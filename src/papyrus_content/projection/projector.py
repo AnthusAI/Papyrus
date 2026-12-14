@@ -16,6 +16,7 @@ from ..markus_renderer.citations import DEFAULT_INLINE_STYLE, DEFAULT_LINK_MODE,
 from ..markus_renderer.content_markup import prepare_page
 from ..markus_renderer.images import ImagePipelineError, ImageRequest, dark_sibling_candidates
 from ..markus_renderer.video import VideoRendering, VideoRequest
+from ..markus_renderer.tweet import TweetRendering
 from ..markus_renderer.convert import convert_text_in_process
 from ..markus_renderer.pages import (
     ARTICLES_INDEX_SLUG,
@@ -311,6 +312,10 @@ class MarkusSiteProjector:
         catalog.prefetch(sources)
         return StoredRenditionImageBuilder(pipeline, catalog, url_root=self._image_url_root())
 
+    def _tweet_rendering(self) -> TweetRendering:
+        """The language and the chrome words an embedded post's card is drawn with (an edition's own, on a site with languages)."""
+        return TweetRendering()
+
     def _fragment(self, text: str, depth: int, *, transform=None) -> str:
         videos = self._embeds if self._embeds.enabled and "::video{" in text else None   # embeds off, or no directive: rendered exactly as before
         return render_fragment_text(
@@ -322,6 +327,7 @@ class MarkusSiteProjector:
             citations=self._citation_config(),
             transform=transform,
             videos=videos,
+            tweets=self._tweet_rendering() if "::tweet{" in text else None,
         )
 
     def item_page_paths(self, summary: ItemSummary) -> tuple[str, ...]:

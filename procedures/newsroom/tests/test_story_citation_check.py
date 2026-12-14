@@ -158,3 +158,36 @@ def test_a_story_with_markers_and_inline_links_checks_both():
     body = "The order renames AI. [@order] The FBI [warned](https://records.example/flash) about it.\n"
     passages = citation_check.cited_passages(body)
     assert [(p.text, p.citation_keys) for p in passages] == [("The order renames AI.", ("order",)), ("The FBI warned about it.", ("inline-link-1",))]
+
+
+TWEET_FRONT_MATTER = "tweets:\n  '77':\n    id: '77'\n    url: https://x.com/NASA/status/77\n    author: {name: NASA, handle: NASA}\n    text: The mission reached orbit this morning and every system is healthy.\n    createdAt: '2026-03-21T20:50:14.000Z'\n"
+TWEET_BODY = "::tweet{url=\"https://x.com/NASA/status/77\"}\n\nThe agency said the mission reached orbit this morning. [@tweet-77]\n"
+
+
+def tweet_answers(quote):
+    entries = citation_check.citation_entries_of_metadata({"frontMatterYaml": TWEET_FRONT_MATTER})
+    answers = citation_check.worklist(lineage="s3", version_id="s3-v1", version_number=1, body=TWEET_BODY, entries=entries)
+    answers["sources"]["tweet-77"].update(exists="confirmed", sourceKind="organization's own post", primary=True)
+    answers["passages"][0]["support"]["tweet-77"] = quote
+    return entries, answers
+
+
+def verify_tweet(quote):
+    def never_asks_x(address):
+        raise AssertionError(f"the check asked for {address}: an embedded post is read from its snapshot")
+    entries, answers = tweet_answers(quote)
+    return answers, citation_check.verify_citation_check(answers, version_id="s3-v1", version_number=1, body=TWEET_BODY, entries=entries,
+                                                         read_source=never_asks_x, checked_by="agent", checked_at="now")
+
+
+def test_an_embedded_post_is_a_cited_source_read_from_its_snapshot():
+    answers, outcome = verify_tweet("the mission reached orbit this morning")
+    assert answers["embeddedPosts"]["tweet-77"]["address"] == "https://x.com/NASA/status/77"
+    assert answers["sources"]["tweet-77"]["address"] == "https://x.com/NASA/status/77"
+    assert outcome.passed, outcome.findings
+
+
+def test_a_quote_that_is_not_in_the_snapshot_fails_the_check():
+    _answers, outcome = verify_tweet("the mission landed on the moon this morning")
+    assert not outcome.passed
+    assert any(finding["scope"].startswith("passage") or "quote" in finding["message"].lower() for finding in outcome.findings), outcome.findings

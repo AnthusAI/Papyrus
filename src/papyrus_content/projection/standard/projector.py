@@ -1458,6 +1458,12 @@ class StandardMarkusProjector(MarkusSiteProjector):
 
     # ------------------------------------------------------------------ page blocks
 
+    def _tweet_rendering(self):
+        from ...markus_renderer.tweet import TweetRendering
+
+        language = self.standard.identity.language
+        return TweetRendering(language=language, strings=self._interface_strings.get(language, {}))
+
     def _fragment(self, text: str, depth: int, source: str = "", *, transform=None, trusted: bool = False, include=None, implicit_band: bool = False) -> str:
         """Tokens and page blocks are handled before Markus; a page with none is converted exactly as before.
 

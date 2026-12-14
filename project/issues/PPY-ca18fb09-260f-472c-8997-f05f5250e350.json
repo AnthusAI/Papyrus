@@ -1,0 +1,20 @@
+{
+  "id": "PPY-ca18fb09-260f-472c-8997-f05f5250e350",
+  "title": "Docs: complete Markus directive reference with completeness test",
+  "description": "Inventory every directive the renderer accepts (::image, ::video, ::figure, ::citations, ::include, listings, knowledge blocks, ::tweet); one reference in docs/markus-content-markup.md; agent guide markus-directives; test that fails when a directive is undocumented.",
+  "type": "task",
+  "status": "in_progress",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-bc550555-ad74-4426-afdd-0ccc71ae0708",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-14T18:08:58.066682Z",
+  "updated_at": "2026-12-14T18:35:46.804236Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

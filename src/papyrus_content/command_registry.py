@@ -164,6 +164,7 @@ REGISTRY: tuple[RegisteredCommand, ...] = (
              **{**_STORY_NEW, "writes": "reads"}),
     _command("stories", "citations-record", STAFF, "story_record_citation_check", {**LINEAGE, "body": STRING}, {"version": {"type": "integer", "minimum": 1}}, **_STORY_NEW),
     _command("stories", "citations-convert", STAFF, "story_citations_convert", LINEAGE, {"apply": {"type": "boolean"}}, **_STORY_NEW),
+    _command("stories", "tweets-refresh", STAFF, "story_refresh_tweets", LINEAGE, {"post": STRING}, **_STORY_NEW),
     _command("stories", "references-unlink", STAFF, "story_unlink_reference", {**LINEAGE, "reference": STRING}, **_STORY_NEW),
     _command("stories", "concepts-link", STAFF, "story_link_concept", {**LINEAGE, "concept": STRING}, {"note": STRING}, **_STORY_NEW),
     _command("stories", "concepts-unlink", STAFF, "story_unlink_concept", {**LINEAGE, "concept": STRING}, **_STORY_NEW),

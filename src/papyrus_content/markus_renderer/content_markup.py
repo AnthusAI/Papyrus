@@ -35,6 +35,8 @@ from typing import Any, Callable, Mapping
 from .citations import CitationCollector, CitationRendering
 from .images import ImageBuilder, ImagePipeline, ImageRequest
 from .video import VideoRendering, VideoRequest, parse_video, provider_of, render_plain, render_video
+from . import tweet as tweet_markup
+from .tweet import TweetRendering, TweetRequest
 
 #: Deliberately alphanumeric: Markdown cannot style it, Markus's typography
 #: pass cannot rewrite it, and HTML escaping cannot alter it.
@@ -48,6 +50,7 @@ _TOKEN_RE = re.compile(r"PAPYRUSMARKUP(\d{5})END")
 # nothing in the corpus needs it).
 _IMAGE_DIRECTIVE_RE = re.compile(r"^[ \t]*::image\{(?P<attrs>[^}]*)\}[ \t]*$", re.M)
 _VIDEO_DIRECTIVE_RE = re.compile(r"^[ \t]*::video\{(?P<attrs>[^}]*)\}[ \t]*$", re.M)
+_TWEET_DIRECTIVE_RE = re.compile(r"^[ \t]*::tweet\{(?P<attrs>[^}]*)\}[ \t]*$", re.M)
 _CITATIONS_DIRECTIVE_RE = re.compile(
     r"^[ \t]*::citations(?:\{(?P<attrs>[^}]*)\})?[ \t]*$", re.M
 )
@@ -74,6 +77,10 @@ class ContentMarkupError(RuntimeError):
 
 class VideoMarkupError(ContentMarkupError):
     """Raised for a malformed ``::video{...}`` (save reports it as ``video-attrs``)."""
+
+
+class TweetMarkupError(ContentMarkupError):
+    """Raised for a malformed ``::tweet{...}`` (save reports it as ``tweet-attrs``)."""
 
 
 def parse_attrs(raw: str) -> dict[str, str]:
@@ -215,8 +222,10 @@ def split_front_matter(text: str) -> tuple[str, str]:
 def read_citation_entries(text: str) -> dict[str, dict[str, Any]]:
     """Read the page's front-matter ``citations:`` block as CSL-JSON."""
     front_matter, _ = split_front_matter(text)
+    embedded = tweet_snapshots_of(front_matter)
+    tweet_entries = {snapshot_citation_key(post_id): snapshot_citation_entry(snapshot) for post_id, snapshot in embedded.items()}
     if "citations:" not in front_matter:
-        return {}
+        return tweet_entries
     import yaml
 
     try:
@@ -237,7 +246,36 @@ def read_citation_entries(text: str) -> dict[str, dict[str, Any]]:
                 f"Citation {key!r} must be a mapping of CSL-JSON fields, got {type(value).__name__}"
             )
         out[str(key)] = dict(value)
-    return out
+    return {**tweet_entries, **out}
+
+
+def tweet_snapshots_of(front_matter: str) -> dict[str, dict[str, Any]]:
+    """The front matter ``tweets:`` block (``{post id: snapshot}``), empty when there is none or it cannot be read."""
+    if f"{tweet_markup.FRONT_MATTER_KEY}:" not in (front_matter or ""):
+        return {}
+    import yaml
+
+    try:
+        loaded = yaml.safe_load(front_matter) or {}
+    except yaml.YAMLError:
+        return {}
+    block = loaded.get(tweet_markup.FRONT_MATTER_KEY) if isinstance(loaded, Mapping) else None
+    return {str(key): dict(value) for key, value in block.items() if isinstance(value, Mapping)} if isinstance(block, Mapping) else {}
+
+
+def snapshot_citation_key(post_id: str) -> str:
+    return f"{tweet_markup.CITATION_KEY_PREFIX}{post_id}"
+
+
+def snapshot_citation_entry(snapshot: Mapping[str, Any]) -> dict[str, Any]:
+    """The CSL-JSON entry an embedded post is cited by (``[@tweet-<id>]``): the post as a web page by its author on X."""
+    author = snapshot.get("author") if isinstance(snapshot.get("author"), Mapping) else {}
+    name = str(author.get("name") or author.get("handle") or "")
+    created = str(snapshot.get("createdAt") or "")[:10]
+    entry: dict[str, Any] = {"type": "webpage", "title": f"Post by {name} (@{author.get('handle') or ''}) on X", "URL": snapshot.get("url") or "", "publisher": "X", "author": [{"literal": name}]}
+    if re.fullmatch(r"\d{4}-\d{2}-\d{2}", created):
+        entry["issued"] = {"date-parts": [[int(part) for part in created.split("-")]]}
+    return entry
 
 
 # -- lowering --------------------------------------------------------------
@@ -250,6 +288,9 @@ class PreparedPage:
     markdown: str
     images: dict[str, ImageRequest] = field(default_factory=dict)
     videos: dict[str, VideoRequest] = field(default_factory=dict)
+    tweets: dict[str, TweetRequest] = field(default_factory=dict)
+    #: ``{post id: snapshot}`` read from the page's front matter ``tweets:``; the render draws a card from it and never fetches.
+    tweet_snapshots: dict[str, dict[str, Any]] = field(default_factory=dict)
     citation_keys: dict[str, list[str]] = field(default_factory=dict)
     citation_lists: dict[str, str | None] = field(default_factory=dict)
     entries: dict[str, dict[str, Any]] = field(default_factory=dict)
@@ -257,11 +298,11 @@ class PreparedPage:
     @property
     def block_tokens(self) -> set[str]:
         """Tokens that stood alone on their own line in the source."""
-        return set(self.images) | set(self.videos) | set(self.citation_lists)
+        return set(self.images) | set(self.videos) | set(self.tweets) | set(self.citation_lists)
 
     @property
     def touched(self) -> bool:
-        return bool(self.images or self.videos or self.citation_keys or self.citation_lists)
+        return bool(self.images or self.videos or self.tweets or self.citation_keys or self.citation_lists)
 
 
 def _mask_code(body: str) -> tuple[str, list[str]]:
@@ -316,14 +357,16 @@ def prepare_page(
     images: ImagePipeline | None,
     citations: CitationRendering | None,
     videos: VideoRendering | None = None,
+    tweets: bool = False,
 ) -> PreparedPage:
-    """Lower Papyrus markup in ``text`` to sentinels.
+    """Lower Papyrus markup in ``text`` to sentinels. ``tweets`` lowers ``::tweet{}`` (a Story's embedded X posts; always read when the line is there).
 
     Returns the page unchanged when no capability is enabled. ``videos`` lowers ``::video{}`` only when it lists a provider, and then only
     the ones whose address is of a provider in the registry; every other ``::video`` stays as written for the site's hooks.
     """
     handles_videos = videos is not None and videos.enabled   # with no provider listed core does not read ::video: it is exactly as it was
-    if images is None and citations is None and not handles_videos:
+    handles_tweets = tweets and "::tweet{" in text
+    if images is None and citations is None and not handles_videos and not handles_tweets:
         return PreparedPage(markdown=text)
 
     front_matter, body = split_front_matter(text)
@@ -339,6 +382,7 @@ def prepare_page(
     page = PreparedPage(markdown=text)
     page.entries = read_citation_entries(text) if citations is not None else {}
     counter = 0
+    page.tweet_snapshots = tweet_snapshots_of(front_matter) if handles_tweets else {}
 
     def next_token() -> str:
         nonlocal counter
@@ -394,6 +438,19 @@ def prepare_page(
             return token
 
         masked = _VIDEO_DIRECTIVE_RE.sub(lower_video, masked)
+
+    if handles_tweets:
+
+        def lower_tweet(match: re.Match[str]) -> str:
+            try:
+                request = tweet_markup.parse_tweet(parse_attrs(match.group("attrs")), match.group(0))
+            except ValueError as error:
+                raise TweetMarkupError(str(error)) from None
+            token = next_token()
+            page.tweets[token] = request
+            return token
+
+        masked = _TWEET_DIRECTIVE_RE.sub(lower_tweet, masked)
 
     if citations is not None:
 
@@ -490,6 +547,7 @@ def resolve_fragment(
     image_builder: ImageBuilder | None = None,
     citations: CitationRendering | None = None,
     videos: VideoRendering | None = None,
+    tweets: TweetRendering | None = None,
 ) -> str:
     """Substitute real HTML for the sentinels in a converted fragment."""
     if image_builder is not None and image_builder.pipeline.upgrade_plain_images:
@@ -533,6 +591,15 @@ def resolve_fragment(
             html_text = render_video(request, rendering, classes=pipeline.classes_for(request.layout), with_style=not video_style_emitted)
             video_style_emitted = True
             return html_text
+        if token in page.tweets:
+            request = page.tweets[token]
+            snapshot = page.tweet_snapshots.get(request.post_id)
+            if not tweet_markup.snapshot_is_usable(snapshot):   # no snapshot (the fetch failed, or the post is gone): a plain blockquote with the address
+                return tweet_markup.render_plain(request)
+            render_picture = None
+            if image_builder is not None:
+                render_picture = lambda source, alt: image_builder.render(ImageRequest(src=source, alt=alt, bare=True), depth=depth)   # noqa: E731 - the site's own renditions
+            return tweet_markup.render_tweet(request, snapshot, tweets or TweetRendering(), render_picture)
         if collector is not None and token in page.citation_keys:
             rendered = [collector.marker_html(key) for key in page.citation_keys[token]]
             return collector.marker_separator.join(bit for bit in rendered if bit)

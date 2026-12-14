@@ -1,0 +1,20 @@
+{
+  "id": "PPY-acf6b2ca-425a-4024-90ab-db8b761dfa28",
+  "title": "papyrus stories tweets refresh command",
+  "description": "Editorial lane, MCP too; registered in command_registry; help and examples.",
+  "type": "task",
+  "status": "in_progress",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-bc550555-ad74-4426-afdd-0ccc71ae0708",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-14T18:08:56.730253Z",
+  "updated_at": "2026-12-14T18:35:46.120050Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

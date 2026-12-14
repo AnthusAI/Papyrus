@@ -221,6 +221,10 @@ def save_story_version(
         body_markus=body_markus,
         aliases=list((overrides or {}).get("aliases", latest.get("aliases")) or []),
     )
+    from .publishing import with_tweet_snapshots
+
+    previous_metadata = json.loads(latest.get("metadata") or "{}") if isinstance(latest.get("metadata"), str) else dict(latest.get("metadata") or {})
+    fields.front_matter_yaml = with_tweet_snapshots(fields.front_matter_yaml, fields.body_markus, previous_metadata.get("frontMatterYaml"))
     envelope = _derive_or_raise(fields.front_matter_yaml, fields.body_markus)
     columns = columns_from_front_matter(_load_front_matter(fields.front_matter_yaml))
     for key in ("title", "headline"):
@@ -284,6 +288,9 @@ def save_story_version(
         from .localize.record import carry_provenance
 
         carry_provenance(client, latest, record)   # a translation saved the ordinary way keeps its alignment: the next translation run reads it
+    from .publishing import link_embedded_references
+
+    link_embedded_references(client, record, fields.body_markus, actor=actor)
     return record
 
 

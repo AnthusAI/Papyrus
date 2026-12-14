@@ -1,0 +1,20 @@
+{
+  "id": "PPY-d688986a-f657-42a1-9735-f1c6f00067f5",
+  "title": "::tweet fallback blockquote and checker warning",
+  "description": "Fetch failure, deleted or protected post: plain blockquote with URL and a save/check warning.",
+  "type": "task",
+  "status": "in_progress",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-bc550555-ad74-4426-afdd-0ccc71ae0708",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-14T18:08:55.733044Z",
+  "updated_at": "2026-12-14T18:35:45.570270Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

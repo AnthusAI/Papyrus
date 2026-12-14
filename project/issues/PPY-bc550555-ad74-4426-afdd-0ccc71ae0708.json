@@ -1,0 +1,35 @@
+{
+  "id": "PPY-bc550555-ad74-4426-afdd-0ccc71ae0708",
+  "title": "Embedded X posts in Stories (::tweet)",
+  "description": "Embedded X posts in Stories (::tweet). Ryan, 2026-12-14.\n\nSPEC. Editors drop an X post into any Article or Post with ::tweet{url=\"https://x.com/<user>/status/<id>\"} on its own line, parallel to ::video (x.com and twitter.com; ?s= ?t= tracking params stripped). Readers see a native-looking static card, no third-party script. At save time the server fetches the post once (public oEmbed or syndication endpoint) and snapshots author name, handle, avatar, text, date, media thumbnails, link. The snapshot is stored with the Story version so the card survives deletion or edits on X. Card is a styled blockquote in light and dark themes linking to the original with a quiet View on X link. Fetch failure: plain blockquote with the URL plus a checker warning. Localization: post text stays in its original language; only the View on X chrome is translated; optional translated gloss under the card in es-419 and zh-Hans (slice 2). Fact check: an embedded post is a cited source; quoted text must match the snapshot. Connector and CLI way to refresh a snapshot. A post filed as a Reference links the embed to that Reference. Done when a Post with ::tweet renders the card on the live site in both themes and all three languages with no requests to x.com at page load.\n\nDESIGN REASONING (decisions, Ryan 12-14).\n1. No requests to x.com at page load includes the image CDN (pbs.twimg.com): the avatar and media thumbnails are rehosted into the site's own media store when the snapshot is taken and served from the site (existing image/media pipeline and responsive variants where they fit).\n2. Data rules: DynamoDB is the catalog, text lives in S3. The snapshot JSON is a ModelAttachment on the Story version (owner kind item, role tweet-snapshot, keyed by post id); a later version reuses the earlier snapshot unless someone refreshes it.\n3. Snapshot at save time on the server (the save path), so CLI, MCP and console behave alike. Projection reads only the stored snapshot and never fetches.\n4. The gloss is a second, later slice behind the translation pipeline. Post text is held, never translated in place; the gloss is a translated note under the card in es-419 and zh-Hans. Slice 1 is everything else.\n5. Fact check: the embed is a source with key tweet-<id>; any quote of its text in the body must match the snapshot. Hooks into story_citation_check.py and story_citation_components.py.\n6. Refresh: papyrus stories tweets refresh <story> [--id <post id>] in the editorial lane so MCP gets it too; no old-name aliases.\n7. Reference link: when a Reference URL is the same post (normalized) the save stores a relation from the Story to the Reference (uses_evidence style) and the card links to the Reference page if the site has public Reference pages.\n8. MoM site side: card CSS in web/css-src/site-theme.src.css following design/system/README.md: no hairline borders, fills and space only, navy copy, machine tint where it fits, alt text on every image; rebuilt with tools/sync_design_assets.py.\n9. Documentation is part of done: agent docs (guides, skills, command help, skill hints), repo docs, and a human page on the public Papyrus site. Scope addition: every Markus directive the renderer accepts gets one complete reference, with a test that fails when a directive is undocumented.",
+  "type": "epic",
+  "status": "in_progress",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-bcfd2d11-540a-4ef7-ae33-92f46c4a78ed",
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "3be88390-76de-4951-9141-a348324f6978",
+      "author": "home",
+      "text": "Slice 1 built on feature/tweet-embed (Papyrus PR to follow) and MoM PR #572. Deviation from decision 2, recorded: the snapshot is stored in the Story version's front matter under tweets: (like citations:), not as a ModelAttachment, because the projector's only input is source_text; front matter travels with every version, keeps projection read-only and needs no new plumbing. Pictures are rehosted as site renditions (tweets/<id>/avatar, media-N). Endpoint: cdn.syndication.twimg.com/tweet-result (no key; undocumented, what X's embed uses); oEmbed not used (script HTML). Refresh flag is --post, not --id (grammar reserves --id for the positional). Not built: gloss (PPY-558c0b), card link to a public Reference page, MoM pin bump. Live verification after release (PPY-f7dc0a).",
+      "created_at": "2026-12-14T18:35:47.138472Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "4a2c1beb-6cc1-442f-9ae5-804ee42aa3ad",
+      "author": "home",
+      "text": "Slice 1 built on feature/tweet-embed (Papyrus PR to follow) and MoM PR #572. Deviation from decision 2, recorded: the snapshot is stored in the Story version's front matter under tweets: (like citations:), not as a ModelAttachment, because the projector's only input is source_text; front matter travels with every version, keeps projection read-only and needs no new plumbing. Pictures are rehosted as site renditions (tweets/<id>/avatar, media-N). Endpoint: cdn.syndication.twimg.com/tweet-result (no key; undocumented, what X's embed uses); oEmbed not used (script HTML). Refresh flag is --post, not --id (grammar reserves --id for the positional). Not built: gloss (PPY-558c0b), card link to a public Reference page, MoM pin bump. Live verification after release (PPY-f7dc0a).",
+      "created_at": "2026-12-14T18:35:50.859841Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-12-14T18:08:44.453548Z",
+  "updated_at": "2026-12-14T18:35:50.860095Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}
