@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "387850db-ca79-483d-8bf0-d3b002ad7cb3",
+  "issue_id": "PPY-7847c332-3288-42ed-882d-528810728ec9",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-14T22:12:46.259Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Blocked posts: the canonical-URL check disagrees with the card URL",
+    "description": "MoM Deliveries blocked since 12-09: 'the post URL is not the Story canonical published URL (https://.../posts/<slug>/)' while deliveries preview builds https://.../<section>/<slug>.html. Related to the slug-agnostic URL work (PPY-461dbb). Investigate which is canonical; do not release blocked posts until settled.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": "PPY-fb809ae7-26de-41d5-976c-c2cd72245b18",
+    "labels": []
+  }
+}

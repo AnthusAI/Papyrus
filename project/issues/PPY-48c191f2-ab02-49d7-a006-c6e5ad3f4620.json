@@ -1,0 +1,20 @@
+{
+  "id": "PPY-48c191f2-ab02-49d7-a006-c6e5ad3f4620",
+  "title": "blocked list: reasons that say only 'check failed' name no check",
+  "description": "5 of 8 blocked Deliveries on MoM say 'check failed'; the attempt or check result that failed must be in the reason. Plan, not built.",
+  "type": "task",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-fb809ae7-26de-41d5-976c-c2cd72245b18",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-14T22:12:46.050919Z",
+  "updated_at": "2026-12-14T22:12:46.050956Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}
