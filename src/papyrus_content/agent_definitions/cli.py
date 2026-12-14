@@ -81,14 +81,13 @@ SET_RUNG_USAGE = ("Usage: papyrus --site SITE procedures set-rung --id AGENT --r
 SET_BUDGET_USAGE = ("Usage: papyrus --site SITE procedures set-budget --amount USD --period day|week|month --reason TEXT [--apply]\n"
                     "  Set the site's AI budget: what paid agent work may spend in each cycle (a day, a week from Monday, or a month, in UTC). At the budget a paid wake\n"
                     "  does not run: its run record waits for the next cycle and one flag a cycle tells the admins; free checks, reading, editing and serving continue.\n"
-                    "  Admin only, and only a person. A person sets the site's budget in the newsroom console (Administration, Automation, AI budget): a CLI login is not a person's\n"
-                    "  console sign-in, so the agent-policy function refuses `--apply` from it (human_required) and a dry run only previews. A dry run unless --apply: it prints\n"
+                    "  Admin only: a person or an agent in an admin's session. A dry run unless --apply: it prints\n"
                     "  the budget before and after, the version it would be and the wakes that wait now, and writes nothing. --apply saves it as a new version of the\n"
-                    "  agent policy (who, when and why; signed in, the site's agent-policy function saves it, and refuses a token that is not a person's) and then puts every waiting wake back on the site's queue, oldest first; each re-checks the new budget when it\n"
+                    "  agent policy (who, when and why; signed in, the site's agent-policy function saves it) and then puts every waiting wake back on the site's queue, oldest first; each re-checks the new budget when it\n"
                     "  arrives, so a budget still too small leaves it waiting. Releasing the wakes needs the operator's AWS credentials for the site's wake queue.\n"
                     "Usage: papyrus --site SITE procedures set-budget --agent RESPONSIBILITY --per-run USD --reason TEXT [--apply]\n"
                     "  Set one agent's budget for a single run (RESPONSIBILITY is the agent's key in the agent policy, as the spend ledger names it). A run over it is never\n"
-                    "  stopped: it raises one flag with the figures, as a run far above the agent's own cost history does. Admin who is a person only; a dry run unless --apply.")
+                    "  stopped: it raises one flag with the figures, as a run far above the agent's own cost history does. Admin only, a person or an agent in an admin's session; a dry run unless --apply.")
 
 
 def route_tree() -> dict:
@@ -332,7 +331,7 @@ def _site_store_for(client):
 
 def _policy_function_sender(client):
     def send(request: dict) -> dict:
-        request = {"actorKind": actor_kind(), **request}   # the function admits a CLI token only when a person typed the command (actor_identity.actor_kind)
+        request = {"actorKind": actor_kind(), **request}   # recorded with the change; it decides nothing
         answer = client.graphql("mutation AgentPolicyChange($input: AWSJSON) { agentPolicyChange(input: $input) }", {"input": json.dumps(request)})["agentPolicyChange"]
         return json.loads(answer) if isinstance(answer, str) else answer
 

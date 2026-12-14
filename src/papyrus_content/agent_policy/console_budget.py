@@ -63,8 +63,6 @@ def handle_request(store: AgentPolicyStore, site_tenant_id: str, caller: Caller,
     Raises ``PolicyError``, which the function turns into a refusal."""
     from papyrus_content.tenancy import validate_tenant_id
 
-    if request.get("actorKind") == "agent":   # a declaration can only make a call stricter
-        raise PolicyError("blocked", "An agent never sets the budget. A person signed in to the console does. Nothing was saved.")
     tenant_id = validate_tenant_id(site_tenant_id)
     given = request.get("tenantId")
     if given not in (None, "") and given != tenant_id:

@@ -50,7 +50,7 @@ A type's `sources` are `figure-system`, `stock` and `generated`, best first. A f
 ## Who may change what
 
 - Editors and admins may save a style document.
-- Adding, changing or removing a binding constraint needs an admin who is a person. An agent gets `human_required` and nothing is saved; a person who is not an admin gets `not_authorized`. An added or changed constraint is stamped with its next version and who adopted it, when and why.
+- Adding, changing or removing a binding constraint needs an admin, a person or an agent in the admin's session. Anyone who is not an admin gets `not_authorized`. An added or changed constraint is stamped with its next version and who adopted it, when and why.
 - Rules cannot be loosened from below: no type, section, Story or request can weaken a constraint or something the publication never wants.
 
 ## The prompt skeleton
@@ -80,7 +80,7 @@ An editor shows the style as well as describing it: **good examples** and **avoi
 - **Upload.** The existing attachment upload (`createModelAttachmentUpload`, a `PUT` to the signed address, `completeModelAttachmentUpload`) takes two new roles, `visual_example` and `visual_negative`, with PNG, JPEG and WebP (never SVG, because providers take raster images) and a 10 MB cap. Those roles belong to the profile's own item (`item-editorial-doctrine-visual-style`), need the picture's SHA-256, and store the file as `<sha256>.<ext>` under the private `newsroom/payloads/item/...` prefix, so the same picture is one row and one file and nothing is publicly readable. `papyrus images examples create --file` runs these steps for you, refusing a wrong type or size before it asks the backend for anything.
 - **Listing.** The add lists the picture under the image type in a **new profile version** (`attachmentId`, `sha256`, `kind`, `note`, `sendToProvider`, and who added it, as what, and when). Removing it makes another version without it. The file is never copied, moved or deleted, so every older version still lists exactly the pictures it was saved with, and a picture made from it keeps them. A file is deleted only when no version lists it and an admin purges it (not built yet).
 - **Types own their examples.** The same file may be listed by two types (one row, two entries). A child type does not inherit its parent's examples, because an example of a thumbnail cover is a poor example of a detailed inline picture. A retired type takes no new examples.
-- **Providers.** `sendToProvider` is `false` for every upload until a person turns it on, because the service cannot tell whether a picture shows identifiable people or logos. An agent that asks for it, by an add or by saving a whole document, gets `human_required`. `provider_examples(document, image_type)` (`src/papyrus_content/images/examples.py`) is the one function generation will use: only that type's own good examples a person allowed, never a parent's, never an avoid-this picture.
+- **Providers.** `sendToProvider` is `false` for every upload until a person turns it on, because the service cannot tell whether a picture shows identifiable people or logos. Whoever may save the profile may ask for it. `provider_examples(document, image_type)` (`src/papyrus_content/images/examples.py`) is the one function generation will use: only that type's own good examples a person allowed, never a parent's, never an avoid-this picture.
 - **Who.** Editors and admins; agents may add examples (recorded as `agent`).
 
 ## Drafting a starting profile

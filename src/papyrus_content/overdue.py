@@ -183,13 +183,11 @@ def not_overdue_words(kind: str, row: Mapping[str, Any], now: datetime) -> str:
             f"It is Overdue only once that time is {WAKE_SETTLES_AFTER_SECONDS // 60} minutes past with nothing run.")
 
 
-def wake_now(client: Any, *, kind: str, record_id: str, reason: str, by: str, person: bool,
+def wake_now(client: Any, *, kind: str, record_id: str, reason: str, by: str,
              wake_requests: Mapping[str, Callable[[Mapping[str, Any]], dict[str, Any]]], send: Callable[[dict[str, Any]], Any],
              now: datetime | None = None) -> dict[str, Any]:
     """Wake now on one Overdue record: read it by its id, and send its own timer's wake again once, with the same key. ``wake_requests`` is
     ``site_timer_wake_requests`` (or the timers themselves); ``send`` puts the request on the site's wake queue. Raises ``OverdueWakeError``."""
-    if not person:
-        raise OverdueWakeError("human_required", "Wake now is a person's request. Nothing was sent.")
     if not reason.strip():
         raise OverdueWakeError("invalid_input", "Say why the record is woken now: the reason is kept on its run.")
     if kind not in OVERDUE_KINDS:

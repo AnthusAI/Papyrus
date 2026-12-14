@@ -69,11 +69,11 @@ def handle_event(event: Mapping[str, Any], accounts: XAccounts, settings: Announ
         try:
             if not {"editor", "admin"}.intersection(groups):
                 raise AnnouncementError("forbidden", "Your role cannot search for this site.")
-            person = credential_is_person(claims)
+            person = credential_is_person(claims)   # which lane a paid search takes (the newsroom's own, or one search for one Reference), not who may
             if operation == PAID_SEARCH and not person:   # a signed-in session that is not the newsroom's own (command line, or an agent in it): one search for one Reference, with its request id
                 opportunity_search.authorize_signed_in_search(identity)
                 return _command_line_search(payload, identity, accounts, settings, ledger, run_store, reference_lookup)
-            opportunity_search.authorize(identity, person)
+            opportunity_search.authorize(identity)
             if operation == RUN_HISTORY:
                 cursor = opportunity_runs.validated_cursor(payload)
                 try:
@@ -123,9 +123,8 @@ def handle_event(event: Mapping[str, Any], accounts: XAccounts, settings: Announ
             )
         except AnnouncementError as error:
             return {"ok": False, "error": error.code, "message": error.message}
-    person = credential_is_person(claims)
     return handle(operation, payload, [g for g in groups if isinstance(g, str)], actor, accounts, settings, ledger,
-                  person_credential=person, authorize_search_settings=lambda: opportunity_search.authorize(identity, person))
+                  authorize_search_settings=lambda: opportunity_search.authorize(identity))
 
 
 def _command_line_search(payload: dict[str, Any], identity: Mapping[str, Any], accounts: XAccounts, settings: AnnouncementSettings, ledger: Callable[[], Any] | None,
@@ -174,13 +173,6 @@ def _payload(raw: Any) -> dict[str, Any]:
     return parsed
 
 
-def turns_announcements_on(operation: str, payload: dict[str, Any], settings: AnnouncementSettings) -> bool:
-    if operation != "announcementsSaveSettings":
-        return False
-    proposed = payload.get("settings") or {}
-    return isinstance(proposed, dict) and proposed.get("mode") == "on" and settings.read().get("mode") != "on"
-
-
 def changes_search_settings(proposed: Any, current: Mapping[str, Any]) -> bool:
     if not isinstance(proposed, dict):
         return False
@@ -191,7 +183,7 @@ def changes_search_settings(proposed: Any, current: Mapping[str, Any]) -> bool:
 
 
 def handle(operation: str, payload: dict[str, Any], groups: list[str], actor: str, accounts: XAccounts, settings: AnnouncementSettings,
-           ledger: Callable[[], Any] | None = None, *, person_credential: bool = True,
+           ledger: Callable[[], Any] | None = None, *,
            authorize_search_settings: Callable[[], None] | None = None) -> dict[str, Any]:
     try:
         if operation not in READS | CHANGES:
@@ -199,8 +191,6 @@ def handle(operation: str, payload: dict[str, Any], groups: list[str], actor: st
         allowed = {"admin"} if operation in CHANGES else {"admin", "editor", OPERATOR}
         if not allowed.intersection(groups):
             raise AnnouncementError("forbidden", "Your role cannot do this.")
-        if not person_credential and turns_announcements_on(operation, payload, settings):
-            raise AnnouncementError("person_only", "Only a person signed in to the console can turn announcements On. This credential is not one. Nothing was saved.")
         if operation == "announcementsSaveSettings":
             proposed = payload.get("settings") or {}
             current = settings.read()
@@ -211,9 +201,8 @@ def handle(operation: str, payload: dict[str, Any], groups: list[str], actor: st
                 if not has_media_permission(granted):
                     raise AnnouncementError("media_scope_needed", "Reconnect the connected X account and grant it permission to upload media before requiring native cover images. No post was sent.")
             if changes_search_settings(proposed, current):
-                if authorize_search_settings is None:
-                    raise AnnouncementError("person_only", "Only an admin signed in to the newsroom can change X search settings.")
-                authorize_search_settings()
+                if authorize_search_settings is not None:
+                    authorize_search_settings()
         return {"ok": True, **_run(operation, payload, actor, accounts, settings, ledger)}
     except KeyError as error:
         return {"ok": False, "error": "missing_field", "message": f"The request is missing {error.args[0]}."}

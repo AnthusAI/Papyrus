@@ -87,23 +87,13 @@ Feature: Editors keep example and avoid-this pictures on each image type of the 
     When an editor adds the picture "aa01" naming a version that is no longer current
     Then the add is refused as stale and the other editor's version stays current
 
-  Scenario: Only a person may let a picture go to an image provider
+  Scenario: An agent in a signed-in session may let a picture go to an image provider as the person may
     Given an image publication "ours" with a saved style profile whose master prompt says "Flat shapes with generous rounded corners."
     And a completed upload of a PNG picture "aa01"
     And a completed upload of a PNG picture "ee05"
     When an agent adds the picture "aa01" as a good example of "cover-illustration" allowing it to go to a provider
-    Then the add is refused because a person is required and the profile is still at version 1
-    When an agent adds the picture "aa01" as a good example of "cover-illustration" with the note "The calm we want."
-    Then the example is saved as added by an agent and not sent to a provider
-    When an editor adds the picture "ee05" as a good example of "cover-illustration" allowing it to go to a provider
-    Then the provider may be sent only the picture "ee05" for "cover-illustration"
-
-  Scenario: An agent cannot switch a provider flag on by saving a whole document
-    Given an image publication "ours" with a saved style profile whose master prompt says "Flat shapes with generous rounded corners."
-    And a completed upload of a PNG picture "aa01"
-    When an editor adds the picture "aa01" as a good example of "cover-illustration" with the note "The calm we want."
-    And an agent saves the same example with the provider flag switched on
-    Then the add is refused because a person is required and the profile is still at version 2
+    And an editor adds the picture "ee05" as a good example of "cover-illustration" allowing it to go to a provider
+    Then the provider may be sent the pictures "aa01" and "ee05" for "cover-illustration"
 
   Scenario: A starting profile is drafted for an editor and never saved by itself
     Given an image publication "ours" with no style profile

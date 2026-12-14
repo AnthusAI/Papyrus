@@ -208,7 +208,7 @@ def wake_overdue_now(client, arguments: dict, caller: Caller) -> dict:
     person = _operator_caller(client, caller)
     try:
         return overdue.wake_now(client, kind=arguments["record"], record_id=arguments["id"], reason=arguments["reason"], by=person_label(person),
-                                person=person.kind == "person", wake_requests=site_timer_wake_requests(client), send=wake_sender())
+                                wake_requests=site_timer_wake_requests(client), send=wake_sender())
     except overdue.OverdueWakeError as error:
         raise ImageOperationError(error.code, error.message) from error
 

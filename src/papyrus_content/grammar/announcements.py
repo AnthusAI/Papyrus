@@ -1,7 +1,7 @@
 """The ``papyrus announcements`` commands: the social announcements of Stories, one Announcement and one Delivery for each channel (PPY-802c06, PPY-50ce3b).
 
 Every verb here runs one row of the operation table (``images/operations.py``), so a person at a terminal, an agent's tool and the newsroom console reach the same code and the same
-gates. A verb that only a person may run is refused an agent with ``human_required``.
+gates. Every verb runs for an agent in a signed-in session as for the person.
 """
 from ._flag_types import SWITCH, TEXT
 from ._wrapped import wrapped
@@ -15,7 +15,6 @@ D = Positional("delivery", "delivery")
 C = Positional("candidate", "candidate")
 L = Positional("list", "list")
 REF = Positional("reference", "reference")
-PERSON = " Only a person may do this; an agent is refused and should ask a person."
 PAGE = " --limit sets the size of a page; pass the next value of the last page to continue."
 
 
@@ -73,9 +72,9 @@ VERBS: tuple[Verb, ...] = (
        "Choose one candidate as the Delivery's words: a new version replacing the version --replaces names. The other candidates are kept.",
        ("papyrus announcements candidates select delivery-9 candidate-2 --replaces 2",), positionals=(D, C)),
     _v("pins update", "Edit Deliveries", "Change or unpin a block a person pinned.",
-       "Change a block a person pinned (the new words are the body) or unpin it with --unpin, as the next version. --replaces is the version you read and --block the block's number." + PERSON,
+       "Change a block a person pinned (the new words are the body) or unpin it with --unpin, as the next version. --replaces is the version you read and --block the block's number.",
        ("papyrus announcements pins update delivery-9 --replaces 2 --block 1 --unpin",), positionals=(D,), body="text"),
-    _v("unlock", "Edit Deliveries", "Unlock a Delivery so it can be edited again.", "Unlock a Delivery after its lock time, so it can be edited again. --lock-at and --release-at move those times." + PERSON,
+    _v("unlock", "Edit Deliveries", "Unlock a Delivery so it can be edited again.", "Unlock a Delivery after its lock time, so it can be edited again. --lock-at and --release-at move those times.",
        ("papyrus announcements unlock delivery-9",), positionals=(D,)),
     _v("threads show", "Edit Deliveries", "Show a thread Delivery as the posts to edit.",
        "Print a thread Delivery as a YAML document (--json for the data): its delivery and version, the Story's link, the posts (each with text, kind lead, illustration, summary or link, and picture with source, "
@@ -98,13 +97,13 @@ VERBS: tuple[Verb, ...] = (
        ("papyrus announcements schedule delivery-9 --at 2026-12-14T09:00:00-05:00", "papyrus announcements schedule delivery-9 --at \"2026-12-14 09:00\" --zone America/New_York"), positionals=(D,)),
     _v("examples create", "Edit Deliveries", "Say how far a person's edit should teach later drafts.",
        "Say how far what a person changed in an announcement should reach, so later drafts follow it: --scope is this one Delivery (written with an underscore), its channel, its kind or the whole publication. With no scope the edit stays a candidate that "
-       "changes nothing." + PERSON, ("papyrus announcements examples create delivery-9 --scope channel --reason \"Shorter is better\"",), positionals=(D,)),
+       "changes nothing.", ("papyrus announcements examples create delivery-9 --scope channel --reason \"Shorter is better\"",), positionals=(D,)),
     _v("set-preferred-version", "Edit Deliveries", "Save how a sent Delivery should have read.",
-       "Save how a Delivery that went out should have read (the body) as a preferred version that is never sent. It teaches later drafts and changes no public text. --replaces is the version that went; --scope and --reason are as for examples create." + PERSON,
+       "Save how a Delivery that went out should have read (the body) as a preferred version that is never sent. It teaches later drafts and changes no public text. --replaces is the version that went; --scope and --reason are as for examples create.",
        ("papyrus announcements set-preferred-version delivery-9 --replaces 2 --scope kind",), positionals=(D,), body="text"),
     _v("release", "Send & Correct", "Release a Delivery now.", "Hand a Delivery to its channel now, ahead of its release time.", ("papyrus announcements release delivery-9",), positionals=(D,)),
     _v("retry", "Send & Correct", "Try a failed Delivery again.",
-       "Try a failed Delivery again: it goes back to ready and the next try is the next attempt; the attempts so far stay in its log. A Delivery whose draft was blocked by a failed check is not retried." + PERSON,
+       "Try a failed Delivery again: it goes back to ready and the next try is the next attempt; the attempts so far stay in its log. A Delivery whose draft was blocked by a failed check is not retried.",
        ("papyrus announcements retry delivery-9",), positionals=(D,)),
     _v("withdraw", "Send & Correct", "Withdraw a Delivery.", "Withdraw a Delivery: stop one that has not gone, or take back one that went where the channel can (a post on X is deleted).",
        ("papyrus announcements withdraw delivery-9",), positionals=(D,)),
@@ -112,22 +111,22 @@ VERBS: tuple[Verb, ...] = (
        "Correct a Delivery that went: the body is the new public text, which supersedes the one that went. It is checked like a new Delivery's.", ("papyrus announcements correct delivery-9",),
        positionals=(D,), body="text"),
     _v("posts create", "Send & Correct", "Record the address of a post a person made by hand.",
-       "Record the address (--url) of a post a person made by hand for a manual Delivery: it becomes sent and its attempt names the signed-in person." + PERSON,
+       "Record the address (--url) of a post a person made by hand for a manual Delivery: it becomes sent and its attempt names the signed-in person.",
        ("papyrus announcements posts create delivery-9 --url https://x.com/example/status/1",), positionals=(D,)),
     _v("pause", "Control & Budget", "Pause announcements.", "Pause announcements: nothing is posted, and a Delivery that comes due waits as Blocked: paused. --reason is kept with who paused and when.",
        ("papyrus announcements pause --reason \"Wrong figures in the digest\"",)),
-    _v("resume", "Control & Budget", "Resume announcements.", "Resume announcements and put back the Deliveries that waited. --reason is kept with who resumed and when." + PERSON,
+    _v("resume", "Control & Budget", "Resume announcements.", "Resume announcements and put back the Deliveries that waited. --reason is kept with who resumed and when.",
        ("papyrus announcements resume --reason \"Fixed\"",)),
     _v("budget show", "Control & Budget", "Show the mode, the pause, the cycle's spend and the connected account.", "Show the mode, the pause, the cycle's spend against the budget and the connected account.",
        ("papyrus announcements budget show",)),
     _v("set-budget", "Control & Budget", "Set the announcement budget.",
-       "Set what announcements may spend in a billing cycle: --amount is US dollars with cents (10.00), and --billing-cycle-day the day of the month the cycle starts." + PERSON,
+       "Set what announcements may spend in a billing cycle: --amount is US dollars with cents (10.00), and --billing-cycle-day the day of the month the cycle starts.",
        ("papyrus announcements set-budget --amount 10.00 --billing-cycle-day 1",), flags={"budget": "amount"}),
     _v("settings show", "Control & Budget", "Show the announcement settings.", "Show the mode, the rules (numbered, each with its Story types, sections, bar and when it took effect), the account, the budget, the prices and the pause.",
        ("papyrus announcements settings show",)),
     _v("settings update", "Control & Budget", "Change the announcement settings.",
        "Change the settings. The body is a YAML or JSON document of the settings that are lists and records: the rules to add, change and remove, the prices, the spacing and the edit windows; the flags "
-       "set the scalar ones and win over the document. Every rule is checked and every problem listed." + PERSON,
+       "set the scalar ones and win over the document. Every rule is checked and every problem listed.",
        ("papyrus announcements settings update --mode on",), body="changes"),
     _v("settings check", "Control & Budget", "Check a settings change without saving it.",
        "Check a settings change and show the settings as they would be, saving nothing. It takes the same flags and body as settings update.", ("papyrus announcements settings check --mode on",), body="changes"),
@@ -151,14 +150,14 @@ VERBS: tuple[Verb, ...] = (
        ("papyrus announcements review show --channel x",)),
     _v("set-review", "Control & Budget", "Set the announcement review.",
        "Set the announcement review (--approval none, soft, hard or inherit) for the publication, or for one --channel, --kind or --list, with a reason. It applies to Announcements made afterwards. "
-       "An agent acting on a person's instruction names them with --on-instruction-of and quotes them with --quote, and names itself with --agent." + PERSON,
+       "An agent acting on a person's instruction names them with --on-instruction-of and quotes them with --quote, and names itself with --agent.",
        ("papyrus announcements set-review --approval soft --channel x --reason \"Review every post for now\"",)),
-    _v("set-delivery-review", "Control & Budget", "Change the review of one Delivery that has not gone.", "Change the review (--approval none, soft or hard) of one Delivery that has not gone. The publication's policy and the other Deliveries do not change." + PERSON,
+    _v("set-delivery-review", "Control & Budget", "Change the review of one Delivery that has not gone.", "Change the review (--approval none, soft or hard) of one Delivery that has not gone. The publication's policy and the other Deliveries do not change.",
        ("papyrus announcements set-delivery-review delivery-9 --approval hard",), positionals=(D,)),
     _v("connection show", "Control & Budget", "Print the page where the X account is connected.", "Print the newsroom page where the X account is connected. Connecting is a browser step; nothing is connected from here.",
        ("papyrus announcements connection show",)),
     wrapped("announcements", "save-x-app-keys", "announcements.cli:save_app_keys_command", "Control & Budget", "Save the X app's client ID and secret.",
-            "Save the X app's client ID and secret together (admins; a person only). At a terminal it asks for the ID and the hidden secret; otherwise the secret is read from PAPYRUS_X_CLIENT_SECRET or "
+            "Save the X app's client ID and secret together (admins). At a terminal it asks for the ID and the hidden secret; otherwise the secret is read from PAPYRUS_X_CLIENT_SECRET or "
             "standard input, never a flag.", lane=CLI_ANY, writes=True, note="", options={"client-id": TEXT, "dry-run": SWITCH, "input-file": TEXT}),
 )
 

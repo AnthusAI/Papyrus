@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "09af832e-6c7e-4fc0-8bd2-4965686285b7",
+  "issue_id": "PPY-1d7dcf59-0e20-4a41-9062-557ddfc8286d",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-14T22:58:51.306Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Agents can do anything the signed-in person can do: remove person-only gates",
+    "description": "Ryan, 2026-12-14, said again, angrily: \"This person only thing, I thought that we eliminated this. I've been asking you for days to eliminate that. I need, the whole point of this project is that I need agents to be able to do these things for me. You have created obstacles to that that I never asked for. And you're crippling yourself. ... It needs to be in the CLI and the MCP so that you can do it. The whole fucking point of this whole thing is for agents to be able to do this shit for me.\"\nThen: \"we plan to build a system of delegated accountability, but that's out of scope right now. ... You're creating all these roadblocks that make it impossible for you to do the things that I'm telling you to do.\"\n\nEarlier, same direction: 11-05 agents act on his behalf; 12-12 typed change-set confirmation removed; 12-13 agent live-Story gate removed.\n\nDecision: an agent in a signed-in session (editor or admin) may do everything that person may, on the CLI and the MCP. Role checks stay. Provenance is recorded on every write and gates nothing. Delegated accountability stays future work. An unattended run under the site's agent policy (a gated run, no person's sign-in) is still limited by its rung: that is what the system does with nobody asking.\n\nRemoved (agent refused where a person was allowed): procedures wake, redirect, overdue wake, undo-run, pause, resume (agent_poke_in.py, automation_view.py, overdue.py, agent_policy/function.py); announcements settings update and turning announcements On, X search settings (announcements/actions.py, opportunity_search.py); announcements withdraw, unlock, pins update, examples create, preferred version, posts create (record manual), issue approve and rewrite, issue notes (announcements/*_handlers.py, issue_ops.py, list_cadence/announce.py); set-review, set-budget, set-rung (agent_policy/*, delegation.py: no named person, quote or rung ceiling needed); binding constraints, spend settings, sendToProvider, reviewed picture (images/profile_handlers.py, guidelines/handlers.py, examples.py, apply.py); set-rating and confirm rating (rating_handlers.py); checklist: reopen a step, Illustration and Fact-check exceptions, review steps closed without a quoted person, and the agent's review now counts as the review stamp (story_checklist.py); adopt automation (automation_adoption.py); reviews answer on a publish approval (command_runner.py); accept an entity description (entity_review.py); the generic operation-table refusal for an agent (images/handlers.py execute); set of pictures for an agent (prompt_preview.py).\n\nKept, and why: (1) the gate for unattended runs (agent_gate/*, agent_rung and PERSON_ONLY in the operation table, the five-star and doubt floors): the system acting with nobody asking, not a signed-in session. (2) The site's publish-approval setting and its review request (publish_gate.py): a site setting, not who is typing; an agent in a session may answer the request. (3) Curation delegation approval (amplify/functions/shared/curation-caller.ts, references delegation-request): it mints a token for the agent itself. (4) A paid X search from a non-console credential stays one search for one Reference with a request id: a spend bound, not a who check.",
+    "issue_type": "bug",
+    "status": "open",
+    "priority": 0,
+    "assignee": null,
+    "parent": null,
+    "labels": []
+  }
+}

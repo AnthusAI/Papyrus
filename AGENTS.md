@@ -183,6 +183,10 @@ It validates the procedure with Tactus, derives the parameter schema from its `i
 
 Ryan, 2026-11-05: agents act directly on his behalf. In a signed-in `papyrus login` session (editor or admin) run `papyrus references approve|reject <lineage id> --version-id V --revision R [--note ...]`, `papyrus references set-rating <lineage id> --version-id V --revision R --stars 1-5` (or `clear-rating`), and `papyrus references set-section <lineage id> --version-id V --revision R --section <name|slug|publication#slug> | --clear` (only an accepted Reference's section; no new vote); `V` and `R` are what `papyrus references show <lineage id>` prints, and a stale pair is refused. Add a source with `papyrus references create <url> --title T --rationale W` (approved at once). The decision is recorded as the person's own, with a plain `via cli` note. No delegation or approval is needed; delegations are optional and not the normal path ([story reporting](docs/story-reporting.md#acting-as-the-signed-in-person-the-normal-path)).
 
+### An agent does anything the signed-in person can do
+
+Ryan, 2026-12-14: "The whole point of this whole thing is for agents to be able to do this for me." And: "We plan to build a system of delegated accountability, but that's out of scope right now." An agent in a signed-in session (editor or admin, on the command line or the MCP) may do everything that person may do: wake, redirect, undo, pause and resume, set budgets and rungs, announcement settings and withdrawals, lists, reviews, ratings, picture review and binding constraints, closing and reopening checklist steps. Role checks stay (editor versus admin). Who acted, and "via agent X", is recorded on every write and gates nothing. Do not add an agent-versus-person refusal, a `person only` hint, or a demand that the agent quote the person. Only an unattended run under the site's agent policy (a run with a gate) is limited by its rung; that ladder says what the system does with nobody asking.
+
 ### Create or change an automation
 
 ```bash

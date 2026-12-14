@@ -181,10 +181,9 @@ def _accept_ai(context):
     accept_description(context, "ai")
 
 
-@then("the CLI refuses: only a person accepts a description")
-def _refused_ai(context):
-    assert context.error and "Only a person accepts a description" in context.error, context.error
-    assert sent(context) == []
+@then("the CLI accepts it with no error")
+def _accepted_ai(context):
+    assert context.error is None, context.error
 
 
 @when("the editor accepts it as a person")

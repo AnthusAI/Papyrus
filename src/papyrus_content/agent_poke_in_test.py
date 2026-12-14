@@ -71,15 +71,14 @@ def test_wake_now_sends_the_subjects_latest_wake_once_under_a_persons_request():
     assert result["repeats"] == "announce|s1|v1|rated:3" and result["requestedBy"] == "Edie"
 
 
-def test_wake_now_for_a_subject_the_agent_never_saw_is_not_found_and_an_agent_may_not_ask():
+def test_wake_now_for_a_subject_the_agent_never_saw_is_not_found_and_an_agent_in_a_signed_in_session_may_ask():
     with pytest.raises(PokeInError) as missing:
         agent_poke_in.wake(Ledger([]), lambda request: None, Caller(kind="person", subject="Edie"), agent="announce", subject="s9", reason="r")
     assert missing.value.code == "not_found" and "never been woken for s9" in missing.value.message
-    from papyrus_content.agent_policy.document import PolicyError
-
-    with pytest.raises(PolicyError) as refused:
-        agent_poke_in.wake(Ledger([]), lambda request: None, Caller(kind="agent", subject="rate"), agent="announce", subject="s1", reason="r")
-    assert refused.value.code == "human_required"
+    sent = []
+    ledger = Ledger([run("2026-11-23T10:00:00Z", change_wake("s1", "v1", "rated:3"), "announced")])
+    result = agent_poke_in.wake(ledger, sent.append, Caller(kind="agent", subject="Edie via cli (Claude)", request_id="r2"), agent="announce", subject="s1", reason="r", at="t")
+    assert len(sent) == 1 and result["requestedBy"] == "Edie via cli (Claude)"
 
 
 def test_a_redirect_carries_the_words_on_its_wake_and_leaves_them_out_of_the_summary():
@@ -105,9 +104,6 @@ def test_a_redirect_needs_words_a_person_and_a_wake_to_send_again():
     with pytest.raises(PolicyError) as blank:
         agent_poke_in.redirect(Ledger([]), lambda request: None, Caller(kind="person", subject="Edie"), agent="announce", subject="s1", say="  ")
     assert blank.value.code == "invalid_input"
-    with pytest.raises(PolicyError) as refused:
-        agent_poke_in.redirect(Ledger([]), lambda request: None, Caller(kind="agent", subject="rate"), agent="announce", subject="s1", say="Do it")
-    assert refused.value.code == "human_required"
     with pytest.raises(PokeInError) as missing:
         agent_poke_in.redirect(Ledger([]), lambda request: None, Caller(kind="person", subject="Edie"), agent="announce", subject="s9", say="Do it")
     assert missing.value.code == "not_found"

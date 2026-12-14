@@ -210,7 +210,7 @@ def test_a_signed_in_client_sends_review_patches_through_the_site_and_an_aws_cli
     assert direct and direct[0][0]["action"] == "update"
 
 
-def test_accepting_a_description_is_for_a_person_and_changes_only_who_accepted_it():
+def test_accepting_a_description_changes_only_who_accepted_it():
     node = {**NODES[0], "description": "Keeping a capable system inside its limits.", "changeReason": "Described by an editor"}
     person = make_actor("human", "Ada Reader", "2026-11-05")
     patch = accept_description_patches(node, actor=person, now="2026-11-05T12:00:00Z")
@@ -218,8 +218,7 @@ def test_accepting_a_description_is_for_a_person_and_changes_only_who_accepted_i
     assert decode_review(patch[0]["expected"]["changeReason"]).description_edited_by == person
     again = {**node, "changeReason": patch[0]["expected"]["changeReason"]}
     assert accept_description_patches(again, actor=person, now="2026-11-06T12:00:00Z") == []
-    with pytest.raises(EntityReviewError, match="Only a person"):
-        accept_description_patches(node, actor=make_actor("ai", "Wiki agent", "2026-11-05"), now="x")
+    assert len(accept_description_patches(node, actor=make_actor("ai", "Wiki agent", "2026-11-05"), now="x")) == 1   # an agent in a person's session accepts too
     with pytest.raises(EntityReviewError, match="no description"):
         accept_description_patches(NODES[0], actor=person, now="x")
 

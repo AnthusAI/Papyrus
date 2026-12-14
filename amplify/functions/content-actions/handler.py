@@ -871,8 +871,8 @@ def set_story_step_action(arguments: dict, event: dict) -> dict:
     """Marks one step of a Story's checklist done, skipped, not applicable or open again, as the signed-in person, recorded under the display name of their own
     newsroom profile, read here from the token's subject (``signed_in_person.profile_display_name``); a name in the request is ignored, so nobody can sign a review
     with another person's name.
-    ``agent`` names an agent acting through that person's session: the change is recorded as the agent's, and an agent cannot reopen a step. An agent closes a review
-    step only on a person's instruction: ``onInstructionOf`` (the person) and ``quote`` (their words), recorded with the change; without them it is refused (``delegation-required``)."""
+    ``agent`` names an agent acting through that person's session: the change is recorded as the agent's. An agent in the session does what the person may, reopening a step and closing a review step included
+    (Ryan, 2026-12-14); ``onInstructionOf`` (the person) and ``quote`` (their words) are recorded with the change when given."""
     from papyrus_content.signed_in_person import profile_display_name
     from papyrus_content.story_checklist import ACTOR_AGENT, ACTOR_PERSON, ChecklistError, add_note, set_step
 

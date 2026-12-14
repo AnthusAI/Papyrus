@@ -81,10 +81,6 @@ Feature: Put a picture on a Story with sign-in only
     When I run "images apply c-1 --story story-1 --use cover --version-id V --alt 'A budget chart' --reviewed" with "papyrus"
     Then the picture's review state is "human-verified" and the row records who reviewed it
 
-  Scenario: An agent cannot say a picture was reviewed
-    When I run "images apply c-1 --story story-1 --use cover --version-id V --alt 'A budget chart' --reviewed" on the hosted tools
-    Then the answer is "human_required" and nothing is copied
-
   Scenario: A stale version changes nothing
     When I apply with a version id that is no longer current
     Then the answer is "stale_version" and story-1 has no new version and no new MediaAsset row

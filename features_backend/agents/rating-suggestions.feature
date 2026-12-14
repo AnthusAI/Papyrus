@@ -117,8 +117,6 @@ Feature: At propose the rating agent suggests stars beside a Story's rating, and
 
   Scenario: A machine can never write a rating or decide a suggestion, whatever calls the operation
     Given a Story "story-f" nobody has rated and a Story "story-g" a person rated 4 stars
-    When an agent asks the operation "ratings_set" for "story-f" at 3 stars
-    Then the answer is the error "human_required"
     When an agent asks the operation "ratings_suggest" for "story-g" at 3 stars
     Then the answer is the error "constraint_conflict"
     And the person's rating of "story-g" is still 4 stars

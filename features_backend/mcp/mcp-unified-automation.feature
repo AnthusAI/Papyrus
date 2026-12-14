@@ -21,11 +21,6 @@ Feature: Agents run the site's automation and distribution through the papyrus g
     When the editor runs "procedures runs show run-1" on papyrus
     Then the answer lists the write "Suggested 4 stars for story-1."
 
-  Scenario: Redirecting a run needs a person
-    Given an editor connected to a site with MCP
-    When the editor runs "procedures redirect fact-checker --subject story-1 --say 'Check the figures first'" on papyrus_write
-    Then the answer refuses because only a person may do it
-
   Scenario: An agent lists the monitors and reads one
     Given an editor connected to a site with MCP
     And the site's monitoring overview lists the feed "hn"
@@ -45,11 +40,6 @@ Feature: Agents run the site's automation and distribution through the papyrus g
     And the site shows the channel preview of the Delivery "delivery-9"
     When the editor runs "announcements deliveries preview delivery-9 --version 2" on papyrus
     Then the answer is the channel preview of version 2 of "delivery-9"
-
-  Scenario: Setting the announcement budget needs a person
-    Given an editor connected to a site with MCP
-    When the editor runs "announcements set-budget --amount 10.00" on papyrus_write
-    Then the answer refuses because only a person may do it
 
   Scenario: An agent lists the publish approvals waiting for a person
     Given an editor connected to a site with MCP

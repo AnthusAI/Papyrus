@@ -198,8 +198,8 @@ def add_note(announcements: Announcements, list_id: str, entry: Mapping[str, Any
     """A person writes into the period's draft: the draft gets its words, as an edit of the same Delivery (ready), and from then on it is an
     issue like any other: the list's rung decides whether it needs approval. Only a person's own words count, and only a draft that has none yet is written into; an
     issue that has words is changed like any other."""
-    if caller.kind != "person":
-        raise IssueNoteError("Only a person's own words make an empty period an issue; an agent's are not content.")
+    if not caller.subject:
+        raise IssueNoteError("Nobody is signed in, so the words cannot be recorded as anyone's.")
     if not isinstance(text, str) or not text.strip():
         raise IssueNoteError("A note needs words.")
     rung = effective_rung(entry, policy_rung)

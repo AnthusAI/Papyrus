@@ -17,10 +17,6 @@ Feature: People and agents at a terminal manage announcements
     Then the announcement command fails with "settings_refused"
     And the announcement answer says "Rule 1 can't go below your quality floor of 3 stars."
 
-  Scenario: An agent may not change the settings, at any rung
-    When an AI agent types "papyrus announcements settings update --mode dry_run --add-rule types=article min-stars=5"
-    Then the announcement command fails with "blocked"
-
   Scenario: Settings are saved and shown
     When a person saves the announcement settings in Dry run at 5 stars with a budget of $10.00
     Then the announcement command succeeds
@@ -74,11 +70,6 @@ Feature: People and agents at a terminal manage announcements
     When a person types "papyrus announcements save-x-app-keys --client-id id-1 --dry-run" with the secret "secret-3" on standard input
     Then the announcement command succeeds
     And the announcement answer does not contain "secret-3"
-    And the site saved no X app keys
-
-  Scenario: An agent may not save the X app keys
-    When an AI agent types "papyrus announcements save-x-app-keys --client-id id-1" with the secret "secret-4" on standard input
-    Then the announcement command fails with "blocked"
     And the site saved no X app keys
 
   Scenario: At a terminal the command asks for the ID and the hidden secret

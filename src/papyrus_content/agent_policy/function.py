@@ -1,9 +1,8 @@
 """The agent-policy function's decision: who may change the agent policy, and the change.
 
-The caller must be an admin whose token was issued to a person-only app client (``actor_identity.credential_is_person``), or a person on the site's own CLI client who
-says so (``actor_identity.credential_is_signed_in_cli`` and ``actorKind: person``; the version then records "<who> via cli"). Two kinds of change ask for no person (Ryan, 2026-12-13:
-agent permissions wait for Dogwood, and a person-only step here only stopped an agent acting for him): setting a rung (``set_rung``, an admin) and changing the lists (``ANNOUNCEMENT_LIST_OPERATIONS``, an
-editor or an admin). They are made by whoever holds the role, a person or an agent in a person's session. Answers ``{"ok": true, "version", "document"}``
+The caller must be an admin: a person on the console, or an agent working in an admin's session on the command line or the MCP, alike (Ryan, 2026-12-14: no step asks whether
+the actor is a person; a plan for delegated accountability is future work). Setting a rung (``set_rung``, an admin) and changing the lists (``ANNOUNCEMENT_LIST_OPERATIONS``, an
+editor or an admin) are made by whoever holds the role. The version records who and when. Answers ``{"ok": true, "version", "document"}``
 or ``{"ok": false, "error": code, "message": words}``.
 
 It is also the newsroom console's door to the rung board (``agents_rungs``, ``agents_set_rung``: ``console_rungs``) and to the announcement review (``announcements_review_show`` and ``announcements_review_set``, PPY-e2829f): the review is the ``announce``
@@ -15,7 +14,7 @@ from __future__ import annotations
 import json
 from typing import Any, Mapping
 
-from papyrus_content.actor_identity import credential_is_person, credential_is_signed_in_cli
+from papyrus_content.curation_caller import classify_caller
 from papyrus_content.images.handlers import Caller
 from papyrus_content.tenancy import TenantError, validate_tenant_id
 
@@ -37,8 +36,6 @@ ANNOUNCEMENT_REVIEW_SCOPES = ("channel", "kind", "list")
 #: The changes to the site's lists (``list_cadence``: a list's cadence, time, rule, rung) the signed-in command line sends here (PPY-d99539): the person's own credentials hold no write on
 #: the ``lists`` document, so the function checks the credential and writes with its own role.
 ANNOUNCEMENT_LIST_OPERATIONS = ("announcements_lists_update", "announcements_lists_delete")
-#: The operations that ask for a role and nothing about who holds it: no person-only credential, no declaration of who typed it.
-ANY_ACTOR_OPERATIONS = (*ANNOUNCEMENT_LIST_OPERATIONS, "set_rung")
 
 
 def refusal(code: str, message: str) -> dict[str, Any]:
@@ -69,18 +66,13 @@ def handle(event: dict[str, Any], store: AgentPolicyStore, environ: Mapping[str,
     lists = operation in ANNOUNCEMENT_LIST_OPERATIONS
     if "admin" not in groups and not (lists and "editor" in groups):
         return refusal("not_authorized", "Only an editor or an admin changes the lists." if lists else "Only an admin changes the agent policy.")
-    # A person on the console's client is a person. A person on the site's own CLI client is one too, but only when the command line positively says a person typed it
-    # (actor_identity.actor_kind: an interactive terminal and no agent runtime); any other client, an MCP agent's among them, never is.
-    via_cli = not credential_is_person(claims, environ) and isinstance(request, dict) and request.get("actorKind") == "person" and credential_is_signed_in_cli(identity, environ)
-    anyone = operation in ANY_ACTOR_OPERATIONS
-    if not anyone and not via_cli and not credential_is_person(claims, environ):
-        return refusal("human_required", "Only a person signed in to the console changes the agent policy. This credential is not one. Nothing was saved.")
+    # Who holds the role decides, not who is typing: an agent in an admin's session may do what the admin may (Ryan, 2026-12-14). The version records who and how.
     try:
         if not isinstance(request, dict):
             return refusal("invalid_input", "The request input must be a JSON object.")
         who = str(claims.get("email") or identity.get("username") or "console")[:100]
-        person = via_cli or credential_is_person(claims, environ)
-        caller = Caller(kind="person" if person else "agent", subject=f"{who[:92]} via cli" if via_cli else who, is_admin="admin" in groups)
+        via_cli = isinstance(request, dict) and request.get("actorKind") == "person" and classify_caller(identity, environ).lane == "cli-session"   # a note on the version, never a condition
+        caller = Caller(kind="person", subject=f"{who[:92]} via cli" if via_cli else who, is_admin="admin" in groups)
         if request.get("op") in ANNOUNCEMENT_REVIEW_OPERATIONS:
             return announcement_review(store, site_tenant_id, caller, request)
         if request.get("op") in ANNOUNCEMENT_LIST_OPERATIONS:
@@ -107,8 +99,6 @@ def poke_in(store: AgentPolicyStore, site_tenant_id: str, caller: Caller, reques
     who is an admin: the two checks above have passed. Raises ``PolicyError`` or ``ValueError``."""
     from papyrus_content import agent_poke_in
 
-    if request.get("actorKind") == "agent":   # a declaration can only make a call stricter
-        return refusal("blocked", "An agent never pauses or resumes agents. A person signed in to the console does. Nothing was saved.")
     tenant_id = validate_tenant_id(site_tenant_id)
     given = request.get("tenantId")
     if given not in (None, "") and given != tenant_id:
@@ -139,8 +129,6 @@ def announcement_review(store: AgentPolicyStore, site_tenant_id: str, caller: Ca
     """Show or set the announcement review for the caller's own site. ``caller`` is a person: the two checks above have passed. Raises ``PolicyError`` or ``ValueError``."""
     from papyrus_content.announcements.review_handlers import set_review_by_person, show_review
 
-    if request.get("actorKind") == "agent":   # a declaration can only make a call stricter: an agent never changes or reads the review here
-        return refusal("blocked", "An agent does not set the announcement review. A person signed in to the console does. Nothing was saved.")
     tenant_id = validate_tenant_id(site_tenant_id)
     given = request.get("tenantId")
     if given not in (None, "") and given != tenant_id:

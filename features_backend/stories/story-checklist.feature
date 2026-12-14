@@ -77,16 +77,16 @@ Feature: The editorial checklist of a Story
     When I run "stories steps complete" with "story-1 --step proofread --state done"
     Then the procedure command was refused saying "Unknown step"
 
-  Scenario: Only a person reopens a step, and the history keeps every change
+  Scenario: An agent in a person's session reopens a step, and the history keeps every change
     Given a Story at the "reporting" stage
     And the Story's checklist exists
     And the checklist item "outline" is marked "skipped" by the person "Ryan" with the reason "Not needed"
     When an agent tries to reopen the step "outline"
-    Then the procedure command was refused saying "Only a person reopens"
-    And the checklist item "outline" is "skipped"
+    Then the procedure command succeeded
+    And the checklist item "outline" is "open"
     When a person reopens the step "outline"
     Then the checklist item "outline" is "open"
-    And the checklist item "outline" has 3 history entries
+    And the checklist item "outline" has 4 history entries
 
   Scenario: A research packet marks the research step done with evidence
     Given a Story at the "reporting" stage

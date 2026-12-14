@@ -192,15 +192,12 @@ def test_the_cli_exits_with_the_shared_code_and_prints_json():
     assert status == 2 and envelope["ok"] is False and envelope["error"]["code"] == "not_implemented"
 
 
-def test_an_agent_is_refused_an_operation_only_a_person_may_call():
-    called = []
-    handlers = {"image_review": lambda arguments, caller: called.append(1)}
+def test_an_agent_in_a_signed_in_session_may_call_an_operation_a_person_may():
+    answer = {"image_review": lambda a, c: Outcome({"mediaAssetId": "m", "decision": "keep", "reviewStatus": "human-verified"}, "p")}
     arguments = {"mediaAssetId": "media-asset-1", "decision": "keep"}
-    status, from_cli = run_cli(["review", "media-asset-1", "--decision", "keep"], handlers, {"PAPYRUS_ACTOR_KIND": "agent"})
-    from_mcp = execute("image_review", arguments, Caller(kind="agent"), handlers)
-    assert status == 2 and called == []
-    assert from_cli["error"]["code"] == "human_required"
-    assert from_cli == from_mcp
+    status, from_cli = run_cli(["review", "media-asset-1", "--decision", "keep"], answer, {"PAPYRUS_ACTOR_KIND": "agent"})
+    from_mcp = execute("image_review", arguments, Caller(kind="agent"), answer)
+    assert status == 0 and from_cli["ok"] is True and from_cli == from_mcp
     person = {"image_review": lambda a, c: Outcome({"mediaAssetId": "m", "decision": "keep", "reviewStatus": "human-verified"}, "p")}
     assert run_cli(["review", "media-asset-1", "--decision", "keep"], person)[0] == 0
 

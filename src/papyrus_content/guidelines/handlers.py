@@ -274,11 +274,10 @@ def guidelines_history(client, arguments: dict, caller: Caller, files: DocumentF
 
 # --- the write ----------------------------------------------------------------------------------------------------------------------------------------
 
-def _require_person_admin(caller: Caller, changes: list[dict]) -> None:
+def _require_admin(caller: Caller, changes: list[dict]) -> None:
     ids = [change["id"] for change in changes]
-    if caller.kind == "agent":
-        raise ImageOperationError("human_required", "Adding, changing or removing a binding constraint needs a person who is an admin. Nothing was saved.",
-                                  details={"constraints": ids})
+    if not caller.is_admin:
+        raise ImageOperationError("not_authorized", "Only an admin may add, change or remove a binding constraint. Nothing was saved.", details={"constraints": ids})
 
 
 def _earlier_answer(rows: list[dict], caller: Caller) -> dict | None:
@@ -317,7 +316,7 @@ def save_guidelines(client, arguments: dict, caller: Caller, files: DocumentFile
             _image_section_checked(store, document, section, old)
         changes = _constraint_changes(kind, old, document)
         if changes:
-            _require_person_admin(caller, changes)
+            _require_admin(caller, changes)
         saved_by = saved_by_note(caller)
         saved = store.save(kind, document, section=section, expected_current_version_id=arguments["expectedCurrentVersionId"], actor=caller.subject,
                            reason=arguments["reason"], saved_by=saved_by, language=language, files=given)
