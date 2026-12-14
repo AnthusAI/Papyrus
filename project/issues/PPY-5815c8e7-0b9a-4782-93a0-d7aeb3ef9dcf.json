@@ -1,0 +1,20 @@
+{
+  "id": "PPY-5815c8e7-0b9a-4782-93a0-d7aeb3ef9dcf",
+  "title": "Migrate Anth.us legacy state: draft feature to engine draft previews",
+  "description": "Anth.us web/cards.py serves state: draft pages noindexed with a hidden ?drafts section. Replace with the engine's id-address previews and urls.draftIndex once Ryan says to; do not change Anth.us until then. Home story: PPY-afcd94 (see its 2026-12-14 comment for Ryan's words and the design decisions).",
+  "type": "task",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-8b3eb539-a731-4097-ae06-0ce4fb6b12d6",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-14T21:08:39.700868Z",
+  "updated_at": "2026-12-14T21:08:39.700899Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

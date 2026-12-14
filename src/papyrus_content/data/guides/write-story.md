@@ -122,6 +122,17 @@ papyrus stories update LINEAGE --version-id <version-id> --revision <revision> -
 
 **A published Story's slug.** On a site that addresses its Stories by slug a slug cannot change once the Story is published (`stories update` saves a new draft; its address moves only when that draft is published, and the old address stops working). On a site whose `projection.json` sets `urls.storyAddress` to `"id"` the public address is `/<base>/<id>/<slug>/` and the id alone selects the Story, so the slug can change at any time: no `--force` and no alias is needed, the old slug still serves the Story, and publishing the new version shows the new slug in the address and the canonical link.
 
+### Show a person the draft on the site before it is published
+**Lane:** both. Read only.
+
+A person who needs to see a Story as readers will see it (same template, cover, figures and citations) gets its **preview link**. This is how to show a draft to someone: never publish a Story just to look at it, and never publish early to share it.
+
+```sh
+papyrus stories preview link LINEAGE
+```
+
+Prints `stories preview-link LINEAGE draft-preview ADDRESS` and a note. The address is the Story's own id address on the public site, drawn as it would publish with a large DRAFT across it, marked noindex and left out of every sitemap, feed, search, announcement and email. **Anyone who has the address can read the draft**, so send it only to the people who should see it. When the Story is published the same address is the live page. The state is `published` (the Story is live; the address is its page), or `unavailable` with the reason and no address: the site turns previews off (`urls.draftPreviews`), addresses Stories by slug, or the Story is spiked or retired. A saved revision shows on the preview within moments, with no republish. `papyrus stories preview show LINEAGE` draws the same draft inside the Papyrus app instead. A visitor can also add `?drafts` to a listing page to see the drafts in the list, where the site turns that on (`urls.draftIndex`). Then set the time with `papyrus stories schedule` (see `papyrus guide publish`).
+
 ### Show the editor the console link (required)
 **Lane:** both. The console address must be known. Read only.
 

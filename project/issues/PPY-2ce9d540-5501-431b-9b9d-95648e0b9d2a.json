@@ -1,0 +1,20 @@
+{
+  "id": "PPY-2ce9d540-5501-431b-9b9d-95648e0b9d2a",
+  "title": "Console Story drawer: copy preview link",
+  "description": "Slice 2. Show the preview address in the newsroom Story drawer. Home story: PPY-afcd94 (see its 2026-12-14 comment for Ryan's words and the design decisions).",
+  "type": "task",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-8b3eb539-a731-4097-ae06-0ce4fb6b12d6",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-14T21:08:39.513519Z",
+  "updated_at": "2026-12-14T21:08:39.513554Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

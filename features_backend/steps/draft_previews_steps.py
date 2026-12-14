@@ -6,7 +6,7 @@ from __future__ import annotations
 import json
 import re
 
-from behave import then, when
+from behave import given, then, when
 
 from papyrus_content.projection.engine import project, project_all, reconcile
 from papyrus_content.projection.standard.draft_marking import is_draft_page
@@ -117,7 +117,7 @@ def step_not_listed(context, slug):
     for key in site.keys():
         if key.startswith(f"articles/{draft_id}/") or key.startswith("state/"):
             continue
-        if key.endswith((".xml", ".txt", ".html", ".json")):
+        if key.endswith((".xml", ".txt", ".html", ".json")) and not key.endswith("papyrus-drafts.json"):
             assert draft_id not in site.text(key), f"{key} names the draft"
 
 
@@ -147,3 +147,60 @@ def step_no_page(context, key):
 def step_no_draft_page(context, slug):
     draft_id = public_id(f"draft-{slug}")
     assert not any(key.startswith(f"articles/{draft_id}/") for key in _site(context).keys()), _site(context).keys()
+
+
+@given("the site offers ?drafts on its index pages")
+def step_offers_drafts(context):
+    site = _site(context)
+    site.draft_index = True
+    site.build()
+
+
+@when("the site stops offering ?drafts and renders everything")
+def step_stops_offering(context):
+    site = _site(context)
+    site.draft_index = False
+    site.build()
+    report = project_all(site.context)
+    assert report.ok, report.errors
+
+
+def _drafts(context) -> list[dict]:
+    site = _site(context)
+    assert site.exists("papyrus-drafts.json"), site.keys()
+    return json.loads(site.text("papyrus-drafts.json"))["drafts"]
+
+
+@then('the drafts file lists "{slug}" at "{href}"')
+def step_drafts_lists(context, slug, href):
+    found = [entry for entry in _drafts(context) if entry["href"] == href]
+    assert len(found) == 1 and found[0]["title"] == f"About {slug}" and found[0]["dek"] == f"About {slug}", _drafts(context)
+
+
+@then("the drafts file lists no draft")
+def step_drafts_empty(context):
+    assert _drafts(context) == []
+
+
+@then("the site has no drafts file")
+def step_no_drafts_file(context):
+    assert not _site(context).exists("papyrus-drafts.json"), _site(context).keys()
+
+
+@then("the article index page offers ?drafts by reading the drafts file only when the address has it")
+def step_index_script(context):
+    html = _site(context).text("articles/index.html")
+    assert 'data-papyrus="drafts"' in html and 'data-manifest="/papyrus-drafts.json"' in html, "the index page carries the script"
+    assert "[?&]drafts(=|&|$)" in html, "it acts only when the address asks"
+    assert "fetch(" in html and "DRAFT" in html, "it reads the file and draws the pill"
+    assert "A draft about" not in html and "About work-in-progress" not in html, "the static page names no draft"
+
+
+@then("the article index page carries no ?drafts script")
+def step_no_index_script(context):
+    assert 'data-papyrus="drafts"' not in _site(context).text("articles/index.html")
+
+
+@then('the Story page "{key}" carries no ?drafts script')
+def step_story_no_script(context, key):
+    assert 'data-papyrus="drafts"' not in _site(context).text(key)

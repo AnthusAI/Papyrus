@@ -513,12 +513,51 @@ def _sync_draft_page(context: ProjectionContext, report: ProjectionReport, item_
         version = draft.summary.version_number
         _put_pages(context, report, [(key, _marked(context, key, body, version), version, f"{DRAFT_INPUTS_PREFIX}{lineage_id}")])
         report.item_paths = [*report.item_paths, key]
-        if remembered != key:
-            context.writer.put(registry_key, json.dumps({"key": key, "itemId": draft.summary.item_id}, sort_keys=True).encode("utf-8"))
+        card = _draft_card(context, draft)
+        record = {"key": key, "itemId": draft.summary.item_id, **({"card": card} if card else {})}
+        previous = json.loads(remembered_body.decode("utf-8")) if remembered_body else None
+        if previous != record:
+            context.writer.put(registry_key, json.dumps(record, sort_keys=True).encode("utf-8"))
+            _sync_draft_manifest(context, report)
     if remembered and remembered not in pages and _is_draft_object(context.writer.head(remembered)):
         _delete_pages(context, report, [remembered])
     if remembered and not pages:
         context.writer.delete(registry_key)
+        _sync_draft_manifest(context, report)
+
+
+def _draft_card(context: ProjectionContext, draft) -> dict | None:
+    """The line the drafts file holds for a draft, when the site offers ``?drafts`` (``urls.draftIndex``)."""
+    if not getattr(context.projector, "draft_index_on", False):
+        return None
+    return context.projector.draft_card(draft)
+
+
+def _sync_draft_manifest(context: ProjectionContext, report: ProjectionReport) -> None:
+    """Write the drafts file from the records of the draft pages, or take it down when the site does not offer ``?drafts`` (``standard/draft_index.py``). It names
+    only the drafts, which are few; a record from before the option has no line yet, so its draft is read once to make it."""
+    import json
+
+    projector = context.projector
+    key = getattr(projector, "draft_manifest_key", None)
+    if key is None:
+        return
+    if not getattr(projector, "draft_index_on", False) or not _previews_on(context):
+        if context.writer.head(key) is not None:
+            _delete_pages(context, report, [key])
+        return
+    cards = []
+    for entry in context.writer.list(DRAFT_REGISTRY_PREFIX):
+        body = context.writer.get(entry.key)
+        record = json.loads(body.decode("utf-8")) if body else {}
+        if not record.get("card") and record.get("itemId"):
+            draft = _draft_of(context, record["itemId"])
+            record["card"] = projector.draft_card(draft) if draft is not None else None
+            if record["card"]:
+                context.writer.put(entry.key, json.dumps(record, sort_keys=True).encode("utf-8"))
+        if record.get("card"):
+            cards.append(record["card"])
+    _put_pages(context, report, [(key, projector.draft_manifest(cards), None, None)])
 
 
 def draft_page_keys(context: ProjectionContext) -> list[str]:
@@ -841,6 +880,7 @@ def project_all(context: ProjectionContext) -> ProjectionReport:
     _delete_pages(context, report, planned)
     if not _previews_on(context):
         remove_draft_pages(context, report)   # a site that turned previews off: every draft address answers not found from this render on
+    _sync_draft_manifest(context, report)   # the drafts file follows urls.draftIndex: written from the records, or taken down
     if context.keep_state:
         for state in states:
             write_item_state(context.writer, state)

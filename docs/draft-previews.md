@@ -1,0 +1,45 @@
+# Draft previews
+
+Show a person a Story as readers will see it before it is published, and show the drafts on an index page when asked. Ryan, 2026-12-14: "we often will publish articles before we really should, just to see what they look like on the website. So, if we had a way to preview it, then that would enable us to be more disciplined about setting scheduled delivery, scheduled publishing times rather than doing it just to see what it looks like." Board: epic PPY-8b3eb5 (stable Story addresses), story PPY-afcd94, its follow-up tasks.
+
+## What it is
+
+- **A preview** is the Story's page, drawn by the same build a publish uses (template, cover, figures, citations, translations), at the Story's own **id address** `/<type base>/<id>/<slug>/`, with a large transparent **DRAFT** across it. It is `noindex, nofollow`, has no canonical link and no Markdown twin, and is in no sitemap, feed, `llms.txt`, search, announcement or email. When the Story is published the same address is the live page, with no redirect; when it is spiked or deleted the page is taken down. The design and the mechanics (storage, trigger, take-down): [Story public ids, "Draft previews"](story-public-ids.md#draft-previews).
+- **`?drafts`** on an index page lists the drafts above the page, each with a DRAFT pill. The index pages stay static: the site writes one small file, `papyrus-drafts.json`, and the page's script reads it only when the address has `?drafts`. Without the option nothing is fetched, and the page is the page every reader sees. The view says it is not published and asks search engines not to index it.
+
+## Privacy
+
+A preview is **unlisted by link**, not secret. The id is eight hex characters; anyone who has the address can read the draft. This is Ryan's decision of 2026-12-11 ("It doesn't need to be a secure secret, a draft is already semi-public since we show the revision history going back before the publication date anyway"). The pages are plain files in the site's bucket; there is no per-request check and no sign-in, because a static site has nowhere to make one. Send the address only to the people who should see the draft.
+
+The drafts file is a second choice: it names every draft (title, dek, address), so a visitor who adds `?drafts` sees them all without being given a link. It is off until a site turns it on.
+
+## Settings (`urls` in `web/projection.json`)
+
+| Setting | Default | Meaning |
+| --- | --- | --- |
+| `draftPreviews` | `true` on a site with `storyAddress: "id"` | `false`: no draft page is written; the next full render takes the ones there are down, and the address answers not found. Means nothing on a slug site, which has no stable address for a draft. |
+| `draftIndex` | `false` | `true` (needs previews on): the drafts file is written and the index pages carry the `?drafts` script. `false`: no file, no script; the next full render takes the file down. |
+
+Both are fixed site settings; a change reaches the pages with the next full render (`papyrus system pages project --all`).
+
+## Getting the link
+
+```sh
+papyrus stories preview link STORY
+```
+
+prints the Story's preview address and a note; the same command runs over MCP. The state is `draft-preview` (the address is served now), `published` (the Story is live; the address is its page) or `unavailable` (previews are off, the site addresses Stories by slug, or the Story is spiked, retired or a kind with no page; no address is printed). `papyrus stories preview show STORY` draws the same draft inside the Papyrus app instead of on the site. After every saved revision the answer's hints name `stories preview link`. The guides `write-story` and `publish` and the `copywriting` skill say: preview, then schedule the publish ([Scheduled publishing](scheduled-publishing.md)); never publish to look.
+
+A save of a Story's text changes the preview within moments, because the page is rebuilt when the Item changes, never on a request. A Story that is already live shows its published version at its address: a newer unpublished version of it has no public preview (`stories preview show` and the newsroom show it).
+
+## What the build does
+
+`projection/standard/draft_marking.py` marks the page; `projection/engine.py` writes it and its record (`state/draft-previews/<lineage>`), and, when `urls.draftIndex` is set, rebuilds `papyrus-drafts.json` from those records whenever a draft is added, changed or leaves (`_sync_draft_manifest`); `projection/standard/draft_index.py` is the file's shape and the script. The link command is `projection/draft_preview.py` (`preview_link`).
+
+Specs: `features_backend/site/draft-previews.feature`, `features_backend/guidance/story-next-step-hints.feature`. Code tests: `src/papyrus_content/story_preview_link_test.py`, `projection/standard/draft_index_test.py`.
+
+## Not built yet
+
+- The console Story drawer's "copy preview link" (the console already shows the Story; the link is one command away).
+- A signed-in-only preview. The site is static files behind a private bucket with no per-request code (decision 12 of epic PPY-8b3eb5), so the address cannot check who asks.
+- Anth.us's legacy `state: draft` / `?drafts` feature (`web/cards.py`) can be replaced by this; it is left as it is until Ryan says to move it.

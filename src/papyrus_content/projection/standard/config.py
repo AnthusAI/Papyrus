@@ -442,6 +442,9 @@ class StandardSettings:
     #: urls.draftPreviews: on an id site an unpublished Story is served at its own id address with a DRAFT overlay and noindex (Ryan, 2026-12-11). On by
     #: default; false writes no draft page and deletes any there is, so the address answers not found. Means nothing on a slug site.
     draft_previews: bool = True
+    #: urls.draftIndex: an id site with previews on also writes a small drafts file, and its index pages carry a script that, only when the address has ``?drafts``,
+    #: lists the drafts above the page with a DRAFT pill (PPY-afcd94). Off by default: the file names every draft, so it is a second choice a site makes.
+    draft_index: bool = False
     #: Set only on a language edition (``editions.py``), never in projection.json: the language's URL prefix. Its pages live under
     #: ``<basePath>/<prefix>/``; the site's assets stay under the base path, shared by every language.
     language_prefix: str = ""
@@ -716,7 +719,7 @@ def standard_settings_from_mapping(raw: Mapping) -> StandardSettings:
 
     story_types_from_mapping(raw)  # the Story types the newsroom offers (storyTypes): a bad one fails the projection settings, not the editor
     urls = dict(raw.get("urls") or {})
-    _only(urls, {"style", "sections", "types", "basePath", "storyAddress", "draftPreviews"}, "urls")
+    _only(urls, {"style", "sections", "types", "basePath", "storyAddress", "draftPreviews", "draftIndex"}, "urls")
     style = urls.get("style", "html")
     if style not in URL_STYLES:
         raise ValueError(f"urls.style must be one of {URL_STYLES}")
@@ -727,6 +730,9 @@ def standard_settings_from_mapping(raw: Mapping) -> StandardSettings:
     draft_previews = urls.get("draftPreviews", True)
     if not isinstance(draft_previews, bool):
         raise ValueError(f"urls.draftPreviews must be true or false, not {draft_previews!r}")
+    draft_index = urls.get("draftIndex", False)
+    if not isinstance(draft_index, bool):
+        raise ValueError(f"urls.draftIndex must be true or false, not {draft_index!r}")
     sections = []
     for item_type, entry in dict(urls.get("types") or {}).items():
         if not str(item_type).strip() or str(item_type) != str(item_type).strip():
@@ -1051,6 +1057,7 @@ def standard_settings_from_mapping(raw: Mapping) -> StandardSettings:
         base_path=base_path,
         story_address=story_address,
         draft_previews=draft_previews,
+        draft_index=draft_index,
         sections=tuple(sections),
         collections=tuple(collections),
         not_found=not_found,

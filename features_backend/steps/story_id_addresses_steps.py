@@ -65,6 +65,7 @@ class IdSite:
         self.guard: DeletionGuard | None = None
         self.versions: dict[str, int] = {}
         self.draft_previews: bool | None = None   # urls.draftPreviews when a scenario sets it (draft-previews.feature)
+        self.draft_index: bool | None = None      # urls.draftIndex likewise
 
     def build(self, address: str | None = "unchanged") -> None:
         """Write the site's settings and make a projector from them; the stores and the CMS stay as they are."""
@@ -77,6 +78,8 @@ class IdSite:
             urls["storyAddress"] = self.address
         if self.draft_previews is not None:
             urls["draftPreviews"] = self.draft_previews
+        if self.draft_index is not None:
+            urls["draftIndex"] = self.draft_index
         self.urls = urls   # what the deploy hands the functions as SITE_URLS_JSON
         projection = {
             "site": {"name": "Machines on Machines", "description": "Machines writing about machines.", "productionUrl": ORIGIN, "language": "en"},

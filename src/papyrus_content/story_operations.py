@@ -53,6 +53,7 @@ OPERATIONS: dict[str, StoryOperation] = {operation.name: operation for operation
     _operation("localize", ("language",)),
     _operation("list_localizations", (), writes=False),
     _operation("preview", (), ("version",), writes=False),
+    _operation("preview_link", (), (), writes=False),
     _operation("link_reference", ("reference", "role"), ("note", "citationKey")),
     _operation("unlink_reference", ("reference",)),
     _operation("link_concept", ("concept",), ("note",)),
@@ -91,6 +92,7 @@ class Services:
     s3: Any = None
     rerender: Callable[[Any, list[str]], Any] | None = None
     preview: Callable[[Any, dict], dict] | None = None   # draws one saved version row as its article, writing nothing (projection/draft_preview.py)
+    preview_link: Callable[[Any, dict], dict] | None = None   # where a draft is shared before publishing (projection/draft_preview.py ``preview_link``)
     tenant_id: str | None = None
     clock: Callable[[], str] | None = None
 
@@ -640,6 +642,23 @@ def _preview(client: Any, arguments: dict, caller: Caller, services: Services) -
     return {"lineageId": lineage, "versionNumber": int(row.get("versionNumber") or 0), "versionId": row["id"], **drawn}
 
 
+def _preview_link(client: Any, arguments: dict, caller: Caller, services: Services) -> dict:
+    """The public address of a Story's draft preview, or why it has none. Reads only."""
+    from .projection.draft_preview import PreviewUnavailable
+    from .story_reporting import working_rows
+
+    lineage = arguments["lineageId"]
+    owned = [row for row in _versions(client, lineage) if (row.get("tenantId") or None) == (getattr(client, "tenant_id", None) or None)]
+    if not owned:
+        raise Refused("not-found", f"Story {lineage!r} was not found.")
+    if services.preview_link is None:
+        raise Refused("unavailable", "This site does not make preview links.")
+    try:
+        return {"lineageId": lineage, **services.preview_link(client, (working_rows(owned) or owned)[0])}
+    except PreviewUnavailable as error:
+        raise Refused("unavailable", str(error)) from None
+
+
 def _link_reference(client: Any, arguments: dict, caller: Caller, services: Services) -> dict:
     from .story_reporting import link_reference_to_story
 
@@ -898,7 +917,7 @@ def _refresh_tweets(client: Any, arguments: dict, caller: Caller, services: Serv
 _RUNNERS: dict[str, Callable[[Any, dict, Caller, Services], dict]] = {
     "suppress_history": suppress_history,
     "create": _create, "update": _update, "move_stage": _move_stage, "spike": _spike, "retire": _retire, "delete": _delete, "publish": _publish,
-    "unpublish": _unpublish, "localize": _localize, "list_localizations": _list_localizations, "preview": _preview, "link_reference": _link_reference,
+    "unpublish": _unpublish, "localize": _localize, "list_localizations": _list_localizations, "preview": _preview, "preview_link": _preview_link, "link_reference": _link_reference,
     "unlink_reference": _unlink_reference, "link_concept": _link_concept, "unlink_concept": _unlink_concept, "link_story": _link_story,
     "unlink_story": _unlink_story, "citation_worklist": _citation_worklist, "record_citation_check": _record_citation_check,
     "refresh_tweets": _refresh_tweets,

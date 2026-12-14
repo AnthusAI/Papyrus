@@ -70,6 +70,8 @@ Ryan, 2026-12-11 (PPY-afcd94): "I don't care, I just want it to work. It doesn't
 - **A live Story's next version is not previewed.** A Story that is published keeps showing its published version at its address; a newer unpublished version of it gets no public preview (the newsroom shows it). A Story that is taken down gets its draft preview back.
 - **Not yet.** Pictures of a draft that are not yet published may not show on the preview, since the page uses the site's published picture addresses.
 
+The feature page, with the link command and the `?drafts` option on index pages (`urls.draftIndex`), is [Draft previews](draft-previews.md).
+
 Code: `projection/source.py` (`draft_item`), `projection/engine.py` (`_sync_draft_page`, `remove_draft_pages`), `projection/standard/projector.py` (`draft_item_pages`), `projection/standard/draft_marking.py`; spec `features_backend/site/draft-previews.feature`.
 
 ## One claim per id
