@@ -371,6 +371,8 @@ def rerender_job_outcome(result: dict) -> dict:
         "rendered": {"ok": bool(rendered.get("ok")), "count": rendered.get("count", 0), "errors": [str(error) for error in rendered.get("errors") or []]},
         "invalidation": {key: invalidation[key] for key in ("ok", "status", "count", "error") if key in invalidation},
     }
+    if rendered.get("itemPages"):
+        outcome["rendered"]["itemPages"] = rendered["itemPages"]   # the whole-site re-render goes on in the item-pages pass; the status follows it
     if not result.get("ok"):
         outcome["error"] = "; ".join(outcome["rendered"]["errors"]) or str((invalidation.get("error") or "the re-render did not finish"))
     return outcome
@@ -384,7 +386,23 @@ def rerender_status_action(inputs: dict) -> dict:
         return {"ok": False, "operation": "site_rerender_pages", "error": {"code": "invalid_input", "message": "jobKey (the key a re-render answered with) or the scope of the request is required."}}
     if jobs is None:
         return {"ok": True, "operation": "site_rerender_pages", "jobKey": key, "job": {"state": "unknown", "reason": "this site keeps no job records (no projection lock table)"}}
-    return {"ok": True, "operation": "site_rerender_pages", "jobKey": key, "job": job_answer(jobs.status(key))}
+    answer = job_answer(jobs.status(key))
+    if key.startswith("rerender#all#"):
+        answer = whole_site_job_answer(answer, jobs.status(ITEM_PAGES_JOB))
+    return {"ok": True, "operation": "site_rerender_pages", "jobKey": key, "job": answer}
+
+
+def whole_site_job_answer(answer: dict, item_pages: dict | None) -> dict:
+    """A whole-site re-render ends when its item-pages pass ends: until then it is queued or running, and when the pass fails it fails with the pass's reason."""
+    if answer.get("state") != DONE or not (answer.get("rendered") or {}).get("itemPages") or item_pages is None:
+        return answer
+    state = item_pages.get("state")
+    if state in (QUEUED, RUNNING):
+        return {**answer, "state": state, "resumeAfter": item_pages.get("resumeAfter")}
+    outcome = item_pages.get("outcome") or {}
+    if state == FAILED:
+        return {**answer, "state": FAILED, "error": str(outcome.get("error") or "the item-pages pass failed")}
+    return {**answer, "rendered": {**answer["rendered"], "count": answer["rendered"].get("count", 0) + int(outcome.get("written") or 0)}}
 
 
 def refresh_site_pages_action(arguments: dict, who: str = "content-actions") -> dict:
@@ -752,6 +770,17 @@ def run_queued_build(client, task: dict, lambda_context=None) -> dict:
     return {"ok": True, "paths": [*report.written, *report.deleted], "drained": built}
 
 
+def hand_on_item_pages(jobs) -> dict:
+    """Ask for the item-pages pass (resumable, in parts) and say which job carries it, so the re-render's status can follow it to its end."""
+    if jobs is None:
+        schedule_item_pages(None)
+        return {"queued": True}
+    job, joined = jobs.request_pass(ITEM_PAGES_JOB)
+    if not joined:
+        schedule_projection_task({"task": "item-pages", "jobId": job["jobId"]}, "page re-render")
+    return {"queued": True, "jobId": job.get("jobId")}
+
+
 def run_page_refresh_rerender_task(client, task: dict) -> dict:
     """A scheduled page re-render, with its job record kept up to date: running when it starts, done or failed (with the outcome) when it ends."""
     jobs = publish_jobs_from_environment()
@@ -762,8 +791,13 @@ def run_page_refresh_rerender_task(client, task: dict) -> dict:
         if current is not None and current.get("jobId") == job_id and current.get("state") == DONE:
             return {"ok": True, "alreadyBuilt": True, "jobId": job_id}
         jobs.start(key, job_id)
+    whole_site = task["scope"] == "all"
     try:
-        result = refresh_service(client, task.get("who") or "scheduled").rerender(task["scope"], lineage=task.get("storyLineageId"), invalidate=task.get("invalidate", True) is not False, confirm=True, force_paths=task.get("forcePaths"), under=task.get("under"))
+        # The whole site is never one invocation: a site of three thousand pages outlasts the 15 minutes a function may run, and the retry then finds the
+        # lease held. The listing pages are written here (quick); every item page goes through the item-pages pass, which stops at its own deadline and goes on in the next part.
+        result = refresh_service(client, task.get("who") or "scheduled").rerender("indexes" if whole_site else task["scope"], lineage=task.get("storyLineageId"), invalidate=task.get("invalidate", True) is not False, confirm=True, force_paths=task.get("forcePaths"), under=task.get("under"))
+        if whole_site and result["ok"]:
+            result = {**result, "rendered": {**result["rendered"], "itemPages": hand_on_item_pages(jobs)}}
     except Exception as error:
         if tracked:
             jobs.finish(key, job_id, ok=False, outcome={"error": f"{type(error).__name__}: {error}"[:1000]})
