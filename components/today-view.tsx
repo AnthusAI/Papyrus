@@ -388,6 +388,24 @@ function Ready({ overview, demo, onAcknowledge, onWakeOverdue, onStop }: { overv
           {overview.attention.map((entry) => <AttentionItem demo={demo} entry={entry} key={`${entry.kind}:${entry.id}`} onAcknowledge={onAcknowledge} onWakeOverdue={onWakeOverdue} />)}
         </ul>
       ) : <p className="text-sm text-muted-foreground" data-today-nothing-attention>Nothing needs attention.</p>}
+      {overview.failureGroups?.length ? (
+        <>
+          <Heading count={overview.failureGroups.reduce((total, group) => total + group.count, 0)}>Failing</Heading>
+          <ul className="space-y-2" data-today-failure-groups>
+            {overview.failureGroups.map((group) => (
+              <ItemCard attributes={{ "data-today-failure-group": group.lastRunId }} key={`${group.title}:${group.reason}:${group.cause}`}>
+                <div className="min-w-0 space-y-1">
+                  <Status icon={XIcon} words={group.reason ? `Failed (${group.reason})` : "Failed"} />
+                  <p className="break-words font-semibold">{group.title} · {group.count} {group.count === 1 ? "run" : "runs"}</p>
+                  <p className="text-xs text-muted-foreground">{group.count === 1 ? `at ${group.firstLocal ?? group.firstAt}` : `first ${group.firstLocal ?? group.firstAt}, last ${group.lastLocal ?? group.lastAt}`}</p>
+                  <p className="break-words text-xs" data-today-failure-cause>{group.cause}</p>
+                  <p className="break-all text-xs text-muted-foreground">Newest run: <code>{group.command}</code></p>
+                </div>
+              </ItemCard>
+            ))}
+          </ul>
+        </>
+      ) : null}
       <Heading count={overview.due.length}>Due today</Heading>
       {overview.due.length ? (
         <ul className="space-y-2" data-today-due-list>
