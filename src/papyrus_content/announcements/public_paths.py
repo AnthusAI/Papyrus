@@ -39,7 +39,14 @@ def sitemap_paths(origin: str, fetch: Callable[[str], str] = fetch_text) -> tupl
         return (parts.scheme == root_parts.scheme and parts.netloc.lower() == root_parts.netloc.lower()
                 and not parts.username and not parts.password)
 
-    text = fetch(f"{root}/sitemap.xml")
+    try:
+        text = fetch(f"{root}/sitemap.xml")
+    except Exception:
+        # A site served from its own bucket (Anth.us) publishes its sitemap index at /sitemap-index.xml and has no /sitemap.xml.
+        try:
+            text = fetch(f"{root}/sitemap-index.xml")
+        except Exception:
+            text = fetch(f"{root}/sitemap.xml")
     locations = LOC.findall(text)
     if "<sitemapindex" in text:
         children = [location for location in locations if on_site(location)][:MAX_CHILD_SITEMAPS]
