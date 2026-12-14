@@ -24,10 +24,17 @@
       "text": "Ryan 2026-12-14 (answer to 'does typesetting fold into review'): No. 'Illustration and typesetting are both story development tasks that need to happen before a story is ready for review.' Final shape: idea -> reporting -> review -> published, with held and spiked. Reporting is story development: research, outline, draft, copy edit, illustration and typesetting are checklist steps there. Review starts only once a story is ready: every development step done; review holds the checks and a person's review. Copywriting, illustration, typesetting and assignment are removed as board stages; their steps move into reporting. Existing Stories migrate: assignment, copywriting, illustration and typesetting -> reporting, unless every development step is done, in which case -> review.",
       "created_at": "2026-12-14T17:24:04.914840Z",
       "comment_type": "default"
+    },
+    {
+      "id": "04d51d16-a760-4c5d-bd86-cc0764f14ec7",
+      "author": "home",
+      "text": "Ryan 2026-12-14, confirming the plan (idea -> reporting -> review -> published; illustration and typesetting are development steps in reporting; review is a board column gated by the checklist; a person's review stays a review request, never a stage or status value; AGENTS.md hard rule amended to say so): 'The way you are planning it is correct.'",
+      "created_at": "2026-12-14T17:25:50.256165Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-13T12:38:28.028223Z",
-  "updated_at": "2026-12-14T17:24:05.463125Z",
+  "updated_at": "2026-12-14T17:25:50.256705Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
