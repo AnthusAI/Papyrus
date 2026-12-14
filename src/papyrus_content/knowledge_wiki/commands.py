@@ -20,7 +20,7 @@ from ..publish_commands import DEFAULT_ACTOR, run_site_triggers
 from ..publishing import ItemFields, PublishError, _parse_json_object, publish_item, published_item_id_for, save_item
 from ..wiki_stamp import ACTORS, REVIEW_KEY, UPDATED_KEY, WIKI_PAGE_ITEM_TYPE, review_mapping, stamp_problems
 from .kinds import public_kinds_of
-from .pages import KIND_BEAT, KIND_ENTITY, KIND_SUBTOPIC, front_matter_yaml
+from .pages import KIND_BEAT, KIND_ENTITY, KIND_SUBTOPIC, comparable, front_matter_yaml
 from .sync import (
     DEFAULT_ITEMS_PER_TOPIC,
     DEFAULT_MINIMUM_SUBTOPIC_ITEMS,
@@ -94,6 +94,7 @@ def _print_plan(plan, apply: bool, as_json: bool, written: dict[str, int], run_i
                     "mode": "apply" if apply else "dry-run",
                     "runId": run_id if apply else None,
                     "counts": plan.counts,
+                    "layoutOnly": plan.layout_only,
                     "pages": [
                         {
                             "action": page.action, "section": page.section, "slug": page.spec.slug, "kind": page.spec.kind, "note": page.note,
@@ -116,6 +117,7 @@ def _print_plan(plan, apply: bool, as_json: bool, written: dict[str, int], run_i
             print(f"knowledge\twiki-sync\t{page.action}\t{page.spec.kind}\t{page.section}/{page.spec.slug}{note}")
     for name, count in plan.counts.items():
         print(f"knowledge\twiki-sync\tplan\t{name}\t{count}")
+    print(f"knowledge\twiki-sync\tlayout-only: {plan.layout_only}")
     for warning in plan.warnings:
         print(f"knowledge\twiki-sync\twarning\t{warning}")
     print("knowledge\twiki-sync\tpublish\tnever: pages stay drafts until `papyrus knowledge wiki publish`")
@@ -185,11 +187,23 @@ def _needs_publishing(client: Any, working: dict) -> bool:
     return _parse_json_object(live.get("metadata")).get("sourceContentHash") != working.get("contentHash")
 
 
+def _stamp_still_attests(client: Any, working: dict, front: dict) -> bool:
+    """True when the draft carries a valid review stamp and the words it would put live are the words of the live page (same front matter but for the stamp: only the
+    layout changed), so the stamp that attests the live words attests these. A page that was never live, or whose words changed, is stamped as the command says."""
+    if stamp_problems(front):
+        return False
+    live = client.get_record("PublishedItem", published_item_id_for(str(working.get("lineageId") or working["id"])))
+    return live is not None and comparable(front_matter_of(live)) == comparable(front)
+
+
 def knowledge_wiki_publish(flags: list[str]) -> None:
     identifier, rest = _split_positional(flags)
     options = parse_options(rest)
     apply = options.get("apply") is True
     all_drafts = options.get("all-drafts") is True
+    keep_stamps = options.get("keep-stamps") is True
+    if keep_stamps and not all_drafts:
+        raise ValueError("--keep-stamps goes with --all-drafts: a page you name is stamped as the command says.")
     if bool(identifier) == all_drafts:
         raise ValueError("Pass one wiki page (an item id or slug) or --all-drafts.")
     actor = normalize_string(options.get("actor"))
@@ -222,7 +236,8 @@ def knowledge_wiki_publish(flags: list[str]) -> None:
     failed = False
     for working in targets:
         front = front_matter_of(working)
-        stamped = {**front, REVIEW_KEY: review, UPDATED_KEY: on}
+        kept = keep_stamps and _stamp_still_attests(client, working, front)
+        stamped = front if kept else {**front, REVIEW_KEY: review, UPDATED_KEY: on}
         label = f"{working.get('section')}/{working.get('slug')}"
         problems = stamp_problems(stamped)
         if problems:

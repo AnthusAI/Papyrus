@@ -31,10 +31,17 @@
       "text": "Correction to the task list: three tasks were recreated with new ids. MoM layout is PPY-061a2a (was bc9787), LOCAL PREVIEW is PPY-d87184 (was 695b27), marketing site is PPY-6482fb (was ccdba3). Build order unchanged.",
       "created_at": "2026-12-13T15:55:36.668864Z",
       "comment_type": "default"
+    },
+    {
+      "id": "d619d4e0-b425-4b5d-9345-99ed289b97a0",
+      "author": "home",
+      "text": "Ryan's open questions, answered with the planner's defaults (2026-12-13), as built: (1) every related Story is on the page, no continuation page (no cap; the browser shows as many whole briefs as fit); (2) the existing Reviewed by stamp is kept when only the layout changes (sync writes a pending revision that keeps review and updated, dry run says layout-only: N; wiki publish --all-drafts --keep-stamps puts it live with the stamp intact); (3) the headings on MoM are Stories and Findings (interface strings concept.stories and concept.references, required in every public language of a site with a wiki section); (4) a Concept with neither Stories nor References draws nothing at all, following the quality-floor rule (no sentence, so there is no concept.empty string); (5) Reference cards show in every language edition in English, under the edition's translated heading. Every Story link comes from the projector (the entry url), so it works with slug and id addresses.",
+      "created_at": "2026-12-13T18:19:33.522181Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-09T12:43:50.965798Z",
-  "updated_at": "2026-12-13T15:55:36.669140Z",
+  "updated_at": "2026-12-13T18:19:33.526958Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
