@@ -674,7 +674,7 @@ def all_three(context):
     assert sorted(row["lineageId"] for row in context.result["stories"]) == ["s1", "s2", "s3"]
 
 
-FRONT_MATTER = "subtitle: The subtitle\nblurb: The blurb\nauthors:\n  - Ana Ortiz\n"
+FRONT_MATTER = "dek: The dek\nblurb: The blurb\nauthors:\n  - Ana Ortiz\n"
 
 
 @given('an editor connected to a site with a published Story that has front matter and a linked Reference and Concept')
@@ -692,11 +692,11 @@ def open_story(context):
     context.result = papyrus(context, 'stories', 'show', 'x')["story"]
 
 
-@then('the card shows the slug, address, subtitle, blurb, authors, publication time, front matter, Reference and Concept')
+@then('the card shows the slug, address, dek, blurb, authors, publication time, front matter, Reference and Concept')
 def editorial_card(context):
     card = context.result
-    assert (card["slug"], card["urlPath"], card["subtitle"], card["blurb"]) == ("roblox", "/gaming/roblox", "The subtitle", "The blurb")
-    assert card["authors"] == ["Ana Ortiz"] and card["publishedAt"] == "2026-12-02T10:00:00.000Z" and "subtitle:" in card["frontMatter"]
+    assert (card["slug"], card["urlPath"], card["dek"], card["blurb"]) == ("roblox", "/gaming/roblox", "The dek", "The blurb")
+    assert card["authors"] == ["Ana Ortiz"] and card["publishedAt"] == "2026-12-02T10:00:00.000Z" and "dek:" in card["frontMatter"]
     assert card["links"]["references"][0]["title"] == "The paper" and card["links"]["concepts"][0]["name"] == "Roblox"
 
 

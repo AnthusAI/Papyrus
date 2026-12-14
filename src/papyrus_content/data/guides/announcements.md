@@ -106,7 +106,7 @@ The same command group holds the site's periodic newsletter and subscription lis
 
 ```
 papyrus announcements lists show               # every list, with the version of the lists
-papyrus announcements lists show weekly > weekly.yaml   # one list's entry, to edit
+papyrus announcements lists show weekly   # one list's entry; redirect it to weekly.yaml to edit
 papyrus announcements lists check weekly --body-file weekly.yaml   # every check a save makes; saves nothing
 papyrus announcements lists update weekly --reason "Send at 6" --body-file weekly.yaml
 papyrus announcements lists assemble weekly    # make or refill the coming issue now (a draft: it never approves or sends)

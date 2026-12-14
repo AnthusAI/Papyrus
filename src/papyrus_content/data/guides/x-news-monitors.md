@@ -20,7 +20,7 @@ Only an admin writes an X monitor's `binding` and `xRead` (spend settings). On a
 `newsModes` has up to three modes. `sections` searches news for each Section, built from the Section's own curation, asking for more stories for the thinner Sections. `searches` runs queries you write. `trends` reads the connected account's personalized trends (X Premium), optionally searching news for each. Each has `everyDays` (default 7) and `windowHours` (1 to 720; default the same number of days). Weekly over the last seven days, or daily over the last day, or any mix. A tick before a mode is due says "skipped: not due until <date>".
 
 ```
-papyrus monitors update news-mom --settings '{"newsModes": {"searches": {"queries": ["a search"], "everyDays": 1, "windowHours": 24, "maxResults": 5}}}'
+papyrus monitors update news-mom --settings '{"newsModes":{"searches":{"queries":["a search"],"everyDays":1,"windowHours":24,"maxResults":5}}}'
 papyrus monitors run news-mom --mode searches
 ```
 

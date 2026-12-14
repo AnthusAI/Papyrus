@@ -399,15 +399,15 @@ def test_tenant_gating_covers_references_list(monkeypatch):
     assert unified_call("papyrus", command="references list")["structuredContent"] == {"ok": True, "result": {"references": []}}
 # --- automation and distribution commands (PPY-50ce3b) ---
 
-def test_pauses_and_the_runbook_are_offered_and_a_story_preview_is_not(monkeypatch):
-    """The pauses and the runbook read the agent policy document with this function's own role (PPY-7b05f7); a Story's preview needs the site's origin and a model key, which it lacks."""
+def test_pauses_and_the_runbook_and_a_story_preview_are_offered(monkeypatch):
+    """The pauses and the runbook read the agent policy document with this function's own role (PPY-7b05f7); a Story's preview is answered by the site's own announcements read door (it needs the site's origin and a model key, which only the site's functions hold)."""
     monkeypatch.setenv("PAPYRUS_GRAPHQL_ENDPOINT", "https://example.org/graphql")
     monkeypatch.delenv("PAPYRUS_TENANT_ID", raising=False)
-    assert unified_call("papyrus", command="announcements preview story-1")["structuredContent"]["error"]["code"] == "unavailable"
+    assert unified_call("papyrus", command="announcements preview story-1")["structuredContent"]["error"]["code"] != "unavailable"
     procedures = unified_call("papyrus", command="procedures --help")["structuredContent"]["result"]["text"]
     announcements = unified_call("papyrus", command="announcements --help")["structuredContent"]["result"]["text"]
     assert "runs list" in procedures and "pauses list" in procedures and "runbook show" in procedures
-    assert "deliveries preview" in announcements and "scheduled list" in announcements and not any(line.strip().startswith("preview ") for line in announcements.splitlines())
+    assert "deliveries preview" in announcements and "scheduled list" in announcements and any(line.strip().startswith("preview ") for line in announcements.splitlines())
 
 
 def test_the_rating_commands_are_offered(monkeypatch):
