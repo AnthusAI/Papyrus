@@ -21,7 +21,7 @@ from typing import Any, Callable, Mapping
 
 from . import budget as budget_module
 from . import thread
-from .attempts import AccountWorker, HandoffBlocked, NotReleasable
+from .attempts import AccountWorker, HandoffBlocked, NotReleasable, send_unless_taken
 from .deliveries import Deliveries
 from .records import BLOCKED, BUDGET_REACHED_CODE, PAUSED_CODE, RELEASE, RecordError, now_iso
 from .rules import OFF, ON, PAUSE_BUDGET, SYSTEM, post_price, view
@@ -213,16 +213,18 @@ class XRunner:
     def send_due(self, now: str | None = None) -> list[dict[str, Any]]:
         """Send every X Delivery whose time has come (one read of the sparse due index), the one released first going first: the index orders by due time only, and Deliveries
         held by post spacing all wait for the same time, so without this a later one could take the place of an earlier one. One that may not go yet, or that X is not ready
-        for, is left as it is."""
+        for, is left as it is. One that another runner took first is that runner's (``attempts.send_unless_taken``), not a failure of this one."""
         now = now or now_iso()
         sent = []
         for row in sorted(self.deliveries.due(now), key=_oldest_release_first):
             if row["channel"] != CHANNEL:
                 continue
             try:
-                sent.append(self.send(row["id"], now=now))
+                written = send_unless_taken(self.deliveries, row["id"], lambda: self.send(row["id"], now=now))   # another runner sweeping the same moment may take it first
             except (NotReleasable, NotSendable):
                 continue
+            if written is not None:
+                sent.append(written)
         return sent
 
 
