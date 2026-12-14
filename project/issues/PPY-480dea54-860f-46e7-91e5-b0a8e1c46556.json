@@ -3,7 +3,7 @@
   "title": "Slice b: migrate existing monitors, collector and router read the records, remove Git files, applier and the SSM parameter",
   "description": "Dry-run-first idempotent migration of router-config/*.json, monitors.txt and the X saved-posts SSM entry into the records; then remove files, applier, BookmarkMonitorConfig(Ssm) and its pin. Hard break, no fallback. Reverses the router-config-in-Git decision.",
   "type": "task",
-  "status": "open",
+  "status": "in_progress",
   "priority": 2,
   "assignee": null,
   "creator": null,
@@ -17,10 +17,17 @@
       "text": "Slice b started: monitors migrate (roster from monitors.txt, saved-posts entries into the monitors' own binding/xRead). Still to do after it has run in a release: switch the saved-posts runtime and router intake to read the records, then remove router-config/*.json, monitors.txt, the applier custom resource, BookmarkMonitorConfig(Ssm) and the pin.",
       "created_at": "2026-12-14T22:05:21.335044Z",
       "comment_type": "default"
+    },
+    {
+      "id": "7e423600-eea3-43d7-8116-1352d12a1e94",
+      "author": "home",
+      "text": "Step 3 built: the saved-posts runtime, the router intake and the tick read each monitor's own record and the roster; a monitor with no binding is refused in words. Remaining after the migration has run in a release: remove router-config/*.json, monitors.txt, the RouterConfigApplier custom resource, the BookmarkMonitorConfig(Ssm) parameters, their env variable and the pin (these are CloudFormation removals: allowed-changes.json entries will be needed then).",
+      "created_at": "2026-12-14T22:15:39.617281Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-14T21:53:34.156914Z",
-  "updated_at": "2026-12-14T22:05:21.335281Z",
+  "updated_at": "2026-12-14T22:15:39.617560Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
