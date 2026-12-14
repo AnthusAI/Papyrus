@@ -5,7 +5,7 @@ from __future__ import annotations
 import io
 import sys
 import tempfile
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest import mock
 
@@ -136,3 +136,47 @@ def second(context) -> None:
 def stamped_ai(context, name: str) -> None:
     live, front = _live(context)
     assert front["review"] == {"actor": "ai", "name": None, "on": t.DAY} and "people stay in charge" in live["bodyMarkus"].lower()
+
+
+@given('a row this tenant cannot read holds the id of the page of "{concept}"')
+def unreadable_holder(context, concept: str) -> None:
+    client = _scene(context)["client"]
+    real = client.upsert
+    slug = concept.lower().replace(" ", "-")
+
+    def upsert(model, payload, *args, **kwargs):
+        if model == "Item" and payload.get("slug") == slug:
+            raise RuntimeError("GraphQL request failed: The conditional request failed (Service: DynamoDb, Status Code: 400)")
+        return real(model, payload, *args, **kwargs)
+
+    client.upsert = upsert
+
+
+@when("the wiki sync is applied and ends with a failure")
+def applied_failing(context) -> None:
+    scene = _scene(context)
+    err = io.StringIO()
+    try:
+        with redirect_stderr(err):
+            _sync(context, "--apply")
+    except SystemExit as stopped:
+        scene["exit"] = stopped.code
+    scene["err"] = err.getvalue()
+    assert scene.get("exit") == 1, scene
+
+
+@then('the failure names the page "{page}" and its id and says the id is held by a row this tenant cannot read')
+def names_failure(context, page: str) -> None:
+    err = _scene(context)["err"]
+    assert page in err and "item-wiki-human-oversight" in err and "already held by a row this tenant cannot read" in err, err
+
+
+@then('the page of "{title}" was written')
+def was_written(context, title: str) -> None:
+    assert _page(context, title)
+
+
+@then('no page of "{title}" was written')
+def not_written(context, title: str) -> None:
+    rows = t.pages(_scene(context)["client"]).values()
+    assert not any(front_matter_of(row).get("title") == title for row in rows)

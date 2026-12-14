@@ -70,6 +70,7 @@ Suggestions start from vectors and concepts, and a person or a model judges them
 
 - [The public wiki publishes the subjects of a publication and nothing else](knowledge-wiki-public-kinds.feature)
 - [A Concept page's body is its index, and a layout-only change keeps its review](wiki-concept-page-body.feature)
+- [One wiki page that cannot be written does not stop the others](wiki-sync-partial-failure.feature)
 - [Knowledge beat styling and knowledge directory precedence](knowledge-polish.feature)
 
 ## History, cost and undo
