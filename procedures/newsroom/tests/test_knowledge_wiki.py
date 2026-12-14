@@ -131,7 +131,7 @@ def test_a_new_accepted_entity_gets_a_draft_page_that_is_not_public(client, caps
     assert front["entityKey"] == ACME and front["kind"] == "maker" and front["title"] == "Acme Loom"
     assert "review" not in front
     body = page["bodyMarkus"]
-    assert body.startswith("# Acme Loom\n\nAcme Loom makes small looms.\n")
+    assert body.startswith("Acme Loom makes small looms.\n") and not re.search(r"^#\s", body, re.M)   # the title is the front matter `title`, drawn once by the front end
     for part in ("trend", "neighbourhood", "related"):
         assert f'::include{{kind="block" name="knowledge-entity" key="{ACME}" part="{part}"}}' in body
 
@@ -164,7 +164,7 @@ def test_an_entity_without_a_description_gets_a_factual_line_and_no_generated_pr
     node["aliases"] = ["Acme"]
     sync(client, "--apply")
     page = pages(client)[ACME_SLUG]
-    assert page["bodyMarkus"].startswith("# Acme Loom\n\nAcme Loom is listed here as a maker. Also known as: Acme.\n")
+    assert page["bodyMarkus"].startswith("Acme Loom is listed here as a maker. Also known as: Acme.\n")
     assert "description" not in front_matter_of(page)
 
 
@@ -504,6 +504,7 @@ def test_an_accepted_beat_gets_a_draft_topic_page_that_lists_its_items_once_publ
     page = pages(client, "topics")["weaving"]
     assert page["status"] == "draft" and front_matter_of(page)["topicKey"] == "weaving" and front_matter_of(page)["topicKind"] == "beat"
     assert '::include{kind="listing" sections="posts" tags="weaving,Weaving" count="20"}' in page["bodyMarkus"] and "Subtopics" not in page["bodyMarkus"]
+    assert not re.search(r"^#\s", page["bodyMarkus"], re.M)   # the title is the front matter `title`, drawn once by the front end
     assert client.get_record("PublishedItem", published_item_id_for(page["lineageId"])) is None
 
     publish(client, "--all-drafts", "--actor", "ai", "--apply")
@@ -691,7 +692,7 @@ def test_bookkeeping_kinds_stay_private_even_when_a_vocabulary_names_them(mixed,
 def test_a_compacted_person_name_is_spaced_on_its_page_and_the_key_is_unchanged(mixed, tmp_path):
     sync(mixed, "--apply", "--vocabulary", vocabulary(tmp_path, VOCABULARY + "  - {key: personAuthor, label: author}\n"))
     front = front_matter_of(pages(mixed)[AUTHOR_SLUG])
-    assert front["title"] == "Aaron Cohen" and front["entityKey"] == AUTHOR and pages(mixed)[AUTHOR_SLUG]["bodyMarkus"].startswith("# Aaron Cohen\n")
+    assert front["title"] == "Aaron Cohen" and front["entityKey"] == AUTHOR and not pages(mixed)[AUTHOR_SLUG]["bodyMarkus"].startswith("#")
 
 
 def test_display_names_of_people_are_spaced_and_other_names_are_left_alone():
