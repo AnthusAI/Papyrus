@@ -302,12 +302,15 @@ class Localizer:
         index = {id(slot): position for position, slot in enumerate(slots)}
         pending = {slot.source.id: slot for slot in to_translate}
         problems: dict[str, str] = {}
+        refused: dict[str, str] = {}
         for attempt in range(1, MAXIMUM_ATTEMPTS + 1):
             blocks = []
             for block_id, slot in pending.items():
                 entry = {"id": block_id, "kind": slot.source.kind, "text": slot.protected.text}
                 if block_id in problems:
                     entry["problem"] = f"Your previous translation of this block was refused: {problems[block_id]}."
+                    if block_id in refused:   # what the model wrote, with every held part masked as its placeholder, so it can see its own slip and correct it
+                        entry["previousTranslation"] = refused[block_id]
                 blocks.append(entry)
             context = []
             for slot in pending.values():
@@ -318,6 +321,8 @@ class Localizer:
             entries = self.request.glossary.entries_in([slot.source.text for slot in pending.values()], self.request.source.language)
             payload = {"languages": self.languages, "registerNotes": self.request.register_notes, "blocks": blocks, "context": context,
                        "glossary": self.request.glossary.prompt_lines(entries)}
+            if attempt > 1:   # a retry is its own question: asked with the same refusal as the one before, it would be answered from the stored stage, the same wrong text again
+                payload["attempt"] = attempt
             key = stage_key("translate", self.models.model, PROMPT_VERSION, payload)
             answer = self.stages.get(key)
             if answer is None:
@@ -335,6 +340,7 @@ class Localizer:
                     slot.text = self._normalize(slot.protected.restore(text), slot.source.text)
                 except PlaceholderError as error:
                     problems[block_id] = str(error)
+                    refused[block_id] = slot.protected.mask(text)
                     continue
                 del pending[block_id]
             if not pending:

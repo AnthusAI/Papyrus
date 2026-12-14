@@ -25,6 +25,7 @@ from .story_provenance import media_change
 from .content_item_lifecycle import CONTENT_ITEM_STAGES, head_stage_fields, require_content_item_stage
 from .machine_writes import apply_stamp
 from .ids import hash_short, safe_id
+from .item_language import translation_original
 from .item_stars import carry_item_stars
 from .publishing import (
     ItemFields,
@@ -183,6 +184,7 @@ def save_story_version(
     metadata_updates: dict[str, Any] | None = None,
     expected_current_id: str | None = None,
     atomic_persist: Callable[[str, str, dict[str, Any]], None] | None = None,
+    carry_localization_provenance: bool = True,
 ) -> dict[str, Any]:
     """Records the next draft version of a story and marks the previous latest version superseded.
 
@@ -278,6 +280,10 @@ def save_story_version(
         for row in versions:
             if row.get("versionState") == "current" or row["id"] == latest["id"]:
                 client.update_record("Item", superseding_update(row))
+    if carry_localization_provenance and translation_original(record, getattr(client, "tenant_id", None)) is not None:
+        from .localize.record import carry_provenance
+
+        carry_provenance(client, latest, record)   # a translation saved the ordinary way keeps its alignment: the next translation run reads it
     return record
 
 

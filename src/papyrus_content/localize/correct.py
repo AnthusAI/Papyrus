@@ -127,7 +127,8 @@ def correct_translation(client, *, story: str, language: str, edits: list[Edit],
     if front_matter is None and any(blocks[i].kind == "title" or blocks[i].kind == "deck" or blocks[i].kind.startswith(FIELD_PREFIX) for i in changed):
         raise ValueError(f"{current['id']} has no front matter to carry a corrected title, dek or field; correct its body, or save a front matter first.")
     record = save_story_version(client, lineage, front_matter_yaml=front_matter if front_matter is not None else _metadata(current).get("frontMatterYaml"),
-                                body_markus=body, actor=edited_by, change_reason=f"correction by {edited_by}: {reason}", now=now)
+                                body_markus=body, actor=edited_by, change_reason=f"correction by {edited_by}: {reason}", now=now,
+                                carry_localization_provenance=False)   # the correction writes the provenance itself, below
     pinned = {"owner": "human", "pinned": True} if author_kind == "person" else {}
     alignment = [{**{key: value for key, value in entry.items() if not (i in changed and key == "dismissed")}, "text": texts[i], **(pinned if i in changed else {})}
                  for i, entry in enumerate(provenance["alignment"])]
