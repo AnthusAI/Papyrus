@@ -575,10 +575,10 @@ def line_checks(context, channel, account, words):
 
 @then('the Announcement\'s status is "{status}" and it reads "{words}"')
 def announcement_status(context, status, words):
-    entry = context.answer["announcements"][0]
+    entry = context.result["announcements"][0]
     assert (entry["status"], entry["statusWords"]) == (status, words), entry
 
 
 @then('the Announcement\'s stored state is still "{state}"')
 def announcement_stored_state(context, state):
-    assert context.answer["announcements"][0]["state"] == state, context.answer
+    assert context.result["announcements"][0]["state"] == state, context.answer

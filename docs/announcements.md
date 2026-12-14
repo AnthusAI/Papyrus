@@ -52,6 +52,8 @@ A site announces by an **ordered list of rules** (`rules` in the announcement se
 
 A Delivery's states are the records' (`drafted`, `ready`, `sending`, `blocked`, `sent`, `failed`, `dry_run`, `withdrawn`, `superseded`). On X, `blocked` carries a reason: `paused`, `budget reached` (the attempt was refused by Caducus's guard), or `check failed` (the draft did not pass). Each Delivery keeps a history of who did what and when; it is never rewritten. A pause, the budget or a rate limit ends an attempt; the next try is the next attempt of the same Delivery.
 
+An Announcement keeps its stored lifecycle state (`planned` until the release step runs, which a blocked Delivery holds back). Its lines also carry `status` and `statusWords`: `blocked` with the Deliveries' reasons when every live Delivery is blocked, otherwise the stored state (`announcements.lines.announcement_status`).
+
 ## Blocked draft: one request, no loop
 
 A draft that fails a check is a blocked Delivery and **one** review request, a flag nobody waits for, for the Announcement (not one for each channel or each wake). It is drafted again only when an input changed: the Story's version or the guidelines (the draft's checks record the version and a fingerprint of the guidelines it was written under). The check is made whenever the announce agent wakes for the Story; a guidelines change has no wake of its own yet.
