@@ -10,9 +10,17 @@
   "parent": "PPY-a3fceb9c-2a88-4875-8e66-42d33025422f",
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "92b15120-8fae-4ac4-a836-6c64aa088f74",
+      "author": "home",
+      "text": "Status 2026-12-14 (second pass). PRs, all queued in ci-queue, none merged: #2776 overdue wording + hosted tools read lists + site_error log; #2777 retired announcement settings migrated by the deploy; #2778 Today failure groups; #2779 docs vs reality; #2781 preview on the site's function (CLI and MCP); #2782 blocked reasons name the failed check; #2785 posts link where the live site names the Story (5 locked Deliveries still need a person to unlock: 982cf1251756, 35a15e22e736, 6785c1f2e957, 1e85460df4b1, 2974efaffec9); #2786 Announcement status says blocked (stacked on #2782); #2787 retired list fields migrated through the agent-policy function; #2788 operations hygiene agent (PPY-50445c). Open: the runner's wake does not carry the site's Amplify app id, so the hygiene deploy reader says it could not check; the retired-fields migrations and the preview door are not verified live.",
+      "created_at": "2026-12-14T22:54:28.142232Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-14T22:12:33.332006Z",
-  "updated_at": "2026-12-14T22:12:33.332212Z",
+  "updated_at": "2026-12-14T22:54:28.143011Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
