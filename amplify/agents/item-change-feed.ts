@@ -9,6 +9,7 @@ import { allowStoryActivityAppend, allowStoryOwnerResolution } from "../data/sto
 import { connectToSiteApi } from "../site-api-access";
 import { tableStream } from "./stream-readers";
 import { setModelKeyParameter } from "./model-key";
+import { setSiteOrigin } from "./site-origin";
 import { allowFollowUpTimers } from "./schedule-group";
 import { allowWakeSending } from "./wake-queue";
 import type { AgentPiece } from "./stack";
@@ -106,8 +107,7 @@ export function itemChangeFeedPiece(brandId: string, source: ItemChangeFeedSourc
       feed.addEnvironment("PAPYRUS_TENANT_ID", source.tenantId);
       feed.addEnvironment("PAPYRUS_SITE_BUCKET", source.bucketName);
       // The site's public address goes on each wake, so the runner can give it to a procedure that links to a Story (the announce agent's X post).
-      const siteOrigin = (process.env.PAPYRUS_SITE_ORIGIN ?? "").trim();
-      if (siteOrigin) feed.addEnvironment("PAPYRUS_SITE_ORIGIN", siteOrigin);
+      setSiteOrigin(feed);
       setModelKeyParameter(feed, source.openAiKeyParameter);
       feed.addToRolePolicy(
         new PolicyStatement({

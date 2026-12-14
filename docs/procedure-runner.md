@@ -477,3 +477,7 @@ plain answer: it reports `nothing-to-convert` by design, reads nothing and write
 ### Publication tenant context
 
 Run now and the automatic localization dispatcher take `tenantId` from the configured router publication, never from procedure input. The runner validates this optional request field and applies it to both its own GraphQL client and the child process. A dedicated-site request without a tenant clears any previous worker tenant. Localization still rejects a tenant-prefixed source when the matching tenant context is absent, as well as actual translations and another tenant's group; it does not strip arbitrary prefixes.
+
+## The site's public address in a run
+
+A procedure that links to a Story (the announce agent, the newsletter assembler) reads `SITE_ORIGIN`. The runner sets it from the wake's `siteOrigin`, and only a plain https origin is passed on. The deploy names the address once, as `PAPYRUS_SITE_ORIGIN`, which the app-shell template sets on the site's CMS branch from `cms.siteOrigin` or `cms.domainName`. Every function and build step that makes a wake passes it on: the Item change feed and the change feed (`amplify/agents/site-origin.ts`), Run now (`automation-view`), and the build's `sync-schedules` for each scheduled tick (`papyrus_content/site_origin.py`). A follow-up timer carries the address of the run that set it. Nothing sets it by hand, and a tick of a list is refused at deploy when the step has no address. Spec: `features_backend/agents/site-public-origin.feature`.
