@@ -31,10 +31,12 @@ def test_story_command_requires_a_verified_editor():
 
 def test_actor_and_approval_follow_the_sign_in_client(monkeypatch):
     monkeypatch.setattr("papyrus_content.signed_in_person.profile_display_name", lambda client, sub: "Sam Editor")
+    monkeypatch.setattr("papyrus_content.signed_in_person.public_profile_handle", lambda client, sub: None)   # the test's client is a bare object: the handle read is not what it checks
     seen = {}
     monkeypatch.setattr("papyrus_content.story_operations.run_story_operation", lambda name, arguments, client, caller, services: seen.update(caller=caller) or {"ok": True})
     expected = {"web": ("sam", "sub-1", "newsroom-session"), "cli": ("Sam Editor via cli", None, "cli-session"), "mcp": ("agent:sub-1", None, "mcp-session")}
     for client, (actor, person, lane) in expected.items():
-        module.story_command_action({"operation": "publish", "arguments": {}}, {"identity": identity(client)}, client=object(), services=object())
+        provenance = {"actorKind": "agent", "executionMode": "interactive", "agentVendor": "Anthropic", "agentProduct": "Claude Code", "modelName": "test-model", "modelVersionStatus": "unavailable"} if client == "mcp" else {"actorKind": "person"}   # a write declares who made it (the MCP lane takes agents only)
+        module.story_command_action({"operation": "publish", "arguments": {}, "provenance": provenance}, {"identity": identity(client)}, client=object(), services=object())
         assert (seen["caller"].actor, seen["caller"].person, seen["caller"].lane) == (actor, person, lane)
     assert module.story_command_caller(identity("mcp")).draft_actor == "AI" and module.story_command_caller(identity("cli"), object()).draft_actor == "Sam Editor via cli"
