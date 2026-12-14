@@ -166,6 +166,29 @@ def _parse_json_object(value: Any) -> dict:
     return {}
 
 
+def with_tweet_snapshots(front_matter_yaml: str | None, body_markus: str, previous_front_matter_yaml: str | None = None, *, refresh: set[str] | None = None) -> str | None:
+    """The front matter with the snapshots of the body's embedded X posts (``::tweet``): the ones it holds, the previous version's, or a fresh fetch. Every save path calls it."""
+    if "::tweet{" not in (body_markus or "") and "tweets:" not in (front_matter_yaml or ""):
+        return front_matter_yaml
+    from .tweet_rehost import site_rehoster
+    from .tweet_snapshot import ensure_tweet_snapshots
+
+    result = ensure_tweet_snapshots(front_matter_yaml, body_markus, previous_front_matter_yaml=previous_front_matter_yaml, refresh=refresh, rehost=site_rehoster())
+    for post_id, message in result.warnings:
+        LOGGER.warning("tweet-snapshot (%s): %s", post_id, message)
+    return result.front_matter_yaml
+
+
+def link_embedded_references(client, record: dict, body_markus: str, *, actor: str) -> list[dict]:
+    """After a save: link the Story to the Reference of each embedded X post that has one (``tweet_reference_links``). Never raises."""
+    if "::tweet{" not in (body_markus or ""):
+        return []
+    from .tweet_reference_links import link_embedded_references as link
+    from .tweet_snapshot import embedded_posts
+
+    return link(client, record, embedded_posts(body_markus), actor=actor)
+
+
 def _derive_or_raise(front_matter_yaml: str | None, body_markus: str) -> dict:
     derivation = derive_body(front_matter_yaml, body_markus)
     if not derivation.ok:
@@ -211,9 +234,12 @@ def save_item(
 ) -> dict:
     now = now or utc_now_iso()
     item_id = fields.id or new_item_id()
+    existing = client.get_record("Item", item_id)
+    fields.front_matter_yaml = with_tweet_snapshots(
+        fields.front_matter_yaml, fields.body_markus, _parse_json_object((existing or {}).get("metadata")).get("frontMatterYaml")
+    )
     envelope = _derive_or_raise(fields.front_matter_yaml, fields.body_markus)
     columns = columns_from_front_matter(_load_front_matter(fields.front_matter_yaml))
-    existing = client.get_record("Item", item_id)
 
     if existing is not None:
         if expected_content_hash is not None and expected_content_hash != existing.get("contentHash"):
@@ -278,6 +304,7 @@ def save_item(
             # An unattributed in-place edit must clear the previous writer. The stream identifies its own operation.
             payload.update(provenance=None, operationId=None)
     client.upsert("Item", payload)
+    link_embedded_references(client, {**record, **payload}, fields.body_markus, actor=actor)
     return {**record, **payload}
 
 

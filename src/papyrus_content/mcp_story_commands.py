@@ -126,6 +126,9 @@ class StaffStoryCommands:
     def story_record_citation_check(self, principal, *, lineageId, body, version=None) -> dict:
         return self._story_operation(principal, "record_citation_check", {"lineageId": lineageId, "answers": body, "version": version})
 
+    def story_refresh_tweets(self, principal, *, lineageId, post=None) -> dict:
+        return self._story_operation(principal, "refresh_tweets", {"lineageId": lineageId, "post": post})
+
     def story_link_reference(self, principal, *, lineageId, reference, role, note=None, citationKey=None) -> dict:
         return self._story_operation(principal, "link_reference", {"lineageId": lineageId, "reference": reference, "role": role, "note": note, "citationKey": citationKey})
 
