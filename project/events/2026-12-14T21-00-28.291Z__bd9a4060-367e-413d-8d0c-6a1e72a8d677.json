@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "bd9a4060-367e-413d-8d0c-6a1e72a8d677",
+  "issue_id": "PPY-ad4019e3-c526-4a99-a089-95764e17ea78",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-14T21:00:28.291Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Updating a Story's subtitle did not change the dek readers see",
+    "description": "The Story update surfaces (papyrus stories update --subtitle, MCP story_update, and the console Subtitle field which wrote front matter 'deck') wrote 'subtitle' or 'deck', while the page draws 'dek' (and 'dek' outranks 'deck'). Editing surface and rendered field must be one: 'dek' (subtitle read on the article page, flowing with the headline), distinct from 'blurb' (standalone summary for cards and indexes) per Ryan 11-10. Fix: renamed to --dek / dek everywhere with no subtitle alias (hard break); saving a dek drops a leftover deck key; console field is Dek; docs/story-reporting.md section and guide document dek versus blurb. Gherkin: features_backend/stories/story-dek-field.feature.",
+    "issue_type": "bug",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": null,
+    "labels": []
+  }
+}

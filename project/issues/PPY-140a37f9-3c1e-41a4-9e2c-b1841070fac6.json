@@ -1,0 +1,20 @@
+{
+  "id": "PPY-140a37f9-3c1e-41a4-9e2c-b1841070fac6",
+  "title": "A Story's pictures were stored under its old slug's folder",
+  "description": "assets/<slug>/ named the folder from the slug at upload, so a slug change left files under a name nobody uses and a later Story taking the old slug would share the folder. Decision: key by the Story's stable id (eight hex characters of the lineage id, story_public_id.story_asset_folder; console twin storyAssetFolder), consistent with id addresses (urls.storyAddress id) and the rule that links come from the id never the slug. Existing stored paths are untouched (body and front matter name them); only new files use the id folder, so no re-projection is needed. Gherkin: features_backend/stories/story-picture-folder.feature.",
+  "type": "bug",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": null,
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-14T21:00:28.582723Z",
+  "updated_at": "2026-12-14T21:00:28.582783Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}
