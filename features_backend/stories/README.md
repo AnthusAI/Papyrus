@@ -84,6 +84,7 @@ Code proves what it can and agents or people judge the rest.
 - [Everything a model writes from sources is fact checked in layers](fact-check.feature)
 - [Every citation is checked before a Story publishes](story-fact-check.feature)
 - [The fact-check reads the citations a Story really makes](story-citation-components.feature)
+- [A Story cites in one syntax, and a Gatsby component is converted to it](story-citation-convert.feature)
 - [An agent closes the checklist steps it did, under the checklist's own rules](agent-completes-checklist-steps.feature)
 - [A Story a run makes from a finding closes direction, research and outline by their records](story-real-steps.feature)
 - [check-lenses reports what code can check for the four audiences](lens-check.feature)

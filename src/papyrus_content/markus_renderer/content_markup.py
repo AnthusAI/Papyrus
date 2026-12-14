@@ -324,6 +324,12 @@ def prepare_page(
 
     front_matter, body = split_front_matter(text)
     prefix = f"---{front_matter}\n---\n" if front_matter else ""
+    if citations is not None:
+        from ..story_citation_components import component_problems
+
+        problems = component_problems(body)
+        if problems:   # an MDX component is not a Papyrus body syntax; it would print as text, so the page does not build
+            raise ContentMarkupError(" ".join(f"Line {line}: {message}" for line, message in problems))
     masked, stash = _mask_code(body)
 
     page = PreparedPage(markdown=text)
@@ -534,7 +540,7 @@ def resolve_fragment(
             return html_text
         if collector is not None and token in page.citation_keys:
             rendered = [collector.marker_html(key) for key in page.citation_keys[token]]
-            return "".join(bit for bit in rendered if bit)
+            return collector.marker_separator.join(bit for bit in rendered if bit)
         if collector is not None and token in page.citation_lists:
             list_placeholders[token] = page.citation_lists[token] or collector.config.default_format
             return token

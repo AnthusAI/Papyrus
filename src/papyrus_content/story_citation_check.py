@@ -10,8 +10,8 @@ line is in the source the agent named, that the source answers at its address, a
 
 A Story cites a source in any of three ways, and all are checked the same way: a ``[@key]`` marker naming an entry in the front matter
 ``citations``; an ordinary inline link to an outside address (``[words](https://...)``), where the sentence holding the link is the cited passage; or an
-MDX ``<Citation data={{...}}/>`` component (the Anth.us house format), read by ``story_citation_components`` the way the renderer reads it, where the
-text before the component is the cited passage. Which way a publication uses is its own editorial choice; the check does not depend on the Story's type.
+MDX ``<Citation data={{...}}/>`` component, which is not a Papyrus body syntax (a save or a publish refuses it; ``stories citations convert`` turns it into a
+``[@key]`` marker) but is still read, by ``story_citation_components``, in a version saved before it was refused, where the text before the component is the cited passage. Which way a publication uses is its own editorial choice; the check does not depend on the Story's type.
 Markup that looks like a citation but that none of these reads (a ``<Citation`` that does not parse, footnotes, reference-style links) is listed as
 ``uncovered`` in the worklist, and a check cannot pass while any is uncovered: a pass must not mean that none of the real citations was checked."""
 

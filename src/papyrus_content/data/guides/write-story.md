@@ -53,6 +53,20 @@ A Story whose text has pictures is saved the same way: the new version keeps a p
 
 Front matter keys: `title`, `dek`, `blurb`, `author` (a human's name, only if a person worked on it, or a pen name where the site's byline policy says so), `drafting: {by: AI}` (without it the byline drops "various bots"), `imageAlt`, `citations:` with a key for every `[@key]` in the body, `image:` for the card picture. Quote date values. The site records the author from your sign-in (the person who signed in, with `via cli`); `save-revision-from-files` on the operator lane records `papyrus-cli`. Neither takes `--author-label`. A figure from `papyrus figures render` (command line only) saved with `stories save-revision-from-files --images` but without its `.dark.png` prints a `figure-light-only` warning; the site's `requireDarkFigures` setting (`papyrus figures design show`) or `PAPYRUS_REQUIRE_DARK_FIGURES=1` refuses it instead (`PAPYRUS_REQUIRE_DARK_FIGURES=0` overrides the setting). `--stage STAGE` or `--advance` (on `save-revision-from-files`) also moves the Story. It also prints the version's measurements and the change from the version before it, and stores them with the version (see "Measure a draft or a story"). It prints `stories save-revision console story URL`: **show the editor that link** (it opens the Story's current version) after every save, before asking for approval (see "Show the editor the console link").
 
+### Cite a source (one syntax)
+**Lane:** both (the command line and the hosted tools). Every site cites one way: a `[@key]` marker right after the sentence it supports, the source's CSL-JSON in the front matter `citations:` under that key, and `::citations{format="apa"}` where the References list goes (with none, the list ends the page). A `<Citation data={{...}}/>` or `<CitationsList/>` component, as the earlier Gatsby site wrote them, is not a body syntax: it prints as plain text and leaves References empty, so a save or a publish refuses it and names each one. Convert a Story that holds them:
+
+```
+papyrus stories citations convert LINEAGE
+papyrus stories citations convert LINEAGE --apply
+```
+
+- The first form is a dry run: it prints the body diff and the front matter diff and saves nothing. `--apply` saves the next version of the Story, quoting the version it just read.
+- Each component's `data` is read as a plain object literal (never run; keys unquoted or in single or double quotes, `date-parts` arrays, an author as a string or a list of names) and becomes a front matter entry whose key is the first author's family name and the year, such as `zechner2025` (a second work of that author in that year takes `b`). The same address cited twice is one key. Citations that touch become one marker, `[@a; @b]`. `<CitationsList/>` becomes `::citations{format="apa"}`.
+- Nothing is converted while any component cannot be read; the refusal names each one.
+- Write authors as a list of names (`[{family: Zechner, given: Mario}]` or `["Mario Zechner"]`) for an inline credit by family name; a site whose projection sets `"citations": {"inline": "author-date"}` shows "(Zechner, 2025)" linked to the source in place of a bracketed number, and its References list is in APA style either way.
+- Then run the citation check again (`papyrus guide checks`): it reads the new keys.
+
 ### The dek is stored as the Item's `deck`
 The story's dek is the front matter key **`dek`** (the canonical spelling; write it in every new version). Saving a version derives the Item's `deck` column, which feeds, the newsroom context pack, announcements, reference curation, boards and the published row read, from the front matter with one rule: `dek`, else `deck`, `standfirst`, `description` (the first that is not blank). Never write the column on its own, and do not put two of those keys in one story's front matter. A story saved before this rule can carry an older `deck`: `papyrus stories backfill-decks` (command line only) re-derives it (see "Bring every `deck` to the story's dek").
 

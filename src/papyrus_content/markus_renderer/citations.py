@@ -65,6 +65,10 @@ CitationFormatter = Callable[[Mapping[str, Any]], str]
 #: site's own page for it (the entry's ``internalUrl``, a path on this site), else plain text. ``none`` is plain text.
 LINK_MODES = ("external", "internal", "none")
 DEFAULT_LINK_MODE = "external"
+#: How a ``[@key]`` marker reads inline (``projection.json`` ``citations.inline``): ``number`` is the bracketed number of the original Anthus site, ``author-date`` the
+#: author-date credit APA uses in the text, "(Zechner, 2025)", linked to the source.
+INLINE_STYLES = ("number", "author-date")
+DEFAULT_INLINE_STYLE = "number"
 #: CSL-JSON fields that carry an outbound address; left out of an entry that must not show or link one.
 INTERNAL_URL_FIELD = "internalUrl"
 _OUTBOUND_FIELDS = ("URL", "url", "DOI", "doi")
@@ -306,6 +310,7 @@ def _format_csl(entry: Mapping[str, Any], style_path: Path) -> str:
         if names:
             item[name_variable] = names
     item["id"] = "entry"
+    item.setdefault("type", "webpage" if item.get("URL") or item.get("url") else "document")   # citeproc-py fails on an entry with no type
     bibliography = CitationStylesBibliography(
         _style(str(style_path)), CiteProcJSON([item]), formatter.plain
     )
@@ -324,6 +329,37 @@ def format_apa(entry: Mapping[str, Any]) -> str:
 
 
 FORMATTERS: dict[str, CitationFormatter] = {"apa": format_apa}
+
+
+def _source_address(entry: Mapping[str, Any]) -> str:
+    url = str(entry.get("URL") or entry.get("url") or "").strip()
+    if url:
+        return url
+    doi = str(entry.get("DOI") or entry.get("doi") or "").strip()
+    return doi if doi.lower().startswith("http") else f"https://doi.org/{doi.removeprefix('doi:').strip()}" if doi else ""
+
+
+def _family_of(name: Mapping[str, Any]) -> str:
+    return str(name.get("family") or name.get("literal") or name.get("given") or "").strip()
+
+
+def author_date_label(entry: Mapping[str, Any]) -> str:
+    """The inline credit of a source, as APA writes it in the text: "(Zechner, 2025)", "(Zechner & Lee, 2025)", "(Zechner et al., 2025)". A source with no author is
+    credited to its publisher (``container-title``) or its title, and one with no date reads "n.d."."""
+    names = [_family_of(name) for name in (_csl_names(entry.get("author")) or _csl_names(entry.get("editor")) or [])]
+    names = [name for name in names if name]
+    if names:
+        who = names[0] if len(names) == 1 else f"{names[0]} & {names[1]}" if len(names) == 2 else f"{names[0]} et al."
+    else:
+        who = str(entry.get("container-title") or entry.get("title") or "Source").strip()
+    issued = entry.get("issued")
+    parts = issued.get("date-parts") if isinstance(issued, Mapping) else None
+    try:
+        year = str(int(parts[0][0]))
+    except (TypeError, ValueError, IndexError, KeyError):
+        found = re.search(r"\b(1[5-9]\d\d|20\d\d)\b", str(entry.get("year") or entry.get("date") or ""))
+        year = found.group(1) if found else "n.d."
+    return f"({who}, {year})"
 
 
 # -- configuration ---------------------------------------------------------
@@ -354,11 +390,15 @@ class CitationRendering:
     #: Opt-in (``projection.json`` ``citations.externalIcon``): an outside link gets the class ``citation-external`` and ends with the Lucide
     #: ``external-link`` icon. Off, an outside link is the original markup, byte for byte.
     external_icon: bool = False
+    #: ``number`` | ``author-date``: see ``INLINE_STYLES``.
+    inline: str = DEFAULT_INLINE_STYLE
     page_for: Callable[[Mapping[str, Any]], str | None] | None = None
 
     def __post_init__(self) -> None:
         if self.links not in LINK_MODES:
             raise CitationError(f"Unknown citation links mode {self.links!r}. Known modes: {', '.join(LINK_MODES)}.")
+        if self.inline not in INLINE_STYLES:
+            raise CitationError(f"Unknown inline citation style {self.inline!r}. Known styles: {', '.join(INLINE_STYLES)}.")
 
     def formatter(self, name: str) -> CitationFormatter:
         if name in self.formatters:
@@ -402,11 +442,23 @@ class CitationCollector:
             self._order.append(key)
         return self._order.index(key) + 1
 
+    @property
+    def marker_separator(self) -> str:
+        """What goes between the markers of one ``[@a; @b]``: nothing for bracketed numbers, a space for author-date credits."""
+        return " " if self.config.inline == "author-date" else ""
+
     def marker_html(self, key: str) -> str | None:
         number = self.number_for(key)
         if number is None:
             return None
         href = f"#{self.config.anchor_prefix}{number}"
+        if self.config.inline == "author-date":
+            entry = self.entries[key]
+            address = _source_address(entry)
+            if self.config.links == "external" and address and not _is_local_path(str(entry.get(INTERNAL_URL_FIELD) or "")):
+                href = address
+            klass = html.escape(f"{self.config.marker_class} {self.config.marker_class}-author-date", quote=True)
+            return f'<span class="{klass}"><a href="{html.escape(href, quote=True)}">{html.escape(author_date_label(entry), quote=False)}</a></span>'
         return (
             f'<span class="{html.escape(self.config.marker_class, quote=True)}">'
             f'<a href="{html.escape(href, quote=True)}">{number}</a></span>'
