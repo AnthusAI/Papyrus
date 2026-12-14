@@ -118,3 +118,37 @@ def test_a_stored_list_that_still_has_the_removed_field_is_refused_until_a_save_
     with pytest.raises(ImageOperationError) as again:
         lists_update(Client(), {"list": "daily", "entry": {**DAILY, "requireReviewedSource": True}, "reason": "x"}, PERSON, store)
     assert "no longer exists" in str(again.value)
+
+
+def test_the_deploys_migration_takes_the_removed_field_out_once_and_changes_nothing_else():
+    from papyrus_content.agent_policy.function import handle_deploy_migration
+    from papyrus_content.list_cadence.store import DEPLOY_MIGRATION, remove_retired_fields
+
+    site_store = SiteStore(Bucket(), "bucket", Catalogue())
+    policy = AgentPolicyStore(site_store)
+    assert remove_retired_fields(site_store, "alpha") == {"listRetired": "no lists"}
+    site_store.save("alpha", "lists", {"schemaVersion": 1, "lists": {"daily": {**DAILY, "requireReviewedSource": True}}}, "ryan", note="before")
+    request = {"deployMigration": DEPLOY_MIGRATION, "tenantId": "alpha"}
+    first = handle_deploy_migration(request, policy, "alpha")
+    assert first["ok"] and first["listRetired"] == "removed" and first["removed"] == {"requireReviewedSource": ["daily"]} and first["version"] == 2
+    stored = ListSettingsStore(site_store).read("alpha")   # no longer refused
+    assert {key: value for key, value in stored.document["lists"]["daily"].items() if key in DAILY} == DAILY and not stored.retired
+    second = handle_deploy_migration(request, policy, "alpha")
+    assert second["listRetired"] == "none" and site_store.current_version("alpha", "lists") == 2, "a clean document is not written again"
+    assert handle_deploy_migration({**request, "tenantId": "beta"}, policy, "alpha")["error"] == "not_authorized"
+    assert handle_deploy_migration({"deployMigration": "other"}, policy, "alpha")["error"] == "invalid_input"
+
+
+def test_the_deploy_step_names_the_site_when_the_function_refuses_or_fails():
+    from papyrus_content.list_cadence.store import RetiredListFieldsFailed, ensure_retired_list_fields_removed
+
+    assert ensure_retired_list_fields_removed(lambda event: {"ok": True, "listRetired": "none"}, tenant_id="t", site="mom") == {"listRetired": "none"}
+    with pytest.raises(RetiredListFieldsFailed) as refused:
+        ensure_retired_list_fields_removed(lambda event: {"ok": False, "message": "not this site's"}, tenant_id="t", site="mom")
+    assert "mom" in str(refused.value) and "next deploy tries again" in str(refused.value)
+
+    def broken(event):
+        raise RuntimeError("throttled")
+
+    with pytest.raises(RetiredListFieldsFailed):
+        ensure_retired_list_fields_removed(broken, tenant_id="t", site="mom")
