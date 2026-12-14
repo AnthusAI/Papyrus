@@ -1,15 +1,39 @@
 "use client";
 
+import { CircleCheck, Pause, Play, Plus, Power, PowerOff, Radio, Save, TriangleAlert } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Spinner } from "@/components/ui/spinner";
+import { Textarea } from "@/components/ui/textarea";
+import { formatWhen } from "../lib/announcements-model";
 import { fieldText, settingsFromForm, type FormValues } from "../lib/monitor-form";
-import {
-  changeMonitor, isRefusal, loadMonitors, loadMonitorTypes, showMonitor,
-  type MonitorRow, type MonitorTypeSpec,
-} from "../lib/monitors-client";
+import { createDemoMonitorsApi } from "../lib/monitors-demo";
+import { isRefusal, liveMonitorsApi, type MonitorRow, type MonitorScope, type MonitorsApi, type MonitorTypeSpec } from "../lib/monitors-client";
+
+type Failure = { message: string | null; problems: string[] };
+const NO_FAILURE: Failure = { message: null, problems: [] };
+const UNAVAILABLE = "Monitors are unavailable for this site right now.";
+
+/** The words of a monitor's state: never colour alone. */
+function stateOf(monitor: MonitorRow): { words: string; variant: "default" | "secondary" | "muted" } {
+  if (monitor.shared && monitor.paused) return { words: "Paused for this site", variant: "muted" };
+  if (!monitor.enabled) return { words: "Disabled", variant: "muted" };
+  return { words: "Enabled", variant: "default" };
+}
+
+function nextDue(value: number | string | null | undefined): string {
+  if (value === null || value === undefined) return "not scheduled";
+  return formatWhen(typeof value === "number" ? new Date(value * 1000).toISOString() : value);
+}
 
 /** The Monitors screen (PPY-596f35): every monitor type, set up from the one declared table of its settings. Nothing here is specific to a type. */
 export function MonitorsPanel({ isAdmin, isDemo }: { isAdmin: boolean; isDemo: boolean }) {
-  const [scope, setScope] = useState<"publication" | "all">("publication");
+  const api: MonitorsApi = useMemo(() => (isDemo ? createDemoMonitorsApi() : liveMonitorsApi), [isDemo]);
+  const [scope, setScope] = useState<MonitorScope>("publication");
   const [types, setTypes] = useState<Record<string, MonitorTypeSpec> | null>(null);
   const [monitors, setMonitors] = useState<MonitorRow[] | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
@@ -17,63 +41,102 @@ export function MonitorsPanel({ isAdmin, isDemo }: { isAdmin: boolean; isDemo: b
   const [state, setState] = useState<string | null>(null);
 
   const refresh = useCallback(async () => {
-    const [typeAnswer, listAnswer] = await Promise.all([loadMonitorTypes(), loadMonitors(scope)]);
+    const [typeAnswer, listAnswer] = await Promise.all([api.types(), api.list(scope)]);
     if ("types" in typeAnswer) setTypes(typeAnswer.types);
     if ("monitors" in listAnswer) { setMonitors(listAnswer.monitors); setState(null); }
-    else setState(isRefusal(listAnswer) ? listAnswer.message : "Monitors are unavailable for this site right now.");
-  }, [scope]);
+    else setState(isRefusal(listAnswer) ? listAnswer.message : UNAVAILABLE);
+  }, [api, scope]);
 
-  useEffect(() => { if (!isDemo) void refresh(); }, [refresh, isDemo]);
+  useEffect(() => { void refresh(); }, [refresh]);
 
-  if (isDemo) return <p role="status">Monitors are set up in a signed-in newsroom.</p>;
-  return <div data-news-desk-admin-panel="monitors">
-    <h2>Monitors</h2>
-    <p>Each monitor collects candidates for the newsroom. A monitor&apos;s settings are data: change them here, with <code>papyrus monitors</code> or through an agent, and they take effect on its next run. Schedules stay off until Always-on is ready, so a monitor runs when you run it.</p>
-    {isAdmin ? <label>Show <select value={scope} onChange={(event) => { setScope(event.target.value as "publication" | "all"); setSelected(null); }}>
-      <option value="publication">my site&apos;s monitors</option><option value="all">the whole pipeline</option></select></label> : null}
-    {state ? <p role="alert">{state}</p> : null}
-    {monitors === null ? <p role="status">Loading monitors…</p> : <ul aria-label="Monitors">
-      {monitors.map((monitor) => <li key={monitor.id}>
-        <button type="button" aria-pressed={selected === monitor.id} onClick={() => { setSelected(monitor.id); setCreating(false); }}>
-          <strong>{monitor.id}</strong> <span>{monitor.sourceType}</span>
-          <span>{monitor.paused ? " paused for this site" : monitor.enabled ? " enabled" : " disabled"}</span>
-          <span>{monitor.shared ? " shared" : ""}</span>
-        </button>
-      </li>)}
-      {monitors.length === 0 ? <li>No monitor routes to this site yet.</li> : null}
-    </ul>}
-    <button type="button" onClick={() => { setCreating(true); setSelected(null); }}>New monitor</button>
-    {creating && types ? <CreateMonitor types={types} scope={scope} onDone={(id) => { setCreating(false); setSelected(id); void refresh(); }} /> : null}
-    {selected && types ? <MonitorDetail key={selected} id={selected} types={types} scope={scope} isAdmin={isAdmin} onChanged={() => void refresh()} /> : null}
+  return <div className="space-y-4" data-news-desk-admin-panel="monitors">
+    <Card>
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2"><Radio aria-hidden="true" size={18} /> Monitors</CardTitle>
+        <CardDescription>
+          Each monitor collects candidates for the newsroom. A monitor&apos;s settings are data: change them here, with <code>papyrus monitors</code> or through an agent, and they take effect on its next run.
+          Schedules stay off until Always-on is ready, so a monitor runs when you run it.
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="flex flex-wrap items-center gap-3">
+        {isAdmin ? <label className="flex items-center gap-2 text-sm">
+          <span>Show</span>
+          <Select value={scope} onValueChange={(value) => { if (value === "publication" || value === "all") { setScope(value); setSelected(null); setCreating(false); } }}>
+            <SelectTrigger aria-label="Which monitors" className="w-56"><SelectValue>{scope === "all" ? "The whole pipeline" : "My site's monitors"}</SelectValue></SelectTrigger>
+            <SelectContent><SelectItem value="publication">My site&apos;s monitors</SelectItem><SelectItem value="all">The whole pipeline</SelectItem></SelectContent>
+          </Select>
+        </label> : null}
+        <Button type="button" variant="outline" disabled={!types} onClick={() => { setCreating(true); setSelected(null); }} data-monitors-new><Plus aria-hidden="true" /> New monitor</Button>
+      </CardContent>
+    </Card>
+
+    {state ? <p className="flex items-center gap-2 text-sm text-destructive" role="alert"><TriangleAlert aria-hidden="true" size={16} /> {state}</p> : null}
+
+    <Card>
+      <CardContent className="p-0">
+        {monitors === null ? <p className="flex items-center gap-2 p-4 text-sm text-muted-foreground" role="status"><Spinner /> Loading monitors…</p> : <ul aria-label="Monitors" className="divide-y divide-border">
+          {monitors.map((monitor) => {
+            const shown = stateOf(monitor);
+            return <li key={monitor.id}>
+              <button type="button" aria-pressed={selected === monitor.id} data-monitor-row={monitor.id}
+                className="flex w-full flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3 text-left text-sm hover:bg-muted aria-pressed:bg-muted"
+                onClick={() => { setSelected(monitor.id); setCreating(false); }}>
+                <strong className="min-w-40">{monitor.id}</strong>
+                <span className="text-muted-foreground">{monitor.sourceType}</span>
+                <Badge variant={shown.variant}>{shown.words}</Badge>
+                {monitor.shared ? <Badge variant="outline">Shared</Badge> : null}
+                <span className="ml-auto max-w-full text-right text-muted-foreground">{monitor.status?.lastStatus ? `${monitor.status.lastStatus}, ${formatWhen(monitor.status.lastFinishedAt)}` : "has not run"}</span>
+              </button>
+            </li>;
+          })}
+          {monitors.length === 0 ? <li className="p-4 text-sm text-muted-foreground">No monitor routes to this site yet.</li> : null}
+        </ul>}
+      </CardContent>
+    </Card>
+
+    {creating && types ? <CreateMonitor api={api} types={types} scope={scope} onDone={(id) => { setCreating(false); setSelected(id); void refresh(); }} /> : null}
+    {selected && types ? <MonitorDetail key={selected} api={api} id={selected} types={types} scope={scope} isAdmin={isAdmin} onChanged={() => void refresh()} /> : null}
   </div>;
 }
 
-function Problems({ problems, message }: { problems: string[]; message: string | null }) {
-  if (!message) return null;
-  return <div role="alert"><p>{message}</p>{problems.length ? <ul>{problems.map((problem) => <li key={problem}>{problem}</li>)}</ul> : null}</div>;
+function Problems({ failure }: { failure: Failure }) {
+  if (!failure.message) return null;
+  return <div role="alert" className="space-y-1 rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive" data-monitor-problems>
+    <p className="flex items-center gap-2 font-medium"><TriangleAlert aria-hidden="true" size={16} /> {failure.message}</p>
+    {failure.problems.length ? <ul className="list-disc pl-8">{failure.problems.map((problem) => <li key={problem}>{problem}</li>)}</ul> : null}
+  </div>;
 }
 
-function SettingFields({ spec, values, onChange }: { spec: MonitorTypeSpec; values: FormValues; onChange: (name: string, value: string) => void }) {
-  return <>{spec.settings.map((setting) => {
+function SettingFields({ spec, values, onChange, disabled }: { spec: MonitorTypeSpec; values: FormValues; onChange: (name: string, value: string) => void; disabled?: boolean }) {
+  return <div className="grid gap-4 md:grid-cols-2">{spec.settings.map((setting) => {
     const multiline = setting.kind === "list of text" || setting.kind === "object";
     const id = `monitor-setting-${setting.name}`;
-    return <p key={setting.name}>
-      <label htmlFor={id}><strong>{setting.name}</strong>{setting.needed ? " (needed)" : ""} <em>{setting.kind}</em></label><br />
-      {multiline
-        ? <textarea id={id} rows={4} value={values[setting.name] ?? ""} onChange={(event) => onChange(setting.name, event.target.value)} />
-        : <input id={id} value={values[setting.name] ?? ""} onChange={(event) => onChange(setting.name, event.target.value)} />}
-      <br /><small>{setting.help}</small>
-    </p>;
-  })}</>;
+    const value = values[setting.name] ?? "";
+    return <div key={setting.name} className={multiline ? "space-y-1.5 md:col-span-2" : "space-y-1.5"}>
+      <label htmlFor={id} className="flex flex-wrap items-center gap-2 text-sm font-medium">
+        {setting.name}
+        {setting.needed ? <Badge variant="secondary">Needed</Badge> : null}
+        <span className="text-xs font-normal text-muted-foreground">{setting.kind}</span>
+      </label>
+      {multiline ? <Textarea id={id} rows={4} className="font-mono text-xs" disabled={disabled} value={value} onChange={(event) => onChange(setting.name, event.target.value)} />
+        : setting.kind === "true or false" ? <Select value={value || "unset"} disabled={disabled} onValueChange={(next) => { if (typeof next === "string") onChange(setting.name, next === "unset" ? "" : next); }}>
+          <SelectTrigger id={id} className="w-full"><SelectValue>{value === "true" ? "true" : value === "false" ? "false" : "Not set"}</SelectValue></SelectTrigger>
+          <SelectContent><SelectItem value="unset">Not set</SelectItem><SelectItem value="true">true</SelectItem><SelectItem value="false">false</SelectItem></SelectContent>
+        </Select>
+          : <Input id={id} disabled={disabled} value={value} onChange={(event) => onChange(setting.name, event.target.value)} />}
+      <p className="text-xs text-muted-foreground">{setting.help}</p>
+    </div>;
+  })}</div>;
 }
 
-function CreateMonitor({ types, scope, onDone }: { types: Record<string, MonitorTypeSpec>; scope: "publication" | "all"; onDone: (id: string) => void }) {
+function CreateMonitor({ api, types, scope, onDone }: { api: MonitorsApi; types: Record<string, MonitorTypeSpec>; scope: MonitorScope; onDone: (id: string) => void }) {
   const names = useMemo(() => Object.keys(types).sort(), [types]);
   const [id, setId] = useState("");
   const [type, setType] = useState(names[0] ?? "");
   const [values, setValues] = useState<FormValues>({});
   const [routing, setRouting] = useState('{"publicationId": "", "site": "", "corpusId": ""}');
-  const [failure, setFailure] = useState<{ message: string | null; problems: string[] }>({ message: null, problems: [] });
+  const [failure, setFailure] = useState<Failure>(NO_FAILURE);
+  const [busy, setBusy] = useState(false);
   const spec = types[type];
 
   const submit = async () => {
@@ -83,56 +146,75 @@ function CreateMonitor({ types, scope, onDone }: { types: Record<string, Monitor
       try { routingValue = JSON.parse(routing); } catch { errors.push("routing is not valid JSON."); }
     }
     if (errors.length) { setFailure({ message: "Fix these first.", problems: errors }); return; }
-    const answer = await changeMonitor("create", { id, sourceType: type, settings, routing: routingValue }, scope);
+    setBusy(true);
+    const answer = await api.change("create", { id, sourceType: type, settings, routing: routingValue }, scope);
+    setBusy(false);
     if (isRefusal(answer)) setFailure({ message: answer.message, problems: answer.problems });
     else if ("monitor" in answer) onDone(answer.monitor.id);
-    else setFailure({ message: "Monitors are unavailable for this site right now.", problems: [] });
+    else setFailure({ message: UNAVAILABLE, problems: [] });
   };
 
-  return <section aria-label="New monitor">
-    <h3>New monitor</h3>
-    <p><label>Id <input value={id} onChange={(event) => setId(event.target.value)} /></label></p>
-    <p><label>Type <select value={type} onChange={(event) => { setType(event.target.value); setValues({}); }}>
-      {names.map((name) => <option key={name} value={name}>{name} — {types[name].label}</option>)}</select></label></p>
-    {spec ? <><p>{spec.collects}</p><p><small>{spec.cost}</small></p>
-      <SettingFields spec={spec} values={values} onChange={(name, value) => setValues((current) => ({ ...current, [name]: value }))} /></> : null}
-    {scope === "publication" ? <p><label>Routing to your site <textarea rows={3} value={routing} onChange={(event) => setRouting(event.target.value)} /></label></p> : null}
-    <Problems {...failure} />
-    <button type="button" onClick={() => void submit()}>Create (disabled until you enable it)</button>
-  </section>;
+  return <Card aria-label="New monitor">
+    <CardHeader><CardTitle>New monitor</CardTitle><CardDescription>It is created disabled until you enable it.</CardDescription></CardHeader>
+    <CardContent className="space-y-4">
+      <div className="grid gap-4 md:grid-cols-2">
+        <div className="space-y-1.5"><label htmlFor="monitor-new-id" className="text-sm font-medium">Id</label>
+          <Input id="monitor-new-id" value={id} onChange={(event) => setId(event.target.value)} placeholder="lab-blog-feed" /></div>
+        <div className="space-y-1.5"><label htmlFor="monitor-new-type" className="text-sm font-medium">Type</label>
+          <Select value={type} onValueChange={(next) => { if (typeof next === "string") { setType(next); setValues({}); } }}>
+            <SelectTrigger id="monitor-new-type" className="w-full"><SelectValue>{spec ? `${type}: ${spec.label}` : type}</SelectValue></SelectTrigger>
+            <SelectContent>{names.map((name) => <SelectItem key={name} value={name}>{name}: {types[name].label}</SelectItem>)}</SelectContent>
+          </Select></div>
+      </div>
+      {spec ? <div className="space-y-1 text-sm"><p>{spec.collects}</p><p className="text-muted-foreground">{spec.cost}</p></div> : null}
+      {spec ? <SettingFields spec={spec} values={values} onChange={(name, value) => setValues((current) => ({ ...current, [name]: value }))} /> : null}
+      {scope === "publication" ? <div className="space-y-1.5"><label htmlFor="monitor-new-routing" className="text-sm font-medium">Routing to your site</label>
+        <Textarea id="monitor-new-routing" rows={3} className="font-mono text-xs" value={routing} onChange={(event) => setRouting(event.target.value)} /></div> : null}
+      <Problems failure={failure} />
+      <Button type="button" disabled={busy || !id.trim()} onClick={() => void submit()}><Plus aria-hidden="true" /> Create</Button>
+    </CardContent>
+  </Card>;
 }
 
-function MonitorDetail({ id, types, scope, isAdmin, onChanged }: { id: string; types: Record<string, MonitorTypeSpec>; scope: "publication" | "all"; isAdmin: boolean; onChanged: () => void }) {
+function MonitorDetail({ api, id, types, scope, isAdmin, onChanged }: { api: MonitorsApi; id: string; types: Record<string, MonitorTypeSpec>; scope: MonitorScope; isAdmin: boolean; onChanged: () => void }) {
   const [monitor, setMonitor] = useState<MonitorRow | null>(null);
   const [values, setValues] = useState<FormValues>({});
-  const [failure, setFailure] = useState<{ message: string | null; problems: string[] }>({ message: null, problems: [] });
+  const [failure, setFailure] = useState<Failure>(NO_FAILURE);
   const [notice, setNotice] = useState<string | null>(null);
   const [modes, setModes] = useState<string[]>([]);
+  const [busy, setBusy] = useState(false);
+
+  const fill = useCallback((row: MonitorRow) => {
+    const spec = row.sourceType ? types[row.sourceType] : undefined;
+    setValues(Object.fromEntries((spec?.settings ?? []).map((s) => [s.name, fieldText(s.kind, row.settings?.[s.name])])));
+  }, [types]);
 
   useEffect(() => {
     let live = true;
-    void showMonitor(id, scope).then((answer) => {
+    void api.show(id, scope).then((answer) => {
       if (!live || !("monitor" in answer)) return;
       setMonitor(answer.monitor);
-      const spec = answer.monitor.sourceType ? types[answer.monitor.sourceType] : undefined;
-      setValues(Object.fromEntries((spec?.settings ?? []).map((s) => [s.name, fieldText(s.kind, answer.monitor.settings?.[s.name])])));
+      fill(answer.monitor);
     });
     return () => { live = false; };
-  }, [id, scope, types]);
+  }, [api, id, scope, fill]);
 
   const spec = monitor?.sourceType ? types[monitor.sourceType] : undefined;
   const act = async (op: "update" | "enable" | "disable" | "run", extra: Record<string, unknown> = {}) => {
     setNotice(null);
-    const answer = await changeMonitor(op, { id, ...extra }, scope);
+    setBusy(true);
+    const answer = await api.change(op, { id, ...extra }, scope);
+    setBusy(false);
     if (isRefusal(answer)) { setFailure({ message: answer.message, problems: answer.problems }); return; }
-    if (!("monitor" in answer)) { setFailure({ message: "Monitors are unavailable for this site right now.", problems: [] }); return; }
-    setFailure({ message: null, problems: [] });
+    if (!("monitor" in answer)) { setFailure({ message: UNAVAILABLE, problems: [] }); return; }
+    setFailure(NO_FAILURE);
     setMonitor(answer.monitor);
+    if (op !== "run") fill(answer.monitor);
     setNotice(answer.hint);
     onChanged();
   };
 
-  if (!monitor || !spec) return <p role="status">Loading {id}…</p>;
+  if (!monitor || !spec) return <p className="flex items-center gap-2 text-sm text-muted-foreground" role="status"><Spinner /> Loading {id}…</p>;
   const save = () => {
     const { settings, errors } = settingsFromForm(spec.settings, values, monitor.settings ?? {});
     if (errors.length) { setFailure({ message: "Fix these first.", problems: errors }); return; }
@@ -140,25 +222,45 @@ function MonitorDetail({ id, types, scope, isAdmin, onChanged }: { id: string; t
     void act("update", { settings });
   };
   const news = monitor.newsModes ? Object.entries(monitor.newsModes) : [];
-  return <section aria-label={`Monitor ${id}`}>
-    <h3>{id} <small>{monitor.sourceType}</small></h3>
-    <p>{spec.collects}</p>
-    <p>Status: {monitor.status?.lastStatus ?? "has not run"}{monitor.status?.lastFinishedAt ? `, last run ${monitor.status.lastFinishedAt}` : ""}.
-      {" "}{monitor.paused ? "Paused for this site." : monitor.enabled ? "Enabled." : "Disabled."}</p>
-    {news.length ? <table><thead><tr><th>Mode</th><th>Every (days)</th><th>Window (hours)</th><th>Last run</th><th>Next run</th></tr></thead>
-      <tbody>{news.map(([name, mode]) => <tr key={name}><td>{name}</td><td>{mode.everyDays}</td><td>{mode.windowHours}</td><td>{mode.lastRunAt ?? "never"}</td><td>{mode.nextRun}</td></tr>)}</tbody></table> : null}
-    <p>
-      <button type="button" onClick={() => void act(monitor.shared ? (monitor.paused ? "enable" : "disable") : (monitor.enabled ? "disable" : "enable"))}>
-        {monitor.shared ? (monitor.paused ? "Resume for my site" : "Pause for my site") : monitor.enabled ? "Disable" : "Enable"}</button>
-      {" "}<button type="button" onClick={() => void act("run", modes.length ? { modes } : {})}>Run now</button>
-      {monitor.sourceType === "x-news" ? <label> only <select multiple value={modes} onChange={(event) => setModes(Array.from(event.target.selectedOptions).map((o) => o.value))}>
-        {["sections", "searches", "trends"].map((name) => <option key={name} value={name}>{name}</option>)}</select></label> : null}
-    </p>
-    <h4>Settings</h4>
-    {monitor.shared && !isAdmin ? <p>This monitor is shared. Its source settings are an admin&apos;s; your site changes its own routing and can pause it for itself.</p> : null}
-    <SettingFields spec={spec} values={values} onChange={(name, value) => setValues((current) => ({ ...current, [name]: value }))} />
-    <Problems {...failure} />
-    {notice ? <p role="status">{notice}</p> : null}
-    <button type="button" onClick={save}>Save settings</button>
-  </section>;
+  const shown = stateOf(monitor);
+  const on = monitor.shared ? !monitor.paused : monitor.enabled;
+  const toggleWords = monitor.shared ? (on ? "Pause for my site" : "Resume for my site") : on ? "Disable" : "Enable";
+  const ToggleIcon = monitor.shared ? (on ? Pause : Play) : on ? PowerOff : Power;
+  return <Card aria-label={`Monitor ${id}`} data-monitor-detail={id}>
+    <CardHeader>
+      <CardTitle className="flex flex-wrap items-center gap-2">{id} <Badge variant="outline">{monitor.sourceType}</Badge> <Badge variant={shown.variant}>{shown.words}</Badge>{monitor.shared ? <Badge variant="outline">Shared</Badge> : null}</CardTitle>
+      <CardDescription>{spec.collects}</CardDescription>
+    </CardHeader>
+    <CardContent className="space-y-4">
+      <dl className="grid gap-x-6 gap-y-1 text-sm sm:grid-cols-3" data-monitor-status>
+        <div><dt className="text-muted-foreground">Last status</dt><dd>{monitor.status?.lastStatus ?? "has not run"}</dd></div>
+        <div><dt className="text-muted-foreground">Last run</dt><dd>{formatWhen(monitor.status?.lastFinishedAt)}</dd></div>
+        <div><dt className="text-muted-foreground">Next due</dt><dd>{nextDue(monitor.status?.nextDueAt)}</dd></div>
+      </dl>
+      <p className="text-sm text-muted-foreground">{spec.cost}</p>
+      {news.length ? <table className="w-full text-left text-sm" data-monitor-news-modes>
+        <thead><tr className="text-muted-foreground"><th scope="col" className="py-1 font-medium">Mode</th><th scope="col" className="font-medium">On</th><th scope="col" className="font-medium">Every (days)</th><th scope="col" className="font-medium">Window (hours)</th><th scope="col" className="font-medium">Last run</th><th scope="col" className="font-medium">Next run</th></tr></thead>
+        <tbody>{news.map(([name, mode]) => <tr key={name} className="border-t border-border">
+          <th scope="row" className="py-1.5 font-medium">{name}</th>
+          <td>{mode.enabled ? <span className="inline-flex items-center gap-1"><CircleCheck aria-hidden="true" size={14} /> On</span> : "Off"}</td>
+          <td>{mode.everyDays}</td><td>{mode.windowHours}</td><td>{formatWhen(mode.lastRunAt)}</td><td>{mode.nextRun}</td></tr>)}</tbody>
+      </table> : null}
+      <div className="flex flex-wrap items-center gap-2">
+        <Button type="button" variant="outline" disabled={busy} onClick={() => void act(monitor.shared ? (monitor.paused ? "enable" : "disable") : (monitor.enabled ? "disable" : "enable"))} data-monitor-toggle><ToggleIcon aria-hidden="true" /> {toggleWords}</Button>
+        <Button type="button" disabled={busy} onClick={() => void act("run", modes.length ? { modes } : {})} data-monitor-run><Play aria-hidden="true" /> Run now{modes.length ? ` (${modes.join(", ")})` : ""}</Button>
+        {monitor.sourceType === "x-news" ? <span className="flex items-center gap-1" role="group" aria-label="Run only these modes">
+          <span className="text-sm text-muted-foreground">only</span>
+          {["sections", "searches", "trends"].map((name) => <Button key={name} type="button" size="sm" variant={modes.includes(name) ? "default" : "outline"} aria-pressed={modes.includes(name)}
+            onClick={() => setModes((current) => (current.includes(name) ? current.filter((m) => m !== name) : [...current, name]))}>{name}</Button>)}
+        </span> : null}
+        {busy ? <Spinner /> : null}
+      </div>
+      <h4 className="font-semibold">Settings</h4>
+      {monitor.shared && !isAdmin ? <p className="text-sm text-muted-foreground">This monitor is shared. Its source settings are an admin&apos;s; your site changes its own routing and can pause it for itself.</p> : null}
+      <SettingFields spec={spec} values={values} disabled={monitor.shared && !isAdmin} onChange={(name, value) => setValues((current) => ({ ...current, [name]: value }))} />
+      <Problems failure={failure} />
+      {notice ? <p className="flex items-start gap-2 text-sm" role="status" data-monitor-notice><CircleCheck aria-hidden="true" size={16} className="mt-0.5 shrink-0" /> {notice}</p> : null}
+      <Button type="button" disabled={busy || (monitor.shared && !isAdmin)} onClick={save} data-monitor-save><Save aria-hidden="true" /> Save settings</Button>
+    </CardContent>
+  </Card>;
 }

@@ -36,5 +36,16 @@ const CHANGE = "mutation MonitorsChange($op: String!, $input: AWSJSON!, $scope: 
 export const loadMonitorTypes = () => call<{ types: Record<string, MonitorTypeSpec> }>("monitorsRead", READ, { op: "types", id: null, scope: "publication" });
 export const loadMonitors = (scope: "publication" | "all") => call<{ monitors: MonitorRow[] }>("monitorsRead", READ, { op: "list", id: null, scope });
 export const showMonitor = (id: string, scope: "publication" | "all") => call<{ monitor: MonitorRow }>("monitorsRead", READ, { op: "show", id, scope });
-export const changeMonitor = (op: "create" | "update" | "enable" | "disable" | "run", input: Record<string, unknown>, scope: "publication" | "all") =>
+export const changeMonitor = (op: MonitorOp, input: Record<string, unknown>, scope: MonitorScope) =>
   call<{ monitor: MonitorRow; changed: string[]; hint: string }>("monitorsChange", CHANGE, { op, input: JSON.stringify(input), scope });
+
+/** The five calls the console makes. The signed-in newsroom answers them from the site's API; the demo workspace and the local preview from memory (`monitors-demo.ts`). */
+export type MonitorOp = "create" | "update" | "enable" | "disable" | "run";
+export type MonitorScope = "publication" | "all";
+export type MonitorsApi = {
+  types: typeof loadMonitorTypes;
+  list: typeof loadMonitors;
+  show: typeof showMonitor;
+  change: typeof changeMonitor;
+};
+export const liveMonitorsApi: MonitorsApi = { types: loadMonitorTypes, list: loadMonitors, show: showMonitor, change: changeMonitor };
