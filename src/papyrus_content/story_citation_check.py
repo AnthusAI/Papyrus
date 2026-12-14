@@ -41,6 +41,7 @@ MINIMUM_SUPPORTING_QUOTE_LETTERS = 20
 MINIMUM_SUPPORTING_QUOTE_CHARACTERS_IN_UNSPACED_SCRIPT = 8
 MINIMUM_PRIMARY_SEARCH_NOTE_CHARACTERS = 40
 SOURCE_FETCH_TIMEOUT_SECONDS = 45
+MAXIMUM_SOURCES_READ_AT_ONCE = 16
 SOURCE_FETCH_MAXIMUM_BYTES = 25 * 1024 * 1024
 SOURCE_FETCH_USER_AGENT = "Mozilla/5.0 (compatible; Papyrus citation check; +https://github.com/AnthusAI/Papyrus)"
 
@@ -410,6 +411,18 @@ def _long_enough_to_show_support(quote: str) -> bool:
     return _letters_and_digits(quote) >= MINIMUM_SUPPORTING_QUOTE_LETTERS
 
 
+def readings_fetched_together(read_source: SourceReader, addresses: list[str]) -> SourceReader:
+    """Reads every source at once instead of one after another, so a draft with dozens of sources is checked within the time a hosted call is given.
+    Returns a reader that answers from those readings, and reads any other address as before."""
+    distinct_addresses = list(dict.fromkeys(addresses))
+    if len(distinct_addresses) < 2:
+        return read_source
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(max_workers=min(MAXIMUM_SOURCES_READ_AT_ONCE, len(distinct_addresses))) as pool:
+        readings_by_address = dict(zip(distinct_addresses, pool.map(read_source, distinct_addresses)))
+    return lambda address: readings_by_address[address] if address in readings_by_address else read_source(address)
+
+
 def verify_citation_check(answers: Mapping[str, Any], *, version_id: str, version_number: int, body: str, entries: Mapping[str, Mapping[str, Any]],
                           read_source: SourceReader | None = None, checked_by: str, checked_at: str) -> CitationCheckOutcome:
     """Checks an agent's answers against the version's text and against the sources, and returns every finding. Passes only with no finding; the record
@@ -425,6 +438,8 @@ def verify_citation_check(answers: Mapping[str, Any], *, version_id: str, versio
     answered_sources = answers.get("sources") if isinstance(answers.get("sources"), Mapping) else {}
     answered_passages = {(_text(row.get("passage"))): row for row in answers.get("passages") or [] if isinstance(row, Mapping)}
 
+    addresses_to_read = [source_address(sources_by_key[key]) for key in cited_keys if key in sources_by_key]
+    read_source = readings_fetched_together(read_source, [address for address in addresses_to_read if address])
     source_texts: dict[str, SourceText] = {}
     raw_source_texts: dict[str, str] = {}
     recorded_sources: dict[str, dict[str, Any]] = {}
