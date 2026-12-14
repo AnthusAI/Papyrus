@@ -67,6 +67,10 @@ papyrus stories citations convert LINEAGE --apply
 - Write authors as a list of names (`[{family: Zechner, given: Mario}]` or `["Mario Zechner"]`) for an inline credit by family name; a site whose projection sets `"citations": {"inline": "author-date"}` shows "(Zechner, 2025)" linked to the source in place of a bracketed number, and its References list is in APA style either way.
 - Then run the citation check again (`papyrus guide checks`): it reads the new keys.
 
+### Which blocks a body may use
+
+A body may hold Markus blocks (callouts, cards, diagrams, tabs and the rest), `::image`, `::video`, citations and equations. A block or attribute that does not exist is refused at the save, with the line. `papyrus guide markus-directives` lists every block and its attributes.
+
 ### The dek is stored as the Item's `deck`
 The story's dek is the front matter key **`dek`** (the canonical spelling; write it in every new version). Saving a version derives the Item's `deck` column, which feeds, the newsroom context pack, announcements, reference curation, boards and the published row read, from the front matter with one rule: `dek`, else `deck`, `standfirst`, `description` (the first that is not blank). Never write the column on its own, and do not put two of those keys in one story's front matter. A story saved before this rule can carry an older `deck`: `papyrus stories backfill-decks` (command line only) re-derives it (see "Bring every `deck` to the story's dek").
 

@@ -24,6 +24,7 @@ What a site gets from Papyrus once it declares a site object, and how it is conf
 - [A shared-tier site is described by a SiteConfig, never by code](site-config-schema.feature)
 - [A site's settings, brand and navigation are versioned documents](site-documents.feature)
 - [Images and citations are on for every site](images-citations-default.feature)
+- [Every directive the renderer accepts is described in the Markus directive reference](markus-directive-reference.feature)
 - [A site's type decides where its Stories are published](urls-by-type.feature)
 - [A site moves its published Stories in some sections to a new Story type, in place, without moving a page](story-type-migration.feature)
 - [A site settings file turns each section into a front page](section-fronts.feature)
