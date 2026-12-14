@@ -11,16 +11,17 @@ Show a person a Story as readers will see it before it is published, and show th
 
 A preview is **unlisted by link**, not secret. The id is eight hex characters; anyone who has the address can read the draft. This is Ryan's decision of 2026-12-11 ("It doesn't need to be a secure secret, a draft is already semi-public since we show the revision history going back before the publication date anyway"). The pages are plain files in the site's bucket; there is no per-request check and no sign-in, because a static site has nowhere to make one. Send the address only to the people who should see the draft.
 
-The drafts file is a second choice: it names every draft (title, dek, address), so a visitor who adds `?drafts` sees them all without being given a link. It is off until a site turns it on.
+The drafts list is on by default with previews (Ryan, 2026-12-14: "a default feature that should just always be enabled on Papyrus sites by default"), and a site can turn it off. The reason to: the drafts file names every draft (title, dek, address), so a visitor who adds `?drafts` sees them all without being given a link. A site where that is a privacy problem sets `urls.draftIndex` to `false`; previews by link stay on.
 
 ## Settings (`urls` in `web/projection.json`)
 
+The preview itself has no setting: every site that addresses Stories by id serves drafts at their id addresses (Ryan, 2026-12-14: they cannot be discovered, because the address has the eight-character id in it, and an option to turn them off can wait until someone cares). `urls.draftPreviews`, which existed for a short time, is gone; a `projection.json` that still sets it fails with "Unknown urls settings: draftPreviews". A slug site has no stable address for a draft, so it has no previews.
+
 | Setting | Default | Meaning |
 | --- | --- | --- |
-| `draftPreviews` | `true` on a site with `storyAddress: "id"` | `false`: no draft page is written; the next full render takes the ones there are down, and the address answers not found. Means nothing on a slug site, which has no stable address for a draft. |
-| `draftIndex` | `false` | `true` (needs previews on): the drafts file is written and the index pages carry the `?drafts` script. `false`: no file, no script; the next full render takes the file down. |
+| `draftIndex` | `true` | `true`: the drafts file is written and the index pages carry the `?drafts` script. `false` is the opt-out, for a site that wants its drafts private: no file, no script, and the next full render takes an existing file down. |
 
-Both are fixed site settings; a change reaches the pages with the next full render (`papyrus system pages project --all`).
+`draftIndex` is a fixed site setting; a change reaches the pages with the next full render (`papyrus system pages project --all`).
 
 ## Getting the link
 
@@ -34,7 +35,7 @@ A save of a Story's text changes the preview within moments, because the page is
 
 ## What the build does
 
-`projection/standard/draft_marking.py` marks the page; `projection/engine.py` writes it and its record (`state/draft-previews/<lineage>`), and, when `urls.draftIndex` is set, rebuilds `papyrus-drafts.json` from those records whenever a draft is added, changed or leaves (`_sync_draft_manifest`); `projection/standard/draft_index.py` is the file's shape and the script. The link command is `projection/draft_preview.py` (`preview_link`).
+`projection/standard/draft_marking.py` marks the page; `projection/engine.py` writes it and its record (`state/draft-previews/<lineage>`), and, unless `urls.draftIndex` is false, rebuilds `papyrus-drafts.json` from those records whenever a draft is added, changed or leaves (`_sync_draft_manifest`); `projection/standard/draft_index.py` is the file's shape and the script. The link command is `projection/draft_preview.py` (`preview_link`).
 
 Specs: `features_backend/site/draft-previews.feature`, `features_backend/guidance/story-next-step-hints.feature`. Code tests: `src/papyrus_content/story_preview_link_test.py`, `projection/standard/draft_index_test.py`.
 
@@ -42,4 +43,4 @@ Specs: `features_backend/site/draft-previews.feature`, `features_backend/guidanc
 
 - The console Story drawer's "copy preview link" (the console already shows the Story; the link is one command away).
 - A signed-in-only preview. The site is static files behind a private bucket with no per-request code (decision 12 of epic PPY-8b3eb5), so the address cannot check who asks.
-- Anth.us's legacy `state: draft` / `?drafts` feature (`web/cards.py`) can be replaced by this; it is left as it is until Ryan says to move it.
+- Anth.us's legacy `state: draft` / `?drafts` feature (`web/cards.py`) can be replaced by this; it is left as it is until Anth.us is on a release that has this (PPY-5815c8).

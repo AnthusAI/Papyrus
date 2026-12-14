@@ -58,7 +58,7 @@ export type ItemChangeFeedSource = {
   /** The NAME of the SSM parameter the runs this feed wakes read their model key from (`agents.openAiKeyParameter`; see `model-key.ts`). Unset: the wakes carry none. */
   openAiKeyParameter?: string;
   /**
-   * The content-actions function, on a site that serves draft previews (`urls.draftPreviews`, docs/story-public-ids.md): the feed asks it, with one asynchronous
+   * The content-actions function, on a site that serves draft previews (every id-address site, docs/story-public-ids.md): the feed asks it, with one asynchronous
    * invocation, to build a changed Story's draft page (`papyrus_content.projection.draft_trigger`). Unset: the feed asks nothing.
    */
   draftPreviewFunction?: { name: string; arn: string };

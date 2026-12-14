@@ -16,9 +16,9 @@ def settings(urls):
     return standard_settings_from_mapping({"site": {"name": "S", "description": "d", "productionUrl": "https://s.example", "language": "en"}, "urls": urls})
 
 
-def test_the_option_is_off_until_a_site_sets_it_and_only_true_or_false_is_accepted():
-    assert settings({"storyAddress": "id"}).draft_index is False
-    assert settings({"storyAddress": "id", "draftIndex": True}).draft_index is True
+def test_the_option_is_on_unless_a_site_turns_it_off_and_only_true_or_false_is_accepted():
+    assert settings({"storyAddress": "id"}).draft_index is True
+    assert settings({"storyAddress": "id", "draftIndex": False}).draft_index is False
     with pytest.raises(ValueError, match="draftIndex"):
         settings({"storyAddress": "id", "draftIndex": "yes"})
 

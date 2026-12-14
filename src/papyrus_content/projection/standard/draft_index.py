@@ -1,6 +1,6 @@
 """The ``?drafts`` option of the index pages (Ryan, 2026-12-14; PPY-afcd94).
 
-Index pages stay static. A site that sets ``urls.draftIndex`` (on an id site with draft previews on) writes one small file, ``papyrus-drafts.json``, naming each
+Index pages stay static. An id site with draft previews on writes (unless it sets ``urls.draftIndex`` to false, Ryan, 2026-12-14: on by default, a site can opt out) one small file, ``papyrus-drafts.json``, naming each
 draft preview: its title, dek, kind, section and address. Its index pages carry a small script that reads the file only when the address has ``?drafts``, and
 then lists the drafts above the page, each with a DRAFT pill, and tells search engines not to index that view. Without the option nothing is fetched and the
 page is the page every reader sees; a site that does not set it writes no file and carries no script.

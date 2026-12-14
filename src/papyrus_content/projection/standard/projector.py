@@ -539,8 +539,8 @@ class StandardMarkusProjector(MarkusSiteProjector):
 
     @property
     def draft_previews_on(self) -> bool:
-        """Whether an unpublished Story is served at its own id address as a draft preview: an id site that has not set ``urls.draftPreviews`` to false."""
-        return self.id_addresses and self.standard.draft_previews
+        """Whether an unpublished Story is served at its own id address as a draft preview: every id-address site, always (Ryan, 2026-12-14: no setting)."""
+        return self.id_addresses
 
     @property
     def draft_index_on(self) -> bool:

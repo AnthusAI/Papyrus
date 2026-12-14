@@ -64,7 +64,6 @@ class IdSite:
         self.context: ProjectionContext | None = None
         self.guard: DeletionGuard | None = None
         self.versions: dict[str, int] = {}
-        self.draft_previews: bool | None = None   # urls.draftPreviews when a scenario sets it (draft-previews.feature)
         self.draft_index: bool | None = None      # urls.draftIndex likewise
 
     def build(self, address: str | None = "unchanged") -> None:
@@ -76,8 +75,6 @@ class IdSite:
         urls: dict = {"style": "directory", "types": {"article": {"base": "articles", "label": "Articles"}}}
         if self.address is not None:
             urls["storyAddress"] = self.address
-        if self.draft_previews is not None:
-            urls["draftPreviews"] = self.draft_previews
         if self.draft_index is not None:
             urls["draftIndex"] = self.draft_index
         self.urls = urls   # what the deploy hands the functions as SITE_URLS_JSON

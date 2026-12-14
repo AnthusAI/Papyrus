@@ -26,7 +26,7 @@ VERBS: tuple[Verb, ...] = (
     Verb("stories:preview-link", "stories", "link", "Discover", "Give the public address for reading a draft before it is published.",
          "Print the address of a Story's public draft preview: the Story's own id address, served with a large DRAFT across it, noindex, in no sitemap, feed, search or announcement. "
          "Send it to a person who needs to see the Story in the site's real layout before it goes live, instead of publishing to look; then set the publish time with stories schedule. "
-         "Anyone who has the address can read the draft. When the Story is published the same address is the live page. A site that turns previews off, or a Story with no preview, prints why and no address. "
+         "Anyone who has the address can read the draft. When the Story is published the same address is the live page. A slug site, or a spiked or retired Story, prints why and no address. "
          "To see the draft inside the Papyrus app instead, use stories preview show.",
          ("papyrus stories preview link story-1",), positionals=(ID,), sub_noun="preview"),
     Verb("stories:versions-list", "stories", "list", "Discover", "List a Story's saved versions without their text.",

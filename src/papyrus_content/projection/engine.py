@@ -467,7 +467,7 @@ def project(context: ProjectionContext, item_id: str, *, unpublished: bool = Fal
 # page is written when the Story changes (an ``item`` task, the same one a publish runs), at the key a published Story would use, so publishing it simply
 # replaces the page. A draft page is told from a published one by its ``inputs`` (``draft-preview:<lineage>``) and by a marker in its head; a small record
 # per Story (``state/draft-previews/<lineage>``) remembers where its draft page is, so it can be taken down when the Story is spiked, deleted, moved or when
-# the site turns previews off, without listing the bucket.
+# the site stops being an id site, without listing the bucket.
 
 DRAFT_INPUTS_PREFIX = "draft-preview:"
 DRAFT_REGISTRY_PREFIX = STATE_PREFIX + "draft-previews/"
@@ -499,7 +499,7 @@ def _sync_draft_page(context: ProjectionContext, report: ProjectionReport, item_
 
     lineage_of = getattr(context.source, "lineage_id_of", None)
     if not _previews_on(context) or (draft is None and lineage_of is None):
-        return   # previews off: the next full render takes every draft page down (``remove_draft_pages``)
+        return   # no previews here (a slug site): the next full render takes every draft page down (``remove_draft_pages``)
     lineage_id = draft.summary.lineage_id if draft is not None else None
     if not lineage_id:
         found = lineage_of(item_id) if lineage_of is not None else item_id
@@ -575,7 +575,7 @@ def draft_page_keys(context: ProjectionContext) -> list[str]:
 
 
 def remove_draft_pages(context: ProjectionContext, report: ProjectionReport) -> None:
-    """Take down every draft page and its record: what turning previews off does at the next full render."""
+    """Take down every draft page and its record: what a site that stopped addressing Stories by id gets at the next full render."""
     keys = draft_page_keys(context)
     _delete_pages(context, report, keys)
     for entry in context.writer.list(DRAFT_REGISTRY_PREFIX):
@@ -879,7 +879,7 @@ def project_all(context: ProjectionContext) -> ProjectionReport:
     _write_listing_pages(context, report, listings, inputs)
     _delete_pages(context, report, planned)
     if not _previews_on(context):
-        remove_draft_pages(context, report)   # a site that turned previews off: every draft address answers not found from this render on
+        remove_draft_pages(context, report)   # a site with no previews (a slug site): every draft address answers not found from this render on
     _sync_draft_manifest(context, report)   # the drafts file follows urls.draftIndex: written from the records, or taken down
     if context.keep_state:
         for state in states:

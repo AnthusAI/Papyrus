@@ -186,11 +186,9 @@ test("urls.storyAddress is read from the settings and only slug or id is accepte
   assert.equal(readEdgeConfig(undefined).storyAddressId, false);
 });
 
-test("urls.draftPreviews is on by default on an id site, off on a slug site, and only true or false is accepted", () => {
+test("draft previews are served by every id-address site and by no slug site; there is no setting", () => {
   assert.equal(usesDraftPreviews({ urls: { storyAddress: "id" } }), true);
-  assert.equal(usesDraftPreviews({ urls: { storyAddress: "id", draftPreviews: false } }), false);
   assert.equal(usesDraftPreviews({ urls: { storyAddress: "slug" } }), false);
-  assert.throws(() => usesDraftPreviews({ urls: { storyAddress: "id", draftPreviews: "no" as unknown as boolean } }), /draftPreviews/);
 });
 
 // Accept: text/markdown is a URI rewrite to the page's twin, the same object the page actions copy and link and llms.txt lists.

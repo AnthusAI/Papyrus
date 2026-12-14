@@ -45,9 +45,9 @@ def test_a_published_story_gives_its_live_address_and_no_preview(monkeypatch):
     assert answer["state"] == "published" and answer["url"] == "https://news.example/articles/af602b3e/"
 
 
-def test_a_site_with_previews_off_gives_no_address_and_says_why(monkeypatch):
+def test_a_slug_site_gives_no_address_and_says_why(monkeypatch):
     answer = link(monkeypatch, fake_context(previews_on=False))
-    assert answer == {"state": "unavailable", "url": None, "note": answer["note"]} and "urls.draftPreviews" in answer["note"]
+    assert answer == {"state": "unavailable", "url": None, "note": answer["note"]} and "slug" in answer["note"]
 
 
 def test_a_story_no_preview_shows_gives_no_address(monkeypatch):

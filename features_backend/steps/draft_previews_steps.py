@@ -71,15 +71,6 @@ def step_spike(context, slug):
     site.project(f"draft-{slug}")
 
 
-@when("the site turns draft previews off and renders everything")
-def step_previews_off(context):
-    site = _site(context)
-    site.draft_previews = False
-    site.build()
-    report = project_all(site.context)
-    assert report.ok, report.errors
-
-
 @when("the id site is reconciled")
 def step_reconcile(context):
     reconcile(_site(context).context)
@@ -149,14 +140,14 @@ def step_no_draft_page(context, slug):
     assert not any(key.startswith(f"articles/{draft_id}/") for key in _site(context).keys()), _site(context).keys()
 
 
-@given("the site offers ?drafts on its index pages")
+@given("the site does not offer ?drafts on its index pages")
 def step_offers_drafts(context):
     site = _site(context)
-    site.draft_index = True
+    site.draft_index = False
     site.build()
 
 
-@when("the site stops offering ?drafts and renders everything")
+@when("the site turns ?drafts off and renders everything")
 def step_stops_offering(context):
     site = _site(context)
     site.draft_index = False
