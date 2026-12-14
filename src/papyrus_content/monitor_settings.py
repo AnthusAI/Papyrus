@@ -24,17 +24,18 @@ from datetime import datetime, timezone
 from typing import Any, Mapping
 
 from . import monitor_types
+from .monitor_roster import ROSTER_PK, Roster
 from .monitoring import SOURCE_TYPES
 
-ROSTER_PK = "MONITORS"
 ID_PATTERN = re.compile(r"^[a-z0-9][a-z0-9-]{0,62}$")
 EDITORS = {"editor", "admin"}
-OPS = ("create", "update", "enable", "disable")
+OPS = ("create", "update", "enable", "disable", "run")
 SPEND_KEYS = ("binding", "xRead")
 HINTS = {
     "create": "The monitor is created disabled. Check it with `papyrus monitors show <id>`, then `papyrus monitors enable <id>`. Schedules stay off until Always-on is ready: run it by hand with `papyrus monitors run <id>`.",
     "update": "Check the result with `papyrus monitors show <id>`. A monitor runs on the settings it has when it next runs.",
     "enable": "Enabling lets the monitor run when the shared schedule wakes it (the schedules are off until Always-on is ready) or when you run it by hand.",
+    "run": "The run started in the background. Read `papyrus monitors status <id>` in a minute for its result; an X monitor's calls are counted against the site's X budget first.",
     "disable": "A disabled monitor is skipped, even by a manual run, until it is enabled again.",
 }
 
@@ -52,36 +53,6 @@ class MonitorSettingsError(Exception):
 
 def _now() -> str:
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-
-
-class Roster:
-    """The monitors' records in the table. ``table`` is the monitoring table (boto3 ``Table``)."""
-
-    def __init__(self, table: Any):
-        self.table = table
-
-    def ids(self) -> list[str]:
-        items, kwargs = [], {}
-        while True:
-            page = self.table.query(KeyConditionExpression="pk = :pk", ExpressionAttributeValues={":pk": ROSTER_PK}, **kwargs)
-            items += page.get("Items", [])
-            if not page.get("LastEvaluatedKey"):
-                return sorted(str(i["sk"]).removeprefix("MONITOR#") for i in items)
-            kwargs = {"ExclusiveStartKey": page["LastEvaluatedKey"]}
-
-    def get(self, monitor_id: str, sk: str) -> dict | None:
-        from .monitoring_view import _clean
-
-        item = self.table.get_item(Key={"pk": f"MONITOR#{monitor_id}", "sk": sk}, ConsistentRead=True).get("Item")
-        return _clean(item) if item else None
-
-    def put(self, monitor_id: str, sk: str, item: Mapping) -> None:
-        from .monitoring_cloud import _storable
-
-        self.table.put_item(Item=_storable({**item, "pk": f"MONITOR#{monitor_id}", "sk": sk}))
-
-    def register(self, monitor_id: str, source_type: str, owner: str | None) -> None:
-        self.table.put_item(Item={"pk": ROSTER_PK, "sk": f"MONITOR#{monitor_id}", "sourceType": source_type, **({"ownerPublication": owner} if owner else {})})
 
 
 class Caller:
@@ -166,7 +137,7 @@ def _routing_entry(entry: Mapping, caller: Caller) -> dict:
         raise MonitorSettingsError("invalid", "The routing entry was refused.", [str(error)]) from None
 
 
-def change(roster: Roster, caller: Caller, request: Mapping) -> dict:
+def change(roster: Roster, caller: Caller, request: Mapping, invoke=None) -> dict:
     """One create, update, enable or disable. Returns ``{"monitor": ..., "changed": [...], "hint": ...}``."""
     op, monitor_id = request.get("op"), str(request.get("id") or "")
     if op not in OPS:
@@ -202,12 +173,22 @@ def change(roster: Roster, caller: Caller, request: Mapping) -> dict:
         return {"monitor": _show(roster, monitor_id, caller), "changed": sorted(stored), "hint": HINTS[op]}
     if config is None:
         raise MonitorSettingsError("not_found", f"There is no monitor {monitor_id}.")
+    if op == "run":
+        return _run(roster, caller, monitor_id, config, own, request, invoke)
     before, changed = copy.deepcopy(config), []
     updated = dict(config)
     if op in ("enable", "disable"):
-        _may_edit_source(config, caller, own)
-        updated["enabled"] = op == "enable"
-        changed.append("enabled")
+        if config.get("ownerPublication") or caller.whole_pipeline:
+            _may_edit_source(config, caller, own)
+            updated["enabled"] = op == "enable"
+            changed.append("enabled")
+        else:   # a shared monitor: a site pauses or resumes it for itself, in its own routing entry (the router leaves a paused site out)
+            if own is None:
+                raise MonitorSettingsError("forbidden", "This monitor does not route to your site, so there is nothing of yours to pause or resume.")
+            entry = _routing_entry({**own, "paused": op == "disable"}, caller)
+            publications = [p for p in (router or {}).get("publications") or [] if p.get("publicationId") != entry["publicationId"]] + [entry]
+            roster.put(monitor_id, "CONFIG#router", {**{k: v for k, v in router.items() if k not in ("pk", "sk")}, "publications": publications})
+            changed.append("routing.paused")
     else:
         if settings:
             _may_edit_source(config, caller, own)
@@ -221,6 +202,8 @@ def change(roster: Roster, caller: Caller, request: Mapping) -> dict:
         if routing:
             if not caller.whole_pipeline and not own and not (config.get("ownerPublication") and routing.get("publicationId") == config["ownerPublication"]):
                 raise MonitorSettingsError("forbidden", "This monitor does not route to your site, and a shared monitor's routing to a new site is added by an admin asking for the whole pipeline (--scope all).")
+            if {"paused", "mode"} & set(routing) and not caller.admin:
+                raise MonitorSettingsError("forbidden", "A site's routing mode (dry-run or live) is set by a site admin. Pausing the monitor for your site is `monitors disable`.")
             entry = _routing_entry({**(own or {}), **routing}, caller)
             publications = [p for p in (router or {}).get("publications") or [] if p.get("publicationId") != entry["publicationId"]] + [entry]
             roster.put(monitor_id, "CONFIG#router", {**{k: v for k, v in (router or {"enabled": False, "mode": "dry-run", "decisions": "cyclotron"}).items() if k not in ("pk", "sk")}, "publications": publications})
@@ -228,9 +211,25 @@ def change(roster: Roster, caller: Caller, request: Mapping) -> dict:
         if not changed:
             return {"monitor": _show(roster, monitor_id, caller), "changed": [], "hint": "Nothing changed."}
     if "enabled" in changed or settings:
-        roster.put(monitor_id, "CONFIG", updated)
+        roster.put(monitor_id, "CONFIG", updated)   # a shared monitor's own enabled flag is untouched by a site's pause
     _audit(roster, caller, monitor_id, op, before, updated, reason, changed)
     return {"monitor": _show(roster, monitor_id, caller), "changed": changed, "hint": HINTS[op]}
+
+
+def _run(roster: Roster, caller: Caller, monitor_id: str, config: Mapping, own: dict | None, request: Mapping, invoke) -> dict:
+    """Run now: ask the collector to run this monitor once, ignoring a mode's interval. Allowed as editing the monitor's source is: its own site's editors for a site monitor, an admin asking
+    for the whole pipeline for a shared one (a run changes what is collected for every site). A disabled monitor is refused here, in words, instead of being skipped by the collector."""
+    _may_edit_source(config, caller, own)
+    if config.get("enabled") is False:
+        raise MonitorSettingsError("invalid", f"{monitor_id} is disabled. Enable it first with `papyrus monitors enable {monitor_id}`.")
+    modes = request.get("modes")
+    if modes is not None and (config.get("sourceType") != "x-news" or not isinstance(modes, list) or not set(modes) <= {"sections", "searches", "trends"}):
+        raise MonitorSettingsError("invalid", "modes names X news modes (sections, searches, trends) and applies only to an X news monitor.")
+    if invoke is None:
+        raise MonitorSettingsError("invalid", "Running a monitor is not configured for this site.")
+    invoke({"monitorId": monitor_id, "force": True, **({"modes": modes} if modes else {})})
+    _audit(roster, caller, monitor_id, "run", None, None, request.get("reason"), ["run"])
+    return {"monitor": _show(roster, monitor_id, caller), "changed": ["run"], "hint": HINTS["run"]}
 
 
 def _need_admin(caller: Caller) -> None:
@@ -249,7 +248,7 @@ def _show(roster: Roster, monitor_id: str, caller: Caller) -> dict:
     settings = {k: v for k, v in config.items() if k not in ("pk", "sk", "sourceType", "ownerPublication") and (caller.admin or k not in SPEND_KEYS)}
     if "binding" in settings:
         settings["binding"] = {k: v for k, v in settings["binding"].items() if k not in ("accountId", "endpoint", "tenantId")}
-    shown = {"id": monitor_id, "sourceType": config.get("sourceType"), "enabled": config.get("enabled") is not False, "shared": not owner, "yours": mine,
+    shown = {"id": monitor_id, "sourceType": config.get("sourceType"), "enabled": config.get("enabled") is not False, "shared": not owner, "yours": mine, "paused": bool(own and own.get("paused") is True), "siteMode": (own or {}).get("mode"),
              "settings": settings, "routing": [own] if own and not caller.whole_pipeline else (router.get("publications") or []),
              "routerMode": router.get("mode"), "routerEnabled": router.get("enabled"), "decisions": router.get("decisions"),
              "status": {"lastStatus": state.get("lastStatus"), "lastFinishedAt": state.get("lastFinishedAt"), "nextDueAt": state.get("nextDueAt")}}
@@ -272,13 +271,22 @@ def show(roster: Roster, caller: Caller, monitor_id: str) -> dict:
     return {"monitor": _show(roster, monitor_id, caller), "types": {name: [list(s) for s in monitor_types.settings_of(name)] for name in [roster.get(monitor_id, "CONFIG")["sourceType"]]}}
 
 
-def handle(roster: Roster, caller: Caller, op: str, request: Mapping) -> dict:
+def types() -> dict:
+    """Every monitor type with what it collects, what it costs and its settings, from the one declared table: the console form and the guides are made from this answer."""
+    return {"types": {name: {"label": SOURCE_TYPES[name]["name"], "collects": monitor_types.TYPES[name]["collects"], "cost": monitor_types.TYPES[name]["cost"],
+                             "settings": [{"name": n, "kind": k, "needed": needed, "help": text} for n, k, needed, text in monitor_types.settings_of(name)]}
+                      for name in sorted(SOURCE_TYPES)}}
+
+
+def handle(roster: Roster, caller: Caller, op: str, request: Mapping, invoke=None) -> dict:
     """The resolver's one entry: ``list``, ``show`` or a change. A refusal comes back as ``{"error", "message", "problems"}``."""
     try:
+        if op == "types":
+            return types()
         if op == "list":
             return list_monitors(roster, caller)
         if op == "show":
             return show(roster, caller, str(request.get("id") or ""))
-        return change(roster, caller, {**request, "op": op})
+        return change(roster, caller, {**request, "op": op}, invoke)
     except MonitorSettingsError as error:
         return error.as_dict()

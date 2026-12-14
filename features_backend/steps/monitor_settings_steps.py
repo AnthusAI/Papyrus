@@ -127,3 +127,41 @@ def other_change(context):
 @then("the change is refused")
 def refused(context):
     assert context.answer["error"] == "forbidden", context.answer
+
+
+@when("a site editor disables the shared monitor")
+def pause(context):
+    context.answer = handle(context.roster, caller(("editor",)), "disable", {"id": "hn"})
+
+
+@then("the monitor is paused for the site and still enabled for everyone else")
+def paused(context):
+    assert context.answer["monitor"]["paused"] is True and context.answer["changed"] == ["routing.paused"], context.answer
+    assert "paused" not in context.roster.get("hn", "CONFIG")   # the monitor's own record is not the site's to change: the pause is in the site's routing entry
+
+
+@when("a site editor enables the shared monitor")
+def resume(context):
+    context.answer = handle(context.roster, caller(("editor",)), "enable", {"id": "hn"})
+
+
+@then("the monitor is no longer paused for the site")
+def resumed(context):
+    assert context.answer["monitor"]["paused"] is False
+
+
+@when("a site editor enables it and runs it now for the searches mode")
+def run_now(context):
+    context.collector = []
+    handle(context.roster, caller(("editor",)), "enable", {"id": "news-mine"})
+    context.answer = handle(context.roster, caller(("editor",)), "run", {"id": "news-mine", "modes": ["searches"]}, invoke=context.collector.append)
+
+
+@then("the collector was asked to run it once, ignoring the interval, for that mode only")
+def collector_asked(context):
+    assert context.collector == [{"monitorId": "news-mine", "force": True, "modes": ["searches"]}], context.collector
+
+
+@then("the answer says the run started in the background")
+def background(context):
+    assert "background" in context.answer["hint"]

@@ -16,7 +16,7 @@ from __future__ import annotations
 import json
 from typing import Any, Mapping
 
-from .monitor_settings import Roster
+from .monitor_roster import Roster
 from .monitoring import SOURCE_TYPES
 
 SAVED = ("x-bookmarks", "x-likes")

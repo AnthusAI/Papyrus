@@ -33,3 +33,16 @@ Feature: Monitors are data changed through the site's own API
     Then the monitor list shows nothing
     When that editor changes the routing
     Then the change is refused
+
+  Scenario: A site pauses a shared monitor for itself and resumes it
+    Given a shared monitor that routes to the site
+    When a site editor disables the shared monitor
+    Then the monitor is paused for the site and still enabled for everyone else
+    When a site editor enables the shared monitor
+    Then the monitor is no longer paused for the site
+
+  Scenario: Run now starts the collector for a monitor the caller may change
+    Given an X news monitor made by the site's admin
+    When a site editor enables it and runs it now for the searches mode
+    Then the collector was asked to run it once, ignoring the interval, for that mode only
+    And the answer says the run started in the background

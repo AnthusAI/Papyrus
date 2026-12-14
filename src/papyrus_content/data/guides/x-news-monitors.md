@@ -24,6 +24,8 @@ papyrus monitors update news-mom --settings '{"newsModes": {"searches": {"querie
 papyrus monitors run news-mom --mode searches
 ```
 
+`monitors run` starts one run in the background: read the result with `monitors status`. On a shared monitor, `monitors disable` pauses it for your site only; `monitors enable` resumes.
+
 ## What it costs
 
 Every call is counted against the site's X read budget before it is made; a call that would pass it is not made and the run says why. X lists no price for news search yet, so the story price is an estimate to check against the invoice. If X refuses personalized trends, the run says X's reason; nothing replaces the call.

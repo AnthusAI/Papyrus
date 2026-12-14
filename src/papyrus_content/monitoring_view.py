@@ -808,6 +808,22 @@ def default_email_store_factory(env):
     return default_store_factory(env, monitor_id=monitor_id)
 
 
+COLLECTOR_FUNCTION_ENV = "PAPYRUS_MONITORING_COLLECTOR_FUNCTION"
+
+
+def _collector_invoker(env):
+    """Starts one collector run in the background (an asynchronous invoke: a pass can outlast the data API's 30 seconds). None when the function does not name the collector."""
+    name = env.get(COLLECTOR_FUNCTION_ENV)
+    if not name:
+        return None
+
+    def invoke(event: dict) -> None:
+        import boto3  # provided by the Lambda runtime
+        boto3.client("lambda", region_name=env.get("PAPYRUS_MONITORING_REGION") or env.get("AWS_REGION") or "us-east-1").invoke(
+            FunctionName=name, InvocationType="Event", Payload=json.dumps(event).encode())
+    return invoke
+
+
 def monitor_settings_field(field_name: str, args: dict, identity: dict, groups: list, env, store_factory) -> dict:
     """The data API of monitors (``monitor_settings.py``): ``monitorsRead(op, id, scope)`` and ``monitorsChange(op, input, scope)``. The site is the function's own (``PAPYRUS_GRAPHQL_ENDPOINT``), never an argument."""
     from . import monitor_settings
@@ -825,7 +841,7 @@ def monitor_settings_field(field_name: str, args: dict, identity: dict, groups: 
         payload = json.loads(payload) if isinstance(payload, str) else payload
         if not isinstance(payload, dict):
             return {"error": "invalid", "message": "input is an object.", "problems": []}
-        return monitor_settings.handle(roster, caller, str(args.get("op")), payload)
+        return monitor_settings.handle(roster, caller, str(args.get("op")), payload, invoke=_collector_invoker(env))
     except monitor_settings.MonitorSettingsError as error:
         return error.as_dict()
     except Exception as error:   # the caller gets a state; the cause goes to the log by type only

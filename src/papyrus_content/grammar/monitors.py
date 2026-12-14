@@ -29,6 +29,10 @@ VERBS: tuple[Verb, ...] = (
          "--settings changes the monitor's own settings (merged over the stored ones and checked together); --routing changes your site's routing entry. On a shared monitor a site changes only its "
          "routing; its source settings need an admin with --scope all. Every change is recorded with who made it.",
          ('papyrus monitors update news-mom --settings \'{"newsModes": {"searches": {"queries": ["a search"], "everyDays": 1, "windowHours": 24}}}\'',), positionals=(RID,)),
+    Verb("monitors:run", "monitors", "run", "Operate", "Run a monitor now, in the background.",
+         "Starts one run of the monitor now through the collector, ignoring an X news mode's interval (--mode runs only that mode). It needs a monitor you may change and an enabled one. "
+         "Read the result with monitors status. The site's X read budget still applies: a call that would pass it is not made.",
+         ("papyrus monitors run news-mom --mode searches",), positionals=(RID,)),
     Verb("monitors:enable", "monitors", "enable", "Operate", "Let a monitor run.", "Enables the monitor. Schedules stay off until Always-on is ready: a monitor runs when you run it by hand.",
          ("papyrus monitors enable news-mom",), positionals=(RID,)),
     Verb("monitors:disable", "monitors", "disable", "Operate", "Stop a monitor from running.", "Disables the monitor: it is skipped, even by a manual run, until it is enabled again.",
@@ -40,8 +44,7 @@ VERBS: tuple[Verb, ...] = (
 _EXAMPLE_FLAGS = {
     "run-worker": "--config monitors/hn.json --auth iam", "show-checkpoint": "--config monitors/hn.json", "collect-local": "--directory ~/hn-queue", "backfill-history": "--monitor hf --since 2026-01-01T00:00:00Z",
     "backfill-decision-relations": "--monitor hn", "draft-web-queries": "--publication anth-us",
-    "run": "news-mom --mode searches",
-}
+    }
 
 
 def _worker(words: str, function: str, summary: str, help_text: str, *, writes: bool, options: dict, required: tuple[str, ...] = ()) -> Verb:
@@ -65,9 +68,6 @@ VERBS += (
     _worker("draft-web-queries", "draft_web_queries_command", "Draft one web-search query for each enabled section and for the site.",
             "Name one publication with --publication or every one with --all. It shows which old queries retire; it writes only with --execute; --approved-by needs --execute.", writes=True,
             options={"publication": TEXT, "all": SWITCH, "execute": SWITCH, "approved-by": TEXT, "retire-editor": SWITCH, "out": TEXT}),
-    wrapped("monitors", "run", "monitoring_commands:run_command", "Operate", "Run a monitor by hand now, ignoring a mode's interval.",
-            "Runs the monitor once through the collector. An X news monitor's --mode runs only that mode. The site's X read budget still applies: a call that would pass it is not made. "
-            "The monitor must be enabled.", "news-mom --mode searches", lane=OPERATOR_WRITE, writes=True, options={"id": TEXT, "mode": REPEATED_TEXT, "function": TEXT}, positionals=(RID,), required=("id",)),
     wrapped("monitors", "migrate", "monitoring_commands:migrate_command", "Operate", "Move monitor definitions into the monitoring table (dry run first).",
             "Seeds the roster from the monitors file and moves the saved-posts entries of the stack parameter into each monitor's own record. Prints what it would do and writes only with --apply; "
             "running it again changes nothing. The router config files are already in the table and are not copied.", "--monitors-file infra/monitoring/router-config/monitors.txt", lane=OPERATOR_WRITE, writes=True,

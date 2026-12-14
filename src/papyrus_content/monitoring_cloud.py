@@ -225,6 +225,10 @@ def _validate_config(raw: dict) -> dict:
         account, site = x_binding["accountId"], x_binding["siteId"]
     elif source_type in {"x-bookmarks", "x-likes"}:
         account, site = raw.get("accountId"), raw.get("siteId")
+        if raw.get("binding") is not None or raw.get("xRead") is not None:
+            from .announcements.x_news import validate_settings
+
+            saved_binding, saved_read = validate_settings(raw.get("binding"), raw.get("xRead"))
         import re
         if (not isinstance(account, str) or not re.fullmatch(r"[0-9]{1,19}", account)
                 or not isinstance(site, str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,100}", site)):
@@ -248,6 +252,8 @@ def _validate_config(raw: dict) -> dict:
               "enabled": raw.get("enabled", True) is not False, **({"runAt": run_at} if run_at else {}), **feed_part}
     if source_type in {"x-bookmarks", "x-likes", "x-news"}:
         config.update(accountId=account, siteId=site)
+    if source_type in {"x-bookmarks", "x-likes"} and raw.get("binding") is not None:
+        config.update(binding=saved_binding, xRead=saved_read)
     if source_type == "x-news":
         from .announcements.x_news import validate_modes
 
@@ -629,18 +635,15 @@ def handler(event, context):
 
         return news_source(store.table, os.environ["PAPYRUS_BOOKMARK_INTAKE_FUNCTION"])(monitor_id, *args)
 
-    def bookmarks(monitor_id, *args):
-        from .announcements.bookmark_monitor_runtime import source_from_environment
+    def bookmarks(monitor_id, config, *args):
+        from .announcements.bookmark_monitor_runtime import source_from_config
 
-        source = source_from_environment(os.environ, store.table, monitor_id)
-        if source is None:
-            from .announcements.x_account import AnnouncementError
-
-            raise AnnouncementError("bookmark_monitor_not_configured", "No private bookmark runtime is configured.")
-        return source(*args)
+        return source_from_config(os.environ, store.table, monitor_id, config)(config, *args)
 
     if event.get("sourceType") == WEB_SEARCH:   # {"sourceType": "web-search", "monitorIds": [...]}: every due web monitor
-        private_ids = tuple(json.loads(os.environ.get("PAPYRUS_BOOKMARK_MONITORS", "{}")))
+        from .monitor_roster import Roster
+        roster = Roster(store.table)
+        private_ids = tuple(monitor_id for monitor_id in roster.ids() if (roster.get(monitor_id, "CONFIG") or {}).get("sourceType") in {"x-bookmarks", "x-likes", "x-news"})
         web_ids = event.get("monitorIds") or []
         results = run_web_collections(store, [str(m) for m in web_ids], force=event.get("force") is True,
                                       bookmark_ids=private_ids, bookmark_source=bookmarks, news_source=news)

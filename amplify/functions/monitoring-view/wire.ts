@@ -36,6 +36,14 @@ export function wireMonitoringView(backend: any, emailMonitorId = "hn"): void {
   lambda.addEnvironment("PAPYRUS_MONITORING_TABLE_PARAMETER", MONITORING_TABLE_PARAMETER);
   lambda.addEnvironment("PAPYRUS_EMAIL_MONITOR_ID", emailMonitorId);
   lambda.addToRolePolicy(monitorSettingsWriteStatement(stack.region, stack.account));
+  lambda.addEnvironment("PAPYRUS_MONITORING_COLLECTOR_FUNCTION", MONITORING_COLLECTOR_FUNCTION);
+  lambda.addToRolePolicy(
+    new PolicyStatement({
+      effect: Effect.ALLOW,
+      actions: ["lambda:InvokeFunction"],
+      resources: [`arn:aws:lambda:${stack.region}:${stack.account}:function:${MONITORING_COLLECTOR_FUNCTION}`],
+    }),
+  );
   lambda.addToRolePolicy(
     new PolicyStatement({
       effect: Effect.ALLOW,
@@ -78,6 +86,9 @@ export function monitorSettingsWriteStatement(region: string, account: string): 
     conditions: { "ForAllValues:StringLike": { "dynamodb:LeadingKeys": MONITOR_SETTINGS_LEADING_KEYS } },
   });
 }
+
+/** The collector's function name is fixed by the monitoring stack (`FunctionName: papyrus-monitoring-collector`). "Run now" starts one run of it in the background. */
+export const MONITORING_COLLECTOR_FUNCTION = "papyrus-monitoring-collector";
 
 /** Lets the authenticated Reference-intake action verify a selected email receipt. */
 export function wireEmailReferenceIntake(lambda: LambdaFunction, emailMonitorId = "hn"): void {

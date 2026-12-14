@@ -68,7 +68,12 @@ def test_a_shared_monitors_source_is_an_admins_for_the_whole_pipeline_and_a_site
     assert added["changed"] == ["routing"]
     editor = who(("editor",))
     assert handle(roster, editor, "update", {"id": "hn", "settings": {"intervalSeconds": 120}})["error"] == "forbidden"
-    assert handle(roster, editor, "disable", {"id": "hn"})["error"] == "forbidden"
+    paused = handle(roster, editor, "disable", {"id": "hn"})   # a site pauses a shared monitor for itself, in its own routing entry
+    assert paused["changed"] == ["routing.paused"] and paused["monitor"]["paused"] is True
+    assert handle(roster, editor, "enable", {"id": "hn"})["monitor"]["paused"] is False
+    assert handle(roster, editor, "update", {"id": "hn", "routing": {"mode": "dry-run"}})["error"] == "forbidden"   # the site's mode is a site admin's
+    assert handle(roster, who(("admin",)), "update", {"id": "hn", "routing": {"mode": "dry-run"}})["monitor"]["siteMode"] == "dry-run"
+    assert handle(roster, who(("admin",)), "update", {"id": "hn", "routing": {"mode": "live"}})["monitor"]["siteMode"] == "live"
     own = handle(roster, editor, "update", {"id": "hn", "routing": {"criteriaSince": "3"}})
     assert own["changed"] == ["routing"] and own["monitor"]["routing"][0]["criteriaSince"] == "3"
     stranger = handle(roster, who(("editor",), endpoint=OTHER), "update", {"id": "hn", "routing": {"criteriaSince": "9"}})
@@ -76,6 +81,7 @@ def test_a_shared_monitors_source_is_an_admins_for_the_whole_pipeline_and_a_site
     assert handle(roster, who(("editor",), endpoint=OTHER), "list", {})["monitors"] == []
     assert [m["id"] for m in handle(roster, editor, "list", {})["monitors"]] == ["hn"]
     assert handle(roster, who(("admin",), scope="all"), "disable", {"id": "hn"})["monitor"]["enabled"] is False
+    assert handle(roster, who(("editor",), endpoint=OTHER), "disable", {"id": "hn"})["error"] == "forbidden"   # a site that does not route to it has nothing to pause
 
 
 def test_nobody_but_an_admin_asks_for_the_whole_pipeline_and_a_non_editor_gets_nothing():
@@ -91,3 +97,29 @@ def test_enable_and_disable_by_the_owner_and_an_unknown_monitor_is_not_found(ros
     assert handle(roster, who(), "disable", {"id": "news-mine"})["changed"] == ["enabled"]
     assert handle(roster, who(), "enable", {"id": "nope"})["error"] == "not_found"
     assert handle(roster, who(), "show", {"id": "news-mine"})["monitor"]["settings"].get("binding") is None   # an editor never sees spend settings
+
+
+def test_run_now_starts_the_collector_for_a_monitor_the_caller_may_change_and_is_refused_otherwise(roster):
+    asked = []
+    run = lambda caller, op, request: handle(roster, caller, op, request, invoke=asked.append)   # noqa: E731
+    handle(roster, who(("admin",)), "create", news())
+    assert run(who(), "run", {"id": "news-mine"})["error"] == "invalid"   # disabled: refused in words, not skipped by the collector
+    handle(roster, who(), "enable", {"id": "news-mine"})
+    started = run(who(), "run", {"id": "news-mine", "modes": ["searches"]})
+    assert started["changed"] == ["run"] and "background" in started["hint"] and asked == [{"monitorId": "news-mine", "force": True, "modes": ["searches"]}]
+    assert run(who(), "run", {"id": "news-mine", "modes": ["nonsense"]})["error"] == "invalid"
+    handle(roster, who(("admin",), scope="all"), "create", {"id": "hn", "sourceType": "hn-rss", "settings": {}})
+    handle(roster, who(("admin",), scope="all"), "enable", {"id": "hn"})
+    assert run(who(), "run", {"id": "hn"})["error"] == "forbidden"   # a shared monitor is run by an admin for the whole pipeline
+    assert run(who(("admin",), scope="all"), "run", {"id": "hn"})["changed"] == ["run"]
+    assert handle(roster, who(), "run", {"id": "news-mine"})["error"] == "invalid"   # not configured to run here
+    audit = [i["op"] for i in roster.table.scan()["Items"] if i["sk"].startswith("AUDIT#")]
+    assert audit.count("run") == 2
+
+
+def test_the_type_table_is_served_whole_for_the_console_form(roster):
+    from .monitoring import SOURCE_TYPES
+
+    answer = handle(roster, who(), "types", {})["types"]
+    assert set(answer) == set(SOURCE_TYPES)
+    assert {s["name"] for s in answer["feed"]["settings"]} >= {"sourceUrl", "enabled", "intervalSeconds"} and answer["x-news"]["cost"]

@@ -11,20 +11,28 @@ from .opportunity_search import amount
 from .spend import SpendLedger
 
 
-def source_from_environment(environment: Mapping[str, str], table, monitor_id: str):
-    # Absent by default. Never derive ownership, corpus, or spend limits from
-    # an invocation event or the editable monitor data.
-    raw = (json.loads(environment.get("PAPYRUS_BOOKMARK_MONITORS", "{}")) or {}).get(monitor_id)
-    if not isinstance(raw, dict):
-        return None
+def binding_of(monitor_id: str, config: Mapping | None) -> tuple[BookmarkBinding, Mapping]:
+    """The monitor's binding and read allowance from its own record (Ryan, 2026-12-14: monitor settings are data, not a stack parameter). A monitor that has neither is refused in words;
+    nothing else is read in their place."""
+    from .x_account import AnnouncementError
 
+    record, allowance = (config or {}).get("binding"), (config or {}).get("xRead")
+    if not isinstance(record, dict) or not isinstance(allowance, dict):
+        raise AnnouncementError("bookmark_monitor_not_configured",
+                                f"{monitor_id} has no binding or read allowance in its record yet. Move them with `papyrus monitors migrate`, or set them with `papyrus monitors update`.")
+    return (BookmarkBinding(site_id=record["siteId"], monitor_id=monitor_id, account_id=record["accountId"], publication=record["publication"], corpus_id=record["corpusId"],
+                            endpoint=record["endpoint"], tenant_id=record["tenantId"], source=config["sourceType"]), allowance)
+
+
+def source_from_config(environment: Mapping[str, str], table, monitor_id: str, config: Mapping | None):
+    raw_binding, raw = binding_of(monitor_id, config)
+    binding = raw_binding
+    if not binding.tenant_id:
+        raise ValueError("An X monitor needs an approved site.")
     import boto3
 
     from .budget import cycle_start
 
-    binding = BookmarkBinding(monitor_id=monitor_id, **raw["binding"])
-    if not binding.tenant_id:
-        raise ValueError("An X monitor needs an approved site.")
     store = RunStore(table, binding.tenant_id)
 
     def invoke(function, event):

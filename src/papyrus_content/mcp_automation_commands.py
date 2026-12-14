@@ -275,6 +275,9 @@ class StaffAutomationCommands:
     def monitor_update(self, principal, *, id: str, settings: dict | None = None, routing: dict | None = None, reason: str | None = None, scope: str | None = None) -> dict:
         return self._monitor_change(principal, "update", scope, {"id": id, "settings": settings, "routing": routing, "reason": reason})
 
+    def monitor_run(self, principal, *, id: str, mode: list | None = None, reason: str | None = None, scope: str | None = None) -> dict:
+        return self._monitor_change(principal, "run", scope, {"id": id, "modes": mode, "reason": reason})
+
     def monitor_enable(self, principal, *, id: str, reason: str | None = None, scope: str | None = None) -> dict:
         return self._monitor_change(principal, "enable", scope, {"id": id, "reason": reason})
 

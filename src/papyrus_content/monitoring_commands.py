@@ -179,10 +179,5 @@ def migrate_command(argv: list[str]) -> int:
     return migrate(argv)
 
 
-def run_command(argv: list[str]) -> int:
-    from .monitoring_run import run
-    return run(argv)
-
-
 if __name__ == "__main__":
     raise SystemExit(command(__import__("sys").argv[1:]))

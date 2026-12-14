@@ -40,13 +40,17 @@ def deliver_bookmark_urls(client, binding: BookmarkBinding, urls, now: str) -> l
 
 
 def run_bookmark_intake(event, config, make_client, queue_predictions):
+    """``config`` is the monitor's own record (its binding says which site's library the links are accepted into)."""
+    return _run_bookmark_intake(event, config, make_client, queue_predictions)
+
+
+def _run_bookmark_intake(event, config, make_client, queue_predictions):
     """``queue_predictions(endpoint, references)`` asks the router's lane to enrich each new Reference (capture, title, summary, preview) with an
     enrich-only request (reference_prediction_queue.py): a person chose it, so no Cyclotron prediction is asked for (Ryan, 2026-12-10)."""
+    from .bookmark_monitor_runtime import binding_of
+
     monitor_id = event.get("monitorId")
-    raw = (json.loads(config) or {}).get(monitor_id)
-    if not isinstance(raw, dict):
-        raise ValueError("Bookmark intake destination is not configured.")
-    binding = BookmarkBinding(monitor_id=monitor_id, **raw["binding"])
+    binding, _ = binding_of(monitor_id, config)
     client = make_client(binding.endpoint, binding.tenant_id)
     created = deliver_bookmark_urls(client, binding, event.get("urls"), event.get("observedAt"))
     queued = queue_predictions(binding.endpoint, created) if created else {"queued": 0, "alreadyQueued": 0}

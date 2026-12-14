@@ -343,7 +343,40 @@ def feedback_partition(monitor_id: str) -> str:
 RETIRED_ROUTER_FIELDS = ("ceilings", "maxItemsPerRun", "feedback")   # limits and the feedback switch the router no longer has; stored copies are ignored
 
 
+def site_routing_state(publication_id: str, entry: dict) -> dict:
+    """A site's own switches on its routing entry (PPY-596f35): ``paused`` (the site receives nothing from this monitor until it resumes) and ``mode`` (``dry-run`` or ``live``: a site in
+    dry-run is validated and receives nothing). Both are the site's to set; the monitor's own ``mode`` and ``enabled`` stay an admin's."""
+    state = {}
+    if entry.get("paused") is not None:
+        if not isinstance(entry["paused"], bool):
+            raise ValueError(f"router publication {publication_id} paused must be true or false")
+        state["paused"] = entry["paused"]
+    if entry.get("mode") is not None:
+        if entry["mode"] not in ("dry-run", "live"):
+            raise ValueError(f"router publication {publication_id} mode must be dry-run or live")
+        state["mode"] = entry["mode"]
+    return state
+
+
+def receives(publication: dict) -> bool:
+    return publication.get("paused") is not True and publication.get("mode") != "dry-run"
+
+
+def routed_publications(publications: list[dict]) -> tuple[list[dict], bool]:
+    """The publications a monitor routes to now, and whether any does. A paused site, or one in dry-run, is left out; when every site is, the monitor routes to none and is switched off."""
+    active = [p for p in publications if receives(p)]
+    return (active, True) if active else (publications, False)
+
+
 def validate_router_config(raw: dict) -> dict:
+    config = _validate_router_config(raw)
+    config["publications"], routes = routed_publications(config["publications"])
+    if not routes:
+        config["enabled"] = False
+    return config
+
+
+def _validate_router_config(raw: dict) -> dict:
     account = raw.get("accountId")
     if account is not None and (not isinstance(account, str) or not account.strip() or len(account) > 128):
         raise ValueError("router accountId must be a nonempty Account identifier")
@@ -505,7 +538,8 @@ def validate_router_publications(raw: dict) -> list[dict]:
             "autoAccept": validate_auto_accept(publication_id, entry.get("autoAccept")),
             "monitorStories": validate_monitor_stories(publication_id, entry.get("monitorStories")),
             "researchAssignments": validate_research_assignments(publication_id, entry.get("researchAssignments")),
-            "openaiKeyParameter": entry.get("openaiKeyParameter")})
+            "openaiKeyParameter": entry.get("openaiKeyParameter"),
+            **site_routing_state(publication_id, entry)})
     if not publications:
         raise ValueError("router needs at least one publication")
     return publications
@@ -4006,7 +4040,8 @@ def handler(event, context):
         if not lane:
             raise ValueError("Saved-X intake needs the reference prediction lane (ReferencePredictionMonitorId); nothing was delivered.")
         lane_store = TableViewStore(boto3.resource("dynamodb").Table(os.environ["TABLE_NAME"]), lane)
-        return run_bookmark_intake(event, os.environ.get("PAPYRUS_BOOKMARK_MONITORS", "{}"), make_appsync_client,
+        intake_item = boto3.resource("dynamodb").Table(os.environ["TABLE_NAME"]).get_item(Key={"pk": f"MONITOR#{event.get('monitorId')}", "sk": "CONFIG"}).get("Item")
+        return run_bookmark_intake(event, intake_item, make_appsync_client,
                                    lambda endpoint, references: queue_reference_predictions(lane_store, endpoint=endpoint, references=references,
                                                                                             subject="x-saved"))
     if event.get("task") == "x-news-sections":

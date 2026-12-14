@@ -23,6 +23,7 @@ import { AnnouncementsPanel } from "./announcements-panel";
 import { EditorialChecksAdminPanel } from "./editorial-checks-admin-panel";
 import { AutomationPanel } from "./automation-panel";
 import { MonitoringPanel } from "./monitoring-panel";
+import { MonitorsPanel } from "./monitors-panel";
 import { ModerationPanel } from "./moderation-panel";
 import { ProposalsPanel } from "./proposals-panel";
 import { NewsletterPanel } from "./newsletter-panel";
@@ -280,7 +281,7 @@ type AssignmentAction = "claim" | "release" | "complete" | "cancel" | "reopen" |
 type ReportingPacketReviewDecision = "select" | "merge" | "brief" | "hold" | "kill";
 type AssignmentDeskViewMode = "queue" | "budget";
 type UserRoleAction = "grant" | "revoke";
-type AdministrationPanel = "users" | "policies" | "sections" | "procedures" | "automations" | "delegations" | "signups" | "newsletter" | "moderation" | "proposals" | "editorial-checks" | "monitoring" | "announcements";
+type AdministrationPanel = "users" | "policies" | "sections" | "procedures" | "automations" | "delegations" | "signups" | "newsletter" | "moderation" | "proposals" | "editorial-checks" | "monitoring" | "monitors" | "announcements";
 export type NewsDeskTab = "overview" | "desks" | "topics" | "concepts" | "references" | "messages" | "assignments" | "administration" | "search";
 type LexicalRuleScope = "publication" | "corpus" | "classifier" | "category";
 type AnalysisReindexMode = "online-update" | "classifier-retrain" | "scoped-topic-rebuild" | "entity-graph-rebuild" | "generated-analysis-rebuild";
@@ -4348,6 +4349,15 @@ function AdministrationDeskView({
                 <span>Post new Stories on the site&apos;s X account</span>
               </Link>
               <Link
+                href={administrationPanelHref("monitors", isDemo)}
+                data-news-desk-admin-nav="monitors"
+                data-active={administrationPanel === "monitors" || undefined}
+                onClick={() => onPanelChange("monitors")}
+              >
+                <strong>Monitors</strong>
+                <span>Set up what each monitor collects, how often and at what cost</span>
+              </Link>
+              <Link
                 href={administrationPanelHref("monitoring", isDemo)}
                 data-news-desk-admin-nav="monitoring"
                 data-active={administrationPanel === "monitoring" || undefined}
@@ -4408,6 +4418,7 @@ function AdministrationDeskView({
               {administrationPanel === "announcements" ? <AnnouncementsPanel isAdmin={canManageUsers} isDemo={isDemo} sections={newsroomSections.filter((section) => section.enabled).map((section) => ({ id: section.id, title: section.title }))} /> : null}
               {administrationPanel === "automations" ? <AutomationPanel isDemo={isDemo} /> : null}
               {administrationPanel === "monitoring" ? <MonitoringPanel isAdmin={canManageUsers} isDemo={isDemo} /> : null}
+              {administrationPanel === "monitors" ? <MonitorsPanel isAdmin={canManageUsers} isDemo={isDemo} /> : null}
               {administrationPanel === "delegations" ? <AdministrationDelegationsPanel disabled={disabled} /> : null}
               {administrationPanel === "users" ? (
                 <AdministrationUsersPanel
@@ -11787,7 +11798,7 @@ function readerPluginEnabled(): boolean {
 }
 
 function normalizeAdministrationPanel(value: string | null | undefined, demo = false): AdministrationPanel {
-  if (value === "policies" || value === "sections" || value === "procedures" || value === "automations" || value === "delegations" || value === "editorial-checks" || value === "monitoring" || value === "proposals" || value === "announcements") return value;
+  if (value === "policies" || value === "sections" || value === "procedures" || value === "automations" || value === "delegations" || value === "editorial-checks" || value === "monitoring" || value === "monitors" || value === "proposals" || value === "announcements") return value;
   if (value === "signups" && signupPluginEnabled()) return value;
   if (value === "newsletter" && newsletterPluginEnabled(demo)) return value;
   if (value === "moderation" && readerPluginEnabled()) return value;

@@ -57,7 +57,7 @@ papyrus monitors status news-mom
 papyrus monitors run news-mom --mode searches
 ```
 
-`binding` (publication, corpusId, endpoint, tenantId, siteId, accountId) and `xRead` (connectionFunction, cycleCap, cycleDay, postPrice, userPrice, optionally newsStoryPrice and trendsPrice) are spend settings: only an admin writes them, every change is audited with its before and after, and a problem in any setting is listed in one refusal. `newsModes` replaces the whole object, so send every mode you want to keep. `monitors run` needs AWS credentials (`papyrus --auth iam`); the others use your `papyrus login` session.
+`binding` (publication, corpusId, endpoint, tenantId, siteId, accountId) and `xRead` (connectionFunction, cycleCap, cycleDay, postPrice, userPrice, optionally newsStoryPrice and trendsPrice) are spend settings: only an admin writes them, every change is audited with its before and after, and a problem in any setting is listed in one refusal. `newsModes` replaces the whole object, so send every mode you want to keep. Every command uses your `papyrus login` session and the site's own API, on the command line and over MCP. `monitors run` starts one run in the background (the collector can take longer than the API waits); read its result with `monitors status`.
 
 ## Where it runs
 
