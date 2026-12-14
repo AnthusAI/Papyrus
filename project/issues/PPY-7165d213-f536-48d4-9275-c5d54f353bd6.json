@@ -3,7 +3,7 @@
   "title": "Board stages: add Review, drop stages the checklist already covers",
   "description": "Ryan 2026-12-13: 'We do need a review state on our board. We should eliminate some useless states that now are represented by checklist items, like copy writing and illustration.' Also asked whether spiked is the same as skip: yes in effect — spiked is the one decline state (with a reason); a coverage 'skip' (PPY-0e6049) is a spike whose reason names the Story that already covers it, not a new state.\n\nToday CONTENT_ITEM_STAGES = idea, assignment, reporting, copywriting, illustration, typesetting, published, held, spiked (+ retired, not a column). Checklist steps carry a stage: coverage/choose (idea), direction (assignment), research/outline (reporting), draft/fact_check/copy_edit/editor_review/four review lenses/concepts/related_content (copywriting), illustration/rated (illustration), typesetting (typesetting), publish.\n\nProposed (awaiting Ryan on typesetting): idea -> assignment -> reporting (until the draft exists) -> review (every post-draft check and a person's review; the checklist says what is left) -> published; held and spiked unchanged; copywriting, illustration and typesetting removed as stages, their steps re-homed to review. Shared engine logic (Python + lib/content-item-lifecycle.ts), board UI, CLI/MCP set-stage, stage bots and triggers keyed on stages, existing Stories migrated (copywriting/illustration/typesetting -> review), docs and Gherkin. Old stage names are a hard break (no aliases).",
   "type": "epic",
-  "status": "open",
+  "status": "in_progress",
   "priority": 1,
   "assignee": null,
   "creator": null,
@@ -17,10 +17,17 @@
       "text": "Ryan 2026-12-13: no Assignment column either. Revised: idea -> reporting -> review -> published, with held and spiked. Assignment (today's 'direction' step and research assignments) becomes checklist work: direction stays at idea (it is part of committing the pitch), research moves into reporting. Copywriting, illustration, typesetting and assignment are removed as stages; existing Stories migrate (assignment -> reporting; copywriting/illustration/typesetting -> review). Still to confirm: typesetting folds into review.",
       "created_at": "2026-12-13T12:41:00.881892Z",
       "comment_type": "default"
+    },
+    {
+      "id": "91c681e6-3363-4a8a-82c2-93e8d8989f6c",
+      "author": "home",
+      "text": "Ryan 2026-12-14 (answer to 'does typesetting fold into review'): No. 'Illustration and typesetting are both story development tasks that need to happen before a story is ready for review.' Final shape: idea -> reporting -> review -> published, with held and spiked. Reporting is story development: research, outline, draft, copy edit, illustration and typesetting are checklist steps there. Review starts only once a story is ready: every development step done; review holds the checks and a person's review. Copywriting, illustration, typesetting and assignment are removed as board stages; their steps move into reporting. Existing Stories migrate: assignment, copywriting, illustration and typesetting -> reporting, unless every development step is done, in which case -> review.",
+      "created_at": "2026-12-14T17:24:04.914840Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-13T12:38:28.028223Z",
-  "updated_at": "2026-12-13T12:41:00.882137Z",
+  "updated_at": "2026-12-14T17:24:05.463125Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
