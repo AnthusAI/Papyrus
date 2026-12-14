@@ -488,6 +488,7 @@ Stories: read, write, check, link, rate, schedule and publish.
 | `papyrus stories references link <id> --reference VALUE --role consulted|cited|based_on [--note VALUE] [--citation-key VALUE]` | Link a Reference to a Story with a role. | editorial | MCP and CLI |
 | `papyrus stories citations worklist <id> [--version N]` | Print a Story's citation worklist as data. | editorial | MCP and CLI |
 | `papyrus stories citations record <id> --body TEXT [--version N]` | Check and record a Story's citation check. | editorial | MCP and CLI |
+| `papyrus stories citations convert <id> [--apply]` | Convert a Story's <Citation> components to [@key] citations. | editorial | MCP and CLI |
 | `papyrus stories references unlink <id> --reference VALUE` | Take a Reference link back from a Story. | editorial | MCP and CLI |
 | `papyrus stories concepts link <id> --concept VALUE [--note VALUE]` | Tag a Story with an accepted Concept. | editorial | MCP and CLI |
 | `papyrus stories concepts unlink <id> --concept VALUE` | Take a Concept tag back from a Story. | editorial | MCP and CLI |

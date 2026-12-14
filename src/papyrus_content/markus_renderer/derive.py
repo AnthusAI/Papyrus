@@ -96,6 +96,13 @@ def derive_body(front_matter_yaml: str | None, body_markus: str, features: BodyF
     if front_matter_problem is not None:
         return _failure(front_matter_problem)
 
+    if features.citations:
+        from ..story_citation_components import component_problems
+
+        component_errors = [BodyError("citation-component", message, line) for line, message in component_problems(body_markus)]
+        if component_errors:
+            return _failure(*component_errors)
+
     try:
         entries = read_citation_entries(source)
     except ContentMarkupError as exc:

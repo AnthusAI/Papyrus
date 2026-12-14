@@ -20,6 +20,8 @@ changes, this file changes first.
 | --- | --- |
 | `<BlogImage images={…} name="chart.png" className="full" alt="A chart" />` | `::image{src="images/chart.png" layout="full" alt="A chart"}` |
 | `<Citation data={{type: "webpage", title: "…", URL: "…"}} />` | front-matter `citations:` entry + `[@key]` at the point of use |
+
+`<Citation>` and `<CitationsList>` are **not** a Papyrus body syntax, on any site, Anth.us included: a Story saved or published with one is refused (each one is named, with the line it is on), and a static build stops on one. `papyrus stories citations convert STORY` does the hoist for a saved Story (dry run by default, `--apply` saves the next version); its rules are under "Converting a `<Citation>` component" below.
 | `<CitationsList citationFormat="apa" />` | `::citations{format="apa"}` |
 
 ## File names and URL slugs
@@ -532,6 +534,23 @@ live. Verified: all 197 entries across the 25 Anth.us bibliographies are
 identical to the live site's hydrated DOM except one whose source
 `container-title` has a leading space (live keeps a double space that HTML
 collapses; citeproc-py trims it).
+
+### Converting a `<Citation>` component
+
+`papyrus stories citations convert STORY [--apply]` (editorial lane, on the command line and over the hosted tools) reads the Story's current version and does the codemod above:
+
+- Each `<Citation data={{...}} />` is read with a JSX tag scanner and a JavaScript object-literal parser, never evaluated: keys unquoted or in single or double quotes, comments, nested `date-parts` arrays, `author` as a string or a list of names. Its data becomes a front matter `citations:` entry; the component becomes `[@key]`.
+- The key is the first author's family name and the year of `issued` (`zechner2025`; `nd` with no year), lower case and ASCII. A different work with the same name and year takes `b`, `c`, and so on, in reading order. The same URL or DOI cited twice is one key, and a source the front matter already holds under that address keeps the key it has. Converting a second time changes nothing.
+- Citations with nothing between them become one marker, `[@a; @b]`.
+- `<CitationsList citationFormat="apa" />` becomes `::citations{format="apa"}` on its own lines. A format the renderer does not know refuses the conversion.
+- Nothing is converted while any component cannot be read; the message names each one and what failed.
+- Other front matter lines are left as written; only the `citations:` block is rewritten.
+
+The dry run prints a body diff and a front matter diff. `--apply` quotes the version it just read, so a Story that changed meanwhile is refused as stale.
+
+### How a marker reads in the text
+
+By default a `[@key]` marker is the bracketed number of the original Anth.us site (`[1]`, linked to the list entry). A site whose `projection.json` sets `"citations": {"inline": "author-date"}` shows the APA author-date credit instead, "(Zechner, 2025)", "(Lee & Park, 2024)" or "(Gundlach et al., 2025)", linked to the source's URL or DOI (to its list entry when it has neither, or when `links` is `internal` or `none`). A source with no author is credited to its `container-title` or `title`; one with no year reads "n.d.". The credit is taken from the entry's `author` names, so give authors as a list of names for a family-name credit: a bare string author is shown as written. The References list is APA either way.
 
 ### Numbering rules
 

@@ -91,6 +91,12 @@ VERBS: tuple[Verb, ...] = (
          "each source answers at its address, and every passage and source was answered. A check with no finding is recorded on the version and closes the fact-check step by you; any finding is listed and nothing is recorded. "
          "A change to the text afterwards leaves the step open until the check is recorded again.",
          ("papyrus stories citations record story-1",), positionals=(ID,), sub_noun="citations", flags={"version": "version"}, body="body"),
+    Verb("stories:citations-convert", "stories", "convert", "Checklist & Links", "Convert a Story's <Citation> components to [@key] citations.",
+         "A Papyrus body cites with a [@key] marker, a front matter citations entry and ::citations{format=\"apa\"}; the <Citation data={{...}}/> and <CitationsList/> components of the earlier Gatsby site print as plain text and are refused at save and publish. "
+         "This reads the current version, hoists each component's data (read as a plain object literal, never run) into front matter citations under a stable key (first author's family name and the year, such as zechner2025), "
+         "replaces it with [@key] and each list with ::citations{format=\"apa\"}, and prints the diffs. Nothing is saved unless you pass --apply, which saves the next version of the Story. "
+         "It refuses, converting nothing, while any component cannot be read.",
+         ("papyrus stories citations convert story-1", "papyrus stories citations convert story-1 --apply"), positionals=(ID,), sub_noun="citations", flags={"apply": "apply"}),
     Verb("stories:references-unlink", "stories", "unlink", "Checklist & Links", "Take a Reference link back from a Story.",
          "Take the link between the Story and the Reference --reference back. The link is kept as superseded and is written again if you link the pair again. A link that is not there is reported and nothing changes.",
          ("papyrus stories references unlink story-1 --reference ref-9",), positionals=(ID,), sub_noun="references"),

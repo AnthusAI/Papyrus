@@ -1,14 +1,16 @@
-"""The citations a Story body makes in its own markup, read the way the Anth.us renderer reads them.
+"""The ``<Citation data={{...}}/>`` and ``<CitationsList/>`` components of a Story body, read the way the MDX compiler of the earlier Gatsby site read them.
 
-The house format of an Anth.us Story is an MDX component placed right after the sentence it supports::
+They are not a Papyrus body syntax. A body cites with a ``[@key]`` marker, a front matter ``citations:`` entry and ``::citations{format="apa"}``; a component prints as
+plain text, so a save or a publish refuses it (``component_problems``) and ``story_citation_convert`` turns it into the marker. This module reads the components for that
+refusal, for the converter, and for the citation check of a version saved before the refusal. A component is a JSX element whose ``data`` attribute is a JavaScript
+object literal::
 
     Native hooks "can be bypassed with the `--no-verify` option."<Citation
       data={{ type: "webpage", title: "githooks", URL: "https://git-scm.com/docs/githooks" }}
     />
 
-``<CitationsList/>`` then renders them as the numbered bibliography. The renderer is the MDX compiler: a JSX element whose ``data`` attribute is a JavaScript
-object literal. This module reads the same two grammars with small scanners (a JSX tag scanner that respects strings, comments and nested braces, and a
-JavaScript object-literal parser), never with a pattern over the whole tag, so a ``>`` or ``}}`` inside a title cannot end a component early.
+It reads the two grammars with small scanners (a JSX tag scanner that respects strings, comments and nested braces, and a
+JavaScript object-literal parser), never with a pattern over the whole tag and never by running the text, so a ``>`` or ``}}`` inside a title cannot end a component early.
 
 ``scan_body`` returns the body with each readable component replaced by the ``[@key]`` marker the citation check already understands (a component's passage
 is the text before it, the same as for a marker), the CSL-JSON entry of each component, and ``uncovered``: citation-like markup the check cannot read
@@ -218,11 +220,13 @@ def _skip_braced_expression(text: str, start: int) -> int:
 _ATTRIBUTE_NAME = re.compile(r"[A-Za-z_][\w:.-]*")
 
 
-def _read_element(text: str, start: int) -> tuple[int, dict[str, Any]]:
-    """Reads the ``<Citation ... />`` that begins at ``start``: (the index after it, its ``data`` object). Raises ``ComponentSyntaxError``."""
-    index = start + len("<Citation")
+def _read_element(text: str, start: int, name: str = "Citation", *, needs_data: bool = True) -> tuple[int, Any]:
+    """Reads the ``<Citation ... />`` that begins at ``start`` (or another component, by ``name``): (the index after it, its ``data`` object, or for a component
+    that needs none a dict of its string attributes). Raises ``ComponentSyntaxError``."""
+    index = start + len(f"<{name}")
     data: Any = None
     has_data = False
+    attributes: dict[str, Any] = {}
     while True:
         while index < len(text) and text[index].isspace():
             index += 1
@@ -232,17 +236,17 @@ def _read_element(text: str, start: int) -> tuple[int, dict[str, Any]]:
             index += 2
             break
         if text[index] == ">":
-            closing = text.find("</Citation>", index)
+            closing = text.find(f"</{name}>", index)
             if closing < 0:
                 raise ComponentSyntaxError("the tag is opened but never closed")
-            index = closing + len("</Citation>")
+            index = closing + len(f"</{name}>")
             break
         if text[index] == "{":
             raise ComponentSyntaxError("the tag spreads props ({...}); the check cannot read them")
-        name = _ATTRIBUTE_NAME.match(text, index)
-        if not name:
+        attribute = _ATTRIBUTE_NAME.match(text, index)
+        if not attribute:
             raise ComponentSyntaxError(f"unexpected {text[index]!r} in the tag")
-        index = name.end()
+        index = attribute.end()
         value: Any = True
         if text[index:index + 1] == "=":
             index += 1
@@ -250,8 +254,10 @@ def _read_element(text: str, start: int) -> tuple[int, dict[str, Any]]:
                 raise ComponentSyntaxError("the tag is never closed")
             if text[index] == "{":
                 end = _skip_braced_expression(text, index)
-                if name.group() == "data":
+                if attribute.group() == "data":
                     value = parse_object_literal(text[index + 1:end - 1])
+                else:
+                    value = text[index + 1:end - 1].strip().strip("\"'")
                 index = end
             elif text[index] in "\"'":
                 close = text.find(text[index], index + 1)
@@ -259,9 +265,12 @@ def _read_element(text: str, start: int) -> tuple[int, dict[str, Any]]:
                     raise ComponentSyntaxError("an attribute string is never closed")
                 value, index = text[index + 1:close], close + 1
             else:
-                raise ComponentSyntaxError(f"the value of {name.group()} is not a string or an expression")
-        if name.group() == "data":
+                raise ComponentSyntaxError(f"the value of {attribute.group()} is not a string or an expression")
+        attributes[attribute.group()] = value
+        if attribute.group() == "data":
             data, has_data = value, True
+    if not needs_data:
+        return index, attributes
     if not has_data:
         raise ComponentSyntaxError("the component has no data attribute")
     if not isinstance(data, dict):
@@ -364,9 +373,70 @@ def scan_body(body: str) -> BodyScan:
     pieces.append(body[cursor:])
     for found in _FOOTNOTE.finditer(masked):
         uncovered.append(Uncovered(UNCOVERED_FOOTNOTE, _line_of(body, found.start()), found.group(),
-                                   "a footnote: the check reads <Citation> components, [@key] markers and inline links to an address. Cite the source one of those ways."))
+                                   "a footnote: the check reads [@key] markers and inline links to an address. Cite the source one of those ways."))
     for found in list(_REFERENCE_LINK.finditer(masked)) + list(_REFERENCE_DEFINITION.finditer(masked)):
         uncovered.append(Uncovered(UNCOVERED_REFERENCE_LINK, _line_of(body, found.start()), _snippet(found.group()),
-                                   "a reference-style link: the check reads inline links ([words](https://...)). Write it as an inline link, a <Citation> or a [@key] marker."))
+                                   "a reference-style link: the check reads inline links ([words](https://...)). Write it as an inline link or a [@key] marker."))
     uncovered.sort(key=lambda row: (row.line, row.kind))
     return BodyScan("".join(pieces), tuple(entries.items()), tuple(uncovered))
+
+
+# --- the components as the body holds them (for the save/publish refusal and the converter) ----------------------------------------
+
+_LIST_START = re.compile(r"<CitationsList(?=[\s/>])")
+KIND_CITATION = "citation"
+KIND_LIST = "list"
+
+
+@dataclass(frozen=True)
+class Component:
+    """One ``<Citation .../>`` or ``<CitationsList .../>`` in a body: where it is, what it holds, or why it cannot be read."""
+    kind: str
+    start: int
+    end: int
+    line: int
+    data: dict[str, Any] | None = None     # a citation's CSL-JSON
+    attributes: dict[str, Any] = field(default_factory=dict)   # a list's attributes (``citationFormat``)
+    error: str = ""
+    text: str = ""
+
+    def label(self) -> str:
+        """How a message names it: its kind and line, and its title when it has one."""
+        title = str((self.data or {}).get("title") or "").strip()
+        return f"{'<CitationsList>' if self.kind == KIND_LIST else '<Citation>'} on line {self.line}" + (f" ({title})" if title else "")
+
+
+def find_components(body: str) -> list[Component]:
+    """Every ``<Citation>`` and ``<CitationsList>`` in the body outside code, in reading order. One that cannot be read is returned with its ``error``."""
+    text = str(body or "").replace("\r\n", "\n")
+    masked = _code_masked(text)
+    starts = sorted([(found.start(), KIND_CITATION) for found in _COMPONENT_START.finditer(masked)] + [(found.start(), KIND_LIST) for found in _LIST_START.finditer(masked)])
+    components: list[Component] = []
+    cursor = 0
+    for start, kind in starts:
+        if start < cursor:
+            continue
+        line = _line_of(text, start)
+        try:
+            if kind == KIND_CITATION:
+                end, data = _read_element(text, start)
+                components.append(Component(kind, start, end, line, data=dict(data), text=text[start:end]))
+            else:
+                end, attributes = _read_element(text, start, "CitationsList", needs_data=False)
+                components.append(Component(kind, start, end, line, attributes=attributes, text=text[start:end]))
+            cursor = end
+        except ComponentSyntaxError as error:
+            components.append(Component(kind, start, start, line, error=str(error), text=_snippet(text[start:start + 160])))
+    return components
+
+
+def component_problems(body: str) -> list[tuple[int, str]]:
+    """The plain refusal of a body that holds ``<Citation>`` or ``<CitationsList>``: one (line, message) per component, each naming it and what to write instead."""
+    problems = []
+    for component in find_components(body):
+        instead = ("a front matter `citations:` entry and a `[@key]` marker where it stands" if component.kind == KIND_CITATION
+                   else "the line `::citations{format=\"apa\"}`")
+        reason = f" It also cannot be read ({component.error})." if component.error else ""
+        problems.append((component.line, f"{component.label()} is not a Papyrus body syntax and would print as plain text. Write {instead} instead; "
+                                         f"`papyrus stories citations convert LINEAGE` does it for a saved Story.{reason}"))
+    return problems
