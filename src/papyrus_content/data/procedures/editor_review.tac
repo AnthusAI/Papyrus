@@ -2,7 +2,7 @@
 -- Editor review: a stage bot that reviews one story version against acceptance criteria.
 --
 -- Start it with a story-entry automation (docs/editor-agents.md, "Editor review (stage bot)"). It runs when a story enters
--- a stage, `copywriting` by default, with the version that entered. It is the same procedure for every publication: what
+-- a stage, `review` by default, with the version that entered. It is the same procedure for every publication: what
 -- a site adds is its editorial context (mission, policy, section guidance), its editorial policies and, optionally, a brief.
 --
 -- Flow: the inputs tool gathers the version, its tables, its linked References, the brief, the editorial context and the

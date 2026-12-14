@@ -199,12 +199,12 @@ def test_move_stage_is_conditional_and_refuses_lifecycle_stages():
         refused = world.run("move_stage", **world.quote(), stage=stage)
         assert error_code(refused) == "use-verb" and verb in refused["errors"][0]["message"]
     quote = world.quote()
-    answer = world.run("move_stage", **quote, stage="illustration", reason="Reporting is done")
-    assert answer["ok"] is True and answer["from"] == "copywriting" and world.current["stage"] == "illustration"
+    answer = world.run("move_stage", **quote, stage="held", reason="Waiting on the source")
+    assert answer["ok"] is True and answer["from"] == "reporting" and world.current["stage"] == "held"
     assert json.loads(world.current["metadata"])["stageMoves"][-1]["by"] == "Sam via cli"
     assert "#updated = :expected" in world.dynamo.requests[-1][0]["Update"]["ConditionExpression"]
     assert error_code(world.run("move_stage", **quote, stage="reporting")) == "stale_version"   # the revision the first move changed
-    assert world.current["stage"] == "illustration"
+    assert world.current["stage"] == "held"
 
 
 def test_spike_refuses_a_published_story():
@@ -286,7 +286,19 @@ def test_localize_writes_the_desired_state_record(monkeypatch):
     answer = world.run("localize", lineageId=LINEAGE, language="es-419")
     request = world.client.tables["LocalizationRequest"][f"{LINEAGE}#es-419"]
     assert answer["request"]["state"] == "wanted" and request["sourceVersionId"] == LINEAGE and request["requestedBy"] == "Sam via cli" and request["automationId"] == "SITE.story-localize"
-    assert request["publish"] is False
+    assert request["publish"] is True   # the site publishes clean translations (languages.auto.publish), whoever asked for this one
+
+
+def test_localize_leaves_the_translation_unpublished_only_when_the_site_does_not_publish_them(monkeypatch):
+    from .language_serving import AutoTranslation
+
+    world = World()
+    publish_the_story(world)
+    serving = Serving()
+    serving.auto = AutoTranslation("SITE.story-localize", publish=False)
+    monkeypatch.setattr(story_operations, "_serving", lambda client: ({"languages": {}}, serving))
+    world.run("localize", lineageId=LINEAGE, language="es-419")
+    assert world.client.tables["LocalizationRequest"][f"{LINEAGE}#es-419"]["publish"] is False
 
 
 def test_list_localizations_reports_each_enabled_language(monkeypatch):
@@ -501,8 +513,8 @@ def test_a_story_never_saved_is_updated_and_moved_by_the_verbs_that_quote_it():
     world = World()
     created, row = never_saved(world)
     quote = {"lineageId": created["lineageId"], "expectedCurrentVersionId": row["id"], "expectedRevision": created["revision"]}
-    moved = world.run("move_stage", **quote, stage="assignment")
-    assert moved["ok"] is True and moved["changed"] is True and world.client.tables["Item"][row["id"]]["stage"] == "assignment", moved
+    moved = world.run("move_stage", **quote, stage="reporting")
+    assert moved["ok"] is True and moved["changed"] is True and world.client.tables["Item"][row["id"]]["stage"] == "reporting", moved
     again = {**quote, "expectedRevision": moved["revision"]}
     updated = world.run("update", **again, title="Fresh idea, retitled")
     assert updated["ok"] is True and updated["changed"] is True and updated["versionNumber"] == 2, updated
@@ -554,14 +566,14 @@ def test_create_and_move_stage_bring_the_checklist_up_to_date_and_name_the_next_
     original = story_checklist.sync_quietly
     story_checklist.sync_quietly = lambda *args, **kwargs: (seen.append(args[1]), original(*args, **kwargs))[1]
     try:
-        moved = world.run("move_stage", lineageId=lineage, expectedCurrentVersionId=row["id"], expectedRevision=created["revision"], stage="assignment")
+        moved = world.run("move_stage", lineageId=lineage, expectedCurrentVersionId=row["id"], expectedRevision=created["revision"], stage="reporting")
     finally:
         story_checklist.sync_quietly = original
     assert seen and set(seen) == {lineage}, "a move brings the stored checklist up to date"
     from .hints.conditions import next_stage_named
 
     move = next_stage_named(Facts("stories set-stage", result=moved))   # the facts of the set-stage hint (an answer shows at most three hints, required and recommended first)
-    assert moved["nextSteps"]["stage"] == "assignment" and move["stage"] == "reporting" and move["version"] == row["id"], moved["nextSteps"]
+    assert moved["nextSteps"]["stage"] == "reporting" and move is None, moved["nextSteps"]   # development steps are open, so the move into review is not offered yet
 
 
 def test_a_failing_reminder_never_fails_the_write(monkeypatch):

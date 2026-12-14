@@ -4,7 +4,7 @@ Feature: A story based on a Reference is linked to it and written in our own wor
   linked to the Reference it is based on, by the lineage ids of both, so the link survives new versions of either one. The
   newsroom story view lists the Reference with its title, site and preview image and a link that opens it, and the Reference
   view lists the stories based on it. Second, the story has its own content. Its text is ours: either the cited body of a story
-  draft that the newsroom wrote, or a brief for the copywriter. It goes through the copywriting and copy-editing stages and is
+  draft that the newsroom wrote, or a brief for the copywriter. It goes through development and copy editing and is
   never a copy of the Reference's captured text. A save that would put a long verbatim span of the Reference's text into the
   story is refused. The one thing a story may borrow is the image: a post is seeded with the Reference's preview image, which
   stays a remote address credited to its site until the illustration stage replaces it or hosts a licensed copy. Stories that
@@ -23,7 +23,7 @@ Feature: A story based on a Reference is linked to it and written in our own wor
   Scenario: Promoting a story draft links the story and seeds the draft's own body
     Given an approved story draft that cites the Reference and says "A router picks the model for each request."
     When the newsroom turns the story draft into a story in the section "articles"
-    Then the story is a draft at the copywriting stage
+    Then the story is a draft at the reporting stage
     And the story's body starts with "A router picks the model for each request."
     And the story is linked to the Reference as "based_on"
 

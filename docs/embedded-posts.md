@@ -1,0 +1,73 @@
+# Embedded X posts (`::tweet`)
+
+A Story can show an X post as a card inside its text. An editor writes one line; the page shows the post's words, its author, its date and its pictures as part of the Story, and the reader's browser asks X for nothing.
+
+## What an editor writes
+
+On a line of its own:
+
+```
+::tweet{url="https://x.com/NASA/status/1445078208190291973"}
+```
+
+- The address is an `x.com` or `twitter.com` post address (`www.` and `mobile.` forms and `/statuses/` work too). Tracking such as `?s=20&t=...` and anything after the post id is dropped.
+- `url` is the only attribute. Any other attribute, a missing `url`, or an address that is not an X post is refused at save with the error `tweet-attrs`, which says what to write.
+- A `::tweet` line inside a code span or a code block is text, not an embed.
+- The same post written twice is one embed.
+
+The line works the same from the command line, the hosted MCP tools and the console: every route that saves a Story's text takes the snapshot.
+
+## What a reader sees
+
+A card in the Story's own flow: the author's picture, name and `@handle`, the post's words in their original language, any pictures from the post, the date, and one quiet "View on X" link to the post. It is a `<blockquote>` (inside a `<figure class="papyrus-tweet">`), styled by the site's theme through the `papyrus-tweet-*` classes; the engine ships no CSS of its own, so the site's design system owns the look. There is no script, no frame and no widget.
+
+**Privacy.** The page makes no request to `x.com`, `twitter.com` or `twimg.com`. The only address of X on the card is the "View on X" link, which a reader opens on purpose. The avatar and the post's pictures are served from the site's own media.
+
+## The snapshot
+
+The card is drawn from a snapshot of the post stored with the Story.
+
+1. When a Story is saved (every route), each `::tweet` that has no snapshot is fetched once from X's public syndication endpoint. It needs no key. It is not documented by X, but it is what X's own embed widget reads. oEmbed is not used: it answers with third-party HTML that loads X's script, so it cannot draw a static card.
+2. The snapshot goes in the saved version's front matter under `tweets:`, keyed by post id: the author's name and handle, the text (cut to what the post shows, links written as their displayed address), the language, the date, the address and the pictures.
+3. The avatar and the thumbnails are downloaded once and stored as the site's own media, with the image pipeline's renditions. The snapshot names the stored path, never an address on `twimg.com`. If the site has no media store where the save runs, the card has no pictures and the save says so.
+4. The projector only reads the stored snapshot. Projecting never fetches.
+5. A later version keeps the earlier version's snapshot: a save does not fetch a post again, and the card does not change under a published Story. Taking a post out of the text drops its snapshot from the next version.
+6. To fetch again on purpose, see Refresh below.
+
+## When a post cannot be fetched
+
+A deleted post, a protected account or an unreachable X stores nothing. The page shows a plain blockquote with the post's address and nothing from X, and the save carries the warning `tweet-unavailable` (it never blocks the save). Saving again tries again; so does `papyrus stories tweets refresh`.
+
+## Language
+
+The card's own words ("View on X") follow the page's language: built in for English, Spanish (`es`, so `es-419` too) and Chinese (`zh`, so `zh-Hans` too), and a site can set its own wording with the interface string `tweet.view_on_x`, which wins. The post's text stays in its original language and carries its `lang`. A translated gloss under the post is planned (a second slice) and is not built.
+
+## Fact check
+
+`[@tweet-<id>]` cites the embedded post (the id is the number at the end of the address). The post is a citation source without an entry in the front matter `citations`; its title, author, address and date come from the snapshot. The citation check reads the snapshot's text and never asks X, so a quote of the post must match the snapshot's words. The worklist lists the embedded posts under `embeddedPosts`, each with its address and text. The rules of `papyrus guide checks` ("Fact-check the citations") apply as for any source.
+
+## Refresh
+
+```
+papyrus stories tweets refresh STORY [--post ID_OR_ADDRESS]
+```
+
+Fetches the Story's embedded posts again (all of them, or the one named) and saves the next version with the new snapshots. The flag is `--post` because the grammar reserves `--id` for the positional. A post that cannot be fetched again keeps the snapshot it had and is reported; nothing is saved when nothing changed. A Story with no `::tweet` is refused (`no-embedded-posts`), and a post the Story does not embed is refused (`unknown-post`). Use it when the post's text or pictures changed on X; the hosted tools run the same operation.
+
+## A post filed as a Reference
+
+When a Reference was filed from the same post's address (the canonical `x.com` or `twitter.com` form), a save that embeds the post links the Story to that Reference with the role `cited` and the citation key `tweet-<id>`, the same link `papyrus stories references link` makes (`uses_evidence`). The Reference is found by its intake item id (`reference_intake`'s `url-<hash>`), a key read, never a scan. A save never fails over this link. The card does not yet link to a public Reference page; that is site-side and not built.
+
+## Where it lives
+
+| Part | Code |
+| --- | --- |
+| Address, card, fallback, chrome words | `src/papyrus_content/markus_renderer/tweet.py`, `content_markup.py` |
+| Snapshot, fetch, picture rehost | `src/papyrus_content/tweet_snapshot.py`, `tweet_rehost.py` |
+| Reference link | `src/papyrus_content/tweet_reference_links.py` |
+| Error and warning (`tweet-attrs`, `tweet-unavailable`) | `src/papyrus_content/markus_renderer/derive.py` |
+| Fact-check source, `embeddedPosts` | `src/papyrus_content/story_citation_check.py` |
+| Refresh | `story_operations.py` (`refresh_tweets`), `grammar/stories.py` |
+| Specification | [embedded-posts.feature](../features_backend/stories/embedded-posts.feature) |
+
+See also [Markus content markup](markus-content-markup.md#tweet) and the guide `papyrus guide write-story`.

@@ -6,6 +6,7 @@
   "src/papyrus_content/assignments_commands.py": 4,
   "src/papyrus_content/assignments_workflow.py": 12,
   "src/papyrus_content/automations.py": 1,
+  "src/papyrus_content/board_stage_migration.py": 1,
   "src/papyrus_content/categories_commands.py": 39,
   "src/papyrus_content/cli.py": 12,
   "src/papyrus_content/concept_tags.py": 1,

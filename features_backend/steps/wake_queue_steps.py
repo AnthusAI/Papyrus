@@ -305,7 +305,7 @@ def same_group(context):
     owner = wake_keys.owner("distinctive.copywriter", "distinctive.newsroom.copywriter")
     for version in ("version-1", "version-2"):
         request = {**tpr.REQUEST, "wakeKey": wake_keys.change_key(owner, "story-1", version, "story.stage_entered"), "publicationId": context.site,
-                   "trigger": {"kind": "event", "summary": f"Story story-1 entered copywriting at {version}"}}
+                   "trigger": {"kind": "event", "summary": f"Story story-1 entered reporting at {version}"}}
         context.sender(request)
 
 
@@ -450,7 +450,7 @@ def no_direct_invoke(context):
 
 @given("a story-stage automation for the site")
 def stage_automation(context):
-    context.world = stage_tests.World(stage="copywriting")
+    context.world = stage_tests.World(stage="reporting")
     context.world.invoked = []
 
 

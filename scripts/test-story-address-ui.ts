@@ -55,8 +55,8 @@ const STUBS: Record<string, string> = {
 };
 
 
-/** lib/local-preview-seed.ts: copywriting-0 is a one-version Story; its public id is the hash of its lineage. */
-const SEED = { lineage: "preview-item-lineage-copywriting-0", version: "preview-item-version-copywriting-0", publicId: "e5f8d31a" };
+/** lib/local-preview-seed.ts: review-0 is a one-version Story; its public id is the hash of its lineage. */
+const SEED = { lineage: "preview-item-lineage-review-0", version: "preview-item-version-review-0", publicId: "f0789e32" };
 let bundle: Promise<string> | undefined;
 
 function browserBundle(): Promise<string> {
@@ -80,8 +80,8 @@ import { parseStoryAddress } from "./lib/story-newsroom-address";
 async function start() {
   // ?saved=1: an editor saved a second version of the seeded Story before the link was followed.
   if (new URLSearchParams(location.search).get("saved") === "1") {
-    await resolveArticlesBackend(true).loadArticle(${JSON.stringify("preview-item-version-copywriting-0")});   // the demo backend saves a record it has read
-    await resolveArticlesBackend(true).actions.saveItemDraft({ id: ${JSON.stringify("preview-item-version-copywriting-0")}, type: "article", slug: "second-slug", section: "news",
+    await resolveArticlesBackend(true).loadArticle(${JSON.stringify("preview-item-version-review-0")});   // the demo backend saves a record it has read
+    await resolveArticlesBackend(true).actions.saveItemDraft({ id: ${JSON.stringify("preview-item-version-review-0")}, type: "article", slug: "second-slug", section: "news",
       frontMatterYaml: "title: The second version", bodyMarkus: "The second version.", aliases: [], expectedContentHash: null, newVersion: true, changeReason: "second" });
   }
   const address = parseStoryAddress(location.pathname.replace(/^\\/newsroom\\/stories\\//, "").split("/"));

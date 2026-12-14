@@ -1,0 +1,20 @@
+{
+  "id": "PPY-62184290-6ef4-4fee-8a06-db02e77f8a4d",
+  "title": "ts-test files hang forever when a Playwright browser leaks after a setup failure",
+  "description": "ci-local ts-test hung twice on 12-14 (#2734, #2756) in test-auto-accepted-list-ui, test-card-suggestions-ui, test-create-story-ui: node at 0% CPU, one idle chrome-headless-shell, the tsx esbuild service. Cause: these UI tests (44 files use chromium.launch) call chromium.launch then newPage/route/page.goto outside the try/finally that closes the browser. When goto exceeds its 4 s timeout on a loaded machine, setup throws, the final .catch sets process.exitCode=1, but the open browser's protocol pipes keep the event loop alive, so the file never exits and the real error is never shown. Reproduced with a 12-line script (launch, goto an unresolvable host, catch sets exitCode): alive and idle forever. node --test-timeout fails a test but does not stop a file whose loop is alive (reproduced). Fix: scripts/playwright-guard.mjs preloaded by ci-local, npm test and tests.yml closes leftover browsers when the process records a failure or the root test ends, and exits a file after a deadline (default 10 min) naming it; the three setups close their browser if setup throws.",
+  "type": "bug",
+  "status": "open",
+  "priority": 0,
+  "assignee": null,
+  "creator": null,
+  "parent": null,
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-14T18:10:10.470733Z",
+  "updated_at": "2026-12-14T18:10:10.470783Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

@@ -1,0 +1,20 @@
+{
+  "id": "PPY-6cc1713c-873f-45e8-a160-3d9b0e14d223",
+  "title": "An uploaded cover cannot be marked as ours, so the credit checks block it",
+  "description": "On MoM (2026-12-14) a cover an editor uploads in the newsroom console is recorded with coverImage.origin \"upload\" and no way to say it is the publication's own. check-lenses then reports P10 and C6 as Problem (\"1 third-party picture with no credit ... (line 1)\") for the ::image line that shows it, and blocks review_people and review_social.\n\nSeen on: content-item-social-security-pulled-a-kill-switch-on-the-states-d4a343a95d68a06c v8-v10 (assets/social-security-kill-switch/ssa-open-switch-approved.png, candidate-upload-2d172152be3a) and the published content-item-a-dutch-emergency-kit-covers-an-ai-outage-not-an-ai-takeover-11e1d2381ac794af v7 (mom-dutch-noodpakket-a.png). Both are Ryan's own illustrations.\n\nWhat does not help: editing coverImage.origin to \"generated\" in the front matter (P10/C6 unchanged); papyrus images candidates create --file SAME.png --ours returns the existing candidate (same id, origin upload) because the bytes are deduplicated, so --ours is silently dropped.\n\nExpected: the console upload can mark a picture as ours (and the CLI --ours on a deduplicated file updates or reports the existing candidate's ownership), and the credit check reads that.\n\nScenario: An uploaded picture marked as ours needs no credit\n  Given an editor uploads a cover and marks it as the publication's own\n  When the Story's lenses are checked\n  Then P10 and C6 pass with no credit on the picture",
+  "type": "bug",
+  "status": "open",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-83bba153-8156-4750-a80b-c1422a709877",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-14T14:26:15.132478Z",
+  "updated_at": "2026-12-14T14:26:15.132517Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

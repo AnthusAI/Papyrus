@@ -1,0 +1,20 @@
+{
+  "id": "PPY-b438cd36-81a9-49e6-8596-a5957340cd17",
+  "title": "::tweet card renderer and MoM CSS",
+  "description": "Static blockquote card from the snapshot; light/dark; View on X link; MoM css in web/css-src/site-theme.src.css per design system.",
+  "type": "task",
+  "status": "in_progress",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-bc550555-ad74-4426-afdd-0ccc71ae0708",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-14T18:08:55.458864Z",
+  "updated_at": "2026-12-14T18:35:45.404155Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

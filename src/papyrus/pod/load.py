@@ -46,7 +46,7 @@ from .notes import Note, walk
 
 LOAD_ACTOR = "pod-load"
 SITE_SETTINGS = Path("web") / "projection.json"
-DEFAULT_STAGE = "copywriting"
+DEFAULT_STAGE = "reporting"
 PUBLISHED_STAGE = "published"
 PUBLISHED, REFUSED = "published", "refused"
 ITEM_CLASSES = {"Article": "article", "Post": "post", "Page": "page"}

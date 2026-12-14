@@ -81,7 +81,7 @@ from .home_page_blocks import LEAD_CLASS
 from . import prominence, prominence_config, reference_prominence
 from .prominence_blocks import Placed, brief_cap, build_rows, front_html, place, placements, style_html, tiers_of
 from .forms import FORM_SCRIPT_PATH, render_form
-from .fragments import MARKUS_ARTICLE_CLOSE_PATTERN, first_image_of, lede_of, with_date_format, with_lede, with_listing
+from .fragments import MARKUS_ARTICLE_CLOSE_PATTERN, MARKUS_HEADER_PATTERN, first_image_of, lede_of, with_date_format, with_lede, with_listing
 from .family import family_footer
 from .grouping import group_entries, group_key, group_label
 from .hooks import NO_HOOKS, HookSite, Hooks, load_hooks
@@ -1458,6 +1458,12 @@ class StandardMarkusProjector(MarkusSiteProjector):
 
     # ------------------------------------------------------------------ page blocks
 
+    def _tweet_rendering(self):
+        from ...markus_renderer.tweet import TweetRendering
+
+        language = self.standard.identity.language
+        return TweetRendering(language=language, strings=self._interface_strings.get(language, {}))
+
     def _fragment(self, text: str, depth: int, source: str = "", *, transform=None, trusted: bool = False, include=None, implicit_band: bool = False) -> str:
         """Tokens and page blocks are handled before Markus; a page with none is converted exactly as before.
 
@@ -1475,6 +1481,18 @@ class StandardMarkusProjector(MarkusSiteProjector):
             return MARKUS_ARTICLE_CLOSE_PATTERN.sub("", ARTICLE_OPEN_PATTERN.sub("", fragment, count=1), count=1).strip()
 
         return blocks.render(body, source, convert, include, trusted=trusted, implicit_band=implicit_band)
+
+    @staticmethod
+    def _with_wiki_title(fragment: str, title) -> str:
+        """The front matter ``title`` of a wiki page as the Markus header, ahead of the text, when the fragment has none.
+
+        Markus draws that header itself for a page converted whole, but a page with blocks (every generated wiki page) is converted in pieces
+        without its front matter, so its title would otherwise be a heading written in the body. It is the header Markus draws, so a site that
+        draws its own heading takes it away like any other (``article_body``)."""
+        text = str(title).strip() if isinstance(title, str) else ""
+        if not text or MARKUS_HEADER_PATTERN.search(fragment):
+            return fragment
+        return f'<header class="markus-header"><h1>{components.esc(text)}</h1></header>' + fragment
 
     def preflight_fragment(self, text: str, depth: int, source: str = "", item_type: str = "") -> str:
         """``_fragment`` as the publish check renders a body: ``::include`` blocks are placed (knowledge blocks) or only checked (listings,
@@ -1558,6 +1576,8 @@ class StandardMarkusProjector(MarkusSiteProjector):
             )
         finally:
             self._citation_page_for = None
+        if is_wiki:
+            fragment = self._with_wiki_title(fragment, summary.front_matter.get("title"))
         if self.hooks.item_decorator is not None:
             keywords = {"site": self._hook_site(site)} if "site" in inspect.signature(self.hooks.item_decorator).parameters else {}
             fragment = self.hooks.item_decorator(fragment, summary, **keywords)

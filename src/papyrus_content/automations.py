@@ -31,6 +31,7 @@ from .automation_gate import (
     MANUAL_PREFIX, decide, limits_of, manual_prefix, query_prefix, trigger_prefix)
 from .policy_location import policy_location
 from . import agent_wakes, run_attention, run_bodies, wake_keys
+from . import site_origin as public_origin
 from .run_outcomes import outcome_shown
 from .story_triggers import MAX_HOPS, STAGE_ENTERED, STAGE_ROW_PREFIX, is_stage_trigger, stage_prefix
 from .monitoring_router import (
@@ -747,7 +748,8 @@ def resolve_manual_input(automation: dict[str, Any], supplied: Any) -> dict[str,
 
 
 def run_now(automation: dict[str, Any], *, reader: MonitoringReader | None, writer: MonitoringWriter | None, invoke, actor: str,
-            supplied_input: Any = None, site_endpoint: str | None = None, now: str | None = None, dry_run: bool = False) -> dict[str, Any]:
+            supplied_input: Any = None, site_endpoint: str | None = None, now: str | None = None, dry_run: bool = False,
+            site_origin: str | None = None) -> dict[str, Any]:
     """Starts a run of the automation's procedure by hand and links it to the automation's history.
 
     The run is linked by a `MANUAL#<automationId>#<timestamp>` row in the monitor's partition of the monitoring
@@ -797,6 +799,10 @@ def run_now(automation: dict[str, Any], *, reader: MonitoringReader | None, writ
     # Tenant authority comes from the configured publication, never workflow input.
     if publication.get("tenantId") is not None:
         request["tenantId"] = publication["tenantId"]
+    # The site's public address, as the deploy named it for this function (``site_origin``), so a run that links to a Story has it.
+    origin = site_origin or public_origin.from_environment(os.environ)
+    if origin:
+        request["siteOrigin"] = origin
     result = {"started": not dry_run, "dryRun": dry_run, "automationId": automation["id"], "procedureKey": automation["procedureKey"],
               "input": input_values, "timeoutSeconds": gate.timeout_seconds, "requestedBy": actor, "key": key}
     if dry_run:

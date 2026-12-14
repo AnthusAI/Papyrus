@@ -279,12 +279,15 @@ LIST_DEFINITIONS: dict[str, dict[str, str]] = {
     "KnowledgeArtifact": {"field": "listKnowledgeArtifacts", "fields": KNOWLEDGE_ARTIFACT_FIELDS},
 }
 
+#: Models read by key that have no ``list<Model>`` field of their own (they are listed through an index): a stored editorial check, which the hard floor of the
+#: announce agent and the newsletter assembler reads for one Story version (``announcements.eligibility._doubts``).
+GET_ONLY_DEFINITIONS: dict[str, str] = {
+    "EditorialCheckRun": "id tenantId itemId lineageId versionNumber section contentHash packVersion violations reviews findings lanes checkedAt",
+}
+
 GET_DEFINITIONS: dict[str, dict[str, str]] = {
-    model: {
-        "field": f"get{model}",
-        "fields": LIST_DEFINITIONS[model]["fields"],
-    }
-    for model in LIST_DEFINITIONS
+    **{model: {"field": f"get{model}", "fields": LIST_DEFINITIONS[model]["fields"]} for model in LIST_DEFINITIONS},
+    **{model: {"field": f"get{model}", "fields": fields} for model, fields in GET_ONLY_DEFINITIONS.items()},
 }
 
 UPDATE_NEWSROOM_SUMMARY_MUTATION = """

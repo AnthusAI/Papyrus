@@ -10,9 +10,9 @@ import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const origin = "http://story-stars.test";
-/** Seeds of lib/local-preview-seed.ts: copywriting-0 carries 4 stars, published-0 carries 5, idea-1 carries 2, the rest are unrated; copywriting-1 has 4 stars suggested by the rating agent. */
-const RATED = { lineage: "preview-item-lineage-copywriting-0", version: "preview-item-version-copywriting-0" };
-const UNRATED = { lineage: "preview-item-lineage-copywriting-1", version: "preview-item-version-copywriting-1" };
+/** Seeds of lib/local-preview-seed.ts: review-0 carries 4 stars, published-0 carries 5, idea-1 carries 2, the rest are unrated; review-1 has 4 stars suggested by the rating agent. */
+const RATED = { lineage: "preview-item-lineage-review-0", version: "preview-item-version-review-0" };
+const UNRATED = { lineage: "preview-item-lineage-review-1", version: "preview-item-version-review-1" };
 const PUBLISHED = { lineage: "preview-item-lineage-published-0", version: "preview-item-version-published-0" };
 const shots = process.env.PAPYRUS_STORY_STARS_SHOTS;
 let bundle: Promise<string> | undefined;

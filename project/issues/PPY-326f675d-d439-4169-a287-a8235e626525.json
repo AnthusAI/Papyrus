@@ -1,0 +1,35 @@
+{
+  "id": "PPY-326f675d-d439-4169-a287-a8235e626525",
+  "title": "Turn on id Story addresses on Anth.us (today, 12-14)",
+  "description": "Ryan 2026-12-14: the id address format (urls.storyAddress: id) is live and working on MoM; Anth.us still uses slug addresses, and an Anth.us article title changed recently, so its address should stop depending on the slug. Plan at least one Anth.us deployment today to roll it out: bump Anth.us to the current Papyrus release (with today's fixes), set storyAddress id, verify the id addresses, and handle old addresses the same way as MoM. Not a reprioritization: it rides with today's planned release.",
+  "type": "task",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-8b3eb539-a731-4097-ae06-0ce4fb6b12d6",
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "2870e47d-a780-4c72-a29a-e3e76af35d1f",
+      "author": "home",
+      "text": "Ryan 2026-12-14: set up forwarding pages from every old Anth.us Story address to its id address, the same way as MoM (one-time stubs for the transition, written after the switch and verified; dry run first). Approved for Anth.us.",
+      "created_at": "2026-12-14T13:10:12.179837Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "5ad38e6a-4173-4952-b3eb-4f82b4781fdd",
+      "author": "home",
+      "text": "Also ride with this Anth.us deploy (after the Papyrus release with #2734 and #2761): add \"citations\": {\"inline\": \"author-date\"} to Anth.us-web web/projection.json; then save the converted Same Engine, Different Cars revision from scratchpad/same-engine (dry run first, rebuild if v19 changed) and re-publish it.",
+      "created_at": "2026-12-14T14:15:58.262343Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-12-14T13:06:20.804061Z",
+  "updated_at": "2026-12-14T14:15:58.263780Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

@@ -44,10 +44,10 @@ def _(context):
 
 @given("a newsroom with a Story that has a published version and a newer draft in the same stage")
 def _(context):
-    _use(context, row("a", 1, "current", "copywriting", "2026-11-01"), row("a", 2, "draft", "copywriting", "2026-11-02"))
+    _use(context, row("a", 1, "current", "reporting", "2026-11-01"), row("a", 2, "draft", "reporting", "2026-11-02"))
     # The older version was the head until the draft was saved: the stream carries its loss of the head key.
-    older = row("a", 1, "current", "copywriting", "2026-11-01")
-    context.search_site.stream("Item", {**older, "headStageKey": "copywriting"}, older)
+    older = row("a", 1, "current", "reporting", "2026-11-01")
+    context.search_site.stream("Item", {**older, "headStageKey": "reporting"}, older)
 
 
 @given("a newsroom with three draft Stories in the idea stage")
@@ -67,7 +67,7 @@ def _(context):
 
 @when("an agent lists the Stories in that stage")
 def _(context):
-    _list(context, "--stage", "copywriting")
+    _list(context, "--stage", "reporting")
 
 
 @when("an agent lists the Stories in the idea stage with a limit of two")

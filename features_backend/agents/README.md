@@ -49,6 +49,7 @@ Agents start from changes, timers and schedules. Each wake has a key, runs once 
 - [Every change to a Story or its checklist wakes the agents that listen](item-change-feed.feature)
 - [A change to other records wakes the agents that listen, once](change-feeds.feature)
 - [An agent runs on a clock that comes from its definition](schedule-trigger.feature)
+- [Every wake carries the site's public address the deploy named](site-public-origin.feature)
 - [A due time on a record raises one wake](follow-up-timers.feature)
 - [Bots act as a story moves between stages](story-state-triggers.feature)
 - [One run per wake, recorded before the work starts](wake-keys.feature)

@@ -99,15 +99,15 @@ A site's graph holds nodes that are not subjects: paper authors, the editorial c
 | `superseded_by` | Optional, set by an editor and kept by the sync. See "Stamps". |
 | `review`, `updated` | Written by `wiki publish`. See "Stamps". |
 
-The body of a page of any kind but a Concept is the name as a heading, the description (or the factual line), then `::include{kind="block" name="knowledge-entity" key=... part="trend"}`, `part="neighbourhood"` and `part="related"` under a "Related coverage" heading. The Markdown twin keeps those lines as written. The body of a Concept's page (an entity of kind `editor_concept`) is different: see [the index of a Concept page](#the-index-of-a-concept-page).
+**One title per page.** A page's title is its front matter `title` and only that: the body has no `# name` heading. The standard front end draws the title once, as the `<header class="markus-header"><h1>` Markus draws for any page (for a page with blocks, which is every generated wiki page, the projector adds that header itself, `StandardMarkusProjector._with_wiki_title`). A site that draws its own heading takes the header away the same way it does for a Story (`article_body`, or a regex on `markus-header`) and draws `entry.title`. Pages written before this change still have the heading in their body and show the title twice until the next `knowledge wiki sync` (it is a layout-only change, so review stamps stay: see below).
+
+The body of a page of any kind but a Concept is the description (or the factual line), then `::include{kind="block" name="knowledge-entity" key=... part="trend"}`, `part="neighbourhood"` and `part="related"` under a "Related coverage" heading. The Markdown twin keeps those lines as written. The body of a Concept's page (an entity of kind `editor_concept`) is different: see [the index of a Concept page](#the-index-of-a-concept-page).
 
 ### The index of a Concept page
 
 A Concept page is an index: the Concept's description, then the Stories tagged with it, then the References tagged with it, then (secondary) the Concepts it is mentioned with and its trend chart. The body the sync writes for an `editor_concept` entity is
 
 ```
-# Human oversight
-
 People staying in charge of what machines decide.
 
 ::include{kind="block" name="knowledge-concept-index" key="human-oversight"}
@@ -129,6 +129,8 @@ What the block lists, and in what order:
 - **Re-rendering.** A new tag, a changed rating, the end of a display window and an edited Story or Reference change what the Concept pages are drawn from, so they are drawn again; an unrelated Story changes nothing.
 
 The block belongs on a wiki page: on any other page it is a build error. Specs: `features_backend/site/concept-page-index.feature`, `features_backend/knowledge/wiki-concept-page-body.feature`.
+
+**A page that cannot be written.** `wiki sync --apply` writes every page it can. A page whose write is refused (typically a create whose id is held by a row the tenant cannot read: an orphan with no tenant, or another tenant's row) is named on stderr with its id as `FAILED`, listed under `failures` in `--json`, and the command exits 1 after the other pages are written. Remove or move the holding row, then run the sync again: it plans only what is still missing. Spec: `features_backend/knowledge/wiki-sync-partial-failure.feature`.
 
 **Moving existing pages to the new body (layout-only changes).** A page that is live and reviewed carries a `review` stamp that attests its words. When the sync finds that only the body template differs (the title, the description and the rest of the front matter are the same), the new version is written as a pending revision that **keeps** the `review` and `updated` of the live page, and the dry run says how many pages are in that case on a line `layout-only: N`. `papyrus knowledge wiki publish --all-drafts --keep-stamps --actor ai --apply` then puts such a revision live **without** replacing its stamp (so "Reviewed by an editor" stays), and stamps every other pending page as `--actor` says. A page whose description changed is not a layout-only change: it has no stamp and is stamped as the command says. `--keep-stamps` goes only with `--all-drafts`; naming a page always re-stamps it.
 

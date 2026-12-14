@@ -6,7 +6,7 @@ the listener index, to the site store (kind ``listeners``; its body is an S3 obj
 DynamoDB). It is keyed by what changed, so a feed reads the one entry for a change and nothing else::
 
     {"schemaVersion": 1, "changes": {"Item/stage_entered": [{"agent": "copy-edit", "responsibility": "improve", "procedure": "story.copy_edit", "paid": true, "serialBy": "subject",
-                                                           "filter": {"stage": "copywriting"}}], ...}}
+                                                           "filter": {"stage": "review"}}], ...}}
 
 * It holds the agents in Git, none retired (``release.load`` returns the definitions that are in Git, so an agent removed from Git leaves the index at the next apply).
 * It holds no rung, pause or budget: those are the agent policy, which the runner checks for every wake (a deploy still cannot change them).

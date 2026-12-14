@@ -16,7 +16,7 @@ def step(key, *, manual=False, state="not_done"):
     return {"key": key, "state": state, "manual": manual, "status": LIVE}
 
 
-def hints_for(steps, lineage="story-1", next_stage="copywriting", words="stories procedure show"):
+def hints_for(steps, lineage="story-1", next_stage="review", words="stories procedure show"):
     return select(Facts(words, result={"procedure": hint_facts(lineage, CURRENT, steps, next_stage=next_stage)}))
 
 
@@ -56,14 +56,14 @@ def test_closed_steps_and_steps_no_agent_does_by_hand_get_no_hint():
 
 
 def test_the_board_stage_after_the_current_one_is_a_set_stage_hint_and_the_last_has_none():
-    assert next_stage_after("idea") == "assignment" and next_stage_after("typesetting") is None and next_stage_after("published") is None
+    assert next_stage_after("idea") == "reporting" and next_stage_after("review") is None and next_stage_after("published") is None
     move = next(hint for hint in hints_for([]) if hint["id"] == "stories.next.set-stage")
-    assert "stories set-stage story-1" in move["command"] and move["command"].endswith("--stage copywriting")
+    assert "stories set-stage story-1" in move["command"] and move["command"].endswith("--stage review")
 
 
 def test_a_story_write_answers_with_the_same_hints():
     facts = hint_facts("story-1", CURRENT, [step("draft")], next_stage=None)
-    found = select(Facts("stories save-revision", result={"nextSteps": {"stage": "copywriting", "next": {"key": "draft"}, "skipped": [], **facts}}))
+    found = select(Facts("stories save-revision", result={"nextSteps": {"stage": "reporting", "next": {"key": "draft"}, "skipped": [], **facts}}))
     assert [hint["id"] for hint in found] == ["stories.preview.after-save", "stories.next.draft"] and "suggest" not in facts
 
 

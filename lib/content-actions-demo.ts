@@ -275,7 +275,7 @@ export function createDemoArticlesBackend(): ArticlesBackend {
         if (!hint) throw new ContentActionFailure([{ code: "story-not-created", message: "The preview was not given the Reference.", line: null }]);
         const already = storiesFromReference.get(input.referenceId) ?? [];
         if (already.length && !input.again) {
-          return { ok: true, created: false, referenceLineageId: input.referenceId, existing: already.map((id) => ({ itemId: id, lineageId: id, title: records.get(id)?.title ?? hint.title, stage: "copywriting" })) };
+          return { ok: true, created: false, referenceLineageId: input.referenceId, existing: already.map((id) => ({ itemId: id, lineageId: id, title: records.get(id)?.title ?? hint.title, stage: "reporting" })) };
         }
         const site = hint.site ?? (hint.url ? new URL(hint.url).hostname.replace(/^www\./, "") : null);
         const image = hint.imageUrl ? `${seededImageLine(hint.imageUrl, hint.title, hint.site)}\n\n` : "";
@@ -293,7 +293,7 @@ export function createDemoArticlesBackend(): ArticlesBackend {
         });
         storiesFromReference.set(input.referenceId, [...already, id]);
         recordLocalPreviewStory(id);
-        return { ok: true, created: true, itemId: id, lineageId: id, title: hint.title, itemType: input.itemType ?? typeForNewStory(), stage: "copywriting", summary: summaryState, image: hint.imageUrl ? "seeded" : "none", imageCredit: hint.imageUrl && hint.site ? `Image: ${hint.site}` : null };
+        return { ok: true, created: true, itemId: id, lineageId: id, title: hint.title, itemType: input.itemType ?? typeForNewStory(), stage: "reporting", summary: summaryState, image: hint.imageUrl ? "seeded" : "none", imageCredit: hint.imageUrl && hint.site ? `Image: ${hint.site}` : null };
       },
       async unpublishItem(id: string): Promise<UnpublishItemResult> {
         const record = requireRecord(id);

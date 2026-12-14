@@ -25,8 +25,10 @@ from .sync import (
     DEFAULT_ITEMS_PER_TOPIC,
     DEFAULT_MINIMUM_SUBTOPIC_ITEMS,
     RETIRED_KEY,
+    SPIKED_STAGE,
     UNCHANGED,
     TopicOptions,
+    WikiSyncIncomplete,
     apply_plan,
     entity_specs,
     front_matter_of,
@@ -86,7 +88,7 @@ def _category_context(client: Any, options: dict[str, Any], data) -> tuple[list[
     return rows, {key: text for key, text in descriptions.items() if text}, children
 
 
-def _print_plan(plan, apply: bool, as_json: bool, written: dict[str, int], run_id: str | None = None) -> None:
+def _print_plan(plan, apply: bool, as_json: bool, written: dict[str, int], run_id: str | None = None, failures: list[dict[str, str]] | None = None) -> None:
     if as_json:
         print(
             json.dumps(
@@ -104,6 +106,7 @@ def _print_plan(plan, apply: bool, as_json: bool, written: dict[str, int], run_i
                     ],
                     "warnings": list(plan.warnings),
                     "written": written,
+                    "failures": failures or [],
                 },
                 indent=2,
                 sort_keys=True,
@@ -157,7 +160,13 @@ def knowledge_wiki_sync(flags: list[str]) -> None:
     plan = plan_sync(specs, section_of, rows, live_sources(client, lineages))
     written: dict[str, int] = {}
     if apply:
-        written = apply_plan(client, plan, actor=normalize_string((claims or {}).get("sub")) or SYNC_ACTOR, run_id=run_id)
+        try:
+            written = apply_plan(client, plan, actor=normalize_string((claims or {}).get("sub")) or SYNC_ACTOR, run_id=run_id)
+        except WikiSyncIncomplete as incomplete:
+            _print_plan(plan, apply, bool(options.get("json")), incomplete.written, run_id, incomplete.failures)
+            for failure in incomplete.failures:
+                print(f"knowledge\twiki-sync\tFAILED\t{failure['page']}\t{failure['error']}", file=sys.stderr)
+            sys.exit(1)
     _print_plan(plan, apply, bool(options.get("json")), written, run_id)
 
 
@@ -229,7 +238,7 @@ def knowledge_wiki_publish(flags: list[str]) -> None:
         current = (working_version(group) for _lineage, group in sorted(lineages.items()))
         targets = [
             working for working in current
-            if front_matter_of(working).get(RETIRED_KEY) is not True and working.get("stage") != RETIRED_STAGE and _needs_publishing(client, working)
+            if front_matter_of(working).get(RETIRED_KEY) is not True and working.get("stage") not in (RETIRED_STAGE, SPIKED_STAGE) and _needs_publishing(client, working)
         ]
     outcomes: Counter = Counter()
     report: list[dict[str, Any]] = []

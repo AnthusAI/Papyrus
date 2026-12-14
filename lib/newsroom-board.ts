@@ -1,7 +1,6 @@
 import type { KanbanConfig, KanbanIssue, KanbanSortFieldRule } from "@kanbus/ui";
 import type { AssignmentRecord } from "./category-repository";
 import {
-  ASSIGNMENT_PHASE_STAGE_KEYS,
   PUBLISHED_STAGE_KEY,
   canonicalContentItemStage,
   contentItemStageKeys,
@@ -120,12 +119,10 @@ export function projectContentItemBoard(records: {
   }
   const contentItemType = contentItemBoardType();
   const stageDefinitions = getContentItemStageDefinitions();
-  const stageKeys = contentItemStageKeys(stageDefinitions);
   // The loaders already ask for story types only; this keeps a non-story Item out of the cards and the counts whatever fed it in.
   // A Story is one card: a localization (a row whose language group is another lineage) is never a card of its own; the original is.
   const contentItemVersionsOnBoard = latestVersionPerContentItem(records.contentItemVersions.filter(version => isStoryItemType(version.type) && !isTranslationRow(version)))
-    .map(version => ({ version, stage: canonicalContentItemStage(version.stage ?? "idea", stageDefinitions) }))
-    .filter(({ stage }) => stageKeys.includes(stage) || !ASSIGNMENT_PHASE_STAGE_KEYS.includes(stage));
+    .map(version => ({ version, stage: canonicalContentItemStage(version.stage ?? "idea", stageDefinitions) }));
   return contentItemVersionsOnBoard.map(({ version, stage }) => {
     const workCount = assignmentCountByContentItem.get(version.lineageId) ?? 0;
     return {

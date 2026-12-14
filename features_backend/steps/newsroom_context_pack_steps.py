@@ -1299,7 +1299,7 @@ def step_in_progress(context):
         context.store.items.append(row)
         context.store.records["Item"][row["id"]] = row
     story("rated-old", 2, "reporting", starRating=5, starRatedAt=moment(2), starRatedBy="editor")
-    story("unrated-new", 9, "copywriting")
+    story("unrated-new", 9, "review")
     story("unpicked-idea", 9, "idea")
     story("spiked-one", 9, "spiked")
     story("held-one", 9, "held")

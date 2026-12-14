@@ -25,7 +25,7 @@ from ..model_cost import estimate_cost
 MODEL = "gpt-6-luna"
 RESPONSES_URL = "https://api.openai.com/v1/responses"
 REQUEST_TIMEOUT_SECONDS = 300
-PROMPT_VERSION = "localize-prompts-5"
+PROMPT_VERSION = "localize-prompts-6"
 TRANSIENT_STATUSES = frozenset({429, 500, 502, 503, 504})
 
 Transport = Callable[[dict[str, Any]], dict[str, Any]]
@@ -90,7 +90,10 @@ BLOCKS_SCHEMA = {
 
 _RULES = """Rules for the text of a block:
 - Keep every placeholder such as ⟦3⟧ exactly once, where its content belongs in the sentence. Placeholders stand for links, URLs, citations,
-  code and fixed attributes; never translate, drop, repeat or invent one.
+  code and fixed attributes; never translate, drop, repeat or invent one. Write only the placeholder, never the text it stands for, beside it or
+  anywhere else.
+- A link is a bracketed text followed at once by its placeholder: [translated link text]⟦3⟧, with nothing between the closing bracket and the
+  placeholder (no space, no parenthesis, no punctuation). Translate the words inside the brackets; keep the brackets and the placeholder.
 - Keep the Markus structure of each block: heading marks, list marks, quote marks, emphasis marks (** and *), directive names and attribute
   names. Translate only the reader-facing text, including the alt, caption and title attribute values.
 - Keep the source block's line structure: a single newline inside a paragraph stays a single newline (never turn it into a blank line, which would make
@@ -108,6 +111,9 @@ TRANSLATE_SYSTEM = """You translate one news Story, block by block, from {source
 
 Input: JSON with the blocks to translate (id, kind, text), neighbouring blocks for context only, the glossary entries that occur in the blocks,
 and the language's register notes. Reply with every block to translate, by id, and its translation.
+
+A block with a `problem` was refused once already: `previousTranslation` is what you wrote (placeholders shown as they stand), and `problem` says what
+was wrong with it. Translate the block again and correct exactly that.
 
 Block kinds: title and deck are the headline and the dek; field:blurb is the one-sentence summary shown in listings and on social cards; field:imageAlt is the
 cover picture's alt text for people who cannot see it. Translate each as plain text of the same kind and length; the rest are the body's blocks.

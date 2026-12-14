@@ -475,7 +475,7 @@ Stories: read, write, check, link, rate, schedule and publish.
 | `papyrus stories preview show <id> [--version N] [--full]` | Draw a saved version of a Story in the site's layout. | editorial | MCP and CLI |
 | `papyrus stories versions list <id>` | List a Story's saved versions without their text. | editorial | MCP and CLI |
 | `papyrus stories localizations list <id>` | List a Story's translations, one row for each enabled language. | editorial | MCP and CLI |
-| `papyrus stories create --title VALUE [--type VALUE] [--section VALUE] [--stage idea|assignment|reporting] [--summary VALUE] [--reference VALUE] [--with-assignment]` | Create a Story at the idea, assignment or reporting stage. | editorial | MCP and CLI |
+| `papyrus stories create --title VALUE [--type VALUE] [--section VALUE] [--stage idea|reporting] [--summary VALUE] [--reference VALUE] [--with-assignment]` | Create a Story at the idea or reporting stage. | editorial | MCP and CLI |
 | `papyrus stories save-revision <id> --version-id VALUE --body TEXT --reason VALUE [--front-matter VALUE] [--guidance VALUE]` | Save a new version of a Story's text. | editorial | MCP and CLI |
 | `papyrus stories save-revision-from-files <id> --version-id VALUE --body TEXT --reason VALUE [--images VALUE] [--front-matter VALUE] [--advance] [--stage VALUE] [--dry-run] [--guidance VALUE]` | Save a new version of a Story from a body file and a folder of pictures. | editorial | CLI only |
 | `papyrus stories update <id> --version-id VALUE --revision VALUE [--title VALUE] [--subtitle VALUE] [--blurb VALUE] [--slug VALUE] [--section VALUE] [--type VALUE] [--reason VALUE]` | Change a Story's title, blurb, slug, section or type. | editorial | MCP and CLI |
@@ -488,6 +488,8 @@ Stories: read, write, check, link, rate, schedule and publish.
 | `papyrus stories references link <id> --reference VALUE --role consulted|cited|based_on [--note VALUE] [--citation-key VALUE]` | Link a Reference to a Story with a role. | editorial | MCP and CLI |
 | `papyrus stories citations worklist <id> [--version N]` | Print a Story's citation worklist as data. | editorial | MCP and CLI |
 | `papyrus stories citations record <id> --body TEXT [--version N]` | Check and record a Story's citation check. | editorial | MCP and CLI |
+| `papyrus stories citations convert <id> [--apply]` | Convert a Story's <Citation> components to [@key] citations. | editorial | MCP and CLI |
+| `papyrus stories tweets refresh <id> [--post VALUE]` | Fetch a Story's embedded X posts again. | editorial | MCP and CLI |
 | `papyrus stories references unlink <id> --reference VALUE` | Take a Reference link back from a Story. | editorial | MCP and CLI |
 | `papyrus stories concepts link <id> --concept VALUE [--note VALUE]` | Tag a Story with an accepted Concept. | editorial | MCP and CLI |
 | `papyrus stories concepts unlink <id> --concept VALUE` | Take a Concept tag back from a Story. | editorial | MCP and CLI |
@@ -528,8 +530,8 @@ Stories: read, write, check, link, rate, schedule and publish.
 | `papyrus stories backfill-published-dates [--apply] [--dry-run] [--rate N]` | Give published Stories their first publication time. | cli | CLI only |
 | `papyrus stories repair-image-paths --story VALUE [--bucket VALUE] [--identity-pool-id VALUE] [--write]` | Repair image paths in a Story's versions. | operator | CLI only |
 | `papyrus stories localize-all [--language VALUE] [--procedure VALUE] [--automation VALUE] [--openai-key-parameter VALUE] [--updated-since VALUE] [--updated-before VALUE] [--all-languages] [--publish-clean] [--dry-run] [--json] [--concurrency N] [--ceiling-usd N]` | Translate every published Story that lacks an up-to-date translation. | cli | CLI only |
-| `papyrus stories list [--stage idea|assignment|reporting|copywriting|illustration|typesetting|published|held|spiked|retired] [--status VALUE] [--type VALUE] [--since VALUE] [--include-translations] [--limit N] [--next-token VALUE]` | List Stories newest first. | editorial | MCP and CLI |
-| `papyrus stories search <query...> [--stage idea|assignment|reporting|copywriting|illustration|typesetting|published|held|spiked|retired] [--status VALUE] [--type VALUE] [--section VALUE] [--min-stars N] [--since VALUE] [--include-archived] [--language VALUE] [--sort quality|recent|stars] [--limit N] [--next-token VALUE]` | Find Stories by the words in any text field, best first. | editorial | MCP and CLI |
+| `papyrus stories list [--stage idea|reporting|review|published|held|spiked|retired] [--status VALUE] [--type VALUE] [--since VALUE] [--include-translations] [--limit N] [--next-token VALUE]` | List Stories newest first. | editorial | MCP and CLI |
+| `papyrus stories search <query...> [--stage idea|reporting|review|published|held|spiked|retired] [--status VALUE] [--type VALUE] [--section VALUE] [--min-stars N] [--since VALUE] [--include-archived] [--language VALUE] [--sort quality|recent|stars] [--limit N] [--next-token VALUE]` | Find Stories by the words in any text field, best first. | editorial | MCP and CLI |
 | `papyrus stories coverage [<text...>] [--story VALUE] [--reference VALUE] [--url VALUE] [--limit N]` | Check what the newsroom already covers about a lead, before pitching it. | editorial | MCP and CLI |
 | `papyrus stories rating suggest <id> --stars N` | Suggest stars for a Story nobody has rated. | editorial | MCP and CLI |
 | `papyrus stories rating confirm <id> [--stars N]` | Make a Story's suggested stars your rating. | editorial | MCP and CLI |
@@ -1066,6 +1068,7 @@ Deployments, costs and site settings.
 | `papyrus system content recount-newsroom-summary [--dry-run] [--json] [--output VALUE]` | Recount the newsroom summary from the records. | cli | CLI only |
 | `papyrus system content backfill-feed-fields [--dry-run] [--json]` | Write the feed keys on records that predate them. | cli | CLI only |
 | `papyrus system content backfill-public-id-claims [--dry-run] [--json]` | Claim the public id of every Story, published or not. | cli | CLI only |
+| `papyrus system content migrate-board-stages [--apply] [--json]` | Move Stories off the removed board stages (one time per site). | cli | CLI only |
 | `papyrus system content record-pre-switch-addresses [--dry-run] [--json]` | Record, once, the old address of each Story at the switch to ids. | cli | CLI only |
 | `papyrus system pages verify-addresses --site-url VALUE [--pre-switch-file VALUE] [--json]` | Check that every Story is served at its id address. | cli | CLI only |
 | `papyrus system content backfill-operational-indexes [--dry-run] [--json]` | Write the operational index keys on Assignments and import runs. | cli | CLI only |

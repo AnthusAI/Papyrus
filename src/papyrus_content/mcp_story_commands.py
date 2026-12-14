@@ -126,6 +126,33 @@ class StaffStoryCommands:
     def story_record_citation_check(self, principal, *, lineageId, body, version=None) -> dict:
         return self._story_operation(principal, "record_citation_check", {"lineageId": lineageId, "answers": body, "version": version})
 
+    def story_citations_convert(self, principal, *, lineageId, apply=False) -> dict:
+        """Hoist the ``<Citation>`` and ``<CitationsList>`` components of the Story's current version into front matter ``citations:``, ``[@key]`` markers and
+        ``::citations{}``. A dry run (the default) answers with the diffs; ``apply`` saves them as the next version, quoting the version just read."""
+        from .story_citation_convert import CONVERT_REASON, ConversionRefused, convert, unified_diff
+        from .story_citation_check import story_version_facts
+        from .story_reporting import current_story_version
+
+        row = current_story_version(self.client, lineageId)
+        metadata, _, body, number = story_version_facts(row)
+        front = metadata.get("frontMatterYaml") or ""
+        try:
+            conversion = convert(body, front)
+        except ConversionRefused as error:
+            raise _tools().InvalidArgument(str(error)) from error
+        answer = {"lineageId": lineageId, "versionId": row["id"], "versionNumber": number, "applied": False, "citations": len(conversion.replaced), "lists": conversion.lists,
+                  "newKeys": list(conversion.new_keys), "reusedKeys": list(conversion.reused_keys), "replaced": list(conversion.replaced)}
+        if not conversion.changed:
+            return {**answer, "message": "The current version holds no <Citation> or <CitationsList> component; nothing to convert."}
+        answer["bodyDiff"] = unified_diff(body, conversion.body, "body")
+        answer["frontMatterDiff"] = unified_diff(front, conversion.front_matter, "front matter")
+        if not apply:
+            return {**answer, "message": f"Dry run: nothing was saved. Save it with: papyrus stories citations convert {lineageId} --apply"}
+        saved = self.story_save_revision(principal, lineageId=lineageId, expectedCurrentVersionId=row["id"], body=conversion.body, reason=CONVERT_REASON, frontMatter=conversion.front_matter)
+        return {**answer, "applied": True, "saved": saved, "message": "Saved as the next version. The citation check reads the new keys; run it again."}
+    def story_refresh_tweets(self, principal, *, lineageId, post=None) -> dict:
+        return self._story_operation(principal, "refresh_tweets", {"lineageId": lineageId, "post": post})
+
     def story_link_reference(self, principal, *, lineageId, reference, role, note=None, citationKey=None) -> dict:
         return self._story_operation(principal, "link_reference", {"lineageId": lineageId, "reference": reference, "role": role, "note": note, "citationKey": citationKey})
 

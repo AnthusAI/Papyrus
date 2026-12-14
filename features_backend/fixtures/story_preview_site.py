@@ -72,7 +72,7 @@ class StoryPreviewSite:
 
     def _add_version(self, number: int, text: str, state: str) -> None:
         first = self.versions[1]
-        row = {**first, "id": f"{LINEAGE}-v{number}", "versionNumber": number, "versionState": state, "status": "draft", "stage": "copywriting", "bodyMarkus": text,
+        row = {**first, "id": f"{LINEAGE}-v{number}", "versionNumber": number, "versionState": state, "status": "draft", "stage": "reporting", "bodyMarkus": text,
                "updatedAt": f"2026-12-1{number}T10:00:00Z", "versionCreatedAt": f"2026-12-1{number}T10:00:00Z", "changeReason": f"Draft {number}"}
         row = {**row, **head_stage_fields(row, head=state == "current")}
         self.client._table("Item")[row["id"]] = row

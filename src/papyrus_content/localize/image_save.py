@@ -90,7 +90,7 @@ def save_variant(client, *, story: str, language: str, original: str, light: Pat
             store = open_media_store(bucket, pool_id)
             lines += [f"figures\tvariant\timage-{outcome}\t{image.storage_path}" for image, outcome in upload_planned_images(plan, store)]
         record = save_story_version(client, lineage, front_matter_yaml=saved_front_matter, body_markus=saved_body, actor=author, change_reason=reason,
-                                    media_rows=plan.media_rows)
-    carry_provenance(client, latest, record)
+                                    media_rows=plan.media_rows, carry_localization_provenance=False)
+    carry_provenance(client, latest, record, same_text=True)
     lines.append(f"figures\tvariant\tsaved\t{record['id']}")
     return lines

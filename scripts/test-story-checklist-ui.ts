@@ -11,8 +11,8 @@ import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const origin = "http://story-checklist.test";
-/** Seeds of lib/local-preview-seed.ts: copywriting-0 has skipped the outline and reviewed for readers; published-0 has every step closed; idea-0 has nothing done. */
-const COPYWRITING = { lineage: "preview-item-lineage-copywriting-0" };
+/** Seeds of lib/local-preview-seed.ts: review-0 has skipped the outline and reviewed for readers; published-0 has every step closed; idea-0 has nothing done. */
+const COPYWRITING = { lineage: "preview-item-lineage-review-0" };
 const PUBLISHED = { lineage: "preview-item-lineage-published-0" };
 const IDEA = { lineage: "preview-item-lineage-idea-0" };
 const shots = process.env.PAPYRUS_STORY_CHECKLIST_SHOTS;

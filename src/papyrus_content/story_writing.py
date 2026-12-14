@@ -22,7 +22,7 @@ from .story_reporting import current_reference, current_story_version, link_refe
 AUTHOR = "AI"
 CITATION = re.compile(r"\[@([A-Za-z0-9_-]+)\]")
 BIBLIOGRAPHY = '::citations{format="apa"}'
-STAGES_BEFORE_COPYWRITING = ("idea", "assignment", "reporting")
+STAGES_BEFORE_DRAFT = ("idea",)
 
 Llm = Callable[[str, str, dict], dict]
 
@@ -125,7 +125,7 @@ def write_draft(client: Any, lineage: str, *, llm: Llm, apply: bool, direction: 
     outcome = {"title": result["title"], "deck": result["deck"], "blurb": result["blurb"], "body": body, "cited": used, "evidenceGaps": gaps,
                "contextHash": pack["contextHash"], "warnings": pack["warnings"]}
     if apply:
-        stage = "copywriting" if (story.get("stage") or "idea") in STAGES_BEFORE_COPYWRITING else None
+        stage = "reporting" if (story.get("stage") or "idea") in STAGES_BEFORE_DRAFT else None
         reason = f"Draft by AI. Context {pack['contextHash'][:12]}." + (f" Evidence gaps: {'; '.join(gaps)}" if gaps else "")
         record = save_story_version(client, lineage, front_matter_yaml=yaml.safe_dump(front, sort_keys=False, allow_unicode=True), body_markus=body, actor=AUTHOR,
                                     change_reason=reason, stage=stage)

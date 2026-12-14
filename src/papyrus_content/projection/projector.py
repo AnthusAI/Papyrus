@@ -12,10 +12,11 @@ from collections.abc import Mapping
 from typing import Any, Protocol
 
 from ..markus_renderer.build import DEFAULT_THEME, render_fragment_text
-from ..markus_renderer.citations import DEFAULT_LINK_MODE, LINK_MODES, CitationRendering
+from ..markus_renderer.citations import DEFAULT_INLINE_STYLE, DEFAULT_LINK_MODE, INLINE_STYLES, LINK_MODES, CitationRendering
 from ..markus_renderer.content_markup import prepare_page
 from ..markus_renderer.images import ImagePipelineError, ImageRequest, dark_sibling_candidates
 from ..markus_renderer.video import VideoRendering, VideoRequest
+from ..markus_renderer.tweet import TweetRendering
 from ..markus_renderer.convert import convert_text_in_process
 from ..markus_renderer.pages import (
     ARTICLES_INDEX_SLUG,
@@ -105,6 +106,7 @@ class MarkusProjectorSettings:
     sections: tuple[str, ...] = ()
     citations: bool = True            # ``citations: false`` turns [@key] and ::citations off
     citation_links: str = "external"  # ``citations: {"links": "external" | "internal" | "none"}``: how the bibliography links a source
+    citation_inline: str = "number"   # ``citations: {"inline": "number" | "author-date"}``: how a [@key] marker reads in the text
     citation_external_icon: bool = False   # ``citations: {"externalIcon": true}``: outside links carry the class ``citation-external`` and the Lucide external-link icon
     chrome: SiteChrome = DEFAULT_CHROME
     images: RenditionSettings | None = DEFAULT_IMAGE_SETTINGS   # ``images: false`` turns ::image off; an object declares the pipeline
@@ -116,12 +118,20 @@ def citation_links_from_setting(value: object) -> str:
     """``citations`` is ``true``/``false`` or ``{"links": "external" | "internal" | "none"}``; the links mode (default external)."""
     if value is None or isinstance(value, bool):
         return DEFAULT_LINK_MODE
-    if isinstance(value, dict) and set(value) <= {"links", "externalIcon"}:
+    if isinstance(value, dict) and set(value) <= {"links", "externalIcon", "inline"}:
         links = value.get("links", DEFAULT_LINK_MODE)
         if links in LINK_MODES:
             return links
         raise ValueError(f'projection.json "citations.links" must be one of {", ".join(LINK_MODES)}, not {links!r}')
-    raise ValueError('projection.json "citations" must be true, false or {"links": "external" | "internal" | "none", "externalIcon": true | false}')
+    raise ValueError('projection.json "citations" must be true, false or {"links": "external" | "internal" | "none", "externalIcon": true | false, "inline": "number" | "author-date"}')
+
+
+def citation_inline_from_setting(value: object) -> str:
+    if isinstance(value, dict) and "inline" in value:
+        if value["inline"] not in INLINE_STYLES:
+            raise ValueError(f'projection.json "citations.inline" must be one of {", ".join(INLINE_STYLES)}, not {value["inline"]!r}')
+        return value["inline"]
+    return DEFAULT_INLINE_STYLE
 
 
 def citation_external_icon_from_setting(value: object) -> bool:
@@ -155,6 +165,7 @@ def settings_from_mapping(raw: dict) -> MarkusProjectorSettings:
         citations=raw.get("citations") is not False,
         citation_links=citation_links,
         citation_external_icon=citation_external_icon_from_setting(raw.get("citations")),
+        citation_inline=citation_inline_from_setting(raw.get("citations")),
         chrome=SiteChrome(**chrome_raw),
         images=images_from_projection(raw),
         public_data=public_data_settings_from_mapping(raw[PUBLIC_DATA_SETTINGS_KEY]) if PUBLIC_DATA_SETTINGS_KEY in raw else None,
@@ -210,7 +221,7 @@ class MarkusSiteProjector:
         self.version = static_version(self._static_files)
         # The registry save validates with (``derive_body``), so a directive one accepts the other renders.
         self._convert_text = convert_text or (lambda text: convert_text_in_process(text, theme=settings.theme, registry=papyrus_registry()))
-        self._citations = CitationRendering(links=settings.citation_links, external_icon=settings.citation_external_icon) if settings.citations else None
+        self._citations = CitationRendering(links=settings.citation_links, external_icon=settings.citation_external_icon, inline=settings.citation_inline) if settings.citations else None
         self._renditions = renditions
         self._embeds = VideoRendering()   # ``embeds`` is a setting of the standard front end; a site without one shows a ::video as its plain link
 
@@ -301,6 +312,10 @@ class MarkusSiteProjector:
         catalog.prefetch(sources)
         return StoredRenditionImageBuilder(pipeline, catalog, url_root=self._image_url_root())
 
+    def _tweet_rendering(self) -> TweetRendering:
+        """The language and the chrome words an embedded post's card is drawn with (an edition's own, on a site with languages)."""
+        return TweetRendering()
+
     def _fragment(self, text: str, depth: int, *, transform=None) -> str:
         videos = self._embeds if self._embeds.enabled and "::video{" in text else None   # embeds off, or no directive: rendered exactly as before
         return render_fragment_text(
@@ -312,6 +327,7 @@ class MarkusSiteProjector:
             citations=self._citation_config(),
             transform=transform,
             videos=videos,
+            tweets=self._tweet_rendering() if "::tweet{" in text else None,
         )
 
     def item_page_paths(self, summary: ItemSummary) -> tuple[str, ...]:

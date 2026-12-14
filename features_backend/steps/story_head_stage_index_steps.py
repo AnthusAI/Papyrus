@@ -77,17 +77,17 @@ def step_create(context, title):
     context.lineages[title] = item["lineageId"]
 
 
-@given('the story "{title}" in copywriting with one saved version')
+@given('the story "{title}" in reporting with one saved version')
 def step_one_version(context, title):
     seed_story(context, title)
 
 
-@given('the story "{title}" in copywriting with one saved version last changed at "{when_}"')
+@given('the story "{title}" in reporting with one saved version last changed at "{when_}"')
 def step_one_version_at(context, title, when_):
     seed_story(context, title, updated_at=when_)
 
 
-@given('the story "{title}" in copywriting with two saved versions')
+@given('the story "{title}" in reporting with two saved versions')
 def step_two_versions(context, title):
     seed_story(context, title, versions=2)
 
@@ -109,7 +109,7 @@ def step_stars(context, title, stars):
 def step_muddled(context, title):
     lineage = lineage_of(title)
     context.lineages[title] = lineage
-    rows = [{"id": f"{lineage}-v{number}", "lineageId": lineage, "versionNumber": number, "versionState": "current", "stage": "copywriting",
+    rows = [{"id": f"{lineage}-v{number}", "lineageId": lineage, "versionNumber": number, "versionState": "current", "stage": "reporting",
              "type": "article", "status": "draft", "slug": title.lower(), "createdAt": f"2026-11-0{number}T09:00:00Z",
              "versionCreatedAt": f"2026-11-0{number}T09:00:00Z", "updatedAt": f"2026-11-0{number}T09:00:00Z"} for number in (1, 2)]
     for row in rows:
@@ -239,11 +239,11 @@ def step_old_site_client(context):
 
 
 def head_row(number: int = 1) -> dict:
-    return {"id": f"story-x-v{number}", "lineageId": "story-x", "versionNumber": number, "versionState": "current", "stage": "copywriting",
-            "type": "article", "status": "draft", "typeStatus": "article#draft", "slug": f"story-x-{number}", "headStageKey": "copywriting"}
+    return {"id": f"story-x-v{number}", "lineageId": "story-x", "versionNumber": number, "versionState": "current", "stage": "reporting",
+            "type": "article", "status": "draft", "typeStatus": "article#draft", "slug": f"story-x-{number}", "headStageKey": "reporting"}
 
 
-@when("the client creates the head row of a story in copywriting")
+@when("the client creates the head row of a story in reporting")
 def step_tenant_create(context):
     context.recording.create_record("Item", head_row())
 
@@ -298,7 +298,7 @@ def step_old_stories(context):
             head = number == versions
             context.client.tables.setdefault("Item", {})[f"{lineage}-v{number}"] = {
                 "id": f"{lineage}-v{number}", "lineageId": lineage, "versionNumber": number, "versionState": "current" if head else "superseded",
-                "stage": stage if head else "copywriting", "type": "article", "status": "published" if head and stage == "published" else "draft",
+                "stage": stage if head else "reporting", "type": "article", "status": "published" if head and stage == "published" else "draft",
                 "versionCreatedAt": f"2026-10-{10 + number}T09:00:00Z", "updatedAt": f"2026-10-{10 + number}T09:3{number}:00Z",
             }
 

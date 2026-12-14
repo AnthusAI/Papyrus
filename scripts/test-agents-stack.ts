@@ -14,6 +14,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { Template } from "aws-cdk-lib/assertions";
 import { MODEL_KEY_PARAMETER_ENV } from "../amplify/agents/model-key";
+import { SITE_ORIGIN_ENV } from "../amplify/agents/site-origin";
 import { agentPieces } from "../amplify/agents/pieces";
 import { ITEM_FEED_API_FIELDS, ITEM_STREAM_VIEW, type ItemChangeFeedSource } from "../amplify/agents/item-change-feed";
 import {
@@ -440,6 +441,23 @@ for (const id of ["item-change-feed", "change-feeds"]) {
   assert.equal(feedVariables(keyedTemplate)[MODEL_KEY_PARAMETER_ENV], KEY_PARAMETER, `${id}: the feed's wakes name the key's parameter`);
   const keyedPolicy = JSON.stringify(Object.values(keyedTemplate.findResources("AWS::IAM::Policy")));
   assert.ok(!keyedPolicy.includes("ssm:") && !keyedPolicy.includes("kms:"), `${id}: the feed holds no right to the key: it only names the parameter`);
+}
+// The site's public address (the announce agent verifies a post's link against it; the assembler links each blurb with it): the one name PAPYRUS_SITE_ORIGIN, which the deploy
+// already sets from the site's configuration, goes on both feeds. A feed without it sends wakes whose run stops with "Set SITE_ORIGIN".
+assert.equal(SITE_ORIGIN_ENV, "PAPYRUS_SITE_ORIGIN");
+assert.ok(!(SITE_ORIGIN_ENV in feedVariables(feedTemplate)) && !(SITE_ORIGIN_ENV in feedVariables(feedsTemplate)), "with no origin named, neither feed sets one");
+const originBefore = process.env[SITE_ORIGIN_ENV];
+process.env[SITE_ORIGIN_ENV] = "https://machines.example";
+try {
+  for (const id of ["item-change-feed", "change-feeds"]) {
+    const originScratch = new Stack(new App(), `origin-${id}`, { env: { account: "123456789012", region: "us-east-1" } });
+    const originConstruct = new Construct(originScratch, id);
+    pieces.find((piece) => piece.id === id)!.add(originConstruct);
+    assert.equal(feedVariables(Template.fromStack(originScratch))[SITE_ORIGIN_ENV], "https://machines.example", `${id}: the feed's wakes carry the site's public address`);
+  }
+} finally {
+  if (originBefore === undefined) delete process.env[SITE_ORIGIN_ENV];
+  else process.env[SITE_ORIGIN_ENV] = originBefore;
 }
 // The Python feed reads the name from the same variable, and the runner reads the parameter named on the wake.
 assert.ok(feedSourceText.includes(`"${MODEL_KEY_PARAMETER_ENV}"`), "the feed reads the variable the pieces set");

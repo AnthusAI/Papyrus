@@ -1,9 +1,13 @@
 # Review requests: flags, soft reviews and hard gates
 
-> **Review Requests** are how automation asks a person to look (a flag, a soft review with a timeout, or a hard gate) without making review a story state. They are listed in the Notification Center. See [feature-names.md](feature-names.md#review-requests-and-the-notification-center).
+> **Review Requests** are how automation asks a person to look (a flag, a soft review with a timeout, or a hard gate) without making a person's review a story state. They are listed in the Notification Center. See [feature-names.md](feature-names.md#review-requests-and-the-notification-center).
 
-A step in a site's automation (a procedure, an automation, an AI step) can ask a person to look at an item without making review a story
+A step in a site's automation (a procedure, an automation, an AI step) can ask a person to look at an item without making a person's review a story
 state. This is PPY-ab6a50; the console page that lists the requests is the [Notification Center](notification-center.md).
+
+## Review requests and the board's review stage
+
+The Stories board has a `review` stage (epic PPY-7165d2). Ryan, 2026-12-13: "We do need a review state on our board." Ryan, 2026-12-14: "illustration and typesetting are both story development tasks that need to happen before a story is ready for review", and, of the plan to add the stage: "The way you are planning it is correct." It is a board stage that the Story's checklist gates: a Story enters it only once every development step is done, and it holds the remaining checks (fact check, the editor review, the reader lenses, Concepts, related content, rating). It does not record a person's decision. A person's review is still a review request raised on the Story, or the `review_people` checklist step a person closes; the Story's stage does not change when one is raised or answered, and "waiting for a person" is never stored as a stage or status. See [the Story procedure](story-procedure.md#the-board-stages).
 
 ## Modes
 

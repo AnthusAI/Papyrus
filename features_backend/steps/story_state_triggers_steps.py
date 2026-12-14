@@ -19,37 +19,37 @@ def setup(context, *automations, stage):
     context.outcomes, context.moved = [], None
 
 
-@given("a story in the {stage} stage and a copywriting bot that moves stories to typesetting")
+@given("a story in the {stage} stage and a reporting bot that moves stories to review")
 def basic(context, stage):
     setup(context, t.stage_automation(), stage=stage)
 
 
-@given("a story in the {stage} stage and a copywriting bot with no next stage")
+@given("a story in the {stage} stage and a reporting bot with no next stage")
 def no_next(context, stage):
     setup(context, t.stage_automation(next_stage=None), stage=stage)
 
 
-@given("a story in the {stage} stage and a copywriting bot whose static input tries to set the story and the hop")
+@given("a story in the {stage} stage and a reporting bot whose static input tries to set the story and the hop")
 def sneaky(context, stage):
     setup(context, t.stage_automation(inputTemplate=json.dumps({"story": "wrong", "hop": 99})), stage=stage)
 
 
-@given("a story in the {stage} stage and a copywriting bot limited to {hops:d} hops")
+@given("a story in the {stage} stage and a reporting bot limited to {hops:d} hops")
 def limited(context, stage, hops):
     setup(context, t.stage_automation(max_hops=hops), stage=stage)
 
 
-@given("a story in the {stage} stage and a copywriting bot that may run one at a time with another story already running")
+@given("a story in the {stage} stage and a reporting bot that may run one at a time with another story already running")
 def busy(context, stage):
     import json as _json
     setup(context, t.stage_automation(limits=_json.dumps({"timeoutSeconds": 600, "maxConcurrent": 1})), stage=stage)
-    other = f"STAGE#{t.COPY_BOT}#other#copywriting#other-v1"
+    other = f"STAGE#{t.COPY_BOT}#other#reporting#other-v1"
     context.world.table.rows[("MONITOR#ttab", other)] = {"pk": "MONITOR#ttab", "sk": other, "status": "running", "startedAt": t.NOW}
 
 
 @given("a story in the {stage} stage and the fact-check and copy-edit bots")
 def chain(context, stage):
-    setup(context, t.stage_automation(FACT, "reporting", "copywriting"), t.stage_automation(EDIT, "copywriting", "typesetting"), stage=stage)
+    setup(context, t.stage_automation(FACT, "idea", "reporting"), t.stage_automation(EDIT, "reporting", "review"), stage=stage)
 
 
 @when("the story has already had {hops:d} bot hops")
@@ -109,15 +109,15 @@ def person_moves(context, stage):
     move_story_stage(context.world.client, t.LINEAGE, stage, actor="person", now=t.NOW)
 
 
-@when("a person moves the story to copywriting and the triggers are delivered")
+@when("a person moves the story to reporting and the triggers are delivered")
 def person_moves_and_delivers(context):
-    move_story_stage(context.world.client, t.LINEAGE, "copywriting", actor="person", now=t.NOW)
+    move_story_stage(context.world.client, t.LINEAGE, "reporting", actor="person", now=t.NOW)
     context.outcomes = context.world.deliver()
 
 
-@when("an operator describes a bot with on-stage copywriting, next-stage typesetting and max-hops 3")
+@when("an operator describes a bot with on-stage reporting, next-stage review and max-hops 3")
 def describe(context):
-    base = {"id": t.COPY_BOT, "title": "Copywriter", "on-stage": "copywriting", "next-stage": "typesetting", "monitor": "ttab",
+    base = {"id": t.COPY_BOT, "title": "Copywriter", "on-stage": "reporting", "next-stage": "review", "monitor": "ttab",
             "publication": "distinctive", "procedure": t.PROCEDURE, "max-hops": "3", "input": '{"tone":"plain"}'}
     context.record = au.read_record(au.stored_payload(au.build_record(au.fields_from_options(base), actor="t", now=t.NOW)))
     context.base = base
@@ -145,9 +145,9 @@ def no_third(context):
 
 @then("its input names the story, its version, the stage, the run key, the automation id and hop 1")
 def input_names(context):
-    key = f"STAGE#{t.COPY_BOT}#{t.LINEAGE}#copywriting#{t.LINEAGE}"
+    key = f"STAGE#{t.COPY_BOT}#{t.LINEAGE}#reporting#{t.LINEAGE}"
     assert context.world.invoked[0]["input"] == {"tone": "plain", "story": t.LINEAGE, "version": t.LINEAGE, "versionNumber": 1,
-                                                 "stage": "copywriting", "runKey": key, "automationId": t.COPY_BOT, "hop": 1}
+                                                 "stage": "reporting", "runKey": key, "automationId": t.COPY_BOT, "hop": 1}
 
 
 @then("the bot's input carries the real story and hop 1")
@@ -158,7 +158,7 @@ def real_input(context):
 
 @then("the run is recorded on a claim row for that story, stage and version")
 def claim_row(context):
-    row = context.world.table.rows[("MONITOR#ttab", f"STAGE#{t.COPY_BOT}#{t.LINEAGE}#copywriting#{t.LINEAGE}")]
+    row = context.world.table.rows[("MONITOR#ttab", f"STAGE#{t.COPY_BOT}#{t.LINEAGE}#reporting#{t.LINEAGE}")]
     assert row["status"] == "starting" and row["requestedBy"] == f"automation:{t.COPY_BOT}"
 
 
@@ -185,7 +185,7 @@ def in_stage(context, stage):
 @then("the story's stage moves name automation:distinctive.copywriter as the actor of the move")
 def trail(context):
     moves = json.loads(t.latest_story_version(context.world.client, t.LINEAGE)["metadata"])["stageMoves"]
-    assert any(m["from"] == "copywriting" and m["to"] == "typesetting" and m["by"] == "automation:distinctive.copywriter" for m in moves)
+    assert any(m["from"] == "reporting" and m["to"] == "review" and m["by"] == "automation:distinctive.copywriter" for m in moves)
     assert not context.world.client.tables.get("Message")
 
 
@@ -223,11 +223,11 @@ def only_edit(context):
     assert [r["input"]["automationId"] for r in context.world.invoked] == [EDIT]
 
 
-@then("the record is an event automation firing when a story enters copywriting, then moving it to typesetting, with at most 3 hops")
+@then("the record is an event automation firing when a story enters reporting, then moving it to review, with at most 3 hops")
 def record_shape(context):
     record = context.record
     assert record["trigger"]["kind"] == "event" and record["supported"]
-    assert (record["onStage"], record["nextStage"], record["maxHops"]) == ("copywriting", "typesetting", 3)
+    assert (record["onStage"], record["nextStage"], record["maxHops"]) == ("reporting", "review", 3)
 
 
 @then("a stage the publication does not have is refused")
