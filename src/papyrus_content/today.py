@@ -196,11 +196,13 @@ def today_overview(client, *, day: str | None = None, time_zone: str | None = No
     open_rows = rows_in_state(client, "open")
     open_requests = [read_review(row) for row in open_rows]
     overdue_entries = overdue.read(client, moment, open_review_rows=open_rows)
+    attention_runs = run_attention.list_attention(client)
     return {
         "state": "ready", "asOf": _instant(moment), **bounds, "timeZoneSource": source, "timeZoneNote": NO_SITE_ZONE if source == "none" else None,
         "waiting": today_attention.waiting_for_you(open_requests, zone, bounds["day"]),
         "goingOut": today_attention.going_out(client, moment, zone, bounds["day"]),
-        "attention": today_attention.needs_attention(run_attention.list_attention(client), overdue_entries, open_requests, zone, bounds["day"]),
+        "attention": today_attention.needs_attention(attention_runs, overdue_entries, open_requests, zone, bounds["day"]),
+        "failureGroups": today_attention.failure_groups(attention_runs, zone, bounds["day"]),
         "due": today_attention.due_today(client, bounds, zone, automation_rows, open_requests, moment),
         "overdue": overdue_entries, "rows": rows, "didNotRun": did_not_run(records, runs), "sends": sends_of_day(client, bounds),
         "totals": {"runs": len(runs), "counts": totals, "costUsd": round(sum(group["costUsd"] for group in rows), 6),
@@ -275,6 +277,13 @@ def waiting_text(entry: dict[str, Any]) -> str:
     return f"{body}  [{action['words']}{command}]"
 
 
+def failure_text(group: dict[str, Any]) -> str:
+    """One cause of failed runs: how many, first and last time, what the run said, and the newest run to open."""
+    span = f"{group['firstLocal']}" if group["count"] == 1 else f"first {group['firstLocal']}, last {group['lastLocal']}"
+    reason = f" ({group['reason']})" if group.get("reason") else ""
+    return f"✗ {group['title']}{reason} × {group['count']} · {span}: {group['cause']}  [{group['command']}]"
+
+
 def going_out_text(entry: dict[str, Any]) -> str:
     """One line of Going out unless you stop it: the mark, the words, and its one action with the command that does it."""
     return f"⏳ {entry['words']}  [{entry['action']['words']}: {entry['action']['command']}]"
@@ -302,6 +311,10 @@ def render(overview: dict[str, Any]) -> list[str]:
         lines.extend([f"  {shown(entry)}" for entry in entries] or [f"  {empty}"])
         if entries is overview["attention"] and overview.get("attentionNextToken"):
             lines.append(f"  more: papyrus today --attention-next-token {overview['attentionNextToken']} (--attention-limit N sets the page, 1 to 200)")
+    groups = overview.get("failureGroups") or []
+    if groups:
+        lines.append(f"FAILING ({sum(group['count'] for group in groups)} failed runs, {len(groups)} cause{'' if len(groups) == 1 else 's'})")
+        lines.extend(f"  {failure_text(group)}" for group in groups)
     lines.append(f"WHAT RAN · {totals['runs']} run{'' if totals['runs'] == 1 else 's'} · {cost_text(totals)}")
     if not overview["rows"]:
         lines.append("  Nothing ran in this day.")
