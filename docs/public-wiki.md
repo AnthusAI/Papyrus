@@ -130,6 +130,8 @@ What the block lists, and in what order:
 
 The block belongs on a wiki page: on any other page it is a build error. Specs: `features_backend/site/concept-page-index.feature`, `features_backend/knowledge/wiki-concept-page-body.feature`.
 
+**A page that cannot be written.** `wiki sync --apply` writes every page it can. A page whose write is refused (typically a create whose id is held by a row the tenant cannot read: an orphan with no tenant, or another tenant's row) is named on stderr with its id as `FAILED`, listed under `failures` in `--json`, and the command exits 1 after the other pages are written. Remove or move the holding row, then run the sync again: it plans only what is still missing. Spec: `features_backend/knowledge/wiki-sync-partial-failure.feature`.
+
 **Moving existing pages to the new body (layout-only changes).** A page that is live and reviewed carries a `review` stamp that attests its words. When the sync finds that only the body template differs (the title, the description and the rest of the front matter are the same), the new version is written as a pending revision that **keeps** the `review` and `updated` of the live page, and the dry run says how many pages are in that case on a line `layout-only: N`. `papyrus knowledge wiki publish --all-drafts --keep-stamps --actor ai --apply` then puts such a revision live **without** replacing its stamp (so "Reviewed by an editor" stays), and stamps every other pending page as `--actor` says. A page whose description changed is not a layout-only change: it has no stamp and is stamped as the command says. `--keep-stamps` goes only with `--all-drafts`; naming a page always re-stamps it.
 
 ### Topic pages

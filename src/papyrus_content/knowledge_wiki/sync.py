@@ -319,32 +319,66 @@ def plan_sync(
 WRITER = "knowledge-wiki-sync"
 
 
+class WikiSyncIncomplete(Exception):
+    """Some pages of the plan could not be written. Every other page was written; ``written`` counts them and ``failures`` says, per page, what went wrong."""
+
+    def __init__(self, written: dict[str, int], failures: list[dict[str, str]]) -> None:
+        super().__init__(f"{len(failures)} wiki page(s) could not be written: " + "; ".join(f"{failure['page']}: {failure['error']}" for failure in failures))
+        self.written = written
+        self.failures = failures
+
+
+def _failure_reason(client: Any, page: PagePlan, error: Exception) -> str:
+    """Why one page failed, plainly. A create that finds its id taken by a row this tenant cannot read (an orphan with no tenant, or another tenant's row: the list
+    of Items never shows it) fails with a bare conditional-write error; name the id instead."""
+    text = f"{type(error).__name__}: {error}"
+    if page.action == CREATE and "conditional" in text.lower():
+        item_id = page.item_id or page.lineage_id
+        try:
+            visible = client.get_record("Item", item_id) is not None
+        except Exception:  # noqa: BLE001 - the reason is a courtesy; the original error is kept below
+            visible = False
+        holder = "a row of this publication" if visible else "a row this tenant cannot read (an orphaned row with no tenant, or another tenant's)"
+        return f"the id {item_id} is already held by {holder}, so the page cannot be created; remove or move that row, then run the sync again ({text})"
+    return text
+
+
 def apply_plan(client: Any, plan: SyncPlan, *, actor: str, now: str | None = None, run_id: str | None = None) -> dict[str, int]:
     """Write the plan. Creates and updates save drafts; a revision is a new draft version beside the live page.
-    Nothing is published. With a ``run_id`` every Item written records the run (``machine_writes.py``), so the run can be undone."""
+    Nothing is published. With a ``run_id`` every Item written records the run (``machine_writes.py``), so the run can be undone.
+
+    One page that cannot be written never abandons the pages after it: the rest are written, and the pages that failed are raised together as
+    :class:`WikiSyncIncomplete` at the end (a second run writes only what is still missing)."""
     written: dict[str, int] = defaultdict(int)
+    failures: list[dict[str, str]] = []
     stamp = machine_write(run_id, WRITER)
     for page in plan.pages:
         if page.action == UNCHANGED:
             continue
         spec = page.spec
-        if page.action == REVISE:
-            save_story_version(
-                client, page.lineage_id, front_matter_yaml=page.front_matter_yaml, body_markus=spec.body, actor=actor,
-                change_reason=f"wiki-sync: {spec.kind} text changed", now=now, machine_write=stamp,
-            )
-        else:
-            existing = client.get_record("Item", page.item_id) if page.item_id else None
-            save_item(
-                client,
-                ItemFields(
-                    type=WIKI_PAGE_ITEM_TYPE, slug=(existing or {}).get("slug") or spec.slug, section=page.section,
-                    front_matter_yaml=page.front_matter_yaml, body_markus=spec.body,
-                    aliases=list((existing or {}).get("aliases") or []), id=page.item_id or page.lineage_id, machine_write=stamp,
-                ),
-                actor=actor, now=now,
-            )
+        try:
+            if page.action == REVISE:
+                save_story_version(
+                    client, page.lineage_id, front_matter_yaml=page.front_matter_yaml, body_markus=spec.body, actor=actor,
+                    change_reason=f"wiki-sync: {spec.kind} text changed", now=now, machine_write=stamp,
+                )
+            else:
+                existing = client.get_record("Item", page.item_id) if page.item_id else None
+                save_item(
+                    client,
+                    ItemFields(
+                        type=WIKI_PAGE_ITEM_TYPE, slug=(existing or {}).get("slug") or spec.slug, section=page.section,
+                        front_matter_yaml=page.front_matter_yaml, body_markus=spec.body,
+                        aliases=list((existing or {}).get("aliases") or []), id=page.item_id or page.lineage_id, machine_write=stamp,
+                    ),
+                    actor=actor, now=now,
+                )
+        except Exception as error:  # noqa: BLE001 - reported with the page; the pages after it are still written
+            failures.append({"page": f"{page.section}/{spec.slug}", "action": page.action, "error": _failure_reason(client, page, error)})
+            continue
         written[page.action] += 1
+    if failures:
+        raise WikiSyncIncomplete(dict(written), failures)
     return dict(written)
 
 

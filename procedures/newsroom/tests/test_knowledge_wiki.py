@@ -888,3 +888,28 @@ def test_a_changed_description_is_not_layout_only_and_is_stamped_as_the_command_
 def test_keep_stamps_goes_with_all_drafts(client):
     with pytest.raises(ValueError, match="--keep-stamps goes with --all-drafts"):
         publish(client, "some-page", "--actor", "ai", "--keep-stamps", "--apply")
+
+
+# ------------------------------------------------------------------ one page that cannot be written never abandons the pages after it
+
+def refuse_concept_page(client):
+    """A row this tenant cannot read holds the id the Concept page would be created under: the write is refused with the bare conditional error."""
+    real = client.upsert
+
+    def upsert(model, payload, *args, **kwargs):
+        if model == "Item" and payload.get("slug") == "human-oversight":
+            raise RuntimeError("GraphQL request failed: The conditional request failed (Service: DynamoDb, Status Code: 400)")
+        return real(model, payload, *args, **kwargs)
+
+    client.upsert = upsert
+
+
+def test_a_page_that_cannot_be_created_is_named_and_the_other_pages_are_still_written(client, concepts, capsys):
+    refuse_concept_page(client)
+    with pytest.raises(SystemExit) as stopped:
+        sync(client, "--vocabulary", concepts, "--apply")
+    assert stopped.value.code == 1
+    err = capsys.readouterr().err
+    assert "FAILED" in err and "wiki/human-oversight" in err and "already held by a row this tenant cannot read" in err and "item-wiki-human-oversight" in err
+    written = pages(client)
+    assert "human-oversight" not in written and any(front_matter_of(row).get("title") == "Acme Loom" for row in written.values())
