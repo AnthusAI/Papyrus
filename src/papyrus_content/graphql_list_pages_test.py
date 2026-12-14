@@ -49,3 +49,18 @@ def test_the_smallest_page_still_timing_out_is_raised():
 
     with pytest.raises(GraphQLRequestError, match="did not complete"):
         client_answering(answer).list_records("PublishedItemSummary", page_size=100)
+
+
+def test_a_stored_editorial_check_is_read_by_key_so_an_agent_can_withdraw_a_delivery():
+    """Withdrawing a Delivery loads its Story, and loading a Story reads its stored check by key: the model has a get definition (it had none, so the read raised KeyError)."""
+    asked = []
+
+    def answer(query, variables):
+        asked.append(query)
+        return {"getEditorialCheckRun": {"id": "v1", "findings": []}}
+
+    client = client_answering(answer)
+    client._stored_record_id = lambda model, record_id: record_id
+    client._tenant_row = None
+    assert "EditorialCheckRun" in graphql_authoring.GET_DEFINITIONS
+    assert "findings" in graphql_authoring.GET_DEFINITIONS["EditorialCheckRun"]["fields"].split()

@@ -47,3 +47,9 @@ Feature: A Story shows where it was announced
     Then every state in the drawer should be an icon together with words
     And nothing in the drawer's announcements should have a border
     And the Story page should not scroll sideways
+
+  Scenario: An agent withdraws a held Delivery of a retired Story
+    Given a Delivery is held for approval and was never sent
+    And the Story it announces was retired
+    When an agent withdraws the Delivery
+    Then the Delivery is withdrawn and nothing public is changed

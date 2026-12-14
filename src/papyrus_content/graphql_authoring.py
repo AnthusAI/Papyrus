@@ -163,6 +163,7 @@ DELIVERY_FIELDS = (
 )
 REVIEW_RECIPIENT_RULE_FIELDS = "id scope key roles emails updatedBy updatedAt"
 EDITORIAL_CHECK_SETTINGS_FIELDS = "id tenantId settings spimesRolloutAt spimesMode"
+EDITORIAL_CHECK_RUN_FIELDS = "id tenantId itemId lineageId versionNumber section contentHash packVersion violations reviews findings lanes checkedAt"   # the gate reads one by key (announcements/eligibility._doubts)
 USER_ROLE_ASSIGNMENT_FIELDS = (
     "id userProfileId userSub email role status grantedBy grantedAt revokedAt notes"
 )
@@ -258,6 +259,7 @@ LIST_DEFINITIONS: dict[str, dict[str, str]] = {
     "Delivery": {"field": "listDeliveries", "fields": DELIVERY_FIELDS},
     "ReviewRecipientRule": {"field": "listReviewRecipientRules", "fields": REVIEW_RECIPIENT_RULE_FIELDS},
     "EditorialCheckSettings": {"field": "listEditorialCheckSettings", "fields": EDITORIAL_CHECK_SETTINGS_FIELDS},
+    "EditorialCheckRun": {"field": "listEditorialCheckRuns", "fields": EDITORIAL_CHECK_RUN_FIELDS},
     "UserRoleAssignment": {"field": "listUserRoleAssignments", "fields": USER_ROLE_ASSIGNMENT_FIELDS},
     "UserProfile": {"field": "listUserProfiles", "fields": USER_PROFILE_PUBLIC_FIELDS},
     "ModelAttachment": {"field": "listModelAttachments", "fields": MODEL_ATTACHMENT_FIELDS},
