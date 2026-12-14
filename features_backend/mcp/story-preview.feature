@@ -48,7 +48,7 @@ Feature: A Story draft in the site's layout
     Then it prints the title and version
     And with "--full" it prints the same markup the MCP result holds
 
-  # The address a draft is shared at before it is published (PPY-afcd94): the Story's id address, served as a DRAFT. A site that addresses Stories by slug has none.
+  # The address a draft is shared at before it is published: the Story's id address, served as a DRAFT. A site that addresses Stories by slug has none.
   Scenario: A Story that is already live gives its public address and no preview
     When the agent runs the command "stories preview link <id>"
     Then the preview link has the state "published" and the address "https://news.example/essays/fords/"
