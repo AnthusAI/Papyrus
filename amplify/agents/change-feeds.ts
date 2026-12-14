@@ -11,6 +11,7 @@ import { assertLiteralResourceName, sanitizeAwsName } from "../site-backend-name
 import { LISTENER_INDEX_KIND } from "./item-change-feed";
 import { FEED_STREAM_VIEW, FEED_TABLES, tableStream, type FeedPlacement, type FeedTable, type StreamReaderId } from "./stream-readers";
 import { setModelKeyParameter } from "./model-key";
+import { setSiteOrigin } from "./site-origin";
 import { allowWakeSending } from "./wake-queue";
 import type { AgentPiece } from "./stack";
 
@@ -140,6 +141,8 @@ export function changeFeedsPiece(brandId: string, source: ChangeFeedsSource): Ag
       feed.addEnvironment("PAPYRUS_AGENT_PUBLICATION_ID", brandId);
       feed.addEnvironment("PAPYRUS_TENANT_ID", source.tenantId);
       feed.addEnvironment("PAPYRUS_SITE_BUCKET", source.bucketName);
+      // The site's public address goes on each wake, as on the Item feed: a Delivery change wakes the announce agent, which verifies the post's link against it.
+      setSiteOrigin(feed);
       setModelKeyParameter(feed, source.openAiKeyParameter);
       feed.addEnvironment(CHANGE_FEED_STREAMS_ENV, stack.toJsonString(tables.map((table) => ({ stream: source.streams[table], table }))));
       feed.addToRolePolicy(

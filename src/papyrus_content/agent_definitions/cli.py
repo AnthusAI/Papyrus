@@ -21,6 +21,7 @@ from papyrus_content.images.cli import ERROR_EXIT_CODE
 from papyrus_content.images.handlers import error_envelope
 
 from .. import agent_listeners as listeners
+from .. import site_origin as public_origin
 from . import definition, release, schedules
 
 GROUP = "agents"
@@ -235,7 +236,8 @@ def schedules_command(argv: list[str], stdout: TextIO | None = None, client_fact
         lists = _lists_for_site(client, site_store_factory)
         sqs, scheduler = (aws_factory or _aws_clients)()
         result = schedules.reconcile_site(sqs, scheduler, rows, site, reader=(reader_factory or monitoring_reader_from_environment)(),
-                                          endpoint=os.environ.get("PAPYRUS_GRAPHQL_ENDPOINT") or None, apply=not (dry_run or check), lists=lists)
+                                          endpoint=os.environ.get("PAPYRUS_GRAPHQL_ENDPOINT") or None, apply=not (dry_run or check), lists=lists,
+                                          site_origin=public_origin.from_environment(os.environ))
     except (schedules.ScheduleError, schedules.CronError, ValueError) as error:
         return refuse(str(error))
     action = "check" if check else "dry-run" if dry_run else "apply"

@@ -30,6 +30,7 @@ from dataclasses import dataclass
 from typing import Any, Callable, Iterable, Mapping
 
 from .. import agent_wakes, wake_keys
+from .. import site_origin as public_origin
 from ..automations import read_record
 from ..policy_location import policy_location
 from .cron import CronError, scheduler_expression
@@ -78,7 +79,7 @@ def entry_name(automation_id: str) -> str:
 # --- the wake each entry sends ------------------------------------------------------------------------------------
 
 
-def wake_request(record: dict, schedule: dict, publication: dict, *, list_id: str | None = None) -> dict[str, Any]:
+def wake_request(record: dict, schedule: dict, publication: dict, *, list_id: str | None = None, site_origin: str | None = None) -> dict[str, Any]:
     """The runner's request for one tick of this agent, with the wake key the scheduler completes with the scheduled time.
 
     A tick of a list (slice N1, PPY-4d74d9) is a tick of the agent that runs the list: the same request, with the list in the wake key's owner (so two lists of one
@@ -100,13 +101,16 @@ def wake_request(record: dict, schedule: dict, publication: dict, *, list_id: st
         request["openaiKeyParameter"] = publication["openaiKeyParameter"]
     if limits.get("timeoutSeconds"):
         request["timeoutSeconds"] = limits["timeoutSeconds"]
+    if site_origin:
+        request["siteOrigin"] = site_origin   # the site's public address, so a run that links to a Story (the assembler, announce) has it
     return request
 
 
-def entry_for(record: dict, schedule: dict, publication: dict, names: Names, *, queue_arn: str, role_arn: str, list_id: str | None = None) -> dict[str, Any]:
+def entry_for(record: dict, schedule: dict, publication: dict, names: Names, *, queue_arn: str, role_arn: str, list_id: str | None = None,
+              site_origin: str | None = None) -> dict[str, Any]:
     """The arguments of ``create_schedule`` for this agent (or, with ``list_id``, for this agent's tick of that list): the local expression and zone, the wake queue
     as the only target, the wake as the message."""
-    request = wake_request(record, schedule, publication, list_id=list_id)
+    request = wake_request(record, schedule, publication, list_id=list_id, site_origin=site_origin)
     wake = agent_wakes.wake_of(request)
     return {
         "Name": entry_name(f"{LIST_ENTRY_PREFIX}{list_id}" if list_id else record["id"]), "GroupName": names.group,
@@ -146,7 +150,8 @@ def live_list_agents(rows: Iterable[dict[str, Any]], lists: Mapping[str, Mapping
 
 
 def desired_entries(rows: Iterable[dict[str, Any]], names: Names, *, publication_for: Callable[[dict], dict], queue_arn: str, role_arn: str,
-                    endpoint: str | None = None, lists: Mapping[str, Mapping[str, Any]] | None = None) -> dict[str, dict[str, Any]]:
+                    endpoint: str | None = None, lists: Mapping[str, Mapping[str, Any]] | None = None,
+                    site_origin: str | None = None) -> dict[str, dict[str, Any]]:
     """The entry each live agent needs, by entry name, and, from ``lists`` (``list_cadence.schedule.wanted``), the entry each periodic list needs. Raises one
     ``ScheduleError`` naming every agent or list that cannot have one."""
     entries: dict[str, dict[str, Any]] = {}
@@ -170,7 +175,10 @@ def desired_entries(rows: Iterable[dict[str, Any]], names: Names, *, publication
             missing = [field for field in ("appsyncEndpoint", "tenantId", "siteBucket") if not publication.get(field)]
             if missing:
                 raise ScheduleError(f"{agent}: the router publication {config['publicationId']} names no {', '.join(missing)}, so the runner would refuse every tick.")
-            entry = entry_for(record, schedule, publication, names, queue_arn=queue_arn, role_arn=role_arn, list_id=list_id)
+            if list_id and not site_origin:
+                raise ScheduleError(f"the tick of the list {list_id} links Stories, and the deploy gave this step no public address for the site ({public_origin.ENVIRONMENT} is unset or not a plain https origin), "
+                                    "so every tick would stop at once.")
+            entry = entry_for(record, schedule, publication, names, queue_arn=queue_arn, role_arn=role_arn, list_id=list_id, site_origin=site_origin)
         except (ScheduleError, CronError, agent_wakes.WakeError, wake_keys.InvalidWakeKey) as error:
             problems.append(f"{agent}: {error}" if not str(error).startswith(agent) else str(error))
             continue
@@ -271,7 +279,7 @@ def router_publication(reader, config: dict) -> dict:
 
 
 def reconcile_site(sqs, scheduler, rows: Iterable[dict[str, Any]], site: str, *, reader, endpoint: str | None, apply: bool,
-                   lists: Mapping[str, Mapping[str, Any]] | None = None) -> dict[str, Any]:
+                   lists: Mapping[str, Mapping[str, Any]] | None = None, site_origin: str | None = None) -> dict[str, Any]:
     """Everything the deploy step does: find the site's queue, work out the entries from the records (and from the site's list settings, ``lists``), make the group agree."""
     names = names_for(site)
     rows = list(rows)
@@ -280,5 +288,5 @@ def reconcile_site(sqs, scheduler, rows: Iterable[dict[str, Any]], site: str, *,
         raise ScheduleError("The schedules need the monitoring table (the router publication of each agent), which is not connected to this account.")
     queue_arn, role_arn = queue_facts(sqs, names) if live else ("", "")
     desired = desired_entries(rows, names, publication_for=lambda record: router_publication(reader, record["trigger"]["config"]),
-                              queue_arn=queue_arn, role_arn=role_arn, endpoint=endpoint, lists=lists)
+                              queue_arn=queue_arn, role_arn=role_arn, endpoint=endpoint, lists=lists, site_origin=site_origin)
     return reconcile(scheduler, names, desired, apply=apply)

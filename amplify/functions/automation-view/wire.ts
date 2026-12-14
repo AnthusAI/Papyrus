@@ -9,6 +9,7 @@ import {
 } from "../monitoring-view/wire";
 import { connectToSiteApi } from "../../site-api-access";
 import { allowWakeSending } from "../../agents/wake-queue";
+import { setSiteOrigin } from "../../agents/site-origin";
 import { PUBLICATION_TIME_ZONE_ENV } from "../../publication/scheduled-publishing";
 
 /** The fields the function calls on its own site's API with its own role. Today reads the day's runs through the status index, the agents through the tenant index, an agent's run history through the automation index (PPY-577310),
@@ -108,6 +109,7 @@ export function wireAutomationView(backend: any, brandId: string, publicationTim
     }),
   );
   allowWakeSending(lambda, brandId);
+  setSiteOrigin(lambda);   // Run now's wake carries the site's public address, so a run that links to a Story has it
   if (followUps !== undefined && followUps.tenantId !== "") {
     lambda.addEnvironment("PAPYRUS_TENANT_ID", followUps.tenantId);
     lambda.addEnvironment("PAPYRUS_AGENT_PUBLICATION_ID", brandId);
