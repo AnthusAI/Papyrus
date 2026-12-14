@@ -64,6 +64,10 @@ _LONE_IMG_PARAGRAPH_RE = re.compile(
 )
 
 
+#: The attributes of ``::image{...}`` (the reference in docs/markus-content-markup.md names each of them).
+IMAGE_ATTRIBUTES = ("src", "alt", "layout", "caption", "credit", "sizes", "loading", "srcDark")
+
+
 class ContentMarkupError(RuntimeError):
     """Raised for malformed Papyrus content markup."""
 
@@ -344,16 +348,7 @@ def prepare_page(
                 raise ContentMarkupError(
                     f"::image{{...}} needs a src attribute: {match.group(0).strip()!r}"
                 )
-            unknown = set(attrs) - {
-                "src",
-                "alt",
-                "layout",
-                "caption",
-                "credit",
-                "sizes",
-                "loading",
-                "srcDark",
-            }
+            unknown = set(attrs) - set(IMAGE_ATTRIBUTES)
             if unknown:
                 raise ContentMarkupError(
                     f"::image{{...}} got unknown attribute(s) {', '.join(sorted(unknown))}. "
