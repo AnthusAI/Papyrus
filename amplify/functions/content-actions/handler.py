@@ -1463,7 +1463,7 @@ def story_command_caller(identity: dict, client=None) -> StoryCommandCaller:
 
 def story_command_services(client) -> "Services":
     import boto3
-    from papyrus_content.projection.draft_preview import render_saved_version
+    from papyrus_content.projection.draft_preview import preview_link, render_saved_version
     from papyrus_content.projection.runtime import load_projector
     from papyrus_content.story_operations import Services
 
@@ -1480,6 +1480,7 @@ def story_command_services(client) -> "Services":
             DistributionId=distribution, Id=request)["Invalidation"]["Status"] == "Completed",
         media_bucket=(os.environ.get("PAPYRUS_MEDIA_BUCKET_NAME") or "").strip() or None, s3=boto3.client("s3"), rerender=rerender,
         preview=lambda authoring, row: render_saved_version(authoring, row, os.environ),   # the draft preview: reads the site, writes nothing, takes no lease
+        preview_link=lambda authoring, row: preview_link(authoring, row, os.environ),
         tenant_id=current_tenant_context().tenant_id,
     )
 

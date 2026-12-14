@@ -23,6 +23,12 @@ VERBS: tuple[Verb, ...] = (
          "In the Papyrus app it opens beside the chat and draws the layout; run it again after saving a revision and the view shows the new version. "
          "On the command line it prints the title and the version and says the layout is drawn in the app; --full prints the markup. It reads and draws only: nothing is saved or published.",
          ("papyrus stories preview show story-1", "papyrus stories preview show story-1 --version 2", "papyrus stories preview show story-1 --full"), positionals=(ID,), sub_noun="preview", view="preview"),
+    Verb("stories:preview-link", "stories", "link", "Discover", "Give the public address for reading a draft before it is published.",
+         "Print the address of a Story's public draft preview: the Story's own id address, served with a large DRAFT across it, noindex, in no sitemap, feed, search or announcement. "
+         "Send it to a person who needs to see the Story in the site's real layout before it goes live, instead of publishing to look; then set the publish time with stories schedule. "
+         "Anyone who has the address can read the draft. When the Story is published the same address is the live page. A slug site, or a spiked or retired Story, prints why and no address. "
+         "To see the draft inside the Papyrus app instead, use stories preview show.",
+         ("papyrus stories preview link story-1",), positionals=(ID,), sub_noun="preview"),
     Verb("stories:versions-list", "stories", "list", "Discover", "List a Story's saved versions without their text.",
          "List every saved version of a Story: who saved it, when, why and where the Story stood, without the text. Read one version's text with stories show --version N.",
          ("papyrus stories versions list story-1",), positionals=(ID,), sub_noun="versions"),
@@ -342,6 +348,12 @@ def _preview_lines(result: dict, arguments: dict) -> list[str]:
     return [*lines, "note\tThe layout is drawn in the Papyrus app; add --full to print the article's markup here."]
 
 
+def _preview_link_lines(result: dict, arguments: dict) -> list[str]:
+    link = result["previewLink"]
+    head = "\t".join(["stories", "preview-link", str(link["lineageId"]), link["state"], link["url"] or "no address"])
+    return [head, f"note\t{link['note']}"]
+
+
 def _next_lines(result: dict, arguments: dict) -> list[str]:
     procedure = result["procedure"]
     lineage = arguments.get("lineageId", "")
@@ -412,6 +424,7 @@ TEXT_RENDERERS = {
     "stories show": _show_lines,
     "stories versions list": _versions_lines,
     "stories preview show": _preview_lines,
+    "stories preview link": _preview_link_lines,
     "stories procedure show": _next_lines,
     "stories set-rating": _rating_lines,
     "stories clear-rating": _rating_lines,

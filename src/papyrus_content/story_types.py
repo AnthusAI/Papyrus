@@ -117,10 +117,10 @@ def _site_urls(environ: Mapping[str, str] | None = None) -> dict:
 
 
 def draft_previews_on(environ: Mapping[str, str] | None = None) -> bool:
-    """Whether the site serves an unpublished Story at its own id address as a draft preview: an id site (``urls.storyAddress: "id"``) that has not turned
-    previews off (``urls.draftPreviews: false``). Read from the site's ``projection.json``, as :func:`stories_addressed_by_id` is; no request is made."""
+    """Whether the site serves an unpublished Story at its own id address as a draft preview: an id site (``urls.storyAddress: "id"``); there is no setting to
+    turn them off. Read from the site's ``projection.json``, as :func:`stories_addressed_by_id` is; no request is made."""
     urls = _site_urls(environ)
-    return urls.get("storyAddress") == "id" and urls.get("draftPreviews", True) is not False
+    return urls.get("storyAddress") == "id"
 
 
 def stories_addressed_by_id(environ: Mapping[str, str] | None = None) -> bool:

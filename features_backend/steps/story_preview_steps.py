@@ -203,3 +203,15 @@ def prints_title_and_version(context):
 @then('with "--full" it prints the same markup the MCP result holds')
 def full_prints_the_markup(context):
     assert preview(context)["markup"] in context.printed["--full"]
+
+
+@then('the preview link has the state "{state}" and the address "{address}"')
+def the_link_has_state(context, state, address):
+    assert context.result.get("isError") is not True and context.answer["ok"] is True, context.answer
+    link = context.answer["result"]["previewLink"]
+    assert link["state"] == state and link["url"] == address, link
+
+
+@then("the preview link note says a newer unpublished version has no public preview")
+def the_link_note_says(context):
+    assert "newer unpublished version has no public preview" in context.answer["result"]["previewLink"]["note"], context.answer
