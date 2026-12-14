@@ -3,7 +3,7 @@
   "title": "Turn on id Story addresses on Anth.us (today, 12-14)",
   "description": "Ryan 2026-12-14: the id address format (urls.storyAddress: id) is live and working on MoM; Anth.us still uses slug addresses, and an Anth.us article title changed recently, so its address should stop depending on the slug. Plan at least one Anth.us deployment today to roll it out: bump Anth.us to the current Papyrus release (with today's fixes), set storyAddress id, verify the id addresses, and handle old addresses the same way as MoM. Not a reprioritization: it rides with today's planned release.",
   "type": "task",
-  "status": "open",
+  "status": "in_progress",
   "priority": 2,
   "assignee": null,
   "creator": null,
@@ -27,7 +27,7 @@
     }
   ],
   "created_at": "2026-12-14T13:06:20.804061Z",
-  "updated_at": "2026-12-14T14:15:58.263780Z",
+  "updated_at": "2026-12-14T21:55:18.920898Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
