@@ -1,0 +1,23 @@
+{
+  "id": "PPY-4a90ec",
+  "title": "The costs-summary test fails on Mondays and the 1st of a month; the story-command test fails alone",
+  "description": "staff_system_test costs summary used the wall clock (day cycle equals week cycle on Mondays); story_command_test sent no provenance and used a bare client.",
+  "type": "bug",
+  "status": "closed",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": null,
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-14T09:26:04.262584Z",
+  "updated_at": "2026-12-14T09:26:07.777881Z",
+  "closed_at": "2026-12-14T09:26:07.777857Z",
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {
+    "project_label": "PPY",
+    "source": "shared"
+  }
+}

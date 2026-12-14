@@ -556,6 +556,11 @@ def scheduled_runs(context) -> None:
     context.task_result = call_handler(context, {"projectionTask": task})
 
 
+@then("the item pages were queued as the resumable pass")
+def item_pages_queued(context) -> None:
+    assert [task["task"] for task in scheduled_tasks(context)].count("item-pages") >= 1, scheduled_tasks(context)
+
+
 @then('the site bucket holds "{key}"')
 def bucket_holds(context, key: str) -> None:
     assert key in context.s3.objects, list(context.s3.objects)

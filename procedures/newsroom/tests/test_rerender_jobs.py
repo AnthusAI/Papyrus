@@ -147,6 +147,63 @@ class ServerJobTest(LockTableCase):
         key = handler.rerender_job_key(request())
         self.assertEqual(self.ask(operation="site_rerender_pages", jobStatus=True, jobKey=key)["job"]["state"], FAILED)
 
+    def whole_site(self, **extra) -> dict:
+        return self.ask(operation="site_rerender_pages", scope="all", invalidate=False, **{"async": True, **extra})
+
+    def test_a_whole_site_rerender_writes_the_listings_and_hands_the_item_pages_to_the_resumable_pass(self) -> None:
+        answer = self.whole_site()
+        self.assertTrue(answer["scheduled"])
+        handler.handler({"projectionTask": self.scheduled[0]}, None)
+        self.assertEqual([call["scope"] for call in self.service.calls if not call["dry_run"]], ["indexes"])   # never project_all in one invocation
+        follow_up = self.scheduled[1]
+        self.assertEqual(follow_up["task"], "item-pages")
+        self.assertEqual(follow_up["jobId"], self.jobs.status(handler.ITEM_PAGES_JOB)["jobId"])
+
+    def test_a_whole_site_rerender_is_not_done_until_its_item_pages_pass_is_done(self) -> None:
+        answer = self.whole_site()
+        handler.handler({"projectionTask": self.scheduled[0]}, None)
+        status = lambda: self.ask(operation="site_rerender_pages", jobStatus=True, jobKey=answer["jobKey"])["job"]  # noqa: E731
+        self.assertEqual(status()["state"], QUEUED)
+        job_id = self.scheduled[1]["jobId"]
+        self.jobs.take(handler.ITEM_PAGES_JOB)
+        self.jobs.start(handler.ITEM_PAGES_JOB, job_id)
+        self.assertEqual(status()["state"], "running")
+        self.jobs.pause(handler.ITEM_PAGES_JOB, job_id, "item-m")   # out of time: the next part goes on after item-m
+        self.assertEqual(status()["state"], QUEUED)
+        self.jobs.start(handler.ITEM_PAGES_JOB, job_id)
+        self.jobs.finish(handler.ITEM_PAGES_JOB, job_id, ok=True, outcome={"written": 7})
+        done = status()
+        self.assertEqual((done["state"], done["rendered"]["count"]), (DONE, 8))   # one listing page plus seven item pages
+
+    def test_a_failed_item_pages_pass_fails_the_whole_site_rerender_with_its_reason(self) -> None:
+        answer = self.whole_site()
+        handler.handler({"projectionTask": self.scheduled[0]}, None)
+        job_id = self.scheduled[1]["jobId"]
+        self.jobs.start(handler.ITEM_PAGES_JOB, job_id)
+        self.jobs.finish(handler.ITEM_PAGES_JOB, job_id, ok=False, outcome={"error": "the hook raised"})
+        status = self.ask(operation="site_rerender_pages", jobStatus=True, jobKey=answer["jobKey"])["job"]
+        self.assertEqual((status["state"], status["error"]), (FAILED, "the hook raised"))
+
+    def test_a_second_whole_site_request_joins_the_pass_already_queued(self) -> None:
+        self.whole_site()
+        handler.handler({"projectionTask": self.scheduled[0]}, None)
+        self.whole_site(confirm=True, forcePaths=1)   # a different request has its own job, but the pass is one
+        handler.handler({"projectionTask": self.scheduled[2]}, None)
+        self.assertEqual([task["task"] for task in self.scheduled].count("item-pages"), 1)
+
+
+class OperatorInvokeTest(unittest.TestCase):
+    def test_the_operator_invoke_is_never_retried_after_a_read_timeout(self) -> None:
+        seen = {}
+
+        def make(service, config=None, **_):
+            seen["config"] = config
+            return mock.Mock(invoke=lambda **_: {"Payload": io.BytesIO(b'{"ok": true}')})
+
+        with mock.patch.dict("os.environ", {"PAPYRUS_CONTENT_ACTIONS_FUNCTION": "fn"}), mock.patch("boto3.client", side_effect=make):
+            refresh_cli.run_operator("site_rerender_pages", {"scope": "all"})
+        self.assertEqual(seen["config"].retries["max_attempts"], 0)   # botocore counts retries: 1 made a second invoke that met the first one's lease
+
 
 class Newsroom:
     """The signed-in lane's far end: ``refreshSitePages`` answers come from ``script`` (called with the decoded input), or the call is too slow for the client."""
