@@ -56,6 +56,10 @@ A Delivery's states are the records' (`drafted`, `ready`, `sending`, `blocked`, 
 
 A draft that fails a check is a blocked Delivery and **one** review request, a flag nobody waits for, for the Announcement (not one for each channel or each wake). It is drafted again only when an input changed: the Story's version or the guidelines (the draft's checks record the version and a fingerprint of the guidelines it was written under). The check is made whenever the announce agent wakes for the Story; a guidelines change has no wake of its own yet.
 
+## The link in a post
+
+A post's link is the Story's address on the live site. The announce agent, the thread editor and `preview` run in functions that have no projector (`story_public_path` is the projector's own answer), so a published Story is named where the site's sitemap names it, by its public id (`story_public_path.path_by_id`, `eligibility.load_story(live_address=...)`). A Story that is not live yet is named by the URL settings the function was deployed with (`SITE_URLS_JSON`), which can lag the site: when the site switched to id addresses (`/<type>/<id>/<slug>/`), every post still linked the old `/<section>/<slug>.html`, which the send-time link guard refuses. The slug after an id is decoration. A Delivery blocked because its link could not be verified, whose words link another address than the Story has now, is drafted again with the right link at the next wake, unless it is locked: locked words are the words that were approved, so a person unlocks it (`papyrus announcements unlock`) and saves the right link, or withdraws it.
+
 ## Dry run, and X off
 
 A dry run builds the Delivery, runs every check and sends nothing: its state is `dry_run`, its cost is 0, it waits for no time and no channel ever sees it. With the mode Off nothing is made. With the mode On the Delivery goes through its account's one worker like any Delivery: the attempt is written before Caducus is called, Caducus posts and records the post id and cost, and Papyrus reads the record (`x_runner.XRunner.settle`). `XRunner` refuses to send unless the mode is On.
