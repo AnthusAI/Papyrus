@@ -243,6 +243,11 @@ def step_spanish(context, slug):
     site.project(f"{lineage}-v1")
 
 
+@when('its Spanish edition "{slug}" is published again')
+def step_spanish_again(context, slug):
+    step_spanish(context, slug)
+
+
 @given('the English article "{slug}" is renamed to "{new_slug}"')
 @when('the English article "{slug}" is published again with the slug "{new_slug}"')
 def step_rename(context, slug, new_slug):
@@ -1133,3 +1138,37 @@ def step_take_down(context, slug):
     site.client.tables["PublishedItem"].pop(f"published-{slug}", None)
     site.client.tables["Item"][f"{slug}-v1"]["status"] = "draft"
     site.project(f"{slug}-v1")
+
+
+# ------------------------------------------------------------------ forwarding pages written after the switch (PPY-326f67)
+
+@when('a forwarding page is stored at "{key}"')
+def step_store_forwarding(context, key):
+    path = _site(context).work / "site" / key
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text('<!doctype html><meta http-equiv="refresh" content="0; url=/forwarded/">\n', encoding="utf-8")
+    context.forwarding_key = key
+
+
+@then('the forwarding page "{key}" is still stored unchanged')
+def step_forwarding_kept(context, key):
+    assert _site(context).exists(key), _site(context).keys()
+    assert "http-equiv=\"refresh\"" in _site(context).text(key), _site(context).text(key)
+
+
+@when('the site now addresses its Stories by "{address}" and only the item-pages job renders its pages')
+def step_switch_item_pages_only(context, address):
+    """What the deploy did on MoM and Anth.us: the item-pages render ran after the switch, the whole-site projection did not."""
+    from papyrus_content.projection.engine import project_item_pages
+
+    site = _site(context)
+    site.guard = DeletionGuard()
+    site.build(address)
+    report = project_item_pages(site.context)
+    assert report.ok, report.errors
+
+
+@then('the stored state of "{item_id}" no longer names the page "{key}"')
+def step_state_forgot(context, item_id, key):
+    state = read_item_state(_site(context).store, item_id)
+    assert state is not None and key not in state.page_keys, state
