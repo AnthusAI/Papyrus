@@ -62,6 +62,25 @@ Feature: A page re-render reports how it really ended
     When the scheduled re-render runs and the render fails with "the hook raised"
     Then asking for the job's status says it failed with the reason "the hook raised"
 
+  Scenario: A whole-site re-render is handed to the resumable item-pages pass
+    Given a site that keeps job records
+    And the editor asked the newsroom to re-render the whole site in the background
+    When the scheduled re-render runs
+    Then the re-render wrote the listing pages itself and not the whole site
+    And the item pages were queued as the pass that goes on in parts
+
+  Scenario: A whole-site re-render is not done until its item pages are done
+    Given a site that keeps job records
+    And the editor asked the newsroom to re-render the whole site in the background
+    When the scheduled re-render runs
+    Then asking for the job's status says it is still queued
+    When the item-pages pass finishes after writing 7 pages
+    Then asking for the job's status says it is done and that it wrote 8 pages
+
+  Scenario: The command never invokes the function a second time after a read timeout
+    When the operator command invokes the content-actions function
+    Then the invocation is made without a client retry
+
   Scenario: The re-render after a link reports a job that is still running without failing the link
     Given a re-render that keeps running past the command's wait
     When a link between two Stories is saved and their pages are re-rendered
