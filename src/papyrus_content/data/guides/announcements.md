@@ -25,12 +25,12 @@ The mode is `off` (the default, nothing is made), `dry_run` (the exact post is b
 The words are drafted from the Story's title, dek and summary under the site's writing guidelines and its `announcement` rules, then checked: length as X counts it (a link weighs 23), no invented mention or link, and a fact check against the Story. A draft that fails a check is not sent: its Delivery reads "Blocked: check failed", one review request is raised, and it is drafted again only when the Story or the guidelines change. Up to two hashtags are added, chosen by their real activity on X: only a candidate with at least 50 posts in the last seven days is used, and none when none clears it. Each count is one paid read at the site's `countRecent` price.
 
 ```
-papyrus announcements preview slow-water  # (command line only)
+papyrus announcements preview slow-water
 papyrus announcements hashtags list slow-water
 papyrus announcements stories list slow-water
 ```
 
-`preview` builds the post a Story would get and sends nothing (it makes one model call). `stories list` shows where a Story was announced, one line for each Delivery.
+`preview` builds the post a Story would get and sends nothing (it makes one model call). The site's own function builds it, with the site's public address, URL settings and model key, so it answers the same from the command line and from the hosted tools; a Story whose page has no address under the site's URL settings says so and builds no post. `stories list` shows where a Story was announced, one line for each Delivery.
 
 ## Finding places to reply (Opportunities search)
 

@@ -255,7 +255,7 @@ def handle(event: dict, *, env: Any = None, client_factory: Callable[[], Any] | 
         if DOOR_GROUP[door] == "announcements":
             from .announcements.list_handlers import with_client as announcements_with_client
 
-            return execute(name, payload, caller, announcements_with_client(client, guideline_files=files, delivery_files=delivery_files_factory(client) if delivery_files_factory else None))
+            return execute(name, payload, caller, announcements_with_client(client, guideline_files=files, delivery_files=delivery_files_factory(client) if delivery_files_factory else None, environ=env))
         if name in PICTURE_OPERATIONS:
             return _run_picture_operation(name, payload, caller, client, files, picture_fetcher)
         if name in APPLY_OPERATION_NAMES:
