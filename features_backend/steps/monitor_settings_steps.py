@@ -1,0 +1,167 @@
+import boto3
+from behave import given, then, when
+from moto import mock_aws
+
+from papyrus_content.monitor_settings import Caller, Roster, handle
+from papyrus_content.monitor_settings_test import ENDPOINT, OTHER, ROUTE, X_READ, BINDING, news
+
+_COUNTER = iter(f"2026-12-14T11:{m:02d}:{s:02d}Z" for m in range(60) for s in range(60))
+
+
+def caller(groups, endpoint=ENDPOINT, scope="publication"):
+    return Caller(groups, endpoint, "someone", scope=scope, now=lambda: next(_COUNTER))
+
+
+def fresh(context):
+    context.mock = mock_aws()
+    context.mock.start()
+    context.add_cleanup(context.mock.stop)
+    table = boto3.resource("dynamodb", region_name="us-east-1").create_table(
+        TableName="t", BillingMode="PAY_PER_REQUEST", KeySchema=[{"AttributeName": "pk", "KeyType": "HASH"}, {"AttributeName": "sk", "KeyType": "RANGE"}],
+        AttributeDefinitions=[{"AttributeName": "pk", "AttributeType": "S"}, {"AttributeName": "sk", "AttributeType": "S"}])
+    context.roster = Roster(table)
+
+
+@given("a site admin")
+def admin(context):
+    fresh(context)
+    context.who = caller(("admin",))
+
+
+@given("an X news monitor made by the site's admin")
+def made(context):
+    fresh(context)
+    assert "error" not in handle(context.roster, caller(("admin",)), "create", news())
+
+
+@given("a shared monitor that routes to the site")
+def shared(context):
+    fresh(context)
+    top = caller(("admin",), scope="all")
+    handle(context.roster, top, "create", {"id": "hn", "sourceType": "hn-rss", "settings": {}})
+    handle(context.roster, top, "update", {"id": "hn", "routing": {**ROUTE, "appsyncEndpoint": ENDPOINT}})
+
+
+@when("the admin creates an X news monitor with valid settings and routing to the site")
+def create(context):
+    context.answer = handle(context.roster, context.who, "create", news())
+
+
+@then("the monitor exists, is disabled and the answer says how to enable it")
+def exists(context):
+    assert context.answer["monitor"]["enabled"] is False and "monitors enable" in context.answer["hint"], context.answer
+
+
+@then("the change is recorded with who made it and that it touched spend settings")
+def audited(context):
+    rows = [i for i in context.roster.table.scan()["Items"] if i["sk"].startswith("AUDIT#")]
+    assert len(rows) == 1 and rows[0]["actor"] == "someone" and set(rows[0]["spend"]) == {"binding", "xRead"}, rows
+
+
+@when("the admin creates a feed monitor with two settings that do not exist and no address")
+def bad_feed(context):
+    context.answer = handle(context.roster, context.who, "create", {"id": "f", "sourceType": "feed", "settings": {"nonsense": 1, "color": 2}, "routing": ROUTE})
+
+
+@then("the refusal names both unknown settings and the missing address")
+def lists_all(context):
+    problems = " | ".join(context.answer["problems"])
+    assert context.answer["error"] == "invalid" and "nonsense" in problems and "color" in problems and "sourceUrl is needed" in problems, context.answer
+
+
+@then("no monitor exists")
+def none(context):
+    assert context.roster.ids() == []
+
+
+@when("a site editor raises its read cap")
+def raise_cap(context):
+    context.answer = handle(context.roster, caller(("editor",)), "update", {"id": "news-mine", "settings": {"xRead": {**X_READ, "cycleCap": "999"}}})
+
+
+@then("the change is refused saying the spend settings are an admin's")
+def refused_spend(context):
+    assert context.answer["error"] == "forbidden" and "spend settings" in context.answer["message"], context.answer
+
+
+@then("the cap is unchanged")
+def cap(context):
+    assert context.roster.get("news-mine", "CONFIG")["xRead"]["cycleCap"] == "1.00"
+
+
+@when("a site editor changes the monitor's source settings")
+def source(context):
+    context.answer = handle(context.roster, caller(("editor",)), "update", {"id": "hn", "settings": {"intervalSeconds": 120}})
+
+
+@then("the change is refused saying the source is shared")
+def shared_refused(context):
+    assert context.answer["error"] == "forbidden" and "shared" in context.answer["message"], context.answer
+
+
+@when("a site editor changes the site's routing entry")
+def own_routing(context):
+    context.answer = handle(context.roster, caller(("editor",)), "update", {"id": "hn", "routing": {"criteriaSince": "3"}})
+
+
+@then("the routing entry changes")
+def routing_changed(context):
+    assert context.answer["changed"] == ["routing"] and context.answer["monitor"]["routing"][0]["criteriaSince"] == "3", context.answer
+
+
+@when("an editor of another site lists the monitors")
+def other_list(context):
+    context.answer = handle(context.roster, caller(("editor",), endpoint=OTHER), "list", {})
+
+
+@then("the monitor list shows nothing")
+def empty(context):
+    assert context.answer["monitors"] == []
+
+
+@when("that editor changes the routing")
+def other_change(context):
+    context.answer = handle(context.roster, caller(("editor",), endpoint=OTHER), "update", {"id": "hn", "routing": {"criteriaSince": "9"}})
+
+
+@then("the change is refused")
+def refused(context):
+    assert context.answer["error"] == "forbidden", context.answer
+
+
+@when("a site editor disables the shared monitor")
+def pause(context):
+    context.answer = handle(context.roster, caller(("editor",)), "disable", {"id": "hn"})
+
+
+@then("the monitor is paused for the site and still enabled for everyone else")
+def paused(context):
+    assert context.answer["monitor"]["paused"] is True and context.answer["changed"] == ["routing.paused"], context.answer
+    assert "paused" not in context.roster.get("hn", "CONFIG")   # the monitor's own record is not the site's to change: the pause is in the site's routing entry
+
+
+@when("a site editor enables the shared monitor")
+def resume(context):
+    context.answer = handle(context.roster, caller(("editor",)), "enable", {"id": "hn"})
+
+
+@then("the monitor is no longer paused for the site")
+def resumed(context):
+    assert context.answer["monitor"]["paused"] is False
+
+
+@when("a site editor enables it and runs it now for the searches mode")
+def run_now(context):
+    context.collector = []
+    handle(context.roster, caller(("editor",)), "enable", {"id": "news-mine"})
+    context.answer = handle(context.roster, caller(("editor",)), "run", {"id": "news-mine", "modes": ["searches"]}, invoke=context.collector.append)
+
+
+@then("the collector was asked to run it once, ignoring the interval, for that mode only")
+def collector_asked(context):
+    assert context.collector == [{"monitorId": "news-mine", "force": True, "modes": ["searches"]}], context.collector
+
+
+@then("the answer says the run started in the background")
+def background(context):
+    assert "background" in context.answer["hint"]

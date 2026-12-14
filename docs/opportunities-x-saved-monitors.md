@@ -24,3 +24,5 @@ Both sources share a bounded saved-post allowance in the existing spend ledger,
 separate from manual Opportunities search. Confirm rates and the billing-cycle
 boundary before enabling either monitor. No new schema, scheduler, or OAuth
 flow. No post is sent to X.
+
+The same X connection and read allowance also serve the X news monitor (news by Section, manual searches and personalized trends): [X news monitors](x-news-monitors.md).

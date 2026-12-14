@@ -219,6 +219,7 @@ The specifications are grouped into 18 product areas, and each area has a chapte
 - [agent-handoffs.md](agent-handoffs.md): an Assignment is the request between agents.
 - [opportunities-pilot.md](opportunities-pilot.md): the on-demand Opportunities pilot: public X conversations an editor could add a sourced point to.
 - [opportunities-x-saved-monitors.md](opportunities-x-saved-monitors.md): the X Bookmarks and X Likes monitors.
+- [x-news-monitors.md](x-news-monitors.md): the X news monitor: news by Section, manual searches and personalized trends, each mode with its own frequency, window and the site's X budget.
 - [search-monitors.md](search-monitors.md): design of the web search monitors.
 - [guidelines-files-cutover.md](guidelines-files-cutover.md): cutting a site over to writing guidelines stored as files.
 

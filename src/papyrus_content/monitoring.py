@@ -265,6 +265,7 @@ SOURCE_TYPES = {
     "huggingface-models": {"host": "huggingface.co", "name": "Hugging Face Hub", "media": "json-list"},
     "x-likes": {"host": "api.x.com", "name": "X Likes", "media": "private-json-list"},
     "x-bookmarks": {"host": "api.x.com", "name": "X Bookmarks", "media": "private-json-list"},
+    "x-news": {"host": "api.x.com", "name": "X news (Grok summaries)", "media": "json-search"},
     "web-search": {"host": "api.tavily.com", "name": "Web search", "media": "json-search"},
     "huggingface-papers": {"host": "huggingface.co", "name": "Hugging Face Papers", "media": "json-list"},
     # Any RSS or Atom feed on a host in monitoring_feed.FEED_HOSTS (the address is the monitor's sourceUrl), so no one host here.
