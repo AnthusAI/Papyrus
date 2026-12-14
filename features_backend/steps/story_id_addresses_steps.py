@@ -408,7 +408,7 @@ def step_fresh_id(context, slug):
 def step_unclaimed_draft(context, slug):
     site = _built(context)
     site.client.tables.setdefault("Item", {})[f"{slug}-v1"] = {
-        "id": f"{slug}-v1", "lineageId": slug, "type": "article", "stage": "copywriting", "headStageKey": "copywriting", "versionState": "current",
+        "id": f"{slug}-v1", "lineageId": slug, "type": "article", "stage": "reporting", "headStageKey": "reporting", "versionState": "current",
         "status": "draft", "slug": slug, "metadata": "{}"}
 
 

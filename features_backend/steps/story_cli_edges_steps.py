@@ -121,7 +121,7 @@ def _created(context):
 def _moved(context):
     assert context.ran.status == 0, context.ran.text
     result = json.loads(context.ran.out)["result"]
-    assert result["changed"] is True and result["stage"] == "reporting", result
+    assert result["changed"] is True and result["stage"] == "held", result
 
 
 @then("no record is written for the story edge checks")

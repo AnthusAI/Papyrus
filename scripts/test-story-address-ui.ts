@@ -56,7 +56,7 @@ const STUBS: Record<string, string> = {
 
 
 /** lib/local-preview-seed.ts: review-0 is a one-version Story; its public id is the hash of its lineage. */
-const SEED = { lineage: "preview-item-lineage-review-0", version: "preview-item-version-review-0", publicId: "e5f8d31a" };
+const SEED = { lineage: "preview-item-lineage-review-0", version: "preview-item-version-review-0", publicId: "f0789e32" };
 let bundle: Promise<string> | undefined;
 
 function browserBundle(): Promise<string> {

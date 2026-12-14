@@ -27,7 +27,7 @@ Feature: The story commands answer with what happened and name the right person
     And the story edge command fails
 
   Scenario: A move that was saved answers that the stage changed
-    When the story edge checks move the Story to "reporting"
+    When the story edge checks move the Story to "held"
     Then the move answers that the stage changed
 
   Scenario: A reference link that could not be saved prints no result
