@@ -1,0 +1,20 @@
+{
+  "id": "PPY-1f61db90-b134-4086-a148-9d8a14508bf4",
+  "title": "::tweet localization chrome",
+  "description": "Translate only the View on X chrome (es-419, zh-Hans); post text stays original.",
+  "type": "task",
+  "status": "in_progress",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-bc550555-ad74-4426-afdd-0ccc71ae0708",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-14T18:08:56.056939Z",
+  "updated_at": "2026-12-14T18:35:45.749183Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

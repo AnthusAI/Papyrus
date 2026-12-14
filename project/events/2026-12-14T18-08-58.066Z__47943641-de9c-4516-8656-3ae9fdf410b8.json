@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "47943641-de9c-4516-8656-3ae9fdf410b8",
+  "issue_id": "PPY-ca18fb09-260f-472c-8997-f05f5250e350",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-14T18:08:58.066Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Docs: complete Markus directive reference with completeness test",
+    "description": "Inventory every directive the renderer accepts (::image, ::video, ::figure, ::citations, ::include, listings, knowledge blocks, ::tweet); one reference in docs/markus-content-markup.md; agent guide markus-directives; test that fails when a directive is undocumented.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-bc550555-ad74-4426-afdd-0ccc71ae0708",
+    "labels": []
+  }
+}

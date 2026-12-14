@@ -1,0 +1,20 @@
+{
+  "id": "PPY-cf24aee8-0791-4aa1-bee6-304cbdccdaec",
+  "title": "::tweet fact-check source tweet-<id>",
+  "description": "Embed is a cited source; quoted text must match the snapshot; hook story_citation_check.py and story_citation_components.py.",
+  "type": "task",
+  "status": "in_progress",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-bc550555-ad74-4426-afdd-0ccc71ae0708",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-14T18:08:56.424289Z",
+  "updated_at": "2026-12-14T18:35:45.939507Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

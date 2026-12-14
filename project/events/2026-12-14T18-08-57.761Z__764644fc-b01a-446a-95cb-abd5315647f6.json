@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "764644fc-b01a-446a-95cb-abd5315647f6",
+  "issue_id": "PPY-8b9dd942-a39f-4ade-9cff-d76d4dfda5fb",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-14T18:08:57.761Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Docs: ::tweet in repo docs, agent guides, skills, hints, command help",
+    "description": "docs/markus-content-markup.md, docs/embedded-posts.md linked from docs/README.md, regenerate docs/operator-cli.md, guides (write-story), editor skills, skill hints in docs/agent-guidance.md, guidance_checks.py passes.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-bc550555-ad74-4426-afdd-0ccc71ae0708",
+    "labels": []
+  }
+}

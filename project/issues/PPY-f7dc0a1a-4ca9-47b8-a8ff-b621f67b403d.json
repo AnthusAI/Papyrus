@@ -1,0 +1,20 @@
+{
+  "id": "PPY-f7dc0a1a-4ca9-47b8-a8ff-b621f67b403d",
+  "title": "::tweet live verification after release",
+  "description": "Post with ::tweet on a MoM site in both themes and three languages; no requests to x.com at page load. Ryan runs after the release.",
+  "type": "task",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-bc550555-ad74-4426-afdd-0ccc71ae0708",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-14T18:08:58.712351Z",
+  "updated_at": "2026-12-14T18:08:58.712392Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}
