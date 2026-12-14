@@ -175,6 +175,8 @@ export type TodayOverview = {
   /** Deliveries that go on their own unless a person stops them (absent from an older site's answer). */
   goingOut?: TodayGoingOut[];
   attention: TodayAttentionEntry[];
+  /** The day's one hygiene line (src/papyrus_content/operations_hygiene.py): clean, or what needs a person (absent from an older site's answer). */
+  hygiene?: { state: "clean" | "needs_a_person" | "did_not_run" | "failed"; words: string; openFlags: number };
   due: TodayDue[];
   overdue: TodayOverdue[];
   rows: TodayRow[];
