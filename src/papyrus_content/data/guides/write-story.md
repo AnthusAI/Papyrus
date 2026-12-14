@@ -53,6 +53,20 @@ A Story whose text has pictures is saved the same way: the new version keeps a p
 
 Front matter keys: `title`, `dek`, `blurb`, `author` (a human's name, only if a person worked on it, or a pen name where the site's byline policy says so), `drafting: {by: AI}` (without it the byline drops "various bots"), `imageAlt`, `citations:` with a key for every `[@key]` in the body, `image:` for the card picture. Quote date values. The site records the author from your sign-in (the person who signed in, with `via cli`); `save-revision-from-files` on the operator lane records `papyrus-cli`. Neither takes `--author-label`. A figure from `papyrus figures render` (command line only) saved with `stories save-revision-from-files --images` but without its `.dark.png` prints a `figure-light-only` warning; the site's `requireDarkFigures` setting (`papyrus figures design show`) or `PAPYRUS_REQUIRE_DARK_FIGURES=1` refuses it instead (`PAPYRUS_REQUIRE_DARK_FIGURES=0` overrides the setting). `--stage STAGE` or `--advance` (on `save-revision-from-files`) also moves the Story. It also prints the version's measurements and the change from the version before it, and stores them with the version (see "Measure a draft or a story"). It prints `stories save-revision console story URL`: **show the editor that link** (it opens the Story's current version) after every save, before asking for approval (see "Show the editor the console link").
 
+### Embed an X post (`::tweet`)
+**Lane:** both. Nothing extra to run: the save does the work.
+
+```sh
+papyrus stories tweets refresh LINEAGE --post POST_ID_OR_ADDRESS
+```
+
+Write the post on a line of its own in the body: `::tweet{url="https://x.com/USER/status/ID"}` (`x.com` or `twitter.com`; tracking parameters are dropped; `url` is the only attribute). Saving the version (every route) fetches the post once from X's public syndication service, stores its snapshot in the version's front matter under `tweets:` keyed by post id (author, text, date, avatar and pictures, rehosted into the site's own media), and the page shows a static card with a "View on X" link and makes no request to X. Do not write the `tweets:` block yourself: pull the front matter with the body and save it back unchanged, and a later version keeps the snapshot without fetching again.
+
+- A bad address or an extra attribute is refused with `tweet-attrs`. A deleted, protected or unreachable post stores nothing: the page shows a plain blockquote with the address and the save warns `tweet-unavailable`. Save again, or run the refresh below, to try again.
+- `stories tweets refresh LINEAGE` fetches every embedded post again and saves the next version; `--post` names one by id or address. A failed refetch keeps the snapshot that was good, and nothing is saved when nothing changed. Refresh only when the post changed on X.
+- Cite the post as `[@tweet-ID]` (the id is the number ending the address) with no entry in the front matter `citations`: the fact check reads the snapshot's text, never X, so a quote has to match the snapshot (see "Fact-check the citations" in `papyrus guide checks`).
+- The post's text stays in its original language on every translation; only "View on X" is translated.
+
 ### The dek is stored as the Item's `deck`
 The story's dek is the front matter key **`dek`** (the canonical spelling; write it in every new version). Saving a version derives the Item's `deck` column, which feeds, the newsroom context pack, announcements, reference curation, boards and the published row read, from the front matter with one rule: `dek`, else `deck`, `standfirst`, `description` (the first that is not blank). Never write the column on its own, and do not put two of those keys in one story's front matter. A story saved before this rule can carry an older `deck`: `papyrus stories backfill-decks` (command line only) re-derives it (see "Bring every `deck` to the story's dek").
 
