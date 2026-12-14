@@ -9,8 +9,9 @@ in ``intake.py`` still apply on top of every rule). A Story is announced when AN
 ``effectiveFrom``, a UTC time the server sets (never the client): when the rule was created, or when its types, sections or bar last changed. A Story is announced under a rule
 only if it was published, or reached the rule's bar, at or after that time (``eligibility.py``), so turning a rule on announces no backlog. No rule and no setting checks a Story's
 sources: the Story checklist (fact check, reference review, the publish rule) is the one place that does, and an Announcement is only made for a published Story. The old
-``requireReviewedSource`` setting is gone (``RETIRED_SETTINGS``): a stored document that still has it is refused by the pipeline in words, and the next save through ``AnnouncementSettings``
-rewrites the document without it.
+``requireReviewedSource`` setting is gone (``RETIRED_SETTINGS``): a stored document that still has it is refused by the pipeline in words, never read in two ways. The deploy takes it out
+(``rules_migration.ensure_retired_settings_removed``, idempotent, so a setting retired later needs only an entry in ``RETIRED_SETTINGS``), and a save through ``AnnouncementSettings``
+stores the document without it.
 """
 
 from __future__ import annotations

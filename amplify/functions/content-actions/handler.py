@@ -54,7 +54,7 @@ from papyrus_content.item_deck_backfill import ensure_item_decks
 from papyrus_content.item_language_backfill import ensure_item_languages
 from papyrus_content.localize.legacy_flags import ensure_localize_flags_closed
 from papyrus_content.announcements.records_door import FIELD as RECORDS_DOOR_FIELD, handle as handle_records_door
-from papyrus_content.announcements.rules_migration import RulesMigrationFailed, ensure_rules_are_a_list
+from papyrus_content.announcements.rules_migration import RetiredSettingsFailed, RulesMigrationFailed, ensure_retired_settings_removed, ensure_rules_are_a_list
 from papyrus_content.reference_intake import IntakeError, intake_email_submission_references, intake_references
 from papyrus_content.publishing import PUBLISHED_TASK_KEY
 from papyrus_content.localize.dispatch import PUBLISH_TASK as PUBLISH_LOCALIZATION_TASK
@@ -514,6 +514,11 @@ def run_deploy_render_task(client) -> dict:
     except RulesMigrationFailed as failed:
         # Never fails the deploy: the site's pages do not depend on it. The announcements say the rules are being moved until a later deploy finishes it.
         print(json.dumps({"announcementRulesError": str(failed), "site": failed.site}))
+    # A setting that was removed (``settings.RETIRED_SETTINGS``) is taken out of the stored document by the deploy, so no run fails on it and no person has to save the settings again.
+    try:
+        print(json.dumps(ensure_retired_settings_removed(client)))
+    except RetiredSettingsFailed as failed:
+        print(json.dumps({"announcementRetiredError": str(failed), "site": failed.site}))
     ensure_default_editorial_policies(client)
     if targeted_invalidation(os.environ):
         context.invalidate = None  # the default, "targeted": a deploy never purges; pages age out with the HTML lifetime (PPY-2745c1)

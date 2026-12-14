@@ -49,7 +49,7 @@ def view(document: Mapping[str, Any], connection: Mapping[str, Any]) -> dict[str
 
     kept = sorted(name for name in RETIRED_SETTINGS if name in document)
     if kept:
-        raise SettingsIncomplete(f"The announcement settings still carry {', '.join(kept)}, which no longer exists. {RETIRED_SETTINGS[kept[0]]} Save the settings once (papyrus announcements settings update) to rewrite them without it.")
+        raise SettingsIncomplete(f"The announcement settings still carry {', '.join(kept)}, which no longer exists. {RETIRED_SETTINGS[kept[0]]} The site's next deploy rewrites the stored settings without it; nobody needs to save them.")
     pause = document.get("pause") or {}
     return {
         "mode": document.get("mode", OFF), "rules": rule_list(document),
