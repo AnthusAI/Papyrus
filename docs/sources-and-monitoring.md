@@ -58,9 +58,11 @@ When a reference points at a known kind of site, a plugin resolves its identifie
 
 ## The monitors (Live)
 
-The collector reads the source types in `SOURCE_TYPES` (`src/papyrus_content/monitoring.py`): Hacker News (`hn-rss`), TTAB decisions (`ttab-decisions`), Hugging Face models and Hugging Face Papers, any RSS or Atom feed on an allowed host (`feed`, configured by the monitor's `sourceUrl`; `monitoring_feed.py`), web search (`web-search`, Tavily) and the private X likes and bookmarks lists. The monitors the stack schedules are the ones listed in `infra/monitoring/router-config/monitors.txt` (14 today: `hn`, `huggingface`, `ttab`, two arXiv paper feeds, `papers-huggingface`, `feed-metr` and the web-search monitors of the sites); each has its own router config, and the HN and TTAB monitors are described above.
+The collector reads the source types in `SOURCE_TYPES` (`src/papyrus_content/monitoring.py`): Hacker News (`hn-rss`), TTAB decisions (`ttab-decisions`), Hugging Face models and Hugging Face Papers, any RSS or Atom feed on an allowed host (`feed`, configured by the monitor's `sourceUrl`; `monitoring_feed.py`), web search (`web-search`, Tavily) the private X likes and bookmarks lists and X news (`x-news`: news by Section, manual searches and personalized trends, each mode on its own frequency and window; [X news monitors](x-news-monitors.md)). The monitors the stack schedules are the ones listed in `infra/monitoring/router-config/monitors.txt` (14 today: `hn`, `huggingface`, `ttab`, two arXiv paper feeds, `papers-huggingface`, `feed-metr` and the web-search monitors of the sites); each has its own router config, and the HN and TTAB monitors are described above.
 
 ### The schedule setting
+
+A monitor can have modes that run less often than the tick: the X news monitor's modes each carry their own interval and are skipped on a tick before it is due ([X news monitors](x-news-monitors.md#how-often-and-how-far-back)).
 
 How often the monitors run is a setting of the stack, not of the code. `ScheduleState` (`ENABLED` or `DISABLED`) switches the monitors' schedules on or off together (routing, feedback, monitor stories and the other timed passes); the decision collector follows its own parameter, `DecisionCollectionState` ([monitoring in the cloud](monitoring-cloud.md)). The schedules were switched off on purpose and are set to run twice a day, at 3 AM and 3 PM Eastern, by the change that re-enables them; until that change is released the rates in the stack template apply (the HN collector's 15 minutes above is the template's original rate).
 
@@ -69,5 +71,5 @@ How often the monitors run is a setting of the stack, not of the code. `Schedule
 - **RSS and Atom monitors for a publication's own feeds** (PPY-731c23, open). The `feed` source type exists and an operator configures it in the table; the story stays open.
 - **Many monitors per publication, with optional sponsoring sections** (PPY-7d9bbd, open). A monitor is configured by an operator in the table; a publication is not yet configured to own several.
 - **A monitor that starts a procedure** (PPY-9a79b5): for example, the TTAB monitor starting a publication's ruling-analysis procedure for each new decision.
-- **X search** as a source (PPY-e50a74).
+- **X search** of posts as a source (PPY-e50a74). X news and trends are built: [X news monitors](x-news-monitors.md).
 - **Newsletter intake**, subscribing the publication to newsletters as a source (PPY-68d06c). Forwarding a newsletter by email to the submission address works today; a subscription does not.

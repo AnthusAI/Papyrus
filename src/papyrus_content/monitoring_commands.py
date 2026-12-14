@@ -174,5 +174,20 @@ def draft_web_queries_command(argv: list[str]) -> int:
     return command(["web-queries", *argv])
 
 
+def x_news_configure_command(argv: list[str]) -> int:
+    from .monitoring_x_news import configure
+    return configure(argv)
+
+
+def x_news_status_command(argv: list[str]) -> int:
+    from .monitoring_x_news import status
+    return status(argv)
+
+
+def x_news_run_command(argv: list[str]) -> int:
+    from .monitoring_x_news import run
+    return run(argv)
+
+
 if __name__ == "__main__":
     raise SystemExit(command(__import__("sys").argv[1:]))

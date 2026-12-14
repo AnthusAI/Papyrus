@@ -1,0 +1,20 @@
+{
+  "id": "PPY-1776737a-f478-4436-80a6-899188c04b29",
+  "title": "X news client, price settings and metering",
+  "description": "GET /2/news/search and /2/users/personalized_trends through the announcements function (token never leaves it); every call reserved against the existing X read allowance (purpose news) before it is made.",
+  "type": "task",
+  "status": "in_progress",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-596f3523-c50e-493e-85e1-8d24f37a68d0",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-14T21:25:50.638947Z",
+  "updated_at": "2026-12-14T21:36:58.508951Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

@@ -1,0 +1,20 @@
+{
+  "id": "PPY-ab483455-4875-4246-928e-f554ae057d03",
+  "title": "Budget enforcement: stop before an over-budget call and record why",
+  "description": "Reuse the existing X budget; later: per-monitor budgets and a spend view on Today/costs.",
+  "type": "task",
+  "status": "in_progress",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-596f3523-c50e-493e-85e1-8d24f37a68d0",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-14T21:25:51.886588Z",
+  "updated_at": "2026-12-14T21:36:59.661258Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

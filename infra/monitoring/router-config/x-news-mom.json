@@ -1,0 +1,25 @@
+{
+  "cyclotron": {
+    "accountId": "${Ssm:/papyrus/monitoring/cyclotron/account-id}",
+    "bindingRevision": "5",
+    "endpoint": "${Ssm:/papyrus/monitoring/cyclotron/endpoint}",
+    "maxRequestsPerSecond": 1000,
+    "pollSeconds": 150,
+    "roleArn": "${CyclotronInvokerRoleArn}",
+    "runId": "${Ssm:/papyrus/monitoring/cyclotron/run-id}"
+  },
+  "decisions": "cyclotron",
+  "enabled": false,
+  "feedback": true,
+  "holdDecisions": true,
+  "mode": "dry-run",
+  "postSinceHours": 48,
+  "publications": [
+    {
+      "appsyncEndpoint": "${AppSyncEndpoint:MachinesOnMachines}",
+      "corpusId": "knowledge-corpus-ai-ml-research",
+      "publicationId": "machines-on-machines",
+      "site": "machines-on-machines.anth.us"
+    }
+  ]
+}

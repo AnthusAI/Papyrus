@@ -651,6 +651,9 @@ What monitors collect.
 | `papyrus monitors backfill-history --monitor VALUE --since VALUE [--until VALUE] [--apply]` | Load a Hugging Face monitor's history for its configured filters. | operator | CLI only |
 | `papyrus monitors backfill-decision-relations [--monitor VALUE] [--publication VALUE] [--since VALUE] [--apply] [--dry-run]` | Write the relevance-decision relations the router left out. | operator | CLI only |
 | `papyrus monitors draft-web-queries [--publication VALUE] [--all] [--execute] [--approved-by VALUE] [--retire-editor] [--out VALUE]` | Draft one web-search query for each enabled section and for the site. | operator | CLI only |
+| `papyrus monitors x-news-configure --monitor VALUE --mode sections|searches|trends [--create-for-account VALUE] [--site-id VALUE] [--every-days N] [--window-hours N] [--section VALUE] [--all-sections] [--base-results N] [--count-days N] [--query VALUE] [--max-results N] [--follow-with-news 1|true|yes|on|0|false|no|off] [--news-results-per-trend N] [--off] [--dry-run]` | Set an X news monitor's mode, frequency and lookback window. | operator | CLI only |
+| `papyrus monitors x-news-status --monitor VALUE` | Show an X news monitor's modes and when each is next due. | operator | CLI only |
+| `papyrus monitors x-news-run --monitor VALUE [--mode VALUE] [--function VALUE]` | Run an X news monitor by hand, ignoring each mode's interval. | operator | CLI only |
 <!-- /generated:commands:monitors -->
 
 ### knowledge

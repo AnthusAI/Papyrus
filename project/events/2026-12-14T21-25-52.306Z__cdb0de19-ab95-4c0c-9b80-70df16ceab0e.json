@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "cdb0de19-ab95-4c0c-9b80-70df16ceab0e",
+  "issue_id": "PPY-5c638e41-fb5c-4292-85b0-ba5958060ec7",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-14T21:25:52.306Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Docs: repo docs, agent guides and skills, public Papyrus-web page",
+    "description": "sources-and-monitoring, monitoring-cloud, opportunities-x-saved-monitors, guide served by CLI and MCP, p.apyr.us page.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-596f3523-c50e-493e-85e1-8d24f37a68d0",
+    "labels": []
+  }
+}

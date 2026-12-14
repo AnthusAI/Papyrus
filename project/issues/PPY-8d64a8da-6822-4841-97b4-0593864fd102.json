@@ -1,0 +1,20 @@
+{
+  "id": "PPY-8d64a8da-6822-4841-97b4-0593864fd102",
+  "title": "First small live test run on MoM (by the coordinator)",
+  "description": "One small manual budgeted run; check cost against X's invoice and confirm the news price.",
+  "type": "task",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-596f3523-c50e-493e-85e1-8d24f37a68d0",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-14T21:25:52.512577Z",
+  "updated_at": "2026-12-14T21:25:52.512611Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

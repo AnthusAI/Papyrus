@@ -4009,6 +4009,10 @@ def handler(event, context):
         return run_bookmark_intake(event, os.environ.get("PAPYRUS_BOOKMARK_MONITORS", "{}"), make_appsync_client,
                                    lambda endpoint, references: queue_reference_predictions(lane_store, endpoint=endpoint, references=references,
                                                                                             subject="x-saved"))
+    if event.get("task") == "x-news-sections":
+        from .announcements.x_news_sections import run_x_news_sections
+
+        return run_x_news_sections(event, os.environ.get("PAPYRUS_BOOKMARK_MONITORS", "{}"), make_appsync_client)
     store = RouterStore(boto3.resource("dynamodb").Table(os.environ["TABLE_NAME"]))
     if is_story_queue_event(event):
         from .monitor_stories_spend import MonitorStoriesSpend
