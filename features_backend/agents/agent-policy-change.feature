@@ -1,11 +1,8 @@
-Feature: Only a person signed in to the console changes the agent policy
+Feature: An admin, or an agent in an admin's session, changes the agent policy
   The agent policy says how far each always-on agent may go and how much paid agent work may spend. An agent working in a person's session holds that person's
   credentials, so a signed-in admin does not write the policy with their own credentials: every change, a rung, a pause, a loop limit or the budget, goes to the
-  site's agent-policy function. The function checks that the token belongs to an admin. A pause, the loop limit, the budget and the announcement review need a person
-  too: a token issued to a person-only app client (the console's), or to the site's CLI client with the command line saying a person typed it (the version then records
-  "via cli"; a connected agent's client never qualifies). Setting a rung asks only for an admin, whoever holds the token (Ryan, 2026-12-13: no step asks whether the
-  actor is a person; agent permissions wait for Dogwood). The function then saves the version with its own role, recording who, when and why. A token issued to any other
-  client is refused for the changes that need a person, and nothing is saved, whichever command sent it. The admin group may read the policy
+  site's agent-policy function. The function checks that the token belongs to an admin, whoever holds it: a person on the console or an agent working in the admin's session on the command line or the MCP (Ryan, 2026-12-14: no step asks whether the
+  actor is a person). The function then saves the version with its own role, recording who, when and why. The admin group may read the policy
   objects but not write them, so the function is the only way in. Releasing the wakes that wait for the budget still needs the operator's
   credentials for the site's wake queue, as before.
 
@@ -22,14 +19,6 @@ Feature: Only a person signed in to the console changes the agent policy
     When ada, an admin signed in on the console's app client, sets "rate" to the rung "observe" because "Watch it for a week"
     Then the policy function saved version 2 with "rate" at the rung "observe"
     And version 2 of the agent policy records "ada@example.test", the time "2026-11-22T09:00:00Z" and the reason "Watch it for a week"
-
-  # A site that signs its CLI in on a client of its own cannot tell, from the token, a person at the keyboard from an agent working in that person's session. So the
-  # CLI's token is a person's only when the command line also says a person typed the command (an interactive terminal, no agent runtime), and the version records "via cli".
-  Scenario: A person at the terminal on the CLI's own client sets a rung, and the version records that it came through the CLI
-    Given the site's CLI signs in on a client of its own
-    When ada, an admin who typed the command in her terminal on the CLI's app client, sets "rate" to the rung "observe" because "Start the catalog"
-    Then the policy function saved version 2 with "rate" at the rung "observe"
-    And version 2 of the agent policy records "ada@example.test via cli", the time "2026-11-22T09:00:00Z" and the reason "Start the catalog"
 
   Scenario: An agent working in a person's CLI session sets a rung, and the version records the admin whose session it is
     When an agent working in ada's session on the CLI's app client sets "rate" to the rung "observe" because "Raise it as I asked"

@@ -14,7 +14,6 @@ from __future__ import annotations
 import json
 from typing import Any, Mapping
 
-from papyrus_content.curation_caller import classify_caller
 from papyrus_content.images.handlers import Caller
 from papyrus_content.tenancy import TenantError, validate_tenant_id
 
@@ -71,8 +70,7 @@ def handle(event: dict[str, Any], store: AgentPolicyStore, environ: Mapping[str,
         if not isinstance(request, dict):
             return refusal("invalid_input", "The request input must be a JSON object.")
         who = str(claims.get("email") or identity.get("username") or "console")[:100]
-        via_cli = isinstance(request, dict) and request.get("actorKind") == "person" and classify_caller(identity, environ).lane == "cli-session"   # a note on the version, never a condition
-        caller = Caller(kind="person", subject=f"{who[:92]} via cli" if via_cli else who, is_admin="admin" in groups)
+        caller = Caller(kind="person", subject=who, is_admin="admin" in groups)
         if request.get("op") in ANNOUNCEMENT_REVIEW_OPERATIONS:
             return announcement_review(store, site_tenant_id, caller, request)
         if request.get("op") in ANNOUNCEMENT_LIST_OPERATIONS:

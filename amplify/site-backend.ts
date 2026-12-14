@@ -1290,11 +1290,7 @@ export function defineSiteBackend(papyrusSite: PapyrusSite, options: DefineSiteB
       backend.auth.resources.groups[ADMIN_AGENT_POLICY_GROUP].role,
       storageBucket.bucketArn,
     );
-    wireAgentPolicy(backend, storageBucket.bucketName, storageBucket.bucketArn, [backend.auth.resources.userPoolClient.userPoolClientId], siteBackendIdentity.brandId, {
-      web: backend.auth.resources.userPoolClient.userPoolClientId,
-      cli: prospectusGoogleOnlyClient && featureFlags.cliOnFederationClient ? prospectusGoogleOnlyClient.ref : undefined,
-      mcp: mcpStaffClient?.ref,
-    });
+    wireAgentPolicy(backend, storageBucket.bucketName, storageBucket.bucketArn, siteBackendIdentity.brandId);
   }
   wirePlugins(backend, plugins, contentActionsLambda, s3ProjectionPublication !== undefined);
   if (feedStreams !== undefined) {

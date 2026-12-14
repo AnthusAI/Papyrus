@@ -44,7 +44,7 @@ type GraphQLResult = { data?: Record<string, unknown>; errors?: { message?: stri
 /** A refusal in words a person reads; the function's own sentence when it gave one. */
 export function pokeInRefusalText(code: string, message?: string): string {
   if (message) return message;
-  if (code === "human_required") return "Only a person signed in to the newsroom does this. Nothing was changed.";
+  if (code === "human_required") return "This session may not do this. Nothing was changed.";
   if (code === "not_authorized" || code === "forbidden") return "Pausing and resuming agents is for admins. Nothing was changed.";
   return "The agents could not be reached. Nothing was changed; try again in a minute.";
 }
