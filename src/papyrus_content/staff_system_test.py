@@ -77,16 +77,16 @@ def test_deployments_status_lists_recent_jobs_for_each_configured_target():
 def test_costs_summary_reads_the_ai_scope_for_each_cycle_and_the_halt():
     from . import spend_ledger
 
-    now = datetime.now(timezone.utc)
+    now = datetime(2026, 12, 16, 12, 0, tzinfo=timezone.utc)   # a Wednesday mid-month: the day, week and month cycles start on different days
     items = {spend_ledger.partition_key("news", "ai:rating", spend_ledger.cycle_start("week", now)): {"microUsd": 1_250_000, "calls": 4, "unpricedCalls": 1},
              spend_ledger.halt_key("news"): {"reason": "over budget"}}
     table = Table(items)
-    result = staff(table=table).system_costs_summary(ADMIN, responsibility="rating")
+    result = staff(table=table).system_costs_summary(ADMIN, responsibility="rating", now=now)
     assert result["scope"] == "ai:rating" and result["tenant"] == "news" and result["halted"] == "over budget"
     assert {cycle["period"]: cycle["usd"] for cycle in result["cycles"]} == {"day": "0", "week": "1.25", "month": "0"}
     week = next(cycle for cycle in result["cycles"] if cycle["period"] == "week")
     assert week["calls"] == 4 and week["partial"] is True and week["unpricedCalls"] == 1
-    assert [cycle["period"] for cycle in staff(table=table).system_costs_summary(ADMIN, period="month")["cycles"]] == ["month"]
+    assert [cycle["period"] for cycle in staff(table=table).system_costs_summary(ADMIN, period="month", now=now)["cycles"]] == ["month"]
 
 
 def test_costs_summary_needs_a_tenant():
