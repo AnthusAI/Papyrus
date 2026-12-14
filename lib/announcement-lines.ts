@@ -58,6 +58,9 @@ export type AnnouncementEntry = {
   id: string;
   kind: string;
   state: string;
+  /** What it honestly is: `blocked` when every live Delivery is blocked, otherwise its state (absent from an older site's answer). */
+  status?: string;
+  statusWords?: string;
   releaseAt: string;
   trigger?: string | null;
   createdBy?: string | null;

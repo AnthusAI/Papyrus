@@ -1229,7 +1229,8 @@ DELIVERY_LINE = record({
                                   "or a failed check."),
 }, ("id", "announcementId", "channel", "accountId", "state", "words", "mark", "attempts", "attention"))
 ANNOUNCEMENT_ENTRY = record({
-    "id": text(), "kind": text(), "state": text(), "releaseAt": text(), "trigger": {"type": ["string", "null"]}, "createdBy": {"type": ["string", "null"]},
+    "id": text(), "kind": text(), "state": text("The stored lifecycle: planned, released, cancelled or withdrawn."), "status": text("What it honestly is: blocked when every live Delivery is blocked, otherwise its state."),
+    "statusWords": text("The status in words, with the reason when blocked."), "releaseAt": text(), "trigger": {"type": ["string", "null"]}, "createdBy": {"type": ["string", "null"]},
     "versionLookedAt": {"type": ["integer", "null"], "description": "The version of the Story the Announcement looked at."},
     "reviewFlag": {"type": ["object", "null"], "description": "The one open review flag for a blocked draft, once for each Announcement: id, words, mark, reason and ask."},
     "deliveries": many(DELIVERY_LINE, "One line for each live Delivery, in channel order."),
