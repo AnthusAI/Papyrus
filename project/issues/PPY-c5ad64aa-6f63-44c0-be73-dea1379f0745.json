@@ -12,9 +12,17 @@
     "always-on-agents"
   ],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "16697cc5-6d36-4530-a0a4-30bd7c8d837e",
+      "author": "home",
+      "text": "Fixed in #2757, merge ecb1472a3. Not released. Verified by two reproductions in deliver_due_test.py and two Gherkin scenarios; both fail without the fix with the production message.",
+      "created_at": "2026-12-14T13:56:39.033428Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-14T11:46:54.169029Z",
-  "updated_at": "2026-12-14T11:47:03.372343Z",
+  "updated_at": "2026-12-14T13:56:39.033930Z",
   "closed_at": null,
   "agent": {
     "platform": "claude_code",
