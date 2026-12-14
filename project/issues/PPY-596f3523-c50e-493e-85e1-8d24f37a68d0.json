@@ -10,9 +10,17 @@
   "parent": "PPY-a3fceb9c-2a88-4875-8e66-42d33025422f",
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "38fd7044-eb8d-49c0-9ddd-1333acbd4974",
+      "author": "home",
+      "text": "PR #2773 (slice 1): news by Section, searches, trends, frequency and window per mode, metering on the existing X budget, config commands, docs, Gherkin. Open: per-monitor budgets and spend view (PPY-68b7d5), Papyrus-web page, first live run (PPY-8d64a8).",
+      "created_at": "2026-12-14T21:37:44.707002Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-14T21:25:43.138255Z",
-  "updated_at": "2026-12-14T21:25:50.412302Z",
+  "updated_at": "2026-12-14T21:37:44.707415Z",
   "closed_at": null,
   "agent": {
     "platform": "claude_code",
