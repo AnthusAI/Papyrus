@@ -44,10 +44,6 @@ Markus encodes meaning, not looks: there is no attribute for a colour, a pixel o
 | Wiki and include directives (`recent-concepts`, `concept-list`, `concept-count`, `include`) | Wiki pages, authored pages and, for the knowledge blocks and spime includes, any item page | Save accepts the line; the include's own attributes are checked when the page is projected or the publish check runs |
 | Page blocks (`band`, `column` page form, `button`, `island`, `raw` and `endraw`) | Authored pages in a site's static directory only | Projection. A Story save refuses them: Markus does not know them |
 
-<!-- directive-reference:tweet-slot
-     The `::tweet` section is added here, as a `###` heading in the "Papyrus content markup" group, by the agent that builds the directive.
-     Do not document `::tweet` until it is registered: the completeness test compares headings with what the renderer accepts. -->
-
 ### Markus blocks
 
 These come from Markus (`markusmd`, the registry in `papyrus_registry()`). Each is checked for its attributes, its parents and its children.
