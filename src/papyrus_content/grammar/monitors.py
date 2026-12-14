@@ -15,6 +15,24 @@ VERBS: tuple[Verb, ...] = (
          "at a time; pass --cursor from the previous page to continue. --held narrows email-submissions to the held ones. --scope all (admins only) reads the whole pipeline instead of this "
          "site's publication. It reads through your papyrus login session, not through AWS credentials.",
          ("papyrus monitors list", "papyrus monitors list --section email-submissions --held")),
+    Verb("monitors:status", "monitors", "status", "Discover", "Read a monitor's settings, routing and when it runs next.",
+         "Reads the monitor's definition as data: its type, whether it is enabled, its settings (the X account binding and read allowance only for an admin), the routing to your site, its last "
+         "run and, for an X news monitor, each mode's frequency, window, last run and next run. --scope all (admins only) shows the routing to every site.",
+         ("papyrus monitors status news-mom",), positionals=(RID,)),
+    Verb("monitors:create", "monitors", "create", "Operate", "Create a monitor of any type, as data.",
+         "Creates the monitor disabled. --type is one of the monitor types in `papyrus guide x-news-monitors`; --settings is the type's settings as JSON (each type's settings are listed there) and --routing "
+         "names your publication (its id, site and corpus). A refusal lists every problem. Spend settings (an X monitor's account binding and read allowance) are an admin's. A shared monitor "
+         "(no routing of its own) is created by an admin with --scope all.",
+         ('papyrus monitors create news-mom --type x-news --settings \'{"newsModes": {"sections": {}}}\' --routing \'{"publicationId": "mine", "site": "mine.example", "corpusId": "knowledge-corpus-mine"}\'',),
+         positionals=(RID,)),
+    Verb("monitors:update", "monitors", "update", "Operate", "Change a monitor's settings or your site's routing to it.",
+         "--settings changes the monitor's own settings (merged over the stored ones and checked together); --routing changes your site's routing entry. On a shared monitor a site changes only its "
+         "routing; its source settings need an admin with --scope all. Every change is recorded with who made it.",
+         ('papyrus monitors update news-mom --settings \'{"newsModes": {"searches": {"queries": ["a search"], "everyDays": 1, "windowHours": 24}}}\'',), positionals=(RID,)),
+    Verb("monitors:enable", "monitors", "enable", "Operate", "Let a monitor run.", "Enables the monitor. Schedules stay off until Always-on is ready: a monitor runs when you run it by hand.",
+         ("papyrus monitors enable news-mom",), positionals=(RID,)),
+    Verb("monitors:disable", "monitors", "disable", "Operate", "Stop a monitor from running.", "Disables the monitor: it is skipped, even by a manual run, until it is enabled again.",
+         ("papyrus monitors disable news-mom",), positionals=(RID,)),
     Verb("monitors:show", "monitors", "show", "Discover", "Read one monitoring feed.", "Read one monitoring feed by its id, as monitors list shows it.", ("papyrus monitors show hn",), positionals=(RID,)),
 )
 
@@ -22,7 +40,7 @@ VERBS: tuple[Verb, ...] = (
 _EXAMPLE_FLAGS = {
     "run-worker": "--config monitors/hn.json --auth iam", "show-checkpoint": "--config monitors/hn.json", "collect-local": "--directory ~/hn-queue", "backfill-history": "--monitor hf --since 2026-01-01T00:00:00Z",
     "backfill-decision-relations": "--monitor hn", "draft-web-queries": "--publication anth-us",
-    "x-news-configure": "--monitor news-mom --mode sections --every-days 7 --window-hours 168", "x-news-status": "--monitor news-mom", "x-news-run": "--monitor news-mom --mode searches",
+    "run": "news-mom --mode searches",
 }
 
 
@@ -47,18 +65,11 @@ VERBS += (
     _worker("draft-web-queries", "draft_web_queries_command", "Draft one web-search query for each enabled section and for the site.",
             "Name one publication with --publication or every one with --all. It shows which old queries retire; it writes only with --execute; --approved-by needs --execute.", writes=True,
             options={"publication": TEXT, "all": SWITCH, "execute": SWITCH, "approved-by": TEXT, "retire-editor": SWITCH, "out": TEXT}),
-    _worker("x-news-configure", "x_news_configure_command", "Set an X news monitor's mode, frequency and lookback window.",
-            "Modes: sections (one news search for each Section, built from the Section's own curation; thinner Sections ask for more stories), searches (queries you write) and "
-            "trends (the connected account's personalized trends, optionally each searched for news). Each mode has its own --every-days (default 7) and --window-hours (1 to 720; default the same "
-            "number of days as --every-days). --off turns one mode off. Writes unless --dry-run. Every call is counted against the site's existing X read budget before it is made.",
-            writes=True,
-            options={"monitor": TEXT, "mode": {"type": "string", "enum": ["sections", "searches", "trends"]}, "settings-file": TEXT, "every-days": POSITIVE_COUNT,
-                     "window-hours": POSITIVE_COUNT, "section": REPEATED_TEXT, "all-sections": SWITCH, "base-results": POSITIVE_COUNT, "count-days": POSITIVE_COUNT, "query": REPEATED_TEXT,
-                     "max-results": POSITIVE_COUNT, "follow-with-news": TRUE_OR_FALSE, "news-results-per-trend": POSITIVE_COUNT, "off": SWITCH, "dry-run": SWITCH},
-            required=("monitor", "mode")),
-    _worker("x-news-status", "x_news_status_command", "Show an X news monitor's modes and when each is next due.", "Reads the monitor's config and state only; no call is made to X.",
-            writes=False, options={"monitor": TEXT}, required=("monitor",)),
-    _worker("x-news-run", "x_news_run_command", "Run an X news monitor by hand, ignoring each mode's interval.",
-            "Runs every mode, or only the --mode you name, now. The site's X read budget still applies: a call that would pass it is not made, and the receipt says why.",
-            writes=True, options={"monitor": TEXT, "mode": REPEATED_TEXT, "function": TEXT}, required=("monitor",)),
+    wrapped("monitors", "run", "monitoring_commands:run_command", "Operate", "Run a monitor by hand now, ignoring a mode's interval.",
+            "Runs the monitor once through the collector. An X news monitor's --mode runs only that mode. The site's X read budget still applies: a call that would pass it is not made. "
+            "The monitor must be enabled.", "news-mom --mode searches", lane=OPERATOR_WRITE, writes=True, options={"id": TEXT, "mode": REPEATED_TEXT, "function": TEXT}, positionals=(RID,), required=("id",)),
+    wrapped("monitors", "migrate", "monitoring_commands:migrate_command", "Operate", "Move monitor definitions into the monitoring table (dry run first).",
+            "Seeds the roster from the monitors file and moves the saved-posts entries of the stack parameter into each monitor's own record. Prints what it would do and writes only with --apply; "
+            "running it again changes nothing. The router config files are already in the table and are not copied.", "--monitors-file infra/monitoring/router-config/monitors.txt", lane=OPERATOR_WRITE, writes=True,
+            options={"monitors-file": TEXT, "saved-posts-parameter": TEXT, "saved-posts-version": POSITIVE_COUNT, "apply": SWITCH}, required=("monitors-file",)),
 )

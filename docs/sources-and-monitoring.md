@@ -68,8 +68,9 @@ How often the monitors run is a setting of the stack, not of the code. `Schedule
 
 ## Monitor types: reference
 
-One entry for every source type in `SOURCE_TYPES`, from `src/papyrus_content/monitor_types.py` (the one place a type's settings are declared; `monitor_types_test.py` fails when a type has no entry or this section is out of date: regenerate it by pasting `reference_markdown(type)` for each type). A monitor's settings are its own data, not stack parameters or files in Git (Ryan, 2026-12-14; the plan is PPY-596f35).
+One entry for every source type in `SOURCE_TYPES`, from `src/papyrus_content/monitor_types.py` (the one place a type's settings are declared; `monitor_types_test.py` fails when a type has no entry or this section is out of date: regenerate it with `python -m papyrus_content.monitor_types docs/sources-and-monitoring.md`). A monitor's settings are its own data, not stack parameters or files in Git (Ryan, 2026-12-14; the plan is PPY-596f35).
 
+<!-- generated:monitor-types -->
 ### `hn-rss` (Hacker News)
 
 **Collects.** The Hacker News front-page feed, as candidate References.
@@ -125,6 +126,8 @@ One entry for every source type in `SOURCE_TYPES`, from `src/papyrus_content/mon
 | `runAt` | text | no | A wall-clock time of day (HH:MM with a time zone) the monitor runs at instead of every interval. |
 | `accountId` | text | yes | The numeric X account id. |
 | `siteId` | text | yes | The site whose X connection reads the account. |
+| `binding` | object | no | Which site, library and X account: publication, corpusId, endpoint, tenantId, siteId, accountId. |
+| `xRead` | object | no | The read allowance: connectionFunction, cycleCap, cycleDay, postPrice, userPrice. |
 
 **Cost and limits.** Paid per post and user read, counted against the site's X read allowance before each page is read; an exhausted allowance stops the run.
 
@@ -139,6 +142,8 @@ One entry for every source type in `SOURCE_TYPES`, from `src/papyrus_content/mon
 | `runAt` | text | no | A wall-clock time of day (HH:MM with a time zone) the monitor runs at instead of every interval. |
 | `accountId` | text | yes | The numeric X account id. |
 | `siteId` | text | yes | The site whose X connection reads the account. |
+| `binding` | object | no | Which site, library and X account: publication, corpusId, endpoint, tenantId, siteId, accountId. |
+| `xRead` | object | no | The read allowance: connectionFunction, cycleCap, cycleDay, postPrice, userPrice. |
 
 **Cost and limits.** Paid per post and user read, counted against the site's X read allowance before each page is read; an exhausted allowance stops the run.
 
@@ -201,7 +206,7 @@ One entry for every source type in `SOURCE_TYPES`, from `src/papyrus_content/mon
 | `sourceName` | text | no | The name shown for the source. |
 
 **Cost and limits.** Free. One public feed.
-
+<!-- /generated:monitor-types -->
 
 ## Not built yet
 

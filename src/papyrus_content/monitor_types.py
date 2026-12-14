@@ -54,12 +54,16 @@ TYPES: dict[str, dict[str, Any]] = {
     },
     "x-bookmarks": {
         "collects": "The links in the posts the site's X account has bookmarked. Each link is accepted as a Reference, because a person chose it.",
-        "settings": (("accountId", "text", True, "The numeric X account id."), ("siteId", "text", True, "The site whose X connection reads the account.")),
+        "settings": (("accountId", "text", True, "The numeric X account id."), ("siteId", "text", True, "The site whose X connection reads the account."),
+                     ("binding", "object", False, "Which site, library and X account: publication, corpusId, endpoint, tenantId, siteId, accountId."),
+                     ("xRead", "object", False, "The read allowance: connectionFunction, cycleCap, cycleDay, postPrice, userPrice.")),
         "cost": "Paid per post and user read, counted against the site's X read allowance before each page is read; an exhausted allowance stops the run.",
     },
     "x-likes": {
         "collects": "The links in the posts the site's X account has liked. Each link is accepted as a Reference, because a person chose it.",
-        "settings": (("accountId", "text", True, "The numeric X account id."), ("siteId", "text", True, "The site whose X connection reads the account.")),
+        "settings": (("accountId", "text", True, "The numeric X account id."), ("siteId", "text", True, "The site whose X connection reads the account."),
+                     ("binding", "object", False, "Which site, library and X account: publication, corpusId, endpoint, tenantId, siteId, accountId."),
+                     ("xRead", "object", False, "The read allowance: connectionFunction, cycleCap, cycleDay, postPrice, userPrice.")),
         "cost": "Paid per post and user read, counted against the site's X read allowance before each page is read; an exhausted allowance stops the run.",
     },
     "x-news": {
@@ -85,3 +89,29 @@ def reference_markdown(source_type: str) -> str:
     rows = "\n".join(f"| `{name}` | {kind} | {'yes' if needed else 'no'} | {text} |" for name, kind, needed, text in settings_of(source_type))
     return (f"### `{source_type}` ({SOURCE_TYPES[source_type]['name']})\n\n**Collects.** {entry['collects']}\n\n| Setting | Kind | Needed | What it does |\n| --- | --- | --- | --- |\n{rows}\n\n"
             f"**Cost and limits.** {entry['cost']}\n")
+
+
+START, END = "<!-- generated:monitor-types -->", "<!-- /generated:monitor-types -->"
+
+
+def reference_region() -> str:
+    from .monitoring import SOURCE_TYPES
+
+    return START + "\n" + "\n".join(reference_markdown(name) for name in SOURCE_TYPES) + END
+
+
+def regenerate(path) -> bool:
+    """Rewrite the generated region of the docs page from the table; True when it changed. ``python -m papyrus_content.monitor_types docs/sources-and-monitoring.md``."""
+    text = path.read_text()
+    start, end = text.index(START), text.index(END) + len(END)
+    new = text[:start] + reference_region() + text[end:]
+    if new != text:
+        path.write_text(new)
+    return new != text
+
+
+if __name__ == "__main__":
+    import sys
+    from pathlib import Path
+
+    print("rewritten" if regenerate(Path(sys.argv[1])) else "up to date")

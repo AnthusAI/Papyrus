@@ -80,5 +80,13 @@ AUTOMATION_COMMANDS: tuple[RegisteredCommand, ...] = (
          {"section": {"type": "string", "enum": ["feeds", "runs", "router-runs", "items", "email-submissions", "classifier-status"]}, "cursor": STRING,
           "held": {"type": "boolean"}, "scope": {"type": "string", "enum": ["publication", "all"]}}),
     _cmd("monitors", "show", "monitor_get", {"id": STRING}),
+    # The data API of monitors (PPY-596f35): the definition of any monitor type as data. A site changes its own; a shared monitor's source is an admin's (--scope all).
+    _cmd("monitors", "status", "monitor_status", {"id": STRING}, {"scope": {"type": "string", "enum": ["publication", "all"]}}),
+    _cmd("monitors", "create", "monitor_create", {"id": STRING, "type": STRING}, {"settings": {"type": "object"}, "routing": {"type": "object"}, "reason": STRING,
+                                                                               "scope": {"type": "string", "enum": ["publication", "all"]}}, writes="writes"),
+    _cmd("monitors", "update", "monitor_update", {"id": STRING}, {"settings": {"type": "object"}, "routing": {"type": "object"}, "reason": STRING,
+                                                                "scope": {"type": "string", "enum": ["publication", "all"]}}, writes="writes"),
+    _cmd("monitors", "enable", "monitor_enable", {"id": STRING}, {"reason": STRING, "scope": {"type": "string", "enum": ["publication", "all"]}}, writes="writes"),
+    _cmd("monitors", "disable", "monitor_disable", {"id": STRING}, {"reason": STRING, "scope": {"type": "string", "enum": ["publication", "all"]}}, writes="writes"),
     *_announcements(),
 )

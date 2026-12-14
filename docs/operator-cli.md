@@ -644,6 +644,11 @@ What monitors collect.
 | Command | What it does | Lane | Where |
 | --- | --- | --- | --- |
 | `papyrus monitors list [--section feeds|runs|router-runs|items|email-submissions|classifier-status] [--cursor VALUE] [--held] [--scope publication|all]` | List the site's monitoring feeds, or one page of a monitoring list. | editorial | MCP and CLI |
+| `papyrus monitors status <id> [--scope publication|all]` | Read a monitor's settings, routing and when it runs next. | editorial | MCP and CLI |
+| `papyrus monitors create <id> --type VALUE [--settings JSON] [--routing JSON] [--reason VALUE] [--scope publication|all]` | Create a monitor of any type, as data. | editorial | MCP and CLI |
+| `papyrus monitors update <id> [--settings JSON] [--routing JSON] [--reason VALUE] [--scope publication|all]` | Change a monitor's settings or your site's routing to it. | editorial | MCP and CLI |
+| `papyrus monitors enable <id> [--reason VALUE] [--scope publication|all]` | Let a monitor run. | editorial | MCP and CLI |
+| `papyrus monitors disable <id> [--reason VALUE] [--scope publication|all]` | Stop a monitor from running. | editorial | MCP and CLI |
 | `papyrus monitors show <id>` | Read one monitoring feed. | editorial | MCP and CLI |
 | `papyrus monitors run-worker --config VALUE --auth iam [--watch] [--max-runs N] [--force]` | Collect one due Hacker News batch through the worker intake. | operator | CLI only |
 | `papyrus monitors show-checkpoint --config VALUE` | Read the worker's local checkpoint. | operator | CLI only |
@@ -651,9 +656,8 @@ What monitors collect.
 | `papyrus monitors backfill-history --monitor VALUE --since VALUE [--until VALUE] [--apply]` | Load a Hugging Face monitor's history for its configured filters. | operator | CLI only |
 | `papyrus monitors backfill-decision-relations [--monitor VALUE] [--publication VALUE] [--since VALUE] [--apply] [--dry-run]` | Write the relevance-decision relations the router left out. | operator | CLI only |
 | `papyrus monitors draft-web-queries [--publication VALUE] [--all] [--execute] [--approved-by VALUE] [--retire-editor] [--out VALUE]` | Draft one web-search query for each enabled section and for the site. | operator | CLI only |
-| `papyrus monitors x-news-configure --monitor VALUE --mode sections|searches|trends [--settings-file VALUE] [--every-days N] [--window-hours N] [--section VALUE] [--all-sections] [--base-results N] [--count-days N] [--query VALUE] [--max-results N] [--follow-with-news 1|true|yes|on|0|false|no|off] [--news-results-per-trend N] [--off] [--dry-run]` | Set an X news monitor's mode, frequency and lookback window. | operator | CLI only |
-| `papyrus monitors x-news-status --monitor VALUE` | Show an X news monitor's modes and when each is next due. | operator | CLI only |
-| `papyrus monitors x-news-run --monitor VALUE [--mode VALUE] [--function VALUE]` | Run an X news monitor by hand, ignoring each mode's interval. | operator | CLI only |
+| `papyrus monitors run <id> [--mode VALUE] [--function VALUE]` | Run a monitor by hand now, ignoring a mode's interval. | operator | CLI only |
+| `papyrus monitors migrate --monitors-file VALUE [--saved-posts-parameter VALUE] [--saved-posts-version N] [--apply]` | Move monitor definitions into the monitoring table (dry run first). | operator | CLI only |
 <!-- /generated:commands:monitors -->
 
 ### knowledge

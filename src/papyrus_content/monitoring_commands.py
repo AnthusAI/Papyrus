@@ -174,18 +174,13 @@ def draft_web_queries_command(argv: list[str]) -> int:
     return command(["web-queries", *argv])
 
 
-def x_news_configure_command(argv: list[str]) -> int:
-    from .monitoring_x_news import configure
-    return configure(argv)
+def migrate_command(argv: list[str]) -> int:
+    from .monitor_migration import command as migrate
+    return migrate(argv)
 
 
-def x_news_status_command(argv: list[str]) -> int:
-    from .monitoring_x_news import status
-    return status(argv)
-
-
-def x_news_run_command(argv: list[str]) -> int:
-    from .monitoring_x_news import run
+def run_command(argv: list[str]) -> int:
+    from .monitoring_run import run
     return run(argv)
 
 

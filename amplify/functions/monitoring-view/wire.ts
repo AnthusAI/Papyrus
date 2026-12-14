@@ -35,6 +35,7 @@ export function wireMonitoringView(backend: any, emailMonitorId = "hn"): void {
   connectToSiteApi(lambda, backend.data.resources.cfnResources.cfnGraphqlApi.attrGraphQlUrl as string);
   lambda.addEnvironment("PAPYRUS_MONITORING_TABLE_PARAMETER", MONITORING_TABLE_PARAMETER);
   lambda.addEnvironment("PAPYRUS_EMAIL_MONITOR_ID", emailMonitorId);
+  lambda.addToRolePolicy(monitorSettingsWriteStatement(stack.region, stack.account));
   lambda.addToRolePolicy(
     new PolicyStatement({
       effect: Effect.ALLOW,
@@ -60,6 +61,22 @@ export function wireMonitoringView(backend: any, emailMonitorId = "hn"): void {
       conditions: { "ForAllValues:StringEquals": { "dynamodb:LeadingKeys": [`MONITOR#${emailMonitorId}`] } },
     }),
   );
+}
+
+/**
+ * Monitor definitions are data (PPY-596f35, Ryan 2026-12-14): the signed-in data API writes a monitor's records through this function. One PutItem, and only on the monitors' own
+ * partitions (`MONITOR#<id>`: CONFIG, CONFIG#router, AUDIT#, and the roster `MONITORS`), never the spend ledgers, queues or other families of the table. Who may change which monitor is
+ * decided in code (`src/papyrus_content/monitor_settings.py`: the caller's groups and site), not by this grant, so it is the second line and the code is the first.
+ */
+export const MONITOR_SETTINGS_LEADING_KEYS = ["MONITOR#*", "MONITORS"];
+
+export function monitorSettingsWriteStatement(region: string, account: string): PolicyStatement {
+  return new PolicyStatement({
+    effect: Effect.ALLOW,
+    actions: ["dynamodb:PutItem"],
+    resources: monitoringViewTableArns(region, account).slice(0, 1),
+    conditions: { "ForAllValues:StringLike": { "dynamodb:LeadingKeys": MONITOR_SETTINGS_LEADING_KEYS } },
+  });
 }
 
 /** Lets the authenticated Reference-intake action verify a selected email receipt. */

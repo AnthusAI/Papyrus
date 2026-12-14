@@ -18,9 +18,9 @@ The monitor still wakes on the stack's shared tick (twice a day). Each mode runs
 
 - `everyDays` (default **7**): a daily mode `1`, a weekly one `7`. On a tick that is too early the receipt says `skipped: not due until <date>` and no call is made.
 - `windowHours` (X's `max_age_hours`, 1 to 720; default the same as the interval, so weekly looks back 7 days and daily 1 day, held to 720): independent of the interval. Weekly with the last seven days, daily with the last day, or weekly with the last day: any combination. A value outside 1 to 720 is refused in plain words. Overlapping windows are harmless: a story is one Reference, whatever the window.
-- A **manual run ignores the interval** (`papyrus monitors x-news-run`).
+- A **manual run ignores the interval** (`papyrus monitors run`).
 - The last run of each mode is kept in the monitor's state (`modes`). A run that finished or stopped for the budget counts as that mode's run; a run X refused is tried again on the next tick.
-- `papyrus monitors x-news-status --monitor ID` shows each mode's frequency, window, last run and next run.
+- `papyrus monitors status ID` shows each mode's frequency, window, last run and next run.
 
 Schedules are off until Always-on is ready, so an X news monitor runs only when you run it. Only a stack that names the monitor in its X monitor setting reads it on a tick.
 
@@ -45,17 +45,19 @@ Not built yet: a budget of its own for each monitor, per run and per cycle, and 
 
 ## Commands
 
+An X news monitor is one monitor type among the others: its settings are its record, changed with the monitor commands on the CLI and the MCP ([monitor settings as data](sources-and-monitoring.md#monitor-types-reference)).
+
 ```
-papyrus monitors x-news-configure --monitor news-mom --settings-file x-news-settings.json --mode sections --every-days 7
-papyrus monitors x-news-configure --monitor news-mom --mode sections --every-days 1 --window-hours 24 --section <section id> --section <section id>
-papyrus monitors x-news-configure --monitor news-mom --mode searches --query "first search" --query "second search" --max-results 10
-papyrus monitors x-news-configure --monitor news-mom --mode trends --follow-with-news true
-papyrus monitors x-news-configure --monitor news-mom --mode trends --off
-papyrus monitors x-news-status --monitor news-mom
-papyrus monitors x-news-run --monitor news-mom --mode searches
+papyrus monitors create news-mom --type x-news --settings '{"binding": {...}, "xRead": {...}, "newsModes": {"sections": {}}}' --routing '{"publicationId": "mine", "site": "mine.example", "corpusId": "knowledge-corpus-mine"}'
+papyrus monitors update news-mom --settings '{"newsModes": {"sections": {"everyDays": 1, "windowHours": 24, "sectionIds": ["a-section-id"]}}}'
+papyrus monitors update news-mom --settings '{"newsModes": {"searches": {"queries": ["first search", "second search"], "maxResults": 10}}}'
+papyrus monitors update news-mom --settings '{"newsModes": {"trends": {"followWithNews": true}}}'
+papyrus monitors enable news-mom
+papyrus monitors status news-mom
+papyrus monitors run news-mom --mode searches
 ```
 
-The configure command writes unless `--dry-run`, validates the whole config before writing and needs AWS credentials (`papyrus --auth iam`). The settings file holds the monitor's `binding` (publication, corpusId, endpoint, tenantId, siteId, accountId) and `xRead` (connectionFunction, cycleCap, cycleDay, postPrice, userPrice, optionally newsStoryPrice and trendsPrice). It names accounts and endpoints, so keep it out of Git. Every setting is data in the monitor's record of the monitoring table (Ryan, 2026-12-14: monitor settings are data behind the normal API, not stack parameters or files in Git); a problem in any of them is listed in one refusal.
+`binding` (publication, corpusId, endpoint, tenantId, siteId, accountId) and `xRead` (connectionFunction, cycleCap, cycleDay, postPrice, userPrice, optionally newsStoryPrice and trendsPrice) are spend settings: only an admin writes them, every change is audited with its before and after, and a problem in any setting is listed in one refusal. `newsModes` replaces the whole object, so send every mode you want to keep. `monitors run` needs AWS credentials (`papyrus --auth iam`); the others use your `papyrus login` session.
 
 ## Where it runs
 

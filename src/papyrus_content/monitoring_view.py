@@ -808,6 +808,31 @@ def default_email_store_factory(env):
     return default_store_factory(env, monitor_id=monitor_id)
 
 
+def monitor_settings_field(field_name: str, args: dict, identity: dict, groups: list, env, store_factory) -> dict:
+    """The data API of monitors (``monitor_settings.py``): ``monitorsRead(op, id, scope)`` and ``monitorsChange(op, input, scope)``. The site is the function's own (``PAPYRUS_GRAPHQL_ENDPOINT``), never an argument."""
+    from . import monitor_settings
+    from .reference_intake_validation import _actor
+
+    try:
+        store = (store_factory or default_store_factory(env))(MONITOR_ID)
+        if store is None:
+            return {"state": "not_configured"}
+        caller = monitor_settings.Caller(groups, env.get("PAPYRUS_GRAPHQL_ENDPOINT"), _actor(identity), scope=args.get("scope") or "publication")
+        roster = monitor_settings.Roster(store.table)
+        if field_name == "monitorsRead":
+            return monitor_settings.handle(roster, caller, str(args.get("op")), {"id": args.get("id")})
+        payload = args.get("input")
+        payload = json.loads(payload) if isinstance(payload, str) else payload
+        if not isinstance(payload, dict):
+            return {"error": "invalid", "message": "input is an object.", "problems": []}
+        return monitor_settings.handle(roster, caller, str(args.get("op")), payload)
+    except monitor_settings.MonitorSettingsError as error:
+        return error.as_dict()
+    except Exception as error:   # the caller gets a state; the cause goes to the log by type only
+        LOG.error("monitor settings failed: %s", type(error).__name__)
+        return {"state": "unavailable"}
+
+
 def handle(event: dict, *, env=None, store_factory=None, email_store_factory=None, now: float | None = None) -> dict:
     """AppSync resolver entry: `monitoringOverview(scope)`. Errors are states, never stack traces."""
     import time
@@ -820,7 +845,7 @@ def handle(event: dict, *, env=None, store_factory=None, email_store_factory=Non
     if field_name is not None and nested_field is not None and field_name != nested_field:
         return {"error": "bad_request"}
     field_name = field_name if field_name is not None else nested_field
-    if not isinstance(field_name, str) or field_name not in {"monitoringOverview", "monitoringEmailSubmission", "monitoringResolveEmailArticleLink", "monitoringQueueEmailReference", "monitoringQueueReferencePredictions", "monitoringDecideEmailSubmission", "monitoringPage"}:
+    if not isinstance(field_name, str) or field_name not in {"monitoringOverview", "monitoringEmailSubmission", "monitoringResolveEmailArticleLink", "monitoringQueueEmailReference", "monitoringQueueReferencePredictions", "monitoringDecideEmailSubmission", "monitoringPage", "monitorsRead", "monitorsChange"}:
         return {"error": "bad_request"}
     args = event.get("arguments") or {}
     scope = args.get("scope") or "publication"
@@ -829,6 +854,8 @@ def handle(event: dict, *, env=None, store_factory=None, email_store_factory=Non
         return {"error": "forbidden"}
     if field_name in ("monitoringOverview", "monitoringPage") and scope not in SCOPES:
         return {"error": "bad_request"}
+    if field_name in ("monitorsRead", "monitorsChange"):
+        return monitor_settings_field(field_name, args, event.get("identity") or {}, groups, env, store_factory)
     try:
         make_store = store_factory or default_store_factory(env)
         if field_name in ("monitoringEmailSubmission", "monitoringResolveEmailArticleLink", "monitoringQueueEmailReference", "monitoringQueueReferencePredictions",
