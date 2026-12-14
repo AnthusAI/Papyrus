@@ -158,4 +158,6 @@ Added by scripts/generate_feature_chapters.py. Move each entry into the group it
 - [Linking one Story to another means an inline hyperlink and a stored relation](link-means-both.feature)
 - [A Story with many long versions is read across every page of its version index](story-versions-span-pages.feature)
 - [The citation check reads a draft's sources at the same time](story-fact-check-reads-sources-together.feature)
+- [The dek an editor changes is the dek the page draws](story-dek-field.feature)
+- [A Story's pictures are stored under its id, not its slug](story-picture-folder.feature)
 <!-- /generated:chapter-features -->

@@ -765,7 +765,7 @@ Social announcements.
 | --- | --- | --- | --- |
 | `papyrus announcements scheduled list [--limit N] [--before VALUE] [--after VALUE]` | List the Deliveries waiting for a time, soonest first. | editorial | MCP and CLI |
 | `papyrus announcements history list [--limit N] [--before VALUE]` | List the Announcements, newest first, and what is overdue. | editorial | MCP and CLI |
-| `papyrus announcements preview <story>` | Build the exact post a Story would get, sending nothing. | editorial | CLI only |
+| `papyrus announcements preview <story>` | Build the exact post a Story would get, sending nothing. | editorial | MCP and CLI |
 | `papyrus announcements deliveries preview <delivery> [--version N] [--text VALUE] [--language VALUE] [--email-settings VALUE]` | Show a Delivery's words as its channel will show them. | editorial | MCP and CLI |
 | `papyrus announcements stories list <story>` | Where a Story was announced. | editorial | MCP and CLI |
 | `papyrus announcements opportunities search <reference> --query VALUE [--request-id VALUE]` | Run one X search for a Reference; list the posts and their links. | editorial | MCP and CLI |
