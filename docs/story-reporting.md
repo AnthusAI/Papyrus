@@ -66,7 +66,7 @@ What counts as a picture:
 - the card pictures in the front matter (`image`, `cover`, `ogImage`, `thumbnail` and their Night counterparts `imageDark`, `coverDark`, `thumbnailDark`): a file name found in the folder is stored and replaced by its stored path (`imageDark: cover.dark.png` goes with `image: cover.png` as its dark twin), and a stored path whose picture was numbered (`assets/<slug>/chart.png` became `chart-2.png` because the folder now holds a different `chart.png`) is moved to the new path, so the card and the social image name the file that was just stored. A web address and a rendition path are left alone. A dry run lists each move as `front-matter`. Spec: `features_backend/stories/story-version-images.feature`.
 - on the site, a card, a hero or any `<img>` whose address is a stored picture with renditions shows the rendition the article page shows (`features_backend/site/card-rendition-images.feature`), so a card never depends on the original file being in the site store; the social image tags keep the picture as written.
 
-A text change to a Story that already has pictures needs no `--images`: `stories save-revision` and `stories update` (title, subtitle, blurb, slug, section, type), from the hosted tools or the command line, give the new version a `MediaAsset` row for every stored picture the body and front matter still name, in the same DynamoDB transaction that writes the version, and a picture the text no longer names is not carried. `stories save-revision-from-files` without `--images` saves through the same transaction. A picture the Story does not store is refused by path before anything is written; a text that names more pictures than one transaction holds (97) is refused in words. Spec: `features_backend/stories/story-save-keeps-pictures.feature`.
+A text change to a Story that already has pictures needs no `--images`: `stories save-revision` and `stories update` (title, dek, blurb, slug, section, type), from the hosted tools or the command line, give the new version a `MediaAsset` row for every stored picture the body and front matter still name, in the same DynamoDB transaction that writes the version, and a picture the text no longer names is not carried. `stories save-revision-from-files` without `--images` saves through the same transaction. A picture the Story does not store is refused by path before anything is written; a text that names more pictures than one transaction holds (97) is refused in words. Spec: `features_backend/stories/story-save-keeps-pictures.feature`.
 
 Everything is checked before any upload: at most 10 MB per file; a PNG, JPEG, GIF, WebP, AVIF or SVG picture; and a dark
 version whose width-to-height ratio is within 0.5% of the light one's. A rejection names each bad file and uploads and
@@ -414,6 +414,17 @@ item. Every concept and candidate prints its exact `link-concept` / `link-story`
 related stories carry `papyrus stories related link <candidate> --reference <id>`, and its own text comes from the curation card and stored text (title alone if those
 cannot be read). Read only: it never writes a relation (it does not use `references suggest-links`). Code: `src/papyrus_content/association_suggestions.py`; specs:
 `features_backend/knowledge/suggest-associations.feature`.
+
+## The dek and the blurb are different fields
+
+A Story's front matter has two descriptive lines on purpose (Ryan, 2026-11-10), and there is no `subtitle` field.
+
+| Field | What it is | Where readers see it | How to write it |
+| --- | --- | --- | --- |
+| `dek` | The subtitle: the line under the headline | The article page, as part of the article, flowing from the headline into the opening paragraph; also feeds, boards and announcements through the Item's `deck` | Continues the headline; never repeats it or the opening |
+| `blurb` | The standalone summary | Cards, index pages, the board and search results, out of context | Stands alone: a reader who has not seen the headline still understands it |
+
+Never copy one into the other. The console's article editor has a Dek field and a Blurb field; `papyrus stories update --dek` and `--blurb` (and the MCP `story_update`) write the same two keys, so what an editor changes is what the page draws. A site's templates draw `dek` under the headline and `blurb` on cards (Anth.us does, from its Papyrus-native Stories). The older spellings `deck`, `standfirst` and `description` are still read as the dek when `dek` is absent; saving a dek removes a leftover `deck` so one key remains. Writing guidance for authors and agents: `papyrus guide write-story`, "Write the dek and the blurb differently".
 
 ## Notes: people write Messages, agents write agent notes
 

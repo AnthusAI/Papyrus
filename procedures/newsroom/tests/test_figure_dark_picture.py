@@ -47,7 +47,7 @@ def test_a_picture_with_a_figure_sidecar_is_a_figure(tmp_path):
 
 def test_a_figure_with_only_a_light_picture_is_listed_and_warned_about(tmp_path):
     make_figure(tmp_path, dark=False)
-    plan = plan_story_images(BODY, tmp_path, slug="story")
+    plan = plan_story_images(BODY, tmp_path, asset_folder="story")
     assert plan.light_only_figures == ["chart.png"]
     warning = [line for line in plan_lines(plan, "item-v2") if "figure-light-only" in line]
     assert len(warning) == 1 and "chart.png" in warning[0] and "papyrus figures render" in warning[0]
@@ -55,26 +55,26 @@ def test_a_figure_with_only_a_light_picture_is_listed_and_warned_about(tmp_path)
 
 def test_a_figure_with_both_pictures_is_not_warned_about(tmp_path):
     make_figure(tmp_path)
-    plan = plan_story_images(BODY, tmp_path, slug="story")
+    plan = plan_story_images(BODY, tmp_path, asset_folder="story")
     assert plan.light_only_figures == []
     assert not any("figure-light-only" in line for line in plan_lines(plan, "item-v2"))
 
 
 def test_a_photograph_with_no_dark_picture_is_not_a_figure_and_is_not_warned_about(tmp_path):
     picture(tmp_path / "chart.png")
-    plan = plan_story_images(BODY, tmp_path, slug="story")
+    plan = plan_story_images(BODY, tmp_path, asset_folder="story")
     assert plan.light_only_figures == []
 
 
 def test_srcDark_none_on_a_figure_is_still_light_only(tmp_path):
     make_figure(tmp_path)
-    plan = plan_story_images('::image{src="chart.png" srcDark="none" alt="A chart"}\n', tmp_path, slug="story")
+    plan = plan_story_images('::image{src="chart.png" srcDark="none" alt="A chart"}\n', tmp_path, asset_folder="story")
     assert plan.light_only_figures == ["chart.png"]
 
 
 def test_a_figure_used_twice_is_listed_once(tmp_path):
     make_figure(tmp_path, dark=False)
-    plan = plan_story_images(BODY + "\n" + BODY, tmp_path, slug="story")
+    plan = plan_story_images(BODY + "\n" + BODY, tmp_path, asset_folder="story")
     assert plan.light_only_figures == ["chart.png"]
 
 

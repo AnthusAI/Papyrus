@@ -78,13 +78,13 @@ class StaffStoryCommands:
             return {"created": False, "error": (str(error).splitlines() or [type(error).__name__])[0], "retry": retry}
         return {"created": True, "id": made["assignmentId"], "assignmentTypeKey": made["assignmentTypeKey"], "queueKey": made["queueKey"], "status": made["status"]}
 
-    def story_update(self, principal, *, lineageId, expectedCurrentVersionId, expectedRevision, title=None, subtitle=None, blurb=None, slug=None, section=None,
+    def story_update(self, principal, *, lineageId, expectedCurrentVersionId, expectedRevision, title=None, dek=None, blurb=None, slug=None, section=None,
                      type=None, reason=None) -> dict:
-        if not any(value is not None for value in (title, subtitle, blurb, slug, section, type)):
-            raise _tools().InvalidArgument("Give at least one of title, subtitle, blurb, slug, section or type to change.")
+        if not any(value is not None for value in (title, dek, blurb, slug, section, type)):
+            raise _tools().InvalidArgument("Give at least one of title, dek, blurb, slug, section or type to change.")
         type = self._checked_type(type)
         return self._story_operation(principal, "update", {"lineageId": lineageId, "expectedCurrentVersionId": expectedCurrentVersionId, "expectedRevision": expectedRevision,
-                                                           "title": title, "subtitle": subtitle, "blurb": blurb, "slug": slug, "section": section, "type": type, "reason": reason})
+                                                           "title": title, "dek": dek, "blurb": blurb, "slug": slug, "section": section, "type": type, "reason": reason})
 
     def story_localize(self, principal, *, lineageId, language) -> dict:
         return self._story_operation(principal, "localize", {"lineageId": lineageId, "language": language})

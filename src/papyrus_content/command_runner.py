@@ -142,7 +142,7 @@ def _version_fields(row: dict) -> dict:
 
 
 def _editorial_fields(row: dict) -> dict:
-    """The editorial metadata an editor or agent reads before deciding anything about a Story (PPY-08e5a6): its address, dek, subtitle, blurb, authors, front matter."""
+    """The editorial metadata an editor or agent reads before deciding anything about a Story (PPY-08e5a6): its address, dek, blurb, authors, front matter."""
     from .item_front_matter import dek_from_front_matter, front_matter, parse_object
 
     front = front_matter(row)
@@ -151,7 +151,7 @@ def _editorial_fields(row: dict) -> dict:
     if isinstance(authors, str):
         authors = [authors]
     fields = {"slug": row.get("slug"), "section": row.get("section"), "publishedAt": row.get("publishedAt"),
-              "dek": row.get("deck") or dek_from_front_matter(front), "subtitle": front.get("subtitle"), "blurb": front.get("blurb"),
+              "dek": row.get("deck") or dek_from_front_matter(front), "blurb": front.get("blurb"),
               "authors": authors or [], "frontMatter": text if isinstance(text, str) and text.strip() else None}
     if row.get("lineageId") or row.get("id"):
         from .console_links import story_newsroom_path

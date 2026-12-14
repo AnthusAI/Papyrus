@@ -116,7 +116,7 @@ async function openFixturePage(path: string, width = 1440, height = 1000) {
 const board = "/newsroom/articles";
 const card = (page: Page, lineage: string) => page.locator(`.issue-card[data-issue-id="contentItem:${lineage}"]`);
 const editorBlock = (page: Page) => page.locator("[data-newsroom-article-editor]");
-const subtitleField = (page: Page) => page.locator('[data-newsroom-article-field="subtitle"]');
+const subtitleField = (page: Page) => page.locator('[data-newsroom-article-field="dek"]');
 const unsavedBar = (page: Page) => page.locator("[data-newsroom-article-unsaved-bar]");
 type RecordedBackendCall = { action: string; arguments?: { newVersion?: boolean } };
 const recordedBackendCalls = (page: Page) => page.evaluate(() => (window as unknown as { fixtureCalls: RecordedBackendCall[] }).fixtureCalls);
@@ -216,7 +216,7 @@ const scenarios: Record<string, () => Promise<void>> = {
     try {
       await openStoryInDrawer(page, UNREADABLE_FRONT_MATTER.lineage);
       await page.locator('[data-newsroom-article-view="edit"]').click();
-      for (const field of ["title", "subtitle", "blurb"]) assert.equal(await page.locator(`[data-newsroom-article-field="${field}"]`).isDisabled(), true, `${field} is off`);
+      for (const field of ["title", "dek", "blurb"]) assert.equal(await page.locator(`[data-newsroom-article-field="${field}"]`).isDisabled(), true, `${field} is off`);
       assert.match(await page.locator("[data-newsroom-article-fields-unreadable]").innerText(), /Fix it under Front matter \(YAML\)/);
       assert.equal(await unsavedBar(page).count(), 0, "nothing claims to be unsaved");
       assert.deepEqual(errors, []);
