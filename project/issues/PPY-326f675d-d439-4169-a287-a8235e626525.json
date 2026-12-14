@@ -45,10 +45,17 @@
       "text": "home: 2026-12-14 later. Ryan: \"The Anth.us site should use the standard Papyrus edge function.\" Edge fixed: stack papyrus-edge-anth-us updated from the Anth.us-web template rendered by bin/render_edge_template.py (the standard redirect-and-index.js compiled with projection.json; change set modified ViewerRequestFunction code and the distribution in place, no Remove/Replace); the Papyrus hand copy I first merged (#2774) was reverted in #2775, which also makes verify-addresses read sitemap-index.xml, and infra/edge/README.md records Ryan's words. Live: 94 sitemap Stories pass my equivalent address check (id, bare id, other slug: 200, one marker, canonical), /blog/x/ still 301. 110 forwarding stubs written (109 + the Pi article's earlier slug /articles/field-guide-to-ai-coding-agents/); 108 verified live, 2 still served from CloudFront cache (no invalidation, will expire). Same Engine v21 (claims reduced to what sources say) fact-check recorded with quotes, published; live page shows (Author, Year) credits and APA References. Board stages: 21 moved. Viewer-response left as is (previous-host header values; differs from standard markdown-content-type function): decide separately.",
       "created_at": "2026-12-14T22:14:46.380797Z",
       "comment_type": "default"
+    },
+    {
+      "id": "abf2af72-a545-4b39-a78f-16b0a96eb28b",
+      "author": "home",
+      "text": "home: 2026-12-14 Ryan: switch the Anth.us response function to the standard one too: \"Yes.\" Done: Anth.us-web#215 merged (viewer-response is Papyrus markdown-content-type.js rendered from the pinned package; old header overrides dropped after checking S3 stores sane content types and cache-control; test holds the template to the source). Edge stack papyrus-edge-anth-us updated by change set edge-anthus-standard-response-20261214 (Modify in place only), UPDATE_COMPLETE. Live: HTML text/html;charset=utf-8 s-maxage=3600; sitemaps application/xml (valid XML); .md twin text/plain for Accept text/html, text/markdown for text/markdown and */*, Vary Accept; avif image immutable 1y; 94 id addresses 200. Only visible change: HTML edge cache 3600s stored vs 60 overridden. #215 also triggers a normal Anth.us deploy.",
+      "created_at": "2026-12-14T22:28:53.514368Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-14T13:06:20.804061Z",
-  "updated_at": "2026-12-14T22:14:46.381422Z",
+  "updated_at": "2026-12-14T22:28:53.514734Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
