@@ -69,8 +69,9 @@ Feature: Agents run the site's automation and distribution through the papyrus g
     When the editor sends "assignments create story-1 --kind research --title 'Who owns the old mill'" to papyrus_write with the direction "Start with the deed"
     Then the research assignment is created on "story-1" with the direction "Start with the deed" in the name of the agent
 
-  Scenario: An automation command the site cannot serve over MCP is not offered
+  Scenario: An agent previews the post a Story would get, built by the site's own function
     Given an editor connected to a site with MCP
+    And the site builds the draft post of the Story "story-1" from its own address
     When the editor runs "announcements preview story-1" on papyrus
-    Then the answer is the error "unavailable"
-    And the help of the announcements group does not list preview
+    Then the answer is the draft post of "story-1" with its link on the site's address and sent false
+    And the help of the announcements group lists preview

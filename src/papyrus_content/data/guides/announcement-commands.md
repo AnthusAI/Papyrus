@@ -16,7 +16,7 @@ papyrus announcements settings show                                             
 papyrus announcements settings update --mode dry_run --budget 10.00 --billing-cycle-day 1 --label-confirmed --body-file ./settings.yml   # the scalars as flags; the rules and prices as a YAML or JSON document in the body
 papyrus announcements settings check --body-file ./settings.yml      # checks everything and shows the settings as they would be; saves nothing
 papyrus announcements set-budget --amount 10.00 --billing-cycle-day 1   # only the budget and the cycle day (a person)
-papyrus announcements preview story-containment-note  # (command line only)
+papyrus announcements preview story-containment-note
 papyrus announcements stories list story-containment-note
 papyrus announcements history list
 papyrus announcements scheduled list --limit 10                           # the Deliveries waiting for a time, soonest first, with their Stories and words
