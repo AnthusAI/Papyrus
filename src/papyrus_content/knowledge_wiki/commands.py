@@ -25,6 +25,7 @@ from .sync import (
     DEFAULT_ITEMS_PER_TOPIC,
     DEFAULT_MINIMUM_SUBTOPIC_ITEMS,
     RETIRED_KEY,
+    SPIKED_STAGE,
     UNCHANGED,
     TopicOptions,
     WikiSyncIncomplete,
@@ -237,7 +238,7 @@ def knowledge_wiki_publish(flags: list[str]) -> None:
         current = (working_version(group) for _lineage, group in sorted(lineages.items()))
         targets = [
             working for working in current
-            if front_matter_of(working).get(RETIRED_KEY) is not True and working.get("stage") != RETIRED_STAGE and _needs_publishing(client, working)
+            if front_matter_of(working).get(RETIRED_KEY) is not True and working.get("stage") not in (RETIRED_STAGE, SPIKED_STAGE) and _needs_publishing(client, working)
         ]
     outcomes: Counter = Counter()
     report: list[dict[str, Any]] = []
