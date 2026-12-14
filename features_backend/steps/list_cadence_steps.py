@@ -8,10 +8,13 @@ from __future__ import annotations
 import copy
 import io
 import json
+import os
 import re
 import sys
 from datetime import datetime
 from pathlib import Path
+
+from unittest import mock
 
 import parse
 from behave import given, register_type, then, when
@@ -93,8 +96,9 @@ def draft(lists, candidates, notes=()):
 def reconcile(context):
     buffer = io.StringIO()
     context.writes_mark = context.scheduler.writes
-    code = agents_cli.schedules_command(["--site", context.site_id], buffer, client_factory=lambda: context.api, aws_factory=lambda: (context.sqs, context.scheduler),
-                                        reader_factory=lambda: context.reader, site_store_factory=lambda client: context.api.site_store)
+    with mock.patch.dict(os.environ, {"PAPYRUS_SITE_ORIGIN": "https://machines.example"}):   # the site's public address, which the deploy names for this step
+        code = agents_cli.schedules_command(["--site", context.site_id], buffer, client_factory=lambda: context.api, aws_factory=lambda: (context.sqs, context.scheduler),
+                                            reader_factory=lambda: context.reader, site_store_factory=lambda client: context.api.site_store)
     context.deploy_output, context.deploy_ok = buffer.getvalue(), code == 0
 
 
