@@ -22,7 +22,7 @@ import json
 from typing import Any, Callable
 
 from .story_provenance import media_change
-from .content_item_lifecycle import CONTENT_ITEM_STAGES, head_stage_fields, require_content_item_stage
+from .content_item_lifecycle import CONTENT_ITEM_STAGES, REVIEW_STAGE, head_stage_fields, require_content_item_stage
 from .machine_writes import apply_stamp
 from .ids import hash_short, safe_id
 from .item_language import translation_original
@@ -386,13 +386,13 @@ def with_claimed_public_id(client, item: dict[str, Any], now: str) -> dict[str, 
 
 def create_story(client, *, title: str, section_key: str | None, stage: str = "idea", summary: str | None = None,
                  actor: str, now: str | None = None, item_type: str | None = None) -> dict[str, Any]:
-    """Records a new story (the first Item of a new lineage) at the idea, assignment or reporting stage. ``item_type`` is the Story type (``article``, ``post``,
+    """Records a new story (the first Item of a new lineage) at the idea or reporting stage. ``item_type`` is the Story type (``article``, ``post``,
     ...); without one the site's default applies, else the story is ``untyped`` and cannot be published until a type is chosen."""
     from .content_item_lifecycle import build_new_content_item_version, content_item_lineage_id_for_first_work
     from .records import apply_record_changes, build_record_changes
 
-    if stage not in ("idea", "assignment", "reporting"):
-        raise ValueError("stage must be idea, assignment or reporting.")
+    if stage not in ("idea", "reporting"):
+        raise ValueError("stage must be idea or reporting.")
     if section_key:
         from .editorial_context import find_section
 
@@ -441,6 +441,10 @@ def move_story_stage(client, lineage_id: str, stage: str, *, actor: str, reason:
     previous = latest.get("stage") or "idea"
     if previous == stage:
         return {"changed": False, "stage": stage, "from": previous, "itemId": latest["id"]}
+    if stage == REVIEW_STAGE:   # ready for review only once every development step is closed
+        from .story_checklist import require_development_complete
+
+        require_development_complete(client, lineage_id)
     now = now or utc_now_iso()
     # The stage changes in place on the version, so the version itself keeps who moved it, when and why (`stories show` lists them).
     metadata = json.loads(latest.get("metadata") or "{}") if isinstance(latest.get("metadata"), str) else dict(latest.get("metadata") or {})

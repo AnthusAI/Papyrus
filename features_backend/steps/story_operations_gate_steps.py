@@ -145,7 +145,7 @@ def rungs_are_right(context, rung):
 def stage_bot_run(context):
     from test_story_triggers import World
 
-    context.stage_world = World(stage="copywriting")
+    context.stage_world = World(stage="reporting")
     context.stage_world.deliver()
     context.stage_moves = []
 
@@ -165,7 +165,7 @@ def engine_finishes(context, rung):
 @then("the Story stays in its stage and a review request says the move was refused")
 def story_stays(context):
     assert context.stage_result["status"] == "stayed" and context.stage_result["gate"]["answer"] == "human_required", context.stage_result
-    assert context.stage_world.stage() == "copywriting"
+    assert context.stage_world.stage() == "reporting"
     reviews = context.stage_world.reviews()
     assert len(reviews) == 1 and reviews[0]["mode"] == "flag" and "was not moved" in reviews[0]["reason"], reviews
 
@@ -174,14 +174,14 @@ def story_stays(context):
 def story_stays_dry_run(context):
     result = context.stage_result
     assert result["status"] == "stayed" and result["gate"]["answer"] == "would_do", result
-    assert result["wouldDo"]["operation"] == "stories_set_stage" and result["wouldDo"]["stage"] == "typesetting", result
-    assert context.stage_world.stage() == "copywriting"
+    assert result["wouldDo"]["operation"] == "stories_set_stage" and result["wouldDo"]["stage"] == "review", result
+    assert context.stage_world.stage() == "reporting"
     assert context.stage_world.reviews() == []
 
 
 @then("the Story is moved to the next stage")
 def story_moves(context):
-    assert context.stage_result["status"] == "moved" and context.stage_world.stage() == "typesetting", context.stage_result
+    assert context.stage_result["status"] == "moved" and context.stage_world.stage() == "review", context.stage_result
 
 
 @given('an automation whose trigger starts it when a Story enters "{stage}" and moves it to "{next_stage}"')
@@ -229,7 +229,7 @@ def definition_other(context):
 
     path = context.release_tmp / "papyrus-site-agents" / "bot-one.yaml"
     data = yaml.safe_load(path.read_text(encoding="utf-8"))
-    data["wakes"] = {"stage": {"on": "copywriting", "next": "typesetting"}}
+    data["wakes"] = {"stage": {"on": "idea", "next": "reporting"}}
     path.write_text(yaml.safe_dump(data, sort_keys=False), encoding="utf-8")
     context.release_site.rows["bot.one"].pop("definitionId", None)
     context.release_site.rows["bot.one"].pop("definitionDigest", None)

@@ -39,16 +39,17 @@ and keeps its `lineageId` through publication. Every stage below is a value of
 one lifecycle field on that lineage, not a new record type:
 
 ```
-idea → assignment → reporting → copywriting → illustration → typesetting → published
+idea → reporting → review → published
 ```
+
+Reporting is story development: research, outline, draft, copy edit, illustration and typesetting are checklist steps there, not stages. A Story enters **review** only once every development step is closed (the checklist gates the move; `stories set-stage --stage review` is refused while one is open); review holds the remaining checks and a person's review, which is still a [review request](review-requests.md) and never a stage value. `assignment`, `copywriting`, `illustration` and `typesetting` were removed on 2026-12-14 (epic PPY-7165d2): old names are a hard break with no alias, and `papyrus system content migrate-board-stages` (a dry run unless `--apply`) moves the Stories still on them to reporting, or to review when every development step is closed. See [the Story procedure](story-procedure.md#the-board-stages).
 
 `held` (a finished story kept for later) and `spiked` (a killed story) sit
 after `published`. The stories board
-shows **Idea** as its first column, before Reporting: stories that a machine
+shows **Idea** as its first column, before Reporting (the columns are Idea, Reporting, Review, Spiked, Held, Published): stories that a machine
 generated and stories that a person started share the stage, and each Idea card
 carries a labelled marker ("Generated" or "Started by a person") so an editor
-can tell them apart. Every idea the pipeline generates (monitor stories, Cited Trends, synthesized ideas) is an Item at this stage, never a Proposal; an editor accepts one by moving it forward and declines it by moving it to `spiked` with a reason ([idea-pipeline.md](idea-pipeline.md)). Assignment-stage work appears on the assignments board and
-not on the stories board.
+can tell them apart. Every idea the pipeline generates (monitor stories, Cited Trends, synthesized ideas) is an Item at this stage, never a Proposal; an editor accepts one by moving it forward and declines it by moving it to `spiked` with a reason ([idea-pipeline.md](idea-pipeline.md)). Assignments appear on the assignments board.
 Spiked is a collapsed column that loads its cards only when it is opened.
 
 What an editor does to a Reference before any idea exists steers which ideas are written first: a star rating, their messages and their accept reason are read
@@ -58,9 +59,7 @@ Items still carrying the retired `research`, `report` or `editor_select`
 stages are read as `reporting`; `papyrus assignments migrate-content-item-stages`
 rewrites them (dry run by default).
 
-Illustration and typesetting follow copywriting so the board shows the whole
-production line up to publication. Nothing moves an item into them yet; editors
-place items there by hand until those agents exist. See [story-illustration-typesetting.md](story-illustration-typesetting.md).
+Illustration and typesetting are development steps at the reporting stage, not stages of their own. See [story-illustration-typesetting.md](story-illustration-typesetting.md).
 
 - **Lifecycle stage is separate from version state.** `Item.versionState`
   (`draft`, `current`, `superseded`) and `PublishedItem` keep their meaning:
@@ -84,7 +83,7 @@ place items there by hand until those agents exist. See [story-illustration-type
   item in an edition; it is layout, not lifecycle.
 
 A person can also start a Story from any Reference with one tap (**Create Story**, [reference curation pipeline](reference-curation-pipeline.md#create-story-ppy-3c11bd)):
-it is an Item at the `copywriting` stage that skips the idea stage, linked to the Reference.
+it is an Item at the `reporting` stage that skips the idea stage, linked to the Reference.
 
 ## Story types and sections
 

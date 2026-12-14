@@ -96,11 +96,11 @@ The dek leaves out "Acme Corp's board" because the headline has just said it; th
 **Lane:** both.
 
 ```sh
-papyrus stories set-stage LINEAGE --version-id <version-id> --revision <revision> --stage copywriting --reason "Draft saved"
+papyrus stories set-stage LINEAGE --version-id <version-id> --revision <revision> --stage review --reason "Development is done"
 papyrus stories update LINEAGE --version-id <version-id> --revision <revision> --slug real-address
 ```
 
-`--stage published` changes only the board stage and prints a warning: **no page is published**. A Story with a placeholder slug such as `draft-security-47ecad5db5f6b10b` is refused at publish until `stories update --slug` gives it a real address.
+`--stage review` is refused while a development step (research, outline, draft, copy edit, illustration) is open; the checklist says which. `--stage published` changes only the board stage and prints a warning: **no page is published**. A Story with a placeholder slug such as `draft-security-47ecad5db5f6b10b` is refused at publish until `stories update --slug` gives it a real address.
 
 **A published Story's slug.** On a site that addresses its Stories by slug a slug cannot change once the Story is published (`stories update` saves a new draft; its address moves only when that draft is published, and the old address stops working). On a site whose `projection.json` sets `urls.storyAddress` to `"id"` the public address is `/<base>/<id>/<slug>/` and the id alone selects the Story, so the slug can change at any time: no `--force` and no alias is needed, the old slug still serves the Story, and publishing the new version shows the new slug in the address and the canonical link.
 

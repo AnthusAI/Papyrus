@@ -104,20 +104,19 @@ A bot acts when a story moves between stages (PPY-f0914799). Human input is neve
 engine raises a [review request](review-requests.md). The code is `src/papyrus_content/story_triggers.py`; the behaviour is
 specified in `features_backend/agents/story-state-triggers.feature`.
 
-The example chain is `reporting` then `distinctive.ruling.fact-check`, then `copywriting`, then `distinctive.ruling.copy-edit`,
-then `typesetting`, where no bot waits:
+The example chain is `idea` then `distinctive.ruling.fact-check`, then `reporting`, then `distinctive.ruling.copy-edit`,
+then `review`, where no bot waits (a move into `review` is refused while a development step is open: the Story stays and the engine raises a flag review request):
 
 ```bash
 papyrus procedures create-automation --id distinctive.ruling.fact-check --title "Fact-check a ruling story" \
-  --on-stage reporting --next-stage copywriting --monitor ttab --publication distinctive \
+  --on-stage idea --next-stage reporting --monitor ttab --publication distinctive \
   --procedure distinctive.ruling.fact-check --input '{"tone":"plain"}' --max-hops 5
 papyrus procedures create-automation --id distinctive.ruling.copy-edit --title "Copy-edit a ruling story" \
-  --on-stage copywriting --next-stage typesetting --monitor ttab --publication distinctive \
+  --on-stage reporting --next-stage review --monitor ttab --publication distinctive \
   --procedure distinctive.ruling.copy-edit
 ```
 
-A generic editor-review bot (`procedures/newsroom/editor_review.tac`) is meant for the same `copywriting` stage, in
-place of or after a copy-edit bot: it records a review on the version and holds or advances the story. See
+A generic editor-review bot (`procedures/newsroom/editor_review.tac`) is meant for the `review` stage, after the development steps: it records a review on the version and holds or advances the story. See
 [editor agents](editor-agents.md#editor-review-stage-bot-beta).
 
 The stored record is an `event` automation, `trigger.config` = `{"event": "story.stage_entered", "onStage", "nextStage",

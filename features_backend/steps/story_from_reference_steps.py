@@ -148,10 +148,10 @@ def step_not_copied(context):
     assert "cheapest model" not in body and "route every request" not in body, body
 
 
-@then("the story is a draft at the copywriting stage")
+@then("the story is a draft at the reporting stage")
 def step_stage(context):
     item = state(context).client.get_record("Item", state(context).item_id)
-    assert (item["status"], item["stage"]) == ("draft", "copywriting"), item
+    assert (item["status"], item["stage"]) == ("draft", "reporting"), item
 
 
 @then('the story\'s body starts with "{text}"')

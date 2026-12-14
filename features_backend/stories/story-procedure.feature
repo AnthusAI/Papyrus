@@ -11,12 +11,12 @@ Feature: One definition of the Story procedure
     Given a Story at the "idea" stage
     When the procedure is assessed
     Then the procedure step "choose" is "not_done"
-    Given a Story at the "assignment" stage
+    Given a Story at the "reporting" stage
     When the procedure is assessed
     Then the procedure step "choose" is "done"
 
   Scenario: Direction is done when an Assignment on the Story has a direction
-    Given a Story at the "assignment" stage
+    Given a Story at the "reporting" stage
     When the procedure is assessed
     Then the procedure step "direction" is "not_done"
     Given an Assignment on the Story with a direction
@@ -24,7 +24,7 @@ Feature: One definition of the Story procedure
     Then the procedure step "direction" is "done"
 
   Scenario: Direction also counts as done when the Assignment has instructions
-    Given a Story at the "assignment" stage
+    Given a Story at the "reporting" stage
     And an Assignment on the Story with instructions but no direction
     When the procedure is assessed
     Then the procedure step "direction" is "done"
@@ -47,7 +47,7 @@ Feature: One definition of the Story procedure
     Then the procedure step "outline" is "done"
 
   Scenario: The draft is a version newer than the outline
-    Given a Story at the "copywriting" stage
+    Given a Story at the "review" stage
     And the current version is number 2 and the outline marker is on version 2
     When the procedure is assessed
     Then the procedure step "draft" is "not_done"
@@ -55,8 +55,8 @@ Feature: One definition of the Story procedure
     When the procedure is assessed
     Then the procedure step "draft" is "done"
 
-  Scenario: With no outline, a body at copywriting or later counts as the draft
-    Given a Story at the "copywriting" stage
+  Scenario: With no outline, a body at review or later counts as the draft
+    Given a Story at the "review" stage
     And the current body is "A draft."
     When the procedure is assessed
     Then the procedure step "draft" is "done"
@@ -66,7 +66,7 @@ Feature: One definition of the Story procedure
     Then the procedure step "draft" is "not_done"
 
   Scenario: Copy-edit is done when the current version has a finished check without an error-level violation
-    Given a Story at the "copywriting" stage
+    Given a Story at the "review" stage
     When the procedure is assessed
     Then the procedure step "copy_edit" is "not_done"
     Given a finished check of the current version with no violation
@@ -80,19 +80,19 @@ Feature: One definition of the Story procedure
     Then the procedure step "copy_edit" is "not_done"
 
   Scenario: A warning-level violation does not block copy-edit
-    Given a Story at the "copywriting" stage
+    Given a Story at the "review" stage
     And a finished check of the current version with a warning-level violation
     When the procedure is assessed
     Then the procedure step "copy_edit" is "done"
 
   Scenario: Copy-edit is unknown when the check record cannot be read
-    Given a Story at the "copywriting" stage
+    Given a Story at the "review" stage
     And the check record cannot be read
     When the procedure is assessed
     Then the procedure step "copy_edit" is "unknown"
 
   Scenario: Editor review is done only for the current version and only when it approves
-    Given a Story at the "copywriting" stage
+    Given a Story at the "review" stage
     When the procedure is assessed
     Then the procedure step "editor_review" is "not_done"
     Given an editor review of the current version with the verdict "approve"
@@ -106,12 +106,12 @@ Feature: One definition of the Story procedure
     Then the procedure step "editor_review" is "not_done"
 
   Scenario: Editor review is off and says so
-    Given a Story at the "copywriting" stage
+    Given a Story at the "review" stage
     When the procedure is assessed
     Then the procedure step "editor_review" has the status "off"
 
   Scenario: Publishing is done when the Story is published
-    Given a Story at the "typesetting" stage
+    Given a Story at the "review" stage
     When the procedure is assessed
     Then the procedure step "publish" is "not_done"
     Given a Story at the "published" stage
@@ -131,17 +131,17 @@ Feature: One definition of the Story procedure
     When the procedure is assessed
     Then the next step is "outline"
 
-  Scenario: Next after the draft is the fact check
-    Given a Story at the "copywriting" stage
+  Scenario: Next after the copy edit is the illustration, the last development step, then the fact check
+    Given a Story at the "review" stage
     And an Assignment on the Story with a direction
     And the Assignment has a research packet
     And the current version is number 3 and the outline marker is on version 2
     And a finished check of the current version with no violation
     When the procedure is assessed
-    Then the next step is "fact_check"
+    Then the next step is "illustration"
 
   Scenario: The four review lenses are live steps that no record proves
-    Given a Story at the "copywriting" stage
+    Given a Story at the "review" stage
     And a finished check of the current version with no violation
     When the procedure is assessed
     Then the procedure step "review_people" is "not_done"
@@ -158,14 +158,14 @@ Feature: One definition of the Story procedure
     When the procedure is assessed
     Then the Story has no next step
 
-  Scenario: A Story created at copywriting shows the skipped steps
-    Given a Story at the "copywriting" stage
+  Scenario: A Story created at review shows the skipped steps
+    Given a Story at the "review" stage
     When the next lines are printed
     Then the procedure output has a line starting "skipped" for "direction"
     And the procedure output has a line starting "skipped" for "research"
     And the procedure output has a line starting "skipped" for "outline"
+    And the procedure output has a line starting "skipped" for "illustration"
     And the procedure output has no line starting "skipped" for "fact_check"
-    And the procedure output has no line starting "skipped" for "illustration"
 
   Scenario: Stories next-steps prints every step with its state and then what comes next
     Given a Story at the "idea" stage
@@ -174,7 +174,7 @@ Feature: One definition of the Story procedure
     And the procedure output has a "next" line for "coverage"
 
   Scenario: A step that is off or not built says so instead of offering a command
-    Given a Story at the "copywriting" stage
+    Given a Story at the "review" stage
     And the current version is number 3 and the outline marker is on version 2
     When the next lines are written
     Then no next line offers a command for "typesetting"
@@ -198,13 +198,13 @@ Feature: One definition of the Story procedure
     Then the procedure command was refused saying "Check existing coverage"
 
   Scenario: Research on an Assignment that works on a Story reminds the writer
-    Given a Story at the "assignment" stage
+    Given a Story at the "reporting" stage
     And an Assignment on the Story with a direction
     When the research of that Assignment is reported
     Then the procedure output has a "next" line
 
   Scenario: The JSON result of research carries the next step
-    Given a Story at the "assignment" stage
+    Given a Story at the "reporting" stage
     And an Assignment on the Story with a direction
     When the research of that Assignment is reported as JSON
     Then the JSON result carries the next step
@@ -215,7 +215,7 @@ Feature: One definition of the Story procedure
     Then the procedure output has no "next" line
 
   Scenario: Research that failed does not remind
-    Given a Story at the "assignment" stage
+    Given a Story at the "reporting" stage
     And an Assignment on the Story with a direction
     When the failed research of that Assignment is reported
     Then the procedure output has no "next" line

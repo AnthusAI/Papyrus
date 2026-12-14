@@ -210,7 +210,7 @@ def plan_restore(item_rows: Iterable[Mapping[str, Any]], run_id: str) -> Restore
 def _restored_stage(previous: Mapping[str, Any]) -> str:
     """The stage an Item had, except that a page that was live returns as a draft awaiting publication (the stage ``unpublish`` leaves)."""
     if previous.get("wasLive") or not previous.get("stage"):
-        return "copywriting"
+        return "review"
     return str(previous["stage"])
 
 

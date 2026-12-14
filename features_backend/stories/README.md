@@ -10,6 +10,7 @@ Guide: `papyrus guide revise-story`
 This group covers what a Story is, what types it can have, and how it is created, described and deleted.
 
 - [A Story is one content item with one lifecycle](story-lifecycle.feature)
+- [The Story board is idea, reporting, review, published, held and spiked](board-stages.feature)
 - [A site defines its own Story types](story-types.feature)
 - [An editor chooses a Story's type from the command line](story-type-flag.feature)
 - [A Story's deck is always the dek of its front matter](item-deck.feature)

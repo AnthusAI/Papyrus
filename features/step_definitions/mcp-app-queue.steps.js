@@ -13,7 +13,7 @@ function run(script) {
 }
 
 for (const step of [
-  'a site has MCP Apps on', 'a host that does not render MCP Apps', 'a host that offers the fullscreen display mode', 'a host that offers only the inline display mode', 'a Story in the reporting stage and a Story in the copywriting stage',
+  'a site has MCP Apps on', 'a host that does not render MCP Apps', 'a host that offers the fullscreen display mode', 'a host that offers only the inline display mode', 'a Story in the reporting stage and a Story in the review stage',
   'the queue shows an open review request on a Story', 'someone else answered the review after the queue was drawn', 'the queue shows a review raised by the publish gate',
   'a site whose commands do not include "reviews answer"',
 ]) Given(step, function () {});

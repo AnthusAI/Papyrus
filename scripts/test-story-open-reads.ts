@@ -38,7 +38,7 @@ function fakeClient() {
       const vars = (variables ?? {}) as Record<string, unknown>;
       calls.push({ field, variables: vars });
       if (field === "listItemsByLineageAndVersion") {
-        const versions = [1, 2, 3].map(number => ({ id: `story-a-v${number}`, versionNumber: number, versionState: number === 3 ? "current" : "superseded", stage: "copywriting" }));
+        const versions = [1, 2, 3].map(number => ({ id: `story-a-v${number}`, versionNumber: number, versionState: number === 3 ? "current" : "superseded", stage: "review" }));
         const ordered = String(query).includes("DESC") ? [...versions].reverse() : versions;
         return connection(field, ordered.slice(0, Number(vars.limit ?? 200)));
       }

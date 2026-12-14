@@ -79,8 +79,8 @@ test("who and when read in plain words", () => {
 test("a board card carries the checklist counts of its Story, and a Story without them has none", () => {
   const [withChecklist, without] = projectContentItemBoard({
     contentItemVersions: [
-      { id: "s1-v1", lineageId: "s1", versionNumber: 1, stage: "copywriting", type: "article", status: "draft", slug: "a", title: "A", metadata: JSON.stringify({ checklist: summary }) },
-      { id: "s2-v1", lineageId: "s2", versionNumber: 1, stage: "copywriting", type: "article", status: "draft", slug: "b", title: "B", metadata: "{}" },
+      { id: "s1-v1", lineageId: "s1", versionNumber: 1, stage: "review", type: "article", status: "draft", slug: "a", title: "A", metadata: JSON.stringify({ checklist: summary }) },
+      { id: "s2-v1", lineageId: "s2", versionNumber: 1, stage: "review", type: "article", status: "draft", slug: "b", title: "B", metadata: "{}" },
     ],
   });
   assert.deepEqual(withChecklist.checklist, summary);
@@ -132,7 +132,7 @@ test("the panel's rules are the backend's: a reason to skip or mark not applicab
 
 test("the preview records a change the way the backend does and refuses what it refuses", () => {
   resetLocalPreviewStoryChecklists();
-  const lineage = "preview-item-lineage-copywriting-0";
+  const lineage = "preview-item-lineage-review-0";
   assert.throws(() => setLocalPreviewStoryStep(lineage, "review_search", "done", {}), /note/i);
   setLocalPreviewStoryStep(lineage, "review_search", "done", { note: "Reads well" });
   const changed = createLocalPreviewStoryChecklist(lineage).find(item => item.stepKey === "review_search")!;
@@ -147,8 +147,8 @@ test("a sub-task is never a Story: not on the board, not in a listing filter, ne
   assert.deepEqual(storyItemTypeFilter(), { and: SYSTEM_ITEM_TYPES.map(type => ({ type: { ne: type } })) });
   const cards = projectContentItemBoard({
     contentItemVersions: [
-      { id: "s1-v1", lineageId: "s1", versionNumber: 1, stage: "copywriting", type: "article", status: "draft", slug: "a", title: "A" },
-      { id: "step-s1-outline-v1", lineageId: "step-s1-outline", versionNumber: 1, stage: "copywriting", type: "sub-task", status: "open", slug: "step-s1-outline", title: "Write the outline" },
+      { id: "s1-v1", lineageId: "s1", versionNumber: 1, stage: "review", type: "article", status: "draft", slug: "a", title: "A" },
+      { id: "step-s1-outline-v1", lineageId: "step-s1-outline", versionNumber: 1, stage: "review", type: "sub-task", status: "open", slug: "step-s1-outline", title: "Write the outline" },
     ],
   });
   assert.deepEqual(cards.map(card => card.nativeId), ["s1"], "a step that somehow carries a stage still never becomes a card");
@@ -170,7 +170,7 @@ test("a step's notes are read in the order stored, newest last, and an entry wit
 
 test("a note needs text, and the preview appends it whatever the step's state and never edits an earlier one", () => {
   resetLocalPreviewStoryChecklists();
-  const lineage = "preview-item-lineage-copywriting-0";
+  const lineage = "preview-item-lineage-review-0";
   const notesOf = (key: string) => createLocalPreviewStoryChecklist(lineage).find(item => item.stepKey === key)!.notes;
   assert.match(noteProblem("   ") ?? "", /note/i);
   assert.equal(noteProblem("Something"), null);
@@ -212,7 +212,7 @@ test("the newsroom's checklist template lists the same live steps as the Story p
 });
 
 test("a stored Illustration step is shown like any other, and counts in the progress", () => {
-  const steps = createLocalPreviewStoryChecklist("preview-item-lineage-copywriting-0");
+  const steps = createLocalPreviewStoryChecklist("preview-item-lineage-reporting-0");   // development is still going on at reporting: the cover is open
   const illustration = steps.find(entry => entry.stepKey === "illustration");
   assert.ok(illustration, "the panel has an Illustration step");
   assert.equal(illustration.title, "Illustrate");
@@ -221,12 +221,12 @@ test("a stored Illustration step is shown like any other, and counts in the prog
 });
 
 test("a stored Rated step is shown like any other, named by the command that rates the Story", () => {
-  const steps = createLocalPreviewStoryChecklist("preview-item-lineage-copywriting-0");
+  const steps = createLocalPreviewStoryChecklist("preview-item-lineage-review-0");
   const rated = steps.find(entry => entry.stepKey === "rated");
   assert.ok(rated, "the panel has a Rated step");
   assert.equal(rated.title, "Rate the Story");
   assert.equal(rated.state, "open");
-  assert.match(String(rated.command), /papyrus stories set-rating preview-item-lineage-copywriting-0 --version-id <version-id> --revision <revision> --stars/);
+  assert.match(String(rated.command), /papyrus stories set-rating preview-item-lineage-review-0 --version-id <version-id> --revision <revision> --stars/);
 });
 
 test("the claim list is read from a version's metadata: each cited sentence with its status and the line quoted from its sources", () => {

@@ -1,8 +1,7 @@
 """One content item, one lifecycle.
 
 A content item is an Item lineage. It is created when work on a piece starts
-and keeps its lineage id through research, reporting, editor selection,
-copywriting and publication. The lifecycle stage lives on Item.stage; the copy
+and keeps its lineage id through idea, reporting, review and publication. The lifecycle stage lives on Item.stage; the copy
 itself is versioned by Item.versionState as before. Research, reporting and
 copywriting Assignments are work on the content item and carry its lineage id
 in Assignment.itemLineageId. See docs/content-item-lifecycle.md.
@@ -14,17 +13,23 @@ from typing import Any
 
 from .ids import hash_short, safe_id
 
+#: The board's stages (epic PPY-7165d2). Reporting is story development: research, outline, draft, copy edit, illustration and typesetting are checklist steps
+#: there. A Story enters ``review`` only once every development step is closed (story_checklist.require_development_complete); review holds the remaining
+#: checks and a person's review, and a person's review is still a review request (docs/review-requests.md), never a stage value of its own.
 CONTENT_ITEM_STAGES = (
     "idea",
-    "assignment",
     "reporting",
-    "copywriting",
-    "illustration",
-    "typesetting",
+    "review",
     "published",
     "held",
     "spiked",
 )
+#: The stage where a Story is developed, and the stage after it that its development steps gate.
+DEVELOPMENT_STAGE = "reporting"
+REVIEW_STAGE = "review"
+#: The board stages removed on 2026-12-14. They are a hard break: nothing reads them as another stage. Only the one-time migration
+#: (``papyrus system content migrate-board-stages``) names them, to find the Stories still carrying one.
+REMOVED_BOARD_STAGES = ("assignment", "copywriting", "illustration", "typesetting")
 #: The stage a Story is in after `papyrus stories retire`: its page is down and its address answers not found (Papyrus keeps no redirect). Not a board column; it is the
 #: same value `machine_writes.RETIRED_STAGE` gives an Item whose machine write was undone.
 RETIRED_STAGE = "retired"
@@ -182,7 +187,7 @@ def content_item_lineage_for_new_assignment(
 
 
 def stage_for_existing_item_without_stage(item: dict[str, Any]) -> str:
-    return "published" if item.get("status") == "published" else "copywriting"
+    return "published" if item.get("status") == "published" else "reporting"
 
 
 UNDRAFTED_BACKFILL_STAGES = ("report", "editor_select", "reporting")
@@ -193,7 +198,7 @@ def plan_undrafted_backfill_story_demotion(
     items: list[dict[str, Any]],
     reporting_assignments: list[dict[str, Any]],
 ) -> list[dict[str, Any]]:
-    """Plan moving backfill-made placeholders from the story stages back to the assignment stage.
+    """Plan moving backfill-made placeholders from the story stages back to the reporting stage.
 
     An earlier backfill gave every undrafted reporting assignment its own content item at the report or
     editor_select stage. Such a placeholder is the first version of its lineage, still has an empty body, and carries
@@ -215,7 +220,7 @@ def plan_undrafted_backfill_story_demotion(
             and item.get("title") in reporting_titles_by_lineage.get(lineage_id, set())
         )
         if is_unedited_placeholder:
-            changes.append({"modelName": "Item", "current": item, "expected": with_stage(item, "assignment")})
+            changes.append({"modelName": "Item", "current": item, "expected": with_stage(item, "reporting")})
     return changes
 
 
@@ -244,7 +249,7 @@ def plan_content_item_backfill(
 
     copywriting_work rows are {"assignment", "sourceReportingAssignmentId", "producedItemLineageIds"}.
     A reporting candidate whose copy was already drafted adopts that draft's lineage; any other reporting candidate
-    gets a content item at the assignment stage, because no story exists yet. Copywriting work follows its draft, or else its
+    gets a content item at the reporting stage, because no story exists yet. Copywriting work follows its draft, or else its
     reporting candidate.
     """
     changes: list[dict[str, Any]] = []
@@ -287,7 +292,7 @@ def plan_content_item_backfill(
                         title=assignment.get("title") or assignment["id"],
                         summary=assignment.get("summary"),
                         section_key=assignment.get("sectionKey") or assignment.get("sectionId"),
-                        stage="assignment",
+                        stage="reporting",
                         actor_label=actor_label,
                         now=now,
                     ),

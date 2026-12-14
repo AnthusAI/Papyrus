@@ -15,7 +15,7 @@ Feature: A review stamp in a pod stays a claim after the load
       id: https://example.org/id/sample-0041
       type: papyrus:Article
       title: Slow water
-      stage: copywriting
+      stage: reporting
       rating: 4
       reviewedBy: Ada Example
       reviewedOn: 2026-11-12

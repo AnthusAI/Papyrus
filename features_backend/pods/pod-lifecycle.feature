@@ -4,7 +4,7 @@ Feature: Pod lifecycle keys carry a note's stage, rating and review claims
   `section`, `format`, `rating`, `reviewedBy`, `reviewedOn`, `reviewedHash`, `spikedReason` and `heldReason`. Kanbus stays the task board: a pod never
   reads issues, and changing a note's stage is an edit to the note, not a card move.
 
-  `stage` is one of idea, assignment, reporting, copywriting, illustration, typesetting, published, held, spiked or retired. There is one switch, said
+  `stage` is one of idea, reporting, review, published, held, spiked or retired. There is one switch, said
   once: a note with a `stage` is built into a site only at `published`; a note with no `stage` is built unless it says `draft: true`; and a note
   may not carry both, so `pods check` refuses it. (Building a site from a pod is a later change; this feature is what the check accepts and refuses.)
 
@@ -27,16 +27,13 @@ Feature: Pod lifecycle keys carry a note's stage, rating and review claims
 
     Examples:
       | stage        |
-      | idea         |
-      | assignment   |
-      | reporting    |
-      | copywriting  |
-      | illustration |
-      | typesetting  |
-      | published    |
-      | held         |
-      | spiked       |
-      | retired      |
+      | idea      |
+      | reporting |
+      | review    |
+      | published |
+      | held      |
+      | spiked    |
+      | retired   |
 
   Scenario: A stage nobody has is refused, with the nearest stage
     Given a started pod with an Article "story.md" carrying these keys:
@@ -45,7 +42,7 @@ Feature: Pod lifecycle keys carry a note's stage, rating and review claims
       """
     When I run the pod command "papyrus pods check POD"
     Then the pod command exits with status 1
-    And the pod report names the problem "key 'stage' is 'pubished'; a stage is one of idea, assignment, reporting, copywriting, illustration, typesetting, published, held, spiked, retired; did you mean 'published'?" for the note "story.md"
+    And the pod report names the problem "key 'stage' is 'pubished'; a stage is one of idea, reporting, review, published, held, spiked, retired; did you mean 'published'?" for the note "story.md"
 
   Scenario: A stage is one word of text
     Given a started pod with an Article "story.md" carrying these keys:
@@ -81,7 +78,7 @@ Feature: Pod lifecycle keys carry a note's stage, rating and review claims
       ---
       id: https://example.org/id/sample-0021
       type: papyrus:Article
-      stage: copywriting
+      stage: reporting
       ---
       Words.
       """

@@ -64,7 +64,7 @@ Feature: A pod with no site is private, and its load never publishes
       """
     And the pod is a git repository with everything committed
     When I load the pod with "papyrus pods load POD"
-    Then the story for the note "plain.md" has the stage "copywriting"
+    Then the story for the note "plain.md" has the stage "reporting"
     And no story is published
 
   Scenario: A pod with a site is built by the site's own build, not refused as private

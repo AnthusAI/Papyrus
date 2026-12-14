@@ -1469,8 +1469,8 @@ AUTHOR_LABEL = text("The name recorded on what is written.")
 
 STORY_OPERATIONS: tuple[Operation, ...] = (
     Operation(
-        "stories_create", ("create",), "Create a Story at the idea, assignment or reporting stage, with its first draft version.", "write",
-        obj({"title": text(), "section": text("The section's id, slug or name."), "stage": choice("idea", "assignment", "reporting"), "authorLabel": AUTHOR_LABEL,
+        "stories_create", ("create",), "Create a Story at the idea or reporting stage, with its first draft version.", "write",
+        obj({"title": text(), "section": text("The section's id, slug or name."), "stage": choice("idea", "reporting"), "authorLabel": AUTHOR_LABEL,
              "basedOnReferences": many(text(), "Reference ids the Story is based on; each is linked. A Reference that already has a Story based on it is refused, naming that Story."),
              "variation": text("The id of an offered or accepted StoryVariation of the Story that already holds the source: the one way to ask for another Story from it.")}, ("title", "section", "authorLabel")),
         record({"lineageId": text(), "versionId": text(), "stage": text()}, ("lineageId", "versionId")),
@@ -1501,12 +1501,12 @@ STORY_OPERATIONS: tuple[Operation, ...] = (
     ),
     Operation(
         "stories_set_stage", ("set-stage",), "Move a Story to another board stage before publication. It never publishes.", "write",
-        obj({"story": STORY_LINEAGE, "stage": choice("idea", "assignment", "reporting", "copywriting", "illustration", "typesetting", "held", "spiked"), "reason": REASON}, ("story", "stage")),
+        obj({"story": STORY_LINEAGE, "stage": choice("idea", "reporting", "review", "held", "spiked"), "reason": REASON}, ("story", "stage")),
         record({"changed": flag(), "stage": text(), "from": text()}, ("changed", "stage")),
         ("not_found", "constraint_conflict"),
-        (Example({"story": "story-1", "stage": "copywriting", "reason": "Fact-checked."}, {"changed": True, "stage": "copywriting", "from": "reporting"}),),
+        (Example({"story": "story-1", "stage": "review", "reason": "Development is done."}, {"changed": True, "stage": "review", "from": "reporting"}),),
         positional=("story",), group="stories", command_line="papyrus stories set-stage",
-        notes="Moving to published is not this operation: a page goes live only by publishing, which needs a person or a higher rung. The move is recorded on the version, with who and why, and is "
+        notes="Moving to review is refused while a development step (research, outline, draft, copy edit, illustration) is open: close each one first, or mark it skipped or not applicable with a reason. Moving to published is not this operation: a page goes live only by publishing, which needs a person or a higher rung. The move is recorded on the version, with who and why, and is "
               "undone by moving the Story back. It changes no public page and sends nothing, so it needs the rung of any other change to a draft.", agent_rung="draft",
     ),
     Operation(

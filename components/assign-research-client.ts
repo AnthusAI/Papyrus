@@ -51,7 +51,7 @@ export async function assignResearch(input: AssignResearchInput): Promise<Assign
   assertNoErrors((await models.AssignmentEvent.create(plan.event as never, { authMode: USER_POOL })).errors);
   if (plan.movesStoryToAssignment) {
     try {
-      await moveStoryStage({ lineageId: input.lineageId, stage: "assignment", reason: `Research assignment ${plan.assignment.id} created` });
+      await moveStoryStage({ lineageId: input.lineageId, stage: "reporting", reason: `Research assignment ${plan.assignment.id} created` });
     } catch (failure) {
       throw new Error(`The research assignment was created, but the Story could not be moved to the assignment stage: ${failure instanceof Error ? failure.message : "try moving it by hand."}`);
     }

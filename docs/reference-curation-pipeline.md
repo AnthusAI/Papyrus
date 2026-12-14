@@ -627,7 +627,7 @@ Code: `src/papyrus_content/story_from_reference.py`.
    `based_on`. The newsroom story view (References) lists each Reference with its title, site, preview image, a link that opens it
    and a link to the original page, marked "Based on" in words and with an icon. The Reference view lists the stories based on it.
 2. **The story has its own content.** The body is seeded from our words: the cited body of the generated idea (or of an older `story_draft` Proposal), or a brief for the
-   copywriter. It is never the Reference's captured or extracted text, and it goes through the copywriting and copy-editing stages.
+   copywriter. It is never the Reference's captured or extracted text, and it goes through the development and copy-editing steps.
    **The copy guard** refuses to save a seeded body that shares `COPIED_RUN_WORDS` (12) or more consecutive words, ignoring case,
    punctuation and web addresses, with any captured text (`extracted_text` attachment) of a Reference it is based on
    (`StoryCopiedFromReference`; nothing is written). If the captured text cannot be read on the machine, the result says
@@ -637,7 +637,7 @@ The image is the one thing a story may take. A `post` (`SEEDED_IMAGE_ITEM_TYPES`
 `preview` `ReferenceAttachment`, sort key `002-preview`) as a first line `::image{src="<preview address>" alt="<Reference title>"
 credit="Image: <site>"}` in its `bodyMarkus`, and `seededImage: {hosted: false}` in its front matter. The address stays remote and
 credited: we do not copy a third party's picture into our media (rights, and a stale copy) and we do not hide where it came from.
-The illustration stage replaces it, or hosts a licensed copy as a `MediaAsset`. Other types get no image, and neither get a post
+The illustration step replaces it, or hosts a licensed copy as a `MediaAsset`. Other types get no image, and neither get a post
 whose Reference declared none.
 
 Paths that make a story from a Reference, and what each writes:

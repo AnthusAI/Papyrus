@@ -16,10 +16,10 @@ const root = fileURLToPath(new URL("..", import.meta.url));
 const origin = "http://story-schedule.test";
 const CLOCK = new Date("2026-11-12T15:00:00Z");
 /** Seeds of lib/local-preview-seed.ts (seededScheduleFields). */
-const SCHEDULED = "preview-item-lineage-copywriting-0";   // Fri 13 Nov, 9:00 AM ET
-const SECOND = "preview-item-lineage-copywriting-1";      // Sat 14 Nov, 1:00 PM ET
-const OVERDUE = "preview-item-lineage-illustration-0";    // scheduled for Wed 11 Nov, 1:00 PM ET, never published
-const SUPERSEDED = "preview-item-lineage-illustration-1"; // Sun 15 Nov, 8:00 AM ET (blocked: a newer version was saved)
+const SCHEDULED = "preview-item-lineage-review-0";   // Fri 13 Nov, 9:00 AM ET
+const SECOND = "preview-item-lineage-review-1";      // Sat 14 Nov, 1:00 PM ET
+const OVERDUE = "preview-item-lineage-review-2";    // scheduled for Wed 11 Nov, 1:00 PM ET, never published
+const SUPERSEDED = "preview-item-lineage-review-3"; // Sun 15 Nov, 8:00 AM ET (blocked: a newer version was saved)
 const UNSCHEDULED = "preview-item-lineage-idea-0";
 const UNSCHEDULED_TWO = "preview-item-lineage-idea-1";
 const shots = process.env.PAPYRUS_STORY_SCHEDULE_SHOTS;
@@ -446,8 +446,8 @@ const scenarios: Record<string, () => Promise<void>> = {
       await dragTo(page, FLOODED, "2026-11-14", "10:00:00");
       await notice(page).filter({ hasText: "Rescheduled" }).waitFor();
       assert.equal((await notice(page).innerText()).replace(/\s+/g, " ").trim(), `Rescheduled “${FLOODED}” for Sat 14 Nov, 10:00 AM ET. Undo`);
-      assert.deepEqual(await scheduleCalls(page), [{ action: "scheduleStory", itemId: "preview-item-version-copywriting-0", lineageId: SCHEDULED, scheduledPublishAt: "2026-11-14T15:00:00.000Z" }], "the UTC instant of Saturday 10:00 in New York, for the dragged version");
-      assert.match(await page.locator(`[data-schedule-list] [data-schedule-item="preview-item-version-copywriting-0"] small`).innerText(), /Scheduled: Sat 14 Nov 2026, 10:00 AM ET/, "the list follows the drop");
+      assert.deepEqual(await scheduleCalls(page), [{ action: "scheduleStory", itemId: "preview-item-version-review-0", lineageId: SCHEDULED, scheduledPublishAt: "2026-11-14T15:00:00.000Z" }], "the UTC instant of Saturday 10:00 in New York, for the dragged version");
+      assert.match(await page.locator(`[data-schedule-list] [data-schedule-item="preview-item-version-review-0"] small`).innerText(), /Scheduled: Sat 14 Nov 2026, 10:00 AM ET/, "the list follows the drop");
       await shot(page, "calendar-dragged-1440");
       // Undo puts it back.
       await page.locator("[data-schedule-undo]").click();
@@ -463,12 +463,12 @@ const scenarios: Record<string, () => Promise<void>> = {
       assert.equal(await notice(page).getAttribute("role"), "alert");
       assert.equal((await scheduleCalls(page)).length, 2, "nothing was sent");
       await page.waitForFunction((title) => [...document.querySelectorAll('[data-schedule-calendar] [role="button"]')].some((node) => node.textContent?.includes(title) && node.closest('[data-date="2026-11-13"], .fc-timegrid-col') !== null), FLOODED);
-      assert.match(await page.locator(`[data-schedule-list] [data-schedule-item="preview-item-version-copywriting-0"] small`).innerText(), /Fri 13 Nov 2026, 9:00 AM ET/);
+      assert.match(await page.locator(`[data-schedule-list] [data-schedule-item="preview-item-version-review-0"] small`).innerText(), /Fri 13 Nov 2026, 9:00 AM ET/);
       // The backend refuses: the same.
       await page.evaluate(() => { (window as unknown as { fixtureFailSchedule: boolean }).fixtureFailSchedule = true; });
       await dragTo(page, FLOODED, "2026-11-14", "12:00:00");
       await notice(page).filter({ hasText: "could not be saved" }).waitFor();
-      assert.match(await page.locator(`[data-schedule-list] [data-schedule-item="preview-item-version-copywriting-0"] small`).innerText(), /Fri 13 Nov 2026, 9:00 AM ET/, "the saved time shows again");
+      assert.match(await page.locator(`[data-schedule-list] [data-schedule-item="preview-item-version-review-0"] small`).innerText(), /Fri 13 Nov 2026, 9:00 AM ET/, "the saved time shows again");
       await page.evaluate(() => { (window as unknown as { fixtureFailSchedule: boolean }).fixtureFailSchedule = false; });
       // A Story that already went out, and one that is overdue, do not move.
       const before = (await scheduleCalls(page)).length;

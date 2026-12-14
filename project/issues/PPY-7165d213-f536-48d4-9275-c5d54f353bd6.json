@@ -31,10 +31,17 @@
       "text": "Ryan 2026-12-14, confirming the plan (idea -> reporting -> review -> published; illustration and typesetting are development steps in reporting; review is a board column gated by the checklist; a person's review stays a review request, never a stage or status value; AGENTS.md hard rule amended to say so): 'The way you are planning it is correct.'",
       "created_at": "2026-12-14T17:25:50.256165Z",
       "comment_type": "default"
+    },
+    {
+      "id": "15e020fe-384b-4966-92ae-b4c081f5a47b",
+      "author": "home",
+      "text": "Design record (implementation, 2026-12-14). Board is idea, reporting, review, published, held, spiked. Why: Ryan 12-13 asked for a review state and for the stages the checklist already covers to go; 12-14 he ruled that illustration and typesetting are development tasks that must happen before a story is ready for review, and confirmed the plan (\"The way you are planning it is correct\"). So reporting = development (research, outline, draft, copy_edit, illustration, typesetting; direction stays at idea as part of committing the pitch), and review = what remains (fact_check, editor_review, the four lenses, concepts, related_content, rated, plus a person's review). The checklist gates the stage: moving into review (set-stage, a bot's nextStage, a board drag: all go through move_story_stage) is refused while a required live development step is open; steps in review never keep a Story out. Reconciling AGENTS.md's \"Human review is never a story state\": amended, not overridden. A person's review is still a review request (docs/review-requests.md) or the review_people step; no stage value records a person's decision. Old stage names (assignment, copywriting, illustration, typesetting) are a hard break: no alias, no hint; set-stage refuses them with the plain unknown-stage message. Draft evidence: with no outline, a body counts as the draft only at review or later (a pitch or seeded body at reporting is not a draft; a person closes the step by hand). Template version 9; steps are ordered by stage. Migration: papyrus system content migrate-board-stages (dry run unless --apply; the one command that is dry by default, at Ryan's instruction): removed stages -> reporting, or review when every development step is closed; it lists Automations and site procedure steps that name a removed stage and rewrites nothing else.\n\nPR: https://github.com/AnthusAI/Papyrus/pull/2765 (enqueued, not merged). Migration dry runs (signed-in CLI, nothing written): MoM 14 stories (8 reporting, 6 review; 8 copywriting -> 4 review/4 reporting... see counts: copywriting 8 to reporting + 4 to review, illustration 2 to review); Shipped 0; TI 1 (copywriting -> reporting); Anth.us 21 (1 assignment, 17 copywriting, 3 typesetting -> all reporting); Distinctive 18 (1 copywriting, 17 typesetting -> all reporting); p.apyr.us 8 (5 assignment, 3 copywriting -> reporting). Distinctive has two Automations that name removed stages and need a person: distinctive.ruling.fact-check (on reporting, next copywriting) and distinctive.ruling.copy-edit (on copywriting, next typesetting). No site procedure document names a removed stage.",
+      "created_at": "2026-12-14T18:17:25.520543Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-13T12:38:28.028223Z",
-  "updated_at": "2026-12-14T17:25:50.256705Z",
+  "updated_at": "2026-12-14T18:17:31.988490Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

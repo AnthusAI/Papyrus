@@ -21,7 +21,7 @@ function roundTripOfFrontMatter() {
   assert.match(written, /# kept as written/);
   assert.deepEqual(readIdeaDecision(written), stamp);
   assert.equal(writeIdeaDecision("title: A person's story\n", stamp), "title: A person's story\n");
-  const stages = ["idea", "reporting", "copywriting", "spiked", "published"];
+  const stages = ["idea", "reporting", "review", "spiked", "published"];
   assert.equal(stageForIdeaDecision("accept", stages), "reporting");
   assert.equal(stageForIdeaDecision("reject", stages), "spiked");
   assert.equal(stageForIdeaDecision("accept", ["a", "b"]), null);

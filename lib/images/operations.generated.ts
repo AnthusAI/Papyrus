@@ -2588,12 +2588,12 @@ export type HandoffsRequestResult = {
   created: boolean;
 };
 
-/** Create a Story at the idea, assignment or reporting stage, with its first draft version. */
+/** Create a Story at the idea or reporting stage, with its first draft version. */
 export type StoriesCreateInput = {
   title: string;
   /** The section's id, slug or name. */
   section: string;
-  stage?: "idea" | "assignment" | "reporting";
+  stage?: "idea" | "reporting";
   /** The name recorded on what is written. */
   authorLabel: string;
   /** Reference ids the Story is based on; each is linked. A Reference that already has a Story based on it is refused, naming that Story. */
@@ -2643,7 +2643,7 @@ export type StoriesSetSlugResult = {
 export type StoriesSetStageInput = {
   /** The lineage id of the Story. */
   story: string;
-  stage: "idea" | "assignment" | "reporting" | "copywriting" | "illustration" | "typesetting" | "held" | "spiked";
+  stage: "idea" | "reporting" | "review" | "held" | "spiked";
   /** Why, in plain words. It is recorded with who and when. */
   reason?: string;
 };
