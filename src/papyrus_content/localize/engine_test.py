@@ -358,3 +358,39 @@ def test_a_finished_run_stands_only_when_its_translation_was_reviewed() -> None:
     again, other = named_run([], reviewed=False)
     again.stages = stages
     assert again.run()["repeated"] is True and other.agent_calls == 0
+
+
+def _stubborn(replies):
+    """A model that answers the ``The [report]⟦1⟧ covers 12 cities.`` block with the next of ``replies`` each time it is asked, and every other block as the draft."""
+    run, model = localizer([[done()]])
+    asked = iter(replies)
+    drafts = {"Waymo cars may crash 68 percent less often, the company says.": SPANISH_ONE, "Waymo crashes fall": "Bajan los choques de Waymo"}
+    model.translate_requests = []
+
+    def translate(request):
+        model.translate_calls += 1
+        model.spend.add("translate", model.model, USAGE)
+        model.translate_requests.append(request)
+        return {"blocks": [{"id": block["id"], "text": next(asked) if block["text"].startswith("The [report]") else drafts.get(block["text"], block["text"])}
+                           for block in request["blocks"]]}
+
+    model.translate = translate
+    return run, model
+
+
+def test_a_block_whose_target_the_model_keeps_misplacing_is_asked_again_with_its_own_answer_and_finishes() -> None:
+    run, model = _stubborn(["El [informe] (https://example.test/report) abarca ⟦1⟧ 12 ciudades.", "El informe [⟦1⟧ abarca 12 ciudades.", SPANISH_TWO])
+    outcome = run.run()
+    assert outcome["outcome"] == "saved" and "[informe](https://example.test/report)" in outcome["translation"]["body"]
+    retries = [request for request in model.translate_requests if any("problem" in block for block in request["blocks"])]
+    assert len(retries) == 2, "the third attempt is its own request, never the second one answered from the stored stage again"
+    shown = [block for block in retries[1]["blocks"] if "problem" in block][0]
+    assert shown["previousTranslation"] == "El informe [⟦1⟧ abarca 12 ciudades." and "https://example.test" not in json.dumps(retries)
+    assert [request.get("attempt") for request in model.translate_requests] == [None, 2, 3]
+
+
+def test_a_block_that_never_comes_back_usable_fails_the_run_and_publishes_nothing_degraded() -> None:
+    run, model = _stubborn(["El informe abarca 12 ciudades."] * 3)
+    with pytest.raises(RunFailed, match="did not return a usable translation of 1 block"):
+        run.run()
+    assert model.translate_calls == 3

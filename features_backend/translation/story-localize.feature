@@ -67,6 +67,35 @@ Feature: A published Story is translated by an agent that revises it against the
     Then the translator was asked again about the link and told where the target belongs, without being shown the target
     And the saved translation has the link "informe" with its target and no stray address
 
+  Scenario: A translator that misplaces a link target in a way with one right reading is not asked again
+    Given the translator first answers "El [informe] ⟦1⟧ abarca 12 ciudades." for "The [report]⟦1⟧ covers 12 cities." and is right when asked again
+    When the translation run for "es-419" runs
+    Then the translator was not asked again about any block
+    And the saved translation has the link "informe" with its target and no stray address
+
+  Scenario: A translator that keeps getting a block wrong is asked again each time, and shown what it wrote
+    Given the translator answers "El informe abarca 12 ciudades." for "The [report]⟦1⟧ covers 12 cities." twice and is right the third time
+    When the translation run for "es-419" runs
+    Then the translator was asked three times, each time as a new question, and shown its previous answer without the link target
+    And the saved translation has the link "informe" with its target and no stray address
+
+  Scenario: A translation a person saved the ordinary way keeps its alignment, so the next run keeps the person's wording
+    Given the translation run for "es-419" has finished
+    And a person saved the translation through the ordinary Story save with a rewritten dek
+    When the English Story is republished as version 4 with one paragraph changed and the translation asked for again
+    And the translation run for "es-419" runs
+    Then exactly one block was sent to the translator
+    And the dek is exactly as the corrector wrote it
+
+  Scenario: A person's version with no provenance record has its alignment read back from its text
+    Given the translation run for "es-419" has finished
+    And a person saved the translation through the ordinary Story save with a rewritten dek
+    And that save left no provenance record
+    When the English Story is republished as version 4 with one paragraph changed and the translation asked for again
+    And the translation run for "es-419" runs
+    Then exactly one block was sent to the translator
+    And the dek is exactly as the corrector wrote it
+
   Scenario: A certain repair is applied by code and checked against the English again
     Given the translator writes "86 %" where the English says "68 percent"
     When the translation run for "es-419" runs

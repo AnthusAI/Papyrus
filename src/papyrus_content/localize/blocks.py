@@ -184,7 +184,9 @@ class Protected:
     parts: list[str] = field(default_factory=list)
 
     def restore(self, translated: str) -> str:
-        """The translation with every part put back. Refuses a translation that loses, repeats or invents a placeholder."""
+        """The translation with every part put back. Refuses a translation that loses, repeats or invents a placeholder. Slips that have exactly one right
+        reading are put right first (:meth:`repair`); anything else is refused."""
+        translated = self.repair(translated)
         found = [int(number) for number in _PLACEHOLDER.findall(translated)]
         expected = list(range(1, len(self.parts) + 1))
         if sorted(found) != expected:
@@ -199,6 +201,35 @@ class Protected:
         self._refuse_damaged_links(translated)
         return _PLACEHOLDER.sub(lambda match: self.parts[int(match.group(1)) - 1], translated)
 
+    def repair(self, translated: str) -> str:
+        """The translation with the slips repaired that have one possible reading, so a model's near miss costs no retry and a block that a model keeps
+        getting slightly wrong still finishes. Only two slips are repaired, and the repaired text is checked like any other (:meth:`restore`):
+
+        * a held part that the model wrote out beside its own placeholder (``⟦2⟧ [@key]``) loses the copy; a held part written out where its placeholder
+          is missing is put back as the placeholder, when it occurs once. Anything less certain stays as written and is refused.
+        * a link target placeholder that stands near its link text but not directly after the closing ``]`` (a space or fullwidth brackets between them,
+          the text's own full stop in between, or the placeholder before or inside the bracket) is moved to stand directly after it."""
+        text = translated
+        for number, part in sorted(enumerate(self.parts, start=1), key=lambda pair: len(pair[1]), reverse=True):
+            if len(part) < _HELD_MINIMUM:
+                continue
+            mark = f"⟦{number}⟧"
+            echoed = re.compile(rf"{re.escape(part)}[ \t\u3000]*{re.escape(mark)}|{re.escape(mark)}[ \t\u3000]*{re.escape(part)}")
+            text = echoed.sub(mark, text)
+            if mark not in text and _outside_placeholders(text).count(part) == 1:
+                text = text.replace(part, mark, 1)
+        for number, part in enumerate(self.parts, start=1):
+            if not part.startswith("("):
+                continue
+            mark = re.escape(f"⟦{number}⟧")
+            text = re.sub(rf"\][ \t\u3000]*[（(][ \t\u3000]*{mark}[ \t\u3000]*[）)]", f"]⟦{number}⟧", text)
+            text = re.sub(rf"{mark}\]", f"]⟦{number}⟧", text)
+            text = re.sub(rf"{mark}(\[[^\]\n]+\])", rf"\1⟦{number}⟧", text)
+            text = re.sub(rf"\][ \t\u3000]+{mark}", f"]⟦{number}⟧", text)
+            text = re.sub(rf"\]([ \t\u3000]*[。，、；：.,;:][ \t\u3000。，、；：.,;:]*){mark}",
+                          lambda found, n=number: f"]⟦{n}⟧{found.group(1).strip()}", text)
+        return text
+
     def _refuse_damaged_links(self, translated: str) -> None:
         """A link is ``[text]⟦n⟧``: the target placeholder stands right after the closing bracket of the link text. A model that writes the target itself, or
         moves the placeholder away from its text, would save a link with no anchor (``这是(/articles/x/)一宗…``): the translation is refused, so the model
@@ -207,9 +238,9 @@ class Protected:
             part = self.parts[int(match.group(1)) - 1]
             if part.startswith("(") and not translated[: match.start()].endswith("]"):
                 raise PlaceholderError(f"the link target ⟦{match.group(1)}⟧ must stand directly after the closing ] of its link text, as in [text]⟦{match.group(1)}⟧")
-        without = _PLACEHOLDER.sub("\x00", translated)
+        without = _outside_placeholders(translated)
         for number, part in enumerate(self.parts, start=1):
-            if len(part) >= 6 and part in without:
+            if len(part) >= _HELD_MINIMUM and part in without:
                 raise PlaceholderError(f"you wrote the held text of ⟦{number}⟧ yourself; write only the placeholder ⟦{number}⟧ and never its contents")
 
     def mask(self, text: str) -> str:
@@ -220,6 +251,13 @@ class Protected:
             if part:
                 text = text.replace(part, f"⟦{number}⟧")
         return text
+
+
+_HELD_MINIMUM = 6   # a held part shorter than this is too likely to occur in ordinary words to tell a model's copy of it from them
+
+
+def _outside_placeholders(text: str) -> str:
+    return _PLACEHOLDER.sub("\x00", text)
 
 
 class PlaceholderError(ValueError):

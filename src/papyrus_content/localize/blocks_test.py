@@ -34,9 +34,9 @@ def test_a_link_comes_back_as_text_and_target_together():
 
 @pytest.mark.parametrize("damaged, why", [
     ("这是⟦1⟧一宗关于谁能看到的案件录像。⟦2⟧", "directly after the closing"),
-    ("这是[一宗案件](/articles/the-more-a-security-product-watches/)⟦1⟧录像。⟦2⟧", "directly after"),
     ("这是[一宗案件]⟦1⟧录像。(/articles/the-more-a-security-product-watches/)⟦2⟧", "directly after|yourself"),
-    ("这是[一宗案件]⟦1⟧录像。[@ftc-ring] ⟦2⟧", "yourself"),
+    ("这是[一宗案件]⟦1⟧录像。[@ftc-ring] [@ftc-ring] ⟦2⟧", "yourself"),
+    ("这是一宗案件⟦1⟧录像。⟦2⟧", "directly after the closing"),
 ])
 def test_a_translation_that_damages_a_link_is_refused_with_a_reason_the_model_can_act_on(damaged, why):
     with pytest.raises(PlaceholderError, match=why):
@@ -93,3 +93,31 @@ def test_blank_lines_of_the_source_must_stay_blank_in_the_translation():
     broken = "A2\n\nB2\nC2\n\nD2"   # the same number of lines, broken elsewhere: which line to join is not certain
     assert keep_soft_breaks(source, broken) == broken
     assert keep_soft_breaks(source, "A2\n\nB2\n\nC2\n\nD2") == "A2\nB2\n\nC2\nD2"
+
+
+GOOD = "这是[一宗关于谁能看到的案件](/articles/the-more-a-security-product-watches/)录像。[@ftc-ring]"
+
+
+@pytest.mark.parametrize("slip", [
+    "这是[一宗关于谁能看到的案件] ⟦1⟧录像。⟦2⟧",                      # a space between the link text and its target
+    "这是[一宗关于谁能看到的案件]（⟦1⟧）录像。⟦2⟧",                    # the target in fullwidth brackets
+    "这是⟦1⟧[一宗关于谁能看到的案件]录像。⟦2⟧",                        # the target before the text
+    "这是[一宗关于谁能看到的案件⟦1⟧]录像。⟦2⟧",                        # the target inside the brackets
+    "这是[一宗关于谁能看到的案件](/articles/the-more-a-security-product-watches/)⟦1⟧录像。⟦2⟧",   # the target written out and its placeholder as well
+    "这是[一宗关于谁能看到的案件]⟦1⟧录像。⟦2⟧ [@ftc-ring]",           # the citation written out beside its placeholder
+    "这是[一宗关于谁能看到的案件]⟦1⟧录像。[@ftc-ring]",                # the citation written out and its placeholder missing
+])
+def test_a_slip_with_one_right_reading_is_repaired_and_the_block_finishes(slip):
+    assert protect(SOURCE).restore(slip) == GOOD
+
+
+def test_the_punctuation_between_a_link_text_and_its_target_moves_after_the_target():
+    assert protect(SOURCE).restore("这是[一宗案件]，⟦1⟧录像。⟦2⟧") == "这是[一宗案件](/articles/the-more-a-security-product-watches/)，录像。[@ftc-ring]"
+
+
+def test_a_repair_never_guesses():
+    protected = protect(SOURCE)
+    with pytest.raises(PlaceholderError, match="missing"):
+        protected.restore("这是[一宗案件]⟦1⟧录像。")                      # a placeholder the model dropped is not invented
+    with pytest.raises(PlaceholderError, match="yourself"):
+        protected.restore("这是[一宗案件]⟦1⟧[@ftc-ring]录像。 ⟦2⟧，参见[@ftc-ring]")   # a copy that is not beside its placeholder stays, and is refused

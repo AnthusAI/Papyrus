@@ -22,7 +22,7 @@ from ..item_front_matter import DEK_KEYS
 from ..item_language import localization_lineage_id, translation_original
 from ..publishing import utc_now_iso
 from ..record_helpers import compact_dict, to_aws_json
-from .blocks import FRONT_MATTER_FIELDS
+from .blocks import FRONT_MATTER_FIELDS, protect
 from .engine import AlignedBlock, LocalizeRequest, SourceVersion, agent_reviewed, stage_key
 from .image_variants import carry_forward, images_with_text, normalize, read_variants, revert_body
 from .models import PROMPT_VERSION
@@ -150,13 +150,53 @@ def previous_alignment(client, lineage: str) -> tuple[dict[str, Any] | None, lis
     from ..authored_editions import is_authored
     if is_authored(current):
         raise ValueError(f"{lineage} is independently authored; translation cannot replace it.")
-    provenance = find_provenance(client, current) if _machine_made(current) else read_provenance(client, current)
+    provenance = find_provenance(client, current)
+    if provenance is None and not _machine_made(current):
+        return current, derived_alignment(client, current)   # a person's text saved with no provenance record: its alignment is read back from the text itself
     if provenance is None:
         return current, None   # made before provenance existed: there is no alignment to keep, so the run translates every block fresh
     reviewed = agent_reviewed(provenance)   # the whole version's text was reviewed or not: its blocks keep that while their English is unchanged
     return current, [AlignedBlock(entry.get("sourceBlock"), entry["text"], entry.get("owner", "machine"), bool(entry.get("pinned")),
                                   tuple(entry.get("dismissed") or ()), reviewed)
                      for entry in provenance["alignment"]]
+
+
+def _blocks_of_row(row: dict[str, Any]):
+    from .blocks import blocks_of
+
+    return blocks_of(row.get("bodyMarkus") or "", title=row.get("title") or row.get("headline") or None, deck=row.get("deck") or None, fields=_source_fields(row))
+
+
+def derived_alignment(client, current: dict[str, Any]) -> list[AlignedBlock]:
+    """The alignment of a person's version of a translation that has no provenance record, read back from its own text (PPY-ca4f1e).
+
+    A version saved through the ordinary Story save (``stories save-revision``, the editor) carries the previous version's metadata and no provenance, so it is
+    marked a person's copy (``translation: imported``) and nothing says which English block each of its blocks translates. The text does: a translation has the
+    English's blocks one to one, in order. The English version it was written against is the one it names (``sourceVersionNumber``) when its blocks line up
+    with the text's (the same number, the same kinds), else the English version whose blocks do and whose fixed parts agree with the text's most. Every
+    translated block is the person's and pinned, as a person's import is: a later run keeps it while its English is unchanged and replaces it, recording the
+    person's wording, when its English changed. Raises, saying so, when no English version lines up (a paragraph was split or joined): the copy then has to
+    be imported again against the English it follows (``papyrus stories import-translation``)."""
+    from ..story_reporting import story_versions
+
+    tenant = getattr(client, "tenant_id", None)
+    original = translation_original(current, tenant)
+    if original is None:
+        raise ValueError(f"Localization version {current['id']} is not a translation of another Story, so it has no English to align with.")
+    text = _blocks_of_row(current)
+    recorded = int(current.get("sourceVersionNumber") or 0)
+    candidates = []
+    for row in story_versions(client, original):
+        english = _blocks_of_row(row)
+        if len(english) != len(text) or [b.kind for b in english] != [b.kind for b in text]:
+            continue
+        agreeing = sum(1 for e, t in zip(english, text) if not e.translated or protect(e.text).parts == protect(t.text).parts)
+        candidates.append((-(row.get("versionNumber") == recorded), -agreeing, -int(row.get("versionNumber") or 0), english))
+    if not candidates:
+        raise ValueError(f"Localization version {current['id']} has no provenance record, and its {len(text)} blocks line up with no version of the English Story, so its "
+                         "alignment cannot be read. Import the copy again against the English it follows (papyrus stories import-translation).")
+    english = min(candidates, key=lambda candidate: candidate[:3])[3]
+    return [AlignedBlock(e.id, t.text, "human" if e.translated else "machine", e.translated, (), False) for e, t in zip(english, text)]
 
 
 def version_reviewed(client, version: dict[str, Any]) -> bool:
@@ -424,17 +464,39 @@ def close_superseded_flags(client, versions: list[dict[str, Any]], record: dict[
     return closed
 
 
-def carry_provenance(client, previous: dict[str, Any], record: dict[str, Any]) -> None:
-    """Gives ``record`` (a person's new version of a localization, for example one that points at a localized figure) the provenance of the version it
-    follows, unchanged except for the version it names, so the next translation run still finds its alignment: the text is the machine's and a
-    picture changed, not a block."""
-    from ..model_attachments import build_json_model_payload_attachment, download_attachment_buffer, model_attachment_id, upload_attachment_body
+def carry_provenance(client, previous: dict[str, Any], record: dict[str, Any], *, same_text: bool = False) -> None:
+    """Gives ``record`` (a new version of a translation saved the ordinary way: a person's edit in the editor, ``stories save-revision``, a picture that
+    points at a localized figure) the provenance of the version it follows, so the next translation run still finds its alignment.
 
-    row = client.get_record("ModelAttachment", model_attachment_id("item", previous["id"], PROVENANCE_ROLE, PROVENANCE_ROLE))
-    if row is None:
+    The alignment is the previous one with this version's text. A block whose text is the previous version's keeps its entry; a block a person changed is the
+    person's and pinned (as ``correct_translation`` pins it), so the next run keeps it while its English is unchanged, and the dismissals recorded for its
+    earlier text are dropped. ``same_text`` (a figure variant: a picture changed, not a block, and the run puts the original's pictures back before it compares)
+    keeps every entry as it was. When the new text has other blocks than the alignment (a paragraph was split or joined) the blocks cannot be paired and nothing is
+    carried: the next run reads the alignment back from the text (:func:`derived_alignment`). A version saved without this left the next run with no alignment,
+    and a person's edit of a machine translation with nothing to say it was the person's (the failure of 2026-12-10, PPY-ca4f1e)."""
+    from ..model_attachments import build_json_model_payload_attachment, upload_attachment_body
+    from .blocks import normalized
+
+    provenance = find_provenance(client, previous)
+    if provenance is None:
         return
-    provenance = json.loads(download_attachment_buffer(client, row))
-    provenance["target"] = {**provenance.get("target", {}), "versionId": record["id"]}
+    alignment = [dict(entry) for entry in provenance["alignment"]]
+    blocks = _blocks_of_row(record)
+    if len(blocks) != len(alignment):
+        return
+    changed = []
+    for index, (entry, block) in enumerate(zip(alignment, blocks)):
+        if same_text or normalized(entry["text"]) == normalized(block.text):
+            continue
+        entry.update(text=block.text, owner="human", pinned=True)
+        entry.pop("dismissed", None)
+        changed.append(index + 1)
+        if not block.translated:
+            entry.update(owner="machine", pinned=False)
+    provenance = {**provenance, "alignment": alignment, "target": {**provenance.get("target", {}), "versionId": record["id"]},
+                  "blocks": {**provenance.get("blocks", {}), "pinned": sum(1 for entry in alignment if entry.get("owner") == "human")},
+                  "saves": [*provenance.get("saves", []), {"version": record.get("versionNumber"), "by": record.get("versionCreatedBy"),
+                                                           "reason": record.get("changeReason"), "at": record.get("versionCreatedAt"), "blocks": changed}]}
     entry = build_json_model_payload_attachment({"ownerKind": "item", "ownerId": record["id"], "ownerLineageId": record["lineageId"],
                                                  "ownerVersionNumber": record.get("versionNumber"), "role": PROVENANCE_ROLE, "sortKey": PROVENANCE_ROLE,
                                                  "filename": "provenance.json", "content": provenance, "now": utc_now_iso()})
