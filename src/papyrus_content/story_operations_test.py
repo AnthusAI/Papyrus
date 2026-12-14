@@ -286,7 +286,19 @@ def test_localize_writes_the_desired_state_record(monkeypatch):
     answer = world.run("localize", lineageId=LINEAGE, language="es-419")
     request = world.client.tables["LocalizationRequest"][f"{LINEAGE}#es-419"]
     assert answer["request"]["state"] == "wanted" and request["sourceVersionId"] == LINEAGE and request["requestedBy"] == "Sam via cli" and request["automationId"] == "SITE.story-localize"
-    assert request["publish"] is False
+    assert request["publish"] is True   # the site publishes clean translations (languages.auto.publish), whoever asked for this one
+
+
+def test_localize_leaves_the_translation_unpublished_only_when_the_site_does_not_publish_them(monkeypatch):
+    from .language_serving import AutoTranslation
+
+    world = World()
+    publish_the_story(world)
+    serving = Serving()
+    serving.auto = AutoTranslation("SITE.story-localize", publish=False)
+    monkeypatch.setattr(story_operations, "_serving", lambda client: ({"languages": {}}, serving))
+    world.run("localize", lineageId=LINEAGE, language="es-419")
+    assert world.client.tables["LocalizationRequest"][f"{LINEAGE}#es-419"]["publish"] is False
 
 
 def test_list_localizations_reports_each_enabled_language(monkeypatch):
