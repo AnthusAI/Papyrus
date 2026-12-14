@@ -34,6 +34,8 @@ UPDATE = "update"
 REVISE = "revise"
 UNCHANGED = "unchanged"
 RETIRED_KEY = "retired"
+#: A wiki draft a person declined (`papyrus stories spike`). It owns no Concept key: the sync never writes to it and the publish never puts it live.
+SPIKED_STAGE = "spiked"
 CLASH_NOTE = "address taken by another page; nothing written"
 DEFAULT_MINIMUM_SUBTOPIC_ITEMS = 30
 DEFAULT_ITEMS_PER_TOPIC = 20
@@ -103,7 +105,10 @@ def _lineage_by_key(lineages: Mapping[str, list[dict[str, Any]]], kind: str) -> 
     field = KEY_FIELDS[kind]
     found: dict[str, str] = {}
     for lineage_id, rows in lineages.items():
-        key = front_matter_of(working_version(rows)).get(field)
+        working = working_version(rows)
+        if working.get("stage") == SPIKED_STAGE:
+            continue
+        key = front_matter_of(working).get(field)
         if isinstance(key, str):
             found.setdefault(key, lineage_id)
     return found
@@ -310,8 +315,8 @@ def plan_sync(
             if lineage_id in seen[section] or not any(field in front for field in wanted_fields):
                 continue
             working = working_version(lineage_rows)
-            if front.get(RETIRED_KEY) is True or working.get("stage") == RETIRED_STAGE:
-                continue  # retired by an undo, and still down
+            if front.get(RETIRED_KEY) is True or working.get("stage") in (RETIRED_STAGE, SPIKED_STAGE):
+                continue  # retired by an undo and still down, or declined by a person
             warnings.append(f"{section}/{working.get('slug')}: no longer generated; left as it is")
     return SyncPlan(tuple(pages), tuple(warnings))
 

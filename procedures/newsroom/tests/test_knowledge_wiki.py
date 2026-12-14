@@ -738,6 +738,23 @@ def test_a_page_an_undo_retired_stays_down_through_a_sync_and_a_publish(mixed, t
     assert pages(mixed)[ACME_SLUG]["stage"] == RETIRED_STAGE and not live(mixed, ACME_SLUG) and live(mixed, SPOOL_SLUG)
 
 
+def test_a_spiked_draft_at_a_live_page_address_is_never_written_to_or_published(mixed, tmp_path):
+    """A person spiked a stray second draft at a Concept page's address (MoM, 2026-12-14): the sync revises the live page, not the draft,
+    and a publish of all drafts never puts the spiked draft live as a second page at that address."""
+    sync(mixed, "--apply", "--vocabulary", vocabulary(tmp_path))
+    publish(mixed, "--all-drafts", "--actor", "ai", "--apply")
+    page = pages(mixed)[ACME_SLUG]
+    stray = {**page, "id": "item-wiki-stray-acme", "lineageId": "item-wiki-stray-acme", "stage": "spiked", "versionState": "current", "versionCreatedAt": "2999-01-01T00:00:00Z"}
+    mixed.tables["Item"][stray["id"]] = stray
+    describe(mixed, ACME, "Acme Loom makes small looms for schools.")
+    sync(mixed, "--apply", "--vocabulary", vocabulary(tmp_path))
+    assert mixed.tables["Item"]["item-wiki-stray-acme"] == stray
+    publish(mixed, "--all-drafts", "--actor", "ai", "--apply")
+    assert mixed.get_record("PublishedItem", published_item_id_for("item-wiki-stray-acme")) is None
+    published = mixed.get_record("PublishedItem", published_item_id_for(page["lineageId"]))
+    assert published is not None and "for schools" in str(published)
+
+
 def test_a_page_marked_retired_by_an_earlier_run_comes_back_as_a_draft_when_its_entity_is_eligible_again(mixed, tmp_path):
     named = vocabulary(tmp_path, VOCABULARY + "  - {key: personAuthor, label: author}\n")
     sync(mixed, "--apply", "--vocabulary", named)

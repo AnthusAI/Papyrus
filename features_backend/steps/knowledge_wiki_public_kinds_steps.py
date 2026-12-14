@@ -305,3 +305,29 @@ def step_page_live(context, title):
 @then("the sync is refused because the vocabulary declares no entity kinds")
 def step_refused(context):
     assert "declares no entity kinds" in (_scene(context)["error"] or "")
+
+
+STRAY_ID = "item-wiki-stray-second-draft"
+
+
+@given('a person spiked a second draft at the address of the page for "{title}"')
+def step_spiked_second_draft(context, title):
+    scene = _scene(context)
+    page = _page_titled(scene, title)
+    stray = {**page, "id": STRAY_ID, "lineageId": STRAY_ID, "stage": "spiked", "versionState": "current", "versionCreatedAt": "2999-01-01T00:00:00Z"}
+    scene["client"].tables["Item"][STRAY_ID] = stray
+    scene["stray"] = dict(stray)
+    scene["original_lineage"] = page["lineageId"]
+
+
+@then('the spiked draft for "{title}" is unchanged and not live')
+def step_spiked_untouched(context, title):
+    scene = _scene(context)
+    assert scene["client"].tables["Item"][STRAY_ID] == scene["stray"]
+    assert scene["client"].get_record("PublishedItem", published_item_id_for(STRAY_ID)) is None
+
+
+@then('the original page for "{title}" is still live')
+def step_original_live(context, title):
+    scene = _scene(context)
+    assert scene["client"].get_record("PublishedItem", published_item_id_for(scene["original_lineage"])) is not None
