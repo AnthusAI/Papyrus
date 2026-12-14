@@ -183,7 +183,7 @@ def build_groups(workers: dict[str, int]) -> list[Group]:
         ], "ts-misc"),
         Group("ts-test", [
             APP_SHELL_BUILD,
-            Step("npm test", f"node --import tsx --test --test-reporter=spec --test-concurrency={ts_test_workers} " + " ".join(ts_test_files())),
+            Step("npm test", f"node --import tsx --import ./scripts/playwright-guard.mjs --test --test-reporter=spec --test-concurrency={ts_test_workers} " + " ".join(ts_test_files())),
         ], "ts-test (shards 0, 1 and 2)"),
     ]
 

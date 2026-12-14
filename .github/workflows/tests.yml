@@ -179,7 +179,7 @@ jobs:
           echo "$files" | wc -l
           mine=$(echo "$files" | python3 infra/pipeline/deal_out_test_files.py --shard "$SHARD" --of "$SHARDS" --seconds infra/pipeline/ts-test-seconds.json)
           echo "$mine"
-          node --import tsx --test --test-reporter=spec --test-concurrency=4 $mine
+          node --import tsx --import ./scripts/playwright-guard.mjs --test --test-reporter=spec --test-concurrency=4 $mine
 
   ts:
     name: ts (hosted)
