@@ -118,20 +118,37 @@ same (`PAPYRUS_GRAPHQL_AUTH=iam`). The OpenAI key comes from the publication's A
 The runner keeps no state of its own. A failure never starts a second run: the wake key's run record is created once,
 and a second delivery of the same wake only finds it (`duplicate`).
 
-## The site's gated write door (PPY-eece43, slice E3)
+## An agent's record writes go through the site's gated write door (PPY-eece43, slice E3)
 
-The runner's role may call every field of a site's API, so the gate that runs in a tool's own process could be written around. Each site's `content-actions` function therefore answers
-`agentGatedWrite` (`agent_gate/door.py`), one record write of an agent's run at a time:
+The runner's role may call every field of a site's API, so the gate that runs in the tool's own process could be written around. Each record write an agent's run makes is therefore one
+`agentGatedWrite` request (`agent_gate/door_client.py`, installed by `create_authoring_client` in any process that has a run context). The tool, or the handler of a table operation, says which
+operations of the operation table the write is made under (`writing_for`), and the site's `content-actions` function (`agent_gate/door.py`):
 
-1. it reads the run's own `ProcedureRun` record: the responsibility is the one the runner recorded, and a request that names another, or another policy version, is refused;
-2. it reads the site's agent policy live and asks the one `GateRun` for every operation the request names, so a demotion applies at once. The answer records the version the run was decided under
-   (`runPolicyVersion`) and the live one the gate used (`policyVersion`);
-3. it makes the write with its own rights only when every operation is `allowed`; otherwise it writes nothing and returns the gate's answer.
+1. reads the run's own `ProcedureRun` record: the responsibility is the one the runner recorded, and a request that names another, or another policy version, is refused;
+2. reads the site's agent policy live and asks the one `GateRun` for every named operation, so a demotion applies at once. The answer records the version the run was decided under (`runPolicyVersion`)
+   and the live one the gate used (`policyVersion`);
+3. makes the write with its own rights only when every operation is `allowed`; otherwise it writes nothing and returns the gate's answer, which the client raises as `StoryWriteWouldDo` (the rung
+   observe) or `StoryWriteRefused`.
 
-The door writes one record at a time (AppSync stops a resolver after 30 seconds, and a tool may wait on a model) and never writes `SiteDocument` or `SiteDocumentVersion`, which hold the agent
-policy. Only an IAM principal of the site's account may call the field. Spec: `features_backend/agents/runner-least-privilege.feature`.
+The door writes one record at a time (AppSync stops a resolver after 30 seconds, and a tool may wait on a model) and never writes `SiteDocument` or `SiteDocumentVersion`, which hold the agent policy.
+Each answer goes in the run's conduct log and on the run record under `output.conduct.door`: model, id, operations, whether it was made and both policy versions, never the words. Only an IAM
+principal of the site's account may call the field. Spec: `features_backend/agents/runner-least-privilege.feature`.
 
-**The runner does not send its writes to the door yet.** That is a separate change, which must not ship before every site's backend has this field; the runner's role is narrowed after that.
+A write made outside any `writing_for` block is refused (`UngatedWrite`): nothing says which operation the gate should be asked about. The one exception is the run's own bookkeeping, `ProcedureRun` and
+`ReviewRequest` (`BOOKKEEPING_MODELS`), which is not an agent's work. The operations the writes are made under:
+
+| Writer | Operations |
+| --- | --- |
+| The Story tools of `tactus_tools` | the tool's own (`STORY_WRITE_OPERATIONS`), and `stories_set_stage` when it is given a stage |
+| Table operations run with a gate run (rating, handoffs, pictures) | the operation itself |
+| The announce agent | `announcements_compose`, `announcements_deliver` (from the rung `prepare`) |
+| The newsletter assembler | `announcements_assemble_issue` (from the rung `prepare`) |
+| The section agent | `references_section_assign` |
+| The engine's move of a Story after a stage run (`finish_story_stage_run`) | `stories_save_version` for the bot's label, `stories_set_stage` for the move and its hop; the answers are printed as `doorWrites` and the run's own `gate` answer stays on the result |
+
+**Release order:** the site backend (which carries the field) goes out before the runner image. A runner that sends a write to a backend without the field fails that write. The role is not narrowed
+by this change: the runner can still reach every field, so the door is enforced by the client, not yet by IAM. What narrowing would break is written on the pull request that holds it back
+(the engine's own follow-up runs, `deliver_due` and `review_deadline`, have no responsibility and write Deliveries and review requests with the runner's role).
 
 ## The wake queue
 

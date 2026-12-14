@@ -203,9 +203,11 @@ def papyrus_announce_story(story: str = "", version: str = "", change: str = "",
     decides from the records, never from the wake: one Announcement and one email Delivery for the Story at a rung the site's policy allows, once however many wakes
     arrive. At observe it writes nothing. Never sends. Returns the Story, the lists that carry it and what was decided."""
 
+    from papyrus_content.agent_gate.door_client import writing_for
     from papyrus_content.list_cadence.story_wake import announce_story
 
-    return announce_story(story, version, change, what, stage)
+    with writing_for("announcements_compose", "announcements_deliver"):   # the Announcement and Delivery records it writes go through the site's gated write door
+        return announce_story(story, version, change, what, stage)
 
 
 def papyrus_assemble_issue(story: str = "", version: str = "", change: str = "", what: str = "", stage: str = "") -> dict:
@@ -213,9 +215,11 @@ def papyrus_assemble_issue(story: str = "", version: str = "", change: str = "",
     periodic list whose working document is the Delivery from every Story that qualified since the list's last sent issue, as the records are now. At the rung observe it writes
     nothing. Never approves, locks, releases or sends. Returns what was added, left out and taken out for each list."""
 
+    from papyrus_content.agent_gate.door_client import writing_for
     from papyrus_content.list_cadence.assembler import assemble_issue
 
-    return assemble_issue(story, version, change, what, stage)
+    with writing_for("announcements_assemble_issue"):   # the issue's Delivery and working document go through the site's gated write door
+        return assemble_issue(story, version, change, what, stage)
 
 
 def papyrus_create_story(title: str, section: str, author_label: str, stage: str = "reporting", summary: str = "", based_on_references: str = "",
@@ -949,6 +953,16 @@ def _licence_problem(credit: str, licence: str) -> str:
     return f"A picture from outside needs its {' and '.join(missing)} before it is applied; never apply an image without a licence." if missing else ""
 
 
+def _write_operations(tool: str, arguments: dict[str, Any]) -> tuple[str, ...]:
+    """Every operation the tool asked the gate for (``_ask_the_gate`` and the choose tool's extras): the record writes it makes are made under all of them, and the site's gate must allow each."""
+    operations = [STORY_WRITE_OPERATIONS[tool]]
+    if arguments.get("stage"):
+        operations.append(STORY_STAGE_OPERATION)
+    if tool == "papyrus_choose_story_picture":
+        operations.extend(_CHOOSE_ALSO_ASKS)
+    return tuple(dict.fromkeys(operations))
+
+
 def _conducted(tool: Any, operation: str) -> Any:
     """The tool as a procedure calls it: the gate's answer and what the tool did are kept for the run record (``papyrus_content.agent_gate.story_write_gate``).
 
@@ -958,6 +972,7 @@ def _conducted(tool: Any, operation: str) -> Any:
     import functools
     import inspect
 
+    from papyrus_content.agent_gate.door_client import writing_for
     from papyrus_content.agent_gate.story_write_gate import StoryWriteWouldDo, record_would_do, record_write
     from papyrus_content.images.operations import operation as operation_row
 
@@ -967,7 +982,11 @@ def _conducted(tool: Any, operation: str) -> Any:
     def conducted(*args: Any, **kwargs: Any) -> Any:
         arguments = dict(inspect.signature(tool).bind(*args, **kwargs).arguments)
         try:
-            result = tool(*args, **kwargs)
+            if writes:   # an agent's run sends each record write to the site's gated write door under these operations (agent_gate/door_client.py)
+                with writing_for(*_write_operations(tool.__name__, arguments)):
+                    result = tool(*args, **kwargs)
+            else:
+                result = tool(*args, **kwargs)
         except StoryWriteWouldDo as would:
             record_would_do(would.answer.operation, arguments)
             return {"wouldDo": True, "written": False, "operation": would.answer.operation,

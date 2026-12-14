@@ -147,7 +147,13 @@ def execute(name: str, arguments: Any, caller: Caller | None = None, handlers: d
     if handler is None:
         return error_envelope(name, "not_implemented", f"{name} is described but not built yet.", details={"operation": name})
     try:
-        envelope = ok_envelope(name, handler(arguments or {}, caller))
+        if caller.kind == "agent" and caller.gate_run is not None and item.effect != "read":
+            from papyrus_content.agent_gate.door_client import writing_for
+
+            with writing_for(name):   # the record writes the handler makes go through the site's gated write door under this operation
+                envelope = ok_envelope(name, handler(arguments or {}, caller))
+        else:
+            envelope = ok_envelope(name, handler(arguments or {}, caller))
     except ImageOperationError as error:
         return error_envelope(name, error.code, error.message, retryable=error.retryable, details=error.details)
     if caller.kind == "agent" and caller.gate_run is not None and item.effect != "read":
