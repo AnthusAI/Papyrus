@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "5730618a-5403-4677-8685-7e975f89766b",
+  "issue_id": "PPY-027d42c0-77a0-4498-a04e-19a1101affa8",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-13T22:51:23.530Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "papyrus project --item-pages fails on the iam lane with 'A verified editor is required'",
+    "description": "On MoM after the 6.26.1 id switch, `papyrus --site newsroom.machines-on-machines.anth.us project --all --dry-run` failed on the item-pages part with 'A verified editor is required' (iam lane). `--listings --dry-run` worked (112 pages). The site's own __item-pages__ Lambda re-rendered fine, so only the CLI path is broken. Agents and people must be able to re-render item pages from the CLI without a person-only check (no self-made gates, Ryan 12-13).",
+    "issue_type": "bug",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": null,
+    "labels": []
+  }
+}
