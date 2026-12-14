@@ -3,17 +3,25 @@
   "title": "::tweet snapshot: fetch, store as ModelAttachment, rehost images",
   "description": "Fetch once at save time (syndication tweet-result, oEmbed fallback), store JSON as ModelAttachment on the Story version keyed by post id, rehost avatar and thumbnails in site media; later versions reuse; projection never fetches.",
   "type": "task",
-  "status": "in_progress",
+  "status": "closed",
   "priority": 2,
   "assignee": null,
   "creator": null,
   "parent": "PPY-bc550555-ad74-4426-afdd-0ccc71ae0708",
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "43b35972-3481-41bc-87f1-ea13c2611a63",
+      "author": "home",
+      "text": "Shipped in Papyrus 6.28.0 (release #2770, batch #2768, 2026-12-14); MoM is live on 6.28.0.",
+      "created_at": "2026-12-14T21:54:50.002953Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-14T18:08:55.213992Z",
-  "updated_at": "2026-12-14T18:35:45.224921Z",
-  "closed_at": null,
+  "updated_at": "2026-12-14T21:54:50.243193Z",
+  "closed_at": "2026-12-14T21:54:50.243165Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {}

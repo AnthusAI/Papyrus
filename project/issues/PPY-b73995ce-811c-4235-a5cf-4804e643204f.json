@@ -3,17 +3,25 @@
   "title": "MoM newsletter assembly and X announcements: wakes carried no public origin; hard floor could not read a stored check",
   "description": "Findings 12-14. (1) Run wake-1f058f93 (schedule tick) failed 'Set SITE_ORIGIN to the site's public address so a blurb can link to the Story': schedules.wake_request, change_feeds (Reference/Review/Message/Delivery feed) and automations.run_now never put siteOrigin on the wake; only the Item change feed did and follow-up timers copy the setting run's SITE_ORIGIN. The same gap held two X Deliveries on 12-08 (reviews attempt-3c204c2c, attempt-30b6ff27: 'configured public origin is not a plain HTTPS site address'). (2) Run wake-8c3e24b1 failed KeyError 'EditorialCheckRun': announcements.eligibility._doubts calls client.get_record('EditorialCheckRun', id) and GET_DEFINITIONS (derived from LIST_DEFINITIONS) had no entry because the model has no list field. Design: one source, the deploy's own PAPYRUS_SITE_ORIGIN (from cms.siteOrigin or cms.domainName via the app-shell template), named by amplify/agents/site-origin.ts on both feeds and automation-view, read by sync-schedules through papyrus_content/site_origin.py; a list tick is refused at deploy without it (no silent fallback, no hand-set value). Fix is PR AnthusAI/Papyrus#2756; needs a Papyrus release, a MoM pin bump and a MoM deploy (sync-schedules rewrites the tick entries, which differ by Input). Spec: features_backend/agents/site-public-origin.feature.",
   "type": "bug",
-  "status": "open",
+  "status": "closed",
   "priority": 1,
   "assignee": null,
   "creator": null,
   "parent": null,
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "847822d8-07e8-4c4f-b63b-aa38dd128d59",
+      "author": "home",
+      "text": "Shipped in Papyrus 6.28.0 (release #2770, batch #2768, 2026-12-14); MoM is live on 6.28.0.",
+      "created_at": "2026-12-14T21:54:45.880041Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-14T13:46:51.776977Z",
-  "updated_at": "2026-12-14T13:46:51.777345Z",
-  "closed_at": null,
+  "updated_at": "2026-12-14T21:54:46.259123Z",
+  "closed_at": "2026-12-14T21:54:46.259093Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {}
