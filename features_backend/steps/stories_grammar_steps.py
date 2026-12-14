@@ -197,6 +197,11 @@ def localize(context, language):
     context.answer = context.world.run("localize", lineageId=LINEAGE, language=language)
 
 
+@then("the request asks for the clean translation to be published")
+def request_publishes(context):
+    assert context.world.client.tables["LocalizationRequest"][f"{LINEAGE}#es-419"]["publish"] is True
+
+
 @then("the request for the published text is written")
 def request_written(context):
     row = context.world.client.tables["LocalizationRequest"][f"{LINEAGE}#es-419"]

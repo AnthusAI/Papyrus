@@ -583,7 +583,8 @@ def _localize(client: Any, arguments: dict, caller: Caller, services: Services) 
     automation = serving.auto.automation if serving.auto else ((settings.get("languages") or {}).get("auto") or {}).get("automation")
     if not automation:
         raise Refused("no-translation-automation", "This site has no translation automation (languages.auto.automation), so nothing would run the translation.")
-    record = desired_state.want(client, source=live, language=language, requested_by=caller.actor, automation_id=automation, publish=False, now=_now(services))
+    publish = bool(serving.auto.publish) if serving.auto else False   # the site's choice, as for a translation requested by a publish: nobody reviews a translation, so a site that publishes clean ones publishes this one too
+    record = desired_state.want(client, source=live, language=language, requested_by=caller.actor, automation_id=automation, publish=publish, now=_now(services))
     return {"lineageId": lineage, "language": language, "request": {"id": record["id"], "state": record["state"], "sourceVersionId": record["sourceVersionId"],
                                                                     "sourceVersionNumber": record["sourceVersionNumber"], "automation": automation}}
 
