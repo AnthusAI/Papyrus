@@ -61,7 +61,7 @@ Rules for the names: no newspaper or newsprint metaphors; "section", never "desk
 
 **Where.** `papyrus procedures create-automation --on-stage ...` (`src/papyrus_content/story_triggers.py`); [automations.md](automations.md#story-state-triggers). Specs: `features_backend/agents/story-state-triggers.feature`.
 
-**Demo.** [Distinctive Mark](https://distinctive-mark.com): TTAB ruling analysis, then fact-check, then copy-edit (which runs the Editorial Checks), then typesetting, where an editor publishes. The procedures are in the open repository.
+**Demo.** [Distinctive Mark](https://distinctive-mark.com): TTAB ruling analysis, then fact-check, then copy-edit (which runs the Editorial Checks), then review, where an editor publishes. The procedures are in the open repository.
 
 **Alternatives.** Stagehands (memorable, and apt: they work behind the stage, but it is a joke the docs would have to explain), Handoff Bots (accurate about the chain, vague about the trigger), Stage Triggers (the code's name; it describes the mechanism, not what you get).
 

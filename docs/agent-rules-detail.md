@@ -191,8 +191,8 @@ The full text of the Core Rules that [../AGENTS.md](../AGENTS.md) summarizes. Wh
 - **One content item, one lifecycle** (`docs/content-item-lifecycle.md`). A
   piece of content is one `Item` lineage from the moment work on it starts
   until publication. `Item.stage` carries the lifecycle (`idea`,
-  `assignment`, `reporting`, `copywriting`, `illustration`, `typesetting`,
-  `published`, `held`, `spiked`); `Item.versionState` still versions the copy. Research,
+  `reporting`, `review`, `published`, `held`, `spiked`; review is gated by the
+  checklist, and a person's review is a review request, never a stage value); `Item.versionState` still versions the copy. Research,
   reporting and copywriting Assignments are work on that content item and
   carry its `itemLineageId`; they never create a second piece of content. The
   name editors see is `SiteBrand.contentItemName` (default Story). Do not
@@ -216,7 +216,7 @@ The full text of the Core Rules that [../AGENTS.md](../AGENTS.md) summarizes. Wh
   by default). Link assignments to that edition, section, lane, topic, coverage
   node, lineage source, and evidence with `SemanticRelation` rows. Reporting
   agents produce private context packets first; explicit editor `select`/`brief`
-  decisions queue copywriting Assignments; copywriting is the first stage that
+  decisions queue copywriting Assignments; copywriting is the first work that
   writes reader-facing copy, as the next version of the content item that
   dispatch created at the `report` stage. Edition placement remains a later
   copyediting/layout step.

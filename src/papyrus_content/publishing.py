@@ -241,7 +241,7 @@ def save_item(
             "versionCreatedAt": now,
             "versionCreatedBy": actor,
             "changeReason": "created",
-            "stage": "copywriting",
+            "stage": "reporting",
         }
         status = "draft"
         metadata = {}
@@ -590,9 +590,9 @@ def unpublish_item(client, item_id: str, *, actor: str, now: str | None = None, 
         {
             "id": item_id,
             "status": "draft",
-            "stage": "copywriting",
+            "stage": "review",
             **_status_keys(item.get("type") or "", item.get("section"), "draft"),
-            **head_stage_fields({**item, "stage": "copywriting"}),
+            **head_stage_fields({**item, "stage": "review"}),
         },
     )
     return PublishResult(True, item_id, published_id, (published or {}).get("versionNumber"), deleted)

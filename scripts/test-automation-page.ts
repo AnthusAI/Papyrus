@@ -155,8 +155,8 @@ async function main() {
   assert.equal(triggerText({ kind: "schedule", config: {} }, null), "Schedule");
   assert.equal(whoText({ origin: "schedule", requestedBy: null, sourceId: null }), "Schedule tick");
   assert.equal(
-    triggerText({ kind: "event", config: { event: "story.stage_entered", onStage: "copywriting", nextStage: "typesetting" } }),
-    "Event: a story enters copywriting, then moves it to typesetting",
+    triggerText({ kind: "event", config: { event: "story.stage_entered", onStage: "reporting", nextStage: "review" } }),
+    "Event: a story enters reporting, then moves it to review",
   );
 
   console.log("automation page: ok");

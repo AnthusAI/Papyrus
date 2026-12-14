@@ -12,6 +12,7 @@ CYCLOTRON_MODULE = "decision_flywheel"
 OPERATOR_TAG = "operator"
 ISOLATION_PENDING_TAG = "isolation-pending"
 CHECKLIST_GATE_TAG = "checklist-gate"
+DEVELOPMENT_GATE_TAG = "development-gate"
 REPO_ROOT = Path(__file__).resolve().parents[1]
 OPERATOR_FIXTURE_ROOT = REPO_ROOT / "features_backend" / "fixtures" / "operator-cli"
 
@@ -105,6 +106,12 @@ def before_scenario(context, scenario):
         from unittest import mock
 
         mock.patch("papyrus_content.story_checklist.require_checklist_closed", lambda client, item: None).start()
+    if DEVELOPMENT_GATE_TAG not in scenario.effective_tags:
+        # A Story enters review only once its development steps are closed (docs/story-procedure.md). Scenarios about something else move Stories into review
+        # freely; only the features tagged @development-gate exercise the rule, with the real checklist.
+        from unittest import mock
+
+        mock.patch("papyrus_content.story_checklist.require_development_complete", lambda client, lineage: None).start()
     if ISOLATION_PENDING_TAG in scenario.effective_tags:
         scenario.skip("pending: needs the shared stack with two seeded tenants (features_backend/tenancy/tenant-isolation-adversarial.feature)")
         return

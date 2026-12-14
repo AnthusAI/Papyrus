@@ -1,6 +1,6 @@
 # Reporting on a story: drafts, references and messages
 
-After copywriting come the illustration and typesetting stages, which have no agent or command of their own: see [story-illustration-typesetting.md](story-illustration-typesetting.md). The whole sequence is in [story-procedure.md](story-procedure.md).
+Illustration and typesetting are development steps at the reporting stage, and typesetting has no agent or command of its own: see [story-illustration-typesetting.md](story-illustration-typesetting.md). The whole sequence is in [story-procedure.md](story-procedure.md).
 
 A story is an `Item` lineage (see `content-item-lifecycle.md`). Everything an agent or editor records while reporting
 it hangs off the story's **lineage id**. A story’s spime brings these changes together for editors and supplies the published timeline that readers can inspect. [Story spimes](story-spimes.md)
@@ -185,7 +185,7 @@ publish. The republished page's source-version marker restarts at 1, because unp
 
 The `write` line prints only after the move was saved (a failed move prints no `write` line); `--dry-run` prints its `dry run` line. `stories create`, `stories save-revision`, `stories references link` and `stories update` follow the same rule.
 
-This is the same `Item.stage` update a card move makes. The stage must be one of the content item stages (`idea`, `assignment`, `reporting`, `copywriting`, `illustration`, `typesetting`, `published`, `held`, `spiked`). The move is recorded on the latest version's `metadata.stageMoves` (who, when, from, to and why), which `stories show` lists and the Reporting trail shows under Stage moves; it posts no Message. The `moveStoryStage` GraphQL mutation (input `{ lineageId, stage, reason }`, editor groups) does the same for browser and agent clients.
+This is the same `Item.stage` update a card move makes. The stage must be one of the content item stages (`idea`, `reporting`, `review`, `published`, `held`, `spiked`; `review` is refused while a development step is open). The move is recorded on the latest version's `metadata.stageMoves` (who, when, from, to and why), which `stories show` lists and the Reporting trail shows under Stage moves; it posts no Message. The `moveStoryStage` GraphQL mutation (input `{ lineageId, stage, reason }`, editor groups) does the same for browser and agent clients.
 
 The new `Item` row gets `versionNumber` n+1, `previousVersionId`, `versionCreatedBy`, `versionCreatedAt` and
 `changeReason`; the previous latest version becomes `superseded`. The editor preview always shows the **latest**

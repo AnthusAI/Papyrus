@@ -13,22 +13,22 @@ from procedures.newsroom.tests.test_story_reporting import LINEAGE, NOW, client_
 
 def test_move_updates_the_item_stage_and_records_it_on_the_version_not_as_a_message():
     client = client_with_one_story()
-    result = move_story_stage(client, LINEAGE, "copywriting", actor="agent", reason="draft is ready", now=NOW)
+    result = move_story_stage(client, LINEAGE, "review", actor="agent", reason="draft is ready", now=NOW)
     assert result["changed"] and result["from"] == "reporting"
-    assert client.tables["Item"][LINEAGE]["stage"] == "copywriting"
+    assert client.tables["Item"][LINEAGE]["stage"] == "review"
     assert not client.tables.get("Message")   # Messages come only from people
     move = json.loads(client.tables["Item"][LINEAGE]["metadata"])["stageMoves"][0]
-    assert (move["from"], move["to"], move["reason"]) == ("reporting", "copywriting", "draft is ready")
+    assert (move["from"], move["to"], move["reason"]) == ("reporting", "review", "draft is ready")
 
 
 def test_move_keeps_who_when_and_why_on_the_version_and_keeps_its_other_metadata():
     client = client_with_one_story()
-    move_story_stage(client, LINEAGE, "copywriting", actor="agent", reason="draft is ready", now=NOW)
-    move_story_stage(client, LINEAGE, "typesetting", actor="other", now=NOW)
+    move_story_stage(client, LINEAGE, "review", actor="agent", reason="draft is ready", now=NOW)
+    move_story_stage(client, LINEAGE, "held", actor="other", now=NOW)
     metadata = json.loads(client.tables["Item"][LINEAGE]["metadata"])
     assert metadata["frontMatterYaml"]
     assert [(m["from"], m["to"], m["by"], m["reason"]) for m in metadata["stageMoves"]] == [
-        ("reporting", "copywriting", "agent", "draft is ready"), ("copywriting", "typesetting", "other", None)]
+        ("reporting", "review", "agent", "draft is ready"), ("review", "held", "other", None)]
 
 
 def test_move_to_the_same_stage_changes_nothing():
@@ -50,14 +50,14 @@ def test_save_version_keeps_the_stage_unless_asked():
     assert kept["stage"] == "reporting"
     moved = save_story_version(client, LINEAGE, front_matter_yaml='title: "S"', body_markus="Three.\n", actor="a", change_reason="r",
                                now=NOW, stage=advance_stage(latest_story_version(client, LINEAGE)["stage"]))
-    assert moved["stage"] == "copywriting"
-    assert latest_story_version(client, LINEAGE)["stage"] == "copywriting"
+    assert moved["stage"] == "review"
+    assert latest_story_version(client, LINEAGE)["stage"] == "review"
 
 
 def test_advance_stops_before_publication():
-    assert advance_stage("idea") == "assignment"
+    assert advance_stage("idea") == "reporting" and advance_stage("reporting") == "review"
     with pytest.raises(ValueError):
-        advance_stage("typesetting")
+        advance_stage("review")
 
 
 def test_media_bucket_comes_from_the_site_roots_amplify_outputs(tmp_path, monkeypatch):

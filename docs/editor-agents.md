@@ -53,7 +53,7 @@ Agents run newsroom operations through the same surfaces a person has.
 
 `procedures/newsroom/editor_review.tac` is the first editor decision built: whether a draft is done. It is one procedure for every publication; a site adds only its editorial context (mission, policy, section guidance), its editorial policies and, optionally, a brief. It is built and tested but **not turned on for any site**: no procedure is registered and no automation exists until an operator does it (below).
 
-**What triggers it.** A story-entry [automation](automations.md#story-state-triggers) on `copywriting` (configurable). The engine starts the procedure with the story and the version that entered the stage, one run per story, stage and version, within the bot hop limit.
+**What triggers it.** A story-entry [automation](automations.md#story-state-triggers) on `review` (configurable). The engine starts the procedure with the story and the version that entered the stage, one run per story, stage and version, within the bot hop limit.
 
 **What it reads.** The version (front matter and Markus body); its pipe tables, listed separately because the editorial check skips tables; the References linked to the story, with their source URL and publication date; the brief; the editorial context with its hash; and the editorial check run on that exact version (Humanus rules, plus the Jev lane over the publication's classifier policies). The brief is, in order: `metadata.editorBrief` on the version, the `assignment_brief` attachment (then the summary) of the newest copywriting Assignment whose `itemLineageId` is the story, or none. With none, the doctrine and policies in the editorial context are the brief, and the review says so.
 
@@ -71,7 +71,7 @@ Agents run newsroom operations through the same surfaces a person has.
 papyrus procedures register --file procedures/newsroom/editor_review.tac --key <site>.editor-review --dry-run --json   # validates, writes nothing
 papyrus procedures register --file procedures/newsroom/editor_review.tac --key <site>.editor-review
 papyrus procedures create-automation --id <site>.editor-review --title "Editor review of a draft" \
-  --on-stage copywriting --next-stage typesetting --monitor <monitor> --publication <site> \
+  --on-stage review --monitor <monitor> --publication <site> \
   --procedure <site>.editor-review --max-hops 5 --dry-run
 ```
 

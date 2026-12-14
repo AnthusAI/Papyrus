@@ -4,7 +4,7 @@ export const viewName = "queue";
 export const commands = ["today", "reviews list", "reviews answer", "stories list", "stories show", "references show"] as const;
 
 export const queueScript = String.raw`
-const DRAFT_STAGES = ['assignment','reporting','copywriting','illustration','typesetting'];
+const DRAFT_STAGES = ['reporting','review'];
 views.queue = { draw: drawQueue, refresh: () => refreshQueue(shownData) };
 function queueRows(data) {
   const entries = Array.isArray(data?.waiting) ? data.waiting : Array.isArray(data?.reviews) ? data.reviews : [];

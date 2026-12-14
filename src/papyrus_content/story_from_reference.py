@@ -535,6 +535,6 @@ def create_story_from_reference(
         state = "withheld"
         result = make("", state)
     return {
-        **result, "created": True, "title": title, "itemType": item_type, "stage": "copywriting", "summary": state, "section": section,
+        **result, "created": True, "title": title, "itemType": item_type, "stage": "reporting", "summary": state, "section": section,
         "referenceLineageId": lineage, "imageCredit": f"Image: {preview['site']}" if preview and preview.get("site") else None,
     }

@@ -1,7 +1,7 @@
 """Story-state triggers: a bot acts when a story enters a stage (PPY-f0914799, under PPY-9ff95b).
 
-An Automation whose trigger is ``{"kind": "event", "config": {"event": "story.stage_entered", "onStage": "copywriting",
-"nextStage": "typesetting", "monitorId": ..., "publicationId": ...}}`` starts its procedure when a story enters
+An Automation whose trigger is ``{"kind": "event", "config": {"event": "story.stage_entered", "onStage": "reporting",
+"nextStage": "review", "monitorId": ..., "publicationId": ...}}`` starts its procedure when a story enters
 ``onStage`` (any way: a person's move or save, a bot's move, or a story created there). The procedure writes a new
 version and returns ``{"version": <id>}``; THE ENGINE then moves the story to ``nextStage`` as ``automation:<id>``, which
 can start the next bot. Human input is never a state: when a person is wanted, a review request is raised.
@@ -251,7 +251,14 @@ def finish_stage_run(client, trigger: dict[str, Any], result: dict[str, Any], *,
                        reason=f"{automation_id} finished on {stage} but the story was not moved to {target}: {answer.reason} ({answer.answer})")
         return {"status": "stayed", "version": version, "reason": answer.reason, "gate": answer.as_record(), **extra}
     outcome = "no changes" if unchanged else f"new version v{(version_row or {}).get('versionNumber') or '?'}"
-    move_story_stage(client, story, target, actor=bot_label(automation_id), reason=f"moved to {target} by {bot_label(automation_id)} ({outcome})", now=now)
+    from .story_checklist import ChecklistError
+
+    try:
+        move_story_stage(client, story, target, actor=bot_label(automation_id), reason=f"moved to {target} by {bot_label(automation_id)} ({outcome})", now=now)
+    except ChecklistError as error:   # the review stage is gated by the checklist: the story stays and a person is told what is open
+        raise_run_flag(client, story=story, automation_id=automation_id, key=key,
+                       reason=f"{automation_id} finished on {stage} but the story was not moved to {target}: {str(error)[:600]}")
+        return {"status": "stayed", "version": version, "reason": str(error), **extra}
     chained = deliver_stage_entered(client, story=story, reader=reader, writer=writer, invoke=invoke, now=now)
     return {"status": "moved", "version": version, "stage": target, "next": chained, **extra}
 

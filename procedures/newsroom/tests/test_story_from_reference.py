@@ -158,7 +158,7 @@ def test_a_story_draft_becomes_a_story_with_the_drafts_own_body_linked_to_its_re
     client = backend()
     result = story_from_story_draft(client, draft(), actor="papyrus-cli", source_text_reader=reader, now=NOW)
     item = client.get_record("Item", result["itemId"])
-    assert (item["section"], item["status"], item["stage"]) == ("articles", "draft", "copywriting")
+    assert (item["section"], item["status"], item["stage"]) == ("articles", "draft", "reporting")
     assert item["bodyMarkus"].startswith("A router picks the model per request. [1]")
     assert result["linked"] == ["reference-clef"]
     assert [row["role"] for row in story_references(client, result["lineageId"])] == ["based_on"]
@@ -179,7 +179,7 @@ def test_a_story_draft_that_copies_the_source_is_refused():
 def existing_story(client, body, item_id="item-articles-cloudflare-clef-decision-models") -> None:
     client.tables.setdefault("Item", {})[item_id] = {
         "id": item_id, "lineageId": item_id, "versionNumber": 1, "versionState": "current", "type": "article", "slug": "x", "section": "articles",
-        "status": "draft", "stage": "copywriting", "title": "x", "aliases": [], "metadata": json.dumps({"frontMatterYaml": 'title: "x"'}), "bodyMarkus": body,
+        "status": "draft", "stage": "reporting", "title": "x", "aliases": [], "metadata": json.dumps({"frontMatterYaml": 'title: "x"'}), "bodyMarkus": body,
     }
 
 

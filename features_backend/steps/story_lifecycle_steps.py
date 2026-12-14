@@ -48,7 +48,7 @@ def open_assignment(*, assignment_id: str, title: str, requested_lineage_id: str
         title=title,
         summary=None,
         section_key="news",
-        stage="assignment",
+        stage="reporting",
         actor_label=PERSON_WHO_MAKES_EVERY_WRITE,
         now=MOMENT_OF_EVERY_WRITE,
     )

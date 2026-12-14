@@ -227,7 +227,7 @@ def _draft_item_for_copywriting(
         "type": type_for_new_story(),
         "status": "draft",
         "typeStatus": f"{type_for_new_story()}#draft",
-        "stage": "copywriting",
+        "stage": "reporting",
         "slug": f"draft-{safe_id(section or 'unsectioned')}-{hash_short([lineage_id, version_number, title])}",
         "shortSlug": None,
         "section": section,

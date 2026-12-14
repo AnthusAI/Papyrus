@@ -230,14 +230,14 @@ def test_folded_by_is_agent_and_only_for_a_paid_agent():
         assert [problem.line for problem in refused] == ["foldedBy"], refused
 
 
-STAGE_TRIGGER = {"kind": "event", "config": {"event": "story.stage_entered", "onStage": "reporting", "nextStage": "copywriting", "monitorId": "ttab", "publicationId": "distinctive"}}
+STAGE_TRIGGER = {"kind": "event", "config": {"event": "story.stage_entered", "onStage": "reporting", "nextStage": "review", "monitorId": "ttab", "publicationId": "distinctive"}}
 
 
 def site_with_stage_bot(core, tmp_path, trigger=None, automation="bot.one"):
     from papyrus_content.automations import build_record, stored_payload
 
     data = yaml.safe_load((core / "rate.yaml").read_text(encoding="utf-8"))
-    data.update(id="bot-one", responsibility="improve", procedure="rate_items", wakes={"stage": {"on": "reporting", "next": "copywriting"}}, automation=automation,
+    data.update(id="bot-one", responsibility="improve", procedure="rate_items", wakes={"stage": {"on": "reporting", "next": "review"}}, automation=automation,
                 operations={"stories_save_version": "draft"})
     folder = tmp_path / "papyrus-site-agents"
     folder.mkdir()
@@ -262,7 +262,7 @@ def test_a_definition_registers_onto_the_automation_it_names_and_adds_no_listene
 
 
 def test_a_definition_whose_wakes_disagree_with_the_automations_trigger_is_refused(core, tmp_path):
-    other = {"kind": "event", "config": {**STAGE_TRIGGER["config"], "onStage": "copywriting", "nextStage": "typesetting"}}
+    other = {"kind": "event", "config": {**STAGE_TRIGGER["config"], "onStage": "idea", "nextStage": "reporting"}}
     site = site_with_stage_bot(core, tmp_path, trigger=other)
     writes = site.writes
     code, body = run([], site, core, tmp_path)

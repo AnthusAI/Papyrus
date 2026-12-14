@@ -11,9 +11,9 @@ import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const origin = "http://story-unsaved-changes.test";
-/** Seeds of lib/local-preview-seed.ts: idea-0 is a draft, published-0 is live, and copywriting-1's title has an unquoted colon, which is not valid YAML. */
+/** Seeds of lib/local-preview-seed.ts: idea-0 is a draft, published-0 is live, and review-1's title has an unquoted colon, which is not valid YAML. */
 const DRAFT = { lineage: "preview-item-lineage-idea-0", version: "preview-item-version-idea-0" };
-const UNREADABLE_FRONT_MATTER = { lineage: "preview-item-lineage-copywriting-1", version: "preview-item-version-copywriting-1" };
+const UNREADABLE_FRONT_MATTER = { lineage: "preview-item-lineage-review-1", version: "preview-item-version-review-1" };
 const PUBLISHED = { lineage: "preview-item-lineage-published-0", version: "preview-item-version-published-0" };
 const NEW_SUBTITLE = "A subtitle the editor just typed";
 const screenshotDirectory = process.env.PAPYRUS_STORY_UNSAVED_SHOTS;

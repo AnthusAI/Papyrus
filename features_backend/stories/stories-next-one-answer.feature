@@ -7,7 +7,7 @@ Feature: "papyrus stories procedure show" gives one answer about what remains
   version. One list says what remains, and its count always agrees with the checklist progress.
 
   Scenario: The next-steps command shows a review recorded against an earlier version as stale
-    Given a Story at the "copywriting" stage
+    Given a Story at the "review" stage
     And the Story's checklist exists
     And the review step "review_people" is done with the note "Read as a reader would."
     And a new version of the Story is saved
@@ -17,7 +17,7 @@ Feature: "papyrus stories procedure show" gives one answer about what remains
   # The scenarios below read the full view of the procedure (the stored checklist beside the records) from the library that builds it: the grammar's
   # next-steps answers an editor's compact view and does not print the remaining, lens, version and hint rows.
   Scenario: Step rows agree with the stored items when the records cannot prove a manual step
-    Given a Story at the "copywriting" stage
+    Given a Story at the "review" stage
     And the Story's checklist exists
     And the review step "review_people" is done with the note "Read as a reader would."
     And the review step "review_reader_agents" is done with the note "Page reads cleanly as text."
@@ -36,18 +36,18 @@ Feature: "papyrus stories procedure show" gives one answer about what remains
     And the procedure output has no "lens" line
 
   Scenario: What remains is one ordered list whose count agrees with the progress
-    Given a Story at the "copywriting" stage
+    Given a Story at the "review" stage
     And the Story's checklist exists
     And the review step "review_people" is done with the note "Read as a reader would."
     When the full procedure view of the Story is read
     Then the procedure output has a "status" line reading "blocked"
-    And the "remaining" lines are in order "direction, research, outline, fact_check, copy_edit, review_reader_agents, review_search, review_social, concepts, related_content, illustration, publish"
+    And the "remaining" lines are in order "direction, research, outline, copy_edit, illustration, fact_check, review_reader_agents, review_search, review_social, concepts, related_content, publish"
     And the "status" line counts as many as there are "remaining" lines
     And the procedure output mentions "3/15"
     And the procedure output has a "next" line for "direction"
 
   Scenario: A review recorded against an earlier version is stale
-    Given a Story at the "copywriting" stage
+    Given a Story at the "review" stage
     And the Story's checklist exists
     And the review step "review_people" is done with the note "Read as a reader would."
     And a new version of the Story is saved
@@ -60,7 +60,7 @@ Feature: "papyrus stories procedure show" gives one answer about what remains
     And the procedure output mentions "1 stale"
 
   Scenario: A skipped or not-applicable answer is not stale after a new version, and a skip says which version it was made on
-    Given a Story at the "copywriting" stage
+    Given a Story at the "review" stage
     And the Story's checklist exists
     And the checklist item "review_search" is marked "skipped" by the person "Ryan" with the reason "Not for search"
     And a new version of the Story is saved
@@ -70,7 +70,7 @@ Feature: "papyrus stories procedure show" gives one answer about what remains
     And the procedure output has no "remaining" line for "review_search"
 
   Scenario: A copy edit recorded for an earlier version is stale until the check of the current version passes
-    Given a Story at the "copywriting" stage
+    Given a Story at the "review" stage
     And the Story's checklist exists
     And the checklist item "copy_edit" is marked "done" by the person "Ryan" with the reason "Checked v1"
     And a new version of the Story is saved
@@ -84,7 +84,7 @@ Feature: "papyrus stories procedure show" gives one answer about what remains
     And the procedure output has no "remaining" line for "copy_edit"
 
   Scenario: Recording the review again clears the stale mark
-    Given a Story at the "copywriting" stage
+    Given a Story at the "review" stage
     And the Story's checklist exists
     And the review step "review_people" is done with the note "Read as a reader would."
     And a new version of the Story is saved
@@ -95,7 +95,7 @@ Feature: "papyrus stories procedure show" gives one answer about what remains
     And the procedure output has no "remaining" line for "review_people"
 
   Scenario: A review recorded before versions were tracked is placed by its time
-    Given a Story at the "copywriting" stage
+    Given a Story at the "review" stage
     And the Story's checklist exists
     And the review step "review_people" is done with the note "Read as a reader would."
     And the step "review_people" has no recorded version
@@ -103,7 +103,7 @@ Feature: "papyrus stories procedure show" gives one answer about what remains
     Then the procedure output has a "version" line for "review_people" saying "inferred from the time it was recorded"
 
   Scenario: Nothing remains when every step is done
-    Given a Story at the "copywriting" stage
+    Given a Story at the "review" stage
     And every step of the Story is closed
     When the full procedure view of the Story is read
     Then the procedure output has a "status" line reading "complete"
@@ -113,7 +113,7 @@ Feature: "papyrus stories procedure show" gives one answer about what remains
     And the procedure output has no "lens" line
 
   Scenario: Only publishing is left
-    Given a Story at the "copywriting" stage
+    Given a Story at the "review" stage
     And every step of the Story is closed except publishing
     When the full procedure view of the Story is read
     Then the procedure output has a "status" line reading "ready"
@@ -130,7 +130,7 @@ Feature: "papyrus stories procedure show" gives one answer about what remains
     And the procedure output has a "remaining" line for "research"
 
   Scenario: The JSON answer carries the same status, remaining list and versions
-    Given a Story at the "copywriting" stage
+    Given a Story at the "review" stage
     And the Story's checklist exists
     And the review step "review_people" is done with the note "Read as a reader would."
     And a new version of the Story is saved

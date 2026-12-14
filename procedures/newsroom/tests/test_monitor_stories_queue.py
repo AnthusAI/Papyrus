@@ -434,7 +434,7 @@ def test_the_idea_rows_the_plan_reads_come_from_the_stage_indexes_not_the_item_t
     rows = idea_rows(client)   # StrictStepClient raises on list_records("Item")
     assert rows == [] or all(row["kind"] == "story_draft" for row in rows)
     assert not [call for call in client.calls if call[0] == "list"]
-    assert {call[2] for call in client.calls if call[0] == "list_by_index"} == {"idea", "assignment", "reporting", "copywriting", "illustration", "typesetting", "held", "spiked"}
+    assert {call[2] for call in client.calls if call[0] == "list_by_index"} == {"idea", "reporting", "review", "held", "spiked"}
 
 
 # --- a plan is bounded by its time, not by the corpus (PPY-a8e87b) ------------------------------------------------------------

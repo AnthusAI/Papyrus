@@ -1,5 +1,5 @@
 Feature: An editor creates a Story from any Reference in one tap
-  The Reference card and detail have a Create Story action. One tap makes a draft Story at the copywriting stage, linked to the Reference, and opens it in the
+  The Reference card and detail have a Create Story action. One tap makes a draft Story at the reporting stage, linked to the Reference, and opens it in the
   article editor ready to write. The Story is of the site's default type, when its projection.json names one, and has no type yet when it does not; the editor sets or
   changes the type in the Story, and a Story with no type cannot be published. Its title is the Reference's title. Its text starts from the summary the
   newsroom already generated for the Reference, followed by the source link and who it came from; a Reference with no summary starts with the source link alone,
@@ -14,9 +14,9 @@ Feature: An editor creates a Story from any Reference in one tap
   Background:
     Given a pending Reference "Clef decision models" from "blog.example.com" with a preview image, captured text and a generated summary
 
-  Scenario: One tap makes a linked article at copywriting started from the summary
+  Scenario: One tap makes a linked article at reporting started from the summary
     When an editor creates a Story from the Reference
-    Then a draft Story exists at the copywriting stage titled "Clef decision models"
+    Then a draft Story exists at the reporting stage titled "Clef decision models"
     And its body starts with the preview image credited to "Example Blog"
     And its body then has the Reference's generated summary and a source line linking the Reference
     And the Story is linked to the Reference as "based_on"

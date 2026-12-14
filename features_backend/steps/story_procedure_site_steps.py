@@ -35,7 +35,7 @@ class MemoryFiles:
         return self.bodies.get(attachment["storagePath"])
 
 
-def own_step(key="label_check", stage="copywriting", **extra):
+def own_step(key="label_check", stage="review", **extra):
     return {"key": key, "stage": stage, "title": "Check the satire label", "role": "Editor", "note": "Confirm the satire label is on the page.", **extra}
 
 
@@ -94,7 +94,7 @@ def step_built_in_stage(context):
 
 @when("an admin saves a procedure with a step of its own that has no title")
 def step_no_title(context):
-    attempt_save(context, {"steps": [{"key": "choose"}, {"key": "label_check", "stage": "copywriting"}, {"key": "publish"}]})
+    attempt_save(context, {"steps": [{"key": "choose"}, {"key": "label_check", "stage": "reporting"}, {"key": "publish"}]})
 
 
 @then('the procedure save is refused saying "{text}"')
