@@ -265,8 +265,12 @@ def waiting_text(entry: dict[str, Any]) -> str:
         about = f" · {entry['subjectWords']}" if entry.get("subjectWords") else ""
         body = f"{entry['mark']} {entry['words']}{reason}: {entry['title']}{about} · run {entry['id']} · since {entry['neededLocal']}"
     else:
-        waiting = f" ({entry['waitingFor']})" if entry.get("waitingFor") else ""
-        body = f"{overdue.MARK} {overdue.WORD}: {entry['record']} {entry['id']} was due {entry['dueLocal']}{waiting} and nothing ran"
+        if entry.get("awaitingPerson"):
+            body = (f"{overdue.MARK} {overdue.WORD}: {entry['record']} {entry['id']} was due {entry['dueLocal']} and is {overdue.AWAITING_PERSON} (hard review); "
+                    f"it ran and is held for a release: {entry['approveCommand']}")
+        else:
+            waiting = f" ({entry['waitingFor']})" if entry.get("waitingFor") else ""
+            body = f"{overdue.MARK} {overdue.WORD}: {entry['record']} {entry['id']} was due {entry['dueLocal']}{waiting} and nothing ran"
     command = f": {action['command']}" if action.get("command") else (f" ({action['note']})" if action.get("note") else "")
     return f"{body}  [{action['words']}{command}]"
 
