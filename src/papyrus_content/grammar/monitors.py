@@ -52,7 +52,7 @@ VERBS += (
             "trends (the connected account's personalized trends, optionally each searched for news). Each mode has its own --every-days (default 7) and --window-hours (1 to 720; default the same "
             "number of days as --every-days). --off turns one mode off. Writes unless --dry-run. Every call is counted against the site's existing X read budget before it is made.",
             writes=True,
-            options={"monitor": TEXT, "mode": {"type": "string", "enum": ["sections", "searches", "trends"]}, "create-for-account": TEXT, "site-id": TEXT, "every-days": POSITIVE_COUNT,
+            options={"monitor": TEXT, "mode": {"type": "string", "enum": ["sections", "searches", "trends"]}, "settings-file": TEXT, "every-days": POSITIVE_COUNT,
                      "window-hours": POSITIVE_COUNT, "section": REPEATED_TEXT, "all-sections": SWITCH, "base-results": POSITIVE_COUNT, "count-days": POSITIVE_COUNT, "query": REPEATED_TEXT,
                      "max-results": POSITIVE_COUNT, "follow-with-news": TRUE_OR_FALSE, "news-results-per-trend": POSITIVE_COUNT, "off": SWITCH, "dry-run": SWITCH},
             required=("monitor", "mode")),

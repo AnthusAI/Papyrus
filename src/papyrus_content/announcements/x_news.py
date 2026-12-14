@@ -95,6 +95,48 @@ def validate_modes(raw: Any) -> dict[str, dict]:
     return modes
 
 
+# --- the monitor's own settings: binding and read allowance, as data ---------------------------------------------------------------
+
+BINDING_KEYS = ("publication", "corpusId", "endpoint", "tenantId", "siteId", "accountId")
+READ_KEYS = ("connectionFunction", "cycleCap", "cycleDay", "postPrice", "userPrice", "newsStoryPrice", "trendsPrice")
+
+
+def validate_settings(binding: Any, x_read: Any) -> tuple[dict, dict]:
+    """The monitor's binding (which site, library and X account) and the read allowance it spends from (the cap, the billing cycle day and the prices), checked together:
+    every problem is listed in one refusal. These are the monitor's own data, changed only through the command that validates them (Ryan, 2026-12-14: monitor settings are
+    data behind the normal API, not stack parameters or files in Git)."""
+    from .opportunity_search import amount
+
+    problems = []
+    binding = binding if isinstance(binding, dict) else {}
+    x_read = x_read if isinstance(x_read, dict) else {}
+    for key in BINDING_KEYS:
+        if not isinstance(binding.get(key), str) or not binding[key].strip():
+            problems.append(f"binding.{key} is needed")
+    if isinstance(binding.get("accountId"), str) and binding["accountId"] and not re.fullmatch(r"[0-9]{1,19}", binding["accountId"]):
+        problems.append("binding.accountId is the numeric X account id")
+    if isinstance(x_read.get("connectionFunction"), str) and re.fullmatch(r"[A-Za-z0-9_-]{1,140}", x_read["connectionFunction"]):
+        pass
+    else:
+        problems.append("xRead.connectionFunction is the name of the site's X connection function")
+    day = x_read.get("cycleDay")
+    if type(day) is not int or not 1 <= day <= 31:
+        problems.append("xRead.cycleDay is the day of the month (1 to 31) the X billing cycle starts")
+    for key, needed in (("cycleCap", True), ("postPrice", True), ("userPrice", True), ("newsStoryPrice", False), ("trendsPrice", False)):
+        if x_read.get(key) is None and not needed:
+            continue
+        try:
+            amount(x_read.get(key), f"xRead.{key}")
+        except AnnouncementError as error:
+            problems.append(error.message.rstrip("."))
+    extra = sorted((set(binding) - set(BINDING_KEYS)) | {f"xRead.{k}" for k in set(x_read) - set(READ_KEYS)})
+    problems += [f"{key} is not a setting" for key in extra]
+    if problems:
+        raise ValueError("Refused: " + "; ".join(problems) + ".")
+    return ({k: binding[k].strip() for k in BINDING_KEYS},
+            {k: (x_read[k] if k in ("connectionFunction", "cycleDay") else str(x_read[k])) for k in READ_KEYS if x_read.get(k) is not None})
+
+
 # --- when a mode runs ----------------------------------------------------------------------------------------------------------
 
 def _date(seconds: float) -> str:

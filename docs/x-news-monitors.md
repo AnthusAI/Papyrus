@@ -37,16 +37,16 @@ The router decides relevance with the site's Cyclotron as for any monitor; its c
 
 ## Cost and the budget
 
-Every call is counted against the site's existing X read allowance before it is made, atomically (spend purpose `news` beside `bookmarks` and `opportunities`, billing cycle day and cap from the stack's own entry for the monitor). A news search reserves its worst case (stories asked for x the price of a story); a trends call reserves the price of one request. A call that would pass the allowance is not made; the run records why (`stage: budget`, the mode and the call) and ends. Reservations are not given back, because X may bill a failed call.
+Every call is counted against the site's X read allowance before it is made, atomically (spend purpose `news` beside `bookmarks` and `opportunities`; the cap, billing cycle day and prices are the monitor's own `xRead` settings). A news search reserves its worst case (stories asked for x the price of a story); a trends call reserves the price of one request. A call that would pass the allowance is not made; the run records why (`stage: budget`, the mode and the call) and ends. Reservations are not given back, because X may bill a failed call.
 
-Prices are settings in the monitor's stack entry (`PAPYRUS_BOOKMARK_MONITORS`): `newsStoryPrice` and `trendsPrice`. X's pricing page (docs.x.com, read 2026-12-14) lists no price for news search, so with no `newsStoryPrice` the entry's `postPrice` (a post read, 0.005 per story returned) stands in as an estimate; a Trends request is listed at 0.010 per request. Confirm both against the first invoice. Rate limits (docs.x.com): news search 200 per 15 minutes; personalized trends 10 per 15 minutes and 100 per day for a user.
+Prices are settings of the monitor (`xRead.newsStoryPrice` and `xRead.trendsPrice`). X's pricing page (docs.x.com, read 2026-12-14) lists no price for news search, so with no `newsStoryPrice` the entry's `postPrice` (a post read, 0.005 per story returned) stands in as an estimate; a Trends request is listed at 0.010 per request. Confirm both against the first invoice. Rate limits (docs.x.com): news search 200 per 15 minutes; personalized trends 10 per 15 minutes and 100 per day for a user.
 
 Not built yet: a budget of its own for each monitor, per run and per cycle, and the spend on Today and the costs page (PPY-68b7d5).
 
 ## Commands
 
 ```
-papyrus monitors x-news-configure --monitor news-mom --create-for-account <numeric X account id> --site-id <site id> --mode sections --every-days 7
+papyrus monitors x-news-configure --monitor news-mom --settings-file x-news-settings.json --mode sections --every-days 7
 papyrus monitors x-news-configure --monitor news-mom --mode sections --every-days 1 --window-hours 24 --section <section id> --section <section id>
 papyrus monitors x-news-configure --monitor news-mom --mode searches --query "first search" --query "second search" --max-results 10
 papyrus monitors x-news-configure --monitor news-mom --mode trends --follow-with-news true
@@ -55,8 +55,8 @@ papyrus monitors x-news-status --monitor news-mom
 papyrus monitors x-news-run --monitor news-mom --mode searches
 ```
 
-The configure command writes unless `--dry-run`, validates the whole config before writing and needs AWS credentials (`papyrus --auth iam`). The stack's own entry for the monitor in `PAPYRUS_BOOKMARK_MONITORS` (binding, connection function, cap, billing cycle day, prices) is a stack setting, not data these commands change.
+The configure command writes unless `--dry-run`, validates the whole config before writing and needs AWS credentials (`papyrus --auth iam`). The settings file holds the monitor's `binding` (publication, corpusId, endpoint, tenantId, siteId, accountId) and `xRead` (connectionFunction, cycleCap, cycleDay, postPrice, userPrice, optionally newsStoryPrice and trendsPrice). It names accounts and endpoints, so keep it out of Git. Every setting is data in the monitor's record of the monitoring table (Ryan, 2026-12-14: monitor settings are data behind the normal API, not stack parameters or files in Git); a problem in any of them is listed in one refusal.
 
 ## Where it runs
 
-The collector Lambda runs the mode logic and meters each call. It asks the site's announcements function (the `x-news-read` task: the token never leaves it) for each X call, and the router function (the `x-news-sections` task: it holds the site's IAM access) for each Section's terms and counts. The two tasks refuse any other site or account.
+The collector Lambda runs the mode logic and meters each call. It asks the site's announcements function (the `x-news-read` task: the token never leaves it) for each X call, and the router function (the `x-news-sections` task: it holds the site's IAM access; it reads the monitor's binding from its record) for each Section's terms and counts. The two tasks refuse any other site or account.

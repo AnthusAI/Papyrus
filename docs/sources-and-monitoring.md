@@ -66,6 +66,143 @@ A monitor can have modes that run less often than the tick: the X news monitor's
 
 How often the monitors run is a setting of the stack, not of the code. `ScheduleState` (`ENABLED` or `DISABLED`) switches the monitors' schedules on or off together (routing, feedback, monitor stories and the other timed passes); the decision collector follows its own parameter, `DecisionCollectionState` ([monitoring in the cloud](monitoring-cloud.md)). The schedules were switched off on purpose and are set to run twice a day, at 3 AM and 3 PM Eastern, by the change that re-enables them; until that change is released the rates in the stack template apply (the HN collector's 15 minutes above is the template's original rate).
 
+## Monitor types: reference
+
+One entry for every source type in `SOURCE_TYPES`, from `src/papyrus_content/monitor_types.py` (the one place a type's settings are declared; `monitor_types_test.py` fails when a type has no entry or this section is out of date: regenerate it by pasting `reference_markdown(type)` for each type). A monitor's settings are its own data, not stack parameters or files in Git (Ryan, 2026-12-14; the plan is PPY-596f35).
+
+### `hn-rss` (Hacker News)
+
+**Collects.** The Hacker News front-page feed, as candidate References.
+
+| Setting | Kind | Needed | What it does |
+| --- | --- | --- | --- |
+| `enabled` | true or false | no | Whether the monitor runs. A disabled monitor is skipped, even by a manual run. |
+| `intervalSeconds` | whole number | yes | Seconds between runs, at least 60. The shared tick still decides when a run can start. |
+| `runAt` | text | no | A wall-clock time of day (HH:MM with a time zone) the monitor runs at instead of every interval. |
+
+**Cost and limits.** Free. Reads one public feed; it has no token and no budget.
+
+### `ttab-decisions` (TTAB Reading Room)
+
+**Collects.** Final decisions of the USPTO Trademark Trial and Appeal Board, each routed straight to the configured publications.
+
+| Setting | Kind | Needed | What it does |
+| --- | --- | --- | --- |
+| `enabled` | true or false | no | Whether the monitor runs. A disabled monitor is skipped, even by a manual run. |
+| `intervalSeconds` | whole number | yes | Seconds between runs, at least 60. The shared tick still decides when a run can start. |
+| `runAt` | text | no | A wall-clock time of day (HH:MM with a time zone) the monitor runs at instead of every interval. |
+| `lookbackDays` | whole number | no | How many days back to look (1 to 180; 30 by default). |
+| `finalDecisionsOnly` | true or false | no | Only final decisions (the default). |
+| `precedentialLookbackDays` | whole number | no | Also re-check precedential designations over this many days (0 is off; longer than lookbackDays, up to 365). |
+| `pageSize` | whole number | no | The source API's page size, 1 to 1000. |
+
+**Cost and limits.** Free. A public search API; it has no token and no budget.
+
+### `huggingface-models` (Hugging Face Hub)
+
+**Collects.** New models on the Hugging Face Hub that match the monitor's filters.
+
+| Setting | Kind | Needed | What it does |
+| --- | --- | --- | --- |
+| `enabled` | true or false | no | Whether the monitor runs. A disabled monitor is skipped, even by a manual run. |
+| `intervalSeconds` | whole number | yes | Seconds between runs, at least 60. The shared tick still decides when a run can start. |
+| `runAt` | text | no | A wall-clock time of day (HH:MM with a time zone) the monitor runs at instead of every interval. |
+| `search` | text | no | A search term. |
+| `sort` | text | no | The Hub's sort order. |
+| `lookbackDays` | whole number | no | How many days back to look. |
+| `pageSize` | whole number | no | The API's page size. |
+
+**Cost and limits.** Free. The Hub's public API, which rate limits; a pass that is limited stops early and continues next time.
+
+### `x-likes` (X Likes)
+
+**Collects.** The links in the posts the site's X account has liked. Each link is accepted as a Reference, because a person chose it.
+
+| Setting | Kind | Needed | What it does |
+| --- | --- | --- | --- |
+| `enabled` | true or false | no | Whether the monitor runs. A disabled monitor is skipped, even by a manual run. |
+| `intervalSeconds` | whole number | yes | Seconds between runs, at least 60. The shared tick still decides when a run can start. |
+| `runAt` | text | no | A wall-clock time of day (HH:MM with a time zone) the monitor runs at instead of every interval. |
+| `accountId` | text | yes | The numeric X account id. |
+| `siteId` | text | yes | The site whose X connection reads the account. |
+
+**Cost and limits.** Paid per post and user read, counted against the site's X read allowance before each page is read; an exhausted allowance stops the run.
+
+### `x-bookmarks` (X Bookmarks)
+
+**Collects.** The links in the posts the site's X account has bookmarked. Each link is accepted as a Reference, because a person chose it.
+
+| Setting | Kind | Needed | What it does |
+| --- | --- | --- | --- |
+| `enabled` | true or false | no | Whether the monitor runs. A disabled monitor is skipped, even by a manual run. |
+| `intervalSeconds` | whole number | yes | Seconds between runs, at least 60. The shared tick still decides when a run can start. |
+| `runAt` | text | no | A wall-clock time of day (HH:MM with a time zone) the monitor runs at instead of every interval. |
+| `accountId` | text | yes | The numeric X account id. |
+| `siteId` | text | yes | The site whose X connection reads the account. |
+
+**Cost and limits.** Paid per post and user read, counted against the site's X read allowance before each page is read; an exhausted allowance stops the run.
+
+### `x-news` (X news (Grok summaries))
+
+**Collects.** News stories X summarises, by Section, by searches the site writes, or from the account's personalized trends; each is a candidate Reference labelled as an X summary written by Grok.
+
+| Setting | Kind | Needed | What it does |
+| --- | --- | --- | --- |
+| `enabled` | true or false | no | Whether the monitor runs. A disabled monitor is skipped, even by a manual run. |
+| `intervalSeconds` | whole number | yes | Seconds between runs, at least 60. The shared tick still decides when a run can start. |
+| `runAt` | text | no | A wall-clock time of day (HH:MM with a time zone) the monitor runs at instead of every interval. |
+| `binding` | object | yes | Which site, library and X account: publication, corpusId, endpoint, tenantId, siteId, accountId. |
+| `xRead` | object | yes | The read allowance: connectionFunction, cycleCap, cycleDay, postPrice, userPrice, and optionally newsStoryPrice and trendsPrice. |
+| `newsModes` | object | no | The modes (sections, searches, trends), each with everyDays, windowHours (1 to 720) and its own settings. |
+
+**Cost and limits.** Paid per story returned and per trends request, reserved against the site's X read allowance before each call; a call that would pass it is not made. X lists no price for news search yet, so the story price is an estimate.
+
+### `web-search` (Web search)
+
+**Collects.** New pages found by web search, one query for each Section and one for the whole site (the queries are records of the monitor, approved before they are searched).
+
+| Setting | Kind | Needed | What it does |
+| --- | --- | --- | --- |
+| `enabled` | true or false | no | Whether the monitor runs. A disabled monitor is skipped, even by a manual run. |
+| `intervalSeconds` | whole number | yes | Seconds between runs, at least 60. The shared tick still decides when a run can start. |
+| `runAt` | text | no | A wall-clock time of day (HH:MM with a time zone) the monitor runs at instead of every interval. |
+| `topic` | text | no | The search topic kind (news by default). |
+| `startDate` | text | no | The first day to search, YYYY-MM-DD. |
+| `candidateGroup` | text | no | A name that groups the candidates of several monitors. |
+| `searchProviders` | list of text | no | The providers to search, in order. |
+| `excludeDomains` | list of text | no | Domains never searched. |
+
+**Cost and limits.** Paid by the search provider for each query. The monitor never pays twice for the same search; its spend is on its run receipts.
+
+### `huggingface-papers` (Hugging Face Papers)
+
+**Collects.** The Hugging Face daily papers list.
+
+| Setting | Kind | Needed | What it does |
+| --- | --- | --- | --- |
+| `enabled` | true or false | no | Whether the monitor runs. A disabled monitor is skipped, even by a manual run. |
+| `intervalSeconds` | whole number | yes | Seconds between runs, at least 60. The shared tick still decides when a run can start. |
+| `runAt` | text | no | A wall-clock time of day (HH:MM with a time zone) the monitor runs at instead of every interval. |
+| `lookbackDays` | whole number | no | How many days back to look. |
+| `pageSize` | whole number | no | The API's page size. |
+
+**Cost and limits.** Free. The public daily papers API.
+
+### `feed` (Feed)
+
+**Collects.** Any RSS or Atom feed on an allowed host: a lab's blog, a paper feed, a site's own feed.
+
+| Setting | Kind | Needed | What it does |
+| --- | --- | --- | --- |
+| `enabled` | true or false | no | Whether the monitor runs. A disabled monitor is skipped, even by a manual run. |
+| `intervalSeconds` | whole number | yes | Seconds between runs, at least 60. The shared tick still decides when a run can start. |
+| `runAt` | text | no | A wall-clock time of day (HH:MM with a time zone) the monitor runs at instead of every interval. |
+| `sourceUrl` | text | yes | The feed's address. |
+| `sourceName` | text | no | The name shown for the source. |
+
+**Cost and limits.** Free. One public feed.
+
+
 ## Not built yet
 
 - **RSS and Atom monitors for a publication's own feeds** (PPY-731c23, open). The `feed` source type exists and an operator configures it in the table; the story stays open.

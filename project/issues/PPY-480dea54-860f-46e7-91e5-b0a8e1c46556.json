@@ -1,0 +1,20 @@
+{
+  "id": "PPY-480dea54-860f-46e7-91e5-b0a8e1c46556",
+  "title": "Slice b: migrate existing monitors, collector and router read the records, remove Git files, applier and the SSM parameter",
+  "description": "Dry-run-first idempotent migration of router-config/*.json, monitors.txt and the X saved-posts SSM entry into the records; then remove files, applier, BookmarkMonitorConfig(Ssm) and its pin. Hard break, no fallback. Reverses the router-config-in-Git decision.",
+  "type": "task",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-596f3523-c50e-493e-85e1-8d24f37a68d0",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-14T21:53:34.156914Z",
+  "updated_at": "2026-12-14T21:53:34.156952Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

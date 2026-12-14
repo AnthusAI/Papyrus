@@ -1,0 +1,20 @@
+{
+  "id": "PPY-42bb4d31-ccc3-4e32-b6b6-c1131e12a300",
+  "title": "Slice a: monitor data model and the data API, and the monitors commands",
+  "description": "Signed-in function with write access to the monitoring table, authorised per publication; monitors list|show|create|update|enable|disable|run|status on CLI and MCP; validation lists every problem; hints after writes.",
+  "type": "task",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-596f3523-c50e-493e-85e1-8d24f37a68d0",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-14T21:53:33.939478Z",
+  "updated_at": "2026-12-14T21:53:33.939518Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

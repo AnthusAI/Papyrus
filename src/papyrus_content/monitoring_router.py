@@ -4012,7 +4012,9 @@ def handler(event, context):
     if event.get("task") == "x-news-sections":
         from .announcements.x_news_sections import run_x_news_sections
 
-        return run_x_news_sections(event, os.environ.get("PAPYRUS_BOOKMARK_MONITORS", "{}"), make_appsync_client)
+        sections_store = boto3.resource("dynamodb").Table(os.environ["TABLE_NAME"])
+        item = sections_store.get_item(Key={"pk": f"MONITOR#{event.get('monitorId')}", "sk": "CONFIG"}).get("Item")
+        return run_x_news_sections(event, item, make_appsync_client)
     store = RouterStore(boto3.resource("dynamodb").Table(os.environ["TABLE_NAME"]))
     if is_story_queue_event(event):
         from .monitor_stories_spend import MonitorStoriesSpend

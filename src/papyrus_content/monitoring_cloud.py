@@ -217,7 +217,13 @@ def _validate_config(raw: dict) -> dict:
     host = SOURCE_TYPES[source_type]["host"]
     if source_type == WEB_SEARCH:
         raw = {"sourceUrl": TAVILY_SOURCE_URL, "intervalSeconds": WEB_INTERVAL_SECONDS, **raw}
-    if source_type in {"x-bookmarks", "x-likes", "x-news"}:
+    if source_type == "x-news":
+        from .announcements.x_news import validate_settings
+
+        raw = {**raw, "sourceUrl": "https://api.x.com"}
+        x_binding, x_read = validate_settings(raw.get("binding"), raw.get("xRead"))   # every problem listed at once
+        account, site = x_binding["accountId"], x_binding["siteId"]
+    elif source_type in {"x-bookmarks", "x-likes"}:
         account, site = raw.get("accountId"), raw.get("siteId")
         import re
         if (not isinstance(account, str) or not re.fullmatch(r"[0-9]{1,19}", account)
@@ -245,7 +251,7 @@ def _validate_config(raw: dict) -> dict:
     if source_type == "x-news":
         from .announcements.x_news import validate_modes
 
-        config.update(newsModes=validate_modes(raw.get("newsModes")))   # a refusal names the mode and the setting; absent modes are off
+        config.update(binding=x_binding, xRead=x_read, newsModes=validate_modes(raw.get("newsModes")))   # a refusal names the mode and the setting; absent modes are off
     if source_type == "ttab-decisions":
         lookback = int(raw.get("lookbackDays", 30))
         if not 1 <= lookback <= 180:
@@ -619,14 +625,9 @@ def handler(event, context):
     event = event if isinstance(event, dict) else {}
     store = DynamoStore(boto3.resource("dynamodb").Table(os.environ["TABLE_NAME"]))
     def news(monitor_id, *args):
-        from .announcements.x_news_runtime import source_from_environment as news_runtime
+        from .announcements.x_news_runtime import news_source
 
-        source = news_runtime(os.environ, store.table, monitor_id)
-        if source is None:
-            from .announcements.x_account import AnnouncementError
-
-            raise AnnouncementError("x_news_not_configured", "No X news runtime is configured.")
-        return source(*args)
+        return news_source(store.table, os.environ["PAPYRUS_BOOKMARK_INTAKE_FUNCTION"])(monitor_id, *args)
 
     def bookmarks(monitor_id, *args):
         from .announcements.bookmark_monitor_runtime import source_from_environment

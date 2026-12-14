@@ -27,8 +27,8 @@ def parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="papyrus monitors x-news-configure")
     p.add_argument("--monitor", required=True, help="the monitor id, for example news-mom")
     p.add_argument("--mode", choices=("sections", "searches", "trends"), required=True)
-    p.add_argument("--create-for-account", help="make the monitor if it does not exist: the numeric X account id (also needs --site-id)")
-    p.add_argument("--site-id")
+    p.add_argument("--settings-file", help="a JSON file with the monitor's \"binding\" (publication, corpusId, endpoint, tenantId, siteId, accountId) and \"xRead\" (connectionFunction, cycleCap, "
+                                           "cycleDay, postPrice, userPrice, optionally newsStoryPrice and trendsPrice): makes the monitor, or replaces those two settings. Keep the file out of Git.")
     p.add_argument("--every-days", type=int, help="run this mode when this many days have passed since its last run (default 7)")
     p.add_argument("--window-hours", type=int, help="look back this many hours, 1 to 720 (default: the same as --every-days)")
     p.add_argument("--section", action="append", help="sections: search for this Section id (repeat for several); leave out for every enabled Section")
@@ -68,22 +68,22 @@ def configure(argv: list[str], *, table=None, out: Callable = print) -> int:
     table = table or monitoring_table()
     key = {"pk": pk(args.monitor), "sk": "CONFIG"}
     item = table.get_item(Key=key, ConsistentRead=True).get("Item")
+    given = json.loads(open(args.settings_file).read()) if args.settings_file else {}
     if item is None:
-        if not (args.create_for_account and args.site_id):
-            out(f"There is no monitor {args.monitor}. Pass --create-for-account (the numeric X account id) and --site-id to make it.")
+        if not given:
+            out(f"There is no monitor {args.monitor}. Pass --settings-file with its binding and xRead to make it.")
             return 2
-        item = {**key, "sourceType": "x-news", "sourceUrl": "https://api.x.com", "accountId": args.create_for_account, "siteId": args.site_id,
-                "intervalSeconds": DEFAULT_INTERVAL_SECONDS, "enabled": True}
+        item = {**key, "sourceType": "x-news", "sourceUrl": "https://api.x.com", "intervalSeconds": DEFAULT_INTERVAL_SECONDS, "enabled": True}
     elif item.get("sourceType") != "x-news":
         out(f"{args.monitor} is a {item.get('sourceType')} monitor, not an x-news monitor.")
         return 2
     try:
-        updated = apply_settings(item, args)
+        updated = apply_settings({**item, **{k: v for k, v in given.items() if k in ("binding", "xRead")}}, args)
         _validate_config(updated)
     except ValueError as error:
         out(f"Refused: {error}")
         return 2
-    out(json.dumps({k: v for k, v in updated.items() if k not in ("pk", "sk")}, sort_keys=True, default=str))
+    out(json.dumps({k: v for k, v in updated.items() if k not in ("pk", "sk", "binding")}, sort_keys=True, default=str))   # the binding names accounts: never echoed
     if args.dry_run:
         out("Dry run: nothing was written.")
         return 0

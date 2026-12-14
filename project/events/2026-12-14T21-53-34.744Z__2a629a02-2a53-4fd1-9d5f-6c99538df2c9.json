@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "event_id": "2a629a02-2a53-4fd1-9d5f-6c99538df2c9",
+  "issue_id": "PPY-8d64a8da-6822-4841-97b4-0593864fd102",
+  "event_type": "field_updated",
+  "occurred_at": "2026-12-14T21:53:34.744Z",
+  "actor_id": "home",
+  "payload": {
+    "changes": {
+      "description": {
+        "from": "One small manual budgeted run; check cost against X's invoice and confirm the news price.",
+        "to": "Waiting on the monitors-as-data work: slice a (data API) or at least the operator path with a settings file; X news now reads binding and xRead from its own record, so no SSM write is needed."
+      }
+    }
+  }
+}

@@ -1,7 +1,7 @@
 {
   "id": "PPY-8d64a8da-6822-4841-97b4-0593864fd102",
   "title": "First small live test run on MoM (by the coordinator)",
-  "description": "One small manual budgeted run; check cost against X's invoice and confirm the news price.",
+  "description": "Waiting on the monitors-as-data work: slice a (data API) or at least the operator path with a settings file; X news now reads binding and xRead from its own record, so no SSM write is needed.",
   "type": "task",
   "status": "open",
   "priority": 2,
@@ -20,7 +20,7 @@
     }
   ],
   "created_at": "2026-12-14T21:25:52.512577Z",
-  "updated_at": "2026-12-14T21:39:59.320514Z",
+  "updated_at": "2026-12-14T21:53:34.744392Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

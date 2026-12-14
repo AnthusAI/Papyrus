@@ -27,7 +27,7 @@ papyrus monitors x-news-run --monitor news-mom --mode searches
 Set up the monitor and the modes once (this writes unless `--dry-run`), then turn a mode off without losing its settings:
 
 ```
-papyrus monitors x-news-configure --monitor news-mom --create-for-account 1234567890 --site-id example-site --mode sections --every-days 7
+papyrus monitors x-news-configure --monitor news-mom --settings-file x-news-settings.json --mode sections --every-days 7
 papyrus monitors x-news-configure --monitor news-mom --mode trends --off
 ```
 

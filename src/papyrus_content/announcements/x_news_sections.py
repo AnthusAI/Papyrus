@@ -7,14 +7,12 @@ and the automatic curation change it.
 """
 from __future__ import annotations
 
-import json
 from datetime import datetime, timedelta, timezone
 
 from ..entity_labels.lookup import current_nodes
 from ..reference_section import sections_of
 from ..section_concepts import REJECTED, concept_label, core_concepts
 from ..topic_scope import read_scope
-from .bookmark_monitor import BookmarkBinding
 
 
 def section_terms(section: dict, nodes: dict[str, dict]) -> list[str]:
@@ -39,17 +37,13 @@ def read_sections(client, corpus_id: str, *, section_ids, count_days: int, now: 
     return found
 
 
-def run_x_news_sections(event, config: str, make_client) -> dict:
-    """The router's ``x-news-sections`` task: ``{"task", "monitorId", "sectionIds", "countDays", "observedAt"}``; the binding comes from the stack's own configuration."""
-    monitor_id = event.get("monitorId")
-    raw = (json.loads(config) or {}).get(monitor_id)
-    if not isinstance(raw, dict):
-        raise ValueError("X news Sections are not configured for this monitor.")
-    binding = BookmarkBinding(monitor_id=monitor_id, **raw["binding"])
-    if binding.source != "x-news":
-        raise ValueError("This monitor is not an X news monitor.")
+def run_x_news_sections(event, config: dict, make_client) -> dict:
+    """The router's ``x-news-sections`` task: ``{"task", "monitorId", "sectionIds", "countDays", "observedAt"}``; ``config`` is the monitor's own ``CONFIG`` record, whose binding names the site."""
+    binding = (config or {}).get("binding")
+    if not isinstance(binding, dict) or config.get("sourceType") != "x-news":
+        raise ValueError("This monitor is not an X news monitor with a binding.")
     days = event.get("countDays")
     if type(days) is not int or not 1 <= days <= 3650:
         raise ValueError("countDays must be a number of days.")
-    return {"sections": read_sections(make_client(binding.endpoint, binding.tenant_id), binding.corpus_id, section_ids=event.get("sectionIds"), count_days=days,
+    return {"sections": read_sections(make_client(binding["endpoint"], binding["tenantId"]), binding["corpusId"], section_ids=event.get("sectionIds"), count_days=days,
                                       now=datetime.fromisoformat(event["observedAt"]).astimezone(timezone.utc))}

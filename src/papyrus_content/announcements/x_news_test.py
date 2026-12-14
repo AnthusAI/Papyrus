@@ -10,6 +10,8 @@ from .x_news import (BudgetStop, Meter, SectionProfile, allocate_results, is_due
 from .x_news_read import x_news_read
 
 DAY = 86_400
+BINDING = {"publication": "pub", "corpusId": "knowledge-corpus-pub", "endpoint": "https://example.test/graphql", "tenantId": "tenant", "siteId": "site", "accountId": "123"}
+X_READ = {"connectionFunction": "connection", "cycleCap": "1.00", "cycleDay": 1, "postPrice": "0.005", "userPrice": "0.010"}
 STORY = {"id": "1001", "name": "A headline", "summary": "Grok wrote this", "hook": "A hook", "category": "Tech", "disclaimer": "This story is a summary of posts on X",
          "updated_at": "2026-12-14T10:00:00Z", "cluster_posts_results": [{"post_id": "300"}, {"post_id": "200"}, {"post_id": "250"}]}
 
@@ -167,7 +169,7 @@ def test_the_collector_files_stories_once_runs_weekly_and_keeps_each_modes_last_
         TableName="t", BillingMode="PAY_PER_REQUEST", KeySchema=[{"AttributeName": "pk", "KeyType": "HASH"}, {"AttributeName": "sk", "KeyType": "RANGE"}],
         AttributeDefinitions=[{"AttributeName": "pk", "AttributeType": "S"}, {"AttributeName": "sk", "AttributeType": "S"}])
     store, monitor = DynamoStore(table), "news-mom"
-    table.put_item(Item={"pk": pk(monitor), "sk": "CONFIG", "sourceType": "x-news", "siteId": "site", "accountId": "123", "intervalSeconds": 43_200,
+    table.put_item(Item={"pk": pk(monitor), "sk": "CONFIG", "sourceType": "x-news", "binding": BINDING, "xRead": X_READ, "intervalSeconds": 43_200,
                          "enabled": True, "newsModes": {"searches": {"queries": ["alpha"]}, "trends": {"everyDays": 1}}})
     calls = []
 
@@ -188,8 +190,13 @@ def test_the_collector_files_stories_once_runs_weekly_and_keeps_each_modes_last_
     assert calls[-1][1] is True
 
 
-def test_a_config_with_a_window_outside_xs_limits_never_loads():
+def test_a_config_with_a_window_outside_xs_limits_never_loads_and_every_problem_is_listed():
+    base = {"sourceType": "x-news", "intervalSeconds": 43_200, "binding": BINDING, "xRead": X_READ}
     with pytest.raises(ValueError, match="windowHours"):
-        _validate_config({"sourceType": "x-news", "accountId": "123", "siteId": "site", "intervalSeconds": 43_200, "newsModes": {"sections": {"windowHours": 721}}})
-    config = _validate_config({"sourceType": "x-news", "accountId": "123", "siteId": "site", "intervalSeconds": 43_200, "enabled": False})
-    assert config["newsModes"] == {} and config["enabled"] is False
+        _validate_config({**base, "newsModes": {"sections": {"windowHours": 721}}})
+    config = _validate_config({**base, "enabled": False})
+    assert config["newsModes"] == {} and config["enabled"] is False and config["binding"]["accountId"] == "123" and config["xRead"]["cycleDay"] == 1
+    with pytest.raises(ValueError) as refused:
+        _validate_config({**base, "binding": {**BINDING, "accountId": "abc", "tenantId": ""}, "xRead": {**X_READ, "cycleDay": 40, "cycleCap": "-1", "extra": 1}})
+    text = str(refused.value)
+    assert all(part in text for part in ("binding.tenantId is needed", "numeric X account id", "cycleDay", "cycleCap", "xRead.extra is not a setting")), text
