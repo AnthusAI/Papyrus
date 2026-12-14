@@ -78,7 +78,7 @@ def step_save_variant(context, light, dark, language, original):
 
     saved = {}
 
-    def fake_plan(body, root, slug, existing, front_matter):
+    def fake_plan(body, root, asset_folder, existing, front_matter):
         from papyrus_content import story_images
 
         plan = story_images.StoryImagePlan(body=body)

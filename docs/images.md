@@ -71,7 +71,7 @@ The caller needs only their sign-in. The command line and the tools function sen
 the function (`apply.py`, `apply_server.py`) copies the candidate's file, and its dark twin, from the private candidate prefix to `media/<srcPath>`, and saves the Story's next version.
 It never publishes: the copy raises the storage event the renditions function already answers.
 
-- **Where the file goes.** `story_images.src_path_for` names it from the Story's slug and the candidate's original file name (`assets/<slug>/cover.png`) and `renditions.media_key_for_source`
+- **Where the file goes.** `story_images.src_path_for` names it from the Story's id and the candidate's original file name (`assets/<id>/cover.png`, the eight hex characters of its lineage id from `story_public_id.story_asset_folder`; the console's `storyAssetFolder` makes the same folder). The folder is never the slug, so a slug change cannot strand a Story's files or share a folder with a later Story that takes the old slug. A picture already stored keeps its path; only new files use the id folder and `renditions.media_key_for_source`
   makes the key, the one place a picture's key is built. A name that holds other content is numbered `-2`, `-3`; a key is written only if nothing holds it (a conditional put), so a file is never
   overwritten, and the same content keeps its path. If the copy succeeds and the save is refused (the Story moved on between the read and the save), the copied file stays: it is named by its content,
   a retry reuses it and no row points at it.

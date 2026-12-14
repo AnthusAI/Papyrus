@@ -59,14 +59,14 @@ def test_upload_ids_become_the_stored_paths_and_each_picture_gets_its_row():
     pictures = [{"upload": "picture-upload-chart", "darkUpload": "picture-upload-chartdark", "figure": {"embeddedText": False, "textLabels": 0}}]
     answer = save.save(arguments(story, body, pictures, stage="copywriting"), ME).result
     saved = versions.saved[0]
-    assert saved["body"] == '::image{src="assets/story-1/picture-upload-chart.png" srcDark="assets/story-1/picture-upload-chartdark.png" alt="A chart" credit="Data: the council"}\n'
+    assert saved["body"] == '::image{src="assets/4f099da1/picture-upload-chart.png" srcDark="assets/4f099da1/picture-upload-chartdark.png" alt="A chart" credit="Data: the council"}\n'
     assert saved["actor"] == "Edie Editor via cli" and saved["stage"] == "copywriting" and saved["front"] == "title: Budget\n" and saved["measurements"]
-    assert sorted(placer.objects) == ["media/assets/story-1/picture-upload-chart.png", "media/assets/story-1/picture-upload-chartdark.png"]
+    assert sorted(placer.objects) == ["media/assets/4f099da1/picture-upload-chart.png", "media/assets/4f099da1/picture-upload-chartdark.png"]
     light, dark = (json.loads(row["metadata"]) for row in saved["rows"])
     assert (light["pictureRole"], dark["pictureRole"]) == ("light", "dark") and light["figure"] == {"embeddedText": False, "textLabels": 0} and "figure" not in dark
     assert (light["origin"], light["addedBy"], light["through"], light["originalFilename"], light["credit"]) == ("upload", "Edie Editor", "cli", "picture-upload-chart.png", "Data: the council")
-    assert answer["pictures"] == [{"filename": "picture-upload-chart.png", "role": "light", "srcPath": "assets/story-1/picture-upload-chart.png", "outcome": "stored"},
-                                  {"filename": "picture-upload-chartdark.png", "role": "dark", "srcPath": "assets/story-1/picture-upload-chartdark.png", "outcome": "stored"}]
+    assert answer["pictures"] == [{"filename": "picture-upload-chart.png", "role": "light", "srcPath": "assets/4f099da1/picture-upload-chart.png", "outcome": "stored"},
+                                  {"filename": "picture-upload-chartdark.png", "role": "dark", "srcPath": "assets/4f099da1/picture-upload-chartdark.png", "outcome": "stored"}]
 
 
 def test_an_upload_the_text_does_not_name_is_refused_before_anything_is_completed():
@@ -96,9 +96,9 @@ def test_a_dark_twin_of_another_shape_refuses_the_whole_save_and_gives_back_what
 
 def test_the_same_content_keeps_its_path_and_other_content_is_numbered():
     save, uploads, placer, versions, story = service({"chart": (800, 400)})
-    placer.objects["media/assets/story-1/chart.png"] = (b"other", "image/png", "f" * 64)
+    placer.objects["media/assets/4f099da1/chart.png"] = (b"other", "image/png", "f" * 64)
     answer = save.save(arguments(story, "chart\n", [{"upload": "chart"}]), ME).result
-    assert answer["pictures"][0]["srcPath"] == "assets/story-1/chart-2.png" and placer.objects["media/assets/story-1/chart.png"][2] == "f" * 64
+    assert answer["pictures"][0]["srcPath"] == "assets/4f099da1/chart-2.png" and placer.objects["media/assets/4f099da1/chart.png"][2] == "f" * 64
     again, *_ = service({"chart": (800, 400)})
     again.placer = placer
     assert again.save(arguments(story, "chart\n", [{"upload": "chart"}]), ME).result["pictures"][0]["outcome"] == "kept"

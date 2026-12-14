@@ -73,6 +73,15 @@ def story_public_id(row: Mapping, tenant_id: str | None = None) -> str:
     return public_id_for(group, _metadata_of(row).get(PUBLIC_ID_KEY))
 
 
+def story_asset_folder(row: Mapping) -> str:
+    """The folder a Story's pictures are stored in, ``assets/<this>/``: eight hex characters of the SHA-256 of its lineage id (the console's twin is ``storyAssetFolder`` in ``lib/newsroom-media.ts``).
+
+    It is keyed by the Story's identity, never its slug, because a slug changes while a Story is developed and an id never does: a slug change then cannot
+    strand a Story's files under a name nobody uses, and a new Story that later takes the old slug cannot share its folder. ``metadata.publicId`` is ignored
+    on purpose: a pinned id may be changed, the computed one cannot. Pictures already stored keep their paths; only new files are named with this."""
+    return computed_public_id(row.get("itemLineageId") or row.get("lineageId") or row.get("id") or "")
+
+
 def public_id_of(summary) -> str:
     """The public id of a projection ``ItemSummary``: from its language group, else lineage, else item id (a Story read from a folder of Markdown files has no
     lineage; its item id is ``file:<path>``), the same order as :func:`story_public_id` and :func:`group_key`."""

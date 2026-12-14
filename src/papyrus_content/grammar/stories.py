@@ -54,7 +54,7 @@ VERBS: tuple[Verb, ...] = (
           'papyrus stories save-revision-from-files story-1 --version-id v-3 --reason "Add the cover" --images ./pictures --dry-run'),
          positionals=(ID,), flags=VER_FLAGS, body="body", sign_in_only=True),
     Verb("stories:update", "stories", "update", "Write & Edit", "Change a Story's title, blurb, slug, section or type.",
-         f"Save a new version that changes only the fields given (at least one): --title, --subtitle and --blurb go in the front matter; --slug is lowercase words joined by hyphens and must be free in the section; --section is an id, slug or name; --type is the Story type. "
+         f"Save a new version that changes only the fields given (at least one): --title, --dek and --blurb go in the front matter; --slug is lowercase words joined by hyphens and must be free in the section; --section is an id, slug or name; --type is the Story type. "
          f"A published Story gets a new draft: its address moves only when that draft is published. On a site that addresses its Stories by id a new slug never moves the address: the id stays, only the slug after it changes, and the old slug keeps working. {STALE}",
          ('papyrus stories update story-1 --version-id v-3 --revision \'["2026-12-07T10:00:00Z",null]\' --slug school-board-budget',), positionals=(ID,), flags=REV_FLAGS),
     Verb("stories:set-rating", "stories", "set-rating", "Write & Edit", "Rate a Story from 1 to 5 stars.",

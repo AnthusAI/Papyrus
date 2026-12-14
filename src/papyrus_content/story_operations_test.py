@@ -167,13 +167,27 @@ def error_code(answer):
     return answer["errors"][0]["code"]
 
 
+def test_update_dek_writes_the_dek_the_page_draws_and_drops_the_older_deck_key():
+    """Gherkin: Given a Story whose front matter has a deck and a title; When an editor updates its dek; Then front matter has `dek` and no `deck` or `subtitle`, and `--subtitle` is not an option."""
+    world = World()
+    row = world.current
+    metadata = json.loads(row["metadata"])
+    metadata["frontMatterYaml"] = "title: T\ndeck: Old deck\n"
+    row["metadata"] = json.dumps(metadata)
+    answer = world.run("update", **world.quote(), dek="The new dek")
+    assert answer["ok"] is True and answer["changed"] is True
+    assert yaml.safe_load(json.loads(world.current["metadata"])["frontMatterYaml"]) == {"title": "T", "dek": "The new dek"}
+    refused = world.run("update", **world.quote(), subtitle="Nope")
+    assert refused["ok"] is False
+
+
 def test_update_saves_a_conditional_version_with_merged_front_matter():
     world = World()
     old = world.current
-    answer = world.run("update", **world.quote(), title="A better title", subtitle="Sub", reason="Rename")
+    answer = world.run("update", **world.quote(), title="A better title", dek="Sub", reason="Rename")
     assert answer["ok"] is True and answer["changed"] is True and answer["versionNumber"] == 2
     new = world.current
-    assert new["id"] == answer["versionId"] != old["id"] and yaml.safe_load(json.loads(new["metadata"])["frontMatterYaml"]) == {"title": "A better title", "subtitle": "Sub"}
+    assert new["id"] == answer["versionId"] != old["id"] and yaml.safe_load(json.loads(new["metadata"])["frontMatterYaml"]) == {"title": "A better title", "dek": "Sub"}
     assert world.client.tables["Item"][old["id"]]["versionState"] == "superseded" and new["versionCreatedBy"] == "Sam via cli" and new["changeReason"] == "Rename"
     update, put, activity = world.dynamo.requests[0]
     assert activity["Put"]["TableName"] == "StoryActivity"

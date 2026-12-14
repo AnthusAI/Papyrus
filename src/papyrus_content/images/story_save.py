@@ -6,7 +6,7 @@ the site's own rights: the person needs only their sign-in. In order:
 1. The Story is read and a stale version is refused before anything else.
 2. Each upload is completed and checked from the stored bytes (``PictureUploads._complete``: type, decoding, size; ``shape_problem`` for a dark twin). One failure refuses the whole
    save: what this request completed is deleted and nothing is recorded.
-3. Each picture is copied to ``media/<srcPath>`` the way apply copies one (``apply.place_picture``): the server names the file from the Story's slug and the file's own name, the same
+3. Each picture is copied to ``media/<srcPath>`` the way apply copies one (``apply.place_picture``): the server names the file from the Story's id (its folder never changes with the slug) and the file's own name, the same
    content keeps its path, other content is numbered, and nothing is overwritten.
 4. Each upload id in the body and front matter becomes the stored address, and the version is saved with the new pictures' MediaAsset rows in one conditional transaction
    (``StoryVersions``), which also carries forward the rows of the stored pictures the text already names.
@@ -25,6 +25,7 @@ from papyrus_content.markus_import import media_id_for
 from papyrus_content.record_helpers import to_aws_json
 from papyrus_content.story_provenance import AI_FIELDS, current_provenance, media_change
 
+from papyrus_content.story_public_id import story_asset_folder
 from .apply import DARK, LIGHT, MediaPlacer, StoryVersions, place_picture, save_next_version
 from .handlers import Caller, Handler, ImageOperationError, Outcome
 from .picture_checks import shape_problem
@@ -112,13 +113,13 @@ class StorySaveService:
                                                                "Name each new picture by its upload id where its address goes.", details={"path": f"pictures[{index}].{field}"})
         checked = self._completed(target, pictures)
 
-        slug = story.get("slug") or story["lineageId"]
+        folder = story_asset_folder(story)
         placed: dict[str, dict] = {}   # upload id -> what was stored for it
         answer: list[dict] = []
         for picture, light, dark in checked:
             for upload, (stored, data), role in ((picture["upload"], light, LIGHT), *(((picture["darkUpload"], dark, DARK),) if dark else ())):
                 if upload not in placed:
-                    src, key, copied = place_picture(self.placer, slug, stored.slot.filename, data, stored.slot.media_type, stored.slot.sha256)
+                    src, key, copied = place_picture(self.placer, folder, stored.slot.filename, data, stored.slot.media_type, stored.slot.sha256)
                     placed[upload] = {"srcPath": src, "storagePath": key, "role": role, "stored": stored, "figure": picture.get("figure") if role == LIGHT else None,
                                       "outcome": "stored" if copied else "kept"}
                 entry = placed[upload]
