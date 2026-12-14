@@ -20,7 +20,7 @@ Feature: A draft does not repeat what the account already said about the same St
     And the X Delivery was sent and Caducus posted it for $0.01
     And the model drafts "Can a system keep a secret from itself? A new test says it can."
     When a 5-star Article is published
-    Then the latest Article's X Delivery reads "Blocked: check failed"
+    Then the latest Article's X Delivery reads "Blocked: check failed: repeats: The draft opens the way the account's earlier post did: Can a system keep a secret from itself?"
     And the Announcement's flag says "The draft opens the way the account's earlier post did: Can a system keep a secret from itself?"
 
   Scenario: The drafter is told what the account already said
@@ -39,7 +39,7 @@ Feature: A draft does not repeat what the account already said about the same St
     And the X Delivery was sent and Caducus posted it for $0.01
     And the model drafts "A new test asks something. It is an old question."
     When a 5-star Article is published
-    Then the latest Article's X Delivery reads "Blocked: check failed"
+    Then the latest Article's X Delivery reads "Blocked: check failed: repeats: The draft repeats a sentence of the account's earlier post: It is an old question."
     And the Announcement's flag says "The draft repeats a sentence of the account's earlier post: It is an old question."
 
   Scenario: Case, punctuation and a hashtag do not hide a repeat
@@ -48,7 +48,7 @@ Feature: A draft does not repeat what the account already said about the same St
     And the X Delivery was sent and Caducus posted it for $0.01
     And the model drafts "can a system keep a SECRET from itself"
     When a 5-star Article is published
-    Then the latest Article's X Delivery reads "Blocked: check failed"
+    Then the latest Article's X Delivery reads "Blocked: check failed: repeats: The draft opens the way the account's earlier post did: can a system keep a SECRET from itself"
 
   Scenario: A draft that repeats is written once more, and the second one goes out
     Given the model drafts "Can a system keep a secret from itself?"
