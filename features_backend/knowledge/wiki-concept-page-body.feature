@@ -12,6 +12,11 @@ Feature: A Concept page's body is its index, and a layout-only change keeps its 
     Then the page of "Human oversight" has its index first, then its neighbourhood and then its trend, and no Related coverage list
     And the page of "Acme Loom" keeps its trend, neighbourhood and Related coverage list
 
+  Scenario: A page's title is its front matter and its body has no heading
+    When the wiki sync is applied
+    Then the page of "Human oversight" has the title "Human oversight" in its front matter and no heading in its body
+    And the page of "Acme Loom" has the title "Acme Loom" in its front matter and no heading in its body
+
   Scenario: A layout-only change keeps the review and a dry run says how many pages it concerns
     Given the wiki is live with the Concept page reviewed by "Ada Reader" and an older layout
     When the wiki sync runs as a dry run
