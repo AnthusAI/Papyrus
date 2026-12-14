@@ -24,6 +24,7 @@ import { X_ENDPOINTS, announcementsParameterPrefix } from "../../functions/annou
 import { ANNOUNCEMENTS_TIMEOUT_SECONDS } from "../../functions/announcements/resource";
 import { wireSpendLedger } from "../../functions/announcements/spend-ledger-wire";
 import { siteUrlsEnvironment } from "../../publication/site-urls";
+import { bundledEnvironmentFile } from "../../functions/shared/bundled-environment";
 
 export { resolveNotificationsConfig };
 export type { NotificationsConfig };
@@ -104,7 +105,7 @@ export function notificationsSesResources(stack: Stack, config: Pick<Notificatio
   ];
 }
 
-/** What the functions read from their environment. Lists carry only what they need to decide whether a story is covered. */
+/** What the functions read from their environment: names and ids. The structured settings are in `notificationsBundledEnvironment`. */
 export function notificationsEnvironment(config: NotificationsConfig, names: { table: string; operators: string; key: string }): Record<string, string> {
   return {
     TABLE_NAME: names.table,
@@ -116,13 +117,19 @@ export function notificationsEnvironment(config: NotificationsConfig, names: { t
     FROM_ADDRESS: config.fromAddress,
     FROM_NAME: config.fromName,
     CONFIGURATION_SET: config.configurationSet,
-    ...siteUrlsEnvironment(config.siteUrls),
-    LISTS_JSON: JSON.stringify(config.lists.map((list) => ({ id: list.id, name: list.name, description: list.description, rule: list.rule, approval: list.approval, kind: list.kind, family: list.family, cadence: list.cadence, sendAt: list.sendAt, timeZone: list.timeZone }))),
-    THEME_JSON: JSON.stringify(config.theme),
     CONSENT: config.consent,
     CONFIRM_WINDOW_SECONDS: String(config.confirmWindowHours * 3600),
     METRIC_NAMESPACE: `Caducus/papyrus-${config.siteId}`,
     ...(config.legacyNewsletterLinks ? { LEGACY_NEWSLETTER_KEY_PARAMETER: legacyNewsletterKeyParameterName(config.siteId) } : {}),
+  };
+}
+
+/** The variables of unbounded size (the site's `urls`, the lists, the theme), delivered in the function bundle (`papyrus_environment.json`) and loaded into the environment at start. */
+export function notificationsBundledEnvironment(config: NotificationsConfig): Record<string, string> {
+  return {
+    ...siteUrlsEnvironment(config.siteUrls),
+    LISTS_JSON: JSON.stringify(config.lists.map((list) => ({ id: list.id, name: list.name, description: list.description, rule: list.rule, approval: list.approval, kind: list.kind, family: list.family, cadence: list.cadence, sendAt: list.sendAt, timeZone: list.timeZone }))),
+    THEME_JSON: JSON.stringify(config.theme),
   };
 }
 
@@ -190,6 +197,7 @@ export const notificationsPlugin: PapyrusPlugin<NotificationsConfig, Record<stri
           requirements: NOTIFICATIONS_REQUIREMENTS,
           noDeps: true,
           checkoutExtras: (outputDir) => installRequirements(path.join(functionDirectory, "function", "requirements.txt"), outputDir),
+          siteFiles: [bundledEnvironmentFile(notificationsBundledEnvironment(config))!],
         },
         [
           "bash",
@@ -245,11 +253,15 @@ export const notificationsPlugin: PapyrusPlugin<NotificationsConfig, Record<stri
       ...notificationsEnvironment(config, { table: table.tableName, operators: operatorsParameter, key: keyParameter.parameterName }),
       EMAIL_QUEUE_URL: emailQueue.queueUrl,
       X_QUEUE_URL: xQueue.queueUrl,
+      ...siteApiEnvironment(context.graphqlEndpoint),
+    };
+    // Only the two functions that post to X (or hand a post over) are wired for it: the runtime builds its X channel only where X_CONNECTION_TABLE is set (runtime.x_wiring),
+    // and that channel reads the announcement settings, the connection and the spend ledger, which the other functions have no grant for.
+    const xWiringEnvironment = {
       ...X_ENDPOINTS,
       ANNOUNCEMENT_SETTINGS_TABLE: announcementTables.AnnouncementSettings.tableName,
       X_CONNECTION_TABLE: announcementTables.XConnection.tableName,
       X_REFRESH_LEASE_SECONDS: String(ANNOUNCEMENTS_TIMEOUT_SECONDS),
-      ...siteApiEnvironment(context.graphqlEndpoint),
     };
     const common = { runtime: Runtime.PYTHON_3_12, architecture: Architecture.ARM_64, code, environment };
     const router = new LambdaFunction(stack, "RouterFunction", {
@@ -283,6 +295,7 @@ export const notificationsPlugin: PapyrusPlugin<NotificationsConfig, Record<stri
       reservedConcurrentExecutions: 1,
       description: `Posts queued announcements for ${config.siteId} to its connected X account`,
     });
+    for (const [name, value] of Object.entries(xWiringEnvironment)) x.addEnvironment(name, value);
     x.addEventSource(new SqsEventSource(xQueue, { batchSize: 1, reportBatchItemFailures: true }));
     const flush = new LambdaFunction(stack, "FlushFunction", {
       ...common,
@@ -302,6 +315,7 @@ export const notificationsPlugin: PapyrusPlugin<NotificationsConfig, Record<stri
       memorySize: 512,
       description: `Submits, reads or withdraws ${config.siteId} X announcements for the procedure runner`,
     });
+    for (const [name, value] of Object.entries(xWiringEnvironment)) broadcast.addEnvironment(name, value);
     new Rule(stack, "FlushSchedule", {
       description: `Every minute: send ${config.siteId} notification groups that are due`,
       schedule: Schedule.rate(Duration.minutes(1)),

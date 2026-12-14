@@ -12,8 +12,10 @@ PROCEDURE = "distinctive.ttab.ruling-analysis"
 EDITOR_ADDRESS = "editor.person@example.test"
 
 
-def reference(name, status="pending", by="papyrus-monitoring-worker", reason="", source_uri=None, published="2026-09-28T04:00:00Z", **extra):
-    return {"id": f"{name}-v1", "lineageId": name, "versionState": "current", "corpusId": CORPUS, "title": f"Title of {name}",
+def reference(name, status="pending", by="papyrus-monitoring-worker", reason="", source_uri=None, published="2026-09-28T04:00:00Z", kind="by", **extra):
+    """``kind`` is the recorded ``curationActorKind``; ``"by"`` records a person for a ``user:`` or address label and an agent for any other, ``None`` records none."""
+    kind = ("human" if by.startswith("user:") or "@" in by else "agent") if kind == "by" else kind
+    return {**({"curationActorKind": kind} if kind else {}), "id": f"{name}-v1", "lineageId": name, "versionState": "current", "corpusId": CORPUS, "title": f"Title of {name}",
             "sourceUri": source_uri or f"https://example.test/{name}", "sourcePublishedAt": published, "importedAt": "2026-10-21T20:58:41Z",
             "curationStatus": status, "curationStatusUpdatedBy": by, "curationStatusUpdatedAt": "2026-10-25T10:00:00Z",
             "curationStatusReason": reason, **extra}

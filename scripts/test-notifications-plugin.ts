@@ -13,6 +13,7 @@ import {
   notificationsAlarmNames,
   notificationsPauseAlarmNames,
   notificationsEmailName,
+  notificationsBundledEnvironment,
   notificationsEnvironment,
   notificationsFunctionName,
   notificationsManifest,
@@ -116,10 +117,11 @@ assert.ok(readFileSync(new URL("../amplify/functions/announcements/requirements.
 const environment = notificationsEnvironment(config, { table: "t", operators: notificationsOperatorsParameterName("example"), key: "/k" });
 assert.equal(environment.SITE_ID, "example");
 assert.equal(environment.OPERATORS_PARAMETER, "/papyrus/example/notifications/operators");
-assert.deepEqual(JSON.parse(environment.THEME_JSON), base.theme);
-assert.deepEqual(JSON.parse(environment.LISTS_JSON), config.lists);
+assert.equal(environment.THEME_JSON, undefined, "the theme travels in the bundle");
+assert.deepEqual(JSON.parse(notificationsBundledEnvironment(config).THEME_JSON), base.theme);
+assert.deepEqual(JSON.parse(notificationsBundledEnvironment(config).LISTS_JSON), config.lists);
 assert.equal(environment.LEGACY_NEWSLETTER_KEY_PARAMETER, undefined, "no old-link key unless asked for");
-assert.equal(environment.SITE_URLS_JSON, undefined, "a site without projection.json hands over no URL settings");
+assert.equal(notificationsBundledEnvironment(config).SITE_URLS_JSON, undefined, "a site without projection.json hands over no URL settings");
 
 // The announce agent names a Story's page from the site's own URL settings (PPY-8086a8): the urls block of projection.json, as the projector reads it.
 const siteDirectory = mkdtempSync(path.join(tmpdir(), "papyrus-site-urls-"));
@@ -127,7 +129,7 @@ const mom = { style: "directory", types: { post: { base: "posts", label: "Posts"
 writeFileSync(path.join(siteDirectory, "projection.json"), JSON.stringify({ site: { name: "Machines on Machines" }, urls: mom, nav: [] }));
 const withSite = resolveNotificationsConfig(base as never, { staticDir: siteDirectory });
 assert.deepEqual(withSite.siteUrls, mom);
-assert.deepEqual(JSON.parse(notificationsEnvironment(withSite, { table: "t", operators: "/o", key: "/k" }).SITE_URLS_JSON), mom, "the functions get the urls block, and only it");
+assert.deepEqual(JSON.parse(notificationsBundledEnvironment(withSite).SITE_URLS_JSON), mom, "the functions get the urls block, and only it");
 assert.equal(resolveNotificationsConfig(base as never, { staticDir: path.join(siteDirectory, "missing") }).siteUrls, undefined);
 assert.deepEqual(siteUrlsEnvironment(undefined), {});
 writeFileSync(path.join(siteDirectory, "projection.json"), JSON.stringify({ site: { name: "x" }, urls: ["not", "settings"] }));
@@ -220,7 +222,7 @@ for (const [handler, name] of [
 ] as const) {
   template.hasResourceProperties("AWS::Lambda::Function", {
     Handler: handler, FunctionName: name, Runtime: "python3.12", Architectures: ["arm64"],
-    Environment: { Variables: Match.objectLike({ SITE_ID: "example", TABLE_NAME: Match.anyValue(), THEME_JSON: JSON.stringify(base.theme) }) },
+    Environment: { Variables: Match.objectLike({ SITE_ID: "example", TABLE_NAME: Match.anyValue() }) },
   });
 }
 template.hasResourceProperties("AWS::Lambda::Function", { FunctionName: notificationsEmailName("example"), ReservedConcurrentExecutions: 1 });
@@ -242,6 +244,13 @@ template.hasResourceProperties("AWS::Lambda::Function", {
   FunctionName: notificationsXName("example"),
   Environment: { Variables: Match.objectLike({ X_QUEUE_URL: Match.anyValue(), X_API_BASE: "https://api.x.com", ANNOUNCEMENT_SETTINGS_TABLE: Match.anyValue(), X_CONNECTION_TABLE: Match.anyValue(), PAPYRUS_TENANT_ID: "example-tenant", PAPYRUS_MONITORING_TABLE_PARAMETER: "/papyrus/monitoring/table-name" }) },
 });
+// The router, email, flush and SES functions hold no grant on the announcement stores, so they must not be wired to read them at cold start (the signup answered 502).
+for (const name of [notificationsFunctionName("example"), notificationsEmailName("example"), "papyrus-notifications-flush-example", "papyrus-notifications-ses-example"]) {
+  const [fn] = Object.values(template.findResources("AWS::Lambda::Function", { Properties: { FunctionName: name } })) as Array<{ Properties: { Environment: { Variables: Record<string, string> } } }>;
+  assert.equal(fn.Properties.Environment.Variables.X_CONNECTION_TABLE, undefined, `${name} is not wired for X`);
+  assert.equal(fn.Properties.Environment.Variables.ANNOUNCEMENT_SETTINGS_TABLE, undefined, `${name} does not read the announcement settings`);
+}
+template.hasResourceProperties("AWS::Lambda::Function", { FunctionName: "papyrus-notifications-broadcast-example", Environment: { Variables: Match.objectLike({ X_CONNECTION_TABLE: Match.anyValue() }) } });
 assert.match(JSON.stringify(template.findResources("AWS::IAM::Policy")), /parameter\/papyrus\/example\/announcements\/x\/\*/, "the account's token parameters, and no other of the site's");
 // The X spend counter is in the shared ledger (PPY-fa165c): the consumer reads and adds to this site's X rows only, by the leading key, and the site has no spend table of its own.
 assert.match(JSON.stringify(template.findResources("AWS::IAM::Policy")), /"dynamodb:LeadingKeys":\["SPEND#example-tenant#x:\*"\]/, "the spend ledger grant is this tenant's X rows");

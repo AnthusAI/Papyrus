@@ -773,15 +773,21 @@ def feedback_run(table, store, cyclotron, references, now=5000, **kwargs):
                       appsync=lambda e: FakeAppSync(references), deliver=Delivery(), **kwargs)
 
 
-def ref(status, actor, at="2026-10-21T01:00:00Z"):
-    return {"curationStatus": status, "curationStatusUpdatedBy": actor, "curationStatusUpdatedAt": at}
+def ref(status, actor, at="2026-10-21T01:00:00Z", kind="human", delegation=None):
+    """A Reference with its latest vote. Whose vote it is comes from the recorded ``curationActorKind``, never from the label."""
+    row = {"curationStatus": status, "curationStatusUpdatedBy": actor, "curationStatusUpdatedAt": at}
+    if kind:
+        row["curationActorKind"] = kind
+    if delegation:
+        row["curationDelegation"] = json.dumps(delegation)
+    return row
 
 
 def test_feedback_maps_accepted_and_rejected_to_labels_with_deterministic_request_ids(table):
     store, cyclotron = delivered_table(table)
     references = {"reference-anth-us-101": ref("accepted", "user:sub-1"),
                   "reference-p-apyr-us-101": ref("rejected", "user:sub-2"),
-                  "reference-threat-intelligence-101": ref("pending", "papyrus-monitoring-worker")}
+                  "reference-threat-intelligence-101": ref("pending", "papyrus-monitoring-worker", kind=None)}
     result = feedback_run(table, store, cyclotron, references)
     assert result["feedback"]["sent"] == 2 and result["feedback"]["pending"] == 0   # the worker's pending Reference is not a vote
     sent = {c[1].split("/")[3]: c[2] for c in cyclotron.posts() if c[2]["operation"] == "feedback"}
@@ -881,14 +887,38 @@ def test_feedback_is_still_sent_while_decisions_are_held(table):
 
 
 @pytest.mark.parametrize("record", [
-    ref("accepted", None), ref("accepted", ""), ref("accepted", "papyrus-monitoring-worker"),
-    ref("accepted", "system:auto"), ref("accepted", "user:")])
-def test_feedback_skips_missing_or_non_human_actors(table, record):
+    ref("accepted", "Ryan via TI-c46828 E2E agent", kind="agent"), ref("accepted", "ChatGPT", kind="agent"),
+    ref("accepted", "auto:cyclotron", kind="cyclotron"), ref("accepted", "auto:rule", kind="rule"),
+    ref("accepted", "biblicus-import", kind="catalog"), ref("accepted", "papyrus-monitoring-worker", kind=None),
+    ref("accepted", "auto:linked", kind=None)])
+def test_feedback_skips_votes_a_person_did_not_cast(table, record):
     store, cyclotron = delivered_table(table)
     result = feedback_run(table, store, cyclotron, {"reference-anth-us-101": record})
-    assert result["feedback"]["sent"] == 0 and result["feedback"]["failed"] == 0   # not a person's vote: never a candidate
+    assert result["feedback"]["sent"] == 0 and result["feedback"]["failed"] == 0 and result["feedback"]["unclassified"] == 0   # a machine's vote: never a candidate
     assert not [c for c in cyclotron.posts() if c[2]["operation"] == "feedback"]
     assert not [k for k in table.items if k[1].startswith("FB#")]
+
+
+@pytest.mark.parametrize("label", ["Ryan via TI-c46828 E2E agent", "Papyrus content CLI", "ryan@example.com", "ChatGPT"])
+def test_feedback_leaves_out_a_vote_with_no_recorded_actor_kind_and_counts_it(table, label):
+    store, cyclotron = delivered_table(table)
+    result = feedback_run(table, store, cyclotron, {"reference-anth-us-101": ref("accepted", label, kind=None)})
+    assert result["feedback"]["sent"] == 0 and result["feedback"]["unclassified"] == 3   # whatever the label says: unknown decider, shown, never sent (the fake serves it to each of the 3 publications)
+    assert not [c for c in cyclotron.posts() if c[2]["operation"] == "feedback"]
+
+
+def test_feedback_sends_a_vote_a_person_cast_whatever_its_label_says(table):
+    store, cyclotron = delivered_table(table)
+    result = feedback_run(table, store, cyclotron, {"reference-anth-us-101": ref("accepted", "Papyrus content CLI", kind="human")})
+    assert result["feedback"]["sent"] == 1 and result["feedback"]["unclassified"] == 0
+
+
+def test_feedback_sends_an_agents_vote_on_a_named_persons_recorded_instruction_as_that_person(table):
+    store, cyclotron = delivered_table(table)
+    instruction = {"onInstructionOf": "user:sub-9", "instruction": "Accept it."}
+    result = feedback_run(table, store, cyclotron, {"reference-anth-us-101": ref("accepted", "Claude", kind="agent", delegation=instruction)})
+    sent = [c[2] for c in cyclotron.posts() if c[2]["operation"] == "feedback"]
+    assert result["feedback"]["sent"] == 1 and sent[0]["payload"]["reviewer"] == "user:sub-9"
 
 
 def test_feedback_is_off_unless_live_and_a_stored_switch_is_ignored(table):
@@ -1145,7 +1175,7 @@ def test_router_zip_imports_with_only_the_standard_library(tmp_path):
     assert not [name for name in names if name.split("/")[0] in {"youtube_transcript_api", "defusedxml", "requests", "urllib3", "certifi", "charset_normalizer"}], \
         "the router zip carries no YouTube transcript package, nor the packages only it needed"
     assert any(name.startswith("yaml/") for name in names) and any(name.startswith("idna/") for name in names)
-    assert out.stat().st_size < 6_410_000  # (PPY-617c64 and PPY-08bb30: the references and knowledge handlers, the review writes and the grammar words net about 1 KB over the CLI commands they replace; PPY-ab68be: announcement hashtags chosen by their activity on X add the candidate proposal, the count through the broadcast function and the choice, measured 6,370,413 bytes; PPY-daf8fc: announcement rules as a list add the operation `announcements_settings_check`, the rule schemas and the rule-flag fields of the operation table, about 5 KB; PPY-45c2ef: monitor stories under the spend ledger bring the spend brake, ledger, unusual-cost flag and agent-policy reader, about 20 KB; the operation table grows with each operation the router carries but never calls: PPY-e4ae3a added three, PPY-51f96f one; PPY-9b8e59's review index and engine wake a few hundred bytes; PPY-97180c's agents_wake_overdue) PyYAML, the drafting modules, and the editorial gate's wheels (Humanus, the Jev client, pydantic-core, rpds); no YouTube transcript package (PPY-d294d8: YouTube refuses cloud addresses)
+    assert out.stat().st_size < 6_600_000  # (6.26: the quality decision, gated-write door, lists handlers and coverage lookup add about 130 KB; PPY-dd0653 and PPY-7b05f7: the agent context loader, the runbook generator and the `agents_runbook` row, about 30 KB; PPY-34785c: the neighbour evidence module and its gate in the section selector and the vote's recorded neighbourhood, about 20 KB; PPY-617c64 and PPY-08bb30: the references and knowledge handlers, the review writes and the grammar words net about 1 KB over the CLI commands they replace; PPY-ab68be: announcement hashtags chosen by their activity on X add the candidate proposal, the count through the broadcast function and the choice, measured 6,370,413 bytes; PPY-daf8fc: announcement rules as a list add the operation `announcements_settings_check`, the rule schemas and the rule-flag fields of the operation table, about 5 KB; PPY-45c2ef: monitor stories under the spend ledger bring the spend brake, ledger, unusual-cost flag and agent-policy reader, about 20 KB; the operation table grows with each operation the router carries but never calls: PPY-e4ae3a added three, PPY-51f96f one; PPY-9b8e59's review index and engine wake a few hundred bytes; PPY-97180c's agents_wake_overdue) PyYAML, the drafting modules, and the editorial gate's wheels (Humanus, the Jev client, pydantic-core, rpds); no YouTube transcript package (PPY-d294d8: YouTube refuses cloud addresses)
     code = (
         "import sys; sys.path.insert(0, sys.argv[1])\n"
         "import papyrus_content.monitoring_router as r, papyrus_content.monitoring_intake as i, papyrus_content.editorial_context as e\n"
@@ -2594,14 +2624,14 @@ def test_feedback_is_sent_for_ui_editor_actors_with_a_non_pii_subject(table):
 
 def test_feedback_skips_machine_and_missing_actors(table):
     store, cyclotron = delivered_table(table)
-    references = {"reference-anth-us-101": ref("accepted", "ai"),
-                  "reference-p-apyr-us-101": ref("accepted", "papyrus-monitoring-worker"),
-                  "reference-threat-intelligence-101": ref("accepted", "Papyrus newsroom")}
+    references = {"reference-anth-us-101": ref("accepted", "ai", kind="agent"),
+                  "reference-p-apyr-us-101": ref("accepted", "papyrus-monitoring-worker", kind=None),
+                  "reference-threat-intelligence-101": ref("accepted", "Papyrus newsroom", kind="agent")}
     result = feedback_run(table, store, cyclotron, references)
     assert result["feedback"]["sent"] == 0 and result["feedback"]["skipped"] == 0   # machines' acceptances are not votes: never candidates
     assert not [c for c in cyclotron.posts() if c[2]["operation"] == "feedback"]
     for actor in ("", "user:", "system:monitor", "worker:abc", "papyrus-relevance", "demo-import", "behave-x"):
-        assert not mr.human_actor(actor)
+        assert not mr.link_decider_is_person(actor)
 
 
 def test_run_busy_during_posting_still_collects_the_jobs_already_posted(table3):
@@ -3474,3 +3504,21 @@ def test_only_a_409_asking_for_the_same_request_id_is_repeated():
     assert not asks(409, {"detail": "publication binding changed"})
     assert not asks(503, {"detail": "outcome uncertain; retry the same request id"})   # a 503 pauses the monitor instead
     assert not asks(409, {"code": "request_conflict"})
+
+
+def test_a_combined_request_carries_each_sites_context_and_validates(table):
+    config = validate_router_config(router_config())
+    disc = table.items[("MONITOR#hn", "DISC#101#000001")]
+    built = mr.build_combined_request(config, config["publications"], disc, contexts={"context_anth-us": "nearest cluster: A"})
+    assert built["body"]["payload"]["item"]["values"]["context_anth-us"] == "nearest cluster: A"
+    mr.validate_combined_request(built["body"])
+    assert built["body"]["requestId"] != mr.build_combined_request(config, config["publications"], disc)["body"]["requestId"]
+
+
+def test_the_router_config_lists_the_publications_that_read_cluster_context():
+    raw = router_config()
+    raw["cyclotron"]["contextPublications"] = ["anth-us"]
+    assert validate_router_config(raw)["cyclotron"]["contextPublications"] == ["anth-us"]
+    raw["cyclotron"]["contextPublications"] = ["Bad Name"]
+    with pytest.raises(ValueError, match="contextPublications"):
+        validate_router_config(raw)

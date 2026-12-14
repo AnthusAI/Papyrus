@@ -101,6 +101,7 @@ papyrus stories steps complete LINEAGE --step related_content --state skipped --
 ```
 
 - Relations are `tagged_with` (Concept tag, exact existing Concepts only, never created) and `see_also` (read this too, Story or accepted Reference). Sources you relied on are evidence (`papyrus stories references link` with `consulted`/`cited`), not see-also. `related_to` is legacy: never write it.
+- **"Link" one Story to another means both, every time.** (1) Work a natural inline hyperlink into the body copy, built from the other Story's public address (`story_public_path`: the id address on id-address sites, never a slug), and save it as a new draft version. (2) Store the relation with `papyrus stories related link`. A relation with no hyperlink in the copy, or a hyperlink with no relation, is not a link.
 - Tag the Story first: `suggest-links` starts from the Story's Concepts and returns nothing without them.
 - Do not purge anything; a link shows on the page within about five minutes.
 - The checklist steps "Associate with relevant Concepts" (`concepts`) and "Add related associations" (`related_content`) are closed with a findings note (what you added and what you left out, and why) or skipped with a reason. A step skipped without a reason is refused. Run `papyrus stories procedure show LINEAGE` for the keys on your build.

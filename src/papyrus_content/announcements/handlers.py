@@ -72,6 +72,10 @@ class Functions:
         """What the account spent on X in the cycle that starts on ``start``: the function reads it from the spend ledger, which a person's own client cannot."""
         return self._call("announcementsXSpend", {"accountId": account_id, "cycleStart": start.isoformat()})["spent"]
 
+    def search_opportunities(self, payload: dict) -> dict:
+        """One search for one Reference through the site's ``opportunitiesXSearch``: the function checks the grant, the Reference and the request id, and keeps the receipt."""
+        return self._call("opportunitiesXSearch", payload, mutation=True)
+
     def save_app(self, client_id: str, client_secret: str) -> dict:
         return self._call("announcementsXSaveApp", {"clientId": client_id, "clientSecret": client_secret}, mutation=True)["status"]
 
@@ -244,6 +248,27 @@ def hashtags_of(client, arguments: dict, caller: Caller, services: Services) -> 
     return Outcome({"lineageId": arguments["story"], "hashtags": story_hashtags(client, arguments["story"])}, _publication(client))
 
 
+def opportunities_search(client, arguments: dict, caller: Caller, services: Services) -> Outcome:
+    import re
+    from uuid import uuid4
+
+    functions = services.control.settings
+    try:
+        answer = functions.search_opportunities({"query": arguments["query"], "maxResults": 10, "referenceId": arguments["reference"],
+                                                 "requestId": arguments.get("requestId") or str(uuid4())})
+    except AnnouncementError as refused:
+        raise ImageOperationError("search_refused", refused.message, details={"code": refused.code}) from refused
+    query = arguments["query"].strip()
+    page = (answer.get("capture") or {}).get(query) or {}
+    posts = [{"id": post["id"], "url": f"https://x.com/i/web/status/{post['id']}", "text": post["text"],
+              **({"conversationId": post["conversation_id"]} if post.get("conversation_id") else {}), **({"createdAt": post["created_at"]} if post.get("created_at") else {}),
+              "links": [link for row in (post.get("entities") or {}).get("urls", []) for link in (row.get("unwound_url") or row.get("expanded_url"),) if link]}
+             for post in page.get("data", []) if re.fullmatch(r"[0-9]{1,20}", str(post.get("id"))) and isinstance(post.get("text"), str)]
+    return Outcome({"runId": answer["runId"], "query": query, "reference": arguments["reference"], "posts": posts, "moreAvailable": (page.get("meta") or {}).get("more_available") is True,
+                    "receipt": {key: answer["receipt"][key] for key in ("publicPosts", "postsReturnedByX", "usersReturnedByX", "reservedUsd", "reservedThisCycleUsd", "estimatedUsd")}},
+                   _publication(client))
+
+
 def blocked(client, arguments: dict, caller: Caller, services: Services) -> Outcome:
     return Outcome({"blocked": operations.blocked_stories(services)}, _publication(client))
 
@@ -264,7 +289,7 @@ def retry(client, arguments: dict, caller: Caller, services: Services) -> Outcom
 ANNOUNCEMENT_HANDLERS: dict[str, tuple[Callable[..., Outcome], bool]] = {
     "announcements_dry_run": (dry_run, True), "announcements_pause": (pause, False), "announcements_resume": (resume, False),
     "announcements_settings_show": (settings_show, False), "announcements_settings_set": (settings_set, False), "announcements_settings_check": (settings_check, False), "announcements_account_status": (account_status, False),
-    "announcements_account_connect": (account_connect, False), "announcements_account_set_app": (account_set_app, False), "announcements_hashtags": (hashtags_of, False), "announcements_blocked": (blocked, False), "announcements_retry": (retry, False),
+    "announcements_account_connect": (account_connect, False), "announcements_account_set_app": (account_set_app, False), "announcements_hashtags": (hashtags_of, False), "announcements_blocked": (blocked, False), "announcements_opportunities_search": (opportunities_search, False), "announcements_retry": (retry, False),
 }
 
 

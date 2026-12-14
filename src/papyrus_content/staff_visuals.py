@@ -23,7 +23,9 @@ HOSTED_UNAVAILABLE_COMMANDS = verb_words(
     "guidelines checks run", "guidelines rewrites suggest",   # they may call models: the tools function holds no model credentials and times out at 25 seconds
 )
 #: Guideline and candidate rows live in a one-publication backend; a tenant backend that serves several publications offers none of them (PPY-9ee137).
-VISUAL_COMMANDS = frozenset(verb.words for verb in GRAMMAR if verb.route and verb.noun in ("images", "figures", "guidelines", "files"))
+#: The quality rubric is a guideline document (PPY-d1e586), so a stories command that reads or writes it is withheld in the same backends.
+GUIDELINE_BACKED_STORY_COMMANDS = frozenset({"stories quality show", "stories quality set-rubric"})
+VISUAL_COMMANDS = frozenset(verb.words for verb in GRAMMAR if verb.route and (verb.noun in ("images", "figures", "guidelines", "files") or verb.words in GUIDELINE_BACKED_STORY_COMMANDS))
 
 
 def _errors():
@@ -146,9 +148,11 @@ class StaffImageCommands(_Operations):
         return self._run(principal, "image_select", {"candidateId": candidateId, "reason": reason})
 
     def image_apply(self, principal, *, candidateId: str, use: str, alt: str, expectedCurrentVersionId: str, story: str | None = None, reference: str | None = None,
-                    imageType: str | None = None, caption: str | None = None, reviewed: bool | None = None) -> dict:
+                    imageType: str | None = None, caption: str | None = None, reviewed: bool | None = None, afterHeading: str | None = None,
+                    afterParagraph: int | None = None) -> dict:
         return self._run(principal, "image_apply", {"candidateId": candidateId, "target": target_of(story, reference, required=True), "use": use, "alt": alt,
-                                                    "expectedCurrentVersionId": expectedCurrentVersionId, "imageType": imageType, "caption": caption, "reviewed": reviewed})
+                                                    "expectedCurrentVersionId": expectedCurrentVersionId, "imageType": imageType, "caption": caption, "reviewed": reviewed,
+                                                    "afterHeading": afterHeading, "afterParagraph": afterParagraph})
 
     def image_unapply(self, principal, *, mediaAssetId: str, reason: str, expectedCurrentVersionId: str, story: str | None = None, reference: str | None = None) -> dict:
         return self._run(principal, "image_unapply", {"mediaAssetId": mediaAssetId, "target": target_of(story, reference, required=True), "reason": reason,

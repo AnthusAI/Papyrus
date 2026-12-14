@@ -20,7 +20,7 @@ import * as dynamodb from "aws-cdk-lib/aws-dynamodb";
 import { parse } from "yaml";
 import { assertCostTags, checkCostTags } from "../amplify/vendor/anthus-cost-accounting/tags";
 import { siteCostAttribution, usageQueueUrlFor } from "../amplify/cost-attribution";
-import { checkoutBundleInputsHash, packageRoot } from "../amplify/functions/shared/python-bundle";
+import { bundleFromCheckout, checkoutBundleInputsHash, packageRoot } from "../amplify/functions/shared/python-bundle";
 import { costTagWave, planCostTagWaves, STACK_OPERATION_RESOURCE_LIMIT, WAVE_RESOURCE_BUDGET } from "../amplify/cost-tag-waves";
 import { parseSiteConfig } from "../infra/amplify-app-shell/lib/site-config";
 import { KnowledgeRunStack } from "../infra/scheduled-jobs/lib/knowledge-pipeline";
@@ -105,6 +105,24 @@ function tagsOf(template: any, logicalId: string): Record<string, unknown> {
     fs.rmSync(stray, { force: true });
   }
   assert.notEqual(checkoutBundleInputsHash({ ...options, functionDir: "knowledge-query" }), before, "the hash names the function's own handler");
+}
+
+// Scenario: bytecode another process writes into a module's folder does not reach a checkout bundle (an OUTPUT-hashed bundle would take it into its asset hash).
+{
+  const moduleDir = path.join(packageRoot, "src", "papyrus_knowledge_query");
+  const cacheDir = path.join(moduleDir, "__pycache__");
+  const stray = path.join(cacheDir, `stray-${process.pid}.cpython-312.pyc`);
+  const out = fs.mkdtempSync(path.join(os.tmpdir(), "papyrus-bundle-"));
+  fs.mkdirSync(cacheDir, { recursive: true });
+  fs.writeFileSync(stray, "bytecode written by another process");
+  try {
+    bundleFromCheckout(out, { functionDir: "search-document", modules: ["papyrus_knowledge_query"] });
+    assert.ok(fs.existsSync(path.join(out, "papyrus_knowledge_query", "__init__.py")), "the module is bundled");
+    assert.ok(!fs.existsSync(path.join(out, "papyrus_knowledge_query", "__pycache__")), "bytecode reached a checkout bundle");
+  } finally {
+    fs.rmSync(stray, { force: true });
+    fs.rmSync(out, { recursive: true, force: true });
+  }
 }
 
 const COST_TAG_VARIABLES = ["PAPYRUS_COST_TAGS", "PAPYRUS_SITE_ID", "PAPYRUS_COST_TAG_WAVE", "PAPYRUS_COST_TAG_PLAN_FILE"];

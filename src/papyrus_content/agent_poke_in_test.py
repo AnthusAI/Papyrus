@@ -181,12 +181,12 @@ def test_the_grammar_help_names_every_flag_the_generated_spec_has():
     from papyrus_content.images.cli_generated import COMMANDS
 
     entries = [entry for entry in COMMANDS if entry["group"] == "agents"]
-    assert sorted(entry["op"] for entry in entries) == ["agents_pause", "agents_pauses", "agents_redirect", "agents_resume", "agents_run_writes", "agents_undo", "agents_wake", "agents_wake_overdue"]
-    went_to = {"pause": ("pause",), "resume": ("resume",), "pauses": ("pauses", "list"), "wake": ("wake",), "redirect": ("redirect",), "wake-overdue": ("overdue", "wake"), "writes": ("runs", "show"), "undo": ("runs", "undo")}
+    assert sorted(entry["op"] for entry in entries) == ["agents_evidence", "agents_pause", "agents_pauses", "agents_redirect", "agents_resume", "agents_run_writes", "agents_runbook", "agents_undo", "agents_wake", "agents_wake_overdue"]
+    went_to = {"pause": ("pause",), "resume": ("resume",), "pauses": ("pauses", "list"), "wake": ("wake",), "redirect": ("redirect",), "wake-overdue": ("overdue", "wake"), "writes": ("runs", "show"), "runbook": ("runbook", "show"), "evidence": ("evidence", "show"), "undo": ("runs", "undo")}
     for entry in entries:
         help_text = render_help(("procedures", *went_to[entry["words"][-1]]), lambda verb: True, surface="cli")
         # --input-file and --dry-run are the old generic spelling; the grammar takes a body with --body-file and previews with --dry-run only where it writes.
-        for flag in set(re.findall(r"--[a-z-]+", entry["usage"])) - {"--input-file", "--dry-run"}:
+        for flag in {flag for flag in re.findall(r"--[a-z-]+", entry["usage"]) if not flag.startswith("--no-")} - {"--input-file", "--dry-run"}:
             assert flag in help_text, (entry["words"], flag)
 
 

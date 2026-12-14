@@ -24,7 +24,7 @@ ITEM = {'id': 'synthetic-hn-source-revision-1', 'values': {
     'text': 'Explicitly synthetic contract input; never live evaluation evidence.'}}
 SECTIONS = [{'id': name, 'title': name.title(), 'enabled': enabled, 'sortOrder': order}
             for order, (name, enabled) in enumerate((('research', True), ('commentary', True), ('retired', False)))]
-SECTION_SPECS = tuple(site_classifier_specs(SECTIONS))
+SECTION_SPECS = tuple(site_classifier_specs(SECTIONS, include_fit=True))   # a multi-output route: the fit classifiers and the selector
 SECTION_OUTPUTS = tuple(spec.id for spec in SECTION_SPECS)
 
 

@@ -19,6 +19,8 @@ from papyrus_content.page_refresh import cli as refresh_cli  # noqa: E402
 from papyrus_content.projection.publish_jobs import DONE, FAILED, QUEUED  # noqa: E402
 from procedures.newsroom.tests import test_rerender_jobs as support  # noqa: E402
 
+WAIT_THAT_ENDS_AT_ONCE = "0.01"   # for the job that never finishes: the wait must run out, however fast or slow the machine is
+WAIT_THAT_THE_JOB_BEATS = "60"    # for a job that ends after a few answers: the wait must outlast them on a machine under heavy load
 FLAGS = ["--story", support.LINEAGE, "--no-invalidate"]
 
 
@@ -28,7 +30,7 @@ def run_command(context, flags: list[str]) -> None:
     with mock.patch("papyrus_content.user_auth_mode.user_auth_requested", return_value=True), \
             mock.patch("papyrus_content.graphql_authoring.create_authoring_client", return_value=(context.newsroom, {})), \
             mock.patch("papyrus_content.projection_trigger.JOB_POLL_SECONDS", 0.001), \
-            mock.patch.dict("os.environ", {"PAPYRUS_PROJECTION_TIMEOUT_SECONDS": "0.01"}), \
+            mock.patch.dict("os.environ", {"PAPYRUS_PROJECTION_TIMEOUT_SECONDS": getattr(context, "wait_seconds", WAIT_THAT_ENDS_AT_ONCE)}), \
             contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
         try:
             refresh_cli.content_rerender(flags)
@@ -42,6 +44,7 @@ def run_command(context, flags: list[str]) -> None:
 
 @given("a re-render that is still running when the command first asks and done a moment later")
 def step_slow_then_done(context) -> None:
+    context.wait_seconds = WAIT_THAT_THE_JOB_BEATS
     context.newsroom = support.Newsroom(support.scripted(support.RUNNING, support.RUNNING, support.DONE_JOB))
 
 
@@ -58,6 +61,7 @@ def step_finished(context) -> None:
 @given('a re-render whose job fails with the reason "{reason}"')
 def step_failed(context, reason: str) -> None:
     job = {"state": "failed", "rendered": {"ok": False, "count": 0, "errors": [reason]}, "error": reason}
+    context.wait_seconds = WAIT_THAT_THE_JOB_BEATS
     context.newsroom = support.Newsroom(support.scripted(support.RUNNING, job))
 
 
@@ -181,6 +185,56 @@ def step_status_done(context, count: int) -> None:
 def step_status_failed(context, reason: str) -> None:
     status = job_status(context)
     assert status["state"] == FAILED and status["error"] == reason, status
+
+
+@given("the editor asked the newsroom to re-render the whole site in the background")
+def step_whole_site(context) -> None:
+    context.answer = server(context).whole_site()
+
+
+@then("the re-render wrote the listing pages itself and not the whole site")
+def step_listings_only(context) -> None:
+    scopes = [call["scope"] for call in server(context).service.calls if not call["dry_run"]]
+    assert scopes == ["indexes"], scopes
+
+
+@then("the item pages were queued as the pass that goes on in parts")
+def step_pass_queued(context) -> None:
+    assert [task["task"] for task in server(context).scheduled[1:]] == ["item-pages"], server(context).scheduled
+
+
+@then("asking for the job's status says it is still queued")
+def step_still_queued(context) -> None:
+    assert job_status(context)["state"] == QUEUED, job_status(context)
+
+
+@when("the item-pages pass finishes after writing {count:d} pages")
+def step_pass_done(context, count: int) -> None:
+    case = server(context)
+    job_id = case.scheduled[1]["jobId"]
+    case.jobs.start(support.handler.ITEM_PAGES_JOB, job_id)
+    case.jobs.finish(support.handler.ITEM_PAGES_JOB, job_id, ok=True, outcome={"written": count})
+
+
+@when("the operator command invokes the content-actions function")
+def step_operator(context) -> None:
+    import io
+    from unittest import mock as _mock
+
+    seen = {}
+
+    def make(service, config=None, **_):
+        seen["config"] = config
+        return _mock.Mock(invoke=lambda **_: {"Payload": io.BytesIO(b'{"ok": true}')})
+
+    with _mock.patch.dict("os.environ", {"PAPYRUS_CONTENT_ACTIONS_FUNCTION": "fn"}), _mock.patch("boto3.client", side_effect=make):
+        refresh_cli.run_operator("site_rerender_pages", {"scope": "all"})
+    context.invoke_config = seen["config"]
+
+
+@then("the invocation is made without a client retry")
+def step_no_retry(context) -> None:
+    assert context.invoke_config.retries["max_attempts"] == 0, context.invoke_config.retries
 
 
 # ------------------------------------------------------------------ the link command's re-render

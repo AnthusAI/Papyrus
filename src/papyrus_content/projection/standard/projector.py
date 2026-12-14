@@ -61,7 +61,7 @@ import inspect
 
 from . import spimes
 from ..history_paths import DIRECTORY as HISTORY_DIRECTORY, history_directory, is_history_payload
-from . import alexa_pages, blocks, card_images, components, forum_pages, home_page_blocks, home_page_lists, includes, knowledge_blocks, newsletter_pages, notifications_pages, page_twin
+from . import alexa_pages, blocks, card_images, components, forum_pages, home_page_blocks, home_page_components, home_page_lists, includes, knowledge_blocks, newsletter_pages, notifications_pages, page_twin
 from .config import STANDARD_KEYS, CollectionConfig, CustomPage, SectionConfig, StandardSettings, standard_settings_from_mapping
 from .entries import SUMMARY_FIELDS, StandardEntry, apply_floor, build_entries, entry_for_summary, entry_title, first_text, is_id_addressed, newest_first, order_of, sorted_by
 from .environment import SiteEnvironment, resolve_environment
@@ -93,7 +93,7 @@ from .newsletter_pages import NEWSLETTER_PLUGIN
 from .notifications_pages import NOTIFICATIONS_PLUGIN
 from .urls import LEGACY_NEWSLETTER_SHELL_KEY, NOT_FOUND_KEY, UrlPolicy, slugify_tag
 from .editions import LanguageView, alternate_names_of, edition_nav_hrefs, edition_pages, site_names, edition_settings, language_groups, language_name
-from .interface_strings import LANGUAGE_NAME_KEY, SKIP_LINK_KEY, SWITCHER_LABEL_KEY, InterfaceStringsIncomplete, missing_keys, read_interface_strings, required_keys
+from .interface_strings import CONCEPT_KEYS, LANGUAGE_NAME_KEY, SKIP_LINK_KEY, SWITCHER_LABEL_KEY, InterfaceStringsIncomplete, missing_keys, read_interface_strings, required_keys
 
 NOT_FOUND_KEYS = ("notFound.title", "notFound.heading", "notFound.text", "notFound.back")   # an edition renders its own 404 when its strings have all four
 
@@ -332,7 +332,7 @@ class StandardMarkusProjector(MarkusSiteProjector):
         labels = self._labels_reader(tuple(others), section_ids) if self._labels_reader is not None else {}
         strings = {**self._interface_strings, **{tag: {**self._interface_strings.get(tag, {}), **labels.get(tag, {})} for tag in others}}
         required = required_keys(self.standard, primary_strings, edition_nav_hrefs(self.standard))
-        primary_missing = [key for key in (LANGUAGE_NAME_KEY, SKIP_LINK_KEY, *((SWITCHER_LABEL_KEY,) if SWITCHER_LABEL_KEY in required else ())) if not (primary_strings.get(key) or "").strip()]
+        primary_missing = [key for key in (LANGUAGE_NAME_KEY, SKIP_LINK_KEY, *((SWITCHER_LABEL_KEY,) if SWITCHER_LABEL_KEY in required else ()), *(key for key in CONCEPT_KEYS if key in required)) if not (primary_strings.get(key) or "").strip()]
         problems = [f"{serving.primary}: {', '.join(primary_missing)}"] if primary_missing else []
         for tag in others:
             prefix = serving.prefix(tag)
@@ -1078,7 +1078,12 @@ class StandardMarkusProjector(MarkusSiteProjector):
         return any(home_page_blocks.is_home_page_include(attributes) or home_page_blocks.is_threads_include(attributes) for attributes in found)
 
     def _item_include(self, attributes: dict, source: str, site: SiteIndex, *, wiki_page: bool = False) -> str:
-        """The includes an item page may place: the knowledge blocks, and, on a wiki page (a topic page), listings of other entries."""
+        """The includes an item page may place: the knowledge blocks, and, on a wiki page (a topic page), listings of other entries and the index of a Concept."""
+        if attributes.get("name") == knowledge_blocks.CONCEPT_INDEX and knowledge_blocks.is_knowledge_block(attributes):
+            knowledge_blocks.check(attributes, source)
+            if not wiki_page:
+                raise ValueError(f"{source}: ::include {knowledge_blocks.CONCEPT_INDEX} belongs on a wiki page")
+            return self._concept_index(site, attributes["key"])
         if knowledge_blocks.is_knowledge_block(attributes):
             return knowledge_blocks.render_block(attributes, self._knowledge, source)
         if attributes.get("kind") != "listing" or not wiki_page:
@@ -1200,6 +1205,134 @@ class StandardMarkusProjector(MarkusSiteProjector):
             return includes.listing_groups(attributes, entries, self.standard, self._story_stars, self._as_of, ledger)
         return includes.listing_placement(attributes, entries, self.standard, self._story_stars, self._as_of, ledger)
 
+    # ------------------------------------------------------------------ the index of a Concept page
+
+    def _interface_text(self, key: str) -> str:
+        """One of this edition's interface strings (``strings/<tag>.json``): a missing one is a build error naming it, never an English fallback."""
+        text = (self._interface_strings.get(self.standard.identity.language, {}).get(key) or "").strip()
+        if not text:
+            raise ValueError(f"the interface string {key!r} is missing for language {self.standard.identity.language!r} (strings/{self.standard.identity.language}.json); a Concept page needs it")
+        return text
+
+    def _concept_stories(self, site: SiteIndex, slug: str, entries: list[StandardEntry] | None = None) -> Placed:
+        """The Stories a Concept page lists, placed as a listing block: the Stories tagged with the Concept (``SiteRelations.concept_stories``) that this edition lists (so a
+        translation edition lists its own translations and a Story with no translation there is absent), ranked as the news index ranks them (stars inside the rolling
+        bucket, newest first) and given the prominence a ``listing`` block gives: an in-window five-star Story leads, a four-star one is a feature, every other Story is a
+        brief. Nothing caps the briefs: every Story is a candidate and the browser shows as many whole briefs as fit."""
+        ids = set(site.relations.concept_stories.get(slug, ()))
+        if not ids:
+            return Placed()
+        entries = [entry for entry in (self._entries(site) if entries is None else entries) if entry.listed and entry.item_id in ids and not wiki.is_wiki_entry(entry, self.standard)]
+        ranked = rank_entries(entries, self._story_stars, self.standard.listings.bucket, self._as_of)
+        return place(ranked, "listing", self._story_stars, self.standard.listings.prominence, self._as_of, briefs=None)
+
+    def _concept_reference_keys(self, site: SiteIndex, slug: str) -> frozenset[str]:
+        return frozenset(site.relations.concept_references.get(slug, ())) if self.standard.home_page is not None else frozenset()
+
+    def _concept_reference_attributes(self, keys: frozenset[str]) -> dict:
+        """The References include a Concept page draws: every tagged Reference (no count), ranked like the Stories (stars inside the rolling bucket, newest first) and
+        sized by the ``listing`` prominence rule."""
+        bucket = self.standard.listings.bucket
+        return {"select": "recent", "prominence": "listing", "card": "tile", "count": str(len(keys)), **({"bucket": bucket} if bucket and bucket != "none" else {})}
+
+    def concept_page_item_ids(self, site: SiteIndex, item_id: str) -> list[str]:
+        """The published wiki pages (in every language) of the Concepts the Story ``item_id`` is tagged with: the pages whose index a new rating of that Story can change.
+        Item pages are not part of a listing refresh, so the story-stars task renders these itself, a few pages and never a scan."""
+        slugs = set(site.relations.concepts.get(item_id, ()))
+        return [summary.item_id for summary in site.items if slugs and summary.type in self.standard.wiki.types and summary.front_matter.get("entityKey") in slugs]
+
+    def reference_page_path(self, key: str) -> str | None:
+        """The path of the site's own page for the public Reference ``key``, or None while the site has none (the card then links out to the source). The seam for
+        the public Reference pages: when one exists a Concept page's Reference card links to it and adds a "Read the original" link."""
+        return None
+
+    def _concept_references(self, keys: frozenset[str]) -> Mapping | None:
+        """The public snapshot of References, each given its own page path where :meth:`reference_page_path` has one."""
+        document = self._home_page.references()
+        if not document or not keys or not any(self.reference_page_path(key) for key in keys):
+            return document
+        records = [{**record, home_page_components.PAGE_PATH: path} if record.get("key") in keys and (path := self.reference_page_path(record["key"])) else record
+                   for record in document.get("references") or []]
+        return {**document, "references": records}
+
+    def _concept_index(self, site: SiteIndex, slug: str) -> str:
+        """The index of a Concept page, in this order and nothing else: the Stories tagged with the Concept, then the References tagged with it. A section with nothing
+        draws nothing (no heading, no empty box: the quality-floor rule), and a Concept with neither draws nothing at all (Ryan, 2026-12-13: no sentence, no wrapper).
+        The headings are interface strings."""
+        entries = self._entries(site)
+        placed = self._concept_stories(site, slug, entries)
+        keys = self._concept_reference_keys(site, slug)
+        page = self._page("item", PageHead(title="", path="/"), site, entries=tuple(entry for entry in entries if entry.listed))
+        sections = []
+        if placed.entries:
+            stories = self._listing_markup({"prominence": "listing"}, placed, page)
+            sections.append(self._concept_section("stories", self._interface_text("concept.stories"), stories))
+        if keys:
+            labels = {section.name: section.label for section in self.standard.sections}
+            references = home_page_blocks.render(
+                self._concept_reference_attributes(keys), self._concept_references(keys), page.ledger, self.standard.home_page, labels, self.policy.path,
+                as_of=self._as_of, prominence=self.standard.listings.prominence, only_keys=keys,
+            )
+            if references:
+                sections.append(self._concept_section("references", self._interface_text("concept.references"), references))
+        return f'<section class="papyrus-concept-index" data-concept="{components.esc(slug)}">{"".join(sections)}</section>' if sections else ""
+
+    @staticmethod
+    def _concept_section(name: str, heading: str, markup: str) -> str:
+        identifier = f"papyrus-concept-{name}-h"
+        return f'<section class="papyrus-concept-{name}" aria-labelledby="{identifier}"><h2 id="{identifier}">{components.esc(heading)}</h2>{markup}</section>'
+
+    def _concept_index_markdown(self, site: SiteIndex, slug: str) -> str:
+        """The Markdown twin of a Concept page's index: the Stories as links, then the References as links, each under its heading, in the order the page reads them (the
+        lead, the features, then the briefs, each in its ranked order). Empty, so the include line is dropped, when the Concept has neither."""
+        placed = self._concept_stories(site, slug)
+        keys = self._concept_reference_keys(site, slug)
+        parts = []
+        if placed.entries:
+            reading = placed.entries if placed.plain else (*placed.lead, *placed.feature, *placed.stream)
+            parts.append(f"## {self._interface_text('concept.stories')}\n\n" + "\n".join(entry_line(entry, self.environment.origin) for entry in reading))
+        records = self._concept_reference_records(keys)
+        if records:
+            parts.append(f"## {self._interface_text('concept.references')}\n\n" + "\n".join(home_page_blocks.markdown_lines(records)))
+        return "\n\n".join(parts)
+
+    def _concept_reference_records(self, keys: frozenset[str]) -> list[Mapping]:
+        """The tagged References that are public, in the order a Concept page reads them: ranked, with the lead and the features first on a site that rates its References."""
+        if not keys:
+            return []
+        labels = {section.name: section.label for section in self.standard.sections}
+        document = self._home_page.references()
+        chosen = home_page_blocks.select_references(document, self._concept_reference_attributes(keys), PageLedger(), len(keys), labels, self._as_of, keys)
+        settings = self.standard.listings.prominence
+        if not chosen or not settings.signals or not reference_prominence.rated((document or {}).get("references") or []):
+            return chosen
+        placed = reference_prominence.place_references(chosen, "listing", settings, self._as_of, briefs=len(chosen))
+        return list(placed.entries) if placed.plain else [*placed.lead, *placed.feature, *placed.stream]
+
+    def _concept_index_inputs(self, site: SiteIndex) -> list:
+        """(A list of zero or one input, so a site where no Concept lists anything keeps the digest it had.) What the index of every Concept page draws, for the digest the item pages render from: each listed Story (item id and version) in its ranked place with the tier a
+        rating and a dwell window give it, and each tagged Reference's public record in its ranked place with the tier of its own. A new tag, a changed rating, a window that
+        ends, an edited Story or Reference and a changed heading each change it, so the Concept pages are drawn again; nothing is added where no Concept lists anything."""
+        relations = site.relations
+        slugs = sorted(set(relations.concept_stories) | set(relations.concept_references))
+        if not slugs:
+            return []
+        labels = {section.name: section.label for section in self.standard.sections}
+        found = []
+        entries = self._entries(site)
+        for slug in slugs:
+            placed = self._concept_stories(site, slug, entries)
+            keys = self._concept_reference_keys(site, slug)
+            records: list = []
+            if keys:
+                records = [{name: value for name, value in record.items() if name != RANK_FIELD}
+                           for record in home_page_blocks.select_references(
+                               self._home_page.references(), self._concept_reference_attributes(keys), PageLedger(), len(keys), labels, self._as_of, keys)]
+            pool = reference_prominence.window_pool(records, self.standard.listings.prominence, self._day()) if records else []
+            if placed.entries or records:
+                found.append([slug, [[entry.item_id, entry.summary.version_number] for entry in placed.entries], placed.tiers, records, pool])
+        return [["concept-index", found]] if found else []
+
     # ------------------------------------------------------------------ model
 
     def _entries(self, site: SiteIndex) -> list[StandardEntry]:
@@ -1283,8 +1416,11 @@ class StandardMarkusProjector(MarkusSiteProjector):
         return self.standard.story_address == "id"
 
     def _image_url_root(self) -> str | None:
-        """Under ``urls.basePath`` images are addressed from the base path (``/articles/assets/responsive/...``), as the stylesheets are; at the root they stay relative to the page."""
-        return "/" + self.policy.asset_root if self.standard.base_path or self.standard.language_prefix else None
+        """Under ``urls.basePath`` images are addressed from the base path (``/articles/assets/responsive/...``), as the stylesheets are; at the root they stay relative to the page.
+
+        A site that addresses its Stories by id is always root-absolute: a Story is stored at ``<base>/<id>/index.html`` but read at ``<base>/<id>/<slug>/`` (the
+        edge rewrites, never redirects), so a path relative to the stored key resolves one level too shallow from the address a reader sees."""
+        return "/" + self.policy.asset_root if self.standard.base_path or self.standard.language_prefix or self.id_addresses else None
 
     def _pipeline(self):
         pipeline = super()._pipeline()
@@ -1353,14 +1489,14 @@ class StandardMarkusProjector(MarkusSiteProjector):
         if spimes.check_include(attributes, source):
             return ""
         if knowledge_blocks.is_knowledge_block(attributes):
-            return knowledge_blocks.render_block(attributes, self._knowledge, source)
+            return knowledge_blocks.render_block(attributes, self._knowledge, source)   # the Concept index is drawn by the projector with the site's entries: only checked here
         if attributes.get("kind") != "listing":
             raise ValueError(f"{source}: ::include is not available here")
         includes.check(attributes, self.standard, source)
         return ""
 
-    def _twin(self, text: str, source: str) -> str:
-        return blocks.twin(text, dict(self.standard.values), source)
+    def _twin(self, text: str, source: str, concept_index: Callable[[dict], str] | None = None) -> str:
+        return blocks.twin(text, dict(self.standard.values), source, concept_index)
 
     # ------------------------------------------------------------------ item pages
 
@@ -1445,6 +1581,8 @@ class StandardMarkusProjector(MarkusSiteProjector):
         crumbs = head.breadcrumbs
         concept_links = () if is_wiki else self._concept_links(site, summary)
         page = self._page("item", head, site, entry=entry, entries=entries, fragment=fragment, crumbs=crumbs, spime_presentation=spime, concept_links=concept_links, related_stories=() if is_wiki else self._related_stories(site, summary), related_references=() if is_wiki else self._related_references(site, summary))
+        if is_wiki and 'class="home-page-references"' in fragment:   # a Concept page's index drew Reference cards: the page carries their stylesheet
+            page.ledger.home_page_used = True
         return paths, page, spime, entry, head
 
     def _own_item_pages(self, item: ProjectedItem, site: SiteIndex) -> dict[str, bytes]:
@@ -1459,7 +1597,7 @@ class StandardMarkusProjector(MarkusSiteProjector):
             return pages
         if len(paths) > 1:
             canonical = entry.canonical or self.head.absolute(entry.url)
-            pages[paths[1]] = self._item_twin(entry, item.source_text, canonical).encode("utf-8")
+            pages[paths[1]] = self._item_twin(entry, item.source_text, canonical, site).encode("utf-8")
         if spime is not None:
             pages.update(spime.files)
         return pages
@@ -1526,7 +1664,7 @@ class StandardMarkusProjector(MarkusSiteProjector):
         self._use_site(site)
         entries = self._entries(site) if self._depends_on_entries() else []
         inputs = self._page_inputs(site)
-        return digest_of([self._shared(), self._dependency_digest(entries), self._authored_home(site), inputs, site.relations.digest_input()])
+        return digest_of([self._shared(), self._dependency_digest(entries), self._authored_home(site), inputs, site.relations.digest_input(), *self._concept_index_inputs(site)])
 
     # ------------------------------------------------------------------ generated pages
 
@@ -1989,7 +2127,7 @@ class StandardMarkusProjector(MarkusSiteProjector):
 
             def render() -> bytes:
                 documents = (
-                    self._item_twin(entry, site.load_item(entry.item_id).source_text, entry.canonical or self.head.absolute(entry.url))
+                    self._item_twin(entry, site.load_item(entry.item_id).source_text, entry.canonical or self.head.absolute(entry.url), site)
                     for entry in full_entries
                 )
                 return llms_full_txt(identity, itertools.chain(documents, authored, (text for _title, _path, text in static_documents)), agents.llms_full_max_bytes).encode("utf-8")
@@ -2583,8 +2721,8 @@ class StandardMarkusProjector(MarkusSiteProjector):
     def _markdown_for(self, page: StandardPage) -> str:
         return self._noticed(self._without_notice_markdown_for(page))
 
-    def _item_twin(self, entry: StandardEntry, text: str, canonical: str | None) -> str:
-        return self._noticed(self._without_notice_item_twin(entry, text, canonical))
+    def _item_twin(self, entry: StandardEntry, text: str, canonical: str | None, site: SiteIndex | None = None) -> str:
+        return self._noticed(self._without_notice_item_twin(entry, text, canonical, site))
 
     def _home_markdown(self, title: str, description: str, source_text: str, page: StandardPage, source: str = "") -> str:
         return self._noticed(self._without_notice_home_markdown(title, description, source_text, page, source))
@@ -2598,13 +2736,14 @@ class StandardMarkusProjector(MarkusSiteProjector):
     def _hook_byline(self, entry: StandardEntry) -> str | None:
         return self.hooks.byline(entry) if self.hooks.byline is not None else None
 
-    def _without_notice_item_twin(self, entry: StandardEntry, text: str, canonical: str | None) -> str:
+    def _without_notice_item_twin(self, entry: StandardEntry, text: str, canonical: str | None, site: SiteIndex | None = None) -> str:
         notes = tuple(wiki.notes(entry.data, self.standard.identity.date_format, self.policy.path)) if wiki.is_wiki_entry(entry, self.standard) else ()
         view = self._view
         original = view.original_of(entry.summary) if view is not None and view.multilingual else None
         translation = ((self.standard.identity.language, self.head.absolute(original.url) or original.url, translation_kind(entry.summary.translation_kind))
                        if original is not None else None)
-        return item_markdown(entry, self._twin(text, entry.summary.output_path), canonical, notes, self.environment.origin, self._hook_byline(entry), translation)
+        concept_index = (lambda attributes: self._concept_index_markdown(site, attributes["key"])) if site is not None and wiki.is_wiki_entry(entry, self.standard) else None
+        return item_markdown(entry, self._twin(text, entry.summary.output_path, concept_index), canonical, notes, self.environment.origin, self._hook_byline(entry), translation)
 
     def _chrome(self, page: StandardPage) -> SiteChrome:
         base = self._settings.chrome
@@ -2632,6 +2771,8 @@ class StandardMarkusProjector(MarkusSiteProjector):
             own_versions = ((HOME_PAGE_CSS_PATH, self._home_page_stylesheet_token()),)
         if self.standard.section_fronts and SECTION_FRONTS_CSS_PATH not in sheets:
             sheets.append(SECTION_FRONTS_CSS_PATH)
+        if page.kind == "notifications_page" and notifications_pages.STYLESHEET_PATH not in sheets:
+            sheets.insert(0, notifications_pages.STYLESHEET_PATH)  # first, so the site's own stylesheets can restyle it
         if page.page_actions and own_page_actions_stylesheet(self.standard) and PAGE_ACTIONS_STYLESHEET not in sheets:
             sheets.append(PAGE_ACTIONS_STYLESHEET)  # a page that places the icon actions itself, on a site without the component stylesheet
         if self.standard.islands is not None and self.standard.islands.stylesheet:
@@ -2912,6 +3053,8 @@ class StandardMarkusProjector(MarkusSiteProjector):
                 attributes, self._home_page.threads(), page.ledger, self.standard.home_page, self._thread_linker(),
                 {section.name: section.label for section in self.standard.sections},
             )
+        if attributes.get("name") == knowledge_blocks.CONCEPT_INDEX and knowledge_blocks.is_knowledge_block(attributes):
+            raise ValueError(f"{source}: ::include {knowledge_blocks.CONCEPT_INDEX} belongs on a wiki page")
         if knowledge_blocks.is_knowledge_block(attributes):
             return knowledge_blocks.render_block(attributes, self._knowledge, source)
         if self.hooks.block is None:

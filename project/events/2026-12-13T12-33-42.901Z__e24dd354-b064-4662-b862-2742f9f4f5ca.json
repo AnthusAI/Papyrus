@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "e24dd354-b064-4662-b862-2742f9f4f5ca",
+  "issue_id": "PPY-1f9c2ab3-29ce-445f-9099-d4a931d3bb8f",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-13T12:33:42.901Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Three replays, three outcomes (acceptance feature)",
+    "description": "From the competitive review 2026-12-13 (Papyrus-worktrees/competitive-lessons.md; Ryan asked for it). One Gherkin feature on the Stuff lead, written first: an unchanged release replayed is skipped as a duplicate; an updated release recommends an update naming the Story that cites the earlier revision; a failed archive lookup is NOT CHECKED and nothing advances.",
+    "issue_type": "story",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": "PPY-f6ee8838-7398-4bba-8f08-7e10aed12629",
+    "labels": []
+  }
+}

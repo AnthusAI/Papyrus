@@ -27,7 +27,6 @@ Settings, the rule list, the floors no setting can lower, and the agent that sta
 - [People at a terminal add, change and remove rules](announcement-rules-cli.feature)
 - [X's own rules decide whether it gets a Delivery](announcements-x-rules.feature)
 - [The three-star floor and the no-machine-five rule hold under every policy](announcement-review-floors.feature)
-- [A human review stamp is a person's review of the current version](announcement-human-review-stamp.feature)
 - [A publication can require its cover on the X post](native-cover-announcement.feature)
 - [A person requires native covers at a terminal, checked against what the backend reports](native-cover-settings-cli.feature)
 - [The announce agent listens for the changes that start an Announcement](announce-agent-definition.feature)
@@ -103,6 +102,7 @@ Fixing a post that went out, and taking back what can be taken back.
 - [A signed-in editor's correction goes through the write door](announcements-correct-signed-in.feature)
 - [A correction on X deletes the old post and records the cost](announcements-correction-deletes-old-post.feature)
 - [A correction is made only for a Delivery that went out](delivery-corrections-hardening.feature)
+- [Whenever the announce agent wakes for an Announcement, a correction a crash left half done is finished and what cannot be finished is on Today](delivery-invariants.feature)
 - [Withdrawing takes a Delivery back where it can be, and says who did](announcements-withdraw.feature)
 - [A signed-in editor's Delivery writes go through the write door](announcements-withdraw-signed-in.feature)
 - [A signed-in editor records a hand-made post through the write door](announcements-record-manual-signed-in.feature)
@@ -114,7 +114,10 @@ The same records carry email: alerts, cadences, roundups and assembled issues.
 
 - [A list carries its cadence, time, time zone and rule as data](list-cadence.feature)
 - [A reader picks one cadence of the same items](cadence-family.feature)
-- [The site's lists are read and checked by anyone and changed by an admin who is a person, from the command line and the hosted tools](list-settings-commands.feature)
+- [A daily summary list sends one summary a day through the weekly assembly, lock and send](daily-summary.feature)
+- [A person assembles a list's coming issue now, as a draft](lists-assemble.feature)
+- [An issue of a roundup list is mailed as one issue, and can be looked at before it is sent](roundup-email.feature)
+- [The site's lists are read and checked by anyone and changed by an editor or an admin, a person or an agent, from the command line and the hosted tools](list-settings-commands.feature)
 - [An every-item list holds its messages through its quiet hours and sends them in order afterwards](quiet-hours.feature)
 - [An email alert is the email Delivery of a Story's Announcement](email-alerts-on-the-new-records.feature)
 - [An email Delivery holds counts that match Caducus's records](delivery-counts.feature)
@@ -158,4 +161,5 @@ Added by scripts/generate_feature_chapters.py. Move each entry into the group it
 <!-- generated:chapter-features -->
 - [One working document per list: an issue Story or the Delivery](list-working-document.feature)
 - [Switching a weekly list to an issue Story is checked first, over the command line and the MCP tools](list-switch-check.feature)
+- [A weekly issue that is a Story is read and steered through the operation table](issue-story-operations.feature)
 <!-- /generated:chapter-features -->

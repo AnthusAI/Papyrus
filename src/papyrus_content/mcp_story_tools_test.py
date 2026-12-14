@@ -165,7 +165,7 @@ def test_next_is_compact_runnable_here_and_knows_the_story_is_rated():
     staff = StaffReads(Site(versions=[current(stage="copywriting", status="draft")]))
     procedure = run_command(EDITOR, "stories procedure show", {"lineageId": "x"}, staff=staff)["procedure"]
     text = json.dumps(procedure)
-    assert len(text) < 4000
+    assert len(text) < 4500   # each template step adds about 200 characters (the coverage step, PPY-f6f19d, raised it from 4000)
     for unrunnable in ("papyrus ", ".agents/", "docs/", "SKILL.md", "--story"):
         assert unrunnable not in text
     steps = {step["key"]: step for step in procedure["steps"]}

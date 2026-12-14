@@ -484,10 +484,14 @@ def test_a_conditional_update_removes_fields_set_to_none_and_needs_a_revision():
 
 # --- a Story that was created and never saved, and what a write leaves to say ----------------------------------------------------------------------
 
-def never_saved(world):
-    """A Story as ``stories create`` leaves it: its one version is a draft, no save has made a current one."""
+def never_saved(world, *, covered=True):
+    """A Story as ``stories create`` leaves it: its one version is a draft, no save has made a current one. ``covered`` records the coverage step, which an idea needs before it moves on."""
     created = world.run("create", title="Fresh idea", stage="idea")
     assert created["ok"] is True, created
+    if covered:
+        from .story_checklist import set_step
+
+        set_step(world.client, created["lineageId"], "coverage", "done", actor={"kind": "person", "label": "Editor"}, note="Checked the archive.")
     row = world.client.tables["Item"][created["versionId"]]
     assert row["versionState"] == "draft"
     return created, row

@@ -19,7 +19,7 @@ from datetime import datetime, timezone
 from pathlib import Path, PurePosixPath
 from typing import Any, Callable
 
-from . import agent_wakes, model_usage, request_meter, run_continuation, run_outcomes, run_settle, unusual_cost, wake_keys
+from . import agent_context, agent_wakes, model_usage, request_meter, run_continuation, run_outcomes, run_settle, unusual_cost, wake_keys
 from .agent_gate import review_answers, run_context, run_end, story_write_gate
 from .cloud_procedures import (
     START_PROCEDURE_RUN_MUTATION, current_cloud_procedure_version, get_cloud_procedure_definition_by_key,
@@ -341,12 +341,17 @@ def handoff_of(request: dict) -> dict[str, str] | None:
 
 def run_procedure_request(request: dict, *, client, policy: Gate, execute: Callable[..., dict], seconds_available: float,
                           environment: dict, now: Callable[[], str] = utc_now, workroot: Path | None = None,
-                          run_started: Callable[[str], None] | None = None, receive_count: int = 1,
+                          load_context: Callable[[dict, Any], Any] | None = None, run_recorded: Callable[[str], None] | None = None, run_started: Callable[[str], None] | None = None, receive_count: int = 1,
                           schedule_continuation: Callable[[dict, str, str], None] | None = None, spend_brake: Any = None,
                           spend_stop: Any = None) -> dict:
     request = validate_request(request)
     started = start_run_record(client, request)   # the record exists, `started`, before any procedure is loaded
     run_id = started["runId"]
+    if run_recorded is not None:
+        try:
+            run_recorded(run_id)   # the record id comes from the wake key, so the trigger row names its run before anything after this can fail (PPY-789531)
+        except Exception:
+            pass
     if request.get("settle") == run_settle.EXPIRED:   # a wake that only closes a run with no outcome (the router asks; run_settle.settle_expired)
         return run_settle.settle_expired(client, run_id, request, now=now)
     attempt = 1
@@ -396,6 +401,15 @@ def run_procedure_request(request: dict, *, client, policy: Gate, execute: Calla
     if stop is not None:
         print(json.dumps({"spendBrake": stop.reason_code, "tenantId": request.get("tenantId"), "runId": run_id, "wakeKey": request.get("wakeKey")}))
         return skip_run(client, run_id, request, RunDecision(False, decision.responsibility, decision.rung, decision.policy_version, stop.reason_code, stop.reason), now=now)
+    loaded = None
+    if load_context is not None and decision.state is not None and decision.responsibility:   # every agent's run starts from the standard context pack and the site's instructions (PPY-dd0653)
+        try:
+            loaded = load_context(request, decision)
+        except agent_context.ContextUnreadable as error:
+            refuse_run(client, run_id, error, request, now=now, reason=error.code)
+            not_started = ProcedureNotRunnable(str(error))
+            not_started.run_id = run_id
+            raise not_started from error
     started_at = now()
     handoff = handoff_of(request) if decision.state is not None else None   # an agent's run for an Assignment another responsibility filed (PPY-51f96f)
     if handoff:
@@ -417,26 +431,33 @@ def run_procedure_request(request: dict, *, client, policy: Gate, execute: Calla
         error.run_id = run_id
         raise
     workdir = Path(tempfile.mkdtemp(prefix="papyrus-procedure-", dir=workroot))
+    conduct = None
     try:
         source_path = materialize(workdir, procedure["source"], procedure["skills"])
         timeout = child_timeout(request, seconds_available)
         environment = {**environment, run_context.DEADLINE_KEY: str(time.time() + timeout)}   # every child may read when it will be stopped and stop itself safely before
-        refusal_log = workdir / "gate-refusals.jsonl"
-        environment = {**environment, story_write_gate.REFUSAL_LOG_KEY: str(refusal_log)}   # a Story write the gate refuses is written here, and settled with the gate when the run ends
+        conduct_log = workdir / "conduct.jsonl"
+        environment = {**environment, story_write_gate.CONDUCT_LOG_KEY: str(conduct_log)}   # every answer the gate gives a tool, and each write or would-do, is written here and put on the run record when the run ends
         if decision.state is not None and decision.responsibility:   # an agent's run: the child gets the policy it was decided under and its deadline
             environment = {**environment, **run_context.to_environment(run_id, decision.responsibility, decision.state, time.time() + timeout)}
+        if loaded is not None:   # and the context it was given, in a file it can read
+            (workdir / agent_context.CONTEXT_FILE).write_text(loaded.file_body(), encoding="utf-8")
+            environment = {**environment, agent_context.CONTEXT_FILE_KEY: str(workdir / agent_context.CONTEXT_FILE)}
         outcome = execute(workdir, source_path, request["input"], timeout_seconds=timeout, environment=environment)
-        refused = story_write_gate.refused_operations(refusal_log)
-        if refused and outcome.get("success"):
+        refused = story_write_gate.refused_operations(conduct_log)
+        conduct = story_write_gate.conduct_of(conduct_log)
+        if (refused or conduct) and outcome.get("success"):
             if not isinstance(outcome.get("output"), dict):
-                outcome = {**outcome, "success": False, "error": f"The gate refused {', '.join(refused)} and the run's output could not carry it to the run record."}
+                outcome = {**outcome, "success": False, "error": f"The gate answered {', '.join(refused) or 'the run'} and the run's output could not carry it to the run record."}
             else:
-                outcome = {**outcome, "output": story_write_gate.with_refusals(outcome["output"], refusal_log)}
+                outcome = {**outcome, "output": story_write_gate.with_refusals(outcome["output"], conduct_log)}
     except Exception as error:
         outcome = {"success": False, "error": f"{type(error).__name__}: {error}", "seconds": 0}
     finally:
         shutil.rmtree(workdir, ignore_errors=True)
     output = outcome.get("output")
+    if conduct and not outcome.get("success"):
+        output = {"conduct": conduct}   # a run that failed still says what it asked the gate and what it wrote or would have written
     gate = None
     if outcome.get("success") and decision.state is not None and decision.responsibility:
         gate = run_end.settle(client, decision.state, decision.responsibility, run_id, output,   # the gate's answers; a person's needed answer is `asked`
@@ -459,7 +480,7 @@ def run_procedure_request(request: dict, *, client, policy: Gate, execute: Calla
         "startedAt": started_at, "finishedAt": now(), "attempt": attempt,
         "resultSummary": summarize_output(output, outcome.get("seconds", 0)) if succeeded else None,
         "errorSummary": None if succeeded else ended["error"][:MAX_SUMMARY_CHARACTERS],
-        "output": output if succeeded or gate is not None else None,   # a run the gate stopped keeps its answers
+        "output": agent_context.with_record(output if succeeded or gate is not None or conduct else None, loaded),   # a run the gate stopped, or that failed after it answered, keeps its answers; an agent's run names what it read
         "error": None if succeeded else {"message": ended["error"], "logTail": outcome.get("logTail")}, **kept_wake(request)}
     cost_recorded = usage is not None
     try:
@@ -480,7 +501,7 @@ def run_procedure_request(request: dict, *, client, policy: Gate, execute: Calla
             "runStatus": ended["runStatus"], "outcome": ended["outcome"], "outcomeReason": ended["outcomeReason"],
             "seconds": outcome.get("seconds"),
             "error": None if succeeded else ended["error"], "costUsd": cost_usd, "costRecorded": cost_recorded and "calls" in (usage or {}),
-            "output": output if succeeded or gate is not None else None}
+            "output": output if succeeded or gate is not None or conduct else None}
 
 
 def continue_or_fail(ended: dict, output: Any, request: dict, run_id: str, schedule_continuation: Callable[[dict, str, str], None] | None) -> dict:
@@ -551,8 +572,16 @@ def is_plain_https_origin(value: Any) -> bool:
     return isinstance(value, str) and re.fullmatch(r"https://[A-Za-z0-9.-]+(:[0-9]+)?", value) is not None
 
 
+def name_trigger_run(table, trigger: dict | None, run_id: str) -> None:
+    """Names the run on its trigger row as soon as the run record exists, and changes nothing else on the row: a run that dies before the policy gate leaves a
+    row that still links to its record (PPY-789531). The status stays as it was until the run is past the gate (``record_trigger_run``)."""
+    if table is None or not trigger or not trigger.get("pk") or not trigger.get("sk"):
+        return
+    table.update_item(Key={"pk": trigger["pk"], "sk": trigger["sk"]}, UpdateExpression="SET runId = :r", ExpressionAttributeValues={":r": run_id})
+
+
 def record_trigger_run(table, trigger: dict | None, run_id: str) -> None:
-    """Names the run on its trigger row as soon as it exists, so a run in progress is linked to its automation."""
+    """Marks the row running once the policy gate has let the run begin, so a run in progress is linked to its automation."""
     if table is None or not trigger or not trigger.get("pk") or not trigger.get("sk"):
         return
     table.update_item(Key={"pk": trigger["pk"], "sk": trigger["sk"]},
@@ -680,6 +709,8 @@ def run_wake(event, context):
         result = run_procedure_request(request, client=client, policy=policy, execute=execute_in_child,
                                        seconds_available=seconds_available,
                                        environment=child_environment(request, openai_api_key), workroot=Path("/tmp"),
+                                       load_context=lambda request, decision: agent_context.load_for_run(client, request, decision),
+                                       run_recorded=lambda run_id: name_trigger_run(table, trigger, run_id),
                                        run_started=lambda run_id: record_trigger_run(table, trigger, run_id),
                                        receive_count=agent_wakes.receive_count(event),
                                        schedule_continuation=continuation_scheduler(request, context), spend_brake=SpendBrake(table),

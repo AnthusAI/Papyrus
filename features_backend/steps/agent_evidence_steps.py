@@ -1,6 +1,6 @@
 """Promotion evidence and the rating agent's agreement (features_backend/agents/promotion-evidence.feature and rating-agreement.feature).
 
-The command (``papyrus procedures show-evidence``), the evidence and agreement code, the agent policy and its version history are the real code. What is stood in for
+The operation (``agents_evidence``, ``papyrus procedures evidence show``), the evidence and agreement code, the agent policy and its version history are the real code. What is stood in for
 is the site's two indexes the evidence reads, the review requests by state and the Stories by lineage; every read of them is recorded, and any other read fails.
 The policy steps (a site where an agent was set to a rung, set-rung, a wake) are those of agent_set_rung_steps.py.
 """
@@ -20,7 +20,9 @@ if str(STEPS) not in sys.path:
 import agent_set_rung_steps as rungs  # noqa: E402,F401  (the policy steps these features share)
 from agent_set_rung_steps import Client, TENANT  # noqa: E402
 from papyrus_content import review_requests  # noqa: E402
-from papyrus_content.agent_definitions import cli as agents_cli  # noqa: E402
+from papyrus_content import agent_poke_in_handlers  # noqa: E402
+from papyrus_content.agent_definitions import definition as agent_definition, release as agent_release  # noqa: E402
+from papyrus_content.images.handlers import ImageOperationError  # noqa: E402
 
 INDEXES = ("reviewRequestsByState", "itemsByLineageAndVersion")
 AFTER_RUNG, BEFORE_RUNG = "2026-11-18T09:00:00Z", "2026-11-16T09:00:00Z"   # the policy's first version is saved at 2026-11-17T00:00:00Z
@@ -95,7 +97,7 @@ def rejected_before(context, agent, count):
     _raise_reviews(_site(context), agent, count, "reject", BEFORE_RUNG)
 
 
-def _add_stories(context, count, section, suggested, rated, *, by="agent:rate", suggested_at=AFTER_RUNG):
+def _add_stories(context, count, section, suggested, rated, *, by="agent:rate", suggested_at=AFTER_RUNG, story_type=None):
     _site(context)
     review = context.evidence_reviews.get(DAY_REVIEW)
     if review is None:
@@ -106,6 +108,8 @@ def _add_stories(context, count, section, suggested, rated, *, by="agent:rate", 
         lineage = f"story-{number}"
         row = {"id": f"item-{number}", "lineageId": lineage, "versionState": "current", "versionNumber": 1, "versionCreatedAt": suggested_at, "section": section,
                "starSuggestion": suggested, "starSuggestedBy": by, "starSuggestedAt": suggested_at, "starSuggestionRun": "run-1"}
+        if story_type is not None:
+            row["type"] = story_type
         if rated is not None:
             row.update({"starRating": rated, "starRatedAt": RATED_AT, "starRatedBy": "ed"})
         context.evidence_items[lineage] = [row]
@@ -117,6 +121,11 @@ def _add_stories(context, count, section, suggested, rated, *, by="agent:rate", 
 @given('{count:d} Story in "{section}" suggested {suggested:d} stars that people rated {rated:d} stars')
 def rated_stories(context, count, section, suggested, rated):
     _add_stories(context, count, section, suggested, rated)
+
+
+@given('{count:d} "{story_type}" Stories in "{section}" suggested {suggested:d} stars that people rated {rated:d} stars')
+def typed_rated_stories(context, count, story_type, section, suggested, rated):
+    _add_stories(context, count, section, suggested, rated, story_type=story_type)
 
 
 @given('{count:d} Stories in "{section}" suggested {suggested:d} stars that nobody has rated')
@@ -141,13 +150,15 @@ def gone_story(context):
     review["links"] = json.dumps([*json.loads(review["links"]), {"type": "story", "id": "story-gone", "label": "Gone"}])
 
 
-def _ask(context, agent, *extra):
+def _ask(context, agent, **extra):
     _site(context)
     context.index_client = IndexClient(context.api, context.evidence_reviews, context.evidence_items)
-    out = io.StringIO()
-    context.exit_code = agents_cli.evidence_command(["--id", agent, *extra], out, client_factory=lambda: context.index_client,
-                                                    policy_factory=lambda client: context.store)
-    context.envelope = json.loads(out.getvalue())
+    definitions = agent_release.load(None, agent_definition.CORE_DIRECTORY)
+    try:
+        context.result = agent_poke_in_handlers.evidence_of(context.index_client, context.store, TENANT, definitions, {"id": agent, **extra})
+        context.refusal = None
+    except ImageOperationError as error:
+        context.result, context.refusal = None, error
 
 
 @when('an admin asks for the evidence on "{agent}"')
@@ -157,12 +168,12 @@ def ask(context, agent):
 
 @when('an admin asks for the evidence on "{agent}" over every rung')
 def ask_all(context, agent):
-    _ask(context, agent, "--all-rungs")
+    _ask(context, agent, allRungs=True)
 
 
 def _result(context):
-    assert context.exit_code == 0 and context.envelope["ok"], context.envelope
-    return context.envelope["result"]
+    assert context.refusal is None, context.refusal
+    return context.result
 
 
 @then("the evidence counts {accepted:d} accepted, {changed:d} changed and {rejected:d} rejected")
@@ -238,8 +249,8 @@ def policy_unchanged(context, version, agent, rung):
 
 @then("the evidence is refused naming the agents there are")
 def refused(context):
-    assert context.exit_code != 0 and context.envelope["error"]["code"] == "invalid_input", context.envelope
-    assert "poet is not an agent definition" in context.envelope["error"]["message"] and "announce" in context.envelope["error"]["message"], context.envelope
+    assert context.refusal is not None and context.refusal.code == "not_found", context.refusal
+    assert "poet is not an agent registered on this site" in context.refusal.message and "announce" in context.refusal.message, context.refusal.message
 
 
 def _ratings(context):
@@ -262,6 +273,11 @@ def section_agreement(context, section, agreed, decided):
     _agreement(context, agreed, decided, _ratings(context)["bySection"][section]["agreement"])
 
 
+@then('for the Story type "{story_type}" the rating agreement is {agreed:d} of {decided:d}')
+def type_agreement(context, story_type, agreed, decided):
+    _agreement(context, agreed, decided, _ratings(context)["byType"][story_type]["agreement"])
+
+
 @then('in the section "{section}" the upper bound is under the target of 90%')
 def section_upper(context, section):
     assert _ratings(context)["bySection"][section]["agreement"]["upper"] < 0.9
@@ -275,3 +291,26 @@ def pending(context, count):
 @then("{count:d} linked Story is reported as gone")
 def gone(context, count):
     assert _ratings(context)["gone"] == count, _ratings(context)
+
+
+@then('"{name}" is an operation of the table that only reads')
+def only_reads(context, name):
+    from papyrus_content.images.operations import operation
+
+    found = operation(name)
+    assert found is not None and found.effect == "read", found
+
+
+@then('"{command}" is among the commands the hosted tools offer')
+def hosted_offers(context, command):
+    from papyrus_content.hosted_commands import hosted_commands
+
+    offered = hosted_commands({}, tenant=None, single_publication=True)
+    assert command.removeprefix("papyrus ") in offered, sorted(offered)
+
+
+@then('"{command}" is not a command of the site')
+def not_a_command(context, command):
+    from papyrus_content.command_registry import GRAMMAR
+
+    assert command.removeprefix("papyrus ") not in {verb.words for verb in GRAMMAR}, command

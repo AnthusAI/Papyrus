@@ -29,6 +29,7 @@ import { AnnouncementsPauseCard } from "./announcements-pause";
 import { OpportunitiesRunHistory } from "./opportunities-run-history";
 import { OpportunityBriefFields, OpportunityInbox, RankedOpportunity, type OpportunityBrief, type OpportunityCandidate } from "./opportunities-inbox";
 import { OpportunityXReply } from "./opportunity-x-reply";
+import { opportunityProblemText } from "../lib/opportunity-search-view";
 
 type Message = { kind: "ok" | "problem"; text: string } | null;
 type Section = { id: string; title: string };
@@ -232,7 +233,7 @@ export function AnnouncementsPanel({ isAdmin, isDemo, sections }: { isAdmin: boo
         if (live.current) setHistoryRevision((value) => value + 1);
         if (isFailure(result)) {
           const run = result.runId ? ` Search run: ${result.runId}.` : "";
-          return { kind: "problem", text: failureText(result) + run };
+          return { kind: "problem", text: opportunityProblemText(result.error, failureText(result)) + run };
         }
         if (live.current) setCapture(result);
         return { kind: "ok", text: result.receipt.publicPosts ? "Search complete. Nothing was posted." : "Search complete. No public posts matched." };

@@ -7,10 +7,13 @@ beside a Story's rating, and no Reference carries one. A wake only names its sub
 Story that a person rated, that has a suggestion waiting, that is not published now or that is a translation. A change wake that finds nothing to judge ends
 ``nothing`` like a quiet day. Its suggestions join the day's one review, as the daily run's do.
 
-It reads the published Stories nobody has rated and nobody has suggested stars for, newest first, by the site's head stage index, and asks the bulk-tier
-model one question about each: three stars (the default), four (clearly better than the usual Story) or five, a five-star candidate. Every answer is a
-suggestion for a person, never a rating: a machine never writes ``starRating`` (``rating_suggestions.py``). A model answer that is none of these is listed
-as unjudged and suggests nothing.
+It reads the published Stories nobody has rated and nobody has suggested stars for, newest first, by the site's head stage index, and for each asks the site's quality
+decision for the Story's type (``story_quality_decision.py``, PPY-d1e586): a learned Cyclotron decision for each site and Story type, taught only from the star ratings
+and comments of that site's people, behind the site's writing guidelines and own quality rubric, with the Story's Section and its guidelines. Its answer is three stars (the default), four (clearly better than the usual Story) or five, a five-star candidate. Every answer is a
+suggestion for a person, never a rating: a machine never writes ``starRating`` (``rating_suggestions.py``). The decision **always suggests** and carries its track record in the
+reason (how often it agreed with held-out person ratings, "agreed with your ratings 7 of 10 times so far", or "no track record yet" when no proof measured the type), also on the
+run record as ``trackRecord``; a proof measures and never gates. Only a Story the decision cannot judge (no type, or its rating was taught and cleared since) is listed with a reason
+and no suggestion. A model answer that is none of these is listed as unjudged and suggests nothing.
 
 What the agent may *write* is the site's agent policy, never this module. The run asks the one gate whether it may call ``ratings_suggest`` (the rung the
 operation table names, ``propose``). At ``observe`` the gate says a person would have to; the run then records what it would suggest and why, writes
@@ -21,23 +24,24 @@ answer is kept for the run record.
 Reading is bounded by the run, not by a count: Stories come one page at a time until the index ends or the run's own deadline is near, and the run
 says which. The index is a partition read of the published head rows, newest first; a table is never scanned.
 
-Outcome: ``nothing`` (reason ``nothing_unrated``) when no Story needed a rating; otherwise ``acted`` (reason ``proposed`` when nothing was written,
-``suggested`` when suggestions were written) with the counts. A run in which the model failed for every Story it asked about fails: nothing half-done is left
+Outcome: ``nothing`` (reason ``nothing_unrated``) when no Story needed a rating, or (reason ``not_suggested``) when every Story it looked at got no suggestion and the
+run lists why; otherwise ``acted`` (reason ``proposed`` when nothing was written, ``suggested`` when suggestions were written) with the counts. A run in which the model failed for every Story it asked about fails: nothing half-done is left
 looking done.
 """
 from __future__ import annotations
 
 import json
 import os
+import shutil
+import tempfile
 import time
 from dataclasses import dataclass, field
 from typing import Any, Callable, Iterator, Mapping
 
-from papyrus_content import agent_run_writes, model_usage
+from papyrus_content import agent_run_writes
 from papyrus_content.agent_gate import GateRun
 from papyrus_content.agent_gate.run_context import AgentRun, from_environment
 from papyrus_content.agent_definitions.definition import core_definition
-from papyrus_content.agent_policy.tiers import model_for
 from papyrus_content.content_item_lifecycle import is_story_item_type
 from papyrus_content.images.handlers import Caller
 from papyrus_content.item_language import translation_original
@@ -49,20 +53,7 @@ PUBLISHED = "published"
 WRITE_OPERATION, REVIEW_OPERATION, GUIDELINES_OPERATION = "ratings_suggest", "ratings_suggestions_review", "guidelines_resolve"
 MACHINE_STARS = (3, 4)
 FIVE = 5
-NOTHING_UNRATED, PROPOSED, SUGGESTED = "nothing_unrated", "proposed", "suggested"
-
-INSTRUCTIONS = """You rate published Stories for a publication, one at a time, with a star rating that people later rely on to decide what the site features.
-
-Three stars is the default: a sound Story that does what the publication publishes. Give four stars only when this Story is clearly better than the usual Story, in the reporting, the evidence or the writing. Answer five only for a Story that is exceptional; five is never a rating a machine gives, it flags the Story for a person to decide, so use it sparingly. Do not answer one or two: a Story under three stars should not have been published, and you are not asked to judge that.
-
-Judge the Story on its own words, against the publication's writing guidelines when they are given. Give one plain sentence as the reason, naming what made the Story better than usual or why it is ordinary. Do not pad it."""
-
-SCHEMA = {
-    "type": "json_schema", "name": "story_rating", "strict": True,
-    "schema": {"type": "object", "additionalProperties": False, "required": ["stars", "reason"],
-               "properties": {"stars": {"type": "integer", "enum": [3, 4, 5]}, "reason": {"type": "string"}}},
-}
-
+NOTHING_UNRATED, NOT_SUGGESTED, PROPOSED, SUGGESTED = "nothing_unrated", "not_suggested", "proposed", "suggested"
 
 class RatingError(Exception):
     """The run cannot do its work, so it fails: the message says why."""
@@ -76,17 +67,27 @@ class ModelFailed(Exception):
         self.reason = reason
 
 
+class NoSuggestion(Exception):
+    """The decision makes no suggestion for this Story, and says why: ``code`` is a short reason (``no_proof``, ``stale_proof``, ``not_yet_provable``, ``no_threshold``, ``no_store``,
+    ``below_threshold``, ``no_story_type``) and ``detail`` says it in words a person can act on."""
+
+    def __init__(self, code: str, detail: str):
+        super().__init__(detail)
+        self.code, self.detail = code, detail
+
+
 @dataclass
 class Services:
     """Everything the agent reaches outside itself for. A test replaces each one; the run never reaches the network from inside this module otherwise."""
     stories: Callable[[], Iterator[dict[str, Any]]]                 # the published head rows, newest first, one page at a time
-    judge: Callable[[dict[str, Any], str], dict[str, Any]]          # (story row, guidelines text) -> {"stars", "reason"}; raises ModelFailed
+    judge: Callable[[dict[str, Any]], dict[str, Any]]               # story row -> {"stars", "reason"}; raises ModelFailed, or NoSuggestion when the decision makes none
     execute: Callable[..., dict[str, Any]]                          # images.handlers.execute: the one door every operation goes through
     story: Callable[[str], dict[str, Any] | None]                   # one Story's working record as it is now, with its rating and suggestion; None when there is none
     stories_based_on: Callable[[str], list[str]]                    # the lineages of the Stories whose sources name a Reference (by its lineage), by the relation index
     clock: Callable[[], float] = time.time
     handlers: dict[str, Any] | None = None                          # the operation handlers to run; None means the real ones
     today: Callable[[], str] | None = None                          # the site's day, YYYY-MM-DD, that names the day's one review; None means the schedule's zone
+    finish: Callable[[], None] | None = None                        # what the run does when its work is over: the decision saves the stores it opened (and releases their claims)
 
 
 @dataclass
@@ -95,6 +96,7 @@ class Tally:
     proposals: list[dict[str, Any]] = field(default_factory=list)
     candidates: list[dict[str, Any]] = field(default_factory=list)
     unjudged: list[dict[str, Any]] = field(default_factory=list)
+    not_suggested: list[dict[str, Any]] = field(default_factory=list)   # the Stories the decision made no suggestion for, each with the code and the words
     failed: list[dict[str, Any]] = field(default_factory=list)
     left_alone: list[dict[str, Any]] = field(default_factory=list)
     skipped: list[dict[str, Any]] = field(default_factory=list)     # on a change wake: the Stories it found nothing to judge in, each with why
@@ -184,52 +186,31 @@ def _title(row: Mapping[str, Any]) -> str:
     return str(row.get("headline") or row.get("title") or "")
 
 
-def story_message(row: Mapping[str, Any], guidelines: str) -> str:
-    story = {"title": _title(row), "deck": row.get("deck") or "", "section": row.get("section") or "", "body": row.get("bodyMarkus") or ""}
-    parts = [f"Writing guidelines of this publication:\n{guidelines}" if guidelines else "This publication has no writing guidelines on file.",
-             "Story:\n" + json.dumps(story, ensure_ascii=False)]
-    return "\n\n".join(parts)
-
-
-def openai_judge(api_key: str, model: str, *, tier: str, transport: Any = None) -> Callable[[dict[str, Any], str], dict[str, Any]]:
-    """The model call: one Story, one structured answer, through the Responses API. Each call is reported to the run's usage."""
-    from papyrus_content.ideas import synthesis
-
-    send = transport or synthesis.openai_transport(api_key)
-
-    def judge(row: dict[str, Any], guidelines: str) -> dict[str, Any]:
-        payload = {"model": model, "instructions": INSTRUCTIONS, "input": story_message(row, guidelines), "text": {"format": SCHEMA}, "store": False}
-        try:
-            body = send(synthesis.RESPONSES_URL, {"Content-Type": "application/json"}, payload)
-        except synthesis.SynthesisError:
-            raise ModelFailed("model_failed") from None
-        used = synthesis.usage_of(body, model)
-        model_usage.record({"agent": "rate_items", "tier": tier, "model": model, "provider": "openai", "promptTokens": used.input_tokens,
-                            "completionTokens": used.output_tokens, "cachedTokens": used.cached_input_tokens})
-        answer = synthesis.response_text(body)
-        if body.get("status") == "incomplete" or not answer:
-            raise ModelFailed("model_answer_empty")
-        try:
-            decided = json.loads(answer)
-            return {"stars": decided["stars"], "reason": str(decided.get("reason") or "").strip()}
-        except (ValueError, KeyError, TypeError, AttributeError):
-            raise ModelFailed("model_answer_unreadable") from None
-
-    return judge
-
-
 def default_services(environ: Mapping[str, str]) -> Services:
     from papyrus_content.graphql_authoring import create_authoring_client
     from papyrus_content.images.handlers import execute
+    from papyrus_content.reference_section import sections_of
+    from papyrus_content.relevance_sweep import S3SnapshotStore
+    from papyrus_content.section_on_accept import decision_model_key, site_identity
+    from papyrus_content.story_quality_decision import QualityDecider, QualityServices
 
-    api_key = str(environ.get("OPENAI_API_KEY") or "").strip()
-    if not api_key:
-        raise RatingError("The run has no model key (OPENAI_API_KEY), so nothing can be judged. The site's key is PPY-6af46b.")
     run = from_environment(environ)
-    tier = core_definition(RESPONSIBILITY)["tier"]   # the definition names the tier; the site's policy names its model
+    tenant, bucket = site_identity(environ)
+    os.environ["TYPESAFE_API_KEY"] = decision_model_key(environ)   # read by the Jev decision model from the environment, as the Section cyclotron's is
     client, _ = create_authoring_client()
-    return Services(stories=lambda: published_unrated(client), judge=openai_judge(api_key, model_for(run.policy.document, tier), tier=tier), execute=execute,
-                    story=lambda lineage: story_as_it_is(client, lineage), stories_based_on=lambda reference: stories_based_on(client, reference))
+    may_write = GateRun(run.policy, run.responsibility, run.run_id).ask(WRITE_OPERATION).allowed
+    scratch = tempfile.mkdtemp(prefix="story-quality-")
+    decider = QualityDecider(QualityServices(client, tenant, bucket, S3SnapshotStore(), lambda: [{**row, "enabled": row.get("enabled") is not False and row.get("enabledStatus") != "disabled"}
+                                                                                            for row in sections_of(client)], scratch, may_write=may_write, worker=f"rate:{run.run_id}"))
+
+    def finish() -> None:
+        try:
+            decider.close()
+        finally:
+            shutil.rmtree(scratch, ignore_errors=True)
+
+    return Services(stories=lambda: published_unrated(client), judge=decider.judge, execute=execute, story=lambda lineage: story_as_it_is(client, lineage),
+                    stories_based_on=lambda reference: stories_based_on(client, reference), finish=finish)
 
 
 def story_as_it_is(client: Any, lineage: str) -> dict[str, Any] | None:
@@ -250,21 +231,18 @@ def stories_based_on(client: Any, reference_lineage: str) -> list[str]:
     return [str(entry["storyLineageId"]) for entry in stories_based_on_reference(client, reference_lineage) if entry.get("storyLineageId")]
 
 
-def _read_guidelines(services: Services, caller: Caller) -> str:
-    """The site's writing guidelines as text for the model, read through the gate (a read, allowed from observe). A site with none gives an empty text."""
-    from papyrus_content.guidelines.agent_text import writing_text
-
+def _read_guidelines(services: Services, caller: Caller) -> None:
+    """The site's writing guidelines, read through the gate (a read, allowed from observe) so the run record shows the agent was allowed to read what its decision is judged against.
+    The decision reads the same layers itself (``story_quality_cyclotron.guidance_context``), and its proof goes stale when they change."""
     answer = services.execute(GUIDELINES_OPERATION, {"kind": "writing"}, caller, services.handlers)
     if not answer.get("ok"):
         raise RatingError(f"The site's writing guidelines could not be read: {answer['error']['code']}: {answer['error']['message']}")
-    result = answer["result"]
-    return writing_text(result["document"]) if result.get("found") else ""
 
 
 def _suggest(services: Services, caller: Caller, proposal: dict[str, Any], tally: Tally) -> None:
     answer = services.execute(WRITE_OPERATION, {"story": proposal["story"], "stars": proposal["stars"]}, caller, services.handlers)
     if answer.get("ok"):
-        tally.written.append({"story": proposal["story"], "title": proposal["title"], "stars": proposal["stars"], "reason": proposal.get("reason") or "",
+        tally.written.append({"story": proposal["story"], "title": proposal["title"], "stars": proposal["stars"], "reason": proposal.get("reason") or "", "trackRecord": proposal.get("trackRecord"),
                               "suggestedBy": answer["result"]["suggestedBy"]})
     elif answer["error"]["code"] == "constraint_conflict":   # a person rated it while the run was working: theirs stands
         tally.left_alone.append({"story": proposal["story"], "reason": "already_rated"})
@@ -296,37 +274,49 @@ def _raise_review(services: Services, caller: Caller, tally: Tally) -> None:
 def work(run: AgentRun, services: Services, wake: RatingWake | None = None) -> tuple[Tally, GateRun, bool]:
     caller = Caller(kind="agent", subject=RESPONSIBILITY, gate_run=GateRun(run.policy, run.responsibility, run.run_id))
     gate_run: GateRun = caller.gate_run
-    guidelines = _read_guidelines(services, caller)
+    _read_guidelines(services, caller)
     may_write = gate_run.ask(WRITE_OPERATION).allowed   # the one question: what the site's policy lets this agent do, answered by the one gate
     tally, longest = Tally(), 0.0
     wake = wake or RatingWake()
     rows = services.stories() if wake.kind == "schedule" else woken_stories(wake, services, tally)
-    for row in rows:
-        if run.deadline is not None and run.deadline - services.clock() <= longest:
-            tally.stopped = "deadline"
-            break
-        tally.looked_at += 1
-        started = services.clock()
-        try:
-            decided = services.judge(dict(row), guidelines)
-        except ModelFailed as failure:
-            tally.failed.append({"story": story_id(row), "title": _title(row), "reason": failure.reason})
+    try:
+        for row in rows:
+            if run.deadline is not None and run.deadline - services.clock() <= longest:
+                tally.stopped = "deadline"
+                break
+            tally.looked_at += 1
+            started = services.clock()
+            try:
+                decided = services.judge(dict(row))
+            except NoSuggestion as refusal:
+                tally.not_suggested.append({"story": story_id(row), "title": _title(row), "code": refusal.code, "reason": refusal.detail})
+                longest = max(longest, services.clock() - started)
+                continue
+            except ModelFailed as failure:
+                tally.failed.append({"story": story_id(row), "title": _title(row), "reason": failure.reason})
+                longest = max(longest, services.clock() - started)
+                continue
             longest = max(longest, services.clock() - started)
-            continue
-        longest = max(longest, services.clock() - started)
-        stars, reason = decided.get("stars"), str(decided.get("reason") or "")
-        entry = {"story": story_id(row), "title": _title(row), "reason": reason}
-        if stars == FIVE and not isinstance(stars, bool):
-            tally.candidates.append(entry)   # a person decides a five: suggested as a candidate, never a rating
-            if may_write:
-                _suggest(services, caller, {**entry, "stars": FIVE}, tally)
-        elif stars in MACHINE_STARS and not isinstance(stars, bool):
-            proposal = {**entry, "stars": stars}
-            tally.proposals.append(proposal)
-            if may_write:
-                _suggest(services, caller, proposal, tally)
-        else:
-            tally.unjudged.append({**entry, "reason": "model_answer_invalid"})
+            stars, reason = decided.get("stars"), str(decided.get("reason") or "")
+            entry = {"story": story_id(row), "title": _title(row), "reason": reason, **({"trackRecord": decided["trackRecord"]} if decided.get("trackRecord") else {})}
+            if stars == FIVE and not isinstance(stars, bool):
+                tally.candidates.append(entry)   # a person decides a five: suggested as a candidate, never a rating
+                if may_write:
+                    _suggest(services, caller, {**entry, "stars": FIVE}, tally)
+                else:
+                    gate_run.would(WRITE_OPERATION, {"story": entry["story"], "stars": FIVE})
+            elif stars in MACHINE_STARS and not isinstance(stars, bool):
+                proposal = {**entry, "stars": stars}
+                tally.proposals.append(proposal)
+                if may_write:
+                    _suggest(services, caller, proposal, tally)
+                else:
+                    gate_run.would(WRITE_OPERATION, {"story": proposal["story"], "stars": stars})
+            else:
+                tally.unjudged.append({**entry, "reason": "model_answer_invalid"})
+    finally:
+        if services.finish is not None:
+            services.finish()
     if tally.written:
         _raise_review(services, caller, tally)
     return tally, gate_run, may_write
@@ -338,7 +328,17 @@ def summary_of(tally: Tally, rung: str | None) -> str:
     done = f"suggested {len(tally.written)}" if tally.written else "wrote none"
     problems = len(tally.failed) + len(tally.unjudged)
     return (f"Looked at {tally.looked_at} unrated {'Story' if tally.looked_at == 1 else 'Stories'}: {', '.join(parts)}; {done} (rung {rung})."
-            + (f" {problems} could not be judged." if problems else "") + (" Stopped at the run's deadline." if tally.stopped else ""))
+            + (f" {problems} could not be judged." if problems else "") + not_suggested_text(tally) + (" Stopped at the run's deadline." if tally.stopped else ""))
+
+
+def not_suggested_text(tally: Tally) -> str:
+    """The Stories the decision made no suggestion for, by the reason, in one sentence (the run record lists each Story with its words)."""
+    if not tally.not_suggested:
+        return ""
+    reasons: dict[str, int] = {}
+    for entry in tally.not_suggested:
+        reasons[entry["code"]] = reasons.get(entry["code"], 0) + 1
+    return f" No suggestion for {len(tally.not_suggested)}: " + ", ".join(f"{count} {code.replace('_', ' ')}" for code, count in reasons.items()) + "."
 
 
 def compact_record(gate_run: GateRun) -> dict[str, Any]:
@@ -372,11 +372,13 @@ def rate_items(environ: Mapping[str, str] | None = None, services: Services | No
     tally, gate_run, _ = work(run, services, woken)
     rung = next((answer.rung for answer in gate_run.answers if answer.rung), None)
     result = {"rung": rung, "wake": woken.kind, "story": woken.story, "reference": woken.reference, "skipped": tally.skipped, "looked_at": tally.looked_at, "proposed": len(tally.proposals), "candidates": len(tally.candidates), "written": len(tally.written), "review": tally.review,
-              "proposals": tally.proposals, "five_star_candidates": tally.candidates, "unjudged": tally.unjudged, "failed": tally.failed,
+              "proposals": tally.proposals, "five_star_candidates": tally.candidates, "unjudged": tally.unjudged, "not_suggested": tally.not_suggested, "failed": tally.failed,
               "left_alone": tally.left_alone, "written_suggestions": tally.written, "stopped": tally.stopped, "gate_answers": compact_record(gate_run),
-              agent_run_writes.KEY: gate_run.writes}
-    if tally.looked_at and not (tally.proposals or tally.candidates or tally.unjudged or tally.left_alone):
+              agent_run_writes.KEY: gate_run.writes, agent_run_writes.WOULD_DO_KEY: gate_run.would_do}
+    if tally.looked_at and not (tally.proposals or tally.candidates or tally.unjudged or tally.left_alone or tally.not_suggested):
         raise RatingError(f"The model failed for every one of the {tally.looked_at} Stories it was asked about ({tally.failed[0]['reason']}), so nothing was rated.")
     if not tally.looked_at:
         return {**result, "summary": _nothing_summary(woken, tally), "run_outcome": "nothing", "run_outcome_reason": NOTHING_UNRATED}
+    if not (tally.proposals or tally.candidates or tally.unjudged or tally.left_alone):   # the decision answered for none of them, and the run says why for each
+        return {**result, "summary": summary_of(tally, rung), "run_outcome": "nothing", "run_outcome_reason": NOT_SUGGESTED}
     return {**result, "summary": summary_of(tally, rung), "run_outcome": "acted", "run_outcome_reason": SUGGESTED if tally.written else PROPOSED}

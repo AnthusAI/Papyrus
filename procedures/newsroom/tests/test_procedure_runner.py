@@ -46,11 +46,11 @@ SITE_POLICY = {"tenantId": "distinctive", "siteBucket": "distinctive-storage-buc
 # --- monitor triggers --------------------------------------------------------------------------------
 
 class TriggerTable(FakeTable):
-    def update_item(self, Key, UpdateExpression, ExpressionAttributeNames, ExpressionAttributeValues, **_):
+    def update_item(self, Key, UpdateExpression, ExpressionAttributeValues, ExpressionAttributeNames=None, **_):
         item = self.items[(Key["pk"], Key["sk"])]
         for assignment in UpdateExpression.removeprefix("SET ").split(", "):
             name, value = assignment.split(" = ")
-            item[ExpressionAttributeNames.get(name, name)] = ExpressionAttributeValues[value]
+            item[(ExpressionAttributeNames or {}).get(name, name)] = ExpressionAttributeValues[value]
 
 
 def triggered_table(**publication):
@@ -326,6 +326,36 @@ def test_record_trigger_run_marks_the_row_running_with_the_run_id():
     pr.record_trigger_run(table, None, "run-8")                            # no trigger: nothing to do
 
 
+def test_name_trigger_run_sets_only_the_run_id_and_leaves_the_status_alone():
+    table = TriggerTable()
+    table.put_item({"pk": "MONITOR#ttab", "sk": "TRIGGER#a", "status": "started"})
+    pr.name_trigger_run(table, {"pk": "MONITOR#ttab", "sk": "TRIGGER#a"}, "run-3")
+    assert table.items[("MONITOR#ttab", "TRIGGER#a")] == {"pk": "MONITOR#ttab", "sk": "TRIGGER#a", "status": "started", "runId": "run-3"}
+    pr.name_trigger_run(None, {"pk": "p", "sk": "s"}, "run-4")             # no table: nothing to do
+    pr.name_trigger_run(table, None, "run-4")                              # no trigger: nothing to do
+
+
+def test_the_row_names_its_run_as_soon_as_the_record_exists_even_when_the_run_dies_before_the_policy_gate(tmp_path):
+    named = []
+
+    class Dies:
+        def decide(self, request):
+            assert named == ["run-1"], "the row was named before the policy gate was asked"
+            raise RuntimeError("the worker died")
+
+    with pytest.raises(RuntimeError, match="died"):
+        pr.run_procedure_request({**REQUEST}, policy=Dies(), client=NewsroomClient(), execute=None, seconds_available=900, environment={}, workroot=tmp_path,
+                                 run_recorded=named.append)
+    assert named == ["run-1"]
+
+
+def test_a_row_that_cannot_be_named_does_not_stop_the_run(tmp_path):
+    def failing(run_id):
+        raise RuntimeError("AccessDenied")
+    result, _, _ = run_with({}, {"success": True, "output": {}}, run_recorded=failing, tmp_path=tmp_path)
+    assert result["runStatus"] == "completed"
+
+
 def test_the_automation_id_in_the_request_survives_validation():
     request = pr.validate_request({**REQUEST, "timeoutSeconds": 300, "trigger": {"kind": "manual", "automationId": "distinctive.ttab"}})
     assert request["timeoutSeconds"] == 300 and request["trigger"]["automationId"] == "distinctive.ttab"
@@ -462,9 +492,15 @@ def test_the_runner_never_retries_and_stops_inside_its_lambda_timeout():
     assert {statement["Sid"] for statement in statements} == {
         "Logs", "FailedInvocations", "PublicationOpenAiKeys", "AgentModelKeyParameters", "TriggerOutcomes", "StageTriggerRows",
         "ReadWakeQueues", "PutWakes", "PublicationNewsrooms", "SiteAgentPolicyBody", "SpendLedger", "ContinuationTimers", "PassSchedulerRole", "SiteBroadcastFunctions",
-        "AgentRuntimeLogs", "AgentRuntimeSwitch", "RunWakesOnTheAgentRuntime"}
+        "AgentRuntimeLogs", "AgentRuntimeSwitch", "RunWakesOnTheAgentRuntime", "SiteCyclotronStore", "ListSiteCyclotronStore", "SiteListsDocument"}
     assert all("*" != statement["Resource"] for statement in statements)
     by_sid = {statement["Sid"]: statement for statement in statements}
+    store = by_sid["SiteCyclotronStore"]   # the section agent's site cyclotron: its saved store and approved Section proof, and nothing else in a site's bucket
+    assert set(store["Action"]) == {"s3:GetObject", "s3:PutObject"} and store["Resource"][1].endswith("/tenants/*/site/cyclotron/*")
+    listing = by_sid["ListSiteCyclotronStore"]   # so a missing store reads as not found, not access denied; the same prefix only
+    assert listing["Action"] == "s3:ListBucket" and listing["Condition"]["StringLike"]["s3:prefix"] == "tenants/*/site/cyclotron/*"
+    lists_document = by_sid["SiteListsDocument"]   # PPY-0bb72a: read the lists document's objects only, never write them
+    assert lists_document["Action"] == "s3:GetObject" and lists_document["Resource"][1].endswith(":::*/tenants/*/site/lists/*")
     rows = by_sid["StageTriggerRows"]
     assert set(rows["Action"]) == {"dynamodb:PutItem", "dynamodb:GetItem", "dynamodb:Query"}
     assert rows["Condition"]["ForAllValues:StringLike"]["dynamodb:LeadingKeys"] == ["MONITOR#*"]
@@ -473,8 +509,9 @@ def test_the_runner_never_retries_and_stops_inside_its_lambda_timeout():
     assert ledger["Condition"]["ForAllValues:StringLike"]["dynamodb:LeadingKeys"] == ["SPEND#*"]
     broadcast = by_sid["SiteBroadcastFunctions"]   # each site's X broadcast function, and no other function
     assert broadcast["Action"] == "lambda:InvokeFunction" and broadcast["Resource"][1].endswith(":function:papyrus-notifications-broadcast-*")
-    model_key = by_sid["AgentModelKeyParameters"]   # PPY-8a374e: one named parameter, GetParameter alone (no decrypt, no wildcard under /papyrus/)
-    assert model_key["Action"] == "ssm:GetParameter" and len(model_key["Resource"]) == 1 and model_key["Resource"][0][1].endswith(":parameter/papyrus/shipped/openai-api-key")
+    model_key = by_sid["AgentModelKeyParameters"]   # PPY-8a374e: named parameters only, GetParameter alone (no decrypt, no wildcard under /papyrus/); PPY-fa51b5 adds the one shared decision-model key
+    assert model_key["Action"] == "ssm:GetParameter" and len(model_key["Resource"]) == 2
+    assert [arn[1].split(":parameter")[1] for arn in model_key["Resource"]] == ["/papyrus/shipped/openai-api-key", "/papyrus/shared/typesafe-api-key"]
     policy_body = by_sid["SiteAgentPolicyBody"]   # PPY-c8175e: read one document's objects, nothing else of S3
     assert policy_body["Action"] == "s3:GetObject" and policy_body["Resource"][1].endswith(":::*/tenants/*/site/agents/*")
     queues = ":papyrus-*-agent-wakes.fifo"   # the wake queues by name pattern (PPY-567bf9); the dead-letter queues do not match
@@ -608,7 +645,7 @@ def run_whose_tool_asks_to_save(rung, tmp_path, monkeypatch):
         try:
             story_write_gate.ask_before_writing("stories_save_version", environment)
             saved = True
-        except story_write_gate.StoryWriteRefused:
+        except (story_write_gate.StoryWriteRefused, story_write_gate.StoryWriteWouldDo):
             saved = False
         return {"success": True, "output": {"story": "story-1", "saved": saved}, "seconds": 1}
 
@@ -617,13 +654,21 @@ def run_whose_tool_asks_to_save(rung, tmp_path, monkeypatch):
 
 
 def test_a_run_above_its_rung_ends_asked_and_the_refusal_is_on_the_run_record(tmp_path, monkeypatch):
-    result, client = run_whose_tool_asks_to_save("observe", tmp_path, monkeypatch)
+    result, client = run_whose_tool_asks_to_save("propose", tmp_path, monkeypatch)
     assert result["output"]["saved"] is False
     assert result["outcome"] == "asked" and result["outcomeReason"] == "human_required"
     answers = result["output"]["gate"]["gate"]
     assert [(answer["operation"], answer["answer"], answer["neededRung"]) for answer in answers] == [("stories_save_version", "human_required", "draft")]
     assert result["output"]["gate"]["reviewRequestId"] == "rr-gate-1"
     assert client.updates[0]["outcomeReason"] == "human_required"
+
+
+def test_a_run_at_observe_is_the_dry_run_it_is_not_asked_and_its_would_do_is_on_the_run_record(tmp_path, monkeypatch):
+    result, client = run_whose_tool_asks_to_save("observe", tmp_path, monkeypatch)
+    assert result["output"]["saved"] is False
+    assert result["outcome"] == "acted" and "gate" not in result["output"], "a dry run raises no review request and is not asked"
+    assert [(entry["operation"], entry["answer"]) for entry in result["output"]["conduct"]["asked"]] == [("stories_save_version", "would_do")]
+    assert client.updates[0]["outcomeReason"] != "human_required"
 
 
 def test_a_run_whose_agent_is_off_fails_blocked_and_says_so_on_the_run_record(tmp_path, monkeypatch):

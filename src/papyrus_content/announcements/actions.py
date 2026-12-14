@@ -6,6 +6,7 @@ Each operation answers ``{"ok": true, ...}`` or ``{"ok": false, "error": code, "
 from __future__ import annotations
 
 import json
+import logging
 from typing import Any, Callable, Mapping
 
 from ..actor_identity import (  # noqa: F401
@@ -33,6 +34,7 @@ OPERATIONS = sorted(READS | CHANGES | {PAID_SEARCH})
 #: The group an IAM role of the function's own AWS account acts in: the shared procedure runner that runs the announce agent signs its calls with its role, which carries no
 #: Cognito group. It may make the read operations only; every change stays an admin's.
 OPERATOR = "operator"
+LOGGER = logging.getLogger(__name__)
 
 
 def is_operator_of_this_account(identity: Mapping[str, Any], account_id: str | None) -> bool:
@@ -67,7 +69,11 @@ def handle_event(event: Mapping[str, Any], accounts: XAccounts, settings: Announ
         try:
             if not {"editor", "admin"}.intersection(groups):
                 raise AnnouncementError("forbidden", "Your role cannot search for this site.")
-            opportunity_search.authorize(identity, credential_is_person(claims))
+            person = credential_is_person(claims)
+            if operation == PAID_SEARCH and not person:   # a signed-in session that is not the newsroom's own (command line, or an agent in it): one search for one Reference, with its request id
+                opportunity_search.authorize_signed_in_search(identity)
+                return _command_line_search(payload, identity, accounts, settings, ledger, run_store, reference_lookup)
+            opportunity_search.authorize(identity, person)
             if operation == RUN_HISTORY:
                 cursor = opportunity_runs.validated_cursor(payload)
                 try:
@@ -120,6 +126,42 @@ def handle_event(event: Mapping[str, Any], accounts: XAccounts, settings: Announ
     person = credential_is_person(claims)
     return handle(operation, payload, [g for g in groups if isinstance(g, str)], actor, accounts, settings, ledger,
                   person_credential=person, authorize_search_settings=lambda: opportunity_search.authorize(identity, person))
+
+
+def _command_line_search(payload: dict[str, Any], identity: Mapping[str, Any], accounts: XAccounts, settings: AnnouncementSettings, ledger: Callable[[], Any] | None,
+                         run_store: Callable[[], Any] | None, reference_lookup: Callable[[str], Any] | None) -> dict[str, Any]:
+    """The one search a signed-in command-line or agent session may make. Everything is checked before a request id is claimed, and the id is claimed before money is reserved, so a repeat
+    (or a replay of the same request) is refused without a second reservation or a second call to X. The run's receipt is the site's existing one."""
+    from datetime import datetime, timezone
+
+    from .opportunity_inbox import accepted_reference
+
+    search_input, reference_id, request_id = opportunity_search.cli_request(payload)
+    query, limit = opportunity_search.validated_query(search_input)
+    if run_store is None or reference_lookup is None:
+        raise AnnouncementError("opportunity_inbox_unavailable", "The newsroom inbox is not configured on this site.")
+    try:
+        store = run_store()
+    except Exception:
+        raise AnnouncementError("search_run_store_unavailable", "The search history is unavailable. Nothing was searched.") from None
+    try:
+        row = accepted_reference(reference_lookup, store.tenant_id, reference_id)
+    except AnnouncementError:
+        raise
+    except Exception:
+        raise AnnouncementError("opportunity_inbox_unavailable", "The newsroom could not verify the Reference.") from None
+    opportunity_search.check_reference(row, datetime.now(timezone.utc))
+    answer = opportunity_runs.record_search(
+        store, query, limit, identity["sub"],
+        lambda reserve: opportunity_search.search(search_input, accounts, settings, ledger, on_reserved=reserve),
+        request_id=request_id)
+    _log_search_outcome("complete" if answer.get("ok") else str(answer.get("error")), **(answer.get("receipt") or {}))
+    return answer
+
+
+def _log_search_outcome(outcome: str, **receipt: Any) -> None:
+    # Never the query, a token, a provider body, the subject or any post text: the outcome and the receipt's counts and amounts only.
+    LOGGER.warning("%s", json.dumps({"event": "opportunities_x_search", "outcome": outcome, **receipt}, sort_keys=True))
 
 
 def _payload(raw: Any) -> dict[str, Any]:

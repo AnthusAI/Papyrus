@@ -11,19 +11,9 @@ papyrus stories publish LINEAGE --version-id LINEAGE-v3
 
 `--version-id` is the **current version** id (`LINEAGE-vN`, the one `stories show` prints); a stale one is refused. Stops with `[placeholder-slug]` for a placeholder address, `checklist-open` while procedure steps are open, and refuses an untyped Story. Close the checklist honestly first (see Checks).
 
-### A live Story changed by an agent waits for a person
+### When the site needs a person's approval
 
-**Expect `approval-required` when you are an agent and the Story is already published.** On every site, an agent (`actorKind` agent, on the command line, over the hosted tools or in a procedure run) never changes what is public by itself: publishing a new version of a published Story, publishing a dated correction, unpublishing it, retiring it or scheduling a new version of it is not applied. The answer is `approval-required`, nothing public changed, and one review request waits in the Notification Center naming the Story, the version and what would change (title, blurb, body, picture). Its id is in the refusal and in its hint.
-
-```text
-approval-required: This Story is live, and an agent's change to a live Story waits for a person. Nothing public changed (what would change: title "Old" -> "New"). Review request rr-publish-... was filed: a person approves it in the Notification Center, which publishes version 16; publishing again changes nothing until then.
-```
-
-- Do not publish again and do not work around it: the request stands, and a retry only finds it. Tell the person who asked you which request is waiting.
-- A person approving it in the console publishes that exact version at once (or takes the page down, for an unpublish). If the text changes first, the approval does not carry over: the next publish asks again.
-- `approval-rejected` means a person refused that version. Change the text and publish again to ask again.
-- `papyrus reviews show <request>` reads the request and its answer. An agent cannot answer it.
-- A Story's first publish keeps the site's own rule, and a translation follows its original with no request. A person publishing from the console, or from the command line with `{"actorKind":"person"}`, is not held.
+An agent's publish, correction, unpublish, retire or schedule follows the site's own setting (`papyrus system config show`, `publishApproval`), exactly as a person's does. Where the site does not require approval, it goes ahead. Where it requires approval, the answer is `approval-required`: nothing public changed, and one review request waits in the Notification Center. Do not publish again and do not work around it; tell the person who asked you which request is waiting. `approval-rejected` means a person refused that version: change the text to ask again. `papyrus reviews show <request>` reads the request; an agent cannot answer it. A translation follows its original and needs no request.
 
 ### Retire a Story
 **Lane:** both. **Writes:** yes, immediately; `--dry-run` lists what would change.
@@ -79,5 +69,7 @@ The link commands (`stories related link`, `stories concepts link` and their `un
 ```sh
 papyrus stories related link LINEAGE --to OTHER_LINEAGE --note "Earlier coverage"
 ```
+
+Linking one Story to another is both: the stored relation above and a natural inline hyperlink in the body copy, built from the other Story's public address (never a slug) and saved as a new draft version.
 
 A write that links nothing new re-renders nothing, so `rerender` by hand is only for a page that still looks stale.

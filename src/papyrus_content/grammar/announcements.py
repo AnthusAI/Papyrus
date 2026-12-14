@@ -8,12 +8,13 @@ from ._wrapped import wrapped
 from ..command_registry import CLI_ANY, Group, Positional, Verb
 
 GROUP = Group("announcements", "Knowledge & Distribution", "Social announcements.",
-              ("Discover", "Edit Deliveries", "Send & Correct", "Control & Budget"), cli_migrated=True, guide="announcements", sub_nouns={"scheduled": "Deliveries waiting for a time.", "history": "Announcements already made.", "deliveries": "Deliveries of an Announcement.", "stories": "The Announcements of a Story.", "blocked": "Announcements that cannot go.", "hashtags": "Hashtags in use.", "versions": "The saved versions of an announcement.", "candidates": "The candidate posts of a draft.", "pins": "Pinned blocks of an announcement.", "threads": "X threads.", "examples": "Examples that teach the post style.", "posts": "Posts made by hand.", "budget": "The announcement budget.", "settings": "The announcement settings.", "lists": "The newsletter and subscription lists.", "review": "The announcement review policy.", "connection": "The X account connection."})
+              ("Discover", "Edit Deliveries", "Send & Correct", "Control & Budget"), cli_migrated=True, guide="announcements", sub_nouns={"scheduled": "Deliveries waiting for a time.", "history": "Announcements already made.", "deliveries": "Deliveries of an Announcement.", "stories": "The Announcements of a Story.", "blocked": "Announcements that cannot go.", "hashtags": "Hashtags in use.", "versions": "The saved versions of an announcement.", "candidates": "The candidate posts of a draft.", "pins": "Pinned blocks of an announcement.", "threads": "X threads.", "examples": "Examples that teach the post style.", "posts": "Posts made by hand.", "budget": "The announcement budget.", "settings": "The announcement settings.", "lists": "The newsletter and subscription lists.", "review": "The announcement review policy.", "connection": "The X account connection.", "opportunities": "Places on X to reply to, found for a Reference."})
 
 S = Positional("story", "story")
 D = Positional("delivery", "delivery")
 C = Positional("candidate", "candidate")
 L = Positional("list", "list")
+REF = Positional("reference", "reference")
 PERSON = " Only a person may do this; an agent is refused and should ask a person."
 PAGE = " --limit sets the size of a page; pass the next value of the last page to continue."
 
@@ -44,9 +45,19 @@ VERBS: tuple[Verb, ...] = (
        ("papyrus announcements preview story-1",), positionals=(S,)),
     _v("deliveries preview", "Discover", "Show a Delivery's words as its channel will show them.",
        "Show a Delivery's saved words, or words you give in the body (--text), the way the channel will show them, with the checks that apply to that channel. --version reads an older version; "
-       "--language previews a translation.", ("papyrus announcements deliveries preview delivery-9 --version 2",), positionals=(D,), body="text"),
+       "--language previews a translation. For an issue of a roundup list (template roundup) the answer is the whole message as the site would send it: subject, intro, entries, HTML and plain text, "
+       "in the site's look given as --email-settings (a YAML or JSON document with the site's name, its public address, its email theme and, if you have it, its postal address); --html FILE and --plain-text FILE write the message without sending it. The reader's own links are placeholders.",
+       ("papyrus announcements deliveries preview delivery-9 --version 2",
+        "papyrus announcements deliveries preview delivery-9 --email-settings \"$(cat email.yaml)\" --html issue.html"), positionals=(D,), body="text",
+       cli_flags={"html": "html", "plainText": "plain-text"}, local_inputs=("html", "plainText"), local_outputs={"html": "rendering.html", "plainText": "rendering.plainText"}),
     _v("stories list", "Discover", "Where a Story was announced.", "Where a Story was announced: each Announcement that announces it, one line for each live Delivery, with its review and what it waits for.",
        ("papyrus announcements stories list story-1",), positionals=(S,)),
+    _v("opportunities search", "Discover", "Run one X search for a Reference; list the posts and their links.",
+       "Run one public X Recent Search for an accepted Reference rated 4 or 5 stars, and list the posts with their exact links, their context and the receipt. It spends from the site's "
+       "separate X search allowance (reserved in full before X is asked), makes one GET, keeps the receipt in the search history, never posts and never retries. --query is the X query; one page of ten posts is asked for. "
+       "A signed-in editor or admin runs it, and so does an agent in that session; it needs X search turned on in the newsroom (Administration, Announcements, Opportunities search) and no other grant. --request-id names the request: "
+       "the site admits one id once, so a repeat is refused before anything is reserved.",
+       ("papyrus announcements opportunities search reference-1 --query \"independent audit -is:retweet\"",), positionals=(REF,)),
     _v("blocked list", "Discover", "List the Stories that qualified and are waiting.", "List the Stories that qualified for X and are waiting, each with its reason and the next step that moves it for that reason (resume for a pause, the words or the Story for a failed check). Resuming, a bigger budget or a reconnected account puts them back to ready.",
        ("papyrus announcements blocked list",)),
     _v("explain", "Discover", "Why a Story was or was not announced.", "Give --story to learn why a Story was or was not announced, for each channel, naming the rule; or --delivery to learn what a Delivery's draft read. Reads the rules and writes nothing.",
@@ -126,11 +137,16 @@ VERBS: tuple[Verb, ...] = (
     _v("lists check", "Control & Budget", "Check a list's settings without saving them.",
        "Check a list's settings, given as a YAML or JSON entry in the body (or --body-file), through every check a save makes, and show what would change. Saves nothing.",
        ("papyrus announcements lists check daily",), positionals=(L,), body="entry"),
+    _v("lists assemble", "Edit Deliveries", "Make or refill a list's coming issue now.",
+       "Run the assembler for one periodic list on demand: it makes the coming issue's Announcement and a draft email Delivery, or adds what is new to the one that exists, from the Stories that qualify (best rated first; "
+       "a list that never sent reads its own last week or day). It prints the issue's entries, the Stories it left out and why, and the Delivery's id. It is draft work and never approves or sends: look at the issue "
+       "with deliveries preview and release it with release. A list set to a rung below draft only says what it would add.",
+       ("papyrus announcements lists assemble weekly",), positionals=(L,)),
     _v("lists update", "Control & Budget", "Add a list or replace one whole.",
        "Add a list or replace one whole with the entry in the body (or --body-file), with a --reason. A new list has no readers until they choose it; a change to its time is the next send's, never one already decided. "
-       "--dry-run is lists check." + PERSON, ("papyrus announcements lists update daily --reason \"The daily summary\"",), positionals=(L,), body="entry"),
+       "--dry-run is lists check. An editor or an admin, a person or an agent acting for one.", ("papyrus announcements lists update daily --reason \"The daily summary\"",), positionals=(L,), body="entry"),
     _v("lists delete", "Control & Budget", "Remove a list from the site's settings.",
-       "Remove a list, with a --reason. Its schedule entry goes at the next reconcile; what it already decided stays." + PERSON, ("papyrus announcements lists delete daily --reason \"Not wanted\"",), positionals=(L,)),
+       "Remove a list, with a --reason. Its schedule entry goes at the next reconcile; what it already decided stays. An editor or an admin, a person or an agent acting for one.", ("papyrus announcements lists delete daily --reason \"Not wanted\"",), positionals=(L,)),
     _v("review show", "Control & Budget", "Show the announcement review policy.", "Show the publication's announcement review and each override, and what a channel, kind and list would get with --channel, --kind and --list.",
        ("papyrus announcements review show --channel x",)),
     _v("set-review", "Control & Budget", "Set the announcement review.",
@@ -155,6 +171,13 @@ def _preview_lines(result: dict, arguments: dict) -> list[str]:
     import json
 
     shown = result.get("thread")
+    issue = result.get("rendering") or {}
+    if "html" in issue:   # an issue of a roundup list: the message is long, so the terminal gets its outline and --html or --plain-text FILE gets the message itself
+        lines = [f"{result['id']} version {result['version']}: an issue of {issue['listName']}", f"subject: {issue['subject']}", f"intro: {issue['intro']}", f"entries: {len(issue['entries'])}"]
+        lines += [f"  {number}. {entry['title'] or '(a note)'}" + (f"  {entry['url']}" if entry["url"] else "") for number, entry in enumerate(issue["entries"], 1)]
+        written = result.get("written") or {}
+        lines += [f"wrote {name}: {target}" for name, target in written.items()] or ["The message is in the JSON answer (--json), or write it with --html FILE and --plain-text FILE."]
+        return [*lines, "passed" if result["passed"] else "not passed"]
     if not shown:
         return json.dumps(result, indent=2, ensure_ascii=False, default=str).split("\n")
     lines = [f"{result['id']} version {result['version']}: {shown['words']}", f"link: {shown.get('link') or 'none'}", ""]

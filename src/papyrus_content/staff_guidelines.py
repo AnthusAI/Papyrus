@@ -1,7 +1,7 @@
 """The handlers of ``papyrus guidelines`` (PPY-9ee137), mixed into ``command_runner.StaffReads``.
 
 Reading, diffing and saving a kind of guidelines run the guideline operations (``guidelines/handlers.py``) bound to the staff client, so the permission rules stay
-where they were: only an admin saves, and changing a binding rule needs a person. The checks of a draft, the editorial checks and the languages run the library
+where they were: only an admin saves (or an agent acting for one, recorded with the person), and changing a binding rule needs a person. The checks of a draft, the editorial checks and the languages run the library
 functions the old ``editorial`` commands used (``editorial_commands``), on the same client.
 """
 from __future__ import annotations
@@ -50,9 +50,58 @@ class StaffGuidelineCommands(_Operations):
         return self._run(principal, "guidelines_diff", {"kind": kind, "section": section, "language": language, **_document_of(body, files, kind)})
 
     def guideline_save_version(self, principal, *, kind: str, reason: str, expectedCurrentVersionId: str, section: str | None = None, language: str | None = None,
-                               body: str | None = None, files: dict | None = None) -> dict:
+                               body: str | None = None, files: dict | None = None, onInstructionOf: str | None = None, quote: str | None = None, agent: str | None = None) -> dict:
         return self._run(principal, "guidelines_save", {"kind": kind, "section": section, "language": language, "reason": reason,
-                                                        "expectedCurrentVersionId": expectedCurrentVersionId, **_document_of(body, files, kind)})
+                                                        "expectedCurrentVersionId": expectedCurrentVersionId, "onInstructionOf": onInstructionOf, "quote": quote, "agent": agent,
+                                                        **_document_of(body, files, kind)})
+
+    def quality_rubric_show(self, principal, *, type: str | None = None) -> dict:
+        """The quality rubric in force for a Story type (its own, else the site-wide one), every rubric the site has written and the version-id a change must quote."""
+        from .guidelines.document import GuidelineError
+        from .guidelines.quality_rubric import KIND, read_quality_rubric
+        from .guidelines.store import GuidelineStore
+
+        story_type = self._story_type(type)
+        store = GuidelineStore(self.client, self.document_files)
+        try:
+            found = read_quality_rubric(self.client, story_type, store)
+            current = store.current_row(KIND, None)
+        except GuidelineError as error:
+            raise _errors().InvalidArgument(error.message, field="type") from error
+        document = found["document"]
+        return {"type": story_type, "rubric": found["text"], "scope": found["scope"], "siteWide": document.get("rubric"), "types": document.get("types") or {},
+                "reference": found["reference"], "expectedCurrentVersionId": current["id"] if current else "none"}
+
+    def quality_rubric_set(self, principal, *, text: str | None = None, reason: str, expectedCurrentVersionId: str, type: str | None = None, clear: bool = False,
+                           onInstructionOf: str | None = None, quote: str | None = None, agent: str | None = None) -> dict:
+        """Write the site-wide quality rubric, or one Story type's, as the next version of the ``quality-rubric`` guidelines (or remove one with ``clear``)."""
+        from .guidelines.document import GuidelineError
+        from .guidelines.quality_rubric import KIND, document_with
+        from .guidelines.store import GuidelineStore
+
+        exactly_one(("text", text), ("clear", True if clear else None))
+        story_type = self._story_type(type)
+        store = GuidelineStore(self.client, self.document_files)
+        try:
+            found = store.read(KIND)
+        except GuidelineError as error:
+            raise _errors().InvalidArgument(error.message, field="type") from error
+        document = document_with(found["document"] if found else None, text=None if clear else text.strip(), story_type=story_type)
+        saved = self._run(principal, "guidelines_save", {"kind": KIND, "document": document, "reason": reason, "expectedCurrentVersionId": expectedCurrentVersionId,
+                                                       "onInstructionOf": onInstructionOf, "quote": quote, "agent": agent})
+        return {**saved, "type": story_type, "scope": "type" if story_type else "site"}
+
+    @staticmethod
+    def _story_type(raw: str | None) -> str | None:
+        """The ``type`` argument checked as a Story type name (and against the site's own list where the site's projection.json can be read); None is the site-wide rubric."""
+        from .story_types import checked_story_type
+
+        if raw is None:
+            return None
+        try:
+            return checked_story_type(raw)
+        except ValueError as error:
+            raise _errors().InvalidArgument(str(error), field="type") from error
 
     def guideline_check_draft(self, principal, *, body: str, kind: str = "writing", section: str | None = None, language: str | None = None, channel: str | None = None) -> dict:
         from .guidelines.document import GuidelineError, kind_spec
@@ -174,9 +223,10 @@ class StaffGuidelineCommands(_Operations):
     def guideline_diff_files(self, principal, *, kind: str, dir: str, section: str | None = None, language: str | None = None) -> dict:
         return self._run(principal, "guidelines_diff", {"kind": kind, "section": section, "language": language, "files": self._read_directory(dir)})
 
-    def guideline_save_files(self, principal, *, kind: str, dir: str, reason: str, expectedCurrentVersionId: str, section: str | None = None, language: str | None = None) -> dict:
+    def guideline_save_files(self, principal, *, kind: str, dir: str, reason: str, expectedCurrentVersionId: str, section: str | None = None, language: str | None = None,
+                             onInstructionOf: str | None = None, quote: str | None = None, agent: str | None = None) -> dict:
         return self._run(principal, "guidelines_save", {"kind": kind, "section": section, "language": language, "files": self._read_directory(dir), "reason": reason,
-                                                        "expectedCurrentVersionId": expectedCurrentVersionId})
+                                                        "expectedCurrentVersionId": expectedCurrentVersionId, "onInstructionOf": onInstructionOf, "quote": quote, "agent": agent})
 
     def guideline_export_files(self, principal, *, kind: str, dir: str, section: str | None = None, language: str | None = None, version: int | None = None) -> dict:
         from .guidelines import files as guideline_files

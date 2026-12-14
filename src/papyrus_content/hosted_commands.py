@@ -37,8 +37,8 @@ DISCOVERY_COMMANDS = verb_words("stories list", "stories search", "references li
 #: Answered from the search document alone. A shared stack keeps one document per tenant (search_document.document_prefix), so these read only the caller's
 #: tenant's rows and are offered wherever the bucket is wired, though the Reference rows themselves carry no tenant key.
 TENANT_DOCUMENT_SEARCH = verb_words("stories search", "references search")
-#: The pauses are read from S3 through the signed-in identity pool, and a Story's draft post needs the site's origin and a model key; neither is in the function.
-NOT_IN_THIS_FUNCTION = verb_words("procedures pauses list", "announcements preview")
+#: A Story's draft post needs the site's origin and a model key; neither is in the function. (The pauses and a runbook read the agent policy document: the function's role holds a read of its bodies, PPY-7b05f7.)
+NOT_IN_THIS_FUNCTION = verb_words("announcements preview")
 #: References and Concepts carry no tenant key, so a tenant-scoped backend links and unlinks them only where it declares one publication.
 STORY_LINKS = verb_words("stories references link", "stories references unlink", "stories concepts link", "stories concepts unlink")
 #: A tenant backend never offers these (an Assignment has no tenant ownership key).

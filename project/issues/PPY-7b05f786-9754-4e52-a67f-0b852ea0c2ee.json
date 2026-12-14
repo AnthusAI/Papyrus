@@ -21,9 +21,17 @@
       "type": "blocked-by"
     }
   ],
-  "comments": [],
+  "comments": [
+    {
+      "id": "3b2be59d-493f-4e35-8e83-34ba4cf8b601",
+      "author": "home",
+      "text": "PR #2713 (feat/always-on-catalog): agent_runbook.py generates each agent's runbook from its definition, the site policy and the operation table; 'papyrus procedures runbook show [AGENT]' (operation agents_runbook) prints it, now also on the hosted MCP tools: the tools function role gets s3:GetObject on tenants/<tenant>/site/agents/* only (system-read-access.ts), after the caller's token reads the catalogue (admins). procedures pauses list is offered the same way. The agent inventory is generated into docs/automated-processes.md with a guard test. The newsroom rung-board display was taken out of this PR and is a follow-up that needs Ryan's local design review. Needs a site backend deploy for the S3 grant. Spec: agent-runbook.feature. Awaiting merge.",
+      "created_at": "2026-12-13T13:39:01.370176Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-11-16T22:43:04.661379Z",
-  "updated_at": "2026-11-16T22:43:28.384365Z",
+  "updated_at": "2026-12-13T13:39:01.370414Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

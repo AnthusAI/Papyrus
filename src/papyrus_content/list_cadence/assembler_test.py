@@ -31,7 +31,7 @@ def document(**changes):
 
 
 def story(name, stars=4, at="2026-11-16T10:00:00Z", **fields):
-    candidate = Candidate(StoryRef(name, f"{name}-v1", 1), "machines", "article", [], stars, True)
+    candidate = Candidate(StoryRef(name, f"{name}-v1", 1), "machines", "article", [], stars)
     return assembler.Qualified(candidate, name.replace("-", " ").title(), f"About {name}.", "", f"{ORIGIN}/{name}", "", at) if not fields else assembler.Qualified(candidate, **fields)
 
 
@@ -86,7 +86,7 @@ def test_nothing_qualified_and_no_issue_makes_nothing():
     assert done.code == "no_items_reached_bar" and site.announcements.by_dedupe_key(KEY) is None and assembler.declaration([done])["run_outcome"] == "nothing"
 
 
-def test_below_the_rung_prepare_it_says_what_it_would_add_and_writes_nothing():
+def test_below_the_rung_draft_it_says_what_it_would_add_and_writes_nothing():
     site = Site(qualified=[story("tide-tables")])
     (done,) = site.run(rung="observe")
     assert done.would_add == ["tide-tables"] and site.announcements.by_dedupe_key(KEY) is None
@@ -168,7 +168,7 @@ def test_qualified_stories_reads_newest_first_and_stops_at_a_row_not_updated_sin
 
 def test_a_story_with_no_recorded_time_is_left_out_and_a_translation_is_never_a_new_story():
     facts = reader({"undated": ("", ""), "dated": ("", "2026-11-17T08:00:00Z")})
-    translation = Candidate(StoryRef("dated", "dated-v1", 1), None, "article", [], 4, True, translation=True)
+    translation = Candidate(StoryRef("dated", "dated-v1", 1), None, "article", [], 4, translation=True)
     found = list(assembler.qualified_stories(iter(rows(("undated", "2026-11-17T09:00:00Z"), ("dated", "2026-11-17T08:00:00Z"))), None,
                                              candidate_of=lambda name: translation if name == "dated" else story(name).candidate, facts_of=facts.__getitem__, origin=ORIGIN))
     assert found == []
@@ -205,3 +205,19 @@ def test_a_story_published_a_month_ago_and_rated_today_is_new_for_the_next_issue
     first = list(assembler.qualified_stories(iter(rows(("old-tides", "2026-11-17T07:00:00Z"))), "2026-11-16T04:00:00Z", **args))   # the last issue went on the 16th
     later = list(assembler.qualified_stories(iter(rows(("old-tides", "2026-11-17T07:00:00Z"))), "2026-11-23T04:00:00Z", **args))   # the issue that carried it went on the 23rd
     assert [item.lineage for item in first] == ["old-tides"] and later == []
+
+
+def test_a_list_that_never_sent_starts_one_cadence_period_back_and_not_at_the_whole_archive():
+    site = Site(qualified=[story("tide-tables")])
+    site.run()
+    assert site.asked == [records.utc("2026-11-10T09:00:00Z")]
+    daily = Site(lists=document(cadence="daily", sendAt={"time": "07:00"}))
+    daily.run()
+    assert daily.asked == [records.utc("2026-11-16T09:00:00Z")]
+
+
+def test_at_the_rung_draft_it_writes_the_draft_issue_and_leaves_its_release_to_a_person():
+    site = Site(qualified=[story("tide-tables")])
+    (done,) = site.run(rung="draft")
+    row = issue(site)
+    assert done.added == ["tide-tables"] and row["approval"] == records.HARD and row["state"] == "ready"

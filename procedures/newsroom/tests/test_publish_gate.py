@@ -81,32 +81,48 @@ class PublishGateTests(unittest.TestCase):
             run("set", "--approval", "maybe")
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 AGENT = {"actorKind": "agent", "executionMode": "autonomous", "agentVendor": "V", "agentProduct": "P", "modelName": "M", "modelVersionStatus": "unavailable"}
 
 
-class LiveStoryChangeTests(unittest.TestCase):
-    """An agent's change to a live Story waits for a person (Ryan, 2026-12-11); features_backend/stories/live-story-change-approval.feature has the story."""
+class AgentFollowsTheSiteSettingTests(unittest.TestCase):
+    """An agent's change to a live Story follows the site's setting, as a person's does (the 2026-12-11 agent rule was removed 2026-12-13)."""
 
-    def test_a_translation_follows_its_original_without_a_request(self):
+    def publish_live_then_save_again(self, approval: str | None):
+        client = draft_client()
+        publish_item(client, ITEM, actor="editor", approved_by="editor-sub-1")
+        save_item(client, ItemFields(type="article", slug="gate", section="articles", front_matter_yaml="title: Gate two\n", body_markus="Hi again.\n", aliases=[], id=ITEM), actor="t")
+        if approval:
+            publish_gate.set_publish_approval(client, approval, by="t")
+        return client
+
+    def test_an_agent_publishes_over_a_live_story_when_the_site_does_not_require_approval(self):
         from papyrus_content.story_provenance import editing_as
 
-        client = FakeAuthoringClient()
-        item = {"id": "s--es-419-v2", "lineageId": "s--es-419", "languageGroupId": "s", "language": "es-419", "contentHash": "h2", "title": "Nuevo"}
-        live = {"id": "published-s--es-419", "sourceItemId": "s--es-419-v1", "title": "Viejo"}
+        client = self.publish_live_then_save_again(None)
         with editing_as(AGENT):
-            publish_gate.ensure_publish_approval(client, item, approved_by=None, actor="P", live=live)   # no request, no refusal
+            publish_item(client, ITEM, actor="P")
         self.assertEqual(client.tables.get("ReviewRequest", {}), {})
+        self.assertEqual(client.tables["PublishedItem"]["published-" + ITEM]["title"], "Gate two")
 
-    def test_what_changed_is_named_in_a_persons_words(self):
-        live = {"title": "Old", "bodyMarkus": "a\n", "metadata": json.dumps({"frontMatterYaml": "title: Old\nblurb: B1\ncoverImage:\n  src: one.png\n"})}
-        item = {"title": "New", "bodyMarkus": "b\n", "metadata": json.dumps({"frontMatterYaml": "title: New\nblurb: B2\ncoverImage:\n  src: two.png\n"})}
-        changes = publish_gate.live_changes(live, item)
-        self.assertEqual([change["field"] for change in changes], ["title", "blurb", "body", "picture"])
-        self.assertEqual(publish_gate.describe_changes(changes), 'title "Old" -> "New"; blurb "B1" -> "B2"; body changed; picture replaced')
+    def test_an_agent_is_held_over_a_live_story_when_the_site_requires_approval(self):
+        from papyrus_content.story_provenance import editing_as
+
+        client = self.publish_live_then_save_again("required")
+        with editing_as(AGENT), self.assertRaises(PublishError) as raised:
+            publish_item(client, ITEM, actor="P")
+        self.assertEqual(raised.exception.code, "approval-required")
+        self.assertNotIn("live", raised.exception.details)
+        self.assertEqual(len(client.tables["ReviewRequest"]), 1)
+
+    def test_an_agent_unpublishes_without_a_request(self):
+        from papyrus_content.publishing import unpublish_item
+        from papyrus_content.story_provenance import editing_as
+
+        client = self.publish_live_then_save_again("required")
+        with editing_as(AGENT):
+            unpublish_item(client, ITEM, actor="P")
+        self.assertEqual(client.tables.get("ReviewRequest", {}), {})
+        self.assertNotIn("published-" + ITEM, client.tables.get("PublishedItem", {}))
 
     def test_the_grammar_reports_the_gate_as_approval_required_with_the_request(self):
         from papyrus_content import command_runner
@@ -122,3 +138,7 @@ class LiveStoryChangeTests(unittest.TestCase):
         self.assertEqual(raised.exception.code, "approval-required")
         self.assertIn("rr-publish-1", raised.exception.usage)
         self.assertIn("Notification Center", raised.exception.usage)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -53,6 +53,7 @@ TOOLS_THAT_DO_NOT_WRITE_STORIES = {
     "papyrus_editorial_context": "reads the editorial guidance",
     "papyrus_fetch_pdf_text": "reads a PDF",
     "papyrus_rate_items": "the rating agent asks the gate for ratings_suggest itself",
+    "papyrus_assign_section": "the section agent asks the gate for references_section_assign itself, and writes a Reference's Section, not a Story",
     "papyrus_review_deadline": "writes a review request's deadline, not a Story",
     "papyrus_deliver_due": "writes a Delivery's due time, not a Story",
     "papyrus_announce_story": "the announce run asks the gate for its own operations",
@@ -165,6 +166,16 @@ def papyrus_rate_items(story: str = "", change: str = "", what: str = "", stage:
     from papyrus_content.rating_agent import rate_items
 
     return rate_items(wake={"story": story, "change": change, "what": what, "stage": stage, "subjectKind": subject_kind, "subjectId": subject_id})
+
+
+def papyrus_assign_section(change: str = "", what: str = "", subject_kind: str = "", subject_id: str = "") -> dict:
+    """One wake's Section work, for a Reference that was accepted (change accepted, subject Reference). Decide its Section once with the site cyclotron's section
+    selector and, only at a rung the site's policy allows and when the confidence is at or above the threshold learned from the site's approved Section proof, set
+    it. Never changes a Section a person set or cleared. Returns the Reference, the Section or the reason none was set, the calibration and the gate's answers."""
+
+    from papyrus_content.section_on_accept import assign_section
+
+    return assign_section(wake={"change": change, "what": what, "subjectKind": subject_kind, "subjectId": subject_id})
 
 
 def papyrus_review_deadline(review_request_id: str, due_at: str) -> dict:
@@ -936,3 +947,38 @@ def _licence_problem(credit: str, licence: str) -> str:
     """Why a picture from outside may not be put on a Story: it needs who made it and the licence it may be used under. Empty when it has both."""
     missing = [name for name, value in (("credit", credit), ("licence", licence)) if not (value or "").strip()]
     return f"A picture from outside needs its {' and '.join(missing)} before it is applied; never apply an image without a licence." if missing else ""
+
+
+def _conducted(tool: Any, operation: str) -> Any:
+    """The tool as a procedure calls it: the gate's answer and what the tool did are kept for the run record (``papyrus_content.agent_gate.story_write_gate``).
+
+    A run at the rung ``observe`` is the dry run: the gate answers ``would_do``, the tool changes nothing, the call is recorded as what the run would have done, and the procedure is
+    told so (``wouldDo``) and goes on with its real steps; a procedure that reads a field of a write's answer checks ``wouldDo`` first. A tool the gate allowed that writes adds the
+    Story it changed and the version it made to the run's conduct log. A person's own run is neither limited nor recorded."""
+    import functools
+    import inspect
+
+    from papyrus_content.agent_gate.story_write_gate import StoryWriteWouldDo, record_would_do, record_write
+    from papyrus_content.images.operations import operation as operation_row
+
+    writes = operation_row(operation).effect != "read"
+
+    @functools.wraps(tool)
+    def conducted(*args: Any, **kwargs: Any) -> Any:
+        arguments = dict(inspect.signature(tool).bind(*args, **kwargs).arguments)
+        try:
+            result = tool(*args, **kwargs)
+        except StoryWriteWouldDo as would:
+            record_would_do(would.answer.operation, arguments)
+            return {"wouldDo": True, "written": False, "operation": would.answer.operation,
+                    "note": f"The agent is at the rung observe: {would.answer.operation} was recorded as what this run would do, and nothing was written."}
+        if writes:
+            record_write(operation, arguments, result)
+        return result
+
+    return conducted
+
+
+for _name, _operation in STORY_WRITE_OPERATIONS.items():
+    globals()[_name] = _conducted(globals()[_name], _operation)
+del _name, _operation

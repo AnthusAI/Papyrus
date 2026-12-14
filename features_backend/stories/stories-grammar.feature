@@ -39,6 +39,16 @@ Feature: The stories group on the unified grammar
     When the editor asks for a translation into "es-419"
     Then the request for the published text is written
 
+  Scenario: The newsroom's Translate action asks for the translation as the signed-in person
+    Given a published Story on a site that translates into Spanish
+    When a person in the newsroom asks for a translation into "es-419"
+    Then the request for the published text is written for that person
+
+  Scenario: The newsroom's Translate action is refused for a language the site does not translate into
+    Given a published Story on a site that translates into Spanish
+    When a person in the newsroom asks for a translation into "fr"
+    Then it is refused as a language the site does not translate into and nothing is written
+
   Scenario: List-localizations shows every enabled language
     Given a published Story on a site that translates into Spanish
     When the editor lists the localizations

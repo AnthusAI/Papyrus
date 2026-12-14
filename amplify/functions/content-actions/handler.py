@@ -371,6 +371,8 @@ def rerender_job_outcome(result: dict) -> dict:
         "rendered": {"ok": bool(rendered.get("ok")), "count": rendered.get("count", 0), "errors": [str(error) for error in rendered.get("errors") or []]},
         "invalidation": {key: invalidation[key] for key in ("ok", "status", "count", "error") if key in invalidation},
     }
+    if rendered.get("itemPages"):
+        outcome["rendered"]["itemPages"] = rendered["itemPages"]   # the whole-site re-render goes on in the item-pages pass; the status follows it
     if not result.get("ok"):
         outcome["error"] = "; ".join(outcome["rendered"]["errors"]) or str((invalidation.get("error") or "the re-render did not finish"))
     return outcome
@@ -384,7 +386,23 @@ def rerender_status_action(inputs: dict) -> dict:
         return {"ok": False, "operation": "site_rerender_pages", "error": {"code": "invalid_input", "message": "jobKey (the key a re-render answered with) or the scope of the request is required."}}
     if jobs is None:
         return {"ok": True, "operation": "site_rerender_pages", "jobKey": key, "job": {"state": "unknown", "reason": "this site keeps no job records (no projection lock table)"}}
-    return {"ok": True, "operation": "site_rerender_pages", "jobKey": key, "job": job_answer(jobs.status(key))}
+    answer = job_answer(jobs.status(key))
+    if key.startswith("rerender#all#"):
+        answer = whole_site_job_answer(answer, jobs.status(ITEM_PAGES_JOB))
+    return {"ok": True, "operation": "site_rerender_pages", "jobKey": key, "job": answer}
+
+
+def whole_site_job_answer(answer: dict, item_pages: dict | None) -> dict:
+    """A whole-site re-render ends when its item-pages pass ends: until then it is queued or running, and when the pass fails it fails with the pass's reason."""
+    if answer.get("state") != DONE or not (answer.get("rendered") or {}).get("itemPages") or item_pages is None:
+        return answer
+    state = item_pages.get("state")
+    if state in (QUEUED, RUNNING):
+        return {**answer, "state": state, "resumeAfter": item_pages.get("resumeAfter")}
+    outcome = item_pages.get("outcome") or {}
+    if state == FAILED:
+        return {**answer, "state": FAILED, "error": str(outcome.get("error") or "the item-pages pass failed")}
+    return {**answer, "rendered": {**answer["rendered"], "count": answer["rendered"].get("count", 0) + int(outcome.get("written") or 0)}}
 
 
 def refresh_site_pages_action(arguments: dict, who: str = "content-actions") -> dict:
@@ -752,6 +770,17 @@ def run_queued_build(client, task: dict, lambda_context=None) -> dict:
     return {"ok": True, "paths": [*report.written, *report.deleted], "drained": built}
 
 
+def hand_on_item_pages(jobs) -> dict:
+    """Ask for the item-pages pass (resumable, in parts) and say which job carries it, so the re-render's status can follow it to its end."""
+    if jobs is None:
+        schedule_item_pages(None)
+        return {"queued": True}
+    job, joined = jobs.request_pass(ITEM_PAGES_JOB)
+    if not joined:
+        schedule_projection_task({"task": "item-pages", "jobId": job["jobId"]}, "page re-render")
+    return {"queued": True, "jobId": job.get("jobId")}
+
+
 def run_page_refresh_rerender_task(client, task: dict) -> dict:
     """A scheduled page re-render, with its job record kept up to date: running when it starts, done or failed (with the outcome) when it ends."""
     jobs = publish_jobs_from_environment()
@@ -762,8 +791,13 @@ def run_page_refresh_rerender_task(client, task: dict) -> dict:
         if current is not None and current.get("jobId") == job_id and current.get("state") == DONE:
             return {"ok": True, "alreadyBuilt": True, "jobId": job_id}
         jobs.start(key, job_id)
+    whole_site = task["scope"] == "all"
     try:
-        result = refresh_service(client, task.get("who") or "scheduled").rerender(task["scope"], lineage=task.get("storyLineageId"), invalidate=task.get("invalidate", True) is not False, confirm=True, force_paths=task.get("forcePaths"), under=task.get("under"))
+        # The whole site is never one invocation: a site of three thousand pages outlasts the 15 minutes a function may run, and the retry then finds the
+        # lease held. The listing pages are written here (quick); every item page goes through the item-pages pass, which stops at its own deadline and goes on in the next part.
+        result = refresh_service(client, task.get("who") or "scheduled").rerender("indexes" if whole_site else task["scope"], lineage=task.get("storyLineageId"), invalidate=task.get("invalidate", True) is not False, confirm=True, force_paths=task.get("forcePaths"), under=task.get("under"))
+        if whole_site and result["ok"]:
+            result = {**result, "rendered": {**result["rendered"], "itemPages": hand_on_item_pages(jobs)}}
     except Exception as error:
         if tracked:
             jobs.finish(key, job_id, ok=False, outcome={"error": f"{type(error).__name__}: {error}"[:1000]})
@@ -1236,6 +1270,40 @@ def suggest_reference_links_action(arguments: dict) -> dict:
         return {"ok": False, "errors": [{"code": "suggestion-rejected", "message": str(error), "line": None}]}
 
 
+def reference_neighbours_action(arguments: dict) -> dict:
+    """What the site's vector index says about a Reference's neighbours (src/papyrus_content/reference_neighbours.py). Two kinds:
+
+    * ``section``: the Sections the nearest editor-filed References are in (``referenceId``: a record or lineage id), for the section agent and the Section proof.
+    * ``vote``: the neighbourhood of a Reference a person is voting on (``lineageId``, ``corpusId``), which the vote records.
+
+    The function holds the index and its grants, so no other caller needs either. Without the index the answer says so; it is never an empty result."""
+    from papyrus_knowledge_query.services import S3VectorsProvider
+
+    from papyrus_content.reference_neighbours import section_neighbours, vote_neighbour_numbers
+    from papyrus_content.story_reporting import current_reference
+
+    index_arn = (os.environ.get("PAPYRUS_S3_VECTOR_INDEX_ARN") or "").strip()
+    if not index_arn:
+        return {"ok": False, "errors": [{"code": "knowledge-index-not-configured", "message": "Neighbours need the knowledge index.", "line": None}]}
+    provider = S3VectorsProvider(vector_index_arn=index_arn, region_name=os.environ.get("AWS_REGION") or os.environ.get("AWS_DEFAULT_REGION"))
+    kind = str(arguments.get("kind") or "").strip()
+    if kind == "vote":
+        lineage_id = str(arguments.get("lineageId") or "").strip()
+        if not lineage_id:
+            raise PublishError("invalid-input", "lineageId is required.")
+        return {"ok": True, "numbers": vote_neighbour_numbers(provider, lineage_id=lineage_id, corpus_id=str(arguments.get("corpusId") or "").strip() or None)}
+    if kind == "section":
+        reference_id = str(arguments.get("referenceId") or "").strip()
+        if not reference_id:
+            raise PublishError("invalid-input", "referenceId is required.")
+        client = authoring_client()
+        reference = current_reference(client, reference_id)
+        if reference is None:
+            return {"ok": False, "errors": [{"code": "reference-not-found", "message": f"Reference {reference_id} was not found.", "line": None}]}
+        return {"ok": True, "evidence": section_neighbours(client, provider, reference)}
+    raise PublishError("invalid-input", "kind must be section or vote.")
+
+
 def request_staging_build_action() -> dict:
     cms_app_id = (os.environ.get("PAPYRUS_CMS_AMPLIFY_APP_ID") or "").strip()
     if not cms_app_id:
@@ -1448,6 +1516,8 @@ def metered_caller(event: dict) -> tuple[str, bool]:
     if PROJECTION_TASK_KEY in event:
         name = str((event.get(PROJECTION_TASK_KEY) or {}).get("task") or "task")
         return f"lambda:content-actions:{name}", name in SWEEP_TASKS
+    if "referenceNeighbours" in event:
+        return "lambda:content-actions:referenceNeighbours", False
     if "refreshSitePages" in event:
         return "lambda:content-actions:refreshSitePages", False
     return f"lambda:content-actions:{event.get('fieldName') or 'unknown'}", False
@@ -1469,6 +1539,30 @@ def issue_story_save_action(arguments, identity):
             return {"ok": False, "error": "stale_version", "message": str(stale)}
         raise
     return {"ok": True}
+
+
+def agent_gated_write_action(arguments, identity, *, client=None, read_policy=None):
+    """The site's gated write door (``agent_gate/door.py``): one record write of an agent's run, checked against the site's live agent policy by the one gate and made with this function's rights, or
+    answered with the gate's refusal. Only an IAM principal of this function's own account may ask (the shared procedure runner), and the tenant is the one the call's context names."""
+    from papyrus_content.agent_gate import door
+    from papyrus_content.announcements.actions import is_operator_of_this_account
+
+    account = (INVOKED_FUNCTION_ARN or "").split(":")[4] if INVOKED_FUNCTION_ARN and INVOKED_FUNCTION_ARN.count(":") >= 4 else None
+    if not is_operator_of_this_account(identity, account):
+        raise PermissionError("Only the site's own procedure runner writes through the gated write door.")
+    client = client or authoring_client()
+    if read_policy is None:
+        def read_policy():
+            import boto3
+            from papyrus_content.agent_policy import AgentPolicyStore
+            from papyrus_content.agent_policy.run_gate import SiteCatalogue
+            from papyrus_content.site_store import SiteStore
+
+            bucket = (os.environ.get("PAPYRUS_MEDIA_BUCKET_NAME") or "").strip()
+            if not bucket:
+                raise RuntimeError("The function has no site bucket named, so it cannot read the agent policy.")
+            return AgentPolicyStore(SiteStore(boto3.client("s3"), bucket, SiteCatalogue(client))).read(current_tenant_context().tenant_id)
+    return door.serve(client, arguments, read_policy=read_policy)
 
 
 def handler(event, context=None):
@@ -1493,6 +1587,10 @@ def _handle(event, context=None):
             return run_freshness_check()
         with acting_for(build_invocation_tenant_context(task.get("tenantId"))):
             return run_projection_task(task, context)
+    if "referenceNeighbours" in event:   # asked by the vote's own function (category-action), which signs no GraphQL call: the neighbourhood the vote records
+        request = event["referenceNeighbours"]
+        with acting_for(build_invocation_tenant_context(request.get("tenantId"))):
+            return reference_neighbours_action({key: value for key, value in request.items() if key != "tenantId"})
     if "refreshSitePages" in event:   # a direct invocation by an operator's profile: the operator lane needs no CloudFront rights of its own
         request = event["refreshSitePages"]
         with acting_for(build_invocation_tenant_context(request.get("tenantId"))):
@@ -1547,6 +1645,8 @@ def _handle_field(event):
                 return {"ok": False, "errors": [{"code": "correction-rejected", "message": str(error)}]}
         if field == "issueStorySave":   # the runner's write of an issue Story (announcements/issue_story_door.py): an operator of this account only
             return issue_story_save_action(arguments, event.get("identity") or {})
+        if field == "agentGatedWrite":   # an agent run's record write: the gate is asked here, on the site, before the write is made (agent_gate/door.py)
+            return agent_gated_write_action(arguments, event.get("identity") or {})
         if field == "deriveMarkus":
             return derive_markus_action(arguments)
         if field == "storyCommand":
@@ -1588,6 +1688,8 @@ def _handle_field(event):
             return schedule_item_action(arguments, event)
         if field == "suggestReferenceLinks":
             return suggest_reference_links_action(arguments)
+        if field == "referenceNeighbours":
+            return reference_neighbours_action(arguments)
         if field == "refreshSitePages":
             return refresh_site_pages_action(arguments, actor)
         if field == "requestStagingBuild":

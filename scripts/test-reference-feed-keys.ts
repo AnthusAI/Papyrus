@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { schema } from "../amplify/data/schema";
-import { referenceContentNeededKey, referenceFeedKeys, referenceMediumFeedKey, referenceMediumKeyPatch, referencePublicFeedKeys, referencePublicKeyPatch, referenceTopicScopeKey, referenceTopicScopePatch, sourceDay, starFeedKeyFor, type ReferenceFeedKeyInput, type ReferencePublicKeyInput } from "../lib/reference-feed-keys";
+import { referenceContentNeededKey, referenceFeedKeys, referenceMediumFeedKey, referenceMediumKeyPatch, referencePublicFeedKeys, referencePublicKeyPatch, referenceTopicDateBasis, referenceTopicScopeFields, referenceTopicScopeKey, referenceTopicScopePatch, sourceDay, starFeedKeyFor, withoutNullIndexKeys, type ReferenceFeedKeyInput, type ReferencePublicKeyInput } from "../lib/reference-feed-keys";
 
 type Vector = { name: string; reference: ReferenceFeedKeyInput & { starRating?: number | null; medium?: string | null; captureState?: string | null; captureReason?: string | null }; mediumFeedKey?: string | null; contentNeededKey?: string | null; keys: ReturnType<typeof referenceFeedKeys>; starFeedKey?: string | null };
 const vectors = (JSON.parse(readFileSync(join(process.cwd(), "scripts/fixtures/reference-feed-key-vectors.json"), "utf8")) as { feed: Vector[] }).feed;
@@ -14,13 +14,17 @@ for (const vector of vectors) {
   if ("contentNeededKey" in vector) assert.equal(referenceContentNeededKey(vector.reference), vector.contentNeededKey, vector.name);
 }
 // The topic scope key (PPY-bbb4d0): the same vectors as its Python twin.
-const topicVectors = (JSON.parse(readFileSync(join(process.cwd(), "scripts/fixtures/reference-feed-key-vectors.json"), "utf8")) as { topicScope: { name: string; reference: Parameters<typeof referenceTopicScopeKey>[0]; topicScopeKey: string | null }[] }).topicScope;
-for (const vector of topicVectors) assert.equal(referenceTopicScopeKey(vector.reference), vector.topicScopeKey, vector.name);
-const scoped = { id: "r", corpusId: "c", curationStatus: "accepted", sourcePublishedAt: "2026-03-14", curationSectionId: "security", topicScopeKey: "c#security" };
-assert.deepEqual(referenceTopicScopePatch(scoped, { curationSectionId: "policy" }), { topicScopeKey: "c#policy" });
-assert.deepEqual(referenceTopicScopePatch(scoped, { curationSectionId: null }), { topicScopeKey: "c#none" });
-assert.deepEqual(referenceTopicScopePatch(scoped, { curationStatus: "rejected" }), { topicScopeKey: null });
-assert.deepEqual(referenceTopicScopePatch({ ...scoped, topicScopeKey: null, curationStatus: "pending" }, { curationStatus: "rejected" }), {});
+const topicVectors = (JSON.parse(readFileSync(join(process.cwd(), "scripts/fixtures/reference-feed-key-vectors.json"), "utf8")) as { topicScope: { name: string; reference: Parameters<typeof referenceTopicScopeKey>[0]; topicScopeKey: string | null; topicDate: string | null; topicDateBasis: string | null }[] }).topicScope;
+for (const vector of topicVectors) {
+  assert.equal(referenceTopicScopeKey(vector.reference), vector.topicScopeKey, vector.name);
+  assert.deepEqual(referenceTopicScopeFields(vector.reference), { topicScopeKey: vector.topicScopeKey, topicDate: vector.topicDate }, vector.name);
+  if (vector.topicScopeKey) assert.equal(referenceTopicDateBasis(vector.reference), vector.topicDateBasis, vector.name);
+}
+const scoped = { id: "r", corpusId: "c", curationStatus: "accepted", sourcePublishedAt: "2026-03-14", curationSectionId: "security", topicScopeKey: "c#security", topicDate: "2026-03-14" };
+assert.deepEqual(referenceTopicScopePatch(scoped, { curationSectionId: "policy" }), { topicScopeKey: "c#policy", topicDate: "2026-03-14" });
+assert.deepEqual(referenceTopicScopePatch(scoped, { curationSectionId: null }), { topicScopeKey: "c#none", topicDate: "2026-03-14" });
+assert.deepEqual(referenceTopicScopePatch(scoped, { curationStatus: "rejected" }), { topicScopeKey: null, topicDate: null });
+assert.deepEqual(referenceTopicScopePatch({ ...scoped, topicScopeKey: null, topicDate: null, curationStatus: "pending" }, { curationStatus: "rejected" }), {});
 assert.equal(sourceDay("2026-03-14T01:02:03Z"), "2026-03-14");
 assert.equal(sourceDay("2026-13-01"), null);
 // A held content-needed key moves with a vote and leaves on archive; a vote on a video that holds none names no content field.
@@ -99,3 +103,6 @@ assert.match(referenceType, /predictedAcceptProbability: Float/);
 assert.match(referenceType, /predictionDecidedAt: AWSDateTime/);
 assert.match(referenceType, /feedArrivalAt: AWSDateTime/);
 console.log(`reference feed keys ok (${vectors.length} vectors)`);
+
+// A new Reference never carries an explicit null on an index key attribute (a null is stored as the NULL type and breaks every later update); other nulls stay.
+assert.deepEqual(withoutNullIndexKeys({ id: "r", sourcePublishedAt: null, reviewedFeedKey: undefined, importRunId: null, title: null, feedStateKey: "c#unrated" }), { id: "r", title: null, feedStateKey: "c#unrated" });

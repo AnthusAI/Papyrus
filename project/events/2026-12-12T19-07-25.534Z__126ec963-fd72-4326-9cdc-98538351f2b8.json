@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "126ec963-fd72-4326-9cdc-98538351f2b8",
+  "issue_id": "PPY-3c30f8ea-ca61-4467-8ec7-82d9623fe17f",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-12T19:07:25.534Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "The section agent: an accepted Reference wakes the site cyclotron's Section decision for that one Reference",
+    "description": "",
+    "issue_type": "story",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": "PPY-fa51b5fc-d167-4d8f-9e5e-168acc91bc7e",
+    "labels": [],
+    "agent": {
+      "platform": "claude-code",
+      "model": "claude-opus-5-5",
+      "name": "Claude-Code"
+    }
+  }
+}

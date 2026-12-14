@@ -376,6 +376,13 @@ def never_saved(context):
     assert context.created["ok"] is True and _row_of(context)["versionState"] == "draft", context.created
 
 
+def coverage_recorded(context, lineage):
+    """The pitch is committed by the move that follows, so the coverage step is closed first (an idea cannot leave the idea stage with it open)."""
+    from papyrus_content import story_checklist
+
+    story_checklist.set_step(context.world.client, lineage, "coverage", "done", actor={"kind": "person", "label": "Editor"}, note="Checked the archive: nothing overlaps.")
+
+
 @when("the editor reads it, moves it to the next stage and then retitles it")
 def read_move_retitle(context):
     from papyrus_content.command_runner import StaffReads
@@ -386,6 +393,7 @@ def read_move_retitle(context):
 
     lineage, version = context.created["lineageId"], context.created["versionId"]
     context.read = Reading(context.world.client)._story_current(Principal("staff", "cli"), lineageId=lineage)
+    coverage_recorded(context, lineage)
     context.moved = context.world.run("move_stage", lineageId=lineage, expectedCurrentVersionId=version, expectedRevision=context.created["revision"], stage="assignment")
     context.retitled = context.world.run("update", lineageId=lineage, expectedCurrentVersionId=version, expectedRevision=context.moved["revision"], title="Fresh idea, retitled")
 
@@ -423,6 +431,7 @@ def move_then_save(context):
     client, create_record = context.world.client, context.world.client.create_record
     client.create_record = lambda model, payload: create_record(model, {**payload, "updatedAt": payload.get("updatedAt") or NOW})   # the store stamps every row it writes
     context.add_cleanup(lambda: setattr(client, "create_record", create_record))
+    coverage_recorded(context, lineage)
     with mock.patch.object(story_checklist, "sync_quietly", recording), \
             mock.patch("papyrus_content.editorial_commands.check_saved_version_best_effort", return_value={"notChecked": "test"}), \
             mock.patch("papyrus_content.story_triggers.deliver_from_environment"):
@@ -579,3 +588,19 @@ def list_and_search_with_type(context, name, same):
 def types_refused(context):
     assert len(context.refusals) == 2 and all("not one of this site's Story types (" in message for message in context.refusals), context.refusals
     assert not [request for request in context.site.requests if "storyCommand(" in request[0]]
+
+
+@when('a person in the newsroom asks for a translation into "{language}"')
+def newsroom_localize(context, language):
+    context.answer = context.world.run("localize", caller=NEWSROOM, lineageId=LINEAGE, language=language)
+
+
+@then("the request for the published text is written for that person")
+def request_written_for_person(context):
+    row = context.world.client.tables["LocalizationRequest"][f"{LINEAGE}#es-419"]
+    assert context.answer["ok"] is True and row["state"] == "wanted" and row["requestedBy"] == NEWSROOM.actor, row
+
+
+@then("it is refused as a language the site does not translate into and nothing is written")
+def refused_language(context):
+    assert error_code(context.answer) == "language-not-enabled" and not context.world.client.tables.get("LocalizationRequest"), context.answer

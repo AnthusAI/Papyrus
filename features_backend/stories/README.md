@@ -28,17 +28,21 @@ One ordered list of steps and one stored checklist per Story record what was don
 - [The editorial checklist of a Story](story-checklist.feature)
 - [next-steps gives one answer about what remains](stories-next-one-answer.feature)
 - [A skipped step keeps the version it was skipped for](story-skip-carry.feature)
+- [Check what the newsroom already covers before pitching a lead](existing-coverage-lookup.feature)
+- [Every Story's checklist starts with checking what the newsroom already covers](coverage-check-step.feature)
 
 ## Commands and the board
 
 Editors and agents reach Stories through one command grammar, and the lists match what the board shows.
 
 - [The stories group on the unified grammar](stories-grammar.feature)
+- [A Story told in several languages is one row in the Stories list](story-list-language-groups.feature)
 - [The remaining stories commands run on the unified grammar](stories-operator-verbs.feature)
 - [stories list lists the same Stories the board shows](stories-list-board-parity.feature)
 - [A Story keeps its star rating through every new version](story-stars.feature)
 - [Editors find Stories by star rating from the command line](story-stars-cli.feature)
 - [A rating whose page rewrite fails is rewritten on the retry](story-stars-retry.feature)
+- [A site writes what a good Story is, for each Story type, and the star suggestion starts from it](quality-rubric.feature)
 - [Rating is part of publishing](story-rated.feature)
 - [People write notes on a Story as themselves, agents write agent notes](story-notes.feature)
 - [Machine processes write no Messages](messages-only-from-people-writers.feature)
@@ -79,6 +83,7 @@ Code proves what it can and agents or people judge the rest.
 - [The copy-edit gate fixes only what is mechanical](copy-edit-gate.feature)
 - [Everything a model writes from sources is fact checked in layers](fact-check.feature)
 - [Every citation is checked before a Story publishes](story-fact-check.feature)
+- [The fact-check reads the citations a Story really makes](story-citation-components.feature)
 - [An agent closes the checklist steps it did, under the checklist's own rules](agent-completes-checklist-steps.feature)
 - [A Story a run makes from a finding closes direction, research and outline by their records](story-real-steps.feature)
 - [check-lenses reports what code can check for the four audiences](lens-check.feature)
@@ -108,7 +113,7 @@ Review requests and approval gates put a person in the path where a site wants o
 - [The human review stamp is read from the lineage being published](story-review-stamp.feature)
 - [The reviewer of a published version is on the published record](published-reviewer.feature)
 - [A site can require a person's approval before anything publishes](publish-approval-gate.feature)
-- [An agent's change to a live Story waits for a person](live-story-change-approval.feature)
+- [An agent's change to a live Story follows the site's approval setting](agent-live-story-change.feature)
 - [A publish request works for a Story that was never saved](publish-request-never-saved.feature)
 - [Approving a publish request also confirms the review and the suggested stars](publish-review-and-rating-together.feature)
 - [A publish refused by the checklist says so in a way a script can read](publish-checklist-open.feature)
@@ -122,6 +127,7 @@ Publishing makes a draft readable to guests, reports each stage, and can happen 
 - [Publishing reports each stage on its own](publish-stages.feature)
 - [Publishing several versions builds their pages once](publish-batch.feature)
 - [Publishing a new version replaces the pictures of the one it supersedes](publish-prunes-unstamped-media.feature)
+- [A new Item version is created with its language](item-create-keeps-language.feature)
 - [The item-pages pass is done in parts](item-pages-in-parts.feature)
 - [A Story goes live at the time an editor chose](scheduled-publishing.feature)
 - [The command line and agents schedule Stories and read the schedule](scheduled-publishing-cli.feature)
@@ -139,3 +145,12 @@ Editors can trace every change to a Story and its source, while readers see only
 - [A newsroom reads one Story's private editing history](spime-event-pages.feature)
 - [An editor suppresses earlier comparisons after a correction](spime-suppression.feature)
 - [A reader can follow a correction after the old comparison is withdrawn](spime-correction-journey.feature)
+
+## Not yet placed in the reading order
+
+Added by scripts/generate_feature_chapters.py. Move each entry into the group it belongs to, and say in your own words what it specifies.
+
+<!-- generated:chapter-features -->
+- [A review done for one version stays done when a later version changes only pictures](story-done-carry.feature)
+- [Linking one Story to another means an inline hyperlink and a stored relation](link-means-both.feature)
+<!-- /generated:chapter-features -->

@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "b7b57d7d-badf-4331-b4fb-6a46df32fcae",
+  "issue_id": "PPY-4a90ec",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-14T09:26:04.262Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "The costs-summary test fails on Mondays and the 1st of a month; the story-command test fails alone",
+    "description": "staff_system_test costs summary used the wall clock (day cycle equals week cycle on Mondays); story_command_test sent no provenance and used a bare client.",
+    "issue_type": "bug",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": null,
+    "labels": []
+  }
+}

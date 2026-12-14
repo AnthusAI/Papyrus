@@ -205,6 +205,38 @@ def run_wake(context, body: str, moment: str) -> None:
     context.run_ids.append(context.result["runId"])
 
 
+def race_on_open(context, rival) -> None:
+    """The first attempt to open on the Delivery loses the race: ``rival(row)`` is what another writer writes first."""
+    original, raced = context.deliveries._change, []
+
+    def change(row, changes, **kwargs):
+        if "attempts" in changes and not raced:
+            raced.append(row["id"])
+            rival(context.deliveries.get(row["id"]))
+        return original(row, changes, **kwargs)
+
+    context.deliveries._change = change
+    context.add_cleanup(setattr, context.deliveries, "_change", original)
+
+
+@given("another writer changes the Delivery just as the run opens its attempt")
+def another_writer(context):
+    race_on_open(context, lambda row: context.deliveries._change(row, {"waitingFor": None}, by="ada", note="another writer", now="2026-11-22T10:00:00Z"))
+
+
+@given("another run opens the Delivery's attempt just as this run opens its own")
+def another_run(context):
+    entry = {"number": 1, "at": "2026-11-22T10:00:00Z", "eventId": "delivery:other-run:a1", "outcome": "started", "by": "deliver", "version": 1}
+    race_on_open(context, lambda row: context.deliveries._change(row, {"attempts": [entry], "state": "sending", "nextAttemptAt": None, "waitingFor": None},
+                                                                by="deliver", note="attempt 1 started", now="2026-11-22T10:00:00Z"))
+
+
+@then("the deliver run did not fail")
+def run_did_not_fail(context):
+    stored = last_run(context)
+    assert stored["outcome"] != "failed" and stored.get("runStatus") == "completed", stored
+
+
 @when('the time "{moment}" arrives and each wake reaches the runner')
 def time_arrives(context, moment):
     context.scheduler.fire_until(utc(moment))

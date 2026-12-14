@@ -252,6 +252,22 @@ const scenarios: Record<string, () => Promise<void>> = {
     } finally { await browser.close(); }
   },
 
+  /** The detail pane writes who accepted it and why, in the reason the router stored, as visible text and not only a tooltip. */
+  async detail_names_who_and_why() {
+    const { browser, page, errors } = await setup();
+    try {
+      await page.locator('[data-auto-accepted-list="ready"]').waitFor();
+      await page.locator('[data-auto-accepted-item="r0"] [data-feed-open]').click();
+      const detail = page.locator('[data-news-desk-reference-detail="r0"]:visible');
+      await detail.waitFor();
+      const why = detail.locator("[data-auto-accepted-reason]");
+      await why.first().waitFor();
+      assert.match(await why.first().innerText(), /^Accepted automatically by the Cyclotron: it was 99\.0% sure this is relevant/);
+      assert.equal(await detail.locator("[data-auto-accepted]").first().getAttribute("data-auto-accepted"), "cyclotron");
+      assert.deepEqual(errors, []);
+    } finally { await browser.close(); }
+  },
+
   async empty_state() {
     const { browser, page, errors } = await setup("?status=auto-accepted&empty=1");
     try {

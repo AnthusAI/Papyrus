@@ -25,16 +25,16 @@ def release_job_read(context):
     context.release_job = context.workflow['jobs']['release']
 
 
-@then('it needs the jobs smoke and tests')
-def release_needs_smoke_and_tests(context):
-    assert set(context.release_job['needs']) == {'smoke', 'tests'}, context.release_job['needs']
+@then('it needs no other job')
+def release_needs_nothing(context):
+    assert 'needs' not in context.release_job, context.release_job.get('needs')
 
 
-@then('the tests job requires the local gate\'s success for the code tree instead of calling the hosted suite')
-def tests_job_requires_local_gate(context):
-    job = context.workflow['jobs']['tests']
-    assert 'uses' not in job, "the hosted suite must not be called"
-    assert any('infra/pipeline/require_tested_tree.py' in step.get('run', '') for step in job['steps']), job
+@then('the workflow has no tests job and starts no hosted suite')
+def release_has_no_tests_job(context):
+    assert 'tests' not in context.workflow['jobs']
+    text = (WORKFLOWS / 'release.yml').read_text(encoding='utf-8')
+    assert 'tests.yml' not in text
 
 
 @given('the branch rulesets the protect-branches script would create')

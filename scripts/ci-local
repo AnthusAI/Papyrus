@@ -87,6 +87,13 @@ class Group:
     source: str  # the workflow job it mirrors
 
 
+def new_root_entries(before: set[str]) -> list[str]:
+    """Entries that appeared in the repository root during a run and that git does not ignore. A test's temporary files belong in the OS temp directory: a CDK synth
+    fingerprints sources that contain the root, and an entry that vanishes mid-listing fails it with ENOENT."""
+    appeared = sorted(set(os.listdir(REPO)) - before)
+    return [name for name in appeared if subprocess.run(["git", "check-ignore", "-q", name], cwd=REPO).returncode != 0]
+
+
 def ts_test_files() -> list[str]:
     patterns = [
         "scripts/test-*.ts", "scripts/test-*.mts", "scripts/test-*.cjs", "scripts/test-*.mjs", "amplify/functions/**/*.test.mjs",
@@ -239,6 +246,7 @@ def prepare_workspace() -> dict[str, str]:
         "PYTHONPATH": f"{REPO / 'src'}{os.pathsep}{REPO}",  # the venv's editable install points at the main checkout; this worktree's code wins
         "CI": "true",
         "PYTHONUNBUFFERED": "1",
+        "PYTHONDONTWRITEBYTECODE": "1",  # as .github/workflows/tests.yml: groups run side by side in this worktree, and a .pyc temp file that vanishes mid-walk fails a synth
         "FORCE_COLOR": "0",
         "NO_COLOR": "1",
     }
@@ -394,6 +402,7 @@ def main() -> int:
         return 0
     lock_check = {"ok": True, "mismatches": 0}
     log_directory = Path(tempfile.mkdtemp(prefix="ci-local-"))
+    root_before = set(os.listdir(REPO))
     print(f"ci-local: {len(groups)} groups on {CORES} cores, starting load {os.getloadavg()[0]:.1f}\nlogs: {log_directory}", flush=True)
     results: dict[str, dict] = {}
     once = OnceResults()
@@ -425,6 +434,10 @@ def main() -> int:
     if options.report:
         write_report(Path(options.report), groups, results, options.base, lock_check)
         print(f"  report: {options.report}")
+    left_in_root = new_root_entries(root_before)
+    if left_in_root:
+        print("\nci-local: a run left entries in the repository root (tests must use the OS temp directory or node_modules/.cache): " + ", ".join(left_in_root))
+        failed.append("repository root")
     print("\nci-local: " + ("FAILED: " + ", ".join(failed) if failed else "all groups passed"))
     return 1 if failed else 0
 

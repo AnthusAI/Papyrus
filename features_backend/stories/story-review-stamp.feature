@@ -1,9 +1,9 @@
 @checklist-gate
-Feature: The human review stamp is read from the checklist of the lineage being published or announced
+Feature: The human review stamp is read from the checklist of the lineage being published
   A lineage's human review stamp is its review step done against its current version: the review of readers (review_people) for a Story written in the
   newsroom or an imported Story, and human_review for a translation, whose own lineage (`<story>--<language>`) has its own checklist. The stamp of a
   translation is read from the translation's rows, never from the original's, so a review of the English Story says nothing about the Spanish one. The
-  publish gate of a translation and every announcement that requires a reviewed source read the stamp the same way.
+  publish gate of a translation and the published reviewer line read the stamp the same way.
 
   A person records the review. An agent closes a review step (done, skipped or not applicable) only on a person's recorded instruction: the person and
   their own words, kept with the change, and the stamp then names that person as delegated. An agent alone is refused with `delegation-required` and the

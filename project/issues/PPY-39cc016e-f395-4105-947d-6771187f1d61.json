@@ -1,0 +1,28 @@
+{
+  "id": "PPY-39cc016e-f395-4105-947d-6771187f1d61",
+  "title": "topics model and topics context fail on the signed-in lane: S3 write refused",
+  "description": "Found 2026-12-13 testing topic modeling on MoM (6.23.0). 'papyrus --site newsroom.machines-on-machines.anth.us topics model --period year' (signed-in admin, lane editorial, marked [read]) fails: AccessDenied s3:PutObject on topics/runs/<runId>/sample.json for the amplifyAuthadminGroupRole. amplify/storage/resource.ts gives editor/admin only read on topics/*; the comment says the tools function and an operator's fit write. topic_runs.py writes run.json/sample.json directly from the CLI process, so only --auth iam works. topics context also stores its result beside the run (same problem). Fix so an editor's own session (CLI, MCP, console) can start an analysis and place pending References, through the shared server-side path that writes topics/* (not by widening editor S3 write), per Everything-through-the-MCP-App. Also: the [read] labels on model/context are wrong if they record a run. Gherkin + docs.",
+  "type": "bug",
+  "status": "open",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": null,
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "2cbbd261-2ec4-4566-aaf9-21782ba336cc",
+      "author": "home",
+      "text": "Fix on branch fix/topics-signed-in: a new topicsWrite door (image-service function, topics_write_slot) signs an upload address for one topics/ object after checking the editor and the run's state; topics model and topics context on a signed-in CLI session write through it. Editor/admin S3 grant stays read only. Hosted tools already write with the tools function's role. topics model/context are now labelled [write]. topics fit stays the operator's. Needs the data API (image-service function + schema) deployed on each site before a signed-in editor can start an analysis.",
+      "created_at": "2026-12-13T09:42:51.978501Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-12-13T09:31:41.457957Z",
+  "updated_at": "2026-12-13T09:42:51.978754Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

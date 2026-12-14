@@ -10,6 +10,9 @@ from typing import Any, Mapping
 
 from .runtime import build_sender
 from .send import Sender
+from papyrus_content.bundled_settings import load_bundled_environment
+
+load_bundled_environment()  # the site's settings travel in the bundle, not the 4 KB Lambda environment (bundled_settings.py)
 
 _sender: Sender | None = None
 

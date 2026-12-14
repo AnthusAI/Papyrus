@@ -216,6 +216,15 @@ def step_proof(context):
     context.auto_section_steering = steering_for(_root(context), proof=proof_report(CONFIDENT_PROOF))
 
 
+@given("an approved Section proof that measured Security but could not yet measure Music")
+def step_proof_without_music(context):
+    report = proof_report(CONFIDENT_PROOF)
+    report["selector"]["withTeaching"] = {"perSectionRecall": {
+        SECURITY: {"humanPlaced": 40, "found": 36, "recall": 0.9, "status": "measured"},
+        MUSIC: {"humanPlaced": 0, "found": None, "recall": None, "status": "not-yet-provable"}}}
+    context.auto_section_steering = steering_for(_root(context), proof=report)
+
+
 @given("the site has no approved Section proof")
 def step_no_proof(context):
     context.auto_section_steering = steering_for(_root(context))
@@ -296,6 +305,12 @@ def step_machine_actor(context, lineage):
 def step_left(context, lineage):
     proposal = next(item for item in context.auto_section_result.proposals if item["lineageId"] == lineage)
     assert proposal["action"] == "leave" and "below the learned threshold" in proposal["reason"], proposal
+
+
+@then('the result says "{lineage}" was left without a section because the proof could not yet measure Music')
+def step_unprovable(context, lineage):
+    proposal = next(item for item in context.auto_section_result.proposals if item["lineageId"] == lineage)
+    assert proposal["action"] == "leave" and "could not yet measure Music" in proposal["reason"], proposal
 
 
 @then('"{lineage}" was not a candidate because a person set or cleared its section')

@@ -41,6 +41,7 @@ A rating change rebuilds the pages that list the item through the existing path 
 ## Not covered here
 
 - The Concepts pages list every accepted concept (Ryan, 2026-11-12): concepts are accepted, not star-rated, and are untouched by the floor.
+- The index a Concept page draws ([public wiki](public-wiki.md#the-index-of-a-concept-page)) respects the floor for what it lists: a Story under the floor is not `listed` and so is not in it, and a Reference is listed only if it is in the public snapshot, which holds only References at or above the floor. The Concepts themselves stay unfloored, and a Concept with nothing above the floor draws no index.
 - An editor's association of a one- or two-star Reference with a public Story or Reference (Ryan, 2026-11-12) is not implemented: related lists are not filtered by the floor today.
 - The Worth-watching card and `select="recommended"` blocks show nothing once the floor is on, because no recommended Reference is public; no marked AI-only block was built, and PPY-0e8d66 is closed.
 - Alerts and announcements keep their own hard floor of three (no setting lowers it); a list's `minStars` can raise it per list. A site-wide raise reaching the announcement lists is not wired.

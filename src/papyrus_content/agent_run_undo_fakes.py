@@ -67,7 +67,7 @@ def rate(backend: UndoBackend, run_id: str, stars_by_story: dict[str, int], *, d
             backend.add_story(lineage, title=f"Story {lineage}")
     rows = [dict(backend.items[f"{lineage}-v1"]) for lineage in stars_by_story]
     services = rating_agent.Services(
-        stories=lambda: iter(rows), judge=lambda row, guidelines: {"stars": stars_by_story[row["lineageId"]], "reason": f"Why {row['lineageId']}."}, execute=execute,
+        stories=lambda: iter(rows), judge=lambda row: {"stars": stars_by_story[row["lineageId"]], "reason": f"Why {row['lineageId']}."}, execute=execute,
         story=lambda lineage: rating_agent.story_as_it_is(backend, lineage), stories_based_on=lambda reference: [],
         handlers={"guidelines_resolve": lambda arguments, caller: Outcome({"kind": "writing", "found": False, "document": {}, "fieldSources": {}, "layers": [], "warnings": []}, "site"),
                   **rating_handlers.signed_in_handlers(lambda: backend)},

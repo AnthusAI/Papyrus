@@ -217,7 +217,7 @@ test("a stored Illustration step is shown like any other, and counts in the prog
   assert.ok(illustration, "the panel has an Illustration step");
   assert.equal(illustration.title, "Illustrate");
   assert.equal(illustration.state, "open");
-  assert.equal(steps.length, PREVIEW_CHECKLIST_TEMPLATE.length, "the denominator includes it");
+  assert.equal(steps.length, PREVIEW_CHECKLIST_TEMPLATE.length - 1, "the denominator includes it (a Story past the idea stage has no coverage item)");
 });
 
 test("a stored Rated step is shown like any other, named by the command that rates the Story", () => {
@@ -246,8 +246,8 @@ test("the claim list is read from a version's metadata: each cited sentence with
 
 test("a Story card carries its claims, and one with none carries no claims field", () => {
   const [withClaims, without] = projectContentItemBoard({ contentItemVersions: [
-    { ...createLocalPreviewContentItemVersions()[0], lineageId: "a", id: "a-v1", metadata: { factCheckClaims: [{ passage: "p1", text: "A claim.", status: "unchecked", sources: [] }] } },
-    { ...createLocalPreviewContentItemVersions()[0], lineageId: "b", id: "b-v1", metadata: {} },
+    { ...createLocalPreviewContentItemVersions()[0], lineageId: "a", languageGroupId: "a", id: "a-v1", metadata: { factCheckClaims: [{ passage: "p1", text: "A claim.", status: "unchecked", sources: [] }] } },
+    { ...createLocalPreviewContentItemVersions()[0], lineageId: "b", languageGroupId: "b", id: "b-v1", metadata: {} },
   ] });
   assert.equal(withClaims.claims?.[0].text, "A claim.");
   assert.equal("claims" in without, false);

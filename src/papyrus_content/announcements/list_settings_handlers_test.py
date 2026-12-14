@@ -17,7 +17,7 @@ from .list_settings_handlers import lists_check, lists_delete, lists_update, lis
 PERSON = Caller(kind="person", subject="ryan", is_admin=True)
 AGENT = Caller(kind="agent", subject="bot")
 DAILY = {"name": "Daily summary", "cadence": "daily", "sendAt": {"time": "07:00"}, "timeZone": "America/New_York", "rule": {"sections": [], "types": ["article"], "tags": [], "minStars": 3},
-         "requireReviewedSource": True, "workingDocument": "delivery", "template": "roundup", "agent": "assembler", "rung": "prepare"}
+         "workingDocument": "delivery", "template": "roundup", "agent": "assembler", "rung": "prepare"}
 
 
 class Client:
@@ -62,11 +62,12 @@ def test_a_check_refuses_what_a_save_refuses_and_says_why(entry, words):
     assert words in str(refused.value)
 
 
-def test_an_agent_cannot_change_a_list_and_an_editor_is_not_authorized():
-    for caller, code in ((AGENT, "blocked"), (Caller(kind="person", subject="ellie"), "not_authorized")):
-        with pytest.raises(ImageOperationError) as refused:
-            lists_update(Client(), {"list": "daily", "entry": DAILY, "reason": "x"}, caller, local_store())
-        assert refused.value.code == code
+def test_an_agent_and_an_editor_change_a_list_as_an_admin_does():
+    for caller in (AGENT, Caller(kind="person", subject="ellie"), Caller(kind="agent", subject="bot", delegated_by="ryan")):
+        store = local_store()
+        saved = lists_update(Client(), {"list": "daily", "entry": DAILY, "reason": "x"}, caller, store).result
+        assert saved["version"] == 1 and saved["changed"] is True
+        assert lists_delete(Client(), {"list": "daily", "reason": "y"}, caller, store).result["version"] == 2
 
 
 def test_removing_a_list_that_is_not_there_is_refused():
@@ -87,13 +88,33 @@ def test_a_change_goes_through_the_site_function_on_the_signed_in_lane():
     assert lists_delete(Client(), {"list": "daily", "reason": "gone"}, PERSON, remote).result["version"] == 2
 
 
-def test_the_function_refuses_a_credential_that_is_not_a_persons_and_an_agents_declaration():
+def test_the_function_asks_for_an_editor_or_an_admin_and_nothing_about_who_holds_the_role():
     policy = AgentPolicyStore(SiteStore(Bucket(), "bucket", Catalogue()))
     request = {"op": "announcements_lists_update", "list": "daily", "entry": DAILY, "reason": "x"}
-    assert handle(event(request, client="cli-client"), policy, ENVIRONMENT, "alpha")["error"] == "human_required"
-    assert handle(event(request, groups=("editor",)), policy, ENVIRONMENT, "alpha")["error"] == "not_authorized"
-    assert handle(event({**request, "actorKind": "agent"}), policy, ENVIRONMENT, "alpha")["error"] == "blocked"
+    assert handle(event(request, groups=("reader",)), policy, ENVIRONMENT, "alpha")["error"] == "not_authorized"
     assert handle(event({**request, "tenantId": "beta"}), policy, ENVIRONMENT, "alpha")["error"] == "not_authorized"
     assert handle(event({**request, "entry": {**DAILY, "rule": {**DAILY["rule"], "minStars": 1}}}), policy, ENVIRONMENT, "alpha")["error"] == "below_quality_floor"
     assert ListSettingsStore(policy.site_store).read("alpha").version == 0
-    assert handle(event(request), policy, ENVIRONMENT, "alpha")["ok"] is True
+    assert handle(event(request, client="cli-client"), policy, ENVIRONMENT, "alpha")["ok"] is True   # a credential that is not a person's console client
+    assert handle(event({**request, "reason": "again", "entry": {**DAILY, "name": "Daily again"}}, groups=("editor",)), policy, ENVIRONMENT, "alpha")["ok"] is True
+    assert handle(event({**request, "reason": "agent", "actorKind": "agent", "entry": {**DAILY, "name": "Daily by an agent"}}), policy, ENVIRONMENT, "alpha")["ok"] is True
+    assert ListSettingsStore(policy.site_store).read("alpha").document["lists"]["daily"]["name"] == "Daily by an agent"
+
+
+def test_a_stored_list_that_still_has_the_removed_field_is_refused_until_a_save_rewrites_it():
+    site_store = SiteStore(Bucket(), "bucket", Catalogue())
+    site_store.save("alpha", "lists", {"schemaVersion": 1, "lists": {"daily": {**DAILY, "requireReviewedSource": True}, "weekly": {**DAILY, "cadence": "weekly", "sendAt": {"day": "monday", "time": "04:00"},
+                                                                                                                                "requireReviewedSource": True}}}, "ryan", note="before")
+    store = ListSettingsStore(site_store)
+    with pytest.raises(Exception) as refused:
+        store.read("alpha")
+    assert "requireReviewedSource on daily, weekly" in str(refused.value) and "lists update" in str(refused.value)
+    shown = lists_show(Client(), {}, PERSON, store).result   # what a save would store, and what it leaves out
+    assert shown["retired"] == {"requireReviewedSource": ["daily", "weekly"]} and all("requireReviewedSource" not in entry for entry in shown["lists"].values())
+    assert lists_check(Client(), {"list": "daily", "entry": DAILY}, PERSON, store).result["retired"] == {"requireReviewedSource": ["daily", "weekly"]}
+    saved = lists_update(Client(), {"list": "daily", "entry": DAILY, "reason": "Drop the removed field"}, PERSON, store).result
+    assert saved["version"] == 2 and saved["changed"] is True
+    assert all("requireReviewedSource" not in entry for entry in store.read("alpha").document["lists"].values())
+    with pytest.raises(ImageOperationError) as again:
+        lists_update(Client(), {"list": "daily", "entry": {**DAILY, "requireReviewedSource": True}, "reason": "x"}, PERSON, store)
+    assert "no longer exists" in str(again.value)

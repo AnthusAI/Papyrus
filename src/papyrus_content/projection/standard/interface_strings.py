@@ -24,6 +24,9 @@ always has its translation:
 * ``notice.label`` and ``notice.text`` when the site sets ``site.notice`` (the publication's statement, for satire: it is said in the language on its pages, its
   Markdown twins, its feeds and its structured data, never in the primary language's words);
 * ``footer.text`` when the site sets ``footer.text``;
+* ``concept.stories`` and ``concept.references`` when the site has a wiki section (the group of wiki pages, ``/wiki/`` or a wiki type's own): the
+  headings of the Stories and References a Concept page lists (a Concept with neither draws nothing, so there is no sentence for it). The
+  primary language's file names them too, in the site's own words (Papyrus keeps no default in code: a missing key is a build error for a page that draws the index);
 * ``translation.label`` and ``translation.original``: the line every translated page carries ("Traducido por IA del {original}", with ``{original}`` the
   link to the original, whose words are ``translation.original``: "original en inglés"). An imported translation (``papyrus stories import-translation``)
   shows only the link, in the words of ``translation.original``, and never says AI: who wrote it is the byline's to say.
@@ -54,6 +57,8 @@ UNTRANSLATED_ORIGINAL_KEY = "listing.untranslatedOriginal"
 ORIGINAL_PLACEHOLDER = "{original}"
 SKIP_LINK_KEY = "skipToMain"
 SWITCHER_LABEL_KEY = "switcherLabel"
+#: The words of a Concept page's index (the headings of the Stories and References it lists): required where the site has a wiki section.
+CONCEPT_KEYS = ("concept.stories", "concept.references")
 
 
 class InterfaceStringsIncomplete(ValueError):
@@ -93,6 +98,10 @@ def required_keys(standard, primary_strings: Mapping[str, str], edition_nav_href
         keys.append("site.description")
     if standard.identity.tagline:
         keys.append("site.tagline")
+    from .editions import is_concepts_group
+
+    if any(is_concepts_group(standard, section) for section in standard.sections):
+        keys.extend(CONCEPT_KEYS)
     for section in standard.sections:
         if section.listing and section.listing_page:
             keys.append(f"section.{section.name}.label")

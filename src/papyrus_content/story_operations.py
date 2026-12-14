@@ -461,6 +461,12 @@ def _move(client: Any, lineage: str, arguments: dict, caller: Caller, services: 
 
     require_content_item_stage(stage)
     row = require_current(client, lineage, arguments["expectedCurrentVersionId"], arguments["expectedRevision"])
+    from .newsroom_process import PITCH_COMMITTED_STAGES
+
+    if (row.get("stage") or "idea") == "idea" and stage in PITCH_COMMITTED_STAGES:   # committing the pitch: the coverage check comes first
+        from .story_checklist import require_coverage_recorded
+
+        require_coverage_recorded(client, lineage)
     result = move_story_stage(client, lineage, stage, actor=caller.actor, reason=arguments.get("reason"), now=_now(services),
                               persist=lambda fields: conditional_update_current(services, row, fields))
     answer = {"changed": result["changed"], "from": result["from"], "stage": result["stage"], "lineageId": lineage, "versionId": row["id"]}
@@ -507,10 +513,6 @@ def _retire(client: Any, arguments: dict, caller: Caller, services: Services) ->
     if arguments.get("dryRun"):
         return {"lineageId": lineage, "applied": False, "scheduled": plan.scheduled,
                 "changes": [{"label": label, "text": text} for label, text in plan.changes]}
-    if plan.live_id:
-        from .publish_gate import ensure_unpublish_approval
-
-        ensure_unpublish_approval(client, client.get_record("Item", plan.live_id) or {"id": plan.live_id}, actor=caller.actor)   # before anything is written
     if plan.scheduled:
         services.schedule(client).clear_through(plan.lineage_id, None)
     apply_retire(client, plan, actor=caller.actor, now=_now(services))

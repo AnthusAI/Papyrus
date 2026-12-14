@@ -48,7 +48,7 @@ from ..link_exploration import Context, Exploration
 from ..knowledge_snapshot.monitor_records import discovery_details, discovery_monitor_id
 from ..monitor_promotion import promoted_reference_ids
 from ..reference_stars import latest_stars
-from ..reference_vote import HUMAN
+from ..reference_vote import is_person_vote
 from . import connections as connection_rules, dedupe, duplicate_cut, point_check, rated_outcomes, retry_memory as retry_rules, synthesis, trends
 from .rules import DEFAULT as DEFAULT_RULES, IdeaRules
 from .editor_signals import interest_key, order_key
@@ -292,8 +292,8 @@ def collect_monitored_items(
             verdict=None if lineage in drafted else relevance_of(relations_of(reader, row)),
             curated_at=str(row.get("curationStatusUpdatedAt") or "") or None,
             curated_by=str(row.get("curationStatusUpdatedBy") or "") or None,
-            accept_reason=(str(row.get("curationStatusReason") or "").strip() or None) if row.get("curationActorKind") == HUMAN else None,
-            accepted_by_human=row.get("curationActorKind") == HUMAN,
+            accept_reason=(str(row.get("curationStatusReason") or "").strip() or None) if is_person_vote(row) else None,
+            accepted_by_human=is_person_vote(row),
             stars=(latest_stars(row) or {}).get("stars"),
         )
         return ("judgedNotRelevant", None) if item.relevant is False else ("item", item)
@@ -303,7 +303,7 @@ def collect_monitored_items(
     priority = set(priority_lineages)
 
     def attention(entry: dict[str, Any]) -> int:
-        human = entry.get("curationActorKind") == HUMAN or latest_stars(entry) is not None or str(entry.get("lineageId") or entry["id"]) in priority
+        human = is_person_vote(entry) or latest_stars(entry) is not None or str(entry.get("lineageId") or entry["id"]) in priority
         return 0 if human else 1
 
     ordered = sorted(rows, key=lambda entry: str(entry["id"]))

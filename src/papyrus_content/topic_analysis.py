@@ -23,12 +23,16 @@ from typing import Any, Callable, Mapping, Sequence
 from .knowledge_snapshot.topic_config import topic_modeling_configuration
 from .knowledge_snapshot.trends import TrendConfig, scan_window
 from .reference_feed_keys import source_day
+from .topic_sample import placement_text
 
 ANALYSIS_VERSION = 1
 LABEL_MODEL = "gpt-6-luna"
-LABEL_PROMPT_VERSION = "topic-label-1"
+LABEL_PROMPT_VERSION = "topic-label-2"
+#: Documents shown to the label model with the keywords: the label has to cover what they share, so several are shown and one event cannot dominate them (it was 4, and some labels named one document).
+LABEL_DOCUMENTS = 8
 LABEL_PROMPT = ("I have a topic that contains these documents, each a short summary of a news item:\n[DOCUMENTS]\n\nThe topic is described by these keywords: [KEYWORDS]\n\n"
-                "Write a short, specific topic label of at most six words. Return only the label.")
+                "Name the theme these documents share, as a short label of at most six words. Describe the subject area they have in common, never one document's event, product, person or detail; "
+                "a document that is only about one thing does not set the label. Return only the label.")
 OUTLIER_TOPIC = -1
 MOST = 0.5   # a fit with more than this share of its documents in the outlier topic is "not enough to cluster"
 REPRESENTATIVES = 3
@@ -54,7 +58,7 @@ def analysis_configuration(*, sample: int, vectors_path: str, dimension: int, ex
     analysis["hdbscan_model"]["parameters"]["min_cluster_size"] = size
     analysis["hdbscan_model"]["parameters"]["min_samples"] = min(3, size)
     analysis["embeddings"] = {"path": vectors_path, "dimension": dimension}
-    analysis["representation_model"] = {"provider": "openai", "model": LABEL_MODEL, "nr_docs": 4, "delay_in_seconds": 0, "prompt_template": LABEL_PROMPT}
+    analysis["representation_model"] = {"provider": "openai", "model": LABEL_MODEL, "nr_docs": LABEL_DOCUMENTS, "delay_in_seconds": 0, "prompt_template": LABEL_PROMPT}
     configuration["text_source"] = {"min_text_characters": 1}
     return configuration
 
@@ -121,21 +125,23 @@ def trend_of(member_days: Sequence[str], volume_by_day: Mapping[str, int], days:
 
 def build_analysis(report: Mapping[str, Any], rows: Sequence[Mapping[str, Any]], vectors: Mapping[str, Sequence[float]], *, site: str, scope: str, first: str, last: str, period: str,
                    requested_sample: int, ready_in_scope: int, seed: str, sample_digest: str, now: datetime) -> dict[str, Any]:
-    """The stored analysis. ``rows`` are the sampled References (``id`` = the document id the fit used, ``lineageId``, ``versionNumber``, ``sourcePublishedAt``, ``title``, ``url``)."""
+    """The stored analysis. ``rows`` are the sampled References (``id`` = the document id the fit used, ``lineageId``, ``versionNumber``, ``sourcePublishedAt``, ``topicDate``, ``datedBy``, ``title``, ``url``). A Reference is placed by its topic date: the source publication date, else the date it arrived; the
+    analysis says how many were placed by each (``placedBy``, ``datePlacement``)."""
     by_id = {str(row["id"]): row for row in rows}
     sampled = len(rows)
     fraction = sampled / ready_in_scope if ready_in_scope else 1.0
     days = _days(first, last)
     volume = defaultdict(int)
     for row in rows:
-        volume[source_day(row.get("sourcePublishedAt")) or ""] += 1
+        volume[source_day(row.get("topicDate")) or ""] += 1
     topics_report = [topic for topic in report.get("topics", []) if int(topic["topic_id"]) != OUTLIER_TOPIC]
     outlier = next((int(topic["document_count"]) for topic in report.get("topics", []) if int(topic["topic_id"]) == OUTLIER_TOPIC), 0)
+    placed = {basis: sum(1 for row in rows if row.get("datedBy") == basis) for basis in ("source", "arrival")}
     counts_text = f"of the {sampled} sampled (fraction {fraction:.4g} of {ready_in_scope} ready in scope)"
     label = report.get("representation_model") or {}
     usage = {key: label.get(key) for key in ("model", "calls", "input_tokens", "output_tokens", "cached_input_tokens", "tokens_known")}
     header = {"version": ANALYSIS_VERSION, "site": site, "scope": scope, "period": {"label": period, "from": first, "to": last}, "requestedSample": requested_sample, "seed": seed,
-              "sampleDigest": sample_digest, "sampled": sampled, "readyInScope": ready_in_scope, "fraction": round(fraction, 6), "counts": counts_text, "createdAt": now.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+              "sampleDigest": sample_digest, "placedBy": placed, "datePlacement": placement_text(placed, sampled), "sampled": sampled, "readyInScope": ready_in_scope, "fraction": round(fraction, 6), "counts": counts_text, "createdAt": now.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
               "labelModel": {**usage, "promptVersion": LABEL_PROMPT_VERSION}, "outliers": outlier}
     if not topics_report or outlier > MOST * sampled:
         return {**header, "outcome": NOT_ENOUGH, "topics": [], "note": f"{outlier} of the {sampled} sampled documents fell in no topic, so the fit says nothing reliable; ask for a longer period or a larger scope."}
@@ -143,21 +149,22 @@ def build_analysis(report: Mapping[str, Any], rows: Sequence[Mapping[str, Any]],
     topics = []
     for topic in sorted(topics_report, key=lambda item: (-int(item["document_count"]), int(item["topic_id"]))):
         member_ids = [str(identifier) for identifier in topic["document_ids"] if str(identifier) in by_id]
-        member_days = [source_day(by_id[identifier].get("sourcePublishedAt")) or "" for identifier in member_ids]
+        member_days = [source_day(by_id[identifier].get("topicDate")) or "" for identifier in member_ids]
         chosen = representatives(member_ids, vectors)
         topics.append({
             "topicId": int(topic["topic_id"]), "label": topic["label"], "labelSource": topic.get("label_source"), "keywords": [keyword["keyword"] for keyword in topic.get("keywords", [])],
             "count": len(member_ids), "share": round(len(member_ids) / sampled, 6), "counts": f"{len(member_ids)} {counts_text}",
             "trend": trend_of(member_days, volume, days, tried),
             "representatives": [_reference(by_id[identifier]) for identifier in chosen],
-            "members": [{"id": identifier, "lineageId": by_id[identifier].get("lineageId"), "versionNumber": by_id[identifier].get("versionNumber"), "sourcePublishedAt": by_id[identifier].get("sourcePublishedAt")}
+            "members": [{"id": identifier, "lineageId": by_id[identifier].get("lineageId"), "versionNumber": by_id[identifier].get("versionNumber"), "sourcePublishedAt": by_id[identifier].get("sourcePublishedAt"),
+                         "topicDate": by_id[identifier].get("topicDate"), "datedBy": by_id[identifier].get("datedBy")}
                         for identifier in sorted(member_ids)],
         })
     return {**header, "outcome": "ok", "topics": topics}
 
 
 def _reference(row: Mapping[str, Any]) -> dict[str, Any]:
-    return {"lineageId": row.get("lineageId"), "title": row.get("title"), "url": row.get("url"), "sourcePublishedAt": row.get("sourcePublishedAt")}
+    return {"lineageId": row.get("lineageId"), "title": row.get("title"), "url": row.get("url"), "sourcePublishedAt": row.get("sourcePublishedAt"), "topicDate": row.get("topicDate"), "datedBy": row.get("datedBy")}
 
 
 def parameters_digest(*, site: str, scope: str, first: str, last: str, sample: int, seed: str, sample_digest: str) -> str:
@@ -173,7 +180,7 @@ def topic_row(topic: Mapping[str, Any]) -> dict[str, Any]:
 
 def list_topics(analysis: Mapping[str, Any], *, covered: Mapping[int, bool] | None = None, uncovered: bool = False) -> dict[str, Any]:
     topics = [topic for topic in analysis["topics"] if not uncovered or covered is None or not covered.get(int(topic["topicId"]), False)]
-    return {"outcome": analysis["outcome"], "scope": analysis["scope"], "period": analysis["period"], "counts": analysis["counts"], "createdAt": analysis["createdAt"],
+    return {"outcome": analysis["outcome"], "scope": analysis["scope"], "period": analysis["period"], "counts": analysis["counts"], "placedBy": analysis["placedBy"], "datePlacement": analysis["datePlacement"], "createdAt": analysis["createdAt"],
             "topics": [topic_row(topic) for topic in topics], **({"note": analysis["note"]} if analysis.get("note") else {})}
 
 

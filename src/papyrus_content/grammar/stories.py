@@ -6,7 +6,7 @@ from ._wrapped import wrapped
 from .knowledge import _options, _choice
 
 GROUP = Group("stories", "Editorial & Visuals", "Stories: read, write, check, link, rate, schedule and publish.",
-              ("Discover", "Write & Edit", "Checklist & Links", "Publish & Lifecycle", "Maintain"), cli_migrated=True, sub_nouns={"citations": "A Story's citation check: its worklist and its record.", "versions": "A Story's saved versions.", "preview": "A Story's draft in the site's layout.", "localizations": "A Story's translations.", "evidence": "The evidence linked to a Story.", "procedure": "Where a Story stands in its procedure and what is next.", "steps": "A Story's checklist steps.", "references": "The References a Story cites.", "concepts": "The Concepts a Story is tagged with.", "related": "The Stories a Story goes with.", "history": "A Story's public history.", "page": "A Story's published page.", "notes": "Notes on a Story.", "links": "Suggested links for a Story.", "scheduled": "Stories with a scheduled publish time.", "times": "Suggested publish times.", "rating": "A Story's star rating, suggested and confirmed."})
+              ("Discover", "Write & Edit", "Checklist & Links", "Publish & Lifecycle", "Maintain"), cli_migrated=True, sub_nouns={"citations": "A Story's citation check: its worklist and its record.", "versions": "A Story's saved versions.", "preview": "A Story's draft in the site's layout.", "localizations": "A Story's translations.", "evidence": "The evidence linked to a Story.", "procedure": "Where a Story stands in its procedure and what is next.", "steps": "A Story's checklist steps.", "references": "The References a Story cites.", "concepts": "The Concepts a Story is tagged with.", "related": "The Stories a Story goes with.", "history": "A Story's public history.", "page": "A Story's published page.", "notes": "Notes on a Story.", "links": "Suggested links for a Story.", "scheduled": "Stories with a scheduled publish time.", "times": "Suggested publish times.", "rating": "A Story's star rating, suggested and confirmed.", "quality": "What a good Story is on this site, for each Story type, and how well the star suggestion agrees with its people."})
 
 VER_FLAGS = {"expectedCurrentVersionId": "version-id"}
 VERSION_NOTE = "--version-id is the current version-id that stories show printed; a stale one is refused, so read the Story again and retry."
@@ -118,7 +118,6 @@ VERBS: tuple[Verb, ...] = (
          ("papyrus stories request-publish story-1 --version-id v-3",), positionals=(ID,), flags=VER_FLAGS),
     Verb("stories:publish", "stories", "publish", "Publish & Lifecycle", "Publish a Story’s current version under the site’s approval rules.",
          f"Publish the current version. Where the site needs a person's approval, the approval is checked first: a command line or an agent never approves its own publish, so the answer is approval-required with the review request it filed. "
-         f"On every site an agent's publish of a Story that is already published (a new version or a correction) is approval-required: nothing public changes, and a person approving the request in the Notification Center publishes that version. "
          f"Use --public-correction to publish a dated correction of the previous public version, optionally with --public-evidence-url and --public-evidence-label. The data is saved at once and the pages are built in the background. {VERSION_NOTE}",
          ("papyrus stories publish story-1 --version-id v-3",), positionals=(ID,), flags=VER_FLAGS),
     Verb("stories:history-suppress", "stories", "suppress", "Publish & Lifecycle", "Withhold all snapshots preceding a dated correction.",
@@ -126,7 +125,7 @@ VERBS: tuple[Verb, ...] = (
          "Repeat the same request to check whether the edge cache has completed invalidation.",
          ("papyrus stories history suppress story-1 --correction-id <correction-id>",), positionals=(ID,), sub_noun="history"),
     Verb("stories:unpublish", "stories", "unpublish", "Publish & Lifecycle", "Take a published Story's page down.",
-         "Take the published version's page down and have the site project the pages away; every version stays and the Story can be published again. An agent's unpublish is approval-required: a person approves the review request it files, which takes the page down. --version-id is the version that is published now (stories versions list shows it); --reason says why and is recorded. Removing a Story from the site for good is stories retire or stories delete.",
+         "Take the published version's page down and have the site project the pages away; every version stays and the Story can be published again. --version-id is the version that is published now (stories versions list shows it); --reason says why and is recorded. Removing a Story from the site for good is stories retire or stories delete.",
          ('papyrus stories unpublish story-1 --version-id v-3 --reason "Correction pending"',), positionals=(ID,), flags=VER_FLAGS),
     Verb("stories:page-refresh", "stories", "refresh", "Publish & Lifecycle", "Make a Story's page show its latest text now.",
          "Re-render the Story's page and the index pages that list it, then purge them from the edge cache, so an edit shows now instead of when the cache expires. More than five paths are a dry run until you repeat the command with --confirm.",
@@ -147,8 +146,8 @@ VERBS: tuple[Verb, ...] = (
          ("papyrus stories delete story-1 --version-id v-3 --revision '[\"2026-12-07T10:00:00Z\",null]' --reason \"Duplicate of story-2\"",), positionals=(ID,), flags=REV_FLAGS),
     # --- the stories operator commands that moved to the grammar ---------------------------------------------------------------------------------
     Verb("stories:notes-create", "stories", "create", "Write & Edit", "Add a note to a Story, as an agent's note or a person's.",
-         "Record a note on a Story's reporting trail; the caller decides the kind. --agent NAME saves an agent note, shown labelled as AI and never a message from a person; a hosted agent must give it. "
-         "Without --agent it is a person's note: signed in, the newsroom names the author from your sign-in. Give the text in the tool's body field (on the command line, --body-file PATH). "
+         "Record a note on a Story's reporting trail; the caller decides the kind. --agent NAME saves an agent note, shown labelled as AI and never a message from a person; leave it out and the declared provenance names the agent (vendor, product and model). "
+         "Without --agent, and with no agent declared, it is a person's note: signed in, the newsroom names the author from your sign-in. Give the text in the tool's body field (on the command line, --body-file PATH). "
          "--summary is the one-line summary (the first line of the text by default). --kind sets a person's note kind (the default is note; the usage lists the rest). "
          "--reference names a Reference the note is about and --version the Story version. With AWS credentials (papyrus --auth iam) a person's note needs --author-label, since nobody is signed in. "
          "--dry-run checks the note and writes nothing.",

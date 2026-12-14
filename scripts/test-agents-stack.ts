@@ -130,7 +130,7 @@ const changeFeedsSource: ChangeFeedsSource = {
   bucketName: feedSource.bucketName,
   bucketArn: feedSource.bucketArn,
 };
-const pieces = agentPieces(SAMPLE_BRAND, { itemChangeFeed: feedSource, changeFeeds: changeFeedsSource });
+const pieces = agentPieces(SAMPLE_BRAND, { itemChangeFeed: feedSource, changeFeeds: changeFeedsSource, health: { graphqlUrl: feedSource.graphqlUrl, apiId: feedSource.apiId } });
 assert.deepEqual(agentPieces(SAMPLE_BRAND).map((piece) => piece.id), ["wake-queue", "schedule-group"], "a backend that gives no Item stream (shared, or the bootstrap stage) has no feed piece");
 const prices = pieces.map((piece) => {
   const scratch = new Stack(new App(), "scratch");
@@ -233,19 +233,19 @@ assert.ok(scheduleNames("x".repeat(80)).group.length <= 64 && scheduleNames("x".
 assert.throws(() => scheduleNames("---"), /brand id/);
 
 
-// The Item change feed piece (slice B2): the function, its role and policy and the stream mapping. No queue, no alarm, no table.
+// The Item change feed piece (slice B2): the function, its role and policy, the stream mapping and the feed-lag alarm (slice J1). No queue, no table.
 const feedScratch = new Stack(new App(), "feed-scratch", { env: { account: "123456789012", region: "us-east-1" } });
 const feedPiece = pieces.find((piece) => piece.id === "item-change-feed");
 assert.ok(feedPiece, "the Item change feed is an agent piece");
 const feedConstruct = new Construct(feedScratch, feedPiece.id);
 feedPiece.add(feedConstruct);
-assert.equal(countPieceResources(feedConstruct), 4, "the feed is a function, its role and policy, and one stream mapping");
-console.log(`item change feed piece: ${countPieceResources(feedConstruct)} resources (function, role, policy, stream mapping)`);
+assert.equal(countPieceResources(feedConstruct), 5, "the feed is a function, its role and policy, one stream mapping and the feed-lag alarm");
+console.log(`item change feed piece: ${countPieceResources(feedConstruct)} resources (function, role, policy, stream mapping, feed-lag alarm)`);
 const feedTemplate = Template.fromStack(feedScratch);
 feedTemplate.resourceCountIs("AWS::Lambda::Function", 1);
 feedTemplate.resourceCountIs("AWS::Lambda::EventSourceMapping", 1);
 feedTemplate.resourceCountIs("AWS::SQS::Queue", 0);
-feedTemplate.resourceCountIs("AWS::CloudWatch::Alarm", 0);
+feedTemplate.resourceCountIs("AWS::CloudWatch::Alarm", 1);   // FeedLagAlarm: asserted in scripts/test-agent-alarms.ts
 feedTemplate.resourceCountIs("AWS::DynamoDB::Table", 0);
 feedTemplate.hasResourceProperties("AWS::Lambda::EventSourceMapping", {
   EventSourceArn: feedSource.streamArn,
@@ -294,13 +294,13 @@ const feedsConstruct = new Construct(feedsScratch, feedsPiece.id);
 feedsPiece.add(feedsConstruct);
 const ownTables = FEED_TABLES.filter((table) => changeFeedsSource.placements[table].mode === "own");
 assert.deepEqual(ownTables, [...FEED_TABLES], "with one reader on Reference and one on LocalizationRequest, every feed reads its own stream");
-assert.equal(countPieceResources(feedsConstruct), 3 + ownTables.length + STORY_SOURCE_TABLES.length, "the feeds are one function, its role and policy, and one mapping for each stream the feed reads itself");
-console.log(`change feeds piece: ${countPieceResources(feedsConstruct)} resources (function, role, policy, ${ownTables.length + STORY_SOURCE_TABLES.length} stream mappings)`);
+assert.equal(countPieceResources(feedsConstruct), 4 + ownTables.length + STORY_SOURCE_TABLES.length, "the feeds are one function, its role and policy, the feed-lag alarm, and one mapping for each stream the feed reads itself");
+console.log(`change feeds piece: ${countPieceResources(feedsConstruct)} resources (function, role, policy, feed-lag alarm, ${ownTables.length + STORY_SOURCE_TABLES.length} stream mappings)`);
 const feedsTemplate = Template.fromStack(feedsScratch);
 feedsTemplate.resourceCountIs("AWS::Lambda::Function", 1);
 feedsTemplate.resourceCountIs("AWS::Lambda::EventSourceMapping", ownTables.length + STORY_SOURCE_TABLES.length);
 feedsTemplate.resourceCountIs("AWS::SQS::Queue", 0);
-feedsTemplate.resourceCountIs("AWS::CloudWatch::Alarm", 0);
+feedsTemplate.resourceCountIs("AWS::CloudWatch::Alarm", 1);   // FeedLagAlarm
 feedsTemplate.resourceCountIs("AWS::DynamoDB::Table", 0);
 assert.equal(changeFeedFunctionName(SAMPLE_BRAND), "papyrus-sample-site-change-feed");
 assert.ok(changeFeedFunctionName("x".repeat(80)).length <= 64, "the longest feed function name fits the 64-character limit");
@@ -448,7 +448,9 @@ const runnerYaml = readFileSync(path.join(root, "infra/procedures/papyrus-proced
 const keyStatement = /- Sid: AgentModelKeyParameters\n([\s\S]*?)(?=\n {14}- Sid: )/.exec(runnerYaml)?.[1] ?? "";
 assert.ok(keyStatement.length > 0, "the runner has a statement for the agents' model key parameters");
 assert.deepEqual([...keyStatement.matchAll(/^ {16}Action: (.+)$/gm)].map((match) => match[1]), ["ssm:GetParameter"], "the runner may only get the parameter: no decrypt, no list, no put");
-assert.deepEqual([...keyStatement.matchAll(/parameter(\/[^"]+)"/g)].map((match) => match[1]), [KEY_PARAMETER], "the runner may read the one named parameter and nothing else");
+// The decision model's key (TYPESAFE_API_KEY) is the one shared key every routed site's section agent decides with (PPY-fa51b5), named beside the agents' key.
+const DECISION_MODEL_KEY_PARAMETER = "/papyrus/shared/typesafe-api-key";
+assert.deepEqual([...keyStatement.matchAll(/parameter(\/[^"]+)"/g)].map((match) => match[1]), [KEY_PARAMETER, DECISION_MODEL_KEY_PARAMETER], "the runner may read the two named parameters and nothing else");
 console.log(`model key parameter: named on ${keyedPieces.length - 2} feed pieces, no resource added, no right on the feeds, one GetParameter on the runner`);
 
 // The first stage is measured with a tenant id set (the feed's source), so it proves the feed and the Item stream are left out when they could be there.

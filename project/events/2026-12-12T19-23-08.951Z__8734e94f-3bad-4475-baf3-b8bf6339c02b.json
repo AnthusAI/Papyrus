@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "event_id": "8734e94f-3bad-4475-baf3-b8bf6339c02b",
+  "issue_id": "PPY-21a619a0-cfe3-4127-af55-da5a9c5926d3",
+  "event_type": "field_updated",
+  "occurred_at": "2026-12-12T19:23:08.951Z",
+  "actor_id": "home",
+  "payload": {
+    "changes": {
+      "title": {
+        "from": "Sliding-scale automatic acceptance: a high confidence bar at first, moved by editor evidence",
+        "to": "Sliding-scale automatic acceptance: a high bar at first that slides down as editors curate"
+      }
+    }
+  }
+}

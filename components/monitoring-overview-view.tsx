@@ -3,6 +3,8 @@ import Link from "next/link";
 import { CheckIcon, XIcon } from "lucide-react";
 import { getNewsroomNavHref } from "../lib/newsroom-nav";
 import {
+  autoAcceptStateLabel,
+  autoAcceptWaitText,
   confidenceText,
   describeDelivery,
   describeRelevance,
@@ -17,6 +19,7 @@ import {
   QUARANTINE_LABELS,
   type EmailDecisionResult,
   type EmailQuarantine,
+  type MonitoringAutoAccept,
   type MonitoringItem,
   type MonitoringListName,
   type MonitoringEmailDetails,
@@ -363,6 +366,37 @@ export function EmailSubmissions({ items, detail, onOpen, onResolveArticleLink, 
   );
 }
 
+/** The bar each site's automatic acceptance is at, the editor votes behind it and what would move it. The sentence is the server's; the figures beside it are the same facts. */
+function AutoAcceptStatus({ rows, showPublication }: { rows: MonitoringAutoAccept[]; showPublication: boolean }) {
+  if (!rows.length) return null;
+  return (
+    <article className="news-desk-doctrine-card" data-monitoring-section="auto-accept">
+      <div className="news-desk-doctrine-card__header"><div><h3>Automatic acceptance</h3><span>The bar for accepting a confident Reference nobody voted on, and what moves it</span></div></div>
+      {rows.map((row) => (
+        <div key={`${row.monitorId}:${row.publicationId}`} data-auto-accept-status={row.publicationId} data-auto-accept-state={row.state}>
+          <p>
+            {showPublication ? <strong>{row.publicationId} · </strong> : null}
+            <strong>{autoAcceptStateLabel(row.state)}</strong>
+          </p>
+          <p data-auto-accept-summary>{row.summary}</p>
+          {row.state === "active" ? (
+            <dl className="news-desk-monitoring__usage">
+              <div><dt>Bar now</dt><dd data-auto-accept-bar>{`${((row.bar ?? 0) * 100).toFixed(1)}%`}</dd></div>
+              <div><dt>Editor votes counted</dt><dd>{row.votes}</dd></div>
+              <div><dt>Learned wait</dt><dd>{autoAcceptWaitText(row.delaySeconds)}</dd></div>
+              <div><dt>Counting since</dt><dd>{formatUtc(row.since)}</dd></div>
+              <div><dt>Accepted automatically</dt><dd>{`${row.acceptedTotal ?? 0} since ${formatUtc(row.trackedSince)} (${row.accepted ?? 0} in the last run)`}</dd></div>
+              <div><dt>Older pending left to editors</dt><dd>{row.olderPending}</dd></div>
+              <div><dt>Votes with no recorded decider</dt><dd>{row.unclassifiedVotes}</dd></div>
+              <div><dt>Checked</dt><dd>{formatUtc(row.checkedAt)}</dd></div>
+            </dl>
+          ) : null}
+        </div>
+      ))}
+    </article>
+  );
+}
+
 function Ready({ data, demo, emailDetail, onEmailOpen, onResolveArticleLink, onImportCandidates, onDecide, paging }: {
   data: MonitoringOverview; demo: boolean; paging?: MonitoringPaging; emailDetail: MonitoringEmailDetails | null; onEmailOpen: (id: string) => void;
   onDecide?: (receiptId: string, decision: "accept" | "reject", reason: string) => Promise<EmailDecisionResult>;
@@ -393,6 +427,8 @@ function Ready({ data, demo, emailDetail, onEmailOpen, onResolveArticleLink, onI
           </p>
         ) : <p>The router has not been configured.</p>}
       </article>
+
+      <AutoAcceptStatus rows={data.autoAccept ?? []} showPublication={data.scope.mode === "all"} />
 
       <article className="news-desk-doctrine-card" data-monitoring-section="usage">
         <div className="news-desk-doctrine-card__header"><div><h3>Usage</h3><span>Observed router decisions, not a Cyclotron quota (UTC days)</span></div></div>

@@ -1,0 +1,20 @@
+{
+  "id": "PPY-0e60491c-f40b-4a9a-871c-5832ffa774be",
+  "title": "Coverage recommendation is recorded as data, with skip",
+  "description": "From the competitive review 2026-12-13 (Papyrus-worktrees/competitive-lessons.md; Ryan asked for it). The coverage step records one of update, follow-up, new or skip, plus the Story it refers to for update, follow-up and skip. A skip spikes the Idea with that reason. The note stays for what the evidence adds. 'needs review' is deliberately not an outcome (it becomes a parking state; a failed lookup is a fault to alert on). Specs extend coverage-check-step.feature.",
+  "type": "story",
+  "status": "open",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-f6ee8838-7398-4bba-8f08-7e10aed12629",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-13T12:33:42.432149Z",
+  "updated_at": "2026-12-13T12:33:42.432192Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

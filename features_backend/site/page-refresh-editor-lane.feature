@@ -49,14 +49,15 @@ Feature: Signed-in editors refresh pages without AWS credentials
     And the page refresh command output says the re-render was scheduled for a number of pages
     And the scheduled task is limited to the prefix "/"
 
-  Scenario: The scheduled re-render writes the pages and purges exactly them
+  Scenario: The scheduled whole-site re-render writes and purges the listing pages and queues the item pages
     Given a content actions backend with an s3-projection publication
     And the edge reports invalidation ids and statuses
     And the editor publishes a new article
     And a signed-in editor runs the page refresh command "rerender --all"
     When the scheduled re-render task runs
     Then the site bucket holds "articles/hello.html"
-    And the edge distribution was asked to invalidate "/articles/hello.html"
+    And the edge distribution was asked to invalidate "/index.html"
+    And the item pages were queued as the resumable pass
 
   Scenario: A site that does not project pages has no edge cache to refresh
     Given a content actions backend without a publication

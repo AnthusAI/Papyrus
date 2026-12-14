@@ -3,6 +3,7 @@
  * features_backend/announcements/x-account-connection.feature and announcement-settings.feature; the page is in features/newsroom-announcements.feature.
  */
 import assert from "node:assert/strict";
+import { opportunityProblemText } from "../lib/opportunity-search-view";
 import { readFileSync } from "node:fs";
 import { Kind, parse, type OperationDefinitionNode, type FieldNode } from "graphql";
 import { App, Stack } from "aws-cdk-lib";
@@ -227,7 +228,6 @@ async function ruleListBehaviour(): Promise<void> {
   assert.deepEqual(await refusal([first[0], { storyTypes: ["post"], sections: [], minStars: 4 }, { storyTypes: ["article"], sections: [], minStars: 5 }]), { ok: false, error: "rule_repeated", message: "Rule 3 repeats rule 1." });
   assert.deepEqual(await refusal([], "dry_run"), { ok: false, error: "rules_needed", message: "Add at least one rule before choosing Dry run or On." });
   assert.equal((await refusal([], "off")).ok, true, "no rules is fine while the mode is Off");
-  assert.equal((await read()).requireReviewedSource, true, "the site-wide setting is kept");
 }
 
 /** The demo's pause keeps the last pause and the last resume, as the site's settings do. */
@@ -249,3 +249,10 @@ assert.equal(hasMediaPermission(["tweet.write", "tweet.read"]), false);
 assert.equal(hasMediaPermission(undefined), false);
 
 void ruleListBehaviour().then(pauseKeepsItsHistory).then(pageCallsReachTheirOperations).then(() => console.log("announcements ok"), (error) => { console.error(error); process.exit(1); });
+
+// Search feedback stays safe: a listed code gets its own words and next step, an unlisted one only the function's message, never raw provider text.
+assert.match(opportunityProblemText("search_budget_exhausted"), /No X request was sent/);
+assert.match(opportunityProblemText("search_provider_rate_limited"), /rate limiting/);
+assert.match(opportunityProblemText("search_permission"), /authorize/);
+assert.equal(opportunityProblemText("search_reservation_receipt_failed", "Nothing was searched on X. $0.150 was reserved."), "Nothing was searched on X. $0.150 was reserved.");
+assert.match(opportunityProblemText("anything_else"), /did not finish/);

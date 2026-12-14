@@ -101,12 +101,16 @@ def both_workflows(context):
     context.workflows = {name: yaml.safe_load((ROOT / ".github" / "workflows" / name).read_text()) for name in ("release.yml", "stack-deploy.yml")}
 
 
-@then('each has a tests job that runs infra/pipeline/require_tested_tree.py with read access to statuses and calls no workflow')
+@then('the stack deploy has a tests job that runs infra/pipeline/require_tested_tree.py with read access to statuses and calls no workflow')
 def tests_jobs(context):
-    for name, workflow in context.workflows.items():
-        job = workflow["jobs"]["tests"]
-        assert "uses" not in job and job["permissions"]["statuses"] == "read", name
-        assert any("python3 infra/pipeline/require_tested_tree.py" in step.get("run", "") for step in job["steps"]), name
+    job = context.workflows["stack-deploy.yml"]["jobs"]["tests"]
+    assert "uses" not in job and job["permissions"]["statuses"] == "read"
+    assert any("python3 infra/pipeline/require_tested_tree.py" in step.get("run", "") for step in job["steps"])
+
+
+@then('the release has no tests job')
+def release_has_no_tests_job(context):
+    assert "tests" not in context.workflows["release.yml"]["jobs"]   # Ryan, 2026-12-12: a release does not wait for GitHub-hosted tests
 
 
 @then('neither starts tests.yml')

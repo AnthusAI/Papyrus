@@ -15,6 +15,7 @@ The lifecycle, how a source is registered and the one identity rule that keeps t
 - [One identity gate for References](reference-identity.feature)
 - [The curation commands share one grammar](reference-curation-grammar.feature)
 - [A vote is recorded on the Reference, not in a Message](votes-on-the-reference.feature)
+- [A person's accept or reject records the neighbourhood it was cast in, once, so relevance can be backtested later without leakage](vote-neighbour-numbers.feature)
 
 ## Email and reader submissions
 
@@ -48,6 +49,7 @@ Titles, dates, previews, links and text captured when a Reference arrives or cha
 - [A person on a non-cloud connection captures video transcripts](reference-transcript-worker.feature)
 - [An agent reads the text captured for a Reference](reference-text-read.feature)
 - [A Reference whose text cannot be filtered fails, with no second extractor](no-fallbacks-reference-text.feature)
+- [Summarising a corpus skips a Reference without text and reports it](summarize-corpus-skips.feature)
 - [A Reference's summary is saved once with its author and inputs](reference-summary.feature)
 - [Finishing an attachment upload works on an older backend](attachment-upload-older-backends.feature)
 
@@ -61,7 +63,12 @@ Enrichment, prediction and automatic decisions that run before or instead of an 
 - [The curation preview tries each stage in order](reference-curation-preview.feature)
 - [A real curation run queues one assignment for each Reference](reference-curation-queue.feature)
 - [A confident prediction nobody voted on is accepted automatically](reference-automatic-acceptance.feature)
+- [An acceptance says whether the Cyclotron, a rule or a person made it, in every output](reference-acceptance-shown.feature)
 - [An accepted Reference gets its Section automatically when sure enough](reference-auto-section.feature)
+- [An accepted Reference is given its Section by its site's own cyclotron, once, woken by the accept, the same way on every site](section-on-accept.feature)
+- [A Section is set automatically only when the Reference's closest editor-filed neighbours agree, and the decision is given them as evidence](section-neighbours.feature)
+- [A Section set with more placed choices than the engine primes still proves, taught the way the live cyclotron is taught](section-proof-priming-bound.feature)
+- [The Section selector describes each Section briefly, so its request fits the engine whatever the editorial guidance weighs](section-selector-short-descriptions.feature)
 - [An editor changes only the section of an accepted Reference](reference-set-section.feature)
 - [Review cards say what actually happened](review-card.feature)
 
@@ -99,6 +106,19 @@ Index-only reads, audits and the mail domain checks for email intake.
 - [Choose the scope: Section or publication, period, sample](topic-scope-dry-run.feature)
 - [Topic analysis for a chosen Section and period](topic-analysis.feature)
 - [Topics joined to Stories](topics-joined-to-stories.feature)
+- [Cluster context for the pending pile](topic-cluster-context.feature)
+- [An editor's own session starts a topic analysis and places pending References](topic-signed-in-write.feature)
+- [A Reference never stores a NULL for an index key attribute](reference-null-index-keys.feature)
 - [Audit the relevance model against editors' decisions](references-audit.feature)
 - [A sending domain publishes its DKIM records from Git](dkim-records.feature)
 - [Every sending domain publishes DMARC](dmarc-report-record.feature)
+
+## Not yet placed in the reading order
+
+Added by scripts/generate_feature_chapters.py. Move each entry into the group it belongs to, and say in your own words what it specifies.
+
+<!-- generated:chapter-features -->
+- [A Reference with no source date is placed by its arrival date](topic-date.feature)
+- [The Section decide path asks the engine for the Section selector alone, so a site with many Sections decides within the engine's request budget](section-decide-request-budget.feature)
+- [The router sends the Cyclotron only the votes a person cast, decided by the recorded actor kind](router-feedback-by-actor-kind.feature)
+<!-- /generated:chapter-features -->

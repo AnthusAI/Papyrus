@@ -9,6 +9,7 @@ import { TENANCY_MODE_ENVIRONMENT_VARIABLE } from "../lib/tenant-keys";
 const OUTPUTS: SiteOutputs = {
   storage: { bucket_name: "example-site-media-bucket" },
   auth: { identity_pool_id: "us-east-1:00000000-0000-4000-8000-000000000000" },
+  custom: { knowledgeQuery: { s3VectorIndexArn: "arn:aws:s3vectors:us-east-1:000000000000:bucket/example-vectors/index/example-index" } },
 };
 
 async function serve(environment: Parameters<typeof handleSiteDocument>[0] & object, outputs: SiteOutputs | null = null) {
@@ -42,6 +43,13 @@ const behaviours: Record<string, () => Promise<unknown>> = {
     assert.equal(shared.body.single_publication, false);
     return shared;
   },
+  async vector_index_is_published_from_the_outputs_and_a_bad_value_is_left_out() {
+    const result = await serve({}, OUTPUTS);
+    assert.equal(result.body.vector_index_arn, OUTPUTS.custom?.knowledgeQuery?.s3VectorIndexArn);
+    const bad = await serve({}, { custom: { knowledgeQuery: { s3VectorIndexArn: "not an arn" } } });
+    assert.ok(!("vector_index_arn" in bad.body));
+    return result;
+  },
   async no_tenant() {
     const result = await serve({ PAPYRUS_ENGINE_VERSION: "5.81.0" });
     assert.equal(result.status, 200);
@@ -67,6 +75,7 @@ const behaviours: Record<string, () => Promise<unknown>> = {
       papyrus_version: "5.81.0",
       media_bucket: "example-site-media-bucket",
       identity_pool_id: "us-east-1:00000000-0000-4000-8000-000000000000",
+      vector_index_arn: "arn:aws:s3vectors:us-east-1:000000000000:bucket/example-vectors/index/example-index",
     });
     return result;
   },

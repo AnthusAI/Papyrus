@@ -8,9 +8,12 @@ passes is recorded on the version (metadata ``citationCheck``) and closes the st
 change to the text leaves the step open until the check is run again. Code never decides that a source supports a claim: it proves that the quoted
 line is in the source the agent named, that the source answers at its address, and that every cited passage and every source was answered.
 
-A Story cites a source in either of two ways, and both are checked the same way: a ``[@key]`` marker naming an entry in the front matter
-``citations``, or an ordinary inline link to an outside address (``[words](https://...)``), where the sentence holding the link is the cited passage.
-Which way a publication uses is its own editorial choice; the check does not depend on the Story's type."""
+A Story cites a source in any of three ways, and all are checked the same way: a ``[@key]`` marker naming an entry in the front matter
+``citations``; an ordinary inline link to an outside address (``[words](https://...)``), where the sentence holding the link is the cited passage; or an
+MDX ``<Citation data={{...}}/>`` component (the Anth.us house format), read by ``story_citation_components`` the way the renderer reads it, where the
+text before the component is the cited passage. Which way a publication uses is its own editorial choice; the check does not depend on the Story's type.
+Markup that looks like a citation but that none of these reads (a ``<Citation`` that does not parse, footnotes, reference-style links) is listed as
+``uncovered`` in the worklist, and a check cannot pass while any is uncovered: a pass must not mean that none of the real citations was checked."""
 
 from __future__ import annotations
 
@@ -24,7 +27,8 @@ from html.parser import HTMLParser
 from pathlib import Path
 from typing import Any, Callable, Mapping
 
-from .fact_check import UNSPACED_SCRIPT, SourceText, quote_pieces
+from .fact_check import UNSPACED_SCRIPT, SourceText, fold, letters_and_digits_with_single_spaces, quote_pieces
+from .story_citation_components import is_component_key, scan_body
 
 CITATION_CHECK_METADATA_KEY = "citationCheck"
 CITATION_CHECK_CONTRACT = "citation-check/v1"
@@ -112,6 +116,8 @@ def citation_label(key: str, entries: Mapping[str, Mapping[str, Any]]) -> str:
     """How a source is named to the checker: its ``[@key]`` marker, or the address an inline link points to."""
     if is_inline_link_key(key):
         return f"the link to {source_address(entries.get(key) or {}) or key}"
+    if is_component_key(key):
+        return f"the <Citation> of {source_address(entries.get(key) or {}) or key}"
     return f"[@{key}]"
 
 
@@ -130,8 +136,14 @@ def inline_link_entries(body: str) -> dict[str, dict[str, Any]]:
     return entries
 
 
+def component_entries(body: str) -> dict[str, dict[str, Any]]:
+    """The CSL-JSON entry of every ``<Citation data={{...}}/>`` component the body holds, keyed by a hash of its address (or by position when it has none)."""
+    return {key: dict(entry) for key, entry in scan_body(body).entries}
+
+
 def entries_with_inline_links(body: str, entries: Mapping[str, Mapping[str, Any]]) -> dict[str, dict[str, Any]]:
-    return {**{str(key): dict(value) for key, value in (entries or {}).items()}, **inline_link_entries(body)}
+    """Every source the text cites: the front matter entries, the inline links and the ``<Citation>`` components."""
+    return {**{str(key): dict(value) for key, value in (entries or {}).items()}, **inline_link_entries(body), **component_entries(body)}
 
 
 def _sentences_of(paragraph: str) -> list[str]:
@@ -169,6 +181,7 @@ def cited_passages(body: str) -> list[CitedPassage]:
     the paragraph's start) up to the marker; ``[@a; @b]`` after two sentences makes one passage of both sentences, cited to both sources. For an inline
     link to an outside address it is the sentence holding the link, cited to every address linked in that sentence."""
     passages: list[CitedPassage] = []
+    body = scan_body(body).marked_body   # each <Citation> component read as the [@key] marker it stands for
     key_by_address = {entry["URL"]: key for key, entry in inline_link_entries(body).items()}
     for paragraph in _paragraphs_of(body):
         _append_marker_passages(paragraph, passages)
@@ -186,7 +199,7 @@ def _append_marker_passages(paragraph: str, passages: list[CitedPassage]) -> Non
         keys = tuple(dict.fromkeys(CITATION_KEY_PATTERN.findall(marker.group(1))))
         if not keys:
             continue
-        text = _plain_passage_text(CITATION_MARKER_PATTERN.sub("", paragraph[position:marker.start()]))
+        text = _plain_passage_text(CITATION_MARKER_PATTERN.sub("", paragraph[position:marker.start()])).lstrip(",;: ")
         position = marker.end()
         previous_passage_was_cited_by_marker = bool(passages) and not any(is_inline_link_key(key) for key in passages[-1].citation_keys)
         if not text and previous_passage_was_cited_by_marker and passages[-1].text:
@@ -207,6 +220,19 @@ def source_address(entry: Mapping[str, Any]) -> str | None:
     return None
 
 
+def author_text(entry: Mapping[str, Any]) -> str:
+    """The author of a CSL-JSON entry as plain text: a string, or a list of names ({family, given}, {literal} or "Given Family")."""
+    author = entry.get("author")
+    names = [author] if isinstance(author, (str, Mapping)) else list(author or [])
+    texts = []
+    for name in names:
+        if isinstance(name, Mapping):
+            texts.append(str(name.get("literal") or " ".join(part for part in (name.get("given"), name.get("family")) if part)).strip())
+        else:
+            texts.append(str(name).strip())
+    return "; ".join(text for text in texts if text)
+
+
 def worklist(*, lineage: str, version_id: str, version_number: int, body: str, entries: Mapping[str, Mapping[str, Any]]) -> dict[str, Any]:
     """The answers file an agent fills in: one entry per cited source and one per cited passage, every answer left empty."""
     passages = cited_passages(body)
@@ -222,6 +248,7 @@ def worklist(*, lineage: str, version_id: str, version_number: int, body: str, e
             key: {
                 "title": str((sources_by_key.get(key) or {}).get("title") or ""),
                 "address": source_address(sources_by_key.get(key) or {}),
+                **({"author": author_text(sources_by_key[key])} if author_text(sources_by_key.get(key) or {}) else {}),
                 "exists": None,
                 "sourceKind": None,
                 "primary": None,
@@ -231,6 +258,7 @@ def worklist(*, lineage: str, version_id: str, version_number: int, body: str, e
             for key in cited_keys
         },
         "passages": [{"passage": passage.passage_id, "text": passage.text, "support": {key: None for key in passage.citation_keys}} for passage in passages],
+        "uncovered": [row.as_dict() for row in scan_body(body).uncovered],
     }
 
 
@@ -293,6 +321,76 @@ def fetch_source_reading(address: str) -> SourceReading:
         return SourceReading("unreachable", detail=str(getattr(error, "reason", error))[:200])
 
 
+SIGN_IN_PATH_SEGMENTS = frozenset({"login", "log-in", "log_in", "signin", "sign-in", "sign_in", "sso", "authenticate", "oauth", "oauth2", "authorize"})
+SIGN_IN_HOST_LABELS = frozenset({"login", "signin", "sign-in", "sso", "auth", "accounts", "id"})
+
+
+def looks_like_sign_in_page(address: str | None) -> bool:
+    """True for an address that is a sign-in or login page: its path has a sign-in segment (``/login``, ``/sign-in``, ``/sso``), or its host is a sign-in host
+    (``login.example.com``, ``accounts.example.com``)."""
+    from urllib.parse import urlparse
+
+    parts = urlparse(address or "")
+    if not parts.netloc:
+        return False
+    first_label = parts.netloc.lower().split(".")[0]
+    segments = {segment.lower() for segment in parts.path.split("/") if segment}
+    return bool(segments & SIGN_IN_PATH_SEGMENTS) or (first_label in SIGN_IN_HOST_LABELS and len(parts.netloc.split(".")) > 2)
+
+
+def redirected_to_sign_in(address: str, final_address: str | None) -> bool:
+    """The source's address ends at a sign-in page it did not start at: the source moved behind sign-in (arena.ai -> vercel.com/login)."""
+    return bool(final_address) and final_address != address and looks_like_sign_in_page(final_address) and not looks_like_sign_in_page(address)
+
+
+def _normalized_for_matching(text: str) -> str:
+    """One normal form for both sides of a quote match: curly and straight quotes, en and em dashes and hyphens, runs of white space, no-break spaces and the
+    ellipsis character are all the differences between an HTML converter's text and a person's copy, and none of them is a difference of meaning. Nothing
+    else is touched: words are never fuzzy-matched."""
+    import unicodedata
+
+    text = unicodedata.normalize("NFKC", str(text or ""))
+    text = re.sub(r"[\u2018\u2019\u201a\u201b\u2032]", "'", text)
+    text = re.sub(r"[\u201c\u201d\u201e\u201f\u2033]", '"', text)
+    text = re.sub(r"[\u2010-\u2015\u2212]", "-", text)
+    text = text.replace("\u2026", "...")
+    return re.sub(r"\s+", " ", text.replace("\u00a0", " ")).strip()
+
+
+CLOSEST_LINE_MAXIMUM_CHARACTERS = 240
+
+
+def _normalized_for_matching_keeping_lines(text: str) -> str:
+    return "\n".join(_normalized_for_matching(line) for line in str(text or "").split("\n"))
+
+
+def closest_line(quote: str, text: str) -> tuple[str, float] | None:
+    """The line of ``text`` most like ``quote``, with a similarity from 0 to 1, to show an agent whose quote is not found what the source actually says.
+    Lines are the source's own lines and sentences, compared in the matching normal form, and a long line is compared window by window. It informs; it never
+    decides that a quote passes."""
+    from difflib import SequenceMatcher
+
+    wanted = letters_and_digits_with_single_spaces(fold(_normalized_for_matching(quote)))
+    wanted_words = wanted.split()
+    if not wanted_words:
+        return None
+    best: tuple[str, float] | None = None
+    for line in (line for raw in str(text or "").split("\n") for line in _sentences_of(raw) or [raw]):
+        original = _normalized_for_matching(line)
+        words = letters_and_digits_with_single_spaces(fold(original)).split()
+        if not words or len(set(words) & set(wanted_words)) * 3 < len(set(wanted_words)):
+            continue
+        window = max(len(wanted_words) + 2, 8)
+        candidates = [words] if len(words) <= window * 2 else [words[start:start + window] for start in range(0, len(words) - window // 2, max(window // 2, 1))]
+        score = max(SequenceMatcher(None, wanted, " ".join(candidate), autojunk=False).ratio() for candidate in candidates)
+        if best is None or score > best[1]:
+            best = (original, score)
+    if best is None:
+        return None
+    shown = best[0] if len(best[0]) <= CLOSEST_LINE_MAXIMUM_CHARACTERS else best[0][:CLOSEST_LINE_MAXIMUM_CHARACTERS - 3] + "..."
+    return shown, round(best[1], 2)
+
+
 def _finding(scope: str, check: str, message: str) -> dict[str, str]:
     return {"scope": scope, "check": check, "message": message}
 
@@ -328,6 +426,7 @@ def verify_citation_check(answers: Mapping[str, Any], *, version_id: str, versio
     answered_passages = {(_text(row.get("passage"))): row for row in answers.get("passages") or [] if isinstance(row, Mapping)}
 
     source_texts: dict[str, SourceText] = {}
+    raw_source_texts: dict[str, str] = {}
     recorded_sources: dict[str, dict[str, Any]] = {}
     for key in cited_keys:
         scope = f"source {key}"
@@ -343,20 +442,26 @@ def verify_citation_check(answers: Mapping[str, Any], *, version_id: str, versio
         if _text(answer.get("exists")).lower() != EXISTENCE_CONFIRMED:
             findings.append(_finding(scope, "exists", f"The checker has not confirmed the source exists (exists: {EXISTENCE_CONFIRMED}) after opening {address}."))
         reading = read_source(address)
-        supplied_text = _text(answer.get("sourceText"))   # the source's text, pasted in, for a site that refuses programs
+        supplied_text = _text(answer.get("sourceText"))   # the source's text, pasted in by the checker, for a site that refuses programs
         read_via, text = None, ""
-        if reading.outcome == "read" and reading.text.strip():
+        moved_behind_sign_in = reading.outcome == "read" and redirected_to_sign_in(address, reading.final_url)
+        if moved_behind_sign_in:
+            findings.append(_finding(scope, "sign-in", f"Source moved behind sign-in: {address} redirects to {reading.final_url}, a sign-in page, so a reader cannot open it. "
+                                     "Find where the source is public now (an archive, the original publication), or replace or cut the citation. "
+                                     "The sign-in page's own text is not read as the source."))
+        elif reading.outcome == "read" and reading.text.strip():
             read_via, text = READ_FETCHED, reading.text
         elif reading.outcome == "missing":
             findings.append(_finding(scope, "exists", f"{address} answers {reading.detail}: the source is not there. Find where it lives now, or replace or cut the citation."))
         if supplied_text and reading.outcome != "missing":
             text = "\n".join(part for part in (text, supplied_text) if part)
             read_via = READ_FETCHED if read_via == READ_FETCHED else READ_FROM_CHECKER_FILE
-        if read_via is None and reading.outcome != "missing":
+        if read_via is None and reading.outcome != "missing" and not moved_behind_sign_in:
             findings.append(_finding(scope, "readable", f"{address} could not be read by a program ({reading.outcome}{', ' + reading.detail if reading.detail else ''}). "
                                      "Open it in a browser, copy its text, and give it as sourceText."))
         if text:
-            source_texts[key] = SourceText([text])
+            source_texts[key] = SourceText([_normalized_for_matching_keeping_lines(text)])
+            raw_source_texts[key] = text
         source_kind = _text(answer.get("sourceKind"))
         primary = answer.get("primary")
         primary_search = _text(answer.get("primarySearch"))
@@ -370,7 +475,12 @@ def verify_citation_check(answers: Mapping[str, Any], *, version_id: str, versio
         recorded_sources[key] = {
             "title": _text(entry.get("title")), "address": address, "finalAddress": reading.final_url, "httpStatus": reading.http_status, "readVia": read_via,
             "sourceKind": source_kind, "primary": primary, "primarySearch": primary_search or None,
+            **({"suppliedText": {"by": checked_by, "characters": len(supplied_text), "sha256": hashlib.sha256(supplied_text.encode("utf-8")).hexdigest()}}
+               if supplied_text and reading.outcome != "missing" else {}),
         }
+
+    for row in scan_body(body).uncovered:
+        findings.append(_finding(f"uncovered line {row.line}", "uncovered", f"{row.kind} {row.text!r} is not covered by the worklist: {row.reason}"))
 
     recorded_passages: list[dict[str, Any]] = []
     for passage in passages:
@@ -388,8 +498,11 @@ def verify_citation_check(answers: Mapping[str, Any], *, version_id: str, versio
                                          f"or {MINIMUM_SUPPORTING_QUOTE_CHARACTERS_IN_UNSPACED_SCRIPT} characters of Chinese or Japanese): \"{quote}\"."))
                 continue
             source = source_texts.get(key)
-            if source is not None and not all(source.has_phrase(piece) for piece in quote_pieces(quote)):
-                findings.append(_finding(scope, "supports", f"The line quoted from {citation_label(key, sources_by_key)} is not in the source's text: \"{quote[:200]}\". Quote it word for word."))
+            missing_piece = next((piece for piece in quote_pieces(_normalized_for_matching(quote)) if source is not None and not source.has_phrase(piece)), None)
+            if missing_piece is not None:
+                nearest = closest_line(missing_piece, raw_source_texts.get(key, ""))
+                nearest_note = f" The closest line found in the source ({nearest[1]:.0%} alike): \"{nearest[0]}\"." if nearest else " No line in the source is close to it."
+                findings.append(_finding(scope, "supports", f"The line quoted from {citation_label(key, sources_by_key)} is not in the source's text: \"{quote[:200]}\".{nearest_note} Quote it word for word."))
                 continue
             quotes[key] = quote
         recorded_passages.append({"passage": passage.passage_id, "text": passage.text, "citations": list(passage.citation_keys), "quotes": quotes})
@@ -458,7 +571,7 @@ def claim_statuses(metadata: Mapping[str, Any], body: str) -> list[dict[str, Any
 
 def _recorded_source_label(key: str, record: Mapping[str, Any]) -> str:
     source = (record.get("sources") or {}).get(key) or {}
-    return f"<{source.get('address')}>" if is_inline_link_key(key) and source.get("address") else f"[@{key}]"
+    return f"<{source.get('address')}>" if (is_inline_link_key(key) or is_component_key(key)) and source.get("address") else f"[@{key}]"
 
 
 def step_note(record: Mapping[str, Any]) -> str:

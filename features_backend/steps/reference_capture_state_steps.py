@@ -132,7 +132,8 @@ def _card_row(ref, metadata):
 
 @given("a corpus with a captured Reference, a thin Reference, a Reference with no capture and a Reference with a stale capture state")
 def _(context):
-    base = {"corpusId": CORPUS, "curationStatus": "accepted", "curationStatusKey": f"{CORPUS}#accepted", "createdAt": "2026-10-01T00:00:00Z", "predictionDecidedAt": "2026-10-01T00:00:00Z"}
+    base = {"corpusId": CORPUS, "curationStatus": "accepted", "curationStatusKey": f"{CORPUS}#accepted", "createdAt": "2026-10-01T00:00:00Z", "predictionDecidedAt": "2026-10-01T00:00:00Z",
+            "topicScopeKey": f"{CORPUS}#none", "topicDate": "2026-10-01T00:00:00.000Z"}   # an accepted Reference already holds its topic scope key and date, so only the capture state is in play
     refs = {name: reference(name, **base) for name in ("full", "thin", "none", "stale")}
     refs["stale"]["captureState"] = "full"
     for name, ref in refs.items():

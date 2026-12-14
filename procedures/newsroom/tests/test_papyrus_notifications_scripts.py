@@ -146,7 +146,11 @@ def test_the_unsubscribe_page_can_name_one_list(site):
     assert result["label"] == "Unsubscribe from this one" and result["list"] == "stories" and result["form"]
 
 
-def submit(attributes, replies, email="reader@example.com", before=""):
+TICK = 'byClass(el, "markus-notifications-agree-box")[0].checked = true;'
+
+
+def submit(attributes, replies, email="reader@example.com", before="", tick=True):
+    before = (TICK if tick else "") + before
     return run_component(
         replies,
         f"""const el = mount({json.dumps(attributes)});
@@ -192,6 +196,22 @@ def test_several_lists_start_off_need_a_choice_and_post_the_chosen_ones():
     assert start == [["Off", "false"], ["Off", "false"]], "nothing is pre-chosen"
 
 
+def test_the_consent_is_a_checkbox_the_reader_must_tick_before_anything_is_sent():
+    replies = {STATE: OFFERED_ONE, "/api/notifications/subscribe": ACCEPTED}
+    untick = submit({}, replies, tick=False)
+    assert untick["posts"] == [] and untick["status"] == "Please tick the box to agree before you subscribe."
+    assert untick["state"] == "untick" and untick["icon"] == "triangle-alert"
+    shown = run_component(
+        {STATE: OFFERED_ONE},
+        """const el = mount({}); await settle();
+        const box = byClass(el, "markus-notifications-agree-box")[0], row = byClass(el, "markus-notifications-agree")[0];
+        console.log(JSON.stringify({ type: box.type, checked: box.checked, required: "required" in box.attrs, inLabel: row.tag === "label" && row.children.includes(box),
+          label: row.textContent, hidden: row.hidden }));""",
+    )
+    assert shown == {"type": "checkbox", "checked": False, "required": True, "inLabel": True, "label": CONSENT, "hidden": False}
+    assert submit({}, replies)["posts"][0][1]["consent"] == CONSENT
+
+
 def test_a_bad_address_is_refused_without_a_request():
     result = submit({}, {STATE: OFFERED_ONE}, email="nope")
     assert result["posts"] == [] and result["status"] == "Please enter a valid email address." and result["icon"] == "triangle-alert"
@@ -217,6 +237,8 @@ def test_a_site_without_consent_wording_says_the_form_is_not_set_up():
     no_consent = {"status": 200, "body": {"status": "ready", "lists": OFFERED_ONE["body"]["lists"]}}
     result = submit({}, {STATE: no_consent})
     assert result["posts"] == [] and result["status"] == "This form is not set up."
+    hidden = run_component({STATE: no_consent}, 'const el = mount({}); await settle(); console.log(JSON.stringify(byClass(el, "markus-notifications-agree")[0].hidden));')
+    assert hidden is True, "no checkbox without a sentence to agree to"
 
 
 def test_a_network_limit_and_an_outdated_form_are_said_in_words():

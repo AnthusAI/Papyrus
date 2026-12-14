@@ -17,6 +17,7 @@ The floors under every rule (nothing under three stars, a five only from a perso
 from __future__ import annotations
 
 
+import json
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Any, Mapping
@@ -65,10 +66,10 @@ class StoryFacts:
     rated_by: str = ""   # who gave the rating (the Story's starRatedBy); a five is counted only from a person (review_policy.floor_refusal)
     rated_at: str = ""   # when the current rating was given (the Story's starRatedAt)
     first_published_at: str = ""   # the earliest time one of the Story's versions went live (server time; ``story_published_dates.recorded_publishes``)
-    reviewed_at: str = ""   # when a person's review of this version was stamped; read only for a site that announces reviewed Stories only (``intake.with_review_time``)
     cover: str = ""   # the Story's own picture (front matter ``image``, the page's og:image), its Night counterpart and its alt text (``imageAlt``): one of the illustrations a thread may carry
     cover_dark: str = ""
     cover_alt: str = ""
+    doubts: tuple = ()   # what is recorded against this version's text (``agent_gate.floors.Doubt``): an unresolved error-level finding, a cited claim with no passing check. Doubt stops automatic review
 
 
 #: The front matter fields of a Story's own picture, its Night counterpart and its description, in the order the projector reads them (``projection/standard/entries.py``).
@@ -124,7 +125,20 @@ def load_story(client: Any, lineage_id: str, *, addresses: SiteAddresses | None)
         cover=_first(front, COVER_FIELDS),
         cover_dark=_first(front, COVER_DARK_FIELDS),
         cover_alt=_line(front.get(COVER_ALT_FIELD) or ""),
+        doubts=tuple(_doubts(client, source)),
     )
+
+
+def _doubts(client: Any, version: Mapping[str, Any]) -> list[Any]:
+    """The doubts recorded against one version's text (the hard floor of ``agent_gate/floors.py``): its stored editorial check's error-level violations. Read by key: one get of the
+    stored check, no scan. A version never checked has none. A contradicted claim and a legal-screen hit have no recorded source on a Story yet (see ``agent_policy/floors.py``)."""
+    from papyrus_content.agent_gate.floors import story_doubts
+
+    run = client.get_record("EditorialCheckRun", str(version["id"]))
+    findings = (run or {}).get("findings") or []
+    if isinstance(findings, str):
+        findings = json.loads(findings)
+    return story_doubts(findings)
 
 
 def story_path(addresses: SiteAddresses | None, *, item_type: str, section: str | None, slug: str, public_id: str) -> tuple[str | None, str]:
@@ -177,20 +191,17 @@ def _moment(value: Any) -> datetime | None:
     return moment if moment.tzinfo else moment.replace(tzinfo=timezone.utc)
 
 
-def trigger_moment(story: StoryFacts, *, reviewed_only: bool = False) -> datetime | None:
-    """When the Story became announceable: the latest of its first publication, its rating (the rating reaching the bar) and, on a site that announces reviewed Stories only, the stamp of a
-    person's review of its current version. None when the publication or the rating is unknown. A review that is not stamped yet adds nothing: the Story is not announceable until it is,
-    and ``intake.floor_refusal``'s neighbour, ``story_not_reviewed``, says so."""
+def trigger_moment(story: StoryFacts) -> datetime | None:
+    """When the Story became announceable: the later of its first publication and its rating (the rating reaching the bar). None when the publication or the rating is unknown."""
     published, rated = _moment(story.first_published_at), _moment(story.rated_at)
     if not (published and rated):
         return None
-    reviewed = _moment(story.reviewed_at) if reviewed_only and story.reviewed_at else None
-    return max(published, rated, *([reviewed] if reviewed else []))
+    return max(published, rated)
 
 
-def _came_after(story: StoryFacts, rule: Mapping[str, Any], reviewed_only: bool = False) -> bool | None:
+def _came_after(story: StoryFacts, rule: Mapping[str, Any]) -> bool | None:
     """Whether the Story became announceable at or after the rule took effect; None when the Story's times are not on record."""
-    trigger, since = trigger_moment(story, reviewed_only=reviewed_only), _moment(rule.get("effectiveFrom"))
+    trigger, since = trigger_moment(story), _moment(rule.get("effectiveFrom"))
     if trigger is None or since is None:
         return None
     return trigger >= since
@@ -224,14 +235,13 @@ def verdict(story: StoryFacts, settings: Mapping[str, Any]) -> Verdict:
     if not at_bar:
         number, rule = min(in_section, key=lambda item: (item[1]["minStars"], item[0]))
         return Verdict(False, "below_bar", words=f"Its rating is below the bar of {rule_label(rule)}: {_stars(story.stars)}, and the bar is {rule['minStars']}.")
-    reviewed_only = bool(settings.get("requireReviewedSource"))
-    timed = [(number, rule, _came_after(story, rule, reviewed_only)) for number, rule in at_bar]
+    timed = [(number, rule, _came_after(story, rule)) for number, rule in at_bar]
     on_time = [(number, rule) for number, rule, after in timed if after]
     if not on_time:
         if any(after is None for _, _, after in timed):
             return Verdict(False, "time_unknown", words=VERDICT_WORDS["time_unknown"])
         number, rule = max(at_bar, key=lambda item: (str(item[1]["effectiveFrom"]), -item[0]))
-        return Verdict(False, "before_rule", words=f"It was published, {'rated up to the bar and reviewed' if reviewed_only else 'and rated up to the bar'}, before {rule_label(rule)} took effect ({_when(rule)}), so it is not announced.")
+        return Verdict(False, "before_rule", words=f"It was published, and rated up to the bar, before {rule_label(rule)} took effect ({_when(rule)}), so it is not announced.")
     number, rule = min(on_time, key=lambda item: (item[1]["minStars"], item[0]))
     return Verdict(True, "eligible", rule=number, words=f"Matches rule {number}, {rule_label(rule)}: {rule['minStars']} stars or more.",
                    recorded=f"Matched {rule_label(rule)}: {rule['minStars']} stars or more.")

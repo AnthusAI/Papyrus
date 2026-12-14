@@ -1,5 +1,4 @@
-"""The human review stamp per lineage (features_backend/stories/story-review-stamp.feature). The stamp is read by the reader announcements use
-(``intake.ChecklistReviewStamps``) and described by ``story_checklist.lineage_review_stamp``; the Story world is story_procedure_steps.py's and the translation
+"""The human review stamp per lineage (features_backend/stories/story-review-stamp.feature). The stamp is read and described by ``story_checklist.lineage_review_stamp``; the Story world is story_procedure_steps.py's and the translation
 world is translation_publishing_steps.py's. Nothing calls AWS or a model."""
 from __future__ import annotations
 
@@ -14,7 +13,6 @@ for entry in (REPO_ROOT / "src", REPO_ROOT / "features_backend" / "steps"):
         sys.path.insert(0, str(entry))
 
 from papyrus_content import story_checklist as checklist  # noqa: E402
-from papyrus_content.announcements.intake import ChecklistReviewStamps  # noqa: E402
 
 TRANSLATION = "story-waymo--es-419"
 ORIGINAL = "story-waymo"
@@ -30,10 +28,7 @@ def _client(context):
 
 
 def _stamp(context, lineage: str, version: int):
-    reviewed = ChecklistReviewStamps(_client(context)).reviewed(lineage, version)
-    stamp = checklist.lineage_review_stamp(_client(context), lineage, version)
-    assert reviewed == (stamp is not None), (reviewed, stamp)
-    return stamp
+    return checklist.lineage_review_stamp(_client(context), lineage, version)
 
 
 @then('the lineage "{lineage}" has a human review stamp on version {version:d} by "{person}"')

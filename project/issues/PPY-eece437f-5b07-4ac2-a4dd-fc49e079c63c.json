@@ -17,9 +17,24 @@
       "type": "blocked-by"
     }
   ],
-  "comments": [],
+  "comments": [
+    {
+      "id": "7295d019-3c9e-4664-a1db-f8d30b7b55b4",
+      "author": "home",
+      "text": "Ryan 2026-12-13 chose option (a): a server-side gated write operation; the runner role is allowed only that (plus reads it needs), so IAM enforces the gate. Options (b) apis/* field allow-list and (c) model deny-list rejected.",
+      "created_at": "2026-12-13T14:17:09.137145Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "a9c7df6a-dc87-4927-997a-ad341618182d",
+      "author": "home",
+      "text": "PR 1 (door): agentGatedWrite in content-actions, gated client for agent runs, conduct.door on the run record, runner-least-privilege.feature. Role not narrowed. Next: PR 2 (operations for the self-gating agents, post-run stage move), then Ryan decides the role's read scoping (apis/*).",
+      "created_at": "2026-12-13T14:33:06.078213Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-11-16T22:43:05.579201Z",
-  "updated_at": "2026-11-16T22:43:29.218410Z",
+  "updated_at": "2026-12-13T14:33:06.079021Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

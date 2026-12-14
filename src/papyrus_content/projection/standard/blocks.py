@@ -331,18 +331,29 @@ def _kept_include(attributes: dict) -> bool:
     return attributes.get("kind") == "block" and attributes.get("name", "").startswith("knowledge-")
 
 
-def twin(text: str, values: Mapping[str, str], source: str) -> str:
+CONCEPT_INDEX_BLOCK = "knowledge-concept-index"
+
+
+def twin(text: str, values: Mapping[str, str], source: str, concept_index: Callable[[Mapping[str, str]], str] | None = None) -> str:
     """The Markdown twin's source: tokens replaced and every page block kept as written (an island carries its ``summary``).
 
     Only ``::include`` and ``::raw`` regions are left out: they place generated or hand-written markup that has no
     source text to read. The knowledge blocks (``::include{kind="block" name="knowledge-..."}``) and the home-page components
-    (``::include{kind="references"}``) are the exception: they stay as written, because the line says what the page shows and where the data lives."""
+    (``::include{kind="references"}``) are the exception: they stay as written, because the line says what the page shows and where the data lives.
+
+    The index of a Concept page (``knowledge-concept-index``) is the one that does not: its line says nothing a reader can follow, so ``concept_index`` (given the
+    include's attributes) turns it into the headings and links the page lists; an empty answer drops the line."""
     text = substitute(text, values, source)
     if not uses_blocks(text):
         return text
     front = FRONT_MATTER.match(text)
     head, body = (text[: front.end()], text[front.end():]) if front else ("", text)
-    out = [line for line, name, attributes, _inside in _directives(body) if name not in ("include", "raw", "rawline", "endraw") or (name == "include" and _kept_include(attributes))]
+    out = []
+    for line, name, attributes, _inside in _directives(body):
+        if name == "include" and concept_index is not None and attributes.get("kind") == "block" and attributes.get("name") == CONCEPT_INDEX_BLOCK:
+            out.append(concept_index(attributes))
+        elif name not in ("include", "raw", "rawline", "endraw") or (name == "include" and _kept_include(attributes)):
+            out.append(line)
     return head + re.sub(r"\n{3,}", "\n\n", "\n".join(out)).strip() + "\n"
 
 

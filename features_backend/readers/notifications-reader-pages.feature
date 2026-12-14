@@ -2,7 +2,8 @@ Feature: Notification pages for readers, on the site
   A reader subscribes to a site's notifications, confirms, and manages what they get on real pages of the site, in its own header,
   theme and footer, in light and dark. The pages live under /notifications/ and are never an /api address: the machine routes
   only redirect to them. The pages are noindex, are not in any sitemap, feed or llms.txt, have no Markdown twin, and work under a
-  strict content security policy, so the only scripts are external files. Every choice is a button, never a dropdown; every state
+  strict content security policy, so the only scripts are external files. Every choice is a button, never a dropdown, and the one agreement
+  is a visible checkbox the reader ticks; every state
   is said in words as well as shown with a mark; icons are Lucide and fills are flat, with no borders. A site that does not enable
   the notifications plugin gets none of it.
 
@@ -49,6 +50,17 @@ Feature: Notification pages for readers, on the site
     When a reader opens its notifications page and enters an address
     Then the form shows exactly the site's consent wording
     And the subscription request carries that wording
+
+  Scenario: Agreeing is a visible checkbox the reader ticks
+    Given a site with notifications on that offers one list
+    When a reader opens its notifications page, enters an address and does not tick the agreement
+    Then the form shows the agreement as an unticked checkbox with the site's wording as its label
+    And nothing is sent and the page asks them to tick the box
+
+  Scenario: The pages bring their own stylesheet, so a site with its own design system gets a styled form
+    Given a site with notifications on that offers one list
+    When a reader opens its notifications page and enters an address
+    Then the subscribe page is linked to the notifications stylesheet
 
   Scenario: Too many signups from one network are said in words
     Given a site with notifications on that offers one list

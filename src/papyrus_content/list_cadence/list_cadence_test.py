@@ -39,7 +39,7 @@ def test_a_minimum_that_is_not_three_four_or_five_is_refused(stars):
 
 
 def test_the_floor_is_held_again_where_a_list_is_read_for_a_story():
-    story = Candidate(StoryRef("a", "a-v1", 1), "science", "article", [], 2, True)
+    story = Candidate(StoryRef("a", "a-v1", 1), "science", "article", [], 2)
     assert qualifies({"rule": {"minStars": 1, "sections": [], "types": [], "tags": []}}, story) == (False, "2 stars is under the list's bar of 3")
 
 

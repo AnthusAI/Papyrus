@@ -8,7 +8,7 @@ from papyrus_content.newsroom_process import LIVE
 from papyrus_content.story_next_commands import hint_facts
 
 CURRENT = {"id": "story-1-v1", "updatedAt": "2026-12-07T10:00:00Z", "starRevision": None}
-MANUAL = ("concepts", "related_content", "review_people", "review_reader_agents", "review_search", "review_social")
+MANUAL = ("coverage", "concepts", "related_content", "review_people", "review_reader_agents", "review_search", "review_social")
 
 
 @given('a Story whose open steps are "{keys}"')
@@ -39,3 +39,8 @@ def lists(context, flag):
 @then("the answer has no suggest list")
 def no_suggest(context):
     assert "suggest" not in context.answer["nextSteps"], context.answer
+
+
+@then('no hint "{hint_id}" is offered')
+def not_offered(context, hint_id):
+    assert not [hint for hint in context.found if hint["id"] == hint_id], context.found

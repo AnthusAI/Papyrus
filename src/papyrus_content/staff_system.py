@@ -115,7 +115,7 @@ class StaffSystemReads:
     def _tenant(self) -> str | None:
         return (getattr(self.client, "tenant_id", None) or (self._sources().environment.get(TENANT_ENV) or "").strip()) or None
 
-    def system_costs_summary(self, principal, *, period: str | None = None, responsibility: str | None = None) -> dict:
+    def system_costs_summary(self, principal, *, period: str | None = None, responsibility: str | None = None, now: datetime | None = None) -> dict:
         from . import spend_ledger
         from .command_runner import InvalidArgument
 
@@ -125,7 +125,7 @@ class StaffSystemReads:
             raise InvalidArgument("The cost ledger needs the site's tenant: set PAPYRUS_TENANT_ID on the tools function.")
         scope = f"ai:{responsibility}" if responsibility else "ai"
         table = self._sources().table()
-        now = datetime.now(timezone.utc)
+        now = now or datetime.now(timezone.utc)   # ``now`` is the test's clock; no caller passes it
         cycles = []
         for name in ([period] if period else list(spend_ledger.PERIODS)):
             start = spend_ledger.cycle_start(name, now)

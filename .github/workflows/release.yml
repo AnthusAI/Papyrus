@@ -21,24 +21,9 @@ jobs:
       actions: read
     uses: ./.github/workflows/package-smoke.yml
 
-  # A package release needs a success of the local gate (the commit statuses `ts` and `python`, posted by scripts/ci-worker) for this commit's code tree:
-  # the hosted suite is dispatch-only now (PPY-213725). The job is named `tests` so what depends on it is unchanged. With no result it stops and says so;
-  # it never starts a run. See infra/pipeline/require_tested_tree.py and docs/ci-local-gate.md.
-  tests:
-    runs-on: ubuntu-24.04
-    permissions:
-      contents: read
-      statuses: read
-      pull-requests: read
-    steps:
-      - uses: actions/checkout@v4
-      - name: ts and python succeeded for this code tree
-        run: python3 infra/pipeline/require_tested_tree.py
-        env:
-          GH_TOKEN: ${{ github.token }}
+  # Ryan, 2026-12-12: a release does not wait for GitHub-hosted tests. The local CI gate (scripts/ci-worker) tests code before merge.
 
   release:
-    needs: [smoke, tests]
     if: ${{ vars.PUBLISH_ENABLED == 'true' }}
     runs-on: ubuntu-latest
     permissions:

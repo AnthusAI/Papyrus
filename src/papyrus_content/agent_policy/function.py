@@ -1,7 +1,9 @@
 """The agent-policy function's decision: who may change the agent policy, and the change.
 
 The caller must be an admin whose token was issued to a person-only app client (``actor_identity.credential_is_person``), or a person on the site's own CLI client who
-says so (``actor_identity.credential_is_signed_in_cli`` and ``actorKind: person``; the version then records "<who> via cli"). Answers ``{"ok": true, "version", "document"}``
+says so (``actor_identity.credential_is_signed_in_cli`` and ``actorKind: person``; the version then records "<who> via cli"). Two kinds of change ask for no person (Ryan, 2026-12-13:
+agent permissions wait for Dogwood, and a person-only step here only stopped an agent acting for him): setting a rung (``set_rung``, an admin) and changing the lists (``ANNOUNCEMENT_LIST_OPERATIONS``, an
+editor or an admin). They are made by whoever holds the role, a person or an agent in a person's session. Answers ``{"ok": true, "version", "document"}``
 or ``{"ok": false, "error": code, "message": words}``.
 
 It is also the newsroom console's door to the rung board (``agents_rungs``, ``agents_set_rung``: ``console_rungs``) and to the announcement review (``announcements_review_show`` and ``announcements_review_set``, PPY-e2829f): the review is the ``announce``
@@ -35,6 +37,8 @@ ANNOUNCEMENT_REVIEW_SCOPES = ("channel", "kind", "list")
 #: The changes to the site's lists (``list_cadence``: a list's cadence, time, rule, rung) the signed-in command line sends here (PPY-d99539): the person's own credentials hold no write on
 #: the ``lists`` document, so the function checks the credential and writes with its own role.
 ANNOUNCEMENT_LIST_OPERATIONS = ("announcements_lists_update", "announcements_lists_delete")
+#: The operations that ask for a role and nothing about who holds it: no person-only credential, no declaration of who typed it.
+ANY_ACTOR_OPERATIONS = (*ANNOUNCEMENT_LIST_OPERATIONS, "set_rung")
 
 
 def refusal(code: str, message: str) -> dict[str, Any]:
@@ -56,23 +60,27 @@ def handle(event: dict[str, Any], store: AgentPolicyStore, environ: Mapping[str,
     identity = event.get("identity") or {}
     groups = identity.get("groups") if isinstance(identity.get("groups"), list) else []
     claims = identity.get("claims") or {}
-    if "admin" not in groups:
-        return refusal("not_authorized", "Only an admin changes the agent policy.")
     try:
         raw = (event.get("arguments") or {}).get("input")
         request = json.loads(raw) if isinstance(raw, str) else raw
     except ValueError as error:
         return refusal("invalid_input", str(error))
+    operation = request.get("op") if isinstance(request, dict) else None
+    lists = operation in ANNOUNCEMENT_LIST_OPERATIONS
+    if "admin" not in groups and not (lists and "editor" in groups):
+        return refusal("not_authorized", "Only an editor or an admin changes the lists." if lists else "Only an admin changes the agent policy.")
     # A person on the console's client is a person. A person on the site's own CLI client is one too, but only when the command line positively says a person typed it
     # (actor_identity.actor_kind: an interactive terminal and no agent runtime); any other client, an MCP agent's among them, never is.
     via_cli = not credential_is_person(claims, environ) and isinstance(request, dict) and request.get("actorKind") == "person" and credential_is_signed_in_cli(identity, environ)
-    if not via_cli and not credential_is_person(claims, environ):
+    anyone = operation in ANY_ACTOR_OPERATIONS
+    if not anyone and not via_cli and not credential_is_person(claims, environ):
         return refusal("human_required", "Only a person signed in to the console changes the agent policy. This credential is not one. Nothing was saved.")
     try:
         if not isinstance(request, dict):
             return refusal("invalid_input", "The request input must be a JSON object.")
         who = str(claims.get("email") or identity.get("username") or "console")[:100]
-        caller = Caller(kind="person", subject=f"{who[:92]} via cli" if via_cli else who, is_admin=True)
+        person = via_cli or credential_is_person(claims, environ)
+        caller = Caller(kind="person" if person else "agent", subject=f"{who[:92]} via cli" if via_cli else who, is_admin="admin" in groups)
         if request.get("op") in ANNOUNCEMENT_REVIEW_OPERATIONS:
             return announcement_review(store, site_tenant_id, caller, request)
         if request.get("op") in ANNOUNCEMENT_LIST_OPERATIONS:
@@ -156,12 +164,10 @@ def announcement_review(store: AgentPolicyStore, site_tenant_id: str, caller: Ca
 
 
 def list_settings_change(store: AgentPolicyStore, site_tenant_id: str, caller: Caller, request: Mapping[str, Any]) -> dict[str, Any]:
-    """Set a list or remove one on the caller's own site, with the code the local store runs (``list_cadence.store.apply_request``). ``caller`` is a person who is an admin: the two checks above have passed."""
+    """Set a list or remove one on the caller's own site, with the code the local store runs (``list_cadence.store.apply_request``). ``caller`` is an editor or an admin, a person or not: the role check above has passed."""
     from papyrus_content.list_cadence.settings import ListSettingsError
     from papyrus_content.list_cadence.store import ListSettingsStore, apply_request as apply_list_request
 
-    if request.get("actorKind") == "agent":   # a declaration can only make a call stricter
-        return refusal("blocked", "An agent never changes a list's settings. A person signed in to the console does. Nothing was saved.")
     tenant_id = validate_tenant_id(site_tenant_id)
     given = request.get("tenantId")
     if given not in (None, "") and given != tenant_id:

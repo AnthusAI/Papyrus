@@ -16,16 +16,18 @@
  *   button      button text                                                                   default "Subscribe"
  *   success     message after a request was accepted                                          default "Check your email to confirm your subscription."
  *
- * The consent sentence is the site's own (`consent` in the offered state): the form shows it exactly and posts it back, and the server
- * refuses any other wording, so what is stored as consent is what the reader saw. Until it arrives the button stays disabled.
+ * The consent sentence is the site's own (`consent` in the offered state): the form shows it exactly, as the label of a checkbox the reader ticks,
+ * and posts it back, and the server refuses any other wording, so what is stored as consent is what the reader saw and agreed to. The box starts
+ * unticked and nothing is sent until it is ticked. Until the sentence arrives the button stays disabled.
  *
- * One list: no choice to make, the consent sentence and the button are the opt-in. Several lists: one button per list, each Off until
+ * One list: no choice to make, the ticked consent box and the button are the opt-in. Several lists: one button per list, each Off until
  * pressed (nothing is pre-chosen), and at least one must be On. On and Off are words as well as a Lucide bell or bell-off. The request
  * carries a hidden field that people never fill (`website`); the server drops requests from bots without saying so. Whatever the server knows about the address, the answer is the same, so the message never says whether it was already subscribed.
  *
  * Styling hooks (the element renders into its own light DOM): form.markus-notifications-form, label.markus-notifications-label,
- * input.markus-notifications-input, button.markus-notifications-toggle[aria-pressed], button.markus-button, p.markus-notifications-consent,
- * p.markus-notifications-status[data-state]. Every status is words plus a mark, never colour alone.
+ * input.markus-notifications-input, button.markus-notifications-toggle[aria-pressed], button.markus-button, label.markus-notifications-agree
+ * (input.markus-notifications-agree-box and span.markus-notifications-consent), p.markus-notifications-status[data-state]. The plugin's own
+ * stylesheet (`/_plugins/papyrus-notifications@1.css`) draws them; the projected page links it. Every status is words plus a mark, never colour alone.
  *
  * Analytics. On a site with a GA4 measurement id the analytics script (`papyrus-notifications-analytics-v1.js`) is loaded before this one and the
  * form reports subscribe_start (the form was focused or submitted, once), subscribe_submitted (the service accepted the request) and
@@ -42,6 +44,7 @@
     invalid_email: "Please enter a valid email address.",
     invalid_lists: "Choose at least one thing to get.",
     invalid_consent: "This form is out of date. Please reload the page and try again.",
+    untick: "Please tick the box to agree before you subscribe.",
     slow_down: "Too many signups from your network just now. Please try again later.",
     no_lists: "Choose at least one thing to get.",
     unavailable: "Notifications are not available right now. Please try again later.",
@@ -133,14 +136,21 @@
       trap.appendChild(this.trap);
       form.appendChild(trap);
 
+      // The agreement is a real checkbox the reader ticks; its label is the site's consent sentence, exactly (filled in when the offered state arrives).
+      var agree = element("label", "markus-notifications-agree", { for: this.base + "-agree" });
+      this.agree = element("input", "markus-notifications-agree-box", { id: this.base + "-agree", type: "checkbox", name: "agree", required: "" });
+      this.consentLine = element("span", "markus-notifications-consent");
+      agree.appendChild(this.agree);
+      agree.appendChild(this.consentLine);
+      agree.hidden = true;   // shown with the sentence; a site with no consent wording says the form is not set up instead
+      this.agreeRow = agree;
+      form.appendChild(agree);
       this.button = element("button", "markus-button markus-notifications-button", { type: "submit" });
       this.button.appendChild(mark("mail"));
       var text = element("span");
       text.textContent = this.getAttribute("button") || "Subscribe";
       this.button.appendChild(text);
       form.appendChild(this.button);
-      this.consentLine = element("p", "markus-notifications-consent");
-      form.appendChild(this.consentLine);
       this.button.disabled = true;
       this.status = element("p", "markus-notifications-status", { role: "status", "aria-live": "polite" });
       form.appendChild(this.status);
@@ -154,6 +164,7 @@
         var known = state.lists;
         self.consent = state.consent;
         self.consentLine.textContent = state.consent;
+        self.agreeRow.hidden = !state.consent;
         self.button.disabled = !state.consent;
         self.lists = known.filter(function (entry) { return entry && entry.id && (wanted.length === 0 || wanted.indexOf(entry.id) >= 0); });
         if (self.lists.length > 1) self.lists.forEach(function (entry, index) { self.addChoice(entry, index); });
@@ -229,6 +240,11 @@
         if (!value || !self.input.checkValidity()) return self.show("invalid_email", MESSAGES.invalid_email);
         var chosen = self.chosenLists();
         if (chosen.length === 0) return self.show("no_lists", MESSAGES.no_lists);
+        if (!self.agree.checked) {
+          self.show("untick", MESSAGES.untick);
+          if (typeof self.agree.focus === "function") self.agree.focus();
+          return;
+        }
         self.button.disabled = true;
         self.status.removeAttribute("data-state");
         self.status.textContent = "Sending...";

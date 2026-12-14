@@ -33,7 +33,7 @@ from typing import Any
 
 from ..tenant_knowledge_keys import global_key
 from ..reference_links import REFERENCE_LINK_FEED_KEY
-from ..reference_vote import HUMAN
+from ..reference_vote import is_person_vote
 from . import dedupe
 
 MORE_THAN_SUMMARY = "more-than-summary"   # the one standard; recorded on each idea's evidence
@@ -365,4 +365,4 @@ class Knowledge:
 
 
 def human_voted(row: Mapping[str, Any]) -> bool:
-    return row.get("curationActorKind") == HUMAN
+    return is_person_vote(row)

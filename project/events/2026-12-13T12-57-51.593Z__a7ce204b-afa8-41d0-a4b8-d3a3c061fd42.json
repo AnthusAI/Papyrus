@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "a7ce204b-afa8-41d0-a4b8-d3a3c061fd42",
+  "issue_id": "PPY-a365f13a-4108-4481-a7d1-62c086b5424c",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-13T12:57:51.593Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Fact-check result an editor reads at a glance",
+    "description": "Planned 2026-12-13, not started (Ryan: too much WIP now). Background: Papyrus-worktrees/competitive-lessons.md. Learn from Edisource's Audit tab (docs.edisource.co/queue/review-and-publish/): PASS/FAIL, a grounding percentage, counts of verified / needs clarification / unverified / inaccurate claims, click a claim to see its sentence. Papyrus's citation check is stronger (code verifies each quote against the source and refuses publish otherwise) but shows as a worklist and step note. Show a one-line result on the Story card and detail. Avoid Stuff's complaint that a claim-by-claim audit was cumbersome to review.",
+    "issue_type": "story",
+    "status": "open",
+    "priority": 3,
+    "assignee": null,
+    "parent": "PPY-f6ee8838-7398-4bba-8f08-7e10aed12629",
+    "labels": []
+  }
+}

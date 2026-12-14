@@ -1,0 +1,33 @@
+{
+  "id": "PPY-d87184fd-4b09-496a-bd73-0c780facc557",
+  "title": "Concept index: LOCAL PREVIEW on the LAN for Ryan's layout review [M]",
+  "description": "Size: M. LOCAL PREVIEW for Ryan's layout review. Depends on: the Stories, References, block, strings, template and MoM-integration tasks (can start once the block renders). Ryan reviews layouts before any release; nothing merges toward a release until he says the layout is good (design-review-local-before-deploy). Read the epic PPY-ad2321 comment \"Design\" first.\n\nWhat Ryan gets: the real MoM Concept pages, rendered by the feature branches, served on the LAN, with the real star ratings held in memory, read only (nothing uploaded, saved or purged).\n\nSetup (a Terminal tab through `mcp__terminal__run_in_terminal`, never the browser tool or preview_start for servers; never pipe the server through head; use nohup and a log):\n1. Papyrus feature branch worktree: `git -C ~/Projects/Papyrus worktree add ~/Projects/Papyrus-worktrees/concept-index -b feat/concept-page-index origin/develop` (reuse an existing worktree if the branch has one; symlink node_modules and reuse the shared venv per disk hygiene; delete the worktree after merge).\n2. MoM worktree for the MoM task's branch under `~/Projects/Machines-on-Machines-worktrees/concept-index` (from the id-switch state of MoM `main`/`develop`; the id switch must be live or merged first, so every Story link in the preview is `/<base>/<id>/<slug>/`).\n3. Teach `tools/preview_production.py` in that MoM worktree three preview-only things (each in memory or in the local render folder, none written to AWS; follow `--demo-links` and `--demo-references` in the same file):\n   a. Copy the site's published `_data/knowledge/` files read only into the render folder, like `copy_home_page_snapshot` does for `_data/home-page/` (the trend and neighbourhood blocks need them).\n   b. `--new-concept-template`: before rendering, rewrite the body of every published `wiki_page` whose `kind` is `editor_concept` in memory to the new template the template task writes (use `papyrus_content.knowledge_wiki.pages.entity_body`), because production still holds the old bodies until the release migration.\n   c. `--demo-concept-references FILE`: JSON `{concept slug: [public reference key, ...]}` monkeypatched into `read_site_relations` result (`SiteRelations.concept_references`), because no Reference may have been tagged with a Concept in production yet. Pick 6 to 10 real accepted, rated References from `references.json` and spread them over the 3 Concepts below, including at least one 5-star and one 4-star inside their windows. Say plainly in the preview note which Reference tags are demo.\n4. Pick the Concepts to show (state the final slugs in the comment you leave on this task): the Concept with the most tagged Stories on MoM (read `SiteRelations.concepts` from a preview run and count; `/wiki/comprehension-gap/` has 3), one with exactly one Story, one with none (empty state), and one with at least one in-window 5-star Story so the lead slot is visible. If production has no Concept with a 5-star in-window Story, run `--demo-links`-style in-memory tags (`--demo-concept-stories FILE`, same JSON shape) to add Story tags to a Concept, and say so.\nCommand (from the MoM worktree, in a Terminal tab):\n`cd ~/Projects/Machines-on-Machines-worktrees/concept-index && nohup python3 tools/preview_production.py --papyrus-src ~/Projects/Papyrus-worktrees/concept-index/src --new-concept-template --demo-concept-references /tmp/mom-concept-demo-references.json --public-language es-419 --port 5492 > /tmp/mom-concept-preview.log 2>&1 &`\n(The site AWS profile is `papyrus-production` SSO: run `aws sso login --profile papyrus-production` first if the session expired. Never `aws login`.)\nURLs (Mac LAN address 192.168.0.199, check with `ipconfig getifaddr en0`):\n- `http://192.168.0.199:5492/wiki/<concept slug>/` for each chosen Concept, desktop and phone width.\n- `http://192.168.0.199:5492/es/concepts/<concept slug>/` for the Spanish edition (interface strings in Spanish, only translated Stories).\n- `http://192.168.0.199:5492/wiki/` the index of Concepts, unchanged.\nCheck before telling Ryan: each URL returns 200; the page order is description, Stories front, Findings front, Mentioned with, trend chart; every Story link matches `/<base>/<id>/<slug>/`; there is no \"Stories that use this term\"; no star or tier word in the HTML (`curl -s URL | grep -i -E \"stars|tier\"` finds only `data-tier` layout names); screenshot at 1280, 768 and 375 widths with Playwright against the served URL (executablePath Chrome, per lan-preview-servers) and look at them yourself first.\nTell Ryan: which branch is on the preview (\"Papyrus feat/concept-page-index, MoM concept-index\"), which Reference and Story tags are demo, and the URLs. Then wait for his word. Do not open a PR, run CI or release before he approves.\nAcceptance: server up and answering on 0.0.0.0:5492, the checks above pass, the comment on this task lists the final slugs and URLs, and the Terminal tab keeps the server running.",
+  "type": "task",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-ad23216f-dc93-4bc5-b03d-00208bf1ae5f",
+  "labels": [],
+  "dependencies": [
+    {
+      "target": "PPY-061a2a10-99f9-4587-9be2-edfe98f7640c",
+      "type": "blocked-by"
+    }
+  ],
+  "comments": [
+    {
+      "id": "b282c60f-6edb-40de-837c-084ee2d2bf87",
+      "author": "home",
+      "text": "Preview up (Papyrus feat/concept-page-index, MoM concept-index) on port 5492, in-memory demo tags only. Concepts: most Stories human-oversight (141); one Story model-poisoning (demo: one Story tagged in memory); none steganography (demo: tags hidden in memory, no production Concept page is empty); in-window 5-star Story human-oversight. Demo Reference tags: model-poisoning gets 3 and human-oversight 1 real accepted Findings (in memory). Production has no Spanish Concept page, so the Spanish edition is a stock Papyrus fixture at /fixture-spanish/es/concepts/human-oversight/. Screenshots in the session scratchpad concept-preview folder.",
+      "created_at": "2026-12-13T19:42:58.136845Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-12-13T15:55:29.786864Z",
+  "updated_at": "2026-12-13T19:42:58.137434Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

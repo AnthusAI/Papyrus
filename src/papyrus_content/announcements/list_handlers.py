@@ -28,14 +28,14 @@ def _publication(client: Any) -> str:
         raise ImageOperationError("service_unavailable", str(error)) from error
 
 
-def where(client: Any, arguments: dict, caller: Caller, policy: AgentPolicyStore | None, clock: Callable[[], str], functions: Any, stamps: Callable[[Any], Any] | None) -> Outcome:
+def where(client: Any, arguments: dict, caller: Caller, policy: AgentPolicyStore | None, clock: Callable[[], str], functions: Any) -> Outcome:
     """Where a Story was announced: one line for each live Delivery under the Announcement that decided it."""
     from .lines import story_entries
 
     return Outcome({"story": arguments["story"], "announcements": story_entries(client, arguments["story"], clock())}, _publication(client))
 
 
-def recent(client: Any, arguments: dict, caller: Caller, policy: AgentPolicyStore | None, clock: Callable[[], str], functions: Any, stamps: Callable[[Any], Any] | None) -> Outcome:
+def recent(client: Any, arguments: dict, caller: Caller, policy: AgentPolicyStore | None, clock: Callable[[], str], functions: Any) -> Outcome:
     """The Announcements list, a page at a time, with what is overdue."""
     from .lines import recent as read_recent
 
@@ -43,7 +43,7 @@ def recent(client: Any, arguments: dict, caller: Caller, policy: AgentPolicyStor
     return Outcome(read_recent(client, clock(), limit=limit, before=arguments.get("before") or None), _publication(client))
 
 
-def scheduled(client: Any, arguments: dict, caller: Caller, policy: AgentPolicyStore | None, clock: Callable[[], str], functions: Any, stamps: Callable[[Any], Any] | None) -> Outcome:
+def scheduled(client: Any, arguments: dict, caller: Caller, policy: AgentPolicyStore | None, clock: Callable[[], str], functions: Any) -> Outcome:
     """The Deliveries waiting for a time, soonest first, a page at a time."""
     from .lines import scheduled as read_scheduled
 
@@ -51,13 +51,12 @@ def scheduled(client: Any, arguments: dict, caller: Caller, policy: AgentPolicyS
     return Outcome(read_scheduled(client, clock(), limit=limit, before=arguments.get("before") or None, after=arguments.get("after") or None), _publication(client))
 
 
-def explain(client: Any, arguments: dict, caller: Caller, policy: AgentPolicyStore | None, clock: Callable[[], str], functions: Any, stamps: Callable[[Any], Any] | None) -> Outcome:
+def explain(client: Any, arguments: dict, caller: Caller, policy: AgentPolicyStore | None, clock: Callable[[], str], functions: Any) -> Outcome:
     """Why a Story was or was not announced, for each channel. Reads the rules and writes nothing."""
     from . import rules
     from .eligibility import load_story
     from .explain import explain as explain_story, explain_delivery
     from .handlers import Functions
-    from .intake import ChecklistReviewStamps
     from .lines import story_entries
 
     if bool(arguments.get("story")) == bool(arguments.get("delivery")):
@@ -82,7 +81,7 @@ def explain(client: Any, arguments: dict, caller: Caller, policy: AgentPolicySto
         raise ImageOperationError("not_found", f"No Story {arguments['story']!r} on this site.") from error
     functions = functions or Functions(client)
     settings = rules.view(functions.read(), functions.status())
-    answer = explain_story(story, settings, policy.read(str(tenant)), (stamps or ChecklistReviewStamps)(client), story_entries(client, story.lineage_id, clock()))
+    answer = explain_story(story, settings, policy.read(str(tenant)), story_entries(client, story.lineage_id, clock()))
     return Outcome(answer, _publication(client))
 
 
@@ -90,8 +89,8 @@ LIST_HANDLERS: dict[str, Callable[..., Outcome]] = {"announcements_where": where
 
 
 def signed_in_handlers(client_factory: Callable[[], Any] | None = None, policy_factory: Callable[[Any], AgentPolicyStore] | None = None,
-                       clock: Callable[[], str] = now_iso, functions: Any = None, stamps: Callable[[Any], Any] | None = None) -> dict[str, Handler]:
-    """Each call opens the signed-in person's own client (and, for the question, the site's policy store). ``functions`` is the site's settings reader (``handlers.Functions``); ``stamps`` makes the reader of a Story's human review stamp (``intake.ChecklistReviewStamps``)."""
+                       clock: Callable[[], str] = now_iso, functions: Any = None) -> dict[str, Handler]:
+    """Each call opens the signed-in person's own client (and, for the question, the site's policy store). ``functions`` is the site's settings reader (``handlers.Functions``)."""
     def factory():
         if client_factory is not None:
             return client_factory()
@@ -109,7 +108,7 @@ def signed_in_handlers(client_factory: Callable[[], Any] | None = None, policy_f
     def wrap(name: str, function):
         def handler(arguments: dict, caller: Caller) -> Outcome:
             client = factory()
-            return function(client, arguments, caller, store(client) if name == "announcements_explain" else None, clock, functions, stamps)
+            return function(client, arguments, caller, store(client) if name == "announcements_explain" else None, clock, functions)
         return handler
 
     return {name: wrap(name, function) for name, function in LIST_HANDLERS.items()}
@@ -118,7 +117,7 @@ def signed_in_handlers(client_factory: Callable[[], Any] | None = None, policy_f
 #: What the console's announcements door (``announcementsRead``) serves. ``explain`` reads the site's agent policy and its settings function, which the image service function does not
 #: bind; it is a command and an agents' tool. The two reads of the draft editor (PPY-9c6b89) are the editing operations' own handlers: a Delivery's versions and its channel preview.
 DOOR_OPERATIONS = ("announcements_where", "announcements_recent")
-DOOR_EDITOR_OPERATIONS = ("announcements_versions", "announcements_preview", "announcements_thread_show")
+DOOR_EDITOR_OPERATIONS = ("announcements_versions", "announcements_preview", "announcements_thread_show", "announcements_issue_show")
 DOOR_STATUS_OPERATION = "announcements_account_status"   # the settings page's cycle spend, our post count and the budget suggestion (PPY-8037b8)
 
 
@@ -137,6 +136,9 @@ def with_client(client: Any, clock: Callable[[], str] = now_iso, *, guideline_fi
     served[DOOR_STATUS_OPERATION] = announcement_handlers(client_factory=lambda: client)[DOOR_STATUS_OPERATION]
     reads = {"announcements_versions": edit_handlers.versions_show, "announcements_thread_show": edit_handlers.thread_show,
              "announcements_preview": partial(edit_handlers.preview, rules=lambda built, section, language, channel: resolve_rules(built, section, language, channel, guideline_files))}
+    from . import issue_ops
+
+    reads["announcements_issue_show"] = issue_ops.handlers(lambda built: (lambda *args: None))["announcements_issue_show"]   # a read: no write is made, so the write is never asked for
     for name in DOOR_EDITOR_OPERATIONS:
         served[name] = (lambda function: lambda arguments, caller: function(client, arguments, caller, None, delivery_files))(reads[name])
     return served

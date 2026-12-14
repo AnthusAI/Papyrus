@@ -58,6 +58,8 @@ export type PythonBundleOptions = {
   requirements?: string[];
   /** Package mode: install `papyrus-newsroom` with `--no-deps`, then only `requirements`. */
   noDeps?: boolean;
+  /** Also accept manylinux_2_28 wheels (Lambda's AL2023 runs them). Only for a requirement that ships nothing older (tiktoken 0.12 on aarch64): 2_28 wheels of numpy and the like are larger, and the whole bundle must stay under Lambda's 262,144,000 byte unzipped limit. */
+  manylinux228?: boolean;
   /** Copy `<cwd>/corpora/*.yml` into the asset (publication-owned steering config). */
   corpora?: boolean;
   /** Site repo files copied into the asset; `from` is relative to the current working directory, `to` to the asset root. A directory is copied recursively. */
@@ -66,6 +68,9 @@ export type PythonBundleOptions = {
 
 /** A site file copied into the asset (`from`), or a file the backend generates at synth (`content`, written as it is). */
 export type SiteBundleFile = { from: string; to: string } | { content: string; to: string };
+
+/** What a checkout fingerprint never reads: dependencies, git data, build output, generated files, and bytecode with its temp files (`x.pyc.<pid>`). */
+export const BUNDLE_FINGERPRINT_EXCLUDES = ["**/node_modules", ".git", ".next", ".amplify", "**/__pycache__", "**/*.pyc", "**/*.pyc.*"];
 
 function isBytecodeArtifact(sourcePath: string): boolean {
   return sourcePath.split(path.sep).includes("__pycache__") || sourcePath.endsWith(".pyc");
@@ -125,7 +130,11 @@ export function firstPipRequirements(
 /** Where finished pip trees are kept between builds. Set it to a directory the build host's cache keeps (Amplify's `cache.paths`); without it a tree is kept for this process only. */
 export const BUNDLE_CACHE_DIR_VARIABLE = "PAPYRUS_BUNDLE_CACHE_DIR";
 const BUNDLE_CACHE_LAYOUT = "bundle-v1";
-const PIP_PLATFORM_FLAGS = ["--platform", "manylinux2014_aarch64", "--implementation", "cp", "--python-version", "3.12", "--only-binary=:all:"];
+const PIP_TARGET_FLAGS = ["--implementation", "cp", "--python-version", "3.12", "--only-binary=:all:"];
+// manylinux2014 is the default for every bundle: the 2_28 wheels of numpy and others are larger (about 3.4 MB for a papyrus-newsroom tree), and a bundle with its full dependency tree sits near Lambda's 262,144,000 byte unzipped limit.
+const PIP_PLATFORM_FLAGS = ["--platform", "manylinux2014_aarch64", ...PIP_TARGET_FLAGS];
+// Lambda's python3.12 runtime is Amazon Linux 2023 (glibc 2.34), so manylinux_2_28 wheels run there too; tiktoken 0.12 ships only those for aarch64.
+const PIP_PLATFORM_FLAGS_228 = ["--platform", "manylinux2014_aarch64", "--platform", "manylinux_2_28_aarch64", ...PIP_TARGET_FLAGS];
 
 /**
  * The pip runs a package-mode bundle is made of, as the arguments after `pip install --target <dir>`. One run installs `papyrus-newsroom` with its dependencies and
@@ -133,12 +142,12 @@ const PIP_PLATFORM_FLAGS = ["--platform", "manylinux2014_aarch64", "--implementa
  * that share a step (every `noDeps` function shares the second) share its result.
  */
 export function pipInstallSteps(
-  options: Pick<PythonBundleOptions, "noDeps" | "requirements">,
+  options: Pick<PythonBundleOptions, "noDeps" | "requirements" | "manylinux228">,
   environment: Record<string, string | undefined> = process.env,
 ): string[][] {
   const extra = (environment.PAPYRUS_PIP_EXTRA_ARGS ?? "").trim().split(/\s+/).filter(Boolean);
   // Older pip (e.g. a Python 3.9 build image) checks Requires-Python against the host interpreter, not --python-version.
-  const common = ["--no-cache-dir", ...PIP_PLATFORM_FLAGS, "--ignore-requires-python", ...extra];
+  const common = ["--no-cache-dir", ...(options.manylinux228 ? PIP_PLATFORM_FLAGS_228 : PIP_PLATFORM_FLAGS), "--ignore-requires-python", ...extra];
   const steps: string[][] = [];
   const requirements = firstPipRequirements(options, environment);
   if (requirements.length > 0) steps.push([...common, ...requirements]);
@@ -249,7 +258,9 @@ export function bundleFromCheckout(outputDir: string, options: PythonBundleOptio
   );
   for (const moduleName of options.modules) {
     fs.mkdirSync(path.join(outputDir, moduleName), { recursive: true });
-    fs.cpSync(path.join(packageRoot, "src", moduleName), path.join(outputDir, moduleName), { recursive: true });
+    // Bytecode is not source: another process (a test run, a linter) writes it into `src/` at any moment, and an OUTPUT-hashed asset (the bundles with extras) would
+    // take it into its hash, so two synths of the same checkout would name different assets and the cost tag waves' "changes only the stacks the plan counted" check would fail.
+    fs.cpSync(path.join(packageRoot, "src", moduleName), path.join(outputDir, moduleName), { recursive: true, filter: (candidate) => !isBytecodeArtifact(candidate) });
   }
   options.checkoutExtras?.(outputDir);
   copySiteFiles(outputDir, options.siteFiles);
@@ -316,6 +327,10 @@ export function pythonLambdaCode(options: PythonBundleOptions, dockerCommand: st
   const hasSiteFiles = (options.siteFiles ?? []).length > 0;
   const siteFilesSuffix = hasSiteFiles ? `:site-${siteFilesContentHash(options.siteFiles)}` : "";
   return Code.fromAsset(packageRoot, {
+    // Where the default (a fingerprint of the checkout) is used, it walks every file under the root: node_modules (some 235,000 files, minutes of reading under load) and the
+    // directories other processes write while the synth runs (`.next` from a build, `.amplify`, bytecode and its temp files). A file that vanishes between the listing and
+    // the stat fails the whole synth ("ENOENT"), and none of these is ever part of a bundle: tryBundle below builds it from `src/`, the handler and the extras.
+    exclude: BUNDLE_FINGERPRINT_EXCLUDES,
     ...(packageMode
       ? {
           assetHashType: AssetHashType.CUSTOM,

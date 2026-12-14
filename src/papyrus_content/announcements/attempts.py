@@ -40,6 +40,28 @@ from .records import (
 FLAG_RAISER = "announce"
 FLAG_SUBJECT = "delivery"
 
+def send_unless_taken(deliveries: Deliveries, delivery: str, send: Any) -> dict[str, Any] | None:
+    """Run ``send()`` (one Delivery's attempt) for a runner that sweeps everything due, where another runner may be sweeping the same Delivery at the same moment.
+
+    The attempt opens in one write conditional on the row's revision (``Attempts.open``), so the Delivery goes at most once whoever wins. The loser is told so by ``Conflict`` (the row
+    changed since it was read) or ``OpenAttempt`` (the winner's attempt is open): that is not a failure of the run. ``OpenAttempt`` is the other runner's to settle, so this returns None.
+    A ``Conflict`` reads the Delivery again: if it no longer waits for a time that has come (the winner sent it, a person withdrew it or moved its time) this returns None; if it is
+    still due (an edit or an approval changed it) the attempt is made again against what is there now. Every ``Conflict`` means another writer advanced the row, so the loop ends; a
+    ``Conflict`` with the row unchanged is not a lost race and is raised."""
+    while True:
+        before = deliveries.get(delivery)
+        try:
+            return send()
+        except OpenAttempt:
+            return None
+        except Conflict:
+            after = deliveries.get(delivery)
+            if after is None or before is None or int(after.get("revision") or 1) == int(before.get("revision") or 1):
+                raise
+            if open_attempt_of(after) or not after.get("dueAt") or after["state"] in (SENT, SENDING, SUPERSEDED):
+                return None
+
+
 # Caducus's answers for one event (its delivery log).
 QUEUED, ANSWER_SENT, ANSWER_FAILED, ANSWER_REFUSED = "queued", "sent", "failed", "refused"
 

@@ -259,6 +259,8 @@ poetry run papyrus references summarize-corpus \
 
 Remove `--dry-run` only after reviewing the dry-run output.
 
+A Reference whose text this machine cannot read is skipped, not fatal: the answer counts the skips by reason (`skippedByReason`, `no_source_text`) and the failures by error (`failedByReason`). The command exits non-zero when any Reference failed, and zero when the run only skipped. Accepted References are read from the curation-status index; pending ones are not summarised here (curation writes their summary: `papyrus references curate`).
+
 Read summaries already linked to a reference:
 
 ```bash

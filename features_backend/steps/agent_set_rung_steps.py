@@ -92,7 +92,7 @@ def _fresh(context):
     context.exit_code = None
 
 
-def _run(context, who, agent, rung, *, reason, apply=False, scope=None, extra=(), operator_lane=False):
+def _run(context, who, agent, rung, *, reason, apply=False, scope=None, extra=()):
     argv = ["--id", agent, "--rung", rung, *extra]
     if reason is not None:
         argv += ["--reason", reason]
@@ -104,8 +104,7 @@ def _run(context, who, agent, rung, *, reason, apply=False, scope=None, extra=()
         argv += ["--dir", str(context.definitions_dir)]
     out = io.StringIO()
     context.exit_code = agents_cli.set_rung_command(
-        argv, out, client_factory=lambda: Client(context.api), policy_factory=lambda client: context.store, caller_factory=lambda client, caller: PEOPLE[who],
-        operator_lane=operator_lane)
+        argv, out, client_factory=lambda: Client(context.api), policy_factory=lambda client: context.store, caller_factory=lambda client, caller: PEOPLE[who])
     context.envelope = json.loads(out.getvalue())
 
 
@@ -322,23 +321,18 @@ def requests_cover_kinds(context):
     assert {"UpdateSiteDocumentIf", "CreateSiteDocument", "CreateSiteDocumentVersion", "LatestSiteDocumentVersion"} <= context.verdict_operations, context.verdict_operations
 
 
-def _delegated(context, session, agent, rung, person, quote, *, name="Claude"):
-    _run(context, f"agent in {session}'s session", agent, rung, reason="Test", apply=True, extra=["--on-instruction-of", person, "--quote", quote, "--agent", name])
+def _agent_in_session(context, session, agent, rung, reason):
+    _run(context, f"agent in {session}'s session", agent, rung, reason=reason, apply=True)
 
 
-@when('an agent in ada\'s session sets "{agent}" to "{rung}" on the instruction of "{person}" who said "{quote}"')
-def delegated_ada(context, agent, rung, person, quote):
-    _delegated(context, "ada", agent, rung, person, quote)
+@when('an agent in ada\'s session sets "{agent}" to "{rung}" because "{reason}"')
+def agent_in_ada(context, agent, rung, reason):
+    _agent_in_session(context, "ada", agent, rung, reason)
 
 
-@when('an agent in ed\'s session sets "{agent}" to "{rung}" on the instruction of "{person}" who said "{quote}"')
-def delegated_ed(context, agent, rung, person, quote):
-    _delegated(context, "ed", agent, rung, person, quote)
-
-
-@when('an agent in ada\'s session sets "{agent}" to "{rung}" without naming anyone')
-def delegated_nobody(context, agent, rung):
-    _run(context, "agent in ada's session", agent, rung, reason="Test", apply=True)
+@when('an agent in ed\'s session sets "{agent}" to "{rung}" because "{reason}"')
+def agent_in_ed(context, agent, rung, reason):
+    _agent_in_session(context, "ed", agent, rung, reason)
 
 
 @then('the policy version {version:d} says it was saved by "{by}" and its reason holds "{words}"')
@@ -348,15 +342,9 @@ def saved_by(context, version, by, words):
 
 
 
-@when('an agent with the operator\'s credentials sets "{agent}" to "{rung}" on the instruction of "{person}" who said "{quote}"')
-def delegated_operator(context, agent, rung, person, quote):
-    _run(context, "agent with operator credentials", agent, rung, reason="Test", apply=True, extra=["--on-instruction-of", person, "--quote", quote, "--agent", "Claude"],
-         operator_lane=True)
-
-
-@when('an agent with the operator\'s credentials sets "{agent}" to "{rung}" without naming anyone')
-def operator_nobody(context, agent, rung):
-    _run(context, "agent with operator credentials", agent, rung, reason="Test", apply=True, operator_lane=True)
+@when('an agent with the operator\'s credentials sets "{agent}" to "{rung}" because "{reason}"')
+def agent_with_operator(context, agent, rung, reason):
+    _run_on_operator_lane(context, "agent", agent, rung, reason)
 
 
 class OperatorClient(Client):
@@ -364,7 +352,7 @@ class OperatorClient(Client):
     endpoint = "https://example.test/graphql"
 
 
-def _run_on_operator_lane(context, kind):
+def _run_on_operator_lane(context, kind, agent="translate", rung="draft", reason="Start translating"):
     import os
     import unittest.mock
 
@@ -374,7 +362,7 @@ def _run_on_operator_lane(context, kind):
             unittest.mock.patch("papyrus_content.cli_user_auth.signed_in_label", lambda endpoint: None), \
             unittest.mock.patch.object(agents_cli, "actor_kind", lambda: kind):
         context.exit_code = agents_cli.set_rung_command(
-            ["--id", "translate", "--rung", "draft", "--reason", "Start translating", "--apply"], out,
+            ["--id", agent, "--rung", rung, "--reason", reason, "--apply"], out,
             client_factory=lambda: OperatorClient(context.api), policy_factory=lambda client: context.store)
     context.envelope = json.loads(out.getvalue())
 

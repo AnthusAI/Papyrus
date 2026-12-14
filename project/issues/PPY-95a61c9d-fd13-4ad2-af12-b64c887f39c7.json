@@ -1,0 +1,25 @@
+{
+  "id": "PPY-95a61c9d-fd13-4ad2-af12-b64c887f39c7",
+  "title": "Concept index: the References half (only_keys, join to the public snapshot, Reference page seam) [M]",
+  "description": "Size: M. Depends on: the index-read task. Scenarios 11, 12, 17. Read the epic PPY-ad2321 comment \"Design\" first. Related: PPY-13fb8a (public page per accepted Reference; may not exist yet).\n\nThe References half of the Concept index, reusing the References include and Reference prominence.\n\n1. `src/papyrus_content/projection/standard/home_page_blocks.py`: add an optional `only_keys: frozenset[str] | None = None` to `candidates_of`, `select_references` and `render` (and `render_markdown`). Apply it in `_candidates` AFTER `ordered(...)`: `candidates = [record for record in candidates if record[\"key\"] in only_keys]`. Do not filter the document before ordering (the order cache is keyed by the full record list) and keep `reference_prominence.rated(...)` in `_front` reading the FULL document, so \"this site rates its References\" is a site fact, not a property of the Concept. Add `only_keys` to the `_ordered_cache` key of `candidates_of`.\n2. In `projector.py` add `_concept_references(self, site, slug) -> str`: `keys = frozenset(site.relations.concept_references.get(slug, ()))`; if empty return \"\"; call `home_page_blocks.render(attributes, self._home_page.references(), page.ledger, self.standard.home_page, labels, self.policy.path, as_of=self._as_of, prominence=self.standard.listings.prominence, only_keys=keys)` with `attributes = {\"select\": \"recent\", \"bucket\": self.standard.listings.bucket, \"prominence\": \"listing\", \"card\": \"tile\", \"count\": str(len(keys))}` (`bucket` so Reference ranking is stars-in-rolling-bucket like Stories, and `count` = every tagged Reference: no cap; if `listings.bucket` is `none` omit `bucket`). The records are the public snapshot's (accepted, above the floor, `stars`, `acceptedAt`, `summary`, `image`, `host`, `url`): a tagged Reference that is not in `references.json` (pending, rejected, below the quality floor) is simply absent, never fetched. A site with no `homePage` setting renders nothing (no error): this block is optional there.\n3. Cards: the existing front cards (`home_page_parts.front_card`, brief row) link out to the source address with the host and the external-link icon and show the Reference's own summary, never captured text. That is the behaviour until PPY-13fb8a ships. Add a seam, not a feature: `reference_page_path(key) -> str | None` on the projector (returns None today). When it returns a path the card headline links to our page and a \"Read the original\" link with the external-link icon follows; when None the headline is the link-out. Cover the None branch with a scenario; put the seam's other branch in a unit test only (PPY-13fb8a owns its Gherkin).\n4. Digest: add `reference_prominence.window_pool(records of this Concept, settings, as_of)` and the keys to the Concept page's digest so the day a window ends redraws it (as the references include does).\n5. Ledger: the page's `PageLedger` claims `reference:<key>` as usual; Stories and References never exclude each other.\n\nFiles: `home_page_blocks.py`, `projector.py`, tests (`home_page_blocks_test` if present, else beside), Gherkin steps for scenarios 11, 12, 17.\nAcceptance: Concept with 3 tagged References (5-star accepted in window, 3-star accepted, pending) draws the 5-star as the lead, the 3-star as a brief, and no pending one; unrated site draws the include's plain tiles; `only_keys=None` leaves every existing references include byte for byte unchanged (run the existing references features).",
+  "type": "task",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-ad23216f-dc93-4bc5-b03d-00208bf1ae5f",
+  "labels": [],
+  "dependencies": [
+    {
+      "target": "PPY-aec11418-87a9-436c-8624-5b6be60106f0",
+      "type": "blocked-by"
+    }
+  ],
+  "comments": [],
+  "created_at": "2026-12-13T15:54:26.720852Z",
+  "updated_at": "2026-12-13T15:54:55.364133Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

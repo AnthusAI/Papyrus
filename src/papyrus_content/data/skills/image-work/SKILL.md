@@ -86,6 +86,7 @@ Success: `{"ok": true, "op": "...", "publication": "...", "result": {...}, "warn
 | `not_implemented` | This operation is described but not built yet. | no | operation |
 | `not_authorized` | You are not an editor or admin of this site, or the grant lacks the permission. | no |  |
 | `human_required` | A person has to do this one, or approve it; the agent's rung does not let it through. A review request is raised and the run ends asked. | no |  |
+| `would_do` | The agent is at the rung observe, the dry run: the call did not happen, and the run records it as what it would have done. No review request is raised. | no |  |
 | `blocked` | No agent may do this at any rung: it changes policy, budget or accounts. | no |  |
 | `set_needs_person` | A set of several pictures is for a person choosing. Unattended work gets one picture. | no |  |
 | `not_found` | No such Story, Reference, round or picture in this publication. | no |  |
@@ -105,6 +106,7 @@ Success: `{"ok": true, "op": "...", "publication": "...", "result": {...}, "warn
 | `candidate_not_ready` | The picture is still being made. | no |  |
 | `candidate_closed` | The picture was already discarded, expired or applied. | no |  |
 | `settings_refused` | The announcement settings break a rule, so nothing was saved. | no | code names the rule |
+| `search_refused` | The site did not run the X search, and nothing was posted. The code says why: not granted, not enabled, over the allowance, a Reference that does not qualify, a repeated request id, or X's refusal. | no | code names the reason |
 | `unknown_kind` | There is no such kind of guidelines. | no | kinds lists the kinds this site knows |
 | `resolver_not_available` | This kind of guidelines is resolved by its own command, not this one. | no | use names the command |
 | `document_hash_mismatch` | The stored guideline document does not match its recorded hash, so it was not used. | no | itemId |

@@ -22,6 +22,11 @@ concurrency:
 permissions:
   contents: read
 
+# No test or import writes bytecode: the backend synth fingerprints src/ while python tests run, and a .pyc temp file that vanishes between the listing and the stat
+# fails the synth ("ENOENT ... .pyc.<number>").
+env:
+  PYTHONDONTWRITEBYTECODE: "1"
+
 jobs:
   # The same tree is tested up to four times per change (pull request, develop, release pull request, main). When an earlier run of this
   # workflow already passed on a byte-identical tree, the heavy jobs below are skipped and the summary names that run.

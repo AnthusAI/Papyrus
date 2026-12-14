@@ -126,3 +126,75 @@ def test_the_write_door_holds_the_timers_its_environment_names_and_none_where_th
     timers = site_delivery_timers({**ENVIRONMENT, "PAPYRUS_GRAPHQL_ENDPOINT": ENDPOINT})
     assert isinstance(timers, DeliveryTimers) and timers._base["tenantId"] == "alpha" and timers._base["appsyncEndpoint"] == ENDPOINT
     assert site_delivery_timers({"PAPYRUS_GRAPHQL_ENDPOINT": ENDPOINT}) is None
+
+
+def test_a_half_finished_correction_is_finished_before_the_send_and_the_old_post_is_not_made_again():
+    from papyrus_content.announcements.attempts import Attempts
+    from papyrus_content.announcements.invariants import check
+
+    site = Site()
+    old = site.draft(approval="none")
+    site.deliveries.finish(old, "sent", by="worker", note="sent", now=DRAFTED)
+    site.backend.fail_next("update", "Delivery")
+    try:
+        site.deliveries.supersede(site.deliveries.get(old["id"]), Plan(channel="x", account_id="mom", approval="none", approval_policy="publication default", text=WORDS + " (corrected)"),
+                                  by="ellie", now=DRAFTED)
+    except RuntimeError:
+        pass   # the crash after the successor was created
+    attempts = Attempts(site.deliveries)
+    site.services.invariants = lambda announcement: check(site.deliveries, announcement, words_problem=attempts.words_refusal, now=RELEASE)
+    successor = next(row for row in site.deliveries.for_announcement("announcement-1") if row["generation"] == 2)
+    done = deliver_due_run(site.services, successor["id"], successor["dueAt"], now=RELEASE)
+    assert [found["kind"] for found in done["result"]["invariants"]["fixed"]] == ["finished_correction"], done
+    assert site.deliveries.get(old["id"])["state"] == "superseded" and site.deliveries.get(old["id"])["supersededBy"] == successor["id"]
+    assert [event["text"] for event in site.x.events.values()] in ([], [WORDS + " (corrected)"]), "only the corrected words may ever be posted"
+
+
+def _race(site, rival):
+    """Make the first attempt to open on a Delivery lose the race: ``rival(row)`` is what another runner writes first, with the row's own write in between."""
+    original, raced = site.deliveries._change, []
+
+    def change(row, changes, **kwargs):
+        if "attempts" in changes and not raced:
+            raced.append(row["id"])
+            rival(site.deliveries.get(row["id"]))
+        return original(row, changes, **kwargs)
+
+    site.deliveries._change = change
+    return raced
+
+
+def test_a_sweep_that_loses_the_row_to_an_edit_reads_it_again_and_sends_once():
+    site = Site()
+    row = site.draft()
+    raced = _race(site, lambda current: site.deliveries._change(current, {"waitingFor": None}, by="ada", note="another writer", now=RELEASE))
+    done = deliver_due_run(site.services, row["id"], RELEASE, now=RELEASE)
+    assert raced and (done["run_outcome"], done["run_outcome_reason"]) == ("acted", "sent"), done
+    assert [event["text"] for event in site.x.events.values()] == [WORDS], "it went once, from the row as the other writer left it"
+    assert site.deliveries.get(row["id"])["state"] == "sending"
+
+
+def test_a_sweep_that_loses_the_row_to_another_runners_attempt_leaves_the_delivery_to_that_runner():
+    site = Site()
+    row = site.draft()
+    entry = {"number": 1, "at": RELEASE, "eventId": "delivery:other:a1", "outcome": "started", "by": "deliver", "version": 1}
+    raced = _race(site, lambda current: site.deliveries._change(current, {"attempts": [entry], "state": "sending", "nextAttemptAt": None, "waitingFor": None}, by="deliver", note="attempt 1 started", now=RELEASE))
+    done = deliver_due_run(site.services, row["id"], RELEASE, now=RELEASE)   # does not raise "was changed by someone else since it was read"
+    assert raced and not site.x.events, "the other runner's attempt is the one that goes; this sweep sent nothing"
+    assert done["run_outcome"] in ("nothing", "acted"), done
+
+
+def test_a_conflict_with_the_row_unchanged_is_not_a_lost_race_and_is_raised():
+    import pytest
+
+    from papyrus_content.announcements.attempts import send_unless_taken
+    from papyrus_content.announcements.deliveries import Conflict
+
+    site = Site()
+    row = site.draft()
+
+    def stuck():
+        raise Conflict(f"{row['id']} was changed by someone else since it was read.")
+
+    with pytest.raises(Conflict):
+        send_unless_taken(site.deliveries, row["id"], stuck)

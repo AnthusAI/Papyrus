@@ -25,10 +25,16 @@ NOT_DONE = "not_done"
 UNKNOWN = "unknown"
 SKIPPED = "skipped"
 NOT_APPLICABLE = "not_applicable"
+#: Versioned steps whose answer is the Story's pictures, not its words: an unchanged text carries a done review over, but never a done cover (a cover taken off in a
+#: later version leaves the step stale).
+PICTURE_STEPS = frozenset({"illustration"})
 #: Recorded done, but against an earlier version of the Story than the current one (only versioned steps).
 STALE = "stale"
 CLOSED_STATES = (DONE, SKIPPED, NOT_APPLICABLE)
 
+COVERAGE_KEY = "coverage"
+#: The stages a Story moves to when its pitch is committed: leaving the idea stage for one of these needs the coverage step closed (story_checklist.require_coverage_recorded).
+PITCH_COMMITTED_STAGES = ("assignment", "reporting", "copywriting", "illustration", "typesetting")
 OUTLINE_KEY = "outline"
 EDITOR_REVIEW_KEY = "editorReview"
 STAGES_AT_OR_AFTER_COPYWRITING = ("copywriting", "illustration", "typesetting", "published")
@@ -40,7 +46,7 @@ STAGES_WITHOUT_NEXT_STEP = ("spiked", "held", "published")
 ADDED_AFTER_PUBLISH_KEYS = ("fact_check", "illustration", "rated")
 
 #: The version of this template. Raise it whenever a step is added, removed or changes its status, so each checklist item records the template it came from.
-TEMPLATE_VERSION = 7
+TEMPLATE_VERSION = 8
 
 
 @dataclass(frozen=True)
@@ -60,6 +66,11 @@ class Step:
 
 
 STEPS: tuple[Step, ...] = (
+    Step("coverage", "idea", "Editor agent, reporter or a person", "Check existing coverage",
+         "papyrus stories coverage --story {story}", LIVE, True,
+         "Before the pitch or the research is committed, run the lookup on the lead (papyrus stories coverage: its text, --reference, --url or --story) and read the Stories it lists. Then mark this step done with a "
+         "findings note: what the new evidence adds, and one recommendation, update, follow-up or new story "
+         "(papyrus stories steps complete {story} --step coverage --state done --note <findings>), or skipped with a reason. If the lookup fails with an error, the step cannot be completed from it: fix the error and run it again. Only a Story at the idea stage has this step, and it cannot leave the idea stage until the step is closed; it never blocks publishing.", True),
     Step("choose", "idea", "Editor agent or a person", "Choose the idea", "papyrus ideas choose-for-sections --section <section>", LIVE, False,
          "The editor agent picks few, under a rate limit. A person can pick by hand with stories assign-research, or undo a pick by moving the Story back."),
     Step("direction", "assignment", "Editor", "Give the research direction",
@@ -112,7 +123,7 @@ STEPS: tuple[Step, ...] = (
     Step("related_content", "copywriting", "Editor or reviewing agent", "Add related associations",
          "papyrus stories links suggest {story}", LIVE, False,
          "Read only: ranked related articles, posts and References from the Story's concepts, other than what the Story already links or cites. Add the good ones as see-also associations "
-         "(papyrus stories related link <lineage> --to <lineage or Reference id>). Then mark this step done with a findings note that says what was linked and what was left out and why "
+         "(papyrus stories related link <lineage> --to <lineage or Reference id>). To link a Story to another Story always does both: work a natural inline hyperlink to the other Story into the body copy, built from its public address (the id address on id-address sites, never a slug), saved as a new draft version, and store the relation with stories related link. Then mark this step done with a findings note that says what was linked and what was left out and why "
          "(papyrus stories steps complete {story} --step related_content --state done --note <findings>), or skipped with a reason.", True),
     Step("illustration", "illustration", "Editor, or an agent following the figures skill", "Illustrate",
          "papyrus stories save-revision-from-files {story} --version-id <version-id> --body-file draft.md --images ./pictures", LIVE, False,
@@ -323,7 +334,17 @@ def story_facts(client, lineage: str, read_check_run: Callable[[str], dict[str, 
         "illustration": illustration,
         "rating": rating,
         "versionTimes": {int(row.get("versionNumber") or 0): row.get("versionCreatedAt") for row in versions},
+        "textFingerprints": _text_fingerprints(versions),
     }
+
+
+def _text_fingerprints(versions: list[dict[str, Any]]) -> dict[int, str]:
+    from .story_change_kind import text_fingerprints_by_version
+
+    try:
+        return text_fingerprints_by_version(versions)
+    except Exception:  # noqa: BLE001 - without fingerprints a done step simply goes stale as before
+        return {}
 
 
 def _check_run_finished(run: dict[str, Any]) -> bool:
@@ -389,6 +410,8 @@ def _state_of(step: Step, facts: dict[str, Any]) -> str:
         return rating_evidence(facts.get("rating"))[0]
     if step.key == "publish":
         return DONE if stage == "published" else NOT_DONE
+    if step.key == COVERAGE_KEY:
+        return NOT_DONE if stage == "idea" else NOT_APPLICABLE   # about the pitch: a Story past the idea stage has no item for it and never gets one
     if step.manual:
         return NOT_DONE   # no record proves a lens review; the Story's stored checklist says whether a person or agent did it
     return UNKNOWN
@@ -457,9 +480,13 @@ def resolve(assessment: dict[str, Any], stored: list[dict[str, Any]], facts: dic
             row["state"] = {"done": DONE, "skipped": SKIPPED, "not_applicable": NOT_APPLICABLE}.get(item.get("state"), NOT_DONE)
             number, basis = recorded_version(item, facts.get("versionTimes") or {})
             row["recordedVersion"], row["recordedBasis"] = number, basis
+            fingerprints = facts.get("textFingerprints") or {}
             if row["versioned"] and row["state"] == DONE and number != current:
                 recorded = f"v{number}" if number is not None else "an unknown version"
-                if not row["manual"] and row["evidence"] == DONE:   # the records prove this step for the current version itself (a passing copy-edit check)
+                if (row["key"] not in PICTURE_STEPS and number is not None
+                        and fingerprints.get(number) and fingerprints.get(number) == fingerprints.get(current)):
+                    row["freshness"] = f"carried: done on v{number}; the text is unchanged in v{current} (only pictures differ)"   # PPY-a2c230
+                elif not row["manual"] and row["evidence"] == DONE:   # the records prove this step for the current version itself (a passing copy-edit check)
                     row["freshness"] = f"current (recorded against {recorded}; the records prove it for v{current})"
                 else:
                     row["state"] = STALE

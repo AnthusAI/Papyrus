@@ -487,8 +487,7 @@ def publish_item(
         require_checklist_closed(client, item)   # the checklist of this lineage (a Story's or a language's): every required step done, or skipped / not applicable with a reason
     except ChecklistError as error:
         raise PublishError("checklist-open", str(error), details={"openSteps": error.open_steps}) from error
-    # An agent publishing over a live version (a new version or a dated correction) always needs a person; the same version again changes nothing public.
-    ensure_publish_approval(client, item, approved_by=approved_by, actor=actor, live=None if already_projected else existing)
+    ensure_publish_approval(client, item, approved_by=approved_by, actor=actor)
     legacy_paths = claim_public_id_for_publish(client, item, metadata, existing, now)   # the first write of a publish: after every check and the gate
     if item.get("type") == WIKI_PAGE_ITEM_TYPE:
         # A concept's own page is served in every language the site serves, so the concept's name is needed in each (a note in the work list; nothing is named now).
@@ -580,10 +579,6 @@ def unpublish_item(client, item_id: str, *, actor: str, now: str | None = None, 
     media_rows = client.list_by_index("publishedMediaAssetsByItemAndSortKey", published_id)
     if published is None and not media_rows and item.get("status") != "published":
         return PublishResult(False, item_id, published_id, (published or {}).get("versionNumber"))
-    from .publish_gate import ensure_unpublish_approval
-
-    ensure_unpublish_approval(client, item, actor=actor)   # an agent taking a live Story down waits for a person; nothing is written before it answers
-
     deleted = _delete_published_media(client, lineage_id, media_rows)
     if published is not None:
         if publication_activity is None:

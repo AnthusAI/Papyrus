@@ -196,7 +196,9 @@ def _staff(client, verb: Verb):
     from . import env, user_auth_mode
 
     signed_in = not user_auth_mode.iam_requested()
-    declared = signed_in and bool(getattr(client, "tenant_id", None)) and env.site_single_publication(getattr(client, "endpoint", None))
+    # The declaration is the site's own public file, found for the signed-in site, or on the IAM lane for the site the operator named (`--site`, PAPYRUS_SITE);
+    # an operator who named none gets False from the selection, never a borrowed site's declaration.
+    declared = bool(getattr(client, "tenant_id", None)) and env.site_single_publication(getattr(client, "endpoint", None))
     staff = StaffReads(client, single_publication=declared, decides_as_signed_in_person=signed_in)
     # --- PPY-9ee137, PPY-7f1d9e: whether the signed-in token puts the person in the site's admin group (guidelines are saved, and the system is read, by it) ---
     staff.site_admin = _signed_in_admin(client)
@@ -315,7 +317,9 @@ def _run_verb(parsed: Run, args: list[str], tokens: list[str], *, enforce_root_g
         with editing_as(actor), request_meter.run(f"cli:{verb.words}", units=request_meter.cli_units(tokens), emit="stderr"):
             staff = _staff(client, verb)
             staff.local_inputs = {name: parsed.arguments.pop(name) for name in verb.local_inputs if name in parsed.arguments}
+            outputs = {name: staff.local_inputs.pop(name) for name in verb.local_outputs if name in staff.local_inputs}
             result = run_command(principal, verb, parsed.arguments, staff=staff)
+            result = _write_outputs(verb, result, outputs)
     except ToolForbidden as error:
         raise _failure("forbidden", str(error), verb) from None
     except ToolError as error:
@@ -335,6 +339,24 @@ def _run_verb(parsed: Run, args: list[str], tokens: list[str], *, enforce_root_g
         hints = []
     _print_result(verb, result, parsed.arguments, as_json, out, hints)
     return 1 if isinstance(result, dict) and result.get("ok") is False else 0   # a check that found problems (figures check, figures render) exits 1
+
+
+def _write_outputs(verb: Verb, result: Any, outputs: dict[str, str]) -> Any:
+    """Write each file a verb's local output flag named from the answer (``Verb.local_outputs``), and say where it went: ``written`` on the answer."""
+    from pathlib import Path
+
+    if not outputs:
+        return result
+    written = {}
+    for name, target in outputs.items():
+        content: Any = result
+        for word in verb.local_outputs[name].split("."):
+            content = content.get(word) if isinstance(content, dict) else None
+        if not isinstance(content, str):
+            raise _failure("nothing_to_write", f"The answer has no {verb.local_outputs[name]} to write to {target}: this command writes it only for an issue of a roundup list, given --email-settings.", verb)
+        Path(target).write_text(content, encoding="utf-8")
+        written[name] = str(target)
+    return {**result, "written": written}
 
 
 class _Failure(Exception):

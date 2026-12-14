@@ -219,4 +219,11 @@ The Python client now asks for these fields on every Reference read and write, s
 
 ## The topic scope index
 
+### No NULL on an index key attribute
+
+An attribute that is a key of any `Reference` index (`REFERENCE_INDEX_KEY_FIELDS`, `src/papyrus_content/reference_feed_keys.py`, and `lib/reference-feed-keys.ts`) is either a value of the index's type or absent. A `null` on a new row is stored by AppSync as the NULL type, which is not a missing attribute: DynamoDB then refuses every later update of that row ("attempted to update the secondary index key to unsupported type"). This happened to `sourcePublishedAt` once it became the sort key of the topic index: rows created with no source date held a NULL, and the topic backfill could not update them. So:
+
+- Creates never send one: `PapyrusGraphQLAuthoringClient` drops a null index key from a `Reference` create (`without_null_index_keys`), and the move-corpus create in `category-action` does the same (`withoutNullIndexKeys`). An update keeps `None`, which removes the attribute.
+- `papyrus references backfill-feed-keys` finds a NULL-typed index key (a filter on the attribute type, since a NULL reads back as null like an absent attribute), removes it in an update of its own before it writes the keys, and counts each as `nullKeysRemoved`. A dry run reports the count and writes nothing; a second run finds none.
+
 A sparse sixth index, `listReferencesByTopicScopeAndSourcePublishedAt`, reads a Section and a period of source dates as one range query for topic analyses. See [the topic scope index](topic-scope-index.md); `papyrus references backfill-feed-keys` sets its key on existing References.

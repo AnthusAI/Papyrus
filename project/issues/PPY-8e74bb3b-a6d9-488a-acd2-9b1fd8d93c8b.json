@@ -7,7 +7,7 @@
   "priority": 2,
   "assignee": null,
   "creator": null,
-  "parent": "PPY-077760e7-30f6-4d52-96ef-c2ad5d5d62f7",
+  "parent": "PPY-56e22744-740e-44a7-9221-a6df30a8215a",
   "labels": [
     "always-on-agents"
   ],
@@ -21,9 +21,17 @@
       "type": "blocked-by"
     }
   ],
-  "comments": [],
+  "comments": [
+    {
+      "id": "fa41058b-556c-4fd0-b2ef-fdba8f28a037",
+      "author": "home",
+      "text": "Ryan 2026-12-13: moved to Always-on: later. Folding the publish gate, autoAccept and languages.auto into the ladder is not needed for the standard to work and is not behaviour-neutral (the publish gate also governs non-agent callers).",
+      "created_at": "2026-12-13T14:17:10.225306Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-11-16T22:43:06.110612Z",
-  "updated_at": "2026-11-16T22:43:29.968034Z",
+  "updated_at": "2026-12-13T14:17:10.550283Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

@@ -20,8 +20,8 @@ resolver answers every responsibility; this module only reads the ``announce`` e
 The choice is written to each Delivery as ``approval`` and ``approvalPolicy`` (where it came from: the publication, or which override, and the version of the policy
 document). It applies to Announcements created afterwards: a Delivery keeps what it was created with unless an editor changes that one (``Deliveries.change_approval``).
 
-**``requireReviewedSource`` is not a rung.** It is a condition on the input and lives in the announcement settings (``settings.py``, ``rules.requireReviewedSource``,
-off unless a person turns it on): when on, an Announcement is created only for a Story a person has reviewed on its current version (``intake.py``).
+A Story's sources are checked once, by the Story checklist (its fact check, its reference review and the publish rule). An Announcement is only ever made for a published Story, so
+announcing adds no source check of its own.
 
 No value here is a default of the code: the only data this module names are the two sets the ticket lists for a publication that has just been made
 (``NEW_PUBLICATION``) and for Machines on Machines (``MACHINES_ON_MACHINES``), and neither is applied to any site by a deploy.
@@ -29,8 +29,9 @@ No value here is a default of the code: the only data this module names are the 
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any, Mapping
+from typing import Any, Mapping, Sequence
 
+from papyrus_content.agent_gate.floors import Doubt, doubt_words
 from papyrus_content.agent_policy.document import PolicyError, scope_of
 from papyrus_content.agent_policy.resolve import PolicyState, decide_start, effective
 from papyrus_content.agent_policy.store import AgentPolicyStore
@@ -47,8 +48,8 @@ RUNG_OF = {HARD: "prepare", SOFT: "publish_soft", NONE: "publish_auto"}
 APPROVAL_OF = {rung: approval for approval, rung in RUNG_OF.items()}
 
 #: What the ticket lists for a publication made from now on, and for Machines on Machines. Plain data for the person who applies it; a deploy never writes the policy document.
-NEW_PUBLICATION: dict[str, Any] = {"announce": {"rung": RUNG_OF[SOFT]}, "requireReviewedSource": False}
-MACHINES_ON_MACHINES: dict[str, Any] = {"announce": {"rung": RUNG_OF[SOFT], "overrides": [{"kind": "roundup", "rung": RUNG_OF[HARD]}]}, "requireReviewedSource": True}
+NEW_PUBLICATION: dict[str, Any] = {"announce": {"rung": RUNG_OF[SOFT]}}
+MACHINES_ON_MACHINES: dict[str, Any] = {"announce": {"rung": RUNG_OF[SOFT], "overrides": [{"kind": "roundup", "rung": RUNG_OF[HARD]}]}}
 
 #: Why a channel gets no Delivery, in the words the Announcements list shows.
 OFF_WORDS = "the announce agent is off, so no Delivery is prepared"
@@ -64,6 +65,7 @@ class ReviewChoice:
     scope: dict[str, str] | None    # the override's scope, when where is "override"
     policy_version: int
     reason: str | None = None       # why no Delivery is prepared; None when one is
+    doubt: str | None = None        # when set, the policy's review was raised to hard because of this doubt (the hard floor), in words
 
     @property
     def prepares(self) -> bool:
@@ -76,11 +78,15 @@ class ReviewChoice:
             source = "publication policy"
         else:
             source = "override: " + ", ".join(f"{dimension} {value}" for dimension, value in (self.scope or {}).items())
-        return f"{source} (agent policy version {self.policy_version})"
+        said = f"{source} (agent policy version {self.policy_version})"
+        return f"{said}; raised to hard review because of doubt: {self.doubt}" if self.doubt else said
 
 
-def choose(state: PolicyState, *, channel: str, kind: str, list_id: str | None = None) -> ReviewChoice:
-    """The review the ``announce`` rung gives a Delivery on ``channel`` for an Announcement of ``kind`` (and, for a newsletter, ``list_id``). Reads only the policy."""
+def choose(state: PolicyState, *, channel: str, kind: str, list_id: str | None = None, doubts: Sequence[Doubt] = ()) -> ReviewChoice:
+    """The review the ``announce`` rung gives a Delivery on ``channel`` for an Announcement of ``kind`` (and, for a newsletter, ``list_id``). Reads only the policy.
+
+    **Doubt stops automatic publishing at every rung** (the hard floor, ``agent_gate/floors.py``): a Story with ``doubts`` against it never gets ``none`` or ``soft``, whatever the
+    policy says, because both let the Delivery go without a person. Its Delivery is prepared as ``hard`` (a person releases it) and says why."""
     context = {"channel": channel, "kind": kind, **({"list": list_id} if list_id else {})}
     found = effective(state, RESPONSIBILITY, context)
     start = decide_start(state, RESPONSIBILITY, context)
@@ -89,6 +95,8 @@ def choose(state: PolicyState, *, channel: str, kind: str, list_id: str | None =
     if not start.start:
         return ReviewChoice(None, found.rung, where, scope, state.version, start.reason if start.reason_code == "paused" else OFF_WORDS)
     approval = APPROVAL_OF.get(found.rung)
+    if approval in (NONE, SOFT) and doubts:
+        return ReviewChoice(HARD, found.rung, where, scope, state.version, doubt=doubt_words(doubts))
     if approval is None:
         return ReviewChoice(None, found.rung, where, scope, state.version,
                             f"announce is at {found.rung}; a Delivery is prepared from prepare upwards (hard), publish_soft (soft) or publish_auto (none)")
@@ -102,8 +110,8 @@ def set_review(policy: AgentPolicyStore, tenant_id: str, caller: Caller, approva
     """Set ``announcementReview`` for the publication, or for one override scope (list, kind, channel; more than one narrows further). Admins who are people only:
     an agent is ``blocked`` and an editor ``not_authorized`` (``AgentPolicyStore``). Each change is a new version of the policy with who, when and why.
 
-    ``none`` is the rung ``publish_auto``, and the ladder's hard floor refuses that rung until the gate that stops automatic publishing on doubt exists
-    (``agent_policy.floors``, PPY-36e7c9); this refuses it in the same words, so a person is not told a fully automatic publication was set when the floor is not there."""
+    ``none`` is the rung ``publish_auto``, and ``agent_policy.floors`` refuses that rung while two kinds of doubt (a contradicted claim, a legal-screen hit) have no recorded source
+    the gate can read (PPY-36e7c9); this refuses it in the same words, so a person is not told a fully automatic publication was set when it is not safe."""
     from papyrus_content.agent_policy import floors
 
     if approval not in RUNG_OF:

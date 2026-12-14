@@ -147,7 +147,7 @@ def lucide(context) -> None:
 
 @then("the notifications stylesheet rules draw no borders")
 def flat(context) -> None:
-    rules = [line for line in context.site.text("css/markus-components.css").splitlines() if "notifications" in line]
+    rules = [line for line in context.site.text(notifications_pages.STYLESHEET_PATH).splitlines() if "notifications" in line]
     assert rules
     values = {value.strip() for line in rules for value in re.findall(r"(?<![\w-])border(?:-(?!radius)[a-z-]+)?\s*:\s*([^;]+)", line)}
     assert values <= {"0", "none"}, values
@@ -167,18 +167,21 @@ def two_lists(context) -> None:
     context.subscribe_reply = {"status": 202, "body": {"status": "check_email"}}
 
 
-def subscribe(context, before: str = "") -> None:
+def subscribe(context, before: str = "", tick: bool = True) -> None:
+    before_agree = 'byClass(el, "markus-notifications-agree-box")[0].checked = true;' if tick else ""
     context.outcome = run_component(
         {STATE: context.offered, SUBSCRIBE: context.subscribe_reply},
         f"""const el = mount({{}}); await settle();
         byClass(el, "markus-notifications-input")[0].value = "reader@example.com";
+        {before_agree}
         {before}
         await el.queryAll("form")[0].listeners.submit({{ preventDefault() {{}} }}); await settle();
         const states = byClass(el, "markus-notifications-toggle").map((b) => b.queryAll(".markus-notifications-state")[0].textContent);
         console.log(JSON.stringify({{ status: byClass(el, "markus-notifications-status")[0].textContent,
           posts: requests.filter((r) => r.method === "POST").map((r) => r.url), states,
           bodies: requests.filter((r) => r.method === "POST").map((r) => r.body),
-          consent: byClass(el, "markus-notifications-consent")[0].textContent }}));""",
+          consent: byClass(el, "markus-notifications-consent")[0].textContent,
+          agree: (() => {{ const box = byClass(el, "markus-notifications-agree-box")[0]; return {{ type: box.type, checked: box.checked, label: byClass(el, "markus-notifications-agree")[0].textContent }}; }})() }}));""",
     )
 
 
@@ -224,6 +227,31 @@ def shows_consent(context) -> None:
 @then("the subscription request carries that wording")
 def carries_consent(context) -> None:
     assert context.outcome["bodies"][0]["consent"] == CONSENT
+
+
+@when("a reader opens its notifications page, enters an address and does not tick the agreement")
+def does_not_tick(context) -> None:
+    project(context, ("notifications",))
+    context.subscribe_page = context.site.text(notifications_pages.site_key("index"))
+    subscribe(context, tick=False)
+
+
+@then("the form shows the agreement as an unticked checkbox with the site's wording as its label")
+def shows_checkbox(context) -> None:
+    assert context.outcome["agree"] == {"type": "checkbox", "checked": False, "label": CONSENT}
+
+
+@then("nothing is sent and the page asks them to tick the box")
+def asks_to_tick(context) -> None:
+    assert context.outcome["posts"] == []
+    assert context.outcome["status"] == "Please tick the box to agree before you subscribe."
+
+
+@then("the subscribe page is linked to the notifications stylesheet")
+def links_stylesheet(context) -> None:
+    html = context.subscribe_page
+    assert re.search(r'<link rel="stylesheet" href="/%s(\?v=\w+)?">' % re.escape(notifications_pages.STYLESHEET_PATH), html)
+    assert notifications_pages.STYLESHEET_PATH in context.site.tree
 
 
 @when("the service answers that the reader's network should slow down")

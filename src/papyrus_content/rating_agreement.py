@@ -1,4 +1,4 @@
-"""How often a person agreed with the rating agent, by section (PPY-89f253, slice L4).
+"""How often a person agreed with the rating agent, by Story type and by section (PPY-89f253, slice L4).
 
 The rating agent suggests stars beside a Story's rating and a person rates (``rating_suggestions.py``). Both stay on the Story's working record, so a
 decision is a Story that has a suggestion by the agent and a person's rating:
@@ -31,6 +31,7 @@ KEPT, RAISED, LOWERED, MADE_FIVE = "kept", "raised", "lowered", "made_five"
 DIRECTIONS = (KEPT, RAISED, LOWERED, MADE_FIVE)
 AGREEING = (KEPT, MADE_FIVE)
 NO_SECTION = "(no section)"
+NO_TYPE = "(no type)"
 
 
 def direction(suggested: int, rated: int) -> str:
@@ -71,7 +72,7 @@ def read(client: Any, responsibility: str, start: str | None = None) -> Read:
             pending += 1
             continue
         kind = direction(suggestion["stars"], rated)
-        decisions.append(Decision(ACCEPTED if kind in AGREEING else CHANGED, row.get("starRatedAt"), kind, str(row.get("section") or NO_SECTION)))
+        decisions.append(Decision(ACCEPTED if kind in AGREEING else CHANGED, row.get("starRatedAt"), kind, str(row.get("section") or NO_SECTION), str(row.get("type") or NO_TYPE)))
     return Read(decisions, pending, gone, suggested)
 
 
@@ -81,7 +82,10 @@ def _breakdown(decisions: list[Decision], target: float) -> dict[str, Any]:
 
 
 def report(found: Read, target: float = DEFAULT_PRECISION) -> Mapping[str, Any]:
-    """Agreement overall and by section, each with its interval, and the changes by direction."""
+    """Agreement overall, by Story type and by section, each with its interval, and the changes by direction. A Story type has its own quality decision
+    (``story_quality_cyclotron.py``), so its agreement is its own number."""
     sections = sorted({decision.section for decision in found.decisions})
+    types = sorted({decision.story_type for decision in found.decisions})
     return {"suggested": found.suggested, "pending": found.pending, "gone": found.gone, **_breakdown(found.decisions, target),
+            "byType": {story_type: _breakdown([d for d in found.decisions if d.story_type == story_type], target) for story_type in types},
             "bySection": {section: _breakdown([d for d in found.decisions if d.section == section], target) for section in sections}}

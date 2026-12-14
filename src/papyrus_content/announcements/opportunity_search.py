@@ -17,15 +17,37 @@ from . import budget
 from .x_account import CONNECTED, AnnouncementError
 
 
-def authorize(identity: Mapping[str, Any], person: bool) -> None:
-    if not person or not identity.get("sub") or identity.get("userArn"):
-        raise AnnouncementError("person_only", "An editor or admin must request this search in the newsroom.")
+#: A Reference is searched for only while it is rated at least this many stars (PPY-676294).
+MIN_REFERENCE_STARS = 4
+REQUEST_ID = re.compile(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}")
+CLI_KEYS = {"query", "maxResults", "referenceId", "requestId"}
+
+
+def _signed_in_tenant(identity: Mapping[str, Any]) -> Any:
+    subject = identity.get("sub")
+    if not isinstance(subject, str) or not subject or identity.get("userArn"):
+        raise AnnouncementError("person_only", "An editor or admin must be signed in to request this search.")
     try:
         tenant = build_tenant_context(identity)
     except TenantContextRefusal:
         raise AnnouncementError("forbidden", "This credential cannot search for this site.") from None
     if tenant.mode != "dedicated" or not tenant.tenant_id:
         raise AnnouncementError("not_configured", "Search needs a dedicated site with a configured tenant and spend ledger.")
+    return tenant
+
+
+def authorize(identity: Mapping[str, Any], person: bool) -> None:
+    """The newsroom's own search and its settings: a person signed in to the newsroom."""
+    if not person:
+        raise AnnouncementError("person_only", "An editor or admin must request this search in the newsroom.")
+    _signed_in_tenant(identity)
+
+
+def authorize_signed_in_search(identity: Mapping[str, Any]) -> None:
+    """The one search for one Reference (command line, or an agent working in a signed-in editor's or admin's session): any signed-in editor or admin of this site, with no
+    further grant. What bounds it is the site's search allowance and the request id, which admits a repeat only once."""
+    if not {"editor", "admin"}.intersection(_signed_in_tenant(identity).roles):
+        raise AnnouncementError("forbidden", "Your role cannot search for this site.")
 
 
 def amount(value: Any, label: str) -> Decimal:
@@ -62,7 +84,14 @@ def x_page(query: str, count: int, token: str) -> Any:
             return json.load(response)
     except HTTPError as error:
         error.close()
-        raise AnnouncementError("search_refused", f"X returned HTTP {error.code}. No retry was sent.") from None
+        code, message = {
+            400: ("search_provider_query", "X did not accept the query."),
+            401: ("search_permission", "X did not authorize the connected account."),
+            402: ("search_provider_billing", "X declined the search for billing."),
+            403: ("search_permission", "X did not allow the connected account to search."),
+            429: ("search_provider_rate_limited", "X is rate limiting searches."),
+        }.get(error.code, ("search_refused", "X refused the search."))
+        raise AnnouncementError(code, f"{message} No retry was sent.") from None
     except (URLError, OSError, ValueError):
         raise AnnouncementError("search_unreachable", "X search did not return a usable response. No retry was sent.") from None
 
@@ -117,6 +146,27 @@ def validated_query(payload: dict) -> tuple[str, int]:
     return query.strip(), count
 
 
+def cli_request(payload: dict) -> tuple[dict, str, str]:
+    """A command-line search is one query for one Reference, with the caller's own request id: ``(the search input, the Reference id, the request id)``. The id is what makes
+    a repeat of the same request harmless (it is admitted once), so it is required here and is a UUID."""
+    if set(payload) != CLI_KEYS:
+        raise AnnouncementError("search_invalid_input", "A command-line search is a query, a result limit, one Reference and a request id.")
+    request_id = payload["requestId"]
+    if not isinstance(request_id, str) or not REQUEST_ID.fullmatch(request_id):
+        raise AnnouncementError("search_invalid_input", "The request id is a UUID.")
+    return {"query": payload["query"], "maxResults": payload["maxResults"]}, payload["referenceId"], request_id
+
+
+def check_reference(row: Mapping[str, Any], now: datetime) -> None:
+    """The Reference a search is for: accepted (the caller already checked) and rated four or five stars. No age limit (Ryan 2026-12-13): the allowance bounds the spend."""
+    stars = row.get("starRating")
+    if type(stars) is not int and not (isinstance(stars, Decimal) and stars == int(stars)):
+        stars = None
+    if stars is None or int(stars) < MIN_REFERENCE_STARS:
+        raise AnnouncementError("opportunity_reference_unavailable",
+                                f"Search for an accepted Reference rated {MIN_REFERENCE_STARS} or {MIN_REFERENCE_STARS + 1} stars.")
+
+
 def search(payload: dict, accounts: Any, settings: Any, ledger_factory: Any, *, fetch=x_page,
            clock=lambda: datetime.now(timezone.utc), on_reserved=lambda _amount: None) -> dict:
     query, count = validated_query(payload)
@@ -145,8 +195,8 @@ def search(payload: dict, accounts: Any, settings: Any, ledger_factory: Any, *, 
     on_reserved(str(worst_case))
     try:
         token = accounts.access_token(expected_account_id=account)
-    except AnnouncementError as error:
-        raise AnnouncementError(error.code, "The existing X connection could not authorize the search.") from None
+    except AnnouncementError:
+        raise AnnouncementError("search_connection_unavailable", "The existing X connection could not authorize the search.") from None
     page, posts, users = public_page(fetch(query.strip(), count, token), count)
     return {"capture": {query.strip(): page}, "receipt": {
         "postsReturnedByX": posts, "usersReturnedByX": users, "publicPosts": len(page["data"]),

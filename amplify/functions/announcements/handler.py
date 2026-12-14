@@ -49,9 +49,9 @@ def _reference(reference_id: str) -> dict | None:
         return None
     return _dynamodb.Table(table).get_item(
         Key={"id": reference_id}, ConsistentRead=True,
-        ProjectionExpression="#tenant, #version, #curation, #title, #source",
+        ProjectionExpression="#tenant, #version, #curation, #title, #source, #stars, #accepted",
         ExpressionAttributeNames={"#tenant": "tenantId", "#version": "versionState", "#curation": "curationStatus",
-                                  "#title": "title", "#source": "sourceUri"},
+                                  "#title": "title", "#source": "sourceUri", "#stars": "starRating", "#accepted": "curationStatusUpdatedAt"},
     ).get("Item")
 
 

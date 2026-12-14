@@ -26,7 +26,8 @@ from urllib.parse import urlparse
 
 from .content_item_lifecycle import without_sub_tasks
 from .auto_accept import DEFAULT_PRECISION
-from .monitoring_router import human_actor
+from .monitoring_router import link_decider_is_person
+from .reference_vote import is_person_vote
 from .priming_export import compose_text, iso_day, machine_story_actor, row, scrubbed
 from .suggestion_calibration import FEED_INDEX, REFERENCE_KIND, calibrate_kind, decided_suggestions
 
@@ -116,7 +117,7 @@ def link_features(similarity: float, subject: Mapping[str, Any], target: Mapping
     """The features of one suggestion: similarity, shared concepts, shared host, publication-date gap in days, both References accepted by people."""
     subject_host, target_host = host_of(subject.get("sourceUri")), host_of(target.get("sourceUri"))
     first, second = _day(subject.get("sourcePublishedAt")), _day(target.get("sourcePublishedAt"))
-    both_accepted = all(reference.get("curationStatus") == "accepted" and human_actor(str(reference.get("curationStatusUpdatedBy") or ""))
+    both_accepted = all(reference.get("curationStatus") == "accepted" and is_person_vote(reference)
                         for reference in (subject, target))
     return {
         "similarity": similarity,
@@ -134,7 +135,7 @@ def link_examples(relations: Sequence[Mapping[str, Any]], references: Mapping[st
     for relation in relations:
         metadata = _metadata(relation)
         if (relation.get("objectKind") != "reference" or metadata.get("provenance") != "suggested" or relation.get("score") is None
-                or metadata.get("decision") not in ("accepted", "rejected") or not human_actor(str(metadata.get("decidedBy") or ""))):
+                or metadata.get("decision") not in ("accepted", "rejected") or not link_decider_is_person(str(metadata.get("decidedBy") or ""))):
             continue
         subject_id, target_id = str(relation["subjectLineageId"]), str(relation["objectLineageId"])
         subject, target = references.get(subject_id, {}), references.get(target_id, {})
@@ -234,7 +235,7 @@ def load_pack_examples(client: Any, corpus_id: str | None = None) -> list[Learni
 
     ideas = [(item, generated) for item in _current_versions(without_sub_tasks(client.list_records("Item"))) if (generated := generated_of(item)) is not None]
     edges = [{"subject": relation["subjectLineageId"], "object": relation["objectLineageId"],
-              "humanDecided": human_actor(str(_metadata(relation).get("decidedBy") or ""))}
+              "humanDecided": link_decider_is_person(str(_metadata(relation).get("decidedBy") or ""))}
              for relation in client.list_by_index(FEED_INDEX, global_key(REFERENCE_LINK_FEED_KEY))
              if relation.get("objectKind") == "reference" and relation.get("relationState") == "current"]
     return pack_examples(ideas, edges)
