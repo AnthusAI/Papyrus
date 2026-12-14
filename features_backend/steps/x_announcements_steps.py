@@ -538,7 +538,7 @@ def pipeline_reads(context):
 
 @step('the pipeline refuses in words that the settings still carry "{name}"')
 def pipeline_refuses(context, name):
-    assert context.refusal is not None and name in str(context.refusal) and "settings update" in str(context.refusal), context.refusal
+    assert context.refusal is not None and name in str(context.refusal) and "next deploy rewrites" in str(context.refusal), context.refusal
 
 
 @step("the settings are saved once through the command line")

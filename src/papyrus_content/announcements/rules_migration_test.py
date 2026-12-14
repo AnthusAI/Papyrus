@@ -174,3 +174,33 @@ def test_the_reader_that_sees_the_old_object_inside_the_string_refuses_in_words_
     assert document["rules"][0]["effectiveFrom"] == AT and "requireReviewedSource" not in document
     settings.store.put({**document, "budget": 3})
     assert isinstance(table.item["settings"], str) and json.loads(table.item["settings"])["budget"] == 3
+
+
+def test_retired_settings_are_taken_out_at_the_top_level_and_inside_rules_and_nothing_else_changes():
+    document = {"mode": "on", "budget": 5, "requireReviewedSource": False, "rules": [{"storyTypes": ["post"], "minStars": 4, "effectiveFrom": AT, "requireReviewedSource": True}]}
+    assert rules_migration.carries_retired(document) == ["requireReviewedSource"]
+    client = Client(document, depth=2)
+    result = rules_migration.remove_retired_settings(client.graphql)
+    assert result == {"announcementRetired": "removed", "removed": ["requireReviewedSource"]}
+    assert client.document() == {"mode": "on", "budget": 5, "rules": [{"storyTypes": ["post"], "minStars": 4, "effectiveFrom": AT}]}
+    assert decode_document(client.row["settings"])[1] == 2, "written back in the form it was read in"
+
+
+def test_a_second_run_and_a_clean_or_missing_document_write_nothing():
+    clean = Client({"mode": "on", "rules": []})
+    assert rules_migration.remove_retired_settings(clean.graphql) == {"announcementRetired": "none"} and len(clean.calls) == 1
+    assert rules_migration.remove_retired_settings(Client(None).graphql) == {"announcementRetired": "no settings"}
+    old_shape = Client(OLD)
+    assert rules_migration.remove_retired_settings(old_shape.graphql) == {"announcementRetired": "rules not moved yet"} and len(old_shape.calls) == 1
+
+
+def test_a_failure_names_the_site_and_leaves_the_next_deploy_to_finish():
+    import pytest
+
+    class Broken:
+        def graphql(self, query, variables):
+            raise RuntimeError("throttled")
+
+    with pytest.raises(rules_migration.RetiredSettingsFailed) as failed:
+        rules_migration.ensure_retired_settings_removed(Broken())
+    assert "throttled" in str(failed.value) and "next deploy tries again" in str(failed.value)

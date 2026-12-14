@@ -130,7 +130,7 @@ Feature: The site owner decides what is announced
     When ryan saves the announcement settings with the removed reviewed-only setting
     Then the announcement request is refused with "Reviewed only is gone: the Story checklist (fact check, reference review, the publish rule) is the one place a Story's sources are checked, and a published Story has passed it."
 
-  Scenario: A stored reviewed-only setting is refused by the announcement pipeline and dropped by the next save
+  Scenario: A stored reviewed-only setting is refused by the announcement pipeline until the deploy's migration or a save takes it out
     Given the stored settings still carry the removed reviewed-only setting
     When the announce pipeline reads the settings
     Then the pipeline refuses in words that the settings still carry "requireReviewedSource"

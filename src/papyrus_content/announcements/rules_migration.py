@@ -16,7 +16,7 @@ from __future__ import annotations
 import json
 from typing import Any, Callable, Mapping
 
-from .settings import MAX_STARS, QUALITY_FLOOR_STARS, STORY_TYPES, decode_document, without_retired
+from .settings import MAX_STARS, QUALITY_FLOOR_STARS, RETIRED_SETTINGS, STORY_TYPES, decode_document, without_retired
 
 MARKER_KEY = "_papyrus/migrations/announcement-rules.json"
 GET_SETTINGS = "query GetAnnouncementSettings($id: ID!) { getAnnouncementSettings(id: $id) { id settings } }"
@@ -80,3 +80,58 @@ def ensure_rules_are_a_list(client, store, *, now: Callable[[], str]) -> dict[st
         raise RulesMigrationFailed(site_name(), error) from error
     store.put(MARKER_KEY, json.dumps({**summary, "at": now()}).encode("utf-8"))
     return summary
+
+
+# --- retired settings --------------------------------------------------------------------------------------------------------------------------------
+
+
+def carries_retired(document: Mapping[str, Any]) -> list[str]:
+    """The retired settings (``settings.RETIRED_SETTINGS``) a stored document still holds, at its top level or inside one of its rules."""
+    rules = document.get("rules")
+    inside = {name for rule in (rules if isinstance(rules, list) else []) if isinstance(rule, Mapping) for name in RETIRED_SETTINGS if name in rule}
+    return sorted({name for name in RETIRED_SETTINGS if name in document} | inside)
+
+
+def without_retired_settings(document: Mapping[str, Any]) -> dict[str, Any]:
+    """The document with every retired setting taken out, top level and rules. Nothing else changes."""
+    rules = document.get("rules")
+    kept = {key: value for key, value in document.items() if key not in RETIRED_SETTINGS}
+    if isinstance(rules, list):
+        kept["rules"] = [({key: value for key, value in rule.items() if key not in RETIRED_SETTINGS} if isinstance(rule, Mapping) else rule) for rule in rules]
+    return kept
+
+
+def remove_retired_settings(graphql: Callable[[str, dict[str, Any]], dict[str, Any]]) -> dict[str, Any]:
+    """Rewrites the stored document without the settings that were removed, when it still holds any. This is a schema migration, never a settings decision: a retired
+    setting has no meaning left, so nothing a person chose is changed and nothing newly announceable appears. Idempotent: a document without one is not written, so every deploy
+    can run it and a setting retired later is taken out by the next deploy with no new code here. Returns what it found."""
+    row = (graphql(GET_SETTINGS, {"id": "settings"}) or {}).get("getAnnouncementSettings")
+    if not row:
+        return {"announcementRetired": "no settings"}
+    document, depth = decode_document(row["settings"])
+    if not isinstance(document.get("rules", []), list):
+        return {"announcementRetired": "rules not moved yet"}   # ``migrate`` moves the rules first (and drops the retired setting with them)
+    found = carries_retired(document)
+    if not found:
+        return {"announcementRetired": "none"}
+    stored: Any = without_retired_settings(document)
+    for _ in range(max(depth, 1)):
+        stored = json.dumps(stored)
+    graphql(UPDATE_SETTINGS, {"input": {"id": "settings", "settings": stored}})
+    return {"announcementRetired": "removed", "removed": found}
+
+
+class RetiredSettingsFailed(RuntimeError):
+    """Taking the retired settings out failed. Names the site and the reason; nothing was changed and the next deploy tries again."""
+
+    def __init__(self, site: str, cause: Exception) -> None:
+        super().__init__(f"The retired announcement settings of {site} were not removed: {type(cause).__name__}: {cause}. Nothing was changed; the next deploy tries again.")
+        self.site = site
+
+
+def ensure_retired_settings_removed(client) -> dict[str, Any]:
+    """The deploy's step after ``ensure_rules_are_a_list``: take out any retired setting the stored document holds. A failure raises and the next deploy finishes it."""
+    try:
+        return remove_retired_settings(client.graphql)
+    except Exception as error:   # noqa: BLE001 - the deploy needs the site and the reason, whatever failed
+        raise RetiredSettingsFailed(site_name(), error) from error
