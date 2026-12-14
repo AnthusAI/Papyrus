@@ -122,7 +122,7 @@ def x_services(client: Any, environ: Mapping[str, str] | None = None, *, model: 
     from papyrus_content.guidelines.announcement import announcement_rules, announcement_text
     from papyrus_content.model_defaults import DEFAULT_LLM_MODEL
 
-    from .eligibility import load_story
+    from .eligibility import live_address_from, load_story
     from .x_announce import XServices
 
     guidelines = GuidelineStore(client)
@@ -166,7 +166,7 @@ def x_services(client: Any, environ: Mapping[str, str] | None = None, *, model: 
         llm, judge = _lazy_model()
     functions = functions or Functions(client)
     addresses = story_address.from_environment(environment)
-    return XServices(settings=functions.read, connection=functions.status, story=lambda lineage: load_story(client, lineage, addresses=addresses), site_origin=origin,
+    return XServices(settings=functions.read, connection=functions.status, story=lambda lineage: load_story(client, lineage, addresses=addresses, live_address=live_address_from(environment)), site_origin=origin,
                      guidelines_for=guidelines_for, llm=llm, judge=judge, model=DEFAULT_LLM_MODEL, learned=learned, guideline_layers=guideline_layers,
                      hashtags=lambda lineage: story_hashtags(client, lineage), activity=site_activity(environment, functions.status), said=said)
 

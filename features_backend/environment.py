@@ -89,6 +89,13 @@ def _start_as_a_person_at_a_terminal():
 
 
 def before_scenario(context, scenario):
+    from papyrus_content.announcements import public_paths
+
+    def offline(url):
+        raise OSError("offline in specs")
+
+    public_paths.fetch_text = offline   # a spec never reads a real site's sitemap; one that needs the live address gives its own fetch
+    public_paths._cache.clear()
     _start_signed_out(context)
     _start_as_a_person_at_a_terminal()
     for module in _fake_client_modules():
