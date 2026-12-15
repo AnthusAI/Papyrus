@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "event_id": "42959cf8-dfbd-48d3-a992-5de3af902314",
+  "issue_id": "PPY-bd59872d-2945-4867-9c99-4fd26e14849b",
+  "event_type": "field_updated",
+  "occurred_at": "2026-12-15T16:29:14.114Z",
+  "actor_id": "home",
+  "payload": {
+    "changes": {
+      "description": {
+        "from": "probe",
+        "to": "Seen on MoM 12-15 after the 6.32.2 and 6.33.0 deploys: the content-actions Lambda log shows ProjectionTaskFailed 'Projection lease ... held by (lambda projection) until ...; waited 10s' for every update-live and stories page refresh, for hours. system pages update-live (story item-wiki-steganography) failed 5 times (CLI read timeout, then lease held); /wiki/steganography/ still shows two h1 (last-modified 12-14). Interactive single-page work needs a fair turn: the drain releases the lease between pages and an interactive task waits in line ahead of the next drain page (compute-once-on-change; purge-only-the-interactive-story). Acceptance: while a drain runs, an interactive update-live finishes within a few minutes; Gherkin and pytest."
+      }
+    }
+  }
+}

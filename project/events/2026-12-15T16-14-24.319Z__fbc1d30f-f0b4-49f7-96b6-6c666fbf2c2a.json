@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "event_id": "fbc1d30f-f0b4-49f7-96b6-6c666fbf2c2a",
+  "issue_id": "PPY-af8974f2-3936-442d-b258-f676cc231e56",
+  "event_type": "comment_added",
+  "occurred_at": "2026-12-15T16:14:24.319Z",
+  "actor_id": "home",
+  "payload": {
+    "comment_id": "d77baf4a-6666-41ac-ba03-0ff867955043",
+    "comment_author": "home",
+    "agent": {
+      "platform": "claude_code",
+      "model": "claude-sonnet-5-5",
+      "name": "mom-close"
+    }
+  }
+}

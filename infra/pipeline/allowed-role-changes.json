@@ -159,6 +159,14 @@
     {
       "fingerprint": "26158df12b0e",
       "reason": "PPY-df594e: CloudFormation's AWS::BedrockAgentCore::Runtime create handler lists CreateWorkloadIdentity; a workload identity not yet named is allowed under the default directory only with the Papyrus request tag."
+    },
+    {
+      "fingerprint": "f179e577ee78",
+      "reason": "PPY-480dea: the RouterConfigApplier custom resource and its function are gone (removed in v6.34.1), so the custom-resource invoke statement no longer names RouterConfigApplierFunction*; it only narrows."
+    },
+    {
+      "fingerprint": "f9b0ab958a0e",
+      "reason": "PPY-480dea: the RouterConfigApplier custom resource and its function are gone (removed in v6.34.1), so the custom-resource invoke statement no longer names RouterConfigApplierFunction*; it only narrows."
     }
   ]
 }

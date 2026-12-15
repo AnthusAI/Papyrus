@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "bfa4677e-25f0-4fe1-8de8-802c37c9721c",
+  "issue_id": "PPY-180e82e8-003a-427d-88a6-859b0bfdebda",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-15T16:29:24.182Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "stories publish prints the wrong page id",
+    "description": "12-15, MoM: after publishing a translation, stories publish printed an address id (7d20331a) that is not the page's; the live page was 2bbd180e. The printed address must be the page's real canonical address from the projector's answer (story_address), never another id. Acceptance: publish output names the live URL; test against a localization.",
+    "issue_type": "bug",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": null,
+    "labels": [],
+    "agent": {
+      "platform": "claude-code",
+      "model": "claude-opus-5-5",
+      "name": "coordinator"
+    }
+  }
+}
