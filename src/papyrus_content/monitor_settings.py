@@ -78,21 +78,22 @@ def own_entry(router: Mapping | None, caller: Caller) -> dict | None:
     return next((p for p in (router or {}).get("publications") or [] if caller.site_endpoint and p.get("appsyncEndpoint") == caller.site_endpoint), None)
 
 
-def type_problems(source_type: str, settings: Mapping) -> list[str]:
-    """Every problem with a monitor's settings against its type's declared table: unknown settings and missing needed ones."""
+def type_problems(source_type: str, settings: Mapping, named: Mapping | None = None) -> list[str]:
+    """Every problem with a monitor's settings against its type's declared table: unknown settings and missing needed ones. ``named`` is what the caller asked to set: only those
+    names are checked as known, so a stored record that still carries a field its type no longer declares (the hn record's ``limit`` and ``sourceUrl``) can be changed in what it does declare."""
     declared = {name: needed for name, _, needed, _ in monitor_types.settings_of(source_type)}
-    problems = [f"{name} is not a setting of a {source_type} monitor" for name in sorted(set(settings) - set(declared))]
+    problems = [f"{name} is not a setting of a {source_type} monitor" for name in sorted(set(settings if named is None else named) - set(declared))]
     problems += [f"{name} is needed by a {source_type} monitor" for name, needed in declared.items() if needed and settings.get(name) is None and name != "intervalSeconds"]
     return problems
 
 
-def check_settings(source_type: str, settings: Mapping) -> dict:
-    """The settings as the collector will read them, or a refusal that lists every problem."""
+def check_settings(source_type: str, settings: Mapping, named: Mapping | None = None) -> dict:
+    """The settings as the collector will read them, or a refusal that lists every problem. ``named`` is what an update asked to set (see ``type_problems``)."""
     from .monitoring_cloud import _validate_config
 
     if source_type not in SOURCE_TYPES:
         raise MonitorSettingsError("invalid", f"{source_type!r} is not a monitor type.", [f"the types are {', '.join(sorted(SOURCE_TYPES))}"])
-    problems = type_problems(source_type, settings)
+    problems = type_problems(source_type, settings, named)
     candidate = {"intervalSeconds": 43_200, **settings, "sourceType": source_type}
     if source_type != "x-news":
         candidate.setdefault("sourceUrl", f"https://{SOURCE_TYPES[source_type]['host']}" if SOURCE_TYPES[source_type]["host"] else None)
@@ -196,7 +197,7 @@ def change(roster: Roster, caller: Caller, request: Mapping, invoke=None) -> dic
             merged.update(settings)
             if set(settings) & set(SPEND_KEYS):
                 _need_admin(caller)
-            check_settings(config["sourceType"], merged)
+            check_settings(monitor_types.type_of(config), merged, settings)
             updated.update(settings)
             changed += sorted(k for k in settings if settings[k] != config.get(k))
         if routing:
@@ -211,7 +212,9 @@ def change(roster: Roster, caller: Caller, request: Mapping, invoke=None) -> dic
         if not changed:
             return {"monitor": _show(roster, monitor_id, caller), "changed": [], "hint": "Nothing changed."}
     if "enabled" in changed or settings:
+        updated["sourceType"] = monitor_types.type_of(config)   # a record written before records had a type is given its type by its first change
         roster.put(monitor_id, "CONFIG", updated)   # a shared monitor's own enabled flag is untouched by a site's pause
+        roster.register(monitor_id, updated["sourceType"], config.get("ownerPublication"))   # the roster row follows the record (one that was registered with no type is mended)
     _audit(roster, caller, monitor_id, op, before, updated, reason, changed)
     return {"monitor": _show(roster, monitor_id, caller), "changed": changed, "hint": HINTS[op]}
 
@@ -223,7 +226,7 @@ def _run(roster: Roster, caller: Caller, monitor_id: str, config: Mapping, own: 
     if config.get("enabled") is False:
         raise MonitorSettingsError("invalid", f"{monitor_id} is disabled. Enable it first with `papyrus monitors enable {monitor_id}`.")
     modes = request.get("modes")
-    if modes is not None and (config.get("sourceType") != "x-news" or not isinstance(modes, list) or not set(modes) <= {"sections", "searches", "trends"}):
+    if modes is not None and (monitor_types.type_of(config) != "x-news" or not isinstance(modes, list) or not set(modes) <= {"sections", "searches", "trends"}):
         raise MonitorSettingsError("invalid", "modes names X news modes (sections, searches, trends) and applies only to an X news monitor.")
     if invoke is None:
         raise MonitorSettingsError("invalid", "Running a monitor is not configured for this site.")
@@ -248,15 +251,16 @@ def _show(roster: Roster, monitor_id: str, caller: Caller) -> dict:
     settings = {k: v for k, v in config.items() if k not in ("pk", "sk", "sourceType", "ownerPublication") and (caller.admin or k not in SPEND_KEYS)}
     if "binding" in settings:
         settings["binding"] = {k: v for k, v in settings["binding"].items() if k not in ("accountId", "endpoint", "tenantId")}
-    shown = {"id": monitor_id, "sourceType": config.get("sourceType"), "enabled": config.get("enabled") is not False, "shared": not owner, "yours": mine, "paused": bool(own and own.get("paused") is True), "siteMode": (own or {}).get("mode"),
+    source_type = monitor_types.type_of(config) if config else None
+    shown = {"id": monitor_id, "sourceType": source_type, "enabled": config.get("enabled") is not False, "shared": not owner, "yours": mine, "paused": bool(own and own.get("paused") is True), "siteMode": (own or {}).get("mode"),
              "settings": settings, "routing": [own] if own and not caller.whole_pipeline else (router.get("publications") or []),
              "routerMode": router.get("mode"), "routerEnabled": router.get("enabled"), "decisions": router.get("decisions"),
              "status": {"lastStatus": state.get("lastStatus"), "lastFinishedAt": state.get("lastFinishedAt"), "nextDueAt": state.get("nextDueAt")}}
-    if config.get("sourceType") == "x-news":
+    if source_type == "x-news":
         from .announcements.x_news import status_of, validate_modes
 
         shown["newsModes"] = status_of(validate_modes(config.get("newsModes")), state.get("modes"))
-    return shown if visible else {"id": monitor_id, "sourceType": config.get("sourceType"), "shared": not owner, "yours": False, "routing": []}
+    return shown if visible else {"id": monitor_id, "sourceType": source_type, "shared": not owner, "yours": False, "routing": []}
 
 
 def list_monitors(roster: Roster, caller: Caller) -> dict:
@@ -268,7 +272,7 @@ def list_monitors(roster: Roster, caller: Caller) -> dict:
 def show(roster: Roster, caller: Caller, monitor_id: str) -> dict:
     if roster.get(monitor_id, "CONFIG") is None:
         raise MonitorSettingsError("not_found", f"There is no monitor {monitor_id}.")
-    return {"monitor": _show(roster, monitor_id, caller), "types": {name: [list(s) for s in monitor_types.settings_of(name)] for name in [roster.get(monitor_id, "CONFIG")["sourceType"]]}}
+    return {"monitor": _show(roster, monitor_id, caller), "types": {name: [list(s) for s in monitor_types.settings_of(name)] for name in [monitor_types.type_of(roster.get(monitor_id, "CONFIG"))]}}
 
 
 def types() -> dict:

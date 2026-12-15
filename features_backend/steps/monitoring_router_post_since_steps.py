@@ -125,9 +125,3 @@ def step_refused(context):
         assert "postSinceHours" in str(error)
     else:
         raise AssertionError("the config was accepted")
-
-
-@then("every file with a cyclotron block sets postSinceHours to 48")
-def step_files_bound(context):
-    bounded = {monitor: config.get("postSinceHours") for monitor, config in context.configs.items() if config.get("cyclotron")}
-    assert bounded and all(hours == 48 for hours in bounded.values()), bounded

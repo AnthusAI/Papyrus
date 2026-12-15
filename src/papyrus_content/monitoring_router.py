@@ -211,7 +211,7 @@ SAME_REQUEST_DETAIL = "retry the same request id"
 LAB_SAME_REQUEST_RETRIES, LAB_SAME_REQUEST_WAIT, LAB_SAME_REQUEST_WAIT_MAX = 4, 5, 10
 #: The Decision Ready doorbell is how a finished decision reaches the router, and it is immediate. The scheduled collect is only the safety
 #: net for a job whose bell never came, so it asks about a job only once the job is OVERDUE: posted longer ago than a healthy decision takes.
-#: A healthy decision answers inside the router's own wait for it (`cyclotron.pollSeconds`, 150 s in router-config/hn.json) and rings the bell
+#: A healthy decision answers inside the router's own wait for it (`cyclotron.pollSeconds`, 150 s in hn's router config) and rings the bell
 #: seconds after it was posted; 600 s is four times that wait, so a job that old with no answer is slow or its bell was lost, not normal.
 DECISION_OVERDUE_SECONDS = 600
 #: After each safety-net check of a job that is still running, its next check waits twice as long as the last one (first wait
@@ -3824,23 +3824,20 @@ def run_router(store, monitor_id: str = "hn", *, now: float | None = None, owner
         store.release_router_lock(monitor_id, owner, sk=lock_sk)
 
 
-ROSTER_FILE = "monitors.txt"   # infra/monitoring/router-config/monitors.txt, shipped in the router zip beside the router config files
-
-
-def monitor_roster() -> tuple[str, ...]:
+def monitor_roster(store) -> tuple[str, ...]:
     """Every monitor that can hold a router config, held ones included: a held monitor with a cyclotron block still settles the jobs it posted, so its
-    bell must ring too. The list is a file the release ships (configuration, not code); a monitor with no stored config costs one key read."""
-    from .monitoring_router_config import config_directory
+    bell must ring too. The list is the roster of the monitors' own records in the table (``monitor_roster.Roster``, written by ``monitors create`` and ``monitors migrate``);
+    a monitor with no stored config costs one key read."""
+    from .monitor_roster import Roster
 
-    lines = (line.split("#")[0].strip() for line in (config_directory() / ROSTER_FILE).read_text().splitlines())
-    return tuple(line for line in lines if line)
+    return tuple(Roster(store.table).ids())
 
 
 def monitors_with_due_jobs(store, now: float) -> list[str]:
     """The roster's monitors whose stored config is live and enabled with a cyclotron block, held or not, and that have a job due for a safety-net
     check now: the ones a collect has work for. A monitor with nothing due costs one key read and one one-row index read, and no invocation."""
     due = []
-    for monitor_id in monitor_roster():
+    for monitor_id in monitor_roster(store):
         raw = store.get_router_config(monitor_id) or {}
         if isinstance(raw.get("cyclotron"), dict) and raw.get("mode") == "live" and raw.get("enabled", True) is not False \
                 and store.has_due_job(monitor_id, now):
@@ -3879,7 +3876,7 @@ def handle_decision_ready(store, event, deliver: Callable[..., dict], monitors: 
         print(json.dumps({"doorbell": "malformed"}))
         return {"status": "malformed", "collected": {}}
     collected, ignored = {}, 0
-    for monitor_id in monitors if monitors is not None else monitor_roster():
+    for monitor_id in monitors if monitors is not None else monitor_roster(store):
         raw = store.get_router_config(monitor_id)
         cyclotron = (raw or {}).get("cyclotron") if isinstance((raw or {}).get("cyclotron"), dict) else None
         if cyclotron is None:

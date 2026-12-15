@@ -94,20 +94,3 @@ def step_schedules_on(context):
 @then("DecisionCollectionState is ENABLED")
 def step_collector_on(context):
     assert context.parameters["DecisionCollectionState"] == "ENABLED"
-
-
-@when("the HN router config in the repository is validated")
-def step_hn(context):
-    context.hn = json.loads((ROOT / "infra/monitoring/router-config/hn.json").read_text())
-
-
-@then("it asks the Cyclotron for its decisions")
-def step_hn_cyclotron(context):
-    assert context.hn.get("decisions") == "cyclotron", context.hn.get("decisions")
-    assert context.hn["mode"] == "live" and context.hn["enabled"] is True and isinstance(context.hn.get("cyclotron"), dict)
-
-
-@then("its decide posts are not held and reach back only 48 hours")
-def step_hn_posts_recent(context):
-    assert context.hn.get("holdDecisions") is False, context.hn.get("holdDecisions")
-    assert context.hn.get("postSinceHours") == 48, context.hn.get("postSinceHours")

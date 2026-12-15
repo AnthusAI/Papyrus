@@ -15,6 +15,14 @@ COMMON = (
     ("runAt", "text", False, "A wall-clock time of day (HH:MM with a time zone) the monitor runs at instead of every interval."),
 )
 
+DEFAULT_TYPE = "hn-rss"   # the type of a record that names none: the Hacker News monitor's record was written before records had a type
+
+
+def type_of(config) -> str:
+    """The source type a monitor's record means: its ``sourceType``, or the Hacker News feed's for a record that has none (the collector reads it the same way)."""
+    return str((config or {}).get("sourceType") or DEFAULT_TYPE)
+
+
 TYPES: dict[str, dict[str, Any]] = {
     "hn-rss": {
         "collects": "The Hacker News front-page feed, as candidate References.",
