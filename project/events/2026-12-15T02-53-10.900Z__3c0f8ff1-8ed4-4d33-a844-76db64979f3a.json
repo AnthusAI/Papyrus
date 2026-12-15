@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "3c0f8ff1-8ed4-4d33-a844-76db64979f3a",
+  "issue_id": "PPY-d336c1d5-53ef-4ff4-a647-8aaad5edafb8",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-15T02:53:10.900Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Tagging with a page-less Concept publishes its page, or says in words that it will not show",
+    "description": "Ryan 2026-12-15 want 2. tag_with_concepts takes a page publisher; explicit no-page keeps the choice and warns; re-tagging heals an existing page-less tag.",
+    "issue_type": "story",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": "PPY-57c5dc36-1ce7-4de4-87c8-d40811712137",
+    "labels": []
+  }
+}

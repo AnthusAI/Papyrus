@@ -1,0 +1,20 @@
+{
+  "id": "PPY-d336c1d5-53ef-4ff4-a647-8aaad5edafb8",
+  "title": "Tagging with a page-less Concept publishes its page, or says in words that it will not show",
+  "description": "Ryan 2026-12-15 want 2. tag_with_concepts takes a page publisher; explicit no-page keeps the choice and warns; re-tagging heals an existing page-less tag.",
+  "type": "story",
+  "status": "in_progress",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-57c5dc36-1ce7-4de4-87c8-d40811712137",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-15T02:53:10.900511Z",
+  "updated_at": "2026-12-15T02:53:39.209288Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}
