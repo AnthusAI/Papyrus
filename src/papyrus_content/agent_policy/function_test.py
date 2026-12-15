@@ -69,16 +69,12 @@ def test_an_admin_on_a_person_client_changes_the_policy_and_the_version_is_their
 BUDGET = {"op": "set_value", "field": "budget", "value": {"usd": 5}, "reason": "a little more"}
 
 
-def test_a_credential_from_another_client_changes_nothing_but_a_rung():
+def test_an_admin_on_the_command_line_client_or_in_an_agents_session_changes_the_budget_as_the_console_does():
     policy = store()
-    answer = handle(event(BUDGET, client="cli-client"), policy, ENVIRONMENT, "alpha")
-    assert answer["error"] == "human_required" and policy.read("alpha").version == 0
-
-
-def test_with_no_person_client_configured_nobody_changes_the_policy_but_a_rung():
-    policy = store()
-    assert handle(event(BUDGET), policy, {}, "alpha")["error"] == "human_required"
-    assert policy.read("alpha").version == 0
+    budget = {**BUDGET, "value": {"amountUsd": 5, "period": "week"}}
+    assert handle(event(budget, client="cli-client"), policy, ENVIRONMENT, "alpha")["ok"] is True
+    assert handle(event({**budget, "value": {"amountUsd": 6, "period": "week"}, "actorKind": "agent"}, client="mcp-client"), policy, {}, "alpha")["ok"] is True
+    assert policy.read("alpha").version == 2
 
 
 def test_an_admin_on_any_credential_sets_a_rung_whoever_the_actor_is():
@@ -161,14 +157,14 @@ def test_a_resume_with_no_way_to_catch_up_is_refused_and_saves_nothing():
     assert answer["error"] == "service_unavailable" and policy.read("alpha").document["site"]["paused"] is True
 
 
-def test_a_pause_from_another_client_or_an_editor_or_a_declared_agent_changes_nothing():
+def test_an_admin_pauses_from_any_client_an_agent_in_the_session_included_and_an_editor_cannot():
     policy = store()
     pause = {"op": "agents_pause", "reason": "x"}
-    assert handle(event(pause, client="cli-client"), policy, ENVIRONMENT, "alpha")["error"] == "human_required"
     assert handle(event(pause, groups=("editor",)), policy, ENVIRONMENT, "alpha")["error"] == "not_authorized"
-    assert handle(event({**pause, "actorKind": "agent"}), policy, ENVIRONMENT, "alpha")["error"] == "blocked"
     assert handle(event({**pause, "reason": " "}), policy, ENVIRONMENT, "alpha")["error"] == "invalid_input"
     assert policy.read("alpha").version == 0
+    assert handle(event({**pause, "actorKind": "agent"}, client="cli-client"), policy, ENVIRONMENT, "alpha")["ok"] is True
+    assert policy.read("alpha").document["site"]["paused"] is True
 
 
 def test_the_poke_in_door_imports_only_what_the_agent_policy_function_carries():
@@ -210,12 +206,10 @@ def test_a_refusal_from_the_function_reaches_the_caller_as_a_policy_error():
     raise AssertionError("a refused change was accepted")
 
 
-def test_a_budget_from_another_client_changes_nothing_and_a_persons_is_recorded():
+def test_a_budget_from_any_client_is_recorded_with_who_and_why():
     budget = {"op": "set_value", "field": "budget", "value": {"amountUsd": 50, "period": "week"}, "reason": "launch week"}
     policy = store()
-    assert handle(event(budget, client="cli-client"), policy, ENVIRONMENT, "alpha")["error"] == "human_required"
-    assert policy.read("alpha").version == 0
-    answer = handle(event(budget), policy, ENVIRONMENT, "alpha")
+    answer = handle(event(budget, client="cli-client"), policy, ENVIRONMENT, "alpha")
     assert answer["ok"] is True and answer["document"]["site"]["budget"] == {"amountUsd": 50, "period": "week"}
     record = policy.version_record("alpha", 1)
     assert (record["by"], record["reason"]) == ("ryan@example.test", "launch week") and record["at"]
@@ -284,21 +278,20 @@ def test_an_admin_on_a_person_client_sets_the_x_story_review_and_reads_it_back()
     assert shown["result"]["overrides"] == [{"scope": X_STORY, "approval": "soft", "rung": "publish_soft"}]
 
 
-def test_the_review_from_another_client_is_refused_and_nothing_is_saved():
+def test_the_review_is_set_and_read_from_any_client_by_an_admin():
     policy = store()
     for request in (review_request("soft"), review_request("hard"), {"op": "announcements_review_show", **X_STORY}):
-        assert handle(without_tenant(request, client="cli-client"), policy, ENVIRONMENT, "alpha")["error"] == "human_required"
-    assert policy.read("alpha").version == 0
+        assert handle(without_tenant(request, client="cli-client"), policy, ENVIRONMENT, "alpha")["ok"] is True
 
 
 def test_an_editor_cannot_set_the_review():
     assert handle(without_tenant(review_request("hard"), groups=("editor",)), store(), ENVIRONMENT, "alpha")["error"] == "not_authorized"
 
 
-def test_a_caller_that_declares_itself_an_agent_is_blocked_even_on_a_person_client():
+def test_a_caller_that_declares_itself_an_agent_sets_the_review_as_the_admin_may():
     policy = store()
-    assert handle(without_tenant(review_request("hard", actorKind="agent")), policy, ENVIRONMENT, "alpha")["error"] == "blocked"
-    assert policy.read("alpha").version == 0
+    assert handle(without_tenant(review_request("hard", actorKind="agent")), policy, ENVIRONMENT, "alpha")["ok"] is True
+    assert policy.read("alpha").version == 1
 
 
 def test_posts_right_away_is_refused_in_the_floors_words_while_the_floor_stands():

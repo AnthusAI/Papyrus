@@ -15,6 +15,7 @@ for entry in (REPO_ROOT / "src", REPO_ROOT):
         sys.path.insert(0, str(entry))
 
 from papyrus_content import live_schema  # noqa: E402
+from procedures.newsroom.tests.tenant_support import dedicated_call  # noqa: E402
 
 
 class LiveSchema:
@@ -134,11 +135,12 @@ def meet_lease(context) -> None:
     context.failure, context.skipped_result = None, None
     printed: list[str] = []
     with mock.patch.object(handler, "ensure_publication_from_environment"), mock.patch.object(handler, "projection_context", return_value=mock.Mock(invalidate=None)), \
-            mock.patch.object(handler, "ensure_item_languages", return_value={}), mock.patch.object(handler, "ensure_item_decks", return_value={}), mock.patch.object(handler, "ensure_localize_flags_closed", return_value={}), mock.patch.object(handler, "ensure_rules_are_a_list", return_value={}), \
+            mock.patch.object(handler, "ensure_item_languages", return_value={}), mock.patch.object(handler, "ensure_item_decks", return_value={}), mock.patch.object(handler, "ensure_localize_flags_closed", return_value={}), mock.patch.object(handler, "ensure_rules_are_a_list", return_value={}), mock.patch.object(handler, "ensure_retired_list_fields_removed", return_value={}), \
             mock.patch.object(handler, "ensure_default_editorial_policies"), mock.patch.object(handler, "targeted_invalidation", return_value=False), \
             mock.patch.object(handler, "deploy_render_shell", side_effect=context.held), mock.patch("builtins.print", side_effect=lambda *args, **kwargs: printed.append(" ".join(map(str, args)))):
         try:
-            context.skipped_result = handler.run_deploy_render_task(mock.Mock())
+            with dedicated_call():
+                context.skipped_result = handler.run_deploy_render_task(mock.Mock())
         except Exception as error:  # noqa: BLE001
             context.failure = str(error)
     context.printed = printed

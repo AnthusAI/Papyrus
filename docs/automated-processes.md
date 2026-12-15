@@ -32,12 +32,13 @@ The inventory has two parts. The **agents** are generated: every agent definitio
 
 <!-- generated:agent-inventory -->
 
-5 agent definitions, from `src/papyrus_content/agent_definitions/core/`. Each states the 11 lines of the template. Do not edit this block by hand: `python3 scripts/generate_agent_inventory.py` rewrites it, and a test fails when it differs from the definitions.
+6 agent definitions, from `src/papyrus_content/agent_definitions/core/`. Each states the 11 lines of the template. Do not edit this block by hand: `python3 scripts/generate_agent_inventory.py` rewrites it, and a test fails when it differs from the definitions.
 
 | Agent | Responsibility | Procedure | Wakes | Paid | Safe to repeat | Highest rung it uses |
 | --- | --- | --- | --- | --- | --- | --- |
 | announce | announce | announce_story | Item stage entered; Item rated; Delivery approved | no | yes | draft |
 | assembler | newsletter | assemble_issue | Item stage entered; Item rated; Item stage entered | yes | yes | draft |
+| hygiene | hygiene | operations_hygiene | timer 0 6 * * * America/New_York | no | yes | none |
 | rate | rate | rate_items | Item stage entered; Reference accepted; timer 30 3 * * * America/New_York | yes | yes | propose |
 | section | section | assign_section | Reference accepted | yes | yes | publish_soft |
 | translate | translate | story.localize | dispatcher localization | yes | yes | draft |
@@ -85,6 +86,27 @@ The inventory has two parts. The **agents** are generated: every agent definitio
 - **Cost and bound.** No model call. One read of the list settings, one read of the head stage index (newest first, stopping at the last sent issue), one read of each Story that qualified, and for each list one Delivery version. No count limits the Stories read, and the read ends at the last sent issue.
 - **Measured.** How many slots a person rewrites, swaps or drops before the issue goes, and how many a person pins. The measure is a later task and has no spec yet.
 - **Gherkin.** newsletter-assembler-agent.feature; newsletter-assembly.feature; coalescing-window.feature
+
+#### hygiene
+
+- **Trigger.** Once a day by its schedule, before the morning's Today is read.
+- **Inputs.** The site's due indexes (Deliveries and soft reviews with a due time), the site's wake dead-letter queue, the newest deploy job of the site's app and branch, and the runs whose outcome is unknown, each read once by an index or a status call. Nothing is scanned.
+- **The decision.** For each overdue record whose wake ran no run, the wake is sent again with the key its own timer used; a hard-review Delivery that ran and waits for a person is left alone. A dead-letter queue that holds a wake, and a newest deploy that failed, each get one flag. Runs with an unknown outcome are counted.
+- **May write.**
+  - The run record, with the one line it ends on (clean, or what needs a person)
+  - One flag for each overdue record and the due time it missed, one for each dead-letter queue for each day it holds a wake, and one for each failed deploy job
+  - The wake of an overdue record put on the site's queue again, with the key its own timer used, so the runner does the work once
+- **Must never.**
+  - Retry a deploy, purge a cache, delete a message, or change any AWS resource; it only reads them
+  - Do the work of the record it wakes, answer a review, release or send a Delivery
+  - Raise a second flag for the same record and due time, queue and day, or deploy job
+  - Skip a reader it cannot reach, which it says it could not check
+- **Seen and reversed.** Each morning's Today has a hygiene line (clean, or what needs a person, or that the sweep did not run), the flags it raised are open in Needs attention, and its run record lists each finding. A flag is closed by whoever handles what it names.
+- **Records.** One run record a day, with what it found, what it flagged and which wakes it sent again.
+- **Fails.** Closed. A sweep that cannot read the due indexes writes nothing and ends failed, and Today says the sweep failed; a reader of the queue or the deploy that cannot be reached is a finding, not a failure.
+- **Cost and bound.** No model call. One query for each kind of due record, one read of each named queue's attributes, one read of the newest deploy job, one query of the attention index.
+- **Measured.** How many flags a morning's sweep raises, and how many are closed by someone the same day.
+- **Gherkin.** operations-hygiene.feature; overdue.feature
 
 #### rate
 

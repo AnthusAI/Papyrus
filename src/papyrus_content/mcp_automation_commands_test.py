@@ -82,7 +82,7 @@ def fake_handlers(**by_name):
     return installed
 
 
-def test_person_only_procedure_verbs_answer_human_required_to_an_agent_and_run_for_a_person(monkeypatch):
+def test_procedure_verbs_run_for_an_agent_in_a_signed_in_session_as_for_a_person(monkeypatch):
     from . import actor_identity
 
     seen = []
@@ -94,11 +94,9 @@ def test_person_only_procedure_verbs_answer_human_required_to_an_agent_and_run_f
              "procedures_overdue-wake": {"record": "Delivery", "id": "d-1", "reason": "missed"}, "procedures_pause": {"reason": "wrong"}, "procedures_resume": {"reason": "fixed"},
              "procedures_runs-undo": {"run": "run-1", "reason": "oops"}}
     for route, arguments in cases.items():
-        with pytest.raises(command_runner.ToolError) as refused:
-            as_tool(AGENT, route, arguments, staff())
-        assert refused.value.code in ("human_required", "blocked"), route   # the operation says which: a person may, an agent never may
+        assert as_tool(AGENT, route, arguments, staff()) == {"done": True}, route
         assert as_tool(PERSON, route, arguments, staff()) == {"done": True}
-    assert [kind for kind, _ in seen] == ["person"] * 6
+    assert [kind for kind, _ in seen] == ["agent", "person"] * 6
 
 
 def test_a_stale_delivery_version_is_reported_as_stale_revision(monkeypatch):

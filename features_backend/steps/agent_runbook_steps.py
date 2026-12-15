@@ -195,7 +195,7 @@ def ask(context, agent):
 def answered(context, agent, rung):
     book = context.answer["runbook"]
     assert book["agent"] == agent and book["rung"] == rung and book == agent_runbook.runbook(by_id(context, agent), context.policy)
-    assert sorted(item["id"] for item in context.answer["agents"]) == sorted(item["id"] for item in context.definitions)
+    assert sorted(item["id"] for item in context.answer["agents"]) == sorted(item["id"] for item in context.definitions if item["operations"])   # an agent with no operations (hygiene) has no rung to set and is no agent here
 
 
 @then("the answer is refused with not_found and names the agents the site has")

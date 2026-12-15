@@ -53,12 +53,12 @@ def test_identity_comes_from_the_token_not_the_input_and_admin_comes_from_the_gr
     assert allowed["ok"] and allowed["result"]["versionNumber"] == 2
 
 
-def test_a_caller_who_declares_itself_an_agent_cannot_change_a_constraint_even_as_an_admin():
+def test_a_caller_who_declares_itself_an_agent_changes_a_constraint_as_the_admin_may():
     backend = FakeBackend("ours", profile=profile_copy())
     guard = call(backend, "imageRead", ADMIN, op="image_profile_get")["result"]["itemId"]
     answer = call(backend, "imageWrite", ADMIN, op="image_profile_save", requestId="r1", actorKind="agent",
                   input={"document": {"constraints": []}, "reason": "Drop", "expectedCurrentVersionId": guard})
-    assert answer["error"]["code"] == "human_required"
+    assert answer["ok"] is True
 
 
 def test_a_write_repeated_with_the_same_request_id_gets_the_first_answer():

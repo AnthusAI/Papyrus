@@ -31,7 +31,7 @@ An X post embedded with `::tweet{url="..."}` is a source too, keyed `tweet-ID`, 
 
 ## Rules
 
-- Never mark the step done or skipped yourself. Only a person records an exception; if a claim cannot be verified and cannot be cut without breaking the Story, ask the editor.
+- Never mark the step done or skipped yourself. An exception is a decision for the editor; if a claim cannot be verified and cannot be cut without breaking the Story, ask the editor.
 - A quote is evidence, not decoration: the shortest line that fully supports the passage, word for word, from the source the passage cites.
 - Name a source by its own publisher and document, and prefer the original language and the issuing body's own site.
 - Do not route around a site that refuses readers through scraper mirrors; read it in a browser and save its text, or use the authors' or the issuer's own copy.

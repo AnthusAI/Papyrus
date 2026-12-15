@@ -273,11 +273,6 @@ def other_client_sets_review(context, approval, reason):
     set_review(context, OTHER_CLIENT, approval, reason)
 
 
-@when('an agent declaring itself on the console\'s app client sets the review of X story posts to "{approval}" because "{reason}"')
-def declared_agent_sets_review(context, approval, reason):
-    set_review(context, CONSOLE_CLIENT, approval, reason, actorKind="agent")
-
-
 @then('the policy function saved the review as version {version:d}, with "{agent}" at the rung "{rung}" for the channel "{channel}" and the kind "{kind}"')
 def saved_override(context, version, agent, rung, channel, kind):
     answer = context.review_answer

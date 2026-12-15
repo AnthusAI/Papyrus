@@ -191,6 +191,25 @@ def json_list(value: Any) -> list[Any]:
     return list(value) if isinstance(value, list) else []
 
 
+def failed_check_words(row: Mapping[str, Any]) -> str:
+    """The checks a draft failed, named with their problems: ``length: 12 over the limit; facts: ...``. Empty when the row records none (a draft blocked before the checks were kept)."""
+    parts = []
+    for check in json_list(row.get("checks")):
+        if isinstance(check, Mapping) and check.get("passed") is False:
+            problems = "; ".join(str(problem) for problem in (check.get("problems") or []) if problem)
+            parts.append(f"{check.get('name') or 'check'}" + (f": {problems}" if problems else ""))
+    return "; ".join(parts)
+
+
+def blocked_reason_words(row: Mapping[str, Any]) -> str:
+    """Why a Delivery is blocked, in words. A draft blocked for ``check failed`` says which checks failed and why; every other reason is its own words."""
+    reason = str(row.get("blockedReason") or "")
+    if reason == CHECK_FAILED_CODE:
+        named = failed_check_words(row)
+        return f"{reason}: {named}" if named else reason
+    return reason
+
+
 def json_object(value: Any) -> dict[str, Any]:
     if isinstance(value, str):
         value = json.loads(value or "{}")

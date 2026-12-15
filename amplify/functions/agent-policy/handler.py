@@ -41,6 +41,13 @@ def _poke_in_services(store: AgentPolicyStore, tenant_id: str) -> PokeInServices
 
 
 def handler(event: dict[str, Any], _context: Any = None) -> dict[str, Any]:
+    if "deployMigration" in event:   # the site's own deploy, by a direct invocation its role alone may make (agent_policy.function.handle_deploy_migration)
+        from papyrus_content.agent_policy.function import handle_deploy_migration
+
+        from papyrus_content.tenant_context import build_invocation_tenant_context
+
+        with acting_for(build_invocation_tenant_context(event.get("tenantId") or None)) as context:
+            return handle_deploy_migration(event, _policy_store(), context.tenant_id)
     with acting_for(build_event_tenant_context(event)) as context:
         store = _policy_store()
         return handle(event, store, dict(os.environ), context.tenant_id, _poke_in_services(store, context.tenant_id))

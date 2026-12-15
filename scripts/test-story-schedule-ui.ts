@@ -220,7 +220,7 @@ const scenarios: Record<string, () => Promise<void>> = {
     const london = await setup(board, { timezoneId: "Europe/London" });
     try {
       await openStory(london.page, SCHEDULED);
-      assert.equal(await panel(london.page).locator("[data-story-schedule-own]").innerText(), "2:00 PM GMT your time");
+      assert.match(await panel(london.page).locator("[data-story-schedule-own]").innerText(), /^2:00 PM GMT(\+0)? your time$/, "the zone name is GMT or GMT+0, whichever the browser's ICU prints");
       assert.equal(await panel(london.page).locator("[data-story-schedule-sentence]").innerText(), "Scheduled for Fri 13 Nov 2026, 9:00 AM ET (New York), by Preview editor");
     } finally { await london.browser.close(); }
   },

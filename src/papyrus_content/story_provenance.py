@@ -67,7 +67,7 @@ def cli_declaration() -> dict:
 
 
 def verified_declaration(value, *, lane: str, subject: str | None, client=None) -> dict:
-    if lane == "newsroom-session" and value is None:
+    if lane in ("newsroom-session", "unseparated-session") and value is None:   # the console declares nothing; on a shared client its session looks like the CLI's, which always declares
         value = {"actorKind": "person"}
     result = declaration(value, agent_only=lane == "mcp-session")
     if subject:

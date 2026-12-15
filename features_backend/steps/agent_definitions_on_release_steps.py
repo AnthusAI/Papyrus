@@ -25,7 +25,7 @@ from papyrus_content.site_store_test import FakeS3, FakeTable  # noqa: E402
 
 TENANT = "alpha"
 ADMIN = Caller(kind="person", subject="ada", is_admin=True)
-CORE_PROCEDURES = {"rate_items", "announce_story", "assemble_issue", "story.localize", "assign_section"}
+CORE_PROCEDURES = {"rate_items", "announce_story", "assemble_issue", "story.localize", "assign_section", "operations_hygiene"}
 
 
 class Site:
@@ -302,13 +302,13 @@ def step_policy_same(context):
 
 @then('the registered schedules are those of "{first}" and "{second}"')
 def step_schedules_two(context, first, second):
-    assert set(release.registered_schedules(list(context.site.rows.values()))) == {first, second}
+    assert set(release.registered_schedules(list(context.site.rows.values()))) == {first, second, "hygiene"}   # the core hygiene agent has a daily schedule on every site
 
 
 @then('the registered schedules are those of "{only}" alone')
 def step_schedules_one(context, only):
     found = release.registered_schedules(list(context.site.rows.values()))
-    assert set(found) == {only} and found[only]["cron"], found
+    assert set(found) == {only, "hygiene"} and found[only]["cron"], found   # the core hygiene agent has a daily schedule on every site
 
 
 @then('the deploy stops and names the definition "{name}" and the line "{line}"')

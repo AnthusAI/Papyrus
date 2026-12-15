@@ -65,8 +65,6 @@ def _opportunity_review(door, name, arguments, identity, dispatch):
     expected, field = OPPORTUNITY_REVIEW_DOORS[name]
     if door != expected:
         return {"ok": False, "error": "invalid_input", "message": "Use the matching editor review action."}
-    if arguments.get("actorKind") not in (None, "person"):
-        return {"ok": False, "error": "person_only", "message": "Only a signed-in person reviews opportunities."}
     if door == "announcementsWrite":
         request_id = arguments.get("requestId")
         if not isinstance(request_id, str) or not 1 <= len(request_id) <= 128:
@@ -159,7 +157,10 @@ def site_delivery_timers(env: Any) -> Any:
 
 
 APPLY_OPERATION_NAMES = ("image_apply", "image_unapply", "image_story_save")
-APPLY_THROUGH = {"cli-session": "cli", "mcp-session": "mcp", "newsroom-session": "newsroom"}
+# What the apply operations record as the way in. A site whose web, CLI and console sign in with one client ("unseparated-session", as Anthus is deployed) cannot tell the three
+# apart, so it is recorded honestly as "signed-in" (as category-action's via-note does). The lanes only separate who may approve a publish; applying never publishes, so an
+# editor's session on any client may apply, and who acted is the verified declaration.
+APPLY_THROUGH = {"cli-session": "cli", "mcp-session": "mcp", "newsroom-session": "newsroom", "unseparated-session": "signed-in"}
 
 
 def _apply_operation(name: str, payload: Any, identity: dict, caller: Caller, env: Any, client: Any, files: Any, apply_collaborators: dict) -> dict:

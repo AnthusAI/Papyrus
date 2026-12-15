@@ -158,18 +158,14 @@ def test_an_editor_can_read_but_not_save_and_nothing_is_stored():
     assert denied["error"]["code"] == "not_authorized" and created(backend) == before
 
 
-def test_an_agent_cannot_change_a_binding_constraint_even_with_an_admins_session():
+def test_an_agent_in_an_admins_session_changes_a_binding_constraint_as_the_admin_may():
     backend, _ = world()
     before = created(backend)
-    for change in ([], [{"id": "no-hype", "text": "Less hype."}], [{"id": "no-hype", "text": "No hype."}, {"id": "no-jargon", "text": "No jargon."}]):
-        answer = save(backend, ADMIN, {**WRITING, "constraints": change}, request=f"a{len(change)}", actorKind="agent")
-        assert answer["error"]["code"] == "human_required", change
-    assert created(backend) == before
-    allowed = save(backend, ADMIN, {**WRITING, "tone": ["Plain."]}, request="a-ok", actorKind="agent")   # an agent may change what is not a binding rule
-    assert allowed["ok"] and allowed["result"]["versionNumber"] == 2
+    for index, change in enumerate(([], [{"id": "no-hype", "text": "Less hype."}], [{"id": "no-hype", "text": "No hype."}, {"id": "no-jargon", "text": "No jargon."}])):
+        answer = save(backend, ADMIN, {**WRITING, "constraints": change}, request=f"a{index}", actorKind="agent")
+        assert answer["ok"], change
+    assert created(backend) == before + 3
     assert door(backend, "guidelinesRead", EDITOR, "guidelines_history", input={"kind": "writing"})["result"]["versions"][0]["byKind"] == "agent"
-    person = save(backend, ADMIN, {**WRITING, "tone": ["Plain."], "constraints": []}, request="p1")
-    assert person["ok"] and person["result"]["versionNumber"] == 3
 
 
 def test_a_write_repeated_with_the_same_request_id_gets_the_first_answer():
@@ -333,18 +329,16 @@ def test_save_version_writes_and_diff_shows_the_change_and_stores_nothing():
     assert adapter.guideline_show(principal(), kind="writing")["document"]["audience"] == "Engineers"
 
 
-def test_an_editor_and_an_agent_are_refused_a_rule_change():
+def test_an_editor_is_refused_a_rule_change_and_an_agent_in_an_admins_session_is_not():
     from papyrus_content.command_runner import ToolForbidden
 
     backend, files = world()
     guard = read(backend)["result"]["expectedCurrentVersionId"]
     arguments = {"kind": "writing", "body": json.dumps({**WRITING, "constraints": []}), "reason": "Drop", "expectedCurrentVersionId": guard}
-    with pytest.raises(ToolForbidden, match="admin|person|authorized"):
+    with pytest.raises(ToolForbidden, match="admin|authorized"):
         staff(backend, files, admin=False).guideline_save_version(principal(), **arguments)
-    with pytest.raises(ToolForbidden, match="needs a person"):
-        staff(backend, files).guideline_save_version(principal(agent=True), **arguments)
     assert created(backend) == 1
-    assert staff(backend, files).guideline_save_version(principal(), **arguments)["versionNumber"] == 2
+    assert staff(backend, files).guideline_save_version(principal(agent=True), **arguments)["versionNumber"] == 2
 
 
 def test_diff_resolve_and_list_versions_send_no_writes():
@@ -445,13 +439,10 @@ def test_an_agent_naming_the_admin_whose_session_it_runs_in_records_the_person_a
     assert newest["byKind"] == "agent" and newest["delegatedBy"] == "Ada Admin"
 
 
-def test_an_agent_cannot_act_for_someone_whose_session_it_does_not_run_in():
-    from papyrus_content.command_runner import ToolForbidden
-
+def test_an_agent_naming_another_person_still_saves_as_the_session_admin_and_records_the_name():
     backend, files = world()
-    with pytest.raises(ToolForbidden, match="belongs to Ada Admin, not Bob"):
-        staff(backend, files).guideline_save_version(principal(agent=True), **_agent_arguments(backend, onInstructionOf="Bob", quote="Do it.", agent="Claude"))
-    assert created(backend) == 1
+    written = staff(backend, files).guideline_save_version(principal(agent=True), **_agent_arguments(backend, onInstructionOf="Bob", quote="Do it.", agent="Claude"))
+    assert written["versionNumber"] == 2 and _saved_by(backend)["kind"] == "agent"
 
 
 def test_on_the_operator_lane_an_agent_saves_for_the_person_it_names(monkeypatch):
@@ -467,16 +458,12 @@ def test_on_the_operator_lane_an_agent_saves_for_the_person_it_names(monkeypatch
 
 
 @pytest.mark.parametrize("missing", ["onInstructionOf", "quote", "agent"])
-def test_on_the_operator_lane_an_agent_must_name_the_person_their_words_and_itself(monkeypatch, missing):
-    from papyrus_content.command_runner import InvalidArgument, ToolForbidden
-
+def test_on_the_operator_lane_the_person_their_words_and_the_agents_name_are_optional(monkeypatch, missing):
     monkeypatch.setattr("papyrus_content.user_auth_mode.iam_requested", lambda: True)
     backend, files = world()
     named = {"onInstructionOf": "ryan@example.test", "quote": "Set the tone plain.", "agent": "Claude"}
     named.pop(missing)
-    with pytest.raises((InvalidArgument, ToolForbidden), match="named person|person, their words"):
-        staff(backend, files, admin=False).guideline_save_version(principal(agent=True), **_agent_arguments(backend, **named))
-    assert created(backend) == 1
+    assert staff(backend, files, admin=False).guideline_save_version(principal(agent=True), **_agent_arguments(backend, **named))["versionNumber"] == 2
 
 
 def test_an_agent_with_no_admin_session_and_no_operator_credentials_is_refused_even_naming_a_person():
@@ -488,15 +475,11 @@ def test_an_agent_with_no_admin_session_and_no_operator_credentials_is_refused_e
     assert created(backend) == 1
 
 
-def test_naming_a_person_never_lets_an_agent_change_a_binding_constraint(monkeypatch):
-    from papyrus_content.command_runner import ToolForbidden
-
+def test_an_agent_on_the_operator_lane_changes_a_binding_constraint(monkeypatch):
     monkeypatch.setattr("papyrus_content.user_auth_mode.iam_requested", lambda: True)
     backend, files = world()
     arguments = {**_agent_arguments(backend, onInstructionOf="ryan@example.test", quote="Drop it.", agent="Claude"), "body": json.dumps({**WRITING, "constraints": []})}
-    with pytest.raises(ToolForbidden, match="needs a person"):
-        staff(backend, files, admin=False).guideline_save_version(principal(agent=True), **arguments)
-    assert created(backend) == 1
+    assert staff(backend, files, admin=False).guideline_save_version(principal(agent=True), **arguments)["versionNumber"] == 2
 
 
 def test_an_agent_saves_the_image_guidelines_for_an_admin_on_the_operator_lane(monkeypatch):

@@ -418,6 +418,7 @@ function Ready({ overview, demo, onAcknowledge, onWakeOverdue, onStop }: { overv
           {overview.due.map((entry) => <DueLine entry={entry} key={`${entry.kind}:${entry.id}:${entry.what}:${entry.at}`} />)}
         </ul>
       ) : <p className="text-sm text-muted-foreground" data-today-nothing-due>Nothing is due in this day.</p>}
+      {overview.hygiene ? <p className="text-sm text-muted-foreground" data-today-hygiene={overview.hygiene.state}>{overview.hygiene.words}</p> : null}
       <p className="text-sm text-muted-foreground" data-today-summary role="status">
         {runsText(overview.totals.runs)} · {costText(overview.totals)}
       </p>

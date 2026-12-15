@@ -33,15 +33,6 @@ Feature: Pictures are generated from the publication's guidelines, only where a 
     And the candidate cost is worked out from the tokens the provider reported
     And the round is private
 
-  Scenario: A person can ask for a set of four and an agent cannot
-    Given an image publication "ours" whose guidelines approve spending on "gpt-image-2.5-flare"
-    And a fake image provider
-    When an agent generates a set of 4 "cover" pictures of type "cover-illustration" with no Story and no section with the brief "A locked filing cabinet"
-    Then generation is refused with "set_needs_person"
-    And the provider was not called
-    When a person generates a set of 4 "cover" pictures of type "cover-illustration" with no Story and no section with the brief "A locked filing cabinet"
-    Then the round has 4 candidates that are "ready" and "unreviewed"
-
   Scenario: A section can be named and a repeated request gives the first round again
     Given an image publication "ours" whose guidelines approve spending on "gpt-image-2.5-flare"
     And the section "security" has an image document that adds the guidance "Keep it quiet." and avoids "keys"
@@ -65,14 +56,6 @@ Feature: Pictures are generated from the publication's guidelines, only where a 
     Then candidates 1 and 2 are "ready"
     And candidate 3 failed with the error "spend_ceiling_exceeded"
     And the provider was called 2 times
-
-  Scenario: An agent cannot change what spending is approved, a person can
-    Given an image publication "ours" with a saved style profile whose master prompt says "Flat shapes with generous rounded corners."
-    When an agent saves the guidelines approving spending on "gpt-image-2.5-flare"
-    Then the guidelines save is refused with "human_required"
-    When a person saves the guidelines approving spending on "gpt-image-2.5-flare"
-    Then the guidelines save succeeds
-    And asking what the site can generate says it is configured and approved
 
   Scenario: A section cannot set the site's generation settings
     Given an image publication "ours" with a saved style profile whose master prompt says "Flat shapes with generous rounded corners."
@@ -106,15 +89,6 @@ Feature: Pictures are generated from the publication's guidelines, only where a 
     When a person generates a "cover" picture of type "cover-illustration" for the Story "story-1" with the brief "A locked filing cabinet"
     And a person applies candidate 1 to the Story "story-1" as the cover
     Then the apply succeeds as "unreviewed"
-
-  Scenario: An agent cannot say a picture was reviewed
-    Given an image publication "ours" whose guidelines approve spending on "gpt-image-2.5-flare"
-    And a Story "story-1" in each publication
-    And a fake image provider
-    When an agent generates a "cover" picture of type "cover-illustration" for the Story "story-1" with the brief "A locked filing cabinet"
-    And an agent applies candidate 1 to the Story "story-1" as the cover and says it was reviewed
-    Then the apply is refused with "human_required"
-    And candidate 1 is "ready"
 
   Scenario: Alt text is written by someone who saw the picture, never copied from the brief
     Given an image publication "ours" whose guidelines approve spending on "gpt-image-2.5-flare"

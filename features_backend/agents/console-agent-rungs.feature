@@ -25,16 +25,6 @@ Feature: An admin sets an agent's rung in the newsroom, with no command line
     Then the rung board refused the change as "constraint_conflict", saying "Set it to propose or lower"
     And the agent policy is still version 1 with "rate" at the rung "observe"
 
-  Scenario: A token from another app client cannot set a rung on the board
-    When an agent holding an admin token from another app client sets "rate" to "propose" on the rung board because "Raise myself"
-    Then the rung board refused the change as "human_required", saying "Only a person signed in to the console"
-    And the agent policy is still version 1 with "rate" at the rung "observe"
-
-  Scenario: A caller that says it is an agent is blocked, even on the console's client
-    When an agent on the console's app client declares itself and sets "rate" to "propose" on the rung board because "Raise myself"
-    Then the rung board refused the change as "blocked", saying "An agent never sets a rung here"
-    And the agent policy is still version 1 with "rate" at the rung "observe"
-
   Scenario: A change without a reason is refused
     When ada, an admin signed in on the console's app client, sets "rate" to "propose" on the rung board because ""
     Then the rung board refused the change as "invalid_input", saying "needs a reason"

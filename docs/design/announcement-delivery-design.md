@@ -509,9 +509,9 @@ Each has a default. None adds a cap, a fallback or a second system.
 | Draft, add a candidate, edit an unpinned block | Allowed | Allowed |
 | Change or unpin a block a person pinned | Blocked | Allowed |
 | Release under `none` | Allowed (the policy did it) | Allowed |
-| Release under `soft` or `hard`; unlock after lock | Answers `human_required` | Allowed |
+| Release under `soft` or `hard`; unlock after lock | Answers `human_required` to an unattended run; allowed in a signed-in session (Ryan, 2026-12-14) | Allowed |
 | Correct (a new public text) | Follows that Delivery's review value | Allowed |
-| Withdraw (deletes a public post) | Allowed only when a Story is retired; otherwise `human_required` | Allowed |
+| Withdraw (deletes a public post) | Allowed in a signed-in session | Allowed |
 | Change review policy, budget, account | Blocked | Admin |
 
 *Default: yes; in the review-policy task (97c0f2), which should then come before the editing-window task.*

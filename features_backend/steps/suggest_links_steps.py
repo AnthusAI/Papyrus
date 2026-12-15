@@ -120,3 +120,38 @@ def _stale(context):
 def _warns(context):
     health = context.search["health"]
     assert health["status"] == "stale" and "knowledge-vector-index --action sync" in health["message"], health
+
+
+@given('an accepted concept "{name}" with the alias "{alias}"')
+def _copyright(context, name, alias):
+    context.site.tables["SemanticNode"]["copyright-v1"] = {"id": "copyright-v1", "lineageId": "copyright", "nodeKey": "semantic-node-editor_concept--ai-and-copyright", "displayName": name,
+                                                          "aliases": [alias], "versionState": "current", "status": "accepted", "nodeKind": None, "versionNumber": 1}
+    context.site.sync_concept_labels()
+
+
+@when('I search the concepts by name only for "{text}"')
+def _search_names(context, text):
+    context.search = search_concepts(context.site, None, text, limit=8)
+
+
+@then('the only result is "{name}" as a word match')
+def _only_word(context, name):
+    results = context.search["results"]
+    assert [(entry["name"], entry["reason"]) for entry in results] == [(name, "name match (word)")], results
+
+
+@when('I show the concept "{identifier}"')
+def _show(context, identifier):
+    from papyrus_content.command_runner import Principal, StaffReads
+
+    context.shown = StaffReads(context.site).knowledge_concept_show(Principal("staff", "editor"), id=identifier)["concept"]
+
+
+@then('the shown concept is "{name}"')
+def _shown(context, name):
+    assert context.shown["displayName"] == name, context.shown
+
+
+@then("no list call was made on the concept table")
+def _no_table_list(context):
+    assert ("list", "SemanticNode", None) not in context.site.calls, context.site.calls

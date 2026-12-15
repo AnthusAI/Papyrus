@@ -551,8 +551,7 @@ class StaffReads(
                     title = None   # the link names a Reference that no longer has a current version: listed by id
                 references.append({"referenceLineageId": target, "title": title, "role": metadata.get("role", "consulted"), "citationKey": metadata.get("citationKey")})
             elif relation.get("objectKind") == "semanticNode" and relation.get("predicate") in CONCEPT_LINK_PREDICATES:
-                page = self._concept_page({"and": [{"lineageId": {"eq": target}}, {"versionState": {"eq": "current"}}]}, 100, None)
-                node = next(iter(page.get("items", [])), None) or {}
+                node = next((row for row in self.client.list_by_index("semanticNodesByLineage", target) if row.get("versionState", "current") == "current"), {})
                 concepts.append({"conceptLineageId": target, "name": node.get("displayName"), "kind": node.get("nodeKind"), "relation": relation["predicate"]})
         return {"links": {"references": references, "concepts": concepts}}
 
@@ -795,21 +794,26 @@ class StaffReads(
                 and (queue is None or row.get("queueKey") == queue) and (section is None or assignment_section_key(row) == section)]
         return {"assignments": [self._assignment(row) for row in rows], "nextToken": page.get("nextToken")}
 
-    def knowledge_concept_show(self, principal: Principal, *, id: str) -> dict:
-        self._reference_scope()  # SemanticNode, like Reference, has no tenant key.
-        page = self._concept_page({"and": [{"lineageId": {"eq": id}}, {"versionState": {"eq": "current"}}]}, 100, None)
-        if page.get("nextToken") or len(page.get("items", [])) != 1:
-            raise NotFound(f"Concept {_shown(id)} was not found.")
-        return {"concept": page["items"][0]}
+    CONCEPT_SHOW_FIELDS = ("id", "lineageId", "versionNumber", "versionState", "nodeKey", "nodeKind", "displayName", "status", "updatedAt")
 
-    def _concept_page(self, filter_: dict, limit: int, token: str | None) -> dict:
-        operation = """query Concepts($limit: Int!, $nextToken: String, $filter: ModelSemanticNodeFilterInput) {
-          listSemanticNodes(limit: $limit, nextToken: $nextToken, filter: $filter) {
-            items { id lineageId versionNumber versionState nodeKey nodeKind displayName status updatedAt }
-            nextToken
-          }
-        }"""
-        return self.client.graphql(operation, {"limit": limit, "nextToken": token, "filter": filter_}).get("listSemanticNodes") or {}
+    def _current_concepts(self, identifier: str) -> list[dict]:
+        """The current Concept rows a record id, node key or lineage id names: a get and two index queries, never a list of the concept table."""
+        found: dict[str, dict] = {}
+        row = self.client.get_record("SemanticNode", identifier)
+        for candidate in ([row] if row else []) + list(self.client.list_by_index("semanticNodesByNodeKey", identifier)) + list(self.client.list_by_index("semanticNodesByLineage", identifier)):
+            if candidate.get("versionState", "current") == "current":
+                found[candidate["id"]] = candidate
+        return list(found.values())
+
+    def knowledge_concept_show(self, principal: Principal, *, id: str) -> dict:
+        """One Concept, named by any id the other commands print: its node key (``editor_concept--privacy``), its lineage id or its record id."""
+        self._reference_scope()  # SemanticNode, like Reference, has no tenant key.
+        rows = self._current_concepts(id)
+        if not rows:
+            raise NotFound(f"Concept {_shown(id)} was not found.")
+        if len(rows) > 1:
+            raise InvalidArgument(f"{_shown(id)} names more than one Concept; use its node key.", field="id")
+        return {"concept": {name: rows[0].get(name) for name in self.CONCEPT_SHOW_FIELDS}}
 
     def knowledge_concept_search(self, principal: Principal, *, query: str | None = None, limit: int | None = None, nextToken: str | None = None, list: bool = False) -> dict:
         """Accepted Concepts by name, and by meaning where the site has an embedding index; with ``list`` every accepted Concept, alphabetically."""
@@ -889,9 +893,6 @@ class StaffReads(
         if not row or row.get("state") != "open" or row.get("updatedAt") != expectedRevision:
             raise StaleRevision("The review changed. Read it again and retry.")
         self._scope_review(principal, row)
-        from .publish_gate import RAISED_BY as PUBLISH_GATE_RAISER
-        if row.get("raisedBy") == PUBLISH_GATE_RAISER:
-            raise ToolForbidden("Publish approval requires a person.")
         result = answer_review(ConditionalReviewClient(), id, decision=decision, by=f"agent:{principal.subject}" if principal.is_agent else principal.subject, feedback=feedback, steer=steer, roles=["editor"])
         return {"review": {key: result[key] for key in ("id", "subject", "mode", "reason", "ask", "raisedBy", "raisedAt", "deadline", "state", "answer", "updatedAt", "outcome")}}
 

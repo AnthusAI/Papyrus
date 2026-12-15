@@ -127,6 +127,13 @@ def admin_pauses(context, responsibility, why):
     _policy(context).pause(TENANT, ADMIN, reason=why, responsibility=responsibility)
 
 
+@when('an agent in an admin\'s session pauses "{responsibility}" because "{why}"')
+def agent_in_admin_session_pauses(context, responsibility, why):
+    from dataclasses import replace
+
+    _policy(context).pause(TENANT, replace(ADMIN, kind="agent"), reason=why, responsibility=responsibility)
+
+
 @when("an admin pauses the site because \"{why}\"")
 def admin_pauses_site(context, why):
     _policy(context).pause(TENANT, ADMIN, reason=why)

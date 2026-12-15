@@ -26,7 +26,7 @@ CLI_KEYS = {"query", "maxResults", "referenceId", "requestId"}
 def _signed_in_tenant(identity: Mapping[str, Any]) -> Any:
     subject = identity.get("sub")
     if not isinstance(subject, str) or not subject or identity.get("userArn"):
-        raise AnnouncementError("person_only", "An editor or admin must be signed in to request this search.")
+        raise AnnouncementError("person_only", "An editor or admin must be signed in to request this search (an operator's credentials have no site sign-in).")
     try:
         tenant = build_tenant_context(identity)
     except TenantContextRefusal:
@@ -36,10 +36,8 @@ def _signed_in_tenant(identity: Mapping[str, Any]) -> Any:
     return tenant
 
 
-def authorize(identity: Mapping[str, Any], person: bool) -> None:
-    """The newsroom's own search and its settings: a person signed in to the newsroom."""
-    if not person:
-        raise AnnouncementError("person_only", "An editor or admin must request this search in the newsroom.")
+def authorize(identity: Mapping[str, Any]) -> None:
+    """The newsroom's own search and its settings: an editor or admin signed in to this site, a person or an agent in that session."""
     _signed_in_tenant(identity)
 
 

@@ -19,6 +19,7 @@
     "announce_story": "announce_story.tac",
     "assemble_issue": "assemble_issue.tac",
     "deliver_due": "deliver_due.tac",
+    "operations_hygiene": "operations_hygiene.tac",
     "ingestion.reference.register": "ingestion_reference_register.tac",
     "newsroom.copywriter": "copywriter.tac",
     "newsroom.editor": "editor.tac",
@@ -650,6 +651,17 @@
         "what": "",
         "stage": ""
       }
+    },
+    "operations_hygiene": {
+      "title": "Operations Hygiene",
+      "category": "newsroom",
+      "description": "The daily sweep that makes a silent failure loud: it sends again the wake of each overdue record with its own timer's key, flags dead-letter queues and a failed deploy, counts runs with an unknown outcome and ends with one line for Today. It reads, writes flags and re-sends wakes, and nothing else.",
+      "parameterSchema": {
+        "type": "object",
+        "properties": {},
+        "required": []
+      },
+      "defaults": {}
     },
     "deliver_due": {
       "title": "Scheduled Send",

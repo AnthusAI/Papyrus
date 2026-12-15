@@ -33,10 +33,10 @@ def adopt(client, caller: Caller, automation_id: str, responsibility: str, *, ap
     An automation already adopted as another responsibility moves only when ``moving_from`` names the one it has now, so a move is never by accident.
     Dry run (``apply`` False) writes nothing."""
     instruction = ""
-    if caller.kind == "agent" and (on_instruction_of or quote or agent):
+    if caller.kind == "agent":
         caller, instruction = delegated_adopter(caller, person=on_instruction_of, quote=quote, agent=agent)
-    if caller.kind != "person" or not caller.is_admin or not caller.subject:
-        raise AutomationError("only an admin who is a person adopts an automation onto a responsibility. Nothing was changed.")
+    if not caller.has_session_authority or not caller.is_admin or not caller.subject:
+        raise AutomationError("only an admin adopts an automation onto a responsibility. Nothing was changed.")
     if responsibility not in BY_KEY:
         raise AutomationError(f"{responsibility!r} is not a responsibility. Choose one of: {', '.join(sorted(BY_KEY))}.")
     row = client.get_record("Automation", automation_id)

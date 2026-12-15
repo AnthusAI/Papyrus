@@ -32,10 +32,11 @@ class Site:
             return {"listSemanticRelationsBySubjectState": {"items": self.relations, "nextToken": None}}
         if "CurrentReference" in query:
             return {"listReferencesByLineageAndVersion": {"items": [r for r in self.references if r["lineageId"] == variables["lineageId"]], "nextToken": None}}
-        if "Concepts" in query:
-            wanted = variables["filter"]["and"][0]["lineageId"]["eq"]
-            return {"listSemanticNodes": {"items": [n for n in self.nodes if n["lineageId"] == wanted], "nextToken": None}}
         raise AssertionError(query)
+
+    def list_by_index(self, index, key):
+        assert index == "semanticNodesByLineage"   # a concept is read by its lineage index, never by listing the concept table
+        return [n for n in self.nodes if n["lineageId"] == key]
 
 
 def document_staff(site, references=()):
