@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import os
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -28,6 +29,8 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from .content_item_lifecycle import UNTYPED_ITEM_TYPE, is_story_item_type
 from .follow_up_timers import OneShotSchedules
+
+log = logging.getLogger(__name__)
 
 SCHEDULE_FIELDS = ("scheduledPublishAt", "scheduledBy", "scheduledAt", "scheduleState", "scheduleName")
 SCHEDULED, PUBLISHING, BLOCKED = "scheduled", "publishing", "blocked"
@@ -450,15 +453,17 @@ class ScheduleService:
 
     def run_scheduled_publish(self, item_id: str, scheduled_at: str, publish: Callable[[dict[str, Any]], Any]) -> dict[str, Any]:
         """What the Scheduler's event does. ``publish(row)`` publishes the version (the normal publish path) and returns its answer."""
-        row = self.client.get_record("Item", item_id)
-        if row is None or row.get("scheduleState") != SCHEDULED or row.get("scheduledPublishAt") != scheduled_at:
-            return {"ok": True, "published": False, "reason": "no longer scheduled for this time", "itemId": item_id}
+        # The Item read leaves the schedule fields out (they are not in ITEM_FIELDS), so ask for them: without them every run reads a row that "is not scheduled".
+        row = self.client.get_record_with_fields("Item", item_id, " ".join(SCHEDULE_FIELDS))
+        skipped = self._skip_reason(row, scheduled_at)
+        if skipped:
+            return self._skip(item_id, row, scheduled_at, skipped)
         claimed = self.client.update_record_if(
             "Item", {"id": item_id, "scheduleState": PUBLISHING, "updatedAt": utc_text(self.now())},
             {"scheduleState": {"eq": SCHEDULED}, "scheduledPublishAt": {"eq": scheduled_at}},
         )
         if not claimed:
-            return {"ok": True, "published": False, "reason": "another run claimed it or the schedule changed", "itemId": item_id}
+            return self._skip(item_id, self.client.get_record_with_fields("Item", item_id, " ".join(SCHEDULE_FIELDS)), scheduled_at, "another run claimed it or the schedule changed")
         lineage_id = str(row.get("lineageId") or item_id)
         newest = max(int(other.get("versionNumber") or 0) for other in self.lineage_rows(lineage_id))
         if newest > int(row.get("versionNumber") or 0):
@@ -478,6 +483,41 @@ class ScheduleService:
             raise
         self.clear_through(lineage_id, int(row.get("versionNumber") or 0))
         return {"ok": True, "published": True, "itemId": item_id, "publish": answer}
+
+    def _skip_reason(self, row: Mapping[str, Any] | None, scheduled_at: str) -> str | None:
+        """Why this run has nothing to publish, in plain words, or None when the row is scheduled for exactly this time."""
+        if row is None:
+            return "the version no longer exists"
+        if not row.get("scheduleState"):
+            return "the version has no schedule (it was published, taken down or cleared)"
+        if row.get("scheduleState") != SCHEDULED:
+            return f"the version's schedule is {row.get('scheduleState')}, not scheduled"
+        if row.get("scheduledPublishAt") != scheduled_at:
+            return f"the version is scheduled for {row.get('scheduledPublishAt')}, not for {scheduled_at}"
+        return None
+
+    def _skip(self, item_id: str, row: Mapping[str, Any] | None, scheduled_at: str, reason: str) -> dict[str, Any]:
+        """A run that publishes nothing says why: in the log always, and to the editors when the version is still waiting past its time (an overdue schedule
+        must not go quiet)."""
+        overdue = row is not None and row.get("scheduleState") == SCHEDULED and effective_state(row, self.now()) == OVERDUE
+        log.log(logging.ERROR if overdue else logging.WARNING, json.dumps({"event": "papyrus_scheduled_publish_skipped", "itemId": item_id, "scheduledPublishAt": scheduled_at,
+                                                                         "reason": reason, "overdue": overdue}))
+        if overdue:
+            self._tell_editors_overdue(row, reason)
+        return {"ok": True, "published": False, "reason": f"no longer scheduled for this time: {reason}", "itemId": item_id}
+
+    def _tell_editors_overdue(self, row: Mapping[str, Any], reason: str) -> None:
+        """The flag for a schedule whose time passed with the version still waiting. One request per version and time (raising it again returns the same one)."""
+        from . import review_requests as rr
+
+        digest = hashlib.sha256(f"{row['id']}\n{row.get('scheduledPublishAt')}".encode("utf-8")).hexdigest()[:20]
+        label = local_view(str(row.get("scheduledPublishAt")), self.zone_name).get("label") or str(row.get("scheduledPublishAt"))
+        rr.raise_review(
+            self.client, request_id=f"rr-schedule-overdue-{digest}", subject={"type": "story", "id": str(row.get("lineageId") or row["id"])}, mode="flag",
+            reason=f"Not published as scheduled: {_title(row)}",
+            ask=f"Version {row.get('versionNumber')} was scheduled for {label} and has not gone live: {reason}. Publish it now or schedule it again.",
+            raised_by=REVIEW_REQUEST_RAISED_BY, links=[{"type": "story", "id": str(row["id"]), "label": f"version {row.get('versionNumber')}"}],
+        )
 
     def _tell_editors(self, row: Mapping[str, Any], newest: int) -> None:
         """A flag in the Notification Center: the schedule did not publish. One request per version (raising it again returns the same one)."""

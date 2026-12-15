@@ -273,6 +273,14 @@ def _both(context) -> None:
     context.first_run, context.second_run = snapshot["claimed_by_rival"], second
 
 
+@when("the timer delivers an event naming another time at {day:d} {month} {year:d} at {hour:d}:{minute:d} UTC")
+def _event_for_another_time(context, day, month, year, hour, minute) -> None:
+    w = world(context)
+    w.clock.set(w.utc(day, month, year, hour, minute))
+    event = _scheduled_event(w)
+    w.response = w.fire(event["itemId"], event["scheduledPublishAt"].replace("Z", ".000Z"))   # the same instant written another way is not the stored text
+
+
 @when("a run for 09:00 arrives late")
 def _late(context) -> None:
     w = world(context)
@@ -422,6 +430,19 @@ def _editors_told(context) -> None:
     w = world(context)
     requests = list(w.client.tables.get("ReviewRequest", {}).values())
     assert len(requests) == 1 and requests[0]["mode"] == "flag" and BLOCKED_MESSAGE in requests[0]["ask"], requests
+
+
+@then("the run says why it published nothing")
+def _run_says_why(context) -> None:
+    w = world(context)
+    assert w.response["published"] is False and "scheduled for 2026-11-13T14:00:00Z, not for 2026-11-13T14:00:00.000Z" in w.response["reason"], w.response
+
+
+@then("the site's editors are told the schedule is overdue")
+def _editors_told_overdue(context) -> None:
+    w = world(context)
+    requests = list(w.client.tables.get("ReviewRequest", {}).values())
+    assert len(requests) == 1 and requests[0]["mode"] == "flag" and requests[0]["id"].startswith("rr-schedule-overdue-") and "has not gone live" in requests[0]["ask"], requests
 
 
 @then("version {number:d} carries no schedule")
