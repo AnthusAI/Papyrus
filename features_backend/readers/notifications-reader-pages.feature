@@ -45,6 +45,13 @@ Feature: Notification pages for readers, on the site
     Then each list is a button that says Off until it is pressed
     And pressing Subscribe without choosing a list asks them to choose at least one
 
+  Scenario: A list the site marks selected starts On
+    Given a site with notifications on that offers three lists, two of them marked selected
+    When a reader opens its notifications page and enters an address
+    Then the marked lists start On and the other starts Off
+    And the agreement checkbox starts unticked
+    And each list's description is inside its row
+
   Scenario: The form shows the site's own consent wording, which is what the server records
     Given a site with notifications on that offers one list
     When a reader opens its notifications page and enters an address
@@ -78,28 +85,33 @@ Feature: Notification pages for readers, on the site
     Then each list on the page says On or Off in words and with a bell mark
     And the page confirms in words that the new-story email is off
 
-  Scenario: A family of cadences is one choice and a newsletter is a tick
-    Given a confirmed subscriber on every new story follows the manage link
-    When they open the page
-    Then the cadences of that family are one choice with Every new story chosen, said in words and with a mark
-    And the weekly newsletter is a tick of its own
+  Scenario: The manage page shows each description inside its row
+    Given a projected site with the notifications plugin enabled
+    Then the manage page shows each list's description inside its row, under the name
 
-  Scenario: Choosing another cadence in the family the reader holds asks for nothing more
-    Given a confirmed subscriber on every new story follows the manage link
-    When they choose the daily summary
-    Then only the daily summary is sent with the save
+  Scenario: Every list is its own button, and a reader can hold the weekly and the daily together
+    Given a confirmed subscriber on the weekly and the daily follows the manage link
+    When they open the page
+    Then every list is its own button that says On or Off, with the weekly and the daily both On
+    And saving sends both the weekly and the daily
     And no consent wording is shown or posted
 
-  Scenario: Choosing something the reader does not hold shows the consent wording and posts it
-    Given a confirmed subscriber on every new story follows the manage link
-    When they choose the weekly newsletter they did not hold
+  Scenario: Turning one list off leaves the other
+    Given a confirmed subscriber on the weekly and the daily follows the manage link
+    When they turn the daily summary off
+    Then only the weekly is sent with the save
+    And no consent wording is shown or posted
+
+  Scenario: Turning on a list the reader does not hold shows the consent wording and posts it
+    Given a confirmed subscriber on the weekly and the daily follows the manage link
+    When they turn on the new articles list they did not hold
     Then the page shows the site's consent wording and says the save sends a confirmation
-    And the save posts that wording with the weekly newsletter
+    And the save posts that wording with the new articles list and keeps the weekly and the daily
 
   Scenario: After the save the page says the new list waits for the reader's confirmation
-    Given a confirmed subscriber on every new story follows the manage link
-    When they come back after a save that is waiting for the weekly newsletter's confirmation
-    Then the page says in words that a link was emailed and the weekly newsletter is not on until it is pressed
+    Given a confirmed subscriber on the weekly and the daily follows the manage link
+    When they come back after a save that is waiting for the new articles list's confirmation
+    Then the page says in words that a link was emailed and the new articles list is not on until it is pressed
 
   Scenario: A bad link
     When someone opens a manage link that is no good

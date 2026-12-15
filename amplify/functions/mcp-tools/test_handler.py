@@ -184,9 +184,11 @@ def test_reference_curation_writes_follow_the_reference_decision_switch(monkeypa
     assert not REFERENCE_WRITES & _available(monkeypatch, tenant="account-one", decisions=False, declared=True)
 
 
-def test_merge_is_never_offered(monkeypatch):
+def test_merge_and_change_kind_are_offered_to_a_signed_in_editor(monkeypatch):
+    # A merge or a kind change runs on a signed-in editor's session (a person's, or an agent's in it): the site's function checks the editor and does the write.
     for tenant, decisions, declared in ((None, False, False), (None, True, False), ("account-one", True, True)):
-        assert "knowledge concepts merge" not in _available(monkeypatch, tenant=tenant, decisions=decisions, declared=declared)
+        offered = _available(monkeypatch, tenant=tenant, decisions=decisions, declared=declared)
+        assert {"knowledge concepts merge", "knowledge concepts change-kind"} <= offered
 
 
 def _failure_of(monkeypatch, error):

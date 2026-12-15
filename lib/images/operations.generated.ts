@@ -1577,12 +1577,12 @@ export type AnnouncementsRetryResult = {
   state: string;
 };
 
-/** Run one bounded public X Recent Search (one page of ten posts) for a recent accepted Reference rated four or five stars, on the site's connected X account and its opted-in search allowance, and return the exact post links, their context and a receipt. Nothing is posted. */
+/** Run one bounded public X Recent Search (one page of ten posts) for any query, on the site's connected X account and its opted-in search allowance, and return the exact post links, their context and a receipt. Nothing is posted. */
 export type AnnouncementsOpportunitiesSearchInput = {
-  /** The id of an accepted, current Reference rated 4 or 5 stars and accepted recently. */
-  reference: string;
   /** The X Recent Search query, at most 4096 characters. */
   query: string;
+  /** Optional: the id of an accepted Reference rated 4 or 5 stars, when the search is seeded from it. Refused before anything is reserved if it is not. Leave it out for any other search. */
+  reference?: string;
   /** A UUID naming this request; made for you when left out. The site admits one request id once: a repeat is refused before any money is reserved. */
   requestId?: string;
 };
@@ -1591,7 +1591,8 @@ export type AnnouncementsOpportunitiesSearchResult = {
   /** The saved receipt's run id. */
   runId: string;
   query: string;
-  reference: string;
+  /** Echoed when the search was seeded from a Reference. */
+  reference?: string;
   /** Public posts only, in X's order. */
   posts: {
     id: string;
@@ -2369,7 +2370,7 @@ export type AnnouncementsListsShowResult = {
 export type AnnouncementsListsCheckInput = {
   /** The list's id: lowercase letters, digits and hyphens, starting with a letter (at most 40 characters). */
   list: string;
-  /** One list's settings, as a whole: name, cadence (each, daily or weekly), sendAt and timeZone for a periodic list, rule (sections, types, tags, minStars of 3 or more), workingDocument, template, agent, optionally rung, family, issueType (a story list), and emptyPeriod. The entry replaces the list. */
+  /** One list's settings, as a whole: name, cadence (each, daily or weekly), sendAt and timeZone for a periodic list, rule (sections, types, tags, minStars of 3 or more), workingDocument, template, agent, optionally rung, issueType (a story list), and emptyPeriod. The entry replaces the list. */
   entry: Record<string, unknown>;
 };
 
@@ -2454,7 +2455,7 @@ export type AnnouncementsListsAssembleResult = {
 export type AnnouncementsListsUpdateInput = {
   /** The list's id: lowercase letters, digits and hyphens, starting with a letter (at most 40 characters). */
   list: string;
-  /** One list's settings, as a whole: name, cadence (each, daily or weekly), sendAt and timeZone for a periodic list, rule (sections, types, tags, minStars of 3 or more), workingDocument, template, agent, optionally rung, family, issueType (a story list), and emptyPeriod. The entry replaces the list. */
+  /** One list's settings, as a whole: name, cadence (each, daily or weekly), sendAt and timeZone for a periodic list, rule (sections, types, tags, minStars of 3 or more), workingDocument, template, agent, optionally rung, issueType (a story list), and emptyPeriod. The entry replaces the list. */
   entry: Record<string, unknown>;
   /** Why, in plain words. It is recorded with who and when. */
   reason: string;
@@ -2680,12 +2681,13 @@ export type StoriesRegisterSourceResult = {
   id: string;
 };
 
-/** Attach a Reference to a Story as consulted, cited or based_on. */
+/** Link a Reference to a Story with an optional role label. Every linked, accepted Reference shows on the Story's Related findings rail unless its citations list has it. */
 export type StoriesLinkReferenceInput = {
   /** The lineage id of the Story. */
   story: string;
   reference: string;
-  role: "consulted" | "cited" | "based_on";
+  /** An optional label: consulted, cited, based_on, see_also or any short label. */
+  role?: string;
   /** The name recorded on what is written. */
   authorLabel: string;
   note?: string;
@@ -2695,15 +2697,14 @@ export type StoriesLinkReferenceInput = {
 export type StoriesLinkReferenceResult = {
   story?: string;
   reference?: string;
-  role: string;
+  role?: string;
 };
 
-/** Link a Story to other Stories, and to References to read too, for its See also block. */
+/** Link a Story to other Stories for its See also block. A Reference is linked with stories_link_reference. */
 export type StoriesLinkRelatedInput = {
   /** The lineage id of the Story. */
   story: string;
-  seeAlsoStories?: string[];
-  seeAlsoReferences?: string[];
+  seeAlsoStories: string[];
   /** The name recorded on what is written. */
   authorLabel: string;
   note?: string;

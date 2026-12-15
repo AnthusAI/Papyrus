@@ -39,7 +39,7 @@ from papyrus_content.run_outcomes import OUTCOME_KEY, REASON_KEY
 
 from .alert_text import first_paragraph
 from .announce import APPROVAL_OF_RUNG, BELOW_DRAFT, NO_ITEMS, ROUNDUP, Candidate, effective_rung, email_plan, local_period, qualifies, settings_of
-from .family import next_period_start
+from .period import next_period_start
 from .periods import read_history, window_start
 from .roundup_picture import PICTURE_STARS, picture_of
 from .settings import PERIODIC

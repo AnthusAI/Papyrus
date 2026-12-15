@@ -220,8 +220,8 @@ def test_a_story_that_cites_several_references_cites_them_instead_of_being_based
 def test_the_command_needs_a_site_and_a_known_role():
     with pytest.raises(ValueError, match="--site"):
         items_commands.items_link_references([])
-    with pytest.raises(ValueError, match="--role"):
-        items_commands.items_link_references(["--site", "x", "--role", "loves"])
+    with pytest.raises(ValueError, match="short label"):
+        items_commands.items_link_references(["--site", "x", "--role", "not a label!"])
 
 
 def test_the_papyrus_command_routes_stories_backfill_reference_links(monkeypatch):

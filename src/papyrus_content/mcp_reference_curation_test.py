@@ -269,7 +269,7 @@ def test_link_concept_writes_once_and_reports_exists_the_second_time(monkeypatch
     outcomes = iter(["write", "exists"])
     calls = []
 
-    def tag(client, kind, target, concepts, *, actor, provenance, note, apply):
+    def tag(client, kind, target, concepts, *, actor, provenance, note, apply, reinstate=False, decide_edge=None):
         calls.append((kind, target, concepts, actor, provenance, note, apply))
         return {"target": target, "concepts": [{"nodeKey": "topic--x", "outcome": next(outcomes)}]}
 
@@ -347,3 +347,25 @@ def test_reject_passes_the_reason_code():
     with pytest.raises(InvalidArgument, match="reasonCode"):
         staff(Site()).reference_reject(EDITOR, lineageId="ref", expectedCurrentVersionId="ref-v1", expectedRevision="2026-12-07T10:00:00Z", decision="reject",
                                        note="Off topic", reasonCode="because")
+
+
+def test_a_rejected_concept_tag_is_reinstated_by_an_editors_decision_through_the_site(monkeypatch):
+    relation = {"id": "rel-1", "relationState": "rejected", "predicate": "tagged_with", "metadata": json.dumps({"kind": "reference.concept"})}
+    patch_tag_lookup(monkeypatch, relation)
+    monkeypatch.setattr(concept_tags, "concept_page_keys", lambda client: set())
+    site = TagSite(relation)
+    refused = concept_tags.tag_with_concepts(site, "reference", "ref", ["x"], actor="user:sub-1", provenance="human")
+    assert refused["concepts"][0]["outcome"] == "rejected" and "--reinstate" in refused["concepts"][0]["warning"] and site.sent == []
+    answer = concept_tags.tag_with_concepts(site, "reference", "ref", ["x"], actor="user:sub-1 via an agent", provenance="derived", reinstate=True,
+                                            decide_edge=lambda relation_id: site.graphql("decide", {"relationId": relation_id, "decision": "accept"}))
+    row = answer["concepts"][0]
+    assert row["outcome"] == "write" and row["reinstated"] is True and site.sent == [("decide", {"relationId": "rel-1", "decision": "accept"})]
+
+
+def test_the_reference_adapter_decides_through_the_sites_mutation(monkeypatch):
+    relation = {"id": "rel-1", "relationState": "rejected", "predicate": "tagged_with", "metadata": "{}"}
+    patch_tag_lookup(monkeypatch, relation)
+    monkeypatch.setattr(concept_tags, "concept_page_keys", lambda client: set())
+    site = TagSite(relation)
+    answer = staff(site).reference_link_concept(AGENT, lineageId="ref", concept="x", reinstate=True)
+    assert answer["outcome"] == "write" and site.sent[0][1] == {"relationId": "rel-1", "decision": "accept", "note": None}

@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "f63b3323-45ce-4761-92c6-590b1ac07578",
+  "issue_id": "PPY-c3649129-faf5-4b3a-b5c8-a7d25bef32fb",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-15T01:20:44.015Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Notifications form: lists can start On (selected), description inside the row",
+    "description": "Ryan 2026-12-14: \"This should have weekly and daily enable by default.\" and \"it also needs a description under the new articles since the other two have descriptions.\" and \"The descriptions should be inside those boxes not outside?\" Adds optional per-list `selected: true` to the notifications plugin (config, kind=offered, papyrus-notifications.js); moves the description inside the toggle row (aria-describedby). Machines on Machines: description PR ships now; `selected` PR after the Papyrus release.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": null,
+    "labels": []
+  }
+}

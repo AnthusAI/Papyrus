@@ -19,7 +19,7 @@ from papyrus_content.announcements import records
 from papyrus_content.announcements.decisions import UNSENT_STATES, Announcements
 from papyrus_content.announcements.deliveries import Deliveries
 
-from .family import period_start
+from .period import period_start
 
 CHANNEL = "email"
 CARRIED_FORWARD = "not released before the next period; items carried forward"
@@ -67,7 +67,7 @@ def read_history(deliveries: Deliveries, account_id: str, list_id: str) -> Histo
 
 def window_start(entry: Mapping[str, Any], history: History, moment: datetime) -> str:
     """Where the Stories an issue is made of begin: the list's last sent issue, or, when it never sent one, one of the list's own periods before ``moment`` (the last 7 days for a
-    weekly list, the last day for a daily one, counted on the list's own calendar: ``family.period_start``). The first issue is the period it covers, never the whole archive, and
+    weekly list, the last day for a daily one, counted on the list's own calendar: ``period.period_start``). The first issue is the period it covers, never the whole archive, and
     no number of days is set anywhere: the cadence says it. An issue that never went is cancelled and its Stories carried forward, so a list that has made an issue before keeps the
     window of its earliest one, counted from when that issue was made: the Stories of a cancelled or stopped first issue are not dropped by the next."""
     start = period_start(entry, moment)

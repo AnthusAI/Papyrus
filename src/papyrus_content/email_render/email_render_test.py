@@ -194,26 +194,26 @@ BRAND = theme_from_config(BRAND_CONFIG, "Example Times")
 
 
 def test_default_theme_renders_exactly_as_before():
-    """Hashes taken from develop before the branding fields existed."""
+    """Hashes of the default layout. The plain button and the Outlook dark-mode rules were added on purpose (PPY button contrast fix); the text parts are unchanged from before the branding fields existed."""
     import hashlib
 
     def digest(value: str) -> str:
         return hashlib.sha256(value.encode()).hexdigest()
 
     mail = issue(theme=THEME, subject="Hello")
-    assert digest(mail.html) == "dcfc692808c0062398e3b9a10f5a250664a18abf14bc7a2076bb47c9a890b9a9"
+    assert digest(mail.html) == "3bc4b308b28130f482e7631550104e2e6a6aa0233f480ef14b95fbf0b86a6a3b"
     assert digest(mail.text) == "ffd2392f22187b49406efba783635c701b33dee6cb5a65cdc0eb488508f9bcf3"
     conf = render_transactional(
         subject="Confirm", markus="Please confirm.", theme=THEME, site_name="Example Times", site_url=SITE,
         preheader="p", action_url=f"{SITE}/c?t=1", action_label="Confirm subscription",
     )
-    assert digest(conf.html) == "321635f79cc2dc49942cc2d41e84c93b81b896692d7fb8ec9e1d3c19ffe2ca39"
+    assert digest(conf.html) == "4ab4482f677a7a1860e4af8cdf3261ada67a6c4eb3b830a02a34969bc8b044f0"
     assert digest(conf.text) == "87c5efe1080e98055a90ad14449dde8cc6fc669a3a8fa4c1d581edabba0cabe2"
-    assert "em-hband" not in mail.html and "em-fband" not in mail.html and "em-btn" not in conf.html
+    assert "em-hband" not in mail.html and "em-fband" not in mail.html and "em-btn" in conf.html
 
 
 BRANDED_BEFORE_FOOTER_CHANGE = {  # a branded theme with neither footerWordmarkWidth nor archive_url, taken from develop at 11cc76e2
-    "html": "1be71076a6d37c500eae46cbbf0466b80aa1457af75f3aae94d1713ac7e5035c", "text": "180fef046f30f3fc01cf601b1737d0aaf12fbc80da6ee45bee4bf6625d095ab5", "conf_html": "512bbc064bf3b86c62f9eed28f7c4f4fa50bd84c08e14a56d5dc0933df70804b", "conf_text": "011b2cd2a008cfaa4bcd55f312d8cbfa8200f71b68fd275f50e9af01ab3fe2e9",
+    "html": "0de4bb1619f5b67060b3c9fb9954f8a5413d4715c005c0cc6c061a3a8b7a7b8f", "text": "180fef046f30f3fc01cf601b1737d0aaf12fbc80da6ee45bee4bf6625d095ab5", "conf_html": "a639ee3f33d520a47877555c06dba172cb7f597499c06700b7433af193fc222e", "conf_text": "011b2cd2a008cfaa4bcd55f312d8cbfa8200f71b68fd275f50e9af01ab3fe2e9",
 }
 
 
@@ -417,3 +417,42 @@ def test_transactional_footer_can_carry_the_postal_address():
     assert "1 Example Way<br />Example City &lt;EX&gt;" in mail.html
     assert mail.text.rstrip().endswith("1 Example Way\nExample City <EX>")
     assert "Example Way" not in render_transactional(subject="x", markus="Hi", theme=THEME, site_name="S", site_url=SITE).html
+
+
+def _hex_to_rgb(c: str) -> tuple[float, ...]:
+    return tuple(int(c[i : i + 2], 16) / 255 for i in (1, 3, 5))
+
+
+def test_contrast_ratio_matches_wcag_reference_values():
+    from papyrus_content.email_render.theme import contrast_ratio
+
+    assert contrast_ratio("#000000", "#ffffff") == pytest.approx(21.0)
+    assert contrast_ratio("#777777", "#ffffff") == pytest.approx(4.48, abs=0.02)
+    assert contrast_ratio("red", "#ffffff") is None
+
+
+def test_button_text_below_4_5_contrast_is_refused():
+    with pytest.raises(ValueError, match="contrast"):
+        theme_from_config({**BRAND_CONFIG, "buttonFill": "#e2725f", "buttonText": "#9ec5ff"}, "S")
+
+
+def test_every_button_sets_an_explicit_text_colour_that_is_readable_in_light_and_dark():
+    from papyrus_content.email_render.theme import contrast_ratio
+
+    for theme in (THEME, BRAND, EmailTheme(accent="#e2725f", text="#111111", background="#ffffff")):
+        conf = render_transactional(
+            subject="c", markus="x", theme=theme, site_name="S", site_url=SITE, action_url=SITE, action_label="Confirm subscription"
+        )
+        html = conf.html
+        anchor = re.search(r'<a class="em-btn"[^>]*style="([^"]*)"', html)
+        cell = re.search(r'<td class="em-btn-cell"[^>]*bgcolor="([^"]*)"', html)
+        assert anchor and cell
+        ink = re.search(r"(?:^|;)color:(#[0-9a-fA-F]{6});", anchor.group(1)).group(1)
+        assert contrast_ratio(ink, cell.group(1)) >= 4.5
+        # Dark mode: the card's light link colour must not win over the button's own text colour.
+        dark = html[html.index("@media (prefers-color-scheme: dark)"):html.index("</style>")]
+        assert f".em-card a.em-btn {{ color: {ink} !important" in dark
+        assert f".em-btn-cell {{ background-color: {cell.group(1)} !important; }}" in dark
+        # Outlook marks recoloured mail with data-ogsc / data-ogsb.
+        assert f"[data-ogsc] a.em-btn {{ color: {ink} !important; }}" in html
+        assert f"[data-ogsb] .em-btn-cell {{ background-color: {cell.group(1)} !important; }}" in html

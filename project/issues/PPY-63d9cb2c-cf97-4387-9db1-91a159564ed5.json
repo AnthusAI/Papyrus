@@ -1,0 +1,33 @@
+{
+  "id": "PPY-63d9cb2c-cf97-4387-9db1-91a159564ed5",
+  "title": "Gherkin and pytest for unified Reference links",
+  "description": "Same stored relation from CLI and MCP; rail shows any role; cited-in-citations not repeated; order stars then recency; backfill converts and is idempotent; unlink removes from rail.",
+  "type": "task",
+  "status": "in_progress",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-dd24cce6-8945-4b48-8e1f-46130f837ce0",
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "8cda9da3-7bf8-4b75-aa9d-f31312648fd8",
+      "author": "home",
+      "text": "PR #2804 (feature/unify-reference-links), enqueued.",
+      "created_at": "2026-12-15T02:05:16.275327Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-12-15T01:48:40.299561Z",
+  "updated_at": "2026-12-15T02:05:16.275652Z",
+  "closed_at": null,
+  "agent": {
+    "platform": "claude_code",
+    "model": "Sonnet 5.5",
+    "name": "unify-reference-links"
+  },
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

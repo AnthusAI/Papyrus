@@ -45,7 +45,7 @@ Feature: An editor or an agent tags a story or a Reference with an existing conc
   Scenario: A concept without a public page is tagged with a plain warning
     When a signed-in editor "Grace Editor" tags the story "big" with the concept "#unpublished"
     Then the tagging succeeds and prints "write" for "Unpublished idea" with no public page
-    And it warned that "Unpublished idea" has no public wiki page yet
+    And it warned that "Unpublished idea" has no published page
 
   Scenario: A name shared by several kinds lists them and asks for a node key
     When a signed-in editor "Grace Editor" tags the story "big" with the concept "#translation"

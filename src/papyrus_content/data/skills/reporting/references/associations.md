@@ -7,10 +7,10 @@ Three different things; never mix them up.
 | Association | Command | Relation | Meaning |
 | --- | --- | --- | --- |
 | Concept tag | `stories concepts link` | `tagged_with` | the Story is about this accepted Concept |
-| See also | `stories related link` | `see_also` | "read this too": another published Story or Post (`--to`), or an accepted Reference (`--reference`) |
-| Evidence | `stories references link` | `consulted` / `cited` | the reporting trail: sources you read or cite (never see-also) |
+| See also | `stories related link` | `see_also` | "read this too": another published Story or Post (`--to`) |
+| Reference link | `stories references link` | `uses_evidence`, with an optional role | a Reference that belongs with the Story: one the Story is `based_on`, one you `cited` or `consulted`, or one it simply goes with. The same command for every reason; `--role` is an optional label (`consulted`, `cited`, `based_on`, `see_also` or any short label) |
 
-The only relation names are `see_also` and `tagged_with` (plus `mentions`, which the system writes). Never pass or invent a relation name; no command takes one. Rows named `related_to` are legacy being migrated: never write one, and report any that `papyrus stories list-link-problems` (command line only) shows. No purging: a link command changes the record, and the page refreshes by itself within about five minutes. Do not run any purge or invalidation.
+The only relation names are `see_also`, `tagged_with` and `uses_evidence` (plus `mentions`, which the system writes). Never pass or invent a relation name; no command takes one. Rows named `related_to` are legacy being migrated: never write one, and report any that `papyrus stories list-link-problems` (command line only) shows. No purging: a link command changes the record, and the page refreshes by itself within about five minutes. Do not run any purge or invalidation.
 
 ### 1. Find the Concepts
 
@@ -35,7 +35,7 @@ papyrus stories concepts link LINEAGE --concept "Name" --note "why it fits"
 papyrus stories concepts link LINEAGE --concept "#hashtag" --note "why it fits"
 ```
 
-Read each result line: `exists` means it was already tagged (nothing written); `rejected` means a person rejected that tag, so leave it; a warning that the Concept "has no public wiki page" is information, the tag is still valid. An unknown name lists the closest accepted Concepts: choose one of those or drop the tag. If the right Concept does not exist, do not create it and do not substitute a vaguer one; name it in your findings note as "Concept wanted: NAME (why)" for an editor.
+Read each result line: `exists` means it was already tagged (nothing written); `rejected` means a person rejected that tag, so leave it; a Concept with no published page is given one when you tag it (`pagePublished`); a warning that its tag "will not show on the live Story page" means an editor set it to have no page, so say so in your findings note: the concepts step is done only when at least one tag shows. An unknown name lists the closest accepted Concepts: choose one of those or drop the tag. If the right Concept does not exist, make it with `papyrus knowledge concepts create --name NAME --description TEXT` (it runs on your editor sign-in), then tag the Story with it; do not substitute a vaguer one.
 
 ### 2. Find related Stories, Posts and References
 
@@ -60,7 +60,7 @@ papyrus stories related link LINEAGE --to OTHER_LINEAGE_OR_SLUG --note "why"
 
 **Linking a Story to another Story is always both steps.** First work a natural inline hyperlink into the body copy, built from the other Story's public address (`story_public_path`; the id address on id-address sites, never a slug) and saved as a new draft version; then store the relation with the command above. The relation alone leaves the reader with nothing in the text, and the hyperlink alone leaves no stored association. This applies to a Reference target only as the relation (`--reference`); a Reference you relied on is evidence.
 
-`papyrus stories related link` checks every target before writing anything; a Story target should be published (an unpublished one gets a warning and will not show), and a Reference must be accepted. Repeating a link writes nothing. A Reference you relied on for the draft is evidence, not see-also: use `papyrus stories references link` (Reporting sequence). `papyrus stories related unlink` takes a see-also link back.
+`papyrus stories related link` checks every target before writing anything; a target should be published (an unpublished one gets a warning and will not show). Repeating a link writes nothing. A Reference is never linked here: use `papyrus stories references link LINEAGE --reference REFERENCE_ID [--role LABEL]`, whatever the Reference's role. Every linked, accepted Reference shows on the Story's Related findings rail except one already in its citations list, so link a Reference once and give the role only when it says something. `papyrus stories related unlink` takes a see-also link back.
 
 Audit what you did: `papyrus stories list-link-problems --story LINEAGE` (command line only) (read only) lists links and tags that are not the official shape.
 

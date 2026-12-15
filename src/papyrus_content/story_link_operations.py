@@ -8,26 +8,24 @@ from typing import Any
 
 
 def link_stories(client, args: dict[str, Any], actor: str | None = None) -> dict:
-    """Link a Story to other Stories and accepted References for its See also block, then re-render the pages that changed."""
-    from .story_links import link_reference_set, link_story_set, resolve_link_references, resolve_link_targets, resolve_story
+    """Link a Story to other Stories for its See also block, then re-render the pages that changed. A Reference is linked with ``papyrus_link_story_reference``."""
+    from .story_links import link_story_set, resolve_link_targets
 
-    unknown = set(args) - {"story", "see_also_stories", "see_also_references", "note", "dryRun"}
+    unknown = set(args) - {"story", "see_also_stories", "note", "dryRun"}
     if unknown:
         raise ValueError(f"Unknown argument(s) for papyrus_link_stories: {', '.join(sorted(unknown))}. There is no relation to choose.")
-    targets, reference_ids = list(args.get("see_also_stories") or []), list(args.get("see_also_references") or [])
-    if not targets and not reference_ids:
-        raise ValueError("Give see_also_stories or see_also_references.")
-    story, others = resolve_link_targets(client, args["story"], targets) if targets else (resolve_story(client, args["story"]), [])
-    references = resolve_link_references(client, reference_ids)
+    targets = list(args.get("see_also_stories") or [])
+    if not targets:
+        raise ValueError("Give see_also_stories.")
+    story, others = resolve_link_targets(client, args["story"], targets)
     rows = link_story_set(client, story, others, actor=actor, provenance="derived", note=args.get("note") or None, apply=not args.get("dryRun"))
-    reference_rows = link_reference_set(client, story, references, actor=actor, provenance="derived", note=args.get("note") or None, apply=not args.get("dryRun"))
     from .story_rerender import rerender_after_write, signed_in_request, tool_result
 
     lineage = story.get("lineageId") or story["id"]
     wrote = [row for row in rows if row["outcome"] == "write"]
-    changed = [lineage, *(row["lineageId"] for row in wrote)] if wrote or any(row["outcome"] == "write" for row in reference_rows) else []
+    changed = [lineage, *(row["lineageId"] for row in wrote)] if wrote else []
     done = rerender_after_write(client, changed, enabled=not args.get("dryRun"), request=signed_in_request)
-    return {"story": lineage, "dryRun": bool(args.get("dryRun")), "links": rows, "referenceLinks": reference_rows, **tool_result(done)}
+    return {"story": lineage, "dryRun": bool(args.get("dryRun")), "links": rows, **tool_result(done)}
 
 
 def link_concepts(client, args: dict[str, Any], actor: str | None = None) -> dict:

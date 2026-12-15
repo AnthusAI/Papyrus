@@ -115,8 +115,6 @@ def _shown(value: Any) -> str:
 
 #: What a Reference card carries so an agent can call the write tools: ``id`` is the expectedCurrentVersionId, ``updatedAt`` (also ``revision``) is the
 #: expectedRevision, and the Cyclotron's prediction says how likely the newsroom is to accept it (PPY-f02343).
-MAXIMUM_LINEAGE_VERSION_PAGES = 50
-
 REFERENCE_FIELDS = ("id lineageId tenantId versionNumber versionState title sourceUri curationStatus starRating updatedAt "
                     "predictedAcceptProbability predictionDecidedAt curationSectionId captureState "
                     "curationStatusUpdatedBy curationStatusUpdatedAt curationStatusReason curationActorKind curationDelegation")
@@ -449,16 +447,19 @@ class StaffReads(
         return {"rating": result["setReferenceStars"], **self.reference_get(principal, lineageId=lineage_id)}
 
     def _every_page_of_lineage_versions(self, operation: str, list_field: str, lineage_id: str, *, kind: str) -> list[dict]:
-        """Every version row of one lineage, following the index's pages: the store ends a page at a size limit, so a lineage with long bodies spans several pages well before it reaches the row limit. Past a fixed number of pages the read is refused rather than left unbounded."""
+        """Every version row of one lineage, following the index's pages until the store has no more: the store ends a page at a size limit, so a lineage with long bodies spans several pages well before it reaches the row limit. A page token seen twice is a loop and is refused."""
         rows: list[dict] = []
         next_token = None
-        for _ in range(MAXIMUM_LINEAGE_VERSION_PAGES):
+        seen_tokens: set[str] = set()
+        while True:
             page = self.client.graphql(operation, {"lineageId": lineage_id, "limit": 100, "nextToken": next_token}).get(list_field) or {}
             rows.extend(row for row in page.get("items", []) if row)
             next_token = page.get("nextToken")
             if not next_token:
                 return rows
-        raise ValueError(f"{kind} has too many versions to resolve safely.")
+            if next_token in seen_tokens:
+                raise ValueError(f"{kind}'s version index repeated a page token, so it cannot be read to the end.")
+            seen_tokens.add(next_token)
 
     def _story_versions(self, lineage_id: str, *, ignore_other_tenants: bool = False) -> list[dict]:
         """Every saved version of a Story. A row of another tenant is refused as a mismatch, or with ``ignore_other_tenants`` is left out (so the Story reads as not there)."""
@@ -687,7 +688,7 @@ class StaffReads(
 
     #: The papyrus command (grammar words) that does what a procedure step asks, where there is one; offered only where the site's available commands
     #: include it. Any other step is done by a person or on the Papyrus command line.
-    _STEP_COMMANDS = {"coverage": "stories coverage", "draft": "stories save-revision", "rated": "stories set-rating", "publish": "stories request-publish"}
+    _STEP_COMMANDS = {"coverage": "stories coverage", "draft": "stories save-revision", "rated": "stories set-rating", "publish": "stories publish"}
 
     def story_procedure_show(self, principal: Principal, *, lineageId: str, verbose: bool = False) -> dict:
         from .item_stars import item_stars
@@ -739,9 +740,7 @@ class StaffReads(
                               **hint_facts(lineageId, current, assessment["steps"], next_stage=next_stage_after(assessment["stage"]))}}   # the next-step hints read these
 
     def _story_checklist(self, lineage_id: str) -> list[dict]:
-        """The Story's stored checklist (one index read by parent), or nothing: a backend that holds more than one publication's rows has no tenant key on them."""
-        if getattr(self.client, "tenant_id", None):
-            return []
+        """The Story's stored checklist (one index read by parent). A tenant's client reads its own rows: every sub-task carries the tenant key, so a shared backend shows the stored steps, not the records' guess."""
         from .story_checklist import read_steps
 
         try:

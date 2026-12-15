@@ -209,11 +209,14 @@ def no_reference_tool(context):
     assert context.help["references"]["ok"] is False
 
 
-@then('no assignment, review, evidence, Concept, knowledge or Story link command is offered, and the help and guides stop naming them')
+@then('no assignment, review, evidence, site-wide knowledge or Story link command is offered, and the help and guides stop naming them')
 def no_unkeyed_tools(context):
-    assert not {words for words in context.available if words.startswith(("assignments ", "reviews ", "knowledge "))}
+    # A signed-in editor works Concepts on any site (the site's own function, no AWS): only those knowledge commands are offered, never the site-wide ones.
+    editor_concepts = {f"knowledge concepts {verb}" for verb in ("create", "describe", "accept-description", "set-page", "publish-page", "merge", "change-kind")}
+    assert not {words for words in context.available if words.startswith(("assignments ", "reviews "))}
+    assert {words for words in context.available if words.startswith("knowledge ")} <= editor_concepts
     assert not context.available & {"stories evidence list", "stories concepts link", "stories references link"}
-    assert context.help["assignments"]["ok"] is False and context.help["reviews"]["ok"] is False and context.help["knowledge"]["ok"] is False
+    assert context.help["assignments"]["ok"] is False and context.help["reviews"]["ok"] is False
     assert "concepts link" not in context.help["stories"]["result"]["text"]
     topics = {topic["name"] for topic in context.guides["result"]["topics"]}
     assert not topics & {"answer-reviews", "curate-knowledge"} and "getting-started" in topics, topics

@@ -22,7 +22,7 @@ WORDMARK = "https://example.com/assets/wordmark-2x.png"
 BASE = {"accent": INK, "text": INK, "background": "#F5F1EA", "surface": "#FFFFFF", "muted": "#5E5752"}
 BODY = "# Liquid AI releases a model\n\nRead [the announcement](/open-weights/liquid/).\n"
 BEFORE_BRANDING = {
-    "confirm_html": "321635f79cc2dc49942cc2d41e84c93b81b896692d7fb8ec9e1d3c19ffe2ca39",
+    "confirm_html": "4ab4482f677a7a1860e4af8cdf3261ada67a6c4eb3b830a02a34969bc8b044f0",
     "confirm_text": "87c5efe1080e98055a90ad14449dde8cc6fc669a3a8fa4c1d581edabba0cabe2",
 }
 FOOTER = EmailFooter(
@@ -207,13 +207,13 @@ def underlined(context) -> None:
     assert links and all("text-decoration:underline" in style for style in links), links
 
 
-@then("they have no header band, footer band or branded button")
+@then("they have no header band, footer band or brand-bordered button")
 def unbranded(context) -> None:
     for html in (context.confirmation.html, context.mail.html):
-        assert "em-hband" not in html and "em-fband" not in html and "em-btn" not in html
+        assert "em-hband" not in html and "em-fband" not in html and "border:1px solid" not in html.split("em-btn-cell", 1)[-1].split("</a>", 1)[0]
 
 
-@then("their markup matches what the renderer produced before branding existed")
+@then("their markup is the unbranded markup, with the accent button, as pinned")
 def unchanged(context) -> None:
     assert hashlib.sha256(context.confirmation.html.encode()).hexdigest() == BEFORE_BRANDING["confirm_html"]
     assert hashlib.sha256(context.confirmation.text.encode()).hexdigest() == BEFORE_BRANDING["confirm_text"]

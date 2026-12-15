@@ -1,15 +1,15 @@
-"""The preferences save: a cadence inside a held family is a move, joining a family asks for consent (PPY-2f9b22). Caducus's in-memory fakes; nothing is sent."""
+"""The preferences save: every list is its own choice, joining a list asks for consent (PPY-2f9b22). Caducus's in-memory fakes; nothing is sent."""
 
 from __future__ import annotations
 
 from papyrus_content.notifications.notifications_test import CONSENT, Site
-from papyrus_content.notifications.preferences import consent_by_family
+from papyrus_content.notifications.preferences import consent_by_list
 
 ADDRESS = "reader@alpha.example.test"
 BASE = {"description": "", "approval": "admin"}
 LISTS = (
-    {**BASE, "id": "every-item", "name": "Every new story", "family": "new-stories", "cadence": "each", "rule": {}},
-    {**BASE, "id": "daily", "name": "Daily summary", "family": "new-stories", "cadence": "daily", "sendAt": {"time": "06:00"}, "timeZone": "America/New_York", "rule": {}},
+    {**BASE, "id": "every-item", "name": "Every new story", "cadence": "each", "rule": {}},
+    {**BASE, "id": "daily", "name": "Daily summary", "cadence": "daily", "sendAt": {"time": "06:00"}, "timeZone": "America/New_York", "rule": {}},
     {**BASE, "id": "weekly", "name": "Weekly newsletter", "cadence": "weekly", "sendAt": {"day": "monday", "time": "04:00"}, "timeZone": "America/New_York", "rule": {}},
 )
 
@@ -33,13 +33,27 @@ def held(site: Site, token: str) -> list[str]:
     return sorted(view["id"] for view in site.act("preferences_state", token=token)["body"]["lists"] if view["subscribed"])
 
 
-def test_a_cadence_inside_a_held_family_is_saved_without_a_confirmation() -> None:
+def test_turning_a_list_off_is_saved_without_a_confirmation_and_leaves_the_others() -> None:
+    site, token = site_with("weekly", "daily")
+    assert save(site, token, ["weekly"])["body"] == {"status": "saved", "lists": ["weekly"]}
+    assert held(site, token) == ["weekly"] and site.mailer.calls == []
+
+
+def test_the_weekly_and_the_daily_can_be_held_together() -> None:
+    site, token = site_with("weekly", "daily")
+    assert held(site, token) == ["daily", "weekly"]
+    assert save(site, token, ["weekly", "daily"])["body"] == {"status": "saved", "lists": ["weekly", "daily"]}
+    assert held(site, token) == ["daily", "weekly"] and site.mailer.calls == []
+
+
+def test_two_new_lists_are_joined_together_and_both_wait_for_a_confirmation() -> None:
     site, token = site_with("every-item")
-    assert save(site, token, ["daily"])["body"] == {"status": "saved", "lists": ["daily"]}
-    assert held(site, token) == ["daily"] and site.mailer.calls == []
+    answer = save(site, token, ["every-item", "daily", "weekly"], consent=CONSENT, formId="notifications-preferences")
+    assert answer["statusCode"] == 202 and answer["body"]["confirming"] == ["daily", "weekly"]
+    assert held(site, token) == ["every-item"]
 
 
-def test_a_new_family_waits_for_a_confirmation_and_is_not_on_before_it() -> None:
+def test_a_new_list_waits_for_a_confirmation_and_is_not_on_before_it() -> None:
     site, token = site_with("every-item")
     answer = save(site, token, ["every-item", "weekly"], consent=CONSENT, formId="notifications-preferences")
     assert answer["statusCode"] == 202 and answer["body"] == {"status": "check_email", "lists": ["every-item"], "confirming": ["weekly"]}
@@ -68,9 +82,9 @@ def test_a_reader_suppressed_for_a_bounce_lifts_it_with_their_own_opt_in() -> No
     assert held(site, token) == ["weekly"] and site.runtime.audience.suppression(key) is None
 
 
-def test_consent_evidence_is_grouped_by_family() -> None:
+def test_consent_evidence_is_grouped_by_list() -> None:
     site, _ = site_with("weekly", "every-item")
-    evidence = consent_by_family(site.runtime.audience, ADDRESS)
-    assert sorted(evidence) == ["new-stories", "weekly"]
+    evidence = consent_by_list(site.runtime.audience, ADDRESS)
+    assert sorted(evidence) == ["every-item", "weekly"]
     assert [record["wording"] for record in evidence["weekly"]] == [CONSENT]
-    assert evidence["new-stories"][0]["lists"] == ["every-item"]
+    assert evidence["every-item"][0]["lists"] == ["every-item"]

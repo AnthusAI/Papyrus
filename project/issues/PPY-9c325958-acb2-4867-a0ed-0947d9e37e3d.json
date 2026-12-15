@@ -1,0 +1,20 @@
+{
+  "id": "PPY-9c325958-acb2-4867-a0ed-0947d9e37e3d",
+  "title": "Ratings: a signed-in agent rates and confirms; unattended runs keep the five-star floor",
+  "description": "",
+  "type": "task",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-986dd0da-7665-4c25-bf4e-0e9fc5cc46b1",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-15T03:51:30.808952Z",
+  "updated_at": "2026-12-15T03:51:30.808996Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

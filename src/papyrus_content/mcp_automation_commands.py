@@ -286,6 +286,16 @@ class StaffAutomationCommands:
 
     # --- assignments ---------------------------------------------------------------------------------------------------------------------------
 
+    def assignment_apply_research_packet(self, principal, *, assignment: str, research: str, researchMode: str | None = None, dryRun: bool | None = None) -> dict:
+        """Apply a finished research packet to its Story (the site's function writes the Message and the relation; this session's editor rights decide who may ask)."""
+        row = self.client.get_record("Assignment", assignment)
+        if not row:
+            raise _tools().NotFound(f"Assignment {assignment!r} was not found.")
+        lineage = str(row.get("itemLineageId") or "").strip()
+        if not lineage:
+            raise _tools().InvalidArgument("That Assignment has no Story, so a packet cannot be applied to one.", field="assignment")
+        return self._story_operation(principal, "apply_research_packet", {"lineageId": lineage, "assignment": assignment, "research": research, "researchMode": researchMode, "dryRun": dryRun})
+
     def assignment_create(self, principal, *, story: str, kind: str, title: str | None = None, direction: str | None = None, section: str | None = None,
                           type: str | None = None, priority: int | None = None, responsibility: str | None = None) -> dict:
         from . import assignments_workflow

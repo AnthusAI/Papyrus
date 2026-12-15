@@ -75,6 +75,7 @@ AUTOMATION_COMMANDS: tuple[RegisteredCommand, ...] = (
     _cmd("assignments", "create", "assignment_create", {"story": STRING, "kind": {"type": "string", "enum": ["research", "reporting", "handoff"]}},
          {"title": STRING, "direction": STRING, "section": STRING, "type": STRING, "priority": {"type": "integer", "minimum": 0, "maximum": 100}, "responsibility": STRING},
          writes="writes"),
+    _cmd("assignments", "apply-research-packet", "assignment_apply_research_packet", {"assignment": STRING, "research": STRING}, {"researchMode": STRING, "dryRun": {"type": "boolean"}}, writes="writes"),
     *_procedures(),
     _cmd("monitors", "list", "monitors_list", {},
          {"section": {"type": "string", "enum": ["feeds", "runs", "router-runs", "items", "email-submissions", "classifier-status"]}, "cursor": STRING,

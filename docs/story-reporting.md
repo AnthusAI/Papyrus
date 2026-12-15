@@ -234,16 +234,23 @@ offered here).
 
 The command line has no `--undo`: `retire` takes only `--version-id`, `--revision`, `--reason` and `--dry-run`. `plan_retire(..., undo=True)` in `src/papyrus_content/story_retire.py` can clear `retiredInto`, move the story out of the retired stage and publish the retired version again, but no command calls it.
 
-## References: consulted versus cited
+## References: one link, an optional role
 
-Attach a reference as soon as you read it. One link exists per story and reference. Its `role` says what the reference
-became:
+Attach a reference as soon as you read it, or whenever it belongs with the story. This is the one story-to-Reference link (PPY-dd24cc, Ryan 2026-12-14): the command line and the
+connector (`papyrus` and `papyrus_write` over MCP) run the same `stories references link` and `stories references unlink`, from one definition in `command_registry.py`, and
+both store the same `uses_evidence` relation. There is no second link for "read this source too": the older story-to-Reference `see_also` relation and the `see_also_references`
+field of `papyrus_link_stories` are gone, with no alias. One link exists per story and reference. Its `role` is an **optional label**: the ones this page names, or any short
+label of letters and digits (`See also` and `see-also` are stored as `see_also`); a link with no role has none. Linking again changes the role, and linking again with no role keeps it.
+A link, like an unlink, asks the site to render the published page again with no purge, so a Reference linked by either tool shows on the page after a refresh within about five minutes.
+Every linked, accepted Reference shows on the Story page's Related findings rail whatever its role; see [what the rail shows](surfable-site.md#the-related-findings-rail).
 
 * `consulted`: found or reviewed during reporting. It may or may not appear in the article.
 * `cited`: it is a citation in the article. Give the Markus citation key so the link and the text agree.
 * `based_on`: the story is made from this Reference. Every path that makes a story from a Reference writes it, and a later `consulted` or `cited` link never replaces it ([core rules](reference-curation-pipeline.md#6a-stories-based-on-a-reference-core-rules)).
+* `see_also`, or any other label: a Reference that goes with the story without being part of the reporting trail ("read this source too"). The migration `papyrus system content migrate-reference-links` gave the old see-also links this role.
 
 ```bash
+papyrus stories references link <lineage> --reference <reference id>
 papyrus stories references link <lineage> --reference <reference id> \
   --role consulted --note "primary source, sandbox escape write-up"
 papyrus stories references link <lineage> --reference <reference id> \
@@ -290,23 +297,12 @@ Agents use the same code through `papyrus_link_stories(story, see_also_stories[]
 `papyrus_newsroom/tactus_tools.py`, available to every procedure that loads the `papyrus` toolset) and the MCP-shaped `papyrus_link_stories`
 (`story_signals_mcp.py`, `additionalProperties: false`, no relation field). Neither has any field for a relation type. No server registers the MCP-shaped table today.
 
-**Linking a story to a Reference ("read this source too").** The same `see_also` also runs from a story to a Reference: a looser association than citing or consulting
-(`uses_evidence` stays the reporting trail and is never shown as a related Reference). It is directional, story to Reference, one `SemanticRelation` written by
-`reference_links.link_item_reference_see_also` (metadata `kind: item.reference-link`, deterministic id from the predicate, the story lineage and the Reference lineage,
-`relationState` `current`, the same provenance, `addedBy`, `addedAt` and `note`). It is idempotent (an existing edge writes nothing), never flips a rejected edge back,
-and refuses a Reference that is not accepted, because only accepted References are shown on the page.
-
-```bash
-papyrus stories related link <lineage-or-slug> --reference <reference-id> [--reference <...>] [--to <lineage-or-slug>] [--note TEXT] [--dry-run] [--json]
-```
-
-All Reference ids are checked before anything is written; if one does not exist or is not accepted the command stops with a plain message naming it and writes nothing (no
-override). Each line prints the Reference's title, host and curation status. `stories show` lists them (`see-also-reference` lines; `--json` as `relatedReferences`). Agents
-pass `see_also_references[]` to `papyrus_link_stories` (Tactus and the MCP-shaped table). The site build reads these edges into `page.related_references`
-([surfable site](surfable-site.md)). `stories list-link-problems` treats a current edge to an accepted Reference as official and flags a state that is not `current`, a wrong kind, a
-Reference that is missing or not accepted, and any other story-to-Reference predicate than `uses_evidence` and `see_also`.
-
-**Deploy.** `see_also` is a new seeded relation type. A site accepts the row without it (`relationTypeId` is a plain id and `predicate` a free string; the seed now also allows a Reference object), but its relation-type table should hold it: on each site run `papyrus knowledge concepts import-relation-types --config corpora/papyrus-semantic-relation-types.yml` (an idempotent upsert of the seeds; the CLI must be the release that carries the new seed). No schema change, no backfill (no `see_also` row exists yet).
+**Moving the old see-also links (PPY-dd24cc).** `papyrus system content migrate-reference-links` (operator lane, `papyrus --auth iam`) is a dry run unless `--apply` is given. It finds
+every current story-to-Reference `see_also` edge (kind `item.reference-link`) through the reference-link feed index, writes the same pair as the `uses_evidence` link with the role
+`see_also` (the note, who added it and when carry over), and retires the old edge as `superseded` (nothing is deleted). A pair that already has a link keeps its role. It prints the
+counts first: old edges, how many it would link, how many Stories, and the evidence links by role. It is idempotent and resumable. Cited and consulted links need no change; project the
+site again afterwards (`papyrus system pages project --reconcile`, dry run first) so every rail shows what it should. `stories list-link-problems` flags a leftover see-also edge to a
+Reference as a `wrong predicate`. Spec: `features_backend/stories/story-reference-links.feature`.
 
 **Removing a link is not a command.** The editor and administrator groups can create a `SemanticRelation` but never update or delete one, so removal
 needs a backend change: a `status` (or `relationState: retired`) field written through a new route like `setStoryReferenceRole`
@@ -380,10 +376,10 @@ concepts add: a confirmed concept link (`related_to`, `same_as`, `alias_of` betw
 together with one of the story's on the newest 60 published stories and accepted References that carry it about 0.3 times a lift-based strength (so hubs do not dominate;
 at least 2 shared carriers and lift 1.5). Then every published article, post and accepted Reference that carries any of those concepts is scored: the sum of the concept's
 weight times its rarity (`ln((N+1)/(df+1))`), a mention counting 0.6 of a tag, with up to 10% more for recent content. A concept carried by more than 25% of the published
-stories counts at a low weight. Left out: the story itself, stories already linked by `see_also` in either direction, References already linked by `uses_evidence` (any role)
-or a `see_also` edge from the story, unpublished stories, References that are not accepted, and concepts that are not accepted. Output is grouped **See also**
+stories counts at a low weight. Left out: the story itself, stories already linked by `see_also` in either direction, References already linked by `uses_evidence` (any role),
+unpublished stories, References that are not accepted, and concepts that are not accepted. Output is grouped **See also**
 (articles), **Posts** and **Related findings** (References), top 5 each by default: score, title, type, date or host, the shared concepts by readable name, the path
-(`direct` or `via A, then B`), and the exact ready command (`papyrus stories related link <lineage> --to <lineage>` or `--reference <id>`). A story with no accepted
+(`direct` or `via A, then B`), and the exact ready command (`papyrus stories related link <lineage> --to <lineage>` or `papyrus stories references link <lineage> --reference <id>`). A story with no accepted
 concept says so; tag it first with `link-concept`. The last line is the request count (about 20 to 35 for one story on the live Machines on Machines site; no table is
 scanned: indexes and 25-key batched gets only).
 
@@ -411,7 +407,7 @@ ranked by rarity and position (title over summary over body); no model, no embed
 vector index, the concepts nearest the text by meaning are added, otherwise one `NOTE` line says it matched by name only (a server-side concept query is still the follow-up above).
 (2) The top concepts seed the `suggest-links` graph pass (weight 0.4 to 0.8, below a curated tag), so related articles, posts and References are ranked even for an untagged
 item. Every concept and candidate prints its exact `link-concept` / `link-story` command; a concept the item already carries is marked `already tagged`. For a Reference the
-related stories carry `papyrus stories related link <candidate> --reference <id>`, and its own text comes from the curation card and stored text (title alone if those
+related stories carry `papyrus stories references link <candidate> --reference <id>`, and its own text comes from the curation card and stored text (title alone if those
 cannot be read). Read only: it never writes a relation (it does not use `references suggest-links`). Code: `src/papyrus_content/association_suggestions.py`; specs:
 `features_backend/knowledge/suggest-associations.feature`.
 
@@ -496,11 +492,12 @@ papyrus assignments show --assignment <id>
 An editor can attach a research assignment, with their own direction, to a Story. The assignment works on the Story's lineage, in the Story's section.
 
 ```bash
-papyrus stories assign-research --story <lineage> --direction "Find the court rulings on model output" \
-  [--direction-file direction.md] [--type research.multi] [--title "..."] [--dry-run]
+papyrus stories assign-research <lineage> --body-file direction.md [--type research.multi] [--title "..."]
 ```
 
-The run opens and reads the sources it finds; its packet lists any it could not open ([what a run reads](automated-publication-research-workflow.md#multi-search-research-researchmulti)). The assignment is open, its type defaults to `research.multi`, its title to the Story's title, its `instructions` and `metadata.direction` hold the direction, and its `metadata.contextProfile` is `reporter`. An `AssignmentEvent` records the creation. A Story at the `idea` stage moves to `assignment` through the recorded stage move (`stories show` lists it); a Story at any other stage stays where it is. The command does not fire stage-entry triggers; run `papyrus stories fire-triggers` if the stage should start one. `--dry-run` writes nothing.
+An editor's sign-in is enough, a person's or an agent's in that session, on the command line and on the hosted tools (the direction is the `direction` argument there). A finished research packet goes onto the Story the same way: `papyrus assignments apply-research-packet <assignment> --body-file packet.json [--research-mode MODE] [--dry-run]`.
+
+The run opens and reads the sources it finds; its packet lists any it could not open ([what a run reads](automated-publication-research-workflow.md#multi-search-research-researchmulti)). The assignment is open, its type defaults to `research.multi`, its title to the Story's title, its `instructions` and `metadata.direction` hold the direction, and its `metadata.contextProfile` is `reporter`. An `AssignmentEvent` records the creation. A Story at the `idea` stage moves to `assignment` through the recorded stage move (`stories show` lists it); a Story at any other stage stays where it is. The command does not fire stage-entry triggers; run `papyrus stories fire-triggers` if the stage should start one. 
 
 ### Assigning research in the newsroom
 

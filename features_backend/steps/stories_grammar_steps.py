@@ -243,9 +243,10 @@ def publish_each(context):
         context.approvers[caller.lane] = context.world.recorder.published[0][2]
 
 
-@then("only the newsroom's publish carries the person")
-def only_newsroom(context):
-    assert context.approvers == {"cli-session": None, "mcp-session": None, "newsroom-session": "sam-sub"}
+@then("every publish carries who approved it, and the newsroom's carries the person")
+def every_publish_approved(context):
+    # An editor's agent in a signed-in session approves and publishes as that editor does (the approval says it was by the CLI or by an agent).
+    assert context.approvers == {"cli-session": "Sam via cli", "mcp-session": "agent:sub-1", "newsroom-session": "sam-sub"}
 
 
 @when("the editor unpublishes with the wrong version and then the right one")

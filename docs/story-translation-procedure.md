@@ -293,12 +293,12 @@ one command (`localize/import_copy.py`; spec `features_backend/translation/trans
 (`record.save`), so the version looks like any translation to the rest of Papyrus; what differs is who wrote it and that no model is involved.
 
 ```sh
-papyrus stories import-translation --story LINEAGE --language es-419 --body-file es.md --front-matter-file es.yaml --written-by "Person or agent" --reason "why" --dry-run
-papyrus stories import-translation --story LINEAGE --language es-419 --body-file es.md --front-matter-file es.yaml --written-by "Person or agent" --reason "why"
+papyrus stories import-translation LINEAGE --language es-419 --body-file es.md --written-by "Person or agent" --reason "why" --dry-run
+papyrus stories import-translation LINEAGE --language es-419 --body-file es.md --written-by "Person or agent" --reason "why"
 ```
 
 **The files.** `--body-file` is the body in Markdown. The front matter is YAML with the Story's own reader-facing texts: `title`, the dek (`dek` or `deck`), and `blurb` and
-`imageAlt` when the English has them; it is `--front-matter-file`, or a leading `---` block of the body file (not both). Any other key is refused: tags, sources, pictures and
+`imageAlt` when the English has them; it is `--front-matter` (the text), or a leading `---` block of the body file (not both). Any other key is refused: tags, sources, pictures and
 section stay the English's.
 
 **What it saves.** The next version of `{story}--{language}` (`localization_lineage_id`), unpublished, with no board stage, paired with the published English version it

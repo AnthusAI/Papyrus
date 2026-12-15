@@ -219,15 +219,11 @@ def test_a_client_with_no_relation_index_gives_no_relations_and_no_error():
     assert not read_site_relations(object(), [("i1", "L1", None)], ["alpha"]).related
 
 
-# ------------------------------------------------------------------ related References (see_also, story to Reference)
+# ------------------------------------------------------------------ related References (the one story-to-Reference link, any role)
 
-def see_also_reference(story: str, reference: str, added_at: str = "2026-11-01", note: str | None = None, state: str = "current") -> dict:
-    metadata = json.dumps({"kind": "item.reference-link", "addedAt": added_at, "note": note})
-    return {**relation(story, "see_also", "reference", f"lin-{reference}", reference, metadata=metadata), "relationState": state}
-
-
-def evidence(story: str, reference: str, role: str) -> dict:
-    return relation(story, "uses_evidence", "reference", f"lin-{reference}", reference, metadata=json.dumps({"role": role}))
+def linked_reference(story: str, reference: str, added_at: str = "2026-11-01", note: str | None = None, role: str | None = "consulted", state: str = "current") -> dict:
+    metadata = {"kind": "story.reference", "addedAt": added_at, "note": note, **({"role": role} if role else {})}
+    return {**relation(story, "uses_evidence", "reference", f"lin-{reference}", reference, metadata=json.dumps(metadata)), "relationState": state}
 
 
 def reference_client(references: list[dict], links: list[dict]) -> FakeAuthoringClient:
@@ -239,54 +235,103 @@ def reference_row(identifier: str, accepted_at: str = "2026-10-01", status: str 
             "sourceUri": f"https://www.example.org/{identifier}", **extra}
 
 
-def test_related_references_are_the_accepted_see_also_references_newest_linked_first():
-    links = [see_also_reference("L1", "r-old", "2026-10-01"), see_also_reference("L1", "r-new", "2026-11-05", note="Start here"), see_also_reference("L1", "r-mid", "2026-10-20")]
+def test_related_references_are_the_accepted_linked_references_newest_linked_first():
+    links = [linked_reference("L1", "r-old", "2026-10-01"), linked_reference("L1", "r-new", "2026-11-05", note="Start here"), linked_reference("L1", "r-mid", "2026-10-20")]
     rows = [reference_row("r-old"), reference_row("r-new"), reference_row("r-mid")]
     found = read_site_relations(reference_client(rows, links), [("item-1", "L1", None)], []).references["item-1"]
     assert [entry["referenceId"] for entry in found] == ["r-new", "r-mid", "r-old"]
     assert found[0]["note"] == "Start here" and found[1]["note"] is None
 
 
+def test_a_reference_linked_in_any_role_or_none_is_a_related_reference():
+    roles = {"r-cited": "cited", "r-based": "based_on", "r-consulted": "consulted", "r-see": "see_also", "r-label": "background", "r-none": None}
+    links = [linked_reference("L1", reference, role=role) for reference, role in roles.items()]
+    rows = [reference_row(reference) for reference in roles]
+    found = read_site_relations(reference_client(rows, links), [("item-1", "L1", None)], [])
+    assert {entry["referenceId"]: entry["role"] for entry in found.references["item-1"]} == roles
+    assert dict(found.based_on) == {"example.org/r-based": ("item-1",)}   # the based-on reading is unchanged
+
+
 def test_only_accepted_references_with_a_current_link_are_related_references():
     statuses = ("pending", "recommended", "rejected", "accepted")
-    links = [see_also_reference("L1", f"r-{status}") for status in statuses] + [see_also_reference("L1", "r-retired", state="rejected"), see_also_reference("L1", "r-missing")]
+    links = [linked_reference("L1", f"r-{status}") for status in statuses] + [linked_reference("L1", "r-retired", state="superseded"), linked_reference("L1", "r-missing")]
     rows = [reference_row(f"r-{status}", status=status) for status in statuses] + [reference_row("r-retired")]
-    # the index key carries the state, so a rejected edge is simply not read; the fake keys by relationState like the real table
+    # the index key carries the state, so a retired edge is simply not read; the fake keys by relationState like the real table
     found = read_site_relations(reference_client(rows, links), [("item-1", "L1", None)], []).references
     assert [entry["referenceId"] for entry in found["item-1"]] == ["r-accepted"]
 
 
-def test_evidence_only_references_never_appear_as_related_references():
-    links = [evidence("L1", "r-cited", "cited"), evidence("L1", "r-based", "based_on"), evidence("L1", "r-consulted", "consulted")]
-    rows = [reference_row("r-cited"), reference_row("r-based"), reference_row("r-consulted")]
-    found = read_site_relations(reference_client(rows, links), [("item-1", "L1", None)], [])
-    assert found.references == {}
-    assert dict(found.based_on) == {"example.org/r-based": ("item-1",)}   # the evidence reading is unchanged
+def test_a_retired_see_also_edge_to_a_reference_is_not_a_related_reference():
+    old = {**relation("L1", "see_also", "reference", "lin-r1", "r1", metadata=json.dumps({"kind": "item.reference-link"}))}
+    assert read_site_relations(reference_client([reference_row("r1")], [old]), [("item-1", "L1", None)], []).references == {}
 
 
-def test_a_related_reference_carries_its_card_fields_and_never_the_captured_text():
+def test_a_related_reference_carries_its_card_fields_its_role_and_never_the_captured_text():
     row = reference_row("r1", "2026-11-02", cardImage="https://cdn.example.org/a.png", cardSummary="A summary.", cardSiteName="Example", medium="video",
-                        extractedText="SECRET CAPTURED TEXT", contentText="MORE CAPTURED TEXT")
-    links = [see_also_reference("L1", "r1", "2026-11-03"), see_also_reference("L1", "r2", "2026-11-02")]
+                        extractedText="SECRET CAPTURED TEXT", contentText="MORE CAPTURED TEXT", starRating=5)
+    links = [linked_reference("L1", "r1", "2026-11-03", role="cited"), linked_reference("L1", "r2", "2026-11-02", role=None)]
     first, second = read_site_relations(reference_client([row, reference_row("r2")], links), [("item-1", "L1", None)], []).references["item-1"]
     assert first == {"referenceId": "r1", "lineageId": "lin-r1", "title": "Title r1", "url": "https://www.example.org/r1", "host": "Example",
-                     "image": "https://cdn.example.org/a.png", "summary": "A summary.", "medium": "video", "acceptedAt": "2026-11-02", "note": None}
-    assert "CAPTURED" not in json.dumps(first) and "role" not in first
+                     "image": "https://cdn.example.org/a.png", "summary": "A summary.", "medium": "video", "acceptedAt": "2026-11-02", "note": None, "role": "cited"}
+    assert "CAPTURED" not in json.dumps(first) and "starRating" not in json.dumps(first) and second["role"] is None
     assert (second["image"], second["summary"], second["medium"]) == (None, None, None) and second["host"]
 
 
 def test_related_references_are_read_without_a_scan_and_empty_when_there_are_none():
-    client = reference_client([reference_row("r1")], [see_also_reference(lineage, "r1") for lineage in ("L1", "L2")])
+    client = reference_client([reference_row("r1")], [linked_reference(lineage, "r1") for lineage in ("L1", "L2")])
     found = read_site_relations(client, [("a", "L1", None), ("b", "L2", None), ("c", "L3", None)], [])
     assert set(found.references) == {"a", "b"}
     assert "list" not in {call[0] for call in client.calls}
     assert not read_site_relations(reference_client([], []), [("a", "L1", None)], []).references
 
 
+def rail(front: dict, references: list[dict], links: list[dict], bucket: str | None = None, lineage: str = "L1", entries: bool = False) -> list:
+    """The ids (the entries, with ``entries=True``) of the Related findings rail of one Story, through the projector's own ``_related_references`` with relations read from ``links``."""
+    created = DirectorySite(settings(urls={"style": "directory"}, **({"listings": {"bucket": bucket}} if bucket else {})), [item("one", section="posts", **front)])
+    source = RelatedSource(created.content)
+    projector = StandardMarkusProjector.from_static_directory(created.static, environ=created.environ)
+    site = source.site_index()
+    relations = read_site_relations(reference_client(references, links), [(summary.item_id, lineage, None) for summary in site.items], [])
+    site = type(site)(items=site.items, load_item=site.load_item, relations=relations)
+    try:
+        projector._use_site(site)
+        found = projector._related_references(site, site.items[0])
+        return list(found) if entries else [entry["referenceId"] for entry in found]
+    finally:
+        created.cleanup()
+
+
+def test_the_rail_leaves_out_a_reference_the_stories_own_citations_list_has():
+    citations = {"cited": {"type": "webpage", "title": "In the list", "URL": "https://www.example.org/r-in-list/?utm_source=x#top"}}
+    links = [linked_reference("L1", "r-in-list", role="cited"), linked_reference("L1", "r-elsewhere", role="consulted"), linked_reference("L1", "r-none", role=None)]
+    rows = [reference_row("r-in-list"), reference_row("r-elsewhere"), reference_row("r-none")]
+    assert sorted(rail({"citations": citations}, rows, links)) == ["r-elsewhere", "r-none"]
+    assert sorted(rail({}, rows, links)) == ["r-elsewhere", "r-in-list", "r-none"]
+
+
+def test_the_rail_follows_the_shared_order_stars_first_then_recency_with_no_star_ever_in_the_entry():
+    links = [linked_reference("L1", name) for name in ("r-two", "r-five-old", "r-four", "r-unrated-new", "r-five-new")]
+    rows = [reference_row("r-two", "2026-12-14", starRating=2), reference_row("r-five-old", "2026-12-01", starRating=5), reference_row("r-four", "2026-12-14", starRating=4),
+            reference_row("r-unrated-new", "2026-12-14"), reference_row("r-five-new", "2026-12-14", starRating=5)]
+    order = rail({}, rows, links, bucket="none")   # no decay: the order of quality_ranking.rank (three to five stars, then unrated, then one and two stars; newest first inside a tier)
+    assert order == ["r-five-new", "r-five-old", "r-four", "r-unrated-new", "r-two"]
+
+
+def test_the_rail_orders_with_the_decay_of_the_listing_bucket():
+    from papyrus_content import quality_ranking
+
+    links = [linked_reference("L1", name) for name in ("r-old-five", "r-new-four")]
+    rows = [reference_row("r-old-five", "2026-12-01", starRating=5), reference_row("r-new-four", "2026-12-14", starRating=4)]
+    today = quality_ranking.utc_today().isoformat()
+    fresh = [reference_row("r-old-five", "2020-01-01", starRating=5), reference_row("r-new-four", today, starRating=4)]
+    assert rail({}, fresh, links, bucket="week") == ["r-new-four", "r-old-five"]   # a four-star from today above a five-star from years ago
+    assert rail({}, rows, links, bucket="none") == ["r-old-five", "r-new-four"]
+
+
 def test_a_page_gets_its_related_references_and_a_snapshot_client_gets_none():
     from papyrus_content.projection.url_compare import SnapshotClient
 
-    entry = {"referenceId": "r1", "title": "T"}
+    entry = {"referenceId": "r1", "title": "T", "url": "https://www.example.org/r1"}
     created = DirectorySite(settings(urls={"style": "directory"}), [item("one", section="posts")])
     source = RelatedSource(created.content)
     projector = StandardMarkusProjector.from_static_directory(created.static, environ=created.environ)
@@ -305,7 +350,7 @@ def test_a_link_or_a_reference_changing_changes_the_shared_inputs_but_the_same_d
     projector = StandardMarkusProjector.from_static_directory(created.static, environ=created.environ)
 
     def digest(status: str = "accepted", title: str = "Title", linked: bool = True) -> str:
-        links = [see_also_reference("L1", "r1")] if linked else []
+        links = [linked_reference("L1", "r1")] if linked else []
         source.relations = read_site_relations(reference_client([reference_row("r1", status=status, title=title)], links), [("file:posts/one.md", "L1", None)], [])
         return projector.shared_inputs(source.site_index())
 

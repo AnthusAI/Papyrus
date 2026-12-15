@@ -36,6 +36,10 @@ def story(context):
     patcher = patch("papyrus_content.graphql_authoring.create_authoring_client", lambda: (context.backend, None))
     patcher.start()
     context.add_cleanup(patcher.stop)
+    # The concepts step's rule (a tag that shows on a published page) has its own scenarios; here an agent only closes the step by name.
+    rule = patch("papyrus_content.story_checklist._concepts_rules", lambda _client, _lineage, _key, _state, evidence: evidence)
+    rule.start()
+    context.add_cleanup(rule.stop)
     context.refusal = None
 
 

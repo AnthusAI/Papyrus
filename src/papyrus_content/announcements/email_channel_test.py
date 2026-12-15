@@ -1,4 +1,4 @@
-"""The period a periodic Delivery names to Caducus (behaviour: features_backend/announcements/cadence-family.feature)."""
+"""The period a periodic Delivery names to Caducus (behaviour: features_backend/announcements/independent-lists.feature)."""
 from datetime import datetime, timezone
 
 import pytest
@@ -8,7 +8,7 @@ from papyrus_content.list_cadence.list_cadence_test import entry
 from .email_channel import CaducusEmail
 from .records import RecordError
 
-LISTS = {"every-item": entry("each", family="new-stories"), "daily": entry("daily", family="new-stories", sendAt={"time": "06:00"}),
+LISTS = {"every-item": entry("each"), "daily": entry("daily", sendAt={"time": "06:00"}),
          "weekly": entry("weekly", sendAt={"day": "monday", "time": "04:00"})}
 
 

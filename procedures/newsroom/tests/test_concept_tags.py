@@ -132,14 +132,14 @@ class TaggingTests(unittest.TestCase):
         before = json.dumps(site.tables["SemanticRelation"], sort_keys=True)
         done = self.tag(site)
         self.assertEqual(done["concepts"][0]["outcome"], "rejected")
-        self.assertIn("Use the newsroom", done["concepts"][0]["warning"])
+        self.assertIn("reinstate", done["concepts"][0]["warning"])
         self.assertEqual(json.dumps(site.tables["SemanticRelation"], sort_keys=True), before)
 
     def test_a_concept_without_a_public_page_is_warned_about_and_a_dry_run_writes_nothing(self):
         site = Site()
         done = self.tag(site, concepts=("#unpublished",), apply=False)
         self.assertEqual((done["concepts"][0]["outcome"], done["concepts"][0]["publicPage"]), ("dry run", False))
-        self.assertIn("no public wiki page", done["concepts"][0]["warning"])
+        self.assertIn("no published page", done["concepts"][0]["warning"])
         self.assertEqual(site.tables.get("SemanticRelation", {}), {})
 
     def test_one_bad_concept_stops_everything_before_any_write(self):

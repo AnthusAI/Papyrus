@@ -9,11 +9,6 @@ import json
 import logging
 from typing import Any, Callable, Mapping
 
-from ..actor_identity import (  # noqa: F401
-    PERSON_CLIENT_IDS_VARIABLE,
-    credential_is_person,
-    person_client_ids,
-)
 from ..appsync_event import NoOperation, operation_name
 from . import opportunity_inbox, opportunity_runs, opportunity_search
 from .channel import native_image_upload_supported
@@ -69,10 +64,6 @@ def handle_event(event: Mapping[str, Any], accounts: XAccounts, settings: Announ
         try:
             if not {"editor", "admin"}.intersection(groups):
                 raise AnnouncementError("forbidden", "Your role cannot search for this site.")
-            person = credential_is_person(claims)   # which lane a paid search takes (the newsroom's own, or one search for one Reference), not who may
-            if operation == PAID_SEARCH and not person:   # a signed-in session that is not the newsroom's own (command line, or an agent in it): one search for one Reference, with its request id
-                opportunity_search.authorize_signed_in_search(identity)
-                return _command_line_search(payload, identity, accounts, settings, ledger, run_store, reference_lookup)
             opportunity_search.authorize(identity)
             if operation == RUN_HISTORY:
                 cursor = opportunity_runs.validated_cursor(payload)
@@ -82,12 +73,15 @@ def handle_event(event: Mapping[str, Any], accounts: XAccounts, settings: Announ
                     return {"ok": True, **run_store().list_recent(cursor)}
                 except Exception:
                     raise AnnouncementError("history_unavailable", "Saved search history is unavailable.") from None
+            request_id, reference_id = (opportunity_search.search_request_fields(payload) if operation == PAID_SEARCH else (None, None))
             ranked_search = operation == PAID_SEARCH and "brief" in payload
             brief_input = payload.pop("brief") if ranked_search else None
             wants_inbox = operation in {INBOX, DECIDE} or ranked_search
             if wants_inbox and run_store is None:
                 raise AnnouncementError("opportunity_inbox_unavailable", "The newsroom inbox is not configured on this site.")
             if run_store is None:
+                if reference_id is not None:
+                    raise AnnouncementError("opportunity_inbox_unavailable", "The newsroom inbox is not configured on this site.")
                 return {"ok": True, **opportunity_search.search(payload, accounts, settings, ledger)}
             if operation == PAID_SEARCH:
                 query, limit = opportunity_search.validated_query(payload)
@@ -96,6 +90,8 @@ def handle_event(event: Mapping[str, Any], accounts: XAccounts, settings: Announ
             except Exception:
                 raise AnnouncementError("search_run_store_unavailable",
                                         "The search history is unavailable. Nothing was searched.") from None
+            if reference_id is not None:
+                _check_search_reference(reference_lookup, store.tenant_id, reference_id)
             decisions = DecisionStore(store.table, store.tenant_id, store.clock) if wants_inbox else None
             if operation == INBOX:
                 try:
@@ -116,46 +112,36 @@ def handle_event(event: Mapping[str, Any], accounts: XAccounts, settings: Announ
                 raise
             except Exception:
                 raise AnnouncementError("opportunity_inbox_unavailable", "The newsroom could not verify or save the opportunity.") from None
-            return opportunity_runs.record_search(
+            answer = opportunity_runs.record_search(
                 store, query, limit, identity["sub"],
                 lambda reserve: opportunity_search.search(payload, accounts, settings, ledger, on_reserved=reserve),
                 select_candidate=(lambda result: opportunity_inbox.rank(result, brief, decisions)) if brief else None,
+                request_id=request_id,
             )
+            if operation == PAID_SEARCH:
+                _log_search_outcome("complete" if answer.get("ok") else str(answer.get("error")), **(answer.get("receipt") or {}))
+            return answer
         except AnnouncementError as error:
             return {"ok": False, "error": error.code, "message": error.message}
     return handle(operation, payload, [g for g in groups if isinstance(g, str)], actor, accounts, settings, ledger,
                   authorize_search_settings=lambda: opportunity_search.authorize(identity))
 
 
-def _command_line_search(payload: dict[str, Any], identity: Mapping[str, Any], accounts: XAccounts, settings: AnnouncementSettings, ledger: Callable[[], Any] | None,
-                         run_store: Callable[[], Any] | None, reference_lookup: Callable[[str], Any] | None) -> dict[str, Any]:
-    """The one search a signed-in command-line or agent session may make. Everything is checked before a request id is claimed, and the id is claimed before money is reserved, so a repeat
-    (or a replay of the same request) is refused without a second reservation or a second call to X. The run's receipt is the site's existing one."""
+def _check_search_reference(reference_lookup: Callable[[str], Any] | None, tenant_id: str, reference_id: str) -> None:
+    """The optional "search for this Reference" form: the Reference must be accepted and rated four or five stars. It is checked before a request id is claimed or money reserved."""
     from datetime import datetime, timezone
 
     from .opportunity_inbox import accepted_reference
 
-    search_input, reference_id, request_id = opportunity_search.cli_request(payload)
-    query, limit = opportunity_search.validated_query(search_input)
-    if run_store is None or reference_lookup is None:
+    if reference_lookup is None:
         raise AnnouncementError("opportunity_inbox_unavailable", "The newsroom inbox is not configured on this site.")
     try:
-        store = run_store()
-    except Exception:
-        raise AnnouncementError("search_run_store_unavailable", "The search history is unavailable. Nothing was searched.") from None
-    try:
-        row = accepted_reference(reference_lookup, store.tenant_id, reference_id)
+        row = accepted_reference(reference_lookup, tenant_id, reference_id)
     except AnnouncementError:
         raise
     except Exception:
         raise AnnouncementError("opportunity_inbox_unavailable", "The newsroom could not verify the Reference.") from None
     opportunity_search.check_reference(row, datetime.now(timezone.utc))
-    answer = opportunity_runs.record_search(
-        store, query, limit, identity["sub"],
-        lambda reserve: opportunity_search.search(search_input, accounts, settings, ledger, on_reserved=reserve),
-        request_id=request_id)
-    _log_search_outcome("complete" if answer.get("ok") else str(answer.get("error")), **(answer.get("receipt") or {}))
-    return answer
 
 
 def _log_search_outcome(outcome: str, **receipt: Any) -> None:

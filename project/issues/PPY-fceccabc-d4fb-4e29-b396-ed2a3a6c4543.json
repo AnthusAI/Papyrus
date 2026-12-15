@@ -1,0 +1,20 @@
+{
+  "id": "PPY-fceccabc-d4fb-4e29-b396-ed2a3a6c4543",
+  "title": "Concept merge and change-kind on the signed-in editor lane",
+  "description": "",
+  "type": "task",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-986dd0da-7665-4c25-bf4e-0e9fc5cc46b1",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-15T03:51:39.657342Z",
+  "updated_at": "2026-12-15T03:51:39.657430Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

@@ -145,7 +145,7 @@ def fragment(name: str, *, site: str, home: str, paths: dict[str, str]) -> str:
                 "/api/notifications/preferences",
                 "",
                 '<div class="markus-notifications-lists" data-notifications-lists></div>'
-                # Shown only while the reader has chosen something in a family they do not hold: the site's consent wording, posted back as the evidence.
+                # Shown only while the reader has turned on a list they do not hold: the site's consent wording, posted back as the evidence.
                 f'<p class="markus-notifications-status" role="status" data-notifications-consent hidden>{ICONS["mail"]}<span data-notifications-consent-words></span></p>'
                 '<input type="hidden" name="consent" value="" disabled><p class="markus-actions">'
                 + _button("Save", "save", name="action", value="save")

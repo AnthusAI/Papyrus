@@ -68,7 +68,7 @@ const PREVIEW_STORY_STARS: Readonly<Record<string, number>> = {
 export const PREVIEW_CHECKLIST_TEMPLATE: readonly { key: string; title: string; command: string; required: boolean }[] = [
   { key: "coverage", title: "Check existing coverage", command: "papyrus stories coverage --story {story}", required: false },
   { key: "choose", title: "Choose the idea", command: "papyrus ideas choose-for-sections --section <section>", required: true },
-  { key: "direction", title: "Give the research direction", command: "papyrus stories assign-research --story {story} --direction-file direction.md", required: true },
+  { key: "direction", title: "Give the research direction", command: "papyrus stories assign-research {story} --body-file direction.md", required: true },
   { key: "research", title: "Research the Story", command: "papyrus assignments research-multi <assignment id>", required: true },
   { key: "outline", title: "Write the outline after the research", command: "papyrus stories write-outline --story {story}", required: true },
   { key: "draft", title: "Write the draft", command: "papyrus stories write-draft --story {story}", required: true },
