@@ -8,7 +8,7 @@ choose a predicate or a state, or match a name loosely:
 * A concept is found by exact node key, exact hashtag (the part after ``--``), or exact name or alias, case-insensitive. None found is an error listing the closest
   accepted concepts; several found is an error listing them, so the caller picks a node key; a concept that is not accepted is refused by name.
 * An existing current tag (``tagged_with``, the legacy ``related_to``, or a ``mentions`` the enrichment found) is reported and nothing is written; an edge a person
-  rejected stays rejected and is reported (only the newsroom reinstates it).
+  rejected stays rejected and is reported (an editor reinstates it with ``reinstate``).
 * Each concept is reported with whether it has a public wiki page, because a story shows the concept as a link only once a published wiki page has the concept's slug
   (the part after ``editor_concept--``, else the whole node key) as its ``entityKey``.
 
@@ -145,10 +145,11 @@ def _existing_tag(client, state_kind: str, lineage: str, node: dict[str, Any]) -
 
 
 def tag_with_concepts(client, target_kind: str, target: str, concepts: list[str], *, actor: str | None, provenance: str, note: str | None = None, apply: bool = True,
-                      on_row: Any = None) -> dict[str, Any]:
+                      on_row: Any = None, reinstate: bool = False, decide_edge: Any = None) -> dict[str, Any]:
     """Tags a story or a Reference with accepted concepts. Everything is resolved before anything is written; one row per concept:
     ``nodeKey``, ``name``, ``outcome`` (``write``, ``exists``, ``rejected`` or ``dry run``), ``predicate`` of an existing edge, ``legacy`` (it is ``related_to``),
-    ``publicPage`` and a ``warning`` when the concept has no public page or the edge was rejected."""
+    ``publicPage`` and a ``warning`` when the concept has no public page or the edge was rejected. ``reinstate`` accepts a rejected tag again (an editor's decision, a person's
+    or an agent's in that session): ``decide_edge(relation_id)`` does it where the caller's client cannot write the relation, else ``reference_links.decide`` does."""
     if target_kind not in TARGET_KINDS:
         raise ValueError(f"target_kind must be one of {', '.join(TARGET_KINDS)}.")
     if provenance not in PROVENANCES:
@@ -174,8 +175,16 @@ def tag_with_concepts(client, target_kind: str, target: str, concepts: list[str]
     for node in nodes:
         row: dict[str, Any] = {"target": lineage, "nodeKey": node.get("nodeKey"), "name": concept_label(node), "publicPage": has_public_page(node, pages)}
         existing = _existing_tag(client, state_kind, lineage, node)
-        if existing and existing.get("relationState") == "rejected":
-            row.update(outcome="rejected", predicate=existing.get("predicate"), warning="A person rejected this tag; nothing was written. Use the newsroom to reinstate it.")
+        if existing and existing.get("relationState") == "rejected" and reinstate and apply and actor:
+            if decide_edge:
+                decide_edge(existing["id"])
+            else:
+                from .reference_links import decide
+
+                decide(client, existing["id"], "accepted", None, note, actor)
+            row.update(outcome="write", predicate=existing.get("predicate"), relationId=existing["id"], reinstated=True)
+        elif existing and existing.get("relationState") == "rejected":
+            row.update(outcome="rejected", predicate=existing.get("predicate"), relationId=existing["id"], warning="A person rejected this tag; nothing was written. Pass reinstate (--reinstate) to accept it again.")
         elif existing:
             row.update(outcome="exists", predicate=existing.get("predicate"), legacy=existing.get("predicate") == LEGACY_CONCEPT_TAG_PREDICATE)
         elif not apply:

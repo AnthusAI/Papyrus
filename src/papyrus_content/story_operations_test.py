@@ -651,3 +651,33 @@ def test_merge_and_change_kind_run_the_concept_plan_as_the_signed_in_session(mon
 
     monkeypatch.setattr(concept_structure, "merge_concepts", refuse)
     assert error_code(world.run("merge_concepts", AGENT, duplicate="a--b", into="a--c", expectedRevision="old")) == "stale_version"
+
+
+def test_link_story_and_link_concept_pass_reinstate_to_the_link_sets(monkeypatch):
+    from . import concept_tags, story_links
+
+    world = World()
+    seen = []
+    monkeypatch.setattr(story_links, "resolve_link_targets", lambda client, story, targets: ({"lineageId": LINEAGE}, [{"lineageId": "other"}]))
+    monkeypatch.setattr(story_links, "link_story_set", lambda client, story, others, **kwargs: seen.append(("story", kwargs["reinstate"])) or
+                        [{"lineageId": "other", "outcome": "write", "reinstated": True}])
+    monkeypatch.setattr(concept_tags, "tag_with_concepts", lambda client, kind, lineage, concepts, **kwargs: seen.append(("concept", kwargs["reinstate"])) or
+                        {"concepts": [{"outcome": "write", "reinstated": True}]})
+    assert world.run("link_story", AGENT, lineageId=LINEAGE, to="other", reinstate=True)["links"][0]["reinstated"] is True
+    assert world.run("link_concept", AGENT, lineageId=LINEAGE, concept="x", reinstate=True)["concepts"][0]["reinstated"] is True
+    world.run("link_story", AGENT, lineageId=LINEAGE, to="other")
+    assert seen == [("story", True), ("concept", True), ("story", False)]
+
+
+def test_a_rejected_story_link_is_accepted_again_only_when_the_editor_says_reinstate(monkeypatch):
+    from . import reference_links, story_links
+
+    monkeypatch.setattr(story_links, "story_summary", lambda client, other: {"lineageId": "other", "title": "Other", "type": "article", "stage": "published", "published": True})
+    monkeypatch.setattr(story_links, "existing_link", lambda client, a, b: None)
+    monkeypatch.setattr(story_links, "link_stories", lambda client, story, other, **kwargs: {"outcome": "rejected", "relationId": "rel-1", "decidedAt": "2026-12-01T00:00:00Z"})
+    decided = []
+    monkeypatch.setattr(reference_links, "decide", lambda client, relation_id, decision, reason, note, actor, **kw: decided.append((relation_id, decision, note, actor)))
+    held = story_links.link_story_set(object(), {"lineageId": LINEAGE}, [{"lineageId": "other"}], actor="user:sub", provenance="human")
+    assert held[0]["outcome"] == "rejected" and "--reinstate" in held[0]["warning"] and decided == []
+    done = story_links.link_story_set(object(), {"lineageId": LINEAGE}, [{"lineageId": "other"}], actor="user:sub", provenance="human", note="Back", reinstate=True)
+    assert done[0]["outcome"] == "write" and done[0]["reinstated"] is True and "warning" not in done[0] and decided == [("rel-1", "accepted", "Back", "user:sub")]

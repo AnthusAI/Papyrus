@@ -56,9 +56,9 @@ OPERATIONS: dict[str, StoryOperation] = {operation.name: operation for operation
     _operation("preview_link", (), (), writes=False),
     _operation("link_reference", ("reference", "role"), ("note", "citationKey")),
     _operation("unlink_reference", ("reference",)),
-    _operation("link_concept", ("concept",), ("note",)),
+    _operation("link_concept", ("concept",), ("note", "reinstate")),
     _operation("unlink_concept", ("concept",)),
-    _operation("link_story", ("to",), ("note",)),
+    _operation("link_story", ("to",), ("note", "reinstate")),
     _operation("unlink_story", ("to",)),
     _operation("citation_worklist", (), ("version",), writes=False),
     _operation("record_citation_check", ("answers",), ("version",)),
@@ -184,7 +184,7 @@ def _validate(operation: StoryOperation, arguments: Any) -> None:
         if name not in arguments:
             raise Refused("invalid-input", f"Missing argument: {name}.")
     for key, value in arguments.items():
-        if key in ("dryRun", "undo") and isinstance(value, bool):
+        if key in ("dryRun", "undo", "reinstate") and isinstance(value, bool):
             continue
         if not isinstance(value, str) or not value.strip():
             raise Refused("invalid-input", f"Invalid argument: {key} is a non-empty text.")
@@ -715,7 +715,8 @@ def _link_concept(client: Any, arguments: dict, caller: Caller, services: Servic
 
     lineage = arguments["lineageId"]
     _versions(client, lineage)
-    result = tag_with_concepts(client, "story", lineage, [arguments["concept"]], actor=caller.actor, provenance=_provenance(caller), note=arguments.get("note"))
+    result = tag_with_concepts(client, "story", lineage, [arguments["concept"]], actor=caller.actor, provenance=_provenance(caller), note=arguments.get("note"),
+                               reinstate=bool(arguments.get("reinstate")))
     wrote = any(row.get("outcome") == "write" for row in result["concepts"])
     return {"lineageId": lineage, "concepts": result["concepts"], **_rerender_if(client, services, [lineage], wrote)}
 
@@ -733,7 +734,7 @@ def _link_story(client: Any, arguments: dict, caller: Caller, services: Services
     from .story_links import link_story_set, resolve_link_targets
 
     story, others = resolve_link_targets(client, arguments["lineageId"], [arguments["to"]])
-    rows = link_story_set(client, story, others, actor=caller.actor, provenance=_provenance(caller), note=arguments.get("note"), apply=True)
+    rows = link_story_set(client, story, others, actor=caller.actor, provenance=_provenance(caller), note=arguments.get("note"), apply=True, reinstate=bool(arguments.get("reinstate")))
     lineage = story.get("lineageId") or story["id"]
     changed = [lineage, *(row["lineageId"] for row in rows if row["outcome"] == "write")] if any(row["outcome"] == "write" for row in rows) else []
     return {"lineageId": lineage, "links": rows, **_rerender_if(client, services, changed, bool(changed))}

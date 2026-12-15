@@ -182,14 +182,14 @@ class StaffStoryCommands:
     def story_unlink_reference(self, principal, *, lineageId, reference) -> dict:
         return self._story_operation(principal, "unlink_reference", {"lineageId": lineageId, "reference": reference})
 
-    def story_link_concept(self, principal, *, lineageId, concept, note=None) -> dict:
-        return self._story_operation(principal, "link_concept", {"lineageId": lineageId, "concept": concept, "note": note})
+    def story_link_concept(self, principal, *, lineageId, concept, note=None, reinstate=None) -> dict:
+        return self._story_operation(principal, "link_concept", {"lineageId": lineageId, "concept": concept, "note": note, "reinstate": reinstate})
 
     def story_unlink_concept(self, principal, *, lineageId, concept) -> dict:
         return self._story_operation(principal, "unlink_concept", {"lineageId": lineageId, "concept": concept})
 
-    def story_link_story(self, principal, *, lineageId, to, note=None) -> dict:
-        return self._story_operation(principal, "link_story", {"lineageId": lineageId, "to": to, "note": note})
+    def story_link_story(self, principal, *, lineageId, to, note=None, reinstate=None) -> dict:
+        return self._story_operation(principal, "link_story", {"lineageId": lineageId, "to": to, "note": note, "reinstate": reinstate})
 
     def story_unlink_story(self, principal, *, lineageId, to) -> dict:
         return self._story_operation(principal, "unlink_story", {"lineageId": lineageId, "to": to})

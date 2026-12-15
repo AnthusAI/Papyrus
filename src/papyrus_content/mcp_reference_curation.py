@@ -168,14 +168,21 @@ class StaffReferenceCuration:
             raise InvalidArgument(str(error).splitlines()[0], field="section") from None
         return {"section": result, **self.reference_get(principal, lineageId=lineageId)}
 
-    def reference_link_concept(self, principal, *, lineageId: str, concept: str, note: str | None = None) -> dict:
+    def _reinstate_reference_edge(self, relation_id: str, note: str | None) -> None:
+        """Accept a rejected Reference link again, through the site's own mutation (an editor's token may decide a link; it may not write the relation row)."""
+        from .signed_in_concepts import DECIDE_REFERENCE_LINK_MUTATION, run_mutation
+
+        run_mutation(self.client, DECIDE_REFERENCE_LINK_MUTATION, {"relationId": relation_id, "decision": "accept", "note": note}, "decideReferenceLink")
+
+    def reference_link_concept(self, principal, *, lineageId: str, concept: str, note: str | None = None, reinstate: bool | None = None) -> dict:
         from .concept_tags import tag_with_concepts
         from .command_runner import InvalidArgument, NotFound
 
         self._reference_scope()
         try:
             result = tag_with_concepts(self.client, "reference", lineageId, [concept], actor=_actor_label(principal),
-                                       provenance="derived" if principal.is_agent else "human", note=note, apply=True)
+                                       provenance="derived" if principal.is_agent else "human", note=note, apply=True,
+                                       reinstate=bool(reinstate), decide_edge=lambda relation_id: self._reinstate_reference_edge(relation_id, note))
         except ValueError as error:
             text = str(error).splitlines()[0]
             if text.startswith("Reference not found"):
@@ -198,7 +205,7 @@ class StaffReferenceCuration:
             raise InvalidArgument(text, field="concept") from None
 
     # --- references operator commands (legacy-routes slice): the editorial link between two References ---
-    def reference_link_reference(self, principal, *, lineageId: str, toReference: str, predicate: str | None = None, note: str | None = None) -> dict:
+    def reference_link_reference(self, principal, *, lineageId: str, toReference: str, predicate: str | None = None, note: str | None = None, reinstate: bool | None = None) -> dict:
         from .command_runner import InvalidArgument
         from .signed_in_concepts import REFERENCE_LINK_PREDICATES, create_reference_link
 
@@ -214,5 +221,9 @@ class StaffReferenceCuration:
             answer = create_reference_link(self.client, reference=subject, object_kind="reference", object_id=target, predicate=predicate, note=note)
         except ValueError as error:
             raise InvalidArgument(str(error).splitlines()[0], field="toReference") from None
-        return {"reference": subject, "to": target, "predicate": predicate, "outcome": answer.get("outcome"), "relationId": answer.get("relationId")}
+        outcome = answer.get("outcome")
+        if outcome == "rejected" and reinstate:
+            self._reinstate_reference_edge(answer["relationId"], note)
+            outcome = "write"
+        return {"reference": subject, "to": target, "predicate": predicate, "outcome": outcome, "relationId": answer.get("relationId"), **({"reinstated": True} if reinstate and outcome == "write" and answer.get("outcome") == "rejected" else {})}
     # --- end references operator commands ---
