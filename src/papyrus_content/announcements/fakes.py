@@ -70,7 +70,7 @@ class StoryRecordsBackend(StoryFixtures, RecordsBackend):
 
     def iterate_newest_first(self, index: str, key: str, **options: Any):
         """The published head rows (``itemsByHeadStageForRating``): every current published version, newest first."""
-        if index == "itemsByHeadStageForRating":
+        if index in ("itemsByHeadStageForRating", "itemsByHeadStageForRoundup"):
             yield from copy.deepcopy(sorted((row for row in self.items.values() if row.get("stage") == "published" and row.get("versionState") == "current"), key=lambda row: str(row.get("updatedAt") or ""), reverse=True))
             return
         yield from super().iterate_newest_first(index, key, **options)

@@ -24,6 +24,7 @@ PICTURE_STARS = 4
 WANTED_WIDTH = 1072
 EMAIL_FORMATS = ("jpg", "jpeg", "png")
 META_SUFFIX = ".meta.json"
+META_TIMEOUT = 6   # seconds for one rendition set: a cover whose set does not come in time is text in the issue, and a chunk of Stories is read side by side
 RESPONSIVE = "assets/responsive"
 PICTURE_LINE = re.compile(r'\n[ \t]*!\[(?P<alt>(?:\\.|[^\]\\])*)\]\((?P<src>https://[^)\s]+)\s+"(?P<width>\d+)x(?P<height>\d+)"\)\s*$')
 
@@ -33,7 +34,7 @@ FetchMeta = Callable[[str], Mapping[str, Any] | None]
 def fetch_meta(url: str) -> Mapping[str, Any] | None:
     """The rendition set's description at ``url``, or None when the site has none (a missing file, a failed request or something that is not JSON)."""
     try:
-        with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "Papyrus-roundup/1"}), timeout=10) as response:   # noqa: S310 - https only, checked below
+        with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "Papyrus-roundup/1"}), timeout=META_TIMEOUT) as response:   # noqa: S310 - https only, checked below
             found = json.loads(response.read())
     except (urllib.error.URLError, OSError, ValueError):
         return None
