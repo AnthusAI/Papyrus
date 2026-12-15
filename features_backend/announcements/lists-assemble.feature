@@ -47,3 +47,11 @@ Feature: A person assembles a list's coming issue now, as a draft
   Scenario: A list the site does not have is refused
     When a person assembles the list "monthly"
     Then the command is refused, saying monthly is not a list of this site
+
+  Scenario: A busy week is read in batches, and only the Stories that can be in the issue are read at all
+    Given the site also has 40 Stories rated 3 stars, 15 translations of them and 15 Stories rated 2 stars, all published on "2026-12-12T09:00:00Z"
+    When a person assembles the list "weekly" and the requests are counted
+    Then the answer adds 42 Stories to the issue
+    And the published copies of 42 Stories were asked for in 2 requests, none one at a time
+    And the versions of 42 Stories were asked for in 2 requests, none one at a time
+    And no translation and no Story under the three-star floor was read
