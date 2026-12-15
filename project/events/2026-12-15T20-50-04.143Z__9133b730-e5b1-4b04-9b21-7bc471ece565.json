@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "9133b730-e5b1-4b04-9b21-7bc471ece565",
+  "issue_id": "PPY-6899cebb-c87c-4233-b166-9d39c3d8cf25",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-15T20:50:04.143Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "A new cover on a live Story is refused because checklist steps about its text are open",
+    "description": "Anth.us 12-15, Same Engine, Different Cars v22 (cover only): stories publish refused with checklist-open on review_people and related_content, though its words were public already. Regression from f8f976609 (12-14), which made a revision of a published Story meet every required step whatever changed; Ryan's 12-15 decision is that picture-only revisions keep their status. Fix: when the revision's text equals the live version's (story_change_kind), the gate judges the cover alone; a text edit still meets the whole checklist. Also seen: stories procedure show says 'nothing: every live step is closed' for a published Story while review_people is open, so nothing warns before the publish refuses.",
+    "issue_type": "bug",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": null,
+    "labels": [],
+    "agent": {
+      "platform": "claude-code",
+      "model": "claude-opus-5-5",
+      "name": "coordinator"
+    }
+  }
+}

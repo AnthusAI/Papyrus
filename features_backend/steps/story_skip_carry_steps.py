@@ -45,6 +45,8 @@ def saved_as_version(context, number, change):
     else:
         assert change == "nothing changed", change
     items[previous["id"]]["versionState"] = "superseded"
+    if "headStageKey" in previous:   # only the newest row of a Story carries it, as a real save leaves it
+        previous["headStageKey"] = None
     items[row["id"]] = row
     context.world.version_number = number
 

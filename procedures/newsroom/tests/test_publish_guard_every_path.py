@@ -132,10 +132,47 @@ def test_a_template_step_the_story_has_no_item_for_is_not_read_as_closed_when_a_
     for row_id in [row_id for row_id, row in client.tables["Item"].items() if row.get("parentLineageId") == lineage and row.get("lineageId", "").endswith(("-concepts", "-related_content", "-review_search"))]:
         client.delete_record("Item", row_id)
     assert not {"concepts", "related_content", "review_search"} & {row["stepKey"] for row in checklist.read_steps(client, lineage)}
-    revision = save_story_version(client, lineage, front_matter_yaml='title: "A Story"', body_markus=item.get("bodyMarkus") or "", actor="AI", change_reason="republished, the text unchanged")   # an edit of the text would reopen the reviews too
+    revision = save_story_version(client, lineage, front_matter_yaml='title: "A Story"', body_markus="New words for readers.", actor="AI", change_reason="rewritten")
     with pytest.raises(checklist.ChecklistError) as refused:
         checklist.require_checklist_closed(client, revision)
-    assert {step["key"] for step in refused.value.open_steps} == {"concepts", "related_content", "review_search"}
+    assert {"concepts", "related_content", "review_search"} <= {step["key"] for step in refused.value.open_steps}
+
+
+COVER = 'title: "A Story"\nimage: "/assets/new-cover.jpg"\nimageAlt: "Two cars on a road"'
+
+
+def live_story_with_open_steps():
+    """A live Story whose record has steps nobody closed: the readers' review was never done and the Story links nothing (Anth.us, 2026-12-15)."""
+    client, item = closed_story()
+    publish_item(client, item["id"], actor="editor", approved_by="sub-1")
+    for key in ("review_people", "related_content"):
+        checklist.set_step(client, item["lineageId"], key, "open", actor=PERSON)
+    return client, item
+
+
+@pytest.mark.parametrize("path", [via_publish_item, via_content_actions_handler], ids=lambda path: path.__name__)
+def test_a_new_cover_on_a_live_story_publishes_with_steps_about_its_text_open(path):
+    client, item = live_story_with_open_steps()
+    revision = save_story_version(client, item["lineageId"], front_matter_yaml=COVER, body_markus=item.get("bodyMarkus") or "", actor="AI", change_reason="new cover")
+    path(client, revision)
+    assert [row["sourceItemId"] for row in client.tables["PublishedItem"].values()] == [revision["id"]]
+
+
+def test_a_new_cover_is_still_judged_as_a_cover(monkeypatch):
+    client, item = live_story_with_open_steps()
+    revision = save_story_version(client, item["lineageId"], front_matter_yaml=COVER, body_markus=item.get("bodyMarkus") or "", actor="AI", change_reason="new cover")
+    monkeypatch.setattr(checklist, "illustration_problem", lambda *args, **kwargs: "the cover is not stored")
+    with pytest.raises(checklist.ChecklistError) as refused:
+        checklist.require_checklist_closed(client, revision)
+    assert [step["key"] for step in refused.value.open_steps] == ["illustration"]
+
+
+def test_a_new_cover_with_new_words_meets_the_whole_checklist():
+    client, item = live_story_with_open_steps()
+    revision = save_story_version(client, item["lineageId"], front_matter_yaml=COVER, body_markus="New words for readers.", actor="AI", change_reason="new cover and text")
+    with pytest.raises(checklist.ChecklistError) as refused:
+        checklist.require_checklist_closed(client, revision)
+    assert {"review_people", "related_content"} <= {step["key"] for step in refused.value.open_steps}
 
 
 def test_a_review_done_for_an_earlier_text_does_not_let_the_edited_text_publish():

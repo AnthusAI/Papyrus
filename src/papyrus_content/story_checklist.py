@@ -910,11 +910,43 @@ def require_development_complete(client, lineage: str) -> None:
         )
 
 
+def _words_are_live(client, item: dict[str, Any], lineage: str) -> bool:
+    """Whether the version's text is the text of the version that is public now (``story_change_kind``). False for a Story that is not public: never
+    published, unpublished or retired."""
+    from .publishing import published_item_id_for
+    from .story_change_kind import TEXT_EDITED, change_kind
+
+    live = client.get_record("PublishedItem", published_item_id_for(lineage))
+    if not live or not live.get("sourceItemId"):
+        return False
+    before = client.get_record("Item", live["sourceItemId"])
+    return before is not None and change_kind(before, item) != TEXT_EDITED
+
+
+def _require_cover(client, item: dict[str, Any], lineage: str, procedure: Procedure) -> None:
+    """The publish rule for a revision that changes no words: the cover is what can have changed, so the illustration step is the one judged. A translation has
+    no such step of its own: its cover is the original's."""
+    from .item_language import localization_original
+
+    if ILLUSTRATION_KEY not in procedure.by_key or localization_original(item, getattr(client, "tenant_id", None)) is not None:
+        return
+    problem = illustration_problem(client, item, read_steps(client, lineage))
+    if problem:
+        label = procedure.by_key[ILLUSTRATION_KEY].title
+        raise ChecklistError(
+            f"Publishing is blocked: these required steps are open: {label} ({ILLUSTRATION_KEY}): {problem}. For Illustration: {illustration_resolution(lineage)}",
+            [{"key": ILLUSTRATION_KEY, "label": label}],
+        )
+
+
 def require_checklist_closed(client, item: dict[str, Any]) -> list[dict[str, str]]:
     """The publish rule: a Story publishes only when every required step is done, skipped with a reason or not applicable with a reason.
 
     A Story that has no checklist yet (made before this existed) gets one first, marked done where evidence exists, so nothing slips through
-    for want of a record. Raises ``ChecklistError`` naming each open step and the command that closes it."""
+    for want of a record. Raises ``ChecklistError`` naming each open step and the command that closes it.
+
+    A revision whose words are the ones readers already have (only its pictures or metadata changed) is judged on its cover alone: the other steps are about
+    the text, which is public already, so holding the new picture back for them would protect nobody (Ryan, 2026-12-15)."""
     from .authored_editions import is_authored
     from .content_item_lifecycle import is_story_item_type
     from .item_language import localization_original
@@ -923,6 +955,9 @@ def require_checklist_closed(client, item: dict[str, Any]) -> list[dict[str, str
         return []
     lineage = item.get("lineageId") or item["id"]
     procedure = procedure_of(client)   # a procedure that cannot be read stops the publish: nothing guesses which one the site has
+    if _words_are_live(client, item, lineage):
+        _require_cover(client, item, lineage, procedure)
+        return []
     if localization_original(item, getattr(client, "tenant_id", None)) is not None and not is_authored(item):
         _require_language_checklist_closed(client, item, lineage, translation_procedure(procedure))
         return []
