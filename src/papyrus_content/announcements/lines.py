@@ -163,11 +163,22 @@ def _flag(client: Any, announcement_id: str) -> dict[str, Any] | None:
     return {"id": found["id"], "words": "Review requested: a draft was blocked", "mark": FLAG_MARK, "reason": found["reason"], "ask": found.get("ask"), "raisedAt": found.get("raisedAt")}
 
 
+def announcement_status(announcement: Mapping[str, Any], deliveries: list[dict[str, Any]]) -> tuple[str, str]:
+    """What an Announcement honestly is, as ``(status, words)``. Its stored ``state`` is the lifecycle (``planned`` until the release step runs, which a blocked Delivery holds back), so an
+    Announcement whose live Deliveries are all blocked says ``blocked`` and why, instead of ``planned`` for days. Any other Announcement is its stored state."""
+    state = str(announcement["state"])
+    if state in ("planned", "released") and deliveries and all(row.get("state") == BLOCKED for row in deliveries):
+        reasons = sorted({blocked_reason_words(row) or "waiting" for row in deliveries})
+        return "blocked", "Blocked: " + "; ".join(reasons)
+    return state, state.capitalize()
+
+
 def announcement_entry(client: Any, announcement: Mapping[str, Any], deliveries: list[dict[str, Any]], now: str, *, version_looked_at: int | None = None) -> dict[str, Any]:
     """An Announcement and one line for each of its live Deliveries, with its one blocked-draft flag when that is open. Lines come in channel order."""
     ordered = sorted(deliveries, key=lambda row: (str(row["channel"]), str(row["accountId"])))
     return {
-        "id": announcement["id"], "kind": announcement["kind"], "state": announcement["state"], "releaseAt": announcement["releaseAt"], "trigger": announcement.get("trigger"),
+        "id": announcement["id"], "kind": announcement["kind"], "state": announcement["state"], "status": announcement_status(announcement, ordered)[0],
+        "statusWords": announcement_status(announcement, ordered)[1], "releaseAt": announcement["releaseAt"], "trigger": announcement.get("trigger"),
         "createdBy": announcement.get("createdBy"), "versionLookedAt": version_looked_at,
         "reviewFlag": _flag(client, announcement["id"]) if any(blocked_for_check(row) for row in ordered) else None,
         "deliveries": [delivery_line(row, now) for row in ordered],

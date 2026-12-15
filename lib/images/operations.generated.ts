@@ -2111,7 +2111,12 @@ export type AnnouncementsWhereResult = {
   announcements: ({
     id: string;
     kind: string;
+    /** The stored lifecycle: planned, released, cancelled or withdrawn. */
     state: string;
+    /** What it honestly is: blocked when every live Delivery is blocked, otherwise its state. */
+    status?: string;
+    /** The status in words, with the reason when blocked. */
+    statusWords?: string;
     releaseAt: string;
     trigger?: string | null;
     createdBy?: string | null;
@@ -2185,7 +2190,12 @@ export type AnnouncementsRecentResult = {
   announcements: ({
     id: string;
     kind: string;
+    /** The stored lifecycle: planned, released, cancelled or withdrawn. */
     state: string;
+    /** What it honestly is: blocked when every live Delivery is blocked, otherwise its state. */
+    status?: string;
+    /** The status in words, with the reason when blocked. */
+    statusWords?: string;
     releaseAt: string;
     trigger?: string | null;
     createdBy?: string | null;

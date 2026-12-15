@@ -64,6 +64,8 @@ papyrus announcements schedule delivery-9 --at "2026-12-14 09:00" --zone America
 papyrus announcements history list --limit 10
 ```
 
+Each Announcement in `history list` and `stories list` has its stored `state` (planned, released, cancelled, withdrawn) and an honest `status`: `blocked`, with the reason, when every live Delivery is blocked, so an Announcement a blocked draft holds back no longer reads `planned` for days.
+
 Post spacing is the minimum number of minutes between posts on one account, set in the settings as `spacing`, keyed by `x#<account id>`. A post that would come too soon stays ready, says "post spacing" and is held back to a later time. `schedule` still makes the move and names every other post of the account that is nearer than the spacing.
 
 ## Budget, prices and pausing

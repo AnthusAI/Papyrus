@@ -571,3 +571,14 @@ def line_no_cost(context, channel, account):
 @then('the line for "{channel:L}" "{account:L}" lists the checks passed "{words:L}"')
 def line_checks(context, channel, account, words):
     assert [check["words"] for check in _line(context, channel, account)["checksPassed"]] == words.split(", "), _line(context, channel, account)["checksPassed"]
+
+
+@then('the Announcement\'s status is "{status}" and it reads "{words}"')
+def announcement_status(context, status, words):
+    entry = context.result["announcements"][0]
+    assert (entry["status"], entry["statusWords"]) == (status, words), entry
+
+
+@then('the Announcement\'s stored state is still "{state}"')
+def announcement_stored_state(context, state):
+    assert context.result["announcements"][0]["state"] == state, context.answer
