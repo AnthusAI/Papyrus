@@ -45,7 +45,7 @@ OPERATIONS: dict[str, StoryOperation] = {operation.name: operation for operation
     _operation("update", _REVISION, ("title", "dek", "blurb", "slug", "section", "type", "reason")),
     _operation("move_stage", (*_REVISION, "stage"), ("reason",)),
     _operation("spike", (*_REVISION, "reason")),
-    _operation("retire", _REVISION, ("reason", "dryRun")),
+    _operation("retire", _REVISION, ("reason", "dryRun", "undo")),
     _operation("delete", (*_REVISION, "reason")),
     _operation("publish", ("expectedCurrentVersionId",), ("publicCorrection", "publicEvidenceUrl", "publicEvidenceLabel")),
     _operation("unpublish", ("expectedCurrentVersionId", "reason")),
@@ -54,15 +54,21 @@ OPERATIONS: dict[str, StoryOperation] = {operation.name: operation for operation
     _operation("list_localizations", (), writes=False),
     _operation("preview", (), ("version",), writes=False),
     _operation("preview_link", (), (), writes=False),
-    _operation("link_reference", ("reference", "role"), ("note", "citationKey")),
+    _operation("link_reference", ("reference",), ("role", "note", "citationKey")),
     _operation("unlink_reference", ("reference",)),
-    _operation("link_concept", ("concept",), ("note",)),
+    _operation("link_concept", ("concept",), ("note", "reinstate")),
     _operation("unlink_concept", ("concept",)),
-    _operation("link_story", ("to",), ("note",)),
+    # A Concept is not a Story: this takes no lineageId. The site runs them (it holds the rights the editor's token lacks) after the staff check.
+    StoryOperation("concept_publish_page", True, {"required": ("concept",), "optional": ()}),
+    StoryOperation("concept_create", True, {"required": ("name", "kind"), "optional": ("aliases", "description", "actorKind", "actorName")}),
+    _operation("link_story", ("to",), ("note", "reinstate")),
     _operation("unlink_story", ("to",)),
     _operation("citation_worklist", (), ("version",), writes=False),
     _operation("record_citation_check", ("answers",), ("version",)),
     _operation("refresh_tweets", (), ("post",)),
+    _operation("apply_research_packet", ("assignment", "research"), ("researchMode", "dryRun")),
+    StoryOperation("merge_concepts", True, {"required": ("duplicate", "into", "expectedRevision"), "optional": ("dryRun",)}),   # a Concept's, not a Story's: no lineage
+    StoryOperation("change_concept_kind", True, {"required": ("concept", "kind"), "optional": ("dryRun",)}),
 )}
 
 
@@ -181,7 +187,7 @@ def _validate(operation: StoryOperation, arguments: Any) -> None:
         if name not in arguments:
             raise Refused("invalid-input", f"Missing argument: {name}.")
     for key, value in arguments.items():
-        if key == "dryRun" and isinstance(value, bool):
+        if key in ("dryRun", "undo", "reinstate") and isinstance(value, bool):
             continue
         if not isinstance(value, str) or not value.strip():
             raise Refused("invalid-input", f"Invalid argument: {key} is a non-empty text.")
@@ -508,11 +514,9 @@ def _retire(client: Any, arguments: dict, caller: Caller, services: Services) ->
     lineage = arguments["lineageId"]
     require_current(client, lineage, arguments["expectedCurrentVersionId"], arguments["expectedRevision"])
     try:
-        plan = plan_retire(client, lineage)
+        plan = plan_retire(client, lineage, undo=bool(arguments.get("undo")))
     except RetireRefused as error:
         raise Refused("retire-refused", str(error)) from error
-    if plan.republish:
-        raise Refused("needs-console", "This would publish the Story again. Do that in the newsroom console.")
     if plan.unchanged:
         return {"unchanged": True, "lineageId": lineage}
     if arguments.get("dryRun"):
@@ -520,7 +524,12 @@ def _retire(client: Any, arguments: dict, caller: Caller, services: Services) ->
                 "changes": [{"label": label, "text": text} for label, text in plan.changes]}
     if plan.scheduled:
         services.schedule(client).clear_through(plan.lineage_id, None)
+    republish, plan.republish = plan.republish, False   # the publish below is the site's own publish, with the signed-in session's approval, not apply_retire's bare one
     apply_retire(client, plan, actor=caller.actor, now=_now(services))
+    if republish:   # un-retiring the version that was live puts its page back, as stories publish does (the site's approval setting applies to a call with no session)
+        published = services.publish({"id": plan.head_id, "async": True}, caller.actor, signed_in_approver(caller))
+        print(json.dumps({"event": "papyrus_story_unretired", "lineageId": lineage, "actor": caller.actor, "lane": caller.lane, "reason": arguments.get("reason")}))
+        return {key: value for key, value in published.items() if key != "ok"} | {"lineageId": lineage, "versionId": plan.head_id, "republished": True}
     withdraw_announcements(client, lineage, caller.actor)
     answer: dict[str, Any] = {"lineageId": lineage, "unscheduled": plan.scheduled}
     if services.project is not None:
@@ -529,10 +538,21 @@ def _retire(client: Any, arguments: dict, caller: Caller, services: Services) ->
     return answer
 
 
+SIGNED_IN_LANES = ("newsroom-session", "unseparated-session", "cli-session", "mcp-session")   # a person's own sign-in, however it is driven (curation_caller.py)
+
+
+def signed_in_approver(caller: Caller) -> str | None:
+    """Who approves a publish the caller makes: the person at the Newsroom, or the name a CLI or MCP session records (``agent:<sub>`` for an agent's). Nothing for a caller with no
+    signed-in session (a lane such as IAM or an unreadable client): an unattended run under the site's agent policy is gated by that policy, never by its own say-so."""
+    if caller.lane not in SIGNED_IN_LANES:
+        return None
+    return caller.person or caller.actor or None
+
+
 def _publish(client: Any, arguments: dict, caller: Caller, services: Services) -> dict:
     lineage = arguments["lineageId"]
     row = require_current(client, lineage, arguments["expectedCurrentVersionId"])
-    approver = caller.person if caller.lane == "newsroom-session" else None   # only a person at the Newsroom approves; a CLI or agent session never approves itself
+    approver = signed_in_approver(caller)   # anyone in a signed-in session approves their own publish, as an editor pressing Publish in the console does
     publish_arguments = {"id": row["id"], "async": True}
     publish_arguments.update({key: arguments[key] for key in ("publicCorrection", "publicEvidenceUrl", "publicEvidenceLabel") if key in arguments})
     # A refusal of the gate (approval-required, approval-rejected) is the gate's own words with the review request it filed (publish_gate.py), as is.
@@ -666,9 +686,10 @@ def _link_reference(client: Any, arguments: dict, caller: Caller, services: Serv
 
     lineage = arguments["lineageId"]
     _versions(client, lineage)
-    result = link_reference_to_story(client, lineage, arguments["reference"], role=arguments["role"], actor=caller.actor, note=arguments.get("note"),
+    result = link_reference_to_story(client, lineage, arguments["reference"], role=arguments.get("role"), actor=caller.actor, note=arguments.get("note"),
                                      citation_key=arguments.get("citationKey"), now=_now(services))
-    return {"lineageId": lineage, **result}
+    # The Related findings rail shows every linked Reference, so a link changes the public page: ask the site to render it again, as unlink does.
+    return {"lineageId": lineage, **result, **_rerender_if(client, services, [lineage], result.get("outcome") in ("created", "updated"))}
 
 
 def _unlink_reference(client: Any, arguments: dict, caller: Caller, services: Services) -> dict:
@@ -698,9 +719,59 @@ def _link_concept(client: Any, arguments: dict, caller: Caller, services: Servic
 
     lineage = arguments["lineageId"]
     _versions(client, lineage)
-    result = tag_with_concepts(client, "story", lineage, [arguments["concept"]], actor=caller.actor, provenance=_provenance(caller), note=arguments.get("note"))
+    result = tag_with_concepts(client, "story", lineage, [arguments["concept"]], actor=caller.actor, provenance=_provenance(caller), note=arguments.get("note"),
+                               publish_page=_page_publisher(client, caller, services),
+                               reinstate=bool(arguments.get("reinstate")))
     wrote = any(row.get("outcome") == "write" for row in result["concepts"])
     return {"lineageId": lineage, "concepts": result["concepts"], **_rerender_if(client, services, [lineage], wrote)}
+
+
+def _page_publisher(client: Any, caller: Caller, services: Services):
+    """What a tag calls to give a page-less Concept its page: the site's own publish, or nothing where this process cannot publish."""
+    from .concept_pages import publish_concept_page
+
+    if services.publish is None:
+        return None
+    return lambda node: publish_concept_page(client, node, actor=caller.actor, publish=services.publish)
+
+
+def _concept_publish_page(client: Any, arguments: dict, caller: Caller, services: Services) -> dict:
+    from .concept_tags import resolve_concept_exact
+    from .concept_pages import publish_concept_page
+
+    if services.publish is None:
+        raise Refused("unavailable", "This site cannot publish pages from here.")
+    try:
+        node = resolve_concept_exact(client, arguments["concept"])
+        return {"concept": node.get("nodeKey"), **publish_concept_page(client, node, actor=caller.actor, publish=services.publish)}
+    except ValueError as error:
+        raise Refused("refused", str(error)) from None
+
+
+def _concept_create(client: Any, arguments: dict, caller: Caller, services: Services) -> dict:
+    """Create an accepted Concept of any kind (person, organization, ...), or find the one that has the name, with its other names and its description.
+    The same plan and the same duplicate, alias and disambiguation checks as the operator command ``add_plan`` (the site holds the rights an editor's token lacks)."""
+    from .knowledge_snapshot.actors import make_actor
+    from .knowledge_snapshot.entity_add import add_plan
+    from .knowledge_snapshot.entity_review import EntityReviewError, describe_patches
+    from .knowledge_snapshot.review_writes import migration_changes
+    from .records import apply_record_changes
+
+    now = _now(services)
+    who = make_actor(arguments.get("actorKind") or "ai", arguments.get("actorName"), now[:10])
+    aliases = [part for part in str(arguments.get("aliases") or "").split(";") if part.strip()]
+    try:
+        plan = add_plan(arguments["kind"], arguments["name"], aliases, client.list_records("SemanticNode"), actor=who, now=now)
+        apply_record_changes(client, migration_changes(client, plan.records, plan.patches))
+        node = dict(client.get_record("SemanticNode", plan.node["id"]) or plan.node)
+        description = str(arguments.get("description") or "").strip()
+        if description:
+            apply_record_changes(client, migration_changes(client, [], describe_patches(node, description, actor=who, now=now)))
+            node = dict(client.get_record("SemanticNode", node["id"]) or node)
+    except EntityReviewError as error:
+        raise Refused("refused", str(error)) from None
+    return {"concept": {"nodeKey": node.get("nodeKey"), "name": node.get("displayName"), "kind": node.get("nodeKind"), "aliases": node.get("aliases") or [], "description": node.get("description")},
+            "created": plan.created, "ambiguous": [{"name": item.name, "also": [str(other.get("nodeKey")) for other in item.others]} for item in plan.ambiguities]}
 
 
 def _unlink_concept(client: Any, arguments: dict, caller: Caller, services: Services) -> dict:
@@ -716,7 +787,7 @@ def _link_story(client: Any, arguments: dict, caller: Caller, services: Services
     from .story_links import link_story_set, resolve_link_targets
 
     story, others = resolve_link_targets(client, arguments["lineageId"], [arguments["to"]])
-    rows = link_story_set(client, story, others, actor=caller.actor, provenance=_provenance(caller), note=arguments.get("note"), apply=True)
+    rows = link_story_set(client, story, others, actor=caller.actor, provenance=_provenance(caller), note=arguments.get("note"), apply=True, reinstate=bool(arguments.get("reinstate")))
     lineage = story.get("lineageId") or story["id"]
     changed = [lineage, *(row["lineageId"] for row in rows if row["outcome"] == "write")] if any(row["outcome"] == "write" for row in rows) else []
     return {"lineageId": lineage, "links": rows, **_rerender_if(client, services, changed, bool(changed))}
@@ -916,11 +987,76 @@ def _refresh_tweets(client: Any, arguments: dict, caller: Caller, services: Serv
     return {"changed": True, "lineageId": lineage, "versionId": saved["id"], "versionNumber": saved.get("versionNumber"), "posts": [wanted] if wanted else [post.post_id for post in posts]}
 
 
+def _apply_research_packet(client: Any, arguments: dict, caller: Caller, services: Services) -> dict:
+    """Apply a finished research packet to its Assignment's Story, as ``assignments apply-research-packet`` always did. The Message and the relation it writes are the site function's
+    to write, so a signed-in editor's session (a person's, or an agent working in it) asks here; the editor check is the function's (``_require_agent_staff``)."""
+    import contextlib
+    import io
+
+    from .assignments_workflow import apply_research_packet
+
+    lineage = arguments["lineageId"]
+    _versions(client, lineage)
+    assignment = client.get_record("Assignment", arguments["assignment"])
+    if not assignment:
+        raise Refused("not-found", f"Assignment {arguments['assignment']!r} was not found.")
+    if str(assignment.get("itemLineageId") or "") != lineage:
+        raise Refused("refused", f"Assignment {arguments['assignment']!r} is not work on Story {lineage!r}.")
+    try:
+        packet = json.loads(arguments["research"])
+    except ValueError as error:
+        raise Refused("invalid-input", "research must be the packet as JSON text.") from error
+    if not isinstance(packet, dict):
+        raise Refused("invalid-input", "research must be one JSON object, the packet.")
+    options = {"assignment": arguments["assignment"], "research-json": json.dumps(packet), "actor-label": caller.actor}   # JSON text, so nothing is read from a file path
+    if arguments.get("researchMode"):
+        options["research-mode"] = arguments["researchMode"]
+    if arguments.get("dryRun"):
+        options["dry-run"] = True
+    with contextlib.redirect_stdout(io.StringIO()):
+        result = apply_research_packet(client, options)
+    print(json.dumps({"event": "papyrus_research_packet_applied", "lineageId": lineage, "assignment": arguments["assignment"], "actor": caller.actor, "lane": caller.lane}))
+    return {"lineageId": lineage, **result}
+
+
+def _concept_structure_result(run: Callable[[], dict]) -> dict:
+    from .concept_structure import ConceptStructureError
+
+    try:
+        return run()
+    except ConceptStructureError as error:
+        raise Refused("stale_version" if str(error).startswith("The Concept changed") else "refused", str(error)) from None
+
+
+def _merge_concepts(client: Any, arguments: dict, caller: Caller, services: Services) -> dict:
+    """Merge a duplicate Concept into the one that stays, as ``knowledge concepts merge`` always did. It retires a node and moves its links, which only the site's function may write, so a
+    signed-in editor's session (a person's, or an agent working in it) asks here; the editor check is the function's. The Concept graph is written as the site's, never as the caller."""
+    from .concept_structure import merge_concepts
+
+    result = _concept_structure_result(lambda: merge_concepts(client, arguments["duplicate"], arguments["into"], arguments["expectedRevision"], dry_run=bool(arguments.get("dryRun")),
+                                                              actor_kind="human"))
+    print(json.dumps({"event": "papyrus_concepts_merged", "duplicate": result["duplicate"], "into": result["into"], "dryRun": result["dryRun"], "actor": caller.actor, "lane": caller.lane}))
+    return result
+
+
+def _change_concept_kind(client: Any, arguments: dict, caller: Caller, services: Services) -> dict:
+    """Give a Concept another kind, as ``knowledge concepts change-kind`` always did; the site's function writes it for a signed-in editor's session."""
+    from .concept_structure import change_concept_kind
+
+    result = _concept_structure_result(lambda: change_concept_kind(client, arguments["concept"], arguments["kind"], dry_run=bool(arguments.get("dryRun")),
+                                                                  actor_kind="human"))
+    print(json.dumps({"event": "papyrus_concept_kind_changed", "concept": result["concept"], "newKey": result["newKey"], "dryRun": result["dryRun"], "actor": caller.actor, "lane": caller.lane}))
+    return result
+
+
 _RUNNERS: dict[str, Callable[[Any, dict, Caller, Services], dict]] = {
+    "merge_concepts": _merge_concepts,
+    "change_concept_kind": _change_concept_kind,
+    "apply_research_packet": _apply_research_packet,
     "suppress_history": suppress_history,
     "create": _create, "update": _update, "move_stage": _move_stage, "spike": _spike, "retire": _retire, "delete": _delete, "publish": _publish,
     "unpublish": _unpublish, "localize": _localize, "list_localizations": _list_localizations, "preview": _preview, "preview_link": _preview_link, "link_reference": _link_reference,
-    "unlink_reference": _unlink_reference, "link_concept": _link_concept, "unlink_concept": _unlink_concept, "link_story": _link_story,
+    "unlink_reference": _unlink_reference, "link_concept": _link_concept, "unlink_concept": _unlink_concept, "concept_publish_page": _concept_publish_page, "concept_create": _concept_create, "link_story": _link_story,
     "unlink_story": _unlink_story, "citation_worklist": _citation_worklist, "record_citation_check": _record_citation_check,
     "refresh_tweets": _refresh_tweets,
 }

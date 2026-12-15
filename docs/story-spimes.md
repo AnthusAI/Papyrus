@@ -18,7 +18,7 @@ The article page ships the history control. The browser requests the public time
 ::include{kind="story-updated"}
 ```
 
-Python site hooks can call `page.story_spime(mode="detailed", expanded=False)` and `page.story_updated_date()` on the item page. Machines on Machines uses the latter beside the original publication date on articles and posts. The generic component supplies accessible disclosure controls and side-by-side comparisons of rendered Markus blocks and retained pictures.
+Python site hooks can call `page.story_spime(mode="detailed", expanded=False)` and `page.story_updated_date()` on the item page. Machines on Machines uses the latter beside the original publication date on articles and posts. The updated date is empty when it falls on the same calendar day as the first publication, read in `site.timeZone` (Ryan, 2026-12-14: an update on the day of publication is not shown); a site that draws its own pair asks `components.shows_updated(published, updated, time_zone)`. The generic component supplies accessible disclosure controls and side-by-side comparisons of rendered Markus blocks and retained pictures.
 
 ## Set the site's history mode
 

@@ -35,4 +35,4 @@ papyrus knowledge sections show security
 papyrus knowledge sections create trust --title "Trust" --editorial-mission "Cover how newsrooms earn trust." --editorial-policy "Name every source."
 ```
 
-Merging a duplicate Concept into another needs operator credentials, so it is a command-line command: `papyrus --auth iam knowledge concepts merge DUPLICATE --into KEY --revision R` (command line only).
+Merging a duplicate Concept into another, and changing a Concept's kind, run on an editor's sign-in, a person's or an agent's in that session, on the command line and on the hosted tools: `papyrus knowledge concepts merge DUPLICATE --into KEY --revision R` and `papyrus knowledge concepts change-kind CONCEPT --kind KIND`. AWS credentials (`papyrus --auth iam ...`) do the same write directly.

@@ -16,9 +16,9 @@ papyrus stories publish LINEAGE --version-id LINEAGE-v3
 
 `--version-id` is the **current version** id (`LINEAGE-vN`, the one `stories show` prints); a stale one is refused. Stops with `[placeholder-slug]` for a placeholder address, `checklist-open` while procedure steps are open, and refuses an untyped Story. Close the checklist honestly first (see Checks).
 
-### When the site needs a person's approval
+### When the site needs approval
 
-An agent's publish, correction, unpublish, retire or schedule follows the site's own setting (`papyrus system config show`, `publishApproval`), exactly as a person's does. Where the site does not require approval, it goes ahead. Where it requires approval, the answer is `approval-required`: nothing public changed, and one review request waits in the Notification Center. Do not publish again and do not work around it; tell the person who asked you which request is waiting. `approval-rejected` means a person refused that version: change the text to ask again. `papyrus reviews show <request>` reads the request; an agent cannot answer it. A translation follows its original and needs no request.
+An agent signed in as an editor publishes as that editor does: on a site that requires approval, `stories publish` from a signed-in session (the command line after signing in (command line only), or the hosted tools) is the approval and goes ahead, as an editor pressing Publish in the console does, and `stories request-publish` is the one-call alternative that publishes at once where the site asks for none. A run with no sign-in (an unattended run under the site's agent policy) never approves: its publish raises one review request. An agent in a signed-in session may also answer that request (`papyrus reviews answer REQUEST --decision approve`), and the next publish goes through. The rest of this section is for a call with no session. An agent's publish, correction, unpublish, retire or schedule follows the site's own setting (`papyrus system config show`, `publishApproval`), exactly as a person's does. Where the site does not require approval, it goes ahead. Where it requires approval, the answer is `approval-required`: nothing public changed, and one review request waits in the Notification Center. Do not publish again and do not work around it; tell the person who asked you which request is waiting. `approval-rejected` means a person refused that version: change the text to ask again. `papyrus reviews show <request>` reads the request. A translation follows its original and needs no request.
 
 ### Retire a Story
 **Lane:** both. **Writes:** yes, immediately; `--dry-run` lists what would change.
@@ -69,7 +69,7 @@ papyrus system pages inspect --story LINEAGE  # (command line only)
 - `system pages inspect (--story LINEAGE | --path PATH)` is read only unless `--fix`: the record, the stored page and what the edge serves, with one verdict.
 - Purge only exact pages (both URL forms and the Markdown twin), never `/*`.
 
-The link commands (`stories related link`, `stories concepts link` and their `unlink`) re-render the affected published pages with no purge, so the change shows within about five minutes:
+The link commands (`stories related link`, `stories references link`, `stories concepts link` and their `unlink`) re-render the affected published pages with no purge, so the change shows within about five minutes:
 
 ```sh
 papyrus stories related link LINEAGE --to OTHER_LINEAGE --note "Earlier coverage"

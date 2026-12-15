@@ -75,10 +75,10 @@ papyrus knowledge proposals reject concept:task--voice-cloning --revision <revis
 papyrus knowledge concepts rename --key task--voice-cloning --name "Voice cloning" --actor ai
 papyrus knowledge concepts describe --key task--voice-cloning --text "..." --actor human --actor-name Ada
 papyrus knowledge concepts edit-aliases --key maker--mistral-ai --add Mistral --actor ai    # another name for an accepted entity; the extractor resolves it next run
-papyrus knowledge concepts accept-description --key editor_concept--containment --actor human --actor-name Ada   # a person accepts the description that is there; refuses --actor ai
+papyrus knowledge concepts accept-description --key editor_concept--containment --actor human --actor-name Ada   # an editor, or an agent in the editor's session, accepts the description that is there (an agent's is recorded as AI-edited). Also on the signed-in lane and the hosted tools (`knowledge concepts describe|accept-description|set-page|publish-page CONCEPT`), no AWS
 papyrus knowledge concepts set-page --key task--voice-cloning --set yes|no|machine --actor human --actor-name Ada   # give the concept a page, take it away, or hand it back to the extractor's answer
 papyrus knowledge concepts link --key editor_concept--containment --to editor_concept--confinement-problem --note "Two sides of one fence"   # an editor's related_to link between two concepts, with its words
-papyrus knowledge concepts change-kind --key platform--swe-bench --kind benchmark --actor ai    # fixes a wrong kind; --dry-run shows the plan
+papyrus knowledge concepts change-kind platform--swe-bench --kind benchmark    # fixes a wrong kind (an editor's sign-in is enough); --dry-run shows the plan
 papyrus knowledge concepts write-registry --out registry.json --vocabulary vocabulary.yml   # the entity step's registry: every accepted entity with all its names
 
 papyrus knowledge proposals list --kind cluster                    # --status proposed|accepted|rejected|all
@@ -115,7 +115,7 @@ The rules are data: edit the YAML (order, `kinds`, `action`) and the pairs in `e
 
 1. Read the pairs: `papyrus knowledge concepts list-duplicates --auth iam --amplify-outputs $OUT --json > duplicates.json`. Nothing is written.
 2. Look at each pair. `acronym`, `surname` and `containment` are proposals: confirm they are one thing (two people can share a surname; `Redwood` can be two organizations). Keep the entity with the fuller name, so the page and the key read well (`person--elon-musk`, not `person--musk`).
-3. Rehearse: `papyrus --auth iam knowledge concepts merge person--musk --into person--elon-musk --revision <its revision> --dry-run`. It prints the node and relation changes and writes none.
+3. Rehearse (an editor's sign-in is enough; `--auth iam` writes with AWS credentials): `papyrus knowledge concepts merge person--musk --into person--elon-musk --revision <its revision> --dry-run`. It prints the node and relation changes and writes none.
 4. Run it without `--dry-run`, one pair at a time. Running it again fails with "No entity" because the duplicate is superseded, so nothing repeats.
 5. When the pairs are done: `entities registry --out registry.json` (the next extraction resolves every old spelling to the survivor), `snapshot`, then `wiki sync` (a duplicate's page is left as it is: the sync never takes a page down) and `wiki publish` as usual.
 6. Rerun `entities duplicates`: it should list only the pairs you decided to keep apart. Leave a kept pair apart by giving the two entities different kinds or names; the check is per name, so there is no per-pair exception list.

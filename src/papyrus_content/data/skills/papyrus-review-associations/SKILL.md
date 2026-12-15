@@ -35,8 +35,8 @@ Use `papyrus guide curate-references` and each command's `--help` for exact synt
 | --- | --- |
 | Story, Article, or Post → Concept | `papyrus stories concepts link STORY --concept NAME --note WHY` |
 | Reference → Concept | `papyrus references concepts link REFERENCE --concept NAME --note WHY` |
-| Story ↔ Story, Article, Post, or accepted Reference for further reading | `papyrus stories related link STORY --to TARGET --note WHY` (for a Story, Article or Post target also work an inline hyperlink to its public address into the body copy, saved as a new draft version) |
-| Story → Reference actually used | `papyrus stories references link STORY --reference REFERENCE --role consulted` (or `cited`, `based_on`) |
+| Story ↔ Story, Article or Post for further reading | `papyrus stories related link STORY --to TARGET --note WHY` (also work an inline hyperlink to its public address into the body copy, saved as a new draft version) |
+| Story → Reference (used, cited, or simply goes with the Story) | `papyrus stories references link STORY --reference REFERENCE [--role LABEL]`: the one link for every reason, the same command on the command line and in the connector; `--role` is optional (`consulted`, `cited`, `based_on`, `see_also` or any short label). Every linked, accepted Reference shows on the Story's Related findings rail unless its citations list already has it |
 | Reference → Reference | `papyrus references related link REFERENCE --to OTHER --predicate related_to` (or `cites`, `supports`, `contradicts`) |
 
 A "link" between two Stories is always both: a natural inline hyperlink in the copy (built from the other Story's public address, `story_public_path`, the id address on id-address sites, never a slug) and the stored relation. Flag a relation with no hyperlink in the copy, and a hyperlink with no relation, in the review.

@@ -31,10 +31,31 @@
       "text": "2026-12-15: Ryan's connector request (concept create and page without AWS, tags that show on the live page, checklist step) is planned as epic PPY-57c5dc under this one's goal.",
       "created_at": "2026-12-15T02:53:19.021976Z",
       "comment_type": "default"
+    },
+    {
+      "id": "1855cfc7-12c7-47c8-ac10-5a21aa367c15",
+      "author": "home",
+      "text": "## What Ryan asked for (2026-12-15)\n\"Concept management needs AWS; it should work over the connector. Problem: Creating a Concept, and giving it a public page, works only through operator commands on the papyrus-production AWS profile. The newsroom connector (papyrus / papyrus_write) and the signed-in CLI have no command for it. An agent working for an editor can't add a Concept the story needs. On 2026-12-15 that blocked tagging the Bitcoin story with Post-quantum cryptography, Quantum computing and Bitcoin.\nSecond problem: Concepts without a public page don't show as tags on live stories. Bitcoin's existing Google and Stanford tags are invisible for that reason, yet the checklist's concepts step still passes.\nWant: 1. Connector and editor-CLI commands to create a Concept (name, description) and publish its page, with no AWS. 2. Tagging a story with a page-less Concept either publishes the page or warns. 3. The concepts checklist step passes only when the story has at least one tag that shows on the live page.\nDone when: an agent can create a Concept, tag a story with it and see it on the live page, all over the connector.\"\n\n## Design (and why)\n1. One definition, two surfaces. `knowledge concepts create`, `describe`, `accept-description` and `set-page` become registered editorial commands (the shared command table), so the signed-in CLI and the hosted papyrus_write tool get them together. Editor role is required (the site's own mutations check it); provenance (ai or human, agent name) is recorded and never gates. The operator-only lane is removed for these four, a hard break. Why: the signed-in creation path already exists (`createEditorConcept`, used by `sections link-concept --create` and `references create-concept`), and the review patches already go through `applyKnowledgeReview`; the verbs were only wrapped as AWS-only CLI functions. Reuse, not a second way.\n2. A page is a published `wiki_page` Item whose `entityKey` is the Concept's slug; a Story shows a Concept as a tag only when that page exists (projection/site_relations.py). The page is made and published by a server operation in content-actions (it holds the site rights the editor's token lacks), called after the staff check, with the review stamp of the caller (ai or human). No wiki sync run, no AWS.\n3. Tagging a Story or Reference with a Concept that has no page decision publishes its page in the same call. A Concept an editor set to \"no page\" keeps that choice; the tagging answer says in words that the tag will not show. Re-tagging a Concept whose tag already exists but has no page heals it the same way (this fixes Google and Stanford on the Bitcoin story).\n4. The concepts checklist step passes only when the Story has at least one Concept tag that shows on the live page (accepted, editor Concept, page published). Otherwise it fails naming the tags that will not show and the command that fixes each. Computed from stored data (the relations by index and the published wiki pages by index), no live fetch.\n5. Rendering: publishing a wiki page changes the projector's shared inputs (site relations), so every Story page is rendered again once, which is how the tag appears (compute once on change). A spec checks that a Story's concepts include the slug once the page is published.\n6. `knowledge concepts merge` stays operator-only here: it moves relation rows the editor's token cannot write. Its own story is PPY-91008c.\n\nNote: Ryan said on 2026-12-05 not to build this epic yet; his 2026-12-15 request above supersedes that. The stories below are children of this epic. Coordinator finding: the publicPage flag says true for Google and Stanford while /wiki/google/ and /wiki/stanford/ 404, so the rule is the real published wiki page, not the flag.",
+      "created_at": "2026-12-15T02:54:26.809668Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "bdece663-7274-402e-a1c7-c1ab3d8e7a74",
+      "author": "home",
+      "text": "Built on feat/concept-connector, PR #2808 (CI queued, not merged). Tests: pytest concept_connector_test.py plus Gherkin concept-management-connector.feature; 1070 regression passed. Post-release live check is in the PR body.",
+      "created_at": "2026-12-15T03:27:37.151914Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "8c5197b0-b3b7-4507-b643-46daeec12e26",
+      "author": "home",
+      "text": "Built on feat/concept-connector, PR #2808 (CI queued, not merged). Tests: pytest concept_connector_test.py plus Gherkin concept-management-connector.feature; 1070 regression passed. Post-release live check is in the PR body.",
+      "created_at": "2026-12-15T03:27:51.539158Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-05T13:22:39.622657Z",
-  "updated_at": "2026-12-15T02:53:19.022508Z",
+  "updated_at": "2026-12-15T03:27:51.539481Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

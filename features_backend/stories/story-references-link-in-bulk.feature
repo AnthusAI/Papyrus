@@ -35,7 +35,7 @@ Feature: An operator links Stories to their References in bulk, with the declare
       | pair                                         | refusal                    |
       | "story-missing" to "ref-1" as based_on       | No story found             |
       | "story-a" to "ref-missing" as based_on       | Reference not found        |
-      | "story-a" to "ref-1" as endorsed             | role must be one of        |
+      | "story-a" to "ref-1" as aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa | short label                |
 
   Scenario: A run with no declared provenance is refused
     When an agent without declared provenance links "story-a" to "ref-1" as based_on

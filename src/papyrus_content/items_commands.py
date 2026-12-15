@@ -7,11 +7,11 @@ import json
 from .graphql_authoring import create_authoring_client
 from .options import normalize_string, parse_options, resolve_mutation_apply
 from .story_from_reference import plan_reference_links
-from .story_reporting import STORY_REFERENCE_ROLES, link_reference_to_story
+from .story_reporting import link_reference_to_story, normalize_role
 
 
 def items_link_references(flags: list[str]) -> None:
-    """papyrus stories backfill-reference-links --site KEY [--role consulted|cited|based_on] [--json] [--dry-run]
+    """papyrus stories backfill-reference-links --site KEY [--role LABEL] [--json] [--dry-run]
 
     Finds the stories whose text links to the ``sourceUri`` of a Reference of the site (addresses match after the tracking
     parameters, fragment, ``www.`` and trailing slash are dropped) and writes the missing links. A story that matches one
@@ -21,9 +21,7 @@ def items_link_references(flags: list[str]) -> None:
     site = normalize_string(options.get("site"))
     if not site:
         raise ValueError("stories backfill-reference-links requires --site <key>.")
-    role = normalize_string(options.get("role"))
-    if role and role not in STORY_REFERENCE_ROLES:
-        raise ValueError(f"--role must be one of {', '.join(STORY_REFERENCE_ROLES)}.")
+    role = normalize_role(options.get("role"))
     apply = resolve_mutation_apply(options, "stories backfill-reference-links")
     client, _ = create_authoring_client()
     plan = plan_reference_links(client, role=role)
@@ -47,8 +45,7 @@ def items_link_story_references(flags: list[str]) -> None:
 
     The operator's way to link Stories to the References they are based on, cited or consulted: the same link as ``papyrus stories references link`` (it
     calls the same ``link_reference_to_story``), for the operator lane that has no editor session. ``PAIRS.json`` is a list of ``{"story", "reference", "role",
-    "note"?, "citationKey"?}``. Every pair is checked before any is written, with the editor path's own refusals (a Story or Reference that does not exist, a role
-    that is not consulted, cited or based_on), and one refused pair stops the whole run with nothing written. A pair already linked in that role (or in
+    "note"?, "citationKey"?}`` (the role is an optional label). Every pair is checked before any is written, with the editor path's own refusals (a Story or Reference that does not exist, a role that is not a short label), and one refused pair stops the whole run with nothing written. A pair already linked in that role (or in
     ``based_on``, which is never weakened) is reported and left. Each write carries the declared provenance (PAPYRUS_PROVENANCE) and is attributed to it.
     Hosted tools cannot offer this: they act as one signed-in person's own token (one link at a time is ``stories_link_reference``); this runs on AWS credentials."""
     from .story_provenance import cli_declaration, editing_as
@@ -71,19 +68,22 @@ def items_link_story_references(flags: list[str]) -> None:
     client, _ = create_authoring_client()
     plan = []
     for number, pair in enumerate(pairs, 1):
-        story, reference, role = (normalize_string(pair.get(key)) for key in ("story", "reference", "role"))
-        if not (story and reference and role):
-            raise ValueError(f"Pair {number} needs story, reference and role.")
-        if role not in STORY_REFERENCE_ROLES:
-            raise ValueError(f"Pair {number}: role must be one of {', '.join(STORY_REFERENCE_ROLES)}.")
+        story, reference = (normalize_string(pair.get(key)) for key in ("story", "reference"))
+        if not (story and reference):
+            raise ValueError(f"Pair {number} needs story and reference.")
+        try:
+            role = normalize_role(pair.get("role"))
+        except ValueError as error:
+            raise ValueError(f"Pair {number}: {error}") from error
         current = latest_story_version(client, story)   # raises "No story found ..." as the editor path does
         found = current_reference(client, reference)
         if found is None:
             raise ValueError(f"Pair {number}: Reference not found: {reference}")
         lineage = found.get("lineageId") or reference
-        held = next((row["role"] for row in story_references(client, story) if row["referenceLineageId"] == lineage), None)
-        exists = held == role or held == BASED_ON
-        plan.append({"story": story, "reference": reference, "referenceLineageId": lineage, "role": role, "heldRole": held, "exists": exists,
+        linked = next((row for row in story_references(client, story) if row["referenceLineageId"] == lineage), None)
+        held = linked["role"] if linked else None
+        exists = linked is not None and (held == BASED_ON or role in (None, held))
+        plan.append({"story": story, "reference": reference, "referenceLineageId": lineage, "role": role or "", "heldRole": held, "exists": exists,
                      "note": normalize_string(pair.get("note")), "citationKey": normalize_string(pair.get("citationKey")), "storyRow": current})
     written = 0
     for row in plan:

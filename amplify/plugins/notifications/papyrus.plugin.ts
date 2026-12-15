@@ -128,7 +128,7 @@ export function notificationsEnvironment(config: NotificationsConfig, names: { t
 export function notificationsBundledEnvironment(config: NotificationsConfig): Record<string, string> {
   return {
     ...siteUrlsEnvironment(config.siteUrls),
-    LISTS_JSON: JSON.stringify(config.lists.map((list) => ({ id: list.id, name: list.name, description: list.description, rule: list.rule, approval: list.approval, kind: list.kind, family: list.family, cadence: list.cadence, sendAt: list.sendAt, timeZone: list.timeZone }))),
+    LISTS_JSON: JSON.stringify(config.lists.map((list) => ({ id: list.id, name: list.name, description: list.description, rule: list.rule, approval: list.approval, kind: list.kind, cadence: list.cadence, sendAt: list.sendAt, timeZone: list.timeZone }))),
     THEME_JSON: JSON.stringify(config.theme),
   };
 }
@@ -143,7 +143,7 @@ export const notificationsPlugin: PapyrusPlugin<NotificationsConfig, Record<stri
     fromName: config.fromName,
     // The CMS routes answer with redirects to pages under the site's base path.
     basePath: config.basePath,
-    lists: config.lists.map((list) => ({ id: list.id, name: list.name, description: list.description })),
+    lists: config.lists.map((list) => ({ id: list.id, name: list.name, description: list.description, ...(list.selected ? { selected: true } : {}) })),
     // The subscribe form shows exactly this sentence (state kind=offered); the function refuses any other wording.
     consent: config.consent,
     theme: config.theme,

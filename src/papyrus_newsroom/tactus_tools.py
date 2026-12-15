@@ -283,50 +283,47 @@ def papyrus_save_story_version(story: str, body_markus: str, reason: str, author
     return result
 
 
-def papyrus_link_story_reference(story: str, reference: str, role: str, author_label: str, note: str = "", citation_key: str = "") -> dict:
-    """Attach a reference to a story as consulted (used in reporting), cited (appears in the article) or based_on (the story is made from it)."""
+def papyrus_link_story_reference(story: str, reference: str, author_label: str, role: str = "", note: str = "", citation_key: str = "") -> dict:
+    """Link a Reference to a story: the one link, whatever the reason. role is an optional label (consulted, cited, based_on, see_also or any short label); a Reference linked again keeps or changes its role, and based_on is never weakened.
+    Every linked Reference that is accepted shows on the story's Related findings rail unless the story's own citations list already has it. A published story's page is re-rendered at once with no purge (`rerendered`; a failure is in `rerenderWarnings`, never an error)."""
 
     _ask_the_gate("papyrus_link_story_reference")
 
     from papyrus_content.graphql_authoring import create_authoring_client
     from papyrus_content.story_reporting import link_reference_to_story
+    from papyrus_content.story_rerender import rerender_after_write, tool_result
 
     client, _ = create_authoring_client()
-    return link_reference_to_story(client, story, reference, role=role, actor=author_label, note=note or None, citation_key=citation_key or None)
+    result = link_reference_to_story(client, story, reference, role=role or None, actor=author_label, note=note or None, citation_key=citation_key or None)
+    changed = [story] if result.get("outcome") in ("created", "updated") else []
+    return {**result, **tool_result(rerender_after_write(client, changed))}
 
 
-def papyrus_link_stories(story: str, see_also_stories: Any, author_label: str, note: str = "", see_also_references: Any = None) -> dict:
+def papyrus_link_stories(story: str, see_also_stories: Any, author_label: str, note: str = "") -> dict:
     """Link a story to other stories for its See also block: pass the story (lineage id or slug) and see_also_stories (a list, or comma separated), each a lineage id or slug.
-    There is no relation to choose. Every one must be an existing story and none the story itself; a link that exists in either direction is left alone.
+    There is no relation to choose. Every one must be an existing story and none the story itself; a link that exists in either direction is left alone. A Reference is linked with papyrus_link_story_reference.
     Returns one row per target with its title, type, stage, outcome (write or exists) and a warning when it is not published yet.
-    see_also_references (optional, a list or comma separated) are Reference ids to "read this source too"; each must exist and be accepted, or nothing is written.
     After a write that created a link, the published stories whose page changed are re-rendered at once with no purge: `rerendered` lists them (lineageId, status ok or failed, purged false);
     a failure is a warning in `rerenderWarnings`, never an error. The change shows on the site within about five minutes."""
 
     _ask_the_gate("papyrus_link_stories")
-    see_also_stories, see_also_references = _plain_lua_data(see_also_stories), _plain_lua_data(see_also_references)
+    see_also_stories = _plain_lua_data(see_also_stories)
 
     from papyrus_content.graphql_authoring import create_authoring_client
-    from papyrus_content.story_links import link_reference_set, link_story_set, resolve_link_references, resolve_link_targets, resolve_story
+    from papyrus_content.story_links import link_story_set, resolve_link_targets
 
     targets = see_also_stories.split(",") if isinstance(see_also_stories, str) else list(see_also_stories or [])
-    reference_ids = see_also_references.split(",") if isinstance(see_also_references, str) else list(see_also_references or [])
+    if not targets:
+        raise ValueError("At least one related story is required.")
     client, _ = create_authoring_client()
-    if targets:
-        resolved, others = resolve_link_targets(client, story, targets)
-    else:
-        if not reference_ids:
-            raise ValueError("At least one related story or Reference is required.")
-        resolved, others = resolve_story(client, story), []
-    references = resolve_link_references(client, reference_ids)
+    resolved, others = resolve_link_targets(client, story, targets)
     from papyrus_content.story_rerender import rerender_after_write, tool_result
 
     lineage = resolved.get("lineageId") or resolved["id"]
     links = link_story_set(client, resolved, others, actor=author_label, provenance="derived", note=note or None)
-    reference_links = link_reference_set(client, resolved, references, actor=author_label, provenance="derived", note=note or None)
     wrote = [row for row in links if row["outcome"] == "write"]
-    changed = [lineage, *(row["lineageId"] for row in wrote)] if wrote or any(row["outcome"] == "write" for row in reference_links) else []
-    return {"story": lineage, "links": links, "referenceLinks": reference_links, **tool_result(rerender_after_write(client, changed))}
+    changed = [lineage, *(row["lineageId"] for row in wrote)] if wrote else []
+    return {"story": lineage, "links": links, **tool_result(rerender_after_write(client, changed))}
 
 
 def papyrus_link_concepts(target_kind: str, target: str, concepts: Any, author_label: str, note: str = "") -> dict:

@@ -29,10 +29,29 @@
         "model": "claude-sonnet-5-5",
         "name": "board-sweep"
       }
+    },
+    {
+      "id": "d5fe72f8-7f10-49f0-bb33-972a41daa81d",
+      "author": "home",
+      "text": "MoM sweep 2026-12-15 (MoM runs Papyrus 6.30.0, deployed 04:20Z). Not closed: the check ('papyrus stories update --dek' on a site, then the dek shown on the page) is a write; this sweep was read-only. Needs one dek update on a MoM Story.",
+      "created_at": "2026-12-15T05:20:27.597021Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "15ca3801-7cb1-42ee-ba05-93da302f6c20",
+      "author": "home",
+      "text": "MoM sweep 2026-12-15 (MoM runs Papyrus 6.30.0, deployed 04:20Z). Not closed: the check ('papyrus stories update --dek' on a site, then the dek shown on the page) is a write; this sweep was read-only. Needs one dek update on a MoM Story.",
+      "created_at": "2026-12-15T05:20:43.002915Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude-code",
+        "model": "claude-sonnet-5-5",
+        "name": "board-sweep"
+      }
     }
   ],
   "created_at": "2026-12-14T21:00:28.290972Z",
-  "updated_at": "2026-12-15T01:19:23.487643Z",
+  "updated_at": "2026-12-15T05:20:43.003258Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

@@ -70,10 +70,10 @@ Feature: The stories group on the unified grammar
     When the editor schedules the version and then cancels the schedule
     Then the site was asked to schedule that version and then to clear it
 
-  Scenario: A publish from the CLI or an agent needs a person's approval first
+  Scenario: A publish from the CLI, an agent or the newsroom carries the signed-in person's approval
     Given a Story in a site's records
     When the CLI, an agent and the newsroom each publish it
-    Then only the newsroom's publish carries the person
+    Then every publish carries who approved it, and the newsroom's carries the person
 
   Scenario: Unpublish needs the published version and a reason
     Given a published Story on a site that translates into Spanish

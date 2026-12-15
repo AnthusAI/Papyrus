@@ -315,37 +315,175 @@ class StaffKnowledge:
         node = self._node(applied["node"]["id"])
         return {"concept": self._concept_row(node), "applied": applied["applied"]}
 
-    def knowledge_concept_merge(self, principal, *, duplicate: str, into: str, expectedRevision: str, dryRun: bool = False) -> dict:
-        """Merge a duplicate Concept into the one that stays. It moves rows the site's review mutation cannot, so it needs AWS credentials."""
-        from .knowledge_snapshot.actors import Actor
-        from .knowledge_snapshot.entity_merge import merge_plan
-        from .knowledge_snapshot.entity_review import EntityReviewError, find_node
-        from .knowledge_snapshot.loaders import relations_of_nodes
-        from .knowledge_snapshot.review_writes import migration_changes
-        from .command_runner import InvalidArgument, ToolForbidden
-        from .records import apply_record_changes
-        from .signed_in_concepts import on_signed_in_lane
+    # --- creating and describing a Concept, and giving it a page: the editor's own work, on the signed-in lane (no AWS) ---------------------------------
 
-        if not principal.is_operator or on_signed_in_lane(self.client):
-            raise ToolForbidden("Merging Concepts moves their links and needs operator credentials: run papyrus knowledge concepts merge on the command line with --auth iam.")
-        self._reference_scope()
-        with request_meter.sweep("knowledge-concept-merge"):   # the alias check reads every Concept of the kind
-            rows = self.client.list_records("SemanticNode")
+    def _concept(self, identifier: str) -> dict:
+        """The one accepted Concept a node key, hashtag, name or alias names, exactly, as its current row."""
+        from .command_runner import InvalidArgument
+        from .concept_tags import resolve_concept_exact
+
         try:
-            first, survivor = find_node(rows, duplicate), find_node(rows, into)
-            self._check_revision(first, expectedRevision)
-            records, patches = merge_plan(first, survivor, rows, relations_of_nodes(self.client, [first, survivor]),
-                                          actor=Actor("human", None, _today()), now=_now())
+            found = resolve_concept_exact(self.client, identifier)
+        except ValueError as error:
+            raise InvalidArgument(str(error).splitlines()[0], field="concept") from None
+        return self._node(found["id"])
+
+    def _write_concept(self, node: dict, build, principal, actor: str | None) -> dict:
+        """Apply the review patches ``build(node, who)`` makes as one write on the Concept row; returns the node as it stands afterwards."""
+        from .knowledge_snapshot.entity_review import EntityReviewError
+        from .command_runner import InvalidArgument
+
+        who = self._knowledge_actor(principal, actor)
+        try:
+            patches = build(node, who)
         except EntityReviewError as error:
             raise InvalidArgument(str(error)) from None
-        changes = migration_changes(self.client, records, patches)
-        counts: dict[str, int] = {}
-        for change in changes:
-            label = f"{change['modelName']} {change['action']}"
-            counts[label] = counts.get(label, 0) + 1
-        if not dryRun:
-            apply_record_changes(self.client, changes)
-        return {"duplicate": first["nodeKey"], "into": survivor["nodeKey"], "changes": counts, "dryRun": bool(dryRun), "next": MERGE_NEXT}
+        folded: dict = {}
+        for patch in patches:
+            folded.update(patch["expected"])
+        if folded:
+            self._apply([{"modelName": "SemanticNode", "expected": {**folded, "id": node["id"]}}], node["id"], node["updatedAt"])
+        return self._node(node["id"])
+
+    def _create_of_a_kind(self, principal, *, name: str, kind: str, aliases: str | None, description: str | None, actor: str | None) -> dict:
+        """A person, organization or other kind of Concept: the site's own operation makes it (it holds the rights an editor's token lacks), with the operator command's checks."""
+        from .command_runner import InvalidArgument
+        from .story_operations import call_story_operation
+
+        who = self._knowledge_actor(principal, actor)
+        answer = call_story_operation(self.client, "concept_create", {"name": name, "kind": kind, "aliases": aliases or "", "description": description or "", "actorKind": who.actor, "actorName": who.name or ""})
+        if answer.get("ok") is False:
+            error = (answer.get("errors") or [{}])[0]
+            raise InvalidArgument(str(error.get("message") or "The site refused to create the Concept."))
+        node = answer["concept"]
+        return {"concept": node, "created": answer.get("created"), "ambiguous": answer.get("ambiguous") or [],
+                "next": f"Give it a page and tag a Story: papyrus knowledge concepts set-page {node['nodeKey']} --set yes; papyrus stories concepts link STORY --concept {node['nodeKey']}"}
+
+    def knowledge_concept_create(self, principal, *, name: str, kind: str | None = None, aliases: str | None = None, description: str | None = None, actor: str | None = None) -> dict:
+        """Create an accepted Concept (or find the one that has the name), with its other names and its description. An editor's own Concept goes through the site's mutation; another kind through the site's operation."""
+        if kind and kind.strip() and kind.strip() != "editor_concept":
+            self._reference_scope()
+            return self._create_of_a_kind(principal, name=name, kind=kind.strip(), aliases=aliases, description=description, actor=actor)
+        from .command_runner import InvalidArgument
+        from .concept_tags import ACCEPTED
+        from .entity_labels.lookup import find_concepts
+        from .knowledge_snapshot.entity_add import clean_aliases
+        from .knowledge_snapshot.entity_review import EntityReviewError, alias_patches, describe_patches
+        from .knowledge_snapshot.keys import contains_email
+        from .signed_in_concepts import create_editor_concept
+
+        self._reference_scope()
+        typed = " ".join(name.split())
+        if contains_email(typed):
+            raise InvalidArgument("A Concept's name must not hold an email address.", field="name")
+        try:
+            extra = clean_aliases([part for part in (aliases or "").split(";") if part.strip()], typed)
+        except EntityReviewError as error:
+            raise InvalidArgument(str(error), field="aliases") from None
+        held = [row for row in find_concepts(self.client, typed) if row.get("status") == ACCEPTED]
+        if len(held) > 1:
+            raise InvalidArgument(f"{typed!r} already names more than one Concept: " + ", ".join(sorted(str(row.get("nodeKey")) for row in held)) + ". Use one of them.", field="name")
+        for alias in extra:
+            owners = [row for row in find_concepts(self.client, alias) if row.get("status") == ACCEPTED and (not held or row["id"] != held[0]["id"])]
+            if owners:
+                raise InvalidArgument(f"The alias {alias!r} already names {owners[0].get('nodeKey')}; add it there, or merge the two Concepts.", field="aliases")
+        if held:
+            node, created = self._node(held[0]["id"]), False
+        else:
+            made = create_editor_concept(self.client, typed)
+            node, created = self._node(made["lineageId"]), True
+
+        def build(row, who):
+            patches, current = [], dict(row)
+            for alias in extra:
+                for patch in alias_patches(current, alias, [], actor=who, now=_now()):
+                    patches.append(patch)
+                    current.update(patch["expected"])
+            if description and description.strip():
+                patches += describe_patches(current, description, actor=who, now=_now())
+            return patches
+
+        node = self._write_concept(node, build, principal, actor)
+        return {"concept": {**self._concept_row(node), "nodeKey": node.get("nodeKey"), "aliases": node.get("aliases") or [], "description": node.get("description")},
+                "created": created, "next": f"Give it a page and tag a Story: papyrus knowledge concepts set-page {node.get('nodeKey')} --set yes; papyrus stories concepts link STORY --concept {node.get('nodeKey')}"}
+
+    def knowledge_concept_describe(self, principal, *, concept: str, text: str, actor: str | None = None) -> dict:
+        from .knowledge_snapshot.entity_review import describe_patches
+
+        self._reference_scope()
+        node = self._write_concept(self._concept(concept), lambda row, who: describe_patches(row, text, actor=who, now=_now()), principal, actor)
+        return {"concept": {**self._concept_row(node), "description": node.get("description")}, "next": f"The page uses the words once they are published: papyrus knowledge concepts publish-page {node.get('nodeKey')}"}
+
+    def knowledge_concept_accept_description(self, principal, *, concept: str, actor: str | None = None) -> dict:
+        from .knowledge_snapshot.entity_review import accept_description_patches
+
+        self._reference_scope()
+        node = self._write_concept(self._concept(concept), lambda row, who: accept_description_patches(row, actor=who, now=_now()), principal, actor)
+        return {"concept": {**self._concept_row(node), "description": node.get("description")}}
+
+    def _publish_page(self, node: dict) -> dict:
+        from .command_runner import InvalidArgument, ToolForbidden
+        from .story_operations import call_story_operation
+
+        answer = call_story_operation(self.client, "concept_publish_page", {"concept": node["nodeKey"]})
+        if answer.get("ok") is False:
+            error = (answer.get("errors") or [{}])[0]
+            raise InvalidArgument(str(error.get("message") or "The site refused to publish the page."))
+        return {key: value for key, value in answer.items() if key != "ok"}
+
+    def knowledge_concept_set_page(self, principal, *, concept: str, set: str, actor: str | None = None) -> dict:
+        """yes gives the Concept a public page and publishes it now; no takes the page decision away (a live page stays until it is retired); machine hands it back to the extractor."""
+        from .knowledge_snapshot.entity_review import page_decision_patches
+        from .command_runner import InvalidArgument
+
+        choices = {"yes": True, "no": False, "machine": None}
+        if set not in choices:
+            raise InvalidArgument("set is yes, no or machine.", field="set")
+        self._reference_scope()
+        node = self._write_concept(self._concept(concept), lambda row, who: page_decision_patches(row, choices[set], actor=who, now=_now()), principal, actor)
+        out: dict = {"concept": self._concept_row(node), "page": set}
+        if set == "yes":
+            out["published"] = self._publish_page(node)
+        return out
+
+    def knowledge_concept_publish_page(self, principal, *, concept: str) -> dict:
+        """Write the Concept's page from its current words and publish it (the site does the writing, with the site's own rights)."""
+        self._reference_scope()
+        node = self._concept(concept)
+        return {"concept": self._concept_row(node), "published": self._publish_page(node)}
+
+    def _concept_structure(self, principal, operation: str, arguments: dict, direct) -> dict:
+        """A merge or a kind change, which move rows an editor's token cannot write. A signed-in session (a person's, or an agent working in it) asks the site's own function, which checks the
+        editor; AWS credentials (``--auth iam``) write directly. Either way one plan (``concept_structure``) decides the change."""
+        from .command_runner import InvalidArgument
+        from .concept_structure import ConceptStructureError
+        from .signed_in_concepts import on_signed_in_lane
+
+        if on_signed_in_lane(self.client) or not principal.is_operator:
+            return self._story_operation(principal, operation, arguments)
+        self._reference_scope()
+        try:
+            return direct()
+        except ConceptStructureError as error:
+            if str(error).startswith("The Concept changed"):
+                from .command_runner import StaleRevision
+
+                raise StaleRevision(str(error)) from None
+            raise InvalidArgument(str(error)) from None
+
+    def knowledge_concept_merge(self, principal, *, duplicate: str, into: str, expectedRevision: str, dryRun: bool = False) -> dict:
+        """Merge a duplicate Concept into the one that stays: the site's function for a signed-in editor (a person or an agent in that session), or directly with AWS credentials."""
+        from .concept_structure import merge_concepts
+
+        return self._concept_structure(principal, "merge_concepts", {"duplicate": duplicate, "into": into, "expectedRevision": expectedRevision, "dryRun": bool(dryRun)},
+                                       lambda: merge_concepts(self.client, duplicate, into, expectedRevision, dry_run=bool(dryRun)))
+
+    def knowledge_concept_change_kind(self, principal, *, concept: str, kind: str, dryRun: bool = False) -> dict:
+        """Give a Concept another kind: the site's function for a signed-in editor, or directly with AWS credentials."""
+        from .concept_structure import change_concept_kind
+
+        return self._concept_structure(principal, "change_concept_kind", {"concept": concept, "kind": kind, "dryRun": bool(dryRun)},
+                                       lambda: change_concept_kind(self.client, concept, kind, dry_run=bool(dryRun)))
 
     # --- sections ---------------------------------------------------------------------------------------------------------------------------------
 

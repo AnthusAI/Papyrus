@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "7d4ff5df-9248-46fa-b334-fd8ed5c1a220",
+  "issue_id": "PPY-1f079883-8432-43f8-8e59-6075ea2e8fd5",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-15T01:48:39.727Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Backfill: papyrus system content migrate-reference-links (dry run, --apply, idempotent)",
+    "description": "Convert story-to-Reference see_also edges to uses_evidence role see_also, retire the old edge, re-render affected published Stories; index reads only; dry-run counts by role.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-dd24cce6-8945-4b48-8e1f-46130f837ce0",
+    "labels": []
+  }
+}

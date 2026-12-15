@@ -474,6 +474,7 @@ def project(context: ProjectionContext, item_id: str, *, unpublished: bool = Fal
 # the site stops being an id site, without listing the bucket.
 
 DRAFT_INPUTS_PREFIX = "draft-preview:"
+FORWARDING_PAGE_INPUTS = "forwarding-page"   # the papyrus-inputs value of a forwarding page written outside Papyrus; the reconcile never deletes such a page
 DRAFT_REGISTRY_PREFIX = STATE_PREFIX + "draft-previews/"
 
 
@@ -495,6 +496,11 @@ def _draft_of(context: ProjectionContext, item_id: str):
 
 def _is_draft_object(stored: StoredObject | None) -> bool:
     return stored is not None and (stored.inputs or "").startswith(DRAFT_INPUTS_PREFIX)
+
+
+def _is_forwarding_object(stored: StoredObject | None) -> bool:
+    """A one-time forwarding page, stored at an address a Story left, marked by the ``papyrus-inputs`` object metadata ``FORWARDING_PAGE_INPUTS``."""
+    return stored is not None and (stored.inputs or "") == FORWARDING_PAGE_INPUTS
 
 
 def _sync_draft_page(context: ProjectionContext, report: ProjectionReport, item_id: str, draft, site: SiteIndex) -> None:
@@ -1154,9 +1160,14 @@ def _reconcile(context: ProjectionContext, *, dry_run: bool, only: str | None = 
         for key in objects
         if not key.startswith(STATE_PREFIX) and not is_plugin_runtime_key(key) and projector.owns_page_key(key) and key not in expected
     )
-    if report.orphan_pages and _previews_on(context):
-        orphan_heads = _head_many(context.writer, report.orphan_pages)
-        report.orphan_pages = [key for key in report.orphan_pages if not _is_draft_object(orphan_heads.get(key))]   # a draft preview is expected (its Story is a draft)
+    if report.orphan_pages:
+        orphan_heads = _head_many(context.writer, report.orphan_pages)   # one HEAD per orphan, never a read of every object
+        report.orphan_pages = [
+            key
+            for key in report.orphan_pages
+            if not _is_forwarding_object(orphan_heads.get(key))   # a forwarding page written at an old address is kept (PPY-1350ef)
+            and not (_previews_on(context) and _is_draft_object(orphan_heads.get(key)))   # a draft preview is expected (its Story is a draft)
+        ]
     prefix = _only_prefix(projector, only)
     if prefix is not None:
         report.orphan_pages = [key for key in report.orphan_pages if key.startswith(prefix)]

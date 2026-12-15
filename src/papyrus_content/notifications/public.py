@@ -12,8 +12,6 @@ from typing import Any, Mapping
 from caducus.notify.audience import AudienceList, AudienceSettings
 from caducus.notify.handlers.public import READER_ACTIONS, dispatch
 
-from papyrus_content.list_cadence.family import mover
-
 from .links import SiteLinks
 from .preferences import update_preferences
 from .settings import Settings
@@ -24,14 +22,12 @@ __all__ = ["READER_ACTIONS", "audience_settings", "handle"]
 
 
 def audience_settings(settings: Settings, unsuppress: Any = None) -> AudienceSettings:
-    """The site's lists as Caducus's audience settings. A list's ``family`` is the cadence family it belongs to (none: its own); ``move_effective_at`` makes a reader's
-    switch between cadences of a family take effect at the next period start of the family's periodic list (``list_cadence/family.py``)."""
+    """The site's lists as Caducus's audience settings. Every list is its own choice: a reader may hold any of them (the weekly and the daily together)."""
     return AudienceSettings(
         lists=tuple(
-            AudienceList(id=entry["id"], kind=entry.get("kind", KIND), name=entry["name"], description=entry.get("description", ""), family=entry.get("family"))
+            AudienceList(id=entry["id"], kind=entry.get("kind", KIND), name=entry["name"], description=entry.get("description", ""))
             for entry in settings.lists
         ),
-        move_effective_at=mover(settings.lists),
         consent=settings.consent,
         confirm_window_seconds=settings.confirm_window_seconds,
         links=SiteLinks(settings),
@@ -42,7 +38,7 @@ def audience_settings(settings: Settings, unsuppress: Any = None) -> AudienceSet
 
 
 def handle(audience: Any, keys: Any, event: Mapping[str, Any]) -> dict[str, Any]:
-    """Hand a reader action to Caducus, except the preferences save: joining a family the reader does not hold needs their consent (``preferences.py``)."""
+    """Hand a reader action to Caducus, except the preferences save: joining a list the reader does not hold needs their consent (``preferences.py``)."""
     if event.get("action") == "update_preferences":
         return update_preferences(audience, keys, event)
     return dispatch(audience, event)

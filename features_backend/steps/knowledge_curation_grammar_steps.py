@@ -176,29 +176,22 @@ def _one(context):
     assert [row["id"] for row in staff(context).knowledge_proposals_list(EDITOR, kind="relation", concept="task--voice")["proposals"]] == ["relation:rel-1"]
 
 
-@when("the editor tries to merge a Concept through the hosted tools")
+@when("the editor merges a Concept through the hosted tools")
 def _merge(context):
     handlers = staff(context)
-    handlers.available_commands = handlers.available_commands - {"knowledge concepts merge"}   # the hosted function never offers it
-    handlers.site_names = frozenset({"x"})
-    context.answer = configured_tool(command_runner.Principal("staff", "x", is_agent=True), "papyrus_write",
-                                         {"command": "knowledge concepts merge model--tern --into maker--lab --revision r"}, staff=handlers)
+    context.asked = []
+    handlers._story_operation = lambda principal, operation, arguments: context.asked.append((operation, arguments)) or {"ok": True}
+    signed_in_concepts.on_signed_in_lane = lambda client: True
+    context.answer = handlers.knowledge_concept_merge(EDITOR, duplicate="model--tern", into="maker--lab", expectedRevision=REVISION)
 
 
-@then("it is refused as a command-line operator command")
-def _operator_only(context):
-    error = context.answer["error"]
-    assert context.answer["ok"] is False and error["code"] == "unavailable" and "knowledge concepts merge is not available" in error["message"]
+@then("the site's own function is asked to merge it, which checks the editor")
+def _site_function(context):
+    assert context.asked == [("merge_concepts", {"duplicate": "model--tern", "into": "maker--lab", "expectedRevision": REVISION, "dryRun": False})], context.asked
 
 
-@then("on the command line an operator's merge needs operator credentials and the duplicate's revision")
+@then("with operator credentials a merge on a stale revision of the duplicate is refused")
 def _cli_merge(context):
-    try:
-        staff(context).knowledge_concept_merge(OPERATOR, duplicate="model--tern", into="maker--lab", expectedRevision=REVISION)
-    except ToolForbidden as error:
-        assert "operator credentials" in str(error)
-    else:
-        raise AssertionError("a signed-in session merged Concepts")
     signed_in_concepts.on_signed_in_lane = lambda client: False
     try:
         staff(context).knowledge_concept_merge(OPERATOR, duplicate="model--tern", into="maker--lab", expectedRevision="old")

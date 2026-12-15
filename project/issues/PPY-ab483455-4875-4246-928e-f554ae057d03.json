@@ -22,10 +22,29 @@
         "model": "claude-sonnet-5-5",
         "name": "board-sweep"
       }
+    },
+    {
+      "id": "ccc35c8f-f88b-4b57-b18e-4870022180d7",
+      "author": "home",
+      "text": "MoM sweep 2026-12-15 (MoM runs Papyrus 6.30.0, deployed 04:20Z). Not closed: MoM has no x-news monitor yet ('papyrus monitors show x-news' says not found; 'monitors list --section feeds' shows only hn, papers-arxiv-ai, papers-arxiv-security, papers-huggingface), and creating or running one is a write, so the live check cannot be made read-only. Also see PPY-42bb4d: monitors status fails for hn and three other monitors on MoM. Needs an x-news monitor created on MoM by a person or an approved write step, then this check.",
+      "created_at": "2026-12-15T05:20:25.360620Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "3b69d905-e00d-481c-aae8-a42506c742b1",
+      "author": "home",
+      "text": "MoM sweep 2026-12-15 (MoM runs Papyrus 6.30.0, deployed 04:20Z). Not closed: MoM has no x-news monitor yet ('papyrus monitors show x-news' says not found; 'monitors list --section feeds' shows only hn, papers-arxiv-ai, papers-arxiv-security, papers-huggingface), and creating or running one is a write, so the live check cannot be made read-only. Also see PPY-42bb4d: monitors status fails for hn and three other monitors on MoM. Needs an x-news monitor created on MoM by a person or an approved write step, then this check.",
+      "created_at": "2026-12-15T05:20:40.368155Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude-code",
+        "model": "claude-sonnet-5-5",
+        "name": "board-sweep"
+      }
     }
   ],
   "created_at": "2026-12-14T21:25:51.886588Z",
-  "updated_at": "2026-12-15T01:19:27.553530Z",
+  "updated_at": "2026-12-15T05:20:40.368507Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

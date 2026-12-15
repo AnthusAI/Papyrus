@@ -407,7 +407,7 @@ def operator_story_show(client, lineage_id: str, bucket: str | None = None) -> d
     result = {"lineageId": lineage_id, "title": latest.get("headline") or latest.get("title"), "type": latest.get("type"), "stage": latest.get("stage"),
               "currentVersion": latest.get("versionNumber"), "versionCount": len(versions), "hasVersions": bool(versions),
               "consoleRows": [], "signals": None, "suggestion": None, "claims": [], "schedule": [], "moves": list(metadata.get(STAGE_MOVES_KEY) or []),
-              "references": story_references(client, lineage_id), "related": [], "relatedReferences": [], "unofficialRelations": [],
+              "references": related_references(client, lineage_id), "related": [], "unofficialRelations": [],
               "messages": story_messages(client, lineage_id), "agentNotes": []}
     if not versions:
         return result
@@ -420,7 +420,6 @@ def operator_story_show(client, lineage_id: str, bucket: str | None = None) -> d
         note = BLOCKED_MESSAGE if state == BLOCKED else ("overdue: publish it now or schedule it again" if state == OVERDUE else "")
         result["schedule"].append({"state": state, "versionNumber": row.get("versionNumber"), "scheduledPublishAt": row.get("scheduledPublishAt"), "scheduledBy": row.get("scheduledBy"), "note": note})
     result["related"] = related_stories(client, lineage_id)
-    result["relatedReferences"] = related_references(client, lineage_id)
     result["unofficialRelations"] = unofficial_item_relations(client, lineage_id)
     result["agentNotes"] = story_agent_notes(client, lineage_id)
     return result
@@ -459,11 +458,10 @@ def story_show_rows(result: dict) -> list[str]:
     for move in result["moves"]:
         rows.append("\t".join(["stories", "show", "moved", str(move.get("at") or ""), f"{move.get('from')} -> {move.get('to')}", str(move.get("by") or ""), str(move.get("reason") or "")]))
     for reference in result["references"]:
-        rows.append(f"stories\tshow\treference\t{reference['referenceLineageId']}\t{reference['role']}\t{reference.get('citationKey') or ''}")
+        rows.append("\t".join(["stories", "show", "reference", reference["referenceLineageId"], reference.get("role") or "no role", str(reference.get("citationKey") or ""), reference["title"],
+                               f"host {reference['host']}", f"status {reference['status']}", str(reference.get("note") or "")]))
     for linked in result["related"]:
         rows.append("\t".join(["stories", "show", "related", linked["lineageId"], linked["title"], f"type {linked['type']}", f"stage {linked['stage']}", str(linked.get("note") or "")]))
-    for linked in result["relatedReferences"]:
-        rows.append("\t".join(["stories", "show", "see-also-reference", linked["referenceId"], linked["title"], f"host {linked['host']}", f"status {linked['status']}", str(linked.get("note") or "")]))
     for odd in result["unofficialRelations"]:
         rows.append("\t".join(["stories", "show", "unofficial-relation", odd["relationId"], odd["predicate"], odd["otherLineageId"], "seeded type" if odd["knownType"] else "unknown name",
                                "not shown as a Related story"]))
@@ -598,6 +596,22 @@ def stories_assign_research(flags: list[str]) -> None:
     if not direction or not direction.strip():
         raise ValueError("--direction (or --direction-file) is required.")
     client, _ = create_authoring_client()
+    actor = normalize_string(options.get("actor-label")) or "papyrus-cli"
+    result = assign_research(client, lineage_id, direction, actor=actor, title=options.get("title"), kind=options.get("type"), extra=options)
+    print(f"stories\tassign-research\tnote\t{RESEARCH_RUN_NOTE}")
+    moves = result["story"].get("stage") == "idea"
+    print(f"stories\tassign-research\t{lineage_id}\t{result['assignmentId']}\t{'moves the Story to reporting' if moves else 'Story stays at ' + str(result['story'].get('stage'))}\t{'write' if apply else 'dry run'}")
+    if apply and moves:
+        moved = move_story_stage(client, lineage_id, "reporting", actor=actor, reason=f"Research assignment {result['assignmentId']} created")
+        print(f"stories\tassign-research\tmoved\t{moved['from']}\t{moved['stage']}")
+    if apply:
+        print_reminder(client, lineage_id)
+
+
+def assign_research(client, lineage_id: str, direction: str, *, actor: str, title: Any = None, kind: Any = None, extra: dict | None = None) -> dict:
+    """The research assignment of ``stories assign-research``, on whatever client runs it (the command line's, or the hosted tools' for a signed-in editor's session): the
+    coverage check at the pitch, the Assignment in the Story's section with the direction as its instructions. The caller moves an idea to reporting. Returns the Assignment's id
+    and the Story as read."""
     story = current_story_version(client, lineage_id)
     if story.get("stage") == "idea":   # committing the pitch: the coverage check comes first, and it is refused before any Assignment is made
         from .story_checklist import require_coverage_recorded
@@ -609,19 +623,11 @@ def stories_assign_research(flags: list[str]) -> None:
 
     section_value = normalize_string(story.get("section"))
     section = find_section(client, section_value) if section_value and not is_type_shaped(section_value, story.get("type")) else None
-    actor = normalize_string(options.get("actor-label")) or "papyrus-cli"
     result = create_research_assignment(client, {
-        **options,
-        **research_assignment_options(story, lineage_id, direction, section, actor=actor, title=options.get("title"), kind=options.get("type")),
+        **(extra or {}),
+        **research_assignment_options(story, lineage_id, direction, section, actor=actor, title=title, kind=kind),
     })
-    print(f"stories\tassign-research\tnote\t{RESEARCH_RUN_NOTE}")
-    moves = story.get("stage") == "idea"
-    print(f"stories\tassign-research\t{lineage_id}\t{result['assignmentId']}\t{'moves the Story to reporting' if moves else 'Story stays at ' + str(story.get('stage'))}\t{'write' if apply else 'dry run'}")
-    if apply and moves:
-        moved = move_story_stage(client, lineage_id, "reporting", actor=actor, reason=f"Research assignment {result['assignmentId']} created")
-        print(f"stories\tassign-research\tmoved\t{moved['from']}\t{moved['stage']}")
-    if apply:
-        print_reminder(client, lineage_id)
+    return {**result, "story": story}
 
 
 def stories_fire_triggers(flags: list[str]) -> None:

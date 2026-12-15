@@ -2,7 +2,7 @@
 from behave import then
 
 
-COMMAND_OF_STEP = {"rated": "papyrus stories set-rating", "draft": "papyrus stories save-revision", "publish": "papyrus stories request-publish"}
+COMMAND_OF_STEP = {"rated": "papyrus stories set-rating", "draft": "papyrus stories save-revision", "publish": "papyrus stories publish"}
 
 
 @then('the procedure output gives a hint with the command for "{key}"')

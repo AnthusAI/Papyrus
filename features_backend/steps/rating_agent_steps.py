@@ -431,6 +431,42 @@ def agent_asks(context, operation, lineage, stars):
     context.answer = execute(operation, {"story": lineage, "stars": stars}, Caller(kind="agent", subject="rate"), handlers)
 
 
+@given('a Story "{lineage}" nobody has rated')
+def one_unrated_story(context, lineage):
+    _begin(context)
+    context.store[lineage] = {}
+
+
+@when('a signed-in agent sets "{lineage}" to {stars:d} stars')
+def signed_in_agent_sets(context, lineage, stars):
+    _begin(context)
+    handlers = {"guidelines_resolve": _guidelines(context), **rating_handlers.signed_in_handlers(lambda: StoryStore(context))}
+    context.answer = execute("ratings_set", {"story": lineage, "stars": stars}, Caller(kind="agent", subject="claude"), handlers)
+
+
+@when('a signed-in agent confirms the suggestion for "{lineage}"')
+def signed_in_agent_confirms(context, lineage):
+    handlers = {"guidelines_resolve": _guidelines(context), **rating_handlers.signed_in_handlers(lambda: StoryStore(context))}
+    context.answer = execute("ratings_confirm", {"story": lineage}, Caller(kind="agent", subject="claude"), handlers)
+
+
+@when('the unattended run asks the operation "{operation}" for "{lineage}" at {stars:d} stars')
+def unattended_run_asks(context, operation, lineage, stars):
+    handlers = {"guidelines_resolve": _guidelines(context), **rating_handlers.signed_in_handlers(lambda: StoryStore(context))}
+    context.answer = execute(operation, {"story": lineage, "stars": stars}, context.caller, handlers)
+
+
+@then("the answer is not ok")
+def answer_not_ok(context):
+    assert context.answer["ok"] is False, context.answer
+
+
+@then('"{lineage}" is rated {stars:d} stars by the agent "{agent}"')
+def rated_by_agent(context, lineage, stars, agent):
+    assert context.store[lineage] == {**context.store[lineage], "starRating": stars, "starRatedBy": agent}, context.store[lineage]
+    assert context.writes[-1] == {"story": lineage, "stars": stars, "ratedBy": agent}, context.writes
+
+
 @then('the answer is the error "{code}"')
 def answer_error(context, code):
     assert context.answer["ok"] is False and context.answer["error"]["code"] == code, context.answer

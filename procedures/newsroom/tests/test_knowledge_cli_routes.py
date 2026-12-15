@@ -17,9 +17,7 @@ def run(*args):
     ("words", "flags", "routed"),
     [
         (["concepts", "rename"], ["--key", "k", "--name", "n", "--actor", "ai"], "knowledge_entities_rename"),
-        (["concepts", "change-kind"], ["--key", "k", "--kind", "model", "--actor", "ai"], "knowledge_entities_retype"),
         (["concepts", "write-registry"], ["--out", "f"], "knowledge_entities_registry"),
-        (["concepts", "create"], ["--kind", "person", "--name", "n", "--alias", "a", "--actor", "ai"], "knowledge_entities_add"),
         (["concepts", "list-duplicates"], [], "knowledge_entities_duplicates"),
         (["topics", "write-config"], ["--out", "f"], "knowledge_topic_config"),
         (["proposals", "name-cluster"], ["--uid", "u", "--name", "n", "--actor", "ai"], "knowledge_clusters_name"),

@@ -371,14 +371,19 @@ def _reopened_by_person(row: dict[str, Any]) -> bool:
 
 
 def sync_checklist(client, lineage: str, *, facts: dict[str, Any] | None = None, assessment: dict[str, Any] | None = None,
-                   now: str | None = None, write_summary: bool = True, story: dict[str, Any] | None = None, read_cover: bool = True) -> dict[str, Any]:
+                   now: str | None = None, write_summary: bool = True, story: dict[str, Any] | None = None, read_cover: bool = True,
+                   as_record: bool | None = None) -> dict[str, Any]:
     """Brings the Story's checklist up to date once, after a change: creates a missing item (the whole checklist for a new Story, a new
     template step for an unpublished one), marks an open item done when its evidence exists, and refreshes the summary.
 
     A published Story gets no new template steps: its checklist is a record of what happened. An item a person reopened is not marked done
     again by evidence, and an item already skipped, not applicable or done is left as it is.
 
-    ``story`` is the Story's row when the caller has just created it: the lineage index is eventually consistent and may not hold it yet, so the row is used as it is."""
+    ``story`` is the Story's row when the caller has just created it: the lineage index is eventually consistent and may not hold it yet, so the row is used as it is.
+
+    ``as_record`` says whether a published Story's checklist is only a record of what happened (no new template steps). Left out, it is the Story's stage: a published
+    Story that has a checklist is a record. ``require_checklist_closed`` passes False: the version being published is not a record, so a template step it has no
+    item for is created (open, or done where the records prove it) and then judged like any other step."""
     now = now or utc_now()
     facts = facts or story_facts(client, lineage, versions=[story] if story else None, read_cover=read_cover)
     if facts.get("localizationOf"):
@@ -390,7 +395,7 @@ def sync_checklist(client, lineage: str, *, facts: dict[str, Any] | None = None,
     states = {row["key"]: row.get("evidence", row["state"]) for row in assessment["steps"]}   # what the records prove, never the stored answer
     version = int(facts["versionNumber"])
     rows = {row["stepKey"]: row for row in read_steps(client, lineage)}
-    kept_as_record = facts["stage"] == "published" and bool(rows)   # a published Story that has a checklist gets no new template steps
+    kept_as_record = (facts["stage"] == "published" and bool(rows)) if as_record is None else as_record   # a published Story that has a checklist gets no new template steps
     created, completed = [], []
     reopened = reopen_skips_after_text_edit(client, lineage, rows, procedure, version, now=now, story=story, supersede=write_summary)
     for step in template_steps(procedure):
@@ -588,6 +593,20 @@ def _rated_rules(client, lineage: str, key: str, state: str, evidence: str | Non
     return evidence
 
 
+def _concepts_rules(client, lineage: str, key: str, state: str, evidence: str | None) -> str | None:
+    """The concepts step is done only when at least one Concept tag of the Story shows on its live page (the Concept is accepted and its page is published): a tag
+    that shows nothing is not an association a reader sees. Read from stored data. A skip with a reason is unchanged. Returns the evidence to record."""
+    if key != "concepts" or state != STEP_DONE:
+        return evidence
+    from .concept_pages import checklist_words, story_tag_report, tags_that_show
+
+    reports = story_tag_report(client, lineage)
+    shown = tags_that_show(reports)
+    if not shown:
+        raise ChecklistError(f"Concepts cannot be marked done: {checklist_words(reports)}")
+    return evidence or "Tags that show on the live page: " + ", ".join(row["name"] for row in shown)
+
+
 def agent_review_instruction(key: str, state: str, actor: dict[str, Any], instruction: dict[str, Any] | None) -> dict[str, str] | None:
     """The person's instruction to record with a change, or None when none was given. It is a record and never a condition: an agent in a person's session closes a review
     step as that person may (Ryan, 2026-12-14), and the person and their words are kept when it names them."""
@@ -621,6 +640,7 @@ def set_step(client, lineage: str, key: str, state: str, *, actor: dict[str, Any
     evidence = _illustration_rules(client, lineage, key, state, actor, evidence)
     evidence = _fact_check_rules(client, lineage, key, state, actor, evidence)
     evidence = _rated_rules(client, lineage, key, state, evidence)
+    evidence = _concepts_rules(client, lineage, key, state, evidence)
     now = now or utc_now()
     rows = {row["stepKey"]: row for row in read_steps(client, lineage)}
     if not rows and not translation:
@@ -806,7 +826,9 @@ def require_checklist_closed(client, item: dict[str, Any]) -> None:
         return _require_language_checklist_closed(client, item, lineage, translation_procedure(procedure))
     rows = read_steps(client, lineage)
     if not rows or any(step.key not in {row["stepKey"] for row in rows} for step in template_steps(procedure) if step.key != PUBLISH_KEY):
-        sync_checklist(client, lineage)
+        # A template step this version has no item for (the template gained it after the Story was first published, or the item was never written) is created now and judged
+        # like any other: a missing item never reads as closed. A revision of a published Story is not a record of what happened, so it gets the step too.
+        sync_checklist(client, lineage, as_record=False)
         rows = read_steps(client, lineage)
     titles = {key: step.title for key, step in {**STEP_BY_KEY, **procedure.by_key}.items()}
     blocking = [row for row in open_required(rows, procedure) if row["stepKey"] not in (FACT_CHECK_KEY, ILLUSTRATION_KEY, RATED_KEY)]

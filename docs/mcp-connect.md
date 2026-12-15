@@ -9,7 +9,7 @@ Once connected, the AI tool can work on your newsroom with your own account and 
 - `papyrus` reads: today's work, stories, references, reviews, concepts.
 - `papyrus_write` changes something: saving a new version of a story, filing or curating a reference, answering a review.
 
-An agent can ask for a publish but cannot approve one. `stories request-publish` runs the site's checks and asks a person. Editors decide what is ready.
+An agent signed in as an editor publishes as that editor does. `stories publish` runs the site's checks and publishes the version; the signed-in session is the approval where the site requires one. `stories request-publish` is the same request in one call: it publishes where no approval is needed and where the session's approval stands. Only an unattended scheduled run, under the site's agent policy, waits for a person.
 
 Ask the tool to run `help` first. It lists the commands your site offers, and the same grammar works in the [command line](operator-cli.md).
 

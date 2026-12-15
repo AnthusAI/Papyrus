@@ -31,7 +31,7 @@ REFERENCE_WRITES = verb_words("references create", "references clear-rating", "r
                               "references related link")
 #: Merging Concepts moves rows the editor's session cannot: it is a command-line operator action. Saving a Story from a body file and a folder of pictures reads files on the
 #: caller's machine, which a hosted tool has none of: there a picture comes in with images candidates create (an upload or an address) and goes on with images apply.
-COMMAND_LINE_ONLY = verb_words("knowledge concepts merge", "stories save-revision-from-files")
+COMMAND_LINE_ONLY = verb_words("stories save-revision-from-files")
 #: Served from the site's search document; offered only where the site has the document's bucket.
 DISCOVERY_COMMANDS = verb_words("stories list", "stories search", "references list", "references search")
 #: Answered from the search document alone. A shared stack keeps one document per tenant (search_document.document_prefix), so these read only the caller's
@@ -40,7 +40,7 @@ TENANT_DOCUMENT_SEARCH = verb_words("stories search", "references search")
 #: References and Concepts carry no tenant key, so a tenant-scoped backend links and unlinks them only where it declares one publication.
 STORY_LINKS = verb_words("stories references link", "stories references unlink", "stories concepts link", "stories concepts unlink")
 #: A tenant backend never offers these (an Assignment has no tenant ownership key).
-TENANT_NEVER = verb_words("assignments create")
+TENANT_NEVER = verb_words("assignments create", "assignments apply-research-packet")
 #: Written by an editor's session only where the site turns the switch on.
 STORY_DRAFTS = verb_words("stories save-revision")
 STORY_PUBLISH_REQUESTS = verb_words("stories request-publish")

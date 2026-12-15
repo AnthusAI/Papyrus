@@ -726,7 +726,7 @@ const schema = a.schema({
     citationKey: a.string(),
   }),
 
-  /** An editor changes a Story source's role (consulted, cited, based_on). SemanticRelation stays append-only for the groups; this route changes only that one kind of row (story-reference-role.ts). */
+  /** An editor changes a Story source's role label (consulted, cited, based_on, see_also or any short label). SemanticRelation stays append-only for the groups; this route changes only that one kind of row (story-reference-role.ts). */
   setStoryReferenceRole: a
     .mutation()
     .arguments({

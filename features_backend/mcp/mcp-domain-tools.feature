@@ -74,7 +74,7 @@ Feature: Site tools act with the authority of the person behind them
     Given a staff identity connected to the private site-tools service of a tenant-scoped site without the declaration
     When the editor lists the site's tools
     Then no Reference command is offered
-    And no assignment, review, evidence, Concept, knowledge or Story link command is offered, and the help and guides stop naming them
+    And no assignment, review, evidence, site-wide knowledge or Story link command is offered, and the help and guides stop naming them
 
   Scenario: An editor reads an Assignment on a backend that declares one publication
     Given an editor connected to a tenant-scoped site that declares one publication with an Assignment for its own Story

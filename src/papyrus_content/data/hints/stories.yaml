@@ -52,15 +52,15 @@
   when: review_step_open
   kind: related
   command: "papyrus stories steps complete {story} --step {step}"
-  needs: {"--note": "what you found", "--on-instruction-of": "the person who asked for this", "--quote": "their words"}
-  why: "A person closes this review; an agent closes it only on a person's instruction, quoting them."
+  needs: {"--note": "what you found"}
+  why: "A signed-in editor, or the agent working in that editor's session, closes this review: record what you found."
 
-- id: stories.next.request-publish
+- id: stories.next.publish
   after: [stories procedure show, stories save-revision, stories save-revision-from-files, stories set-stage, stories steps complete, stories create, stories update]
   when: publish_step_open
   kind: recommended
-  command: "papyrus stories request-publish {story} --version-id {version}"
-  why: "Publishing is a person's decision; this asks one to publish this version."
+  command: "papyrus stories publish {story} --version-id {version}"
+  why: "Every step is closed: a signed-in editor, or an agent in that session, publishes this version with one command."
 
 - id: stories.next.set-stage
   after: [stories procedure show, stories save-revision, stories save-revision-from-files, stories set-stage, stories steps complete, stories create, stories update]

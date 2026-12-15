@@ -249,6 +249,12 @@ VERBS += (
                  "(research, outline, draft, copy edit, illustration) is closed. It lists, and does not rewrite, any story-state automation or site procedure step that names a removed stage. "
                  "Unlike the other maintenance commands it is a DRY RUN unless --apply is given: it prints the counts per stage and writes nothing. It delivers no story-state triggers. Run once on each site after the release that carries it.",
                  "--apply", writes=True, options={"apply": SWITCH, "json": SWITCH}),
+    _maintenance("content", "migrate-reference-links", "reference_link_migration:migrate_reference_links", "Fold story-to-Reference see-also links into the Reference link.",
+                 "A Reference is tied to a Story by one link with an optional role, and the Related findings rail shows every linked Reference except those in the Story's citations list. "
+                 "This turns each old story-to-Reference see-also edge into that link with the role see_also (the note, who added it and when carry over; a pair that already has a link keeps its role) and retires the old edge, deleting nothing. "
+                 "Cited and consulted links need no change. It is a DRY RUN unless --apply is given: it prints the counts (old edges, how many to link, Stories, evidence links by role) and writes nothing. "
+                 "Run once on each site right after the release that carries it, then project the site again so every rail shows its links: papyrus system pages project --reconcile, dry run first.",
+                 "--apply", writes=True, options={"apply": SWITCH, "json": SWITCH}),
     _maintenance("content", "record-pre-switch-addresses", "public_id_claims:record_pre_switch_addresses", "Record, once, the old address of each Story at the switch to ids.",
                  f"Run once on a site, after the release that has it and before the site switches its Story addresses to ids. Works out each published Story's slug-only page with the site's own projector (PAPYRUS_SITE_STATIC_DIR) and writes it on the Story's public id claim and published row, so the projector keeps serving the same page there, with a canonical link to the id address: a page, never a redirect. Refused when any claim already has them (the set is frozen and never grows) or a published Story has no claim (run backfill-public-id-claims first). {_DRY_RUN}", "--dry-run", writes=True,
                  options=DRY_RUN_AND_JSON),

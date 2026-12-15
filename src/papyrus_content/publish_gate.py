@@ -90,8 +90,10 @@ def approver_kind_of(request: dict[str, Any]) -> str:
 
 
 def accepted_approver_kinds(approval: str) -> tuple[str, ...]:
-    """Whose approval lets a publish through under this setting. ``required`` accepts a person only."""
-    return (APPROVER_PERSON,)
+    """Whose approval lets a publish through under this setting. ``required`` accepts anyone acting in a signed-in session, a person or an agent working in that
+    person's sign-in (Ryan, 2026-12-14: what the person may do, the agent may do). An unattended run under the site's agent policy never answers a review request:
+    the gate answers it ``human_required`` before it reaches here."""
+    return (APPROVER_PERSON, APPROVER_AGENT)
 
 
 def request_prefix(item: dict[str, Any], kind: str = PUBLISH_PREFIX) -> str:
@@ -175,8 +177,8 @@ def require_approved_request(client, request_id: str, item: dict[str, Any], kind
     if (request is None or request.get("raisedBy") != RAISED_BY or not (request_id == prefix or request_id.startswith(f"{prefix}-"))):
         raise PublishError(APPROVAL_STALE, f"Review request {request_id} is not about this version as it is now, so nothing was {kind}ed. "
                                            "The Story changed after the request was made; the next change asks again.")
-    if request["outcome"] != "approved" or approver_kind_of(request) != APPROVER_PERSON:
-        raise PublishError(APPROVAL_STALE, f"Review request {request_id} is not approved by a person, so nothing was {kind}ed.")
+    if request["outcome"] != "approved" or approver_kind_of(request) not in accepted_approver_kinds(REQUIRED):
+        raise PublishError(APPROVAL_STALE, f"Review request {request_id} is not approved by a signed-in editor, so nothing was {kind}ed.")
     return request
 
 

@@ -50,11 +50,11 @@ Feature: Knowledge proposals, Concepts and sections on the papyrus grammar
     Then the answer asks for a Concept
     And listing the relations of one Concept works
 
-  Scenario: Merging Concepts is a command-line operator action
+  Scenario: Merging Concepts runs on a signed-in editor's session or with operator credentials
     Given an editor signed in to a site with two proposed Concepts and two proposed topic clusters
-    When the editor tries to merge a Concept through the hosted tools
-    Then it is refused as a command-line operator command
-    And on the command line an operator's merge needs operator credentials and the duplicate's revision
+    When the editor merges a Concept through the hosted tools
+    Then the site's own function is asked to merge it, which checks the editor
+    And with operator credentials a merge on a stale revision of the duplicate is refused
 
   Scenario: A new section is created disabled
     Given an editor signed in to a site with the section "security"

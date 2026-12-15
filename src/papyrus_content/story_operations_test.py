@@ -230,12 +230,19 @@ def test_spike_refuses_a_published_story():
     assert world.run("spike", **world.quote(), reason="Not enough sources")["stage"] == "spiked"
 
 
-def test_publish_from_cli_or_mcp_never_approves_itself():
-    for caller in (EDITOR, AGENT, Caller("Sam", "sam-sub", "direct-session")):
+def test_publish_from_a_signed_in_cli_or_mcp_session_approves_as_that_session():
+    for caller in (EDITOR, AGENT):
         world = World()
         assert world.run("publish", caller, lineageId=LINEAGE, expectedCurrentVersionId=world.current["id"])["ok"] is True
         arguments, actor, approver = world.recorder.published[0]
-        assert approver is None and actor == caller.actor and arguments == {"id": world.current["id"], "async": True}
+        assert approver == caller.actor and actor == caller.actor and arguments == {"id": world.current["id"], "async": True}
+
+
+def test_publish_with_no_signed_in_session_approves_nothing():
+    for caller in (Caller("Sam", "sam-sub", "direct-session"), Caller("papyrus-run", None, "iam")):
+        world = World()
+        assert world.run("publish", caller, lineageId=LINEAGE, expectedCurrentVersionId=world.current["id"])["ok"] is True
+        assert world.recorder.published[0][2] is None
 
 
 def test_publish_from_the_newsroom_passes_the_person():
@@ -347,14 +354,19 @@ def test_unlink_retracts_and_is_idempotent():
     assert retract_relation(world.client, None, actor="x") == {"outcome": "absent"} and row["id"] == "rel-1"
 
 
-def test_retire_refuses_an_undo_that_republishes(monkeypatch):
+def test_retire_undo_that_republishes_publishes_in_the_same_call_as_the_signed_in_session(monkeypatch):
     from . import story_retire
 
     world = World(projector=lambda client: None, schedule=lambda client: None)
-    plan = story_retire.RetirePlan(LINEAGE, LINEAGE, LINEAGE, "robots", "article", republish=True)
+    plan = story_retire.RetirePlan(LINEAGE, LINEAGE, LINEAGE, "robots", "article", undo=True, republish=True)
     monkeypatch.setattr(story_retire, "plan_retire", lambda *args, **kwargs: plan)
-    refused = world.run("retire", **world.quote())
-    assert error_code(refused) == "needs-console"
+    applied = []
+    monkeypatch.setattr(story_retire, "apply_retire", lambda client, plan, **kwargs: applied.append(plan.republish))
+    answer = world.run("retire", AGENT, **world.quote(), undo=True)
+    assert answer["ok"] is True and answer["republished"] is True and answer["versionId"] == LINEAGE
+    assert applied == [False]   # the bare publish inside apply_retire is not used
+    arguments, actor, approver = world.recorder.published[0]
+    assert arguments == {"id": LINEAGE, "async": True} and actor == AGENT.actor and approver == AGENT.actor
     monkeypatch.setattr(story_retire, "plan_retire", lambda *args, **kwargs: (_ for _ in ()).throw(story_retire.RetireRefused("t is not published")))
     assert error_code(world.run("retire", **world.quote())) == "retire-refused"
 
@@ -600,3 +612,72 @@ def test_a_failing_reminder_never_fails_the_write(monkeypatch):
     world = World()
     created = world.run("create", title="Fresh idea")
     assert created["ok"] is True and created["nextSteps"]["error"].startswith("RuntimeError")
+
+
+def test_apply_research_packet_runs_the_assignments_own_handler_as_the_signed_in_session(monkeypatch):
+    from . import assignments_workflow
+
+    world = World()
+    world.client.tables["Assignment"] = {"assignment-1": {"id": "assignment-1", "itemLineageId": LINEAGE}, "assignment-2": {"id": "assignment-2", "itemLineageId": "another-story"}}
+    seen = []
+    monkeypatch.setattr(assignments_workflow, "apply_research_packet", lambda client, options: seen.append(options) or {"assignmentId": options["assignment"], "messageId": "message-1"})
+    packet = json.dumps({"summary": "What was found.", "sources": [{"url": "https://example.com/a"}]})
+    answer = world.run("apply_research_packet", AGENT, lineageId=LINEAGE, assignment="assignment-1", research=packet, researchMode="source_discovery")
+    assert answer["ok"] is True and answer["messageId"] == "message-1" and answer["lineageId"] == LINEAGE
+    assert seen[0]["assignment"] == "assignment-1" and seen[0]["actor-label"] == AGENT.actor and seen[0]["research-mode"] == "source_discovery"
+    assert json.loads(seen[0]["research-json"]) == json.loads(packet)   # JSON text: a path is never read on the site
+    assert error_code(world.run("apply_research_packet", AGENT, lineageId=LINEAGE, assignment="assignment-2", research=packet)) == "refused"
+    assert error_code(world.run("apply_research_packet", AGENT, lineageId=LINEAGE, assignment="assignment-9", research=packet)) == "not-found"
+    assert error_code(world.run("apply_research_packet", AGENT, lineageId=LINEAGE, assignment="assignment-1", research="/etc/passwd")) == "invalid-input"
+    assert len(seen) == 1
+
+
+def test_merge_and_change_kind_run_the_concept_plan_as_the_signed_in_session(monkeypatch):
+    from . import concept_structure
+
+    world = World()
+    seen = []
+    monkeypatch.setattr(concept_structure, "merge_concepts", lambda client, duplicate, into, revision, **kwargs: seen.append(("merge", duplicate, into, revision, kwargs)) or
+                        {"duplicate": duplicate, "into": into, "changes": {}, "dryRun": kwargs["dry_run"], "next": "x"})
+    monkeypatch.setattr(concept_structure, "change_concept_kind", lambda client, concept, kind, **kwargs: seen.append(("kind", concept, kind, kwargs)) or
+                        {"concept": concept, "newKey": "maker--x", "kind": kind, "changes": {}, "dryRun": kwargs["dry_run"]})
+    merged = world.run("merge_concepts", AGENT, duplicate="a--b", into="a--c", expectedRevision="r1", dryRun=True)
+    assert merged["ok"] is True and merged["dryRun"] is True
+    assert world.run("change_concept_kind", AGENT, concept="a--b", kind="maker")["newKey"] == "maker--x"
+    assert seen[0][:4] == ("merge", "a--b", "a--c", "r1") and seen[0][4]["dry_run"] is True and seen[1][3]["dry_run"] is False
+
+    def refuse(*args, **kwargs):
+        raise concept_structure.ConceptStructureError("The Concept changed since you read it. Read it again.")
+
+    monkeypatch.setattr(concept_structure, "merge_concepts", refuse)
+    assert error_code(world.run("merge_concepts", AGENT, duplicate="a--b", into="a--c", expectedRevision="old")) == "stale_version"
+
+
+def test_link_story_and_link_concept_pass_reinstate_to_the_link_sets(monkeypatch):
+    from . import concept_tags, story_links
+
+    world = World()
+    seen = []
+    monkeypatch.setattr(story_links, "resolve_link_targets", lambda client, story, targets: ({"lineageId": LINEAGE}, [{"lineageId": "other"}]))
+    monkeypatch.setattr(story_links, "link_story_set", lambda client, story, others, **kwargs: seen.append(("story", kwargs["reinstate"])) or
+                        [{"lineageId": "other", "outcome": "write", "reinstated": True}])
+    monkeypatch.setattr(concept_tags, "tag_with_concepts", lambda client, kind, lineage, concepts, **kwargs: seen.append(("concept", kwargs["reinstate"])) or
+                        {"concepts": [{"outcome": "write", "reinstated": True}]})
+    assert world.run("link_story", AGENT, lineageId=LINEAGE, to="other", reinstate=True)["links"][0]["reinstated"] is True
+    assert world.run("link_concept", AGENT, lineageId=LINEAGE, concept="x", reinstate=True)["concepts"][0]["reinstated"] is True
+    world.run("link_story", AGENT, lineageId=LINEAGE, to="other")
+    assert seen == [("story", True), ("concept", True), ("story", False)]
+
+
+def test_a_rejected_story_link_is_accepted_again_only_when_the_editor_says_reinstate(monkeypatch):
+    from . import reference_links, story_links
+
+    monkeypatch.setattr(story_links, "story_summary", lambda client, other: {"lineageId": "other", "title": "Other", "type": "article", "stage": "published", "published": True})
+    monkeypatch.setattr(story_links, "existing_link", lambda client, a, b: None)
+    monkeypatch.setattr(story_links, "link_stories", lambda client, story, other, **kwargs: {"outcome": "rejected", "relationId": "rel-1", "decidedAt": "2026-12-01T00:00:00Z"})
+    decided = []
+    monkeypatch.setattr(reference_links, "decide", lambda client, relation_id, decision, reason, note, actor, **kw: decided.append((relation_id, decision, note, actor)))
+    held = story_links.link_story_set(object(), {"lineageId": LINEAGE}, [{"lineageId": "other"}], actor="user:sub", provenance="human")
+    assert held[0]["outcome"] == "rejected" and "--reinstate" in held[0]["warning"] and decided == []
+    done = story_links.link_story_set(object(), {"lineageId": LINEAGE}, [{"lineageId": "other"}], actor="user:sub", provenance="human", note="Back", reinstate=True)
+    assert done[0]["outcome"] == "write" and done[0]["reinstated"] is True and "warning" not in done[0] and decided == [("rel-1", "accepted", "Back", "user:sub")]

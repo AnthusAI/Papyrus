@@ -209,4 +209,4 @@ def json_lenses(context):
 @then("the lens text tells the agent to run papyrus stories check-lenses for the Story and fix what it can")
 def run_lens_check(context):
     text = single_lens_text(context)
-    assert "papyrus stories check-lenses --story LINEAGE" in text and "fix what you can" in text
+    assert "papyrus stories check-lenses LINEAGE" in text and "fix what you can" in text

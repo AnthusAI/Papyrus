@@ -40,6 +40,7 @@ from ...markus_renderer.video import csp_text as video_csp_text
 from ...renditions import PrefixedRenditionStore, RenditionCatalog
 
 from ...item_language import translation_kind
+from ...quality_ranking import BUCKETS, rank, rank_in_buckets
 from ...story_from_reference import url_key
 from ...story_public_id import ID_SEGMENT_KEY_SHAPE, check_unique, public_id_of
 from ...story_public_path import id_path
@@ -147,6 +148,16 @@ def own_page_actions_stylesheet(standard: StandardSettings) -> bool:
 
 #: The pages core generates that carry the page actions when ``pageActions.everywhere`` is on (items and authored pages always could).
 EVERYWHERE_KINDS = ("home", "listing", "tags", "tag", "archive", "showcase", "thread", "reference_list")
+
+
+
+def _cited_address_keys(front_matter: Mapping[str, Any]) -> set[str]:
+    """The address keys (``url_key``) of the sources in a Story's own ``citations:`` list, so the rail never repeats what the list already shows."""
+    entries = front_matter.get("citations") if isinstance(front_matter, Mapping) else None
+    if not isinstance(entries, Mapping):
+        return set()
+    keys = {url_key(str(entry.get(name) or "")) for entry in entries.values() if isinstance(entry, Mapping) for name in ("URL", "url")}
+    return {key for key in keys if key}
 
 
 class StandardMarkusProjector(MarkusSiteProjector):
@@ -802,9 +813,18 @@ class StandardMarkusProjector(MarkusSiteProjector):
         )
 
     def _related_references(self, site: SiteIndex, summary: ItemSummary) -> tuple[dict, ...]:
-        """The accepted References this Story points a reader to with a ``see_also`` relation, read with the relations (``site_relations.py``), newest linked
-        first. Empty where the Story has none or the client reads no relations. The evidence trail (``uses_evidence``) is not part of it."""
-        return tuple(dict(entry) for entry in site.relations.references.get(summary.item_id, ()))
+        """The References linked to this Story in any role (``site_relations.py``), minus every one its own citations list already has, in the shared order of
+        ``quality_ranking`` (stars inside the site's listing bucket, newest accepted first). Empty where the Story has none or the client reads no relations."""
+        entries = site.relations.references.get(summary.item_id, ())
+        if not entries:
+            return ()
+        cited = _cited_address_keys(summary.front_matter)
+        left = [dict(entry) for entry in entries if url_key(str(entry.get("url") or "")) not in cited]
+        stars, bucket = site.relations.reference_stars, self.standard.listings.bucket
+        if bucket in BUCKETS:
+            return tuple(rank_in_buckets(left, stars=lambda entry: stars.get(str(entry["referenceId"])), moment=lambda entry: entry.get("acceptedAt"), bucket=bucket, as_of=self._day(),
+                                         newest=lambda entry: str(entry.get("acceptedAt") or ""), key=lambda entry: str(entry["referenceId"])))
+        return tuple(rank(left, stars=lambda entry: stars.get(str(entry["referenceId"])), newest=lambda entry: str(entry.get("acceptedAt") or ""), key=lambda entry: str(entry["referenceId"])))
 
     def _citation_pages(self, site: SiteIndex, summary: ItemSummary):
         """``entry -> path`` of our own page for a cited source: the newest published Story (never this page) based on the accepted Reference at
@@ -1573,6 +1593,7 @@ class StandardMarkusProjector(MarkusSiteProjector):
             spime = spimes.SpimePresentation(
                 lambda: site.load_spime(summary), self._convert_text, self._interface_strings.get(language, {}), language,
                 self.standard.identity.date_format, self.standard.identity.date_locale, self.item_history_directory(summary),
+                self.standard.identity.time_zone,
             )
         def story_include(attributes):
             if spimes.check_include(attributes, summary.output_path):
