@@ -120,7 +120,7 @@ def existing_link(client, lineage_id: str, other_lineage_id: str) -> dict[str, A
 def link_stories(client, story: dict[str, Any], other: dict[str, Any], *, actor: str, provenance: str = "human", note: str | None = None,
                  now: str | None = None) -> dict[str, Any]:
     """Creates the official link (``reference_links.link_items``) and returns ``{"outcome", "relationId"}``: ``created``; ``exists`` (either direction, nothing
-    written); or ``rejected`` (a person rejected this link: nothing is written, only a person's decision reinstates it)."""
+    written); or ``rejected`` (a person rejected this link: nothing is written until an editor reinstates it)."""
     lineage_id, other_id = story.get("lineageId") or story["id"], other.get("lineageId") or other["id"]
     if lineage_id == other_id:
         raise ValueError("A story cannot be linked to itself.")
@@ -148,8 +148,16 @@ def resolve_link_targets(client, story_ref: str, target_refs: list[str]) -> tupl
     return story, others
 
 
+def _reinstate(client, row: dict[str, Any], done: dict[str, Any], actor: str, note: str | None) -> None:
+    """Accept a rejected link again, as an editor's decision (``reference_links.decide``): the row is then a written link, marked ``reinstated``."""
+    from .reference_links import decide
+
+    decide(client, done["relationId"], "accepted", None, note, actor)
+    row["outcome"], row["reinstated"] = "write", True
+
+
 def link_story_set(client, story: dict[str, Any], others: list[dict[str, Any]], *, actor: str | None, provenance: str = "human", note: str | None = None,
-                   apply: bool = True, on_row: Any = None) -> list[dict[str, Any]]:
+                   apply: bool = True, on_row: Any = None, reinstate: bool = False) -> list[dict[str, Any]]:
     """Links the story to each target (the one shared path for the CLI, the Tactus tool and the MCP tool). One row per target: the target's lineageId,
     title, type, stage, published, ``outcome`` (``write``, ``exists``, ``rejected`` or ``dry run``), ``relationId`` when known, and a ``warning`` when it is not published.
     ``on_row`` is called with each row as soon as it is settled (the CLI prints its ``write`` line there, after the save)."""
@@ -168,8 +176,10 @@ def link_story_set(client, story: dict[str, Any], others: list[dict[str, Any]], 
         else:
             done = link_stories(client, story, other, actor=actor, provenance=provenance, note=note)
             row["outcome"], row["relationId"] = {"created": "write", "exists": "exists", "rejected": "rejected"}[done["outcome"]], done["relationId"]
+        if row["outcome"] == "rejected" and reinstate:
+            _reinstate(client, row, done, actor, note)
         if row["outcome"] == "rejected":
-            row["warning"] = f"A person rejected this link on {str(done.get('decidedAt') or 'an earlier date')[:10]}; nothing was written. Use the newsroom to reinstate it."
+            row["warning"] = f"A person rejected this link on {str(done.get('decidedAt') or 'an earlier date')[:10]}; nothing was written. Pass reinstate (--reinstate) to accept it again."
         elif not summary["published"]:
             row["warning"] = f"{summary['title']} is not published yet (stage {summary['stage']}); the public Related block shows published stories only."
         rows.append(row)

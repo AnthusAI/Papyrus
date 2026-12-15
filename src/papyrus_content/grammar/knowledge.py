@@ -97,10 +97,14 @@ VERBS: tuple[Verb, ...] = (
          "The site does the writing; no AWS credentials. A Concept set to have no page is refused: set-page --set yes first.", ("papyrus knowledge concepts publish-page post-quantum-cryptography",),
          sub_noun="concepts", positionals=(CONCEPT,)),
     Verb("knowledge:concepts-merge", "knowledge", "merge", "Curate", "Merge a duplicate Concept into the one that stays.",
-         "Merge a duplicate Concept into another: the duplicate is retired, its name and aliases become aliases of the Concept that stays, and its links move to it. It needs AWS credentials, so run it as papyrus --auth iam knowledge concepts merge. "
+         "Merge a duplicate Concept into another: the duplicate is retired, its name and aliases become aliases of the Concept that stays, and its links move to it. An editor's sign-in is enough, on the command line and on the hosted tools, for a person or an agent working in that session; --auth iam does it with AWS credentials. "
          "--into names the Concept that stays. --revision is the duplicate's revision. --dry-run shows what would change and writes nothing. Afterwards rebuild the registry and the snapshot, then run the wiki sync.",
          ("papyrus knowledge concepts merge person--ada-l --into person--ada-lovelace --revision 2026-12-07T10:00:00Z --dry-run",),
-         sub_noun="concepts", lane=OPERATOR_WRITE, positionals=(Positional("duplicate", "duplicate"),), flags=REVISION_FLAG),
+         sub_noun="concepts", positionals=(Positional("duplicate", "duplicate"),), flags=REVISION_FLAG),
+    Verb("knowledge:concepts-change-kind", "knowledge", "change-kind", "Curate", "Change a Concept's kind.",
+         "Give a Concept another kind (person, organization, place and the site's other kinds): its key changes with it and its links follow. An editor's sign-in is enough, on the command line and on the hosted tools, "
+         "for a person or an agent working in that session; --auth iam does it with AWS credentials. --kind is the new kind. --dry-run shows what would change and writes nothing.",
+         ("papyrus knowledge concepts change-kind person--ada-lovelace --kind organization --dry-run",), sub_noun="concepts", positionals=(CONCEPT,)),
     # --- knowledge sections ---
     Verb("knowledge:sections-list", "knowledge", "list", "Discover", "List the site's sections.",
          "List the sections an accepted Reference or a Story can be put in, in display order. --include-disabled also lists the hidden ones.",
@@ -183,7 +187,6 @@ _HELP: dict[str, str] = {
     "concepts link": "Link two Concepts and say in words how they relate (--note). --key and --to are each a node key, node id or lineage id; running it again replaces the words.",
     "concepts rename": f"Rename a Concept. {_ACTOR_HELP}",
     "concepts edit-aliases": f"Add an alias to a Concept (--add NAME), or take one off (--remove NAME): give one of the two. {_ACTOR_HELP}",
-    "concepts change-kind": f"Change a Concept's kind. {_ACTOR_HELP}",
     "concepts list-duplicates": "List the pairs of accepted Concepts in which one duplicates the other, with the rule and the merge command. It reads only.",
     "concepts write-registry": "Write the Concept registry JSON that knowledge runs extract-concepts reads with --registry.",
     "concepts migrate-tags": "Move legacy Concept tags to the current kind of tag. It is a dry run unless --apply is given; --site or --corpus-key keeps the References of those corpora.",
@@ -225,7 +228,6 @@ _FLAGS: dict[str, tuple] = {
     "concepts rename": (_options(text=f"key name {ACTOR_NAMES} amplify-outputs", switch="dry-run"), ("key", "name", "actor")),
     "concepts edit-aliases": (_options(text=f"key add remove {ACTOR_NAMES} amplify-outputs", switch="dry-run"), ("key", "actor")),
     "concepts link": (_options(text="key to note amplify-outputs", switch="dry-run"), ("key", "to", "note")),
-    "concepts change-kind": (_options(text=f"key kind {ACTOR_NAMES} amplify-outputs", switch="dry-run"), ("key", "kind", "actor")),
     "concepts list-duplicates": (_options(text="kind amplify-outputs", switch="json"), ()),
     "concepts write-registry": (_options(text="out vocabulary amplify-outputs"), ("out",)),
     "concepts import-relation-types": (_options(text="config"), ()),
@@ -287,7 +289,6 @@ VERBS += _rows((
     ("concepts", "rename", "Curate", _SNAPSHOT + "knowledge_entities_rename", "Rename a Concept.", True, True),
     ("concepts", "edit-aliases", "Curate", _SNAPSHOT + "knowledge_entities_alias", "Add an alias to a Concept, or take one off.", True, True),
     ("concepts", "link", "Curate", _SNAPSHOT + "knowledge_entities_link", "Link two Concepts with the words that say how they relate.", True, True),
-    ("concepts", "change-kind", "Structure", _SNAPSHOT + "knowledge_entities_retype", "Change a Concept's kind.", False, True),
     ("concepts", "list-duplicates", "Structure", _SNAPSHOT + "knowledge_entities_duplicates", "List pairs of accepted Concepts where one duplicates the other.", False, False),
     ("concepts", "write-registry", "Structure", _SNAPSHOT + "knowledge_entities_registry", "Write the Concept registry file the extraction reads.", False, False),
     ("concepts", "import-relation-types", "Structure", _RELATIONS + "relations_import_types", "Import the relation-type vocabulary.", False, True),

@@ -492,11 +492,12 @@ papyrus assignments show --assignment <id>
 An editor can attach a research assignment, with their own direction, to a Story. The assignment works on the Story's lineage, in the Story's section.
 
 ```bash
-papyrus stories assign-research --story <lineage> --direction "Find the court rulings on model output" \
-  [--direction-file direction.md] [--type research.multi] [--title "..."] [--dry-run]
+papyrus stories assign-research <lineage> --body-file direction.md [--type research.multi] [--title "..."]
 ```
 
-The run opens and reads the sources it finds; its packet lists any it could not open ([what a run reads](automated-publication-research-workflow.md#multi-search-research-researchmulti)). The assignment is open, its type defaults to `research.multi`, its title to the Story's title, its `instructions` and `metadata.direction` hold the direction, and its `metadata.contextProfile` is `reporter`. An `AssignmentEvent` records the creation. A Story at the `idea` stage moves to `assignment` through the recorded stage move (`stories show` lists it); a Story at any other stage stays where it is. The command does not fire stage-entry triggers; run `papyrus stories fire-triggers` if the stage should start one. `--dry-run` writes nothing.
+An editor's sign-in is enough, a person's or an agent's in that session, on the command line and on the hosted tools (the direction is the `direction` argument there). A finished research packet goes onto the Story the same way: `papyrus assignments apply-research-packet <assignment> --body-file packet.json [--research-mode MODE] [--dry-run]`.
+
+The run opens and reads the sources it finds; its packet lists any it could not open ([what a run reads](automated-publication-research-workflow.md#multi-search-research-researchmulti)). The assignment is open, its type defaults to `research.multi`, its title to the Story's title, its `instructions` and `metadata.direction` hold the direction, and its `metadata.contextProfile` is `reporter`. An `AssignmentEvent` records the creation. A Story at the `idea` stage moves to `assignment` through the recorded stage move (`stories show` lists it); a Story at any other stage stays where it is. The command does not fire stage-entry triggers; run `papyrus stories fire-triggers` if the stage should start one. 
 
 ### Assigning research in the newsroom
 

@@ -74,18 +74,21 @@ STEPS: tuple[Step, ...] = (
          "(papyrus stories steps complete {story} --step coverage --state done --note <findings>), or skipped with a reason. If the lookup fails with an error, the step cannot be completed from it: fix the error and run it again. Only a Story at the idea stage has this step, and it cannot leave the idea stage until the step is closed; it never blocks publishing.", True),
     Step("choose", "idea", "Editor agent or a person", "Choose the idea", "papyrus ideas choose-for-sections --section <section>", LIVE, False,
          "The editor agent picks few, under a rate limit. A person can pick by hand with stories assign-research, or undo a pick by moving the Story back."),
-    Step("direction", "idea", "Editor", "Give the research direction",
-         "papyrus stories assign-research --story {story} --direction-file direction.md", LIVE, False,
-         "The direction is the Assignment's instructions."),
-    Step("research", "reporting", "Reporter", "Research the Story",
-         "papyrus assignments research-multi <assignment id>", LIVE, False,
-         "The research packet is stored on the Assignment."),
-    Step("outline", "reporting", "Editor agent", "Write the outline after the research",
-         "papyrus stories write-outline --story {story}", LIVE, False,
-         "A person can save their own with papyrus stories save-revision. A later version counts as the draft."),
+    Step("direction", "idea", "An editor, or an agent in an editor's session", "Give the research direction",
+         "papyrus stories assign-research {story} --body-file direction.md", LIVE, False,
+         "The direction is the Assignment's instructions. An editor's sign-in is enough, on the command line and on the hosted tools: assign-research opens the assignment "
+         "(an idea needs its coverage check recorded first) and moves an idea to reporting."),
+    Step("research", "reporting", "A reporter, or an editor's session", "Research the Story",
+         "papyrus assignments apply-research-packet <assignment id> --body-file packet.json", LIVE, False,
+         "The research packet is stored on the Assignment. An editor's sign-in is enough, on the command line and on the hosted tools: apply-research-packet puts a finished "
+         "packet on the Assignment's Story. The multi-search run (papyrus assignments research-multi) makes one with AWS credentials."),
+    Step("outline", "reporting", "Editor agent, or an editor's session", "Write the outline after the research",
+         "papyrus stories save-revision {story} --version-id <version-id> --reason Outline --outline", LIVE, False,
+         "Done when a saved version is marked as the outline: papyrus stories save-revision {story} --version-id <version-id> --reason Outline --outline saves the outline and marks it in one call "
+         "(an editor, or an agent in an editor's session); a plain save-revision does not mark it. A later version counts as the draft."),
     Step("draft", "reporting", "Copywriter", "Write the draft",
          "papyrus stories write-draft --story {story}", LIVE, False,
-         "A version newer than the outline; a person can save their own with papyrus stories save-revision. Share a review link: after each save, show the editor the Story's console link, which opens its current version (the story console row of stories save-revision, or papyrus links --story LINEAGE on the command line), before asking for anything."),
+         "A version newer than the outline, saved with papyrus stories save-revision (a save with --outline is the outline, not the draft). Share a review link: after each save, show the editor the Story's console link, which opens its current version (the story console row of stories save-revision, or papyrus links --story LINEAGE on the command line), before asking for anything."),
     Step("copy_edit", "reporting", "Copywriter with Humanus", "Copy-edit the draft",
          "papyrus guidelines versions check --item <current version id>", LIVE, False,
          "A finished editorial check of the current version with no error-level violation. Share a review link: show the editor the Story's console link, which opens its current version, before asking to publish.",
@@ -108,10 +111,10 @@ STEPS: tuple[Step, ...] = (
          versioned=True),
     Step("editor_review", "review", "Editor agent", "Editor review", "", OFF, False,
          "Off: needs the editor_review.tac procedure, which no site has on."),
-    Step("review_people", "review", "A person, or an agent on a person's instruction", "Reviewed for readers",
+    Step("review_people", "review", "An editor, or an agent in an editor's session", "Reviewed for readers",
          "papyrus stories steps complete {story} --step review_people --state done --note <findings>", LIVE, False,
-         "Human readers: a person reads the Story as a reader would and records the findings; this is the Story's human review stamp. An agent records it only on a "
-         "person's instruction (--on-instruction-of and --quote). What each lens checks is a later design (PPY-59c772df).", True, versioned=True),
+         "Human readers: a person reads the Story as a reader would and records the findings; this is the Story's human review stamp. An agent in a signed-in session records it "
+         "as that session's editor may; --on-instruction-of and --quote name the person and their words when it has them, and are optional. What each lens checks is a later design (PPY-59c772df).", True, versioned=True),
     Step("review_reader_agents", "review", "Editor or reviewing agent", "Reviewed for AI reader agents",
          "papyrus stories steps complete {story} --step review_reader_agents --state done --note <findings>", LIVE, False,
          "AI agents that read the page for a person. Findings are recorded by hand for now (PPY-59c772df).", True, versioned=True),
@@ -120,7 +123,7 @@ STEPS: tuple[Step, ...] = (
          "Search crawlers. Findings are recorded by hand for now (PPY-59c772df).", True, versioned=True),
     Step("review_social", "review", "Editor or reviewing agent", "Reviewed for social previews",
          "papyrus stories steps complete {story} --step review_social --state done --note <findings>", LIVE, False,
-         "Social previews (link cards). Run `papyrus stories check-lenses --story {story} --lens social --static web`: it fetches the planned og:image (absolute HTTPS, status, Content-Type, format, size, shape). "
+         "Social previews (link cards). Run `papyrus stories check-lenses {story} --lens social` (the site's web directory is read from PAPYRUS_SITE_STATIC_DIR): it fetches the planned og:image (absolute HTTPS, status, Content-Type, format, size, shape). "
          "A WebP or AVIF, a small or oddly shaped picture, a missing, invalid or unreachable one is a warning or not verified, never a pass; make a JPEG or PNG share rendition and keep the modern format for the page. "
          "Also read title, description and picture together for relevance, legibility, alt text and misleading context. The findings note records the tested URL, format, dimensions and result, and any platform uncertainty "
          "(no result is proof a platform shows the card). After publishing, fetch the live page and check its og:image and twitter:image and the public picture; report CDN or platform cache staleness separately.", True, versioned=True),
@@ -140,8 +143,9 @@ STEPS: tuple[Step, ...] = (
          "Required only for a site that turns on the design-system setting publishRequiresRating (off by default; a site without it has no item for this step). Done only when the records prove it: "
          "the Story has an editor's star rating of 1 to 5 recorded by a person (a rating of 0 or a model's prediction does not count). It cannot be marked done, skipped or not applicable by hand; "
          "an editor rates the Story with papyrus stories set-rating."),
-    Step("publish", "published", "A person", "Publish the Story", "papyrus stories publish --id <item id>", LIVE, False,
-         "The only hard gate."),
+    Step("publish", "published", "An editor, or an agent in an editor's session", "Publish the Story", "papyrus stories publish {story} --version-id <version-id>", LIVE, False,
+         "The only hard gate. A signed-in editor's publish, a person's or their agent's, is the site's approval: where the site requires approval, an editor in a signed-in session publishes "
+         "directly, and a run with no session files a review request for one."),
 )
 
 

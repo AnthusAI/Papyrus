@@ -688,7 +688,7 @@ class StaffReads(
 
     #: The papyrus command (grammar words) that does what a procedure step asks, where there is one; offered only where the site's available commands
     #: include it. Any other step is done by a person or on the Papyrus command line.
-    _STEP_COMMANDS = {"coverage": "stories coverage", "draft": "stories save-revision", "rated": "stories set-rating", "publish": "stories request-publish"}
+    _STEP_COMMANDS = {"coverage": "stories coverage", "draft": "stories save-revision", "rated": "stories set-rating", "publish": "stories publish"}
 
     def story_procedure_show(self, principal: Principal, *, lineageId: str, verbose: bool = False) -> dict:
         from .item_stars import item_stars

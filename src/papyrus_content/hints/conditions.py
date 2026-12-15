@@ -150,7 +150,7 @@ def checklist_step_open(facts: Facts) -> dict | None:
 
 
 def review_step_open(facts: Facts) -> dict | None:
-    """A review a person closes is open: an agent closes it only on a person's instruction."""
+    """A review a signed-in editor closes is open: the editor, or an agent in that editor's session, closes it."""
     return _first_manual(facts, True)
 
 

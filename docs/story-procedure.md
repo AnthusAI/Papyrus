@@ -23,7 +23,7 @@ Assignment, copywriting, illustration and typesetting are **removed as stages**,
 | --- | --- | --- | --- | --- |
 | coverage | idea | Editor agent, reporter or a person | `papyrus stories coverage --story LINEAGE` (or the lead's text, `--reference`, `--url`), read the Stories it lists, then `papyrus stories steps complete LINEAGE --step coverage --state done --note FINDINGS` | live, by hand; idea stage only, never a publish gate |
 | choose | idea | Editor agent or a person | `papyrus ideas choose-for-sections --section SECTION` | live |
-| direction | idea | Editor | `papyrus stories assign-research --story LINEAGE --direction-file direction.md` | live |
+| direction | idea | An editor, or an agent in an editor's session | `papyrus stories assign-research LINEAGE --body-file direction.md` | live |
 | research | reporting | Reporter | `papyrus assignments research-multi ASSIGNMENT_ID` | live |
 | outline | reporting | Editor agent | `papyrus stories write-outline --story LINEAGE` | live |
 | draft | reporting | Copywriter | `papyrus stories write-draft --story LINEAGE` | live |

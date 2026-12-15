@@ -425,7 +425,7 @@ def test_lane_and_access_are_consistent_and_every_verb_in_step_a_is_editorial():
         assert verb.lane in (EDITORIAL, OPERATOR_WRITE, SYSTEM_READ)   # knowledge concepts merge is an operator write; a system read is for the site's admin group
         assert verb.lane != SYSTEM_READ or (verb.noun == "system" and verb.access == "read")
         assert verb.access == ("read" if verb.command.writes == "reads" else "write")
-    assert {verb.words for verb in GRAMMAR if verb.lane == OPERATOR_WRITE and not verb.cli_function} == {"knowledge concepts merge"}
+    assert {verb.words for verb in GRAMMAR if verb.lane == OPERATOR_WRITE and not verb.cli_function} == set()   # a merge and a kind change are an editor's, on a signed-in session or with AWS credentials
     writes = {verb.words for verb in GRAMMAR if verb.access == "write" and not verb.cli_function}
     assert writes >= {
         "stories save-revision", "references approve", "references reject", "references set-rating", "stories set-rating", "reviews answer", "stories request-publish",
@@ -670,7 +670,7 @@ def test_operator_write_stories_verbs_are_cli_only():
     staff = StaffReads(client=object())
     operator_only = [verb for verb in GRAMMAR if verb.noun == "stories" and verb.lane == OPERATOR_WRITE]
     assert [verb.words for verb in operator_only] == ["stories backfill-checklists", "stories write-outline", "stories write-draft", "stories fire-triggers",
-                                                      "stories assign-research", "stories repair-versions", "stories repair-image-paths", "stories quality teach", "stories quality prove", "stories backfill-reference-links", "stories link-references"]
+                                                      "stories repair-versions", "stories repair-image-paths", "stories quality teach", "stories quality prove", "stories backfill-reference-links", "stories link-references"]
     assert not any(_runnable(verb, staff) for verb in operator_only)
     wrapped = [verb for verb in GRAMMAR if verb.noun == "stories" and verb.lane != OPERATOR_WRITE and verb.cli_function]
     assert not any(_runnable(verb, staff) for verb in wrapped)   # command-line wrappers (raise-rating-review) never run on the hosted tools
@@ -823,6 +823,12 @@ DOMAIN_VERBS = {
     "assemble": "make or refill one list's coming issue now, the assembler's own run: a draft Announcement and email Delivery filled from the Stories that qualify; neither a create nor an update of one record (PPY-dc5d9e)",
     "request": "ask a person for a file the agent could not fetch: it reads and writes nothing",
     "apply": "put a chosen picture on a Story: it changes the Story, not the picture",
+    "check-lenses": "run the four review lenses' checks on a Story's current version: neither a check of one thing nor a list of findings of one kind",
+    "import-translation": "attach finished copy written elsewhere as a Story's translation: neither a create nor an update of the Story",
+    "merge": "retire a duplicate Concept into the one that stays, its names and links moving: neither a create nor an update of one record",
+    "change-kind": "give a Concept another kind, its key and links following: neither an update of its fields nor a create",
+    "assign-research": "open a research assignment on a Story and move an idea to reporting: the Story's research direction, neither a create of an Assignment alone nor an update of the Story",
+    "apply-research-packet": "put a finished research packet on its Assignment's Story as the research step's record: neither a create nor an update of one record",
     "complete": "close a checklist step with a state and a reason: an update that also moves the procedure",
     "confirm": "a person turns an agent's suggestion into the decision",
     "correct": "publish a dated correction of an earlier public version",

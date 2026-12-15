@@ -86,6 +86,29 @@ class StaffStoryCommands:
         return self._story_operation(principal, "update", {"lineageId": lineageId, "expectedCurrentVersionId": expectedCurrentVersionId, "expectedRevision": expectedRevision,
                                                            "title": title, "dek": dek, "blurb": blurb, "slug": slug, "section": section, "type": type, "reason": reason})
 
+    def story_assign_research(self, principal, *, lineageId, direction, type=None, title=None) -> dict:
+        """``stories assign-research`` for a signed-in editor, a person or an agent in that session: the same Assignment as the command line's (``story_commands.assign_research``),
+        and an idea moves to reporting through the recorded stage move."""
+        import contextlib
+        import io
+
+        from .story_commands import assign_research
+
+        current = self._story_current(principal, lineageId=lineageId)["story"]
+        who = f"agent:{principal.subject}" if getattr(principal, "is_agent", False) else getattr(principal, "subject", None) or "papyrus-cli"
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                made = assign_research(self.client, lineageId, direction, actor=who, title=title, kind=type)
+        except ValueError as error:
+            raise _tools().InvalidArgument(str(error)) from None
+        result = {"lineageId": lineageId, "assignmentId": made["assignmentId"], "assignmentTypeKey": made["assignmentTypeKey"], "queueKey": made["queueKey"], "status": made["status"],
+                  "movedToReporting": False}
+        if current.get("stage") == "idea":
+            moved = self.story_move_stage(principal, lineageId=lineageId, expectedCurrentVersionId=current["id"], expectedRevision=current["revision"], stage="reporting",
+                                          reason=f"Research assignment {made['assignmentId']} created")
+            result["movedToReporting"] = bool(moved.get("changed", True))
+        return result
+
     def story_localize(self, principal, *, lineageId, language) -> dict:
         return self._story_operation(principal, "localize", {"lineageId": lineageId, "language": language})
 
@@ -126,6 +149,39 @@ class StaffStoryCommands:
     def story_record_citation_check(self, principal, *, lineageId, body, version=None) -> dict:
         return self._story_operation(principal, "record_citation_check", {"lineageId": lineageId, "answers": body, "version": version})
 
+    def story_check_lenses(self, principal, *, lineageId, lens=None, noNetwork=False) -> dict:
+        """The deterministic checks of the four review lenses on the Story's current version (read only). The share picture the Story plans is fetched unless ``noNetwork``, and the site's settings
+        are read from the site's own web directory (``PAPYRUS_SITE_STATIC_DIR``), so a session without one says what it could not check."""
+        from .lens_evidence import blockers, load_site, not_run, run_checks, story_from_row, summarize
+        from .audience_lenses import LENS_VERSION
+        from .story_reporting import current_story_version
+        from .story_types import SITE_STATIC_DIRECTORY_ENV
+        import os
+
+        row = current_story_version(self.client, lineageId)
+        story = story_from_row(row)
+        site = load_site(os.environ.get(SITE_STATIC_DIRECTORY_ENV, "").strip() or None)
+        fetch = None
+        if not noNetwork:
+            from .share_image_check import fetch_over_http as fetch
+        findings = run_checks(story, site, lens=lens, fetch_image=fetch)
+        return {"lineageId": lineageId, "versionId": story.version_id, "versionNumber": story.version_number, "lensVersion": LENS_VERSION, "siteSettingsRead": site is not None,
+                "findings": findings, "counts": summarize(findings), "problems": [found["check"] for found in blockers(findings)], "notRun": not_run(lens)}
+
+    def story_import_translation(self, principal, *, lineageId, language, body, writtenBy, reason, frontMatter=None, draftingByAi=False, dryRun=False) -> dict:
+        """Attach finished copy, written by a person or another agent, as the unpublished translation of a published Story, checked with no model. Never publishes."""
+        from .localize.import_copy import import_translation
+
+        who = f"agent:{principal.subject}" if principal.is_agent else principal.subject
+        try:
+            done = import_translation(self.client, story=lineageId, language=language, body=body, front_matter=frontMatter or None, written_by=writtenBy, applied_by=who, reason=reason,
+                                      drafting_by_ai=bool(draftingByAi), apply=not dryRun)
+        except ValueError as error:
+            raise _tools().InvalidArgument(str(error)) from None
+        record = done.record
+        return {"dryRun": bool(dryRun), "lineageId": done.lineage, "language": done.language, "blocks": done.pairs, "findings": done.findings, "unresolved": done.unresolved,
+                "reason": done.reason, "replaces": done.replaces, "unchanged": done.unchanged, "versionId": record["id"] if record else None, "published": False}
+
     def story_citations_convert(self, principal, *, lineageId, apply=False) -> dict:
         """Hoist the ``<Citation>`` and ``<CitationsList>`` components of the Story's current version into front matter ``citations:``, ``[@key]`` markers and
         ``::citations{}``. A dry run (the default) answers with the diffs; ``apply`` saves them as the next version, quoting the version just read."""
@@ -159,14 +215,14 @@ class StaffStoryCommands:
     def story_unlink_reference(self, principal, *, lineageId, reference) -> dict:
         return self._story_operation(principal, "unlink_reference", {"lineageId": lineageId, "reference": reference})
 
-    def story_link_concept(self, principal, *, lineageId, concept, note=None) -> dict:
-        return self._story_operation(principal, "link_concept", {"lineageId": lineageId, "concept": concept, "note": note})
+    def story_link_concept(self, principal, *, lineageId, concept, note=None, reinstate=None) -> dict:
+        return self._story_operation(principal, "link_concept", {"lineageId": lineageId, "concept": concept, "note": note, "reinstate": reinstate})
 
     def story_unlink_concept(self, principal, *, lineageId, concept) -> dict:
         return self._story_operation(principal, "unlink_concept", {"lineageId": lineageId, "concept": concept})
 
-    def story_link_story(self, principal, *, lineageId, to, note=None) -> dict:
-        return self._story_operation(principal, "link_story", {"lineageId": lineageId, "to": to, "note": note})
+    def story_link_story(self, principal, *, lineageId, to, note=None, reinstate=None) -> dict:
+        return self._story_operation(principal, "link_story", {"lineageId": lineageId, "to": to, "note": note, "reinstate": reinstate})
 
     def story_unlink_story(self, principal, *, lineageId, to) -> dict:
         return self._story_operation(principal, "unlink_story", {"lineageId": lineageId, "to": to})
@@ -261,9 +317,9 @@ class StaffStoryCommands:
         return self._story_operation(principal, "spike", {"lineageId": lineageId, "expectedCurrentVersionId": expectedCurrentVersionId,
                                                           "expectedRevision": expectedRevision, "reason": reason})
 
-    def story_retire(self, principal, *, lineageId, expectedCurrentVersionId, expectedRevision, reason=None, dryRun=None) -> dict:
+    def story_retire(self, principal, *, lineageId, expectedCurrentVersionId, expectedRevision, reason=None, dryRun=None, undo=None) -> dict:
         return self._story_operation(principal, "retire", {"lineageId": lineageId, "expectedCurrentVersionId": expectedCurrentVersionId,
-                                                           "expectedRevision": expectedRevision, "reason": reason, "dryRun": dryRun})
+                                                           "expectedRevision": expectedRevision, "reason": reason, "dryRun": dryRun, "undo": undo})
 
     def story_delete(self, principal, *, lineageId, expectedCurrentVersionId, expectedRevision, reason) -> dict:
         return self._story_operation(principal, "delete", {"lineageId": lineageId, "expectedCurrentVersionId": expectedCurrentVersionId,

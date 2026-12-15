@@ -43,8 +43,8 @@ VERBS: tuple[Verb, ...] = (
          "--type is checked against the site's types where the site's projection.json can be read (run from the site checkout or set PAPYRUS_SITE_STATIC_DIR). Prints the new Story's id, version-id and revision, then the next step.",
          ('papyrus stories create --title "School board votes on budget" --section news --reference ref-1', 'papyrus stories create --title "Council vote" --with-assignment')),
     Verb("stories:save-revision", "stories", "save-revision", "Write & Edit", "Save a new version of a Story's text.",
-         "Save a new immutable version of a Story. --version-id is the current version-id that stories show printed; if the Story has changed since, the save is refused as a stale revision, so read the Story again and retry. --reason says why the text changed. Give the Markdown in the tool's body field rather than the command line. --front-matter replaces the YAML front matter.",
-         ('papyrus stories save-revision story-1 --version-id v-3 --reason "Tighten the opening"',), positionals=(ID,), flags=REV_FLAGS, body="body"),
+         "Save a new immutable version of a Story. --version-id is the current version-id that stories show printed; if the Story has changed since, the save is refused as a stale revision, so read the Story again and retry. --reason says why the text changed. Give the Markdown in the tool's body field rather than the command line. --front-matter replaces the YAML front matter. --outline marks the saved version as the Story's outline, which closes the outline step: the draft step then counts the versions saved after it.",
+         ('papyrus stories save-revision story-1 --version-id v-3 --reason "Tighten the opening"', 'papyrus stories save-revision story-1 --version-id v-3 --reason "Outline" --outline'), positionals=(ID,), flags=REV_FLAGS, body="body"),
     Verb("stories:save-revision-from-files", "stories", "save-revision-from-files", "Write & Edit", "Save a new version of a Story from a body file and a folder of pictures.",
          "Save a new version from the Markdown in the body (on the command line, --body-file PATH) with the pictures it names from the folder --images, as the newsroom editor's Insert image does. "
          "The body's ::image lines and Markdown pictures, and the front matter's card pictures (image, cover, thumbnail and the social image, and their dark twins), that name a file in the folder are uploaded "
@@ -114,29 +114,47 @@ VERBS: tuple[Verb, ...] = (
          "Take the link between the Story and the Reference --reference back, in any role; it leaves the Story's Related findings rail and the page is re-rendered. The link is kept as superseded and is written again if you link the pair again. A link that is not there is reported and nothing changes.",
          ("papyrus stories references unlink story-1 --reference ref-9",), positionals=(ID,), sub_noun="references"),
     Verb("stories:concepts-link", "stories", "link", "Checklist & Links", "Tag a Story with an accepted Concept.",
-         "Tag the Story with the accepted Concept --concept, found exactly by node key, hashtag, name or alias; a Concept is never created here. A tag that exists, or one a person rejected, is reported and nothing is written. A published Story's page is re-rendered with no purge; it shows within about five minutes.",
+         "Tag the Story with the accepted Concept --concept, found exactly by node key, hashtag, name or alias; a Concept is never created here. A tag that exists is reported and nothing is written; one a person rejected stays rejected unless you pass --reinstate, an editor's decision to accept it again. A published Story's page is re-rendered with no purge; it shows within about five minutes.",
          ('papyrus stories concepts link story-1 --concept "School boards" --note "The Story is about the board"',), positionals=(ID,), sub_noun="concepts"),
     Verb("stories:concepts-unlink", "stories", "unlink", "Checklist & Links", "Take a Concept tag back from a Story.",
          "Take back the tag between the Story and the Concept --concept (found exactly, as when tagging). The tag is kept as superseded; a tag that is not there is reported and nothing changes.",
          ('papyrus stories concepts unlink story-1 --concept "School boards"',), positionals=(ID,), sub_noun="concepts"),
     Verb("stories:related-link", "stories", "link", "Checklist & Links", "Link a Story to another Story (see also).",
-         "Link the Story to the Story --to (an id or slug) for the See also block. The link goes both ways, so one that exists in either direction is reported and nothing is written. A target that is not published gets a warning: the public block shows published Stories only.",
+         "Link the Story to the Story --to (an id or slug) for the See also block. The link goes both ways, so one that exists in either direction is reported and nothing is written; a rejected one stays rejected unless you pass --reinstate, an editor's decision to accept it again. A target that is not published gets a warning: the public block shows published Stories only.",
          ("papyrus stories related link story-1 --to story-2 --note \"Earlier coverage\"",), positionals=(ID,), sub_noun="related"),
     Verb("stories:related-unlink", "stories", "unlink", "Checklist & Links", "Take a see-also link between two Stories back.",
          "Take back the see-also link between the Story and the Story --to. A link that is not there is reported and nothing changes.",
          ("papyrus stories related unlink story-1 --to story-2",), positionals=(ID,), sub_noun="related"),
     # --- Publish & Lifecycle --------------------------------------------------------------------------------------------------------------------
+    Verb("stories:assign-research", "stories", "assign-research", "Write & Edit", "Open a research assignment: the Story's research direction.",
+         "Open a research assignment on the Story, with the direction as its instructions: an editor's, or an agent's in an editor's session. The direction is the text: the tool's direction argument, or on the command line --body-file direction.md; "
+         "--type and --title place it (research.multi by default). An idea Story needs its coverage check recorded first, and moves to the reporting stage with the assignment; a Story at any other stage stays where it is. "
+         "This closes the direction step of the Story procedure. The run then searches the web, opens the sources it finds and reads as much of each as fits; its packet says which it read.",
+         ('papyrus stories assign-research story-1', 'papyrus stories assign-research story-1 --type research.multi --title "Who owns the old mill"'),
+         positionals=(ID,), body="direction"),
     Verb("stories:schedule", "stories", "schedule", "Publish & Lifecycle", "Schedule a Story's version to publish at a time.",
          f"Pin the version --version-id to a time (--at) when it is published by the normal publish path, once. A time without an offset is read in the publication's time zone; a time that does not exist there is refused. A newer version saved first blocks the schedule. {VERSION_NOTE}",
          ('papyrus stories schedule story-1 --version-id v-3 --at "2026-12-09 09:00"',), positionals=(ID,), flags=VER_FLAGS),
     Verb("stories:clear-schedule", "stories", "clear-schedule", "Publish & Lifecycle", "Remove a Story's schedule.",
          "Remove the schedule of every version of the Story. A Story with no schedule is reported and nothing changes.",
          ("papyrus stories clear-schedule story-1",), positionals=(ID,)),
-    Verb("stories:request-publish", "stories", "request-publish", "Publish & Lifecycle", "Ask a person to approve publishing a Story.",
-         f"Request a person's approval to publish the Story. Nothing is published until that person approves. {VERSION_NOTE}",
+    Verb("stories:check-lenses", "stories", "check-lenses", "Checklist & Links", "Check a Story's audience lenses.",
+         "Read only. Run the checks of the four review lenses (people, agents, search, social) that code can run on the Story's current version, and answer with each finding, its state and where to look. "
+         "--lens limits the checks to one lens. Four problems must be fixed before a lens step can close as done: an image with no alt text, a third-party image with no credit, a video with no title or no credit "
+         "and a Markdown copy that differs from the source. The social check fetches the planned share picture (--no-network skips that), and the checks that need the site's settings "
+         "read them from the web directory in PAPYRUS_SITE_STATIC_DIR.",
+         ("papyrus stories check-lenses story-1", "papyrus stories check-lenses story-1 --lens social --no-network"), positionals=(ID,)),
+    Verb("stories:import-translation", "stories", "import-translation", "Write & Edit", "Attach finished copy as a published Story's translation.",
+         "Attach finished copy, written by people or other agents, as the unpublished translation of a published Story: the copy is the body (--body-file on the command line), with the Story's own reader-facing texts "
+         "as YAML in a leading --- block of the body or in --front-matter. --written-by names who wrote it, --reason says why it is attached, and --drafting-by-ai says bots helped write it. "
+         "The copy must have the English's blocks in the same order, the same link targets, citations, credits and figure settings, or it is refused and nothing is saved. No model is called. "
+         "An error-severity faithfulness finding leaves the version's checked-against-the-original step open. It never publishes. --dry-run shows the alignment and writes nothing.",
+         ('papyrus stories import-translation story-1 --language es-419 --written-by Pat --reason "Translation" --dry-run',), positionals=(ID,), body="body"),
+    Verb("stories:request-publish", "stories", "request-publish", "Publish & Lifecycle", "Request publication; it publishes where no approval is needed.",
+         f"Request publication of the Story's current version in one call. Where the site needs no approval, the version is published. Where the site requires approval, the request is raised for whoever answers it (a person, or an agent in a signed-in session) and, once it is approved, the same call publishes the version. {VERSION_NOTE}",
          ("papyrus stories request-publish story-1 --version-id v-3",), positionals=(ID,), flags=VER_FLAGS),
     Verb("stories:publish", "stories", "publish", "Publish & Lifecycle", "Publish a Story’s current version under the site’s approval rules.",
-         f"Publish the current version. Where the site needs a person's approval, the approval is checked first: a command line or an agent never approves its own publish, so the answer is approval-required with the review request it filed. "
+         f"Publish the current version. Where the site requires approval, a signed-in session (a person, or an agent working in that person's sign-in) publishes as an editor pressing Publish does; a call with no session, such as an unattended run, is answered approval-required with the review request it filed. "
          f"Use --public-correction to publish a dated correction of the previous public version, optionally with --public-evidence-url and --public-evidence-label. The data is saved at once and the pages are built in the background. {VERSION_NOTE}",
          ("papyrus stories publish story-1 --version-id v-3",), positionals=(ID,), flags=VER_FLAGS),
     Verb("stories:history-suppress", "stories", "suppress", "Publish & Lifecycle", "Withhold all snapshots preceding a dated correction.",
@@ -157,7 +175,7 @@ VERBS: tuple[Verb, ...] = (
          f"Move a Story that is not published to the spiked stage, with the reason recorded. A published Story is refused: unpublish it first. {STALE}",
          ("papyrus stories spike story-1 --version-id v-3 --revision '[\"2026-12-07T10:00:00Z\",null]' --reason \"Not enough sources\"",), positionals=(ID,), flags=REV_FLAGS),
     Verb("stories:retire", "stories", "retire", "Publish & Lifecycle", "Take a published Story down and move it to the retired stage.",
-         f"Unpublish the Story and move it to the retired stage. Its address then answers not found: Papyrus keeps no redirect. Announcements about the Story are withdrawn; every version stays. {STALE}",
+         f"Unpublish the Story and move it to the retired stage. Its address then answers not found: Papyrus keeps no redirect. Announcements about the Story are withdrawn; every version stays. --undo brings a retired Story back: if the version that was live is still the current one it is published again in the same call, by the same rules as stories publish. {STALE}",
          ("papyrus stories retire story-1 --version-id v-3 --revision '[\"2026-12-07T10:00:00Z\",null]' --reason \"Merged into story-2\"",), positionals=(ID,), flags=REV_FLAGS),
     Verb("stories:delete", "stories", "delete", "Publish & Lifecycle", "Delete a Story that is not published, with all its records.",
          f"Delete a Story for good. It is refused while the Story is published (unpublish it first), while it has translations, and without --reason. Before anything is removed, who deleted it, why and which versions are written to a record the site keeps. "
@@ -194,8 +212,6 @@ VERBS: tuple[Verb, ...] = (
             "Read only; fixing is out of scope.", "--story story-1", lane=CLI_ANY, writes=False, options=_options(text="story", switch="legacy-only json"), note=""),
     wrapped("stories", "backfill-checklists", "story_commands:stories_checklist_backfill", "Maintain", "Add the procedure checklist to Stories that lack one.",
             "Operator backfill; --dry-run previews it.", "--dry-run", lane=OPERATOR_WRITE, writes=True, options=_options(repeated="stage", whole="page-size", switch="dry-run"), note=""),
-    wrapped("stories", "check-lenses", "story_commands:stories_lens_check", "Checklist & Links", "Check a Story's audience lenses.",
-            "Check the people, agents, search and social lenses; fix the findings before closing a lens step.", "--story story-1 --lens people", lane=CLI_ANY, writes=False, options=_options(text="story static", switch="no-network json", lens=_choice("people", "agents", "search", "social")), required=("story",), note=""),
     wrapped("stories", "measure-text", "story_commands:stories_measure", "Checklist & Links", "Measure a Story's text: size, structure and sourcing.",
             "Plain measurements of the text from Humanus, and the change from another version. Guidance, never a limit. Read only.", "--story story-1", lane=CLI_ANY, writes=False, options=_options(text="story body body-file front-matter front-matter-file language", switch="json"), note=""),
     wrapped("stories", "write-outline", "story_writing:stories_outline", "Write & Edit", "Outline a Story with the writing model.",
@@ -204,8 +220,6 @@ VERBS: tuple[Verb, ...] = (
             "Operator: the writing model drafts the Story's body.", "--story story-1 --dry-run", lane=OPERATOR_WRITE, writes=True, options=_options(text="story direction model", switch="dry-run"), required=("story",), note=""),
     wrapped("stories", "fire-triggers", "story_commands:stories_fire_triggers", "Publish & Lifecycle", "Deliver the stage-entry triggers of a Story's current stage.",
             "Operator: deliver the stage-entry triggers for the Story's current stage and version.", "--story story-1", lane=OPERATOR_WRITE, writes=True, options=_options(text="story"), required=("story",), note=""),
-    wrapped("stories", "assign-research", "story_commands:stories_assign_research", "Write & Edit", "Open a research assignment for an idea Story.",
-            "Operator: an idea Story moves to the reporting stage and a research run opens.", "--story story-1 --direction-file direction.md", lane=OPERATOR_WRITE, writes=True, options=_options(text="story direction direction-file type title actor-label", switch="dry-run"), required=("story",), note=""),
     wrapped("stories", "repair-versions", "story_commands:stories_repair_versions", "Maintain", "Repair a Story's version records.",
             "Operator repair of a Story's version records.", "--story story-1 --dry-run", lane=OPERATOR_WRITE, writes=True, options=_options(text="story", switch="dry-run"), required=("story",), note=""),
     wrapped("stories", "backfill-head-index", "story_commands:stories_head_index", "Maintain", "Fill in and check the head stage key of every Story.",
@@ -217,9 +231,6 @@ VERBS: tuple[Verb, ...] = (
     wrapped("stories", "correct-translation", "story_commands:stories_correct_translation", "Write & Edit", "Save a correction of a translation as a new version.",
             "The edited blocks are pinned to the person; a later translation run keeps them. A draft unless --publish.",
             '--story story-1 --language es-419 --edits-file edits.json --edited-by Pat --reason "Fix the title"', lane=CLI_ANY, writes=True, options=_options(text="story language edits-file edited-by reason approved-by", switch="dry-run publish verify json", **{"author_kind": _choice("person", "agent")}), required=("story", "language", "edits-file", "edited-by", "reason"), note=""),
-    wrapped("stories", "import-translation", "story_commands:stories_import_translation", "Write & Edit", "Attach finished copy as a published Story's translation.",
-            "Attach copy written by a person or another agent as an unpublished translation, checked with no model. Never publishes.",
-            '--story story-1 --language es-419 --body-file body.md --written-by Pat --reason "Translation"', lane=CLI_ANY, writes=True, options=_options(text="story language body-file front-matter-file written-by reason", switch="drafting-by-ai dry-run json"), required=("story", "language", "body-file", "written-by", "reason"), note=""),
     wrapped("stories", "import-edition", "story_commands:stories_import_edition", "Write & Edit", "Save separately written copy as a companion edition.",
             "Save independently authored copy as an unpublished companion in a language family. Never translates or publishes.",
             '--story story-1 --language es-419 --body-file body.md --front-matter-file front.yml --written-by Pat --author-kind person --reason "Edition"', lane=CLI_ANY, writes=True, options=_options(text="story language body-file front-matter-file written-by reason", switch="dry-run", author_kind=_choice("person", "agent")), required=("story", "language", "body-file", "front-matter-file", "written-by", "author-kind", "reason"), note=""),

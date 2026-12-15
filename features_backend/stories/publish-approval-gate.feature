@@ -1,8 +1,9 @@
-Feature: A site can require a person's approval before anything publishes
+Feature: A site can require a signed-in editor's approval before anything publishes
   Each site stores a publish approval setting as site data. The default is not required, so existing sites keep working.
   When it is required, a publish that no person made raises one hard gate review request about that version of the item
-  and does not publish; a person approving the request lets the next publish through. An editor who presses Publish in the
-  console is already a person approving, so the gate never blocks them.
+  and does not publish; an approval by anyone signed in as an editor, a person or an agent working in that person's sign-in, lets the next
+  publish through (Ryan, 2026-12-14). An editor who presses Publish in the console is already approving, so the gate never blocks them, and neither does the same
+  editor's agent on the command line or the hosted tools. An unattended run under the site's agent policy never approves.
 
   Scenario: A site that never set the gate publishes as before
     Given a saved draft article on a site with no publish gate setting
@@ -31,12 +32,12 @@ Feature: A site can require a person's approval before anything publishes
     And an automation publishes the item
     Then the item is published
 
-  Scenario: An agent's approval does not satisfy the required setting
+  Scenario: An agent signed in as an editor approving the request lets the next publish through
     Given a saved draft article on a site that requires approval to publish
     And an automation has tried to publish the item
     When an agent approves the review request
     And an automation publishes the item
-    Then the publish is refused with code "approval-required"
+    Then the item is published
 
   Scenario: Approval covers only the words that were approved
     Given a saved draft article on a site that requires approval to publish

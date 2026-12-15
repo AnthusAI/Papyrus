@@ -243,13 +243,18 @@ def test_adopt_and_approve_concept_run_the_same_review(site):
     staff(by_id).knowledge_concept_adopt(EDITOR, concept="voice-v1", expectedRevision=REVISION)   # a node id works as well as a node key
 
 
-def test_merge_is_refused_on_the_signed_in_lane_and_runs_with_operator_credentials(site, monkeypatch):
+def test_merge_and_change_kind_ask_the_sites_function_for_an_editors_session_and_write_directly_with_operator_credentials(site, monkeypatch):
     arguments = {"duplicate": "model--tern", "into": "maker--lab", "expectedRevision": REVISION}
-    with pytest.raises(ToolForbidden, match="operator credentials"):
-        staff(site).knowledge_concept_merge(OPERATOR, **arguments)   # an operator principal on a signed-in session
+    asked = []
+    monkeypatch.setattr("papyrus_content.story_operations.call_story_operation", lambda client, operation, args: asked.append((operation, args)) or {"ok": True, "changes": {}})
+    staff(site).knowledge_concept_merge(EDITOR, **arguments)   # an agent in an editor's session: the site's function does it
+    staff(site).knowledge_concept_change_kind(EDITOR, concept="task--voice", kind="maker", dryRun=True)
+    assert asked == [("merge_concepts", {**arguments, "dryRun": False}), ("change_concept_kind", {"concept": "task--voice", "kind": "maker", "dryRun": True})]
+    monkeypatch.setattr("papyrus_content.signed_in_concepts.on_signed_in_lane", lambda client: True)
+    staff(site).knowledge_concept_merge(OPERATOR, **arguments)   # an operator principal on a signed-in session is no different
+    assert len(asked) == 3
     monkeypatch.setattr("papyrus_content.signed_in_concepts.on_signed_in_lane", lambda client: False)
-    with pytest.raises(ToolForbidden):
-        staff(site).knowledge_concept_merge(EDITOR, **arguments)
+    asked.clear()
     site.rows["SemanticNode"]["tern-v1"]["nodeKind"] = "maker"
     site.rows["SemanticNode"]["tern-v1"]["nodeKey"] = "maker--tern"
     with pytest.raises(StaleRevision):

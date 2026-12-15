@@ -105,9 +105,10 @@ VERBS += (
               "Start Tavily deep research for the Assignment; --wait polls until it finishes.", writes=True, lane=OPERATOR_WRITE, options=TAVILY_START_OPTIONS, required=("assignment",)),
     _operator("poll-tavily-deep-research", f"{_ASSIGNMENT}assignments_poll_tavily_deep_research", "Create & Run", "Poll a Tavily deep research request and collect its packet.",
               "Poll the Assignment's Tavily deep research request and collect its packet when it has finished.", writes=True, lane=OPERATOR_WRITE, options=TAVILY_POLL_OPTIONS, required=("assignment",)),
-    _operator("apply-research-packet", f"{_ASSIGNMENT}assignments_apply_research_packet", "Create & Run", "Apply a finished research packet to its Story.",
-              "Apply the research packet in --research-json (a file or JSON text) to the Assignment's Story.", writes=True, lane=OPERATOR_WRITE,
-              options={"assignment": TEXT, "research-json": TEXT, "research-mode": TEXT, "id": TEXT, "actor-label": TEXT, **DRY_RUN_AND_JSON}, required=("assignment", "research-json")),
+    Verb("assignments:apply-research-packet", "assignments", "apply-research-packet", "Create & Run", "Apply a finished research packet to its Story.",
+         "Apply a finished research packet (JSON) to the Assignment's Story: an editor's, or an agent's in an editor's session. On the command line give the packet with --body-file packet.json; on the hosted "
+         "tools it is the research argument. --research-mode names the mode when the packet does not. This closes the research step of the Story procedure.",
+         ('papyrus assignments apply-research-packet assignment-7 --research-mode source_discovery',), positionals=(_ID,), body="research"),
     _operator("apply-reporting-packet", f"{_ASSIGNMENT}assignments_apply_reporting_packet", "Create & Run", "Apply a finished reporting packet to its Story.",
               "Apply the reporting packet in --reporting-json (a file or JSON text) to the Assignment's Story.", writes=True, lane=OPERATOR_WRITE,
               options={"assignment": TEXT, "reporting-json": TEXT, "id": TEXT, "actor-label": TEXT, **DRY_RUN_AND_JSON}, required=("assignment", "reporting-json")),
