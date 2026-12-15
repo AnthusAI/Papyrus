@@ -10,9 +10,17 @@
   "parent": null,
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "6964a2cf-3f10-44e9-a78f-f1876cbff77b",
+      "author": "home",
+      "text": "PR https://github.com/AnthusAI/Papyrus/pull/2850 (queued in ci-queue, not merged). Design reasoning: the drain held the projection lease for a whole invocation and asked for a fresh drain the instant it let go, so any task polling with backoff found no gap (MoM 12-15, /wiki/steganography/ PPY-af8974 could not be updated all day). A longer wait alone cannot fix back-to-back holders, so the fix is a fair turn in the lease itself: an interactive acquirer (page refresh a person or agent waits on) that finds the lease held writes one short-lived waiting marker item beside the lease (key '<lease key>#interactive-waiting', expires with its own wait); every other acquirer defers to a standing marker; the drain checks it with one read by key after each build and lets go (yield_to_interactive), and an item-pages part ends early the same way and resumes in the next part. Interactive wait 25 s (inside AppSync's 30 s) instead of 10 s. Chosen for: compute-once/no O(N) (one read per build, one write per poll, no scans, nothing grows with the site), indexes over scans (reads by key), no workaround (the real mechanism in the lease, not a retry loop or a bigger wait). Alternatives rejected: a queue of tickets (more state, same result for one waiter), a longer interactive wait (still starved), pausing the drain on a flag (a flag with no expiry can stall everything). Limit to know: two interactive waiters share one marker (the later overwrites the earlier), still bounded by their own waits. Gherkin features_backend/platform/interactive-page-update-during-drain.feature, pytest procedures/newsroom/tests/test_drain_fair_turn.py, docs/site-hosting.md. Not live until merged and released.",
+      "created_at": "2026-12-15T17:48:32.716031Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-15T16:29:03.094986Z",
-  "updated_at": "2026-12-15T16:29:14.114559Z",
+  "updated_at": "2026-12-15T17:48:32.716577Z",
   "closed_at": null,
   "agent": {
     "platform": "claude-code",
