@@ -20,7 +20,7 @@ VERBS: tuple[Verb, ...] = (
          "run and, for an X news monitor, each mode's frequency, window, last run and next run. --scope all (admins only) shows the routing to every site.",
          ("papyrus monitors status news-mom",), positionals=(RID,)),
     Verb("monitors:create", "monitors", "create", "Operate", "Create a monitor of any type, as data.",
-         "Creates the monitor disabled. --type is one of the monitor types in `papyrus guide x-news-monitors`; --settings is the type's settings as JSON (each type's settings are listed there) and --routing "
+         "Creates the monitor disabled. --type is one of the monitor types in `papyrus guide monitors` (X news: `papyrus guide x-news-monitors`); --settings is the type's settings as JSON (each type's settings are listed there) and --routing "
          "names your publication (its id, site and corpus). A refusal lists every problem. Spend settings (an X monitor's account binding and read allowance) are an admin's. A shared monitor "
          "(no routing of its own) is created by an admin with --scope all.",
          ('papyrus monitors create news-mom --type x-news --settings \'{"newsModes": {"sections": {}}}\' --routing \'{"publicationId": "mine", "site": "mine.example", "corpusId": "knowledge-corpus-mine"}\'',),
