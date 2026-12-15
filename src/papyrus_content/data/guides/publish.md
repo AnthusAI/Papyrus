@@ -14,7 +14,7 @@ Publishing is not how to look at a Story. To show a person a draft in the site's
 papyrus stories publish LINEAGE --version-id LINEAGE-v3
 ```
 
-`--version-id` is the **current version** id (`LINEAGE-vN`, the one `stories show` prints); a stale one is refused. Stops with `[placeholder-slug]` for a placeholder address, `checklist-open` while procedure steps are open, and refuses an untyped Story. Close the checklist honestly first (see Checks).
+`--version-id` is the **current version** id (`LINEAGE-vN`, the one `stories show` prints); a stale one is refused. Stops with `[placeholder-slug]` for a placeholder address, `checklist-open` while procedure steps are open, and refuses an untyped Story. Close the checklist honestly first (see Checks). A version that edits the text reopens the copy edit, the review lenses and any skip of them when it is saved, so a review done for an earlier text never lets the edited text publish: record each again for this version (a picture-only or metadata-only version keeps them).
 
 ### When the site needs approval
 

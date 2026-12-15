@@ -397,7 +397,7 @@ def sync_checklist(client, lineage: str, *, facts: dict[str, Any] | None = None,
     rows = {row["stepKey"]: row for row in read_steps(client, lineage)}
     kept_as_record = (facts["stage"] == "published" and bool(rows)) if as_record is None else as_record   # a published Story that has a checklist gets no new template steps
     created, completed = [], []
-    reopened = reopen_skips_after_text_edit(client, lineage, rows, procedure, version, now=now, story=story, supersede=write_summary)
+    reopened = reopen_after_text_edit(client, lineage, rows, procedure, version, now=now, story=story, supersede=write_summary)
     for step in template_steps(procedure):
         existing = rows.get(step.key)
         if existing is None:
@@ -432,6 +432,31 @@ def sync_checklist(client, lineage: str, *, facts: dict[str, Any] | None = None,
     # The research worker's role may create Items but not update them: it leaves the card summary (and the old version's mark) for the next change by an editor.
     summary = refresh_summary(client, lineage, ordered, now=now, procedure=procedure, latest=story) if write_summary else summary_of(ordered, procedure)
     return {"created": created, "completed": completed, "reopened": reopened, "summary": summary}
+
+
+def reopen_after_save(client, record: dict[str, Any], versions: list[dict[str, Any]]) -> list[str]:
+    """Called by ``save_story_version`` once, right after a version is saved: the steps that reviewed an earlier text reopen when this version edits it
+    (``reopen_after_text_edit``), and the card's summary counts them. Nothing is done for a Story with no checklist or for a translation (its rows are written by the
+    run or the correction that saved it). ``versions`` are the Story's versions before this save. A failure prints one line to stderr and never changes the save."""
+    try:
+        from .authored_editions import is_authored
+        from .item_language import localization_original
+
+        if localization_original(record, getattr(client, "tenant_id", None)) is not None and not is_authored(record):
+            return []
+        lineage = record["lineageId"]
+        rows = {row["stepKey"]: row for row in read_steps(client, lineage)}
+        if not rows:
+            return []
+        procedure = procedure_of(client)
+        now = utc_now()
+        reopened = reopen_after_text_edit(client, lineage, rows, procedure, int(record["versionNumber"]), now=now, story=record, versions=versions)
+        if reopened:
+            refresh_summary(client, lineage, sorted(rows.values(), key=lambda row: (int(row.get("stepOrder") or 0), row["stepKey"])), now=now, procedure=procedure, latest=record)
+        return reopened
+    except Exception as error:  # noqa: BLE001 - the checklist follows the save; the save stands
+        print(f"checklist\tnot reopened\t{type(error).__name__}: {str(error)[:160]}", file=sys.stderr)
+        return []
 
 
 def sync_quietly(client, lineage: str, *, facts=None, assessment=None, write_summary: bool = True, read_cover: bool = True) -> dict[str, Any] | None:
@@ -485,37 +510,63 @@ def skip_label(row: dict[str, Any], current_version: int | None) -> str | None:
     return f"skipped on {on}{f' ({kind})' if kind else ''}: {row.get('reason') or ''}"
 
 
-#: Who reopens a skipped step whose version's text was edited afterwards.
+#: Who reopens a step whose version's text was edited afterwards.
 TEXT_EDIT_ACTOR = {"kind": ACTOR_SYSTEM, "label": "Automatically, the text was edited after the skip"}
+TEXT_EDIT_REVIEW_ACTOR = {"kind": ACTOR_SYSTEM, "label": "Automatically, the text was edited after the review"}
 
 
-def reopen_skips_after_text_edit(client, lineage: str, rows: dict[str, dict[str, Any]], procedure: Procedure, number: int, *, now: str,
-                                 story: dict[str, Any] | None = None, supersede: bool = True) -> list[str]:
-    """Reopens each skipped step that reads the text (a ``versioned`` step: the copy edit, the review lenses, a translation's human review) when the current
-    version edits the text of the version the skip was made for (PPY-cc6a0f, scoped as PPY-a2c230 says: a picture-only change keeps the skip). A skip with no
-    recorded version cannot be compared and stays, shown as carried. ``number`` is the current version's; ``story`` is its row when the caller has just written
-    it (the lineage index may not hold it yet). ``rows`` is changed in place; returns the keys reopened. One index read of the versions, made only when there is
-    a carried skip to judge."""
+def _reads_the_text(procedure: Procedure, key: str) -> bool:
+    """A done answer about the text: the copy edit, the review lenses and a translation's human review. The cover is not text (the illustration step), and the citation
+    check is judged from the version's own text at the gate (``fact_check_problem``), so neither is reopened here on a done answer."""
+    step = procedure.by_key.get(key)
+    return step is not None and step.versioned and key not in (ILLUSTRATION_KEY, FACT_CHECK_KEY)
+
+
+def reopen_after_text_edit(client, lineage: str, rows: dict[str, dict[str, Any]], procedure: Procedure, number: int, *, now: str,
+                           story: dict[str, Any] | None = None, supersede: bool = True, done_too: bool = True, versions: list[dict[str, Any]] | None = None) -> list[str]:
+    """Reopens each step whose answer was about an earlier text, when the current version edits that text (Ryan, 2026-12-15: a text edit reopens the steps that
+    reviewed the old text, and any old skips). Two kinds of stored answer read the text: a skip of a ``versioned`` step, and a ``done`` of a step that
+    ``_reads_the_text`` (copy edit, the review lenses, a translation's human review). Each is compared with the version it was recorded for (``storyVersion``) by the
+    text fingerprint of ``story_change_kind``: a picture-only or metadata-only change keeps it (PPY-a2c230). A skip or a done with no recorded version cannot be
+    compared with an earlier text, so it reopens when the current version is itself a text edit against the version before it. ``number`` is the current version's;
+    ``story`` is its row when the caller has just written it (the lineage index may not hold it yet). ``rows`` is changed in place; returns the keys reopened.
+    ``versions`` is the Story's versions when the caller has them (no index read then). ``done_too`` is False for a translation, whose review the gate holds to its version. Runs in ``sync_checklist``, once after a write; the publish gate then reads the open step. One index read of the versions, made only when an answer is there to judge."""
     from .story_change_kind import TEXT_EDITED, change_kind
     from .story_reporting import story_versions
 
-    carried = [row for key, row in rows.items() if row.get("state") == SKIPPED and key in procedure.by_key and procedure.by_key[key].versioned
-               and row.get("storyVersion") is not None and int(row["storyVersion"]) != number]
-    if not carried:
+    def judged(row: dict[str, Any]) -> bool:
+        key, state = row["stepKey"], row.get("state")
+        if state == SKIPPED:
+            return key in procedure.by_key and procedure.by_key[key].versioned
+        return done_too and state == STEP_DONE and _reads_the_text(procedure, key)
+
+    candidates = [row for row in rows.values() if judged(row) and (row.get("storyVersion") is None or int(row["storyVersion"]) != number)]
+    if not candidates or number < 2:
         return []
-    by_number = {int(row.get("versionNumber") or 0): row for row in story_versions(client, lineage)}
+    by_number = {int(row.get("versionNumber") or 0): row for row in (versions if versions is not None else story_versions(client, lineage))}
     if story is not None:
         by_number[int(story.get("versionNumber") or number)] = story
     current = by_number.get(number)
     if current is None:
         return []
+    earlier = [n for n in by_number if n < number]
+    before_current = by_number[max(earlier)] if earlier else None
     reopened = []
-    for row in carried:
-        skipped_on = by_number.get(int(row["storyVersion"]))
-        if skipped_on is None or change_kind(skipped_on, current) != TEXT_EDITED:
-            continue
-        changed = _apply(row, OPEN, TEXT_EDIT_ACTOR, now, story_version=number,
-                         note=f"Reopened: version {number} edits the text that the skip on version {row['storyVersion']} was for (reason given then: {row.get('reason') or 'none'}).")
+    for row in candidates:
+        recorded = row.get("storyVersion")
+        skipped = row["state"] == SKIPPED
+        what = "skip" if skipped else "review"
+        given = f"reason given then: {row.get('reason') or 'none'}" if skipped else f"findings then: {row.get('note') or 'none'}"
+        if recorded is None:
+            if change_kind(before_current, current) != TEXT_EDITED:
+                continue
+            note = f"Reopened: version {number} edits the text, and the {what} on this step has no recorded version to show it was for this text ({given})."
+        else:
+            baseline = by_number.get(int(recorded))
+            if baseline is None or change_kind(baseline, current) != TEXT_EDITED:
+                continue
+            note = f"Reopened: version {number} edits the text that the {what} on version {recorded} was for ({given})."
+        changed = _apply(row, OPEN, TEXT_EDIT_ACTOR if skipped else TEXT_EDIT_REVIEW_ACTOR, now, story_version=number, note=note)
         _write(client, changed, supersede=supersede)
         rows[row["stepKey"]] = changed
         reopened.append(row["stepKey"])
@@ -892,7 +943,7 @@ def record_translation_steps(client, record: dict[str, Any], checklist: dict[str
     version = int(record["versionNumber"])
     procedure = translation_procedure(procedure_of(client))
     rows = {row["stepKey"]: row for row in read_steps(client, lineage)}
-    reopen_skips_after_text_edit(client, lineage, rows, procedure, version, now=now, story=record)
+    reopen_after_text_edit(client, lineage, rows, procedure, version, now=now, story=record, done_too=False)   # the gate holds a translation's review to its version
     for step in procedure.steps:
         existing = rows.get(step.key)
         if step.key in TRANSLATION_PROOF_KEYS:
