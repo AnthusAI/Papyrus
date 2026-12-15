@@ -192,11 +192,16 @@ def link_story_set(client, story: dict[str, Any], others: list[dict[str, Any]], 
 
 def reference_summary(reference: dict[str, Any]) -> dict[str, Any]:
     from .home_page.export import host_of
-    from .public_text import public_url
+    from .public_text import WithheldReference, public_url
 
-    address = public_url(reference.get("sourceUri"))
+    withheld = False
+    try:
+        address = public_url(reference.get("sourceUri"))
+    except WithheldReference:
+        address, withheld = None, True   # an editor still sees the Reference, marked as withheld from public pages; only its host is shown, never the address
+    host = host_of(address) if address else host_of(reference.get("sourceUri"))
     return {"referenceId": reference["id"], "referenceLineageId": reference.get("lineageId") or reference["id"], "title": reference.get("title") or reference["id"],
-            "host": host_of(address) or "", "status": reference.get("curationStatus") or ""}
+            "host": host or "", "status": reference.get("curationStatus") or "", **({"withheldFromPublic": True} if withheld else {})}
 
 
 def related_references(client, lineage_id: str) -> list[dict[str, Any]]:
