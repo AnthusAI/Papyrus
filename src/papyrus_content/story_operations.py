@@ -529,10 +529,21 @@ def _retire(client: Any, arguments: dict, caller: Caller, services: Services) ->
     return answer
 
 
+SIGNED_IN_LANES = ("newsroom-session", "unseparated-session", "cli-session", "mcp-session")   # a person's own sign-in, however it is driven (curation_caller.py)
+
+
+def signed_in_approver(caller: Caller) -> str | None:
+    """Who approves a publish the caller makes: the person at the Newsroom, or the name a CLI or MCP session records (``agent:<sub>`` for an agent's). Nothing for a caller with no
+    signed-in session (a lane such as IAM or an unreadable client): an unattended run under the site's agent policy is gated by that policy, never by its own say-so."""
+    if caller.lane not in SIGNED_IN_LANES:
+        return None
+    return caller.person or caller.actor or None
+
+
 def _publish(client: Any, arguments: dict, caller: Caller, services: Services) -> dict:
     lineage = arguments["lineageId"]
     row = require_current(client, lineage, arguments["expectedCurrentVersionId"])
-    approver = caller.person if caller.lane == "newsroom-session" else None   # only a person at the Newsroom approves; a CLI or agent session never approves itself
+    approver = signed_in_approver(caller)   # anyone in a signed-in session approves their own publish, as an editor pressing Publish in the console does
     publish_arguments = {"id": row["id"], "async": True}
     publish_arguments.update({key: arguments[key] for key in ("publicCorrection", "publicEvidenceUrl", "publicEvidenceLabel") if key in arguments})
     # A refusal of the gate (approval-required, approval-rejected) is the gate's own words with the review request it filed (publish_gate.py), as is.

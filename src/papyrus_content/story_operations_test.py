@@ -230,12 +230,19 @@ def test_spike_refuses_a_published_story():
     assert world.run("spike", **world.quote(), reason="Not enough sources")["stage"] == "spiked"
 
 
-def test_publish_from_cli_or_mcp_never_approves_itself():
-    for caller in (EDITOR, AGENT, Caller("Sam", "sam-sub", "direct-session")):
+def test_publish_from_a_signed_in_cli_or_mcp_session_approves_as_that_session():
+    for caller in (EDITOR, AGENT):
         world = World()
         assert world.run("publish", caller, lineageId=LINEAGE, expectedCurrentVersionId=world.current["id"])["ok"] is True
         arguments, actor, approver = world.recorder.published[0]
-        assert approver is None and actor == caller.actor and arguments == {"id": world.current["id"], "async": True}
+        assert approver == caller.actor and actor == caller.actor and arguments == {"id": world.current["id"], "async": True}
+
+
+def test_publish_with_no_signed_in_session_approves_nothing():
+    for caller in (Caller("Sam", "sam-sub", "direct-session"), Caller("papyrus-run", None, "iam")):
+        world = World()
+        assert world.run("publish", caller, lineageId=LINEAGE, expectedCurrentVersionId=world.current["id"])["ok"] is True
+        assert world.recorder.published[0][2] is None
 
 
 def test_publish_from_the_newsroom_passes_the_person():

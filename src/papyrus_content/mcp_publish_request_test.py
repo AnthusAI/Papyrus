@@ -51,7 +51,8 @@ def test_gate_opens_and_reuses_exact_version_request_without_publishing():
     assert not client.tables.get("PublishedItem")
     review_requests.answer_review(client, result["requestId"], decision="approve", by="person")
     approved = request(client, db)
-    assert approved["status"] == "console_handoff" and approved["requestId"] == result["requestId"] and approved["approval"] == "approved"
+    assert approved["status"] == "publish_directly" and approved["requestId"] == result["requestId"] and approved["approval"] == "approved"
+    assert "stories publish story --version-id story-v1" in approved["message"]
     assert not client.tables.get("PublishedItem")
 
 
@@ -63,10 +64,27 @@ def test_stale_and_conflicting_requests_never_publish():
     assert not client.tables.get("ReviewRequest") and not client.tables.get("PublishedItem")
 
 
-def test_no_gate_returns_console_handoff_without_any_write():
+def test_no_gate_names_stories_publish_without_any_write():
     client = setup(); db = Dynamo(client)
-    assert request(client, db)["status"] == "console_handoff"
+    answer = request(client, db)
+    assert answer["status"] == "publish_directly" and "stories publish story --version-id story-v1" in answer["message"]
     assert not db.calls and not client.tables.get("PublishedItem") and not client.tables.get("ReviewRequest")
+
+
+def test_no_gate_with_a_publisher_publishes_in_the_one_call():
+    client = setup(); db = Dynamo(client); published = []
+    answer = request_publish(client, db, "item-table", "review-table", lineage="story", expected="story-v1", actor="agent:person", publish=lambda: published.append(1) or {"published": True})
+    assert answer == {"status": "published", "versionId": "story-v1", "published": True} and published == [1]
+    assert not db.calls and not client.tables.get("ReviewRequest")
+
+
+def test_a_required_gate_with_a_publisher_publishes_once_a_signed_in_session_approved():
+    client = setup(); publish_gate.set_publish_approval(client, "required", by="admin"); db = Dynamo(client); published = []
+    first = request(client, db)
+    assert first["status"] == "pending"
+    review_requests.answer_review(client, first["requestId"], decision="approve", by="agent:editor-session")
+    answer = request_publish(client, db, "item-table", "review-table", lineage="story", expected="story-v1", actor="agent:person", publish=lambda: published.append(1) or {"published": True})
+    assert answer["status"] == "published" and answer["approval"] == "approved" and published == [1]
 
 
 def test_tenant_is_denied_and_wrong_staff_cannot_open_request(monkeypatch):
@@ -91,12 +109,12 @@ def test_a_single_publication_tenant_backend_requests_approval_conditioned_on_it
     assert check["ExpressionAttributeValues"][":tenant"] == {"S": "tenant-a"}
 
 
-def test_agent_approval_cannot_satisfy_person_gate():
+def test_a_signed_in_agents_approval_satisfies_the_gate():
     client = setup(); publish_gate.set_publish_approval(client, "required", by="admin"); db = Dynamo(client)
     first = request(client, db)
     review_requests.answer_review(client, first["requestId"], decision="approve", by="agent:other")
     second = request(client, db)
-    assert second["status"] == "pending" and second["requestId"] != first["requestId"]
+    assert second["status"] == "publish_directly" and second["requestId"] == first["requestId"] and second["approval"] == "approved"
     assert not client.tables.get("PublishedItem")
 
 

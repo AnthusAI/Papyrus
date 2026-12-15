@@ -1213,7 +1213,7 @@ def schedule_item_action(arguments: dict, event: dict) -> dict:
         who = story_command_caller(identity, client)
         provenance = verified_declaration(arguments.get("provenance"), lane=who.lane, subject=identity.get("sub"), client=client)
         caller = Caller(actor=provenance.get("agentProduct") or who.actor, groups=caller.groups,
-                        person=who.person if provenance["actorKind"] == "person" else None)
+                        person=who.approver)   # a signed-in editor's agent schedules as that session, as the editor does (publish_gate.py)
     with editing_as(provenance):   # an agent scheduling a new version of a live Story meets the publish gate now, not when the timer fires (publish_gate.py)
         return run_schedule_operation(operation, arguments.get("arguments") or {}, service, caller)
 
@@ -1399,9 +1399,14 @@ def agent_request_story_publish_action(arguments: dict, identity: dict, *, clien
 
     who = story_command_caller(identity, client)
     actor = verified_declaration(arguments.get("provenance"), lane=who.lane, subject=identity["sub"], client=client)
+    def publish() -> dict:   # a site that needs no approval, or a request a person approved: this call is the publish (the one ``stories publish`` runs)
+        from papyrus_content.story_operations import Caller, run_story_operation
+
+        return run_story_operation("publish", {"lineageId": lineage, "expectedCurrentVersionId": expected}, client, Caller(who.actor, who.person, who.lane), story_command_services(client))
+
     with editing_as(actor):
         return request_publish(client, dynamodb, os.environ.get("PAPYRUS_ITEM_TABLE", ""), os.environ.get("PAPYRUS_REVIEW_REQUEST_TABLE", ""),
-                               lineage=lineage, expected=expected, actor=who.actor, single_publication=current_tenant_context().single_publication)
+                               lineage=lineage, expected=expected, actor=who.actor, single_publication=current_tenant_context().single_publication, publish=publish)
 
 
 def _stale_story_message(client, lineage: str, expected: str, found: dict | None) -> str:
@@ -1466,6 +1471,13 @@ class StoryCommandCaller:
 
     def __init__(self, lane: str, actor: str, person: str | None, draft_actor: str):
         self.lane, self.actor, self.person, self.draft_actor = lane, actor, person, draft_actor
+
+    @property
+    def approver(self) -> str | None:
+        """Who approves a publish this caller makes (``story_operations.signed_in_approver``): the person, or the name a signed-in CLI or MCP session records."""
+        from papyrus_content.story_operations import Caller, signed_in_approver
+
+        return signed_in_approver(Caller(self.actor, self.person, self.lane))
 
 
 def story_command_caller(identity: dict, client=None) -> StoryCommandCaller:
@@ -1692,7 +1704,7 @@ def _handle_field(event):
                 identity = event.get("identity") or {}
                 who = story_command_caller(identity, client)
                 provenance = verified_declaration(arguments.get("provenance"), lane=who.lane, subject=identity.get("sub"), client=client)
-                approver = who.person if provenance["actorKind"] == "person" else None
+                approver = who.approver   # an agent in an editor's sign-in approves as that session does
                 if provenance["actorKind"] == "agent":
                     actor = provenance["agentProduct"]
             with editing_as(provenance):
