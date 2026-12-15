@@ -48,10 +48,22 @@
         "model": "claude-sonnet-5-5",
         "name": "board-sweep"
       }
+    },
+    {
+      "id": "a435d4f3-f9ba-4660-bcfb-9b678d5fb4ae",
+      "author": "home",
+      "text": "MoM rollout attempt 2026-12-15. NOT closed. 'monitors status' now answers for papers-arxiv-ai, papers-arxiv-security and papers-huggingface, but 'monitors status hn' still returns 'Monitor settings are unavailable for this site right now' and p-apyr-us-email is not a monitor record (not_found). 'monitors list' answered in 27 s with no timeout. The migration that would create the missing records cannot run from the installed 6.30.0 CLI (see PPY-480dea): config/web-monitors.json is not packaged. No X news monitor exists on MoM.\n",
+      "created_at": "2026-12-15T06:32:18.738970Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude-code",
+        "model": "claude-sonnet-5-5",
+        "name": "mom-rollout"
+      }
     }
   ],
   "created_at": "2026-12-14T21:53:33.939478Z",
-  "updated_at": "2026-12-15T05:20:38.825946Z",
+  "updated_at": "2026-12-15T06:32:18.780973Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
