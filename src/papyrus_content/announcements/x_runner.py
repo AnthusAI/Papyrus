@@ -53,7 +53,9 @@ class _GuardedTransport:
                 reason = str(error) if isinstance(error, LinkGuardRejected) else "the published URL and share image could not be verified"
                 raise HandoffBlocked(f"{LINK_BLOCKED_CODE}: {reason}") from error
             # These fields are only attached to this handoff, never written to a Delivery.
-            row = {**row, "shareImage": dict(verified.image), "shareImageRequired": self.require_image()}
+            # A Story with no picture of its own is posted with no image (a plain link card): nothing is attached and none is required.
+            row = {**row, "shareImage": dict(verified.image) if verified.image is not None else None,
+                   "shareImageRequired": verified.image is not None and self.require_image()}
         elif self.require_image():
             raise HandoffBlocked(f"{LINK_BLOCKED_CODE}: no share-image guard is configured")
         self.before_submit(row)

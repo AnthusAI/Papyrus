@@ -109,7 +109,11 @@ def no_public_image(context) -> None:
 @then("every standard public entry has the image its page names in its Open Graph tag")
 def public_image_matches_open_graph(context) -> None:
     for url, entry in public_entries(context).items():
-        assert f'<meta property="og:image" content="{entry["image"]}">' in context.site.text(url.lstrip("/")), url
+        page = context.site.text(url.lstrip("/"))
+        if "image" in entry:
+            assert f'<meta property="og:image" content="{entry["image"]}">' in page, url
+        else:  # a Story with no picture has no og:image (never the site default) and no image in the public data
+            assert "og:image" not in page, url
 
 
 @then("the standard projector choice is the bare Markus projector")

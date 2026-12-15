@@ -62,13 +62,14 @@ def item_share_preview(entry: StandardEntry, standard: StandardSettings, policy:
     else:
         description, description_source = "", "none"
     image = entry.image or body_image
-    image_source = "front_matter" if entry.image else "body" if body_image else "site_default" if standard.seo.default_image else "none"
+    image_source = "front_matter" if entry.image else "body" if body_image else "none"
     article = entry.type in standard.listings.types or entry.type in standard.seo.article_types
     head = PageHead(
         title=entry.title,
         path=entry.url,
         description=description,
         og_type="article" if article else "website",
+        default_image_fallback=False,
         image=image,
         image_alt=first_text(entry.data, (IMAGE_ALT_FIELD,)) if image else "",
         canonical=entry.canonical,

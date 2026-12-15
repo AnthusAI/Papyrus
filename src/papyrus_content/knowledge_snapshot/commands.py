@@ -866,9 +866,14 @@ def knowledge_entities_duplicates(flags: list[str]) -> None:
     print(f"knowledge\tentities\tduplicates\t{len(pairs)} pairs")
 
 
+def _repeated_values(flags: list[str], name: str) -> list[str]:
+    """Every ``--NAME VALUE`` in the flags, in order (``parse_options`` keeps only the last of a repeated flag)."""
+    return [flags[index + 1] for index, flag in enumerate(flags[:-1]) if flag == name and not flags[index + 1].startswith("--")]
+
+
 def _alias_values(flags: list[str]) -> list[str]:
-    """Every ``--alias NAME`` in the flags, in order (``parse_options`` keeps only the last of a repeated flag)."""
-    return [flags[index + 1] for index, flag in enumerate(flags[:-1]) if flag == "--alias" and not flags[index + 1].startswith("--")]
+    """Every ``--alias NAME`` in the flags, in order."""
+    return _repeated_values(flags, "--alias")
 
 
 def knowledge_entities_add(flags: list[str]) -> None:
@@ -883,9 +888,15 @@ def knowledge_entities_add(flags: list[str]) -> None:
     actor = actor_from_options(options, today(), command="knowledge entities add")
     corpus_id = normalize_string(options.get("corpus-id")) or (knowledge_corpus_id({"key": options["corpus-key"]}) if normalize_string(options.get("corpus-key")) else None)
     client = authoring_client(options)
-    rows = client.list_records("SemanticNode")
+    from ..concept_candidates import candidates_for_create, find_current_node
+    from ..concept_match_keys import record_distinct
+
+    aliases = _alias_values(flags)
+    rows = candidates_for_create(client, kind, name, [name, *aliases])
     try:
-        plan = add_plan(kind, name, _alias_values(flags), rows, actor=actor, now=utc_now(), corpus_id=corpus_id)
+        found = [find_current_node(client, key) for key in _repeated_values(flags, "--distinct-from")]
+        distinct = [str(row.get("lineageId") or row["id"]) for row in found]
+        plan = add_plan(kind, name, aliases, rows, actor=actor, now=utc_now(), corpus_id=corpus_id, distinct_from=distinct)
     except EntityReviewError as error:
         raise ValueError(str(error)) from error
     dry_run = options.get("dry-run") is True
@@ -900,15 +911,17 @@ def knowledge_entities_add(flags: list[str]) -> None:
     if dry_run:
         return
     apply_record_changes(client, changes)
+    if plan.created and distinct:
+        record_distinct(client, kind, name, distinct, now=utc_now())
     if tags:
-        _tag_disambiguation(client, rows, tags)
+        _tag_disambiguation(client, tags)
 
 
-def _tag_disambiguation(client: Any, rows: list[dict], tags: list[tuple[str, str, str]]) -> None:
+def _tag_disambiguation(client: Any, tags: list[tuple[str, str, str]]) -> None:
     """Make the Disambiguation concept if the site has none, then the concept link from each entity to it, with the words that say what is ambiguous."""
     from ..signed_in_concepts import create_concept_link, create_editor_concept  # noqa: PLC0415
 
-    exists = any(row.get("lineageId") == DISAMBIGUATION_LINEAGE and row.get("versionState", "current") == "current" and row.get("status") != "rejected" for row in rows)
+    exists = any(row.get("versionState", "current") == "current" and row.get("status") != "rejected" for row in client.list_by_index("semanticNodesByLineage", DISAMBIGUATION_LINEAGE))
     if not exists:
         create_editor_concept(client, DISAMBIGUATION_NAME, DISAMBIGUATION_NAME)
     for subject, concept, note in tags:

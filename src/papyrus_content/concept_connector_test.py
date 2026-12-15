@@ -287,3 +287,18 @@ def test_the_sites_operation_creates_any_kind_with_the_operator_checks():
     assert again["created"] is False   # found, not made twice
     with pytest.raises(Refused, match="already has one of these names|Elon Musk"):
         _concept_create(site, {"name": "Someone Else", "kind": "person", "aliases": "Elon Musk", "actorKind": "ai"}, caller, services)
+
+
+def test_distinct_from_reaches_the_sites_operation_from_the_connector(site):
+    sent = []
+    original = site.graphql
+
+    def graphql(query, variables=None):
+        if "storyCommand" in query:
+            sent.append(json.loads(variables["input"])["arguments"])
+            return {"storyCommand": json.dumps({"ok": True, "concept": {"nodeKey": "person--musk", "name": "Musk", "kind": "person", "aliases": [], "description": None}, "created": True, "ambiguous": []})}
+        return original(query, variables)
+
+    site.graphql = graphql
+    run(site, AGENT, "knowledge concepts create", {"name": "Musk", "kind": "person", "distinctFrom": ["person--elon-musk", "person--ted-musk"]})
+    assert sent[0]["distinctFrom"] == "person--elon-musk; person--ted-musk"

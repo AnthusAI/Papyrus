@@ -74,3 +74,10 @@ Feature: A Delivery blocked because its link could not be checked is checked aga
     When the site's public address is fixed
     And another Article is published and the announce agent wakes for it
     Then the first Article's X Delivery is still blocked because the link could not be verified
+
+  Scenario: A Story with no picture of its own is posted with no image
+    Given a 5-star Article is published
+    And the Article's page declares no share picture
+    When the deliver side sends the X Delivery with that page
+    Then the post is handed over with no image attached
+    And no share image is required for it

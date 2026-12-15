@@ -324,7 +324,7 @@ def test_description_chain_on_an_item_page(flat):
     moss = flat.text("moss.html")      # no description in front matter: the lede of the body is used
     assert 'name="description" content="Moss has no roots, only rhizoids."' in moss
     assert 'og:image" content="https://almanac.example.org/assets/orchid.jpg"' in orchids
-    assert 'og:image" content="https://almanac.example.org/assets/share.png"' in moss      # configured default
+    assert "og:image" not in moss and 'name="twitter:card" content="summary"' in moss      # a Story with no picture never takes the site's default picture
     assert "article:published_time" in orchids and '"dateModified":"2026-02-01"' in flat.text("ferns.html")
 
 
@@ -580,7 +580,10 @@ def test_public_data_entries_carry_an_absolute_image_and_the_publication_name(fl
 def test_public_data_image_is_the_one_the_open_graph_tag_names(flat):
     for url, record in _public_records(flat).items():
         page = flat.text(url.lstrip("/"))
-        assert f'<meta property="og:image" content="{record["image"]}">' in page, url
+        if "image" in record:
+            assert f'<meta property="og:image" content="{record["image"]}">' in page, url
+        else:   # a Story with no picture has no og:image (never the site default) and no image in the public data
+            assert "og:image" not in page, url
 
 
 def test_public_data_image_follows_the_site_origin():
@@ -588,7 +591,7 @@ def test_public_data_image_follows_the_site_origin():
     try:
         records = _public_records(site)
         assert records["/orchids.html"]["image"] == "https://staging.example.org/assets/orchid.jpg"
-        assert all(record["image"].startswith("https://staging.example.org/") for record in records.values())
+        assert all(record["image"].startswith("https://staging.example.org/") for record in records.values() if "image" in record)
     finally:
         site.cleanup()
 

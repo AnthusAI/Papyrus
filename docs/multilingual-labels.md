@@ -30,7 +30,7 @@ no language the site's primary language. It writes only when the name, other nam
 start nothing further. It marks translated labels `stale` (or `conflict`, when pinned) when the words they were made from change.
 
 Concepts that exist before the consumer was deployed are covered by one resumable pass: `papyrus --auth iam knowledge concepts backfill-labels --apply` (dry run
-by default).
+by default). The same pass files each concept's match keys for the near-duplicate check of a create (`docs/concept-fuzzy-duplicates.md`).
 
 ## Finding a concept by name
 

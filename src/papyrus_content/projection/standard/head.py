@@ -33,6 +33,7 @@ class PageHead:
     headline: str = ""             # the JSON-LD headline when it differs from the title (a title template adds the site name)
     description: str = ""
     og_type: str = "website"
+    default_image_fallback: bool = True   # False for a Story's page: with no picture of its own it has no share image, never the site's branding picture
     image: str | None = None       # absolute URL or site path
     image_size: tuple[int, int] | None = None
     canonical: str | None = None   # explicit canonical (absolute); default is the page's own address
@@ -76,9 +77,9 @@ class HeadBuilder:
             return None
         return self.environment.origin + (path_or_url if path_or_url.startswith("/") else "/" + path_or_url)
 
-    def og_image(self, image: str | None) -> str | None:
-        """The absolute og:image URL for a page image (or the site default), or None: the one resolution the head and the public data share."""
-        return self.absolute(image or self.settings.seo.default_image)
+    def og_image(self, image: str | None, *, default_fallback: bool = True) -> str | None:
+        """The absolute og:image URL for a page image (or the site default, except for a Story: ``default_fallback=False``), or None: the one resolution the head and the public data share."""
+        return self.absolute(image or (self.settings.seo.default_image if default_fallback else None))
 
     def build(self, page: PageHead) -> str:
         settings, seo, identity = self.settings, self.settings.seo, self.settings.identity
@@ -117,7 +118,7 @@ class HeadBuilder:
         # Pilobol.us's Open Graph block, in its order, so the two are comparable byte for byte.
         own_url = self.absolute(page.path)
         canonical = page.canonical or own_url
-        image = self.og_image(page.image)
+        image = self.og_image(page.image, default_fallback=page.default_image_fallback)
         title = page.title or identity.name
         description = page.description or identity.description
         if description:
