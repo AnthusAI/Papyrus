@@ -1,6 +1,7 @@
 """The fixed registration helper's real local planning/persistence path needs only the declared fields."""
 import pathlib
 import re
+import threading
 
 from papyrus_content.catalog import build_reference_catalog_registration_records
 from papyrus_content.graphql_authoring import PapyrusGraphQLAuthoringClient
@@ -17,7 +18,7 @@ def test_reference_registration_and_provenance_operations_fit_assignment_access(
     class Client(PapyrusGraphQLAuthoringClient):
         def __init__(self):
             self.tenant_id = None
-            self._connection = None
+            self._local = threading.local()
 
         def graphql(self, query, variables):
             field = re.search(r'\{\s*(\w+)\s*\(', query).group(1)
