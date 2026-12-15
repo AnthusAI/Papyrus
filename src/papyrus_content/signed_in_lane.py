@@ -48,8 +48,9 @@ def client(site: str | None = None):
 
 
 def fetch(graphql_client, query: str, field: str, variables: dict[str, Any], *, noun: str,
-          forbidden: Callable[[], Refusal]) -> Any:
-    """One query or mutation whose result is a JSON field. Errors become one-line refusals worded with `noun`."""
+          forbidden: Callable[[], Refusal], keep_refusals: bool = False) -> Any:
+    """One query or mutation whose result is a JSON field. Errors become one-line refusals worded with `noun`. With `keep_refusals` the caller gets the
+    site's own refusal (`error`, `message`, `problems`) back to word itself, instead of the bare error code."""
     try:
         data = graphql_client.graphql(query, variables)
     except GraphQLRequestError as error:
@@ -66,6 +67,8 @@ def fetch(graphql_client, query: str, field: str, variables: dict[str, Any], *, 
     if raw is None:
         raise Refusal(f"{noun} is unavailable: the site returned no data.")
     if isinstance(raw, dict) and raw.get("error"):
+        if keep_refusals:
+            return raw
         if raw["error"] == "forbidden":
             raise forbidden()
         raise Refusal(f"{noun} refused the request: {raw['error']}.")

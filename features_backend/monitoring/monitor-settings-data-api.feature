@@ -14,6 +14,11 @@ Feature: Monitors are data changed through the site's own API
     Then the refusal names both unknown settings and the missing address
     And no monitor exists
 
+  Scenario: The command line and the MCP show the refusal's reason, not only its code
+    Given a site that refuses a monitor with two problems
+    When an editor runs the monitor create command
+    Then the command's error says why and names both problems
+
   Scenario: An editor cannot change spend settings
     Given an X news monitor made by the site's admin
     When a site editor raises its read cap
