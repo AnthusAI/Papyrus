@@ -21,6 +21,7 @@ from papyrus_content.projection.deploy_render import deploy_render_shell  # noqa
 from papyrus_content.projection.engine import project_all  # noqa: E402
 from procedures.newsroom.tests.incremental_site import Site, add_item  # noqa: E402
 from procedures.newsroom.tests import test_publish_jobs  # noqa: E402
+from procedures.newsroom.tests.tenant_support import dedicated_call  # noqa: E402
 
 handler = test_publish_jobs.handler
 
@@ -67,7 +68,8 @@ class DeployRenderTaskTest(unittest.TestCase):
                 mock.patch.object(handler, "ensure_item_decks", return_value={}), mock.patch.object(handler, "ensure_localize_flags_closed", return_value={}), \
                 mock.patch.object(handler, "ensure_rules_are_a_list", return_value={}), mock.patch.object(handler, "ensure_retired_list_fields_removed", return_value={}), mock.patch.object(handler, "ensure_default_editorial_policies"), \
                 mock.patch.object(handler, "drift_metric_line", return_value=""), mock.patch.object(handler, "deploy_render_shell", return_value=report) as shell:
-            quiet(handler.run_deploy_render_task, self.case.client)
+            with dedicated_call():
+                quiet(handler.run_deploy_render_task, self.case.client)
         self.assertTrue(shell.called)
         self.assertEqual(self.case.scheduled, [{"task": "drain"}])   # one drain: waiting stories first, then the item pages in parts
         self.assertEqual(self.case.jobs_status("__item-pages__")["state"], "queued")

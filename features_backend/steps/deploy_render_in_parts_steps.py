@@ -18,6 +18,7 @@ for entry in (REPO_ROOT / "src", REPO_ROOT, REPO_ROOT / "procedures/newsroom/tes
         sys.path.insert(0, str(entry))
 
 from papyrus_content.projection.deploy_render import deploy_render_shell  # noqa: E402
+from procedures.newsroom.tests.tenant_support import dedicated_call  # noqa: E402
 from papyrus_content.projection.lease import ProjectionLease  # noqa: E402
 from procedures.newsroom.tests import test_publish_jobs  # noqa: E402
 from procedures.newsroom.tests.incremental_site import Site, add_item  # noqa: E402
@@ -59,7 +60,8 @@ def step_deploy(context) -> None:
             mock.patch.object(handler, "ensure_item_decks", return_value={}), mock.patch.object(handler, "ensure_localize_flags_closed", return_value={}), \
             mock.patch.object(handler, "ensure_rules_are_a_list", return_value={}), mock.patch.object(handler, "ensure_retired_list_fields_removed", return_value={}), mock.patch.object(handler, "ensure_default_editorial_policies"), \
             mock.patch.object(handler, "drift_metric_line", return_value=""), mock.patch.object(handler, "deploy_render_shell", side_effect=shell):
-        _quiet(handler.run_deploy_render_task, context.jobs_case.client)
+        with dedicated_call():
+            _quiet(handler.run_deploy_render_task, context.jobs_case.client)
     context.report = rendered["report"]
 
 
