@@ -1172,3 +1172,38 @@ def step_switch_item_pages_only(context, address):
 def step_state_forgot(context, item_id, key):
     state = read_item_state(_site(context).store, item_id)
     assert state is not None and key not in state.page_keys, state
+
+
+# ------------------------------------------------------------------ the reconcile keeps a marked forwarding page (PPY-1350ef)
+
+@when('a marked forwarding page is stored at "{key}"')
+def step_store_marked_forwarding(context, key):
+    from papyrus_content.projection.engine import FORWARDING_PAGE_INPUTS
+
+    _site(context).store.put(key, b'<!doctype html><meta http-equiv="refresh" content="0; url=/forwarded/">\n', inputs=FORWARDING_PAGE_INPUTS)
+
+
+@when('a page nothing renders is stored at "{key}"')
+def step_store_stray(context, key):
+    _site(context).store.put(key, b"<!doctype html><p>stray</p>\n")
+
+
+@when("the whole site is reconciled for orphan pages")
+def step_reconcile(context):
+    from papyrus_content.projection.engine import reconcile
+
+    site = _site(context)
+    site.guard = None
+    site.build()
+    context.reconcile_report = reconcile(site.context)
+    assert not context.reconcile_report.errors, context.reconcile_report.errors
+
+
+@then('the page "{key}" is no longer stored')
+def step_page_gone(context, key):
+    assert not _site(context).exists(key), key
+
+
+@then('the reconcile did not list the page "{key}" as an orphan')
+def step_not_orphan(context, key):
+    assert key not in context.reconcile_report.orphan_pages, context.reconcile_report.orphan_pages
