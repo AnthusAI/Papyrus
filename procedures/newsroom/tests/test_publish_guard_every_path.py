@@ -42,7 +42,7 @@ def closed_story(client=None):
         if key == "rated":
             continue
         step = checklist.STEP_BY_KEY[key]
-        if key in ("fact_check", "illustration"):
+        if key in ("fact_check", "illustration", "related_content"):
             checklist.set_step(client, lineage, key, "skipped", actor=PERSON, reason="Judged from its own records in this test.")
         elif step.manual:
             checklist.set_step(client, lineage, key, "done", actor=PERSON, note="Read it through.")
