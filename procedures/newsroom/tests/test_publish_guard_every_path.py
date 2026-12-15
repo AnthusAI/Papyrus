@@ -28,6 +28,8 @@ def the_real_gate(real_checklist_gate, monkeypatch):
     # The cover and the citation check are judged from their own records (their own tests); here only the checklist rows are under test.
     monkeypatch.setattr(checklist, "fact_check_problem", lambda *args, **kwargs: None)
     monkeypatch.setattr(checklist, "illustration_problem", lambda *args, **kwargs: None)
+    # So is the concepts step (a tag that shows on a published page, its own tests): here every manual step is just marked done.
+    monkeypatch.setattr(checklist, "_concepts_rules", lambda client, lineage, key, state, evidence: evidence)
 
 
 def closed_story(client=None):
