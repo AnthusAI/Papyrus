@@ -266,6 +266,41 @@ def test_a_newer_version_saved_after_scheduling_blocks_the_publish_and_tells_the
     assert entry["state"] == BLOCKED and entry["message"] == BLOCKED_MESSAGE
 
 
+def test_the_run_reads_the_schedule_fields_the_plain_item_read_leaves_out() -> None:
+    """The case of 2026-12-15: ``get_record("Item")`` returns no ``scheduleState``, so a run that read the row that way found nothing scheduled and published nothing."""
+    client, _scheduler, clock, service, newest = setup()
+    service.schedule({"storyLineageId": LINEAGE, "at": "2026-11-13 09:00"}, SAM)
+    assert "scheduleState" not in client.get_record("Item", newest)
+    clock.set("2026-11-13T14:00:02Z")
+    published: list[str] = []
+    result = run_at(client, service, newest, "2026-11-13T14:00:00Z", published)
+    assert result["published"] is True and published == [newest]
+
+
+def test_a_run_that_skips_an_overdue_schedule_logs_why_and_tells_the_editors(caplog: pytest.LogCaptureFixture) -> None:
+    client, _scheduler, clock, service, newest = setup()
+    service.schedule({"storyLineageId": LINEAGE, "at": "2026-11-13 09:00"}, SAM)
+    clock.set("2026-11-13T14:00:02Z")
+    with caplog.at_level("WARNING"):
+        result = run_at(client, service, newest, "2026-11-13T14:00:00.000Z", [])
+    assert result["published"] is False and "scheduled for 2026-11-13T14:00:00Z, not for 2026-11-13T14:00:00.000Z" in result["reason"]
+    logged = [json.loads(record.getMessage()) for record in caplog.records if "papyrus_scheduled_publish_skipped" in record.getMessage()]
+    assert len(logged) == 1 and logged[0]["overdue"] is True and logged[0]["itemId"] == newest and logged[0]["reason"] in result["reason"]
+    requests = list(client.tables["ReviewRequest"].values())
+    assert len(requests) == 1 and requests[0]["id"].startswith("rr-schedule-overdue-") and "has not gone live" in requests[0]["ask"]
+    run_at(client, service, newest, "2026-11-13T14:00:00.000Z", [])   # a retry raises the same request, not another
+    assert len(client.tables["ReviewRequest"]) == 1
+
+
+def test_a_run_for_a_row_that_is_not_overdue_logs_but_does_not_bother_the_editors(caplog: pytest.LogCaptureFixture) -> None:
+    client, _scheduler, clock, service, newest = setup()
+    service.schedule({"storyLineageId": LINEAGE, "at": "2026-11-13 09:00"}, SAM)
+    clock.set("2026-11-13T13:00:00Z")
+    with caplog.at_level("WARNING"):
+        result = run_at(client, service, newest, "2026-11-12T14:00:00Z", [])
+    assert result["published"] is False and "papyrus_scheduled_publish_skipped" in caplog.text and not client.tables.get("ReviewRequest")
+
+
 def test_a_publish_that_fails_hands_the_schedule_back_and_shows_it_overdue() -> None:
     client, _scheduler, clock, service, newest = setup()
     service.schedule({"storyLineageId": LINEAGE, "at": "2026-11-13 09:00"}, SAM)
