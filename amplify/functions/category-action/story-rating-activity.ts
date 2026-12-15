@@ -9,7 +9,7 @@ type Story = { id: string; lineageId?: string | null; tenantId?: string | null; 
   starRevision?: string | null; starRating?: number | null; starRatedBy?: string | null; starRatedAt?: string | null };
 
 export function verifiedStoryActor(caller: CurationCaller, value: Declaration | null | undefined) {
-  const supplied = value ?? (caller.lane === "newsroom-session" ? { actorKind: "person" } : {});
+  const supplied = value ?? (caller.lane === "newsroom-session" || caller.lane === "unseparated-session" ? { actorKind: "person" } : {});
   const fields: Record<string, string> = {};
   if (supplied.actorKind === "agent") {
     if (!["interactive", "autonomous"].includes(String(supplied.executionMode))) throw new Error("Declare executionMode interactive or autonomous.");
