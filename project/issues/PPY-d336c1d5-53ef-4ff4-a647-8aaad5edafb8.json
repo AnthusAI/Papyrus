@@ -7,12 +7,27 @@
   "priority": 1,
   "assignee": null,
   "creator": null,
-  "parent": "PPY-57c5dc36-1ce7-4de4-87c8-d40811712137",
+  "parent": "PPY-e8c509ca-4a0e-41f8-b6f7-86ca30a21ced",
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "eaf09383-e132-4d52-9b92-2ead33de3c61",
+      "author": "home",
+      "text": "Built on feat/concept-connector, PR #2808 (CI queued, not merged). Tests: pytest concept_connector_test.py plus Gherkin concept-management-connector.feature; 1070 regression passed. Post-release live check is in the PR body.",
+      "created_at": "2026-12-15T03:27:36.502498Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "8ba0a44e-36ad-4609-881e-7fab4fe90288",
+      "author": "home",
+      "text": "Built on feat/concept-connector, PR #2808 (CI queued, not merged). Tests: pytest concept_connector_test.py plus Gherkin concept-management-connector.feature; 1070 regression passed. Post-release live check is in the PR body.",
+      "created_at": "2026-12-15T03:27:50.531704Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-15T02:53:10.900511Z",
-  "updated_at": "2026-12-15T02:53:39.209288Z",
+  "updated_at": "2026-12-15T03:27:50.532007Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
