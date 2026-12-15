@@ -3,7 +3,7 @@ Feature: A text edit reopens the steps that reviewed the old text
   Ryan, 2026-12-15, asked whether a text edit should reopen the steps that reviewed the old text, the copy edit, the review checks and any old skips, and answered
   "Yes". A step whose answer is about the text (the copy edit and the four review lenses, whether recorded done or skipped) records the version it was closed
   for. When a later version edits the text (a title, dek, blurb or body word, as story_change_kind judges it), the next checklist sync reopens the step with a
-  note saying which edit reopened it, and the publish gate refuses it like any open step. A picture-only or metadata-only version keeps the answers (PPY-a2c230).
+  note saying which edit reopened it, and the publish gate refuses it like any open step. A picture-only or metadata-only version keeps the answers.
   A skip or a done answer with no recorded version cannot be compared with an earlier text, so it reopens on the next text edit. The reopen is computed once, when
   the version is saved, and never when the Story is read.
 

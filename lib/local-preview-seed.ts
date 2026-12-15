@@ -85,7 +85,7 @@ export const PREVIEW_CHECKLIST_TEMPLATE: readonly { key: string; title: string; 
   { key: "publish", title: "Publish the Story", command: "papyrus stories publish --id <item id>", required: false },
 ];
 /** Mirrors TEMPLATE_VERSION in src/papyrus_content/newsroom_process.py; scripts/test-story-checklist.ts checks the two agree. */
-export const PREVIEW_CHECKLIST_TEMPLATE_VERSION = 9;
+export const PREVIEW_CHECKLIST_TEMPLATE_VERSION = 10;
 const PREVIEW_CHECKLIST_EVIDENCE_SOURCES: Record<string, string> = {
   choose: "the Story's stage", direction: "the research direction", research: "the research packet", outline: "the outline", draft: "the draft version",
   fact_check: "the citation check", copy_edit: "the copy-edit check", illustration: "the approved cover", rated: "the editor's star rating", publish: "publishing",

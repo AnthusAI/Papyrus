@@ -15,7 +15,7 @@ Feature: Linking stories re-renders the affected pages without purging the edge
     When a signed-in editor "Grace Editor" asks the CLI: "papyrus stories related link big --to post-1"
     Then the link command succeeds
     And the stories re-rendered were "item-big, item-post-1"
-    And it printed "rerender" lines saying "no purge" and the closing line "visible on the site within about five minutes; nothing was purged"
+    And it printed "rerender" lines saying "no purge" and the closing line "visible on the site within about five minutes once the re-render ends; nothing was purged"
 
   Scenario: A draft target is not re-rendered
     When a signed-in editor "Grace Editor" asks the CLI: "papyrus stories related link big --to post-2"
