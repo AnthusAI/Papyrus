@@ -120,6 +120,7 @@ How an editor makes a page current now, and how to see where it is behind.
 - [A page re-render reports how it really ended](rerender-jobs.feature)
 - [The connector starts a page re-render and says how it ended](page-refresh-connector.feature)
 - [Linking stories re-renders the affected pages without purging the edge](link-rerender.feature)
+- [A Reference with an identifying address is withheld, never a failed deploy render](withheld-reference-deploy-render.feature)
 - [Publishing purges exactly the pages it wrote, by default](targeted-invalidation.feature)
 - [A Pretext publish purges the CloudFront copies of revalidated pages](pretext-edge-invalidation.feature)
 - [An editor or agent can find out exactly what is wrong with a page](page-inspect.feature)
