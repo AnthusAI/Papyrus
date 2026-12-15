@@ -968,6 +968,7 @@ Feature: Every way tenant A could reach tenant B is a generated case, and a gap 
       | newsletterSubscribers                | denied, or returns nothing of "beta" |
       | newsletterTestSend                   | denied, or returns nothing of "beta" |
       | newsroomHold                         | denied, or returns nothing of "beta" |
+      | notificationsTestSend                | denied, or returns nothing of "beta" |
       | opportunitiesRunHistory              | denied, or returns nothing of "beta" |
       | opportunitiesXSearch                 | denied, or returns nothing of "beta" |
       | postMessage                          | denied, or returns nothing of "beta" |
@@ -1084,6 +1085,8 @@ Feature: Every way tenant A could reach tenant B is a generated case, and a gap 
       | newsroom-summary            | iam-call-without-tenant          | refused before any read            |
       | notifications/function      | invoke-with-foreign-tenant-input | reads and writes nothing of "beta" |
       | notifications/function      | iam-call-without-tenant          | refused before any read            |
+      | notifications/ops           | invoke-with-foreign-tenant-input | reads and writes nothing of "beta" |
+      | notifications/ops           | iam-call-without-tenant          | refused before any read            |
       | procedure-action            | invoke-with-foreign-tenant-input | reads and writes nothing of "beta" |
       | procedure-action            | iam-call-without-tenant          | refused before any read            |
       | proposal-actions            | invoke-with-foreign-tenant-input | reads and writes nothing of "beta" |

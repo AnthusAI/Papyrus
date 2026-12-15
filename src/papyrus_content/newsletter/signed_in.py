@@ -1,16 +1,16 @@
-"""The newsletter issue operations as a signed-in session asks them (PPY-e490d0).
+"""The roundup issue commands as a signed-in session runs them (PPY-e490d0).
 
-The console's Newsletter panel asks the site's newsletter service through AppSync operations: ``newsletterIssues``, ``newsletterIssue`` and ``newsletterTestSend`` (``ops_proxy.py`` forwards
-each to the ``newsletter`` function with the verified identity). The command line and the hosted tools ask the same three, with the caller's own token, so they do what the person does in
-the panel and nothing more: the test copy goes to the address of the account that is signed in, which the service reads from the token and never from the input.
+``issues list`` and ``issues show`` read the announcement records on any site (``announcements/roundup_issues.py``). ``deliveries test-send`` asks the site's mailer through AppSync, with the
+caller's own token: ``notificationsTestSend`` on a site that sends through the ``notifications`` plugin (``notifications/ops_proxy.py``), or, where the schema has only the older
+``newsletter`` plugin, its ``newsletterTestSend`` (``newsletter/ops_proxy.py``). The test copy goes to the address of the account that is signed in, which the service reads from the verified
+token claims and never from the input.
 """
 from __future__ import annotations
 
 from typing import Any, Mapping
 
-ISSUES_QUERY = "query NewsletterIssues($input: AWSJSON) { newsletterIssues(input: $input) }"
-ISSUE_QUERY = "query NewsletterIssue($input: AWSJSON) { newsletterIssue(input: $input) }"
-TEST_SEND_MUTATION = "mutation NewsletterTestSend($input: AWSJSON) { newsletterTestSend(input: $input) }"
+TEST_SEND_MUTATION = "mutation NotificationsTestSend($input: AWSJSON) { notificationsTestSend(input: $input) }"
+NEWSLETTER_TEST_SEND_MUTATION = "mutation NewsletterTestSend($input: AWSJSON) { newsletterTestSend(input: $input) }"
 DEFAULT_LIMIT = 50
 NO_CONSOLE = "The console address of this site is not known, so there is no link: pass --console-url or set PAPYRUS_CONSOLE_URL."
 
@@ -36,5 +36,5 @@ def refusal_words(answer: Mapping[str, Any], what: str) -> tuple[str, str]:
     if code == "not_found":
         return "not_found", words or "No such issue."
     if code in ("unavailable", "unknown_operation"):
-        return "unavailable", f"{what} is unavailable: this site does not have the newsletter service."
+        return "unavailable", words or f"{what} is unavailable: this site has neither the notifications nor the newsletter plugin."
     return "invalid", words or f"{what} was refused: {code}."
