@@ -1,0 +1,20 @@
+{
+  "id": "PPY-002fe2dc-5a6d-40d4-bdfa-dfbd7421ae35",
+  "title": "Email button text stays readable in dark mode; refuse low-contrast button text",
+  "description": "Ryan 12-14: \"The branding is wrong in the emails.\" MoM confirmation email: coral heading, unreadable light-blue button text, serif on near-black. Cause: the plain (unbranded) button had no class, so the dark-mode rule .em-card a { color:#9ec5ff !important } overrode its text colour. Fix: button classes + explicit dark and Outlook data-ogsc/data-ogsb rules; EmailTheme refuses button_text under 4.5:1 on button_fill.",
+  "type": "task",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": null,
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-15T02:03:20.619551Z",
+  "updated_at": "2026-12-15T02:03:20.621841Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}
