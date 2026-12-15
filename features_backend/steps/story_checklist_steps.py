@@ -152,6 +152,13 @@ def publish(context):
             context.publish_error = error
 
 
+@given("the Story is unpublished by an editor")
+def unpublish(context):
+    from papyrus_content.publishing import unpublish_item
+
+    unpublish_item(client_of(context), f"{LINEAGE}-v{context.world.version_number}", actor="editor")
+
+
 @when("the Story is published by an automation")
 def publish_by_automation(context):
     client = client_of(context)
@@ -387,15 +394,35 @@ def lines_of_kind(context, kind: str) -> list[list[str]]:
     return [line for line in output_lines(context) if line[:1] == [kind]]
 
 
+@then('the procedure output has an "{kind}" line naming "{key}"')
+def has_line_naming(context, kind, key):
+    assert any(line[1:2] == [key] for line in lines_of_kind(context, kind)), context.output
+
+
+@then('the procedure output has a "{kind}" line saying "{text}"')
+def has_line_saying(context, kind, text):
+    assert any(text in "\t".join(line) for line in lines_of_kind(context, kind)), context.output
+
+
+@given("a new version of the Story is saved as a rewrite")
+def new_rewritten_version(context):
+    new_version(context, rewrite=True)
+
+
 @given("a new version of the Story is saved")
-def new_version(context, edit_text=True):
-    """A version whose words differ from the last one's: a version with the same words carries the done steps over instead of reopening them (story_change_kind)."""
+def new_version(context, edit_text=True, rewrite=False):
+    """A version whose words differ from the last one's, saved as a tweak unless ``rewrite``: only a rewrite reopens the steps that read the text, and a version with
+    the same words carries the done steps over (story_change_kind)."""
     client = client_of(context)
     previous = latest_story_version(client, LINEAGE)
     number = int(previous["versionNumber"]) + 1
     client.update_record("Item", {"id": previous["id"], "versionState": "superseded", "headStageKey": None})
     body = f"{previous.get('bodyMarkus') or ''}\n\nA sentence added in version {number}." if edit_text else previous.get("bodyMarkus")
-    client.create_record("Item", {**previous, "bodyMarkus": body, "id": f"{LINEAGE}-v{number}", "versionNumber": number, "versionState": "current",
+    metadata = json.loads(previous.get("metadata") or "{}") if isinstance(previous.get("metadata"), str) else dict(previous.get("metadata") or {})
+    metadata.pop("revisionKind", None)
+    if rewrite:
+        metadata["revisionKind"] = "rewrite"
+    client.create_record("Item", {**previous, "metadata": json.dumps(metadata), "bodyMarkus": body, "id": f"{LINEAGE}-v{number}", "versionNumber": number, "versionState": "current",
                                   "headStageKey": previous["stage"], "versionCreatedAt": f"2026-11-04T09:0{number}:00Z"})   # the new row is the head
     context.world.version_number = number
 

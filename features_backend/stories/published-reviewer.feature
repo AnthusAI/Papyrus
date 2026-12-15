@@ -42,12 +42,12 @@ Feature: The person who reviewed a published version is on the published record,
     Then the published record of "story-1" names no reviewer
     And the page data of "story-1" names no reviewer
 
-  Scenario: A review of an earlier version carries no reviewer
+  Scenario: A review of an earlier version carries no reviewer once a rewrite came after it
     Given a Story at the "copywriting" stage
     And the Story's checklist exists
     Given the signed-in editor is named "Ana Reviewer"
     When I run "stories steps complete" with "story-1 --step review_people --state done --note 'Read it through'"
-    And the operator saves the Story's next version with the text "A rewritten second paragraph" and the reason "edit"
+    And the operator saves the Story's next version with the text "A rewritten second paragraph" and the reason "edit" as a rewrite
     And the Story's newest version is published by an editor
     Then the published record of "story-1" names no reviewer
 

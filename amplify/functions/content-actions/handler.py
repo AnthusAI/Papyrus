@@ -1553,7 +1553,7 @@ def agent_save_story_draft_action(arguments: dict, identity: dict, *, client=Non
     actor = verified_declaration(arguments.get("provenance"), lane=who.lane, subject=identity["sub"], client=client)
     with editing_as(actor):
         record = save_story_version(client, lineage, front_matter_yaml=front, body_markus=body, actor="AI" if actor["actorKind"] == "agent" else who.draft_actor, change_reason=reason,
-                                expected_current_id=expected, atomic_persist=persist)
+                                expected_current_id=expected, atomic_persist=persist, rewrite=arguments.get("rewrite") is True)
     outlined = None
     if arguments.get("outline") is True:   # the saved version is the Story's outline (the draft step counts the versions after it); a failure here is told, never hidden
         from papyrus_content.story_reporting import mark_story_outline

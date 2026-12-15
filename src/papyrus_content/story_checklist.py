@@ -552,14 +552,16 @@ def _reads_the_text(procedure: Procedure, key: str) -> bool:
 
 def reopen_after_text_edit(client, lineage: str, rows: dict[str, dict[str, Any]], procedure: Procedure, number: int, *, now: str,
                            story: dict[str, Any] | None = None, supersede: bool = True, done_too: bool = True, versions: list[dict[str, Any]] | None = None) -> list[str]:
-    """Reopens each step whose answer was about an earlier text, when the current version edits that text (Ryan, 2026-12-15: a text edit reopens the steps that
-    reviewed the old text, and any old skips). Two kinds of stored answer read the text: a skip of a ``versioned`` step, and a ``done`` of a step that
+    """Reopens each step whose answer was about an earlier text, when a version since then is a **rewrite** that edits that text (Ryan, 2026-12-15: "we should be
+    able to make little tweaks to articles without redoing the whole entire checklist"; this replaces his earlier rule that any text edit reopens them). A tweak,
+    the default of every save, keeps the copy edit, the review lenses and the skips as they were, on a live Story and on a draft; the person or agent who saves a
+    rewrite says so (``story_change_kind.REWRITE``), and a rewrite anywhere in the chain of versions since the answer was recorded counts. Two kinds of stored answer read the text: a skip of a ``versioned`` step, and a ``done`` of a step that
     ``_reads_the_text`` (copy edit, the review lenses, a translation's human review). Each is compared with the version it was recorded for (``storyVersion``) by the
     text fingerprint of ``story_change_kind``: a picture-only or metadata-only change keeps it (PPY-a2c230). A skip or a done with no recorded version cannot be
     compared with an earlier text, so it reopens when the current version is itself a text edit against the version before it. ``number`` is the current version's;
     ``story`` is its row when the caller has just written it (the lineage index may not hold it yet). ``rows`` is changed in place; returns the keys reopened.
     ``versions`` is the Story's versions when the caller has them (no index read then). ``done_too`` is False for a translation, whose review the gate holds to its version. Runs in ``sync_checklist``, once after a write; the publish gate then reads the open step. One index read of the versions, made only when an answer is there to judge."""
-    from .story_change_kind import TEXT_EDITED, change_kind
+    from .story_change_kind import TEXT_EDITED, change_kind, is_rewrite, rewrite_between
     from .story_reporting import story_versions
 
     def judged(row: dict[str, Any]) -> bool:
@@ -586,12 +588,12 @@ def reopen_after_text_edit(client, lineage: str, rows: dict[str, dict[str, Any]]
         what = "skip" if skipped else "review"
         given = f"reason given then: {row.get('reason') or 'none'}" if skipped else f"findings then: {row.get('note') or 'none'}"
         if recorded is None:
-            if change_kind(before_current, current) != TEXT_EDITED:
+            if change_kind(before_current, current) != TEXT_EDITED or not is_rewrite(current):
                 continue
             note = f"Reopened: version {number} edits the text, and the {what} on this step has no recorded version to show it was for this text ({given})."
         else:
             baseline = by_number.get(int(recorded))
-            if baseline is None or change_kind(baseline, current) != TEXT_EDITED:
+            if baseline is None or change_kind(baseline, current) != TEXT_EDITED or not rewrite_between(by_number, int(recorded), number):
                 continue
             note = f"Reopened: version {number} edits the text that the {what} on version {recorded} was for ({given})."
         changed = _apply(row, OPEN, TEXT_EDIT_ACTOR if skipped else TEXT_EDIT_REVIEW_ACTOR, now, story_version=number, note=note)
@@ -858,7 +860,17 @@ def review_stamp(rows: list[dict[str, Any]], version_number: int) -> dict[str, A
 
 def lineage_review_stamp(client, lineage: str, version_number: int) -> dict[str, Any] | None:
     """``review_stamp`` of the lineage being published or announced (a translation's own ``{story}--{language}`` lineage): one index read by parent."""
-    return review_stamp(read_steps(client, lineage), version_number)
+    rows = read_steps(client, lineage)
+    step = next((row for row in rows if row.get("stepKey") == review_step_key(rows)), None)
+    recorded = step.get("storyVersion") if step else None
+    if step is not None and step.get("state") == STEP_DONE and recorded is not None and int(recorded) < version_number:
+        # A tweak keeps the review (Ryan, 2026-12-15), so its version carries the stamp of the version the review was done for; a rewrite since then does not.
+        from .story_change_kind import rewrite_between
+        from .story_reporting import story_versions
+
+        if not rewrite_between({int(row.get("versionNumber") or 0): row for row in story_versions(client, lineage)}, int(recorded), version_number):
+            return review_stamp(rows, int(recorded))
+    return review_stamp(rows, version_number)
 
 
 def open_required(rows: list[dict[str, Any]], procedure: Procedure = DEFAULT_PROCEDURE) -> list[dict[str, Any]]:
@@ -910,33 +922,130 @@ def require_development_complete(client, lineage: str) -> None:
         )
 
 
-def _words_are_live(client, item: dict[str, Any], lineage: str) -> bool:
-    """Whether the version's text is the text of the version that is public now (``story_change_kind``). False for a Story that is not public: never
-    published, unpublished or retired."""
+TWEAK, REWRITE_PUBLISH, NOT_PUBLIC = "tweak", "rewrite", "not-public"
+
+#: Said in a refusal that names an open review: an agent in a signed-in session can record it, with no person standing by.
+AGENT_CAN_RECORD_REVIEW = ("An agent in a signed-in session can record a review itself: papyrus stories steps complete {lineage} --step <review step> --state done "
+                           "--note <what you found> (--on-instruction-of and --quote, a person's name and words, are optional records, never a condition).")
+
+
+def live_version(client, lineage: str) -> dict[str, Any] | None:
+    """The version of the lineage that is public now (the one its ``PublishedItem`` was made from), or None: never published, unpublished or retired."""
     from .publishing import published_item_id_for
-    from .story_change_kind import TEXT_EDITED, change_kind
 
     live = client.get_record("PublishedItem", published_item_id_for(lineage))
     if not live or not live.get("sourceItemId"):
-        return False
-    before = client.get_record("Item", live["sourceItemId"])
-    return before is not None and change_kind(before, item) != TEXT_EDITED
+        return None
+    return client.get_record("Item", live["sourceItemId"])
 
 
-def _require_cover(client, item: dict[str, Any], lineage: str, procedure: Procedure) -> None:
-    """The publish rule for a revision that changes no words: the cover is what can have changed, so the illustration step is the one judged. A translation has
-    no such step of its own: its cover is the original's."""
+def publication_kind(client, item: dict[str, Any], lineage: str) -> tuple[str, dict[str, Any] | None]:
+    """How publishing ``item`` is judged (Ryan, 2026-12-15: "we should be able to make little tweaks to articles without redoing the whole entire checklist"):
+
+    * ``tweak``: a Story that is public now, and no version since the live one was saved as a rewrite: judged only on what the tweak changed (``_require_tweak``);
+    * ``rewrite``: a Story that is public now, and a version since the live one (this one included) was saved as a rewrite, so a chain of saves whose last one is a
+      tweak is still a rewrite: the whole checklist;
+    * ``not-public``: a first publication, or a Story that is unpublished or retired: the whole checklist.
+
+    Returns the kind and the live version (None when not public). One index read of the lineage's versions, only when the Story is public."""
+    from .story_change_kind import rewrite_between
+    from .story_reporting import story_versions
+
+    live = live_version(client, lineage)
+    if live is None:
+        return NOT_PUBLIC, None
+    versions = {int(row.get("versionNumber") or 0): row for row in story_versions(client, lineage)}
+    number = int(item.get("versionNumber") or 0)
+    versions[number] = item
+    return (REWRITE_PUBLISH if rewrite_between(versions, int(live.get("versionNumber") or 0), number) else TWEAK), live
+
+
+def _tweak_problems(client, item: dict[str, Any], live: dict[str, Any], lineage: str, procedure: Procedure) -> list[tuple[str, str, str]]:
+    """What a tweak of a public Story changed that a step must judge: ``(key, why, how to close it)`` for each. The cover is judged by the illustration step when the
+    tweak changed a picture; a changed sentence that carries a citation, or a new or changed citation, is judged by the citation check. Nothing else is asked, not even a
+    step that was never done or that the template gained later."""
+    from .item_language import localization_original
+    from .story_change_kind import text_and_picture_fingerprints
+
+    problems: list[tuple[str, str, str]] = []
+    rows = read_steps(client, lineage)
+    if (ILLUSTRATION_KEY in procedure.by_key and localization_original(item, getattr(client, "tenant_id", None)) is None
+            and text_and_picture_fingerprints(live)[1] != text_and_picture_fingerprints(item)[1]):
+        why = illustration_problem(client, item, rows)
+        if why:
+            problems.append((ILLUSTRATION_KEY, why, illustration_resolution(lineage)))
+    if FACT_CHECK_KEY in procedure.by_key and procedure.by_key[FACT_CHECK_KEY].status == LIVE:
+        why = changed_citations_problem(item, live, rows)
+        if why:
+            problems.append((FACT_CHECK_KEY, why, citation_check_resolution(lineage)))
+    return problems
+
+
+def changed_citations_problem(item: dict[str, Any], live: dict[str, Any], rows: list[dict[str, Any]]) -> str | None:
+    """Why the cited passages a tweak changed have no citation check, or None. A passage is changed when its words or its citations are not among the live version's,
+    or a source it cites is at another address; it is checked when the recorded passing check answered exactly that passage (``claim_statuses``). A passage the tweak left
+    alone keeps the answer it had, or none: a Story published before the check existed is not asked about the sentences it already had. A person's exception (skipped or
+    not applicable, with its reason) stands."""
+    from .story_citation_check import (CLAIM_CHECKED, cited_passages, citation_entries_of_metadata, claim_statuses, entries_with_inline_links, source_address,
+                                       story_version_facts)
+
+    step = next((row for row in rows if row["stepKey"] == FACT_CHECK_KEY), None)
+    if step is not None and step.get("state") in (SKIPPED, NOT_APPLICABLE):
+        return None
+    metadata, entries, body, _ = story_version_facts(item)
+    live_metadata, live_entries, live_body, _ = story_version_facts(live)
+    live_passages = {(passage.text, passage.citation_keys) for passage in cited_passages(live_body)}
+    live_sources = entries_with_inline_links(live_body, live_entries)
+    sources = entries_with_inline_links(body, entries)
+    status = {row["passage"]: row for row in claim_statuses(metadata, body)}
+    unchecked = []
+    for passage in cited_passages(body):
+        moved = any(source_address(sources.get(key) or {}) != source_address(live_sources.get(key) or {}) for key in passage.citation_keys)
+        if ((passage.text, passage.citation_keys) not in live_passages or moved) and status[passage.passage_id]["status"] != CLAIM_CHECKED:
+            unchecked.append(f"\"{passage.text[:120]}\"")
+    if not unchecked:
+        return None
+    return f"{len(unchecked)} cited passage(s) changed since the live version and have no citation check: " + "; ".join(unchecked[:5]) + ("; ..." if len(unchecked) > 5 else "")
+
+
+def _require_tweak(client, item: dict[str, Any], live: dict[str, Any], lineage: str, procedure: Procedure) -> None:
+    """The publish rule for a tweak of a public Story: only what the tweak changed is judged (``_tweak_problems``). Raises ``ChecklistError`` naming each."""
     from .item_language import localization_original
 
-    if ILLUSTRATION_KEY not in procedure.by_key or localization_original(item, getattr(client, "tenant_id", None)) is not None:
+    translated = localization_original(item, getattr(client, "tenant_id", None)) is not None
+    if translated:
+        from .authored_editions import is_authored
+
+        if not is_authored(item):
+            _require_language_tweak(client, item, lineage, translation_procedure(procedure))
+            return
+    problems = _tweak_problems(client, item, live, lineage, procedure)
+    if not problems:
         return
-    problem = illustration_problem(client, item, read_steps(client, lineage))
-    if problem:
-        label = procedure.by_key[ILLUSTRATION_KEY].title
-        raise ChecklistError(
-            f"Publishing is blocked: these required steps are open: {label} ({ILLUSTRATION_KEY}): {problem}. For Illustration: {illustration_resolution(lineage)}",
-            [{"key": ILLUSTRATION_KEY, "label": label}],
-        )
+    titles = {key: procedure.by_key[key].title for key, _, _ in problems}
+    raise ChecklistError(
+        "Publishing is blocked: this revision is a tweak of the live Story, so only what it changed is judged, and these required steps are open: "
+        + "; ".join(f"{titles[key]} ({key}): {why}" for key, why, _ in problems)
+        + "".join(f" For {titles[key]}: {how}" for key, _, how in problems)
+        + " Everything else keeps the answers it had. If the claims, the argument or the structure changed, save the revision again as a rewrite instead, and the whole checklist applies.",
+        [{"key": key, "label": titles[key]} for key, _, _ in problems],
+    )
+
+
+def _require_language_tweak(client, item: dict[str, Any], lineage: str, procedure: Procedure) -> None:
+    """A small correction to a live translation: its human review is not asked again, and nothing that was never done blocks. The measured checks that run by themselves
+    when a version is saved (translate, faithfulness, copy edit: ``TRANSLATION_PROOF_KEYS``) still must not be open for this version."""
+    rows = {row["stepKey"]: row for row in read_steps(client, lineage)}
+    blocking = [key for key in TRANSLATION_PROOF_KEYS if key in procedure.by_key and (rows.get(key) or {}).get("state") == OPEN]
+    if not blocking:
+        return
+    language = item.get("language") or "language"
+    raise ChecklistError(
+        f"Publishing is blocked: this correction to the live {language} translation is a tweak, so its human review is not asked again, but these checks measured when the version was saved are open: "
+        + "; ".join(f"{procedure.by_key[key].title} ({key})" for key in blocking)
+        + f". Fix the finding and save the version again, or record the step skipped with the reason: papyrus stories steps complete {lineage} --step <step> --state skipped --reason <why>.",
+        [{"key": key, "label": procedure.by_key[key].title} for key in blocking],
+    )
 
 
 def require_checklist_closed(client, item: dict[str, Any]) -> list[dict[str, str]]:
@@ -945,8 +1054,10 @@ def require_checklist_closed(client, item: dict[str, Any]) -> list[dict[str, str
     A Story that has no checklist yet (made before this existed) gets one first, marked done where evidence exists, so nothing slips through
     for want of a record. Raises ``ChecklistError`` naming each open step and the command that closes it.
 
-    A revision whose words are the ones readers already have (only its pictures or metadata changed) is judged on its cover alone: the other steps are about
-    the text, which is public already, so holding the new picture back for them would protect nobody (Ryan, 2026-12-15)."""
+    A tweak of a Story that is public now (``publication_kind``) is judged only on what it changed: its cover when a picture changed, the citation check for a changed
+    cited sentence or citation. Steps about text readers already have, steps never done and steps the template gained later do not block it (Ryan, 2026-12-15: "we should
+    be able to make little tweaks to articles without redoing the whole entire checklist"). A first publication, a rewrite (a version since the live one saved as a rewrite)
+    and a Story that is not public meet the whole checklist."""
     from .authored_editions import is_authored
     from .content_item_lifecycle import is_story_item_type
     from .item_language import localization_original
@@ -955,8 +1066,9 @@ def require_checklist_closed(client, item: dict[str, Any]) -> list[dict[str, str
         return []
     lineage = item.get("lineageId") or item["id"]
     procedure = procedure_of(client)   # a procedure that cannot be read stops the publish: nothing guesses which one the site has
-    if _words_are_live(client, item, lineage):
-        _require_cover(client, item, lineage, procedure)
+    kind, live = publication_kind(client, item, lineage)
+    if kind == TWEAK:
+        _require_tweak(client, item, live, lineage, procedure)
         return []
     if localization_original(item, getattr(client, "tenant_id", None)) is not None and not is_authored(item):
         _require_language_checklist_closed(client, item, lineage, translation_procedure(procedure))
@@ -990,7 +1102,7 @@ def require_checklist_closed(client, item: dict[str, Any]) -> list[dict[str, str
     if lines:
         raise ChecklistError(
             "Publishing is blocked: these required steps are open: " + "; ".join(lines) + ". Mark each done, skipped with a reason or "
-            f"not applicable with a reason: papyrus stories steps complete {lineage} --step <step> --state <state> --reason <why>."
+            f"not applicable with a reason: papyrus stories steps complete {lineage} --step <step> --state <state> --reason <why>. {AGENT_CAN_RECORD_REVIEW.format(lineage=lineage)}"
             + (f" For Fact-check: {citation_check_resolution(lineage)}" if unchecked else "")
             + (f" For Illustration: {illustration_resolution(lineage)}" if problem else "")
             + (f" For Rated: {rated_resolution(lineage)}" if unrated else "")
@@ -1005,15 +1117,24 @@ def _require_language_checklist_closed(client, item: dict[str, Any], lineage: st
     """The publish rule for a translation: the checklist of its own lineage, read at the version being published. A required step that is open, or has no row
     (a translation saved before language checklists), blocks; so does a ``human_review`` done for an earlier version, because an edit drops the review.
     Rating and the cover are the original's and are not asked here."""
+    from .story_change_kind import rewrite_between
+    from .story_reporting import story_versions
+
     rows = {row["stepKey"]: row for row in read_steps(client, lineage)}
     version = int(item.get("versionNumber") or 0)
+    by_number = {int(row.get("versionNumber") or 0): row for row in story_versions(client, lineage)} if any(
+        row.get("state") == STEP_DONE and procedure.by_key.get(row["stepKey"]) is not None and procedure.by_key[row["stepKey"]].versioned
+        and int(row.get("storyVersion") or 0) != version for row in rows.values()) else {}
+    by_number[version] = item
     blocking: list[tuple[str, str]] = []
     for key in required_keys(procedure):
         row = rows.get(key)
         if row is None or row.get("state") == OPEN:
             blocking.append((key, ""))
-        elif procedure.by_key[key].versioned and row.get("state") == STEP_DONE and int(row.get("storyVersion") or 0) != version:
-            blocking.append((key, f" (done for version {row.get('storyVersion')}, this is version {version})"))
+        elif (procedure.by_key[key].versioned and row.get("state") == STEP_DONE and int(row.get("storyVersion") or 0) != version
+              and rewrite_between(by_number, int(row.get("storyVersion") or 0) or None, version)):
+            # A review is dropped by a rewrite, never by a tweak (a small correction keeps it): only a rewrite since the version it was done for holds it.
+            blocking.append((key, f" (done for version {row.get('storyVersion')}, this is version {version}, and a rewrite came between)"))
     if not blocking:
         return
     language = item.get("language") or "language"
@@ -1021,7 +1142,7 @@ def _require_language_checklist_closed(client, item: dict[str, Any], lineage: st
         f"Publishing is blocked: these required steps of the {language} translation are open: "
         + "; ".join(f"{procedure.by_key[key].title} ({key}){why}" for key, why in blocking)
         + f". Mark each done, skipped with a reason or not applicable with a reason: papyrus stories steps complete {lineage} --step <step> --state <state> --reason <why>"
-        + " (a review needs --note with the findings instead).",
+        + " (a review needs --note with the findings instead). " + AGENT_CAN_RECORD_REVIEW.format(lineage=lineage),
         [{"key": key, "label": procedure.by_key[key].title} for key, _ in blocking],
     )
 

@@ -44,16 +44,23 @@ Feature: The human review stamp is read from the checklist of the lineage being 
     When the full procedure view of the Story is read
     Then the procedure output mentions "agent:AI agent on the instruction of Ryan"
 
-  Scenario: An edit after the review drops the stamp until the review is done again
+  Scenario: A rewrite after the review drops the stamp until the review is done again
     Given a Story at the "copywriting" stage
     And the Story's checklist exists
     And the review step "review_people" is done with the note "Read it through"
-    When the operator saves the Story's next version with the text "A rewritten second paragraph" and the reason "edit"
+    When the operator saves the Story's next version with the text "A rewritten second paragraph" and the reason "edit" as a rewrite
     Then the lineage "story-1" has no human review stamp on version 1
     And the lineage "story-1" has no human review stamp on version 2
     Given the signed-in editor is named "Ryan"
     When I run "stories steps complete" with "story-1 --step review_people --state done --note 'Read the rewrite'"
     Then the lineage "story-1" has a human review stamp on version 2 by "Ryan"
+
+  Scenario: A tweak after the review keeps the stamp
+    Given a Story at the "copywriting" stage
+    And the Story's checklist exists
+    And the review step "review_people" is done with the note "Read it through"
+    When the operator saves the Story's next version with the text "A corrected second paragraph" and the reason "typo"
+    Then the lineage "story-1" has a human review stamp on version 2 whatever its person
 
   # --- an imported Story --------------------------------------------------------------------------------------------------------------------------
 
@@ -107,7 +114,7 @@ Feature: The human review stamp is read from the checklist of the lineage being 
     When a person publishes the translation
     Then the translation is published as "story-waymo--es-419" at "es/articles/bajan-los-choques-de-waymo/index.html"
 
-  Scenario: A correction after the review drops the translation's stamp
+  Scenario: A small correction after the review keeps the translation's stamp
     Given the published English Story "story-waymo" version 3 in the Machines on Machines newsroom
     And a scripted translator, judge and agent for "es-419"
     And an editor asked for the "es-419" translation of "story-waymo"
@@ -116,4 +123,4 @@ Feature: The human review stamp is read from the checklist of the lineage being 
     And a person records the review of the translation with the note "Read it against the English; it reads naturally"
     When a person named "Pat Editor" corrects "abarca" to "cubre" in the "es-419" translation because "the verb reads better"
     Then the lineage "story-waymo--es-419" has a human review stamp on version 1 by "An Editor"
-    And the lineage "story-waymo--es-419" has no human review stamp on version 2
+    And the lineage "story-waymo--es-419" has a human review stamp on version 2 by "An Editor"

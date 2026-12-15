@@ -205,12 +205,45 @@ Feature: The editorial checklist of a Story
     When the Story is published by an editor
     Then publishing succeeded
 
-  Scenario: A text edit of a live Story is held to the steps about its text
+  Scenario: A tweak of a live Story publishes although steps about its text are open
     Given a Story at the "review" stage
     And every required step is closed
     When the Story is published by an editor
     Then publishing succeeded
     Given the checklist item "review_social" is reopened by a person
+    And the Story is saved as version 2 with its text edited
+    When the Story is published by an editor
+    Then publishing succeeded
+
+  Scenario: A rewrite of a live Story is held to the steps about its text
+    Given a Story at the "review" stage
+    And every required step is closed
+    When the Story is published by an editor
+    Then publishing succeeded
+    Given the checklist item "review_social" is reopened by a person
+    And the Story is saved as version 2 with its text rewritten
+    When the Story is published by an editor
+    Then publishing was refused saying "Reviewed for social previews"
+    And publishing was refused saying "An agent in a signed-in session can record a review itself"
+
+  Scenario: A tweak after a rewrite since the live version is still held to the whole checklist
+    Given a Story at the "review" stage
+    And every required step is closed
+    When the Story is published by an editor
+    Then publishing succeeded
+    Given the checklist item "review_social" is reopened by a person
+    And the Story is saved as version 2 with its text rewritten
+    And the Story is saved as version 3 with its text edited
+    When the Story is published by an editor
+    Then publishing was refused saying "Reviewed for social previews"
+
+  Scenario: A tweak of a Story that is no longer public is held to the whole checklist
+    Given a Story at the "review" stage
+    And every required step is closed
+    When the Story is published by an editor
+    Then publishing succeeded
+    Given the Story is unpublished by an editor
+    And the checklist item "review_social" is reopened by a person
     And the Story is saved as version 2 with its text edited
     When the Story is published by an editor
     Then publishing was refused saying "Reviewed for social previews"

@@ -479,8 +479,8 @@ Stories: read, write, check, link, rate, schedule and publish.
 | `papyrus stories versions list <id>` | List a Story's saved versions without their text. | editorial | MCP and CLI |
 | `papyrus stories localizations list <id>` | List a Story's translations, one row for each enabled language. | editorial | MCP and CLI |
 | `papyrus stories create --title VALUE [--type VALUE] [--section VALUE] [--stage idea|reporting] [--summary VALUE] [--reference VALUE] [--with-assignment]` | Create a Story at the idea or reporting stage. | editorial | MCP and CLI |
-| `papyrus stories save-revision <id> --version-id VALUE --body TEXT --reason VALUE [--front-matter VALUE] [--outline] [--guidance VALUE]` | Save a new version of a Story's text. | editorial | MCP and CLI |
-| `papyrus stories save-revision-from-files <id> --version-id VALUE --body TEXT --reason VALUE [--images VALUE] [--front-matter VALUE] [--advance] [--stage VALUE] [--dry-run] [--guidance VALUE]` | Save a new version of a Story from a body file and a folder of pictures. | editorial | CLI only |
+| `papyrus stories save-revision <id> --version-id VALUE --body TEXT --reason VALUE [--front-matter VALUE] [--outline] [--rewrite] [--guidance VALUE]` | Save a new version of a Story's text. | editorial | MCP and CLI |
+| `papyrus stories save-revision-from-files <id> --version-id VALUE --body TEXT --reason VALUE [--images VALUE] [--front-matter VALUE] [--advance] [--stage VALUE] [--dry-run] [--rewrite] [--guidance VALUE]` | Save a new version of a Story from a body file and a folder of pictures. | editorial | CLI only |
 | `papyrus stories update <id> --version-id VALUE --revision VALUE [--title VALUE] [--dek VALUE] [--blurb VALUE] [--slug VALUE] [--section VALUE] [--type VALUE] [--reason VALUE]` | Change a Story's title, blurb, slug, section or type. | editorial | MCP and CLI |
 | `papyrus stories set-rating <id> --version-id VALUE --revision VALUE --stars N [--dry-run] [--agent VALUE]` | Rate a Story from 1 to 5 stars. | editorial | MCP and CLI |
 | `papyrus stories clear-rating <id> --version-id VALUE --revision VALUE` | Remove a Story's star rating. | editorial | MCP and CLI |

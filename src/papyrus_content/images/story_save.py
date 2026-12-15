@@ -149,7 +149,8 @@ class StorySaveService:
             raise ImageOperationError("invalid_input", str(missing), details={"path": "target"}) from None
         measurements = story_measurements(body, front, language, story.get("bodyMarkus") or "", int(story.get("versionNumber") or 1))
         actor = "AI" if caller.kind == "agent" else f"{caller.subject} via {caller.through}".strip()
-        saved = save_next_version(self.versions, story, front, body, actor, arguments["reason"], added_rows, stage=arguments.get("stage"), measurements=measurements)
+        saved = save_next_version(self.versions, story, front, body, actor, arguments["reason"], added_rows, stage=arguments.get("stage"), measurements=measurements,
+                                  **({"rewrite": True} if arguments.get("rewrite") is True else {}))
         return Outcome({"versionId": saved["versionId"], "versionNumber": saved["versionNumber"], "stage": saved.get("stage") or story.get("stage"),
                         "measurements": measurements, "pictures": answer}, publication)
 

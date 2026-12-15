@@ -50,7 +50,7 @@ class MediaPlacer(Protocol):
 
 class StoryVersions(Protocol):
     def save(self, *, lineage: str, expected_current_version_id: str, front_matter_yaml: str, body_markus: str, actor: str, reason: str,
-             added_rows: Callable[[str], list[dict]], stage: str | None = None, measurements: dict | None = None) -> dict: ...
+             added_rows: Callable[[str], list[dict]], stage: str | None = None, measurements: dict | None = None, rewrite: bool = False) -> dict: ...
 
 
 class AlreadyStored(Exception):
