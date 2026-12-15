@@ -353,6 +353,8 @@ SES custom headers need a boto3 whose SESv2 model has `Simple.Headers`; the func
 
 `newsletterTestSend` mails one copy of the Delivery's newest words to the signed-in editor's own address: subject prefixed `[Test]`, the real footer with non-working `#test` links, no unsubscribe headers, no ledger row, and only the tags `site` and `kind=test`. It still needs the postal address.
 
+The command line and the hosted tools do the same as the panel, as the person signed in (PPY-e490d0): `papyrus announcements issues list [--list-id L] [--status S] [--limit N]` (`newsletterIssues`: each issue's id, which is its Delivery's id, list, status, send time, counts and console link), `issues show DELIVERY` (`newsletterIssue`) and `deliveries test-send DELIVERY` (`newsletterTestSend`). The test copy goes to the email of the signed-in account, which the function reads from the verified token; the command has no address argument. The console link of an issue is its draft editor, `<console>/announcements/<delivery id>`. They are for editors and admins and need `papyrus login` (not `--auth iam`, which has no account to mail).
+
 ### Postal address
 
 Read at send time from SSM String parameters: `/papyrus/<siteId>/email/postal-address` first, else `/papyrus/email/postal-address`, cached five minutes. The functions may read exactly those two parameters. Neither, or a blank value, blocks issue sends and approval says so in `warnings`. The value is never stored in the repository, logged or put in a test. Tests use a placeholder.

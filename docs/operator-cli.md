@@ -808,6 +808,9 @@ Social announcements.
 | `papyrus announcements set-review --approval none|soft|hard|inherit --reason VALUE [--channel VALUE] [--kind VALUE] [--list VALUE] [--on-instruction-of VALUE] [--quote VALUE] [--agent VALUE]` | Set the announcement review. | editorial | MCP and CLI |
 | `papyrus announcements set-delivery-review <delivery> --approval none|soft|hard [--on-instruction-of VALUE] [--quote VALUE] [--agent VALUE]` | Change the review of one Delivery that has not gone. | editorial | MCP and CLI |
 | `papyrus announcements connection show` | Print the page where the X account is connected. | editorial | MCP and CLI |
+| `papyrus announcements issues list [--list-id VALUE] [--status VALUE] [--limit N]` | List the newsletter issues with their list, status and console link. | editorial | MCP and CLI |
+| `papyrus announcements issues show <delivery>` | Show one newsletter issue and its console link. | editorial | MCP and CLI |
+| `papyrus announcements deliveries test-send <delivery>` | Mail one test copy of a newsletter issue to the signed-in account. | editorial | MCP and CLI |
 | `papyrus announcements save-x-app-keys [--client-id VALUE] [--dry-run] [--input-file VALUE]` | Save the X app's client ID and secret. | cli | CLI only |
 <!-- /generated:commands:announcements -->
 

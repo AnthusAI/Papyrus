@@ -123,6 +123,11 @@ def announcements_url(base: str) -> str:
     return f"{base}/administration/announcements"
 
 
+def delivery_url(base: str, delivery_id: str) -> str:
+    """The draft editor of one Delivery (a newsletter issue is one): `/announcements/<delivery id>`. The id holds `#`, so it is encoded as the console route decodes it."""
+    return f"{base}/announcements/{_segment(delivery_id, 'delivery')}"
+
+
 def story_links(base: str, newsroom_path: str, version_number: int | str | None = None, version_note: str = "") -> list[ConsoleLink]:
     """Every address a Story has: its current-version link first (the one to share), and the link of one version when a command worked on one."""
     links = [ConsoleLink("story", story_url(base, newsroom_path), "the Story's current version, with its checklist and stars; it stays right after new versions and slug edits")]

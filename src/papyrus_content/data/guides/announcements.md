@@ -118,6 +118,19 @@ papyrus announcements lists assemble weekly    # make or refill the coming issue
 
 `check` and `update` both need the whole entry as the body (the entry under `lists.weekly` that `show` prints); there is no `--dry-run`, so `check` is the preview. `update` and `delete` are an editor's or an admin's, a person or an agent acting for one, and keep the reason. A change to a list's time is the next send's, never one already decided. A stored list that still carries a field that was removed (`requireReviewedSource`) is shown as `retired` by `lists show` and `check`, and the next `update` stores the lists without it. `lists assemble` and the email Delivery it makes are drafts: look at them with `deliveries preview` and release with `release` (only a person, unless the review is `none`). More: docs/notifications.md in the repository.
 
+### Newsletter issues: find one, preview it, mail yourself a test
+
+An issue is one email Delivery; its id is the Delivery's id. These commands ask the site's newsletter service, as the Newsletter panel does, for an editor or an admin (an agent in that person's session included).
+
+```
+papyrus announcements issues list --list-id weekly --status draft   # id, list, status, send time, counts and the console link of each issue
+papyrus announcements issues show DELIVERY                          # one issue: subject, status, who approved it, and its console link
+papyrus announcements deliveries preview DELIVERY --html issue.html # the message as it would be sent, written to a file
+papyrus announcements deliveries test-send DELIVERY                 # one [Test] copy, to the account you are signed in as
+```
+
+`test-send` takes no address: the copy goes to the email of the signed-in account, with the real footer (its links do not work), no unsubscribe headers and no send recorded. It never approves, schedules or releases the issue and reaches no reader; the site's postal address must be set. The console link of an issue is its draft editor; say it in your report (the console address comes from `--console-url`, `PAPYRUS_CONSOLE_URL` or the site's `/.well-known/papyrus-site.json`; with none, the link is empty and the answer says so).
+
 ## Who may do what
 
 An agent in a signed-in session may run every command here as that person may, `settings update`, `set-budget`, turning announcements on, `set-review`, `set-delivery-review`, `resume`, `retry`, `unlock`, `pins update`, `examples create`, `set-preferred-version`, `posts create`, `withdraw`, `release` and `schedule` included (`--agent NAME` records `{person} via cli (NAME)`; the role, editor or admin, decides what is allowed). The publication's review still decides whether a Delivery goes out. Saving the X app's keys needs an admin. Connecting the X account is a browser step (`papyrus announcements connection show` prints the page), and the CLI never takes a token or secret.
