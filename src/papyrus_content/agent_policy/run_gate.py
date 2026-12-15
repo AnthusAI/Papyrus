@@ -155,7 +155,10 @@ class PolicyGate:
         return RunDecision(False, responsibility, decision.rung, decision.policy_version, code, decision.reason)
 
     def _decide_engine_follow_up(self) -> RunDecision:
-        """One of the engine's own follow-ups (engine_follow_ups.py): no agent is adopted for it and no rung applies; only the site's pause stops it."""
+        """One of the engine's own follow-ups (engine_follow_ups.py): no agent is adopted for it and no rung applies; only the site's pause stops it.
+
+        It is free work: it locks and hands a Delivery over, or records a review's deadline, and calls no model. It says ``paid=False`` so the spend brake never holds it at the AI
+        budget (a registered definition is what usually says it, and the engine has none): held there, a scheduled send waits for the next cycle and its Delivery sits Overdue."""
         try:
             state = self._policy.read(self._tenant_id)
         except Exception as error:
@@ -163,4 +166,4 @@ class PolicyGate:
         site = state.document.get("site", {})
         if site.get("paused"):
             return RunDecision(False, reason_code=PAUSED, reason=f"The site is paused: {site.get('pausedReason')}")
-        return RunDecision(True)
+        return RunDecision(True, state=state, paid=False)
