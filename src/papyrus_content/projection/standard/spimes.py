@@ -19,7 +19,7 @@ from ...story_images import body_image_sources
 from ...url_paths import encoded_path
 from ..spimes import PublicEvent, PublicStorySpime, SpimeVersion, safe_link
 from . import blocks
-from .components import esc, shown_date
+from .components import displayed_day, esc, shown_date, shows_updated
 
 STYLESHEET = "css/papyrus-spime.css"
 SCRIPT = "js/papyrus-spime.js"
@@ -182,6 +182,7 @@ class SpimePresentation:
     date_format: str
     date_locale: str
     directory: str = ""
+    time_zone: str = ""
     files: dict[str, bytes] = field(default_factory=dict, init=False)
 
     @cached_property
@@ -200,12 +201,14 @@ class SpimePresentation:
         return DEFAULTS[key]
 
     def date(self, value: str, date_format: str = "") -> str:
-        return shown_date(value[:10], date_format or self.date_format, self.date_locale or self.language)
+        return shown_date(displayed_day(value, self.time_zone), date_format or self.date_format, self.date_locale or self.language)
 
     def updated(self, date_format: str = "") -> str:
         if not self.history or not self.history.updated_at:
             return ""
         at = self.history.updated_at
+        if not shows_updated(self.history.published_at, at, self.time_zone):
+            return ""
         time = f'<time class="spime-updated-date" datetime="{esc(at)}">{esc(self.date(at, date_format))}</time>'
         return f'<span class="spime-updated">{esc(self.label("updated")).format(date=time)}</span>'
 

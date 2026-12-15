@@ -1573,6 +1573,7 @@ class StandardMarkusProjector(MarkusSiteProjector):
             spime = spimes.SpimePresentation(
                 lambda: site.load_spime(summary), self._convert_text, self._interface_strings.get(language, {}), language,
                 self.standard.identity.date_format, self.standard.identity.date_locale, self.item_history_directory(summary),
+                self.standard.identity.time_zone,
             )
         def story_include(attributes):
             if spimes.check_include(attributes, summary.output_path):
