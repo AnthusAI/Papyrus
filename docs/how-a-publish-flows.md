@@ -27,15 +27,15 @@ If the change is not visible after about a minute, see "If something looks stale
 Each site has a **publish approval** setting, stored as site data in its backend (not in a repository and not in an environment variable). It has two values:
 
 - `not_required` (the default, and what a site has when nothing is stored): publishing works as described above, for a person and for an agent alike.
-- `required`: nothing publishes unless a person approved that version of the article.
+- `required`: nothing publishes unless an editor approved that version of the article.
 
 When it is `required`:
 
-- **You, publishing from the newsroom, are the approval.** Pressing **Publish**, or **Save** on a live article, is a person's decision, so your own gate never blocks you. If a request for that same version was already waiting in the Notification Center, your publish answers it as approved.
-- **Everything else is held for a person.** A publish from the command line (`papyrus stories publish`), from an automation or procedure, from an import, or from the content-actions function without a signed-in editor does not publish. It raises one **hard gate** review request about that version of the article ("Approve publishing: ...") and stops with the code `approval-required`. Trying again reuses the same request.
+- **An editor publishing, in any signed-in session, is the approval.** Pressing **Publish**, or **Save** on a live article, in the newsroom, or running `papyrus stories publish` signed in (an agent working in an editor's sign-in included), is an editor's decision, so the gate never blocks it, and the record names who approved. If a request for that same version was already waiting in the Notification Center, your publish answers it as approved.
+- **Everything else is held for a person.** A publish from an automation or procedure, from an unattended scheduled run, from an import, or from the content-actions function without a signed-in editor does not publish. It raises one **hard gate** review request about that version of the article ("Approve publishing: ...") and stops with the code `approval-required`. Trying again reuses the same request.
 - **Approving the request in the Notification Center publishes that version.** The caller's next run finds it already published. Approval covers the words that were approved: if the text changes, approving publishes nothing and the next publish asks again. A rejected version stays unpublished (`approval-rejected`) until its text changes.
 - **Unpublishing is never held.** Taking a live page down is not a publish, for a person or an agent.
-- Changing an address (`papyrus stories update`) republishes the article, so on a `required` site do it in the newsroom.
+- Changing an address (`papyrus stories update`) republishes the article, with the signed-in session's approval.
 
 The operator reads and sets the setting. Writing needs an admin or operator credential, and a dry run writes nothing:
 

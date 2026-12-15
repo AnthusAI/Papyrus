@@ -139,7 +139,7 @@ VERBS: tuple[Verb, ...] = (
     Verb("stories:check-lenses", "stories", "check-lenses", "Checklist & Links", "Check a Story's audience lenses.",
          "Read only. Run the checks of the four review lenses (people, agents, search, social) that code can run on the Story's current version, and answer with each finding, its state and where to look. "
          "--lens limits the checks to one lens. Four problems must be fixed before a lens step can close as done: an image with no alt text, a third-party image with no credit, a video with no title or no credit "
-         "and a Markdown copy that differs from the source. On the command line the social check also fetches the planned share picture (--no-network skips that), and the checks that need the site's settings "
+         "and a Markdown copy that differs from the source. The social check fetches the planned share picture (--no-network skips that), and the checks that need the site's settings "
          "read them from the web directory in PAPYRUS_SITE_STATIC_DIR.",
          ("papyrus stories check-lenses story-1", "papyrus stories check-lenses story-1 --lens social --no-network"), positionals=(ID,)),
     Verb("stories:import-translation", "stories", "import-translation", "Write & Edit", "Attach finished copy as a published Story's translation.",

@@ -233,7 +233,7 @@ MUST_FIX = ("Four problems must be fixed before a step can be closed as done: an
 
 
 def check_command(lineage: str = "LINEAGE", lens: str | None = None) -> str:
-    return f"papyrus stories check-lenses --story {lineage}" + (f" --lens {lens}" if lens else "")
+    return f"papyrus stories check-lenses {lineage}" + (f" --lens {lens}" if lens else "")
 
 
 def _marker(check: Check) -> str:

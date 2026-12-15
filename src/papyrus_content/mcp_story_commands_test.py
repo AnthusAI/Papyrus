@@ -345,9 +345,9 @@ def test_check_lenses_is_a_read_on_the_hosted_tools_with_no_network_fetch(monkey
     seen = {}
     monkeypatch.setattr(story_reporting, "current_story_version", lambda client, lineage: {**CURRENT, "lineageId": lineage})
     monkeypatch.setattr(lens_evidence, "run_checks", lambda story, site, *, lens=None, fetch_image=None: seen.update(lens=lens, fetch=fetch_image, site=site) or [])
-    answer = staff(Site()).story_check_lenses(EDITOR, lineageId="story-1", lens="people")
+    answer = staff(Site()).story_check_lenses(EDITOR, lineageId="story-1", lens="people", noNetwork=True)
     assert answer["lineageId"] == "story-1" and answer["findings"] == [] and answer["siteSettingsRead"] is False
-    assert seen["lens"] == "people" and seen["fetch"] is None   # an agent's session never makes the server fetch an address
+    assert seen["lens"] == "people" and seen["fetch"] is None   # --no-network skips the share-picture fetch
 
 
 def test_import_translation_attaches_the_copy_as_the_signed_in_session_and_never_publishes(monkeypatch):

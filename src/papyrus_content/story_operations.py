@@ -63,7 +63,7 @@ OPERATIONS: dict[str, StoryOperation] = {operation.name: operation for operation
     _operation("citation_worklist", (), ("version",), writes=False),
     _operation("record_citation_check", ("answers",), ("version",)),
     _operation("refresh_tweets", (), ("post",)),
-    _operation("apply_research_packet", ("assignment", "research"), ("researchMode",)),
+    _operation("apply_research_packet", ("assignment", "research"), ("researchMode", "dryRun")),
     StoryOperation("merge_concepts", True, {"required": ("duplicate", "into", "expectedRevision"), "optional": ("dryRun",)}),   # a Concept's, not a Story's: no lineage
     StoryOperation("change_concept_kind", True, {"required": ("concept", "kind"), "optional": ("dryRun",)}),
 )}
@@ -958,6 +958,8 @@ def _apply_research_packet(client: Any, arguments: dict, caller: Caller, service
     options = {"assignment": arguments["assignment"], "research-json": json.dumps(packet), "actor-label": caller.actor}   # JSON text, so nothing is read from a file path
     if arguments.get("researchMode"):
         options["research-mode"] = arguments["researchMode"]
+    if arguments.get("dryRun"):
+        options["dry-run"] = True
     with contextlib.redirect_stdout(io.StringIO()):
         result = apply_research_packet(client, options)
     print(json.dumps({"event": "papyrus_research_packet_applied", "lineageId": lineage, "assignment": arguments["assignment"], "actor": caller.actor, "lane": caller.lane}))

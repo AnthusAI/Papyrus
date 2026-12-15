@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "2e593301-d158-4fea-815e-a87128cb67eb",
+  "issue_id": "PPY-9c325958-acb2-4867-a0ed-0947d9e37e3d",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-15T03:51:30.808Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Ratings: a signed-in agent rates and confirms; unattended runs keep the five-star floor",
+    "description": "",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-986dd0da-7665-4c25-bf4e-0e9fc5cc46b1",
+    "labels": []
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "id": "PPY-21eb7128-0bf4-42c2-8297-2b50f6d253fe",
+  "title": "Publish approval: any signed-in session is the approval, agent or person",
+  "description": "",
+  "type": "task",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-986dd0da-7665-4c25-bf4e-0e9fc5cc46b1",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-15T03:51:35.258545Z",
+  "updated_at": "2026-12-15T03:51:35.258597Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

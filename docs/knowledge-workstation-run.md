@@ -270,7 +270,7 @@ papyrus knowledge proposals reject  --auth iam --amplify-outputs $OUT concept:pl
 papyrus knowledge concepts rename   --auth iam --amplify-outputs $OUT --key model--qwen3-tts --name "Qwen3-TTS" --actor ai
 papyrus knowledge concepts describe --auth iam --amplify-outputs $OUT --key model--qwen3-tts --text "..." --actor ai   # facts stated in the site's items only
 papyrus knowledge concepts edit-aliases    --auth iam --amplify-outputs $OUT --key maker--mistral-ai --add "Mistral" --actor ai   # a rejected duplicate name becomes an alias; re-run step 7's registry
-papyrus knowledge concepts change-kind   --auth iam --amplify-outputs $OUT --key platform--swe-bench --kind benchmark --actor ai   # wrong kind: add --dry-run first
+papyrus --auth iam knowledge concepts change-kind platform--swe-bench --kind benchmark   # wrong kind: add --dry-run first
 
 papyrus knowledge proposals list    --auth iam --amplify-outputs $OUT --kind cluster --status all
 papyrus knowledge proposals approve --auth iam --amplify-outputs $OUT cluster:<proposal id> --revision <revision> --name "Short plain name" --actor ai

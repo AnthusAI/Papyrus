@@ -150,7 +150,7 @@ class StaffStoryCommands:
         return self._story_operation(principal, "record_citation_check", {"lineageId": lineageId, "answers": body, "version": version})
 
     def story_check_lenses(self, principal, *, lineageId, lens=None, noNetwork=False) -> dict:
-        """The deterministic checks of the four review lenses on the Story's current version (read only). The share picture is fetched only on the command line, and the site's settings
+        """The deterministic checks of the four review lenses on the Story's current version (read only). The share picture the Story plans is fetched unless ``noNetwork``, and the site's settings
         are read from the site's own web directory (``PAPYRUS_SITE_STATIC_DIR``), so a session without one says what it could not check."""
         from .lens_evidence import blockers, load_site, not_run, run_checks, story_from_row, summarize
         from .audience_lenses import LENS_VERSION
@@ -162,7 +162,7 @@ class StaffStoryCommands:
         story = story_from_row(row)
         site = load_site(os.environ.get(SITE_STATIC_DIRECTORY_ENV, "").strip() or None)
         fetch = None
-        if principal.is_operator and not noNetwork:
+        if not noNetwork:
             from .share_image_check import fetch_over_http as fetch
         findings = run_checks(story, site, lens=lens, fetch_image=fetch)
         return {"lineageId": lineageId, "versionId": story.version_id, "versionNumber": story.version_number, "lensVersion": LENS_VERSION, "siteSettingsRead": site is not None,

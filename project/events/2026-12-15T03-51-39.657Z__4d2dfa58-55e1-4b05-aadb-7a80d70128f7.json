@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "4d2dfa58-55e1-4b05-aadb-7a80d70128f7",
+  "issue_id": "PPY-fceccabc-d4fb-4e29-b396-ed2a3a6c4543",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-15T03:51:39.657Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Concept merge and change-kind on the signed-in editor lane",
+    "description": "",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-986dd0da-7665-4c25-bf4e-0e9fc5cc46b1",
+    "labels": []
+  }
+}
