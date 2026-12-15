@@ -51,6 +51,10 @@ def _announcements() -> tuple[RegisteredCommand, ...]:
         op("settings-show", "announcements_settings_show"), op("settings-update", "announcements_settings_set", extra=CHANGES),
         op("settings-check", "announcements_settings_check", extra=CHANGES), op("review-show", "announcements_review_show"), op("set-review", "announcements_review_set"),
         op("set-delivery-review", "announcements_delivery_review_set"), op("lists-show", "announcements_lists_show"), op("lists-check", "announcements_lists_check", extra=ENTRY), op("lists-assemble", "announcements_lists_assemble"),
+        # The newsletter issues: the site's newsletter service answers them (the console panel's own operations), as the person signed in (PPY-e490d0).
+        _cmd("announcements", "issues-list", "newsletter_issues_list", {}, {"listId": STRING, "status": STRING, "limit": {"type": "integer", "minimum": 1, "maximum": 200}}),
+        _cmd("announcements", "issues-show", "newsletter_issue_show", {"delivery": STRING}),
+        _cmd("announcements", "deliveries-test-send", "newsletter_test_send", {"delivery": STRING}, writes="writes"),
         op("lists-update", "announcements_lists_update", extra=ENTRY), op("lists-delete", "announcements_lists_delete"), op("connection-show", "announcements_account_connect"),
     )
 

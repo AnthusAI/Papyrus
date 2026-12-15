@@ -1,0 +1,33 @@
+{
+  "id": "PPY-e490d081-f5ac-41d8-afb2-9d1d6d166dca",
+  "title": "Newsletter test send has no CLI or MCP command (console panel only)",
+  "description": "2026-12-15. The test send (newsletterTestSend: one [Test] copy to the signed-in editor's own address, no ledger, no unsubscribe headers; docs/newsletter.md 'Test send') exists only as a GraphQL operation used by the newsroom panel (lib/newsletter-client.ts, src/papyrus_content/newsletter/ops_proxy.py). The command registry has no verb for it, so agents with the person's sign-in cannot do what the person can in the console: this is a person-only gate by omission. Add 'papyrus announcements deliveries test-send DELIVERY' (recipient always the signed-in account, never an argument), the same on MCP, and a Gherkin feature. Also missing: no verb lists or shows newsletter issues (newsletterIssues/newsletterIssue/newsletterApproveIssue) from the CLI, so the console link of an issue cannot be found.",
+  "type": "bug",
+  "status": "open",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-de0b7afe-12a9-44bf-8e66-ef891f4db6fe",
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "f48e4870-ce38-4d8c-a696-c70f7a242e73",
+      "author": "home",
+      "text": "Fix up as PR https://github.com/AnthusAI/Papyrus/pull/2856 (queued in ci-queue, not merged): announcements issues list|show and announcements deliveries test-send DELIVERY on the CLI and MCP, signed-in account only, with console links, docs and agent guide.",
+      "created_at": "2026-12-15T19:36:28.895141Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude-code",
+        "model": "claude-opus-5-5",
+        "name": "newsletter-test-emails"
+      }
+    }
+  ],
+  "created_at": "2026-12-15T19:06:39.149574Z",
+  "updated_at": "2026-12-15T19:36:28.895405Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

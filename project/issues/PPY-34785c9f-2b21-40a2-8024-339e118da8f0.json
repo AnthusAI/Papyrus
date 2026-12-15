@@ -22,10 +22,22 @@
         "model": "claude-sonnet-5-5",
         "name": "board-sweep"
       }
+    },
+    {
+      "id": "d3872f27-305d-4dfe-bc4b-ffa9cb4b63e4",
+      "author": "home",
+      "text": "Checked 2026-12-15. Code: merged as PR #2705 (feature/PPY-f41e27-section-neighbours, commit 88dacbe8d: reference_neighbours.py, the referenceNeighbours mutation on content-actions, the selector gate, selector.neighbourAgreement in the Section proof), first released in 6.25.0 (v6.25.0, 12-13 07:56 ET); it reached MoM with 6.26.0 (release #557, 12-13 14:31 ET), so it is in 6.34.1. Specs: features_backend/references/section-neighbours.feature, reference_neighbours_test.py.\nLive check NOT possible yet: of the 163 References accepted on MoM since 12-13 with section data, 43 have a Section set by an agent (via 'references create'; no curationSectionReason, no decision relation) and none by the cyclotron selector, so there is no selector decision whose evidence sentence ('8 of the 10 closest editor-filed References...') can be read. The selector only sets a Section after an approved Section proof gives a threshold; no proof-based decision has happened since the deploy. Remaining: run the Section proof (papyrus references prove-site-sections --apply, an operator-lane write) so neighbourAgreement is reported, and read the first selector decision's evidence. Leaving open for that.\n",
+      "created_at": "2026-12-15T19:20:58.741948Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude-code",
+        "model": "claude-sonnet-5-5",
+        "name": "board-verify"
+      }
     }
   ],
   "created_at": "2026-12-13T11:42:14.161723Z",
-  "updated_at": "2026-12-15T01:19:11.736849Z",
+  "updated_at": "2026-12-15T19:20:58.742363Z",
   "closed_at": null,
   "agent": {
     "platform": "claude_code",

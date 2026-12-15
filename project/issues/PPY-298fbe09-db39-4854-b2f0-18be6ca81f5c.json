@@ -3,7 +3,7 @@
   "title": "By-Section query building with low-volume weighting",
   "description": "Query from each Section's own curation; larger max_results for Sections with fewer recent Stories and References; all Sections or a subset.",
   "type": "task",
-  "status": "in_progress",
+  "status": "open",
   "priority": 2,
   "assignee": null,
   "creator": null,
@@ -48,11 +48,28 @@
       "text": "PR #2841 fixes the 401 the MoM news-mom run hit on 12-15. The router's x-news-sections task reads Sections, a Section's References and a concept's versions through index queries, and RouterRole held listNewsroomSections and listReferences, not the index fields. The PR grants exactly listNewsroomSectionsByEnabledStatusAndSortOrder, listReferencesByTopicScopeAndTopicDate and listSemanticNodesByLineageAndVersion on each of the eight publication APIs (RouterAutomationReadPolicy, no wildcards), and adds test_x_news_sections_iam.py, which records the fields the task asks for and fails if one is not granted. Queued in ci-queue, not merged. The template reaches AWS only through the release's stack-deploy, so by-Section runs keep failing on every site until that release deploys.",
       "created_at": "2026-12-15T14:44:30.672550Z",
       "comment_type": "default"
+    },
+    {
+      "id": "51937434-dc88-458f-9ae8-b44bd1e78dc6",
+      "author": "home",
+      "text": "Reshaped (PPY-596f35, Ryan 12-15): no per-Section bulk queries; one small publication-wide news ask for the top 5-10 stories. The router read grants from this task (PR #2841) are live in 6.34.1.",
+      "created_at": "2026-12-15T18:42:03.979102Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude-code",
+        "model": "claude-opus-5-5",
+        "name": "coordinator"
+      }
     }
   ],
   "created_at": "2026-12-14T21:25:50.841769Z",
-  "updated_at": "2026-12-15T14:44:30.684248Z",
+  "updated_at": "2026-12-15T18:42:03.979459Z",
   "closed_at": null,
+  "agent": {
+    "platform": "claude-code",
+    "model": "claude-opus-5-5",
+    "name": "coordinator"
+  },
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {

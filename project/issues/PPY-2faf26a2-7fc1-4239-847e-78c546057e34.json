@@ -22,10 +22,17 @@
         "model": "claude-sonnet-5-5",
         "name": "board-sweep"
       }
+    },
+    {
+      "id": "8f96facb-edc2-4cfe-a1f3-be7085c5c773",
+      "author": "home",
+      "text": "Claude 2026-12-15: Papyrus-web page live: https://p.apyr.us/monitors.html (PR #91; x-news page left alone). Served guide 'papyrus guide monitors' is Papyrus PR #2854, enqueued in ci-queue; close when it merges and releases.",
+      "created_at": "2026-12-15T19:14:11.991128Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-14T21:53:34.590481Z",
-  "updated_at": "2026-12-15T01:19:28.660296Z",
+  "updated_at": "2026-12-15T19:14:11.991451Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

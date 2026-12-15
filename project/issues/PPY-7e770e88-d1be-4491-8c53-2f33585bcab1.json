@@ -3,7 +3,7 @@
   "title": "Docs: repo feature page, CLI reference, public docs page with screenshot",
   "description": "Slice 1 definition of done (Ryan 12-14). docs/draft-previews.md linked from docs/README.md, generated command docs, public page in Papyrus-web (PR) explaining previews and ?drafts with a screenshot. Home story: PPY-afcd94 (see its 2026-12-14 comment for Ryan's words and the design decisions).",
   "type": "task",
-  "status": "in_progress",
+  "status": "closed",
   "priority": 2,
   "assignee": null,
   "creator": null,
@@ -22,11 +22,18 @@
         "model": "claude-sonnet-5-5",
         "name": "board-sweep"
       }
+    },
+    {
+      "id": "006cc483-58ec-4ee0-b0fa-8f96e9ff14bb",
+      "author": "home",
+      "text": "Claude 2026-12-15: AnthusAI/Papyrus-web#88 merged to main (page refreshed against Papyrus 6.34.1, command list regenerated, develop merged in). Live: https://p.apyr.us/draft-previews.html (200, ?drafts text present).",
+      "created_at": "2026-12-15T19:14:10.292512Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-14T21:08:39.324734Z",
-  "updated_at": "2026-12-15T01:19:22.356164Z",
-  "closed_at": null,
+  "updated_at": "2026-12-15T19:14:11.035385Z",
+  "closed_at": "2026-12-15T19:14:11.035336Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {

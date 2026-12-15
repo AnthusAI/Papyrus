@@ -90,10 +90,22 @@
         "model": "claude-sonnet-5-5",
         "name": "board-sweep"
       }
+    },
+    {
+      "id": "61892dff-852d-456a-9d0b-c2374b097239",
+      "author": "home",
+      "text": "Checked 2026-12-15 on MoM (6.34.1). Done and live: the preview at the id address (https://machines-on-machines.anth.us/articles/4207b146/ answers 200, meta robots noindex, nofollow, a draft in review); 'papyrus stories preview link' returns that address plus the privacy note; the drafts file https://machines-on-machines.anth.us/papyrus-drafts.json is served with 18 drafts. Per Ryan's 12-14 decision 2 the preview has no setting, so the 404-when-disallowed acceptance line no longer applies.\nStill open: (1) MoM's pages do not carry the ?drafts index script: the home page HTML and /assets/mom.js contain no reference to papyrus-drafts, so '/?drafts' shows nothing extra on MoM (MoM has its own front end; it needs the same fetch of papyrus-drafts.json that the default front end has, or confirmation Ryan wants it only on default-front-end sites). (2) Papyrus-web PR #88 (the public docs page) is still OPEN: it waits on a cli-verbs refresh, a person or a Papyrus-web session merges it. (3) Anth.us is not on a release with this, so PPY-5815c8 (migrate the legacy state: draft) cannot start.\n",
+      "created_at": "2026-12-15T19:20:57.607888Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude-code",
+        "model": "claude-sonnet-5-5",
+        "name": "board-verify"
+      }
     }
   ],
   "created_at": "2026-12-09T15:24:33.772352Z",
-  "updated_at": "2026-12-15T05:20:37.135909Z",
+  "updated_at": "2026-12-15T19:20:57.608264Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

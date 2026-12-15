@@ -81,10 +81,17 @@
         "model": "claude-sonnet-5-5",
         "name": "board-sweep"
       }
+    },
+    {
+      "id": "79604b22-270c-40a1-aa5f-260296d9b127",
+      "author": "home",
+      "text": "Claude 2026-12-15: nothing worked. Remaining: the candidate / Left out console view, which needs Ryan's LAN preview.",
+      "created_at": "2026-12-15T19:06:53.326794Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-11-12T12:46:03.122275Z",
-  "updated_at": "2026-12-15T01:19:20.973950Z",
+  "updated_at": "2026-12-15T19:06:53.327125Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "c6c9d013-55dc-4e89-8ef0-c23cf71e04b3",
+  "issue_id": "PPY-9f3c36a9-56d0-4018-a0db-287183370bc3",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-15T19:41:27.673Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Scheduled publish never ran: the run read the Item without its schedule fields",
+    "description": "MoM 2026-12-15: Story a-fake-bank-login-page-cost-a-nonprofit-483-501-who-pays-bab565bca5b61027 v18, scheduled for 19:00Z by Claude Code at 18:13:58Z, did not publish. Evidence: content-actions publish-scheduled at 19:00:04Z made one Item.GetItem and zero writes; afterwards the list showed storedState scheduled, overdue. Root cause: run_scheduled_publish read the row with get_record('Item'), whose ITEM_FIELDS omit scheduleState/scheduledPublishAt (SCHEDULE_ROW_FIELDS only), so its first check always returned 'no longer scheduled for this time'; the in-memory fake returned all fields so tests passed. Fix in PR https://github.com/AnthusAI/Papyrus/pull/2857: read with get_record_with_fields(schedule fields); every skipped run logs papyrus_scheduled_publish_skipped with its reason; an overdue skip raises a Notification Center flag like blocked; fake client now drops schedule fields as the real read does. Gherkin + pytest added. Not merged; every scheduled publish before this fix on any site that scheduled was affected.",
+    "issue_type": "bug",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": "PPY-09ee8682-52eb-478c-ad2c-575028c7f9a1",
+    "labels": []
+  }
+}

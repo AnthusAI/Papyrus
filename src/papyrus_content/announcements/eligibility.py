@@ -94,11 +94,13 @@ def live_address_from(environment: Mapping[str, str]) -> Callable[[str, str], st
     return lambda public_id, slug: public_paths.live_path_by_id(origin, public_id, slug) if origin else None
 
 
-def load_story(client: Any, lineage_id: str, *, addresses: SiteAddresses | None, live_address: Callable[[str, str], str | None] | None = None) -> StoryFacts:
+def load_story(client: Any, lineage_id: str, *, addresses: SiteAddresses | None, live_address: Callable[[str, str], str | None] | None = None, doubts: bool = True) -> StoryFacts:
     """The facts of one Story: its head (rating, retirement), its live version (text). One lineage query and one get; no table is listed.
 
     Its ``path`` is the address the projector gives its page, worked out from the site's URL settings (``addresses``), the same whether or not the page is
-    up yet; with no settings, or no page under them, it is "" and ``no_path`` says why. It is never rebuilt from the section and the slug (PPY-8086a8)."""
+    up yet; with no settings, or no page under them, it is "" and ``no_path`` says why. It is never rebuilt from the section and the slug (PPY-8086a8).
+
+    ``doubts`` says whether to read the Story's stored editorial check (one more get); a reader that does not use the doubts (the assembler) leaves it off and ``doubts`` is empty."""
     versions = story_versions(client, lineage_id)
     head = current_story_version(client, lineage_id, versions)
     live = published_story_version(client, lineage_id, versions)
@@ -139,7 +141,7 @@ def load_story(client: Any, lineage_id: str, *, addresses: SiteAddresses | None,
         cover=_first(front, COVER_FIELDS),
         cover_dark=_first(front, COVER_DARK_FIELDS),
         cover_alt=_line(front.get(COVER_ALT_FIELD) or ""),
-        doubts=tuple(_doubts(client, source)),
+        doubts=tuple(_doubts(client, source)) if doubts else (),
     )
 
 

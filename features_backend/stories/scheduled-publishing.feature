@@ -99,6 +99,15 @@ Feature: A Story goes live at the time an editor chose
     Then the schedule list shows "Robots in the warehouse" as overdue with its scheduled time
     And no version of the Story goes live
 
+  Scenario: A run that cannot publish an overdue schedule says why and tells the editors
+    Given the Story "Robots in the warehouse" has 3 versions
+    And Sam scheduled version 3 for 13 November 2026 at 09:00 New York time
+    When the timer delivers an event naming another time at 13 November 2026 at 15:00 UTC
+    Then no version of the Story goes live
+    And the run says why it published nothing
+    And the site's editors are told the schedule is overdue
+    And the schedule list shows "Robots in the warehouse" as overdue with its scheduled time
+
   Scenario: A schedule that cannot be delivered goes to a dead letter queue
     Given the Story "Robots in the warehouse" has 3 versions
     When Sam schedules version 3 for 13 November 2026 at 09:00 New York time

@@ -77,7 +77,7 @@ A monitor is data, changed through the site's own API with the same commands on 
 - An X monitor's account binding and read allowance are spend settings: only an admin writes them, and every change is audited.
 - `papyrus monitors migrate` is the one-time move of the roster and the saved-posts entries into the monitors' own records (dry run first).
 
-The settings of every type are in the reference below.
+The settings of every type are in the reference below, and `papyrus guide monitors` teaches the same for an agent (X news: `papyrus guide x-news-monitors`).
 
 ## Monitor types: reference
 

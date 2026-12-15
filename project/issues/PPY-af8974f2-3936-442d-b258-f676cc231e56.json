@@ -3,7 +3,7 @@
   "title": "Wiki pages show their title twice: the generated body repeats the front matter title",
   "description": "Every MoM Concept page (e.g. /wiki/ai-alignment/) shows its name twice. The site header draws the front matter title and the generated body starts with '# name' (knowledge_wiki/pages.py entity_body and topic_page). Evidence: Markus draws <header class=markus-header><h1>title</h1> for a page converted whole, but a page with blocks (every generated wiki page) is converted in pieces without front matter (StandardMarkusProjector._fragment), so the standard front end (Shipped) drew only the body h1; MoM strips the markus-header and draws entry.title itself (web/hooks.py _body_of, _wiki_main), so it drew both. Why: one title per page from one source, the front matter title (no second source, no per-site workaround). Fix: the generator writes no heading; the standard projector adds the front matter title as the Markus header for a wiki page that has none (sites that draw their own heading already strip that header via article_body or the markus-header regex). Rollout: wiki sync is a layout-only change (front matter unchanged), so review stamps are kept; run sync dry-run, then apply, then publish --all-drafts --keep-stamps.",
   "type": "bug",
-  "status": "in_progress",
+  "status": "closed",
   "priority": 1,
   "assignee": null,
   "creator": null,
@@ -79,11 +79,18 @@
         "model": "claude-sonnet-5-5",
         "name": "mom-close"
       }
+    },
+    {
+      "id": "85fea1d7-091b-41cf-8b09-d5f9f8af57fe",
+      "author": "home",
+      "text": "Released in Papyrus 6.34.2 and deployed to MoM (deploy run 49621092719 on main 0d728e0). After the deploy, https://machines-on-machines.anth.us/wiki/steganography/ was refreshed with 'papyrus system pages update-live --story item-wiki-steganography --run' while the post-deploy drain was running and now serves exactly one h1 (cache-busting query).",
+      "created_at": "2026-12-15T19:24:34.537264Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-14T17:38:05.823157Z",
-  "updated_at": "2026-12-15T16:14:24.319729Z",
-  "closed_at": null,
+  "updated_at": "2026-12-15T19:24:34.789178Z",
+  "closed_at": "2026-12-15T19:24:34.789118Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {

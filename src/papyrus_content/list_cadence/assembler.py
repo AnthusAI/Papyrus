@@ -40,6 +40,7 @@ from papyrus_content.run_outcomes import OUTCOME_KEY, REASON_KEY
 from .alert_text import first_paragraph
 from .announce import APPROVAL_OF_RUNG, BELOW_DRAFT, NO_ITEMS, ROUNDUP, Candidate, effective_rung, email_plan, local_period, qualifies, settings_of
 from .period import next_period_start
+from .read_ahead import ReadAhead, in_batches
 from .periods import read_history, window_start
 from .roundup_picture import PICTURE_STARS, picture_of
 from .settings import PERIODIC
@@ -166,7 +167,8 @@ def assemble(services: Services, *, policy_rung: Callable[[str], str], now: str,
         if entry["cadence"] not in PERIODIC:
             continue   # an every-item list has no issue: the announce agent writes its messages
         rung = effective_rung(entry, policy_rung(list_id))
-        since = window_start(entry, read_history(services.announcements.deliveries, services.account_id, list_id), moment)
+        history = read_history(services.announcements.deliveries, services.account_id, list_id)
+        since = window_start(entry, history, moment)
         qualified = [story for story in services.qualified(since) if qualifies(entry, story.candidate)[0]]
         send_at = _utc(next_period_start(entry, moment))
         key = records.roundup_key(list_id, local_period(entry, send_at))
@@ -180,13 +182,14 @@ def assemble(services: Services, *, policy_rung: Callable[[str], str], now: str,
                 continue
             announcement = _make_issue(services, entry, key, list_id, rung, send_at, by=by, now=now)
         if entry.get("workingDocument") == "story":
-            done.append(_fill_story(services, entry, key, list_id, announcement, qualified, by=by, now=now))
+            done.append(_fill_story(services, entry, key, list_id, announcement, qualified, by=by, now=now, earlier=_has_earlier_issue(history)))
             continue
         delivery = _issue_delivery(services.announcements, announcement, services.account_id)
         held = [slot["story"] for slot in assembly.slots(delivery["id"])]
         picks = [pick_of(story) for story in sorted(qualified, key=lambda story: (-story.candidate.stars, story.qualified_at, story.lineage))]
+        groups = services.groups([*held, *(pick.story for pick in picks)])
         filled = assembly.fill(delivery["id"], picks, by=by, stars=services.stars(held) if held else {}, last_issue=_last_issue(assembly, services, list_id, delivery["id"]), now=now,
-                               groups=services.groups([*held, *(pick.story for pick in picks)]), retired=services.retired(held) if held else (), sent_twins=services.sent_twins(list_id, key, services.groups([pick.story for pick in picks])))
+                               groups=groups, retired=services.retired(held) if held else (), sent_twins=_sent_twins(services, list_id, key, picks, groups, earlier=_has_earlier_issue(history)))
         done.append(_result(services, list_id, key, delivery, filled, by=by, now=now))
         if detail:
             done[-1].entries = issue_entries(assembly, services.announcements.deliveries, delivery["id"])
@@ -202,7 +205,20 @@ def issue_entries(assembly: Assembly, deliveries: Any, delivery_id: str) -> list
     return [{"story": slot["story"], "title": titles.get(slot["url"], ""), "url": slot["url"], "owner": slot["owner"], "pinned": slot["pinned"]} for slot in assembly.slots(delivery_id)]
 
 
-def _fill_story(services: Services, entry: Mapping[str, Any], key: str, list_id: str, announcement: Mapping[str, Any], qualified: Sequence[Qualified], *, by: str, now: str) -> ListRun:
+def _has_earlier_issue(history: Any) -> bool:
+    """Whether the list has made an issue before this read (sent, waiting, or the period's own started by an earlier wake). Without one no Story can have a twin an earlier issue sent."""
+    return bool(history.last_sent_at or history.unsent or history.first_issue_at)
+
+
+def _sent_twins(services: Services, list_id: str, key: str, picks: Sequence[Pick], groups: Mapping[str, str], *, earlier: bool) -> Mapping[str, str]:
+    """``{Story: a twin an earlier issue sent}`` for the picks that have a group. A list with no earlier issue has none, so nothing is read for it: the check asks, for each Story, the Stories
+    on its Reference and the issues that announced them, and a list that never made an issue has no issue to find."""
+    if not earlier:
+        return {}
+    return services.sent_twins(list_id, key, {pick.story: groups[pick.story] for pick in picks if pick.story in groups})
+
+
+def _fill_story(services: Services, entry: Mapping[str, Any], key: str, list_id: str, announcement: Mapping[str, Any], qualified: Sequence[Qualified], *, by: str, now: str, earlier: bool = True) -> ListRun:
     """Fill the period's issue Story: the same fill as a Delivery's (``Assembly``), over the Story's versions. First the Delivery is brought to the Story as it stands (an edit after an
     approval takes the approval back, so the issue is a draft again); an issue that is approved and unchanged is left alone until it returns to draft."""
     deliveries = services.announcements.deliveries
@@ -222,8 +238,9 @@ def _fill_story(services: Services, entry: Mapping[str, Any], key: str, list_id:
         if not under:
             return ListRun(list_id, issue=key, delivery=delivery["id"], note=APPROVED_WAITS, code="approved")
         picks = []
+    groups = services.groups([*held, *(pick.story for pick in picks)])
     filled = assembly.fill(lineage, picks, by=by, stars=services.stars(held) if held else {}, last_issue=_last_issue(assembly, services, list_id, delivery["id"]), now=now,
-                           groups=services.groups([*held, *(pick.story for pick in picks)]), retired=services.retired(held) if held else (), sent_twins=services.sent_twins(list_id, key, services.groups([pick.story for pick in picks])))
+                           groups=groups, retired=services.retired(held) if held else (), sent_twins=_sent_twins(services, list_id, key, picks, groups, earlier=earlier))
     if filled.saved is not None and filled.saved.status == DROPPED:
         return ListRun(list_id, issue=key, delivery=delivery["id"], note=filled.saved.reason or "", code="dropped")
     delivery = issue_story.sync(deliveries, documents, delivery["id"], by=by, now=now, lineage=lineage)
@@ -341,18 +358,52 @@ def services_for(client: Any, environ: Mapping[str, str], *, settings: Any, tena
     if not origin:
         raise AssemblerError(f"Set {ORIGIN_ENV} to the site's public address so a blurb can link to the Story.")
     addresses = from_environment(environ)
+    ahead = ReadAhead(client)   # this run's reads of the Stories, a batch of 25 to one request (``read_ahead.py``)
 
     def facts_of(lineage: str) -> Any:
-        return load_story(client, lineage, addresses=addresses)
+        return load_story(ahead, lineage, addresses=addresses, doubts=False)   # the assembler does not read a Story's doubts: no editorial check is fetched
+
+    def held(lineages: Sequence[str]) -> Sequence[str]:
+        ahead.warm(lineages)
+        return lineages
 
     def qualified(since: str | None) -> Iterator[Qualified]:
         types = issue_types_of(settings.read(tenant).document)
-        yield from qualified_stories(client.iterate_newest_first(INDEX, PUBLISHED), since, candidate_of=lambda lineage: read_candidate(client, lineage, types), facts_of=facts_of, origin=origin)
+        rows = (row for batch in in_batches(worth_reading(client.iterate_newest_first(INDEX, PUBLISHED), since, tenant)) for row in _warmed(ahead, batch))
+        yield from qualified_stories(rows, since, candidate_of=lambda lineage: read_candidate(ahead, lineage, types), facts_of=facts_of, origin=origin)
+
+    def groups_of(lineages: Sequence[str]) -> dict[str, str]:
+        ahead.warm(lineages, relations=True)
+        return story_groups(ahead, lineages)
 
     return Services(state=lambda: settings.read(tenant), announcements=Announcements(client, deliveries), qualified=qualified,
-                    stars=lambda lineages: {lineage: int(facts_of(lineage).stars) for lineage in lineages}, account_id=tenant, edit_settings=edit_settings or Functions(client).read,
-                    groups=lambda lineages: story_groups(client, lineages), retired=lambda lineages: [lineage for lineage in lineages if facts_of(lineage).retired],
+                    stars=lambda lineages: {lineage: int(facts_of(lineage).stars) for lineage in held(lineages)}, account_id=tenant, edit_settings=edit_settings or Functions(client).read,
+                    groups=groups_of, retired=lambda lineages: [lineage for lineage in held(lineages) if facts_of(lineage).retired],
                     sent_twins=lambda list_id, key, groups: issue_story.sent_twins(client, Announcements(client, deliveries), list_id, key, groups))
+
+
+def _warmed(ahead: ReadAhead, batch: Sequence[Mapping[str, Any]]) -> Sequence[Mapping[str, Any]]:
+    """The batch of head rows, after its Stories' published copies and versions were fetched together."""
+    ahead.warm(str(row.get("lineageId") or row["id"]) for row in batch)
+    return batch
+
+
+def worth_reading(rows: Iterable[Mapping[str, Any]], since: str | None, tenant: str | None) -> Iterator[Mapping[str, Any]]:
+    """The published head rows newest first that can possibly be in an issue, judged by the row alone and so with no request: the read ends at a row not updated after ``since`` (the same
+    end as ``qualified_stories``), and a translation (its lineage is ``<group>--<language>``) or a Story rated under the floor is passed over. Every Story that survives is read in full."""
+    from papyrus_content.item_language import LOCALIZATION_SEPARATOR, bare_group_id
+    from papyrus_content.item_stars import effective_rating
+
+    bound = records.utc(since) if since else None
+    for row in rows:
+        if bound is not None and (records.utc(row.get("updatedAt")) or "") <= bound:
+            return
+        lineage, group = str(row.get("lineageId") or row.get("id") or ""), bare_group_id(row.get("languageGroupId"), tenant) or ""
+        if group and lineage != group and lineage.startswith(f"{group}{LOCALIZATION_SEPARATOR}"):
+            continue
+        if effective_rating(row)["stars"] < QUALITY_FLOOR_STARS:
+            continue
+        yield row
 
 
 #: The rung of an on-demand run: a person's command makes the draft and nothing more, whatever the agent's rung is. A list's own rung can still narrow it.

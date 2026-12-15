@@ -159,3 +159,56 @@ def refused_every_item(context):
 @then("the command is refused, saying {list_id} is not a list of this site")
 def refused_unknown(context, list_id):
     assert context.la_error is not None and context.la_error.code == "invalid_input" and f"{list_id} is not a list of this site" in str(context.la_error)
+
+
+@given('the site also has {stories:d} Stories rated {stars:d} stars, {translations:d} translations of them and {under:d} Stories rated {low:d} stars, all published on "{moment}"')
+def busy_week(context, stories, stars, translations, under, low, moment):
+    backend = context.la_backend
+    for number in range(stories + under):
+        name, rating = (f"busy-{number}", stars) if number < stories else (f"low-{number}", low)
+        backend.add_story(name, stars=rating, title=f"Busy {number}", deck="A dek.", body=f"Busy {number} body.", published_at=moment, rated_at=moment)
+        backend.rate(name, rating, by="ellie", at=moment)
+        backend.items[f"{name}-v1"]["updatedAt"] = moment
+    for number in range(translations):
+        row = {**backend.items[f"busy-{number}-v1"], "id": f"busy-{number}--es-v1", "lineageId": f"busy-{number}--es", "language": "es", "languageGroupId": f"busy-{number}"}
+        backend.items[row["id"]] = row
+        backend.published[f"published-busy-{number}--es"] = {**row, "id": f"published-busy-{number}--es", "sourceItemId": row["id"]}
+    context.la_translations = [f"busy-{number}--es" for number in range(translations)]
+
+
+@when('a person assembles the list "{list_id}" and the requests are counted')
+def assemble_counted(context, list_id):
+    backend = context.la_backend
+    backend.gets.clear(), backend.reads.clear(), backend.batches.clear()
+    _assemble(context, list_id)
+
+
+@then("the answer adds {count:d} Stories to the issue")
+def adds_count(context, count):
+    assert len(_last(context)["added"]) == count, _last(context)
+
+
+def _batches(context, kind, name):
+    return [size for what, which, size in context.la_backend.batches if (what, which) == (kind, name)]
+
+
+@then("the published copies of {count:d} Stories were asked for in {requests:d} requests, none one at a time")
+def published_in_batches(context, count, requests):
+    sizes = _batches(context, "get", "PublishedItem")
+    assert sum(sizes) == count and len(sizes) == requests, sizes
+    assert not [get for get in context.la_backend.gets if get[0] == "PublishedItem"], context.la_backend.gets
+
+
+@then("the versions of {count:d} Stories were asked for in {requests:d} requests, none one at a time")
+def versions_in_batches(context, count, requests):
+    sizes = _batches(context, "index", "itemsByLineageAndVersion")
+    assert sum(sizes) == count and len(sizes) == requests, sizes
+    assert not [read for read in context.la_backend.reads if read[0] == "itemsByLineageAndVersion"], context.la_backend.reads
+
+
+@then("no translation and no Story under the three-star floor was read")
+def nothing_unneeded_read(context):
+    backend = context.la_backend
+    touched = {key for _, key in backend.reads} | {record for _, record in backend.gets}
+    assert not [name for name in context.la_translations if any(name in str(key) for key in touched)], touched
+    assert not [key for key in touched if "low-" in str(key)], touched

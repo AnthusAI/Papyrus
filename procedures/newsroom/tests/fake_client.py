@@ -85,6 +85,9 @@ def head_stage_key_violations(client: "FakeAuthoringClient") -> list[str]:
     return problems
 
 
+SCHEDULE_ROW_ONLY_FIELDS = ("scheduledPublishAt", "scheduledBy", "scheduledAt", "scheduleState", "scheduleName")
+
+
 class FakeAuthoringClient(MemoryRunBodies):
     tenant_id: str | None = None   # the real client always has one; None is a backend with no tenant
     primary: str = "en"   # the fake site writes English; an Item written without a language gets it, as the real client does (item_language)
@@ -144,10 +147,22 @@ class FakeAuthoringClient(MemoryRunBodies):
     def get_record(self, model_name: str, record_id: str) -> dict[str, Any] | None:
         self.calls.append(("get", model_name, record_id))
         row = self._table(model_name).get(record_id)
-        return copy.deepcopy(row) if row is not None else None
+        if row is None:
+            return None
+        found = copy.deepcopy(row)
+        if model_name == "Item":   # as the real read: ITEM_FIELDS leave out the schedule fields (graphql_authoring.SCHEDULE_ROW_FIELDS); only get_record_with_fields asks for them
+            for name in SCHEDULE_ROW_ONLY_FIELDS:
+                found.pop(name, None)
+        return found
 
-    def get_record_with_fields(self, model_name: str, record_id: str, _extra_fields: str) -> dict[str, Any] | None:
-        return self.get_record(model_name, record_id)
+    def get_record_with_fields(self, model_name: str, record_id: str, extra_fields: str) -> dict[str, Any] | None:
+        stored = copy.deepcopy(self._table(model_name).get(record_id) or {})   # one read: the row as it is now, whatever a wrapped get_record does meanwhile
+        found = self.get_record(model_name, record_id)
+        if found is not None and model_name == "Item":
+            for name in extra_fields.split():
+                if name in stored:
+                    found[name] = stored[name]
+        return found
 
     def list_records(self, model_name: str) -> list[dict[str, Any]]:
         self.calls.append(("list", model_name, None))
