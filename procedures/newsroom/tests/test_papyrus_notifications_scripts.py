@@ -56,6 +56,18 @@ def test_preferences_show_each_list_as_a_button_that_says_on_or_off(site):
     assert result["request"] == f"{STATE}?kind=preferences&t={TOKEN}"
 
 
+def test_preferences_descriptions_are_inside_each_row_and_describe_the_button(site):
+    result = run_page(
+        page(site, "preferences"), f"?token={TOKEN}", {STATE: PREFERENCES},
+        """const rows = $("form").queryAll("button.markus-notifications-toggle");
+        const d = rows[0].queryAll(".markus-notifications-description");
+        console.log(JSON.stringify({ text: d.length ? d[0].textContent : null, described: d.length ? rows[0].getAttribute("aria-describedby") === d[0].id : false,
+          emptyHasNone: rows[1].queryAll(".markus-notifications-description").length === 0 && rows[1].getAttribute("aria-describedby") === null,
+          outside: $("form").queryAll(".markus-notifications-list p").length }));""",
+    )
+    assert result == {"text": "Each new story as it is published.", "described": True, "emptyHasNone": True, "outside": 0}
+
+
 def test_turning_a_list_off_changes_the_word_the_mark_and_what_the_form_sends(site):
     result = run_page(
         page(site, "preferences"), f"?token={TOKEN}", {STATE: PREFERENCES},

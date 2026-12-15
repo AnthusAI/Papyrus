@@ -526,3 +526,14 @@ def agree_unticked(context) -> None:
 @then("each list's description is inside its row")
 def description_inside(context) -> None:
     assert context.initial["inside"] == [1, 1, 1] and context.initial["outside"] == [0, 0, 0]
+
+
+@then("the manage page shows each list's description inside its row, under the name")
+def manage_descriptions_inside(context) -> None:
+    html = context.site.text(notifications_pages.site_key("preferences"))
+    result = run_page(
+        html, f"?token={TOKEN}", {STATE: PREFERENCES},
+        """const rows = $("form").queryAll("button.markus-notifications-toggle");
+        console.log(JSON.stringify({ inside: rows.map((b) => b.queryAll(".markus-notifications-description").length), outside: $("form").queryAll(".markus-notifications-list p").length }));""",
+    )
+    assert result == {"inside": [1, 0], "outside": 0}

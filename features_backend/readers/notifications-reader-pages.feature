@@ -85,6 +85,10 @@ Feature: Notification pages for readers, on the site
     Then each list on the page says On or Off in words and with a bell mark
     And the page confirms in words that the new-story email is off
 
+  Scenario: The manage page shows each description inside its row
+    Given a projected site with the notifications plugin enabled
+    Then the manage page shows each list's description inside its row, under the name
+
   Scenario: A family of cadences is one choice and a newsletter is a tick
     Given a confirmed subscriber on every new story follows the manage link
     When they open the page

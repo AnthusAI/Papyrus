@@ -119,6 +119,27 @@
     return { node: node, mark: mark, word: word };
   }
 
+  // The name and, under it, the description, both inside the pressable row. The button is named by the name and described by the description.
+  function words(control, name, description) {
+    var holder = make("span");
+    holder.className = "markus-notifications-words";
+    var title = make("span", name);
+    title.className = "markus-notifications-name";
+    title.id = control.node.id + "-name";
+    holder.appendChild(title);
+    control.node.setAttribute("aria-labelledby", title.id);
+    if (description) {
+      var detail = make("span", description);
+      detail.className = "markus-notifications-description";
+      detail.id = control.node.id + "-description";
+      holder.appendChild(detail);
+      control.node.setAttribute("aria-describedby", detail.id);
+    }
+    control.node.appendChild(control.mark);
+    control.node.appendChild(holder);
+    control.node.appendChild(control.word);
+  }
+
   // A list that is its own family: one button, pressed means On. The state is a word and an icon, and the hidden field is sent only while the list is On.
   // `joining()` says whether the reader has turned on something they did not hold, which needs their consent.
   function listRow(entry, index) {
@@ -126,11 +147,7 @@
     row.className = "markus-notifications-list";
     var hidden = field("l", entry.id);
     var control = button("markus-notifications-toggle", "notifications-list-" + index);
-    var name = make("span", entry.name);
-    name.className = "markus-notifications-name";
-    control.node.appendChild(control.mark);
-    control.node.appendChild(name);
-    control.node.appendChild(control.word);
+    words(control, entry.name, entry.description);
     var on = entry.subscribed === true;
     function paint() {
       control.node.setAttribute("aria-pressed", on ? "true" : "false");
@@ -142,7 +159,6 @@
     paint();
     row.appendChild(hidden);
     row.appendChild(control.node);
-    if (entry.description) row.appendChild(make("p", entry.description));
     row.joining = function () { return on && entry.subscribed !== true; };
     return row;
   }
@@ -164,11 +180,7 @@
     options.forEach(function (option, position) {
       var hidden = option.id ? field("l", option.id) : null;
       var control = button("markus-notifications-toggle markus-notifications-choice", "notifications-family-" + index + "-" + position);
-      var name = make("span", option.name);
-      name.className = "markus-notifications-name";
-      control.node.appendChild(control.mark);
-      control.node.appendChild(name);
-      control.node.appendChild(control.word);
+      words(control, option.name, option.description);
       function paint() {
         var on = chosen === option.id;
         control.node.setAttribute("aria-pressed", on ? "true" : "false");
@@ -185,7 +197,6 @@
       paint();
       if (hidden) row.appendChild(hidden);
       row.appendChild(control.node);
-      if (option.description) row.appendChild(make("p", option.description));
     });
     row.joining = function () { return chosen !== "" && !held; };
     return row;
