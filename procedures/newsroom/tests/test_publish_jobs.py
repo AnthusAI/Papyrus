@@ -198,6 +198,12 @@ class FakeLease:
         finally:
             self.depth -= 1
 
+    def interactive_waiting(self) -> bool:
+        return False   # nobody is waiting for it in these cases (test_drain_fair_turn.py covers that)
+
+    def yield_to_interactive(self) -> bool:
+        return False
+
 
 def fake_context(client, lease: FakeLease):
     from papyrus_content.projection.source import PublishedContentSource
