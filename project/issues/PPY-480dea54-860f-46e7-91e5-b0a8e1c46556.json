@@ -86,10 +86,22 @@
         "model": "claude-sonnet-5-5",
         "name": "monitors-migration"
       }
+    },
+    {
+      "id": "8a02edb4-51dc-4654-b54d-33045620aad7",
+      "author": "home",
+      "text": "12-15, v6.34.1 deployed: router reads the roster from the MONITORS partition; router-config files, applier Lambda, role and custom resource removed (stack-deploy 49585106998, Removes approved by Ryan). Left: remove RunTheCustomResources from papyrus-stack-pipeline.yaml and the SSM parameter /papyrus/monitoring/x-saved-pilot/bindings via infra code.",
+      "created_at": "2026-12-15T17:39:28.535340Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude-code",
+        "model": "claude-opus-5-5",
+        "name": "coordinator"
+      }
     }
   ],
   "created_at": "2026-12-14T21:53:34.156914Z",
-  "updated_at": "2026-12-15T14:50:05.537247Z",
+  "updated_at": "2026-12-15T17:39:28.535659Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

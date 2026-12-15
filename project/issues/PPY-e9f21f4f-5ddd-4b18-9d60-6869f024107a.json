@@ -3,7 +3,7 @@
   "title": "Runs that pass their timeout must fail, whoever started them",
   "description": "Item 4. Probe run 4c2126f9 stayed started for 20.6 hours against an 840-second timeout. PPY-c2763e (closed) made the router close router-started runs after timeout + grace + settling delivery, at the router's next sweep. Gap: runs with no router trigger row and rows only closed at a sweep.",
   "type": "bug",
-  "status": "in_progress",
+  "status": "closed",
   "priority": 1,
   "assignee": null,
   "creator": null,
@@ -60,11 +60,23 @@
       "text": "DESIGN CHOICE (12-15): Option A chosen as the default (Ryan asked for defaults over questions). The runner closes expired runs itself: on each wake it starts it reads the ProcedureRun status index (started, oldest first, at most 5 per wake, no scan) and records runs past timeout + grace + settling delivery failed/unknown/expired via run_settle.settle_expired. Why: no new infrastructure or stack change, an indexed bounded read, covers every kind of run (schedule ticks and agent-definition wakes included), same expiry rule as PR #2571. The run record keeps no timeout, so the longest possible window (840 s + grace + settling delivery) is the cutoff; a run is never closed early. Cost: it only runs when some wake starts, so a quiet site shows a dead run as started until its next wake. Option B (one EventBridge timer per run, exact-time failure, needs a stack/IAM change) only if exact-time failure on quiet sites is wanted later; C (daily hygiene wake) rejected as up to 24 h late. Built in PR #2839 (fix/runner-settles-expired-runs): run_sweep.py, features_backend/agents/run-sweep.feature, run_sweep_test.py, docs/automations.md.",
       "created_at": "2026-12-15T14:34:45.804572Z",
       "comment_type": "default"
+    },
+    {
+      "id": "51805756-4751-4438-9664-527dbca67243",
+      "author": "home",
+      "text": "Shipped in v6.34.0/6.34.1 (PR #2839, Option A): the runner closes started runs past timeout + grace + settling delivery at the start of each wake, 5 per wake, indexed read. papyrus-procedure-runner stack deployed 12-15 (stack-deploy 49585106998). Closing.",
+      "created_at": "2026-12-15T17:39:24.833594Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude-code",
+        "model": "claude-opus-5-5",
+        "name": "coordinator"
+      }
     }
   ],
   "created_at": "2026-12-12T06:24:51.856150Z",
-  "updated_at": "2026-12-15T14:34:45.804995Z",
-  "closed_at": null,
+  "updated_at": "2026-12-15T17:39:27.000152Z",
+  "closed_at": "2026-12-15T17:39:26.998965Z",
   "agent": {
     "platform": "claude_code",
     "model": "claude-sonnet-5-5",
