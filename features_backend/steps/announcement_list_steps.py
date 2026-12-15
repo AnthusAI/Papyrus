@@ -280,6 +280,14 @@ def checks_fail(context, channel, account, problem):
     blocked_drafts.block_and_flag(context.deliveries, context.deliveries.get(row["id"]), problems=[problem], by="announce", now=context.now)
 
 
+@when('the draft of "{channel:L}" "{account:L}" keeps its failed check "{name}" with "{problem}" and is blocked')
+def keeps_failed_check(context, channel, account, name, problem):
+    row = [row for row in context.backend.rows("Delivery") if row["channel"] == channel and row["accountId"] == account][0]
+    current = context.deliveries.get(row["id"])
+    kept = context.deliveries._change(current, {"checks": [{"name": name, "passed": False, "problems": [problem]}]}, by="announce", note="kept the failed check", now=context.now)
+    blocked_drafts.block_and_flag(context.deliveries, kept, problems=[problem], by="announce", now=context.now)
+
+
 @when('a person answers the review flag of the Announcement "{key:L}"')
 def flag_answered(context, key):
     from papyrus_content.review_requests import answer_review

@@ -141,6 +141,14 @@ Feature: A Story and the Announcements list show each Delivery in words and mark
 
   # --- a blocked draft asks once --------------------------------------------------------------------------------------------------------------------
 
+  Scenario: A blocked draft names the checks that failed, not only that a check failed
+    Given the decision "story-published:slow-water" of kind "story_published" is made for the Story "slow-water" with these Deliveries
+      | channel | account  | approval |
+      | x       | handle-1 | none     |
+    When the draft of "x" "handle-1" keeps its failed check "facts" with "the post says 40% but the Story says 14%" and is blocked
+    And the Story "slow-water" is read through the door for where it was announced
+    Then the line for "x" "handle-1" reads "Blocked: check failed: facts: the post says 40% but the Story says 14%" with the mark "ban"
+
   Scenario: A blocked draft shows one review flag for its Announcement, however many channels are blocked
     Given the decision "story-published:slow-water" of kind "story_published" is made for the Story "slow-water" with these Deliveries
       | channel | account  | approval |

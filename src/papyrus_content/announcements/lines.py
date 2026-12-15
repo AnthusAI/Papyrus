@@ -26,7 +26,7 @@ from .blocked_drafts import blocked_for_check, open_flag
 from .decisions import Announcements
 from .deliveries import Deliveries
 from .records import (
-    json_list, ANNOUNCEMENT_STATES, BLOCKED, DELIVERY_WITHDRAWN, DRAFTED, DRY_RUN, FAILED, LIVE_STATES, READY, SENDING, SENT, SUPERSEDED, attempt_log, open_attempt_of, utc,
+    json_list, blocked_reason_words, ANNOUNCEMENT_STATES, BLOCKED, DELIVERY_WITHDRAWN, DRAFTED, DRY_RUN, FAILED, LIVE_STATES, READY, SENDING, SENT, SUPERSEDED, attempt_log, open_attempt_of, utc,
 )
 from .approval_words import MARKS as APPROVAL_MARKS, approval_label
 
@@ -69,7 +69,7 @@ def delivery_line(row: Mapping[str, Any], now: str) -> dict[str, Any]:
     state = str(row.get("state"))
     mark, words = STATE_SHOWN.get(state, ("circle-dashed", state))
     if state == BLOCKED and row.get("blockedReason"):
-        words = f"Blocked: {row['blockedReason']}"
+        words = f"Blocked: {blocked_reason_words(row)}"
     log = attempt_log(row)
     last = log[-1] if log else None
     attention: list[dict[str, str]] = []

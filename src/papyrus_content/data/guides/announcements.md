@@ -12,7 +12,7 @@ papyrus announcements explain --story slow-water
 papyrus announcements blocked list
 ```
 
-`explain` names the rule that matched, or why none did. `blocked list` lists the Stories that qualified and are waiting, each with its reason (paused, budget reached, a failed check, an account to reconnect).
+`explain` names the rule that matched, or why none did. `blocked list` lists the Stories that qualified and are waiting, each with its reason (paused, budget reached, a failed check, an account to reconnect). A failed check names itself and its problem: `Blocked: check failed: length: Too long for X by 45 characters`.
 
 A hand-written X thread replaces all of this for one Story: see `papyrus guide x-threads`. A Story has one X announcement, so a thread and an automatic post never both go out.
 
