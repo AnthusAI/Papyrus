@@ -60,12 +60,12 @@ Feature: The newsroom suggests a time for a scheduled Story from the publication
     When an agent asks the stories_schedule_suggest tool for a time
     Then the tool answers with the suggestion "Wed 11 Nov 2026, 09:00 EST"
 
-  Scenario: A newer version is flagged as soon as it is saved
+  Scenario: The schedule is read with the newest version as soon as a version is saved
     Given the Story "Robots in the warehouse" has 3 versions
     And Sam scheduled version 3 for 13 November 2026 at 09:00 New York time
     And the copywriting agent saved version 4 on 10 November 2026
     When the newsroom reads the Story's schedule
-    Then the schedule entry says a newer version exists and that it is still scheduled
+    Then the schedule entry is for the newest version, version 4, and is still scheduled
 
   Scenario: An unrated Story says what scheduling will and will not do
     Given the Story "Robots in the warehouse" has 3 versions

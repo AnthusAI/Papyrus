@@ -25,7 +25,7 @@ export type ScheduleCalendarItem = {
   /** The UTC instant: when it goes live, or when it went live. */
   at: string;
   kind: ScheduleItemKind;
-  /** The state in one or two words: Scheduled, Overdue, Superseded, Published. */
+  /** The state in one or two words: Scheduled, Overdue, Blocked, Published. */
   state: string;
   /** Every fact, for a screen reader. */
   label: string;
@@ -33,7 +33,7 @@ export type ScheduleCalendarItem = {
 
 export type ScheduleView = "day" | "week" | "month";
 export type RescheduleOutcome = { ok: true } | { ok: false; message: string };
-/** Only a Story that is still waiting for its time moves by dragging; an overdue, superseded or published one is changed in its drawer or not at all. */
+/** Only a Story that is still waiting for its time moves by dragging; an overdue, blocked or published one is changed in its drawer or not at all. */
 export const canDrag = (item: Pick<ScheduleCalendarItem, "kind">): boolean => item.kind === "scheduled";
 const VIEWS = {
   wide: { initial: "timeGridWeek", right: "timeGridDay,timeGridWeek,dayGridMonth", of: { timeGridDay: "day", timeGridWeek: "week", dayGridMonth: "month" } },

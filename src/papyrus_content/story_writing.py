@@ -101,7 +101,7 @@ def write_outline(client: Any, lineage: str, *, llm: Llm, apply: bool, direction
     outcome = {"enough": bool(result["enough"]), "why": str(result["why"]), "body": body, "stillThin": thin, "contextHash": pack["contextHash"], "warnings": pack["warnings"]}
     if apply:
         reason = f"Outline by AI. {'Enough research' if outcome['enough'] else 'Not enough research'}: {outcome['why']} Context {pack['contextHash'][:12]}."
-        record = save_story_version(client, lineage, front_matter_yaml=front_matter_of(current_story_version(client, lineage)), body_markus=body, actor=AUTHOR, change_reason=reason)
+        record = save_story_version(client, lineage, front_matter_yaml=front_matter_of(current_story_version(client, lineage)), body_markus=body, actor=AUTHOR, change_reason=reason, rewrite=True)
         mark_story_outline(client, record, actor=AUTHOR)
         outcome["versionId"] = record["id"]
     return outcome
@@ -128,7 +128,7 @@ def write_draft(client: Any, lineage: str, *, llm: Llm, apply: bool, direction: 
         stage = "reporting" if (story.get("stage") or "idea") in STAGES_BEFORE_DRAFT else None
         reason = f"Draft by AI. Context {pack['contextHash'][:12]}." + (f" Evidence gaps: {'; '.join(gaps)}" if gaps else "")
         record = save_story_version(client, lineage, front_matter_yaml=yaml.safe_dump(front, sort_keys=False, allow_unicode=True), body_markus=body, actor=AUTHOR,
-                                    change_reason=reason, stage=stage)
+                                    change_reason=reason, stage=stage, rewrite=True)   # a whole new draft is a rewrite
         for key in used:
             link_reference_to_story(client, lineage, citable[key]["referenceId"], role="cited", actor=AUTHOR, citation_key=key)
         outcome.update(versionId=record["id"], moved=bool(stage))

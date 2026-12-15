@@ -182,7 +182,7 @@ const DAY = 24 * HOUR;
 
 /**
  * Fake schedules for the sample Stories, placed relative to the start of today (UTC) so the board and the Schedule page always have something this week:
- * scheduled, overdue (a scheduled time that has passed) and blocked (superseded by a newer version), and several Stories in one week. The sample people are fictional.
+ * scheduled, overdue (a scheduled time that has passed) and blocked (the newest version could not be published at its time), and several Stories in one week. The sample people are fictional.
  */
 function seededScheduleFields(now: Date = new Date()): Record<string, ScheduleFields> {
   const today = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());

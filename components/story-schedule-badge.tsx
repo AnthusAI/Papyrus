@@ -7,7 +7,7 @@ import { scheduleWording, type ScheduleKind, type StorySchedule } from "../lib/s
 export const SCHEDULE_ICONS: Record<ScheduleKind, LucideIcon> = {
   scheduled: CalendarClock,
   overdue: TriangleAlert,
-  superseded: CircleSlash,
+  blocked: CircleSlash,
 };
 
 /** A schedule's state as an icon and words, in the publication's zone. Colour only repeats what the words say. */

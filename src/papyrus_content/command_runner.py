@@ -725,6 +725,9 @@ class StaffReads(
             from .newsroom_process import _text_fingerprints
 
             facts["textFingerprints"] = _text_fingerprints(versions)
+            from .newsroom_process import _rewrite_versions
+
+            facts["rewrites"] = _rewrite_versions(versions)
             assessment = resolve(assessment, stored, facts)
         offered = getattr(self, "available_commands", ())
 
@@ -736,12 +739,36 @@ class StaffReads(
                 result.update(role=row["role"], status=row["status"], manual=row["manual"], versioned=row["versioned"])
             return result
 
+        from .newsroom_process import CLOSED_STATES
         from .story_next_commands import hint_facts, next_stage_after
 
+        open_steps = [{"key": row["key"], **({"historic": True} if row.get("historic") else {})} for row in assessment["steps"]
+                      if row["status"] == "live" and not row["optional"] and row["key"] != "publish" and row["state"] not in CLOSED_STATES]
         return {"procedure": {"stage": assessment["stage"], "next": brief(assessment["next"]) if assessment["next"] else None,
+                              "openSteps": open_steps, "publishing": self._publishing_judgement(current, lineageId, open_steps),
                               "skipped": [brief(row) for row in assessment["skipped"]], "steps": [brief(row) for row in assessment["steps"]],
                               "note": "A step with no command is done by a person or on the Papyrus command line; this server cannot run it.",
                               **hint_facts(lineageId, current, assessment["steps"], next_stage=next_stage_after(assessment["stage"]))}}   # the next-step hints read these
+
+    def _publishing_judgement(self, current: dict, lineage: str, open_steps: list[dict]) -> dict:
+        """How publishing the Story's current version would be judged and which open steps would block it (``story_checklist.publication_kind``): a tweak of a Story
+        that is public now is held only by what it changed (its cover, a changed cited sentence); a first publication, a rewrite and a Story that is not public meet every
+        open required step. Reads only."""
+        from .newsroom_process import procedure_of as site_procedure
+        from .story_checklist import NOT_PUBLIC, TWEAK, _tweak_problems, publication_kind
+
+        try:
+            kind, live = publication_kind(self.client, current, lineage)
+            if kind == TWEAK:
+                blocked = [key for key, _, _ in _tweak_problems(self.client, current, live, lineage, site_procedure(self.client))]
+                words = "a tweak of the live Story: only what it changed is judged"
+            else:
+                blocked = [row["key"] for row in open_steps]
+                words = ("not public now (a first publication, or unpublished or retired): the whole checklist applies" if kind == NOT_PUBLIC
+                         else "a rewrite of the live Story: the whole checklist applies")
+        except Exception as error:   # noqa: BLE001 - say that it could not be judged, never guess
+            return {"judgedAs": None, "blockedBy": None, "note": f"Not computed: {str(error)[:160]}"}
+        return {"judgedAs": kind, "blockedBy": blocked, "note": words}
 
     def _story_checklist(self, lineage_id: str) -> list[dict]:
         """The Story's stored checklist (one index read by parent). A tenant's client reads its own rows: every sub-task carries the tenant key, so a shared backend shows the stored steps, not the records' guess."""

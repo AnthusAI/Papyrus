@@ -142,7 +142,8 @@ def pauses(context, responsibility, why):
 
 def _qualified(row, at):
     candidate = Candidate(StoryRef(row["story"], f"{row['story']}-v1", 1), "machines", "article", [], int(row["stars"]))
-    return assembler.Qualified(candidate, row["title"], row["dek"], "", f"{ORIGIN}/{row['story']}", "The Story's own words.", at)
+    picture = f'![{row["title"]}]({row["picture"]} "1366x768")' if "picture" in row.headings and row["picture"] else ""
+    return assembler.Qualified(candidate, row["title"], row["dek"], "", f"{ORIGIN}/{row['story']}", "The Story's own words.", at, picture)
 
 
 @given("these Stories have qualified")
@@ -300,3 +301,20 @@ def paused(context):
 @then('the coming issue needs "{approval}" approval')
 def needs_approval(context, approval):
     assert _issue_row(context)["approval"] == approval, _issue_row(context)
+
+
+@then('the slot of "{story}" ends with its cover "{address}"')
+def slot_ends_with_cover(context, story, address):
+    row = _issue_row(context)
+    slot = next(slot for slot in Assembly(context.deliveries).slots(row["id"]) if slot["story"] == story)
+    block = context.deliveries.text(row).split("\n\n")[slot["block"] - 1]
+    assert block.split("\n")[-1].startswith(f"![") and f"({address} " in block.split("\n")[-1], block
+
+
+@when('the editor "{who}" rewrites the slot of "{story}" keeping its cover, as "{words}"')
+def rewrites_keeping_cover(context, who, story, words):
+    row = _issue_row(context)
+    slot = next(slot for slot in Assembly(context.deliveries).slots(row["id"]) if slot["story"] == story)
+    block = context.deliveries.text(row).split("\n\n")[slot["block"] - 1]
+    saved = Assembly(context.deliveries).rewrite(row["id"], story, f"[{story}]({slot['url']}) {words}\n{block.split(chr(10))[-1]}", replaces=int(row["version"]), by=who, url=slot["url"], now=context.now)
+    assert saved.saved, saved

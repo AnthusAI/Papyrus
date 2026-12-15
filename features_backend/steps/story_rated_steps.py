@@ -13,4 +13,4 @@ def output_suggests(context, key):
 
 @then("the procedure output says no step is next")
 def output_nothing_next(context):
-    assert any(line.startswith("next\tnothing") for line in context.output.splitlines()), context.output
+    assert any(line.startswith("next\tnone is due") or line.startswith("next\tnothing") for line in context.output.splitlines()), context.output

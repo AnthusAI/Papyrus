@@ -303,6 +303,14 @@ def sent_twins(client: Any, announcements: Any, list_id: str, current_key: str, 
 
     found: dict[str, str] = {}
     prefix = f"roundup:{list_id}:"
+    warm = getattr(client, "warm_index", None)   # a run's read-ahead (``list_cadence.read_ahead``) fetches the partitions below 25 to a request, and not one request each
+    if warm is not None:
+        from .link_reads import BY_OBJECT, CURRENT
+        from .records import STORY_KIND
+
+        warm(BY_OBJECT, [f"reference#{reference}#{CURRENT}" for reference in groups.values()])
+        warm(BY_OBJECT, [f"{STORY_KIND}#{link.get('storyLineageId')}#{CURRENT}" for reference in dict.fromkeys(groups.values()) for link in stories_based_on_reference(client, reference)
+                         if link.get("role") == BASED_ON and link.get("storyLineageId")])
     for story, reference in groups.items():
         for link in stories_based_on_reference(client, reference):
             sibling = str(link.get("storyLineageId") or "")

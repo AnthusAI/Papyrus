@@ -57,6 +57,7 @@ class Pick:
     stars: int
     source: str = ""
     links: Sequence[str] = ()
+    picture: str = ""   # the address of the Story's cover picture in the blurb (its last line), which the link rule allows
 
 
 @dataclass
@@ -193,7 +194,7 @@ class Assembly:
                     answer.left_out[pick.story] = REMOVED_BY_PERSON
                 elif block_of(texts, pick.url) is not None:
                     answer.left_out[pick.story] = ALREADY_IN
-                elif slot_links.link_problems(pick.blurb, story_url=pick.url, story_text=pick.source, story_links=pick.links):
+                elif slot_links.link_problems(pick.blurb, story_url=pick.url, story_text=pick.source, story_links=pick.links, story_picture=pick.picture):
                     answer.left_out[pick.story] = BAD_LINK
                 elif repeats_last_issue(pick.blurb, last_issue):
                     answer.left_out[pick.story] = REPEATS_LAST
@@ -268,9 +269,18 @@ class Assembly:
 
         return self._edit(delivery_id, replaces=replaces, by=by, note=f"restored {story}", change=change, now=now)
 
+    def _cover_of(self, delivery_id: str, story: str) -> str:
+        """The address of the cover picture the Story's slot holds now (the picture line the assembler put last in its block), or "" when it has none: an edit may keep it, never add another."""
+        row = self.versions.row(delivery_id)
+        head = dt.head_entry(row)
+        blocks = dt.split_blocks(self.versions.text(row) or "")
+        url = next((address for address, name in slots_of(head).items() if name == story), None)
+        index = block_of(blocks, url) if url else None
+        return slot_links.picture_address(blocks[index]) if index is not None else ""
+
     def rewrite(self, delivery_id: str, story: str, blurb: str, *, replaces: int, by: str, url: str, source: str = "", links: Sequence[str] = (), now: str | None = None) -> Saved:
-        """An editor rewrites a slot's blurb. The new blurb is theirs and pinned, and its links must be the Story's own page or in the Story."""
-        problems = slot_links.link_problems(blurb, story_url=url, story_text=source, story_links=links)
+        """An editor rewrites a slot's blurb. The new blurb is theirs and pinned, and its links must be the Story's own page or in the Story; the slot's cover picture may stay."""
+        problems = slot_links.link_problems(blurb, story_url=url, story_text=source, story_links=links, story_picture=self._cover_of(delivery_id, story))
         if problems:
             raise AssemblyRefused(" ".join(problems))
         if url not in blurb:
@@ -288,7 +298,7 @@ class Assembly:
         reason = " ".join(reason.split())
         if not reason:
             raise AssemblyRefused("A reason is needed to swap a Story out of the issue: say why in one line.")
-        problems = slot_links.link_problems(pick.blurb, story_url=pick.url, story_text=pick.source, story_links=pick.links)
+        problems = slot_links.link_problems(pick.blurb, story_url=pick.url, story_text=pick.source, story_links=pick.links, story_picture=pick.picture)
         if problems:
             raise AssemblyRefused(" ".join(problems))
 

@@ -132,16 +132,157 @@ def test_a_template_step_the_story_has_no_item_for_is_not_read_as_closed_when_a_
     for row_id in [row_id for row_id, row in client.tables["Item"].items() if row.get("parentLineageId") == lineage and row.get("lineageId", "").endswith(("-concepts", "-related_content", "-review_search"))]:
         client.delete_record("Item", row_id)
     assert not {"concepts", "related_content", "review_search"} & {row["stepKey"] for row in checklist.read_steps(client, lineage)}
-    revision = save_story_version(client, lineage, front_matter_yaml='title: "A Story"', body_markus=item.get("bodyMarkus") or "", actor="AI", change_reason="republished, the text unchanged")   # an edit of the text would reopen the reviews too
+    revision = save_story_version(client, lineage, front_matter_yaml='title: "A Story"', body_markus="New words for readers.", actor="AI", change_reason="rewritten", rewrite=True)
     with pytest.raises(checklist.ChecklistError) as refused:
         checklist.require_checklist_closed(client, revision)
-    assert {step["key"] for step in refused.value.open_steps} == {"concepts", "related_content", "review_search"}
+    assert {"concepts", "related_content", "review_search"} <= {step["key"] for step in refused.value.open_steps}
+
+
+def test_a_step_the_template_gained_later_does_not_block_a_tweak_of_a_live_story():
+    client, item = closed_story()
+    lineage = item["lineageId"]
+    publish_item(client, item["id"], actor="editor", approved_by="sub-1")
+    for row_id in [row_id for row_id, row in client.tables["Item"].items() if row.get("parentLineageId") == lineage and row.get("lineageId", "").endswith(("-concepts", "-related_content", "-review_search"))]:
+        client.delete_record("Item", row_id)
+    revision = save_story_version(client, lineage, front_matter_yaml='title: "A Story"', body_markus="New words for readers.", actor="AI", change_reason="a typo")
+    checklist.require_checklist_closed(client, revision)
+
+
+COVER = 'title: "A Story"\nimage: "/assets/new-cover.jpg"\nimageAlt: "Two cars on a road"'
+
+
+def live_story_with_open_steps():
+    """A live Story whose record has steps nobody closed: the readers' review was never done and the Story links nothing (Anth.us, 2026-12-15)."""
+    client, item = closed_story()
+    publish_item(client, item["id"], actor="editor", approved_by="sub-1")
+    for key in ("review_people", "related_content"):
+        checklist.set_step(client, item["lineageId"], key, "open", actor=PERSON)
+    return client, item
+
+
+@pytest.mark.parametrize("path", [via_publish_item, via_content_actions_handler], ids=lambda path: path.__name__)
+def test_a_new_cover_on_a_live_story_publishes_with_steps_about_its_text_open(path):
+    client, item = live_story_with_open_steps()
+    revision = save_story_version(client, item["lineageId"], front_matter_yaml=COVER, body_markus=item.get("bodyMarkus") or "", actor="AI", change_reason="new cover")
+    path(client, revision)
+    assert [row["sourceItemId"] for row in client.tables["PublishedItem"].values()] == [revision["id"]]
+
+
+def test_a_new_cover_is_still_judged_as_a_cover(monkeypatch):
+    client, item = live_story_with_open_steps()
+    revision = save_story_version(client, item["lineageId"], front_matter_yaml=COVER, body_markus=item.get("bodyMarkus") or "", actor="AI", change_reason="new cover")
+    monkeypatch.setattr(checklist, "illustration_problem", lambda *args, **kwargs: "the cover is not stored")
+    with pytest.raises(checklist.ChecklistError) as refused:
+        checklist.require_checklist_closed(client, revision)
+    assert [step["key"] for step in refused.value.open_steps] == ["illustration"]
+
+
+@pytest.mark.parametrize("path", [via_publish_item, via_content_actions_handler], ids=lambda path: path.__name__)
+def test_a_tweak_of_the_words_of_a_live_story_publishes_with_steps_about_its_text_open(path):
+    client, item = live_story_with_open_steps()
+    revision = save_story_version(client, item["lineageId"], front_matter_yaml='title: "A Story"', body_markus="One typo fixed.", actor="AI", change_reason="typo")
+    path(client, revision)
+    assert [row["sourceItemId"] for row in client.tables["PublishedItem"].values()] == [revision["id"]]
+
+
+def test_a_rewrite_of_a_live_story_meets_the_whole_checklist():
+    client, item = live_story_with_open_steps()
+    revision = save_story_version(client, item["lineageId"], front_matter_yaml='title: "A Story"', body_markus="A new argument.", actor="AI", change_reason="new argument", rewrite=True)
+    with pytest.raises(checklist.ChecklistError) as refused:
+        checklist.require_checklist_closed(client, revision)
+    assert {"review_people", "related_content"} <= {step["key"] for step in refused.value.open_steps}
+    assert "An agent in a signed-in session can record a review itself" in str(refused.value)
+
+
+def test_a_tweak_after_a_rewrite_since_the_live_version_is_still_a_rewrite():
+    client, item = live_story_with_open_steps()
+    save_story_version(client, item["lineageId"], front_matter_yaml='title: "A Story"', body_markus="A new argument.", actor="AI", change_reason="new argument", rewrite=True)
+    last = save_story_version(client, item["lineageId"], front_matter_yaml='title: "A Story"', body_markus="A new argument, a comma.", actor="AI", change_reason="comma")
+    with pytest.raises(checklist.ChecklistError):
+        checklist.require_checklist_closed(client, last)
+
+
+def test_a_story_that_is_not_public_meets_the_whole_checklist_even_for_a_tweak():
+    client, item = live_story_with_open_steps()
+    from papyrus_content.publishing import unpublish_item
+
+    unpublish_item(client, item["id"], actor="editor")
+    revision = save_story_version(client, item["lineageId"], front_matter_yaml='title: "A Story"', body_markus="One typo fixed.", actor="AI", change_reason="typo")
+    with pytest.raises(checklist.ChecklistError) as refused:
+        checklist.require_checklist_closed(client, revision)
+    assert {"review_people"} <= {step["key"] for step in refused.value.open_steps}
+
+
+def test_a_new_cover_with_new_words_meets_the_whole_checklist_when_it_is_a_rewrite():
+    client, item = live_story_with_open_steps()
+    revision = save_story_version(client, item["lineageId"], front_matter_yaml=COVER, body_markus="New words for readers.", actor="AI", change_reason="new cover and text", rewrite=True)
+    with pytest.raises(checklist.ChecklistError) as refused:
+        checklist.require_checklist_closed(client, revision)
+    assert {"review_people", "related_content"} <= {step["key"] for step in refused.value.open_steps}
 
 
 def test_a_review_done_for_an_earlier_text_does_not_let_the_edited_text_publish():
     client, item = closed_story()
     lineage = item["lineageId"]
     publish_item(client, item["id"], actor="editor", approved_by="sub-1")
-    revision = save_story_version(client, lineage, front_matter_yaml='title: "A Story"', body_markus="A different text, never read by the reviewers.", actor="AI", change_reason="rewritten")
+    revision = save_story_version(client, lineage, front_matter_yaml='title: "A Story"', body_markus="A different text, never read by the reviewers.", actor="AI", change_reason="rewritten", rewrite=True)
     with pytest.raises(checklist.ChecklistError):
         checklist.require_checklist_closed(client, revision)
+
+
+CITED = "The council approved the budget [@budget].\n\nA second paragraph with no source.\n"
+CITED_FRONT = 'title: "A Story"\ncitations:\n  budget:\n    title: Budget\n    URL: https://example.org/budget\n'
+
+
+def cited_story_live():
+    """A live Story that cites one sentence, whose citation check is recorded for it (the gate's own helpers are patched out by the fixture: this test reads them directly)."""
+    from papyrus_content.story_citation_check import CITATION_CHECK_METADATA_KEY
+
+    client, item = closed_story()
+    lineage = item["lineageId"]
+    version = save_story_version(client, lineage, front_matter_yaml=CITED_FRONT, body_markus=CITED, actor="AI", change_reason="cited")
+    metadata = json.loads(version["metadata"])
+    metadata[CITATION_CHECK_METADATA_KEY] = {"passed": True, "versionNumber": version["versionNumber"], "checkedBy": "AI", "textDigest": "x",
+                                             "sources": {"budget": {"address": "https://example.org/budget", "primary": True}},
+                                             "passages": [{"passage": "p1", "text": "The council approved the budget", "citations": ["budget"], "quotes": {"budget": "approved the budget on Tuesday"}}]}
+    client.update_record("Item", {"id": version["id"], "metadata": json.dumps(metadata)})
+    publish_item(client, version["id"], actor="editor", approved_by="sub-1")
+    checklist.set_step(client, lineage, "fact_check", "open", actor=PERSON)   # the skip the fixture made is not a person's exception here
+    return client, lineage
+
+
+def test_a_tweak_that_leaves_the_cited_sentences_alone_keeps_the_check_it_had():
+    client, lineage = cited_story_live()
+    tweak = save_story_version(client, lineage, front_matter_yaml=CITED_FRONT, body_markus=CITED.replace("no source", "no source at all"), actor="AI", change_reason="typo")
+    checklist.require_checklist_closed(client, tweak)
+
+
+def test_a_tweak_that_changes_a_cited_sentence_needs_the_citation_check_for_it():
+    client, lineage = cited_story_live()
+    tweak = save_story_version(client, lineage, front_matter_yaml=CITED_FRONT, body_markus=CITED.replace("approved the budget", "rejected the budget"), actor="AI", change_reason="changed claim")
+    with pytest.raises(checklist.ChecklistError) as refused:
+        checklist.require_checklist_closed(client, tweak)
+    assert [step["key"] for step in refused.value.open_steps] == ["fact_check"]
+    assert "rejected the budget" in str(refused.value) and "citations worklist" in str(refused.value)
+
+
+def test_a_tweak_that_moves_a_source_needs_the_citation_check_for_the_sentences_that_cite_it():
+    client, lineage = cited_story_live()
+    tweak = save_story_version(client, lineage, front_matter_yaml=CITED_FRONT.replace("example.org/budget", "example.org/budget-final"), body_markus=CITED, actor="AI", change_reason="new address")
+    with pytest.raises(checklist.ChecklistError) as refused:
+        checklist.require_checklist_closed(client, tweak)
+    assert [step["key"] for step in refused.value.open_steps] == ["fact_check"]
+
+
+def test_a_tweak_that_adds_a_cited_sentence_is_checked_for_it_and_the_check_reuses_the_answers_for_the_rest():
+    from papyrus_content.story_citation_check import carried_answers, carried_record, story_version_facts, worklist
+
+    client, lineage = cited_story_live()
+    front = CITED_FRONT + "  other:\n    title: Other\n    URL: https://example.org/other\n"
+    tweak = save_story_version(client, lineage, front_matter_yaml=front, body_markus=CITED + "\nTurnout rose [@other].\n", actor="AI", change_reason="added")
+    with pytest.raises(checklist.ChecklistError):
+        checklist.require_checklist_closed(client, tweak)
+    metadata, entries, body, number = story_version_facts(tweak)
+    asked = worklist(lineage=lineage, version_id=tweak["id"], version_number=number, body=body, entries=entries, carried=carried_record(metadata))
+    assert [row.get("carried") for row in asked["passages"]] == [True, None]
+    assert asked["sources"]["budget"].get("carried") is True and "carried" not in asked["sources"]["other"]

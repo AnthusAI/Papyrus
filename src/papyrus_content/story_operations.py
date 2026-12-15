@@ -948,12 +948,12 @@ def _citation_version(client: Any, lineage: str, version: Any) -> dict:
 
 def _citation_worklist(client: Any, arguments: dict, caller: Caller, services: Services) -> dict:
     """The citation check's worklist for a version as data: each cited source and passage with its answers empty, and the digest that ties answers to this text."""
-    from .story_citation_check import story_version_facts, worklist
+    from .story_citation_check import carried_record, story_version_facts, worklist
 
     lineage = arguments["lineageId"]
     row = _citation_version(client, lineage, arguments.get("version"))
-    _, entries, body, number = story_version_facts(row)
-    return worklist(lineage=lineage, version_id=row["id"], version_number=number, body=body, entries=entries)
+    metadata, entries, body, number = story_version_facts(row)
+    return worklist(lineage=lineage, version_id=row["id"], version_number=number, body=body, entries=entries, carried=carried_record(metadata))
 
 
 def _record_citation_check(client: Any, arguments: dict, caller: Caller, services: Services) -> dict:

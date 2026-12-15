@@ -1,6 +1,8 @@
 """The roundup email's cover pictures (the behaviour is features_backend/announcements/roundup-email.feature)."""
 from __future__ import annotations
 
+import pytest
+
 from papyrus_content.list_cadence import assembler, roundup_picture
 
 ORIGIN = "https://m.example"
@@ -54,3 +56,38 @@ def test_the_block_ends_with_the_cover_for_four_stars_and_up_and_a_three_star_st
     assert assembler.blurb_of(_story(5, picture)).endswith("\n" + picture) and assembler.blurb_of(_story(4, picture)).endswith("\n" + picture)
     assert assembler.blurb_of(_story(3, picture)) == "[Tides](https://machines.example/tides) About tides."
     assert assembler.blurb_of(_story(5, "")) == "[Tides](https://machines.example/tides) About tides."
+
+
+def _site():
+    from papyrus_content.list_cadence.story_issue_test import Site
+    return Site()
+
+
+def test_the_real_blurb_with_its_cover_goes_through_the_real_fill_and_an_edit_keeps_the_cover():
+    """PPY-fc-roundup-covers: ``fill`` refused every Story with a cover ("its link is not allowed") because the cover's address is neither the Story's page nor in the Story."""
+    from papyrus_content.announcements.assembly import AssemblyRefused
+
+    picture = '![x](https://m.example/assets/responsive/assets/a/cover-1366.png "1366x768")'
+    site = _site()
+    pick = assembler.pick_of(_story(5, picture))
+    filled = site.assembly.fill(site.lineage, [pick], by="assembler", now="2026-11-20T09:00:00Z")
+    assert filled.added == ["tides"] and filled.left_out == {}
+    held = site.assembly.versions.text(site.assembly.versions.row(site.lineage))
+    assert held.endswith(picture)
+    version = int(site.assembly.versions.row(site.lineage)["version"])
+    rewritten = f"[Tides](https://machines.example/tides) New words.\n{picture}"
+    site.assembly.rewrite(site.lineage, "tides", rewritten, replaces=version, by="ada", url=pick.url, now="2026-11-20T09:05:00Z")   # the cover stays
+    other = rewritten.replace("cover-1366", "someone-elses-1366")
+    with pytest.raises(AssemblyRefused):
+        site.assembly.rewrite(site.lineage, "tides", other, replaces=version + 1, by="ada", url=pick.url, now="2026-11-20T09:06:00Z")
+
+
+def test_an_invented_link_or_another_picture_is_still_refused():
+    from papyrus_content.newsletter import slot_links
+
+    cover = "https://m.example/c.png"
+    block = f'[T](https://m.example/t) words\n![x]({cover} "10x10")'
+    assert slot_links.link_problems(block, story_url="https://m.example/t", story_picture=cover) == []
+    assert len(slot_links.link_problems(block, story_url="https://m.example/t")) == 1
+    assert len(slot_links.link_problems(block.replace("c.png", "d.png"), story_url="https://m.example/t", story_picture=cover)) == 1
+    assert len(slot_links.link_problems(block + " https://evil.example/x", story_url="https://m.example/t", story_picture=cover)) == 1

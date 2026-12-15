@@ -365,6 +365,7 @@ def story_facts(client, lineage: str, read_check_run: Callable[[str], dict[str, 
         "related": related,
         "versionTimes": {int(row.get("versionNumber") or 0): row.get("versionCreatedAt") for row in versions},
         "textFingerprints": _text_fingerprints(versions),
+        "rewrites": _rewrite_versions(versions),
     }
 
 
@@ -384,6 +385,13 @@ def _related_inputs(client, lineage: str, current: dict[str, Any], *, read_cover
     else:
         draft = stage in STAGES_WITH_A_DRAFT
     return inputs_for(client, lineage, current, draft_exists=body and draft)
+
+
+def _rewrite_versions(versions: list[dict[str, Any]]) -> list[int]:
+    """The numbers of the versions saved as a rewrite (``story_change_kind.is_rewrite``): only a rewrite makes a step done for an earlier text stale."""
+    from .story_change_kind import is_rewrite
+
+    return sorted(int(row.get("versionNumber") or 0) for row in versions if is_rewrite(row))
 
 
 def _text_fingerprints(versions: list[dict[str, Any]]) -> dict[int, str]:
@@ -544,6 +552,9 @@ def resolve(assessment: dict[str, Any], stored: list[dict[str, Any]], facts: dic
                 if (row["key"] not in PICTURE_STEPS and number is not None
                         and fingerprints.get(number) and fingerprints.get(number) == fingerprints.get(current)):
                     row["freshness"] = f"carried: done on v{number}; the text is unchanged in v{current} (only pictures differ)"   # PPY-a2c230
+                elif (row["key"] not in PICTURE_STEPS and number is not None and "rewrites" in facts
+                      and not any(number < rewrite <= current for rewrite in facts["rewrites"])):
+                    row["freshness"] = f"carried: done on v{number}; the versions since are tweaks, and only a rewrite reopens it"   # Ryan, 2026-12-15
                 elif not row["manual"] and row["evidence"] == DONE:   # the records prove this step for the current version itself (a passing copy-edit check)
                     row["freshness"] = f"current (recorded against {recorded}; the records prove it for v{current})"
                 else:

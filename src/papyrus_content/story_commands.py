@@ -418,7 +418,7 @@ def operator_story_show(client, lineage_id: str, bucket: str | None = None) -> d
     for row in scheduled_versions(client, lineage_id):
         state = effective_state(row, datetime.now(timezone.utc))
         note = BLOCKED_MESSAGE if state == BLOCKED else ("overdue: publish it now or schedule it again" if state == OVERDUE else "")
-        result["schedule"].append({"state": state, "versionNumber": row.get("versionNumber"), "scheduledPublishAt": row.get("scheduledPublishAt"), "scheduledBy": row.get("scheduledBy"), "note": note})
+        result["schedule"].append({"state": state, "versionNumber": latest.get("versionNumber"), "scheduledPublishAt": row.get("scheduledPublishAt"), "scheduledBy": row.get("scheduledBy"), "note": note})
     result["related"] = related_stories(client, lineage_id)
     result["unofficialRelations"] = unofficial_item_relations(client, lineage_id)
     result["agentNotes"] = story_agent_notes(client, lineage_id)
