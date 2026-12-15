@@ -38,7 +38,7 @@ Feature: A page keeps readers on the site: citations link to our own Story, and 
     When the relations of the published Stories are read
     Then each of the two is related to the other and the third is related to none
 
-  Scenario: Related References are the accepted see-also References, newest linked first
+  Scenario: Related References are the accepted linked References, newest linked first
     Given a Story that points to three accepted References linked on different days
     When the relations of the published Stories are read
     Then the Story lists them newest linked first with the note on the link
@@ -48,10 +48,10 @@ Feature: A page keeps readers on the site: citations link to our own Story, and 
     When the relations of the published Stories are read
     Then only the accepted Reference is listed
 
-  Scenario: A Reference a Story only cites or consulted is not a related Reference
-    Given a Story that cites, consults and is based on References without any see-also link
+  Scenario: A Reference a Story cites, consults or is based on is a related Reference too
+    Given a Story that cites, consults and is based on References
     When the relations of the published Stories are read
-    Then the Story has no related References
+    Then all three are listed with the role of each link
 
   Scenario: A related Reference carries its card fields and none of the captured text
     Given a Story that points to an accepted Reference with a card image, summary and captured text

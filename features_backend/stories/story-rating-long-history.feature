@@ -2,7 +2,7 @@
 Feature: A rating is judged against the Story's true current version however long its history is
   The store ends a page of versions at a size limit, so a Story with long bodies spans several pages well before it reaches the row limit.
   The rating writes read every page, so a Story with many versions accepts a rating that names its current version, and still refuses one that names a stale version.
-  (PPY-6af9d5 fixed the same fault for reads; this covers the rating writes.)
+  The same fault was fixed for reads; this covers the rating writes.
 
   Scenario: A Story of 30 versions across several pages accepts a rating with the current revision
     Given a Story of 30 versions whose history is read in pages of 7

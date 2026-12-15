@@ -45,9 +45,9 @@ def test_a_lineage_id_with_a_space_or_a_quote_cannot_break_out_of_the_line():
         assert odd in tokenize(hint["command"])
 
 
-def test_a_person_review_needs_an_instruction_and_a_checklist_step_a_note():
+def test_a_review_step_and_a_checklist_step_each_need_a_note():
     found = {hint["id"]: hint for hint in hints_for([step("review_people", manual=True), step("concepts", manual=True)], next_stage=None)}
-    assert set(found["stories.next.review-step"]["needs"]) == {"--note", "--on-instruction-of", "--quote"}
+    assert set(found["stories.next.review-step"]["needs"]) == {"--note"}
     assert set(found["stories.next.checklist-step"]["needs"]) == {"--note"} and "--step concepts" in found["stories.next.checklist-step"]["command"]
 
 

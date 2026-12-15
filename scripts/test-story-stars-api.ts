@@ -196,6 +196,7 @@ async function main() {
   rows.get("story-v2")!.starRatedBy = null;
   rows.get("story-v2")!.starRevision = null;
 
+  const before = { writes: writes.length, history: history.length, transactions: transactions.length };
   // A Story whose history spans more pages than one: the rating is judged against the true current version, not the first page's.
   for (let number = 1; number <= 30; number += 1) {
     rows.set(`long-v${number}`, { id: `long-v${number}`, lineageId: "long", versionNumber: number, versionState: number === 30 ? "current" : "superseded",
@@ -213,9 +214,9 @@ async function main() {
   assert.equal(rows.get("long-v30")!.starRating, 5, "setItemStars finds the current version across pages");
   versionPageSize = Infinity;
   for (let number = 1; number <= 30; number += 1) rows.delete(`long-v${number}`);
-  writes.length = 0;
-  history.length = 0;
-  transactions.length = 0;
+  writes.length = before.writes;
+  history.length = before.history;
+  transactions.length = before.transactions;
 
   const protectedHistory = history.slice();
   writes.length = 0;

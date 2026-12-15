@@ -132,7 +132,7 @@ class TaggingTests(unittest.TestCase):
         before = json.dumps(site.tables["SemanticRelation"], sort_keys=True)
         done = self.tag(site)
         self.assertEqual(done["concepts"][0]["outcome"], "rejected")
-        self.assertIn("Use the newsroom", done["concepts"][0]["warning"])
+        self.assertIn("reinstate", done["concepts"][0]["warning"])
         self.assertEqual(json.dumps(site.tables["SemanticRelation"], sort_keys=True), before)
 
     def test_a_concept_without_a_public_page_is_warned_about_and_a_dry_run_writes_nothing(self):

@@ -225,7 +225,7 @@ Feature: A site can address its Stories by a stable id so that a slug is never p
     And the id site stores the page "articles/8100ac59/index.html"
 
   Scenario: A whole-site reconcile keeps a marked forwarding page and still deletes a real orphan page
-    A forwarding page is a one-time object written outside Papyrus at an address a Story left; it carries the object metadata papyrus-inputs "forwarding-page" (PPY-1350ef). The reconcile reads that metadata with one HEAD per orphan candidate and keeps the page. A stray page nothing renders and nothing marked is still an orphan and is deleted.
+    A forwarding page is a one-time object written outside Papyrus at an address a Story left; it carries the object metadata papyrus-inputs "forwarding-page". The reconcile reads that metadata with one HEAD per orphan candidate and keeps the page. A stray page nothing renders and nothing marked is still an orphan and is deleted.
     Given a site that writes in English and Latin American Spanish, whose Stories are addressed by slug
     And the English article "the-sound" is published
     When the site now addresses its Stories by "id"
