@@ -3,7 +3,9 @@
 Three facts about a Story live in ``SemanticRelation`` rows, not in its front matter, and a page wants them:
 
 * **Which References it points a reader to.** ``see_also`` relations from the Story (an item) to an accepted Reference: "read this source too", looser than
-  citing or consulting it (the ``uses_evidence`` relations are the reporting trail and are not shown here). ``SiteRelations.references``.
+  citing or consulting it. ``SiteRelations.references``. A Story with no ``see_also`` Reference falls back to the accepted References it cites or is
+  based on (``uses_evidence`` with role ``cited`` or ``based_on``), so its page still points a reader to its sources (Ryan, 2026-12-15: most Stories
+  had no see-also links and showed none). References it only consulted stay the private reporting trail.
 
 * **Which Reference a Story is based on.** A ``uses_evidence`` relation whose metadata ``role`` is ``based_on`` points from the Story to an
   accepted Reference. A citation in another Story's list whose address matches that Reference's ``sourceUri`` links to our Story instead of the
@@ -42,6 +44,7 @@ from ..story_reporting import BASED_ON, STORY_REFERENCE_PREDICATE
 CONCEPT_NODE_PREFIX = "editor_concept--"
 STATE_REJECTED = "rejected"
 ACCEPTED = "accepted"
+SOURCE_ROLES_SHOWN_WITHOUT_SEE_ALSO = ("cited", BASED_ON)
 
 
 @dataclass(frozen=True)
@@ -137,6 +140,7 @@ def read_site_relations(client: Any, stories: Iterable[tuple], page_slugs: Itera
     based_pairs: list[tuple[str, str]] = []
     concept_pairs: list[tuple[str, str, str]] = []   # (story lineage, slug, node row id)
     see_also: list[tuple[str, str, str, str]] = []   # (story lineage, reference row id, linked at, note)
+    cited_or_based_on: list[tuple[str, str, str, str]] = []   # the fallback for a Story with no see-also link: (story lineage, reference row id, linked at, "")
     for lineage, (item_id, _) in published.items():
         read = through_group.get(lineage, lineage)
         for relation in rows.get(f"item#{read}#current") or []:
@@ -146,8 +150,12 @@ def read_site_relations(client: Any, stories: Iterable[tuple], page_slugs: Itera
             if read != lineage and not (predicate in CONCEPT_LINK_PREDICATES and relation.get("objectKind") == CONCEPT_KIND):
                 continue   # a translation takes its group's concepts and nothing else (docstring)
             if predicate == STORY_REFERENCE_PREDICATE and relation.get("objectKind") == "reference":
-                if _metadata(relation).get("role") == BASED_ON and relation.get("objectId"):
+                evidence_metadata = _metadata(relation)
+                evidence_role = evidence_metadata.get("role")
+                if evidence_role == BASED_ON and relation.get("objectId"):
                     based_pairs.append((lineage, str(relation["objectId"])))
+                if evidence_role in SOURCE_ROLES_SHOWN_WITHOUT_SEE_ALSO and relation.get("objectId"):
+                    cited_or_based_on.append((lineage, str(relation["objectId"]), str(evidence_metadata.get("addedAt") or ""), ""))
             elif predicate == SEE_ALSO and relation.get("objectKind") == "reference" and relation.get("subjectLineageId") in (None, lineage) and relation.get("objectId"):
                 metadata = _metadata(relation)
                 see_also.append((lineage, str(relation["objectId"]), str(metadata.get("addedAt") or ""), str(metadata.get("note") or "")))
@@ -158,8 +166,9 @@ def read_site_relations(client: Any, stories: Iterable[tuple], page_slugs: Itera
 
     by_address: dict[str, list[tuple[str, str]]] = {}
     references: dict[str, dict[str, Any]] = {}
-    if based_pairs or see_also:   # one fetch for the union, 25 to a request
-        references = references_by_id(client, [reference_id for _, reference_id in based_pairs] + [reference_id for _, reference_id, _, _ in see_also])
+    if based_pairs or see_also or cited_or_based_on:   # one fetch for the union, 25 to a request
+        references = references_by_id(client, list(dict.fromkeys(
+            [reference_id for _, reference_id in based_pairs] + [reference_id for _, reference_id, _, _ in (*see_also, *cited_or_based_on)])))
     if based_pairs:
         for lineage, reference_id in based_pairs:
             reference = references.get(reference_id) or {}
@@ -184,7 +193,7 @@ def read_site_relations(client: Any, stories: Iterable[tuple], page_slugs: Itera
         based_on=based_on,
         concepts={item: tuple(slugs) for item, slugs in concepts.items()},
         related=_related_stories(client, published, rows),
-        references=_see_also_references(published, see_also, references),
+        references=_related_references_with_source_fallback(published, see_also, cited_or_based_on, references),
         concept_stories=_concept_stories(published, concepts),
         concept_references=_concept_references(client, wanted),
     )
@@ -246,6 +255,14 @@ def _concept_references(client: Any, slugs: set[str]) -> dict[str, tuple[str, ..
                     and relation.get("predicate") in CONCEPT_TAG_PREDICATES and relation.get("subjectLineageId")):
                 found.setdefault(lineage_of[state_key], {})[public_key(str(relation["subjectLineageId"]))] = None
     return {slug: tuple(keys) for slug, keys in found.items()}
+
+
+def _related_references_with_source_fallback(published: Mapping[str, tuple[str, str]], see_also: list[tuple[str, str, str, str]],
+                                             cited_or_based_on: list[tuple[str, str, str, str]], rows: Mapping[str, Mapping[str, Any]]) -> dict[str, tuple[dict, ...]]:
+    """The see-also References of each Story; a Story with none gets the accepted References it cites or is based on instead, newest linked first."""
+    related = _see_also_references(published, see_also, rows)
+    sources = _see_also_references(published, cited_or_based_on, rows)
+    return {**{item: found for item, found in sources.items() if item not in related}, **related}
 
 
 def _see_also_references(published: Mapping[str, tuple[str, str]], links: list[tuple[str, str, str, str]], rows: Mapping[str, Mapping[str, Any]]) -> dict[str, tuple[dict, ...]]:

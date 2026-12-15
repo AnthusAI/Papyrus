@@ -48,10 +48,20 @@ Feature: A page keeps readers on the site: citations link to our own Story, and 
     When the relations of the published Stories are read
     Then only the accepted Reference is listed
 
-  Scenario: A Reference a Story only cites or consulted is not a related Reference
+  Scenario: A Story with no see-also link falls back to the References it cites or is based on
     Given a Story that cites, consults and is based on References without any see-also link
     When the relations of the published Stories are read
-    Then the Story has no related References
+    Then the Story lists the cited and the based-on Reference, newest linked first, and not the consulted one
+
+  Scenario: A Story with a see-also link shows only its see-also References
+    Given a Story that points to one accepted Reference and cites another
+    When the relations of the published Stories are read
+    Then only the see-also Reference is listed
+
+  Scenario: The fallback shows only accepted sources
+    Given a Story that cites a pending Reference and is based on an accepted one, without any see-also link
+    When the relations of the published Stories are read
+    Then only the accepted source is listed
 
   Scenario: A related Reference carries its card fields and none of the captured text
     Given a Story that points to an accepted Reference with a card image, summary and captured text

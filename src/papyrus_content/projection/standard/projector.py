@@ -803,7 +803,7 @@ class StandardMarkusProjector(MarkusSiteProjector):
 
     def _related_references(self, site: SiteIndex, summary: ItemSummary) -> tuple[dict, ...]:
         """The accepted References this Story points a reader to with a ``see_also`` relation, read with the relations (``site_relations.py``), newest linked
-        first. Empty where the Story has none or the client reads no relations. The evidence trail (``uses_evidence``) is not part of it."""
+        first; with none, the accepted References it cites or is based on. Empty where the Story has neither or the client reads no relations."""
         return tuple(dict(entry) for entry in site.relations.references.get(summary.item_id, ()))
 
     def _citation_pages(self, site: SiteIndex, summary: ItemSummary):

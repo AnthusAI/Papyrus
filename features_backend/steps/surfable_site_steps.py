@@ -136,7 +136,35 @@ def several_statuses(context) -> None:
 
 @given("a Story that cites, consults and is based on References without any see-also link")
 def evidence_only(context) -> None:
-    _one_story(context, [t.evidence("L1", "a", "cited"), t.evidence("L1", "b", "consulted"), t.evidence("L1", "c", "based_on")], [t.reference_row(name) for name in "abc"])
+    _one_story(context, [t.evidence("L1", "a", "cited", "2026-10-01"), t.evidence("L1", "b", "consulted", "2026-10-15"), t.evidence("L1", "c", "based_on", "2026-11-01")],
+               [t.reference_row(name) for name in "abc"])
+
+
+@given("a Story that points to one accepted Reference and cites another")
+def see_also_and_cited(context) -> None:
+    _one_story(context, [t.see_also_reference("L1", "pointed"), t.evidence("L1", "cited", "cited")], [t.reference_row("pointed"), t.reference_row("cited")])
+
+
+@given("a Story that cites a pending Reference and is based on an accepted one, without any see-also link")
+def pending_source(context) -> None:
+    _one_story(context, [t.evidence("L1", "waiting", "cited"), t.evidence("L1", "kept", "based_on")],
+               [t.reference_row("waiting", status="pending"), t.reference_row("kept")])
+
+
+@then("the Story lists the cited and the based-on Reference, newest linked first, and not the consulted one")
+def sources_listed(context) -> None:
+    found = context.found.references["item-1"]
+    assert [entry["referenceId"] for entry in found] == ["c", "a"] and all(entry["note"] is None for entry in found)
+
+
+@then("only the see-also Reference is listed")
+def only_see_also(context) -> None:
+    assert [entry["referenceId"] for entry in context.found.references["item-1"]] == ["pointed"]
+
+
+@then("only the accepted source is listed")
+def only_accepted_source(context) -> None:
+    assert [entry["referenceId"] for entry in context.found.references["item-1"]] == ["kept"]
 
 
 @given("a Story that points to an accepted Reference with a card image, summary and captured text")

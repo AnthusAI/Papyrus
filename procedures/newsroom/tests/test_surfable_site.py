@@ -226,8 +226,8 @@ def see_also_reference(story: str, reference: str, added_at: str = "2026-11-01",
     return {**relation(story, "see_also", "reference", f"lin-{reference}", reference, metadata=metadata), "relationState": state}
 
 
-def evidence(story: str, reference: str, role: str) -> dict:
-    return relation(story, "uses_evidence", "reference", f"lin-{reference}", reference, metadata=json.dumps({"role": role}))
+def evidence(story: str, reference: str, role: str, added_at: str = "2026-11-01") -> dict:
+    return relation(story, "uses_evidence", "reference", f"lin-{reference}", reference, metadata=json.dumps({"role": role, "addedAt": added_at}))
 
 
 def reference_client(references: list[dict], links: list[dict]) -> FakeAuthoringClient:
@@ -256,12 +256,20 @@ def test_only_accepted_references_with_a_current_link_are_related_references():
     assert [entry["referenceId"] for entry in found["item-1"]] == ["r-accepted"]
 
 
-def test_evidence_only_references_never_appear_as_related_references():
-    links = [evidence("L1", "r-cited", "cited"), evidence("L1", "r-based", "based_on"), evidence("L1", "r-consulted", "consulted")]
+def test_a_story_without_see_also_links_falls_back_to_its_cited_and_based_on_references():
+    links = [evidence("L1", "r-cited", "cited", "2026-10-01"), evidence("L1", "r-based", "based_on", "2026-11-01"), evidence("L1", "r-consulted", "consulted", "2026-12-01")]
     rows = [reference_row("r-cited"), reference_row("r-based"), reference_row("r-consulted")]
     found = read_site_relations(reference_client(rows, links), [("item-1", "L1", None)], [])
-    assert found.references == {}
+    assert [entry["referenceId"] for entry in found.references["item-1"]] == ["r-based", "r-cited"]
     assert dict(found.based_on) == {"example.org/r-based": ("item-1",)}   # the evidence reading is unchanged
+
+
+def test_see_also_links_replace_the_source_fallback_for_that_story_only():
+    links = [see_also_reference("L1", "r-pointed"), evidence("L1", "r-cited-one", "cited"), evidence("L2", "r-cited-two", "cited")]
+    rows = [reference_row("r-pointed"), reference_row("r-cited-one"), reference_row("r-cited-two")]
+    found = read_site_relations(reference_client(rows, links), [("item-1", "L1", None), ("item-2", "L2", None)], []).references
+    assert [entry["referenceId"] for entry in found["item-1"]] == ["r-pointed"]
+    assert [entry["referenceId"] for entry in found["item-2"]] == ["r-cited-two"]
 
 
 def test_a_related_reference_carries_its_card_fields_and_never_the_captured_text():
