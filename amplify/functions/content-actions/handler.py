@@ -535,7 +535,7 @@ def run_deploy_render_task(client) -> dict:
         print(json.dumps({"announcementRetiredError": str(failed), "site": failed.site}))
     # The lists are written only by the agent-policy function: the deploy asks it to take a removed field out of the stored lists (list_cadence/store.py), idempotent.
     try:
-        print(json.dumps(ensure_retired_list_fields_removed(_invoke_agent_policy, tenant_id=(os.environ.get("PAPYRUS_TENANT_ID") or "").strip() or None, site=site_name())))
+        print(json.dumps(ensure_retired_list_fields_removed(_invoke_agent_policy, tenant_id=current_tenant_context().tenant_id, site=site_name())))
     except RetiredListFieldsFailed as failed:
         print(json.dumps({"listRetiredError": str(failed), "site": failed.site}))
     ensure_default_editorial_policies(client)
