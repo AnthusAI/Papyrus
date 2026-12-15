@@ -40,6 +40,17 @@ def no_public_changes(context):
     context.spime_rows[0]["visibility"] = "private"
 
 
+@given("the article was first published earlier on the day of its correction")
+def published_on_correction_day(context):
+    context.published_at = "2026-12-10T06:00:00.000Z"
+
+
+@then("the page shows no updated date")
+def no_updated_date(context):
+    assert not context.spime_page.xpath('//time[@class="spime-updated-date"]')
+    assert "Updated" not in context.spime_page.xpath('string(//body)').replace("Story details updated", "")
+
+
 def project(context, *, include, include_attributes='mode="summary"'):
     from papyrus_content.projection.directory_source import DirectoryContentSource
     from papyrus_content.projection.standard.projector import StandardMarkusProjector
@@ -52,7 +63,7 @@ def project(context, *, include, include_attributes='mode="summary"'):
     context.add_cleanup(site.cleanup)
     source = DirectoryContentSource(site.content)
     index = source.site_index()
-    summary = dataclasses.replace(index.items[0], published_at="2026-11-19T10:00:00.000Z", lineage_id="town")
+    summary = dataclasses.replace(index.items[0], published_at=getattr(context, "published_at", "2026-11-19T10:00:00.000Z"), lineage_id="town")
     versions = {
         "v1": SpimeVersion(1, "Town budget", '## The cost\n\nIt cost **$1.5 million**.\n\n::image{src="assets/before.jpg" alt="Old estimate"}',
                            {"assets/before.jpg": SpimeMedia("photo1", "/history-media/old.webp")}),

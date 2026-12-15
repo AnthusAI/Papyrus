@@ -22,6 +22,7 @@ from ...url_paths import encoded_path
 from ...story_public_path import has_slug_segment
 from ...authors import absolute_author_url, normalize_authors
 from ...item_language import MACHINE_TRANSLATION
+from .components import shows_updated
 
 FRONT_MATTER = re.compile(r"\A---\n.*?\n---\n?", re.S)
 LLMS_KEY = "llms.txt"
@@ -93,7 +94,7 @@ def item_markdown(entry, source_text: str, canonical: str | None, notes: tuple[s
         facts.append("By " + byline_markdown(entry.author_details, origin))
     if entry.date:
         facts.append(f"Published {entry.date}")
-    if entry.updated and entry.updated != entry.date:
+    if entry.updated and shows_updated(entry.date, entry.updated):
         facts.append(f"Updated {entry.updated}")
     if translation is not None:
         tag, original, kind = translation

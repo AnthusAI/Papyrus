@@ -27,6 +27,13 @@ Feature: A reader can inspect a story's public provenance
     When its publisher projects the detailed history and updated date on the article
     Then only original publication is visible and there is no updated date
 
+  Scenario: An update on the day of first publication shows no updated date
+    Given an existing article whose project cost was corrected after history rollout
+    And the article was first published earlier on the day of its correction
+    When its publisher projects the detailed history and updated date on the article
+    Then the dated correction identifies the affected version and its autonomous AI editor
+    And the page shows no updated date
+
   Scenario: The editor withdraws one picture reused under a different filename
     Given an existing article whose project cost was corrected after history rollout
     And the editor has withdrawn only the old picture by its retained identity

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import datetime as dt
 import html
+from zoneinfo import ZoneInfo
 
 from babel import Locale
 from babel.dates import format_date
@@ -39,6 +40,27 @@ def shown_date(date: str, date_format: str = "", locale: str = "") -> str:
     except ValueError:
         return date
     return format_date(day, format="long", locale=Locale.parse(locale, sep="-")) if locale else day.strftime(date_format)
+
+
+def displayed_day(stamp: str, time_zone: str = "") -> str:
+    """``YYYY-MM-DD``: the calendar day a date or timestamp is shown as. A timestamp is read in ``time_zone`` (``site.timeZone``, an IANA name) when the site
+    sets one; otherwise the day is the one the stamp itself writes. A bare date is already a day."""
+    text = str(stamp or "").strip()
+    if time_zone and len(text) > 10:
+        try:
+            instant = dt.datetime.fromisoformat(text.replace("Z", "+00:00"))
+        except ValueError:
+            return text[:10]
+        if instant.tzinfo is not None:
+            return instant.astimezone(ZoneInfo(time_zone)).date().isoformat()
+    return text[:10]
+
+
+def shows_updated(published: str, updated: str, time_zone: str = "") -> bool:
+    """Whether an "Updated" date is worth printing beside the published date: only when it falls on another calendar day, both read in the site's own
+    time zone (Ryan, 2026-12-14: an update on the day of publication is not shown). Every renderer of the pair asks this one function."""
+    shown = displayed_day(updated, time_zone)
+    return bool(shown) and shown != displayed_day(published, time_zone)
 
 
 def time_tag(date: str, *, class_name: str = "markus-time", date_format: str = "", locale: str = "") -> str:
