@@ -25,6 +25,8 @@ Evaluate existing and proposed associations together. For each, decide whether i
 - A source relationship should reflect actual use or a documented relationship between sources. Preserve accurate citation, consultation, and provenance links. Replacing a related reading suggestion does not change what a story actually used.
 - Rank by relevance and value to the reader first. When candidates serve the same purpose comparably well, prefer the higher editorial quality rating. At equal quality, prefer the more recent item. Give an older primary source its place when it adds something newer material cannot. There is no link quota.
 
+A new Story must not reach publishing without associations: its checklist step `related_content` is measured (at least one linked Story and one linked Reference, unless the suggestions have none of a kind), and a pass over recent Stories should find the ones still short and finish them: `papyrus stories procedure show STORY` names what is missing. Auto-linked References (role `see_also`, added by `auto:related-suggestions`) are suggestions you review like any other: keep the ones that earn their place and unlink the rest.
+
 Collapse duplicate targets, mirrored related links, and redundant coverage. Keep multiple links when each has a distinct purpose. Use published Articles and Posts and accepted References for public recommendations. Draft relationships can be useful for newsroom planning when the user has asked for them.
 
 ## Apply and verify

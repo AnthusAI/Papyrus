@@ -24,12 +24,12 @@ Feature: "papyrus stories procedure show" gives one answer about what remains
     And the review step "review_search" is done with the note "Title and description fit."
     And the review step "review_social" is done with the note "Card title is clear."
     And the review step "concepts" is done with the note "Tagged: Surveillance."
-    And the review step "related_content" is done with the note "Linked one story."
+    And the checklist item "related_content" is marked "skipped" by the person "Ryan" with the reason "Nothing fits this one."
     When the full procedure view of the Story is read
     Then the procedure output has a "step" line for "review_people" showing "done"
     And the procedure output has a "step" line for "review_social" showing "done"
     And the procedure output has a "step" line for "concepts" showing "done"
-    And the procedure output has a "step" line for "related_content" showing "done"
+    And the procedure output has a "step" line for "related_content" showing "skipped"
     And every step line agrees with its item line
     And the procedure output has no "remaining" line for "review_people"
     And the procedure output has no "remaining" line for "concepts"
@@ -41,9 +41,9 @@ Feature: "papyrus stories procedure show" gives one answer about what remains
     And the review step "review_people" is done with the note "Read as a reader would."
     When the full procedure view of the Story is read
     Then the procedure output has a "status" line reading "blocked"
-    And the "remaining" lines are in order "direction, research, outline, copy_edit, illustration, fact_check, review_reader_agents, review_search, review_social, concepts, related_content, publish"
+    And the "remaining" lines are in order "direction, research, outline, copy_edit, illustration, fact_check, review_reader_agents, review_search, review_social, concepts, publish"
     And the "status" line counts as many as there are "remaining" lines
-    And the procedure output mentions "3/15"
+    And the procedure output mentions "4/15"
     And the procedure output has a "next" line for "direction"
 
   Scenario: A review recorded against an earlier version is stale

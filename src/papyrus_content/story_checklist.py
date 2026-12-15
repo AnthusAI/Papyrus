@@ -68,7 +68,7 @@ TEMPLATE_ACTOR = {"kind": ACTOR_SYSTEM, "label": "Automatically, from the templa
 #: What proves each step, in the words an editor reads after "Automatically, from ".
 EVIDENCE_SOURCES = {
     "choose": "the Story's stage", "direction": "the research direction", "research": "the research packet", "outline": "the outline",
-    "draft": "the draft version", "fact_check": "the citation check", "copy_edit": "the copy-edit check", "illustration": "the cover", "rated": "the editor's star rating", "publish": "publishing",
+    "draft": "the draft version", "fact_check": "the citation check", "copy_edit": "the copy-edit check", "illustration": "the cover", "rated": "the editor's star rating", "related_content": "the Story's links", "publish": "publishing",
 }
 
 
@@ -360,6 +360,10 @@ def evidence_text(key: str, facts: dict[str, Any]) -> str:
         from .story_rating import rating_evidence
 
         return rating_evidence(facts.get("rating"))[1]
+    if key == RELATED_KEY:
+        from .story_related_content import related_evidence
+
+        return related_evidence(facts.get("related"))[1]
     if key == PUBLISH_KEY:
         return "Story is published"
     return f"Item {facts['versionId']}"
@@ -391,6 +395,19 @@ def sync_checklist(client, lineage: str, *, facts: dict[str, Any] | None = None,
         # Story template (research, draft, review lenses, cover, rating) does not describe it, and the records it reads are the original's.
         return {"created": [], "completed": [], "summary": summary_of(read_steps(client, lineage), translation_procedure(procedure_of(client)))}
     procedure = Procedure.from_spec(facts.get("procedureSpec"))
+    related = facts.get("related") or {}
+    if related.get("needsRefresh") and write_summary:
+        # The suggestions are computed once per version, when the draft exists: stored on the version, and the References that match well are linked.
+        try:
+            from .story_related_content import inputs_for, refresh
+            from .story_reporting import current_story_version
+
+            version_row = story or current_story_version(client, lineage)
+            refresh(client, lineage, version_row, now=now)
+            facts["related"] = inputs_for(client, lineage, version_row, draft_exists=True)
+            assessment = None
+        except Exception as error:  # noqa: BLE001 - the suggestions follow the write; the step stays open until they can be computed
+            print(f"related\tsuggestions not computed\t{type(error).__name__}: {str(error)[:160]}", file=sys.stderr)
     assessment = assessment or assess(facts)
     states = {row["key"]: row.get("evidence", row["state"]) for row in assessment["steps"]}   # what the records prove, never the stored answer
     version = int(facts["versionNumber"])
@@ -607,6 +624,27 @@ def _concepts_rules(client, lineage: str, key: str, state: str, evidence: str | 
     return evidence or "Tags that show on the live page: " + ", ".join(row["name"] for row in shown)
 
 
+RELATED_KEY = "related_content"
+
+
+def related_resolution(lineage: str) -> str:
+    return (f"Link what the suggestions name (`papyrus stories links suggest {lineage}`): the step then closes by itself. A person or agent can record an exception instead: "
+            f"`papyrus stories steps complete {lineage} --step {RELATED_KEY} --state skipped --reason <why>`; the reason stays on the record.")
+
+
+def _related_rules(client, lineage: str, key: str, state: str, evidence: str | None) -> str | None:
+    """Related content is measured: it is done only when the Story's stored links prove it. A skip with a reason is the exception and stays allowed."""
+    if key != RELATED_KEY or state != STEP_DONE:
+        return evidence
+    from .story_related_content import DONE as RELATED_DONE, current_inputs, related_evidence
+    from .story_reporting import current_story_version
+
+    found, text = related_evidence(current_inputs(client, lineage, current_story_version(client, lineage)))
+    if found != RELATED_DONE:
+        raise ChecklistError(f"Related content cannot be marked done by hand: {text}. {related_resolution(lineage)}")
+    return text
+
+
 def agent_review_instruction(key: str, state: str, actor: dict[str, Any], instruction: dict[str, Any] | None) -> dict[str, str] | None:
     """The person's instruction to record with a change, or None when none was given. It is a record and never a condition: an agent in a person's session closes a review
     step as that person may (Ryan, 2026-12-14), and the person and their words are kept when it names them."""
@@ -641,6 +679,7 @@ def set_step(client, lineage: str, key: str, state: str, *, actor: dict[str, Any
     evidence = _fact_check_rules(client, lineage, key, state, actor, evidence)
     evidence = _rated_rules(client, lineage, key, state, evidence)
     evidence = _concepts_rules(client, lineage, key, state, evidence)
+    evidence = _related_rules(client, lineage, key, state, evidence)
     now = now or utc_now()
     rows = {row["stepKey"]: row for row in read_steps(client, lineage)}
     if not rows and not translation:
@@ -809,7 +848,7 @@ def require_development_complete(client, lineage: str) -> None:
         )
 
 
-def require_checklist_closed(client, item: dict[str, Any]) -> None:
+def require_checklist_closed(client, item: dict[str, Any]) -> list[dict[str, str]]:
     """The publish rule: a Story publishes only when every required step is done, skipped with a reason or not applicable with a reason.
 
     A Story that has no checklist yet (made before this existed) gets one first, marked done where evidence exists, so nothing slips through
@@ -819,11 +858,12 @@ def require_checklist_closed(client, item: dict[str, Any]) -> None:
     from .item_language import localization_original
 
     if not is_story_item_type(item.get("type")):
-        return
+        return []
     lineage = item.get("lineageId") or item["id"]
     procedure = procedure_of(client)   # a procedure that cannot be read stops the publish: nothing guesses which one the site has
     if localization_original(item, getattr(client, "tenant_id", None)) is not None and not is_authored(item):
-        return _require_language_checklist_closed(client, item, lineage, translation_procedure(procedure))
+        _require_language_checklist_closed(client, item, lineage, translation_procedure(procedure))
+        return []
     rows = read_steps(client, lineage)
     if not rows or any(step.key not in {row["stepKey"] for row in rows} for step in template_steps(procedure) if step.key != PUBLISH_KEY):
         # A template step this version has no item for (the template gained it after the Story was first published, or the item was never written) is created now and judged
@@ -831,7 +871,7 @@ def require_checklist_closed(client, item: dict[str, Any]) -> None:
         sync_checklist(client, lineage, as_record=False)
         rows = read_steps(client, lineage)
     titles = {key: step.title for key, step in {**STEP_BY_KEY, **procedure.by_key}.items()}
-    blocking = [row for row in open_required(rows, procedure) if row["stepKey"] not in (FACT_CHECK_KEY, ILLUSTRATION_KEY, RATED_KEY)]
+    blocking = [row for row in open_required(rows, procedure) if row["stepKey"] not in (FACT_CHECK_KEY, ILLUSTRATION_KEY, RATED_KEY, RELATED_KEY)]
     lines = [f"{titles[row['stepKey']]} ({row['stepKey']})" for row in blocking]
     open_steps = [{"key": row["stepKey"], "label": titles[row["stepKey"]]} for row in blocking]
     unchecked = fact_check_problem(item, rows) if FACT_CHECK_KEY in procedure.by_key and procedure.by_key[FACT_CHECK_KEY].status == LIVE else None
@@ -846,15 +886,22 @@ def require_checklist_closed(client, item: dict[str, Any]) -> None:
     if unrated:
         lines.append(f"{titles[RATED_KEY]} ({RATED_KEY}): {unrated}")
         open_steps.append({"key": RATED_KEY, "label": titles[RATED_KEY]})
+    unrelated = related_problem(client, item, rows, procedure) if RELATED_KEY in procedure.by_key else None
+    if unrelated:
+        lines.append(f"{titles[RELATED_KEY]} ({RELATED_KEY}): {unrelated}")
+        open_steps.append({"key": RELATED_KEY, "label": titles[RELATED_KEY]})
     if lines:
         raise ChecklistError(
             "Publishing is blocked: these required steps are open: " + "; ".join(lines) + ". Mark each done, skipped with a reason or "
             f"not applicable with a reason: papyrus stories steps complete {lineage} --step <step> --state <state> --reason <why>."
             + (f" For Fact-check: {citation_check_resolution(lineage)}" if unchecked else "")
             + (f" For Illustration: {illustration_resolution(lineage)}" if problem else "")
-            + (f" For Rated: {rated_resolution(lineage)}" if unrated else ""),
+            + (f" For Rated: {rated_resolution(lineage)}" if unrated else "")
+            + (f" For Related content: {related_resolution(lineage)}" if unrelated else ""),
             open_steps,
         )
+    return [{"key": row["stepKey"], "label": titles.get(row["stepKey"], row["stepKey"]), "reason": str(row.get("reason") or "")}
+            for row in rows if row["stepKey"] == RELATED_KEY and row.get("state") == SKIPPED]
 
 
 def _require_language_checklist_closed(client, item: dict[str, Any], lineage: str, procedure: Procedure) -> None:
@@ -952,6 +999,20 @@ def rated_problem(client, item: dict[str, Any]) -> str | None:
 
     found, text = rating_evidence(inputs_for_item(client, item))
     return None if found in (RATED_DONE, RATED_NOT_REQUIRED) else text
+
+
+def related_problem(client, item: dict[str, Any], rows: list[dict[str, Any]], procedure: Procedure) -> str | None:
+    """Why the Story being published has no related content, or None. A required step is read from the Story's links now, never from a stored answer: a link taken back after
+    the step closed does not pass, and a link made after the last sync does. A person's or agent's skip with a reason stands; the publish answer shows it."""
+    from .story_related_content import DONE as RELATED_DONE, current_inputs, related_evidence
+
+    if procedure.by_key[RELATED_KEY].optional or procedure.by_key[RELATED_KEY].status != LIVE:
+        return None
+    step = next((row for row in rows if row["stepKey"] == RELATED_KEY), None)
+    if step is not None and step.get("state") in (SKIPPED, NOT_APPLICABLE):
+        return None
+    found, text = related_evidence(current_inputs(client, item.get("lineageId") or item["id"], item))
+    return None if found == RELATED_DONE else text
 
 
 def mark_published(client, lineage: str, *, actor_label: str) -> None:

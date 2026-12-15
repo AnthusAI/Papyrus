@@ -66,6 +66,8 @@ class PublishResult:
     version_number: int | None
     deleted_media_ids: list[str] = field(default_factory=list)
     public_event_id: str | None = None
+    #: Required checklist steps that were closed by a skip, each ``{key, label, reason}``: the publish answer shows that they were skipped and why.
+    skipped_steps: list[dict[str, str]] = field(default_factory=list)
 
 
 LOGGER = logging.getLogger(__name__)
@@ -510,8 +512,9 @@ def publish_item(
         from .publish_touchpoint import settle
 
         settle(client, item, person=approved_by)
+    skipped_steps: list[dict[str, str]] = []
     try:
-        require_checklist_closed(client, item)   # the checklist of this lineage (a Story's or a language's): every required step done, or skipped / not applicable with a reason
+        skipped_steps = require_checklist_closed(client, item) or []   # the checklist of this lineage (a Story's or a language's): every required step done, or skipped / not applicable with a reason
     except ChecklistError as error:
         raise PublishError("checklist-open", str(error), details={"openSteps": error.open_steps}) from error
     ensure_publish_approval(client, item, approved_by=approved_by, actor=actor)
@@ -594,7 +597,7 @@ def publish_item(
         from .localize.auto import request_after_publish
 
         request_after_publish(client, item_id)
-    return PublishResult(True, item_id, published_id, version_number, deleted, public_event_id)
+    return PublishResult(True, item_id, published_id, version_number, deleted, public_event_id, skipped_steps)
 
 
 def unpublish_item(client, item_id: str, *, actor: str, now: str | None = None, publication_activity=None) -> PublishResult:
