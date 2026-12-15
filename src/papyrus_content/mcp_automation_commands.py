@@ -107,13 +107,14 @@ class StaffAutomationCommands:
 
     # --- procedures ----------------------------------------------------------------------------------------------------------------------------
 
-    def _fetch(self, query: str, field: str, variables: dict, noun: str) -> Any:
-        """One query or mutation whose result is a JSON field, with its refusals worded as tool errors."""
+    def _fetch(self, query: str, field: str, variables: dict, noun: str, *, keep_refusals: bool = False) -> Any:
+        """One query or mutation whose result is a JSON field, with its refusals worded as tool errors. A caller that words the site's own refusal (its message and
+        every problem) passes ``keep_refusals``."""
         from .signed_in_lane import Refusal, fetch
 
         tools = _tools()
         try:
-            return fetch(self.client, query, field, variables, noun=noun, forbidden=lambda: Refusal("forbidden"))
+            return fetch(self.client, query, field, variables, noun=noun, forbidden=lambda: Refusal("forbidden"), keep_refusals=keep_refusals)
         except Refusal as refusal:
             if str(refusal) == "forbidden":
                 raise tools.ToolForbidden(f"{noun} is for editors and admins.") from None
@@ -262,12 +263,12 @@ class StaffAutomationCommands:
         if _on_iam_lane(principal):
             raise _tools().Unavailable("Monitors are changed through your papyrus login session: run this without --auth iam.")
         payload = {key: value for key, value in payload.items() if value is not None}
-        return self._monitor_answer(self._fetch(self.CHANGE_MUTATION, "monitorsChange", {"op": op, "input": json.dumps(payload), "scope": scope or "publication"}, "Monitors"))
+        return self._monitor_answer(self._fetch(self.CHANGE_MUTATION, "monitorsChange", {"op": op, "input": json.dumps(payload), "scope": scope or "publication"}, "Monitors", keep_refusals=True))
 
     def monitor_status(self, principal, *, id: str, scope: str = "publication") -> dict:
         if _on_iam_lane(principal):
             raise _tools().Unavailable("Monitors read through your papyrus login session: run this without --auth iam.")
-        return self._monitor_answer(self._fetch(self.READ_QUERY, "monitorsRead", {"op": "show", "id": id, "scope": scope}, "Monitors"))
+        return self._monitor_answer(self._fetch(self.READ_QUERY, "monitorsRead", {"op": "show", "id": id, "scope": scope}, "Monitors", keep_refusals=True))
 
     def monitor_create(self, principal, *, id: str, type: str, settings: dict | None = None, routing: dict | None = None, reason: str | None = None, scope: str | None = None) -> dict:
         return self._monitor_change(principal, "create", scope, {"id": id, "sourceType": type, "settings": settings, "routing": routing, "reason": reason})

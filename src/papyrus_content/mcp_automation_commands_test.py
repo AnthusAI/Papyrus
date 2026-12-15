@@ -326,3 +326,19 @@ def test_reviews_list_kind_filters_publish_approvals_and_lists_handoffs(monkeypa
     assert handoffs == {"reviews": [], "handoffs": [{"id": "a-1", "assignmentTypeKey": "responsibility.fact-checker", "responsibility": "fact-checker"}]}
     with pytest.raises(command_runner.InvalidArgument):
         as_tool(AGENT, "reviews_list", {"kind": "handoff"}, adapter)
+
+
+def test_a_refused_monitor_change_says_why_and_lists_every_problem():
+    problems = ["binding.accountId is needed", "xRead.connectionFunction is the name of the site's X connection function"]
+    refused = Client(MonitorsChange=lambda variables: answered("monitorsChange", {"error": "invalid", "message": "The settings were refused: 2 problems.", "problems": problems}))
+    with pytest.raises(command_runner.InvalidArgument) as error:
+        as_tool(PERSON, "monitors_create", {"id": "news-mom", "type": "x-news"}, staff(refused))
+    assert "The settings were refused: 2 problems." in str(error.value.message)
+    assert all(problem in error.value.message for problem in problems)
+
+
+def test_a_missing_monitor_is_not_found_with_the_sites_words():
+    missing = Client(MonitorsRead=lambda variables: answered("monitorsRead", {"error": "not_found", "message": "There is no monitor nope.", "problems": []}))
+    with pytest.raises(command_runner.NotFound) as error:
+        as_tool(PERSON, "monitors_status", {"id": "nope"}, staff(missing))
+    assert "There is no monitor nope." in error.value.message
