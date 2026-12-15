@@ -24,10 +24,17 @@
       "text": "Branch feature/unify-reference-links; PR to follow. Tests: pytest (story_reference_links_test, surfable_site, registry, docs), behave story-reference-links.feature, tsx test-story-reference-role.",
       "created_at": "2026-12-15T02:04:41.972291Z",
       "comment_type": "default"
+    },
+    {
+      "id": "a6e60780-abd4-4797-a336-4ffce00f3ab8",
+      "author": "home",
+      "text": "PR #2804 (feature/unify-reference-links), enqueued.",
+      "created_at": "2026-12-15T02:05:15.044692Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-15T01:48:25.303306Z",
-  "updated_at": "2026-12-15T02:04:41.973134Z",
+  "updated_at": "2026-12-15T02:05:15.045597Z",
   "closed_at": null,
   "agent": {
     "platform": "claude_code",

@@ -10,9 +10,17 @@
   "parent": "PPY-dd24cce6-8945-4b48-8e1f-46130f837ce0",
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "ee9f331b-0fe9-47f8-8b02-3b1d070344e3",
+      "author": "home",
+      "text": "PR #2804 (feature/unify-reference-links), enqueued.",
+      "created_at": "2026-12-15T02:05:16.067558Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-15T01:48:39.727347Z",
-  "updated_at": "2026-12-15T01:48:45.883217Z",
+  "updated_at": "2026-12-15T02:05:16.067854Z",
   "closed_at": null,
   "agent": {
     "platform": "claude_code",
