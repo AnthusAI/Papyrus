@@ -740,9 +740,7 @@ class StaffReads(
                               **hint_facts(lineageId, current, assessment["steps"], next_stage=next_stage_after(assessment["stage"]))}}   # the next-step hints read these
 
     def _story_checklist(self, lineage_id: str) -> list[dict]:
-        """The Story's stored checklist (one index read by parent), or nothing: a backend that holds more than one publication's rows has no tenant key on them."""
-        if getattr(self.client, "tenant_id", None):
-            return []
+        """The Story's stored checklist (one index read by parent). A tenant's client reads its own rows: every sub-task carries the tenant key, so a shared backend shows the stored steps, not the records' guess."""
         from .story_checklist import read_steps
 
         try:
