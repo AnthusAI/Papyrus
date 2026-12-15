@@ -76,14 +76,55 @@ def test_the_scheduler_event_publishes_as_scheduled_by_the_person_and_keeps_the_
     assert not row.get("scheduleState") and scheduler.schedules == {}
 
 
-def test_a_refused_publish_fails_the_run_so_lambda_retries_it(site) -> None:
+def test_a_refused_publish_blocks_the_schedule_and_tells_the_editors(site) -> None:
     client, _scheduler, clock, newest = site
     schedule({"storyLineageId": LINEAGE, "at": "2026-11-14 08:00"})
     clock.set("2026-11-14T13:00:02Z")
     client.update_record("Item", {"id": newest, "type": "untyped"})
-    with pytest.raises(handler.ProjectionTaskFailed, match="type-required"):
+    with mock.patch.object(handler.ScheduleService, "now", return_value=clock.moment):
+        answer = handler.handler(scheduler_event(newest, "2026-11-14T13:00:00Z"), None)
+    assert answer["published"] is False and answer["blocked"] is True and answer["code"] == "type-required"
+    assert item(client, newest)["scheduleState"] == "blocked"
+    requests = list(client.tables["ReviewRequest"].values())
+    assert len(requests) == 1 and "This story has no type yet" in requests[0]["ask"]
+
+
+def test_a_failure_that_is_not_a_refusal_fails_the_run_so_lambda_retries_it(site) -> None:
+    client, _scheduler, clock, newest = site
+    schedule({"storyLineageId": LINEAGE, "at": "2026-11-14 08:00"})
+    clock.set("2026-11-14T13:00:02Z")
+    with mock.patch.object(handler, "publish_item_action", side_effect=RuntimeError("the site could not be built")), \
+            pytest.raises(RuntimeError, match="could not be built"):
         handler.handler(scheduler_event(newest, "2026-11-14T13:00:00Z"), None)
     assert item(client, newest)["scheduleState"] == "scheduled"
+
+
+def test_a_tweak_saved_after_scheduling_is_published_by_the_event_for_the_old_version(site) -> None:
+    client, scheduler, clock, first = site
+    schedule({"storyLineageId": LINEAGE, "at": "2026-11-14 08:00"})
+    from papyrus_content.story_reporting import save_story_version
+
+    tweak = save_story_version(client, LINEAGE, front_matter_yaml="title: Robots\n", body_markus="Tweaked.\n", actor="Alex", change_reason="typo", now="2026-11-12T12:00:00Z")["id"]
+    assert handler.handler(event("scheduleItem", {"operation": "schedule_list", "arguments": {}}), None)["schedules"][0]["itemId"] == tweak
+    clock.set("2026-11-14T13:00:02Z")
+    with mock.patch.object(handler.ScheduleService, "now", return_value=clock.moment), mock.patch("papyrus_content.publishing.utc_now_iso", return_value="2026-11-14T13:00:02Z"):
+        answer = handler.handler(scheduler_event(first, "2026-11-14T13:00:00Z"), None)   # the timer still names the version it was made on
+    assert answer["published"] is True and answer["itemId"] == tweak
+    row = item(client, tweak)
+    assert row["status"] == "published" and row["bodyMarkus"] == "Tweaked.\n" and row["versionPublishedBy"] == "scheduled by sam"
+    assert not [other for other in client.tables["Item"].values() if other.get("scheduleState")] and scheduler.schedules == {}
+
+
+def test_the_answer_to_a_save_says_when_a_scheduled_version_would_not_publish(site) -> None:
+    client, _scheduler, _clock, _newest = site
+    schedule({"storyLineageId": LINEAGE, "at": "2026-11-14 08:00"})
+    from papyrus_content.story_checklist import ChecklistError
+
+    saved = handler.save_story_version(client, LINEAGE, front_matter_yaml="title: Robots\n", body_markus="Rewritten.\n", actor="Alex", change_reason="rewrite", now="2026-11-12T12:00:00Z")
+    assert handler.schedule_save_note(client, saved) is None
+    with mock.patch("papyrus_content.story_checklist.require_checklist_closed", side_effect=ChecklistError("Copy edit (copy_edit) is open.", open_steps=[{"key": "copy_edit", "label": "Copy edit"}])):
+        note = handler.schedule_save_note(client, saved, {"PAPYRUS_PUBLICATION_TIME_ZONE": ZONE})
+    assert note is not None and "copy_edit" in note and "Sat 14 Nov 2026" in note
 
 
 def test_publishing_now_ends_the_schedule(site) -> None:

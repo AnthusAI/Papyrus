@@ -99,22 +99,66 @@ def test_scheduling_again_moves_the_one_timer() -> None:
     assert list(scheduler.schedules.values()) == [{"itemId": newest, "scheduledPublishAt": "2026-11-13T16:00:00Z"}]
 
 
-def test_a_story_has_one_schedule_so_scheduling_a_newer_version_replaces_the_old_one() -> None:
-    client, scheduler, _clock, service, first = setup()
-    service.schedule({"storyLineageId": LINEAGE, "at": "2026-11-13 09:00"}, SAM)
+def save_version(client: FakeAuthoringClient, text: str, when: str = "2026-11-11T12:00:00Z") -> str:
     from papyrus_content.story_reporting import save_story_version
 
-    second = save_story_version(client, LINEAGE, front_matter_yaml="title: Robots\n", body_markus="Newer.\n", actor="Alex", change_reason="edit", now="2026-11-11T12:00:00Z")["id"]
-    assert "scheduleState" not in item(client, second) or not item(client, second).get("scheduleState")   # a new version never inherits the schedule
+    return save_story_version(client, LINEAGE, front_matter_yaml="title: Robots\n", body_markus=text, actor="Alex", change_reason="edit", now=when)["id"]
+
+
+def test_a_save_moves_the_schedule_to_the_new_version_and_leaves_no_second_row() -> None:
+    client, scheduler, _clock, service, first = setup()
+    service.schedule({"storyLineageId": LINEAGE, "at": "2026-11-13 09:00"}, SAM)
+    name = item(client, first)["scheduleName"]
+    second = save_version(client, "Newer.\n")
+    moved = item(client, second)
+    assert (moved["scheduleState"], moved["scheduledPublishAt"], moved["scheduledBy"], moved["scheduleName"]) == (SCHEDULED, "2026-11-13T14:00:00Z", "sam", name)
+    assert not item(client, first).get("scheduleState") and not item(client, first).get("scheduledPublishAt")
+    rows = service.listing({})["schedules"]
+    assert [(entry["itemId"], entry["versionNumber"]) for entry in rows] == [(second, 2)]
+    assert [(entry["itemId"], entry["versionNumber"]) for entry in service.listing({"storyLineageId": LINEAGE})["schedules"]] == [(second, 2)]
+    assert scheduler.schedules == {name: {"itemId": first, "scheduledPublishAt": "2026-11-13T14:00:00Z"}}   # the one timer is untouched by a save
+
+
+def test_two_saves_leave_one_schedule_on_the_newest_version() -> None:
+    client, _scheduler, _clock, service, first = setup()
+    service.schedule({"storyLineageId": LINEAGE, "at": "2026-11-13 09:00"}, SAM)
+    save_version(client, "Second.\n", "2026-11-11T12:00:00Z")
+    third = save_version(client, "Third.\n", "2026-11-12T12:00:00Z")
+    holders = [row["id"] for row in client.tables["Item"].values() if row.get("scheduleState")]
+    assert holders == [third] and item(client, third)["scheduledPublishAt"] == "2026-11-13T14:00:00Z"
+    assert [(entry["itemId"], entry["versionNumber"]) for entry in service.listing({})["schedules"]] == [(third, 3)]
+
+
+def test_scheduling_again_after_a_save_moves_the_same_timer() -> None:
+    client, scheduler, _clock, service, first = setup()
+    service.schedule({"storyLineageId": LINEAGE, "at": "2026-11-13 09:00"}, SAM)
+    second = save_version(client, "Newer.\n")
     result = service.schedule({"storyLineageId": LINEAGE, "at": "2026-11-14 09:00"}, SAM)
-    assert result["replaced"] == [first] and not item(client, first).get("scheduleState")
+    assert result["replaced"] == [] and item(client, second)["scheduledPublishAt"] == "2026-11-14T14:00:00Z"
+    assert list(scheduler.schedules.values()) == [{"itemId": second, "scheduledPublishAt": "2026-11-14T14:00:00Z"}] and scheduler.deleted == []
+
+
+def test_a_schedule_that_sits_on_an_older_version_is_replaced_when_the_story_is_scheduled_again() -> None:
+    """A schedule made before it followed saves: the row sits on version 1 while version 2 is the newest."""
+    client, scheduler, _clock, service, first = setup()
+    service.schedule({"storyLineageId": LINEAGE, "at": "2026-11-13 09:00"}, SAM)
+    row = dict(item(client, first))
+    second = save_version(client, "Newer.\n")
+    client.update_record("Item", {"id": second, "scheduleState": None, "scheduledPublishAt": None, "scheduledBy": None, "scheduledAt": None, "scheduleName": None})
+    client.update_record("Item", {"id": first, **{name: row[name] for name in ("scheduleState", "scheduledPublishAt", "scheduledBy", "scheduledAt", "scheduleName")}})
+    result = service.schedule({"storyLineageId": LINEAGE, "at": "2026-11-14 09:00"}, SAM)
+    assert result["replaced"] == [first] and not item(client, first).get("scheduleState") and item(client, second)["scheduleState"] == SCHEDULED
     assert list(scheduler.schedules.values()) == [{"itemId": second, "scheduledPublishAt": "2026-11-14T14:00:00Z"}]
 
 
-def test_only_the_newest_version_can_be_scheduled() -> None:
-    _client, _scheduler, _clock, service, _newest = setup(versions=2)
-    error = refusal(lambda: service.schedule({"itemId": LINEAGE, "at": "2026-11-13 09:00"}, SAM))
-    assert error.code == "not-newest" and "Schedule version 2" in error.message
+def test_the_version_id_only_checks_that_the_caller_read_the_newest_version() -> None:
+    client, _scheduler, _clock, service, first = setup()
+    second = save_version(client, "Newer.\n")
+    error = refusal(lambda: service.schedule({"itemId": first, "at": "2026-11-13 09:00"}, SAM))
+    assert error.code == "not-newest" and "Read version 2" in error.message
+    service.schedule({"itemId": second, "at": "2026-11-13 09:00"}, SAM)
+    save_version(client, "Third.\n", "2026-11-12T12:00:00Z")   # a save after scheduling pins nothing: the schedule stays
+    assert [row["id"] for row in client.tables["Item"].values() if row.get("scheduleState")] == ["item-articles-robots-v3"]
 
 
 def test_a_time_that_has_passed_is_refused() -> None:
@@ -193,7 +237,7 @@ def run_at(client: FakeAuthoringClient, service: ScheduleService, newest: str, a
     return service.run_scheduled_publish(newest, at, publish)
 
 
-def test_the_scheduled_run_publishes_the_pinned_version_once_and_ends_the_schedule() -> None:
+def test_the_scheduled_run_publishes_the_version_once_and_ends_the_schedule() -> None:
     client, scheduler, clock, service, newest = setup(first_published="2026-11-04T15:02:00Z", versions=2)
     service.schedule({"storyLineageId": LINEAGE, "at": "2026-11-14 08:00"}, SAM)
     clock.set("2026-11-14T13:00:01Z")
@@ -223,16 +267,16 @@ def test_two_runs_at_the_same_moment_publish_once() -> None:
     service.schedule({"storyLineageId": LINEAGE, "at": "2026-11-13 09:00"}, SAM)
     clock.set("2026-11-13T14:00:01Z")
     published: list[str] = []
-    real_get, rival = client.get_record, {"done": False}
+    real_list, rival = client.list_by_index, {"done": False}
 
-    def racing_get(model_name: str, record_id: str):
-        row = real_get(model_name, record_id)
-        if model_name == "Item" and record_id == newest and not rival["done"]:
+    def racing_list(index_name: str, key_value: str, **kwargs: Any):
+        rows = real_list(index_name, key_value, **kwargs)
+        if index_name == "itemScheduleByLineage" and not rival["done"]:
             rival["done"] = True   # the rival run claims the row right after this run read it as scheduled
             assert client.update_record_if("Item", {"id": newest, "scheduleState": PUBLISHING}, {"scheduleState": {"eq": SCHEDULED}})
-        return row
+        return rows
 
-    client.get_record = racing_get   # type: ignore[method-assign]
+    client.list_by_index = racing_list   # type: ignore[method-assign]
     result = run_at(client, service, newest, "2026-11-13T14:00:00Z", published)
     assert result["published"] is False and published == [] and item(client, newest)["scheduleState"] == PUBLISHING
 
@@ -249,21 +293,127 @@ def test_a_run_for_an_old_time_does_not_publish_after_the_time_was_changed() -> 
     assert row["scheduleState"] == SCHEDULED and row["scheduledPublishAt"] == "2026-11-13T16:00:00Z"
 
 
-def test_a_newer_version_saved_after_scheduling_blocks_the_publish_and_tells_the_editors() -> None:
-    client, _scheduler, clock, service, scheduled = setup()
-    service.schedule({"storyLineageId": LINEAGE, "at": "2026-11-13 09:00"}, SAM)
-    from papyrus_content.story_reporting import save_story_version
+def refused_by_the_gate(message: str):
+    """The checklist gate as ``publish_item`` meets it: the steps a rewrite left open."""
+    from papyrus_content.story_checklist import ChecklistError
 
-    save_story_version(client, LINEAGE, front_matter_yaml="title: Robots\n", body_markus="The agent rewrote it.\n", actor="copywriting-agent", change_reason="rewrite", now="2026-11-12T12:00:00Z")
+    def refuse(_client: Any, _item: dict[str, Any]) -> list[dict[str, str]]:
+        raise ChecklistError(message, open_steps=[{"key": "copy_edit", "label": "Copy edit"}, {"key": "review_people", "label": "Review by a person"}])
+
+    return refuse
+
+
+def test_a_tweak_saved_after_scheduling_is_what_publishes_at_the_time() -> None:
+    client, scheduler, clock, service, first = setup(first_published="2026-11-04T15:02:00Z")
+    service.schedule({"storyLineageId": LINEAGE, "at": "2026-11-13 09:00"}, SAM)
+    tweak = save_version(client, "Robots arrived. Fixed a typo.\n", "2026-11-12T12:00:00Z")
     clock.set("2026-11-13T14:00:01Z")
     published: list[str] = []
-    result = run_at(client, service, scheduled, "2026-11-13T14:00:00Z", published)
-    assert result["blocked"] is True and result["reason"] == BLOCKED_MESSAGE and published == []
-    assert item(client, scheduled)["scheduleState"] == BLOCKED and item(client, scheduled).get("status") != "published"
+    result = run_at(client, service, first, "2026-11-13T14:00:00Z", published)   # the event still names the version the schedule was made on
+    assert result["published"] is True and published == [tweak] and result["itemId"] == tweak
+    row = item(client, tweak)
+    assert row["status"] == "published" and row["versionPublishedBy"] == "scheduled by sam" and row["bodyMarkus"] == "Robots arrived. Fixed a typo.\n"
+    assert not [other for other in client.tables["Item"].values() if other.get("scheduleState")] and service.listing({})["schedules"] == []
+
+
+def test_a_run_given_an_old_versions_id_resolves_to_the_current_version() -> None:
+    """The case of a schedule made before this rule: the row and the pending event both name version 1 and version 2 was saved since."""
+    client, _scheduler, clock, service, first = setup()
+    service.schedule({"storyLineageId": LINEAGE, "at": "2026-11-13 09:00"}, SAM)
+    row = {name: item(client, first)[name] for name in ("scheduleState", "scheduledPublishAt", "scheduledBy", "scheduledAt", "scheduleName")}
+    second = save_version(client, "Newer.\n")
+    client.update_record("Item", {"id": second, "scheduleState": None, "scheduledPublishAt": None, "scheduledBy": None, "scheduledAt": None, "scheduleName": None})
+    client.update_record("Item", {"id": first, **row})
+    clock.set("2026-11-13T14:00:01Z")
+    published: list[str] = []
+    result = run_at(client, service, first, "2026-11-13T14:00:00Z", published)
+    assert result["published"] is True and published == [second]
+    assert item(client, second)["status"] == "published" and not item(client, first).get("scheduleState")
+
+
+def test_a_rewrite_that_leaves_steps_open_blocks_the_schedule_and_names_the_steps(monkeypatch: pytest.MonkeyPatch) -> None:
+    client, _scheduler, clock, service, first = setup(first_published="2026-11-04T15:02:00Z")
+    service.schedule({"storyLineageId": LINEAGE, "at": "2026-11-13 09:00"}, SAM)
+    rewrite = save_version(client, "Everything changed.\n", "2026-11-12T12:00:00Z")
+    monkeypatch.setattr("papyrus_content.story_checklist.require_checklist_closed", refused_by_the_gate("Copy edit (copy_edit); Review by a person (review_people)."))
+    clock.set("2026-11-13T14:00:01Z")
+    result = run_at(client, service, first, "2026-11-13T14:00:00Z", [])
+    assert result["blocked"] is True and result["published"] is False and result["code"] == "checklist-open"
+    assert item(client, rewrite)["scheduleState"] == BLOCKED and item(client, rewrite).get("status") != "published"
     requests = list(client.tables["ReviewRequest"].values())
-    assert len(requests) == 1 and requests[0]["id"].startswith("rr-schedule-blocked-") and "Schedule it again." in requests[0]["ask"]
+    assert len(requests) == 1 and requests[0]["id"].startswith("rr-schedule-blocked-")
+    assert "copy_edit" in requests[0]["ask"] and "review_people" in requests[0]["ask"] and "version 2" in requests[0]["ask"]
     entry = service.listing({})["schedules"][0]
-    assert entry["state"] == BLOCKED and entry["message"] == BLOCKED_MESSAGE
+    assert entry["state"] == BLOCKED and entry["message"] == BLOCKED_MESSAGE and entry["versionNumber"] == 2
+    run_at(client, service, first, "2026-11-13T14:00:00Z", [])   # a duplicate event neither publishes nor raises a second request
+    assert len(client.tables["ReviewRequest"]) == 1
+
+
+def test_a_blocked_schedule_follows_the_next_save_and_stays_blocked() -> None:
+    client, _scheduler, _clock, service, first = setup()
+    service.schedule({"storyLineageId": LINEAGE, "at": "2026-11-13 09:00"}, SAM)
+    client.update_record("Item", {"id": first, "scheduleState": BLOCKED})
+    second = save_version(client, "Fixed.\n")
+    assert item(client, second)["scheduleState"] == BLOCKED and not item(client, first).get("scheduleState")
+
+
+def test_a_story_published_by_hand_before_the_time_is_not_published_again() -> None:
+    client, scheduler, clock, service, first = setup(first_published="2026-11-04T15:02:00Z")
+    service.schedule({"storyLineageId": LINEAGE, "at": "2026-11-13 09:00"}, SAM)
+    tweak = save_version(client, "Tweaked.\n")
+    publish_item(client, tweak, actor="Pat", approved_by="pat", now="2026-11-12T09:00:00Z")
+    service.clear_through(LINEAGE, 2)   # what content-actions does at the end of a publish
+    clock.set("2026-11-13T14:00:01Z")
+    published: list[str] = []
+    result = run_at(client, service, first, "2026-11-13T14:00:00Z", published)
+    assert result["published"] is False and published == [] and "no schedule" in result["reason"]
+    assert item(client, tweak)["versionPublishedAt"] == "2026-11-12T09:00:00Z"
+
+
+def test_a_save_while_a_run_holds_the_claim_does_not_move_the_schedule() -> None:
+    client, _scheduler, _clock, service, first = setup()
+    service.schedule({"storyLineageId": LINEAGE, "at": "2026-11-13 09:00"}, SAM)
+    assert client.update_record_if("Item", {"id": first, "scheduleState": PUBLISHING}, {"scheduleState": {"eq": SCHEDULED}})
+    second = save_version(client, "Saved during the run.\n")
+    assert item(client, first)["scheduleState"] == PUBLISHING and not item(client, second).get("scheduleState")
+
+
+def test_a_run_that_claims_between_a_saves_read_and_its_move_leaves_one_schedule() -> None:
+    """The save read the row as scheduled, the run claimed it, then the save tried to move it: the copy comes off the new version again."""
+    from papyrus_content.story_schedule import carry_forward
+
+    client, _scheduler, _clock, service, first = setup()
+    service.schedule({"storyLineageId": LINEAGE, "at": "2026-11-13 09:00"}, SAM)
+    second = save_version(client, "Newer.\n")   # the schedule moved to version 2
+    real_update_if = client.update_record_if
+
+    def claimed_first(model_name: str, payload: dict[str, Any], condition: dict[str, Any]) -> bool:
+        client.update_record_if = real_update_if   # type: ignore[method-assign]
+        assert real_update_if("Item", {"id": second, "scheduleState": PUBLISHING}, {"scheduleState": {"eq": SCHEDULED}})   # the run claims it now
+        return real_update_if(model_name, payload, condition)
+
+    client.update_record_if = claimed_first   # type: ignore[method-assign]
+    third = save_version(client, "Third.\n", "2026-11-12T12:00:00Z")
+    assert item(client, second)["scheduleState"] == PUBLISHING and not item(client, third).get("scheduleState")
+
+
+def test_a_failed_move_never_fails_the_save_and_the_run_still_finds_the_schedule() -> None:
+    client, _scheduler, clock, service, first = setup()
+    service.schedule({"storyLineageId": LINEAGE, "at": "2026-11-13 09:00"}, SAM)
+    real = client.update_record
+
+    def failing(model_name: str, payload: dict[str, Any]) -> None:
+        if payload.get("scheduleState") == SCHEDULED:
+            raise RuntimeError("the table is busy")
+        real(model_name, payload)
+
+    client.update_record = failing   # type: ignore[method-assign]
+    second = save_version(client, "Newer.\n")
+    client.update_record = real   # type: ignore[method-assign]
+    assert item(client, first)["scheduleState"] == SCHEDULED and not item(client, second).get("scheduleState")
+    clock.set("2026-11-13T14:00:01Z")
+    published: list[str] = []
+    assert run_at(client, service, first, "2026-11-13T14:00:00Z", published)["published"] is True and published == [second]
 
 
 def test_the_run_reads_the_schedule_fields_the_plain_item_read_leaves_out() -> None:
@@ -307,9 +457,9 @@ def test_a_publish_that_fails_hands_the_schedule_back_and_shows_it_overdue() -> 
     clock.set("2026-11-13T14:00:01Z")
 
     def refuse(row: dict[str, Any]) -> None:
-        raise PublishError("checklist-open", "A required step is open.")
+        raise RuntimeError("the render function timed out")   # not a refusal of the publish gate: nothing was published and a retry may
 
-    with pytest.raises(PublishError):
+    with pytest.raises(RuntimeError):
         service.run_scheduled_publish(newest, "2026-11-13T14:00:00Z", refuse)
     assert item(client, newest)["scheduleState"] == SCHEDULED   # the retry can claim it again
     assert service.listing({})["schedules"][0]["state"] == OVERDUE
@@ -469,7 +619,7 @@ def test_the_listing_query_is_a_range_on_the_schedule_index_and_follows_pages() 
     assert "scheduledPublishAt:" not in open_ended.sent[0][0]
 
 
-def test_a_new_version_does_not_inherit_the_schedule_of_the_one_before() -> None:
+def test_the_saved_record_itself_carries_no_schedule_fields_the_move_writes_them() -> None:
     from papyrus_content.story_schedule import SCHEDULE_FIELDS
 
     client, _scheduler, _clock, service, first = setup()
@@ -477,7 +627,8 @@ def test_a_new_version_does_not_inherit_the_schedule_of_the_one_before() -> None
     from papyrus_content.story_reporting import save_story_version
 
     second = save_story_version(client, LINEAGE, front_matter_yaml="title: Robots\n", body_markus="Newer.\n", actor="Alex", change_reason="edit", now="2026-11-11T12:00:00Z")
-    assert not [name for name in SCHEDULE_FIELDS if second.get(name)] and item(client, first)["scheduleState"] == SCHEDULED
+    assert not [name for name in SCHEDULE_FIELDS if second.get(name)]   # the returned record is the version as created
+    assert item(client, second["id"])["scheduleState"] == SCHEDULED and not item(client, first).get("scheduleState")
 
 
 def test_a_site_that_requires_a_rating_says_so_instead_of_promising_a_publish() -> None:
@@ -504,15 +655,28 @@ def test_every_schedule_write_stamps_updated_at_so_the_board_refreshes() -> None
     assert item(client, newest)["updatedAt"] >= "2026-11-13T14:00:01Z"
 
 
-def test_one_story_read_names_the_head_and_says_when_a_newer_version_exists() -> None:
-    client, _scheduler, clock, service, first = setup()
+def test_one_story_read_shows_the_newest_version_even_for_a_schedule_made_before_saves_moved_it() -> None:
+    client, _scheduler, _clock, service, first = setup()
     service.schedule({"storyLineageId": LINEAGE, "at": "2026-11-13 09:00"}, SAM)
-    assert service.listing({"storyLineageId": LINEAGE})["schedules"][0]["newerVersionExists"] is False
-    from papyrus_content.story_reporting import save_story_version
-
-    second = save_story_version(client, LINEAGE, front_matter_yaml="title: Robots\n", body_markus="Newer.\n", actor="Alex", change_reason="edit", now="2026-11-11T12:00:00Z")["id"]
+    row = {name: item(client, first)[name] for name in ("scheduleState", "scheduledPublishAt", "scheduledBy", "scheduledAt", "scheduleName")}
+    second = save_version(client, "Newer.\n")
+    client.update_record("Item", {"id": second, "scheduleState": None, "scheduledPublishAt": None, "scheduledBy": None, "scheduledAt": None, "scheduleName": None})
+    client.update_record("Item", {"id": first, **row})
     entry = service.listing({"storyLineageId": LINEAGE})["schedules"][0]
-    assert (entry["itemId"], entry["headItemId"], entry["newerVersionExists"], entry["headVersionNumber"]) == (first, second, True, 2)
+    assert (entry["itemId"], entry["versionNumber"], entry["state"]) == (second, 2, "scheduled") and "newerVersionExists" not in entry
+
+
+def test_the_save_answer_says_so_when_the_scheduled_version_would_not_publish(monkeypatch: pytest.MonkeyPatch) -> None:
+    from papyrus_content.story_schedule import save_note
+
+    client, _scheduler, _clock, service, first = setup()
+    assert save_note(client, item(client, first)) is None   # not scheduled
+    service.schedule({"storyLineageId": LINEAGE, "at": "2026-11-13 09:00"}, SAM)
+    second = save_version(client, "Rewritten.\n")
+    assert save_note(client, item(client, second), {"PAPYRUS_PUBLICATION_TIME_ZONE": ZONE}) is None   # it would publish
+    monkeypatch.setattr("papyrus_content.story_checklist.require_checklist_closed", refused_by_the_gate("Copy edit (copy_edit)."))
+    note = save_note(client, item(client, second), {"PAPYRUS_PUBLICATION_TIME_ZONE": ZONE})
+    assert note is not None and "Fri 13 Nov 2026, 09:00 EST" in note and "Copy edit (copy_edit)." in note and "blocked" in note
 
 
 def test_the_publication_zone_comes_with_every_answer_and_from_the_settings_read() -> None:

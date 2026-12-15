@@ -241,7 +241,7 @@ export function NewsroomArticleEditor({ articleId, demo, embedded = false, stars
     };
   }, [activeArticleId, backend, blocked, isNew, reloadToken]);
 
-  const loadedVersionNumber = editor?.versionNumber ?? null;   // a version saved from this drawer changes what "newer than the scheduled one" means, so the schedule is read again
+  const loadedVersionNumber = editor?.versionNumber ?? null;   // a version saved from this drawer carries the schedule to the new version, so the schedule is read again
   useEffect(() => {
     setScheduleKnown(false);
     if (!scheduleZone || !lineageId) { setSchedule(undefined); return; }

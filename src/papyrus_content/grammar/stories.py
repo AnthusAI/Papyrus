@@ -133,11 +133,11 @@ VERBS: tuple[Verb, ...] = (
          "This closes the direction step of the Story procedure. The run then searches the web, opens the sources it finds and reads as much of each as fits; its packet says which it read.",
          ('papyrus stories assign-research story-1', 'papyrus stories assign-research story-1 --type research.multi --title "Who owns the old mill"'),
          positionals=(ID,), body="direction"),
-    Verb("stories:schedule", "stories", "schedule", "Publish & Lifecycle", "Schedule a Story's version to publish at a time.",
-         f"Pin the version --version-id to a time (--at) when it is published by the normal publish path, once. A time without an offset is read in the publication's time zone; a time that does not exist there is refused. A newer version saved first blocks the schedule. {VERSION_NOTE}",
+    Verb("stories:schedule", "stories", "schedule", "Publish & Lifecycle", "Schedule a Story to publish at a time.",
+         f"Schedule the Story for a time (--at). At that time its newest saved version is published by the normal publish path, once, so a version saved after scheduling is the one that goes live and the schedule is never made again. --version-id is only a check that you read the newest version; it pins nothing. A time without an offset is read in the publication's time zone; a time that does not exist there is refused. If the newest version cannot publish then (review steps open), the schedule is blocked and the editors are told which steps are open. {VERSION_NOTE}",
          ('papyrus stories schedule story-1 --version-id v-3 --at "2026-12-09 09:00"',), positionals=(ID,), flags=VER_FLAGS),
     Verb("stories:clear-schedule", "stories", "clear-schedule", "Publish & Lifecycle", "Remove a Story's schedule.",
-         "Remove the schedule of every version of the Story. A Story with no schedule is reported and nothing changes.",
+         "Remove the Story's schedule. A Story with no schedule is reported and nothing changes.",
          ("papyrus stories clear-schedule story-1",), positionals=(ID,)),
     Verb("stories:check-lenses", "stories", "check-lenses", "Checklist & Links", "Check a Story's audience lenses.",
          "Read only. Run the checks of the four review lenses (people, agents, search, social) that code can run on the Story's current version, and answer with each finding, its state and where to look. "
@@ -200,9 +200,9 @@ VERBS: tuple[Verb, ...] = (
          "Rank published articles and posts and accepted References that share concepts with the Story, each with the shared concepts, how it was reached and the command that links it. Read only: it writes nothing. "
          "--kinds is a comma list of articles, posts and references (all three by default); --limit is how many to show for each kind (5); --min-score drops weaker matches; --include-linked also shows what is already linked.",
          ("papyrus stories links suggest story-1", "papyrus stories links suggest story-1 --kinds articles,posts --limit 10"), positionals=(ID,), sub_noun="links"),
-    Verb("stories:scheduled-list", "stories", "list", "Publish & Lifecycle", "List scheduled, overdue and blocked versions, soonest first.",
+    Verb("stories:scheduled-list", "stories", "list", "Publish & Lifecycle", "List scheduled, overdue and blocked Stories, soonest first.",
          "List the schedule of one Story (--story) or of every Story between --from and --to (both optional, inclusive; read as schedule-publish --at reads them), soonest first. "
-         "--states is a comma list of scheduled, publishing, blocked and overdue. Overdue is a version whose time has passed and that has not published; blocked is one a newer version superseded.",
+         "--states is a comma list of scheduled, publishing, blocked and overdue. Overdue is a Story whose time has passed and that has not published; blocked is one whose newest version could not be published at its time (a review request names the open steps).",
          ("papyrus stories scheduled list", 'papyrus stories scheduled list --from "2026-12-09" --states overdue,blocked'), flags={"storyLineageId": "story"}, sub_noun="scheduled"),
     Verb("stories:times-suggest", "stories", "suggest", "Publish & Lifecycle", "Suggest the next time to schedule a Story.",
          "Read the publication's own history of first publications and suggest the earliest hour after now and after the latest scheduled time plus the mean gap, in the hour of the following day the publication has used most. "
