@@ -22,6 +22,7 @@ The site's pause and rung are the agent policy, checked by the runner before any
 from __future__ import annotations
 
 import os
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any, Callable, Collection, Iterable, Iterator, Mapping, Sequence
@@ -40,8 +41,9 @@ from papyrus_content.run_outcomes import OUTCOME_KEY, REASON_KEY
 from .alert_text import first_paragraph
 from .announce import APPROVAL_OF_RUNG, BELOW_DRAFT, NO_ITEMS, ROUNDUP, Candidate, effective_rung, email_plan, local_period, qualifies, settings_of
 from .period import next_period_start
-from .read_ahead import ReadAhead, in_batches
+from .read_ahead import WORKERS, ReadAhead, in_batches
 from .periods import read_history, window_start
+from papyrus_content.newsletter.slot_links import picture_address
 from .roundup_picture import PICTURE_STARS, picture_of
 from .settings import PERIODIC
 from .store import ListState
@@ -50,6 +52,8 @@ from .story_issue import issue_title, make_issue
 AGENT = "assembler"
 RESPONSIBILITY = "newsletter"
 TENANT_ENVIRONMENT, BUCKET_ENVIRONMENT = "PAPYRUS_TENANT_ID", "PAPYRUS_SITE_BUCKET"
+ROW_PAGE = 250   # head rows to a request: a row without its words is small, so a week of rows (translations too) is a few requests, not a dozen
+PICTURE_WORKERS = 16   # the requests for a chunk's cover renditions at once (each is a small file on the site's own host)
 INDEX, PUBLISHED = "itemsByHeadStageForRating", "published"   # the published head rows, newest first (rating_agent.py reads the same partition)
 #: Why a list was not filled, in the words a person reads, and the run record's reason codes.
 APPROVED_WAITS = "the issue is approved for its time and unchanged, so the inserter waits until it returns to draft"
@@ -130,7 +134,8 @@ def blurb_of(story: Qualified) -> str:
 
 
 def pick_of(story: Qualified) -> Pick:
-    return Pick(story=story.lineage, url=story.url, blurb=blurb_of(story), stars=story.candidate.stars, source=story.source)
+    blurb = blurb_of(story)
+    return Pick(story=story.lineage, url=story.url, blurb=blurb, stars=story.candidate.stars, source=story.source, picture=picture_address(blurb))
 
 
 def _utc(moment: datetime) -> str:
@@ -304,9 +309,8 @@ def qualified_stories(rows: Iterable[Mapping[str, Any]], since: str | None, *, c
     a Story's going live and its rating both update its row. Each Story is read as it is now. A Story whose record gives no time for either is left out: nothing says when it qualified."""
     bound = records.utc(since) if since else None
     base = origin.rstrip("/")
-    for row in rows:
-        if bound is not None and (records.utc(row.get("updatedAt")) or "") <= bound:
-            return
+    found: list[tuple[Candidate, Any, str]] = []
+    for row in _until_bound(rows, bound):
         lineage = str(row.get("lineageId") or row["id"])
         candidate = candidate_of(lineage)
         if candidate is None or candidate.translation:
@@ -320,8 +324,21 @@ def qualified_stories(rows: Iterable[Mapping[str, Any]], since: str | None, *, c
         at = max(times)
         if bound is not None and at <= bound:
             continue
-        picture = picture_of(facts.cover, facts.cover_alt, facts.title, base) if candidate.stars >= PICTURE_STARS and getattr(facts, "cover", "") else ""
-        yield Qualified(candidate, facts.title, facts.dek, first_paragraph(facts.body), base + facts.path, facts.body, at, picture)
+        found.append((candidate, facts, at))
+    # Each cover's rendition set is a request to the site's own host: they are all asked for together, so a week's covers take one round trip's time, not one each.
+    wanted = [index for index, (candidate, facts, _) in enumerate(found) if candidate.stars >= PICTURE_STARS and getattr(facts, "cover", "")]
+    with ThreadPoolExecutor(max_workers=PICTURE_WORKERS) as pool:
+        lines = dict(zip(wanted, pool.map(lambda index: picture_of(found[index][1].cover, found[index][1].cover_alt, found[index][1].title, base), wanted)))
+    for index, (candidate, facts, at) in enumerate(found):
+        yield Qualified(candidate, facts.title, facts.dek, first_paragraph(facts.body), base + facts.path, facts.body, at, lines.get(index, ""))
+
+
+def _until_bound(rows: Iterable[Mapping[str, Any]], bound: str | None) -> Iterator[Mapping[str, Any]]:
+    """The head rows up to the first one not updated after ``bound`` (a row's update time is its going live or its rating, so every later row is older)."""
+    for row in rows:
+        if bound is not None and (records.utc(row.get("updatedAt")) or "") <= bound:
+            return
+        yield row
 
 
 def default_services(environ: Mapping[str, str]) -> Services:
@@ -369,7 +386,15 @@ def services_for(client: Any, environ: Mapping[str, str], *, settings: Any, tena
 
     def qualified(since: str | None) -> Iterator[Qualified]:
         types = issue_types_of(settings.read(tenant).document)
-        rows = (row for batch in in_batches(worth_reading(client.iterate_newest_first(INDEX, PUBLISHED), since, tenant)) for row in _warmed(ahead, batch))
+        rows: list[Mapping[str, Any]] = []
+        with ThreadPoolExecutor(max_workers=WORKERS) as pool:
+            # Each page of head rows is read ahead while the next page is being asked for: a batch's published copies and versions are fetched as soon as its rows are known.
+            pending = []
+            for batch in in_batches(worth_reading(client.iterate_newest_first(INDEX, PUBLISHED, page_size=ROW_PAGE), since, tenant)):
+                rows.extend(batch)
+                pending.append(pool.submit(ahead.warm, [str(row.get("lineageId") or row["id"]) for row in batch]))
+            for done in pending:
+                done.result()
         yield from qualified_stories(rows, since, candidate_of=lambda lineage: read_candidate(ahead, lineage, types), facts_of=facts_of, origin=origin)
 
     def groups_of(lineages: Sequence[str]) -> dict[str, str]:
@@ -379,13 +404,7 @@ def services_for(client: Any, environ: Mapping[str, str], *, settings: Any, tena
     return Services(state=lambda: settings.read(tenant), announcements=Announcements(client, deliveries), qualified=qualified,
                     stars=lambda lineages: {lineage: int(facts_of(lineage).stars) for lineage in held(lineages)}, account_id=tenant, edit_settings=edit_settings or Functions(client).read,
                     groups=groups_of, retired=lambda lineages: [lineage for lineage in held(lineages) if facts_of(lineage).retired],
-                    sent_twins=lambda list_id, key, groups: issue_story.sent_twins(client, Announcements(client, deliveries), list_id, key, groups))
-
-
-def _warmed(ahead: ReadAhead, batch: Sequence[Mapping[str, Any]]) -> Sequence[Mapping[str, Any]]:
-    """The batch of head rows, after its Stories' published copies and versions were fetched together."""
-    ahead.warm(str(row.get("lineageId") or row["id"]) for row in batch)
-    return batch
+                    sent_twins=lambda list_id, key, groups: issue_story.sent_twins(ahead, Announcements(client, deliveries), list_id, key, groups))
 
 
 def worth_reading(rows: Iterable[Mapping[str, Any]], since: str | None, tenant: str | None) -> Iterator[Mapping[str, Any]]:

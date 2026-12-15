@@ -6,6 +6,7 @@ import os
 import re
 import random
 import sys
+import threading
 import time
 import http.client
 import urllib.parse
@@ -557,6 +558,10 @@ INDEX_DEFINITIONS: dict[str, dict[str, str]] = {
     # The published head rows with what the rating agent judges, whether a person rated them and whether stars were suggested (src/papyrus_content/rating_agent.py). Same partition as itemsByHeadStage.
     "itemsByHeadStageForRating": {"field": "listItemsByHeadStageAndUpdatedAt", "partitionKey": "headStageKey",
                                   "fields": "id tenantId lineageId versionState stage status type section title headline deck bodyMarkus sourceLineageId languageGroupId starRating starRatedBy starSuggestion updatedAt"},
+    # The published head rows with only what the roundup assembler judges from the row (its lineage, language group, rating and update time), not the Story's body or words: a row with its
+    # body is up to ~20 KB, which cut each page of 50 to as few as 19 rows and made a week's read 12 requests. Same partition as itemsByHeadStage.
+    "itemsByHeadStageForRoundup": {"field": "listItemsByHeadStageAndUpdatedAt", "partitionKey": "headStageKey",
+                                   "fields": "id tenantId lineageId versionState stage type languageGroupId starRating updatedAt"},
     # The published head rows with who rated each and when, for the quality decision to learn from a site's person ratings (src/papyrus_content/story_quality_cyclotron.py). Same partition as itemsByHeadStage.
     "itemsByHeadStageForQuality": {"field": "listItemsByHeadStageAndUpdatedAt", "partitionKey": "headStageKey",
                                    "fields": "id tenantId lineageId versionState stage status type section title headline deck bodyMarkus sourceLineageId languageGroupId starRating starRatedBy starRatedAt updatedAt"},
@@ -1081,7 +1086,8 @@ class PapyrusGraphQLAuthoringClient:
         self._endpoint_path = self._parsed_endpoint.path or "/"
         if self._parsed_endpoint.query:
             self._endpoint_path = f"{self._endpoint_path}?{self._parsed_endpoint.query}"
-        self._connection: http.client.HTTPSConnection | None = None
+        self._local = threading.local()   # each thread keeps its own connection, so reads may run side by side (``list_cadence.read_ahead``)
+        self._connection = None
         self._schema_lacks_newer_reference_fields = False
         self._schema_lacks_medium_fields = False
 
@@ -1182,6 +1188,14 @@ class PapyrusGraphQLAuthoringClient:
         finally:
             self.timeout_seconds = previous
             self._reset_connection()
+
+    @property
+    def _connection(self) -> http.client.HTTPSConnection | None:
+        return getattr(self._local, "connection", None)
+
+    @_connection.setter
+    def _connection(self, connection: http.client.HTTPSConnection | None) -> None:
+        self._local.connection = connection
 
     def _open_connection(self) -> http.client.HTTPSConnection:
         connection = http.client.HTTPSConnection(
