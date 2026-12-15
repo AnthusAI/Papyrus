@@ -174,6 +174,13 @@ Feature: The editorial checklist of a Story
     And publishing was refused saying "Reviewed for readers"
     And publishing was refused saying "papyrus stories steps complete story-1"
 
+  Scenario: A Story is refused when the template gained a step it has no item for, even if it is published already
+    Given a Story at the "published" stage
+    And the Story's checklist was made before the step "review_social" existed
+    And every required step is closed
+    When the Story is published by an editor
+    Then publishing was refused saying "Reviewed for social previews"
+
   Scenario: Publishing works once every required step is done, skipped with a reason or not applicable with a reason
     Given a Story at the "review" stage
     And every required step is closed
