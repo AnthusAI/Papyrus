@@ -16,7 +16,7 @@
 .story-schedule-badge{display:inline-flex;align-items:center;gap:4px;max-width:100%;padding:2px 8px;border-radius:8px;background:var(--card-muted,var(--muted));color:var(--org-ink);font:500 11px/1.3 var(--kb-theme-ui-font)}
 .story-schedule-badge svg{flex:none}
 .story-schedule-badge[data-schedule-kind=overdue]{background:color-mix(in oklab,var(--org-ink) 22%,var(--org-paper));font-weight:700}
-.story-schedule-badge[data-schedule-kind=superseded]{background:color-mix(in oklab,var(--org-ink) 14%,var(--org-paper))}
+.story-schedule-badge[data-schedule-kind=blocked]{background:color-mix(in oklab,var(--org-ink) 14%,var(--org-paper))}
 .story-schedule{display:grid;gap:8px;padding:12px 8px 4px}
 .story-schedule-heading{display:flex;align-items:center;gap:6px;margin:0;font:600 13px/1.2 var(--kb-theme-ui-font)}
 .story-schedule-current{display:grid;gap:4px;justify-items:start}

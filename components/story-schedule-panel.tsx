@@ -4,7 +4,6 @@ import { useEffect, useId, useState } from "react";
 import { CalendarClock, CalendarSearch, CalendarX2, Pencil } from "lucide-react";
 import type { ScheduleSuggestResult } from "../lib/content-actions-client";
 import {
-  NEWER_VERSION_NOTE,
   PAST_TIME_MESSAGE,
   SUGGESTION_BASIS,
   ownZoneTime,
@@ -128,8 +127,7 @@ export function StorySchedulePanel({ zone, schedule, blockedReason, save, sugges
         {kind === "scheduled" ? "Scheduled for" : "Was scheduled for"} {scheduleSentence(shown, zone)}
       </p>
       {own ? <p className="story-schedule-own" data-story-schedule-own>{own}</p> : null}
-      {kind === "superseded" ? <p className="story-schedule-note">A newer version was saved after this was scheduled. Schedule it again.</p> : null}
-      {shown.newerVersion && kind !== "superseded" ? <p className="story-schedule-note" data-story-schedule-newer-version>{NEWER_VERSION_NOTE}</p> : null}
+      {kind === "blocked" ? <p className="story-schedule-note">It could not be published at its time. The review request says why; fix that, then schedule it again or publish it.</p> : null}
       {shown.notes?.map(note => <p className="story-schedule-note" key={note} data-story-schedule-rating-note>{note}</p>)}
       {kind === "overdue" ? <p className="story-schedule-note">It was not published at its time. Publish it now, or pick a new time.</p> : null}
     </div> : <p className="story-schedule-note" data-story-schedule-none>Not scheduled. Use Publish to publish now, or pick a time. Times are in {zoneCity(zone)} time.</p>}

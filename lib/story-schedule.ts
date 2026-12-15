@@ -1,7 +1,7 @@
 /**
- * A Story version's schedule, as the board, the drawer and the Schedule page show it (docs/plans/scheduled-publishing-and-announcements.md).
+ * A Story's schedule, as the board, the drawer and the Schedule page show it (docs/plans/scheduled-publishing-and-announcements.md).
  *
- * The backend keeps one UTC instant on the version's Item row (`scheduledPublishAt`) with its state (`scheduleState`), who set it (`scheduledBy`) and
+ * The schedule belongs to the Story and publishes its newest saved version (Ryan, 2026-12-15); the backend keeps it on the newest version, moving it with every save, as one UTC instant on that Item row (`scheduledPublishAt`) with its state (`scheduleState`), who set it (`scheduledBy`) and
  * when (`scheduledAt`). Everything an editor reads or types is in the publication's named time zone; this module converts between the two and words each
  * state. Pure, so the rules are tested without a browser (scripts/test-story-schedule.ts).
  */
@@ -29,8 +29,6 @@ export type StorySchedule = {
   scheduledAt: string | null;
   /** What scheduling will and will not do for the Story's rating, in the backend's words (an unrated Story is not listed or announced until it is rated). */
   notes?: string[];
-  /** A newer version of the Story exists than the one that is scheduled: the schedule will not publish, and the editor is told as soon as the version is saved. */
-  newerVersion?: boolean;
 };
 
 export function scheduleFromFields(fields: ScheduleFields): StorySchedule | undefined {
@@ -41,36 +39,34 @@ export function scheduleFromFields(fields: ScheduleFields): StorySchedule | unde
 }
 
 /**
- * The schedule the drawer shows for a Story, from its `schedule_list` answer: the newest scheduled version, since a schedule that sits on an earlier version
- * is the one a newer save superseded. The state is the stored one; Overdue is derived from the time (`scheduleKind`), as the backend derives it.
+ * The schedule the drawer shows for a Story, from its `schedule_list` answer: a Story has one schedule, shown with its newest version (the answer lists it once).
+ * The state is the stored one; Overdue is derived from the time (`scheduleKind`), as the backend derives it.
  */
-export function scheduleFromEntries(entries: readonly { versionNumber: number | null; storedState: string; scheduledPublishAt: string; scheduledBy: string | null; scheduledAt: string | null; newerVersionExists?: boolean; notes?: string[] }[]): StorySchedule | undefined {
+export function scheduleFromEntries(entries: readonly { versionNumber: number | null; storedState: string; scheduledPublishAt: string; scheduledBy: string | null; scheduledAt: string | null; notes?: string[] }[]): StorySchedule | undefined {
   const newest = [...entries].sort((left, right) => (right.versionNumber ?? 0) - (left.versionNumber ?? 0))[0];
   const found = newest ? scheduleFromFields({ scheduledPublishAt: newest.scheduledPublishAt, scheduleState: newest.storedState, scheduledBy: newest.scheduledBy, scheduledAt: newest.scheduledAt }) : undefined;
-  return found ? { ...found, notes: newest.notes ?? [], newerVersion: newest.newerVersionExists === true } : undefined;
+  return found ? { ...found, notes: newest.notes ?? [] } : undefined;
 }
 
 /** The schedule a successful `schedule` call recorded: none after a clear, else scheduled for the instant that was sent. */
 export function scheduleFromResult(result: { scheduledPublishAt: string | null; scheduledBy: string | null; notes?: string[] }, at: Date = new Date()): StorySchedule | undefined {
-  return result.scheduledPublishAt ? { at: result.scheduledPublishAt, state: "scheduled", by: result.scheduledBy, scheduledAt: at.toISOString(), notes: result.notes ?? [], newerVersion: false } : undefined;
+  return result.scheduledPublishAt ? { at: result.scheduledPublishAt, state: "scheduled", by: result.scheduledBy, scheduledAt: at.toISOString(), notes: result.notes ?? [] } : undefined;
 }
 
 /** What scheduling does for a Story with no rating: the backend's sentence (`story_schedule.UNRATED_NOTE`), which the local preview repeats for its sample Stories. */
 export const UNRATED_NOTE = "Unrated: it will publish but will not be listed or announced until it is rated.";
 
-/** Said under the schedule when a newer version of the Story exists than the one that is scheduled. */
-export const NEWER_VERSION_NOTE = "A newer version exists than the one scheduled";
 /** Said in the form beside a suggested time. A publication with no history to suggest from is told why in the backend's own sentence (`publication_cadence.NO_HISTORY`). */
 export const SUGGESTION_BASIS = "Suggested from this publication's usual publishing times. Pick any other time if you prefer.";
 
 /**
  * What a reader sees. A time that has passed while the version is still scheduled or being published is Overdue (derived, as the backend derives it); a blocked
- * schedule is Superseded: a newer version was saved after it was scheduled.
+ * schedule is Blocked: the Story's newest version could not be published at the time (the review request says which steps are open).
  */
-export type ScheduleKind = "scheduled" | "overdue" | "superseded";
+export type ScheduleKind = "scheduled" | "overdue" | "blocked";
 
 export function scheduleKind(schedule: StorySchedule, now: Date): ScheduleKind {
-  if (schedule.state === "blocked") return "superseded";
+  if (schedule.state === "blocked") return "blocked";
   return Date.parse(schedule.at) <= now.getTime() ? "overdue" : "scheduled";
 }
 
@@ -103,7 +99,7 @@ export function scheduleWording(schedule: StorySchedule, zone: string, now: Date
   const time = formatScheduleTime(schedule.at, zone);
   if (kind === "scheduled") return { kind, text: `Scheduled: ${time}`, label: `Scheduled to publish ${time}` };
   if (kind === "overdue") return { kind, text: "Overdue", label: `Overdue: it was scheduled to publish ${time} and has not been published` };
-  return { kind, text: "Superseded: a newer version was saved", label: `Superseded: a newer version was saved after this was scheduled for ${time}. Schedule it again.` };
+  return { kind, text: "Blocked: not published at its time", label: `Blocked: it was scheduled for ${time} and could not be published. The review request says why; fix that, then schedule it again or publish it.` };
 }
 
 /** The drawer's line: `Scheduled for Thu 13 Nov 2026, 9:00 AM ET (New York), by Sam`. */

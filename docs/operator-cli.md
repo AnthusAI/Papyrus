@@ -499,7 +499,7 @@ Stories: read, write, check, link, rate, schedule and publish.
 | `papyrus stories related link <id> --to VALUE [--note VALUE] [--reinstate]` | Link a Story to another Story (see also). | editorial | MCP and CLI |
 | `papyrus stories related unlink <id> --to VALUE` | Take a see-also link between two Stories back. | editorial | MCP and CLI |
 | `papyrus stories assign-research <id> --direction VALUE [--type VALUE] [--title VALUE]` | Open a research assignment: the Story's research direction. | editorial | MCP and CLI |
-| `papyrus stories schedule <id> --version-id VALUE --at VALUE` | Schedule a Story's version to publish at a time. | editorial | MCP and CLI |
+| `papyrus stories schedule <id> --version-id VALUE --at VALUE` | Schedule a Story to publish at a time. | editorial | MCP and CLI |
 | `papyrus stories clear-schedule <id>` | Remove a Story's schedule. | editorial | MCP and CLI |
 | `papyrus stories check-lenses <id> [--lens people|agents|search|social] [--no-network]` | Check a Story's audience lenses. | editorial | MCP and CLI |
 | `papyrus stories import-translation <id> --language VALUE --body TEXT --written-by VALUE --reason VALUE [--front-matter VALUE] [--drafting-by-ai] [--dry-run]` | Attach finished copy as a published Story's translation. | editorial | MCP and CLI |
@@ -515,7 +515,7 @@ Stories: read, write, check, link, rate, schedule and publish.
 | `papyrus stories delete <id> --version-id VALUE --revision VALUE --reason VALUE` | Delete a Story that is not published, with all its records. | editorial | MCP and CLI |
 | `papyrus stories notes create <id> --body TEXT [--summary VALUE] [--kind note|research_packet|reporting_context_packet|draft_note|editor_note] [--reference VALUE] [--version N] [--agent VALUE] [--author-label VALUE] [--dry-run]` | Add a note to a Story, as an agent's note or a person's. | editorial | MCP and CLI |
 | `papyrus stories links suggest <id> [--kinds VALUE] [--limit N] [--min-score N] [--include-linked]` | Rank related articles, posts and References for a Story. | editorial | MCP and CLI |
-| `papyrus stories scheduled list [--story VALUE] [--from VALUE] [--to VALUE] [--states VALUE]` | List scheduled, overdue and blocked versions, soonest first. | editorial | MCP and CLI |
+| `papyrus stories scheduled list [--story VALUE] [--from VALUE] [--to VALUE] [--states VALUE]` | List scheduled, overdue and blocked Stories, soonest first. | editorial | MCP and CLI |
 | `papyrus stories times suggest [--story VALUE]` | Suggest the next time to schedule a Story. | editorial | MCP and CLI |
 | `papyrus stories export-files --story VALUE --body-file VALUE --front-matter-file VALUE [--version VALUE] [--json]` | Write a Story's stored text and front matter to two files. | cli | CLI only |
 | `papyrus stories suggest-associations [--story VALUE] [--reference VALUE] [--kinds VALUE] [--json] [--limit N]` | Suggest related content for a Story or a Reference. | cli | CLI only |

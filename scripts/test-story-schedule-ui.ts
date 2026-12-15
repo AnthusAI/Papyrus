@@ -19,7 +19,7 @@ const CLOCK = new Date("2026-11-12T15:00:00Z");
 const SCHEDULED = "preview-item-lineage-review-0";   // Fri 13 Nov, 9:00 AM ET
 const SECOND = "preview-item-lineage-review-1";      // Sat 14 Nov, 1:00 PM ET
 const OVERDUE = "preview-item-lineage-review-2";    // scheduled for Wed 11 Nov, 1:00 PM ET, never published
-const SUPERSEDED = "preview-item-lineage-review-3"; // Sun 15 Nov, 8:00 AM ET (blocked: a newer version was saved)
+const BLOCKED = "preview-item-lineage-review-3"; // Sun 15 Nov, 8:00 AM ET (blocked: the newest version could not be published at its time)
 const UNSCHEDULED = "preview-item-lineage-idea-0";
 const UNSCHEDULED_TWO = "preview-item-lineage-idea-1";
 const shots = process.env.PAPYRUS_STORY_SCHEDULE_SHOTS;
@@ -105,9 +105,8 @@ window.fixtureCalls = [];
 window.fixtureRanges = [];
 window.fixturePublishedRanges = [];
 window.fixtureFailSchedule = false;
-// What the backend would say about the publication's history and about a newer version, for the scenarios that need it.
+// What the backend would say about the publication's history, for the scenarios that need it.
 window.fixtureNoHistory = false;
-window.fixtureNewerVersion = false;
 const actions = resolveArticlesBackend(true).actions;
 const scheduleStory = actions.scheduleStory;
 actions.scheduleStory = async (input) => {
@@ -120,11 +119,6 @@ actions.scheduleSuggest = async (input) => {
   window.fixtureCalls.push({ action: "scheduleSuggest", ...input });
   if (window.fixtureNoHistory) return { ok: true, suggestion: null, reason: "No suggestion yet: this publication has no publishing history.", timeZone: "America/New_York" };
   return scheduleSuggest(input);
-};
-const scheduleList = actions.scheduleList;
-actions.scheduleList = async (input) => {
-  const listed = await scheduleList(input);
-  return window.fixtureNewerVersion ? { ...listed, schedules: listed.schedules.map((entry) => ({ ...entry, newerVersionExists: true })) } : listed;
 };
 for (const name of ["saveItemDraft", "publishItem", "unpublishItem", "moveStoryStage"]) {
   const original = actions[name];
@@ -183,7 +177,7 @@ async function fillAndSave(page: Page, date: string, time: string) {
 }
 
 const scenarios: Record<string, () => Promise<void>> = {
-  /** A scheduled, an overdue and a superseded card each say so in an icon and words; an unscheduled card says nothing. */
+  /** A scheduled, an overdue and a blocked card each say so in an icon and words; an unscheduled card says nothing. */
   async badge_states() {
     for (const mode of ["light", "dark"] as const) {
       const { browser, page, errors } = await setup(board, { mode });
@@ -193,8 +187,8 @@ const scenarios: Record<string, () => Promise<void>> = {
         assert.match(await iconOf(badge(page, SCHEDULED)) ?? "", /lucide-calendar-clock/);
         assert.equal(await badge(page, OVERDUE).innerText(), "Overdue");
         assert.match(await iconOf(badge(page, OVERDUE)) ?? "", /lucide-triangle-alert/);
-        assert.equal(await badge(page, SUPERSEDED).innerText(), "Superseded: a newer version was saved");
-        assert.match(await iconOf(badge(page, SUPERSEDED)) ?? "", /lucide-circle-slash/);
+        assert.equal(await badge(page, BLOCKED).innerText(), "Blocked: not published at its time");
+        assert.match(await iconOf(badge(page, BLOCKED)) ?? "", /lucide-circle-slash/);
         assert.equal(await badge(page, UNSCHEDULED).count(), 0, "an unscheduled Story shows no badge");
         assert.match(await badge(page, OVERDUE).getAttribute("title") ?? "", /scheduled to publish Wed 11 Nov, 1:00 PM ET and has not been published/, "the title keeps every fact");
         await shot(page, `badge-${mode}-1440`);
@@ -297,18 +291,6 @@ const scenarios: Record<string, () => Promise<void>> = {
       await fillAndSave(page, "2026-11-20", "07:30");
       await panel(page).locator("[data-story-schedule-sentence]").waitFor();
       assert.equal((await scheduleCalls(page)).length, 1, "the editor could still pick a time");
-      assert.deepEqual(errors, []);
-    } finally { await browser.close(); }
-  },
-
-  /** A newer version is flagged straight away, in words and with the Story still shown as scheduled. */
-  async newer_version() {
-    const { browser, page, errors } = await setup(board);
-    try {
-      await page.evaluate(() => { (window as unknown as { fixtureNewerVersion: boolean }).fixtureNewerVersion = true; });
-      await openStory(page, SCHEDULED);
-      assert.equal(await panel(page).locator("[data-story-schedule-newer-version]").innerText(), "A newer version exists than the one scheduled");
-      assert.match(await panel(page).locator("[data-story-schedule-sentence]").innerText(), /^Scheduled for Fri 13 Nov 2026/, "it is still scheduled until its time");
       assert.deepEqual(errors, []);
     } finally { await browser.close(); }
   },

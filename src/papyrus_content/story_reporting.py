@@ -255,7 +255,7 @@ def save_story_version(
     metadata.update(metadata_updates or {})
     apply_stamp(metadata, machine_write, created=False, now=now)
     record = {
-        **{name: value for name, value in _without_server_fields(latest).items() if name not in SCHEDULE_FIELDS},   # a schedule pins the version it was set on, never the next one
+        **{name: value for name, value in _without_server_fields(latest).items() if name not in SCHEDULE_FIELDS},   # the schedule moves to the new version below (story_schedule.carry_forward), under a claim the run can win
         **compact_dict(columns),
         **(overrides or {}),
         "id": record_id,
@@ -306,6 +306,9 @@ def save_story_version(
     from .publishing import link_embedded_references
 
     link_embedded_references(client, record, fields.body_markus, actor=actor)
+    from .story_schedule import carry_forward_quietly
+
+    carry_forward_quietly(client, record)   # the Story's schedule follows its newest version, so a tweak is what publishes at the scheduled time
     from .story_checklist import reopen_after_save
 
     reopen_after_save(client, record, versions)   # a text edit reopens the steps that reviewed the old text, once, as the version is saved

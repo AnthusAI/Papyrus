@@ -8,9 +8,8 @@ const browser = (name) => promisify(execFile)(process.execPath, ["--import", "ts
 
 for (const given of [
   "a Story whose schedule the backend lists on an older version and on its newest version",
-  "the Stories board with a scheduled Story, an overdue Story, a superseded Story and an unscheduled Story",
+  "the Stories board with a scheduled Story, an overdue Story, a blocked Story and an unscheduled Story",
   "the Stories board with a scheduled Story",
-  "the Stories board with a scheduled Story whose newer version has just been saved",
   "the Stories board with an unscheduled Story open in its drawer",
   "the Stories board with a scheduled Story open in its drawer",
   "the Schedule page with three Stories scheduled this week, one the week after and two published on Monday",
@@ -44,7 +43,7 @@ Then("it asks for the schedule_list operation of that Story and shows the newest
 const outcomes = {
   'the scheduled card shows a calendar-clock icon and "Scheduled: Fri 13 Nov, 9:00 AM ET", the time in New York': "badge_states",
   'the overdue card shows a warning icon and "Overdue"': "badge_states",
-  'the superseded card shows a slashed-circle icon and "Superseded: a newer version was saved"': "badge_states",
+  'the blocked card shows a slashed-circle icon and "Blocked: not published at its time"': "badge_states",
   "the unscheduled card shows no schedule line": "badge_states",
   'the drawer says "Scheduled for Fri 13 Nov 2026, 9:00 AM ET (New York), by Preview editor"': "drawer_sentence",
   'from London a small line adds "2:00 PM GMT your time"': "drawer_sentence",
@@ -53,7 +52,6 @@ const outcomes = {
   "asking schedules nothing, the note goes when the time is changed, and the time picked is the one sent": "suggest",
   'the picker says "No suggestion yet: this publication has no publishing history."': "no_history",
   "the editor can still pick a time and save it": "no_history",
-  'the drawer says "A newer version exists than the one scheduled" and still shows the Story as scheduled': "newer_version",
   'the drawer says "Unrated: it will publish but will not be listed or announced until it is rated."': "unrated",
   "each change shows in the drawer and on the card, and clearing takes both back": "set_and_clear",
   "the backend was asked only to schedule, with the UTC instant and never a draft save, a publish or a stage move": "set_and_clear",

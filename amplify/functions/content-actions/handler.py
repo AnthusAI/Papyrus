@@ -46,7 +46,7 @@ from papyrus_content.rebuild_trigger import (
 )
 from papyrus_content.publication_cadence import cadence_from_environment
 from papyrus_content.story_reporting import save_story_version
-from papyrus_content.story_schedule import TASK_NAME as PUBLISH_SCHEDULED_TASK, Caller, ScheduleError, ScheduleService, run_operation as run_schedule_operation, scheduler_from_environment, ZONE_ENV as PUBLICATION_ZONE_ENV
+from papyrus_content.story_schedule import save_note as schedule_save_note, TASK_NAME as PUBLISH_SCHEDULED_TASK, Caller, ScheduleError, ScheduleService, run_operation as run_schedule_operation, scheduler_from_environment, ZONE_ENV as PUBLICATION_ZONE_ENV
 from papyrus_content.live_schema import wait_for_live_schema
 from papyrus_content.publication import ensure_publication_from_environment
 from papyrus_content.editorial_checks import GraphQLEditorialStore, ensure_default_policies
@@ -1059,6 +1059,7 @@ def save_item_draft_action(arguments: dict, actor: str, approved_by: str | None 
         except ValueError as error:
             raise PublishError("story-not-saved", str(error)) from error
         sync_story_checklist(client, record)
+        scheduled_note = schedule_save_note(client, record)   # a scheduled Story hears now, not at the time, that this version would not publish
         return {
             "ok": True,
             "item": {
@@ -1068,6 +1069,7 @@ def save_item_draft_action(arguments: dict, actor: str, approved_by: str | None 
                 "slug": record["slug"],
                 "versionNumber": record.get("versionNumber"),
             },
+            **({"scheduleNote": scheduled_note} if scheduled_note else {}),
         }
     live = client.get_record("Item", arguments["id"]) if arguments.get("id") else None
     if live is not None and not arguments.get("newVersion"):
@@ -1345,19 +1347,17 @@ def publish_localization_action(client, task: dict) -> dict:
 
 
 def publish_scheduled_action(client, task: dict) -> dict:
-    """The Scheduler's event at the scheduled moment: claim the schedule once, then publish its pinned version by the normal publish path (see story_schedule.py).
-    A refusal of the publish (an open checklist, an unrendered page) fails the run so Lambda retries it and then sends it to the dead letter queue; the version stays
-    scheduled and is shown as overdue."""
+    """The Scheduler's event at the scheduled moment: claim the Story's schedule once, then publish its newest version by the normal publish path (see story_schedule.py).
+    ``task["itemId"]`` may be an older version than the newest: the schedule belongs to the Story. A refusal of the publish gate (an open checklist, an unrendered page)
+    blocks the schedule and tells the editors what is open; any other failure fails the run so Lambda retries it and then sends it to the dead letter queue, and the
+    Story stays scheduled and is shown as overdue."""
     service = schedule_service(client)
 
     def publish(row: dict) -> dict:
         by = str(row.get("scheduledBy") or "unknown")
         return publish_item_action({"id": row["id"], "async": True}, f"scheduled by {by}", by)
 
-    try:
-        return service.run_scheduled_publish(str(task["itemId"]), str(task["scheduledPublishAt"]), publish)
-    except PublishError as error:
-        raise ProjectionTaskFailed(f"scheduled publish of {task['itemId']} refused [{error.code}]: {error.message}") from error
+    return service.run_scheduled_publish(str(task["itemId"]), str(task["scheduledPublishAt"]), publish)
 
 
 def move_story_stage_action(arguments: dict, actor: str) -> dict:
@@ -1568,8 +1568,9 @@ def agent_save_story_draft_action(arguments: dict, identity: dict, *, client=Non
         check = check_saved_version_best_effort(record["id"])
     except Exception:
         check = {"itemId": record["id"], "notChecked": "Editorial check unavailable; run a check on this saved version."}
+    scheduled_note = schedule_save_note(client, record)   # a scheduled Story hears now, not at the time, that this version would not publish
     return {"ok": True, "item": {"id": record["id"], "lineageId": lineage, "versionNumber": record["versionNumber"]}, "editorialCheck": check,
-            **({"outline": outlined} if outlined is not None else {})}
+            **({"outline": outlined} if outlined is not None else {}), **({"scheduleNote": scheduled_note} if scheduled_note else {})}
 
 
 # --- stories group (PPY-617c64, PPY-802c06) ------------------------------------------------------------------------------------------------------

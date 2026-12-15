@@ -47,7 +47,7 @@ export function useStoryScheduleSlots(root: RefObject<HTMLElement | null>, enabl
   return slots;
 }
 
-/** One line on each scheduled Story card: an icon and the time in the publication's zone, or Overdue, or Superseded. */
+/** One line on each scheduled Story card: an icon and the time in the publication's zone, or Overdue, or Blocked. */
 export function StoryCardSchedule({ issues, slots }: { issues: readonly NativeBoardIssue[]; slots: Map<string, HTMLElement> }) {
   const { zone } = useScheduleZone();
   if (!zone) return null;
