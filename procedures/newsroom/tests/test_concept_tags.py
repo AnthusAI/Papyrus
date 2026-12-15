@@ -139,7 +139,7 @@ class TaggingTests(unittest.TestCase):
         site = Site()
         done = self.tag(site, concepts=("#unpublished",), apply=False)
         self.assertEqual((done["concepts"][0]["outcome"], done["concepts"][0]["publicPage"]), ("dry run", False))
-        self.assertIn("no public wiki page", done["concepts"][0]["warning"])
+        self.assertIn("no published page", done["concepts"][0]["warning"])
         self.assertEqual(site.tables.get("SemanticRelation", {}), {})
 
     def test_one_bad_concept_stops_everything_before_any_write(self):

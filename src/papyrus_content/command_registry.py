@@ -221,6 +221,13 @@ REGISTRY: tuple[RegisteredCommand, ...] = (
              {"limit": LIMIT}),
     _command("knowledge", "concepts-adopt", STAFF, "knowledge_concept_adopt", {"concept": STRING, "expectedRevision": STRING}, ACTOR,
              writes="writes"),
+    # --- a Concept, its description and its page: the editor's work, no AWS (PPY-e8c509) ---
+    _command("knowledge", "concepts-create", STAFF, "knowledge_concept_create", {"name": {**STRING, "maxLength": 200}},
+             {"kind": {**STRING, "maxLength": 60}, "aliases": {**STRING, "maxLength": 500}, "description": {**STRING, "maxLength": 4000}, **ACTOR}, writes="writes"),
+    _command("knowledge", "concepts-describe", STAFF, "knowledge_concept_describe", {"concept": STRING, "text": {**STRING, "maxLength": 4000}}, ACTOR, writes="writes"),
+    _command("knowledge", "concepts-accept-description", STAFF, "knowledge_concept_accept_description", {"concept": STRING}, ACTOR, writes="writes"),
+    _command("knowledge", "concepts-set-page", STAFF, "knowledge_concept_set_page", {"concept": STRING, "set": {"type": "string", "enum": ["yes", "no", "machine"]}}, ACTOR, writes="writes"),
+    _command("knowledge", "concepts-publish-page", STAFF, "knowledge_concept_publish_page", {"concept": STRING}, writes="writes"),
     _command("knowledge", "concepts-merge", STAFF, "knowledge_concept_merge", {"duplicate": STRING, "into": STRING, "expectedRevision": STRING}, {"dryRun": {"type": "boolean"}}, writes="writes"),
     _command("knowledge", "sections-list", STAFF, "knowledge_sections_list", {}, {"includeDisabled": {"type": "boolean"}}),
     _command("knowledge", "sections-show", STAFF, "knowledge_section_get", {"section": STRING}),

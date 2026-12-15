@@ -35,7 +35,7 @@ papyrus stories concepts link LINEAGE --concept "Name" --note "why it fits"
 papyrus stories concepts link LINEAGE --concept "#hashtag" --note "why it fits"
 ```
 
-Read each result line: `exists` means it was already tagged (nothing written); `rejected` means a person rejected that tag, so leave it; a warning that the Concept "has no public wiki page" is information, the tag is still valid. An unknown name lists the closest accepted Concepts: choose one of those or drop the tag. If the right Concept does not exist, do not create it and do not substitute a vaguer one; name it in your findings note as "Concept wanted: NAME (why)" for an editor.
+Read each result line: `exists` means it was already tagged (nothing written); `rejected` means a person rejected that tag, so leave it; a Concept with no published page is given one when you tag it (`pagePublished`); a warning that its tag "will not show on the live Story page" means an editor set it to have no page, so say so in your findings note: the concepts step is done only when at least one tag shows. An unknown name lists the closest accepted Concepts: choose one of those or drop the tag. If the right Concept does not exist, make it with `papyrus knowledge concepts create --name NAME --description TEXT` (it runs on your editor sign-in), then tag the Story with it; do not substitute a vaguer one.
 
 ### 2. Find related Stories, Posts and References
 

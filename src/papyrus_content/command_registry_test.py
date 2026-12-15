@@ -806,6 +806,9 @@ FIELD_VERB = re.compile(r"^(set|clear)-[a-z]+(-[a-z]+)*$")
 
 #: A verb outside the closed set is a real domain action no list, show or create says. Add one only with its reason here.
 DOMAIN_VERBS = {
+    "describe": "sets a Concept's description: the words its page uses, with who wrote them recorded; neither create nor update of the Concept's identity",
+    "accept-description": "accepts the description a Concept already has so its page uses it; a decision, neither create nor update",
+    "publish-page": "writes and publishes a Concept's wiki page from its current words: a publish of a derived page, not an update of the Concept",
     "enable": "turns a monitor on: a switch on a record's state, neither create nor update of its settings (the same word as disable)",
     "disable": "turns a monitor off: a switch on a record's state, neither create nor update of its settings",
     "status": "a monitor's settings, routing and when each part runs next: a read that joins records, neither a list nor a show of one",

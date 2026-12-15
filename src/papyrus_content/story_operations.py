@@ -58,6 +58,9 @@ OPERATIONS: dict[str, StoryOperation] = {operation.name: operation for operation
     _operation("unlink_reference", ("reference",)),
     _operation("link_concept", ("concept",), ("note",)),
     _operation("unlink_concept", ("concept",)),
+    # A Concept is not a Story: this takes no lineageId. The site runs them (it holds the rights the editor's token lacks) after the staff check.
+    StoryOperation("concept_publish_page", True, {"required": ("concept",), "optional": ()}),
+    StoryOperation("concept_create", True, {"required": ("name", "kind"), "optional": ("aliases", "description", "actorKind", "actorName")}),
     _operation("link_story", ("to",), ("note",)),
     _operation("unlink_story", ("to",)),
     _operation("citation_worklist", (), ("version",), writes=False),
@@ -699,9 +702,58 @@ def _link_concept(client: Any, arguments: dict, caller: Caller, services: Servic
 
     lineage = arguments["lineageId"]
     _versions(client, lineage)
-    result = tag_with_concepts(client, "story", lineage, [arguments["concept"]], actor=caller.actor, provenance=_provenance(caller), note=arguments.get("note"))
+    result = tag_with_concepts(client, "story", lineage, [arguments["concept"]], actor=caller.actor, provenance=_provenance(caller), note=arguments.get("note"),
+                               publish_page=_page_publisher(client, caller, services))
     wrote = any(row.get("outcome") == "write" for row in result["concepts"])
     return {"lineageId": lineage, "concepts": result["concepts"], **_rerender_if(client, services, [lineage], wrote)}
+
+
+def _page_publisher(client: Any, caller: Caller, services: Services):
+    """What a tag calls to give a page-less Concept its page: the site's own publish, or nothing where this process cannot publish."""
+    from .concept_pages import publish_concept_page
+
+    if services.publish is None:
+        return None
+    return lambda node: publish_concept_page(client, node, actor=caller.actor, publish=services.publish)
+
+
+def _concept_publish_page(client: Any, arguments: dict, caller: Caller, services: Services) -> dict:
+    from .concept_tags import resolve_concept_exact
+    from .concept_pages import publish_concept_page
+
+    if services.publish is None:
+        raise Refused("unavailable", "This site cannot publish pages from here.")
+    try:
+        node = resolve_concept_exact(client, arguments["concept"])
+        return {"concept": node.get("nodeKey"), **publish_concept_page(client, node, actor=caller.actor, publish=services.publish)}
+    except ValueError as error:
+        raise Refused("refused", str(error)) from None
+
+
+def _concept_create(client: Any, arguments: dict, caller: Caller, services: Services) -> dict:
+    """Create an accepted Concept of any kind (person, organization, ...), or find the one that has the name, with its other names and its description.
+    The same plan and the same duplicate, alias and disambiguation checks as the operator command ``add_plan`` (the site holds the rights an editor's token lacks)."""
+    from .knowledge_snapshot.actors import make_actor
+    from .knowledge_snapshot.entity_add import add_plan
+    from .knowledge_snapshot.entity_review import EntityReviewError, describe_patches
+    from .knowledge_snapshot.review_writes import migration_changes
+    from .records import apply_record_changes
+
+    now = _now(services)
+    who = make_actor(arguments.get("actorKind") or "ai", arguments.get("actorName"), now[:10])
+    aliases = [part for part in str(arguments.get("aliases") or "").split(";") if part.strip()]
+    try:
+        plan = add_plan(arguments["kind"], arguments["name"], aliases, client.list_records("SemanticNode"), actor=who, now=now)
+        apply_record_changes(client, migration_changes(client, plan.records, plan.patches))
+        node = dict(client.get_record("SemanticNode", plan.node["id"]) or plan.node)
+        description = str(arguments.get("description") or "").strip()
+        if description:
+            apply_record_changes(client, migration_changes(client, [], describe_patches(node, description, actor=who, now=now)))
+            node = dict(client.get_record("SemanticNode", node["id"]) or node)
+    except EntityReviewError as error:
+        raise Refused("refused", str(error)) from None
+    return {"concept": {"nodeKey": node.get("nodeKey"), "name": node.get("displayName"), "kind": node.get("nodeKind"), "aliases": node.get("aliases") or [], "description": node.get("description")},
+            "created": plan.created, "ambiguous": [{"name": item.name, "also": [str(other.get("nodeKey")) for other in item.others]} for item in plan.ambiguities]}
 
 
 def _unlink_concept(client: Any, arguments: dict, caller: Caller, services: Services) -> dict:
@@ -921,7 +973,7 @@ _RUNNERS: dict[str, Callable[[Any, dict, Caller, Services], dict]] = {
     "suppress_history": suppress_history,
     "create": _create, "update": _update, "move_stage": _move_stage, "spike": _spike, "retire": _retire, "delete": _delete, "publish": _publish,
     "unpublish": _unpublish, "localize": _localize, "list_localizations": _list_localizations, "preview": _preview, "preview_link": _preview_link, "link_reference": _link_reference,
-    "unlink_reference": _unlink_reference, "link_concept": _link_concept, "unlink_concept": _unlink_concept, "link_story": _link_story,
+    "unlink_reference": _unlink_reference, "link_concept": _link_concept, "unlink_concept": _unlink_concept, "concept_publish_page": _concept_publish_page, "concept_create": _concept_create, "link_story": _link_story,
     "unlink_story": _unlink_story, "citation_worklist": _citation_worklist, "record_citation_check": _record_citation_check,
     "refresh_tweets": _refresh_tweets,
 }

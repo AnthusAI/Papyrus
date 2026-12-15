@@ -588,6 +588,20 @@ def _rated_rules(client, lineage: str, key: str, state: str, evidence: str | Non
     return evidence
 
 
+def _concepts_rules(client, lineage: str, key: str, state: str, evidence: str | None) -> str | None:
+    """The concepts step is done only when at least one Concept tag of the Story shows on its live page (the Concept is accepted and its page is published): a tag
+    that shows nothing is not an association a reader sees. Read from stored data. A skip with a reason is unchanged. Returns the evidence to record."""
+    if key != "concepts" or state != STEP_DONE:
+        return evidence
+    from .concept_pages import checklist_words, story_tag_report, tags_that_show
+
+    reports = story_tag_report(client, lineage)
+    shown = tags_that_show(reports)
+    if not shown:
+        raise ChecklistError(f"Concepts cannot be marked done: {checklist_words(reports)}")
+    return evidence or "Tags that show on the live page: " + ", ".join(row["name"] for row in shown)
+
+
 def agent_review_instruction(key: str, state: str, actor: dict[str, Any], instruction: dict[str, Any] | None) -> dict[str, str] | None:
     """The person's instruction to record with a change, or None when none was given. It is a record and never a condition: an agent in a person's session closes a review
     step as that person may (Ryan, 2026-12-14), and the person and their words are kept when it names them."""
@@ -621,6 +635,7 @@ def set_step(client, lineage: str, key: str, state: str, *, actor: dict[str, Any
     evidence = _illustration_rules(client, lineage, key, state, actor, evidence)
     evidence = _fact_check_rules(client, lineage, key, state, actor, evidence)
     evidence = _rated_rules(client, lineage, key, state, evidence)
+    evidence = _concepts_rules(client, lineage, key, state, evidence)
     now = now or utc_now()
     rows = {row["stepKey"]: row for row in read_steps(client, lineage)}
     if not rows and not translation:
