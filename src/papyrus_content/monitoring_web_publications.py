@@ -13,12 +13,12 @@ flips it (`holdDecisions`) in the monitor's router config file under `infra/moni
 from __future__ import annotations
 
 import json
-from pathlib import Path
+from importlib import resources
 
 from .monitoring_web import DEFAULT_INTERVAL_SECONDS, TAVILY_SOURCE_URL, WEB_SEARCH
 
 #: Which publications have a web monitor, and which of them have no Cyclotron yet: configuration, not code.
-_PUBLICATIONS = json.loads((Path(__file__).resolve().parents[2] / "config" / "web-monitors.json").read_text())
+_PUBLICATIONS = json.loads(resources.files("papyrus_content").joinpath("data", "web-monitors.json").read_text())
 SHARED_CYCLOTRON = tuple(_PUBLICATIONS["sharedCyclotron"])
 #: A web monitor whose publication is stored under another id in the router config (`p-apyr-us` finds for the Machines on Machines
 #: backend, whose sections and doctrine are tenant `machines-on-machines`): web publication id -> router publication id.

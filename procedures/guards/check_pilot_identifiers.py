@@ -26,6 +26,7 @@ ALLOWED_PATH_PATTERNS = tuple(
     re.compile(pattern)
     for pattern in (
         r"^corpora/",
+        r"^src/papyrus_content/data/web-monitors\.json$",  # the monitors configuration shipped as package data: publication ids and site hostnames are configuration, not logic
         r"^src/papyrus_content/data/corpora/",  # the shipped copy of the corpora/ defaults
         r"^src/papyrus_content/data/procedures/",  # the shipped procedures; procedures/newsroom/<name>.tac links to each and is counted there against its baseline
         r"^publications/",
