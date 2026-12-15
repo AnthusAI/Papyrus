@@ -133,20 +133,31 @@ def translation_procedure(site: Procedure) -> Procedure:
     return Procedure(steps, "translation", site.version)
 
 
-def procedure_for_lineage(client, lineage: str) -> tuple[Procedure, bool]:
-    """The procedure whose steps ``lineage``'s checklist has, and whether the lineage is a translation (its newest version names the original it translates)."""
+def is_translation_version(client, current: dict[str, Any]) -> bool:
+    """Whether the lineage of ``current`` (its newest version) is a translation: it names the original it translates and is not an independently authored edition."""
     from .authored_editions import is_authored
     from .item_language import localization_original
+
+    return localization_original(current, getattr(client, "tenant_id", None)) is not None and not is_authored(current)
+
+
+def procedure_for_version(client, current: dict[str, Any]) -> tuple[Procedure, bool]:
+    """The procedure whose steps the lineage of ``current`` has, and whether that lineage is a translation. A translation has the language checklist; every other lineage
+    has the site's own procedure."""
+    if is_translation_version(client, current):
+        return translation_procedure(procedure_of(client)), True
+    return procedure_of(client), False
+
+
+def procedure_for_lineage(client, lineage: str) -> tuple[Procedure, bool]:
+    """The procedure whose steps ``lineage``'s checklist has, and whether the lineage is a translation (its newest version names the original it translates)."""
     from .story_reporting import latest_story_version
 
-    site = procedure_of(client)
     try:
         current = latest_story_version(client, lineage)
     except ValueError:   # no such Story: the caller's own error says so
-        return site, False
-    if localization_original(current, getattr(client, "tenant_id", None)) is None or is_authored(current):
-        return site, False
-    return translation_procedure(site), True
+        return procedure_of(client), False
+    return procedure_for_version(client, current)
 
 
 def template_steps(procedure: Procedure = DEFAULT_PROCEDURE) -> list:

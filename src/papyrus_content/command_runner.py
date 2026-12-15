@@ -466,7 +466,7 @@ class StaffReads(
         from .editorial_context import _check_tenant
         operation = """query StoryVersions($lineageId: ID!, $limit: Int!, $nextToken: String) {
           listItemsByLineageAndVersion(lineageId: $lineageId, limit: $limit, nextToken: $nextToken) {
-            items { id lineageId versionNumber versionState versionCreatedAt versionCreatedBy changeReason updatedAt publishedAt tenantId slug title headline deck byline type section stage status bodyMarkus metadata starRating starRevision starRatedBy starRatedAt }
+            items { id lineageId versionNumber versionState versionCreatedAt versionCreatedBy changeReason updatedAt publishedAt tenantId slug title headline deck byline type section stage status bodyMarkus metadata starRating starRevision starRatedBy starRatedAt language languageGroupId }
             nextToken
           }
         }"""
