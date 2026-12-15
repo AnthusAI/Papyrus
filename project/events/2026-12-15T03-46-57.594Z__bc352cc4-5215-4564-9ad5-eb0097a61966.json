@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "bc352cc4-5215-4564-9ad5-eb0097a61966",
+  "issue_id": "PPY-0ec467af-1397-45e5-8c9b-b4efdf9a585d",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-15T03:46:57.594Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Show a skip and its reason in the status and the publish answer",
+    "description": "",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-cc6c666c-0597-4377-9e1d-857cb9acbf2a",
+    "labels": []
+  }
+}

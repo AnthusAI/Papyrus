@@ -182,6 +182,7 @@ REGISTRY: tuple[RegisteredCommand, ...] = (
     _command("stories", "unpublish", STAFF, "story_unpublish", {**VERSION, "reason": REASON}, **_STORY_NEW),
     _command("stories", "page-refresh", STAFF, "story_refresh_page", LINEAGE, {"confirm": {"type": "boolean"}}, **_STORY_NEW),
     _command("stories", "assign-research", STAFF, "story_assign_research", {**LINEAGE, "direction": STRING}, {"type": STRING, "title": STRING}, **_STORY_NEW),
+    _command("stories", "page-status", STAFF, "story_page_status", LINEAGE, {"jobKey": STRING}, **{**_STORY_NEW, "writes": "reads"}),
     _command("stories", "spike", STAFF, "story_spike", {**REVISION, "reason": REASON}, **_STORY_NEW),
     _command("stories", "retire", STAFF, "story_retire", REVISION,
              {"reason": REASON, "dryRun": {"type": "boolean"}, "undo": {"type": "boolean"}}, **_STORY_NEW),

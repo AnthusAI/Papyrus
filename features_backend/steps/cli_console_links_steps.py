@@ -388,7 +388,7 @@ def step_note(context, key):
 def template_unchanged(context):
     from papyrus_content.newsroom_process import STEPS, TEMPLATE_VERSION
 
-    assert TEMPLATE_VERSION == 9
+    assert TEMPLATE_VERSION == 10
     assert [step.key for step in STEPS][:8] == ["coverage", "choose", "direction", "research", "outline", "draft", "copy_edit", "illustration"]
 
 

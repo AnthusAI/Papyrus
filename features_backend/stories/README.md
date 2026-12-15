@@ -162,4 +162,6 @@ Added by scripts/generate_feature_chapters.py. Move each entry into the group it
 - [A Story's pictures are stored under its id, not its slug](story-picture-folder.feature)
 - [A rating is judged against the Story's true current version however long its history is](story-rating-long-history.feature)
 - [An agent signed in as an editor finishes a Story by itself](agent-finishes-story-alone.feature)
+- [Related content is measured from the Story's links, never marked](story-related-content.feature)
+- [A text edit reopens the steps that reviewed the old text](story-text-edit-reopens-reviews.feature)
 <!-- /generated:chapter-features -->

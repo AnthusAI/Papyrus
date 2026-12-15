@@ -8,6 +8,9 @@ by hand with a findings note: it needs a ``title`` and a ``stage`` and may carry
 ``translationHumanReview`` (optional, true or false) says whether a translation needs a person's review before it publishes. Left out, a translation needs one
 exactly when an original's review of readers (``review_people``) is required. A site with nobody to read a language sets it false: its translations publish on
 the translation run's own checks (translated, checked against the original, copy-edited), and a held translation still waits for a person's answer.
+
+``autoLinkReferenceScore`` (optional, a number above zero, or false) is the match score from which the References suggested for a Story are linked to it by itself, with the role
+``see_also`` (story_related_content.py). Left out, the default applies; false links none.
 """
 from __future__ import annotations
 
@@ -30,4 +33,10 @@ def _translation_human_review(value: Any) -> str | None:
     return None if isinstance(value, bool) else "must be true or false"
 
 
-register_rule_kind(KIND, {"steps": Field(_steps, "prose"), "translationHumanReview": Field(_translation_human_review, "prose")})
+def _auto_link(value: Any) -> str | None:
+    from papyrus_content.newsroom_process import auto_link_problem
+
+    return auto_link_problem(value)
+
+
+register_rule_kind(KIND, {"steps": Field(_steps, "prose"), "translationHumanReview": Field(_translation_human_review, "prose"), "autoLinkReferenceScore": Field(_auto_link, "prose")})

@@ -1040,11 +1040,12 @@ const schema = a.schema({
     .handler(functionHandler("contentActions", contentActions)),
 
   StoryActorProvenance: storyActorProvenance,
+  // Read by a signed-in editor, and by the platform operator's IAM profile (the command line's projection reads the story history as the Lambda's does); the function refuses any other principal.
   storyActivityPage: a
     .query()
-    .arguments({ lineageId: a.id().required(), limit: a.integer(), cursor: a.string() })
+    .arguments({ lineageId: a.id().required(), limit: a.integer(), cursor: a.string(), tenantId: a.string() })
     .returns(a.json())
-    .authorization((allow) => [allow.groups(contentWriteGroups)])
+    .authorization((allow) => [allow.groups(contentWriteGroups), allow.authenticated("identityPool")])
     .handler(functionHandler("contentActions", contentActions)),
 
   // The newsroom write hold (docs/site-hosting.md#holding-a-newsroom-for-a-move): whether it is on and since when, read from the Item table's policy. The console shows a banner from it.

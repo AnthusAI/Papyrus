@@ -32,7 +32,7 @@ Feature: Illustration is a checklist step and a publish gate
     And the Story's checklist exists
     Then the stored step "illustration" is a sub-task the newsroom lists as "Illustrate" in position 7 of 15
     And the Story summary lists "illustration" among the required steps still open
-    And every checklist item records template version 9
+    And every checklist item records template version 10
 
   Scenario: A stock cover that a person picked closes the step by itself
     Given a Story at the "review" stage
