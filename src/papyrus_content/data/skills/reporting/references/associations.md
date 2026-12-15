@@ -66,15 +66,14 @@ Audit what you did: `papyrus stories list-link-problems --story LINEAGE` (comman
 
 ### 3. The checklist steps
 
-Every Story's checklist has steps for these two associations (`papyrus stories procedure show LINEAGE` lists the exact keys on your build: `concepts`, "Associate with relevant Concepts", and `related_content`, "Add related associations"; older builds have only `related_content`, and it may be optional). Where required they block publishing like the review steps. Close each one with a findings note, or skip it with a reason:
+Every Story's checklist has steps for these two associations (`papyrus stories procedure show LINEAGE` lists the exact keys on your build: `concepts`, "Associate with relevant Concepts", and `related_content`, "Add related associations"). Where required they block publishing like the review steps. `concepts` is closed with a findings note, or skipped with a reason. **`related_content` is measured: it closes by itself when the Story has at least one linked Story and at least one linked Reference** (a kind that `papyrus stories links suggest` has no candidate for is met by itself). It cannot be marked done by hand. Associations are part of drafting, not an afterthought: once the draft exists, the suggestions are already stored on the Story and the well-matching References are already linked (role `see_also`; unlink one that does not belong), so read `papyrus stories procedure show LINEAGE`, which names what is missing and the exact command, and finish it before you ask for rating or publishing. "At least one" is the floor, not a target: link every Story and Reference that earns its place.
 
 ```bash
 papyrus stories steps complete LINEAGE --step concepts --state done --note "Tagged: A, B, C. Considered and left out: D (too broad). Wanted but missing: E."
-papyrus stories steps complete LINEAGE --step related_content --state done --note "Linked X, Y (why). Left out Z (same finding we cite)."
 papyrus stories steps complete LINEAGE --step related_content --state skipped --reason "No published Story or accepted Reference shares more than a broad Concept."
 ```
 
-For every Story relation you stored, `done` means its hyperlink is in the copy of the current version too. Mark `done` when you did the work, even if the answer was "link nothing", and the note says what you linked and what you left out and why. Mark `skipped` only when you did not do the step (for example the Story has no accepted Concept that fits, or the site has nothing published yet) and `not_applicable` when the step cannot apply to this Story; both need a specific reason, and a skip without one is refused. A `step --dry-run` previews it.
+For every Story relation you stored, the hyperlink must be in the copy of the current version too: the step counts relations, so the copy is your part of the work. A skip of `related_content` is the exception for a Story where nothing fits; it needs a specific reason, which stays on the record and is shown in the status and in the answer when the Story publishes. Mark `concepts` `done` when you did the work, even if the answer was "tag nothing", and the note says what you added and what you left out and why; `not_applicable` when the step cannot apply to this Story. A `step --dry-run` previews it.
 
 ### 4. Create a Story, a note
 

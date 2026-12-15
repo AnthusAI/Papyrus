@@ -18,6 +18,8 @@ Each save creates a new version, so read the new version-id from the result or f
 papyrus stories procedure show story-1 --verbose
 ```
 
+A revision keeps its associations part of the work: if the text changed what the Story is about, read the `related_content` hint (the Stories and References that fit, with the exact commands), work any new Story link into the copy as an inline hyperlink, and store the relation; the step is measured from the links and cannot be marked done by hand.
+
 When the steps are done, request approval. Nothing is published until a person approves:
 
 ```

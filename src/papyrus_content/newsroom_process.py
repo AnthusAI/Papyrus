@@ -47,7 +47,7 @@ STAGES_WITHOUT_NEXT_STEP = ("spiked", "held", "published")
 ADDED_AFTER_PUBLISH_KEYS = ("fact_check", "illustration", "rated")
 
 #: The version of this template. Raise it whenever a step is added, removed or changes its status, so each checklist item records the template it came from.
-TEMPLATE_VERSION = 9
+TEMPLATE_VERSION = 10
 
 
 @dataclass(frozen=True)
@@ -131,9 +131,12 @@ STEPS: tuple[Step, ...] = (
          "(papyrus stories steps complete {story} --step concepts --state done --note <findings>), or skipped with a reason.", True),
     Step("related_content", "review", "Editor or reviewing agent", "Add related associations",
          "papyrus stories links suggest {story}", LIVE, False,
-         "Read only: ranked related articles, posts and References from the Story's concepts, other than what the Story already links or cites. Add the good ones as see-also associations "
-         "(papyrus stories related link <lineage> --to <lineage or Reference id>). To link a Story to another Story always does both: work a natural inline hyperlink to the other Story into the body copy, built from its public address (the id address on id-address sites, never a slug), saved as a new draft version, and store the relation with stories related link. Then mark this step done with a findings note that says what was linked and what was left out and why "
-         "(papyrus stories steps complete {story} --step related_content --state done --note <findings>), or skipped with a reason.", True),
+         "Measured, not marked: done when the records show at least one linked Story (article or post) and at least one linked Reference (any role), unless `papyrus stories links suggest` has no candidate of that kind, "
+         "which meets that kind by itself. \"At least one\" is the floor, not a target. The suggestions are computed once when the draft exists and stored on the Story, and References that match well are linked for you "
+         "(role see_also; unlink one that does not belong). A link to a Story always does both: work a natural inline hyperlink to the other Story into the body copy, built from its public address "
+         "(the id address on id-address sites, never a slug), saved as a new draft version, and store the relation with `papyrus stories related link <lineage> --to <lineage>`; add a Reference with "
+         "`papyrus stories references link <lineage> --reference <id> --role see_also`. The step's state says what is missing and the exact command. It cannot be marked done by hand; "
+         "a person or agent can record an exception: `papyrus stories steps complete {story} --step related_content --state skipped --reason <why>`. The reason is kept and shown in the status and when the Story publishes."),
     Step("rated", "review", "An editor", "Rate the Story",
          "papyrus stories set-rating {story} --version-id <version-id> --revision <revision> --stars <1-5>", LIVE, False,
          "Required only for a site that turns on the design-system setting publishRequiresRating (off by default; a site without it has no item for this step). Done only when the records prove it: "
@@ -158,6 +161,9 @@ class Procedure:
     #: Whether a translation needs a person's review before it publishes: True or False as the site's document says (``translationHumanReview``), or None
     #: to follow the review of readers (``review_people``) of an original. A site with nobody to read a language sets False and relies on the run's checks.
     translation_human_review: bool | None = None
+    #: The match score from which a suggested Reference is linked by itself (``autoLinkReferenceScore`` of the site's document), ``False`` to link none, or None for the default
+    #: (story_related_content.DEFAULT_AUTO_LINK_SCORE).
+    auto_link_reference_score: float | bool | None = None
 
     @property
     def by_key(self) -> dict[str, Step]:
@@ -165,13 +171,14 @@ class Procedure:
 
     def spec(self) -> dict[str, Any] | None:
         """Plain data, so the facts of a Story stay JSON: None for the default."""
-        return None if self.source == "default" else {"source": self.source, "version": self.version, "steps": [dataclasses.asdict(step) for step in self.steps]}
+        return None if self.source == "default" else {"source": self.source, "version": self.version, "steps": [dataclasses.asdict(step) for step in self.steps],
+                                                       "autoLinkReferenceScore": self.auto_link_reference_score}
 
     @staticmethod
     def from_spec(spec: dict[str, Any] | None) -> "Procedure":
         if not spec:
             return DEFAULT_PROCEDURE
-        return Procedure(tuple(Step(**row) for row in spec["steps"]), spec.get("source", "site"), spec.get("version"))
+        return Procedure(tuple(Step(**row) for row in spec["steps"]), spec.get("source", "site"), spec.get("version"), auto_link_reference_score=spec.get("autoLinkReferenceScore"))
 
 
 DEFAULT_PROCEDURE = Procedure(STEPS)
@@ -182,6 +189,14 @@ PUBLISH_STEP_KEY = "publish"
 
 #: The procedure document's switch for a translation's review by a person (``Procedure.translation_human_review``).
 TRANSLATION_HUMAN_REVIEW_FIELD = "translationHumanReview"
+#: The procedure document's threshold for linking a suggested Reference by itself (``Procedure.auto_link_reference_score``): a number above zero, or false for none.
+AUTO_LINK_FIELD = "autoLinkReferenceScore"
+
+
+def auto_link_problem(value: Any) -> str | None:
+    if value is False or (isinstance(value, (int, float)) and not isinstance(value, bool) and value > 0):
+        return None
+    return "must be a number above zero (the match score from which a Reference is linked by itself) or false"
 
 
 def procedure_problems(document: Any) -> list[tuple[str, str]]:
@@ -191,6 +206,8 @@ def procedure_problems(document: Any) -> list[tuple[str, str]]:
     problems, seen = [], set()
     if TRANSLATION_HUMAN_REVIEW_FIELD in document and not isinstance(document[TRANSLATION_HUMAN_REVIEW_FIELD], bool):
         problems.append((TRANSLATION_HUMAN_REVIEW_FIELD, "must be true or false"))
+    if AUTO_LINK_FIELD in document and (message := auto_link_problem(document[AUTO_LINK_FIELD])):
+        problems.append((AUTO_LINK_FIELD, message))
     for index, entry in enumerate(document["steps"]):
         where = f"steps[{index}]"
         key = entry.get("key") if isinstance(entry, dict) else None
@@ -235,7 +252,8 @@ def procedure_from_document(document: dict[str, Any], version: int | None = None
         else:
             steps.append(Step(entry["key"], entry["stage"], entry.get("role", "Editor or reviewing agent"), entry["title"], entry.get("command", ""), LIVE, bool(entry.get("optional", False)),
                               entry.get("note", ""), manual=True, versioned=bool(entry.get("versioned", False))))
-    return Procedure(tuple(steps), "site", version, translation_human_review=document.get(TRANSLATION_HUMAN_REVIEW_FIELD))
+    return Procedure(tuple(steps), "site", version, translation_human_review=document.get(TRANSLATION_HUMAN_REVIEW_FIELD),
+                     auto_link_reference_score=document.get(AUTO_LINK_FIELD))
 
 
 def procedure_of(client) -> Procedure:
@@ -313,6 +331,11 @@ def story_facts(client, lineage: str, read_check_run: Callable[[str], dict[str, 
         rating = rating_inputs(client, current) if read_cover and (current.get("stage") or "idea") not in EARLY_STAGES else not_required()
     except Exception:  # noqa: BLE001 - the step then reads unknown instead of the Story failing to load
         rating = None
+    related = None
+    try:
+        related = _related_inputs(client, lineage, current, read_cover=read_cover)
+    except Exception:  # noqa: BLE001 - the step then reads unknown instead of the Story failing to load
+        related = None
     check_run, check_run_error = None, False
     try:
         if read_check_run is None:
@@ -334,9 +357,28 @@ def story_facts(client, lineage: str, read_check_run: Callable[[str], dict[str, 
         "checkRunError": check_run_error,
         "illustration": illustration,
         "rating": rating,
+        "related": related,
         "versionTimes": {int(row.get("versionNumber") or 0): row.get("versionCreatedAt") for row in versions},
         "textFingerprints": _text_fingerprints(versions),
     }
+
+
+def _related_inputs(client, lineage: str, current: dict[str, Any], *, read_cover: bool) -> dict[str, Any] | None:
+    """The links and stored suggestions the step ``related_content`` reads (story_related_content). Before the draft, or where the cover and rating are not read
+    (a role that cannot read the graph), the Story's links are not read at all."""
+    from .story_related_content import inputs_for
+
+    stage = current.get("stage") or "idea"
+    body = bool(str(current.get("bodyMarkus") or "").strip())
+    if not read_cover or stage in EARLY_STAGES:
+        return {"lineage": lineage, "early": True, "linkedStories": 0, "linkedReferences": 0, "candidateStories": None, "candidateReferences": None,
+                "stories": [], "references": [], "needsRefresh": False}
+    outline = _metadata_of(current).get(OUTLINE_KEY)
+    if isinstance(outline, dict) and outline.get("versionNumber") is not None:   # a version newer than the outline is the draft (as the draft step reads it)
+        draft = int(current.get("versionNumber") or 1) > int(outline["versionNumber"])
+    else:
+        draft = stage in STAGES_WITH_A_DRAFT
+    return inputs_for(client, lineage, current, draft_exists=body and draft)
 
 
 def _text_fingerprints(versions: list[dict[str, Any]]) -> dict[int, str]:
@@ -411,6 +453,10 @@ def _state_of(step: Step, facts: dict[str, Any]) -> str:
         from .story_rating import rating_evidence
 
         return rating_evidence(facts.get("rating"))[0]
+    if step.key == "related_content":
+        from .story_related_content import related_evidence
+
+        return related_evidence(facts.get("related"))[0]
     if step.key == "publish":
         return DONE if stage == "published" else NOT_DONE
     if step.key == COVERAGE_KEY:
@@ -431,6 +477,10 @@ def assess(facts: dict[str, Any], procedure: Procedure | None = None) -> dict[st
             "state": _state_of(step, facts), "command": step.command.replace("{story}", str(facts["lineage"])), "note": step.note,
             "optional": step.optional, "manual": step.manual, "versioned": step.versioned,
         })
+        if step.key == "related_content":
+            from .story_related_content import related_evidence
+
+            rows[-1]["detail"] = related_evidence(facts.get("related"))[1]   # what is missing and the exact commands, or what proves it
     return _conclude(facts["stage"], rows)
 
 
@@ -509,6 +559,12 @@ def resolve(assessment: dict[str, Any], stored: list[dict[str, Any]], facts: dic
                     row["hint"] = "the records show this is done; the next write to the Story records it on the checklist"
                 elif row["evidence"] == NOT_DONE and row["state"] == STALE:
                     row["hint"] = "the records do not show it for the current version either"
+        if row["key"] == "related_content":
+            if row["state"] in (NOT_DONE, STALE):
+                row["hint"] = row.get("detail")   # the step's state names what is missing and the exact command
+            elif row["state"] == SKIPPED and item is not None:
+                row["skipReason"] = item.get("reason")
+                row["hint"] = f"skipped with a reason: {item.get('reason')}. The records show: {row.get('detail')}"
         if row["evidence"] == NOT_APPLICABLE and row["state"] == NOT_DONE:   # the Story's type does not need this step (the type changed after the item was made)
             row["state"] = NOT_APPLICABLE
         row["historic"] = bool(
@@ -531,6 +587,11 @@ def resolve(assessment: dict[str, Any], stored: list[dict[str, Any]], facts: dic
 def status_text(resolved: dict[str, Any]) -> str:
     remaining, blocking, stale = resolved["remaining"], resolved["blocking"], resolved["stale"]
     names = lambda items: ", ".join(row["key"] for row in items)  # noqa: E731
+    skipped = "".join(f"; skipped with a reason: {row['key']} ({row.get('skipReason')})" for row in resolved["steps"] if row.get("skipReason") and row["state"] == SKIPPED)
+    return _status_core(resolved, remaining, blocking, stale, names) + skipped
+
+
+def _status_core(resolved, remaining, blocking, stale, names) -> str:
     if resolved["status"] == "complete":
         return "nothing remains"
     if resolved["status"] == "blocked":

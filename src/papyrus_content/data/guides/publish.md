@@ -14,7 +14,7 @@ Publishing is not how to look at a Story. To show a person a draft in the site's
 papyrus stories publish LINEAGE --version-id LINEAGE-v3
 ```
 
-`--version-id` is the **current version** id (`LINEAGE-vN`, the one `stories show` prints); a stale one is refused. Stops with `[placeholder-slug]` for a placeholder address, `checklist-open` while procedure steps are open, and refuses an untyped Story. Close the checklist honestly first (see Checks).
+`--version-id` is the **current version** id (`LINEAGE-vN`, the one `stories show` prints); a stale one is refused. Stops with `[placeholder-slug]` for a placeholder address, `checklist-open` while procedure steps are open, and refuses an untyped Story. Close the checklist honestly first (see Checks). Related content is part of that: a Story publishes with at least one linked Story and one linked Reference (the step `related_content` is measured from the stored links, a kind with no suggested candidate is met by itself, and a skip needs a reason that the publish answer shows). Link before you publish: `papyrus stories links suggest LINEAGE`, then each link as an inline hyperlink in the copy plus `papyrus stories related link` or `papyrus stories references link`.
 
 ### When the site needs a person's approval
 
