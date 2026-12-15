@@ -612,3 +612,21 @@ def test_a_failing_reminder_never_fails_the_write(monkeypatch):
     world = World()
     created = world.run("create", title="Fresh idea")
     assert created["ok"] is True and created["nextSteps"]["error"].startswith("RuntimeError")
+
+
+def test_apply_research_packet_runs_the_assignments_own_handler_as_the_signed_in_session(monkeypatch):
+    from . import assignments_workflow
+
+    world = World()
+    world.client.tables["Assignment"] = {"assignment-1": {"id": "assignment-1", "itemLineageId": LINEAGE}, "assignment-2": {"id": "assignment-2", "itemLineageId": "another-story"}}
+    seen = []
+    monkeypatch.setattr(assignments_workflow, "apply_research_packet", lambda client, options: seen.append(options) or {"assignmentId": options["assignment"], "messageId": "message-1"})
+    packet = json.dumps({"summary": "What was found.", "sources": [{"url": "https://example.com/a"}]})
+    answer = world.run("apply_research_packet", AGENT, lineageId=LINEAGE, assignment="assignment-1", research=packet, researchMode="source_discovery")
+    assert answer["ok"] is True and answer["messageId"] == "message-1" and answer["lineageId"] == LINEAGE
+    assert seen[0]["assignment"] == "assignment-1" and seen[0]["actor-label"] == AGENT.actor and seen[0]["research-mode"] == "source_discovery"
+    assert json.loads(seen[0]["research-json"]) == json.loads(packet)   # JSON text: a path is never read on the site
+    assert error_code(world.run("apply_research_packet", AGENT, lineageId=LINEAGE, assignment="assignment-2", research=packet)) == "refused"
+    assert error_code(world.run("apply_research_packet", AGENT, lineageId=LINEAGE, assignment="assignment-9", research=packet)) == "not-found"
+    assert error_code(world.run("apply_research_packet", AGENT, lineageId=LINEAGE, assignment="assignment-1", research="/etc/passwd")) == "invalid-input"
+    assert len(seen) == 1

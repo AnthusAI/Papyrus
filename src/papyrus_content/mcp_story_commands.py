@@ -86,6 +86,29 @@ class StaffStoryCommands:
         return self._story_operation(principal, "update", {"lineageId": lineageId, "expectedCurrentVersionId": expectedCurrentVersionId, "expectedRevision": expectedRevision,
                                                            "title": title, "dek": dek, "blurb": blurb, "slug": slug, "section": section, "type": type, "reason": reason})
 
+    def story_assign_research(self, principal, *, lineageId, direction, type=None, title=None) -> dict:
+        """``stories assign-research`` for a signed-in editor, a person or an agent in that session: the same Assignment as the command line's (``story_commands.assign_research``),
+        and an idea moves to reporting through the recorded stage move."""
+        import contextlib
+        import io
+
+        from .story_commands import assign_research
+
+        current = self._story_current(principal, lineageId=lineageId)["story"]
+        who = f"agent:{principal.subject}" if getattr(principal, "is_agent", False) else getattr(principal, "subject", None) or "papyrus-cli"
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                made = assign_research(self.client, lineageId, direction, actor=who, title=title, kind=type)
+        except ValueError as error:
+            raise _tools().InvalidArgument(str(error)) from None
+        result = {"lineageId": lineageId, "assignmentId": made["assignmentId"], "assignmentTypeKey": made["assignmentTypeKey"], "queueKey": made["queueKey"], "status": made["status"],
+                  "movedToReporting": False}
+        if current.get("stage") == "idea":
+            moved = self.story_move_stage(principal, lineageId=lineageId, expectedCurrentVersionId=current["id"], expectedRevision=current["revision"], stage="reporting",
+                                          reason=f"Research assignment {made['assignmentId']} created")
+            result["movedToReporting"] = bool(moved.get("changed", True))
+        return result
+
     def story_localize(self, principal, *, lineageId, language) -> dict:
         return self._story_operation(principal, "localize", {"lineageId": lineageId, "language": language})
 

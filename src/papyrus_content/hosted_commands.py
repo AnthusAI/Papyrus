@@ -40,7 +40,7 @@ TENANT_DOCUMENT_SEARCH = verb_words("stories search", "references search")
 #: References and Concepts carry no tenant key, so a tenant-scoped backend links and unlinks them only where it declares one publication.
 STORY_LINKS = verb_words("stories references link", "stories references unlink", "stories concepts link", "stories concepts unlink")
 #: A tenant backend never offers these (an Assignment has no tenant ownership key).
-TENANT_NEVER = verb_words("assignments create")
+TENANT_NEVER = verb_words("assignments create", "assignments apply-research-packet")
 #: Written by an editor's session only where the site turns the switch on.
 STORY_DRAFTS = verb_words("stories save-revision")
 STORY_PUBLISH_REQUESTS = verb_words("stories request-publish")

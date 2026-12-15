@@ -309,3 +309,31 @@ def test_save_revision_from_files_checks_the_checklist_and_names_the_next_step(m
 
     lines = _save_from_files_lines(answer, {})
     assert any(line.startswith("next\t") for line in lines) and not any(line.startswith("suggest\t") for line in lines)
+
+
+def test_assign_research_opens_the_assignment_and_moves_an_idea_to_reporting_as_the_signed_in_session(monkeypatch):
+    from . import story_commands
+
+    class IdeaStaff(Staff):
+        def _story_versions(self, lineage_id):
+            return [{**CURRENT, "stage": "idea"}]
+
+    site = Site(answer={"ok": True, "changed": True})
+    seen = []
+    monkeypatch.setattr(story_commands, "assign_research", lambda client, lineage, direction, **kwargs: seen.append((lineage, direction, kwargs)) or
+                        {"assignmentId": "assignment-1", "assignmentTypeKey": "research.multi", "queueKey": "q", "status": "open", "story": {"stage": "idea"}})
+    answer = IdeaStaff(site).story_assign_research(EDITOR, lineageId="story-1", direction="Find the rulings", type="research.multi")
+    assert answer["assignmentId"] == "assignment-1" and answer["movedToReporting"] is True
+    assert seen == [("story-1", "Find the rulings", {"actor": "agent:someone", "title": None, "kind": "research.multi"})]
+    moved = json.loads(site.requests[-1][1]["input"])
+    assert moved["operation"] == "move_stage" and moved["arguments"]["stage"] == "reporting"
+
+
+def test_assign_research_leaves_a_story_past_the_idea_stage_where_it_is(monkeypatch):
+    from . import story_commands
+
+    site = Site()
+    monkeypatch.setattr(story_commands, "assign_research", lambda client, lineage, direction, **kwargs:
+                        {"assignmentId": "assignment-1", "assignmentTypeKey": "research.multi", "queueKey": "q", "status": "open", "story": {"stage": "reporting"}})
+    answer = staff(site).story_assign_research(EDITOR, lineageId="story-1", direction="Find the rulings")
+    assert answer["movedToReporting"] is False and not site.requests

@@ -63,6 +63,7 @@ OPERATIONS: dict[str, StoryOperation] = {operation.name: operation for operation
     _operation("citation_worklist", (), ("version",), writes=False),
     _operation("record_citation_check", ("answers",), ("version",)),
     _operation("refresh_tweets", (), ("post",)),
+    _operation("apply_research_packet", ("assignment", "research"), ("researchMode",)),
 )}
 
 
@@ -930,7 +931,38 @@ def _refresh_tweets(client: Any, arguments: dict, caller: Caller, services: Serv
     return {"changed": True, "lineageId": lineage, "versionId": saved["id"], "versionNumber": saved.get("versionNumber"), "posts": [wanted] if wanted else [post.post_id for post in posts]}
 
 
+def _apply_research_packet(client: Any, arguments: dict, caller: Caller, services: Services) -> dict:
+    """Apply a finished research packet to its Assignment's Story, as ``assignments apply-research-packet`` always did. The Message and the relation it writes are the site function's
+    to write, so a signed-in editor's session (a person's, or an agent working in it) asks here; the editor check is the function's (``_require_agent_staff``)."""
+    import contextlib
+    import io
+
+    from .assignments_workflow import apply_research_packet
+
+    lineage = arguments["lineageId"]
+    _versions(client, lineage)
+    assignment = client.get_record("Assignment", arguments["assignment"])
+    if not assignment:
+        raise Refused("not-found", f"Assignment {arguments['assignment']!r} was not found.")
+    if str(assignment.get("itemLineageId") or "") != lineage:
+        raise Refused("refused", f"Assignment {arguments['assignment']!r} is not work on Story {lineage!r}.")
+    try:
+        packet = json.loads(arguments["research"])
+    except ValueError as error:
+        raise Refused("invalid-input", "research must be the packet as JSON text.") from error
+    if not isinstance(packet, dict):
+        raise Refused("invalid-input", "research must be one JSON object, the packet.")
+    options = {"assignment": arguments["assignment"], "research-json": json.dumps(packet), "actor-label": caller.actor}   # JSON text, so nothing is read from a file path
+    if arguments.get("researchMode"):
+        options["research-mode"] = arguments["researchMode"]
+    with contextlib.redirect_stdout(io.StringIO()):
+        result = apply_research_packet(client, options)
+    print(json.dumps({"event": "papyrus_research_packet_applied", "lineageId": lineage, "assignment": arguments["assignment"], "actor": caller.actor, "lane": caller.lane}))
+    return {"lineageId": lineage, **result}
+
+
 _RUNNERS: dict[str, Callable[[Any, dict, Caller, Services], dict]] = {
+    "apply_research_packet": _apply_research_packet,
     "suppress_history": suppress_history,
     "create": _create, "update": _update, "move_stage": _move_stage, "spike": _spike, "retire": _retire, "delete": _delete, "publish": _publish,
     "unpublish": _unpublish, "localize": _localize, "list_localizations": _list_localizations, "preview": _preview, "preview_link": _preview_link, "link_reference": _link_reference,
