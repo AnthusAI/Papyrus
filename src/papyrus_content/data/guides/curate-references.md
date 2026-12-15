@@ -35,7 +35,7 @@ papyrus references concepts link ref-123 --concept "city council"
 papyrus references concepts unlink ref-123 --concept "city council" --note "Not about the council"
 ```
 
-`link-concept` never creates a Concept: find one with `papyrus knowledge concepts search`. `unlink-concept` rejects the tag, so it records who removed it and why.
+`link-concept` never creates a Concept: find one with `papyrus knowledge concepts search`, or make one with `papyrus knowledge concepts create --name NAME`. `unlink-concept` rejects the tag, so it records who removed it and why.
 
 ## File pending References from a list of URLs
 
@@ -78,7 +78,7 @@ papyrus references concepts unlink REFERENCE_ID --concept "License plate readers
 papyrus stories concepts link LINEAGE --concept "License plate readers"
 ```
 
-Edge: `tagged_with`. A concept is found by exact name, alias, `#hashtag` or node key; it **never creates one**. An unknown name lists the closest accepted concepts; a concept already tagged prints `exists` and writes nothing. A name that two concepts share (`prompt injection` is both `topic--prompt-injection` and `editor_concept--prompt-injection`) is refused: pass the node key. A concept with no public wiki page prints a `warning` line (the tag is kept; the page just shows no link until a page exists). Output row: `references concepts link REFERENCE NODEKEY NAME [no public page] dry run|write|exists`.
+Edge: `tagged_with`. A concept is found by exact name, alias, `#hashtag` or node key; it **never creates one** (make it with `papyrus knowledge concepts create`). An unknown name lists the closest accepted concepts; a concept already tagged prints `exists` and writes nothing. A name that two concepts share (`prompt injection` is both `topic--prompt-injection` and `editor_concept--prompt-injection`) is refused: pass the node key. A concept with no public wiki page prints a `warning` line (the tag is kept; the page just shows no link until a page exists). Output row: `references concepts link REFERENCE NODEKEY NAME [no public page] dry run|write|exists`.
 
 ## Create a concept while linking the first Reference
 **Lane:** editor. **Writes:** yes; `--dry-run` previews.
@@ -87,7 +87,7 @@ Edge: `tagged_with`. A concept is found by exact name, alias, `#hashtag` or node
 papyrus references create-concept REFERENCE_ID --concept "License plate readers" --display-name "License plate readers" --dry-run  # (command line only)
 ```
 
-This is the only way an editor makes a concept from the CLI (a command-line command; the hosted tools never create a concept). For later References use `link-concept`, which never creates one and stops an unknown name with `No concept is named 'x'`.
+An editor, or an agent working for one, can also make a Concept on its own with `papyrus knowledge concepts create --name NAME [--aliases "A; B"] [--description TEXT]` (the same on the hosted tools, no AWS login). This command is for a Reference's own Concept. For later References use `link-concept`, which never creates one and stops an unknown name with `No concept is named 'x'`.
 
 ## Link a Reference to another Reference
 **Lane:** editor.
@@ -105,11 +105,11 @@ Predicates: `related_to`, `cites`, `supports`, `contradicts`. There is no comman
 papyrus knowledge concepts link --key CONCEPT_KEY --to OTHER_CONCEPT_KEY --note "Why they relate" --dry-run  # (command line only)
 ```
 
-## Add an entity with its aliases, and merge a duplicate (operators)
-**Lane:** operator (`--auth iam`). **Writes:** yes; `--dry-run` previews.
+## Make a Concept with its aliases (editors), and merge a duplicate (operators)
+**Lane:** `create` is editorial (your sign-in, no AWS; it makes an `editor_concept`; other kinds come from the extractor and `proposals approve`/`concepts adopt`). `list-duplicates` and `merge` are operator (`--auth iam`). **Writes:** yes; `--dry-run` previews the command-line ones.
 
 ```sh
-papyrus knowledge concepts create --kind organization --name "National Transportation Safety Board" --alias NTSB --alias "The NTSB" --actor ai --dry-run  # (command line only)
+papyrus knowledge concepts create --name "Post-quantum cryptography" --aliases "PQC; quantum-safe cryptography" --description "Encryption designed to resist quantum computers."  # an editor, on the sign-in; the hosted tools too
 papyrus knowledge concepts list-duplicates --kind person  # (command line only)
 papyrus knowledge concepts merge person--musk --into person--elon-musk --revision 2026-12-07T10:00:00Z --dry-run  # (command line only)
 ```

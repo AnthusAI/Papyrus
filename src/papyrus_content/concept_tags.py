@@ -145,10 +145,13 @@ def _existing_tag(client, state_kind: str, lineage: str, node: dict[str, Any]) -
 
 
 def tag_with_concepts(client, target_kind: str, target: str, concepts: list[str], *, actor: str | None, provenance: str, note: str | None = None, apply: bool = True,
-                      on_row: Any = None) -> dict[str, Any]:
+                      on_row: Any = None, publish_page: Any = None) -> dict[str, Any]:
     """Tags a story or a Reference with accepted concepts. Everything is resolved before anything is written; one row per concept:
     ``nodeKey``, ``name``, ``outcome`` (``write``, ``exists``, ``rejected`` or ``dry run``), ``predicate`` of an existing edge, ``legacy`` (it is ``related_to``),
-    ``publicPage`` and a ``warning`` when the concept has no public page or the edge was rejected."""
+    ``publicPage`` (a published page carries the concept's key, so the tag shows) and a ``warning`` when the concept has no public page or the edge was rejected.
+
+    ``publish_page(node)`` (given by a caller that can publish, the site's own function) makes and publishes the page of a concept that has none, for a tag just written and for
+    one that already existed: the row says ``pagePublished``. A concept an editor set to have no page keeps that choice and the warning says in words that the tag will not show."""
     if target_kind not in TARGET_KINDS:
         raise ValueError(f"target_kind must be one of {', '.join(TARGET_KINDS)}.")
     if provenance not in PROVENANCES:
@@ -187,7 +190,18 @@ def tag_with_concepts(client, target_kind: str, target: str, concepts: list[str]
                 done = link_concept(client, lineage, node, provenance, actor=actor, note=note, predicate=CONCEPT_TAG_PREDICATE)
             row.update(outcome="rejected" if done.get("outcome") == "rejected" else "write", relationId=done["relationId"])
         if row["outcome"] != "rejected" and not row["publicPage"]:
-            row["warning"] = f"{row['name']} has no public wiki page yet, so the page will not show this concept as a link until one is published."
+            from .concept_pages import tag_report
+
+            if publish_page is not None and apply and row["outcome"] in ("write", "exists"):
+                try:
+                    made = publish_page(node)
+                except ValueError as error:
+                    made = {"outcome": "refused", "message": str(error)}
+                if made.get("outcome") in ("published", "live"):
+                    row.update(publicPage=True, pagePublished=made["outcome"] == "published")
+            if not row["publicPage"]:
+                report = tag_report(node, pages)
+                row["warning"] = report["why"] + (f" Give it a page with: {report['fix']}" if report["fix"] else "")
         rows.append(row)
         if on_row:
             on_row(row)

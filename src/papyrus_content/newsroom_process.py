@@ -126,8 +126,9 @@ STEPS: tuple[Step, ...] = (
          "(no result is proof a platform shows the card). After publishing, fetch the live page and check its og:image and twitter:image and the public picture; report CDN or platform cache staleness separately.", True, versioned=True),
     Step("concepts", "review", "Editor or reviewing agent", "Associate with relevant Concepts",
          "papyrus stories concepts link {story} --concept \"Name\" --note <why>", LIVE, False,
-         "Tag the Story with the existing accepted Concepts it is about (stories concepts link: exact names, never creates one). No Story command creates a Concept: make a missing one from a Reference "
-         "or in the newsroom. Then mark this step done with a findings note that names the Concepts added and any considered and left out "
+         "Tag the Story with the accepted Concepts it is about (stories concepts link: exact names). Make a missing one with `papyrus knowledge concepts create --name NAME`; tagging a Concept that has no page publishes its page, "
+         "unless an editor set it to have none. The step is done only when at least one tag shows on the live page (the Concept is accepted and its page is published); it names the tags that will not show and the command that fixes each. "
+         "Then mark this step done with a findings note that names the Concepts added and any considered and left out "
          "(papyrus stories steps complete {story} --step concepts --state done --note <findings>), or skipped with a reason.", True),
     Step("related_content", "review", "Editor or reviewing agent", "Add related associations",
          "papyrus stories links suggest {story}", LIVE, False,

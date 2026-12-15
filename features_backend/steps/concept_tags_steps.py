@@ -149,9 +149,9 @@ def _not_listed(context):
     assert not [call for call in context.site.calls if call[0] == "list" and call[1] == "SemanticNode"], context.site.calls
 
 
-@then('it warned that "{name}" has no public wiki page yet')
+@then('it warned that "{name}" has no published page')
 def _warned(context, name):
-    assert f"{name} has no public wiki page yet" in context.err, context.err
+    assert f"{name} has no published page" in context.err, context.err
 
 
 @then("no tag was written")

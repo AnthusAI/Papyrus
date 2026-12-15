@@ -872,7 +872,7 @@ def _alias_values(flags: list[str]) -> list[str]:
 
 
 def knowledge_entities_add(flags: list[str]) -> None:
-    """papyrus knowledge concepts create --kind KIND --name NAME [--alias A ...] --actor ai|human [--actor-name N] [--corpus-key K | --corpus-id ID] [--dry-run]
+    """(Retired as a command: ``knowledge concepts create`` is now the signed-in editor command in ``mcp_knowledge.py``, PPY-e8c509.) --kind KIND --name NAME [--alias A ...] --actor ai|human [--actor-name N] [--corpus-key K | --corpus-id ID] [--dry-run]
 
     Create the accepted entity (or find it), add every alias, and tag the standard Disambiguation concept on it and on the entities it shares a name with when the
     name is ambiguous across kinds (``entity_add.py``). Refuses a name that duplicates an accepted entity (``entity_duplicates.py``). Needs AWS credentials (``--auth iam``)."""

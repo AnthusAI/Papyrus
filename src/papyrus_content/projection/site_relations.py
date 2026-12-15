@@ -83,6 +83,17 @@ def concept_slug(node_key_or_lineage: Any) -> str | None:
     return text[marker + len(CONCEPT_NODE_PREFIX):] or None if marker >= 0 else None
 
 
+def concept_entity_key(node_key_or_lineage: Any) -> str | None:
+    """The ``entityKey`` the wiki page of a concept carries: the bare slug of an editor Concept, the whole node key (``organization--google``) of any other kind.
+    Read from a node key or from a lineage id (``semantic-node-<node key>``, with a tenant prefix on a shared stack)."""
+    text = str(node_key_or_lineage or "")
+    slug = concept_slug(text)
+    if slug:
+        return slug
+    key = text.rsplit("semantic-node-", 1)[-1]
+    return key if "--" in key and not key.startswith("--") else None
+
+
 def _metadata(relation: Mapping[str, Any]) -> dict:
     value = relation.get("metadata")
     if isinstance(value, str) and value:
@@ -152,7 +163,7 @@ def read_site_relations(client: Any, stories: Iterable[tuple], page_slugs: Itera
                 metadata = _metadata(relation)
                 see_also.append((lineage, str(relation["objectId"]), str(metadata.get("addedAt") or ""), str(metadata.get("note") or "")))
             elif predicate in CONCEPT_LINK_PREDICATES and relation.get("objectKind") == CONCEPT_KIND:
-                slug = concept_slug(relation.get("objectLineageId"))
+                slug = concept_entity_key(relation.get("objectLineageId"))   # every kind of concept shows when its page is published, not only the editor's own
                 if slug and slug in wanted and relation.get("objectId"):
                     concept_pairs.append((lineage, slug, str(relation["objectId"])))
 

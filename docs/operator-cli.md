@@ -678,6 +678,11 @@ Concepts, sections, doctrine and relations.
 | `papyrus knowledge concepts show <id>` | Read one Concept. | editorial | MCP and CLI |
 | `papyrus knowledge related list <concept> [--limit N]` | Find the Concepts near one Concept. | editorial | MCP and CLI |
 | `papyrus knowledge concepts adopt <concept> --revision VALUE [--actor ai|human]` | Adopt a proposed Concept. | editorial | MCP and CLI |
+| `papyrus knowledge concepts create --name VALUE [--aliases VALUE] [--description VALUE] [--actor ai|human]` | Create a Concept, with its other names and its description. | editorial | MCP and CLI |
+| `papyrus knowledge concepts describe <concept> --text VALUE [--actor ai|human]` | Set a Concept's description. | editorial | MCP and CLI |
+| `papyrus knowledge concepts accept-description <concept> [--actor ai|human]` | Accept the description a Concept already has. | editorial | MCP and CLI |
+| `papyrus knowledge concepts set-page <concept> --set yes|no|machine [--actor ai|human]` | Decide whether a Concept has a public page. | editorial | MCP and CLI |
+| `papyrus knowledge concepts publish-page <concept>` | Write and publish a Concept's page from its current words. | editorial | MCP and CLI |
 | `papyrus knowledge concepts merge <duplicate> --into VALUE --revision VALUE [--dry-run]` | Merge a duplicate Concept into the one that stays. | operator | CLI only |
 | `papyrus knowledge sections list [--include-disabled]` | List the site's sections. | editorial | MCP and CLI |
 | `papyrus knowledge sections show <section>` | Read one section. | editorial | MCP and CLI |
@@ -709,12 +714,8 @@ Concepts, sections, doctrine and relations.
 | `papyrus knowledge proposals name-cluster --uid VALUE --name VALUE --actor VALUE [--actor-name VALUE] [--amplify-outputs VALUE] [--dry-run]` | Name a topic cluster (--actor ai or human). | operator | CLI only |
 | `papyrus knowledge concepts rename --key VALUE --name VALUE --actor VALUE [--actor-name VALUE] [--amplify-outputs VALUE] [--dry-run]` | Rename a Concept. | cli | CLI only |
 | `papyrus knowledge concepts edit-aliases --key VALUE --actor VALUE [--add VALUE] [--remove VALUE] [--actor-name VALUE] [--amplify-outputs VALUE] [--dry-run]` | Add an alias to a Concept, or take one off. | cli | CLI only |
-| `papyrus knowledge concepts describe --key VALUE --text VALUE --actor VALUE [--actor-name VALUE] [--amplify-outputs VALUE] [--dry-run]` | Set a Concept's description. | cli | CLI only |
-| `papyrus knowledge concepts accept-description --key VALUE --actor VALUE [--actor-name VALUE] [--amplify-outputs VALUE] [--dry-run]` | Accept the description a Concept already has. | cli | CLI only |
-| `papyrus knowledge concepts set-page --key VALUE --set VALUE --actor VALUE [--actor-name VALUE] [--amplify-outputs VALUE] [--dry-run]` | Decide whether a Concept has a public page. | cli | CLI only |
 | `papyrus knowledge concepts link --key VALUE --to VALUE --note VALUE [--amplify-outputs VALUE] [--dry-run]` | Link two Concepts with the words that say how they relate. | cli | CLI only |
 | `papyrus knowledge concepts change-kind --key VALUE --kind VALUE --actor VALUE [--actor-name VALUE] [--amplify-outputs VALUE] [--dry-run]` | Change a Concept's kind. | operator | CLI only |
-| `papyrus knowledge concepts create --kind VALUE --name VALUE --actor VALUE [--actor-name VALUE] [--corpus-key VALUE] [--corpus-id VALUE] [--amplify-outputs VALUE] [--dry-run] [--alias VALUE]` | Create an accepted Concept, or find it if it exists. | operator | CLI only |
 | `papyrus knowledge concepts list-duplicates [--kind VALUE] [--amplify-outputs VALUE] [--json]` | List pairs of accepted Concepts where one duplicates the other. | operator | CLI only |
 | `papyrus knowledge concepts write-registry --out VALUE [--vocabulary VALUE] [--amplify-outputs VALUE]` | Write the Concept registry file the extraction reads. | operator | CLI only |
 | `papyrus knowledge concepts import-relation-types [--config VALUE]` | Import the relation-type vocabulary. | operator | CLI only |
