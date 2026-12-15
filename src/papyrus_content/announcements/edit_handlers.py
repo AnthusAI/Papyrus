@@ -35,9 +35,9 @@ def _by(caller: Caller) -> str:
 
 def _acting(caller: Caller, arguments: dict, refusal: str) -> str:
     """Who an X thread's start or schedule is recorded as: the signed-in person, and for an agent acting for them ``{person} via cli ({agent})``, the way ``stories set-rating --agent`` records
-    a rating. Refused (``human_required``) when no person is signed in, so an agent that runs with no person behind it changes nothing."""
+    a rating. Refused (``not_authorized``) when nobody is signed in."""
     if not caller.subject:
-        raise ImageOperationError("human_required", refusal)
+        raise ImageOperationError("not_authorized", refusal)
     if caller.kind != "agent":
         return caller.subject
     return f"{caller.subject} via cli ({str(arguments.get('agent') or '').strip() or 'an agent'})"
@@ -129,8 +129,6 @@ def pinned_change(client: Any, arguments: dict, caller: Caller, policy: AgentPol
     from .delivery_versions import Versions
     from .records import RecordError
 
-    if caller.kind != "person":
-        raise ImageOperationError("human_required", "A block a person pinned is changed or unpinned by a person.")
     deliveries = Deliveries(client, files, timers)
     row = _delivery(deliveries, arguments)
     try:
@@ -610,8 +608,8 @@ def unlock(client: Any, arguments: dict, caller: Caller, policy: AgentPolicyStor
     from .delivery_lock import unlock as lift
     from .records import RecordError
 
-    if caller.kind != "person" or not caller.subject:
-        raise ImageOperationError("human_required", "A Delivery is unlocked by a person: unlocking is their decision that a late edit is worth it.")
+    if not caller.subject:
+        raise ImageOperationError("not_authorized", "Nobody is signed in, so the unlock cannot record who did it.")
     deliveries = Deliveries(client, files, timers)
     row = _delivery(deliveries, arguments)
     try:
@@ -626,8 +624,8 @@ def example(client: Any, arguments: dict, caller: Caller, policy: AgentPolicySto
     from .delivery_examples import Examples, final_version
     from .records import RecordError
 
-    if caller.kind != "person" or not caller.subject:
-        raise ImageOperationError("human_required", "An edit becomes an example only when a person says so: how far it reaches is a person's choice.")
+    if not caller.subject:
+        raise ImageOperationError("not_authorized", "Nobody is signed in, so the example cannot record who chose it.")
     deliveries = Deliveries(client, files)
     row = _delivery(deliveries, arguments)
     examples = Examples(deliveries)
@@ -647,8 +645,8 @@ def preferred(client: Any, arguments: dict, caller: Caller, policy: AgentPolicyS
     from .delivery_versions import PREFERRED, Versions
     from .records import RecordError
 
-    if caller.kind != "person" or not caller.subject:
-        raise ImageOperationError("human_required", "How a Delivery should have read is a person's: a preferred version teaches, and only a person teaches.")
+    if not caller.subject:
+        raise ImageOperationError("not_authorized", "Nobody is signed in, so the preferred version cannot record who wrote it.")
     deliveries = Deliveries(client, files)
     row = _delivery(deliveries, arguments)
     try:

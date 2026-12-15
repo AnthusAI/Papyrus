@@ -4,7 +4,7 @@ Feature: A site's agent policy says how far each agent may go
   a rung by section, story type, channel, announcement kind or list, and the narrowest override decides. It also holds a pause for
   each agent and for the whole site, and the quiet window, the loop limit, the budget and the model tiers that later tasks read.
   Every change is a new version that says who made it, when and why. Only an admin changes it: an editor is
-  refused, and so is an agent that has no admin behind it (an agent in an admin's session sets a rung as that admin does; pausing and the budget stay a person's). A deploy never writes it, so a deploy can never change a rung or lift a pause.
+  refused, and so is an agent that has no admin behind it (an agent in an admin's session does what that admin does: rungs, pauses, the budget and the review; Ryan, 2026-12-14). A deploy never writes it, so a deploy can never change a rung or lift a pause.
   Each run, started or skipped, names the policy version and the rung it was decided under.
 
   Scenario: A new site starts quiet
@@ -84,6 +84,11 @@ Feature: A site's agent policy says how far each agent may go
     When an admin pauses "translate" because "A glossary error is being fixed"
     Then a wake for "translate" starts nothing and says "translate is paused: A glossary error is being fixed"
     And a wake for "rate" is not affected by that pause
+
+  Scenario: An agent in an admin's session pauses an agent as the admin does
+    Given a site where "translate" is at "publish_soft"
+    When an agent in an admin's session pauses "translate" because "A glossary error is being fixed"
+    Then a wake for "translate" starts nothing and says "translate is paused: A glossary error is being fixed"
 
   Scenario: Pausing the site stops every agent
     Given a site with "rate" at "draft" and "translate" at "publish_soft"

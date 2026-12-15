@@ -11,8 +11,8 @@ GUARD = {"expectedCurrentVersionId": "version-id"}
 SCOPE = "--section narrows it to one section and --language to one language's overlay."
 DOCUMENT = ("Give the document as the body (YAML or JSON; on the command line --body-file PATH, or - for standard input). A writing guideline stored as files takes --files as a JSON object of "
             "path to text instead. An image document is laid over the current style, as images style create produces.")
-SAVE_RULES = ("Only an admin saves, or an agent acting for one: in an admin's signed-in session, or with the AWS credentials (--auth iam) naming the person (--on-instruction-of), their words (--quote) and itself "
-              "(--agent); the version records the agent and the person. Adding, changing or removing a binding rule needs an admin who is a person: an agent is refused and nothing is saved.")
+SAVE_RULES = ("Only an admin saves, or an agent acting for one: in an admin's signed-in session, or with the AWS credentials (--auth iam). --on-instruction-of, --quote and --agent are optional "
+              "and recorded: the version records the agent and the person. Adding, changing or removing a binding rule needs an admin, a person or an agent in the admin's session.")
 DIR = Positional("dir", "dir")
 
 VERBS: tuple[Verb, ...] = (

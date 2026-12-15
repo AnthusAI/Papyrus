@@ -145,12 +145,12 @@ Feature: Illustration is a checklist step and a publish gate
     Then the procedure command was refused saying "needs a reason"
     And the checklist item "illustration" is "open"
 
-  Scenario: An agent cannot record the exception
+  Scenario: An agent in a person's session records the exception as the person may
     Given a Story at the "review" stage
     And the Story's checklist exists
     When an agent marks the step "illustration" skipped with the reason "No time"
-    Then the procedure command was refused saying "Only a person records an exception for Illustration"
-    And the checklist item "illustration" is "open"
+    Then the procedure command succeeded
+    And the checklist item "illustration" is "skipped"
 
   Scenario: First publication is refused without a cover and says how to resolve it
     Given a Story at the "review" stage

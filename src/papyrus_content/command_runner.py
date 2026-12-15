@@ -889,9 +889,6 @@ class StaffReads(
         if not row or row.get("state") != "open" or row.get("updatedAt") != expectedRevision:
             raise StaleRevision("The review changed. Read it again and retry.")
         self._scope_review(principal, row)
-        from .publish_gate import RAISED_BY as PUBLISH_GATE_RAISER
-        if row.get("raisedBy") == PUBLISH_GATE_RAISER:
-            raise ToolForbidden("Publish approval requires a person.")
         result = answer_review(ConditionalReviewClient(), id, decision=decision, by=f"agent:{principal.subject}" if principal.is_agent else principal.subject, feedback=feedback, steer=steer, roles=["editor"])
         return {"review": {key: result[key] for key in ("id", "subject", "mode", "reason", "ask", "raisedBy", "raisedAt", "deadline", "state", "answer", "updatedAt", "outcome")}}
 

@@ -27,15 +27,6 @@ Feature: Guidelines are read and saved through the site's data API door
     Then the door refuses the request because the input has no such property
     And a signed-in reader is not admitted to either door
 
-  Scenario: An agent cannot change a binding constraint even with an admin's session
-    Given a door onto a publication with saved writing guidelines
-    When an agent in an admin's session asks to drop the writing binding constraint
-    Then the guidelines door answers that a person is required and nothing new is stored
-    When that agent changes only the tone
-    Then the door saves version 2 and the history says an agent saved it
-    When an admin who is a person drops the binding constraint
-    Then the door saves version 3
-
   Scenario: Repeating a write with the same request id returns the first answer
     Given a door onto a publication with saved writing guidelines
     When an admin saves an audience change twice with the same request id

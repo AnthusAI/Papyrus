@@ -101,9 +101,14 @@ def refused(context, code):
     assert context.answer["ok"] is False and context.answer["error"]["code"] == code, context.answer
 
 
-@then("no rating handler was asked to confirm")
-def none_confirmed(context):
-    assert not [item for item in context.asked if item[0] == "ratings_confirm"], context.asked
+@then("the answer is ok")
+def answer_is_ok(context):
+    assert context.answer["ok"] is True, context.answer
+
+
+@then("a rating handler was asked to confirm")
+def confirmed(context):
+    assert [item for item in context.asked if item[0] == "ratings_confirm"], context.asked
 
 
 @when('the person confirms the rating of "{story}" on the command line')

@@ -43,19 +43,10 @@ Feature: A weekly issue that is a Story is read and steered through the operatio
     When an editor removes "slow-water" naming the version the issue had before, saying "off topic"
     Then the door refused with "stale_version" saying "replaced version"
 
-  Scenario: An agent with only the MCP tools removes, restores and may not approve
+  Scenario: An agent with only the MCP tools removes and restores
     When an MCP agent removes "slow-water" from the issue saying "the same story ran last week"
     And an MCP agent restores "slow-water" to the issue
     Then the issue shows the entries "tide-tables" and "slow-water"
-    When an MCP agent approves the issue
-    Then the door refused with "human_required" saying "needs a person"
-    And the issue is a draft and its inserter is running
-
-  Scenario: An agent does not rewrite an entry a person wrote
-    Given an editor rewrites "tide-tables" in the issue as "The tides, said plainly."
-    When an MCP agent rewrites "tide-tables" in the issue as "A cleverer line."
-    Then the door refused with "constraint_conflict" saying "post a suggestion in the Story's conversation"
-    And the entry "tide-tables" reads "The tides, said plainly."
 
   Scenario: An agent may rewrite an entry the inserter wrote
     When an MCP agent rewrites "slow-water" in the issue as "Slow water, a year at one estuary."

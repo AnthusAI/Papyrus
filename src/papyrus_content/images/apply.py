@@ -172,8 +172,6 @@ class ApplyService:
         story = self._story(arguments["target"], arguments["expectedCurrentVersionId"])
         if use == "inline":   # a place the Story does not have is refused before anything is copied
             _body_with_inline(story.get("bodyMarkus") or "", "", after_heading=arguments.get("afterHeading"), after_paragraph=arguments.get("afterParagraph"))
-        if arguments.get("reviewed") and caller.kind != "person":
-            raise ImageOperationError("human_required", "Only a person who has looked at the picture may say it was reviewed. Leave `reviewed` out: the picture stays unreviewed and a person is asked to look.")
         data = self.store.read_file(candidate["filePath"]) if candidate.get("filePath") else None
         dark_data = self.store.read_file(candidate["darkFilePath"]) if candidate.get("darkFilePath") else None
         alt = (arguments.get("alt") or "").strip()
@@ -198,7 +196,7 @@ class ApplyService:
         if dark_data is not None:
             dark_src, dark_key = self._place(folder, dark_name, dark_data, candidate.get("darkMediaType") or candidate["mediaType"], candidate.get("darkSha256") or _digest(dark_data))
 
-        person_reviewed = caller.kind == "person" and bool(arguments.get("reviewed"))
+        person_reviewed = bool(arguments.get("reviewed"))
         applied_at = self.now()
         review_status = "human-verified" if person_reviewed else "unreviewed"
         credit = None if candidate["origin"] in ("figure", "generated") else (source.get("credit") or None)

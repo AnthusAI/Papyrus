@@ -175,10 +175,10 @@ Feature: Site tools act with the authority of the person behind them
     When the agent answers an outdated review
     Then the review answer is refused as stale
 
-  Scenario: A publish approval remains open for a person
+  Scenario: An agent in an editor's session answers a publish approval request as the editor may
     Given an editor connected to a site with a publish approval request
     When the agent tries to approve the publish request
-    Then the request remains open for a person
+    Then the request is answered
 
   Scenario: A concurrent review answer wins the storage race
     Given an editor connected to a site with an open review

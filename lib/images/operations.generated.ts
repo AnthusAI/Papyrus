@@ -881,7 +881,7 @@ export type ImageUnapplyResult = {
   };
 };
 
-/** Keep or remove a picture that was added without a person looking at it. Only a person may. */
+/** Keep or remove a picture that was added without a person looking at it. */
 export type ImageReviewInput = {
   mediaAssetId: string;
   decision: "keep" | "remove";
@@ -942,7 +942,7 @@ export type ImageApplyInput = {
   imageType?: string;
   /** Alt text written by someone who has seen the picture. Required: it describes what the picture shows, and is refused when empty or when it equals or contains the generation brief. */
   alt: string;
-  /** A person says they looked at the picture. Only a person may; an agent is refused. Without it the picture stays unreviewed. */
+  /** Someone says they looked at the picture. Without it the picture stays unreviewed. */
   reviewed?: boolean;
   caption?: string;
   /** An inline picture only: put it right below the heading with this text (case does not matter). Without this and afterParagraph it goes at the end of the first section. */
@@ -2490,7 +2490,7 @@ export type AnnouncementsListsDeleteResult = {
   retired?: Record<string, unknown>;
 };
 
-/** Give a Story a star rating, 1 to 5. Only a person rates; an agent suggests with ratings_suggest. */
+/** Give a Story a star rating, 1 to 5. A person or an agent in a signed-in session rates; an unattended agent suggests with ratings_suggest. */
 export type RatingsSetInput = {
   /** The lineage id of the Story. */
   story: string;
@@ -2750,7 +2750,7 @@ export type StoriesRecordReviewResult = {
   verdict?: string;
 };
 
-/** Mark one step of a Story's checklist done, as this agent, with the findings note the step needs. The checklist's own rules apply: a person closes the review of readers, the records close a step they prove, and an agent never skips or reopens. */
+/** Mark one step of a Story's checklist done, as this agent, with the findings note the step needs. The checklist's own rules apply: the records close a step they prove. */
 export type StoriesCompleteStepInput = {
   /** The lineage id of the Story. */
   story: string;

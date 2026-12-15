@@ -15,7 +15,7 @@ and ``sub-task`` is a system type (``content_item_lifecycle.SYSTEM_ITEM_TYPES``)
 * A change records the number of the Story version it was made against (``storyVersion``); ``newsroom_process.resolve`` reads a ``done`` of a versioned
   step (copy edit, review lenses) against an earlier version as stale (docs/story-procedure.md, "Staleness").
 * A step is ``open``, ``done``, ``skipped`` or ``not_applicable``. Skipped and not applicable need a reason; a manual step (the four review
-  lenses) needs a short findings note to be done. Only a person reopens a step.
+  lenses) needs a short findings note to be done. 
 * The existing writes (research packet, outline, draft, passed copy-edit check) mark their step done through the evidence logic of
   ``newsroom_process.assess``; ``sync_checklist`` runs once after a write, never on a schedule.
 * A template with a new step gives an unpublished Story that step as ``open`` the next time the Story changes.
@@ -83,7 +83,7 @@ PUBLISH_KEY = "publish"
 
 class ChecklistError(ValueError):
     """A change to a checklist step that the rules refuse. ``open_steps`` lists the steps that block a publish: ``[{"key", "label"}]`` (PPY-0515e1).
-    ``code`` is a typed reason where a caller must tell it apart from the others (``delegation-required``)."""
+    ``code`` is a typed reason where a caller must tell it apart from the others (see ``code`` where it is set)."""
 
     def __init__(self, message: str = "", open_steps: list[dict[str, str]] | None = None, code: str | None = None) -> None:
         super().__init__(message)
@@ -101,10 +101,8 @@ TRANSLATION_PROOF_KEYS = (TRANSLATE_KEY, FAITHFULNESS_KEY, COPY_EDIT_KEY)
 SITE_REVIEW_KEY = "review_people"
 TRANSLATION_RUN_ACTOR = {"kind": ACTOR_SYSTEM, "label": "Automatically, from the translation's records"}
 #: The review steps whose done answer is the human review stamp of their lineage: an original's (or an imported Story's) review of readers, a translation's
-#: review by a person. A person closes them; an agent closes them only on a person's recorded instruction (``agent_review_instruction``).
+#: review by a person. A person closes them, or an agent in a person's session.
 REVIEW_STAMP_KEYS = (SITE_REVIEW_KEY, HUMAN_REVIEW_KEY)
-#: The refusal an agent gets when it closes a review step with no person's instruction recorded.
-DELEGATION_REQUIRED = "delegation-required"
 
 #: The template of a translation's checklist. ``human_review`` is optional here and made required by :func:`translation_procedure` where the site requires it.
 TRANSLATION_STEPS: tuple[Step, ...] = (
@@ -116,8 +114,8 @@ TRANSLATION_STEPS: tuple[Step, ...] = (
          "Proved by the run's final copy-edit check of every block."),
     Step(HUMAN_REVIEW_KEY, "review", "A person", "Reviewed by a person",
          "papyrus stories steps complete {story} --step human_review --state done --note <findings>", LIVE, True,
-         "A person reads the translation and records the findings; this is the translation's human review stamp. An agent records it only on a person's instruction "
-         "(--on-instruction-of and --quote). Done against one version: an edit afterwards drops it. Required where the site's procedure requires "
+         "A person reads the translation and records the findings; this is the translation's human review stamp. An agent in a person's session records it too "
+         "(--on-instruction-of and --quote name the person, and are optional). Done against one version: an edit afterwards drops it. Required where the site's procedure requires "
          "its readers' review (the review_people step).", True, versioned=True),
     Step(PUBLISH_KEY, "published", "A person", "Publish the translation", "papyrus stories publish --id <item id>", LIVE, False, "The only hard gate."),
 )
@@ -543,11 +541,6 @@ def _illustration_rules(client, lineage: str, key: str, state: str, actor: dict[
         if found != COVER_DONE:
             raise ChecklistError(f"Illustration cannot be marked done by hand: {text}. {illustration_resolution(lineage)}")
         return text
-    if state in NEEDS_REASON and actor.get("kind") != ACTOR_PERSON:
-        raise ChecklistError(
-            "Only a person records an exception for Illustration (an agent asks an editor to). "
-            f"An editor runs `papyrus stories steps complete {lineage} --step illustration --state {state} --reason <why>`."
-        )
     return evidence
 
 
@@ -567,11 +560,6 @@ def _fact_check_rules(client, lineage: str, key: str, state: str, actor: dict[st
         if found != CHECKED:
             raise ChecklistError(f"Fact-check cannot be marked done by hand: {text}. {resolution(lineage)}")
         return text
-    if state in NEEDS_REASON and actor.get("kind") != ACTOR_PERSON:
-        raise ChecklistError(
-            "Only a person records an exception for Fact-check (an agent fixes or cuts what it cannot verify, or asks an editor). "
-            f"An editor runs `papyrus stories steps complete {lineage} --step fact_check --state {state} --reason <why>`."
-        )
     return evidence
 
 
@@ -601,25 +589,11 @@ def _rated_rules(client, lineage: str, key: str, state: str, evidence: str | Non
 
 
 def agent_review_instruction(key: str, state: str, actor: dict[str, Any], instruction: dict[str, Any] | None) -> dict[str, str] | None:
-    """The person's instruction to record with a change, or None when the change needs none. A review step whose done answer is the human review stamp
-    (``REVIEW_STAMP_KEYS``) is closed by a person, or by an agent on a named person's recorded instruction: the person and their own words. An agent with
-    neither is refused with ``delegation-required``. Nothing can verify that the person said the words; they are a record, not proof (as
-    ``agent_policy.delegation`` says of an agent changing the policy on a person's instruction)."""
+    """The person's instruction to record with a change, or None when none was given. It is a record and never a condition: an agent in a person's session closes a review
+    step as that person may (Ryan, 2026-12-14), and the person and their words are kept when it names them."""
     person = str((instruction or {}).get("person") or "").strip()
     quote = str((instruction or {}).get("quote") or "").strip()
-    if actor.get("kind") != ACTOR_AGENT:
-        if person or quote:
-            raise ChecklistError("Only an agent records whose instruction it acted on; a person's own change needs no instruction.")
-        return None
-    if key not in REVIEW_STAMP_KEYS or state not in CLOSED_STATES:
-        return {"person": person, "quote": quote} if person and quote else None
-    if not (person and quote):
-        raise ChecklistError(
-            f"An agent closes the review step '{key}' only on a person's recorded instruction: a person reads the Story and records the review, or tells an agent to. "
-            "Give the person and their words with the change (`papyrus stories steps complete ... --on-instruction-of <person> --quote \"<their words>\"`).",
-            code=DELEGATION_REQUIRED,
-        )
-    return {"person": person, "quote": quote}
+    return {"person": person, "quote": quote} if person and quote else None
 
 
 def set_step(client, lineage: str, key: str, state: str, *, actor: dict[str, Any], reason: str | None = None, note: str | None = None,
@@ -627,8 +601,8 @@ def set_step(client, lineage: str, key: str, state: str, *, actor: dict[str, Any
     """Marks one step done, skipped, not applicable, or open again, and records who did it and when.
 
     ``actor`` is ``{"kind": "person" | "agent", "label": ..., "sub": ...}``. A skip or a not-applicable answer needs a reason; a manual step
-    (a review lens) needs a findings note to be done; only a person reopens a step. ``instruction`` (``{"person", "quote"}``) is the person an agent
-    acts for and their words: an agent closes a review step only with it (``agent_review_instruction``)."""
+    (a review lens) needs a findings note to be done; ``instruction`` (``{"person", "quote"}``) is the person an agent
+    acts for and their words, recorded when given."""
     procedure, translation = procedure_for_lineage(client, lineage)
     step = procedure.by_key.get(key)
     if step is None:
@@ -643,8 +617,6 @@ def set_step(client, lineage: str, key: str, state: str, *, actor: dict[str, Any
         raise ChecklistError(f"Marking step '{key}' {state.replace('_', ' ')} needs a reason.")
     if state == STEP_DONE and step.manual and not note:
         raise ChecklistError(f"Marking step '{key}' done needs a short findings note.")
-    if state == OPEN and actor["kind"] != ACTOR_PERSON:
-        raise ChecklistError("Only a person reopens a step.")
     instruction = agent_review_instruction(key, state, actor, instruction)
     evidence = _illustration_rules(client, lineage, key, state, actor, evidence)
     evidence = _fact_check_rules(client, lineage, key, state, actor, evidence)
@@ -748,18 +720,18 @@ def review_step_key(rows: list[dict[str, Any]]) -> str:
 def review_stamp(rows: list[dict[str, Any]], version_number: int) -> dict[str, Any] | None:
     """The human review stamp of one version of a lineage, read from that lineage's own checklist rows, or None.
 
-    The lineage's review step (``review_step_key``) is done against exactly ``version_number``, by a person, or by an agent on a person's recorded instruction
-    (then the stamp is delegated and names the person). An edit makes a new version, which has no stamp until the step is done again; an agent's or the
-    system's done with no instruction, and a step opened again, is no stamp. ``{"step", "by", "at", "storyVersion", "delegated", "agent", "instruction"}``."""
+    The lineage's review step (``review_step_key``) is done against exactly ``version_number``, by a person, or by an agent in a person's session
+    (then the stamp is delegated and names the person when the agent gave them). An edit makes a new version, which has no stamp until the step is done again; the
+    system's done, and a step opened again, is no stamp. ``{"step", "by", "at", "storyVersion", "delegated", "agent", "instruction"}``."""
     key = review_step_key(rows)
     step = next((row for row in rows if row.get("stepKey") == key), None)
     if step is None or step.get("state") != STEP_DONE or step.get("storyVersion") != version_number:
         return None
     if step.get("actorKind") == ACTOR_PERSON:
         return {"step": key, "by": step.get("actorLabel") or step.get("actorSub"), "at": step.get("changedAt"), "storyVersion": version_number, "delegated": False}
-    if step.get("actorKind") == ACTOR_AGENT and step.get("onBehalfOf") and step.get("instruction"):
-        return {"step": key, "by": step["onBehalfOf"], "at": step.get("changedAt"), "storyVersion": version_number, "delegated": True,
-                "agent": step.get("actorLabel"), "instruction": step["instruction"]}
+    if step.get("actorKind") == ACTOR_AGENT:   # an agent in a person's session closes the review as that person may; the person and their words are named when it gave them
+        return {"step": key, "by": step.get("onBehalfOf") or step.get("actorLabel") or step.get("actorSub"), "at": step.get("changedAt"), "storyVersion": version_number, "delegated": True,
+                "agent": step.get("actorLabel"), "instruction": step.get("instruction")}
     return None
 
 

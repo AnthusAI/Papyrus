@@ -510,10 +510,10 @@ def approve_publish_review(context):
         context.error = error
 
 
-@then('the request remains open for a person')
-def publish_review_still_open(context):
-    assert context.error
-    assert context.staff.client.row["state"] == "open"
+@then('the request is answered')
+def publish_review_answered(context):
+    assert not getattr(context, "error", None), context.error
+    assert context.staff.client.row["state"] != "open"
 
 
 @given("another answer wins before the agent's update")

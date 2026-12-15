@@ -109,7 +109,7 @@ def test_an_agent_starts_a_thread_for_the_person_it_acts_for_and_it_is_recorded_
 def test_an_agent_with_no_person_behind_it_cannot_start_a_thread(monkeypatch):
     world = World(monkeypatch)
     answer = execute("announcements_thread_start", {"story": "live"}, Caller(kind="agent", subject=""), world.handlers)
-    assert answer["ok"] is False and answer["error"]["code"] == "human_required" and world.x_rows() == []
+    assert answer["ok"] is False and answer["error"]["code"] == "not_authorized" and world.x_rows() == []
 
 
 def test_a_thread_replaces_a_single_post_that_has_not_gone_and_that_post_can_no_longer_send(monkeypatch):

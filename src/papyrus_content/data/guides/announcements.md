@@ -18,7 +18,7 @@ A hand-written X thread replaces all of this for one Story: see `papyrus guide x
 
 ## Modes
 
-The mode is `off` (the default, nothing is made), `dry_run` (the exact post is built and checked and shown as "Dry run: not sent", with no cost and no send) or `on`. Only a person can turn announcements on.
+The mode is `off` (the default, nothing is made), `dry_run` (the exact post is built and checked and shown as "Dry run: not sent", with no cost and no send) or `on`. An admin turns announcements on, a person or an agent in the admin's session.
 
 ## The post
 
@@ -118,4 +118,4 @@ papyrus announcements lists assemble weekly    # make or refill the coming issue
 
 ## Who may do what
 
-Only a person may: change the settings (`settings update`, `set-budget`), turn announcements on, set the review (`set-review`, `set-delivery-review`), `resume`, `retry`, `unlock`, `pins update`, `examples create`, `set-preferred-version` and `posts create`. An agent that tries one is refused as `human_required` and should ask a person. `schedule` and `threads create` are not on that list: an agent acting for the signed-in person may run them (`--agent NAME` records `{person} via cli (NAME)`), and review still decides whether the Delivery goes out. Saving the X app's keys needs a person who is an admin. An agent may withdraw a Delivery only when every Story it announces was retired. Whether an agent may release a Delivery depends on the review: only under `none`. Connecting the X account is a browser step (`papyrus announcements connection show` prints the page), and the CLI never takes a token or secret.
+An agent in a signed-in session may run every command here as that person may, `settings update`, `set-budget`, turning announcements on, `set-review`, `set-delivery-review`, `resume`, `retry`, `unlock`, `pins update`, `examples create`, `set-preferred-version`, `posts create`, `withdraw`, `release` and `schedule` included (`--agent NAME` records `{person} via cli (NAME)`; the role, editor or admin, decides what is allowed). The publication's review still decides whether a Delivery goes out. Saving the X app's keys needs an admin. Connecting the X account is a browser step (`papyrus announcements connection show` prints the page), and the CLI never takes a token or secret.

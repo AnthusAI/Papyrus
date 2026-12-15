@@ -165,10 +165,10 @@ Feature: Every citation is checked before a Story publishes
     And the procedure command was refused saying "papyrus stories citations worklist story-1"
     And the checklist item "fact_check" is "open"
 
-  Scenario: Only a person records an exception
+  Scenario: A person or an agent in their session records an exception
     Given the Story's checklist exists
     When an agent marks the step "fact_check" skipped with the reason "No time"
-    Then the procedure command was refused saying "Only a person records an exception for Fact-check"
+    Then the procedure command succeeded
     When a person marks the step "fact_check" skipped with the reason "A poem with no factual claims"
     Then the checklist item "fact_check" is "skipped"
 

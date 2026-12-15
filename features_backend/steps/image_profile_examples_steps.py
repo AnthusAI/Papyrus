@@ -261,6 +261,12 @@ def step_provider_only(context, sha, image_type):
     assert [e["attachmentId"] for e in provider_examples(document, image_type)] == [attachment_id(context, sha)]
 
 
+@then('the provider may be sent the pictures "{first}" and "{second}" for "{image_type}"')
+def step_provider_both(context, first, second, image_type):
+    document = to_document(profile_versions(store(context))[0], document_store(store(context)))
+    assert sorted(e["attachmentId"] for e in provider_examples(document, image_type)) == sorted([attachment_id(context, first), attachment_id(context, second)])
+
+
 # --- the drafted starting profile -------------------------------------------------------------------------------------------------------------------------
 
 @when('an editor asks for a starting profile with the brand colour "{name}" "{hex_value}"')

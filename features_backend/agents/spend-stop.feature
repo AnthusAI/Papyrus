@@ -80,13 +80,6 @@ Feature: At the budget, paid agent work waits and says so
     And the run record of "rate|schedule|2026-11-18T08:30:00Z" is waiting for "budget cycle" until "2026-11-23T00:00:00Z"
     And the admins have exactly one budget flag, "rr-budget-week-2026-11-16", saying the waiting work runs at "2026-11-23T00:00:00Z"
 
-  Scenario: The budget is a person's to raise, never an agent's
-    Given the paid wake "rate|schedule|2026-11-18T08:30:00Z" arrived and waited
-    When an agent raises the site's budget to 20 dollars a week because "More room" and applies it
-    Then the budget command is refused as "blocked"
-    And the agent policy holds a budget of 5 dollars a week
-    And the wake queue was given no released wake
-
   Scenario: A dry run of raising the budget names the waiting wakes and changes nothing
     Given the paid wake "rate|schedule|2026-11-18T08:30:00Z" arrived and waited
     When an admin raises the site's budget to 20 dollars a week because "Launch week" as a dry run

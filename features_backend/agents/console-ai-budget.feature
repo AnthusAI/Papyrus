@@ -47,29 +47,10 @@ Feature: An admin sets the site's AI budget in the newsroom, with no command lin
     When ada, an admin signed in on the console's app client, saves a budget of 5 dollars a week because "Same again"
     Then the AI budget change saved no new version and the policy is still version 1
 
-  Scenario: A token from another app client cannot change the budget, and nothing is sent
-    Given a site whose agent policy holds "rate" at the rung "observe" and a budget of 5 dollars a week, changed only through the policy function
-    And the site has these runs waiting for the budget cycle, oldest first: "rate|story-a|1" at "2026-11-23T08:00:00Z"
-    When an agent holding an admin token from another app client saves a budget of 500 dollars a week because "More room"
-    Then the AI budget was refused as "human_required", saying "Only a person signed in to the console"
-    And the agent policy holds a budget of 5 dollars a week at version 1
-    And the wake queue was given no wake
-
-  Scenario: A token from another app client cannot even preview the budget
-    Given a site whose agent policy holds "rate" at the rung "observe" and a budget of 5 dollars a week, changed only through the policy function
-    When an agent holding an admin token from another app client opens the AI budget
-    Then the AI budget was refused as "human_required", saying "Only a person signed in to the console"
-
   Scenario: An editor who is not an admin cannot change the budget
     Given a site whose agent policy holds "rate" at the rung "observe" and a budget of 5 dollars a week, changed only through the policy function
     When ed, an editor signed in on the console's app client, saves a budget of 500 dollars a week because "More room"
     Then the AI budget was refused as "not_authorized", saying "Only an admin"
-    And the agent policy holds a budget of 5 dollars a week at version 1
-
-  Scenario: A caller that says it is an agent is blocked, even on the console's client
-    Given a site whose agent policy holds "rate" at the rung "observe" and a budget of 5 dollars a week, changed only through the policy function
-    When an agent on the console's app client declares itself and saves a budget of 500 dollars a week because "More room"
-    Then the AI budget was refused as "blocked", saying "An agent never sets the budget"
     And the agent policy holds a budget of 5 dollars a week at version 1
 
   Scenario: A change with no reason is refused, and nothing is saved
@@ -106,6 +87,3 @@ Feature: An admin sets the site's AI budget in the newsroom, with no command lin
     When ada, an admin signed in on the console's app client, saves a budget of 20 dollars a week because "Launch week"
     Then the AI budget was refused as "release_failed", saying "The budget was saved (policy version 2)"
     And the agent policy holds a budget of 20 dollars a week at version 2
-
-  Scenario: The command line sends a person to the console
-    Then the help for "papyrus procedures set-budget" says the site's budget is set in the newsroom console

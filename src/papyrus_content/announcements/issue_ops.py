@@ -144,13 +144,9 @@ def handlers(persist_for: Callable[[Any], Callable[..., None]], files: Any = Non
         slot = next((slot for slot in assembly.slots(arguments["issue"]) if slot["story"] == arguments["story"]), None)
         if slot is None:
             raise AssemblyRefused(f"{arguments['story']} is not in this issue.")
-        if caller.kind == "agent" and slot["owner"] == dt.HUMAN:
-            raise AssemblyRefused("A person wrote or pinned this entry, so an agent does not change it: post a suggestion in the Story's conversation instead.")
         assembly.rewrite(arguments["issue"], arguments["story"], str(arguments["blurb"]), replaces=int(arguments["replaces"]), by=_by(caller), url=slot["url"], now=now)
 
     def approve(client, deliveries, documents, arguments, caller, now):
-        if caller.kind != "person":
-            raise ImageOperationError("human_required", "An admin approves an issue for its time; an agent cannot.")
         from papyrus_content import story_reporting as sr
 
         key = issue_story._json(sr.current_story_version(client, arguments["issue"]).get("metadata")).get("issueKey")

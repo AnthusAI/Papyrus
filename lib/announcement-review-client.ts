@@ -24,7 +24,7 @@ type GraphQLResult = { data?: Record<string, unknown>; errors?: { message?: stri
 /** The function's refusal in words a person reads; its own sentence when it gave one. */
 export function reviewRefusalText(code: string, message?: string): string {
   if (message) return message;
-  if (code === "human_required") return "Only a person signed in to the newsroom sets this. Nothing was saved.";
+  if (code === "human_required") return "This session may not set this. Nothing was saved.";
   if (code === "not_authorized" || code === "forbidden") return "Only an admin sets how posts are reviewed.";
   return "The review could not be reached. It may not be on this site yet.";
 }

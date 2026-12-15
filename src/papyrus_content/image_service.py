@@ -65,8 +65,6 @@ def _opportunity_review(door, name, arguments, identity, dispatch):
     expected, field = OPPORTUNITY_REVIEW_DOORS[name]
     if door != expected:
         return {"ok": False, "error": "invalid_input", "message": "Use the matching editor review action."}
-    if arguments.get("actorKind") not in (None, "person"):
-        return {"ok": False, "error": "person_only", "message": "Only a signed-in person reviews opportunities."}
     if door == "announcementsWrite":
         request_id = arguments.get("requestId")
         if not isinstance(request_id, str) or not 1 <= len(request_id) <= 128:

@@ -17,8 +17,8 @@ VERBS: tuple[Verb, ...] = (
          "has rated is refused, because a person's rating always wins. A person decides it with stories rating confirm.",
          ("papyrus stories rating suggest story-1 --stars 4",), positionals=(S,), sub_noun="rating"),
     Verb("stories:rating-confirm", "stories", "confirm", "Write & Edit", "Make a Story's suggested stars your rating.",
-         "Make the stars an agent suggested for a Story your rating, or give other stars with --stars instead. Only a person may confirm a rating: an agent is refused, "
-         "so it should ask a person.",
+         "Make the stars an agent suggested for a Story your rating, or give other stars with --stars instead."
+         "",
          ("papyrus stories rating confirm story-1", "papyrus stories rating confirm story-1 --stars 3"), positionals=(S,), sub_noun="rating"),
     Verb("stories:quality-show", "stories", "show", "Write & Edit", "Read the quality rubric for a Story type, or all of the site's rubrics.",
          "Read the explicit quality rubric the star suggestion starts from. --type names a Story type and answers its own rubric, else the site-wide one (scope type or site); without --type it answers "

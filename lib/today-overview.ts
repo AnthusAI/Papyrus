@@ -338,6 +338,6 @@ export function overdueWakeSentText(result: OverdueWakeResult): string {
 export function overdueWakeRefusedText(code: string, message?: string | null): string {
   if (message) return message;
   if (code === "forbidden" || code === "not_authorized") return "Only editors and admins wake a record now. Nothing was sent.";
-  if (code === "human_required") return "Wake now is a person's request. Nothing was sent.";
+  if (code === "human_required") return "This session may not wake it. Nothing was sent.";
   return "The wake could not be sent right now. Nothing was sent; try again in a minute.";
 }

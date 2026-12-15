@@ -474,7 +474,7 @@ def test_an_agent_schedules_for_the_person_it_acts_for_and_it_is_recorded_as_the
 def test_an_agent_with_no_person_behind_it_may_not_schedule(world):
     delivery = world.thread()
     answer = world.run("announcements_schedule", {"delivery": delivery, "at": "2026-12-14T14:00:00Z"}, AGENT_WITHOUT_PERSON)
-    assert not answer["ok"] and answer["error"]["code"] == "human_required"
+    assert not answer["ok"] and answer["error"]["code"] == "not_authorized"
     assert world.row(delivery)["releaseAt"] == LATER
 
 

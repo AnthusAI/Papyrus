@@ -79,11 +79,6 @@ Feature: Owners and agents see the account's pace, its blocked Stories, and can 
     Then the announcement command succeeds
     And the retried Delivery is ready and keeps its attempt in the log
 
-  Scenario: An agent does not retry a failed post
-    Given a failed X Delivery
-    When an AI agent retries that Delivery
-    Then the announcement command fails with "human_required"
-
   Scenario: Only a failed Delivery is retried
     Given a 5-star Article is published
     When a person retries that Delivery

@@ -121,20 +121,20 @@ def step_agent_mcp(context):
     context.mcp_answer = execute("image_review", {"mediaAssetId": "media-asset-1", "decision": "keep"}, Caller(kind="agent"), context.handlers)
 
 
-@then("both answer that a person is required")
-def step_person_required(context):
-    assert context.cli_answer["error"]["code"] == context.mcp_answer["error"]["code"] == "human_required"
-    assert context.cli_answer == context.mcp_answer
-
-
-@then("the backend was never called")
-def step_never_called(context):
-    assert context.calls == []
-
-
 @then("the command exits with the error code")
 def step_error_code(context):
     assert context.cli_status == 2
+
+
+@then("both answer ok")
+def step_both_ok(context):
+    assert context.cli_answer["ok"] is True and context.mcp_answer["ok"] is True
+    assert context.cli_answer == context.mcp_answer
+
+
+@then("the backend was called for each")
+def step_called_each(context):
+    assert len(context.calls) == 2
 
 
 @then("the command succeeds and the backend was called once")
