@@ -10,9 +10,17 @@
   "parent": null,
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "623efc34-c13b-415d-8480-76a6753293bb",
+      "author": "home",
+      "text": "Ryan 2026-12-14 approved the layouts: \"Very nice branding yes.\" Dark-mode card colour stays as is.",
+      "created_at": "2026-12-15T02:04:28.299728Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-15T02:03:20.619551Z",
-  "updated_at": "2026-12-15T02:03:20.621841Z",
+  "updated_at": "2026-12-15T02:04:28.311891Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
