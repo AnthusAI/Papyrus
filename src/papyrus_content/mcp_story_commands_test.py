@@ -337,3 +337,36 @@ def test_assign_research_leaves_a_story_past_the_idea_stage_where_it_is(monkeypa
                         {"assignmentId": "assignment-1", "assignmentTypeKey": "research.multi", "queueKey": "q", "status": "open", "story": {"stage": "reporting"}})
     answer = staff(site).story_assign_research(EDITOR, lineageId="story-1", direction="Find the rulings")
     assert answer["movedToReporting"] is False and not site.requests
+
+
+def test_check_lenses_is_a_read_on_the_hosted_tools_with_no_network_fetch(monkeypatch):
+    from . import lens_evidence, story_reporting
+
+    seen = {}
+    monkeypatch.setattr(story_reporting, "current_story_version", lambda client, lineage: {**CURRENT, "lineageId": lineage})
+    monkeypatch.setattr(lens_evidence, "run_checks", lambda story, site, *, lens=None, fetch_image=None: seen.update(lens=lens, fetch=fetch_image, site=site) or [])
+    answer = staff(Site()).story_check_lenses(EDITOR, lineageId="story-1", lens="people")
+    assert answer["lineageId"] == "story-1" and answer["findings"] == [] and answer["siteSettingsRead"] is False
+    assert seen["lens"] == "people" and seen["fetch"] is None   # an agent's session never makes the server fetch an address
+
+
+def test_import_translation_attaches_the_copy_as_the_signed_in_session_and_never_publishes(monkeypatch):
+    from .localize import import_copy
+
+    seen = {}
+
+    def imported(client, **kwargs):
+        seen.update(kwargs)
+        return import_copy.Imported(lineage="story-1--es-419", language="es-419", run_key="r", pairs=[{"block": 1}], record={"id": "story-1--es-419-v1"})
+
+    monkeypatch.setattr(import_copy, "import_translation", imported)
+    answer = staff(Site()).story_import_translation(EDITOR, lineageId="story-1", language="es-419", body="Texto.", writtenBy="Pat", reason="Translation")
+    assert answer["versionId"] == "story-1--es-419-v1" and answer["published"] is False and answer["blocks"] == [{"block": 1}]
+    assert seen["applied_by"] == "agent:someone" and seen["apply"] is True and seen["story"] == "story-1" and seen["drafting_by_ai"] is False
+
+    def refused(client, **kwargs):
+        raise ValueError("The copy does not line up with the English.")
+
+    monkeypatch.setattr(import_copy, "import_translation", refused)
+    with pytest.raises(InvalidArgument, match="line up"):
+        staff(Site()).story_import_translation(EDITOR, lineageId="story-1", language="es-419", body="x", writtenBy="Pat", reason="r")

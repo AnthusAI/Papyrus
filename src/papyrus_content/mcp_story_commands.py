@@ -149,6 +149,39 @@ class StaffStoryCommands:
     def story_record_citation_check(self, principal, *, lineageId, body, version=None) -> dict:
         return self._story_operation(principal, "record_citation_check", {"lineageId": lineageId, "answers": body, "version": version})
 
+    def story_check_lenses(self, principal, *, lineageId, lens=None, noNetwork=False) -> dict:
+        """The deterministic checks of the four review lenses on the Story's current version (read only). The share picture is fetched only on the command line, and the site's settings
+        are read from the site's own web directory (``PAPYRUS_SITE_STATIC_DIR``), so a session without one says what it could not check."""
+        from .lens_evidence import blockers, load_site, not_run, run_checks, story_from_row, summarize
+        from .audience_lenses import LENS_VERSION
+        from .story_reporting import current_story_version
+        from .story_types import SITE_STATIC_DIRECTORY_ENV
+        import os
+
+        row = current_story_version(self.client, lineageId)
+        story = story_from_row(row)
+        site = load_site(os.environ.get(SITE_STATIC_DIRECTORY_ENV, "").strip() or None)
+        fetch = None
+        if principal.is_operator and not noNetwork:
+            from .share_image_check import fetch_over_http as fetch
+        findings = run_checks(story, site, lens=lens, fetch_image=fetch)
+        return {"lineageId": lineageId, "versionId": story.version_id, "versionNumber": story.version_number, "lensVersion": LENS_VERSION, "siteSettingsRead": site is not None,
+                "findings": findings, "counts": summarize(findings), "problems": [found["check"] for found in blockers(findings)], "notRun": not_run(lens)}
+
+    def story_import_translation(self, principal, *, lineageId, language, body, writtenBy, reason, frontMatter=None, draftingByAi=False, dryRun=False) -> dict:
+        """Attach finished copy, written by a person or another agent, as the unpublished translation of a published Story, checked with no model. Never publishes."""
+        from .localize.import_copy import import_translation
+
+        who = f"agent:{principal.subject}" if principal.is_agent else principal.subject
+        try:
+            done = import_translation(self.client, story=lineageId, language=language, body=body, front_matter=frontMatter or None, written_by=writtenBy, applied_by=who, reason=reason,
+                                      drafting_by_ai=bool(draftingByAi), apply=not dryRun)
+        except ValueError as error:
+            raise _tools().InvalidArgument(str(error)) from None
+        record = done.record
+        return {"dryRun": bool(dryRun), "lineageId": done.lineage, "language": done.language, "blocks": done.pairs, "findings": done.findings, "unresolved": done.unresolved,
+                "reason": done.reason, "replaces": done.replaces, "unchanged": done.unchanged, "versionId": record["id"] if record else None, "published": False}
+
     def story_citations_convert(self, principal, *, lineageId, apply=False) -> dict:
         """Hoist the ``<Citation>`` and ``<CitationsList>`` components of the Story's current version into front matter ``citations:``, ``[@key]`` markers and
         ``::citations{}``. A dry run (the default) answers with the diffs; ``apply`` saves them as the next version, quoting the version just read."""

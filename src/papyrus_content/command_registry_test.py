@@ -820,6 +820,8 @@ DOMAIN_VERBS = {
     "assemble": "make or refill one list's coming issue now, the assembler's own run: a draft Announcement and email Delivery filled from the Stories that qualify; neither a create nor an update of one record (PPY-dc5d9e)",
     "request": "ask a person for a file the agent could not fetch: it reads and writes nothing",
     "apply": "put a chosen picture on a Story: it changes the Story, not the picture",
+    "check-lenses": "run the four review lenses' checks on a Story's current version: neither a check of one thing nor a list of findings of one kind",
+    "import-translation": "attach finished copy written elsewhere as a Story's translation: neither a create nor an update of the Story",
     "merge": "retire a duplicate Concept into the one that stays, its names and links moving: neither a create nor an update of one record",
     "change-kind": "give a Concept another kind, its key and links following: neither an update of its fields nor a create",
     "assign-research": "open a research assignment on a Story and move an idea to reporting: the Story's research direction, neither a create of an Assignment alone nor an update of the Story",

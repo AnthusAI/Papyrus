@@ -136,6 +136,18 @@ VERBS: tuple[Verb, ...] = (
     Verb("stories:clear-schedule", "stories", "clear-schedule", "Publish & Lifecycle", "Remove a Story's schedule.",
          "Remove the schedule of every version of the Story. A Story with no schedule is reported and nothing changes.",
          ("papyrus stories clear-schedule story-1",), positionals=(ID,)),
+    Verb("stories:check-lenses", "stories", "check-lenses", "Checklist & Links", "Check a Story's audience lenses.",
+         "Read only. Run the checks of the four review lenses (people, agents, search, social) that code can run on the Story's current version, and answer with each finding, its state and where to look. "
+         "--lens limits the checks to one lens. Four problems must be fixed before a lens step can close as done: an image with no alt text, a third-party image with no credit, a video with no title or no credit "
+         "and a Markdown copy that differs from the source. On the command line the social check also fetches the planned share picture (--no-network skips that), and the checks that need the site's settings "
+         "read them from the web directory in PAPYRUS_SITE_STATIC_DIR.",
+         ("papyrus stories check-lenses story-1", "papyrus stories check-lenses story-1 --lens social --no-network"), positionals=(ID,)),
+    Verb("stories:import-translation", "stories", "import-translation", "Write & Edit", "Attach finished copy as a published Story's translation.",
+         "Attach finished copy, written by people or other agents, as the unpublished translation of a published Story: the copy is the body (--body-file on the command line), with the Story's own reader-facing texts "
+         "as YAML in a leading --- block of the body or in --front-matter. --written-by names who wrote it, --reason says why it is attached, and --drafting-by-ai says bots helped write it. "
+         "The copy must have the English's blocks in the same order, the same link targets, citations, credits and figure settings, or it is refused and nothing is saved. No model is called. "
+         "An error-severity faithfulness finding leaves the version's checked-against-the-original step open. It never publishes. --dry-run shows the alignment and writes nothing.",
+         ('papyrus stories import-translation story-1 --language es-419 --written-by Pat --reason "Translation" --dry-run',), positionals=(ID,), body="body"),
     Verb("stories:request-publish", "stories", "request-publish", "Publish & Lifecycle", "Request publication; it publishes where no approval is needed.",
          f"Request publication of the Story's current version in one call. Where the site needs no approval, the version is published. Where the site requires approval, the request is raised for whoever answers it (a person, or an agent in a signed-in session) and, once it is approved, the same call publishes the version. {VERSION_NOTE}",
          ("papyrus stories request-publish story-1 --version-id v-3",), positionals=(ID,), flags=VER_FLAGS),
@@ -198,8 +210,6 @@ VERBS: tuple[Verb, ...] = (
             "Read only; fixing is out of scope.", "--story story-1", lane=CLI_ANY, writes=False, options=_options(text="story", switch="legacy-only json"), note=""),
     wrapped("stories", "backfill-checklists", "story_commands:stories_checklist_backfill", "Maintain", "Add the procedure checklist to Stories that lack one.",
             "Operator backfill; --dry-run previews it.", "--dry-run", lane=OPERATOR_WRITE, writes=True, options=_options(repeated="stage", whole="page-size", switch="dry-run"), note=""),
-    wrapped("stories", "check-lenses", "story_commands:stories_lens_check", "Checklist & Links", "Check a Story's audience lenses.",
-            "Check the people, agents, search and social lenses; fix the findings before closing a lens step.", "--story story-1 --lens people", lane=CLI_ANY, writes=False, options=_options(text="story static", switch="no-network json", lens=_choice("people", "agents", "search", "social")), required=("story",), note=""),
     wrapped("stories", "measure-text", "story_commands:stories_measure", "Checklist & Links", "Measure a Story's text: size, structure and sourcing.",
             "Plain measurements of the text from Humanus, and the change from another version. Guidance, never a limit. Read only.", "--story story-1", lane=CLI_ANY, writes=False, options=_options(text="story body body-file front-matter front-matter-file language", switch="json"), note=""),
     wrapped("stories", "write-outline", "story_writing:stories_outline", "Write & Edit", "Outline a Story with the writing model.",
@@ -219,9 +229,6 @@ VERBS: tuple[Verb, ...] = (
     wrapped("stories", "correct-translation", "story_commands:stories_correct_translation", "Write & Edit", "Save a correction of a translation as a new version.",
             "The edited blocks are pinned to the person; a later translation run keeps them. A draft unless --publish.",
             '--story story-1 --language es-419 --edits-file edits.json --edited-by Pat --reason "Fix the title"', lane=CLI_ANY, writes=True, options=_options(text="story language edits-file edited-by reason approved-by", switch="dry-run publish verify json", **{"author_kind": _choice("person", "agent")}), required=("story", "language", "edits-file", "edited-by", "reason"), note=""),
-    wrapped("stories", "import-translation", "story_commands:stories_import_translation", "Write & Edit", "Attach finished copy as a published Story's translation.",
-            "Attach copy written by a person or another agent as an unpublished translation, checked with no model. Never publishes.",
-            '--story story-1 --language es-419 --body-file body.md --written-by Pat --reason "Translation"', lane=CLI_ANY, writes=True, options=_options(text="story language body-file front-matter-file written-by reason", switch="drafting-by-ai dry-run json"), required=("story", "language", "body-file", "written-by", "reason"), note=""),
     wrapped("stories", "import-edition", "story_commands:stories_import_edition", "Write & Edit", "Save separately written copy as a companion edition.",
             "Save independently authored copy as an unpublished companion in a language family. Never translates or publishes.",
             '--story story-1 --language es-419 --body-file body.md --front-matter-file front.yml --written-by Pat --author-kind person --reason "Edition"', lane=CLI_ANY, writes=True, options=_options(text="story language body-file front-matter-file written-by reason", switch="dry-run", author_kind=_choice("person", "agent")), required=("story", "language", "body-file", "front-matter-file", "written-by", "author-kind", "reason"), note=""),
