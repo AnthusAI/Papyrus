@@ -76,7 +76,7 @@
       "stack": "papyrus-monitoring",
       "logicalId": "RouterConfigApplier",
       "change": "Remove",
-      "reason": "The router config files are read from the repository by the router now, so the custom resource that applied them is removed on purpose (monitors slice B)."
+      "reason": "Monitor definitions live in the table now (PPY-596f35, PPY-480dea), so the custom resource that applied router config files is removed on purpose (monitors slice B)."
     },
     {
       "stack": "papyrus-monitoring",
