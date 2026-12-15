@@ -42,9 +42,9 @@ export function addMcpTools(stack: Stack, plan: McpOAuthPlan, options: { endpoin
   const code = bundledCode ?? pythonLambdaCode({ functionDir: 'mcp-tools', modules: ['papyrus_content'], checkoutExtras: outputDir => {
     const extra = (process.env.PAPYRUS_PIP_EXTRA_ARGS ?? '').trim().split(/\s+/).filter(Boolean);
     // Install the local project's declared runtime dependencies, preserving checkout source.
-    execFileSync((process.env.PAPYRUS_PIP_PYTHON ?? 'python3').trim(), ['-m', 'pip', 'install', '--target', outputDir, '--platform', 'manylinux2014_aarch64', '--implementation', 'cp', '--python-version', '3.12', '--only-binary=:all:', ...extra, packageRoot], { stdio: 'inherit' });
+    execFileSync((process.env.PAPYRUS_PIP_PYTHON ?? 'python3').trim(), ['-m', 'pip', 'install', '--no-compile', '--target', outputDir, '--platform', 'manylinux2014_aarch64', '--implementation', 'cp', '--python-version', '3.12', '--only-binary=:all:', ...extra, packageRoot], { stdio: 'inherit' });
   } }, [
-    'bash', '-c', 'set -euo pipefail; python3 -m pip install --target /asset-output /asset-input; cp amplify/functions/mcp-tools/handler.py /asset-output/handler.py; cp -R src/papyrus_content/. /asset-output/papyrus_content/',
+    'bash', '-c', 'set -euo pipefail; python3 -m pip install --no-compile --target /asset-output /asset-input; cp amplify/functions/mcp-tools/handler.py /asset-output/handler.py; cp -R src/papyrus_content/. /asset-output/papyrus_content/',
   ]);
   const fn = new LambdaFunction(stack, 'ToolsFunction', {
     runtime: Runtime.PYTHON_3_12, architecture: Architecture.ARM_64, handler: 'handler.handler', code,
