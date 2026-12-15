@@ -62,12 +62,6 @@
     },
     {
       "stack": "papyrus-monitoring",
-      "logicalId": "RouterConfigApplier",
-      "change": "Replace",
-      "reason": "CloudFormation reports a custom resource update as a conditional replacement because the handler could answer with a new physical id. RouterConfigApplier's handler returns the physical id it was given (router-config), so a changed zip key re-applies the router config files in place and nothing is replaced or deleted (a replace would only re-run the same idempotent apply; its Delete does nothing)."
-    },
-    {
-      "stack": "papyrus-monitoring",
       "logicalId": "RouterProcedureRunnerPolicy",
       "change": "Remove",
       "reason": "The router no longer invokes the procedure runner; it puts a wake on the site's queue (PPY-567bf9). Its permission to invoke the runner is replaced by RouterWakeQueuePolicy, which may send to the wake queues and nothing else."
@@ -77,6 +71,24 @@
       "logicalId": "CDKMetadata",
       "change": "Remove",
       "reason": "Temporary (2026-12-11), remove after this chat stack's first gated deploy (app-shell-local --part chat), which adds the five exports the app shell imports: the current synth no longer emits CDK's usage-reporting metadata resource, which holds no configuration and serves nothing. Every other change in that set is an in-place Modify (cost tags, parameter defaults and descriptions, output exports)."
+    },
+    {
+      "stack": "papyrus-monitoring",
+      "logicalId": "RouterConfigApplier",
+      "change": "Remove",
+      "reason": "Monitor definitions live in the table now (PPY-596f35, PPY-480dea), so the custom resource that applied router config files is removed on purpose (monitors slice B)."
+    },
+    {
+      "stack": "papyrus-monitoring",
+      "logicalId": "RouterConfigApplierFunction",
+      "change": "Remove",
+      "reason": "Its only caller, the RouterConfigApplier custom resource, is removed in the same update."
+    },
+    {
+      "stack": "papyrus-monitoring",
+      "logicalId": "RouterConfigApplierRole",
+      "change": "Remove",
+      "reason": "Its only user, RouterConfigApplierFunction, is removed in the same update."
     }
   ]
 }

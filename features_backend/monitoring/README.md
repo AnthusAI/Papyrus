@@ -90,7 +90,6 @@ The page that shows the pipeline and the status it reads.
 
 Switches, configuration in Git, packaging and access.
 
-- [The router's configuration is files in Git](monitoring-router-config-in-git.feature)
 - [The decision collector has its own switch](monitoring-decision-collection-switch.feature)
 - [The router can hold lab decisions while still sending feedback](monitoring-router-hold-decisions.feature)
 - [A held monitor settles the jobs it already posted](monitoring-held-settles-posted-jobs.feature)

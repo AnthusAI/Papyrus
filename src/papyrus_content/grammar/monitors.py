@@ -70,6 +70,6 @@ VERBS += (
             options={"publication": TEXT, "all": SWITCH, "execute": SWITCH, "approved-by": TEXT, "retire-editor": SWITCH, "out": TEXT}),
     wrapped("monitors", "migrate", "monitoring_commands:migrate_command", "Operate", "Move monitor definitions into the monitoring table (dry run first).",
             "Seeds the roster from the monitors file and moves the saved-posts entries of the stack parameter into each monitor's own record. Prints what it would do and writes only with --apply; "
-            "running it again changes nothing. The router config files are already in the table and are not copied.", "--monitors-file infra/monitoring/router-config/monitors.txt", lane=OPERATOR_WRITE, writes=True,
+            "running it again changes nothing. The router configs are already in the table and are not copied.", "--monitors-file monitors.txt", lane=OPERATOR_WRITE, writes=True,
             options={"monitors-file": TEXT, "saved-posts-parameter": TEXT, "saved-posts-version": POSITIVE_COUNT, "apply": SWITCH}, required=("monitors-file",)),
 )

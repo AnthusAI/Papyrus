@@ -569,6 +569,9 @@ INDEX_DEFINITIONS: dict[str, dict[str, str]] = {
     # The runs that wait for the budget cycle (PPY-9376f8, spend_stop.py): the same status index, with the wake each one keeps to run again.
     "procedureRunsWaiting": {"field": "listProcedureRunsByStatusAndRequestedAt", "partitionKey": "runStatus", "sortKey": "requestedAt",
                              "fields": "id tenantId procedureKey runStatus automationId requestedAt wakeKey waitingFor dueAt wake"},
+    # The runs still `started`, with the wake each began from (PPY-e9f21f, run_sweep.py): the runner closes the ones past their time.
+    "procedureRunsStarted": {"field": "listProcedureRunsByStatusAndRequestedAt", "partitionKey": "runStatus", "sortKey": "requestedAt",
+                             "fields": "id tenantId procedureKey runStatus outcome automationId requestedAt startedAt wakeKey"},
     # The runs that need a person: failed or outcome unknown, not acknowledged (sparse; run_attention.py). Sorted by when they needed attention.
     "procedureRunsByAttention": {"field": "listProcedureRunsByAttentionKeyAndDueAt", "partitionKey": "attentionKey", "sortKey": "dueAt", "fields": PROCEDURE_RUN_ATTENTION_FIELDS},
     # One procedure's runs, newest last, and the definitions of one procedure key (the priming export reads a monitor's runs this way).
@@ -1522,11 +1525,13 @@ class PapyrusGraphQLAuthoringClient:
         return rows
 
     def list_by_index(
-        self, index_name: str, key_value: str, *, limit: int = 100, sort_eq: str | None = None, sort_condition: dict[str, Any] | None = None
+        self, index_name: str, key_value: str, *, limit: int = 100, sort_eq: str | None = None, sort_condition: dict[str, Any] | None = None,
+        max_items: int | None = None
     ) -> list[dict[str, Any]]:
         """Every row of one index partition. ``sort_eq`` (for an index whose definition names a ``sortKey``) keeps only the rows with that sort value;
         ``sort_condition`` keeps the rows whose sort value meets one key condition (``{"le": value}``, ``{"between": [low, high]}``): a key condition, so only
-        those rows are read."""
+        those rows are read. ``max_items`` stops the read once that many rows are in hand (the first ones in sort order, oldest first), so a bounded
+        reader never pages through a whole partition."""
         index_name, key_value = tenant_scoped_index(self.tenant_id, index_name, key_value)
         definition = INDEX_DEFINITIONS[index_name]
         if sort_eq is not None and sort_condition is not None:
@@ -1547,7 +1552,7 @@ class PapyrusGraphQLAuthoringClient:
         while True:
             variables = {
                 definition["partitionKey"]: key_value,
-                "limit": limit,
+                "limit": min(limit, max_items) if max_items else limit,
                 "nextToken": next_token,
             }
             if sort_key:
@@ -1556,9 +1561,9 @@ class PapyrusGraphQLAuthoringClient:
             connection = result.get(definition["field"]) or {}
             items.extend(entry for entry in connection.get("items") or [] if entry)
             next_token = connection.get("nextToken")
-            if not next_token:
+            if not next_token or (max_items and len(items) >= max_items):
                 break
-        return items
+        return items[:max_items] if max_items else items
 
     def reference_null_typed_fields(self, index_name: str, key_value: str, fields: tuple[str, ...]) -> dict[str, list[str]]:
         """``{row id: [the named fields stored as the NULL type]}`` for one partition of a Reference index. A stored NULL reads back as null, exactly like an

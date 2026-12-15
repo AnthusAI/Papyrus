@@ -53,10 +53,17 @@
         "model": "claude-sonnet-5-5",
         "name": "board-sweep"
       }
+    },
+    {
+      "id": "1bee63df-1d87-4765-8292-32ff3801e865",
+      "author": "home",
+      "text": "DESIGN CHOICE (12-15): Option A chosen as the default (Ryan asked for defaults over questions). The runner closes expired runs itself: on each wake it starts it reads the ProcedureRun status index (started, oldest first, at most 5 per wake, no scan) and records runs past timeout + grace + settling delivery failed/unknown/expired via run_settle.settle_expired. Why: no new infrastructure or stack change, an indexed bounded read, covers every kind of run (schedule ticks and agent-definition wakes included), same expiry rule as PR #2571. The run record keeps no timeout, so the longest possible window (840 s + grace + settling delivery) is the cutoff; a run is never closed early. Cost: it only runs when some wake starts, so a quiet site shows a dead run as started until its next wake. Option B (one EventBridge timer per run, exact-time failure, needs a stack/IAM change) only if exact-time failure on quiet sites is wanted later; C (daily hygiene wake) rejected as up to 24 h late. Built in PR #2839 (fix/runner-settles-expired-runs): run_sweep.py, features_backend/agents/run-sweep.feature, run_sweep_test.py, docs/automations.md.",
+      "created_at": "2026-12-15T14:34:45.804572Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-12T06:24:51.856150Z",
-  "updated_at": "2026-12-15T01:19:32.602598Z",
+  "updated_at": "2026-12-15T14:34:45.804995Z",
   "closed_at": null,
   "agent": {
     "platform": "claude_code",

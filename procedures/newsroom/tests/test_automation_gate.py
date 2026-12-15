@@ -381,7 +381,7 @@ def test_the_routers_role_may_read_automation_records_of_distinctive_only_and_up
     resources = _template()["Resources"]
     policy = resources["RouterAutomationReadPolicy"]["Properties"]
     assert policy["Roles"] == [("Ref", "RouterRole")]
-    (statement,) = policy["PolicyDocument"]["Statement"]
+    (statement,) = [s for s in policy["PolicyDocument"]["Statement"] if s["Sid"] == "DistinctiveAutomationRead"]   # the policy also carries the X news Section reads
     assert statement["Action"] == "appsync:GraphQL"
     (resource,) = [entry[1] for entry in statement["Resource"]]
     assert resource.endswith("apis/${DistinctiveApiId}/types/Query/fields/listAutomations")   # one read field, one API, no write

@@ -3,7 +3,7 @@
   "title": "A Story's pictures were stored under its old slug's folder",
   "description": "assets/<slug>/ named the folder from the slug at upload, so a slug change left files under a name nobody uses and a later Story taking the old slug would share the folder. Decision: key by the Story's stable id (eight hex characters of the lineage id, story_public_id.story_asset_folder; console twin storyAssetFolder), consistent with id addresses (urls.storyAddress id) and the rule that links come from the id never the slug. Existing stored paths are untouched (body and front matter name them); only new files use the id folder, so no re-projection is needed. Gherkin: features_backend/stories/story-picture-folder.feature.",
   "type": "bug",
-  "status": "in_progress",
+  "status": "closed",
   "priority": 2,
   "assignee": null,
   "creator": null,
@@ -48,11 +48,18 @@
         "model": "claude-sonnet-5-5",
         "name": "board-sweep"
       }
+    },
+    {
+      "id": "af866cf3-915b-4370-bff3-c33966d2e390",
+      "author": "home",
+      "text": "Fixed by PR #2769 (merge abe713a19), released in v6.30.0 and live on MoM since 12-15: story_asset_folder keys a Story's picture folder by its lineage id, never the slug (story-picture-folder.feature, test-newsroom-media.ts, docs/images.md). Existing pictures keep their stored paths. Closing.",
+      "created_at": "2026-12-15T14:32:36.472794Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-14T21:00:28.582723Z",
-  "updated_at": "2026-12-15T05:20:42.715159Z",
-  "closed_at": null,
+  "updated_at": "2026-12-15T14:32:36.632091Z",
+  "closed_at": "2026-12-15T14:32:36.631687Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {

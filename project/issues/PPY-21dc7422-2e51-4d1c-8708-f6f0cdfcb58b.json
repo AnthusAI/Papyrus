@@ -3,7 +3,7 @@
   "title": "Docs, guides and skills for unified Reference links",
   "description": "docs/ (story-reporting, surfable-site, standard hooks docs), agent guides and skills served by CLI/MCP, Papyrus-web page if one covers it; mark old command and field as removed.",
   "type": "task",
-  "status": "in_progress",
+  "status": "closed",
   "priority": 2,
   "assignee": null,
   "creator": null,
@@ -17,11 +17,18 @@
       "text": "PR #2804 (feature/unify-reference-links), enqueued.",
       "created_at": "2026-12-15T02:05:16.475515Z",
       "comment_type": "default"
+    },
+    {
+      "id": "8e9f5be9-a97d-47dc-84ef-122a8593ed9e",
+      "author": "home",
+      "text": "home (mom-close / claude-code / claude-sonnet-5-5): MoM 6.32.2 rollout 2026-12-15. Docs check passed on 6.32.2: 'papyrus stories references link --help' documents the one link operation with the optional --role label; 'papyrus stories related link --help' no longer mentions --see-also-references; docs/story-reporting.md and docs/operator-cli.md describe the roles and 'system content migrate-reference-links'.",
+      "created_at": "2026-12-15T12:56:31.590129Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-15T01:48:40.836032Z",
-  "updated_at": "2026-12-15T02:05:16.475826Z",
-  "closed_at": null,
+  "updated_at": "2026-12-15T12:56:31.739269Z",
+  "closed_at": "2026-12-15T12:56:31.739229Z",
   "agent": {
     "platform": "claude_code",
     "model": "Sonnet 5.5",

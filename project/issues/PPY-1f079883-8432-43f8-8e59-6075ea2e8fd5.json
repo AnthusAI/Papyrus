@@ -3,7 +3,7 @@
   "title": "Backfill: papyrus system content migrate-reference-links (dry run, --apply, idempotent)",
   "description": "Convert story-to-Reference see_also edges to uses_evidence role see_also, retire the old edge, re-render affected published Stories; index reads only; dry-run counts by role.",
   "type": "task",
-  "status": "in_progress",
+  "status": "closed",
   "priority": 2,
   "assignee": null,
   "creator": null,
@@ -17,11 +17,18 @@
       "text": "PR #2804 (feature/unify-reference-links), enqueued.",
       "created_at": "2026-12-15T02:05:16.067558Z",
       "comment_type": "default"
+    },
+    {
+      "id": "ced152f8-13d5-4f6b-b670-e09ec592c471",
+      "author": "home",
+      "text": "home (mom-close / claude-code / claude-sonnet-5-5): MoM 6.32.2 rollout 2026-12-15. Live check passed. 'papyrus --auth iam system content migrate-reference-links' dry run (127 see-also edges, 81 to link, 46 already linked, 0 missing) then --apply: 81 linked, 127 retired, 0 failed. Re-running the dry run: 0 see-also edges, 0 to link; evidence links by role now based_on 549, cited 740, consulted 806, see_also 81. Idempotent. Rail re-render of affected Stories is still draining (see PPY-71f4d3).",
+      "created_at": "2026-12-15T12:56:30.317496Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-15T01:48:39.727347Z",
-  "updated_at": "2026-12-15T02:05:16.067854Z",
-  "closed_at": null,
+  "updated_at": "2026-12-15T12:56:30.831837Z",
+  "closed_at": "2026-12-15T12:56:30.831757Z",
   "agent": {
     "platform": "claude_code",
     "model": "Sonnet 5.5",

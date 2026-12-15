@@ -23,6 +23,14 @@ Feature: A decision-ready event rings the router's doorbell
     Then the doorbell delivered the story
     And only the first story is routed and delivered to every publication
 
+  Scenario: Only the monitors on the roster in the table are rung
+    The roster is the monitors' own records in the table (the MONITORS partition), not a file shipped with the release.
+    Given the lab has answered every job
+    And another monitor has a router config bound to the same run but is not on the roster
+    When a decision-ready event arrives for the first story's job
+    Then the doorbell delivered the story
+    And the monitor that is not on the roster was not rung
+
   Scenario: A bell during a running collect pass delivers its one finished job
     Given a collect pass is running and holds the router lock
     And the lab has answered every job

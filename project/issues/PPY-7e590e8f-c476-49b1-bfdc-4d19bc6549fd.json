@@ -3,7 +3,7 @@
   "title": "Docs, guides and skills: Concept work needs no AWS",
   "description": "Repo docs (cli-login, public-wiki, agent guides, MCP docs) and packaged skills lose the operator-only wording for concepts create, describe, accept-description, set-page. Merge stays operator (PPY-91008c).",
   "type": "task",
-  "status": "in_progress",
+  "status": "closed",
   "priority": 1,
   "assignee": null,
   "creator": null,
@@ -24,11 +24,18 @@
       "text": "Built on feat/concept-connector, PR #2808 (CI queued, not merged). Tests: pytest concept_connector_test.py plus Gherkin concept-management-connector.feature; 1070 regression passed. Post-release live check is in the PR body.",
       "created_at": "2026-12-15T03:27:51.173993Z",
       "comment_type": "default"
+    },
+    {
+      "id": "f92ef916-633e-46c4-8260-9ba821c89325",
+      "author": "home",
+      "text": "home (mom-close / claude-code / claude-sonnet-5-5): MoM 6.32.2 rollout 2026-12-15. Docs check passed on v6.32.2: docs/cli-login.md lists 'knowledge concepts create' on createEditorConcept and applyKnowledgeReview with no operator-only wording, and 'papyrus knowledge concepts create|describe|accept-description|set-page|publish-page --help' on the 6.32.2 CLI all say 'Lane: editorial' (merge stays operator, PPY-91008c).",
+      "created_at": "2026-12-15T12:56:31.288526Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-15T02:53:13.762526Z",
-  "updated_at": "2026-12-15T03:27:51.174560Z",
-  "closed_at": null,
+  "updated_at": "2026-12-15T12:56:31.439013Z",
+  "closed_at": "2026-12-15T12:56:31.438977Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {}

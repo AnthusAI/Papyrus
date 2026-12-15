@@ -165,3 +165,77 @@ def collector_asked(context):
 @then("the answer says the run started in the background")
 def background(context):
     assert "background" in context.answer["hint"]
+
+
+@given("a site that refuses a monitor with two problems")
+def refusing_site(context):
+    import json
+
+    from papyrus_content.mcp_automation_commands_test import Client, staff
+
+    context.refusal_problems = ["binding.accountId is needed", "xRead.connectionFunction is the name of the site's X connection function"]
+    answer = {"error": "invalid", "message": "The settings were refused: 2 problems.", "problems": context.refusal_problems}
+    context.refusing_adapter = staff(Client(MonitorsChange=lambda variables: {"monitorsChange": json.dumps(answer)}))
+
+
+@when("an editor runs the monitor create command")
+def editor_creates(context):
+    from papyrus_content import command_runner
+    from papyrus_content.command_registry import VERBS_BY_ROUTE
+    from papyrus_content.command_runner import Principal, run_command
+
+    try:
+        run_command(Principal("staff", "Ada Editor"), VERBS_BY_ROUTE["monitors:create"][0], {"id": "news-mom", "type": "x-news"}, staff=context.refusing_adapter)
+        context.command_error = None
+    except command_runner.ToolError as error:
+        context.command_error = error
+
+
+@then("the command's error says why and names both problems")
+def error_says_why(context):
+    assert context.command_error is not None and "The settings were refused: 2 problems." in context.command_error.message
+    assert all(problem in context.command_error.message for problem in context.refusal_problems)
+
+
+LEGACY_HN = {"enabled": True, "limit": 30, "sourceUrl": "https://news.ycombinator.com/rss", "intervalSeconds": 900}
+
+
+@given("a Hacker News monitor whose record names no type")
+def legacy_hn(context):
+    fresh(context)
+    context.roster.put("hn", "CONFIG", LEGACY_HN)
+    context.roster.table.put_item(Item={"pk": "MONITORS", "sk": "MONITOR#hn", "sourceType": ""})
+    context.top = caller(("admin",), scope="all")
+
+
+@when("an admin asking for the whole pipeline shows it")
+def show_legacy(context):
+    context.answer = handle(context.roster, context.top, "show", {"id": "hn"})
+
+
+@then("the answer is its settings, as a hn-rss monitor")
+def legacy_shown(context):
+    assert "error" not in context.answer and context.answer["monitor"]["sourceType"] == "hn-rss" and context.answer["monitor"]["settings"]["limit"] == 30, context.answer
+
+
+@when("that admin enables it")
+def enable_legacy(context):
+    context.answer = handle(context.roster, context.top, "enable", {"id": "hn"})
+
+
+@then("its record names its type and the roster row names it too")
+def legacy_mended(context):
+    assert context.roster.get("hn", "CONFIG")["sourceType"] == "hn-rss"
+    assert context.roster.table.get_item(Key={"pk": "MONITORS", "sk": "MONITOR#hn"})["Item"]["sourceType"] == "hn-rss"
+
+
+@then("changing its interval is accepted although the record still holds a field its type no longer declares")
+def legacy_interval(context):
+    answer = handle(context.roster, context.top, "update", {"id": "hn", "settings": {"intervalSeconds": 1800}})
+    assert answer["changed"] == ["intervalSeconds"] and context.roster.get("hn", "CONFIG")["limit"] == 30, answer
+
+
+@then("an unknown setting of that monitor is still refused")
+def legacy_unknown(context):
+    answer = handle(context.roster, context.top, "update", {"id": "hn", "settings": {"nonsense": 1}})
+    assert answer["error"] == "invalid" and any("nonsense" in p for p in answer["problems"]), answer

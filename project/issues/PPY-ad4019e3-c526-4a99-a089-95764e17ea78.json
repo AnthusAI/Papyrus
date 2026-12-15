@@ -3,7 +3,7 @@
   "title": "Updating a Story's subtitle did not change the dek readers see",
   "description": "The Story update surfaces (papyrus stories update --subtitle, MCP story_update, and the console Subtitle field which wrote front matter 'deck') wrote 'subtitle' or 'deck', while the page draws 'dek' (and 'dek' outranks 'deck'). Editing surface and rendered field must be one: 'dek' (subtitle read on the article page, flowing with the headline), distinct from 'blurb' (standalone summary for cards and indexes) per Ryan 11-10. Fix: renamed to --dek / dek everywhere with no subtitle alias (hard break); saving a dek drops a leftover deck key; console field is Dek; docs/story-reporting.md section and guide document dek versus blurb. Gherkin: features_backend/stories/story-dek-field.feature.",
   "type": "bug",
-  "status": "in_progress",
+  "status": "closed",
   "priority": 2,
   "assignee": null,
   "creator": null,
@@ -48,11 +48,18 @@
         "model": "claude-sonnet-5-5",
         "name": "board-sweep"
       }
+    },
+    {
+      "id": "e0c520f7-b723-499f-8fa3-7d9678a2b80f",
+      "author": "home",
+      "text": "Fixed by PR #2769 (merge abe713a19), released in v6.30.0 and live on MoM: one dek field everywhere (--dek, MCP story_update dek, console Dek); --subtitle removed with no alias (story-dek-field.feature). Closing.",
+      "created_at": "2026-12-15T14:32:36.794542Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-14T21:00:28.290972Z",
-  "updated_at": "2026-12-15T05:20:43.003258Z",
-  "closed_at": null,
+  "updated_at": "2026-12-15T14:32:36.954679Z",
+  "closed_at": "2026-12-15T14:32:36.954646Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {

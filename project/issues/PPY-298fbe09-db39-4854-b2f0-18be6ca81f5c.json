@@ -41,10 +41,17 @@
         "model": "claude-sonnet-5-5",
         "name": "board-sweep"
       }
+    },
+    {
+      "id": "311cefbd-41de-4818-b7c3-29e52a9c6828",
+      "author": "home",
+      "text": "PR #2841 fixes the 401 the MoM news-mom run hit on 12-15. The router's x-news-sections task reads Sections, a Section's References and a concept's versions through index queries, and RouterRole held listNewsroomSections and listReferences, not the index fields. The PR grants exactly listNewsroomSectionsByEnabledStatusAndSortOrder, listReferencesByTopicScopeAndTopicDate and listSemanticNodesByLineageAndVersion on each of the eight publication APIs (RouterAutomationReadPolicy, no wildcards), and adds test_x_news_sections_iam.py, which records the fields the task asks for and fails if one is not granted. Queued in ci-queue, not merged. The template reaches AWS only through the release's stack-deploy, so by-Section runs keep failing on every site until that release deploys.",
+      "created_at": "2026-12-15T14:44:30.672550Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-14T21:25:50.841769Z",
-  "updated_at": "2026-12-15T05:20:39.682935Z",
+  "updated_at": "2026-12-15T14:44:30.684248Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

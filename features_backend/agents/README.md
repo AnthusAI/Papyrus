@@ -150,4 +150,5 @@ Added by scripts/generate_feature_chapters.py. Move each entry into the group it
 
 <!-- generated:chapter-features -->
 - [One daily hygiene sweep makes a silent failure loud, and Today says in one line whether it found anything](operations-hygiene.feature)
+- [The runner closes the runs that passed their time, whoever started them](run-sweep.feature)
 <!-- /generated:chapter-features -->
