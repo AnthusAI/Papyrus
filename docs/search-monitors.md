@@ -65,7 +65,7 @@ asks the model only about what is missing, so a section added since gets its que
 keeps its query (the record holds the section id). A drafted query whose section is no longer enabled is retired. Editor-written
 queries (`origin: editor`) are never touched unless `--retire-editor` is given. Machines on Machines stores its sections with
 tenant-scoped ids; the `p-apyr-us` monitor (which finds for that backend) reads its sections for that tenant and records the bare
-section id (`config/web-monitors.json`, `routerPublication`).
+section id (`src/papyrus_content/data/web-monitors.json`, `routerPublication`).
 
 **First search of a new query.** A new query has no `highWater`, so its first pass is one request with Tavily's own default recency
 (or the config's `startDate`, when one is set: leave it unset, or the first pass of every new query reads back to that day) at
