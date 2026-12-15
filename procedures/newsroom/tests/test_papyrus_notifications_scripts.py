@@ -56,6 +56,18 @@ def test_preferences_show_each_list_as_a_button_that_says_on_or_off(site):
     assert result["request"] == f"{STATE}?kind=preferences&t={TOKEN}"
 
 
+def test_preferences_descriptions_are_inside_each_row_and_describe_the_button(site):
+    result = run_page(
+        page(site, "preferences"), f"?token={TOKEN}", {STATE: PREFERENCES},
+        """const rows = $("form").queryAll("button.markus-notifications-toggle");
+        const d = rows[0].queryAll(".markus-notifications-description");
+        console.log(JSON.stringify({ text: d.length ? d[0].textContent : null, described: d.length ? rows[0].getAttribute("aria-describedby") === d[0].id : false,
+          emptyHasNone: rows[1].queryAll(".markus-notifications-description").length === 0 && rows[1].getAttribute("aria-describedby") === null,
+          outside: $("form").queryAll(".markus-notifications-list p").length }));""",
+    )
+    assert result == {"text": "Each new story as it is published.", "described": True, "emptyHasNone": True, "outside": 0}
+
+
 def test_turning_a_list_off_changes_the_word_the_mark_and_what_the_form_sends(site):
     result = run_page(
         page(site, "preferences"), f"?token={TOKEN}", {STATE: PREFERENCES},
@@ -193,7 +205,35 @@ def test_several_lists_start_off_need_a_choice_and_post_the_chosen_ones():
         """const el = mount({}); await settle();
         console.log(JSON.stringify(byClass(el, "markus-notifications-toggle").map((b) => [b.queryAll(".markus-notifications-state")[0].textContent, b.getAttribute("aria-pressed")])));""",
     )
-    assert start == [["Off", "false"], ["Off", "false"]], "nothing is pre-chosen"
+    assert start == [["Off", "false"], ["Off", "false"]], "nothing is pre-chosen unless the site marks a list selected"
+
+
+def test_a_list_marked_selected_starts_on_the_others_off_and_the_consent_box_unticked():
+    from procedures.newsroom.tests.notifications_js_support import OFFERED_SELECTED
+
+    replies = {STATE: OFFERED_SELECTED, "/api/notifications/subscribe": ACCEPTED}
+    start = run_component(
+        replies,
+        """const el = mount({}); await settle();
+        console.log(JSON.stringify({ toggles: byClass(el, "markus-notifications-toggle").map((b) => [b.queryAll(".markus-notifications-state")[0].textContent, b.getAttribute("aria-pressed")]),
+          agree: byClass(el, "markus-notifications-agree-box")[0].checked }));""",
+    )
+    assert start["toggles"] == [["Off", "false"], ["On", "true"], ["On", "true"]] and start["agree"] is False
+    sent = submit({}, replies)
+    assert sent["posts"][0][1]["lists"] == ["weekly", "daily"]
+    off = submit({}, replies, before='byClass(el, "markus-notifications-toggle")[1].click(); byClass(el, "markus-notifications-toggle")[2].click();')
+    assert off["posts"] == [] and off["status"] == "Choose at least one thing to get."
+
+
+def test_the_description_is_inside_the_toggle_row_and_describes_the_button():
+    result = run_component(
+        {STATE: OFFERED_TWO},
+        """const el = mount({}); await settle();
+        const row = byClass(el, "markus-notifications-list")[0]; const button = byClass(row, "markus-notifications-toggle")[0];
+        const d = byClass(button, "markus-notifications-description")[0];
+        console.log(JSON.stringify({ inside: !!d, text: d.textContent, described: button.getAttribute("aria-describedby") === d.attrs.id, outside: row.queryAll("p").length }));""",
+    )
+    assert result == {"inside": True, "text": "Each new story as it is published.", "described": True, "outside": 0}
 
 
 def test_the_consent_is_a_checkbox_the_reader_must_tick_before_anything_is_sent():
@@ -261,21 +301,21 @@ def test_the_honeypot_is_hidden_with_the_style_object_not_an_attribute():
     assert result["attribute"] is None and result["style"]["left"] == "-10000px"
 
 
-FAMILIES = {
+LISTS = {
     "status": 200,
     "body": {
         "status": "ready",
         "email": "reader@example.com",
         "consent": CONSENT,
         "lists": [
-            {"id": "every-item", "name": "Every new story", "description": "", "subscribed": True, "family": "new-stories", "cadence": "each"},
-            {"id": "daily", "name": "Daily summary", "description": "", "subscribed": False, "family": "new-stories", "cadence": "daily"},
-            {"id": "weekly", "name": "Weekly newsletter", "description": "", "subscribed": False, "family": "weekly", "cadence": "weekly"},
+            {"id": "stories", "name": "New articles and posts", "description": "", "subscribed": False},
+            {"id": "weekly", "name": "The weekly", "description": "One email on Monday.", "subscribed": True},
+            {"id": "daily", "name": "The daily", "description": "One email each morning.", "subscribed": True},
         ],
     },
 }
-CHOICES = """const choices = (selector) => $(selector).queryAll("button.markus-notifications-choice");
-const rows = (selector) => choices(selector).map((b) => [b.queryAll(".markus-notifications-name")[0].textContent, b.queryAll(".markus-notifications-state")[0].textContent,
+TOGGLES = """const toggles = () => $("form").queryAll("button.markus-notifications-toggle");
+const rows = () => toggles().map((b) => [b.queryAll(".markus-notifications-name")[0].textContent, b.queryAll(".markus-notifications-state")[0].textContent, b.getAttribute("aria-pressed"),
   /data-icon="([a-z-]+)"/.exec(b.queryAll(".markus-notifications-mark")[0].innerHTML)[1]]);
 const sent = () => $("form").queryAll("input").filter((i) => i.name === "l" && !i.disabled).map((i) => i.value);
 const consent = () => ({ shown: visible("[data-notifications-consent]"), value: $("form").elements.consent.value, disabled: $("form").elements.consent.disabled,
@@ -283,65 +323,50 @@ const consent = () => ({ shown: visible("[data-notifications-consent]"), value: 
 """
 
 
-def test_a_family_is_one_choice_among_its_lists_and_off_and_a_newsletter_is_a_tick(site):
+def test_every_list_is_its_own_toggle_and_a_reader_on_the_weekly_and_the_daily_sees_both_on(site):
     result = run_page(
-        page(site, "preferences"), f"?token={TOKEN}", {STATE: FAMILIES},
-        CHOICES + """console.log(JSON.stringify({ family: rows("div.markus-notifications-family"), ticks: $("form").queryAll("button.markus-notifications-toggle").length - choices("form").length,
+        page(site, "preferences"), f"?token={TOKEN}", {STATE: LISTS},
+        TOGGLES + """console.log(JSON.stringify({ rows: rows(), choose: $("form").queryAll("button.markus-notifications-choice").length, groups: $("form").queryAll("div.markus-notifications-family").length,
           sent: sent(), consent: consent() }));""",
     )
-    assert result["family"] == [["Every new story", "Chosen", "circle-check"], ["Daily summary", "Choose", "circle"], ["Off", "Choose", "circle"]], "one choice, said in words and with a mark"
-    assert result["ticks"] == 1, "the weekly newsletter is its own family: a tick"
-    assert result["sent"] == ["every-item"]
+    assert result["rows"] == [["New articles and posts", "Off", "false", "bell-off"], ["The weekly", "On", "true", "bell"], ["The daily", "On", "true", "bell"]]
+    assert result["choose"] == 0 and result["groups"] == 0, "there is no choose-one group"
+    assert result["sent"] == ["weekly", "daily"], "both are saved"
     assert result["consent"] == {"shown": False, "value": "", "disabled": True, "save": "Save"}
 
 
-def test_choosing_another_cadence_in_a_family_the_reader_holds_asks_for_nothing_more(site):
+def test_turning_one_list_off_leaves_the_other(site):
     result = run_page(
-        page(site, "preferences"), f"?token={TOKEN}", {STATE: FAMILIES},
-        CHOICES + """choices("form")[1].click();
-        console.log(JSON.stringify({ family: rows("div.markus-notifications-family"), sent: sent(), consent: consent() }));""",
+        page(site, "preferences"), f"?token={TOKEN}", {STATE: LISTS},
+        TOGGLES + """toggles()[2].click(); const after = { rows: rows(), sent: sent() };
+        toggles()[1].click(); console.log(JSON.stringify({ after, none: sent(), consent: consent() }));""",
     )
-    assert result["family"] == [["Every new story", "Choose", "circle"], ["Daily summary", "Chosen", "circle-check"], ["Off", "Choose", "circle"]]
-    assert result["sent"] == ["daily"], "only the chosen list is sent, so the reader holds one list of the family"
-    assert result["consent"] == {"shown": False, "value": "", "disabled": True, "save": "Save"}
+    assert [row[1] for row in result["after"]["rows"]] == ["Off", "On", "Off"] and result["after"]["sent"] == ["weekly"]
+    assert result["none"] == [] and not result["consent"]["shown"]
 
 
-def test_choosing_off_sends_no_list_of_the_family(site):
+def test_turning_on_a_list_the_reader_does_not_hold_shows_the_consent_wording_and_posts_it(site):
     result = run_page(
-        page(site, "preferences"), f"?token={TOKEN}", {STATE: FAMILIES},
-        CHOICES + """choices("form")[2].click(); console.log(JSON.stringify({ sent: sent(), consent: consent() }));""",
+        page(site, "preferences"), f"?token={TOKEN}", {STATE: LISTS},
+        TOGGLES + """toggles()[0].click();
+        const on = { sent: sent(), consent: consent(), words: text("[data-notifications-consent-words]") };
+        toggles()[0].click();
+        console.log(JSON.stringify({ on, off: consent() }));""",
     )
-    assert result["sent"] == [] and not result["consent"]["shown"]
-
-
-def test_choosing_a_family_the_reader_does_not_hold_shows_the_consent_wording_and_posts_it(site):
-    off = json.loads(json.dumps(FAMILIES))
-    off["body"]["lists"][0]["subscribed"] = False
-    result = run_page(
-        page(site, "preferences"), f"?token={TOKEN}", {STATE: off},
-        CHOICES + """choices("form")[0].click();
-        const family = { sent: sent(), consent: consent(), words: text("[data-notifications-consent-words]") };
-        choices("form")[2].click();
-        const unticked = consent();
-        const weekly = $("form").queryAll("button.markus-notifications-toggle").filter((b) => !b.className.includes("choice"))[0];
-        weekly.click();
-        console.log(JSON.stringify({ family, unticked, tick: consent(), tickSent: sent() }));""",
-    )
-    assert result["family"]["consent"]["shown"] and result["family"]["consent"]["value"] == CONSENT and not result["family"]["consent"]["disabled"]
-    assert result["family"]["consent"]["save"] == "Save and send a confirmation"
-    assert CONSENT in result["family"]["words"] and "does not start until you press it" in result["family"]["words"]
-    assert result["unticked"]["shown"] is False and result["unticked"]["value"] == "", "going back to Off needs no consent"
-    assert result["tick"]["shown"] and result["tick"]["value"] == CONSENT, "a newsletter the reader did not hold needs it too"
-    assert result["tickSent"] == ["weekly"]
+    assert result["on"]["sent"] == ["stories", "weekly", "daily"]
+    assert result["on"]["consent"]["shown"] and result["on"]["consent"]["value"] == CONSENT and not result["on"]["consent"]["disabled"]
+    assert result["on"]["consent"]["save"] == "Save and send a confirmation"
+    assert CONSENT in result["on"]["words"] and "does not start until you press it" in result["on"]["words"]
+    assert result["off"]["shown"] is False and result["off"]["value"] == "", "going back to Off needs no consent"
 
 
 def test_after_a_save_that_needs_a_confirmation_the_page_says_which_list_waits(site):
-    replies = {STATE + "?kind=preferences": FAMILIES, STATE + "?kind=lists": {"status": 200, "body": {"status": "ready", "lists": [{"id": "weekly", "name": "Weekly newsletter"}]}}}
+    replies = {STATE + "?kind=preferences": LISTS, STATE + "?kind=lists": {"status": 200, "body": {"status": "ready", "lists": [{"id": "stories", "name": "New articles and posts"}]}}}
     result = run_page(
-        page(site, "preferences"), f"?token={TOKEN}&msg=check_email&confirming=weekly", replies,
+        page(site, "preferences"), f"?token={TOKEN}&msg=check_email&confirming=stories", replies,
         """console.log(JSON.stringify({ shown: visible("[data-notifications-notice]"), notice: text("[data-notifications-notice] span") }));""",
     )
     assert result["shown"]
     assert result["notice"] == (
-        "Your other choices are saved. We emailed a link to confirm: Weekly newsletter. It is not on until you press the link. You get: Every new story. You do not get: Daily summary, Weekly newsletter."
+        "Your other choices are saved. We emailed a link to confirm: New articles and posts. It is not on until you press the link. You get: The weekly, The daily. You do not get: New articles and posts."
     )

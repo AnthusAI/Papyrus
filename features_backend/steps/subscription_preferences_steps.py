@@ -1,7 +1,7 @@
 """Subscription preferences (features_backend/readers/subscription-preferences.feature): the site's notifications function on Caducus's in-memory fakes. Nothing is sent; every address is a placeholder.
 
-The background, the signup, the cadence choice, the story and summary sends and the one-click unsubscribe reuse the steps of cadence-family.feature. What these steps add is the consent
-side of the preferences page: a list added to the site's settings, a choice that joins a family, the consent wording the page shows, the confirmation, and the evidence stored per family."""
+The background, the signup, the story and summary sends and the one-click unsubscribe reuse the steps of independent-lists.feature. What these steps add is the consent
+side of the preferences page: a list added to the site's settings, a choice that joins a list, the consent wording the page shows, the confirmation, and the evidence stored per list."""
 from __future__ import annotations
 
 import dataclasses
@@ -20,16 +20,16 @@ from caducus.notify.events import parse_timestamp  # noqa: E402
 
 from papyrus_content.announcements.email_channel import CaducusEmail  # noqa: E402
 from papyrus_content.notifications.notifications_test import CONSENT, Site  # noqa: E402
-from papyrus_content.notifications.preferences import consent_by_family  # noqa: E402
+from papyrus_content.notifications.preferences import consent_by_list  # noqa: E402
 from papyrus_content.notifications.runtime import assemble  # noqa: E402
 
 READER = "reader@example.test"
 ZONE = "America/New_York"
 FORM = "notifications-preferences"
 BASE = {"description": "", "approval": "admin"}
-EVERY_ITEM = {**BASE, "id": "every-item", "name": "Every new story", "family": "new-stories", "cadence": "each", "rule": {}}
+EVERY_ITEM = {**BASE, "id": "every-item", "name": "Every new story", "cadence": "each", "rule": {}}
 WEEKLY = {**BASE, "id": "weekly", "name": "Weekly newsletter", "cadence": "weekly", "sendAt": {"day": "monday", "time": "04:00"}, "timeZone": ZONE, "rule": {"sections": ["digest"]}}
-DAILY = {**BASE, "id": "daily", "name": "Daily summary", "family": "new-stories", "cadence": "daily", "sendAt": {"time": "06:00"}, "timeZone": ZONE, "rule": {"sections": ["digest"]}}
+DAILY = {**BASE, "id": "daily", "name": "Daily summary", "cadence": "daily", "sendAt": {"time": "06:00"}, "timeZone": ZONE, "rule": {"sections": ["digest"]}}
 
 
 def _site(context) -> Site:
@@ -76,7 +76,7 @@ def without_daily(context) -> None:
     _start(context, (EVERY_ITEM, WEEKLY))
 
 
-@when('the site adds the daily list to the family "new-stories"')
+@when('the site adds the daily list')
 def adds_daily(context) -> None:
     """The site's settings change, as a deploy of the plugin's lists would: the same table, queue and mailer, one more list. Nothing else runs."""
     site = _site(context)
@@ -154,6 +154,11 @@ def answers_code(context, code: int, status: str) -> None:
     assert (context.answer["statusCode"], context.answer["body"]["status"]) == (code, status), context.answer
 
 
+@then('the page says a confirmation is on its way for "{first}" and "{second}"')
+def says_confirming_both(context, first: str, second: str) -> None:
+    assert context.answer["body"]["status"] == "check_email" and context.answer["body"]["confirming"] == [first, second], context.answer
+
+
 @then('the page says a confirmation is on its way for "{list_id}"')
 def says_confirming(context, list_id: str) -> None:
     assert context.answer["body"]["status"] == "check_email" and context.answer["body"]["confirming"] == [list_id], context.answer
@@ -174,23 +179,23 @@ def no_confirmation(context) -> None:
     assert _confirmations(context) == [], _confirmations(context)
 
 
-@then('the family "{family}" holds the confirmation of "{moment}" with the site\'s consent wording and the form "{form}"')
-def holds_confirmation(context, family: str, moment: str, form: str) -> None:
-    records = consent_by_family(_site(context).runtime.audience, READER).get(family, [])
+@then('the list "{list_id}" holds the confirmation of "{moment}" with the site\'s consent wording and the form "{form}"')
+def holds_confirmation(context, list_id: str, moment: str, form: str) -> None:
+    records = consent_by_list(_site(context).runtime.audience, READER).get(list_id, [])
     matching = [record for record in records if record.get("confirmedAt") and parse_timestamp(record["confirmedAt"]) == parse_timestamp(moment)]
-    assert matching, f"no confirmation of {moment} for {family}: {records}"
+    assert matching, f"no confirmation of {moment} for {list_id}: {records}"
     record = matching[0]
     assert record["wording"] == CONSENT and record["formId"] == form, record
 
 
-@then('the family "{family}" holds no confirmation')
-def holds_none(context, family: str) -> None:
-    assert consent_by_family(_site(context).runtime.audience, READER).get(family, []) == []
+@then('the list "{list_id}" holds no confirmation')
+def holds_none(context, list_id: str) -> None:
+    assert consent_by_list(_site(context).runtime.audience, READER).get(list_id, []) == []
 
 
-@then('the family "{family}" has {count:d} confirmation records')
-def holds_count(context, family: str, count: int) -> None:
-    assert len(consent_by_family(_site(context).runtime.audience, READER).get(family, [])) == count
+@then('the list "{list_id}" has {count:d} confirmation records')
+def holds_count(context, list_id: str, count: int) -> None:
+    assert len(consent_by_list(_site(context).runtime.audience, READER).get(list_id, [])) == count
 
 
 @then('the reader is on nothing')

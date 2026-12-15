@@ -81,10 +81,13 @@ refuses({ ...base, lists: [{ ...roundup, rule: { sections: ["News"] } }] }, /rou
 // Old newsletter links are off unless asked for, and the old key is read only then.
 assert.equal(config.legacyNewsletterLinks, false);
 refuses({ ...base, legacyNewsletterLinks: "yes" }, /legacyNewsletterLinks must be true or false/);
-const family = resolveNotificationsConfig({ ...base, lists: [{ ...base.lists[0], family: "new-stories", cadence: "daily", sendAt: { time: "06:00" }, timeZone: "America/New_York" }] } as never);
-assert.deepEqual(family.lists[0].sendAt, { time: "06:00" }, "a periodic list keeps its local send time, so a switch can wait for the next period start");
-assert.equal(family.lists[0].family, "new-stories");
-refuses({ ...base, lists: [{ ...base.lists[0], family: "Not A Family" }] }, /family/);
+const periodic = resolveNotificationsConfig({ ...base, lists: [{ ...base.lists[0], cadence: "daily", sendAt: { time: "06:00" }, timeZone: "America/New_York" }] } as never);
+assert.deepEqual(periodic.lists[0].sendAt, { time: "06:00" }, "a periodic list keeps its local send time");
+assert.equal(resolveNotificationsConfig({ ...base, lists: [{ ...base.lists[0], selected: true }] } as never).lists[0].selected, true);
+assert.equal("selected" in config.lists[0], false, "no selected means Off, as before");
+assert.deepEqual((notificationsPlugin.publicSettings(resolveNotificationsConfig({ ...base, lists: [{ ...base.lists[0], selected: true }] } as never)) as { lists: unknown[] }).lists, [{ id: "stories", name: "New stories", description: "Every published story.", selected: true }]);
+refuses({ ...base, lists: [{ ...base.lists[0], selected: "yes" }] }, /selected must be true or false/);
+refuses({ ...base, lists: [{ ...base.lists[0], family: "new-stories" }] }, /family/i); // there are no families: a reader may hold any list
 refuses({ ...base, lists: [{ ...base.lists[0], cadence: "hourly" }] }, /cadence must be one of/);
 refuses({ ...base, lists: [{ ...base.lists[0], cadence: "daily" }] }, /sendAt/);
 refuses({ ...base, lists: [{ ...base.lists[0], cadence: "each", timeZone: "America/New_York" }] }, /names no sendAt or timeZone/);

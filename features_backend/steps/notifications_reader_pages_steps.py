@@ -14,7 +14,7 @@ for entry in (REPO_ROOT / "src", REPO_ROOT):
 
 from papyrus_content.projection.plugins import PLUGIN_PAGE_PREFIXES, PLUGIN_STATIC_ASSETS  # noqa: E402
 from papyrus_content.projection.standard import notifications_pages  # noqa: E402
-from procedures.newsroom.tests.notifications_js_support import CONSENT, OFFERED_ONE, OFFERED_TWO, run_component, run_page  # noqa: E402
+from procedures.newsroom.tests.notifications_js_support import CONSENT, OFFERED_ONE, OFFERED_SELECTED, OFFERED_TWO, run_component, run_page  # noqa: E402
 from procedures.newsroom.tests.standard_frontend_support import FIXTURES, ProjectedSite, fixture_settings  # noqa: E402
 
 PAGES_SCRIPT = "_plugins/papyrus-notifications-pages@1.js"
@@ -387,22 +387,22 @@ def prefix(context, prefix: str) -> None:
     assert "notifications" in PLUGIN_STATIC_ASSETS
 
 
-# ---- families and consent on the preferences page (PPY-2f9b22)
+# ---- every list is its own choice, and consent on the preferences page (PPY-2f9b22)
 
-FAMILIES = {
+PREFS = {
     "status": 200,
     "body": {
         "status": "ready",
         "email": "reader@example.com",
         "consent": CONSENT,
         "lists": [
-            {"id": "every-item", "name": "Every new story", "description": "", "subscribed": True, "family": "new-stories", "cadence": "each"},
-            {"id": "daily", "name": "Daily summary", "description": "", "subscribed": False, "family": "new-stories", "cadence": "daily"},
-            {"id": "weekly", "name": "Weekly newsletter", "description": "", "subscribed": False, "family": "weekly", "cadence": "weekly"},
+            {"id": "stories", "name": "New articles and posts", "description": "", "subscribed": False},
+            {"id": "weekly", "name": "The weekly", "description": "One email on Monday.", "subscribed": True},
+            {"id": "daily", "name": "The daily", "description": "One email each morning.", "subscribed": True},
         ],
     },
 }
-FAMILY_SCRIPT = """const choices = $("form").queryAll("button.markus-notifications-choice");
+LIST_SCRIPT = """const toggles = () => $("form").queryAll("button.markus-notifications-toggle");
 const label = (button) => [button.queryAll(".markus-notifications-name")[0].textContent, button.queryAll(".markus-notifications-state")[0].textContent,
   /data-icon="([a-z-]+)"/.exec(button.queryAll(".markus-notifications-mark")[0].innerHTML)[1]];
 const sent = () => $("form").queryAll("input").filter((i) => i.name === "l" && !i.disabled).map((i) => i.value);
@@ -410,53 +410,53 @@ const consent = () => ({ shown: visible("[data-notifications-consent]"), value: 
 %s"""
 
 
-@given("a confirmed subscriber on every new story follows the manage link")
-def follows_family_link(context) -> None:
+@given("a confirmed subscriber on the weekly and the daily follows the manage link")
+def follows_manage_link(context) -> None:
     context.offered = None
     project(context, ("notifications",))
-    context.preferences_reply = FAMILIES
+    context.preferences_reply = PREFS
     context.search = f"?token={TOKEN}"
 
 
-def _family_page(context, press: str) -> None:
+def _manage_page(context, press: str) -> None:
     context.outcome = run_page(
         context.site.text(notifications_pages.site_key("preferences")),
         context.search,
         {STATE: context.preferences_reply},
-        FAMILY_SCRIPT % (press + "console.log(JSON.stringify({ family: choices.map(label), ticks: $('form').queryAll('button.markus-notifications-toggle').length - choices.length, sent: sent(), consent: consent() }));"),
+        LIST_SCRIPT % (press + "console.log(JSON.stringify({ rows: toggles().map(label), groups: $('form').queryAll('div.markus-notifications-family').length, sent: sent(), consent: consent() }));"),
     )
 
 
 @when("they open the page")
 def opens_page(context) -> None:
-    _family_page(context, "")
+    _manage_page(context, "")
 
 
-@when("they choose the daily summary")
-def chooses_daily(context) -> None:
-    _family_page(context, "choices[1].click();")
+@when("they turn the daily summary off")
+def turns_daily_off(context) -> None:
+    _manage_page(context, "toggles()[2].click();")
 
 
-@when("they choose the weekly newsletter they did not hold")
-def chooses_weekly(context) -> None:
-    _family_page(context, 'const weekly = $("form").queryAll("button.markus-notifications-toggle").filter((b) => !b.className.includes("choice"))[0]; weekly.click();')
+@when("they turn on the new articles list they did not hold")
+def turns_on_stories(context) -> None:
+    _manage_page(context, "toggles()[0].click();")
 
 
-@then("the cadences of that family are one choice with Every new story chosen, said in words and with a mark")
-def family_is_one_choice(context) -> None:
-    assert context.outcome["family"] == [["Every new story", "Chosen", "circle-check"], ["Daily summary", "Choose", "circle"], ["Off", "Choose", "circle"]]
-    assert context.outcome["sent"] == ["every-item"]
+@then("every list is its own button that says On or Off, with the weekly and the daily both On")
+def every_list_is_a_toggle(context) -> None:
+    assert context.outcome["rows"] == [["New articles and posts", "Off", "bell-off"], ["The weekly", "On", "bell"], ["The daily", "On", "bell"]]
+    assert context.outcome["groups"] == 0
 
 
-@then("the weekly newsletter is a tick of its own")
-def newsletter_is_a_tick(context) -> None:
+@then("saving sends both the weekly and the daily")
+def sends_both(context) -> None:
+    assert context.outcome["sent"] == ["weekly", "daily"]
 
-    assert context.outcome["ticks"] == 1 and "weekly" not in context.outcome["sent"]
 
-
-@then("only the daily summary is sent with the save")
-def only_daily(context) -> None:
-    assert context.outcome["sent"] == ["daily"]
+@then("only the weekly is sent with the save")
+def only_weekly(context) -> None:
+    assert context.outcome["sent"] == ["weekly"]
+    assert [row[1] for row in context.outcome["rows"]] == ["Off", "On", "Off"]
 
 
 @then("no consent wording is shown or posted")
@@ -472,23 +472,68 @@ def consent_shown(context) -> None:
     assert consent["save"] == "Save and send a confirmation"
 
 
-@then("the save posts that wording with the weekly newsletter")
+@then("the save posts that wording with the new articles list and keeps the weekly and the daily")
 def consent_posted(context) -> None:
     assert context.outcome["consent"]["value"] == CONSENT
-    assert context.outcome["sent"] == ["every-item", "weekly"]
+    assert context.outcome["sent"] == ["stories", "weekly", "daily"]
 
 
-@when("they come back after a save that is waiting for the weekly newsletter's confirmation")
+@when("they come back after a save that is waiting for the new articles list's confirmation")
 def back_after_check_email(context) -> None:
     context.outcome = run_page(
         context.site.text(notifications_pages.site_key("preferences")),
-        f"?token={TOKEN}&msg=check_email&confirming=weekly",
-        {STATE + "?kind=preferences": FAMILIES, STATE + "?kind=lists": {"status": 200, "body": {"status": "ready", "lists": [{"id": "weekly", "name": "Weekly newsletter"}]}}},
+        f"?token={TOKEN}&msg=check_email&confirming=stories",
+        {STATE + "?kind=preferences": PREFS, STATE + "?kind=lists": {"status": 200, "body": {"status": "ready", "lists": [{"id": "stories", "name": "New articles and posts"}]}}},
         """console.log(JSON.stringify({ notice: text("[data-notifications-notice] span") }));""",
     )
 
 
-@then("the page says in words that a link was emailed and the weekly newsletter is not on until it is pressed")
+@then("the page says in words that a link was emailed and the new articles list is not on until it is pressed")
 def says_waiting(context) -> None:
     notice = context.outcome["notice"]
-    assert "We emailed a link to confirm: Weekly newsletter. It is not on until you press the link." in notice
+    assert "We emailed a link to confirm: New articles and posts. It is not on until you press the link." in notice and "You get: The weekly, The daily." in notice
+
+
+@given("a site with notifications on that offers three lists, two of them marked selected")
+def three_lists(context) -> None:
+    context.offered = OFFERED_SELECTED
+    context.subscribe_reply = {"status": 202, "body": {"status": "check_email"}}
+
+
+def initial_form(context) -> dict:
+    return run_component(
+        {STATE: context.offered},
+        """const el = mount({}); await settle();
+        const toggles = byClass(el, "markus-notifications-toggle");
+        console.log(JSON.stringify({ states: toggles.map((b) => b.getAttribute("aria-pressed")),
+          agree: byClass(el, "markus-notifications-agree-box")[0].checked,
+          inside: toggles.map((b) => byClass(b, "markus-notifications-description").length),
+          outside: byClass(el, "markus-notifications-list").map((r) => r.queryAll("p").length) }));""",
+    )
+
+
+@then("the marked lists start On and the other starts Off")
+def marked_start_on(context) -> None:
+    context.initial = initial_form(context)
+    assert context.initial["states"] == ["false", "true", "true"]
+
+
+@then("the agreement checkbox starts unticked")
+def agree_unticked(context) -> None:
+    assert context.initial["agree"] is False
+
+
+@then("each list's description is inside its row")
+def description_inside(context) -> None:
+    assert context.initial["inside"] == [1, 1, 1] and context.initial["outside"] == [0, 0, 0]
+
+
+@then("the manage page shows each list's description inside its row, under the name")
+def manage_descriptions_inside(context) -> None:
+    html = context.site.text(notifications_pages.site_key("preferences"))
+    result = run_page(
+        html, f"?token={TOKEN}", {STATE: PREFERENCES},
+        """const rows = $("form").queryAll("button.markus-notifications-toggle");
+        console.log(JSON.stringify({ inside: rows.map((b) => b.queryAll(".markus-notifications-description").length), outside: $("form").queryAll(".markus-notifications-list p").length }));""",
+    )
+    assert result == {"inside": [1, 0], "outside": 0}

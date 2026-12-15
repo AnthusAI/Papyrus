@@ -22,7 +22,7 @@ const outputs = {
         basePath: "posts",
         lists: [
           { id: "stories", name: "New stories", description: "" },
-          { id: "daily", name: "Daily", family: "new-stories", cadence: "daily" },
+          { id: "daily", name: "Daily", cadence: "daily", selected: true },
         ],
         consent: "I agree to get the emails I choose from Example News and can unsubscribe at any time.",
         theme: { accent: "#aa3300", text: "#111111", background: "#ffffff" },
@@ -185,7 +185,7 @@ const location = (response: Response) => new URL(response.headers.get("location"
       userAgent: "",
     });
 
-    // Joining a family the reader does not hold: the page's consent wording goes to the function as evidence, and the answer is "check your email", never "saved".
+    // Joining a list the reader does not hold: the page's consent wording goes to the function as evidence, and the answer is "check your email", never "saved".
     const joining = harness({ statusCode: 202, body: { status: "check_email", lists: ["stories"], confirming: ["weekly", "Bad Id"] } });
     const consent = encodeURIComponent("I agree to get the emails I choose from Example News and can unsubscribe at any time.");
     const asked = await handleNotificationsPreferences(request("POST", "/api/notifications/preferences", { ...form, body: `t=${TOKEN}&action=save&l=stories&l=weekly&consent=${consent}` }), joining.options);
@@ -212,7 +212,7 @@ const location = (response: Response) => new URL(response.headers.get("location"
     assert.equal(offered.status, 200);
     assert.deepEqual(await offered.json(), {
       status: "ready",
-      lists: [{ id: "stories", name: "New stories", description: "" }, { id: "daily", name: "Daily", description: "" }],
+      lists: [{ id: "stories", name: "New stories", description: "" }, { id: "daily", name: "Daily", description: "", selected: true }],
       consent: "I agree to get the emails I choose from Example News and can unsubscribe at any time.",
     }, "the form shows the site's own consent wording");
     assert.equal(calls.length, 0, "the offered lists come from the site's settings and ask the function nothing");
@@ -229,10 +229,10 @@ const location = (response: Response) => new URL(response.headers.get("location"
       email: "r***@example.test",
       consent: "I agree to get the emails I choose from Example News and can unsubscribe at any time.",
       lists: [
-        { id: "stories", name: "New stories", description: "", subscribed: true, family: "stories", cadence: "" },
-        { id: "daily", name: "Daily", description: "", subscribed: false, family: "new-stories", cadence: "daily" },
+        { id: "stories", name: "New stories", description: "", subscribed: true },
+        { id: "daily", name: "Daily", description: "", subscribed: false },
       ],
-    }, "each list names its family from the site's settings, so the page shows a family as one choice, and the consent wording comes with it");
+    }, "every list is its own choice (no family or cadence is sent), and the consent wording comes with it");
   }
 
   console.log("notifications api ok");

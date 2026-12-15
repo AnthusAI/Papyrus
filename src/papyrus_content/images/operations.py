@@ -1289,7 +1289,7 @@ OPERATIONS = OPERATIONS + LIST_OPERATIONS
 
 _LIST_ID = text("The list's id: lowercase letters, digits and hyphens, starting with a letter (at most 40 characters).")
 _LIST_ENTRY = {"type": "object", "description": "One list's settings, as a whole: name, cadence (each, daily or weekly), sendAt and timeZone for a periodic list, rule (sections, types, tags, minStars of 3 or more), "
-               "workingDocument, template, agent, optionally rung, family, issueType (a story list), and emptyPeriod. The entry replaces the list."}
+               "workingDocument, template, agent, optionally rung, issueType (a story list), and emptyPeriod. The entry replaces the list."}
 _LISTS_RESULT = record({"version": whole(minimum=0, description="The list settings' version; 0 is a site that has never saved one."), "lists": {"type": "object", "description": "The lists by id, each as stored."},
                         "changed": flag("Whether this call saved a new version."),
                         "retired": {"type": "object", "description": "Present only while the stored document still carries a field that was removed (requireReviewedSource): the field, with the lists that carry it. "

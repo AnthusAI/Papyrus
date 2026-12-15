@@ -1,0 +1,47 @@
+{
+  "id": "PPY-c3649129-faf5-4b3a-b5c8-a7d25bef32fb",
+  "title": "Notifications form: lists can start On (selected), description inside the row",
+  "description": "Ryan 2026-12-14: \"This should have weekly and daily enable by default.\" and \"it also needs a description under the new articles since the other two have descriptions.\" and \"The descriptions should be inside those boxes not outside?\" Adds optional per-list `selected: true` to the notifications plugin (config, kind=offered, papyrus-notifications.js); moves the description inside the toggle row (aria-describedby). Machines on Machines: description PR ships now; `selected` PR after the Papyrus release.",
+  "type": "task",
+  "status": "in_progress",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": null,
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "c4e97068-c61d-4013-abdb-87ad76c32819",
+      "author": "home",
+      "text": "Ryan 2026-12-14: \"Yes, approved, that signup layout looks great.\" (signup form: descriptions inside the rows, weekly and daily On). The manage page got the same in-row descriptions on this PR; it still needs his look before release.",
+      "created_at": "2026-12-15T01:29:57.244852Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "d1778a9c-9096-4dab-b91f-35752196b82a",
+      "author": "home",
+      "text": "Ryan 2026-12-14: \"Both, readers can get the weekly and the daily.\" Removed the choose-one cadence family everywhere (config, list settings, Caducus family/move hook, preferences save, manage page, docs). Every list is an independent On/Off toggle. No stored single-cadence format existed: membership is one row per list; MoM named no family and holds 0 confirmed subscribers (1 pending signup holding stories, weekly and daily).",
+      "created_at": "2026-12-15T01:50:20.839701Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "015b9cd3-2069-40ca-831c-022fea9761fe",
+      "author": "home",
+      "text": "Ryan 2026-12-14: \"Yes, the manage page works.\" (manage page layout approved; the signup layout was approved earlier). He also confirmed his MoM subscription.",
+      "created_at": "2026-12-15T01:58:42.501079Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-12-15T01:20:44.014893Z",
+  "updated_at": "2026-12-15T01:58:42.501483Z",
+  "closed_at": null,
+  "agent": {
+    "platform": "claude_code",
+    "model": "Claude Opus 5.5",
+    "name": "Claude"
+  },
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

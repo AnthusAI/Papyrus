@@ -2369,7 +2369,7 @@ export type AnnouncementsListsShowResult = {
 export type AnnouncementsListsCheckInput = {
   /** The list's id: lowercase letters, digits and hyphens, starting with a letter (at most 40 characters). */
   list: string;
-  /** One list's settings, as a whole: name, cadence (each, daily or weekly), sendAt and timeZone for a periodic list, rule (sections, types, tags, minStars of 3 or more), workingDocument, template, agent, optionally rung, family, issueType (a story list), and emptyPeriod. The entry replaces the list. */
+  /** One list's settings, as a whole: name, cadence (each, daily or weekly), sendAt and timeZone for a periodic list, rule (sections, types, tags, minStars of 3 or more), workingDocument, template, agent, optionally rung, issueType (a story list), and emptyPeriod. The entry replaces the list. */
   entry: Record<string, unknown>;
 };
 
@@ -2454,7 +2454,7 @@ export type AnnouncementsListsAssembleResult = {
 export type AnnouncementsListsUpdateInput = {
   /** The list's id: lowercase letters, digits and hyphens, starting with a letter (at most 40 characters). */
   list: string;
-  /** One list's settings, as a whole: name, cadence (each, daily or weekly), sendAt and timeZone for a periodic list, rule (sections, types, tags, minStars of 3 or more), workingDocument, template, agent, optionally rung, family, issueType (a story list), and emptyPeriod. The entry replaces the list. */
+  /** One list's settings, as a whole: name, cadence (each, daily or weekly), sendAt and timeZone for a periodic list, rule (sections, types, tags, minStars of 3 or more), workingDocument, template, agent, optionally rung, issueType (a story list), and emptyPeriod. The entry replaces the list. */
   entry: Record<string, unknown>;
   /** Why, in plain words. It is recorded with who and when. */
   reason: string;
