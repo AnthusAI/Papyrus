@@ -45,6 +45,11 @@ class FakeClient:
     def primary_language(self):
         return "en"
 
+    def enable_stream_consumer(self):
+        """Run the SemanticNode stream consumer (name rows, match keys) on every change of a Concept, as the site does."""
+        self.consumer = True
+        self.rows.setdefault("EditorialCheckSettings", {})["settings"] = {"id": "settings", "settings": json.dumps({"languages": {"primary": "en", "enabled": ["en"]}})}
+
     def _consume(self, old, new):
         if self.consumer:
             from ..entity_labels.stream import handle_changes
