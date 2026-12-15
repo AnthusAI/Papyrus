@@ -22,7 +22,7 @@ const outputs = {
         basePath: "posts",
         lists: [
           { id: "stories", name: "New stories", description: "" },
-          { id: "daily", name: "Daily", family: "new-stories", cadence: "daily" },
+          { id: "daily", name: "Daily", family: "new-stories", cadence: "daily", selected: true },
         ],
         consent: "I agree to get the emails I choose from Example News and can unsubscribe at any time.",
         theme: { accent: "#aa3300", text: "#111111", background: "#ffffff" },
@@ -212,7 +212,7 @@ const location = (response: Response) => new URL(response.headers.get("location"
     assert.equal(offered.status, 200);
     assert.deepEqual(await offered.json(), {
       status: "ready",
-      lists: [{ id: "stories", name: "New stories", description: "" }, { id: "daily", name: "Daily", description: "" }],
+      lists: [{ id: "stories", name: "New stories", description: "" }, { id: "daily", name: "Daily", description: "", selected: true }],
       consent: "I agree to get the emails I choose from Example News and can unsubscribe at any time.",
     }, "the form shows the site's own consent wording");
     assert.equal(calls.length, 0, "the offered lists come from the site's settings and ask the function nothing");

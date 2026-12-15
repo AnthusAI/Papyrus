@@ -143,7 +143,7 @@ export const notificationsPlugin: PapyrusPlugin<NotificationsConfig, Record<stri
     fromName: config.fromName,
     // The CMS routes answer with redirects to pages under the site's base path.
     basePath: config.basePath,
-    lists: config.lists.map((list) => ({ id: list.id, name: list.name, description: list.description })),
+    lists: config.lists.map((list) => ({ id: list.id, name: list.name, description: list.description, ...(list.selected ? { selected: true } : {}) })),
     // The subscribe form shows exactly this sentence (state kind=offered); the function refuses any other wording.
     consent: config.consent,
     theme: config.theme,

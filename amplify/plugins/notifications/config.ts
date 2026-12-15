@@ -40,6 +40,8 @@ export type NotificationsList = {
   /** A periodic list's local send time (`time`, and `day` for a weekly list) and IANA time zone. */
   sendAt?: { time: string; day?: string };
   timeZone?: string;
+  /** The subscribe form shows this list's toggle On before the reader touches it. Absent: Off. The consent box always starts unticked. */
+  selected?: boolean;
 };
 
 export type NotificationsConfig = {
@@ -75,7 +77,7 @@ const KNOWN_KEYS = [
   "name", "siteId", "siteOrigin", "basePath", "computeRoleArn", "sendingDomain", "fromAddress", "fromName", "theme", "lists",
   "configurationSet", "consent", "confirmWindowHours", "legacyNewsletterLinks",
 ];
-const LIST_KEYS = ["id", "name", "description", "rule", "approval", "kind", "family", "cadence", "sendAt", "timeZone"];
+const LIST_KEYS = ["id", "name", "description", "rule", "approval", "kind", "family", "cadence", "sendAt", "timeZone", "selected"];
 const CADENCES = ["each", "daily", "weekly"];
 const WEEKDAYS = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
 
@@ -114,6 +116,7 @@ function resolveList(raw: unknown, index: number): NotificationsList {
   } else if (list.sendAt !== undefined || list.timeZone !== undefined) {
     fail(`${label} is not a periodic list, so it names no sendAt or timeZone`);
   }
+  if (list.selected !== undefined && typeof list.selected !== "boolean") fail(`${label}.selected must be true or false`);
   return {
     id: matching(list.id, `${label}.id`, NEWSLETTER_LIST_ID, "lowercase letters, digits and hyphens, starting with a letter (at most 40 characters)"),
     name: text(list.name, `${label}.name`, 80),
@@ -123,6 +126,7 @@ function resolveList(raw: unknown, index: number): NotificationsList {
     ...(kind === undefined ? {} : { kind: kind as NotificationsList["kind"] }),
     ...(family === undefined ? {} : { family }),
     ...(cadence === undefined ? {} : { cadence: cadence as NotificationsList["cadence"] }),
+    ...(list.selected === true ? { selected: true } : {}),
     ...(periodic ? { sendAt: list.sendAt as NotificationsList["sendAt"], timeZone: list.timeZone as string } : {}),
   };
 }

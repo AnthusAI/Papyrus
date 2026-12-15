@@ -285,11 +285,11 @@ function familiesOf(plugin: Enabled): Record<string, { family: string; cadence: 
   return result;
 }
 
-function offeredLists(plugin: Enabled): Array<{ id: string; name: string; description: string }> {
-  const known = Array.isArray(plugin.settings.lists) ? (plugin.settings.lists as Array<{ id?: unknown; name?: unknown; description?: unknown }>) : [];
+function offeredLists(plugin: Enabled): Array<{ id: string; name: string; description: string; selected?: true }> {
+  const known = Array.isArray(plugin.settings.lists) ? (plugin.settings.lists as Array<{ id?: unknown; name?: unknown; description?: unknown; selected?: unknown }>) : [];
   return known.flatMap((entry) =>
     typeof entry.id === "string" && typeof entry.name === "string"
-      ? [{ id: entry.id, name: entry.name, description: typeof entry.description === "string" ? entry.description : "" }]
+      ? [{ id: entry.id, name: entry.name, description: typeof entry.description === "string" ? entry.description : "", ...(entry.selected === true ? { selected: true as const } : {}) }]
       : [],
   );
 }

@@ -14,7 +14,7 @@ for entry in (REPO_ROOT / "src", REPO_ROOT):
 
 from papyrus_content.projection.plugins import PLUGIN_PAGE_PREFIXES, PLUGIN_STATIC_ASSETS  # noqa: E402
 from papyrus_content.projection.standard import notifications_pages  # noqa: E402
-from procedures.newsroom.tests.notifications_js_support import CONSENT, OFFERED_ONE, OFFERED_TWO, run_component, run_page  # noqa: E402
+from procedures.newsroom.tests.notifications_js_support import CONSENT, OFFERED_ONE, OFFERED_SELECTED, OFFERED_TWO, run_component, run_page  # noqa: E402
 from procedures.newsroom.tests.standard_frontend_support import FIXTURES, ProjectedSite, fixture_settings  # noqa: E402
 
 PAGES_SCRIPT = "_plugins/papyrus-notifications-pages@1.js"
@@ -492,3 +492,37 @@ def back_after_check_email(context) -> None:
 def says_waiting(context) -> None:
     notice = context.outcome["notice"]
     assert "We emailed a link to confirm: Weekly newsletter. It is not on until you press the link." in notice
+
+
+@given("a site with notifications on that offers three lists, two of them marked selected")
+def three_lists(context) -> None:
+    context.offered = OFFERED_SELECTED
+    context.subscribe_reply = {"status": 202, "body": {"status": "check_email"}}
+
+
+def initial_form(context) -> dict:
+    return run_component(
+        {STATE: context.offered},
+        """const el = mount({}); await settle();
+        const toggles = byClass(el, "markus-notifications-toggle");
+        console.log(JSON.stringify({ states: toggles.map((b) => b.getAttribute("aria-pressed")),
+          agree: byClass(el, "markus-notifications-agree-box")[0].checked,
+          inside: toggles.map((b) => byClass(b, "markus-notifications-description").length),
+          outside: byClass(el, "markus-notifications-list").map((r) => r.queryAll("p").length) }));""",
+    )
+
+
+@then("the marked lists start On and the other starts Off")
+def marked_start_on(context) -> None:
+    context.initial = initial_form(context)
+    assert context.initial["states"] == ["false", "true", "true"]
+
+
+@then("the agreement checkbox starts unticked")
+def agree_unticked(context) -> None:
+    assert context.initial["agree"] is False
+
+
+@then("each list's description is inside its row")
+def description_inside(context) -> None:
+    assert context.initial["inside"] == [1, 1, 1] and context.initial["outside"] == [0, 0, 0]

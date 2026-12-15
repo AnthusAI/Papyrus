@@ -45,6 +45,13 @@ Feature: Notification pages for readers, on the site
     Then each list is a button that says Off until it is pressed
     And pressing Subscribe without choosing a list asks them to choose at least one
 
+  Scenario: A list the site marks selected starts On
+    Given a site with notifications on that offers three lists, two of them marked selected
+    When a reader opens its notifications page and enters an address
+    Then the marked lists start On and the other starts Off
+    And the agreement checkbox starts unticked
+    And each list's description is inside its row
+
   Scenario: The form shows the site's own consent wording, which is what the server records
     Given a site with notifications on that offers one list
     When a reader opens its notifications page and enters an address

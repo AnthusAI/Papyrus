@@ -23,7 +23,10 @@ papyrus-notifications .markus-notifications-form { margin: 0; }
 /* A list is one pressable row: the bell, the name and a pill that says On or Off. */
 .markus-notifications-toggle { display: flex; align-items: center; gap: .75rem; box-sizing: border-box; width: 100%; min-height: 2.75rem; padding: .6rem .9rem; border: 0; border-radius: var(--papyrus-radius, .5rem); background: color-mix(in srgb, currentColor 9%, transparent); color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .markus-notifications-toggle[aria-pressed="true"] { background: color-mix(in srgb, var(--papyrus-button-bg, CanvasText) 22%, transparent); }
+.markus-notifications-words { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: .2rem; }
 .markus-notifications-name { flex: 1; min-width: 0; font-weight: 600; }
+.markus-notifications-words .markus-notifications-name { flex: none; }
+.markus-notifications-description { font-size: .9375rem; line-height: 1.4; opacity: .8; }
 .markus-notifications-state { flex: none; min-width: 2.5rem; padding: .15rem .65rem; border-radius: 999px; background: color-mix(in srgb, currentColor 14%, transparent); font-size: .875rem; font-weight: 700; text-align: center; }
 .markus-notifications-toggle[aria-pressed="true"] .markus-notifications-state { background: var(--papyrus-button-bg, CanvasText); color: var(--papyrus-button-ink, Canvas); }
 .markus-notifications-mark, .markus-notifications-icon { flex: none; display: inline-flex; vertical-align: middle; }

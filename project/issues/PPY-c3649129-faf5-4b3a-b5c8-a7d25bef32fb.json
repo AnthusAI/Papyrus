@@ -1,0 +1,25 @@
+{
+  "id": "PPY-c3649129-faf5-4b3a-b5c8-a7d25bef32fb",
+  "title": "Notifications form: lists can start On (selected), description inside the row",
+  "description": "Ryan 2026-12-14: \"This should have weekly and daily enable by default.\" and \"it also needs a description under the new articles since the other two have descriptions.\" and \"The descriptions should be inside those boxes not outside?\" Adds optional per-list `selected: true` to the notifications plugin (config, kind=offered, papyrus-notifications.js); moves the description inside the toggle row (aria-describedby). Machines on Machines: description PR ships now; `selected` PR after the Papyrus release.",
+  "type": "task",
+  "status": "in_progress",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": null,
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-15T01:20:44.014893Z",
+  "updated_at": "2026-12-15T01:20:51.650691Z",
+  "closed_at": null,
+  "agent": {
+    "platform": "claude_code",
+    "model": "Claude Opus 5.5",
+    "name": "Claude"
+  },
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

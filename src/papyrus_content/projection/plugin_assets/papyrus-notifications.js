@@ -21,7 +21,8 @@
  * unticked and nothing is sent until it is ticked. Until the sentence arrives the button stays disabled.
  *
  * One list: no choice to make, the ticked consent box and the button are the opt-in. Several lists: one button per list, each Off until
- * pressed (nothing is pre-chosen), and at least one must be On. On and Off are words as well as a Lucide bell or bell-off. The request
+ * pressed unless the site marks the list `selected: true` (then it starts On; the consent box still starts unticked), and at least one must be On.
+ * A list's description sits inside its row, under the name, and the button is described by it (aria-describedby). On and Off are words as well as a Lucide bell or bell-off. The request
  * carries a hidden field that people never fill (`website`); the server drops requests from bots without saying so. Whatever the server knows about the address, the answer is the same, so the message never says whether it was already subscribed.
  *
  * Styling hooks (the element renders into its own light DOM): form.markus-notifications-form, label.markus-notifications-label,
@@ -173,10 +174,19 @@
 
     addChoice(entry, index) {
       var row = element("div", "markus-notifications-list");
-      var button = element("button", "markus-notifications-toggle", { type: "button", id: this.base + "-list-" + index, "data-list": entry.id });
+      var id = this.base + "-list-" + index;
+      var button = element("button", "markus-notifications-toggle", { type: "button", id: id, "data-list": entry.id, "aria-labelledby": id + "-name" });
       var icon = element("span", "markus-notifications-mark");
-      var name = element("span", "markus-notifications-name");
+      var words = element("span", "markus-notifications-words");
+      var name = element("span", "markus-notifications-name", { id: id + "-name" });
       name.textContent = entry.name || entry.id;
+      words.appendChild(name);
+      if (entry.description) {
+        var description = element("span", "markus-notifications-description", { id: id + "-description" });
+        description.textContent = entry.description;
+        words.appendChild(description);
+        button.setAttribute("aria-describedby", id + "-description");
+      }
       var word = element("span", "markus-notifications-state");
       function paint(on) {
         button.setAttribute("aria-pressed", on ? "true" : "false");
@@ -184,16 +194,11 @@
         word.textContent = on ? "On" : "Off";
       }
       button.addEventListener("click", function () { paint(button.getAttribute("aria-pressed") !== "true"); });
-      paint(false);
+      paint(entry.selected === true);
       button.appendChild(icon);
-      button.appendChild(name);
+      button.appendChild(words);
       button.appendChild(word);
       row.appendChild(button);
-      if (entry.description) {
-        var description = element("p");
-        description.textContent = entry.description;
-        row.appendChild(description);
-      }
       this.choices.appendChild(row);
       this.boxes.push(button);
     }

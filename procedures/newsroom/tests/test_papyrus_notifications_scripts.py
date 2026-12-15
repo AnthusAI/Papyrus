@@ -193,7 +193,35 @@ def test_several_lists_start_off_need_a_choice_and_post_the_chosen_ones():
         """const el = mount({}); await settle();
         console.log(JSON.stringify(byClass(el, "markus-notifications-toggle").map((b) => [b.queryAll(".markus-notifications-state")[0].textContent, b.getAttribute("aria-pressed")])));""",
     )
-    assert start == [["Off", "false"], ["Off", "false"]], "nothing is pre-chosen"
+    assert start == [["Off", "false"], ["Off", "false"]], "nothing is pre-chosen unless the site marks a list selected"
+
+
+def test_a_list_marked_selected_starts_on_the_others_off_and_the_consent_box_unticked():
+    from procedures.newsroom.tests.notifications_js_support import OFFERED_SELECTED
+
+    replies = {STATE: OFFERED_SELECTED, "/api/notifications/subscribe": ACCEPTED}
+    start = run_component(
+        replies,
+        """const el = mount({}); await settle();
+        console.log(JSON.stringify({ toggles: byClass(el, "markus-notifications-toggle").map((b) => [b.queryAll(".markus-notifications-state")[0].textContent, b.getAttribute("aria-pressed")]),
+          agree: byClass(el, "markus-notifications-agree-box")[0].checked }));""",
+    )
+    assert start["toggles"] == [["Off", "false"], ["On", "true"], ["On", "true"]] and start["agree"] is False
+    sent = submit({}, replies)
+    assert sent["posts"][0][1]["lists"] == ["weekly", "daily"]
+    off = submit({}, replies, before='byClass(el, "markus-notifications-toggle")[1].click(); byClass(el, "markus-notifications-toggle")[2].click();')
+    assert off["posts"] == [] and off["status"] == "Choose at least one thing to get."
+
+
+def test_the_description_is_inside_the_toggle_row_and_describes_the_button():
+    result = run_component(
+        {STATE: OFFERED_TWO},
+        """const el = mount({}); await settle();
+        const row = byClass(el, "markus-notifications-list")[0]; const button = byClass(row, "markus-notifications-toggle")[0];
+        const d = byClass(button, "markus-notifications-description")[0];
+        console.log(JSON.stringify({ inside: !!d, text: d.textContent, described: button.getAttribute("aria-describedby") === d.attrs.id, outside: row.queryAll("p").length }));""",
+    )
+    assert result == {"inside": True, "text": "Each new story as it is published.", "described": True, "outside": 0}
 
 
 def test_the_consent_is_a_checkbox_the_reader_must_tick_before_anything_is_sent():

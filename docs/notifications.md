@@ -26,7 +26,7 @@ backend: {
 }
 ```
 
-A list may also name `family` (the cadence family, below) and, for a daily or weekly list, `cadence`, `sendAt` (`{time}`, plus `day` for a weekly list) and `timeZone`, as the site's `lists` document does; the function reads them to put a reader's switch at the next period start.
+A list may set `selected: true` (default: absent, Off) so the subscribe form shows its toggle On before the reader touches it (Machines on Machines: the weekly and the daily, Ryan 2026-12-14); the consent box still starts unticked and at least one list must be On to subscribe. `kind=offered` carries `selected` for such a list. A list's `description` shows inside its row, under the name, and describes the button. A list may also name `family` (the cadence family, below) and, for a daily or weekly list, `cadence`, `sendAt` (`{time}`, plus `day` for a weekly list) and `timeZone`, as the site's `lists` document does; the function reads them to put a reader's switch at the next period start.
 
 `computeRoleArn` comes from `PAPYRUS_COMPUTE_ROLE_ARN` as for the newsletter. Bad settings stop the synth.
 
