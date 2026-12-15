@@ -1577,12 +1577,12 @@ export type AnnouncementsRetryResult = {
   state: string;
 };
 
-/** Run one bounded public X Recent Search (one page of ten posts) for a recent accepted Reference rated four or five stars, on the site's connected X account and its opted-in search allowance, and return the exact post links, their context and a receipt. Nothing is posted. */
+/** Run one bounded public X Recent Search (one page of ten posts) for any query, on the site's connected X account and its opted-in search allowance, and return the exact post links, their context and a receipt. Nothing is posted. */
 export type AnnouncementsOpportunitiesSearchInput = {
-  /** The id of an accepted, current Reference rated 4 or 5 stars and accepted recently. */
-  reference: string;
   /** The X Recent Search query, at most 4096 characters. */
   query: string;
+  /** Optional: the id of an accepted Reference rated 4 or 5 stars, when the search is seeded from it. Refused before anything is reserved if it is not. Leave it out for any other search. */
+  reference?: string;
   /** A UUID naming this request; made for you when left out. The site admits one request id once: a repeat is refused before any money is reserved. */
   requestId?: string;
 };
@@ -1591,7 +1591,8 @@ export type AnnouncementsOpportunitiesSearchResult = {
   /** The saved receipt's run id. */
   runId: string;
   query: string;
-  reference: string;
+  /** Echoed when the search was seeded from a Reference. */
+  reference?: string;
   /** Public posts only, in X's order. */
   posts: {
     id: string;

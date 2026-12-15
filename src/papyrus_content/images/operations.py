@@ -886,27 +886,28 @@ ANNOUNCEMENT_OPERATIONS: tuple[Operation, ...] = (
     ),
     Operation(
         "announcements_opportunities_search", ("opportunities", "search"),
-        "Run one bounded public X Recent Search (one page of ten posts) for a recent accepted Reference rated four or five stars, on the site's connected X account and its opted-in search allowance, and return the exact post links, "
+        "Run one bounded public X Recent Search (one page of ten posts) for any query, on the site's connected X account and its opted-in search allowance, and return the exact post links, "
         "their context and a receipt. Nothing is posted.", "spend",
-        obj({"reference": text("The id of an accepted, current Reference rated 4 or 5 stars and accepted recently."), "query": text("The X Recent Search query, at most 4096 characters."),
+        obj({"query": text("The X Recent Search query, at most 4096 characters."),
+             "reference": text("Optional: the id of an accepted Reference rated 4 or 5 stars, when the search is seeded from it. Refused before anything is reserved if it is not. Leave it out for any other search."),
              "requestId": text("A UUID naming this request; made for you when left out. The site admits one request id once: a repeat is refused before any money is reserved.")},
-            ("reference", "query")),
-        record({"runId": text("The saved receipt's run id."), "query": text(), "reference": text(),
+            ("query",)),
+        record({"runId": text("The saved receipt's run id."), "query": text(), "reference": text("Echoed when the search was seeded from a Reference."),
                 "posts": many(record({"id": text(), "url": text("The post's exact address on X."), "text": text(), "conversationId": text(), "createdAt": text(),
                                       "links": many(text(), "Addresses the post links to.")}, ("id", "url", "text")), "Public posts only, in X's order."),
                 "moreAvailable": flag("X had another page; none was asked for."),
                 "receipt": record({"publicPosts": whole(minimum=0), "postsReturnedByX": whole(minimum=0), "usersReturnedByX": whole(minimum=0), "reservedUsd": text(), "reservedThisCycleUsd": text(),
                                    "estimatedUsd": text()}, ("publicPosts", "reservedUsd", "estimatedUsd"), "reservedUsd is the worst case held from the allowance; estimatedUsd is the cost of what X returned. Neither is an X invoice.")},
-               ("runId", "query", "reference", "posts", "receipt")),
+               ("runId", "query", "posts", "receipt")),
         ("search_refused",),
-        (Example({"reference": "reference-1", "query": "independent audit -is:retweet"},
-                 {"runId": f"20261213T150000000000Z-{UUID(int=1)}", "query": "independent audit -is:retweet", "reference": "reference-1",
+        (Example({"query": "independent audit -is:retweet"},
+                 {"runId": f"20261213T150000000000Z-{UUID(int=1)}", "query": "independent audit -is:retweet",
                   "posts": [{"id": "100", "url": "https://x.com/i/web/status/100", "text": "Can we get an independent audit?", "conversationId": "100", "createdAt": "2026-12-13T14:00:00Z", "links": []}],
                   "moreAvailable": False, "receipt": {"publicPosts": 1, "postsReturnedByX": 4, "usersReturnedByX": 3, "reservedUsd": "0.150", "reservedThisCycleUsd": "0.15", "estimatedUsd": "0.050"}}),),
-        positional=("reference",), group="announcements", agent_rung=PERSON_ONLY, delegable=True,
-        notes="Spends from the site's separate X search allowance, which an admin opts in to in the newsroom (Administration, Announcements, Opportunities search). A signed-in editor or admin runs it, and so does an agent in that session (the command line or the hosted tools); there is no other grant. "
+        group="announcements", agent_rung=PERSON_ONLY, delegable=True,
+        notes="Spends from the site's separate X search allowance, which an admin opts in to in the newsroom (Administration, Announcements, Opportunities search). A signed-in editor or admin runs it, and so does an agent in that session (the command line or the hosted tools), for any query, as the newsroom console does; there is no other grant. "
               "The server makes one public-only GET and keeps the receipt in the search history; it never gives a credential, never retries and never "
-              "posts. A request id is admitted once, so repeating a request (or a transport retry) reserves nothing and does not reach X; to search again, run the command again. A Reference that is not accepted, "
+              "posts. A request id is admitted once, so repeating a request (or a transport retry) reserves nothing and does not reach X; to search again, run the command again. The site's search allowance bounds the spend for every caller. If a Reference is given, one that is not accepted and "
               "rated 4 or 5 stars is refused before anything is reserved.",
     ),
     Operation(
