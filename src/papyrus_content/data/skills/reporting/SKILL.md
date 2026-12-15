@@ -72,7 +72,7 @@ The order of the steps for a Story, who does each and what comes next is defined
 papyrus stories show LINEAGE
 papyrus stories versions list LINEAGE
 papyrus stories save-revision LINEAGE --version-id <version-id> --body-file draft.md --front-matter "$(cat front-matter.yml)" --reason "what changed"
-papyrus stories references link LINEAGE --reference REFERENCE_ID --role consulted --note "why it matters"
+papyrus stories references link LINEAGE --reference REFERENCE_ID --role consulted --note "why it matters"   # --role is optional: any short label, or none
 papyrus stories references link LINEAGE --reference REFERENCE_ID --role cited --citation-key KEY
 papyrus stories notes create LINEAGE --summary "one line" --body-file note.md --reference REFERENCE_LINEAGE_ID --version 3
 ```

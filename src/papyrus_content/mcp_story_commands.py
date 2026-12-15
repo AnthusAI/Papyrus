@@ -153,7 +153,7 @@ class StaffStoryCommands:
     def story_refresh_tweets(self, principal, *, lineageId, post=None) -> dict:
         return self._story_operation(principal, "refresh_tweets", {"lineageId": lineageId, "post": post})
 
-    def story_link_reference(self, principal, *, lineageId, reference, role, note=None, citationKey=None) -> dict:
+    def story_link_reference(self, principal, *, lineageId, reference, role=None, note=None, citationKey=None) -> dict:
         return self._story_operation(principal, "link_reference", {"lineageId": lineageId, "reference": reference, "role": role, "note": note, "citationKey": citationKey})
 
     def story_unlink_reference(self, principal, *, lineageId, reference) -> dict:

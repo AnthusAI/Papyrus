@@ -83,7 +83,7 @@ class SuggestTests(unittest.TestCase):
         result = ask(client, "reference", "ref-1")
         self.assertEqual(result["item"]["kind"], "reference")
         stories = result["candidates"]["articles"] + result["candidates"]["posts"]
-        self.assertTrue(stories and all(item["command"].endswith("--reference ref-1 --role consulted") for item in stories))
+        self.assertTrue(stories and all(item["command"].endswith("--reference ref-1") for item in stories))
         self.assertTrue(all("references concepts link --reference ref-1" in entry["command"] for entry in result["concepts"] if entry["command"]))
         self.assertTrue(all(item["id"] != "ref-1" for item in result["candidates"]["references"]))
         self.assertEqual([call for call in client.calls if call[0] in ("create", "update", "delete", "upsert")], [])

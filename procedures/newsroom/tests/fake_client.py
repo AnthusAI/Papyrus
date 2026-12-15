@@ -27,6 +27,7 @@ INDEX_MODELS = {
     "messageThreadsByAnchor": "MessageThread",
     "referenceAttachmentsByReferenceLineageAndSortKey": "ReferenceAttachment",
     "semanticRelationsBySubjectState": "SemanticRelation",
+    "semanticRelationsByNewsroomFeedAndCreatedAt": "SemanticRelation",
     "semanticRelationsByObjectState": "SemanticRelation",
     "referencesByLineageAndVersion": "Reference",
     "assignmentsByItemLineageAndCreatedAt": "Assignment",

@@ -259,7 +259,9 @@ An answer may end with `hint` lines (with `--json`, a `hints` list beside `resul
 
 `papyrus stories suggest-associations (--story LINEAGE|SLUG | --reference ID) [--kinds articles,posts,references] [--limit N] [--json]` (read only, no embedding key needed) builds one query from the item's own title, summary and opening words, finds the accepted concepts that text names (name, alias or #hashtag as whole words, ranked by rarity and position; by meaning too when an embedding key and vector index exist), seeds `suggest-links` with them so an untagged item still gets related articles, posts and References, and prints the exact `link-concept` / `link-story` command for each. See [Suggesting related content](story-reporting.md).
 
-`papyrus stories backfill-reference-links --site KEY [--role consulted|cited|based_on] [--json] [--dry-run]` links the stories whose text already links to a Reference's address to that Reference (see [Stories based on a Reference](reference-curation-pipeline.md#6a-stories-based-on-a-reference-core-rules)); it writes unless `--dry-run`.
+`papyrus stories backfill-reference-links --site KEY [--role LABEL] [--json] [--dry-run]` links the stories whose text already links to a Reference's address to that Reference (see [Stories based on a Reference](reference-curation-pipeline.md#6a-stories-based-on-a-reference-core-rules)); it writes unless `--dry-run`.
+
+`papyrus system content migrate-reference-links [--apply] [--json]` (operator lane) folds the retired story-to-Reference `see_also` links into the one Reference link (`papyrus stories references link`, role `see_also`) once per site, right after the release that carries it. It is a dry run until `--apply`: it prints the old edges found, how many it would link, how many Stories and the existing links by role, and writes nothing. It retires each old edge and deletes nothing, and a repeat finds none. Then project the site again (`papyrus system pages project --reconcile`, dry run first). See [story reporting](story-reporting.md#references-one-link-an-optional-role) and [the Related findings rail](surfable-site.md#the-related-findings-rail).
 
 `papyrus references list-duplicates [--format text|json] [--groups] [--skip-text-hashes]` is a read-only report of duplicate References in the publication the CLI is configured for. It groups current References that share an identity key (canonical URL, arXiv id, DOI, captured-text hash; [the identity gate](automated-processes.md#reference-identity-the-one-gate-for-every-path-that-creates-a-reference)) and counts same-title groups as candidates, never as duplicates. `--format json` prints the counts and every group's members; `--groups` adds them to the text output; `--skip-text-hashes` skips reading the attachments. It writes nothing. Spec: `features_backend/references/reference-identity.feature`.
 
@@ -486,7 +488,7 @@ Stories: read, write, check, link, rate, schedule and publish.
 | `papyrus stories evidence list <id> [--limit N] [--next-token VALUE]` | List the evidence linked to a Story. | editorial | MCP and CLI |
 | `papyrus stories procedure show <id> [--verbose]` | Show where a Story stands in its procedure and what is next. | editorial | MCP and CLI |
 | `papyrus stories steps complete <id> --step VALUE [--state done|skipped|not_applicable] [--reason VALUE] [--note VALUE] [--evidence VALUE] [--on-instruction-of VALUE] [--quote VALUE]` | Mark one step of a Story's checklist. | editorial | MCP and CLI |
-| `papyrus stories references link <id> --reference VALUE --role consulted|cited|based_on [--note VALUE] [--citation-key VALUE]` | Link a Reference to a Story with a role. | editorial | MCP and CLI |
+| `papyrus stories references link <id> --reference VALUE [--role VALUE] [--note VALUE] [--citation-key VALUE]` | Link a Reference to a Story, with an optional role. | editorial | MCP and CLI |
 | `papyrus stories citations worklist <id> [--version N]` | Print a Story's citation worklist as data. | editorial | MCP and CLI |
 | `papyrus stories citations record <id> --body TEXT [--version N]` | Check and record a Story's citation check. | editorial | MCP and CLI |
 | `papyrus stories citations convert <id> [--apply]` | Convert a Story's <Citation> components to [@key] citations. | editorial | MCP and CLI |
@@ -1077,6 +1079,7 @@ Deployments, costs and site settings.
 | `papyrus system content backfill-feed-fields [--dry-run] [--json]` | Write the feed keys on records that predate them. | cli | CLI only |
 | `papyrus system content backfill-public-id-claims [--dry-run] [--json]` | Claim the public id of every Story, published or not. | cli | CLI only |
 | `papyrus system content migrate-board-stages [--apply] [--json]` | Move Stories off the removed board stages (one time per site). | cli | CLI only |
+| `papyrus system content migrate-reference-links [--apply] [--json]` | Fold story-to-Reference see-also links into the Reference link. | cli | CLI only |
 | `papyrus system content record-pre-switch-addresses [--dry-run] [--json]` | Record, once, the old address of each Story at the switch to ids. | cli | CLI only |
 | `papyrus system pages verify-addresses --site-url VALUE [--pre-switch-file VALUE] [--json]` | Check that every Story is served at its id address. | cli | CLI only |
 | `papyrus system content backfill-operational-indexes [--dry-run] [--json]` | Write the operational index keys on Assignments and import runs. | cli | CLI only |

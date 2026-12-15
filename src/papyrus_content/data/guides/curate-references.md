@@ -123,10 +123,11 @@ papyrus knowledge concepts merge person--musk --into person--elon-musk --revisio
 papyrus stories references link LINEAGE --reference REFERENCE_ID --role cited --citation-key lemley2026
 papyrus stories references link LINEAGE --reference REFERENCE_ID --role consulted --note "Read, not used"
 papyrus stories related link LINEAGE --to OTHER_LINEAGE --note "Earlier coverage"   # also work an inline hyperlink to the public address of OTHER_LINEAGE into the copy (a Story link is both)
-papyrus stories references link LINEAGE --reference REFERENCE_ID --role consulted --note "Primary filing"
+papyrus stories references link LINEAGE --reference REFERENCE_ID --note "Goes with this Story"   # no role is fine
+papyrus stories references unlink LINEAGE --reference REFERENCE_ID
 ```
 
-Roles: `consulted`, `cited`, `based_on`. `--citation-key KEY` stores the key on the link: `stories show` lists it beside the Reference, and the story-writing drafts cite the Reference by it. Give it when you link a Reference the body cites, using the key the body's citation uses; without it the link carries no key (`stories show` leaves the column empty) and the drafts make one from the Reference's lineage id. `stories create --reference ID` links `based_on` at creation. `stories related link --reference` (see also) needs an **accepted** Reference: a pending one is refused and nothing is written. A link in either direction counts as the same link.
+This is the one link between a Story and a Reference, the same command on the command line and in the connector. `--role` is an optional label: `consulted`, `cited`, `based_on`, `see_also` or any short label (no role is fine; linking again changes it, and `based_on` is never weakened). Every linked, accepted Reference shows on the Story page's Related findings rail, ranked by stars and recency, except one the Story's own citations list already has; the page is re-rendered by the command, so it shows after a refresh within about five minutes. There is no separate see-also link for a Reference. `--citation-key KEY` stores the key on the link: `stories show` lists it beside the Reference, and the story-writing drafts cite the Reference by it. Give it when you link a Reference the body cites, using the key the body's citation uses; without it the link carries no key (`stories show` leaves the column empty) and the drafts make one from the Reference's lineage id. `stories create --reference ID` links `based_on` at creation. `stories related link --reference` (see also) needs an **accepted** Reference: a pending one is refused and nothing is written. A link in either direction counts as the same link.
 
 ## Rate a Reference or a Story
 
