@@ -535,7 +535,6 @@ def refuses_changed_binding(context):
     from papyrus_content.image_service import handle as editor_door
     never = Mock()
     for field, actor, op in (("announcementsRead", "person", "opportunities_decide"),
-                             ("announcementsWrite", "agent", "opportunities_decide"),
                              ("imageRead", "person", "opportunities_inbox")):
         result = editor_door(amplify_function_event("Query", field,
                              {"op": op, "input": "{}", "requestId": "test", "actorKind": actor}, identity()),

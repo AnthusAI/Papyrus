@@ -407,6 +407,11 @@ class StoryTable(Site):
             return {"listSemanticNodes": {"items": self.nodes, "nextToken": None}}
         raise AssertionError(query)
 
+    def list_by_index(self, index, key):
+        if index != "semanticNodesByLineage":   # a Concept is read by its lineage index, never by listing the concept table
+            return super().list_by_index(index, key)
+        return [node for node in self.nodes if node["lineageId"] == key]
+
 
 def story_row(n, **fields):
     return {"id": f"s{n}-v1", "lineageId": f"s{n}", "versionNumber": 1, "versionState": "current", "type": "article", "stage": "published", "status": "published",
