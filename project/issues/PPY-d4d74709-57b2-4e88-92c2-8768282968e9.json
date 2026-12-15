@@ -1,0 +1,20 @@
+{
+  "id": "PPY-d4d74709-57b2-4e88-92c2-8768282968e9",
+  "title": "announcements preview fails from the CLI (no SITE_URLS_JSON) and is unavailable over MCP",
+  "description": "preview runs in the CLI process, which has no site URL settings, so it answers eligible with an empty post and a failure line. Run it through the same door as the announce agent (its function has the settings) and offer it over MCP, or document it as unavailable. Plan, not built.",
+  "type": "task",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-fb809ae7-26de-41d5-976c-c2cd72245b18",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-14T22:12:45.850031Z",
+  "updated_at": "2026-12-14T22:12:45.850067Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

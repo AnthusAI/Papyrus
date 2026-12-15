@@ -144,10 +144,10 @@ def published_spanish(context):
     context.add_cleanup(lambda: setattr(story_operations, "_serving", context.original))
 
 
-@when("the editor updates its title and subtitle")
+@when("the editor updates its title and dek")
 def update(context):
     context.old = context.world.current
-    context.answer = context.world.run("update", **context.world.quote(), title="A better title", subtitle="Sub")
+    context.answer = context.world.run("update", **context.world.quote(), title="A better title", dek="Sub")
 
 
 @then("a new version is saved with the merged front matter")

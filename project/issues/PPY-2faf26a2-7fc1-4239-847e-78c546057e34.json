@@ -1,0 +1,20 @@
+{
+  "id": "PPY-2faf26a2-7fc1-4239-847e-78c546057e34",
+  "title": "Per-type reference for every monitor type: repo docs, agent guide/skill, Papyrus-web",
+  "description": "monitor_types.py table (done) feeds docs/sources-and-monitoring.md reference (done) and a completeness test (done); still: the served guide and the Papyrus-web page.",
+  "type": "task",
+  "status": "in_progress",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-596f3523-c50e-493e-85e1-8d24f37a68d0",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-14T21:53:34.590481Z",
+  "updated_at": "2026-12-14T22:15:39.323932Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

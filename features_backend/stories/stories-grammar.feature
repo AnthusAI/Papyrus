@@ -10,7 +10,7 @@ Feature: The stories group on the unified grammar
 
   Scenario: Update saves a new version and refuses a stale revision
     Given a Story in a site's records
-    When the editor updates its title and subtitle
+    When the editor updates its title and dek
     Then a new version is saved with the merged front matter
     And updating again with the old revision is refused as stale
 

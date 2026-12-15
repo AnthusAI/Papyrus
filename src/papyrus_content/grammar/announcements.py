@@ -41,7 +41,7 @@ VERBS: tuple[Verb, ...] = (
        "The Announcements list: Announcements newest first, one line for each live Delivery, and every Delivery that is overdue. A page never splits Announcements released at the same "
        "moment; --before takes the next value of the last page.", ("papyrus announcements history list --limit 10",)),
     _v("preview", "Discover", "Build the exact post a Story would get, sending nothing.",
-       "Build the post a Story would get (text, link with its UTM tags, length and every check) without sending or recording anything. It makes one model call. Not offered on the hosted tools.",
+       "Build the post a Story would get (text, link with its UTM tags, length and every check) without sending or recording anything. It makes one model call, on the site's own function (its public address, URL settings and model key), from the command line and the hosted tools alike.",
        ("papyrus announcements preview story-1",), positionals=(S,)),
     _v("deliveries preview", "Discover", "Show a Delivery's words as its channel will show them.",
        "Show a Delivery's saved words, or words you give in the body (--text), the way the channel will show them, with the checks that apply to that channel. --version reads an older version; "
@@ -135,7 +135,7 @@ VERBS: tuple[Verb, ...] = (
        "Show each list's cadence (each, daily or weekly), send time and time zone, rule, working document and rung, and the version of the lists. Name one list to show only it.",
        ("papyrus announcements lists show", "papyrus announcements lists show daily"), positionals=(L,)),
     _v("lists check", "Control & Budget", "Check a list's settings without saving them.",
-       "Check a list's settings, given as a YAML or JSON entry in the body (or --body-file), through every check a save makes, and show what would change. Saves nothing.",
+       "Check a list's settings, given as a YAML or JSON entry in the body (or --body-file; the entry is required: read the current one with lists show LIST), through every check a save makes, and show what would change. Saves nothing.",
        ("papyrus announcements lists check daily",), positionals=(L,), body="entry"),
     _v("lists assemble", "Edit Deliveries", "Make or refill a list's coming issue now.",
        "Run the assembler for one periodic list on demand: it makes the coming issue's Announcement and a draft email Delivery, or adds what is new to the one that exists, from the Stories that qualify (best rated first; "
@@ -143,8 +143,8 @@ VERBS: tuple[Verb, ...] = (
        "with deliveries preview and release it with release. A list set to a rung below draft only says what it would add.",
        ("papyrus announcements lists assemble weekly",), positionals=(L,)),
     _v("lists update", "Control & Budget", "Add a list or replace one whole.",
-       "Add a list or replace one whole with the entry in the body (or --body-file), with a --reason. A new list has no readers until they choose it; a change to its time is the next send's, never one already decided. "
-       "--dry-run is lists check. An editor or an admin, a person or an agent acting for one.", ("papyrus announcements lists update daily --reason \"The daily summary\"",), positionals=(L,), body="entry"),
+       "Add a list or replace one whole with the entry in the body (or --body-file; required), with a --reason. A new list has no readers until they choose it; a change to its time is the next send's, never one already decided. "
+       "There is no --dry-run: run lists check with the same entry first. An editor or an admin, a person or an agent acting for one.", ("papyrus announcements lists update daily --reason \"The daily summary\"",), positionals=(L,), body="entry"),
     _v("lists delete", "Control & Budget", "Remove a list from the site's settings.",
        "Remove a list, with a --reason. Its schedule entry goes at the next reconcile; what it already decided stays. An editor or an admin, a person or an agent acting for one.", ("papyrus announcements lists delete daily --reason \"Not wanted\"",), positionals=(L,)),
     _v("review show", "Control & Budget", "Show the announcement review policy.", "Show the publication's announcement review and each override, and what a channel, kind and list would get with --channel, --kind and --list.",

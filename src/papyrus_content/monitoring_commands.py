@@ -174,5 +174,10 @@ def draft_web_queries_command(argv: list[str]) -> int:
     return command(["web-queries", *argv])
 
 
+def migrate_command(argv: list[str]) -> int:
+    from .monitor_migration import command as migrate
+    return migrate(argv)
+
+
 if __name__ == "__main__":
     raise SystemExit(command(__import__("sys").argv[1:]))

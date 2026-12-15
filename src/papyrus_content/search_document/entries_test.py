@@ -4,9 +4,9 @@ from .fakes import reference_row, story_row
 
 def test_story_entry_comes_from_the_head_row_with_dek_blurb_and_stars():
     row = story_row(title="School board votes", slug="school-board-votes", starRating=4, section="local", language="en",
-                    metadata='{"frontMatterYaml": "dek: A close call\\nsubtitle: Late night\\nblurb: Short blurb"}', bodyMarkus="Budget talks went long.")
+                    metadata='{"frontMatterYaml": "dek: A close call\\nblurb: Short blurb"}', bodyMarkus="Budget talks went long.")
     entry = story_entry(row)
-    assert entry["dek"] == "A close call" and entry["subtitle"] == "Late night" and entry["blurb"] == "Short blurb" and entry["starRating"] == 4
+    assert entry["dek"] == "A close call" and "subtitle" not in entry and entry["blurb"] == "Short blurb" and entry["starRating"] == 4
     assert entry["id"] == "story-1-v1" and entry["lineageId"] == "story-1" and entry["section"] == "local"
     assert entry["prediction"] is None and entry["curationStatus"] is None
     assert " school " in entry["fieldTokens"] and " close " in entry["fieldTokens"] and " budget " in entry["textTokens"] and " budget " not in entry["fieldTokens"]

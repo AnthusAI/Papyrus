@@ -3,17 +3,25 @@
   "title": "::tweet directive: parse and normalize the post URL",
   "description": "Parse ::tweet{url=...} on its own line; accept x.com, twitter.com, mobile.; strip tracking params; produce post id and canonical URL. Module markus_renderer/tweet.py.",
   "type": "task",
-  "status": "in_progress",
+  "status": "closed",
   "priority": 2,
   "assignee": null,
   "creator": null,
   "parent": "PPY-bc550555-ad74-4426-afdd-0ccc71ae0708",
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "2a6b37f6-4e02-4d23-96d0-f2f59eefbc95",
+      "author": "home",
+      "text": "Shipped in Papyrus 6.28.0 (release #2770, batch #2768, 2026-12-14); MoM is live on 6.28.0.",
+      "created_at": "2026-12-14T21:54:49.614489Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-14T18:08:54.976627Z",
-  "updated_at": "2026-12-14T18:35:44.703075Z",
-  "closed_at": null,
+  "updated_at": "2026-12-14T21:54:49.864313Z",
+  "closed_at": "2026-12-14T21:54:49.864283Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {}

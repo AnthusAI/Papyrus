@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "a207a9b8-5553-4a83-90d4-f345d5d2f03d",
+  "issue_id": "PPY-92d7d50b-b7a5-41fb-91ac-a364762154d0",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-14T21:25:52.099Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Config commands for X news (mode, Sections, queries, frequency, window)",
+    "description": "papyrus monitors commands, CLI and MCP, no aliases.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-596f3523-c50e-493e-85e1-8d24f37a68d0",
+    "labels": []
+  }
+}

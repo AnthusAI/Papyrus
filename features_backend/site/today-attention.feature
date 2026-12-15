@@ -52,6 +52,12 @@ Feature: Today puts first what only a person can move, then what is due today in
     And the run records that the editor acknowledged it
     And the failed run stays in the history, still failed
 
+  Scenario: A broken agent that fails on every wake is one line with a count, not pages of runs
+    Given 3 "announce" runs that failed with "procedure_error" for the same cause on 3 different Deliveries and nobody has acknowledged them
+    When Today is read
+    Then Today shows one failing group for "Announce" with 3 runs, the first and last time they failed, and the cause without the Delivery ids
+    And the plain text of Today has a FAILING line for it with the command to open its newest run
+
   Scenario: Settling a run whose outcome is unknown takes it off the list and keeps the outcome
     Given a "translate" run that was interrupted and recorded the outcome unknown
     When an editor settles the run from Today

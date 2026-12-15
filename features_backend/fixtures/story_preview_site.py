@@ -6,7 +6,7 @@ from __future__ import annotations
 import json
 
 from papyrus_content.content_item_lifecycle import head_stage_fields
-from papyrus_content.projection.draft_preview import render_saved_version
+from papyrus_content.projection.draft_preview import preview_link, render_saved_version
 from papyrus_content.projection.source import PublishedContentSource, with_saved_version
 from papyrus_content.story_operations import Caller, STORY_COMMAND_MUTATION, Services, run_story_operation
 from procedures.newsroom.tests.standard_frontend_support import ProjectedSite
@@ -108,6 +108,7 @@ class StoryPreviewSite:
         if "storyCommand(" in query:
             assert query == STORY_COMMAND_MUTATION, query
             request = json.loads(variables["input"])
-            services = Services(preview=lambda authoring, row: render_saved_version(authoring, row, self.environ, s3_client=self.store))
+            services = Services(preview=lambda authoring, row: render_saved_version(authoring, row, self.environ, s3_client=self.store),
+                                preview_link=lambda authoring, row: preview_link(authoring, row, self.environ, s3_client=self.store))
             return {"storyCommand": json.dumps(run_story_operation(request["operation"], request["arguments"], self.client, Caller("editor", "sub-1", "mcp-session"), services))}
         raise AssertionError(f"Unexpected site request: {query[:80]}")

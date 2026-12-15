@@ -101,7 +101,7 @@ def published_spime_version(row: Mapping, *, media: Mapping[str, SpimeMedia]) ->
     cover_approval = text(record.get("publicApprovalLabel")) if recorded_approval else ""
     return SpimeVersion(publication_number(row.get("versionNumber")), text(row.get("headline"), front.get("title"), row.get("title")), body,
                         media, cover_src,
-                        text(row.get("deck"), front.get("dek"), front.get("deck"), front.get("subtitle"), front.get("description"), front.get("summary")),
+                        text(row.get("deck"), front.get("dek"), front.get("deck"), front.get("description"), front.get("summary")),
                         text(*(front.get(k) for k in NIGHT_IMAGE_KEYS)), text(row.get("byline"), front.get("byline"), ", ".join(names)),
                         text(row.get("section")), tags, cover_credit, cover_approval)
 

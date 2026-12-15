@@ -12,7 +12,7 @@ Feature: Put a picture on a Story with sign-in only
   Scenario: Set the cover from the hosted tools
     When I run "images apply c-1 --story story-1 --use cover --version-id V --alt 'A budget chart'" on the hosted tools
     Then story-1 has a new draft version whose front matter names the stored cover and its dark picture
-    And the files are at "media/assets/story-1/" and the version has a MediaAsset row for each
+    And the files are at "media/assets/4f099da1/" and the version has a MediaAsset row for each
     And the row records origin "upload", me and "mcp"
     And the Story is not published
 
@@ -34,7 +34,7 @@ Feature: Put a picture on a Story with sign-in only
     Given story-1 already has the cover "c-1"
     And a candidate "c-2" named "cover.png" with other content, brought in by upload and marked ours
     When I apply candidate "c-2" as the cover
-    Then the new cover is stored as "assets/story-1/cover-2.png" and the file "media/assets/story-1/cover.png" still holds the first picture
+    Then the new cover is stored as "assets/4f099da1/cover-2.png" and the file "media/assets/4f099da1/cover.png" still holds the first picture
 
   Scenario: An inline picture keeps its credit
     Given a candidate "c-3" brought in with the credit "Photo: A. Person" and the source "https://example.org/photo"

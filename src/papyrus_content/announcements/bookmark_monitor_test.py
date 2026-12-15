@@ -144,20 +144,39 @@ def test_existing_connect_flow_requests_both_read_scopes_without_dropping_postin
         accounts.complete("code", new["state"], redirect, "editor")
 
 
-def test_existing_tick_dispatches_web_and_both_x_sources(monkeypatch):
+@mock_aws
+def test_existing_tick_dispatches_web_and_every_x_monitor_of_the_roster(monkeypatch):
     from .. import monitoring_cloud
+    from ..monitor_settings import Roster
 
+    table = boto3.resource("dynamodb", region_name="us-east-1").create_table(
+        TableName="monitoring", BillingMode="PAY_PER_REQUEST", KeySchema=[{"AttributeName": "pk", "KeyType": "HASH"}, {"AttributeName": "sk", "KeyType": "RANGE"}],
+        AttributeDefinitions=[{"AttributeName": "pk", "AttributeType": "S"}, {"AttributeName": "sk", "AttributeType": "S"}])
+    roster = Roster(table)
+    for monitor_id, source in (("bookmarks-mom", "x-bookmarks"), ("likes-mom", "x-likes"), ("hn", "hn-rss")):
+        table.put_item(Item={"pk": f"MONITOR#{monitor_id}", "sk": "CONFIG", "sourceType": source})
+        roster.register(monitor_id, source, None)
     monkeypatch.setenv("TABLE_NAME", "monitoring")
-    monkeypatch.setenv("PAPYRUS_BOOKMARK_MONITORS", '{"bookmarks-mom": {}, "likes-mom": {}}')
-    monkeypatch.setattr(boto3, "resource", lambda *_: type("Dynamo", (), {"Table": lambda *_: None})())
+    monkeypatch.setenv("AWS_DEFAULT_REGION", "us-east-1")
+    seen = {}
 
     def collect(_store, ids, *, bookmark_ids, **_):
-        assert ids == ["old-web-monitor"]
-        assert bookmark_ids == ("bookmarks-mom", "likes-mom")
+        seen.update(ids=ids, bookmark_ids=bookmark_ids)
         return []
 
     monkeypatch.setattr(monitoring_cloud, "run_web_collections", collect)
     assert monitoring_cloud.handler({"sourceType": "web-search", "monitorIds": ["old-web-monitor"]}, None) == []
+    assert seen == {"ids": ["old-web-monitor"], "bookmark_ids": ("bookmarks-mom", "likes-mom")}
+
+
+def test_a_saved_posts_monitor_with_no_binding_in_its_record_is_refused_in_words_with_no_other_place_read():
+    import pytest
+
+    from .bookmark_monitor_runtime import binding_of
+    from .x_account import AnnouncementError
+
+    with pytest.raises(AnnouncementError, match="papyrus monitors migrate"):
+        binding_of("likes-mom", {"sourceType": "x-likes"})
 
 
 def test_x_wire_query_uses_author_expansion_not_an_unsupported_post_field(monkeypatch):

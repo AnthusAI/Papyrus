@@ -24,10 +24,17 @@
       "text": "Slice 1 built on feature/tweet-embed (Papyrus PR to follow) and MoM PR #572. Deviation from decision 2, recorded: the snapshot is stored in the Story version's front matter under tweets: (like citations:), not as a ModelAttachment, because the projector's only input is source_text; front matter travels with every version, keeps projection read-only and needs no new plumbing. Pictures are rehosted as site renditions (tweets/<id>/avatar, media-N). Endpoint: cdn.syndication.twimg.com/tweet-result (no key; undocumented, what X's embed uses); oEmbed not used (script HTML). Refresh flag is --post, not --id (grammar reserves --id for the positional). Not built: gloss (PPY-558c0b), card link to a public Reference page, MoM pin bump. Live verification after release (PPY-f7dc0a).",
       "created_at": "2026-12-14T18:35:50.859841Z",
       "comment_type": "default"
+    },
+    {
+      "id": "d694dac7-7953-4645-882a-67a7d0a85b45",
+      "author": "home",
+      "text": "All slice-1 tasks shipped in 6.28.0 and the public pages are merged. Left: PPY-f7dc0a live verification on MoM (both themes, three languages, no X requests), PPY-558c0b gloss (slice 2).",
+      "created_at": "2026-12-14T21:55:07.426287Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-14T18:08:44.453548Z",
-  "updated_at": "2026-12-14T18:35:50.860095Z",
+  "updated_at": "2026-12-14T21:55:07.426570Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

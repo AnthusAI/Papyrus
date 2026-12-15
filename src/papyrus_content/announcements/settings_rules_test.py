@@ -112,7 +112,7 @@ def test_reviewed_only_is_gone_a_save_that_names_it_is_refused_and_a_stored_one_
     settings = AnnouncementSettings(document, lambda: 0.0)
     with pytest.raises(SettingsIncomplete) as read:
         view(settings.read(), {})
-    assert "requireReviewedSource" in str(read.value) and "settings update" in str(read.value)
+    assert "requireReviewedSource" in str(read.value) and "next deploy rewrites" in str(read.value)
     saved = settings.save({"budget": 5}, "connected")
     assert "requireReviewedSource" not in saved and "requireReviewedSource" not in document.document
     settings.store.put({**document.document, "requireReviewedSource": False})

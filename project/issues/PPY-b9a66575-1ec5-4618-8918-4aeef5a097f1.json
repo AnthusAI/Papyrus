@@ -1,0 +1,20 @@
+{
+  "id": "PPY-b9a66575-1ec5-4618-8918-4aeef5a097f1",
+  "title": "Retired announcement settings are migrated by the deploy",
+  "description": "Done in PR fix/announcements-retired-fields-migrate: rules_migration.ensure_retired_settings_removed, idempotent, in the deploy render. Supersedes the 12-13 'a person re-saves' path for announcement settings.",
+  "type": "task",
+  "status": "open",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-fb809ae7-26de-41d5-976c-c2cd72245b18",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-14T22:12:44.854309Z",
+  "updated_at": "2026-12-14T22:12:44.854344Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

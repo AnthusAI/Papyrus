@@ -874,6 +874,8 @@ aws dynamodb get-item --table-name "$TABLE" --key '{"pk":{"S":"MONITOR#hn"},"sk"
 
 ## Router config in Git
 
+> **Decision reversed, 2026-12-14 (PPY-596f35).** Ryan: "this is the kind of thing that really belongs in DynamoDB or something... I'm going to constantly be telling agents to make changes to the way that the monitors are set up. And like it needs to all just be kind of done through the normal API that we already use for the CLI and the MCP for all the other stuff. Seems like we're cleaning up a technical debt item here because it should have already been done that way in the first place." Every monitor's definition (its `CONFIG`, its `CONFIG#router` routing and Cyclotron blocks, its X binding) becomes data changed through the data API, on the CLI, the MCP and a console screen, and the release stops applying these files. Until the migration lands (slice b of PPY-596f35) the rest of this section still describes what runs. The X news monitor is already built on the new footing: its binding, read allowance and modes are fields of its own record ([X news monitors](x-news-monitors.md)), and its router config file is the last one added.
+
 A monitor's router config (the `CONFIG#router` item of `MONITOR#<monitorId>`) is one JSON file in `infra/monitoring/router-config/`, named for the monitor
 (`hn.json`, ...). The file is the item without its key. Nothing writes these items by hand: the `papyrus-monitoring` stack runs
 `papyrus_content.monitoring_router_config` as the custom resource `RouterConfigApplier` on every release that changes a file (the files ship in the router zip,

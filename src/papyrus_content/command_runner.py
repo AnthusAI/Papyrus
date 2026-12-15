@@ -144,7 +144,7 @@ def _version_fields(row: dict) -> dict:
 
 
 def _editorial_fields(row: dict) -> dict:
-    """The editorial metadata an editor or agent reads before deciding anything about a Story (PPY-08e5a6): its address, dek, subtitle, blurb, authors, front matter."""
+    """The editorial metadata an editor or agent reads before deciding anything about a Story (PPY-08e5a6): its address, dek, blurb, authors, front matter."""
     from .item_front_matter import dek_from_front_matter, front_matter, parse_object
 
     front = front_matter(row)
@@ -153,7 +153,7 @@ def _editorial_fields(row: dict) -> dict:
     if isinstance(authors, str):
         authors = [authors]
     fields = {"slug": row.get("slug"), "section": row.get("section"), "publishedAt": row.get("publishedAt"),
-              "dek": row.get("deck") or dek_from_front_matter(front), "subtitle": front.get("subtitle"), "blurb": front.get("blurb"),
+              "dek": row.get("deck") or dek_from_front_matter(front), "blurb": front.get("blurb"),
               "authors": authors or [], "frontMatter": text if isinstance(text, str) and text.strip() else None}
     if row.get("lineageId") or row.get("id"):
         from .console_links import story_newsroom_path
@@ -653,6 +653,15 @@ class StaffReads(
                             "versionId": row["id"], "versionState": row.get("versionState"), "revision": _revision(row), "markup": drawn["markup"],
                             "stylesheets": drawn["stylesheets"], "bodyClass": drawn.get("bodyClass", ""), "origin": drawn["origin"],
                             **({"consoleUrl": console} if console else {})}}
+
+    def story_preview_link(self, principal: Principal, *, lineageId: str) -> dict:
+        """Where to send a person to read a Story before it is published: its public draft-preview address, or why it has none (``preview_link``)."""
+        _identity(principal)
+        if principal.kind != "staff":
+            raise ToolForbidden("Only the site's staff can make a preview link.")
+        if not self._story_versions(lineageId, ignore_other_tenants=True):
+            raise NotFound(f"Story {_shown(lineageId)} was not found.")
+        return {"previewLink": self._story_operation(principal, "preview_link", {"lineageId": lineageId})}
 
     def story_evidence_list(self, principal: Principal, *, lineageId: str, limit: int = 20, nextToken: str | None = None) -> dict:
         self._story_current(principal, lineageId=lineageId)

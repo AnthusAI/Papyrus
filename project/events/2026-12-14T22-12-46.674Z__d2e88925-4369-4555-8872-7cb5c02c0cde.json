@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "d2e88925-4369-4555-8872-7cb5c02c0cde",
+  "issue_id": "PPY-ba07b4d3-6fd5-4058-914a-f2f0ce28698a",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-14T22:12:46.674Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Hygiene sweep: due records with no wake (PPY-50445c) design",
+    "description": "Design in PPY-50445c comments: the sweep reads the due indexes once per day, skips Deliveries that ran and wait for a person (overdue.awaits_a_person), re-sends the wake of the rest with the original key, raises one flag per record and due time, reports its own line on Today. It needs the deploy-time wake queue grant and no new tables. Not built: it also covers dead-letter and deploy-job-log reads that are larger than this epic.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-fb809ae7-26de-41d5-976c-c2cd72245b18",
+    "labels": []
+  }
+}

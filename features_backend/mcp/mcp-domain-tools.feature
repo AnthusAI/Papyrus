@@ -141,7 +141,7 @@ Feature: Site tools act with the authority of the person behind them
   Scenario: A Story card carries its editorial metadata and links
     Given an editor connected to a site with a published Story that has front matter and a linked Reference and Concept
     When the editor opens the Story
-    Then the card shows the slug, address, subtitle, blurb, authors, publication time, front matter, Reference and Concept
+    Then the card shows the slug, address, dek, blurb, authors, publication time, front matter, Reference and Concept
 
   Scenario: A Story's versions are listed without their text and one version's text is read on demand
     Given an editor connected to a site with a Story saved in two versions

@@ -56,13 +56,13 @@ def story_entry(row: Mapping[str, Any] | None) -> dict[str, Any] | None:
         return None
     front = front_matter(row)
     dek = row.get("deck") or dek_from_front_matter(front)
-    subtitle, blurb = front.get("subtitle"), _clip(front.get("blurb"), BLURB_CHARACTERS)
-    fields = tokens(" ".join(str(part) for part in (row.get("title"), row.get("headline"), dek, subtitle, blurb, row.get("slug")) if isinstance(part, str)), FIELD_WORDS)
+    blurb = _clip(front.get("blurb"), BLURB_CHARACTERS)
+    fields = tokens(" ".join(str(part) for part in (row.get("title"), row.get("headline"), dek, blurb, row.get("slug")) if isinstance(part, str)), FIELD_WORDS)
     body = row.get("bodyMarkus")
     return {
         "id": row.get("id"), "lineageId": row["lineageId"], "versionNumber": int(row.get("versionNumber") or 0),
         "title": row.get("title"), "headline": row.get("headline"), "dek": dek if isinstance(dek, str) else None,
-        "subtitle": subtitle if isinstance(subtitle, str) else None, "blurb": blurb,
+        "blurb": blurb,
         "slug": row.get("slug"), "section": row.get("section"), "type": row.get("type"), "stage": row.get("stage"), "status": row.get("status"),
         "language": row.get("language"), "sourceLineageId": row.get("sourceLineageId"), "starRating": item_stars(row),
         "updatedAt": row.get("updatedAt"), "versionCreatedAt": row.get("versionCreatedAt"), "publishedAt": row.get("publishedAt"),

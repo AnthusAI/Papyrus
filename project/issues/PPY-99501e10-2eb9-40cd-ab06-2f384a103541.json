@@ -1,0 +1,20 @@
+{
+  "id": "PPY-99501e10-2eb9-40cd-ab06-2f384a103541",
+  "title": "Later: X news Section queries also use the terms of the Stories a Section holds",
+  "description": "Ryan 12-14: later. Today a Section's query uses its title, short title and accepted core concepts with aliases; add accepted Concepts and terms of the Stories the Section holds.",
+  "type": "task",
+  "status": "open",
+  "priority": 3,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-596f3523-c50e-493e-85e1-8d24f37a68d0",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-14T21:39:59.168294Z",
+  "updated_at": "2026-12-14T21:39:59.168324Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

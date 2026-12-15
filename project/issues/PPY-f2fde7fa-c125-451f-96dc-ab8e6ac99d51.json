@@ -1,0 +1,20 @@
+{
+  "id": "PPY-f2fde7fa-c125-451f-96dc-ab8e6ac99d51",
+  "title": "Frequency and lookback window per mode",
+  "description": "everyDays and windowHours per mode, last run per mode in state, next run in status, skipped: not due until <date>.",
+  "type": "task",
+  "status": "in_progress",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-596f3523-c50e-493e-85e1-8d24f37a68d0",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-14T21:25:51.678108Z",
+  "updated_at": "2026-12-14T21:36:59.519391Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

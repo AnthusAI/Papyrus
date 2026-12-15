@@ -3,7 +3,7 @@
 The editorial side only reads. It has no command that turns a monitor on or off. The worker commands (run, checkpoint, backfills, web queries) are command-line commands that pass the
 words after them, unparsed, to the function they always ran; ``--help`` on one prints the text here.
 """
-from ._flag_types import POSITIVE_COUNT, REPEATED_TEXT, SWITCH, TEXT, WHOLE_NUMBER
+from ._flag_types import POSITIVE_COUNT, REPEATED_TEXT, SWITCH, TEXT, TRUE_OR_FALSE, WHOLE_NUMBER
 from ._wrapped import wrapped
 from ..command_registry import OPERATOR_WRITE, Group, Verb, RID
 
@@ -15,6 +15,28 @@ VERBS: tuple[Verb, ...] = (
          "at a time; pass --cursor from the previous page to continue. --held narrows email-submissions to the held ones. --scope all (admins only) reads the whole pipeline instead of this "
          "site's publication. It reads through your papyrus login session, not through AWS credentials.",
          ("papyrus monitors list", "papyrus monitors list --section email-submissions --held")),
+    Verb("monitors:status", "monitors", "status", "Discover", "Read a monitor's settings, routing and when it runs next.",
+         "Reads the monitor's definition as data: its type, whether it is enabled, its settings (the X account binding and read allowance only for an admin), the routing to your site, its last "
+         "run and, for an X news monitor, each mode's frequency, window, last run and next run. --scope all (admins only) shows the routing to every site.",
+         ("papyrus monitors status news-mom",), positionals=(RID,)),
+    Verb("monitors:create", "monitors", "create", "Operate", "Create a monitor of any type, as data.",
+         "Creates the monitor disabled. --type is one of the monitor types in `papyrus guide x-news-monitors`; --settings is the type's settings as JSON (each type's settings are listed there) and --routing "
+         "names your publication (its id, site and corpus). A refusal lists every problem. Spend settings (an X monitor's account binding and read allowance) are an admin's. A shared monitor "
+         "(no routing of its own) is created by an admin with --scope all.",
+         ('papyrus monitors create news-mom --type x-news --settings \'{"newsModes": {"sections": {}}}\' --routing \'{"publicationId": "mine", "site": "mine.example", "corpusId": "knowledge-corpus-mine"}\'',),
+         positionals=(RID,)),
+    Verb("monitors:update", "monitors", "update", "Operate", "Change a monitor's settings or your site's routing to it.",
+         "--settings changes the monitor's own settings (merged over the stored ones and checked together); --routing changes your site's routing entry. On a shared monitor a site changes only its "
+         "routing; its source settings need an admin with --scope all. Every change is recorded with who made it.",
+         ('papyrus monitors update news-mom --settings \'{"newsModes": {"searches": {"queries": ["a search"], "everyDays": 1, "windowHours": 24}}}\'',), positionals=(RID,)),
+    Verb("monitors:run", "monitors", "run", "Operate", "Run a monitor now, in the background.",
+         "Starts one run of the monitor now through the collector, ignoring an X news mode's interval (--mode runs only that mode). It needs a monitor you may change and an enabled one. "
+         "Read the result with monitors status. The site's X read budget still applies: a call that would pass it is not made.",
+         ("papyrus monitors run news-mom --mode searches",), positionals=(RID,)),
+    Verb("monitors:enable", "monitors", "enable", "Operate", "Let a monitor run.", "Enables the monitor. Schedules stay off until Always-on is ready: a monitor runs when you run it by hand.",
+         ("papyrus monitors enable news-mom",), positionals=(RID,)),
+    Verb("monitors:disable", "monitors", "disable", "Operate", "Stop a monitor from running.", "Disables the monitor: it is skipped, even by a manual run, until it is enabled again.",
+         ("papyrus monitors disable news-mom",), positionals=(RID,)),
     Verb("monitors:show", "monitors", "show", "Discover", "Read one monitoring feed.", "Read one monitoring feed by its id, as monitors list shows it.", ("papyrus monitors show hn",), positionals=(RID,)),
 )
 
@@ -22,7 +44,7 @@ VERBS: tuple[Verb, ...] = (
 _EXAMPLE_FLAGS = {
     "run-worker": "--config monitors/hn.json --auth iam", "show-checkpoint": "--config monitors/hn.json", "collect-local": "--directory ~/hn-queue", "backfill-history": "--monitor hf --since 2026-01-01T00:00:00Z",
     "backfill-decision-relations": "--monitor hn", "draft-web-queries": "--publication anth-us",
-}
+    }
 
 
 def _worker(words: str, function: str, summary: str, help_text: str, *, writes: bool, options: dict, required: tuple[str, ...] = ()) -> Verb:
@@ -46,5 +68,8 @@ VERBS += (
     _worker("draft-web-queries", "draft_web_queries_command", "Draft one web-search query for each enabled section and for the site.",
             "Name one publication with --publication or every one with --all. It shows which old queries retire; it writes only with --execute; --approved-by needs --execute.", writes=True,
             options={"publication": TEXT, "all": SWITCH, "execute": SWITCH, "approved-by": TEXT, "retire-editor": SWITCH, "out": TEXT}),
+    wrapped("monitors", "migrate", "monitoring_commands:migrate_command", "Operate", "Move monitor definitions into the monitoring table (dry run first).",
+            "Seeds the roster from the monitors file and moves the saved-posts entries of the stack parameter into each monitor's own record. Prints what it would do and writes only with --apply; "
+            "running it again changes nothing. The router config files are already in the table and are not copied.", "--monitors-file infra/monitoring/router-config/monitors.txt", lane=OPERATOR_WRITE, writes=True,
+            options={"monitors-file": TEXT, "saved-posts-parameter": TEXT, "saved-posts-version": POSITIVE_COUNT, "apply": SWITCH}, required=("monitors-file",)),
 )
-

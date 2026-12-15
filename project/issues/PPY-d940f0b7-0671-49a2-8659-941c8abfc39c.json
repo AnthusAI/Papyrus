@@ -1,0 +1,20 @@
+{
+  "id": "PPY-d940f0b7-0671-49a2-8659-941c8abfc39c",
+  "title": "Retired list fields are migrated, not re-saved",
+  "description": "Not built. Lists are written only by the agent-policy function (the deploy Lambda can read site documents, not write them). Plan: a request kind in agent_policy/function.py that applies list_cadence.settings.without_retired, sent by the deploy; same idempotent rule, no marker. Until then lists show/check name the retired fields and one lists update rewrites them (editor/admin, agents allowed).",
+  "type": "task",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-fb809ae7-26de-41d5-976c-c2cd72245b18",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-14T22:12:45.058876Z",
+  "updated_at": "2026-12-14T22:12:45.058906Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

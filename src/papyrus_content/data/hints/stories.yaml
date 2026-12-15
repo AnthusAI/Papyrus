@@ -8,6 +8,13 @@
   command: "papyrus stories preview show {story}"
   why: "Show the saved text in the site's layout; run it again after each saved revision."
 
+- id: stories.preview.link.after-save
+  after: [stories save-revision, stories save-revision-from-files]
+  when: story_saved
+  kind: recommended
+  command: "papyrus stories preview link {story}"
+  why: "To show a person the draft in the site's layout, send this address; do not publish to look. Then schedule the publish."
+
 - id: stories.next.draft
   after: [stories procedure show, stories save-revision, stories save-revision-from-files, stories set-stage, stories steps complete, stories create, stories update]
   when: draft_step_open

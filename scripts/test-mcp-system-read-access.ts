@@ -49,9 +49,9 @@ assert.equal(plain.environment.PAPYRUS_SITE_BUCKET, "site-bucket");
 
 // The agent policy grant covers only the bodies of the agents site document: of the site's tenant, or of any tenant on a shared stack (the code reads the call's own).
 const policy = plain.statements.find(statement => statement.actions.includes("s3:GetObject") && statement.resources[0].endsWith("/site/agents/*"))!;
-assert.deepEqual(policy.resources, ["arn:aws:s3:::site-bucket/tenants/news/site/agents/*"]);
+assert.deepEqual(policy.resources, ["arn:aws:s3:::site-bucket/tenants/news/site/agents/*", "arn:aws:s3:::site-bucket/tenants/news/site/lists/*"]);
 const sharedPolicy = systemReadSettings({ ...base, tenant: "" }).statements.find(statement => statement.resources[0].endsWith("/site/agents/*"))!;
-assert.deepEqual(sharedPolicy.resources, ["arn:aws:s3:::site-bucket/tenants/*/site/agents/*"]);
+assert.deepEqual(sharedPolicy.resources, ["arn:aws:s3:::site-bucket/tenants/*/site/agents/*", "arn:aws:s3:::site-bucket/tenants/*/site/lists/*"]);
 
 // Nothing else is granted: every action is one of these four reads.
 for (const statement of withReader.statements) for (const action of statement.actions) assert.ok(["amplify:ListJobs", "ssm:GetParameter", "dynamodb:GetItem", "s3:GetObject"].includes(action), action);

@@ -54,6 +54,7 @@ def command_line_without_tenant(context):
 @when('it saves a version whose front matter names the cover file "{name}" from a local folder')
 def save_cover_from_folder(context, name):
     from papyrus_content.story_images import plan_story_images
+    from papyrus_content.story_public_id import story_asset_folder
     from papyrus_content.story_reporting import save_story_version
 
     world = main_world(context)
@@ -63,7 +64,7 @@ def save_cover_from_folder(context, name):
     data = picture(11)
     (folder / name).write_bytes(data)
     latest = client.current("story-1")
-    plan = plan_story_images(latest["bodyMarkus"], folder, slug=latest["slug"], front_matter=f"title: Budget\nimage: {name}\n")
+    plan = plan_story_images(latest["bodyMarkus"], folder, asset_folder=story_asset_folder(latest), front_matter=f"title: Budget\nimage: {name}\n")
     assert plan.front_matter and len(plan.images) == 1, plan
     image = plan.images[0]
     # What upload_planned_images puts in the media bucket under the picture's stored path.

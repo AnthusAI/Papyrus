@@ -109,6 +109,11 @@ export const FIXTURE_TODAY: TodayOverview = {
   waiting, goingOut, attention, due,
   overdue: [overdueDelivery],
   rows: [announce, rate, translate],
+  failureGroups: [
+    { title: "Announce", procedureKey: "announce", reason: "procedure_error", cause: "Lua execution error: the site origin is not known for <delivery>", count: 3, firstAt: "2026-11-14T14:00:00Z", lastAt: "2026-11-16T14:00:00Z",
+      firstLocal: "Saturday 14 November, 9:00 AM", lastLocal: "Monday 16 November, 9:00 AM", lastRunId: "run-announce-2", runIds: ["run-announce-0", "run-announce-1", "run-announce-2"],
+      command: "papyrus procedures runs show run-announce-2" },
+  ],
   didNotRun: [
     { automationId: "digest.weekly", title: "Weekly digest", state: "Did not run", whyCode: "disabled", why: "Disabled: the router starts nothing for a disabled automation" },
     { automationId: "newsletter.daily", title: "Daily summary", state: "Did not run", whyCode: "no_wake", why: "Nothing woke it today" },

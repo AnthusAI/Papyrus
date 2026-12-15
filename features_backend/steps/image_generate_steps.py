@@ -378,7 +378,7 @@ def step_apply_ok(context, review):
 @then("the Story got a new version with the cover set and nothing was published")
 def step_story_saved(context):
     saved = context.stories.saved
-    assert len(saved) == 1 and saved[0]["frontMatterYaml"].startswith("image: assets/story-1/"), saved
+    assert len(saved) == 1 and saved[0]["frontMatterYaml"].startswith("image: assets/4f099da1/"), saved
     assert "published" not in str(saved[0]).lower()
     assert context.answer["result"]["savedVersion"]["versionNumber"] == 2
 

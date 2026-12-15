@@ -42,7 +42,7 @@ def _operation(name: str, required: tuple[str, ...], optional: tuple[str, ...] =
 _REVISION = ("expectedCurrentVersionId", "expectedRevision")
 OPERATIONS: dict[str, StoryOperation] = {operation.name: operation for operation in (
     StoryOperation("create", True, {"required": ("title",), "optional": ("type", "section", "stage", "summary", "reference", "variation")}),
-    _operation("update", _REVISION, ("title", "subtitle", "blurb", "slug", "section", "type", "reason")),
+    _operation("update", _REVISION, ("title", "dek", "blurb", "slug", "section", "type", "reason")),
     _operation("move_stage", (*_REVISION, "stage"), ("reason",)),
     _operation("spike", (*_REVISION, "reason")),
     _operation("retire", _REVISION, ("reason", "dryRun")),
@@ -53,6 +53,7 @@ OPERATIONS: dict[str, StoryOperation] = {operation.name: operation for operation
     _operation("localize", ("language",)),
     _operation("list_localizations", (), writes=False),
     _operation("preview", (), ("version",), writes=False),
+    _operation("preview_link", (), (), writes=False),
     _operation("link_reference", ("reference", "role"), ("note", "citationKey")),
     _operation("unlink_reference", ("reference",)),
     _operation("link_concept", ("concept",), ("note",)),
@@ -91,6 +92,7 @@ class Services:
     s3: Any = None
     rerender: Callable[[Any, list[str]], Any] | None = None
     preview: Callable[[Any, dict], dict] | None = None   # draws one saved version row as its article, writing nothing (projection/draft_preview.py)
+    preview_link: Callable[[Any, dict], dict] | None = None   # where a draft is shared before publishing (projection/draft_preview.py ``preview_link``)
     tenant_id: str | None = None
     clock: Callable[[], str] | None = None
 
@@ -383,7 +385,7 @@ def _front_matter_text(row: dict) -> str | None:
 
 
 def _merged_front_matter(row: dict, changes: dict[str, str]) -> str | None:
-    """The version's YAML front matter with ``title``, ``subtitle`` or ``blurb`` replaced; keys keep their order."""
+    """The version's YAML front matter with ``title``, ``dek`` or ``blurb`` replaced; keys keep their order."""
     import yaml
 
     text = _front_matter_text(row)
@@ -392,6 +394,8 @@ def _merged_front_matter(row: dict, changes: dict[str, str]) -> str | None:
     if all(front.get(key) == value for key, value in changes.items()):
         return text
     front.update(changes)
+    if "dek" in changes:
+        front.pop("deck", None)   # one dek key: the older spelling would be read after `dek`, never instead of it
     return yaml.safe_dump(front, sort_keys=False, allow_unicode=True, width=1000)
 
 
@@ -402,9 +406,9 @@ def _update(client: Any, arguments: dict, caller: Caller, services: Services) ->
     from .story_types import require_story_type
 
     lineage = arguments["lineageId"]
-    fields = {key: arguments[key] for key in ("title", "subtitle", "blurb", "slug", "section", "type") if arguments.get(key)}
+    fields = {key: arguments[key] for key in ("title", "dek", "blurb", "slug", "section", "type") if arguments.get(key)}
     if not fields:
-        raise Refused("invalid-input", "Give at least one of title, subtitle, blurb, slug, section or type to change.")
+        raise Refused("invalid-input", "Give at least one of title, dek, blurb, slug, section or type to change.")
     row = require_current(client, lineage, arguments["expectedCurrentVersionId"], arguments["expectedRevision"])
     section = row.get("section")
     if "section" in fields:
@@ -422,7 +426,7 @@ def _update(client: Any, arguments: dict, caller: Caller, services: Services) ->
             raise Refused("slug-taken", f"The slug {fields['slug']!r} is already used by {clash.get('lineageId') or clash['id']} in this section.")
         overrides["slug"] = fields["slug"]
     item_type = require_story_type(fields["type"], "type") if "type" in fields else None
-    front_changes = {key: fields[key] for key in ("title", "subtitle", "blurb") if key in fields}
+    front_changes = {key: fields[key] for key in ("title", "dek", "blurb") if key in fields}
     front_matter = _merged_front_matter(row, front_changes) if front_changes else _front_matter_text(row)
     same_text = not front_changes or front_matter == _front_matter_text(row)
     same_address = overrides.get("slug", row.get("slug")) == row.get("slug") and section == row.get("section")
@@ -638,6 +642,23 @@ def _preview(client: Any, arguments: dict, caller: Caller, services: Services) -
     except PreviewUnavailable as error:
         raise Refused("unavailable", str(error)) from None
     return {"lineageId": lineage, "versionNumber": int(row.get("versionNumber") or 0), "versionId": row["id"], **drawn}
+
+
+def _preview_link(client: Any, arguments: dict, caller: Caller, services: Services) -> dict:
+    """The public address of a Story's draft preview, or why it has none. Reads only."""
+    from .projection.draft_preview import PreviewUnavailable
+    from .story_reporting import working_rows
+
+    lineage = arguments["lineageId"]
+    owned = [row for row in _versions(client, lineage) if (row.get("tenantId") or None) == (getattr(client, "tenant_id", None) or None)]
+    if not owned:
+        raise Refused("not-found", f"Story {lineage!r} was not found.")
+    if services.preview_link is None:
+        raise Refused("unavailable", "This site does not make preview links.")
+    try:
+        return {"lineageId": lineage, **services.preview_link(client, (working_rows(owned) or owned)[0])}
+    except PreviewUnavailable as error:
+        raise Refused("unavailable", str(error)) from None
 
 
 def _link_reference(client: Any, arguments: dict, caller: Caller, services: Services) -> dict:
@@ -898,7 +919,7 @@ def _refresh_tweets(client: Any, arguments: dict, caller: Caller, services: Serv
 _RUNNERS: dict[str, Callable[[Any, dict, Caller, Services], dict]] = {
     "suppress_history": suppress_history,
     "create": _create, "update": _update, "move_stage": _move_stage, "spike": _spike, "retire": _retire, "delete": _delete, "publish": _publish,
-    "unpublish": _unpublish, "localize": _localize, "list_localizations": _list_localizations, "preview": _preview, "link_reference": _link_reference,
+    "unpublish": _unpublish, "localize": _localize, "list_localizations": _list_localizations, "preview": _preview, "preview_link": _preview_link, "link_reference": _link_reference,
     "unlink_reference": _unlink_reference, "link_concept": _link_concept, "unlink_concept": _unlink_concept, "link_story": _link_story,
     "unlink_story": _unlink_story, "citation_worklist": _citation_worklist, "record_citation_check": _record_citation_check,
     "refresh_tweets": _refresh_tweets,

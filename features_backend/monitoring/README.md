@@ -17,6 +17,8 @@ What each kind of monitor reads and how it behaves.
 - [Monitors have no arbitrary limits](monitoring-no-caps.feature)
 - [A monitor can run at a fixed time of day](monitoring-run-at.feature)
 - [The monitors run twice a day](monitoring-twice-daily-windows.feature)
+- [An X news monitor files X's news stories on its own schedule and within the site's X budget](x-news-monitors.feature)
+- [Monitors are data changed through the site's own API](monitor-settings-data-api.feature)
 
 ## Web search monitors
 

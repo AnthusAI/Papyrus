@@ -386,6 +386,29 @@ def door_write_handlers(client: Any, files: Any = None, timers: Any = None, envi
     return handlers
 
 
+READ_DOOR_QUERY = "query AnnouncementsRead($op: String!, $input: AWSJSON, $actorKind: String) { announcementsRead(op: $op, input: $input, actorKind: $actorKind) }"
+#: What the announcements read door runs for the command line and the hosted tools, beyond the console's reads: the draft post of a Story. It needs the site's public address and URL settings
+#: (``SITE_ORIGIN``, ``SITE_URLS_JSON``) and a model key, which only the site's functions hold.
+DOOR_READ_OPERATIONS = ("announcements_dry_run",)
+
+
+def uses_read_door(name: str, client_factory: Callable[[], Any] | None, door: bool | None) -> bool:
+    """Whether ``name`` is answered by the site's ``announcementsRead`` door (the same rule as ``uses_write_door``)."""
+    return name in DOOR_READ_OPERATIONS and (client_factory is None if door is None else door) and signed_in_lane()
+
+
+def through_read_door(name: str, arguments: dict, caller: Caller, client: Any) -> Outcome:
+    """On the signed-in lane: ask the site's ``announcementsRead`` door, declaring an agent as one, and read its envelope back as the local handler's answer."""
+    import json
+
+    raw = client.graphql(READ_DOOR_QUERY, {"op": name, "input": json.dumps(arguments), "actorKind": "agent" if caller.kind == "agent" else None})["announcementsRead"]
+    envelope = json.loads(raw) if isinstance(raw, str) else raw
+    if not envelope.get("ok"):
+        error = envelope.get("error") or {}
+        raise ImageOperationError(str(error.get("code") or "service_unavailable"), str(error.get("message") or "The announcements door refused the request."))
+    return Outcome(envelope.get("result"), str(envelope.get("publication") or _publication(client)))
+
+
 def through_write_door(name: str, arguments: dict, caller: Caller, client: Any) -> Outcome:
     """On the signed-in lane: hand the call to the site's ``announcementsWrite`` door, declaring an agent as one, and read its envelope back as the local handler's answer."""
     import json
