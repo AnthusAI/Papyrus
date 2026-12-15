@@ -3,7 +3,7 @@
   "title": "Hide the Updated date when it is the published date's own day",
   "description": "Ryan, 2026-12-14/15: \"We don't need to show the updated date if it's the same as the published date.\" He saw an article showing \"December 15, 2026 Updated December 15, 2026\". Rule: omit the Updated date when it falls on the same calendar day as the published date, read in the site's own time zone (site.timeZone); keep it when the days differ. Implemented once in components.shows_updated; the spime updated date and the Markdown twin use it. JSON-LD dateModified is unchanged.",
   "type": "task",
-  "status": "in_progress",
+  "status": "closed",
   "priority": 2,
   "assignee": null,
   "creator": null,
@@ -24,11 +24,18 @@
       "text": "home (mom-close / claude-code / claude-sonnet-5-5): MoM 6.32.2 rollout 2026-12-15. NOT closed: not provable yet. Live pages still carry the old render: https://machines-on-machines.anth.us/articles/8ea00a9e/bitcoin-has-no-locksmith/ (published 2026-12-15, updated 2026-12-15T02:13Z) still shows an Updated line, and /posts/335a8b7d/dutch-emergency-kit-ai-outage/ (12-14, 12-14) too, because their last render predates 6.31. Blocker: the deploy's item-pages drain (content-actions 'drain', one part about every 13 min, started 11:43Z) holds the site projection lease back to back, so a single-Story update-live waits 120 s and fails with ProjectionLeaseHeld (CLI shows a 120 s read timeout), and no Story page has been re-rendered since the 6.32.2 deploy (the newest article page is last-modified 12-14). Recheck on the Bitcoin page after the drain. Side effect seen: the 12:04Z reference-link migration bumped updated time to 12-15 on about 20 Stories.",
       "created_at": "2026-12-15T12:56:49.085453Z",
       "comment_type": "default"
+    },
+    {
+      "id": "25fb8d1e-a4c8-4f38-bb6a-233e875d18c5",
+      "author": "home",
+      "text": "Verified 2026-12-15 on MoM (Papyrus 6.33.0) after stories page refresh item-idea-0011976625727c7c (Who Can Change Bitcoin's Locks?, https://machines-on-machines.anth.us/articles/8ea00a9e/bitcoin-has-no-locksmith/). Published 12-15T00:36Z, updated 02:13Z (same day): the live page now has no Updated line (updated-date element absent; it was present before the refresh).",
+      "created_at": "2026-12-15T15:56:45.960713Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-15T01:02:57.808754Z",
-  "updated_at": "2026-12-15T12:56:49.085740Z",
-  "closed_at": null,
+  "updated_at": "2026-12-15T15:56:47.066757Z",
+  "closed_at": "2026-12-15T15:56:47.066380Z",
   "agent": {
     "platform": "claude_code",
     "model": "Claude Opus 5.5",
