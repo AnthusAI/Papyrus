@@ -65,10 +65,17 @@
         "model": "claude-sonnet-5-5",
         "name": "board-sweep"
       }
+    },
+    {
+      "id": "82a5bd21-0100-4bfb-a99f-0f57e09fecf1",
+      "author": "home",
+      "text": "12-15 check (dry run, nothing written): skip-trigger --dry-run on 10 known TTAB ids (90647853-EXA_19, 91294720-OPP_22, 97254212-EXA_27, 97674016-EXA_14, 97676476-EXA_22, 98235957-EXA_16, 98253465-EXA_14, 98369547-EXA_13, 98373316-EXA_11, 99144855-EXA_10) says every row is already skipped (reason: analyzed by a hand-started run, with the run id). 90647853-EXA_19 was redone by run procedure-run-wake-3b908363... (12-12 09:50 ET-adjacent UTC, acted, Story created). Nothing left to apply for those. The other 8 row ids are not on the board and no CLI lists trigger rows, so they are unchecked: give me the ids or a DynamoDB read to close this. Distinctive live deploy is 6.22.0 (12-13), not 6.34.1; it still lacks monitorsRead.",
+      "created_at": "2026-12-15T17:49:35.315745Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-12T06:24:52.041659Z",
-  "updated_at": "2026-12-15T01:19:21.679881Z",
+  "updated_at": "2026-12-15T17:49:35.318071Z",
   "closed_at": null,
   "agent": {
     "platform": "claude_code",
