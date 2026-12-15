@@ -130,7 +130,9 @@ export function firstPipRequirements(
 /** Where finished pip trees are kept between builds. Set it to a directory the build host's cache keeps (Amplify's `cache.paths`); without it a tree is kept for this process only. */
 export const BUNDLE_CACHE_DIR_VARIABLE = "PAPYRUS_BUNDLE_CACHE_DIR";
 const BUNDLE_CACHE_LAYOUT = "bundle-v1";
-const PIP_TARGET_FLAGS = ["--implementation", "cp", "--python-version", "3.12", "--only-binary=:all:"];
+// --no-compile: pip would otherwise write `.pyc` files made by the BUILD host's Python into the bundle. That is not Lambda's CPython 3.12 (an Amplify build image runs an older one), so
+// Lambda never loads them, and they were about 59 MB of the 218 MB mcp-tools tree: the margin that 6.32.0's MoM deploy ran out of ("Unzipped size must be smaller than 262144000 bytes").
+const PIP_TARGET_FLAGS = ["--no-compile", "--implementation", "cp", "--python-version", "3.12", "--only-binary=:all:"];
 // manylinux2014 is the default for every bundle: the 2_28 wheels of numpy and others are larger (about 3.4 MB for a papyrus-newsroom tree), and a bundle with its full dependency tree sits near Lambda's 262,144,000 byte unzipped limit.
 const PIP_PLATFORM_FLAGS = ["--platform", "manylinux2014_aarch64", ...PIP_TARGET_FLAGS];
 // Lambda's python3.12 runtime is Amazon Linux 2023 (glibc 2.34), so manylinux_2_28 wheels run there too; tiktoken 0.12 ships only those for aarch64.
