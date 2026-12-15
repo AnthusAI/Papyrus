@@ -24,12 +24,27 @@
       "text": "Step 3 built: the saved-posts runtime, the router intake and the tick read each monitor's own record and the roster; a monitor with no binding is refused in words. Remaining after the migration has run in a release: remove router-config/*.json, monitors.txt, the RouterConfigApplier custom resource, the BookmarkMonitorConfig(Ssm) parameters, their env variable and the pin (these are CloudFormation removals: allowed-changes.json entries will be needed then).",
       "created_at": "2026-12-14T22:15:39.617281Z",
       "comment_type": "default"
+    },
+    {
+      "id": "ff78f26d-861e-43f3-92fc-87cf1920f9d1",
+      "author": "home",
+      "text": "Board sweep 2026-12-14 (Ryan: close completed issues). Open. Migration and read-the-records built in #2773 (6.29.0). Remaining after the migration runs in a release: remove router-config/*.json, monitors.txt, RouterConfigApplier, BookmarkMonitorConfig(Ssm) and the pin (CloudFormation removals needing allowed-changes entries). Not live on MoM (6.28.0).",
+      "created_at": "2026-12-15T01:18:58.110937Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude-code",
+        "model": "claude-sonnet-5-5",
+        "name": "board-sweep"
+      }
     }
   ],
   "created_at": "2026-12-14T21:53:34.156914Z",
-  "updated_at": "2026-12-14T22:15:39.617560Z",
+  "updated_at": "2026-12-15T01:18:58.111152Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
-  "custom": {}
+  "custom": {
+    "project_label": "PPY",
+    "source": "shared"
+  }
 }

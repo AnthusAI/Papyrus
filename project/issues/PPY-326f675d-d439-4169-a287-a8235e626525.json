@@ -3,7 +3,7 @@
   "title": "Turn on id Story addresses on Anth.us (today, 12-14)",
   "description": "Ryan 2026-12-14: the id address format (urls.storyAddress: id) is live and working on MoM; Anth.us still uses slug addresses, and an Anth.us article title changed recently, so its address should stop depending on the slug. Plan at least one Anth.us deployment today to roll it out: bump Anth.us to the current Papyrus release (with today's fixes), set storyAddress id, verify the id addresses, and handle old addresses the same way as MoM. Not a reprioritization: it rides with today's planned release.",
   "type": "task",
-  "status": "in_progress",
+  "status": "closed",
   "priority": 2,
   "assignee": null,
   "creator": null,
@@ -52,12 +52,22 @@
       "text": "home: 2026-12-14 Ryan: switch the Anth.us response function to the standard one too: \"Yes.\" Done: Anth.us-web#215 merged (viewer-response is Papyrus markdown-content-type.js rendered from the pinned package; old header overrides dropped after checking S3 stores sane content types and cache-control; test holds the template to the source). Edge stack papyrus-edge-anth-us updated by change set edge-anthus-standard-response-20261214 (Modify in place only), UPDATE_COMPLETE. Live: HTML text/html;charset=utf-8 s-maxage=3600; sitemaps application/xml (valid XML); .md twin text/plain for Accept text/html, text/markdown for text/markdown and */*, Vary Accept; avif image immutable 1y; 94 id addresses 200. Only visible change: HTML edge cache 3600s stored vs 60 overridden. #215 also triggers a normal Anth.us deploy.",
       "created_at": "2026-12-14T22:28:53.514368Z",
       "comment_type": "default"
+    },
+    {
+      "id": "3160c919-825d-408d-9595-1ec3622c3c70",
+      "author": "home",
+      "text": "Board sweep 2026-12-14 (Ryan: close completed issues). Closing: Anth.us id addresses are live. Anth.us-web #214 (6.28.0 pin, urls.storyAddress id, claims backfilled 24/0 clashes) and #215 (standard response function), edge stack papyrus-edge-anth-us UPDATE_COMPLETE with the standard edge function. Live checks 12-14: https://anth.us/articles/08f72530/ 200, https://anth.us/articles/08f72530/sol-coming-out-on-top/ 200 with canonical on the id address, old slug-only address 200 via forwarding stub; 110 stubs written, 108 verified at the time. The bug where stubs are deleted on publish is a follow-up fixed in #2790 (6.30.0 testing), tracked separately.",
+      "created_at": "2026-12-15T01:19:29.736019Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-14T13:06:20.804061Z",
-  "updated_at": "2026-12-14T22:28:53.514734Z",
-  "closed_at": null,
+  "updated_at": "2026-12-15T01:19:30.248409Z",
+  "closed_at": "2026-12-15T01:19:30.247140Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
-  "custom": {}
+  "custom": {
+    "project_label": "PPY",
+    "source": "shared"
+  }
 }

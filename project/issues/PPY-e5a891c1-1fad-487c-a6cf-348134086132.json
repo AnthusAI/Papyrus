@@ -17,12 +17,27 @@
       "text": "Console Monitors page built (components/monitors-panel.tsx, lib/monitors-client.ts, lib/monitor-form.ts, scripts/test-monitor-form.ts): list, create, edit settings from the served type table, enable/disable or pause for my site, run now, X news mode status. Server problems are shown as listed.",
       "created_at": "2026-12-14T22:15:39.471009Z",
       "comment_type": "default"
+    },
+    {
+      "id": "b5344c8b-a215-49a9-8952-8b6212d87b6c",
+      "author": "home",
+      "text": "Board sweep 2026-12-14 (Ryan: close completed issues). Console Monitors page built in #2773 (6.29.0). Not live: console on the sites is 6.28.0. Close after the bump and a look at the page on MoM.",
+      "created_at": "2026-12-15T01:19:05.999716Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude-code",
+        "model": "claude-sonnet-5-5",
+        "name": "board-sweep"
+      }
     }
   ],
   "created_at": "2026-12-14T21:53:34.375140Z",
-  "updated_at": "2026-12-14T22:15:39.471269Z",
+  "updated_at": "2026-12-15T01:19:05.999927Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
-  "custom": {}
+  "custom": {
+    "project_label": "PPY",
+    "source": "shared"
+  }
 }

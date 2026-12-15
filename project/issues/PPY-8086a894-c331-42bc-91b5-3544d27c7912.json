@@ -26,10 +26,22 @@
       "text": "Fix merged to develop in PR #2597 (merge 8e8c8b3bb; commit 28d53d5d7, not yet released): X post links come from the site's URL settings, never a guessed address. Left: after release, redraft the stuck Bengio Delivery (a person decides whether it still goes), and confirm the wait-with-retry behaviour when no address is known.",
       "created_at": "2026-12-12T14:58:42.876202Z",
       "comment_type": "default"
+    },
+    {
+      "id": "26e615be-2550-4b17-a9c5-c6e37e260da5",
+      "author": "home",
+      "text": "Board sweep 2026-12-14 (Ryan: close completed issues). Fix merged in #2597 (X post links come from the site's URL settings). Remaining: redraft the stuck Bengio Delivery (a person decides) and confirm wait-with-retry when no address is known. #2785 (a published Story's post links where the live site names it) is in 6.30.0 testing.",
+      "created_at": "2026-12-15T01:19:24.663220Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude-code",
+        "model": "claude-sonnet-5-5",
+        "name": "board-sweep"
+      }
     }
   ],
   "created_at": "2026-12-11T20:44:19.575656Z",
-  "updated_at": "2026-12-12T14:58:42.876517Z",
+  "updated_at": "2026-12-15T01:19:24.663563Z",
   "closed_at": null,
   "agent": {
     "platform": "claude_code",
@@ -38,5 +50,8 @@
   },
   "right_now_summary": null,
   "right_now_updated_at": null,
-  "custom": {}
+  "custom": {
+    "project_label": "PPY",
+    "source": "shared"
+  }
 }

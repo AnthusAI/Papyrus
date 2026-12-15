@@ -10,11 +10,27 @@
   "parent": null,
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "5988b48e-d951-4184-b82c-68e6d62734a4",
+      "author": "home",
+      "text": "Board sweep 2026-12-14 (Ryan: close completed issues). Fix merged in #2763 (batch, 6.29.0). Not live: MoM on 6.28.0 and the rollout step is still pending (wiki sync dry-run, apply, publish --all-drafts --keep-stamps). Close after that and a check that /wiki/ai-alignment/ shows one title.",
+      "created_at": "2026-12-15T01:19:02.798473Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude-code",
+        "model": "claude-sonnet-5-5",
+        "name": "board-sweep"
+      }
+    }
+  ],
   "created_at": "2026-12-14T17:38:05.823157Z",
-  "updated_at": "2026-12-14T21:55:19.446983Z",
+  "updated_at": "2026-12-15T01:19:02.798684Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
-  "custom": {}
+  "custom": {
+    "project_label": "PPY",
+    "source": "shared"
+  }
 }

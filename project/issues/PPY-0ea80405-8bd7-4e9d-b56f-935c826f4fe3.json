@@ -29,10 +29,22 @@
       "text": "Partly done: PR #2570 (merge 436a7a87c) and #2580 (d142cd5cf), merged to develop: agent records its citation check and closes the fact-check step. Left: Distinctive-web ruling_fact_check.tac must call the new tools after release and bump, then verify a ruling Story shows fact-check done.",
       "created_at": "2026-12-12T14:58:43.362449Z",
       "comment_type": "default"
+    },
+    {
+      "id": "62287b19-7e19-4c25-b0bc-f46383fdd300",
+      "author": "home",
+      "text": "Board sweep 2026-12-14 (Ryan: close completed issues). Open. #2570 and #2580 merged (agent records its citation check). Remaining: Distinctive-web ruling_fact_check.tac must call the new tools after a release and bump, then verify a ruling Story shows fact-check done. Not verified live.",
+      "created_at": "2026-12-15T01:19:04.436945Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude-code",
+        "model": "claude-sonnet-5-5",
+        "name": "board-sweep"
+      }
     }
   ],
   "created_at": "2026-12-12T06:24:51.479998Z",
-  "updated_at": "2026-12-12T14:58:43.362810Z",
+  "updated_at": "2026-12-15T01:19:04.437168Z",
   "closed_at": null,
   "agent": {
     "platform": "claude_code",
@@ -41,5 +53,8 @@
   },
   "right_now_summary": null,
   "right_now_updated_at": null,
-  "custom": {}
+  "custom": {
+    "project_label": "PPY",
+    "source": "shared"
+  }
 }

@@ -10,11 +10,27 @@
   "parent": "PPY-596f3523-c50e-493e-85e1-8d24f37a68d0",
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "2ea89227-4c38-4b39-af92-a8f0cf07baec",
+      "author": "home",
+      "text": "Board sweep 2026-12-14 (Ryan: close completed issues). Built in #2773, released in 6.29.0. Not live: MoM still on 6.28.0. Close after MoM is bumped and one metered news call is seen against the read allowance (purpose news).",
+      "created_at": "2026-12-15T01:19:13.155268Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude-code",
+        "model": "claude-sonnet-5-5",
+        "name": "board-sweep"
+      }
+    }
+  ],
   "created_at": "2026-12-14T21:25:50.638947Z",
-  "updated_at": "2026-12-14T21:36:58.508951Z",
+  "updated_at": "2026-12-15T01:19:13.155476Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
-  "custom": {}
+  "custom": {
+    "project_label": "PPY",
+    "source": "shared"
+  }
 }

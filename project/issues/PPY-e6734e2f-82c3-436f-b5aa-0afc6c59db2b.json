@@ -53,10 +53,22 @@
       "text": "Partly done: PR #2575 (merge afc6985c8), merged to develop: papyrus procedures skip-trigger. Left: after release, dry run then close the 17 rows as skipped, and re-deliver only 90647853-EXA_19.",
       "created_at": "2026-12-12T14:58:43.881552Z",
       "comment_type": "default"
+    },
+    {
+      "id": "f1d6266d-8da3-4912-be15-aa9037667b74",
+      "author": "home",
+      "text": "Board sweep 2026-12-14 (Ryan: close completed issues). Open. #2575 (skip-trigger) merged. Remaining after release: dry run then close the 17 rows as skipped and re-deliver 90647853-EXA_19.",
+      "created_at": "2026-12-15T01:19:21.679658Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude-code",
+        "model": "claude-sonnet-5-5",
+        "name": "board-sweep"
+      }
     }
   ],
   "created_at": "2026-12-12T06:24:52.041659Z",
-  "updated_at": "2026-12-12T14:58:44.101877Z",
+  "updated_at": "2026-12-15T01:19:21.679881Z",
   "closed_at": null,
   "agent": {
     "platform": "claude_code",
@@ -65,5 +77,8 @@
   },
   "right_now_summary": null,
   "right_now_updated_at": null,
-  "custom": {}
+  "custom": {
+    "project_label": "PPY",
+    "source": "shared"
+  }
 }

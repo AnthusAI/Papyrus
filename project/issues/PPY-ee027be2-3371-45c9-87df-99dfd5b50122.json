@@ -19,12 +19,27 @@
       "text": "In progress: PPY-257c18, PPY-9c048e, PPY-403a15 and PPY-61aec4 are closed (merged to develop in #2582, #2583, #2585). Open children: PPY-2232d5 (measurement), PPY-b02495, PPY-213725, PPY-f778d3, PPY-94eec0.",
       "created_at": "2026-12-12T14:58:39.426396Z",
       "comment_type": "default"
+    },
+    {
+      "id": "0608e0c7-51a1-43ce-a4a3-dbf5537d53e4",
+      "author": "home",
+      "text": "Board sweep 2026-12-14 (Ryan: close completed issues). Open. Children PPY-2232d5, b02495, 213725, f778d3, 94eec0 still open.",
+      "created_at": "2026-12-15T01:19:20.222495Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude-code",
+        "model": "claude-sonnet-5-5",
+        "name": "board-sweep"
+      }
     }
   ],
   "created_at": "2026-12-12T06:59:32.462367Z",
-  "updated_at": "2026-12-12T14:58:39.651433Z",
+  "updated_at": "2026-12-15T01:19:20.222715Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
-  "custom": {}
+  "custom": {
+    "project_label": "PPY",
+    "source": "shared"
+  }
 }
