@@ -855,6 +855,7 @@ DOMAIN_VERBS = {
     "undo": "take a run's writes back",
     "unapply": "take an applied picture off a Story and put back what it replaced: the opposite of apply",
     "unlock": "let the system choose a pinned block again",
+    "test-send": "mail one test copy of a newsletter issue to the address of the signed-in account (PPY-e490d0): it changes no record and reaches no reader, so it is neither a create nor an update nor a release",
     "wake": "start a waiting run now",
     "withdraw": "pull back a posted Announcement",
 }

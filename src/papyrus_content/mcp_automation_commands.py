@@ -105,6 +105,52 @@ class StaffAutomationCommands:
             merged.update(module.signed_in_handlers(factory, **({"door": True} if module in (handlers, edit_handlers, review_handlers) else {})))
         return merged
 
+    # --- newsletter issues (PPY-e490d0) --------------------------------------------------------------------------------------------------------
+
+    def _newsletter(self, principal, query: str, field: str, arguments: dict, noun: str) -> dict:
+        """One of the site's newsletter operations, asked as the signed-in person; a refusal is worded as a tool error. The AWS lane has no person to act for, so it is refused."""
+        from .newsletter.signed_in import refusal_words
+
+        tools = _tools()
+        if _on_iam_lane(principal):
+            raise tools.Unavailable(f"{noun} runs on your papyrus login session: run this without --auth iam.")
+        answer = self._fetch(query, field, {"input": json.dumps(arguments)}, noun, keep_refusals=True)
+        if isinstance(answer, dict) and answer.get("ok") is False:
+            kind, words = refusal_words(answer, noun)
+            raise {"forbidden": tools.ToolForbidden, "not_found": tools.NotFound, "unavailable": tools.Unavailable}.get(kind, tools.InvalidArgument)(words)
+        return answer
+
+    @staticmethod
+    def _console_base() -> str | None:
+        from .console_links import ConsoleLinkError, resolve_console_url
+
+        try:
+            return resolve_console_url()
+        except ConsoleLinkError:
+            return None
+
+    def newsletter_issues_list(self, principal, *, listId: str | None = None, status: str | None = None, limit: int | None = None) -> dict:
+        from .newsletter.signed_in import DEFAULT_LIMIT, ISSUES_QUERY, NO_CONSOLE, issue_row
+
+        wanted = {key: value for key, value in (("listId", listId), ("status", status)) if value}
+        answer = self._newsletter(principal, ISSUES_QUERY, "newsletterIssues", {**wanted, "limit": limit or DEFAULT_LIMIT}, "Newsletter issues")
+        base = self._console_base()
+        return {"issues": [issue_row(issue, base) for issue in answer.get("issues") or []], **({} if base else {"note": NO_CONSOLE})}
+
+    def newsletter_issue_show(self, principal, *, delivery: str) -> dict:
+        from .newsletter.signed_in import ISSUE_QUERY, NO_CONSOLE, issue_row
+
+        answer = self._newsletter(principal, ISSUE_QUERY, "newsletterIssue", {"issueId": delivery}, "Newsletter issue")
+        base = self._console_base()
+        return {"issue": issue_row(answer["issue"], base), **({} if base else {"note": NO_CONSOLE})}
+
+    def newsletter_test_send(self, principal, *, delivery: str) -> dict:
+        """One test copy of the issue to the address of the account signed in here. The recipient is never an argument: the newsletter service reads it from the caller's token."""
+        from .newsletter.signed_in import TEST_SEND_MUTATION
+
+        self._newsletter(principal, TEST_SEND_MUTATION, "newsletterTestSend", {"issueId": delivery}, "Test send")
+        return {"delivery": delivery, "sent": "test", "to": "the account you are signed in as", "approved": False, "scheduled": False, "readersReached": 0}
+
     # --- procedures ----------------------------------------------------------------------------------------------------------------------------
 
     def _fetch(self, query: str, field: str, variables: dict, noun: str, *, keep_refusals: bool = False) -> Any:
