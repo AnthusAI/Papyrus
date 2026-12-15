@@ -2538,7 +2538,7 @@ class StandardMarkusProjector(MarkusSiteProjector):
         ]
 
     def _public_entry(self, entry: StandardEntry, settings):
-        found = entry_for(entry.summary, entry.key, settings, date=entry.date, image=self.head.og_image(entry.image), publication=self.standard.feeds.title)
+        found = entry_for(entry.summary, entry.key, settings, date=entry.date, image=self.head.og_image(entry.image, default_fallback=False), publication=self.standard.feeds.title)
         return dataclasses.replace(found, url=entry.url) if self.id_addresses and entry.url else found   # a Story at its id address is named with its slug
 
     def _public_data_inputs(self, site):

@@ -133,7 +133,7 @@ const TENANT_FIELD_MODELS = [
   "PublishedEdition", "PublishedEditionItem", "PublishedCategorySet", "PublishedCategory", "EditorialPolicy",
   "EditorialCheckSettings", "EditorialFeedback", "EditorialCheckRun", "Proposal", "ReaderProfile", "ReaderHandle", "ReaderVote",
   "ReaderFlag", "ReaderComment", "ReaderSubmission", "ReaderReport", "ModerationAction", "SignupEntry",
-  "LocalizationRequest", "EntityLabel", "AnnouncementDecision", "Delivery",
+  "LocalizationRequest", "EntityLabel", "ConceptMatchKey", "AnnouncementDecision", "Delivery",
 ];
 const GLOBAL_IDENTITY_MODELS = ["UserProfile", "UserIdentity", "PublicHandleClaim"];
 function modelDeclarations(modelName: string): { file: string; block: string }[] {

@@ -81,11 +81,27 @@ def test_a_page_with_wrong_canonical_target_or_missing_image_is_rejected():
         verify("A post.\n\n" + tagged_link(CANONICAL), page_fetch=bad_page, image_fetch=image)
     assert image_reads == []
 
+
+def test_a_page_with_no_share_image_passes_the_checks_and_posts_no_image():
     def no_image(url, origin, limit):
         return Resource(200, url, "text/html", f'<link rel="canonical" href="{CANONICAL}">'.encode())
 
-    with pytest.raises(LinkGuardRejected, match="no share image"):
-        verify("A post.\n\n" + tagged_link(CANONICAL), page_fetch=no_image, image_fetch=image)
+    _, image, _, image_reads = success_fetches()
+    share = verify("A post.\n\n" + tagged_link(CANONICAL), page_fetch=no_image, image_fetch=image)
+    assert share.canonical_url == CANONICAL and share.image is None
+    assert image_reads == []
+
+    class Transport:
+        submitted = None
+
+        def submit(self, row, text, event_id):
+            self.submitted = dict(row)
+
+    transport = Transport()
+    # Even with the native-image setting on, a Story with no picture is sent with no image and none required.
+    _GuardedTransport(transport, guard=lambda row, text: share, require_image=lambda: True, before_submit=lambda row: None).submit(ROW, "A post.\n\n" + tagged_link(CANONICAL), "event-2")
+    assert transport.submitted["shareImage"] is None
+    assert transport.submitted["shareImageRequired"] is False
 
 
 def test_valid_page_and_jpeg_return_exact_metadata_for_the_native_image_transport():

@@ -94,4 +94,5 @@ Added by scripts/generate_feature_chapters.py. Move each entry into the group it
 
 <!-- generated:chapter-features -->
 - [An agent working for an editor makes a Concept, gives it a page and sees its tag on the live Story page, all over the connector](concept-management-connector.feature)
+- [A new Concept is checked for near-duplicates from the indexes](concept-fuzzy-duplicates.feature)
 <!-- /generated:chapter-features -->

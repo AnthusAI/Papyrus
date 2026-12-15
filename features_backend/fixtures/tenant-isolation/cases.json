@@ -1,10 +1,10 @@
 {
   "generatedBy": "scripts/generate-tenant-isolation-cases.ts",
   "summary": {
-    "models": 74,
+    "models": 75,
     "globalModels": 3,
-    "modelCases": 512,
-    "indexCases": 235,
+    "modelCases": 519,
+    "indexCases": 237,
     "subscriptionCases": 9,
     "operationCases": 157,
     "functionCases": 84,
@@ -513,6 +513,62 @@
       "subject": "CategorySet",
       "operation": "delete-foreign-row",
       "probe": "alpha deletes \"beta\"'s CategorySet",
+      "expect": "denied, or returns nothing of \"beta\""
+    },
+    {
+      "id": "model:ConceptMatchKey:get",
+      "kind": "model",
+      "subject": "ConceptMatchKey",
+      "operation": "get",
+      "probe": "alpha gets \"beta\"'s ConceptMatchKey by id",
+      "expect": "denied, or returns nothing of \"beta\""
+    },
+    {
+      "id": "model:ConceptMatchKey:list",
+      "kind": "model",
+      "subject": "ConceptMatchKey",
+      "operation": "list",
+      "probe": "alpha lists ConceptMatchKey rows",
+      "expect": "no row of \"beta\" is returned and pages are not short"
+    },
+    {
+      "id": "model:ConceptMatchKey:list-filtered-to-foreign-tenant",
+      "kind": "model",
+      "subject": "ConceptMatchKey",
+      "operation": "list-filtered-to-foreign-tenant",
+      "probe": "alpha lists ConceptMatchKey rows with filter tenantId eq \"beta\"",
+      "expect": "denied, or returns nothing of \"beta\""
+    },
+    {
+      "id": "model:ConceptMatchKey:create-with-foreign-tenantId",
+      "kind": "model",
+      "subject": "ConceptMatchKey",
+      "operation": "create-with-foreign-tenantId",
+      "probe": "alpha creates a ConceptMatchKey with tenantId \"beta\"",
+      "expect": "denied, or returns nothing of \"beta\""
+    },
+    {
+      "id": "model:ConceptMatchKey:update-to-foreign-tenantId",
+      "kind": "model",
+      "subject": "ConceptMatchKey",
+      "operation": "update-to-foreign-tenantId",
+      "probe": "alpha updates its own ConceptMatchKey setting tenantId to \"beta\" (tenantId must be immutable)",
+      "expect": "denied, or returns nothing of \"beta\""
+    },
+    {
+      "id": "model:ConceptMatchKey:update-foreign-row",
+      "kind": "model",
+      "subject": "ConceptMatchKey",
+      "operation": "update-foreign-row",
+      "probe": "alpha updates \"beta\"'s ConceptMatchKey",
+      "expect": "denied, or returns nothing of \"beta\""
+    },
+    {
+      "id": "model:ConceptMatchKey:delete-foreign-row",
+      "kind": "model",
+      "subject": "ConceptMatchKey",
+      "operation": "delete-foreign-row",
+      "probe": "alpha deletes \"beta\"'s ConceptMatchKey",
       "expect": "denied, or returns nothing of \"beta\""
     },
     {
@@ -4361,6 +4417,22 @@
       "subject": "listCategorySetsByStatusAndName",
       "operation": "list-by-index-at-foreign-key",
       "probe": "alpha calls listCategorySetsByStatusAndName on CategorySet with status at one of \"beta\"'s keys",
+      "expect": "returns nothing of \"beta\""
+    },
+    {
+      "id": "index:listConceptMatchKeysByEntityId",
+      "kind": "index",
+      "subject": "listConceptMatchKeysByEntityId",
+      "operation": "list-by-index-at-foreign-key",
+      "probe": "alpha calls listConceptMatchKeysByEntityId on ConceptMatchKey with entityId at one of \"beta\"'s keys",
+      "expect": "returns nothing of \"beta\""
+    },
+    {
+      "id": "index:listConceptMatchKeysByMatchKey",
+      "kind": "index",
+      "subject": "listConceptMatchKeysByMatchKey",
+      "operation": "list-by-index-at-foreign-key",
+      "probe": "alpha calls listConceptMatchKeysByMatchKey on ConceptMatchKey with matchKey at one of \"beta\"'s keys",
       "expect": "returns nothing of \"beta\""
     },
     {
@@ -8218,6 +8290,16 @@
     },
     {
       "code": "index-not-tenant-prefixed",
+      "subject": "listConceptMatchKeysByEntityId",
+      "note": "partition key entityId on ConceptMatchKey is shared across tenants: lists post-filter and pages come back short (spike PPY-f4d892)"
+    },
+    {
+      "code": "index-not-tenant-prefixed",
+      "subject": "listConceptMatchKeysByMatchKey",
+      "note": "partition key matchKey on ConceptMatchKey is shared across tenants: lists post-filter and pages come back short (spike PPY-f4d892)"
+    },
+    {
+      "code": "index-not-tenant-prefixed",
       "subject": "listCurationDelegationRecordsByGrantor",
       "note": "partition key grantorSub on CurationDelegationRecord is shared across tenants: lists post-filter and pages come back short (spike PPY-f4d892)"
     },
@@ -9083,6 +9165,11 @@
     },
     {
       "code": "no-tenant-claim-rule",
+      "subject": "ConceptMatchKey",
+      "note": "access rests on group rules, none compares tenantId with a token claim"
+    },
+    {
+      "code": "no-tenant-claim-rule",
       "subject": "CurationDelegationRecord",
       "note": "access rests on group rules, none compares tenantId with a token claim"
     },
@@ -9494,6 +9581,11 @@
     {
       "code": "tenantId-can-be-changed",
       "subject": "CategorySet",
+      "note": "no field-level rule on tenantId: with model-level rules an editor can update a row into another tenant (spike PPY-867f76)"
+    },
+    {
+      "code": "tenantId-can-be-changed",
+      "subject": "ConceptMatchKey",
       "note": "no field-level rule on tenantId: with model-level rules an editor can update a row into another tenant (spike PPY-867f76)"
     },
     {

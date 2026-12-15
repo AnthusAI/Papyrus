@@ -2,7 +2,7 @@
 
 The stream consumer keeps the rows true from now on; this writes them for the concepts that exist before it was deployed. It reads the concept table whole
 once, which is the point of a migration, and calls ``sync_node`` for each current concept: a concept that is already in order costs one query and writes
-nothing, so an interrupted pass is simply run again.
+nothing, so an interrupted pass is simply run again. The same pass writes the match keys (``concept_match_keys``) the fuzzy duplicate rules of a create read.
 """
 from __future__ import annotations
 
@@ -11,6 +11,7 @@ from typing import Any, Callable
 
 from .. import request_meter
 from ..graphql_authoring import SEMANTIC_NODE_LANGUAGE_FIELDS, _list_query
+from .. import concept_match_keys as match_keys
 from .primary import sync_node
 
 
@@ -20,11 +21,12 @@ def backfill_entity_labels(client: Any, *, apply: bool, limit: int | None = None
     primary = client.primary_language()
     nodes = [row for row in _every_node(client) if row.get("versionState", "current") == "current"]
     nodes.sort(key=lambda row: str(row.get("nodeKey") or ""))
-    report: dict[str, Any] = {"concepts": 0, "language": 0, "created": 0, "updated": 0, "deleted": 0, "stale": 0, "wouldChange": 0, "primaryLanguage": primary}
+    report: dict[str, Any] = {"concepts": 0, "language": 0, "created": 0, "updated": 0, "deleted": 0, "stale": 0, "matchKeysCreated": 0, "matchKeysDeleted": 0, "wouldChange": 0, "primaryLanguage": primary}
     for node in nodes[:limit]:
         report["concepts"] += 1
         if apply:
             counts = sync_node(client, node, primary_language=primary, now=stamp)
+            counts.update(_match_counts(match_keys.sync_node(client, node, now=stamp)))
         else:
             counts = _would_change(client, node, primary, stamp)
         for name, value in counts.items():
@@ -34,6 +36,10 @@ def backfill_entity_labels(client: Any, *, apply: bool, limit: int | None = None
         if say and report["concepts"] % 50 == 0:
             say(f"{report['concepts']} of {len(nodes[:limit])} concepts")
     return report
+
+
+def _match_counts(counts: dict[str, int]) -> dict[str, int]:
+    return {"matchKeys" + name.capitalize(): value for name, value in counts.items()}
 
 
 def _would_change(client: Any, node: dict[str, Any], primary: str, now: str) -> dict[str, int]:
@@ -60,7 +66,9 @@ def _would_change(client: Any, node: dict[str, Any], primary: str, now: str) -> 
             self.writes.append(("delete", record_id))
 
     recorder = Recorder()
-    return sync_node(recorder, node, primary_language=primary, now=now)
+    counts = sync_node(recorder, node, primary_language=primary, now=now)
+    counts.update(_match_counts(match_keys.sync_node(recorder, node, now=now)))
+    return counts
 
 
 def _every_node(client: Any) -> list[dict[str, Any]]:

@@ -22,7 +22,7 @@ export const TENANT_FIELD_MODELS: ReadonlySet<string> = new Set([
   "Edition", "EditionItem", "PublishedEdition", "PublishedEditionItem", "PublishedCategorySet", "PublishedCategory",
   "EditorialPolicy", "EditorialCheckSettings", "EditorialFeedback", "EditorialCheckRun", "Proposal", "ReaderProfile",
   "ReaderHandle", "ReaderVote", "ReaderFlag", "ReaderComment", "ReaderSubmission", "ReaderReport", "ModerationAction",
-  "SignupEntry", "LocalizationRequest", "EntityLabel",
+  "SignupEntry", "LocalizationRequest", "EntityLabel", "ConceptMatchKey",
   "AnnouncementDecision", "Delivery", "PublicIdClaim",
 ]);
 
