@@ -408,20 +408,24 @@ def _merge_sibling_states(own: ItemState | None, siblings: list[ItemState]) -> I
     )
 
 
-def _sibling_states(context: ProjectionContext, item_id: str) -> list[tuple[str, ItemState]]:
-    """The states, other than the item's own, that belong to the same lineage (`<lineage>` or `<lineage>-v<n>`)."""
+def _sibling_states(context: ProjectionContext, item_id: str, stored_keys: Collection[str] | None = None) -> list[tuple[str, ItemState]]:
+    """The states, other than the item's own, that belong to the same lineage (`<lineage>` or `<lineage>-v<n>`).
+
+    ``stored_keys`` is a listing the caller already holds: the keys are taken from it, with no listing of their own."""
     lineage_id_of = getattr(context.source, "lineage_id_of", None)
     lineage_id = lineage_id_of(item_id) if lineage_id_of is not None else _lineage_of_state_id(item_id)
     sibling = re.compile(rf"^{re.escape(lineage_id)}(-v\d+)?$")
     own_key = item_state_key(item_id)
     found: list[tuple[str, ItemState]] = []
-    for entry in context.writer.list(ITEM_STATE_PREFIX + quote(lineage_id, safe="")):
-        sibling_id = item_id_from_state_key(entry.key)
-        if entry.key == own_key or not sibling.match(sibling_id):
+    prefix = ITEM_STATE_PREFIX + quote(lineage_id, safe="")
+    keys = [entry.key for entry in context.writer.list(prefix)] if stored_keys is None else [key for key in stored_keys if key.startswith(prefix)]
+    for key in keys:
+        sibling_id = item_id_from_state_key(key)
+        if key == own_key or not sibling.match(sibling_id):
             continue
         state = read_item_state(context.writer, sibling_id)
         if state is not None:
-            found.append((entry.key, state))
+            found.append((key, state))
     return found
 
 
@@ -960,6 +964,8 @@ def project_item_pages(
             continue
         different = {key: body for key, body in pages.items() if stored.get(key) != body_etag(_marked(context, key, body, item.summary.version_number))}
         _write_item_pages(context, report, different, {key: item.summary.version_number for key in different})
+        if context.keep_state and getattr(projector, "id_addresses", False):
+            _remember_id_pages(context, item, pages, stored)
         directory = getattr(projector, "item_history_directory", None)
         if directory is not None:
             existing = history_by_directory.get(directory(item.summary), set())
@@ -978,6 +984,33 @@ def project_item_pages(
     else:
         report.resume_after = None
     return _finish(context, report) if finish else report
+
+
+def _remember_id_pages(context: ProjectionContext, item, pages: dict[str, bytes], stored: dict[str, str | None]) -> None:
+    """After the switch to id addresses, make the item's state name the pages it owns now, and no page at an address it left.
+
+    The item-pages pass renders the id pages but, unlike ``project_all``, left each Story's remembered pages at its old slug addresses; the next publish of the
+    Story then deleted whatever stood there, such as a forwarding page written at the old address. A page the Story no longer renders is not its page: it moves
+    to ``former_page_keys`` and is neither deleted here nor by a later publish. The states of the Story's other versions are folded in and removed, as ``project`` does.
+    Nothing is read for a Story that has no state."""
+    summary = item.summary
+    siblings = _sibling_states(context, summary.item_id, stored)
+    own_key = item_state_key(summary.item_id)
+    if not siblings and own_key not in stored:
+        return
+    own = read_item_state(context.writer, summary.item_id) if own_key in stored else None
+    merged = _merge_sibling_states(own, [state for _key, state in siblings])
+    if merged is None or not merged.projected:
+        return
+    rendered = tuple(sorted(key for key in pages if not is_history_payload(key)))
+    remembered = tuple(key for key in merged.page_keys if not is_history_payload(key))
+    if not siblings and set(rendered) == set(remembered):
+        return
+    history = tuple(key for key in merged.page_keys if is_history_payload(key))
+    write_item_state(context.writer, _updated_state(merged, summary, rendered + history))
+    for key, _state in siblings:
+        if key != own_key:
+            context.writer.delete(key)
 
 
 @dataclass
