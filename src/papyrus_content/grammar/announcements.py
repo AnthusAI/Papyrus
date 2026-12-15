@@ -8,7 +8,7 @@ from ._wrapped import wrapped
 from ..command_registry import CLI_ANY, Group, Positional, Verb
 
 GROUP = Group("announcements", "Knowledge & Distribution", "Social announcements.",
-              ("Discover", "Edit Deliveries", "Send & Correct", "Control & Budget"), cli_migrated=True, guide="announcements", sub_nouns={"scheduled": "Deliveries waiting for a time.", "history": "Announcements already made.", "deliveries": "Deliveries of an Announcement.", "stories": "The Announcements of a Story.", "blocked": "Announcements that cannot go.", "hashtags": "Hashtags in use.", "versions": "The saved versions of an announcement.", "candidates": "The candidate posts of a draft.", "pins": "Pinned blocks of an announcement.", "threads": "X threads.", "examples": "Examples that teach the post style.", "posts": "Posts made by hand.", "budget": "The announcement budget.", "settings": "The announcement settings.", "lists": "The newsletter and subscription lists.", "review": "The announcement review policy.", "connection": "The X account connection.", "opportunities": "Places on X to reply to, found for a Reference."})
+              ("Discover", "Edit Deliveries", "Send & Correct", "Control & Budget"), cli_migrated=True, guide="announcements", sub_nouns={"scheduled": "Deliveries waiting for a time.", "history": "Announcements already made.", "deliveries": "Deliveries of an Announcement.", "stories": "The Announcements of a Story.", "blocked": "Announcements that cannot go.", "hashtags": "Hashtags in use.", "versions": "The saved versions of an announcement.", "candidates": "The candidate posts of a draft.", "pins": "Pinned blocks of an announcement.", "threads": "X threads.", "examples": "Examples that teach the post style.", "posts": "Posts made by hand.", "budget": "The announcement budget.", "settings": "The announcement settings.", "lists": "The newsletter and subscription lists.", "issues": "Newsletter issues: the roundup emails of the site's lists.", "review": "The announcement review policy.", "connection": "The X account connection.", "opportunities": "Places on X to reply to, found for a Reference."})
 
 S = Positional("story", "story")
 D = Positional("delivery", "delivery")
@@ -156,6 +156,18 @@ VERBS: tuple[Verb, ...] = (
        ("papyrus announcements set-delivery-review delivery-9 --approval hard",), positionals=(D,)),
     _v("connection show", "Control & Budget", "Print the page where the X account is connected.", "Print the newsroom page where the X account is connected. Connecting is a browser step; nothing is connected from here.",
        ("papyrus announcements connection show",)),
+    _v("issues list", "Discover", "List the newsletter issues with their list, status and console link.",
+       "List the site's newsletter issues (the roundup emails of its lists), newest first: the id (a Delivery id), the list, its status (draft, scheduled, sending, sent, stopped, cancelled), the send time, "
+       "the counts and a note, and each issue's console link (the draft editor). --list-id and --status narrow the list and --limit (1 to 200, 50 by default) sizes it. It asks the site's newsletter "
+       "service, as the console's Newsletter panel does, so it is for editors and admins. An issue that is not here yet is made with lists assemble.",
+       ("papyrus announcements issues list", "papyrus announcements issues list --list-id weekly --status draft")),
+    _v("issues show", "Discover", "Show one newsletter issue and its console link.",
+       "Show one newsletter issue by its id: its list, status, subject, send time, counts, who approved it and whether it was edited after, and its console link. Read the id from issues list.",
+       ("papyrus announcements issues show delivery-9",), positionals=(D,)),
+    _v("deliveries test-send", "Send & Correct", "Mail one test copy of a newsletter issue to the signed-in account.",
+       "Mail one copy of the issue's newest words to the address of the account signed in here (never to an address you give): the subject starts with [Test], the footer links do not work, there are no "
+       "unsubscribe headers and nothing is recorded as a send. It does not approve, schedule or release the issue and reaches no reader. It is the console's Test send, for editors and admins; "
+       "the site's postal address must be set. Preview first with deliveries preview.", ("papyrus announcements deliveries test-send delivery-9",), positionals=(D,)),
     wrapped("announcements", "save-x-app-keys", "announcements.cli:save_app_keys_command", "Control & Budget", "Save the X app's client ID and secret.",
             "Save the X app's client ID and secret together (admins). At a terminal it asks for the ID and the hidden secret; otherwise the secret is read from PAPYRUS_X_CLIENT_SECRET or "
             "standard input, never a flag.", lane=CLI_ANY, writes=True, note="", options={"client-id": TEXT, "dry-run": SWITCH, "input-file": TEXT}),

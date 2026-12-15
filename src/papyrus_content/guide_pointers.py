@@ -9,6 +9,7 @@ from __future__ import annotations
 
 #: guide name -> the words of its main commands.
 GUIDE_COMMANDS: dict[str, tuple[str, ...]] = {
+    "monitors": ("monitors list", "monitors status", "monitors create", "monitors update", "monitors enable", "monitors run"),
     "x-news-monitors": ("monitors create", "monitors update", "monitors enable", "monitors status", "monitors run"),
     "getting-started": ("today", "sites list", "login", "whoami"),
     "curate-references": (
