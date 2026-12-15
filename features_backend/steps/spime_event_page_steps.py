@@ -2,6 +2,7 @@
 import importlib.util
 import json
 import os
+import types
 from contextlib import ExitStack
 from pathlib import Path
 from unittest.mock import patch
@@ -87,3 +88,30 @@ def check_access(context):
     with pytest.raises(PermissionError):
         _read(context, role="member")
     assert len(context.spime_calls) == 2
+
+
+ACCOUNT = "1" * 12
+FUNCTION = types.SimpleNamespace(invoked_function_arn=f"arn:aws:lambda:us-east-1:{ACCOUNT}:function:content-actions")
+
+
+def _iam_read(context, account=ACCOUNT, **arguments):
+    identity = {"userArn": f"arn:aws:iam::{account}:role/operator", "accountId": account}
+    return context.spime_handler.handler({"fieldName": "storyActivityPage", "identity": identity, "arguments": {"lineageId": "same", "limit": 10, **arguments}}, FUNCTION)
+
+
+@when("the platform operator's IAM profile reads the first story's spime naming its publication")
+def operator_reads(context):
+    context.spime_items = _iam_read(context, tenantId="north")["items"]
+
+
+@then("the page holds that story's events and nothing of the other publication")
+def check_operator_page(context):
+    assert [row["operationId"] for row in context.spime_items] == [f"north-same-{n}" for n in (3, 2, 1, 0)]
+
+
+@then("an IAM principal of another account, or one that names no publication, is refused")
+def check_operator_refusals(context):
+    with pytest.raises(PermissionError):
+        _iam_read(context, account="2" * 12, tenantId="north")
+    with pytest.raises(Exception, match="tenant"):
+        _iam_read(context)

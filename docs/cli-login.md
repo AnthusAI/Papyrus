@@ -245,7 +245,7 @@ the process names another lane. The CLI never picks AWS credentials by itself (P
 | --- | --- |
 | Signed in, no lane named | The command runs as you, on the site's token. |
 | Not signed in, no lane named | The command stops before it reads or writes anything: `Not signed in: run papyrus login <site>. A job that runs as its own AWS role (a worker, a deploy or CI step) declares the operator lane instead: papyrus --auth iam <group> <command>, or PAPYRUS_GRAPHQL_AUTH=iam.` Exit status 2. |
-| `papyrus --auth iam <group> <command>`, or `PAPYRUS_GRAPHQL_AUTH=iam` | The operator lane: the process's own AWS credentials (SigV4). With none, the command says so; it never tries your session instead. |
+| `papyrus --auth iam <group> <command>`, or `PAPYRUS_GRAPHQL_AUTH=iam` | The operator lane: the process's own AWS credentials (SigV4). With none, the command says so; it never tries your session instead. The story-history read (`storyActivityPage`) a page projection makes also accepts this lane, as the Lambda's projection reads it from its table (a shared stack names the publication; the CLI sends it). |
 | `--auth` and `PAPYRUS_GRAPHQL_AUTH` name different lanes | Refused, so only one of them speaks. |
 
 `--auth` is read only in the leading position, like `--site` (they combine in either

@@ -6,8 +6,8 @@ from ..spime_query import TABLE_ENV, story_activity_page
 from .spimes import build_public_spime, published_spime_version
 
 PAGE_QUERY = """
-query StoryActivityPage($lineage: ID!, $cursor: String) {
-  storyActivityPage(lineageId: $lineage, cursor: $cursor)
+query StoryActivityPage($lineage: ID!, $cursor: String, $tenant: String) {
+  storyActivityPage(lineageId: $lineage, cursor: $cursor, tenantId: $tenant)
 }
 """
 
@@ -18,7 +18,7 @@ def _events(client, tenant, lineage):
         if os.environ.get(TABLE_ENV):
             page = story_activity_page(tenant, lineage, cursor=cursor)
         else:
-            data = client.graphql(PAGE_QUERY, {"lineage": lineage, "cursor": cursor})
+            data = client.graphql(PAGE_QUERY, {"lineage": lineage, "cursor": cursor, "tenant": tenant})
             value = data["storyActivityPage"]
             page = json.loads(value) if isinstance(value, str) else value
         yield from page["items"]
