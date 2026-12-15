@@ -2239,11 +2239,15 @@ Resources:
   RouterAutomationReadPolicy:
     Type: AWS::IAM::ManagedPolicy
     Properties:
+      # The Description below keeps its original text: changing a ManagedPolicy's Description replaces the policy, which the deployer refuses.
+      # Two small read grants. (1) Distinctive Mark's Automation records (listAutomations), read before the router starts a procedure, to honour
+      # enabled and the limits (PPY-112007); if it is missing or denied the router starts procedures as it always did. (2) The three index reads the
+      # x-news-sections task makes on every publication (PPY-298fbe, src/papyrus_content/announcements/x_news_sections.py): the Sections by enabled
+      # status, the References of one Section by topic date, and a concept's versions. Kept here because RouterRole is at the 20-managed-policy limit.
       Description: >-
-        Two small read grants. (1) Distinctive Mark's Automation records (listAutomations), read before the router starts a procedure, to honour
-        enabled and the limits (PPY-112007); if it is missing or denied the router starts procedures as it always did. (2) The three index reads the
-        x-news-sections task makes on every publication (PPY-298fbe, src/papyrus_content/announcements/x_news_sections.py): the Sections by enabled
-        status, the References of one Section by topic date, and a concept's versions. Kept here because RouterRole is at the 20-managed-policy limit.
+        Lets the router read Distinctive Mark's Automation records (listAutomations) before it starts a procedure, to honour
+        enabled and the limits (PPY-112007). One read field; if it is missing or denied the router starts procedures as it
+        always did.
       Roles: [!Ref RouterRole]
       PolicyDocument:
         Version: "2012-10-17"
