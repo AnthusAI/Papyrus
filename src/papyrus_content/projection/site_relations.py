@@ -273,9 +273,25 @@ def _linked_references(published: Mapping[str, tuple[str, str]], links: list[tup
         if row is not None and str(row.get("curationStatus") or "") == ACCEPTED:
             found.setdefault(published[lineage][0], {})[reference_id] = (linked_at, note, role, row)
     return {
-        item: tuple(_reference_entry(row, note, role) for _, _, note, role, row in sorted(((at, ref, note, role, row) for ref, (at, note, role, row) in entries.items()), key=lambda e: (e[0], e[1]), reverse=True))
-        for item, entries in found.items()
+        item: entries
+        for item, entries in (
+            (item, tuple(_public_reference_entries((at, ref, note, role, row) for ref, (at, note, role, row) in found_entries.items())))
+            for item, found_entries in found.items()
+        )
+        if entries
     }
+
+
+def _public_reference_entries(linked: Iterable[tuple[str, str, str, str, Mapping[str, Any]]]) -> Iterable[dict[str, Any]]:
+    """The page entry of each linked Reference, newest linked first (ties by Reference id). A Reference whose address carries identity is withheld, the way the home page withholds it:
+    it is left out, and the Story's other References and the render go on."""
+    from ..public_text import WithheldReference
+
+    for _at, _ref, note, role, row in sorted(linked, key=lambda e: (e[0], e[1]), reverse=True):
+        try:
+            yield _reference_entry(row, note, role)
+        except WithheldReference:
+            continue
 
 
 def _reference_stars(published: Mapping[str, tuple[str, str]], links: list[tuple[str, str, str, str, str]], rows: Mapping[str, Mapping[str, Any]]) -> dict[str, int]:
