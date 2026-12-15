@@ -1219,6 +1219,7 @@ export function defineSiteBackend(papyrusSite: PapyrusSite, options: DefineSiteB
               bucketName: storageBucket.bucketName,
               bucketArn: storageBucket.bucketArn,
               openAiKeyParameter: site.agents?.openAiKeyParameter,
+              siteUrls: readSiteUrls(publication?.staticDir),
               draftPreviewFunction: readDraftPreviews(publication?.staticDir) ? { name: contentActionsLambda.functionName, arn: contentActionsLambda.functionArn } : undefined,
             },
       changeFeeds:
@@ -1240,6 +1241,7 @@ export function defineSiteBackend(papyrusSite: PapyrusSite, options: DefineSiteB
               bucketName: storageBucket.bucketName,
               bucketArn: storageBucket.bucketArn,
               openAiKeyParameter: site.agents?.openAiKeyParameter,
+              siteUrls: readSiteUrls(publication?.staticDir),
             },
       // The unknown-run check and the budget alarm read this one site's own runs and metric; a shared stack acts for no one tenant, so it has neither (`feedsRun`).
       health: !feedsRun

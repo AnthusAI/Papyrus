@@ -236,7 +236,7 @@ def schedules_command(argv: list[str], stdout: TextIO | None = None, client_fact
         sqs, scheduler = (aws_factory or _aws_clients)()
         result = schedules.reconcile_site(sqs, scheduler, rows, site, reader=(reader_factory or monitoring_reader_from_environment)(),
                                           endpoint=os.environ.get("PAPYRUS_GRAPHQL_ENDPOINT") or None, apply=not (dry_run or check), lists=lists,
-                                          site_origin=public_origin.from_environment(os.environ))
+                                          site_origin=public_origin.from_environment(os.environ), site_urls=public_origin.urls_from_environment(os.environ))
     except (schedules.ScheduleError, schedules.CronError, ValueError) as error:
         return refuse(str(error))
     action = "check" if check else "dry-run" if dry_run else "apply"

@@ -32,6 +32,7 @@ from typing import Any, Callable, Mapping
 
 from papyrus_content import fact_check
 from papyrus_content.agent_policy.resolve import PolicyState
+from papyrus_content.story_address import NO_SETTINGS
 
 from . import blocked_drafts, check_revision, story_thread
 from .decisions import Outcome
@@ -173,7 +174,11 @@ def prepare(services: XServices, story: StoryFacts, policy: PolicyState) -> Prep
     if not choice.prepares:
         return Prepared(held=Held(NO_DELIVERY, str(choice.reason), CHANNEL))
     if not story.path:
-        return Prepared(held=Held(NO_ADDRESS, f"Nothing was drafted for X: {story.no_path}. The run asks to be woken again in a few minutes, when the page may be in the sitemap, and drafts then.", CHANNEL))
+        if story.no_path.startswith(NO_SETTINGS):
+            # The deploy gave this run no URL settings, and the page is not in the sitemap either: a missing setting, not a Story that has no page. Say so as a failed run
+            # (Today shows it) instead of holding the post quietly; a run that has the settings names even a page that is not live yet.
+            raise MissingUrlSettings(f"X qualified for the Story but its address cannot be named: {story.no_path}")
+        return Prepared(held=Held(NO_ADDRESS, f"Nothing was drafted for X: {story.no_path}. It is drafted when the Story wakes the announce agent again with its address known.", CHANNEL))
     origin = services.site_origin().rstrip("/")
     link = tagged_link(origin + story.path)
     guidelines = services.guidelines_for(story)
@@ -303,6 +308,10 @@ def recheck_link(services: XServices, deliveries: Deliveries, row: Mapping[str, 
     return deliveries.wait_until(row, now, RELEASE, by=by, now=now), "checked again"
 
 
+class MissingUrlSettings(RuntimeError):
+    """The run has no ``SITE_URLS_JSON`` (the wake carried no ``siteUrls``) and the Story's page is not in the sitemap, so its link cannot be named."""
+
+
 @dataclass
 class Considered:
     """What the announce agent decided about X for one Story in one wake: a new Delivery to write (``prepared``), or the Delivery X already has (``existing``), or why there is none."""
@@ -314,12 +323,6 @@ class Considered:
     @property
     def plans(self) -> list[Plan]:
         return [self.prepared.plan] if self.prepared is not None and self.prepared.plan is not None else []
-
-    @property
-    def address_unknown(self) -> bool:
-        """X qualified (the rule, the account and the rung let it go) but the Story's page has no address yet. Nothing changes about the Story when its page appears in the sitemap, so no
-        wake will come for it: the run asks to be woken again (``list_cadence.story_wake.announce_story``)."""
-        return self.prepared is not None and self.prepared.held is not None and self.prepared.held.code == NO_ADDRESS
 
 
 class XAnnouncer:

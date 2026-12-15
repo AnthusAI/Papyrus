@@ -21,9 +21,3 @@ def _checks_fixed(context):
     check_revision.current = lambda: "a-fixed-version"
     context.add_cleanup(lambda: setattr(check_revision, "current", original))
     wake(context)
-
-
-@then("the wake asks to be woken again")
-def _asks_again(context):
-    assert context.considered.address_unknown, context.considered
-    assert context.last.address_unknown and context.last.declaration() == {"run_outcome": "acted", "run_outcome_reason": "x_address_unknown"}, context.last

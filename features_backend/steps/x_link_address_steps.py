@@ -87,3 +87,12 @@ def _nothing_drafted(context):
 def _wake_says(context, words):
     held = context.considered.prepared.held
     assert held.code == "no_address" and words in held.reason, held
+
+
+@then('the run fails saying "{words}"')
+def _run_fails(context, words):
+    # A run that has no URL settings and no sitemap entry fails visibly (Today shows the error); it does not hold the post and wait.
+    from papyrus_content.announcements.x_announce import MissingUrlSettings
+
+    assert isinstance(context.failure, MissingUrlSettings) and words in str(context.failure), context.failure
+    assert not x_rows(context) and not context.model_calls, (x_rows(context), context.model_calls)
