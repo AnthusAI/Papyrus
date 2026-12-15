@@ -72,5 +72,13 @@ Feature: A person or an agent reads, checks and changes the site's lists from th
     When the admin "ryan" sets the list "daily" to a daily summary at 07:00 New York time because "Drop the removed field"
     Then no stored list carries the removed reviewed-only field
 
+  Scenario: The deploy takes the removed field out of the stored lists, once, with nobody re-saving them
+    Given the stored lists still carry the removed reviewed-only field on "daily" and "weekly"
+    When the site's deploy asks the function to remove the retired list fields
+    Then the function says the retired list fields were "removed" on "daily" and "weekly"
+    And no stored list carries the removed reviewed-only field
+    When the site's deploy asks the function to remove the retired list fields again
+    Then the function says the retired list fields are "none" and nothing was written
+
   Scenario: The command line and the hosted tools run every list settings operation
     Then the command line and the hosted tools serve every list settings operation

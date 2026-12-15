@@ -177,3 +177,17 @@ def list_settings_change(store: AgentPolicyStore, site_tenant_id: str, caller: C
     except ListSettingsError as error:
         return refusal(error.code, error.message)
     return {"ok": True, "version": state.version, "document": state.document}
+
+
+def handle_deploy_migration(event: Mapping[str, Any], store: AgentPolicyStore, site_tenant_id: str) -> dict[str, Any]:
+    """A migration the site's own deploy asks for by a direct invocation (never an AppSync call: AppSync fills ``arguments`` and ``identity`` and nothing at the top level of the event, and
+    only the deploy's role may invoke the function). It is a schema migration of a stored document (``list_cadence.store.remove_retired_fields``), idempotent, and asks nothing about a person."""
+    from papyrus_content.list_cadence.store import DEPLOY_MIGRATION, remove_retired_fields
+
+    if event.get("deployMigration") != DEPLOY_MIGRATION:
+        return refusal("invalid_input", f"The deploy migration is {DEPLOY_MIGRATION}.")
+    tenant_id = validate_tenant_id(site_tenant_id)
+    given = event.get("tenantId")
+    if given not in (None, "") and given != tenant_id:
+        return refusal("not_authorized", "That tenant is not this site's.")
+    return {"ok": True, **remove_retired_fields(store.site_store, tenant_id)}

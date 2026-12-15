@@ -1295,6 +1295,11 @@ export function defineSiteBackend(papyrusSite: PapyrusSite, options: DefineSiteB
       cli: prospectusGoogleOnlyClient && featureFlags.cliOnFederationClient ? prospectusGoogleOnlyClient.ref : undefined,
       mcp: mcpStaffClient?.ref,
     });
+    // The deploy asks the agent-policy function (the only writer of the lists) to take a removed field out of the stored lists (list_cadence/store.py `remove_retired_fields`), by a direct
+    // invocation: its role alone may make it, and nothing of a signed-in person's reaches this event shape. The name is the one variable this adds to the function nearest the 4 KB cap.
+    const agentPolicyLambda = backend.agentPolicy.resources.lambda as LambdaFunction;
+    contentActionsLambda.addEnvironment("PAPYRUS_AGENT_POLICY_FUNCTION", agentPolicyLambda.functionName);
+    contentActionsLambda.addToRolePolicy(new PolicyStatement({ actions: ["lambda:InvokeFunction"], resources: [agentPolicyLambda.functionArn] }));
   }
   wirePlugins(backend, plugins, contentActionsLambda, s3ProjectionPublication !== undefined);
   if (feedStreams !== undefined) {

@@ -65,7 +65,7 @@ class DeployRenderTaskTest(unittest.TestCase):
         with mock.patch.object(handler, "projection_context", return_value=context), \
                 mock.patch.object(handler, "ensure_publication_from_environment"), mock.patch.object(handler, "ensure_item_languages", return_value={}), \
                 mock.patch.object(handler, "ensure_item_decks", return_value={}), mock.patch.object(handler, "ensure_localize_flags_closed", return_value={}), \
-                mock.patch.object(handler, "ensure_rules_are_a_list", return_value={}), mock.patch.object(handler, "ensure_default_editorial_policies"), \
+                mock.patch.object(handler, "ensure_rules_are_a_list", return_value={}), mock.patch.object(handler, "ensure_retired_list_fields_removed", return_value={}), mock.patch.object(handler, "ensure_default_editorial_policies"), \
                 mock.patch.object(handler, "drift_metric_line", return_value=""), mock.patch.object(handler, "deploy_render_shell", return_value=report) as shell:
             quiet(handler.run_deploy_render_task, self.case.client)
         self.assertTrue(shell.called)
