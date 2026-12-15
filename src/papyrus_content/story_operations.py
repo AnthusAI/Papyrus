@@ -324,17 +324,35 @@ def retract_relation(client: Any, relation: dict | None, *, actor: str, now: str
 
 
 def _rerender(client: Any, services: Services, lineages: list[str]) -> dict:
-    """Ask the site to re-render the published Stories whose page changed (no purge). A failure is a warning: the change is saved."""
+    """Ask the site to re-render the published Stories whose page changed (no purge). A failure is a warning: the change is saved.
+
+    The re-render runs as a job, so the answer cannot say it worked: it says which re-renders started (with their job keys), which were refused (with the
+    reason) and, for every one that started, that it is not confirmed yet and how to ask (``stories page status``)."""
     from .story_rerender import is_published
 
     published = [lineage for lineage in dict.fromkeys(lineages) if is_published(client, lineage)]
     if not published or services.rerender is None:
         return {"rerender": {"requested": [], "note": "no published page changed" if not published else "this site cannot re-render here"}}
     try:
-        services.rerender(client, published)
+        answers = services.rerender(client, published)
     except Exception as error:   # noqa: BLE001
-        return {"rerender": {"requested": [], "warning": f"{type(error).__name__}: {str(error)[:200]}"}}
-    return {"rerender": {"requested": published, "note": "visible on the site within about five minutes; nothing was purged"}}
+        return {"rerender": {"requested": [], "warning": f"The re-render could not be requested ({type(error).__name__}: {str(error)[:200]}). The change is saved; run: papyrus stories page refresh {published[0]}"}}
+    answers = list(answers) if isinstance(answers, (list, tuple)) and len(answers) == len(published) else [{}] * len(published)
+    jobs, requested, warnings = [], [], []
+    for lineage, answer in zip(published, answers):
+        answer = answer if isinstance(answer, dict) else {}
+        if answer.get("ok") is False:
+            error = answer.get("error") or {}
+            reason = (error.get("message") or error.get("code") or "the site refused the request") if isinstance(error, dict) else str(error)
+            jobs.append({"lineageId": lineage, "state": "failed", "reason": reason})
+            warnings.append(f"The change is saved, but the page re-render of {lineage} was not started: {reason}. Run: papyrus stories page refresh {lineage}")
+            continue
+        key = answer.get("jobKey")
+        requested.append(lineage)
+        check = f"papyrus stories page status {lineage} --job-key '{key}'" if key else None
+        jobs.append({"lineageId": lineage, "state": "started", **({"jobKey": key} if key else {}), **({"check": check} if check else {})})
+        warnings.append(f"The page re-render of {lineage} was started but has not been confirmed" + (f" (job {key}). Check how it ended: {check}" if key else " (this site keeps no job records, so it cannot be checked). Run papyrus stories page refresh if the page does not change within about five minutes"))
+    return {"rerender": {"requested": requested, "jobs": jobs, "warning": " ".join(warnings), "note": "visible on the site within about five minutes once the re-render ends; nothing was purged"}}
 
 
 # ------------------------------------------------------------------------------------------------------------------------------------ operations

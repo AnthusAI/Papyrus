@@ -262,3 +262,18 @@ def test_unlink_concept_takes_the_tag_back_and_rerenders_once():
     answer = world.run("unlink_concept", lineageId="item-big", concept="#voice-cloning")
     assert answer["concept"]["outcome"] == "retracted" and world.rerenders == [["item-big"]]
     assert world.run("unlink_concept", lineageId="item-big", concept="#voice-cloning")["concept"]["outcome"] != "retracted"
+
+
+def test_a_tag_says_plainly_which_re_render_started_with_its_job_key_and_that_it_is_not_confirmed():
+    world = concept_world()
+    world.services.rerender = lambda client, lineages: [{"ok": True, "scheduled": True, "jobKey": f"rerender#story#{lineage}#no-purge#"} for lineage in lineages]
+    done = world.run("link_concept", lineageId="item-big", concept="#voice-cloning")["rerender"]
+    assert done["requested"] == ["item-big"] and done["jobs"][0]["jobKey"] == "rerender#story#item-big#no-purge#"
+    assert "not been confirmed" in done["warning"] and "papyrus stories page status item-big --job-key" in done["warning"]
+
+
+def test_a_tag_whose_re_render_the_site_refused_says_it_failed_and_why():
+    world = concept_world()
+    world.services.rerender = lambda client, lineages: [{"ok": False, "error": {"code": "not_scheduled", "message": "The re-render could not be scheduled; nothing was written."}} for _ in lineages]
+    done = world.run("link_concept", lineageId="item-big", concept="#voice-cloning")["rerender"]
+    assert done["requested"] == [] and done["jobs"][0]["state"] == "failed" and "could not be scheduled" in done["warning"]

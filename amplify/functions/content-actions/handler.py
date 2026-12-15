@@ -317,6 +317,14 @@ def shorten_lease_wait(context, seconds: float) -> None:
         lease.wait_seconds = min(lease.wait_seconds, seconds)
 
 
+def waiting_for_lease(context, seconds: float | None):
+    """The context with its lease wait set to ``seconds`` (the default wait when None). For a background task that nobody waits for."""
+    lease = getattr(context, "lease", None)
+    if seconds is not None and isinstance(getattr(lease, "wait_seconds", None), (int, float)):
+        lease.wait_seconds = seconds
+    return context
+
+
 def schedule_item_pages(except_item_id: str | None) -> None:
     """Schedule the follow-up that renders every item page again, unless one is already queued: that run reads the site when it starts, so it covers this change too."""
     jobs = publish_jobs_from_environment()
@@ -348,13 +356,13 @@ def schedule_unpurged_invalidation(keys: list[str]) -> None:
 PAGE_REFRESH_RERENDER_TASK = "page-refresh-rerender"
 
 
-def refresh_service(client, who: str = "content-actions") -> RefreshService:
+def refresh_service(client, who: str = "content-actions", lease_wait: float | None = None) -> RefreshService:
     """The page-refresh operations (``papyrus_content/page_refresh``) over this site's projection context and CloudFront distribution.
 
     This function is the only place the operations purge: it enforces the per-call path cap and dry-run-first. A caller never needs ``cloudfront:CreateInvalidation`` itself."""
     return RefreshService(
         distribution_id=(os.environ.get(EDGE_DISTRIBUTION_ENV) or "").strip() or None,
-        context=lambda: projection_context(client),
+        context=lambda: waiting_for_lease(projection_context(client), lease_wait),
         budget=budget_from_environment(os.environ),
         public_url=(os.environ.get("PAPYRUS_SITE_PUBLIC_URL") or "").strip() or None,
     )
@@ -855,8 +863,12 @@ def hand_on_item_pages(jobs) -> dict:
     return {"queued": True, "jobId": job.get("jobId")}
 
 
-def run_page_refresh_rerender_task(client, task: dict) -> dict:
-    """A scheduled page re-render, with its job record kept up to date: running when it starts, done or failed (with the outcome) when it ends."""
+def run_page_refresh_rerender_task(client, task: dict, lambda_context=None) -> dict:
+    """A scheduled page re-render, with its job record kept up to date: running when it starts, done or failed (with the outcome) when it ends.
+
+    Nobody waits for it, so it waits for a busy site as long as the invocation may run (less ``DRAIN_RESERVE_SECONDS``) instead of the two minutes of the
+    default: a whole-site projection holds the lease for up to 15 minutes, and a re-render that gave up after two minutes and two retries was lost
+    (the 2026-12-15 Bitcoin page)."""
     jobs = publish_jobs_from_environment()
     key, job_id = task.get("jobKey"), task.get("jobId")
     tracked = jobs is not None and bool(key) and bool(job_id)
@@ -869,7 +881,7 @@ def run_page_refresh_rerender_task(client, task: dict) -> dict:
     try:
         # The whole site is never one invocation: a site of three thousand pages outlasts the 15 minutes a function may run, and the retry then finds the
         # lease held. The listing pages are written here (quick); every item page goes through the item-pages pass, which stops at its own deadline and goes on in the next part.
-        result = refresh_service(client, task.get("who") or "scheduled").rerender("indexes" if whole_site else task["scope"], lineage=task.get("storyLineageId"), invalidate=task.get("invalidate", True) is not False, confirm=True, force_paths=task.get("forcePaths"), under=task.get("under"))
+        result = refresh_service(client, task.get("who") or "scheduled", lease_wait=None if lambda_context is None else max(0.0, _deadline_of(lambda_context) - time.monotonic())).rerender("indexes" if whole_site else task["scope"], lineage=task.get("storyLineageId"), invalidate=task.get("invalidate", True) is not False, confirm=True, force_paths=task.get("forcePaths"), under=task.get("under"))
         if whole_site and result["ok"]:
             result = {**result, "rendered": {**result["rendered"], "itemPages": hand_on_item_pages(jobs)}}
     except Exception as error:
@@ -911,7 +923,7 @@ def _run_projection_task(task: dict, lambda_context=None) -> dict:
             raise ProjectionTaskFailed("; ".join(result["errors"]))
         return result
     elif task.get("task") == PAGE_REFRESH_RERENDER_TASK:
-        return run_page_refresh_rerender_task(client, task)
+        return run_page_refresh_rerender_task(client, task, lambda_context)
     elif task.get("task") == PUBLISH_SCHEDULED_TASK:
         return publish_scheduled_action(client, task)
     elif task.get("task") == PUBLISH_LOCALIZATION_TASK:
@@ -1562,9 +1574,10 @@ def story_command_services(client) -> "Services":
     from papyrus_content.projection.runtime import load_projector
     from papyrus_content.story_operations import Services
 
-    def rerender(authoring, lineages: list[str]) -> None:
-        for lineage in lineages:
-            refresh_site_pages_action({"operation": "site_rerender_pages", "scope": "story", "storyLineageId": lineage, "invalidate": False, "async": True}, "story-command")
+    def rerender(authoring, lineages: list[str]) -> list[dict]:
+        """One answer per Story: the refusal or the scheduled job (its ``jobKey``), so the command can say plainly what it knows."""
+        return [refresh_site_pages_action({"operation": "site_rerender_pages", "scope": "story", "storyLineageId": lineage, "invalidate": False, "async": True}, "story-command")
+                for lineage in lineages]
 
     return Services(
         publish=publish_item_action, unpublish=unpublish_item_action, project=lambda c, item_id: project_item_action(c, item_id, unpublished=True),

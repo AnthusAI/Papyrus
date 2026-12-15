@@ -370,3 +370,33 @@ def test_import_translation_attaches_the_copy_as_the_signed_in_session_and_never
     monkeypatch.setattr(import_copy, "import_translation", refused)
     with pytest.raises(InvalidArgument, match="line up"):
         staff(Site()).story_import_translation(EDITOR, lineageId="story-1", language="es-419", body="x", writtenBy="Pat", reason="r")
+
+
+def _scheduled_answer():
+    job = {"jobId": "job-1", "state": "queued"}
+    return json.dumps({"ok": True, "operation": "site_rerender_pages", "scheduled": True, "jobKey": "rerender#story#story-1#purge#", "job": job})
+
+
+def test_refresh_page_starts_the_job_and_answers_at_once_without_asking_how_it_ended():
+    site = Site(refreshSitePages=_scheduled_answer())
+    answer = staff(site).story_refresh_page(EDITOR, lineageId="story-1", confirm=True)
+    payloads = [json.loads(variables["input"]) for query, variables in site.requests if "refreshSitePages(" in query]
+    assert len(payloads) == 1 and payloads[0]["async"] is True and "jobStatus" not in payloads[0]   # the connector's function is stopped after 25 s: it never waits for the job
+    assert answer["jobKey"] == "rerender#story#story-1#purge#"
+    assert answer["check"] == "papyrus stories page status story-1 --job-key 'rerender#story#story-1#purge#'"
+
+
+def test_page_status_says_how_the_job_ended_with_the_failure_reason():
+    ended = {"ok": True, "operation": "site_rerender_pages", "jobKey": "k#", "job": {"state": "failed", "jobId": "job-1", "error": "Projection lease is held",
+                                                                                      "rendered": {"ok": False, "count": 0, "errors": ["Projection lease is held"]}}}
+    site = Site(refreshSitePages=json.dumps(ended))
+    answer = staff(site).story_page_status(EDITOR, lineageId="story-1", jobKey="k#")
+    payload = json.loads(site.requests[-1][1]["input"])
+    assert payload["jobStatus"] is True and payload["jobKey"] == "k#"
+    assert answer["state"] == "failed" and "lease" in answer["reason"]
+
+
+@pytest.mark.parametrize("job,state", [({"state": "done", "rendered": {"ok": True, "count": 1, "errors": []}}, "done"), ({"state": "running"}, "running"), ({"state": "unknown", "reason": "no records"}, "unknown")])
+def test_page_status_reports_done_running_and_unknown(job, state):
+    site = Site(refreshSitePages=json.dumps({"ok": True, "operation": "site_rerender_pages", "jobKey": "k#", "job": job}))
+    assert staff(site).story_page_status(EDITOR, lineageId="story-1")["state"] == state
