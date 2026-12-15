@@ -24,10 +24,17 @@
       "text": "Built on feat/concept-connector, PR #2808 (CI queued, not merged). Tests: pytest concept_connector_test.py plus Gherkin concept-management-connector.feature; 1070 regression passed. Post-release live check is in the PR body.",
       "created_at": "2026-12-15T03:27:50.531704Z",
       "comment_type": "default"
+    },
+    {
+      "id": "e23356c9-14c5-4b23-8bda-401bf75180a8",
+      "author": "home",
+      "text": "home (mom-close / claude-code / claude-sonnet-5-5): MoM 6.32.2 rollout 2026-12-15. NOT closed. Read-only checks on 6.32.2: 'knowledge concepts search/show' answer (379 accepted Concepts; Google organization--google publicPage true, 12 Stories), create/describe/accept-description/set-page/publish-page are all editorial-lane. The PR's live check is not provable yet: Story https://machines-on-machines.anth.us/articles/8ea00a9e/bitcoin-has-no-locksmith/ is tagged Google and Stanford (stories show) but their tags do not show on the page, because the page has not been re-rendered since 04:38Z. Blocker: the deploy's item-pages drain (content-actions 'drain', one part about every 13 min, started 11:43Z) holds the site projection lease back to back, so a single-Story update-live waits 120 s and fails with ProjectionLeaseHeld (CLI shows a 120 s read timeout), and no Story page has been re-rendered since the 6.32.2 deploy (the newest article page is last-modified 12-14). No write check made: the only way to prove create/tag needs a new or healed public Concept page, and the instructions forbid junk Concepts.",
+      "created_at": "2026-12-15T12:56:50.198453Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-15T02:53:10.900511Z",
-  "updated_at": "2026-12-15T03:27:50.532007Z",
+  "updated_at": "2026-12-15T12:56:50.198777Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

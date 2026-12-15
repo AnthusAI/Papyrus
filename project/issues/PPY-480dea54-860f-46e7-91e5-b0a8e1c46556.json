@@ -67,10 +67,17 @@
         "model": "claude-sonnet-5-5",
         "name": "mom-rollout"
       }
+    },
+    {
+      "id": "90cb98da-3950-41d2-831c-76768fe32a61",
+      "author": "home",
+      "text": "home (mom-close / claude-code / claude-sonnet-5-5): MoM 6.32.2 rollout 2026-12-15. NOT closed. 'monitors migrate' (dry run, then --apply) now runs from the 6.32.2 wheel: 13 roster adds applied (hn, huggingface, ttab, papers-arxiv-ai, papers-arxiv-security, papers-huggingface, web-anth-us, web-p-apyr-us, web-threat-intelligence, web-data-parade, web-pilobol-us, web-shipped, web-distinctive), feed-metr skipped (router-only entry, no CONFIG record). 'monitors status' answers with sourceType and settings for papers-arxiv-ai, papers-arxiv-security, papers-huggingface and all six web-* monitors. Still failing: 'monitors status hn' says 'Monitor settings are unavailable for this site right now'; 'monitors status huggingface' and 'ttab' return the type table with no enabled/settings (no config record). 'monitors list' feeds show hn, papers-arxiv-ai, papers-arxiv-security, papers-huggingface. Also still pending for 480dea: removing router-config files, applier, SSM parameter. Note 'monitors status' needs the signed-in session, not --auth iam.",
+      "created_at": "2026-12-15T12:56:48.765480Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-14T21:53:34.156914Z",
-  "updated_at": "2026-12-15T06:32:16.593330Z",
+  "updated_at": "2026-12-15T12:56:48.765749Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
