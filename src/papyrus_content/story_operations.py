@@ -54,7 +54,7 @@ OPERATIONS: dict[str, StoryOperation] = {operation.name: operation for operation
     _operation("list_localizations", (), writes=False),
     _operation("preview", (), ("version",), writes=False),
     _operation("preview_link", (), (), writes=False),
-    _operation("link_reference", ("reference", "role"), ("note", "citationKey")),
+    _operation("link_reference", ("reference",), ("role", "note", "citationKey")),
     _operation("unlink_reference", ("reference",)),
     _operation("link_concept", ("concept",), ("note",)),
     _operation("unlink_concept", ("concept",)),
@@ -666,9 +666,10 @@ def _link_reference(client: Any, arguments: dict, caller: Caller, services: Serv
 
     lineage = arguments["lineageId"]
     _versions(client, lineage)
-    result = link_reference_to_story(client, lineage, arguments["reference"], role=arguments["role"], actor=caller.actor, note=arguments.get("note"),
+    result = link_reference_to_story(client, lineage, arguments["reference"], role=arguments.get("role"), actor=caller.actor, note=arguments.get("note"),
                                      citation_key=arguments.get("citationKey"), now=_now(services))
-    return {"lineageId": lineage, **result}
+    # The Related findings rail shows every linked Reference, so a link changes the public page: ask the site to render it again, as unlink does.
+    return {"lineageId": lineage, **result, **_rerender_if(client, services, [lineage], result.get("outcome") in ("created", "updated"))}
 
 
 def _unlink_reference(client: Any, arguments: dict, caller: Caller, services: Services) -> dict:

@@ -96,7 +96,7 @@ def _same_first(context):
 def _reference(context):
     assert context.associations["item"]["kind"] == "reference"
     stories = [item for kind in ("articles", "posts") for item in context.associations["candidates"][kind]]
-    assert stories and all(item["command"].startswith("papyrus stories references link ") and item["command"].endswith("--reference ref-1 --role consulted") for item in stories), stories
+    assert stories and all(item["command"].startswith("papyrus stories references link ") and item["command"].endswith("--reference ref-1") for item in stories), stories
 
 
 @then("the result says in one line that concepts were matched by name only")

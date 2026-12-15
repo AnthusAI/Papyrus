@@ -407,7 +407,7 @@ def operator_story_show(client, lineage_id: str, bucket: str | None = None) -> d
     result = {"lineageId": lineage_id, "title": latest.get("headline") or latest.get("title"), "type": latest.get("type"), "stage": latest.get("stage"),
               "currentVersion": latest.get("versionNumber"), "versionCount": len(versions), "hasVersions": bool(versions),
               "consoleRows": [], "signals": None, "suggestion": None, "claims": [], "schedule": [], "moves": list(metadata.get(STAGE_MOVES_KEY) or []),
-              "references": story_references(client, lineage_id), "related": [], "relatedReferences": [], "unofficialRelations": [],
+              "references": related_references(client, lineage_id), "related": [], "unofficialRelations": [],
               "messages": story_messages(client, lineage_id), "agentNotes": []}
     if not versions:
         return result
@@ -420,7 +420,6 @@ def operator_story_show(client, lineage_id: str, bucket: str | None = None) -> d
         note = BLOCKED_MESSAGE if state == BLOCKED else ("overdue: publish it now or schedule it again" if state == OVERDUE else "")
         result["schedule"].append({"state": state, "versionNumber": row.get("versionNumber"), "scheduledPublishAt": row.get("scheduledPublishAt"), "scheduledBy": row.get("scheduledBy"), "note": note})
     result["related"] = related_stories(client, lineage_id)
-    result["relatedReferences"] = related_references(client, lineage_id)
     result["unofficialRelations"] = unofficial_item_relations(client, lineage_id)
     result["agentNotes"] = story_agent_notes(client, lineage_id)
     return result
@@ -459,11 +458,10 @@ def story_show_rows(result: dict) -> list[str]:
     for move in result["moves"]:
         rows.append("\t".join(["stories", "show", "moved", str(move.get("at") or ""), f"{move.get('from')} -> {move.get('to')}", str(move.get("by") or ""), str(move.get("reason") or "")]))
     for reference in result["references"]:
-        rows.append(f"stories\tshow\treference\t{reference['referenceLineageId']}\t{reference['role']}\t{reference.get('citationKey') or ''}")
+        rows.append("\t".join(["stories", "show", "reference", reference["referenceLineageId"], reference.get("role") or "no role", str(reference.get("citationKey") or ""), reference["title"],
+                               f"host {reference['host']}", f"status {reference['status']}", str(reference.get("note") or "")]))
     for linked in result["related"]:
         rows.append("\t".join(["stories", "show", "related", linked["lineageId"], linked["title"], f"type {linked['type']}", f"stage {linked['stage']}", str(linked.get("note") or "")]))
-    for linked in result["relatedReferences"]:
-        rows.append("\t".join(["stories", "show", "see-also-reference", linked["referenceId"], linked["title"], f"host {linked['host']}", f"status {linked['status']}", str(linked.get("note") or "")]))
     for odd in result["unofficialRelations"]:
         rows.append("\t".join(["stories", "show", "unofficial-relation", odd["relationId"], odd["predicate"], odd["otherLineageId"], "seeded type" if odd["knownType"] else "unknown name",
                                "not shown as a Related story"]))

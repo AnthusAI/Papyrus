@@ -329,7 +329,7 @@ def suggest_links(client: Any, story_ref: str, *, kinds: tuple[str, ...] = ("art
                 concept_ids[key] = (str(row.get("objectLineageId")), weight)
         elif row.get("predicate") == SEE_ALSO and row.get("objectKind") == "item":
             linked_stories.add(str(row.get("objectLineageId")))
-        elif row.get("objectKind") == "reference" and row.get("predicate") in (SEE_ALSO, EVIDENCE):
+        elif row.get("objectKind") == "reference" and row.get("predicate") == EVIDENCE:
             linked_references.add(str(row.get("objectLineageId")))
     for row in incoming:
         if row.get("predicate") == SEE_ALSO and row.get("subjectKind") == "item" and row.get("relationState") in (None, "current"):
@@ -398,7 +398,7 @@ def suggest_links(client: Any, story_ref: str, *, kinds: tuple[str, ...] = ("art
         if kind in kinds:
             built = finish(kind, owner, entry, summary.get("title") or owner, summary.get("type"), summary.get("publishedAt"), {})
             built["command"] = (f"papyrus stories related link {lineage} --to {built['id']}" if owner_kind == "item"
-                                else f"papyrus stories references link {built['id']} --reference {lineage} --role consulted")
+                                else f"papyrus stories references link {built['id']} --reference {lineage}")
             result["candidates"][kind].append(built)
     if "references" in kinds:
         ranked = sorted(((owner, entry) for owner, entry in scores.items() if owner.startswith("reference:")), key=lambda pair: -pair[1]["score"])
@@ -410,7 +410,7 @@ def suggest_links(client: Any, story_ref: str, *, kinds: tuple[str, ...] = ("art
                 continue
             host = _host(row.get("sourceUri"))
             built = finish("references", owner, entry, row.get("title") or owner, host or "reference", row.get("sourcePublishedAt") or row.get("createdAt"), {"host": host})
-            built["command"] = f"papyrus stories references link {lineage} --reference {built['id']} --role consulted" if owner_kind == "item" else ""
+            built["command"] = f"papyrus stories references link {lineage} --reference {built['id']}" if owner_kind == "item" else ""
             result["candidates"]["references"].append(built)
     for kind in kinds:
         ordered = sorted(result["candidates"][kind], key=lambda item: -item["score"])

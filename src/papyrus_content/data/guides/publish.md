@@ -69,7 +69,7 @@ papyrus system pages inspect --story LINEAGE  # (command line only)
 - `system pages inspect (--story LINEAGE | --path PATH)` is read only unless `--fix`: the record, the stored page and what the edge serves, with one verdict.
 - Purge only exact pages (both URL forms and the Markdown twin), never `/*`.
 
-The link commands (`stories related link`, `stories concepts link` and their `unlink`) re-render the affected published pages with no purge, so the change shows within about five minutes:
+The link commands (`stories related link`, `stories references link`, `stories concepts link` and their `unlink`) re-render the affected published pages with no purge, so the change shows within about five minutes:
 
 ```sh
 papyrus stories related link LINEAGE --to OTHER_LINEAGE --note "Earlier coverage"

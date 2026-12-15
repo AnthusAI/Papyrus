@@ -64,13 +64,13 @@ that rendered page, so a site's own card drawing applies to cards loaded later. 
 ``page.concept_links`` and ``page.related_stories`` (item pages) are the Story's public concept pages and its related published Stories, read from its
 relations (see docs/surfable-site.md); a hook that draws them is rendered again when a relation changes.
 
-``page.related_references`` (item pages) is a tuple of the accepted References the Story points a reader to: "read this source too", a looser association
-than citing or consulting (those are the reporting trail and are not shown here). It is read from the Story's current ``see_also`` relations to a Reference
-(``papyrus stories related link S --reference R``), newest linked first. Each is a plain mapping ``{referenceId, lineageId, title, url, host, image,
-summary, medium, acceptedAt, note}``; ``image``, ``summary``, ``medium`` and ``note`` are ``None`` when there is none (``summary`` is the generated card
-summary, ``note`` the editor's or agent's note on the link), and the captured text is never included. Pending, recommended and rejected References are left
-out. It is empty on a wiki page, where the Story has none, and on a build that reads no relations. Adding, removing or retiring a link, or a Reference
-changing status or being edited, renders the pages that show it again. For example::
+``page.related_references`` (item pages) is a tuple of the accepted References linked to the Story, in any role: the one link ``papyrus stories references link S --reference R
+[--role LABEL]`` writes, from the command line and the connector alike (a current ``uses_evidence`` relation). It leaves out every Reference whose address is already in the Story's
+own ``citations:`` list, and is in the shared order of ``quality_ranking`` (stars, then the age of its acceptance, by the site's ``listings.bucket``; the stars never reach the page).
+Each is a plain mapping ``{referenceId, lineageId, title, url, host, image, summary, medium, acceptedAt, note, role}``; ``image``, ``summary``, ``medium``, ``note`` and ``role`` are ``None``
+when there is none (``summary`` is the generated card summary, ``note`` the note on the link, ``role`` its label), and the captured text is never included. Pending, recommended and
+rejected References are left out. It is empty on a wiki page, where the Story has none, and on a build that reads no relations. Linking, unlinking or changing a link's role, or a
+Reference changing status or being edited, renders the pages that show it again. For example::
 
     def page_finish(html, page):
         items = "".join(f'<li><a href="{r["url"]}">{r["title"]}</a> ({r["host"]})</li>' for r in page.related_references)

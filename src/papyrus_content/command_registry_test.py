@@ -464,7 +464,7 @@ def test_help_and_summaries_use_the_new_vocabulary():
 
     for verb in GRAMMAR:
         for text in (verb.summary, verb.help):
-            assert not re.search(r"\b(?!based_on\b|not_applicable\b)[a-z]+_[a-z-]+\b", text), (verb.words, text)   # based_on and not_applicable are values a flag takes
+            assert not re.search(r"\b(?!based_on\b|not_applicable\b|see_also\b)[a-z]+_[a-z-]+\b", text), (verb.words, text)   # based_on, not_applicable and see_also are values a flag takes
             assert not re.search(r"\b[a-z]+[A-Z]\w*\b", text), (verb.words, text)
 
 

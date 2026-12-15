@@ -84,9 +84,11 @@ VERBS: tuple[Verb, ...] = (
          "Mark the checklist step named by --step (a name stories procedure show prints) as done (the default), skipped or not_applicable, and record who did it and when. A skipped or not-applicable step needs --reason; a review step needs --note with the findings to be done. "
          "An agent closes a review of people only on a person's instruction: --on-instruction-of names the person and --quote gives their words, both recorded with the change; without them it is refused. --evidence names what proves the step.",
          ('papyrus stories steps complete story-1 --step review_search --note "Title and dek read well in a result"',), positionals=(ID,), sub_noun="steps"),
-    Verb("stories:references-link", "stories", "link", "Checklist & Links", "Link a Reference to a Story with a role.",
-         "Link the Reference --reference (its id) to the Story as consulted, cited or based_on (--role). Linking again changes the role, except that based_on is never weakened. --citation-key sets the key the text cites it by; --note says why.",
-         ("papyrus stories references link story-1 --reference ref-9 --role cited --citation-key smith2026",), positionals=(ID,), sub_noun="references"),
+    Verb("stories:references-link", "stories", "link", "Checklist & Links", "Link a Reference to a Story, with an optional role.",
+         "The one way to tie a Reference to a Story, from the command line and the connector alike. Link the Reference --reference (its id) to the Story; --role is an optional label (consulted, cited, based_on, see_also or any short label). "
+         "Every linked, accepted Reference shows on the Story's Related findings rail, ranked by stars and recency, except one the Story's own citations list already has; a published Story's page is re-rendered at once. "
+         "Linking again changes the role, except that based_on is never weakened. --citation-key sets the key the text cites it by; --note says why.",
+         ("papyrus stories references link story-1 --reference ref-9", "papyrus stories references link story-1 --reference ref-9 --role cited --citation-key smith2026"), positionals=(ID,), sub_noun="references"),
     Verb("stories:citations-worklist", "stories", "worklist", "Checklist & Links", "Print a Story's citation worklist as data.",
          "The fact-check step, part one: each source the version cites (its address) and each cited passage with the sources it cites, every answer empty, and a digest that ties the answers to this exact text. "
          "--version N asks for saved version N; without it the current version. Read the sources, then fill in the answers and record them with stories citations record.",
@@ -109,7 +111,7 @@ VERBS: tuple[Verb, ...] = (
          "Nothing is saved when no snapshot changed. A save fetches a new post by itself, and a later version reuses the snapshots; refresh only when the post's text or pictures changed on X.",
          ("papyrus stories tweets refresh story-1", "papyrus stories tweets refresh story-1 --post 1445078208190291973"), positionals=(ID,), sub_noun="tweets", flags={"post": "post"}),
     Verb("stories:references-unlink", "stories", "unlink", "Checklist & Links", "Take a Reference link back from a Story.",
-         "Take the link between the Story and the Reference --reference back. The link is kept as superseded and is written again if you link the pair again. A link that is not there is reported and nothing changes.",
+         "Take the link between the Story and the Reference --reference back, in any role; it leaves the Story's Related findings rail and the page is re-rendered. The link is kept as superseded and is written again if you link the pair again. A link that is not there is reported and nothing changes.",
          ("papyrus stories references unlink story-1 --reference ref-9",), positionals=(ID,), sub_noun="references"),
     Verb("stories:concepts-link", "stories", "link", "Checklist & Links", "Tag a Story with an accepted Concept.",
          "Tag the Story with the accepted Concept --concept, found exactly by node key, hashtag, name or alias; a Concept is never created here. A tag that exists, or one a person rejected, is reported and nothing is written. A published Story's page is re-rendered with no purge; it shows within about five minutes.",

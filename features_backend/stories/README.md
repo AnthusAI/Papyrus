@@ -71,7 +71,7 @@ Agents research and write from the publication's policy and one context pack, an
 - [An outline and a draft come from the standard context packs](story-writing.feature)
 - [An editor marks a consulted source as cited](story-reference-role.feature)
 - [An editor links a Story to related Stories](story-links.feature)
-- [An editor points a Story to a Reference to read too](story-reference-links.feature)
+- [A Reference linked to a Story shows on its Related findings rail](story-reference-links.feature)
 - [Saving a Story version with the pictures its text uses, signed in](story-version-images.feature)
 - [Saving a new version keeps its images](story-version-media.feature)
 

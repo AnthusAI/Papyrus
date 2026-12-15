@@ -2,8 +2,9 @@
 
 Three facts about a Story live in ``SemanticRelation`` rows, not in its front matter, and a page wants them:
 
-* **Which References it points a reader to.** ``see_also`` relations from the Story (an item) to an accepted Reference: "read this source too", looser than
-  citing or consulting it (the ``uses_evidence`` relations are the reporting trail and are not shown here). ``SiteRelations.references``.
+* **Which References are linked to it.** The ``uses_evidence`` relations from the Story (an item) to an accepted Reference, in any role (``consulted``, ``cited``,
+  ``based_on``, ``see_also`` or any label, or none): the one story-to-Reference link that ``papyrus stories references link`` writes from the command line and the
+  connector alike. ``SiteRelations.references`` holds them with their role; the projector drops those the Story's own citations list already has and orders the rest.
 
 * **Which Reference a Story is based on.** A ``uses_evidence`` relation whose metadata ``role`` is ``based_on`` points from the Story to an
   accepted Reference. A citation in another Story's list whose address matches that Reference's ``sourceUri`` links to our Story instead of the
@@ -53,9 +54,12 @@ class SiteRelations:
     concepts: Mapping[str, tuple[str, ...]] = field(default_factory=dict)
     #: ``{item id: item ids}`` of the published Stories each published Story is related to (``see_also`` between two Stories, read in both directions).
     related: Mapping[str, tuple[str, ...]] = field(default_factory=dict)
-    #: ``{item id: references}`` of the accepted References each published Story points a reader to with a current ``see_also`` edge, newest linked first, each a
+    #: ``{item id: references}`` of the accepted References linked to each published Story with a current ``uses_evidence`` edge (any role), newest linked first, each a
     #: plain mapping (:func:`_reference_entry`): never the captured text, never a Reference that is not accepted.
     references: Mapping[str, tuple[Mapping[str, Any], ...]] = field(default_factory=dict)
+    #: ``{Reference row id: stars}`` of those References: the editors' private rating (the default three for one a person chose), read to order the rail and never put in a
+    #: page's mapping. Only rated References are listed.
+    reference_stars: Mapping[str, int] = field(default_factory=dict)
     #: ``{concept slug: item ids}`` of the published Stories each concept page lists: the inverse of ``concepts``, the item ids in the order of the published Stories.
     #: Derived from ``concepts``, so it is not part of :meth:`digest_input`.
     concept_stories: Mapping[str, tuple[str, ...]] = field(default_factory=dict)
@@ -69,6 +73,7 @@ class SiteRelations:
             sorted((item, list(slugs)) for item, slugs in self.concepts.items()),
             sorted((item, list(ids)) for item, ids in self.related.items()),
             sorted((item, [sorted(entry.items()) for entry in found]) for item, found in self.references.items()),
+            *([sorted(self.reference_stars.items())] if self.reference_stars else []),
             *([sorted((slug, sorted(keys)) for slug, keys in self.concept_references.items())] if self.concept_references else []),
         ]
 
@@ -136,7 +141,7 @@ def read_site_relations(client: Any, stories: Iterable[tuple], page_slugs: Itera
     rows = _relations_of(client, [f"item#{lineage}#current" for lineage in (*published, *dict.fromkeys(through_group.values()))])
     based_pairs: list[tuple[str, str]] = []
     concept_pairs: list[tuple[str, str, str]] = []   # (story lineage, slug, node row id)
-    see_also: list[tuple[str, str, str, str]] = []   # (story lineage, reference row id, linked at, note)
+    linked: list[tuple[str, str, str, str, str]] = []   # (story lineage, reference row id, linked at, note, role)
     for lineage, (item_id, _) in published.items():
         read = through_group.get(lineage, lineage)
         for relation in rows.get(f"item#{read}#current") or []:
@@ -145,12 +150,12 @@ def read_site_relations(client: Any, stories: Iterable[tuple], page_slugs: Itera
             predicate = relation.get("predicate")
             if read != lineage and not (predicate in CONCEPT_LINK_PREDICATES and relation.get("objectKind") == CONCEPT_KIND):
                 continue   # a translation takes its group's concepts and nothing else (docstring)
-            if predicate == STORY_REFERENCE_PREDICATE and relation.get("objectKind") == "reference":
-                if _metadata(relation).get("role") == BASED_ON and relation.get("objectId"):
-                    based_pairs.append((lineage, str(relation["objectId"])))
-            elif predicate == SEE_ALSO and relation.get("objectKind") == "reference" and relation.get("subjectLineageId") in (None, lineage) and relation.get("objectId"):
+            if predicate == STORY_REFERENCE_PREDICATE and relation.get("objectKind") == "reference" and relation.get("objectId"):
                 metadata = _metadata(relation)
-                see_also.append((lineage, str(relation["objectId"]), str(metadata.get("addedAt") or ""), str(metadata.get("note") or "")))
+                role = str(metadata.get("role") or "")
+                if role == BASED_ON:
+                    based_pairs.append((lineage, str(relation["objectId"])))
+                linked.append((lineage, str(relation["objectId"]), str(metadata.get("addedAt") or ""), str(metadata.get("note") or ""), role))
             elif predicate in CONCEPT_LINK_PREDICATES and relation.get("objectKind") == CONCEPT_KIND:
                 slug = concept_slug(relation.get("objectLineageId"))
                 if slug and slug in wanted and relation.get("objectId"):
@@ -158,8 +163,8 @@ def read_site_relations(client: Any, stories: Iterable[tuple], page_slugs: Itera
 
     by_address: dict[str, list[tuple[str, str]]] = {}
     references: dict[str, dict[str, Any]] = {}
-    if based_pairs or see_also:   # one fetch for the union, 25 to a request
-        references = references_by_id(client, [reference_id for _, reference_id in based_pairs] + [reference_id for _, reference_id, _, _ in see_also])
+    if linked:   # one fetch for every linked Reference (the based-on ones are among them), 25 to a request
+        references = references_by_id(client, [reference_id for _, reference_id, _, _, _ in linked])
     if based_pairs:
         for lineage, reference_id in based_pairs:
             reference = references.get(reference_id) or {}
@@ -184,7 +189,8 @@ def read_site_relations(client: Any, stories: Iterable[tuple], page_slugs: Itera
         based_on=based_on,
         concepts={item: tuple(slugs) for item, slugs in concepts.items()},
         related=_related_stories(client, published, rows),
-        references=_see_also_references(published, see_also, references),
+        references=_linked_references(published, linked, references),
+        reference_stars=_reference_stars(published, linked, references),
         concept_stories=_concept_stories(published, concepts),
         concept_references=_concept_references(client, wanted),
     )
@@ -248,20 +254,32 @@ def _concept_references(client: Any, slugs: set[str]) -> dict[str, tuple[str, ..
     return {slug: tuple(keys) for slug, keys in found.items()}
 
 
-def _see_also_references(published: Mapping[str, tuple[str, str]], links: list[tuple[str, str, str, str]], rows: Mapping[str, Mapping[str, Any]]) -> dict[str, tuple[dict, ...]]:
-    """The accepted References each published Story points to, newest linked first (ties by Reference id), once per Reference."""
-    found: dict[str, dict[str, tuple[str, str, Mapping[str, Any]]]] = {}
-    for lineage, reference_id, linked_at, note in links:
+def _linked_references(published: Mapping[str, tuple[str, str]], links: list[tuple[str, str, str, str, str]], rows: Mapping[str, Mapping[str, Any]]) -> dict[str, tuple[dict, ...]]:
+    """The accepted References linked to each published Story in any role, newest linked first (ties by Reference id), once per Reference."""
+    found: dict[str, dict[str, tuple[str, str, str, Mapping[str, Any]]]] = {}
+    for lineage, reference_id, linked_at, note, role in links:
         row = rows.get(reference_id)
         if row is not None and str(row.get("curationStatus") or "") == ACCEPTED:
-            found.setdefault(published[lineage][0], {})[reference_id] = (linked_at, note, row)
+            found.setdefault(published[lineage][0], {})[reference_id] = (linked_at, note, role, row)
     return {
-        item: tuple(_reference_entry(row, note) for _, _, note, row in sorted(((at, ref, note, row) for ref, (at, note, row) in entries.items()), key=lambda e: (e[0], e[1]), reverse=True))
+        item: tuple(_reference_entry(row, note, role) for _, _, note, role, row in sorted(((at, ref, note, role, row) for ref, (at, note, role, row) in entries.items()), key=lambda e: (e[0], e[1]), reverse=True))
         for item, entries in found.items()
     }
 
 
-def _reference_entry(row: Mapping[str, Any], note: str) -> dict[str, Any]:
+def _reference_stars(published: Mapping[str, tuple[str, str]], links: list[tuple[str, str, str, str, str]], rows: Mapping[str, Mapping[str, Any]]) -> dict[str, int]:
+    """``{Reference row id: stars}`` for the linked, accepted References that have a rating (``home_page.export.ranking_stars``, the one rule every Reference list orders by)."""
+    from ..home_page.export import ranking_stars
+
+    stars: dict[str, int] = {}
+    for lineage, reference_id, _, _, _ in links:
+        row = rows.get(reference_id)
+        if lineage in published and row is not None and str(row.get("curationStatus") or "") == ACCEPTED and (value := ranking_stars(row, None)) is not None:
+            stars[reference_id] = value
+    return stars
+
+
+def _reference_entry(row: Mapping[str, Any], note: str, role: str = "") -> dict[str, Any]:
     """One Reference as a page shows it: public card fields only, never the captured text."""
     from ..home_page.export import displayed_title, host_of
     from ..public_text import public_url
@@ -278,6 +296,7 @@ def _reference_entry(row: Mapping[str, Any], note: str) -> dict[str, Any]:
         "medium": row.get("medium") or None,
         "acceptedAt": row.get("curationStatusUpdatedAt"),
         "note": note or None,
+        "role": role or None,
     }
 
 

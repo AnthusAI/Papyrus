@@ -92,7 +92,7 @@ def _command(group: str, command: str, audience: str, handler: str, required: di
 
 # --- stories group (PPY-617c64, PPY-802c06) ---
 STAGE_AT_CREATE = {"type": "string", "enum": ["idea", "reporting"]}
-ROLE = {"type": "string", "enum": ["consulted", "cited", "based_on"]}
+ROLE = {"type": "string", "maxLength": 60}   # an optional label: consulted, cited, based_on, see_also or any short label (story_reporting.normalize_role)
 STEP_STATE = {"type": "string", "enum": ["done", "skipped", "not_applicable"]}
 SLUG = {"type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"}
 REASON = {"type": "string", "minLength": 1, "maxLength": 1000}
@@ -159,8 +159,8 @@ REGISTRY: tuple[RegisteredCommand, ...] = (
     _command("stories", "localizations-create", STAFF, "story_localize", {**LINEAGE, "language": STRING}, **_STORY_NEW),
     _command("stories", "localizations-list", STAFF, "story_localizations", LINEAGE,
              **{**_STORY_NEW, "writes": "reads"}),
-    _command("stories", "references-link", STAFF, "story_link_reference", {**LINEAGE, "reference": STRING, "role": ROLE},
-             {"note": STRING, "citationKey": STRING}, **_STORY_NEW),
+    _command("stories", "references-link", STAFF, "story_link_reference", {**LINEAGE, "reference": STRING},
+             {"role": ROLE, "note": STRING, "citationKey": STRING}, **_STORY_NEW),
     _command("stories", "citations-worklist", STAFF, "story_citation_worklist", LINEAGE, {"version": {"type": "integer", "minimum": 1}},
              **{**_STORY_NEW, "writes": "reads"}),
     _command("stories", "citations-record", STAFF, "story_record_citation_check", {**LINEAGE, "body": STRING}, {"version": {"type": "integer", "minimum": 1}}, **_STORY_NEW),

@@ -2681,12 +2681,13 @@ export type StoriesRegisterSourceResult = {
   id: string;
 };
 
-/** Attach a Reference to a Story as consulted, cited or based_on. */
+/** Link a Reference to a Story with an optional role label. Every linked, accepted Reference shows on the Story's Related findings rail unless its citations list has it. */
 export type StoriesLinkReferenceInput = {
   /** The lineage id of the Story. */
   story: string;
   reference: string;
-  role: "consulted" | "cited" | "based_on";
+  /** An optional label: consulted, cited, based_on, see_also or any short label. */
+  role?: string;
   /** The name recorded on what is written. */
   authorLabel: string;
   note?: string;
@@ -2696,15 +2697,14 @@ export type StoriesLinkReferenceInput = {
 export type StoriesLinkReferenceResult = {
   story?: string;
   reference?: string;
-  role: string;
+  role?: string;
 };
 
-/** Link a Story to other Stories, and to References to read too, for its See also block. */
+/** Link a Story to other Stories for its See also block. A Reference is linked with stories_link_reference. */
 export type StoriesLinkRelatedInput = {
   /** The lineage id of the Story. */
   story: string;
-  seeAlsoStories?: string[];
-  seeAlsoReferences?: string[];
+  seeAlsoStories: string[];
   /** The name recorded on what is written. */
   authorLabel: string;
   note?: string;

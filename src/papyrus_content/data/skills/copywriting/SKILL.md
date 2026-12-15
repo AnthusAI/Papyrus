@@ -101,7 +101,7 @@ papyrus stories steps complete LINEAGE --step concepts --state done --note "Tagg
 papyrus stories steps complete LINEAGE --step related_content --state skipped --reason "specific reason"
 ```
 
-- Relations are `tagged_with` (Concept tag, exact existing Concepts only, never created) and `see_also` (read this too, Story or accepted Reference). Sources you relied on are evidence (`papyrus stories references link` with `consulted`/`cited`), not see-also. `related_to` is legacy: never write it.
+- Relations are `tagged_with` (Concept tag, exact existing Concepts only, never created) and `see_also` (read this too, between Stories). A Reference is tied to a Story with `papyrus stories references link LINEAGE --reference REFERENCE_ID [--role LABEL]`, whatever the reason (consulted, cited, based on, or simply goes with the Story): one link, shown on the page's Related findings rail unless the citations list already has it. `related_to` is legacy: never write it.
 - **"Link" one Story to another means both, every time.** (1) Work a natural inline hyperlink into the body copy, built from the other Story's public address (`story_public_path`: the id address on id-address sites, never a slug), and save it as a new draft version. (2) Store the relation with `papyrus stories related link`. A relation with no hyperlink in the copy, or a hyperlink with no relation, is not a link.
 - Tag the Story first: `suggest-links` starts from the Story's Concepts and returns nothing without them.
 - Do not purge anything; a link shows on the page within about five minutes.

@@ -19,6 +19,7 @@ See docs/story-reporting.md for the agent workflow.
 from __future__ import annotations
 
 import json
+import re
 from typing import Any, Callable
 
 from .story_provenance import media_change
@@ -46,12 +47,26 @@ STORY_THREAD_KIND = "story_reporting"
 STORY_MESSAGE_KINDS = ("note", "research_packet", "reporting_context_packet", "draft_note", "editor_note")
 STORY_REFERENCE_PREDICATE = "uses_evidence"
 BASED_ON = "based_on"
-STORY_REFERENCE_ROLES = ("consulted", "cited", BASED_ON)
+SEE_ALSO_ROLE = "see_also"
+#: The labels the guides name. A role is an optional label, not a closed set: any short label is stored (``normalize_role``).
+STORY_REFERENCE_ROLES = ("consulted", "cited", BASED_ON, SEE_ALSO_ROLE)
+MAXIMUM_ROLE_LENGTH = 60
 STORY_REFERENCE_RELATION_FIELDS = {
     "relationTypeId": "semantic-relation-type-uses-evidence",
     "relationTypeKey": STORY_REFERENCE_PREDICATE,
     "relationDomain": "evidence",
 }
+
+
+def normalize_role(role: Any) -> str | None:
+    """The stored form of a role label: lower case, words joined by ``_`` (``See also`` and ``see-also`` are ``see_also``). ``None`` for no role. A label is letters, digits
+    and ``_``, at most ``MAXIMUM_ROLE_LENGTH`` characters; anything else is refused. The route that changes a role (``story-reference-role.ts``) applies the same rule."""
+    text = re.sub(r"[\s\-]+", "_", str(role or "").strip().lower()).strip("_")
+    if not text:
+        return None
+    if len(text) > MAXIMUM_ROLE_LENGTH or not re.fullmatch(r"[a-z0-9_]+", text):
+        raise ValueError(f"A role is a short label of letters and digits (at most {MAXIMUM_ROLE_LENGTH} characters), such as {', '.join(STORY_REFERENCE_ROLES)}.")
+    return text
 
 
 def story_thread_id(lineage_id: str) -> str:
@@ -503,7 +518,7 @@ def link_reference_to_story(
     lineage_id: str,
     reference_id: str,
     *,
-    role: str,
+    role: str | None = None,
     actor: str,
     note: str | None = None,
     citation_key: str | None = None,
@@ -516,8 +531,7 @@ def link_reference_to_story(
     ``story`` is the story's record when the caller has just read or written it by id. Without it the record is found through the ``itemsByLineageAndVersion`` index,
     which is eventually consistent: asked for in the moment after the story was created, it can answer with nothing and raise ``No story found for lineage ...``
     (the idea pipeline hit exactly that when it filed an idea and linked its References in the same breath)."""
-    if role not in STORY_REFERENCE_ROLES:
-        raise ValueError(f"role must be one of {', '.join(STORY_REFERENCE_ROLES)}.")
+    role = normalize_role(role)
     now = now or utc_now_iso()
     story = story or latest_story_version(client, lineage_id)
     reference = current_reference(client, reference_id)
@@ -531,10 +545,14 @@ def link_reference_to_story(
         previous_metadata = json.loads(existing["metadata"] or "{}")
     if previous_metadata.get("role") == BASED_ON:
         role = BASED_ON  # the strongest statement about a reference is never weakened by a later citation
+    role = role or previous_metadata.get("role")   # linking again with no role keeps the one it has
+    if (existing and existing.get("relationState") == "current" and role == previous_metadata.get("role") and not (note and note != previous_metadata.get("note"))
+            and not (citation_key and citation_key != previous_metadata.get("citationKey")) and not (assignment_id and assignment_id != previous_metadata.get("assignmentId"))):
+        return {"relationId": relation_id, "role": role, "outcome": "exists", "referenceLineageId": reference_lineage_id}   # nothing to change: write nothing, render nothing
     metadata = {
         **previous_metadata,
         "kind": "story.reference",
-        "role": role,
+        **({"role": role} if role else {}),
         "addedBy": previous_metadata.get("addedBy") or actor,
         "addedAt": previous_metadata.get("addedAt") or now,
         "updatedBy": actor,
@@ -585,6 +603,8 @@ def link_reference_to_story(
         # A signed-in editor's token may create a SemanticRelation but never update one (the model is append-only for the groups). The refusal
         # is certain (nothing was written), so the role change goes through the site's own route, which changes only a Story source's role,
         # citation key and note. The IAM lane never gets here: its rule allows the update.
+        if role is None:   # no label to change: the link is there and nothing else may be rewritten by an editor's token
+            return {"relationId": relation_id, "role": previous_metadata.get("role"), "outcome": "exists", "referenceLineageId": reference_lineage_id}
         changed = set_story_reference_role(client, relation_id, role=role, citation_key=citation_key, note=note)
         return {"relationId": relation_id, "role": changed.get("role") or role, "outcome": "updated", "referenceLineageId": reference_lineage_id}
     return {"relationId": relation_id, "role": role, "outcome": outcome, "referenceLineageId": reference_lineage_id}
@@ -607,8 +627,9 @@ def set_story_reference_role(client, relation_id: str, *, role: str, citation_ke
     """Changes the role of a source already attached to a Story through the site's ``setStoryReferenceRole`` route (editor and admin groups).
 
     The site stamps who changed it from the sign-in and refuses any relation that is not a Story source, so no other relation can be rewritten this way."""
-    if role not in STORY_REFERENCE_ROLES:
-        raise ValueError(f"role must be one of {', '.join(STORY_REFERENCE_ROLES)}.")
+    role = normalize_role(role)
+    if role is None:
+        raise ValueError("The route changes a role to a label; give one.")
     from .story_provenance import version_authorship
 
     variables = {"relationId": relation_id, "role": role, "citationKey": citation_key, "note": note, **version_authorship()}
@@ -633,7 +654,7 @@ def stories_based_on_reference(client, reference_lineage_id: str) -> list[dict[s
         if relation.get("predicate") != STORY_REFERENCE_PREDICATE or relation.get("subjectKind") != "item":
             continue
         metadata = json.loads(relation["metadata"]) if isinstance(relation.get("metadata"), str) and relation["metadata"] else {}
-        rows.append({"relationId": relation["id"], "storyLineageId": relation.get("subjectLineageId"), "role": metadata.get("role", "consulted"),
+        rows.append({"relationId": relation["id"], "storyLineageId": relation.get("subjectLineageId"), "role": metadata.get("role"),
                      "assignmentId": metadata.get("assignmentId")})
     return rows
 
@@ -649,7 +670,8 @@ def story_references(client, lineage_id: str) -> list[dict[str, Any]]:
         rows.append({
             "relationId": relation["id"],
             "referenceLineageId": relation.get("objectLineageId"),
-            "role": metadata.get("role", "consulted"),
+            "referenceId": relation.get("objectId"),
+            "role": metadata.get("role"),
             "note": metadata.get("note"),
             "citationKey": metadata.get("citationKey"),
             "addedBy": metadata.get("addedBy"),

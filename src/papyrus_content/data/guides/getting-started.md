@@ -72,9 +72,9 @@ Only these names exist; never invent one:
 
 | Relation | Used for |
 | --- | --- |
-| `see_also` | Story to Story or Story to accepted Reference (`stories related link`); a Story-to-Story link also needs an inline hyperlink in the body copy |
+| `see_also` | Story to Story (`stories related link`); a Story-to-Story link also needs an inline hyperlink in the body copy |
 | `tagged_with` | Story or Reference to a concept (`stories concepts link`, `references concepts link`) |
-| `uses_evidence` | Story to the Reference it uses (`stories references link`; roles `consulted`, `cited`, `based_on`) |
+| `uses_evidence` | Story to a Reference, in any role (`stories references link`; optional `--role` label: `consulted`, `cited`, `based_on`, `see_also` or any short label). Shown on the Story page's Related findings rail |
 
 Reference-to-Reference links take a predicate (`related_to`, `cites`, `supports`, `contradicts`) and A Reference's or Story's tag on a concept is always written as `tagged_with`. Rows written before 2026-11-09 may still carry the legacy name `related_to` (`stories list-link-problems` reports them as "legacy: migrate"; an operator moves them with `papyrus knowledge concepts migrate-tags` (command line only)).
 
