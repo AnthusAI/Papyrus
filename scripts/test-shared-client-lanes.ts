@@ -4,7 +4,7 @@ import { editOriginOf } from "../amplify/functions/shared/edit-origin";
 import { verifiedStoryActor } from "../amplify/functions/category-action/story-rating-activity";
 
 // A site whose web, CLI and console share one sign-in client (Anthus): no CLI client is configured, so every user-pool token is an unseparated session.
-const shared = { web: "web", mcp: "mcp" };
+const shared = { web: "web", cli: null, mcp: "mcp" };
 const editor = { sub: "person", "cognito:groups": ["editor"] };
 const caller = classifyCurationCaller({ claims: { ...editor, token_use: "id", aud: "web" } }, shared);
 assert.equal(caller.lane, "unseparated-session");
