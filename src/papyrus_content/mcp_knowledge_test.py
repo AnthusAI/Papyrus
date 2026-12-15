@@ -56,6 +56,9 @@ class Site:
         self.reviews: list[list[dict]] = []
         self.tenant_id = None
 
+    def primary_language(self):
+        return "en"
+
     def get_record(self, model, record_id):
         return copy.deepcopy(self.rows.get(model, {}).get(record_id))
 
@@ -65,6 +68,8 @@ class Site:
     def list_by_index(self, index, key, **_):
         if index == "newsroomSectionsByEnabledStatus":
             return copy.deepcopy([row for row in self.rows["NewsroomSection"].values() if row.get("enabledStatus") == key])
+        if index == "entityLabelsByName":
+            return []   # no other Concept answers to a name here
         field = self.INDEXES[index]
         return copy.deepcopy([row for row in self.rows["SemanticNode"].values() if row.get(field) == key])
 
