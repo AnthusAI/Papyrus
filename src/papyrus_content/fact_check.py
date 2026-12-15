@@ -543,27 +543,30 @@ def _judge_agrees(judgement: Mapping[str, Any]) -> bool:
     return judgement["verdict"] == SUPPORTED and judgement["quoteVerified"] is not False and not judgement["attributionLost"]
 
 
-def _claim_entry(claim: Mapping[str, Any], sources: Mapping[str, str], urls: Mapping[str, str]) -> tuple[dict[str, Any], list[str], str]:
+def _claim_entry(claim: Mapping[str, Any], sources: Mapping[str, str], urls: Mapping[str, str], prose: bool = False) -> tuple[dict[str, Any], list[str], str]:
     text = str(claim.get("claim") or claim.get("position") or "").strip()
     cited = [str(source_id) for source_id in claim.get("sources") or []]
     cited_texts = {source_id: str(sources.get(source_id) or "") for source_id in cited}
     hosts = [host for host in ((urlparse(urls.get(source_id) or "").hostname or "") for source_id in cited) if host]
-    unmatched = literal_check(text, list(cited_texts.values()), hosts)
+    unmatched = literal_check(text, list(cited_texts.values()), hosts, prose=prose)
     entry = {"claim": text, "sources": cited, "verdict": NOT_SHOWN, "literal": {"unmatched": unmatched}, "judge": None, "reasons": [],
              "sourceStrength": source_strength(cited, urls)}
     return entry, [t for t in cited_texts.values()], text
 
 
 def check_claims(claims: Sequence[Mapping[str, Any]], sources: Mapping[str, str], *, judge: Judge | None = None,
-                 urls: Mapping[str, str] | None = None, titles: Mapping[str, str] | None = None) -> dict[str, Any]:
+                 urls: Mapping[str, str] | None = None, titles: Mapping[str, str] | None = None, prose: bool = False) -> dict[str, Any]:
     """Check each claim (``{"claim", "sources": [source ids]}``) against ``sources`` (source id to its text: for research the title, snippets and page text, because that
     is all the writer was told to use). ``urls`` maps source ids to their URLs for the source-strength count and, with ``titles``, labels each source for the judge; without it an id that is a URL counts as one.
 
     Returns ``{"contract", "counts", "claims", "sourceLoad"}``. Each claim carries ``verdict`` (verified, needs_check, contradicted, not_shown, unchecked), ``literal.unmatched``,
     ``judge`` (None when none was asked), ``reasons`` and ``sourceStrength``. ``contradicted`` means a quoted passage of the sources says otherwise; ``not_shown``
-    covers every other hard failure (a name, number or quotation the sources lack, a judge that found the sources silent or short of the claim, a missing quote). Nothing here raises for a claim: a judge that fails makes that claim ``unchecked``."""
+    covers every other hard failure (a name, number or quotation the sources lack, a judge that found the sources silent or short of the claim, a missing quote). Nothing here raises for a claim: a judge that fails makes that claim ``unchecked``.
+
+    ``prose`` says the claims are sentences a model wrote (an X post's), not claims a person extracted: a single capitalized word that only opens a sentence ("Paying for accuracy
+    helped only a little.") is then not taken for a name the sources must contain (see ``literal_check``)."""
     urls, titles = urls or {}, titles or {}
-    prepared = [_claim_entry(claim, sources, urls) for claim in claims]
+    prepared = [_claim_entry(claim, sources, urls, prose) for claim in claims]
 
     def ask(position: int) -> tuple[Mapping[str, Any] | None, str | None]:
         entry, texts, text = prepared[position]

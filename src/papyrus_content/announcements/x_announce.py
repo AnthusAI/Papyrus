@@ -33,7 +33,7 @@ from typing import Any, Callable, Mapping
 from papyrus_content import fact_check
 from papyrus_content.agent_policy.resolve import PolicyState
 
-from . import blocked_drafts, story_thread
+from . import blocked_drafts, check_revision, story_thread
 from .decisions import Outcome
 from .deliveries import Deliveries, Plan
 from .delivery_versions import Versions
@@ -109,7 +109,8 @@ def inputs_of(story: StoryFacts, guidelines: str, model: str, *, layers: list[di
     Delivery of each), and the site origin its link was built on (the link's base). When the Story, the guidelines, the examples or the origin change, a blocked draft is drafted again
     and a Delivery blocked at send time because its link could not be checked is checked again; otherwise it never is. ``papyrus announcements explain --delivery`` prints this."""
     entry = {"name": INPUTS, "passed": True, "storyVersion": story.version_number, "guidelines": hashlib.sha256(guidelines.encode("utf-8")).hexdigest()[:16], "model": model,
-             "guidelineLayers": list(layers or []), "examples": learned.ids if learned else [], "previous": previous.delivery if previous else None}
+             "guidelineLayers": list(layers or []), "examples": learned.ids if learned else [], "previous": previous.delivery if previous else None,
+             "checks": check_revision.current()}
     if origin is not None:
         entry["siteOrigin"] = origin
     if matched is not None and matched.eligible:
@@ -172,7 +173,7 @@ def prepare(services: XServices, story: StoryFacts, policy: PolicyState) -> Prep
     if not choice.prepares:
         return Prepared(held=Held(NO_DELIVERY, str(choice.reason), CHANNEL))
     if not story.path:
-        return Prepared(held=Held(NO_ADDRESS, f"Nothing was drafted for X: {story.no_path}. It is drafted when the Story wakes the announce agent again with its address known.", CHANNEL))
+        return Prepared(held=Held(NO_ADDRESS, f"Nothing was drafted for X: {story.no_path}. The run asks to be woken again in a few minutes, when the page may be in the sitemap, and drafts then.", CHANNEL))
     origin = services.site_origin().rstrip("/")
     link = tagged_link(origin + story.path)
     guidelines = services.guidelines_for(story)
@@ -233,7 +234,9 @@ def revisit(services: XServices, deliveries: Deliveries, row: Mapping[str, Any],
     earlier = recorded_inputs(row) or {}
     # A draft from before the origin was recorded has none to compare: it is not drafted again for that alone.
     origin_changed = "siteOrigin" in earlier and earlier["siteOrigin"] != origin
-    if not relink and not origin_changed and (earlier.get("storyVersion"), earlier.get("guidelines"), earlier.get("examples") or [], earlier.get("previous")) == (
+    # A draft judged by another version of the checks (or by none recorded) is drafted again: a fix to a check that blocked it wrongly changes none of the other inputs.
+    checks_changed = earlier.get("checks") != inputs["checks"]
+    if not relink and not origin_changed and not checks_changed and (earlier.get("storyVersion"), earlier.get("guidelines"), earlier.get("examples") or [], earlier.get("previous")) == (
             inputs["storyVersion"], inputs["guidelines"], inputs["examples"], inputs["previous"]):
         return dict(row), "unchanged"
     draft, problems = _draft(services, story, link, guidelines, learned, previous)
@@ -292,7 +295,7 @@ def recheck_link(services: XServices, deliveries: Deliveries, row: Mapping[str, 
             row = deliveries.resume(row, by=by, now=now)
         row = blocked_drafts.record_origin(deliveries, row, origin, by=by, now=now)
         return deliveries.wait_until(row, now, RELEASE, by=by, now=now), "checked again"
-    if blocked_drafts.recorded_origin(row) == origin:
+    if blocked_drafts.recorded_origin(row) == origin and blocked_drafts.judged_by_current_checks(row):
         return dict(row), "unchanged"
     now = now or now_iso()
     row = blocked_drafts.record_origin(deliveries, row, origin, by=by, now=now)
@@ -311,6 +314,12 @@ class Considered:
     @property
     def plans(self) -> list[Plan]:
         return [self.prepared.plan] if self.prepared is not None and self.prepared.plan is not None else []
+
+    @property
+    def address_unknown(self) -> bool:
+        """X qualified (the rule, the account and the rung let it go) but the Story's page has no address yet. Nothing changes about the Story when its page appears in the sitemap, so no
+        wake will come for it: the run asks to be woken again (``list_cadence.story_wake.announce_story``)."""
+        return self.prepared is not None and self.prepared.held is not None and self.prepared.held.code == NO_ADDRESS
 
 
 class XAnnouncer:

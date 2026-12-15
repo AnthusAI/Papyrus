@@ -177,3 +177,51 @@ def test_a_wake_checks_every_announcement_of_the_story_before_it_sends_and_lists
     assert [(write["kind"], write["id"]) for write in invariant_writes(reports)] == [("not_reversible", "d1 and d2")]
     given.invariants = None
     assert worker.checked_announcements(given, "s", None) == []
+
+
+# --- a Story whose page has no address yet is looked at again, because nothing will wake the agent for it --------------------------------------------------
+
+
+class UnaddressedX:
+    """The X part of a wake that qualified the Story but could not name its page: what ``XAnnouncer`` says when the sitemap does not list the new page and the run has no URL settings."""
+
+    def __init__(self, services, announcements, policy):
+        pass
+
+    def consider(self, lineage):
+        from papyrus_content.announcements.intake import Held
+        from papyrus_content.announcements.x_announce import NO_ADDRESS, Considered, Prepared
+
+        return Considered(lineage, prepared=Prepared(held=Held(NO_ADDRESS, "Nothing was drafted for X: no URL settings", "x")))
+
+    def finished(self, considered, outcome, now=None):
+        return ["x: not announced (no_address): no URL settings"], False
+
+
+def test_a_wake_that_could_not_name_the_page_asks_to_be_woken_again_in_minutes(monkeypatch):
+    from papyrus_content import follow_up_timers, run_continuation, run_outcomes
+
+    monkeypatch.setattr(worker, "XAnnouncer", UnaddressedX)
+    given = services()
+    given.x = object()
+    output = worker.announce_story("s", "s-v3", "stage_entered", "stage_entered.published", "published", environ=environment("observe"), services=given, now="2026-12-15T15:18:00Z")
+    assert output["run_next_wake_at"] == "2026-12-15T15:23:00Z"
+    assert (output["run_outcome"], output["run_outcome_reason"]) == ("acted", "x_address_unknown")
+    # The runner takes it from there: an acted run that names a time has its follow-up wake set (run_continuation), and the time is one it accepts.
+    assert run_continuation.requested_time(output) == "2026-12-15T15:23:00Z"
+    assert follow_up_timers.parse_utc(output["run_next_wake_at"])
+    assert run_outcomes.finished_outcome(True, output, None)["outcome"] == "acted"
+
+
+def test_a_wake_that_named_the_page_asks_for_nothing_more(monkeypatch):
+    class Addressed(UnaddressedX):
+        def consider(self, lineage):
+            from papyrus_content.announcements.x_announce import Considered
+
+            return Considered(lineage)
+
+    monkeypatch.setattr(worker, "XAnnouncer", Addressed)
+    given = services()
+    given.x = object()
+    output = worker.announce_story("s", "s-v3", "rated", "rated.4.t", environ=environment("observe"), services=given, now="2026-12-15T15:18:00Z")
+    assert "run_next_wake_at" not in output and output["run_outcome"] == "nothing"

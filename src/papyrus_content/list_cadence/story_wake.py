@@ -27,6 +27,7 @@ may spend from one account's budget and write to one account's Deliveries.
 from __future__ import annotations
 
 import os
+from datetime import datetime, timedelta, timezone
 from dataclasses import dataclass, replace
 from typing import Any, Callable, Collection, Mapping
 
@@ -35,6 +36,7 @@ from papyrus_content.announcements.decisions import Announcements
 from papyrus_content.announcements.link_reads import StoryRef
 from papyrus_content.announcements.records import EMAIL, RecordError
 from papyrus_content.announcements.x_announce import XAnnouncer, XServices
+from papyrus_content import follow_up_timers, run_continuation
 from papyrus_content.run_outcomes import OUTCOME_KEY, REASON_KEY
 from papyrus_content import story_address
 
@@ -51,6 +53,9 @@ PAGE_LIVE, RATING_CHANGED = "page_live", "rating_changed"
 NOT_LIVE_CODE, TRANSLATION_CODE = "story_not_published", "story_is_translation"
 PUBLISHED = "published"
 CHANGE_STAGE_ENTERED, CHANGE_RATED = "stage_entered", "rated"
+#: How long a run that could not name the Story's page waits before it looks again (``run_continuation``: a chain of at most ``MAXIMUM_CONTINUATIONS`` looks, then a failed run says so).
+#: A page is in the sitemap minutes after it is published, and nothing changes on the Story when it appears, so no wake would come.
+ADDRESS_LOOK_AGAIN = timedelta(minutes=5)
 TENANT_ENVIRONMENT, BUCKET_ENVIRONMENT = "PAPYRUS_TENANT_ID", "PAPYRUS_SITE_BUCKET"
 
 
@@ -104,7 +109,7 @@ def run_story_wake(request: Mapping[str, Any], state: ListState, announcements: 
     if x is None or considered is None:
         return result
     notes, worked = x.finished(considered, result.outcome, now=now)
-    return replace(result, notes=tuple(notes), worked=worked)
+    return replace(result, notes=tuple(notes), worked=worked, address_unknown=considered.address_unknown)
 
 
 # --- the procedure's tool: the real services ----------------------------------------------------------------------------------------------------------
@@ -314,6 +319,12 @@ def policy_rung_of(run: Any) -> Callable[[str], str]:
     return rung
 
 
+def look_again_at(now: str | None = None) -> str:
+    """The UTC instant a run that could not name the Story's page asks to be woken at (``run_next_wake_at``)."""
+    moment = datetime.strptime(now, follow_up_timers.TIME_FORMAT).replace(tzinfo=timezone.utc) if now else datetime.now(timezone.utc)
+    return (moment + ADDRESS_LOOK_AGAIN).strftime(follow_up_timers.TIME_FORMAT)
+
+
 def announce_story(story: str, version: str, change: str, what: str = "", stage: str = "", environ: Mapping[str, str] | None = None, services: Services | None = None,
                    now: str | None = None) -> dict[str, Any]:
     """The procedure's work for one wake: re-read the Story and decide. Returns the run's output, with ``run_outcome`` and ``run_outcome_reason`` for the runner."""
@@ -337,6 +348,7 @@ def announce_story(story: str, version: str, change: str, what: str = "", stage:
     checked = checked_announcements(services, story, result.outcome.announcement["id"] if result.outcome else None)   # before anything is sent: a half-finished correction is finished first
     sent = services.send_x(now) if services.send_x is not None else []
     emailed = services.send_email(now) if services.send_email is not None else []
-    return {"story": story, "x_sent": [row["id"] for row in sent], "email_sent": [row["id"] for row in emailed], "summary": result.reason + (" (" + "; ".join(result.notes) + ")" if result.notes else ""), "lists": list(result.list_ids), "notes": list(result.notes), "announcement": result.outcome.announcement["id"] if result.outcome else None,
+    again = {run_continuation.NEXT_WAKE_KEY: look_again_at(now)} if result.address_unknown else {}
+    return {**again, "story": story, "x_sent": [row["id"] for row in sent], "email_sent": [row["id"] for row in emailed], "summary": result.reason + (" (" + "; ".join(result.notes) + ")" if result.notes else ""), "lists": list(result.list_ids), "notes": list(result.notes), "announcement": result.outcome.announcement["id"] if result.outcome else None,
             "created": bool(result.outcome and result.outcome.created), **({"invariants": checked} if checked else {}),
             writes.KEY: [*writes_of(result, [*sent, *emailed], story), *writes.invariant_writes(checked)], "run_outcome": declared.get(OUTCOME_KEY, "acted"), "run_outcome_reason": declared.get(REASON_KEY, "announced")}

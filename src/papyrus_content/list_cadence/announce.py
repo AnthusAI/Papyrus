@@ -46,6 +46,7 @@ NO_ITEMS = "no items reached the list's bar"
 BELOW_DRAFT = "the rung is below draft, so nothing is made"
 DRAFT_WAITING = "no items reached the list's bar; a draft waits for a person to write it"
 #: The reason codes a run that made nothing records (``run_outcomes.REASON_CODE``): Today shows them beside "Nothing to do".
+ADDRESS_UNKNOWN_CODE = "x_address_unknown"   # the run's reason when it made nothing only because X's link could not be named yet, and it asked to be woken again
 NO_ITEMS_CODE, BELOW_DRAFT_CODE, ALREADY_DECIDED_CODE, NO_LIST_CODE = "no_items_reached_bar", "rung_below_draft", "already_decided", "no_list_carries_story"
 
 
@@ -75,12 +76,15 @@ class Result:
     added: tuple[str, ...] = ()       # the channels whose Delivery this call added to an Announcement that already existed (a later rating reached the X floor)
     notes: tuple[str, ...] = ()       # what the other channels did, in words (X: blocked, dry run, held and why)
     worked: bool = False              # a channel's Delivery was written or changed without a new Announcement (a blocked draft drafted again, a crash finished)
+    address_unknown: bool = False     # X qualified but the Story's page has no address yet (not in the sitemap, no URL settings): nothing will wake the agent for it, so this run asks to be woken again
 
     def declaration(self) -> dict[str, str]:
         """What the run's output tells the runner (``run_outcomes.declared_outcome``): nothing when it made or cancelled something (it did its work), and otherwise
         ``nothing`` with the reason code, so Today shows the run as nothing to do and why."""
         if (self.outcome is not None and self.outcome.created) or self.cancelled or self.added or self.worked:
             return {}
+        if self.address_unknown:
+            return {OUTCOME_KEY: "acted", REASON_KEY: ADDRESS_UNKNOWN_CODE}
         assert self.code, f"a run that made nothing says why: {self.reason!r}"
         return {OUTCOME_KEY: "nothing", REASON_KEY: self.code}
 
