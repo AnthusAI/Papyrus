@@ -12,7 +12,7 @@ papyrus stories show story-1
 papyrus stories save-revision story-1 --version-id v-3 --reason "Tighten the opening"
 ```
 
-Each save creates a new version, so read the new version-id from the result or from `show` before the next write. Check where the Story stands:
+Each save creates a new version, so read the new version-id from the result or from `show` before the next write. Saving a version that edits the text (the title, dek, blurb or any body word; not a picture, an alt text or a credit, and not a metadata change) reopens the steps that reviewed the old text: the copy edit, the four review lenses, and any skip of them, including a skip with no recorded version. Each reopened step carries a note saying which version reopened it, and publishing refuses it like any open step until it is recorded again for the new text. A version that changes only pictures or metadata keeps them closed. Check where the Story stands:
 
 ```
 papyrus stories procedure show story-1 --verbose

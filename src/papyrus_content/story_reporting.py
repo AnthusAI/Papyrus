@@ -306,6 +306,9 @@ def save_story_version(
     from .publishing import link_embedded_references
 
     link_embedded_references(client, record, fields.body_markus, actor=actor)
+    from .story_checklist import reopen_after_save
+
+    reopen_after_save(client, record, versions)   # a text edit reopens the steps that reviewed the old text, once, as the version is saved
     return record
 
 
