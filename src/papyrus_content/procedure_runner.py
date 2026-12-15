@@ -19,7 +19,7 @@ from datetime import datetime, timezone
 from pathlib import Path, PurePosixPath
 from typing import Any, Callable
 
-from . import agent_context, agent_wakes, model_usage, request_meter, run_continuation, run_outcomes, run_settle, unusual_cost, wake_keys
+from . import agent_context, agent_wakes, model_usage, request_meter, run_continuation, run_outcomes, run_settle, run_sweep, unusual_cost, wake_keys
 from .agent_gate import review_answers, run_context, run_end, story_write_gate
 from .cloud_procedures import (
     START_PROCEDURE_RUN_MUTATION, current_cloud_procedure_version, get_cloud_procedure_definition_by_key,
@@ -704,6 +704,7 @@ def run_wake(event, context):
         if request.get("tenantId"):
             os.environ[TENANT_ID_ENVIRONMENT_VARIABLE] = request["tenantId"]
         client = PapyrusGraphQLAuthoringClient()
+        run_sweep.settle_expired_runs(client, now=time.time(), stamp=utc_now)   # closes runs past their time that no router row holds (PPY-e9f21f); never raises
         policy = policy_for(request, client, lambda: boto3.client("s3"))
         seconds_available = context.get_remaining_time_in_millis() / 1000 if hasattr(context, "get_remaining_time_in_millis") else 840
         result = run_procedure_request(request, client=client, policy=policy, execute=execute_in_child,

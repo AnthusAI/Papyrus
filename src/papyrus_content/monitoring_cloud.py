@@ -20,6 +20,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from typing import Callable
 from urllib.parse import urlsplit
 
+from . import monitor_types
 from .monitoring import (SOURCE_TYPES, _digest, _iso, fetch_hn_feed, fetch_ttab_decisions, parse_hn_feed,
                          parse_ttab_page, ttab_search_body)
 from .monitoring_feed import feed_source, validate_feed_config
@@ -211,7 +212,7 @@ def _storable(value):
 
 
 def _validate_config(raw: dict) -> dict:
-    source_type = str(raw.get("sourceType") or "hn-rss")
+    source_type = monitor_types.type_of(raw)
     if source_type not in SOURCE_TYPES:
         raise ValueError(f"Config sourceType must be one of {', '.join(sorted(SOURCE_TYPES))}")
     host = SOURCE_TYPES[source_type]["host"]

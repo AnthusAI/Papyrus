@@ -443,7 +443,7 @@ The release deploys the runner, like every shared stack: a merge to `main` build
 - **The grants.** The runner's role may call each site's API: the stack takes one list, `NewsroomApiIds`. Papyrus's release joins the `ApiId...` outputs of the `papyrus-monitoring` stack into it (the `join` parameter form of `stack_deploy.py`), so no API id is written in Git.
 - **Another account.** A site in an account other than papyrus-production gets its runner from its own account pipeline, not from this release: the same template, built from the deployment's pinned Papyrus, with the account's monitoring table and its sites' API ids discovered at deploy time ([account pipeline](account-pipeline.md#shared-services-in-a-deployment-account), PPY-31e4dd).
 - **The router.** The router role may put wakes on the site queues (`RouterWakeQueuePolicy`). Register the site's procedure (above), and add `openaiKeyParameter` and `procedureTriggers` to its
-  router publication in `infra/monitoring/router-config/hn.json` (a pull request; the release applies it: [router config in Git](monitoring-cloud.md#router-config-in-git)).
+  router publication of `hn`'s router config in the table (`papyrus monitors update hn --scope all --routing`: [router config in the table](monitoring-cloud.md#router-config-in-the-table)).
 
 To run a procedure by hand, use `papyrus procedures run` (or Run now in the console), which puts the wake on the site's queue. Nothing invokes the runner directly.
 

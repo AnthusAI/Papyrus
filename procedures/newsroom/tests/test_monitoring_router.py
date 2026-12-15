@@ -127,10 +127,11 @@ class FakeTable:
         del self.items[(Key["pk"], Key["sk"])]
 
     def query(self, KeyConditionExpression, ExpressionAttributeValues, IndexName=None, ScanIndexForward=True, Limit=None, **_):
-        if IndexName is None:   # the base table: one partition, sort keys that start with a prefix
-            assert KeyConditionExpression == "pk = :pk AND begins_with(sk, :prefix)"
+        if IndexName is None:   # the base table: one partition, sort keys that start with a prefix (or all of them)
+            assert KeyConditionExpression in ("pk = :pk AND begins_with(sk, :prefix)", "pk = :pk")
+            prefix = ExpressionAttributeValues.get(":prefix", "")
             rows = [deepcopy(v) for k, v in sorted(self.items.items())
-                    if k[0] == ExpressionAttributeValues[":pk"] and k[1].startswith(ExpressionAttributeValues[":prefix"])]
+                    if k[0] == ExpressionAttributeValues[":pk"] and k[1].startswith(prefix)]
             page = getattr(self, "page_size", None)    # a table that answers a few rows at a time, as DynamoDB does at 1 MB
             if page:
                 start = int(_.get("ExclusiveStartKey") or 0)
@@ -2379,7 +2380,14 @@ def decision_event(**detail):
     return {"source": "cyclotron.lab", "detail-type": "Decision Ready", "detail": base | detail}
 
 
+def enrol(table, *ids):
+    """What `monitors create` and `monitors migrate` do: a roster row (``MONITORS`` / ``MONITOR#<id>``) for each monitor, by default every one that has a router config in the table."""
+    for monitor_id in ids or sorted({k[0].removeprefix("MONITOR#") for k in table.items if k[1] == mr.ROUTER_CONFIG_SK}):
+        table.put_item({"pk": "MONITORS", "sk": f"MONITOR#{monitor_id}", "sourceType": "feed"})
+
+
 def ring(table, event, collected=None):
+    enrol(table)
     calls = []
     outcome = mr.handle_decision_ready(mr.RouterStore(table), event, lambda m, job=None: calls.append(m) or {"status": "checked"})
     return outcome, calls
@@ -2427,11 +2435,13 @@ def test_doorbell_survives_a_failing_delivery(table):
     table.put_item(router_config())
     def boom(m, job=None):
         raise RuntimeError("down")
+    enrol(table)
     assert mr.handle_decision_ready(mr.RouterStore(table), decision_event(), boom)["collected"] == {"hn": "error"}
 
 
 def bell(table, store, cyclotron, job_id, now=2200, deliver=None):
     """The Lambda's wiring: a Decision Ready event for `job_id` delivers that one route."""
+    enrol(table)
     return mr.handle_decision_ready(store, decision_event(jobId=job_id), lambda monitor, job: run_with(
         table, store, cyclotron, now=now, deliver=deliver, task="doorbell", job_id=job))
 
@@ -3429,20 +3439,35 @@ def test_the_doorbell_rings_every_monitor_that_can_hold_a_router_config_includin
     assert outcome["status"] == "delivered"
 
 
-def test_the_roster_is_every_monitor_the_stack_schedules_and_names_no_one_twice():
-    template = (Path(__file__).resolve().parents[3] / "infra" / "monitoring" / "papyrus-monitoring.yaml").read_text()
-    scheduled = set(re.findall(r'"monitorId":"([a-z0-9-]+)"', template))
-    roster = mr.monitor_roster()
-    assert scheduled <= set(roster), scheduled - set(roster)
-    assert len(set(roster)) == len(roster)
-    assert not re.search(r"web-(anth-us|shipped|distinctive)", Path(mr.__file__).read_text())   # the code names no site's monitor: the roster file does
+def test_the_roster_is_the_monitors_records_in_the_table_and_the_doorbell_rings_only_those(table):
+    table.put_item(router_config())
+    table.put_item(router_config() | {"pk": "MONITOR#ttab"})
+    table.put_item(router_config() | {"pk": "MONITOR#not-on-the-roster"})
+    enrol(table, "hn", "ttab")
+    assert mr.monitor_roster(mr.RouterStore(table)) == ("hn", "ttab")
+    calls = []
+    mr.handle_decision_ready(mr.RouterStore(table), decision_event(), lambda m, job=None: calls.append(m) or {"status": "checked"})
+    assert calls == ["hn", "ttab"]
 
 
-def test_the_roster_ships_in_the_router_zip():
-    sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "infra" / "monitoring"))
+def test_the_due_job_collect_looks_only_at_the_rostered_monitors(table):
+    table.put_item(router_config() | {"mode": "live"})
+    store = mr.RouterStore(table)
+    store.has_due_job = lambda monitor_id, now: True
+    assert mr.monitors_with_due_jobs(store, 0) == []
+    enrol(table, "hn")
+    assert mr.monitors_with_due_jobs(store, 0) == ["hn"]
+
+
+def test_no_router_config_file_is_read_or_shipped():
+    root = Path(__file__).resolve().parents[3]
+    sys.path.insert(0, str(root / "infra" / "monitoring"))
     import build
-    assert (build.ROUTER_CONFIG / "monitors.txt").is_file()
-    assert "router-config/monitors.txt" in Path(build.__file__).read_text()
+    assert not hasattr(build, "ROUTER_CONFIG") and "monitoring_router_config" not in build.ROUTER_ROOTS
+    assert not (root / "infra" / "monitoring" / "router-config").exists() and not (root / "src" / "papyrus_content" / "monitoring_router_config.py").exists()
+    template = (root / "infra" / "monitoring" / "papyrus-monitoring.yaml").read_text()
+    assert "RouterConfigApplier" not in template and "BookmarkMonitorConfig" not in template and "PAPYRUS_BOOKMARK_MONITORS" not in template
+    assert not re.search(r"web-(anth-us|shipped|distinctive)", Path(mr.__file__).read_text())   # the code names no site's monitor: the roster rows do
 
 
 def test_web_distinctive_with_no_cyclotron_is_unchanged_by_the_settle_path(table3):
@@ -3479,6 +3504,7 @@ def test_the_safety_net_schedule_starts_one_collect_per_live_cyclotron_monitor_w
     blockless = router_config(decisions="hold") | {"pk": "MONITOR#web-distinctive"}
     del blockless["cyclotron"]
     table.put_item(blockless)
+    enrol(table)
     for monitor in ("web-shipped", "papers-arxiv-security", "web-distinctive"):   # one overdue job each; web-anth-us has nothing due
         table.put_item(mr.job_pointer(monitor, f"job-{monitor}", {"sourceId": "1", "revision": 1}, 0, next_poll_at=1000))
     table.put_item(mr.job_pointer("web-anth-us", "job-later", {"sourceId": "2", "revision": 1}, 0, next_poll_at=4_000_000_000))

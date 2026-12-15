@@ -33,7 +33,7 @@ X gives a news story an id, a headline (`name`), a summary, a hook, a category, 
 - the headline is the title; the summary, hook, category, keywords, contexts, post ids, query, mode and Section go in the discovery details under `xNews`, with `summaryBy` ("X news summary (written by Grok from posts on X, not Papyrus reporting)") and X's disclaimer. A Grok summary is never presented as our reporting;
 - what kind of source it is (the evidence level and voice) is for the source-kind classifier, as for every Reference; the monitor does not set it.
 
-The router decides relevance with the site's Cyclotron as for any monitor; its config is `infra/monitoring/router-config/x-news-mom.json` (off).
+The router decides relevance with the site's Cyclotron as for any monitor; its router config is the monitor's `CONFIG#router` record (off).
 
 ## Cost and the budget
 

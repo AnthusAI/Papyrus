@@ -123,3 +123,28 @@ def test_the_type_table_is_served_whole_for_the_console_form(roster):
     answer = handle(roster, who(), "types", {})["types"]
     assert set(answer) == set(SOURCE_TYPES)
     assert {s["name"] for s in answer["feed"]["settings"]} >= {"sourceUrl", "enabled", "intervalSeconds"} and answer["x-news"]["cost"]
+
+
+LEGACY_HN = {"enabled": True, "limit": 30, "sourceUrl": "https://news.ycombinator.com/rss", "intervalSeconds": 900}   # the hn record as MoM held it: no sourceType, registered with ""
+
+
+def test_a_record_with_no_type_is_the_hacker_news_feed_as_the_collector_reads_it(roster):
+    roster.put("hn", "CONFIG", LEGACY_HN)
+    roster.table.put_item(Item={"pk": "MONITORS", "sk": "MONITOR#hn", "sourceType": ""})
+    shown = handle(roster, who(("admin",), scope="all"), "show", {"id": "hn"})
+    assert "error" not in shown, shown
+    assert shown["monitor"]["sourceType"] == "hn-rss" and shown["monitor"]["settings"]["limit"] == 30 and "hn-rss" in shown["types"]
+    assert handle(roster, who(("admin",), scope="all"), "list", {})["monitors"][0]["sourceType"] == "hn-rss"
+
+
+def test_the_first_change_to_a_record_with_no_type_writes_its_type_and_mends_the_roster_row(roster):
+    roster.put("hn", "CONFIG", LEGACY_HN)
+    roster.table.put_item(Item={"pk": "MONITORS", "sk": "MONITOR#hn", "sourceType": ""})
+    done = handle(roster, who(("admin",), scope="all"), "enable", {"id": "hn"})
+    assert done["changed"] == ["enabled"], done
+    assert roster.get("hn", "CONFIG")["sourceType"] == "hn-rss" and roster.get("hn", "CONFIG")["limit"] == 30
+    assert roster.table.get_item(Key={"pk": "MONITORS", "sk": "MONITOR#hn"})["Item"]["sourceType"] == "hn-rss"
+    update = handle(roster, who(("admin",), scope="all"), "update", {"id": "hn", "settings": {"intervalSeconds": 1800}})
+    assert update["changed"] == ["intervalSeconds"] and roster.get("hn", "CONFIG")["intervalSeconds"] == 1800
+    refused = handle(roster, who(("admin",), scope="all"), "update", {"id": "hn", "settings": {"nonsense": 1}})
+    assert refused["error"] == "invalid" and any("nonsense is not a setting" in p for p in refused["problems"]) and not any("limit" in p for p in refused["problems"])

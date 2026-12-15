@@ -35,7 +35,3 @@ Feature: The router posts only recent items when its config sets postSinceHours
   Scenario: A bound that is not a positive whole number of hours is refused
     Given a router config with postSinceHours 0
     Then the router refuses the config naming postSinceHours
-
-  Scenario: Every Cyclotron monitor's router config in Git bounds posting to 48 hours
-    Given the router config files in Git
-    Then every file with a cyclotron block sets postSinceHours to 48
