@@ -40,9 +40,26 @@ class FakeClient:
         row = self.rows.get(model, {}).get(record_id)
         return copy.deepcopy(row)
 
+    consumer = False  # True: a change of a SemanticNode reaches the stream consumer (the name rows and match keys a create looks Concepts up by)
+
+    def primary_language(self):
+        return "en"
+
+    def _consume(self, old, new):
+        if self.consumer:
+            from ..entity_labels.stream import handle_changes
+
+            handle_changes([{"event": "MODIFY" if old else "INSERT", "old": old, "new": copy.deepcopy(new)}], self, now="2026-11-10T00:00:00Z")
+
     def create_record(self, model, payload):
         self.writes.append(("create", model, payload["id"]))
         self.rows.setdefault(model, {})[payload["id"]] = copy.deepcopy(payload)
+        if model == "SemanticNode":
+            self._consume(None, self.rows[model][payload["id"]])
+
+    def delete_record(self, model, record_id):
+        self.writes.append(("delete", model, record_id))
+        del self.rows[model][record_id]
 
     def create_record_if_absent(self, model, payload):
         """The conditional create a new Story's public id claim makes (public_id_claims.claim_new_story)."""
@@ -53,7 +70,10 @@ class FakeClient:
 
     def update_record(self, model, payload):
         self.writes.append(("update", model, payload["id"]))
+        old = copy.deepcopy(self.rows[model][payload["id"]])
         self.rows[model][payload["id"]].update(copy.deepcopy(payload))
+        if model == "SemanticNode":
+            self._consume(old, self.rows[model][payload["id"]])
 
     def upsert(self, model, payload):
         if payload["id"] in self.rows.get(model, {}):
@@ -76,6 +96,12 @@ class FakeClient:
         "itemsByLineageAndVersion": ("Item", "lineageId"),
         "referencesByLineageAndVersion": ("Reference", "lineageId"),
         "referenceAttachmentsByReferenceLineageAndSortKey": ("ReferenceAttachment", "referenceLineageId"),
+        "entityLabelsByEntity": ("EntityLabel", "entityKey"),
+        "entityLabelsByName": ("EntityLabel", "nameKey"),
+        "conceptMatchKeysByKey": ("ConceptMatchKey", "matchKey"),
+        "conceptMatchKeysByEntity": ("ConceptMatchKey", "entityId"),
+        "semanticNodesByLineage": ("SemanticNode", "lineageId"),
+        "semanticNodesByNodeKey": ("SemanticNode", "nodeKey"),
     }
 
     def list_by_index(self, index_name, key, **_kwargs):

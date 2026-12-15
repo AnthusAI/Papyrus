@@ -17,10 +17,10 @@ An index lists a tenant when its keys cover every row of the tenant and one or a
 
 ## Counts
 
-- 74 models, 235 indexes.
-- Indexes by class: tenant-prefixed 43, corpus-prefixed 17, record-id 71, global 104.
-- Indexes that list a tenant once prefixed: 76; dense indexes: 106.
-- Models: 61 with an index that lists a tenant, 5 that need a tenantId index (the list for PPY-1ce06f), 3 global by design, 5 with no tenantId field.
+- 75 models, 237 indexes.
+- Indexes by class: tenant-prefixed 43, corpus-prefixed 17, record-id 72, global 105.
+- Indexes that list a tenant once prefixed: 76; dense indexes: 108.
+- Models: 61 with an index that lists a tenant, 6 that need a tenantId index (the list for PPY-1ce06f), 3 global by design, 5 with no tenantId field.
 
 ## Models
 
@@ -35,6 +35,7 @@ An index lists a tenant when its keys cover every row of the tenant and one or a
 | `Category` | 6 | yes | `listCategoriesByCorpusAndName`, `listCategoriesByStatusAndName` |
 | `CategoryKeyword` | 5 | yes | `listCategoryKeywordsByTenant` |
 | `CategorySet` | 4 | yes | `listCategorySetsByCorpusAndClassifier`, `listCategorySetsByStatusAndName` |
+| `ConceptMatchKey` | 2 | no, needs a tenantId index |  |
 | `CurationDelegationRecord` | 2 | yes | `listCurationDelegationRecordsByTenant` |
 | `Delivery` | 5 | yes | `listDeliveriesByTenant` |
 | `Edition` | 5 | yes | `listEditionsByStatusAndEditionDate` |
@@ -104,6 +105,7 @@ An index lists a tenant when its keys cover every row of the tenant and one or a
 ## Models that need a tenantId index
 
 - `SiteDocument` (no index at all)
+- `ConceptMatchKey` (2 indexes, none lists a tenant)
 - `EntityLabel` (3 indexes, none lists a tenant)
 - `Item` (11 indexes, none lists a tenant)
 - `LocalizationRequest` (1 index, it does not list a tenant)
@@ -144,6 +146,7 @@ An index lists a tenant when its keys cover every row of the tenant and one or a
 | `editionLineageId` | record-id | open | `PublishedEdition` |
 | `email` | global | open | `UserIdentity` |
 | `enabledStatus` | global | closed | `NewsroomSection`, `ProcedureDefinition` |
+| `entityId` | record-id | open | `ConceptMatchKey` |
 | `entityKey` | record-id | open | `EntityLabel` |
 | `eventType` | global | closed | `AssignmentEvent` |
 | `exampleKey` | global | closed | `Delivery` |
@@ -158,6 +161,7 @@ An index lists a tenant when its keys cover every row of the tenant and one or a
 | `key` | global | open | `SemanticRelationType` |
 | `languageGroupId` | tenant-prefixed | open | `Item` |
 | `lineageId` | record-id | open | `Category`, `CategorySet`, `Edition`, `EditorialCheckRun`, `Item`, `Reference`, `SemanticNode` |
+| `matchKey` | global | open | `ConceptMatchKey` |
 | `mediumFeedKey` | corpus-prefixed | open | `Reference` |
 | `messageDomain` | global | closed | `Message` |
 | `messageKind` | global | closed | `Message` |
@@ -264,6 +268,8 @@ An index lists a tenant when its keys cover every row of the tenant and one or a
 | `CategorySet` | `listCategorySetsByVersionStateAndGeneratedAt` | `versionState` | `generatedAt` | global | closed | no | no |
 | `CategorySet` | `listCategorySetsByCorpusAndClassifier` | `corpusId` | `classifierId` | corpus-prefixed | parent | yes | yes |
 | `CategorySet` | `listCategorySetsByStatusAndName` | `status` | `displayName` | global | closed | yes | yes |
+| `ConceptMatchKey` | `listConceptMatchKeysByEntityId` | `entityId` | none | record-id | open | yes | no |
+| `ConceptMatchKey` | `listConceptMatchKeysByMatchKey` | `matchKey` | none | global | open | yes | no |
 | `CurationDelegationRecord` | `listCurationDelegationRecordsByTenant` | `tenantId` | `id` | tenant-prefixed | one | no | yes |
 | `CurationDelegationRecord` | `listCurationDelegationRecordsByGrantor` | `grantorSub` | `createdAt` | global | open | yes | no |
 | `Delivery` | `listDeliveriesByTenant` | `tenantId` | `id` | tenant-prefixed | one | no | yes |

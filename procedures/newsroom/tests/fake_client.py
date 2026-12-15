@@ -42,6 +42,8 @@ INDEX_MODELS = {
     "entityLabelsByEntity": "EntityLabel",
     "entityLabelsByName": "EntityLabel",
     "entityLabelsByWork": "EntityLabel",
+    "conceptMatchKeysByKey": "ConceptMatchKey",
+    "conceptMatchKeysByEntity": "ConceptMatchKey",
     "semanticNodesByLineage": "SemanticNode",
     "semanticNodesByNodeKey": "SemanticNode",
     "itemLanguageFieldsByVersionState": "Item",

@@ -23,6 +23,8 @@ ACTOR = make_actor("ai", None, "2026-11-10")
 @pytest.fixture
 def client(monkeypatch):
     fake = FakeClient([published_row("alpha", "2026-10-13T08:00:00Z"), published_row("beta", "2026-10-06T08:00:00Z")])
+    fake.consumer = True
+    fake.rows["EditorialCheckSettings"] = {"settings": {"id": "settings", "settings": json.dumps({"languages": {"primary": "en", "enabled": ["en"]}})}}
     monkeypatch.setattr(commands, "create_authoring_client", lambda *args, **kwargs: (fake, {}))
     return fake
 
@@ -35,12 +37,13 @@ def seed(client, kind, name, *, status="accepted", aliases=(), description=None)
     key = entity_key(kind, name)
     row = {
         "id": f"semantic-node-{key}-v1", "lineageId": f"semantic-node-{key}", "versionNumber": 1, "versionState": "current", "nodeKey": key, "nodeKind": kind,
-        "displayName": name, "aliases": list(aliases), "status": status, "corpusId": "corpus-1",
+        "displayName": name, "aliases": list(aliases), "status": status, "corpusId": "corpus-1", "language": "en",
         "changeReason": ACTOR_REASON if status == "accepted" else None,
     }
     if description:
         row["description"] = description
     client.rows.setdefault("SemanticNode", {})[row["id"]] = row
+    client._consume(None, row)   # the stream consumer writes the name rows and match keys of a Concept that exists
     return row
 
 

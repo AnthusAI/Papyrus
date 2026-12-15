@@ -14,7 +14,7 @@ from .entity_labels.lookup import current_nodes, lookup_languages
 from .entity_labels.store import LabelStore
 from .knowledge_snapshot.entity_duplicates import default_rules
 from .knowledge_snapshot.entity_review import EntityReviewError
-from .knowledge_snapshot.keys import entity_key
+from .knowledge_snapshot.keys import entity_key, kind_key
 from .knowledge_snapshot.registry import alias_identity
 
 
@@ -66,4 +66,15 @@ def clash_candidates(client: Any, kind: str, names: Iterable[str], *, languages:
         for row in client.list_by_index("semanticNodesByNodeKey", key) if key else ():
             if row.get("versionState", "current") == "current":
                 found.setdefault(row["id"], dict(row))
+    return list(found.values())
+
+
+def candidates_for_create(client: Any, kind: str, name: str, names: Iterable[str], *, languages: Iterable[str | None] = ()) -> list[dict]:
+    """Every Concept ``add_plan`` has to look at to create ``name`` (with the other ``names`` it will carry): those that answer to a name or share its key
+    (``clash_candidates``), and those the fuzzy rules could match (``concept_match_keys.fuzzy_candidates``), all through the indexes."""
+    from .concept_match_keys import fuzzy_candidates
+
+    found = {row["id"]: row for row in clash_candidates(client, kind_key(kind), names, languages=languages)}
+    for row in fuzzy_candidates(client, kind, [name]):
+        found.setdefault(row["id"], row)
     return list(found.values())

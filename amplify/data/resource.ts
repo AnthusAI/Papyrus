@@ -2548,6 +2548,25 @@ const schema = a.schema({
       allow.groups(contentWriteGroups),
     ]),
 
+  /** One filing of a Concept name for the fuzzy duplicate rules (docs/concept-fuzzy-duplicates.md). `matchKey` is `{kind}#{check}#{side}#{value}`; `entityId` is the Concept's lineage id. */
+  ConceptMatchKey: a
+    .model({
+      id: a.id().required(),
+      tenantId: a.string(),
+      entityId: a.id().required(),
+      nodeKind: a.string().required(),
+      matchKey: a.string().required(),
+      createdAt: a.datetime(),
+      updatedAt: a.datetime(),
+    })
+    .secondaryIndexes((index) => [
+      index("matchKey").queryField("listConceptMatchKeysByMatchKey"),
+      index("entityId").queryField("listConceptMatchKeysByEntityId"),
+    ])
+    .authorization((allow) => [
+      allow.groups(contentWriteGroups),
+    ]),
+
   Message: a
     .model({
       provenance: a.ref("StoryActorProvenance"),

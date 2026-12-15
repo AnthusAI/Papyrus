@@ -87,7 +87,7 @@ Edge: `tagged_with`. A concept is found by exact name, alias, `#hashtag` or node
 papyrus references create-concept REFERENCE_ID --concept "License plate readers" --display-name "License plate readers" --dry-run  # (command line only)
 ```
 
-An editor, or an agent working for one, can also make a Concept on its own with `papyrus knowledge concepts create --name NAME [--aliases "A; B"] [--description TEXT]` (the same on the hosted tools, no AWS login). This command is for a Reference's own Concept. For later References use `link-concept`, which never creates one and stops an unknown name with `No concept is named 'x'`.
+An editor, or an agent working for one, can also make a Concept on its own with `papyrus knowledge concepts create --name NAME [--aliases "A; B"] [--description TEXT]` (the same on the hosted tools, no AWS login). If the name looks like a Concept the site already has (an acronym and the name it abbreviates, a surname and the one full name that has it, an organization name that starts or ends another's, a leading "The"), the command refuses and names that Concept: add the name to it with `knowledge concepts edit-aliases --key KEY --add NAME` rather than making a second one (`docs/concept-fuzzy-duplicates.md`). This command is for a Reference's own Concept. For later References use `link-concept`, which never creates one and stops an unknown name with `No concept is named 'x'`.
 
 ## Link a Reference to another Reference
 **Lane:** editor.

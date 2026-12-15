@@ -883,9 +883,12 @@ def knowledge_entities_add(flags: list[str]) -> None:
     actor = actor_from_options(options, today(), command="knowledge entities add")
     corpus_id = normalize_string(options.get("corpus-id")) or (knowledge_corpus_id({"key": options["corpus-key"]}) if normalize_string(options.get("corpus-key")) else None)
     client = authoring_client(options)
-    rows = client.list_records("SemanticNode")
+    from ..concept_candidates import candidates_for_create
+
+    aliases = _alias_values(flags)
+    rows = candidates_for_create(client, kind, name, [name, *aliases])
     try:
-        plan = add_plan(kind, name, _alias_values(flags), rows, actor=actor, now=utc_now(), corpus_id=corpus_id)
+        plan = add_plan(kind, name, aliases, rows, actor=actor, now=utc_now(), corpus_id=corpus_id)
     except EntityReviewError as error:
         raise ValueError(str(error)) from error
     dry_run = options.get("dry-run") is True
@@ -901,14 +904,14 @@ def knowledge_entities_add(flags: list[str]) -> None:
         return
     apply_record_changes(client, changes)
     if tags:
-        _tag_disambiguation(client, rows, tags)
+        _tag_disambiguation(client, tags)
 
 
-def _tag_disambiguation(client: Any, rows: list[dict], tags: list[tuple[str, str, str]]) -> None:
+def _tag_disambiguation(client: Any, tags: list[tuple[str, str, str]]) -> None:
     """Make the Disambiguation concept if the site has none, then the concept link from each entity to it, with the words that say what is ambiguous."""
     from ..signed_in_concepts import create_concept_link, create_editor_concept  # noqa: PLC0415
 
-    exists = any(row.get("lineageId") == DISAMBIGUATION_LINEAGE and row.get("versionState", "current") == "current" and row.get("status") != "rejected" for row in rows)
+    exists = any(row.get("versionState", "current") == "current" and row.get("status") != "rejected" for row in client.list_by_index("semanticNodesByLineage", DISAMBIGUATION_LINEAGE))
     if not exists:
         create_editor_concept(client, DISAMBIGUATION_NAME, DISAMBIGUATION_NAME)
     for subject, concept, note in tags:

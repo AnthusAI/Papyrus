@@ -10,11 +10,14 @@ import { connectToSiteApi } from "../../site-api-access";
  * brings that concept's primary-language EntityLabel rows (its name, other names and hashtag) to what its text says, and gives a concept with no language
  * the site's primary language. It calls no model.
  *
- * What it may do, and nothing else: read and write EntityLabel rows, read the label's concept and set its `language`, and read the editorial settings (the
+ * What it may do, and nothing else: read and write EntityLabel rows, write the ConceptMatchKey rows (the filings of the fuzzy duplicate rules), read the label's concept and set its `language`, and read the editorial settings (the
  * primary language) through its own site's API. A shared stack is not wired: its rows carry a tenant this function does not act for.
  */
 export const ENTITY_LABEL_SYNC_API_FIELDS = [
   "Query/fields/listEntityLabelsByEntityAndSortKey",
+  "Query/fields/listConceptMatchKeysByEntityId",
+  "Mutation/fields/createConceptMatchKey",
+  "Mutation/fields/deleteConceptMatchKey",
   "Query/fields/getEditorialCheckSettings",
   "Mutation/fields/createEntityLabel",
   "Mutation/fields/updateEntityLabel",
@@ -43,7 +46,7 @@ function semanticNodeStream(backend: any): string {
 
 /** Wires the writer, or nothing when the site's schema leaves out the semantic models (`excludeModelGroups`: no table, no names). */
 export function wireEntityLabelSync(backend: any): LambdaFunction | undefined {
-  if (!backend.data.resources.tables.SemanticNode || !backend.data.resources.tables.EntityLabel) return undefined;
+  if (!backend.data.resources.tables.SemanticNode || !backend.data.resources.tables.EntityLabel || !backend.data.resources.tables.ConceptMatchKey) return undefined;
   const streamArn = semanticNodeStream(backend);
   const stack = backend.createStack("entity-label-sync");
   const writer = new LambdaFunction(stack, "EntityLabelSync", {

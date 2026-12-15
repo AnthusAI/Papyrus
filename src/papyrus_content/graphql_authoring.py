@@ -150,6 +150,7 @@ ENTITY_LABEL_FIELDS = (
     "id tenantId entityKind entityId entityKey language role text textLanguage nameKey sortKey description equivalence origin pinned reviewedBy reviewedAt "
     "sourceContentHash syncState workKey slug provenanceId createdAt updatedAt"
 )
+CONCEPT_MATCH_KEY_FIELDS = "id tenantId entityId nodeKind matchKey createdAt updatedAt"
 STORY_VARIATION_FIELDS = (
     "id storyLineageId variationNumber status point headline deck bodyMarkus section connections origin basedOnVariationIds requestMessageId "
     "pointCheck runId model createdBy decidedBySub decidedByLabel decidedAt decisionReason createdAt updatedAt"
@@ -252,6 +253,7 @@ LIST_DEFINITIONS: dict[str, dict[str, str]] = {
     "ReviewReadMark": {"field": "listReviewReadMarks", "fields": REVIEW_READ_MARK_FIELDS},
     "LocalizationRequest": {"field": "listLocalizationRequests", "fields": LOCALIZATION_REQUEST_FIELDS},
     "EntityLabel": {"field": "listEntityLabels", "fields": ENTITY_LABEL_FIELDS},
+    "ConceptMatchKey": {"field": "listConceptMatchKeys", "fields": CONCEPT_MATCH_KEY_FIELDS},
     "StoryVariation": {"field": "listStoryVariations", "fields": STORY_VARIATION_FIELDS},
     "AnnouncementSpend": {"field": "listAnnouncementSpends", "fields": ANNOUNCEMENT_SPEND_FIELDS},
     "AnnouncementDecision": {"field": "listAnnouncementDecisions", "fields": ANNOUNCEMENT_DECISION_FIELDS},
@@ -601,6 +603,9 @@ INDEX_DEFINITIONS: dict[str, dict[str, str]] = {
     "entityLabelsByEntity": {"field": "listEntityLabelsByEntityAndSortKey", "partitionKey": "entityKey", "fields": ENTITY_LABEL_FIELDS},
     "entityLabelsByName": {"field": "listEntityLabelsByNameKey", "partitionKey": "nameKey", "fields": ENTITY_LABEL_FIELDS},
     "entityLabelsByWork": {"field": "listEntityLabelsByWorkKeyAndUpdatedAt", "partitionKey": "workKey", "fields": ENTITY_LABEL_FIELDS},
+    # The filings of Concept names for the fuzzy duplicate rules (src/papyrus_content/concept_match_keys.py): the Concepts filed under one key, the filings of one Concept.
+    "conceptMatchKeysByKey": {"field": "listConceptMatchKeysByMatchKey", "partitionKey": "matchKey", "fields": CONCEPT_MATCH_KEY_FIELDS},
+    "conceptMatchKeysByEntity": {"field": "listConceptMatchKeysByEntityId", "partitionKey": "entityId", "partitionType": "ID", "fields": CONCEPT_MATCH_KEY_FIELDS},
     "semanticNodesByLineage": {"field": "listSemanticNodesByLineageAndVersion", "partitionKey": "lineageId", "partitionType": "ID", "fields": SEMANTIC_NODE_LANGUAGE_FIELDS},
     # Every current concept row (the partition `current` of the version-state index): what `knowledge concepts search` reads names from, with no table list.
     "semanticNodesByVersionState": {"field": "listSemanticNodesByVersionStateAndUpdatedAt", "partitionKey": "versionState", "fields": SEMANTIC_NODE_LANGUAGE_FIELDS},

@@ -768,11 +768,10 @@ def _concept_publish_page(client: Any, arguments: dict, caller: Caller, services
 
 def _concept_create(client: Any, arguments: dict, caller: Caller, services: Services) -> dict:
     """Create an accepted Concept of any kind (person, organization, ...), or find the one that has the name, with its other names and its description.
-    The same plan as the operator command ``add_plan`` (the site holds the rights an editor's token lacks), checked against the Concepts that answer to the names given, found through the indexes: exact, leading-article and shared-key duplicates, alias clashes and cross-kind ambiguity. The fuzzy rules that compare a name with every Concept of the kind (acronym, surname, containment) need the whole kind and run in the operator command only."""
-    from .concept_candidates import clash_candidates
+    The same plan as the operator command ``add_plan`` (the site holds the rights an editor's token lacks), checked against the Concepts that answer to the names given, found through the indexes: exact, leading-article and shared-key duplicates, alias clashes and cross-kind ambiguity, and the fuzzy rules (acronym, surname, containment) through the match keys of ``concept_match_keys`` (``ConceptMatchKey`` rows). No whole-table read."""
+    from .concept_candidates import candidates_for_create
     from .knowledge_snapshot.actors import make_actor
     from .knowledge_snapshot.entity_add import add_plan
-    from .knowledge_snapshot.keys import kind_key
     from .knowledge_snapshot.entity_review import EntityReviewError, describe_patches
     from .knowledge_snapshot.review_writes import migration_changes
     from .records import apply_record_changes
@@ -782,7 +781,7 @@ def _concept_create(client: Any, arguments: dict, caller: Caller, services: Serv
     aliases = [part for part in str(arguments.get("aliases") or "").split(";") if part.strip()]
     try:
         names = [arguments["name"], *aliases]
-        plan = add_plan(arguments["kind"], arguments["name"], aliases, clash_candidates(client, kind_key(arguments["kind"]), names), actor=who, now=now)
+        plan = add_plan(arguments["kind"], arguments["name"], aliases, candidates_for_create(client, arguments["kind"], arguments["name"], names), actor=who, now=now)
         apply_record_changes(client, migration_changes(client, plan.records, plan.patches))
         node = dict(client.get_record("SemanticNode", plan.node["id"]) or plan.node)
         description = str(arguments.get("description") or "").strip()
