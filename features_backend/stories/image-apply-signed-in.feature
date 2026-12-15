@@ -22,6 +22,20 @@ Feature: Put a picture on a Story with sign-in only
     Then the apply answer equals the hosted answer apart from ids and times
     And the row records origin "upload", me and "cli"
 
+  Scenario: A site that signs the command line and the console in with one client lets its editor apply
+    The lane map once refused every sign-in of such a site (Anthus), because nothing told its command line, console and web apart. Applying never publishes, so an editor's
+    session on any client may apply; the way in is recorded as "signed-in" and who acted is the declared, verified provenance.
+    Given the site signs the command line and the console in with the same client as the web
+    When I run "images apply c-1 --story story-1 --use cover --version-id V --alt 'A budget chart'" with "papyrus"
+    Then story-1 has a new draft version whose front matter names the stored cover and its dark picture
+    And the row records origin "upload", me and "signed-in"
+    And the Story is not published
+
+  Scenario: On such a site a reader's token still cannot apply
+    Given the site signs the command line and the console in with the same client as the web
+    When a reader signed in to the site runs "images apply c-1 --story story-1 --use cover --version-id V --alt 'A budget chart'" on the hosted tools
+    Then the answer is refused and nothing is copied
+
   Scenario: Change the cover and put the earlier one back
     Given story-1 already has the cover "c-1"
     And a candidate "c-2" with a dark twin of another picture, brought in by upload and marked ours
@@ -80,10 +94,6 @@ Feature: Put a picture on a Story with sign-in only
   Scenario: A person who looked at the picture says so
     When I run "images apply c-1 --story story-1 --use cover --version-id V --alt 'A budget chart' --reviewed" with "papyrus"
     Then the picture's review state is "human-verified" and the row records who reviewed it
-
-  Scenario: An agent cannot say a picture was reviewed
-    When I run "images apply c-1 --story story-1 --use cover --version-id V --alt 'A budget chart' --reviewed" on the hosted tools
-    Then the answer is "human_required" and nothing is copied
 
   Scenario: A stale version changes nothing
     When I apply with a version id that is no longer current

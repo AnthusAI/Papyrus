@@ -45,12 +45,27 @@
       "text": "Ryan 2026-12-14 agreed: at Distinctive Mark's move to the new board stages (when it takes 6.28.0+), rewire distinctive.ruling.fact-check and distinctive.ruling.copy-edit to run while a story is in reporting (as checklist work); the story moves to review once its development steps are done.",
       "created_at": "2026-12-14T21:24:38.162843Z",
       "comment_type": "default"
+    },
+    {
+      "id": "bc15a68d-11b6-42a3-be95-34378a65a16b",
+      "author": "home",
+      "text": "Board sweep 2026-12-14 (Ryan: close completed issues). Open. Board stages (idea, reporting, review, published, held, spiked) shipped in 6.28.0. Remaining: Distinctive Mark move to the new stages and rewiring ruling fact-check and copy-edit to run in reporting.",
+      "created_at": "2026-12-15T01:19:31.564010Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude-code",
+        "model": "claude-sonnet-5-5",
+        "name": "board-sweep"
+      }
     }
   ],
   "created_at": "2026-12-13T12:38:28.028223Z",
-  "updated_at": "2026-12-14T21:24:38.164113Z",
+  "updated_at": "2026-12-15T01:19:31.564237Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
-  "custom": {}
+  "custom": {
+    "project_label": "PPY",
+    "source": "shared"
+  }
 }

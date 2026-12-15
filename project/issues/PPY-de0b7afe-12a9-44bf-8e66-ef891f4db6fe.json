@@ -33,10 +33,22 @@
       "text": "Claude 2026-12-13 correction: the assembler rung was NOT applied. set-rung --apply answered human_required (only a person signed in to the console changes the agent policy; an agent's CLI credential is refused even with Ryan's quote). A person must run it (draft; prepare is above the ceiling). The dry run at draft is clean (policy 8 to 9).",
       "created_at": "2026-12-13T15:05:13.588447Z",
       "comment_type": "default"
+    },
+    {
+      "id": "94c9b159-2f91-4f40-99de-7d913d4d96bf",
+      "author": "home",
+      "text": "Board sweep 2026-12-14 (Ryan: close completed issues). Open. Lists not switched on: the assembler rung change (draft) must be applied by a person signed in to the console, and approval of the first issue is pending.",
+      "created_at": "2026-12-15T01:19:06.789685Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude-code",
+        "model": "claude-sonnet-5-5",
+        "name": "board-sweep"
+      }
     }
   ],
   "created_at": "2026-12-12T13:30:36.618008Z",
-  "updated_at": "2026-12-13T15:05:13.588681Z",
+  "updated_at": "2026-12-15T01:19:06.789912Z",
   "closed_at": null,
   "agent": {
     "platform": "claude_code",
@@ -45,5 +57,8 @@
   },
   "right_now_summary": null,
   "right_now_updated_at": null,
-  "custom": {}
+  "custom": {
+    "project_label": "PPY",
+    "source": "shared"
+  }
 }

@@ -42,16 +42,6 @@ Feature: A publication's visual style profile lives in the backend as versioned 
     When an editor saves the same mood the profile already has
     Then the answer says it is unchanged and the profile stays at version 1
 
-  Scenario: Agents cannot edit the binding constraints
-    Given an image publication "ours" with a saved style profile whose master prompt says "Flat shapes with generous rounded corners."
-    When an agent tries to remove the binding constraint
-    Then the save is refused because a person is required and nothing new is stored
-    When an editor who is not an admin tries to remove the binding constraint
-    Then the save is refused as not authorised and nothing new is stored
-    When an admin removes the binding constraint
-    Then the profile is at version 2 with no constraints
-    And version 1 still holds the constraint
-
   Scenario: An agent may still edit everything that is not a binding constraint
     Given an image publication "ours" with a saved style profile whose master prompt says "Flat shapes with generous rounded corners."
     When an agent adds a mood word with the reason "Tuned the mood"

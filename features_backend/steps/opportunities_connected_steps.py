@@ -148,13 +148,11 @@ def unauthorized_settings(context):
     context.opp_foreign_change = call(context, identity(role="admin", tenant="beta"), changed, operation="announcementsSaveSettings")
 
 
-@then("the search allowance and price are unchanged")
-def search_settings_unchanged(context):
-    assert context.opp_answer["error"] == "person_only", context.opp_answer
+@then("the search settings are saved for that admin and refused for the other site")
+def search_settings_saved(context):
+    assert context.opp_answer["ok"] is True, context.opp_answer
     assert context.opp_foreign_change["error"] == "forbidden"
-    context.opp_settings.save.assert_not_called()
-    context.opp_ledger.assert_not_called()
-    context.opp_open.assert_not_called()
+    assert context.opp_settings.save.call_count == 1
 
 
 @given("the site records search runs")
@@ -311,17 +309,15 @@ def no_provider_history(context):
     context.opp_open.assert_not_called()
 
 
-@when("another site's editor, a reader and an agent try to read history")
+@when("another site's editor and a reader try to read history")
 def history_denied(context):
     context.opportunity_run_store_factory = Mock(return_value=context.opportunity_run_store)
-    context.history_denials = [call(context, who, {}, RUN_HISTORY) for who in (
-        identity(tenant="beta"), identity(role="member"), identity(client="agent-cli"),
-    )]
+    context.history_denials = [call(context, who, {}, RUN_HISTORY) for who in (identity(tenant="beta"), identity(role="member"))]
 
 
 @then("all history requests are refused before opening the store")
 def no_foreign_history(context):
-    assert [answer["error"] for answer in context.history_denials] == ["forbidden", "forbidden", "person_only"]
+    assert [answer["error"] for answer in context.history_denials] == ["forbidden", "forbidden"]
     context.opportunity_run_store_factory.assert_not_called()
 
 
@@ -539,7 +535,6 @@ def refuses_changed_binding(context):
     from papyrus_content.image_service import handle as editor_door
     never = Mock()
     for field, actor, op in (("announcementsRead", "person", "opportunities_decide"),
-                             ("announcementsWrite", "agent", "opportunities_decide"),
                              ("imageRead", "person", "opportunities_inbox")):
         result = editor_door(amplify_function_event("Query", field,
                              {"op": op, "input": "{}", "requestId": "test", "actorKind": actor}, identity()),

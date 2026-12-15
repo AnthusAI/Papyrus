@@ -184,10 +184,10 @@ ERRORS = (
     ErrorCode("unknown_operation", "There is no image operation by that name.", details="operation, or command for the CLI"),
     ErrorCode("not_implemented", "This operation is described but not built yet.", details="operation"),
     ErrorCode("not_authorized", "You are not an editor or admin of this site, or the grant lacks the permission."),
-    ErrorCode("human_required", "A person has to do this one, or approve it; the agent's rung does not let it through. A review request is raised and the run ends asked."),
+    ErrorCode("human_required", "An unattended agent run reached something its rung does not let it through. A review request is raised and the run ends asked. A person, or an agent in a signed-in session, is never refused this way."),
     ErrorCode("would_do", "The agent is at the rung observe, the dry run: the call did not happen, and the run records it as what it would have done. No review request is raised."),
     ErrorCode("blocked", "No agent may do this at any rung: it changes policy, budget or accounts."),
-    ErrorCode("set_needs_person", "A set of several pictures is for a person choosing. Unattended work gets one picture."),
+    ErrorCode("set_needs_person", "Unattended work gets one picture; an agent in a signed-in session may ask for a set."),
     ErrorCode("not_found", "No such Story, Reference, round or picture in this publication."),
     ErrorCode("constraint_conflict", "The request asks for something one of the publication's rules forbids.", details="the constraint"),
     ErrorCode("image_type_required", "This request has to name an image type: an inline picture, or a use with no default, did not.",
@@ -277,7 +277,7 @@ OPERATIONS: tuple[Operation, ...] = (
         (Example({"document": {"identity": {"mood": ["calm"]}}, "reason": "Dropped one mood word.", "expectedCurrentVersionId": "item-editorial-doctrine-visual-style-v3"},
                  {"itemId": "item-editorial-doctrine-visual-style-v4", "versionNumber": 4, "contentHash": "sha256:7d21"}),),
         file_field="document",
-        notes="Adding, changing or removing a binding constraint needs an admin who is a person; an agent gets human_required. The document is laid over the current profile "
+        notes="Adding, changing or removing a binding constraint needs an admin, a person or an agent in that admin's session. The document is laid over the current profile "
               "(objects merge, lists replace, null removes a key). For the very first profile pass none as expectedCurrentVersionId. Saving a document that changes nothing makes no version.",
         agent_rung="prepare",
         command_line="papyrus guidelines save-revision --kind image",
@@ -322,7 +322,7 @@ OPERATIONS: tuple[Operation, ...] = (
                  {"attachmentId": "model-attachment-1", "sha256": "sha256:aa10", "versionNumber": 4, "imageType": "cover-illustration"}),),
         picture_field="attachmentId",
         notes="From the command line, --file PICTURE uploads the picture first (the same three steps the newsroom takes) and fills in attachmentId. "
-              "Only a person may set sendToProvider: an agent asking for it gets human_required, because the service cannot tell whether a picture shows identifiable "
+              "sendToProvider is allowed to whoever may save the profile, because the service cannot tell whether a picture shows identifiable "
               "people or logos. An example belongs to one image type; a child type does not inherit its parent's examples.",
         agent_rung="prepare",
     ),
@@ -543,7 +543,7 @@ OPERATIONS: tuple[Operation, ...] = (
         agent_rung="draft",
     ),
     Operation(
-        "image_review", ("review",), "Keep or remove a picture that was added without a person looking at it. Only a person may.", "write",
+        "image_review", ("review",), "Keep or remove a picture that was added without a person looking at it.", "write",
         obj({"mediaAssetId": text(), "decision": choice("keep", "remove"), "note": text(),
              "expectedCurrentVersionId": text("Needed to remove: the Story's current version id when you read it.")}, ("mediaAssetId", "decision")),
         record({"mediaAssetId": text(), "decision": choice("keep", "remove"), "reviewStatus": choice("unreviewed", "human-verified"),
@@ -566,7 +566,7 @@ OPERATIONS: tuple[Operation, ...] = (
         "image_apply", ("apply",), "Put a candidate picture on a Story as its cover or an inline picture: copy it into the site's media and record where it came from. It never publishes.", "write",
         obj({"candidateId": text(), "candidateRef": text("A stock picture's reference from image_search."), "target": TARGET, "use": USE,
              "imageType": IMAGE_TYPE, "alt": text("Alt text written by someone who has seen the picture. Required: it describes what the picture shows, and is refused when empty or when it equals or contains the generation brief."),
-             "reviewed": flag("A person says they looked at the picture. Only a person may; an agent is refused. Without it the picture stays unreviewed."),
+             "reviewed": flag("Someone says they looked at the picture. Without it the picture stays unreviewed."),
              "caption": text(),
              "afterHeading": text("An inline picture only: put it right below the heading with this text (case does not matter). Without this and afterParagraph it goes at the end of the first section."),
              "afterParagraph": {"type": "integer", "minimum": 1, "description": "An inline picture only: put it after this paragraph of the text, counting prose paragraphs from 1. Not with afterHeading."},
@@ -708,7 +708,7 @@ GUIDELINE_OPERATIONS: tuple[Operation, ...] = (
                  {"kind": "writing", **_GUIDELINE_REF}),),
         file_field="document", group="guidelines",
         notes="Only an admin may save; an editor gets not_authorized. An agent saves for an admin: in that admin's signed-in session (the token is in the admin group), or on the operator "
-              "lane (--auth iam) by naming the person (onInstructionOf), their words (quote) and itself (agent); the version records the agent and the person with their words, and history shows both. Adding, changing or removing a binding constraint needs an admin who is a person: an agent gets "
+              "lane (--auth iam) by naming the person (onInstructionOf), their words (quote) and itself (agent); the version records the agent and the person with their words, and history shows both. Adding, changing or removing a binding constraint needs an admin, a person or an agent in that admin's session. "
               "human_required and nothing is saved. The first save of a lineage passes none as expectedCurrentVersionId. Give a document, or for writing guidelines the "
               "files (papyrus guidelines files save-revision DIR): the set is stored exactly as given and exports back byte for byte. Saving structured fields keeps the rule files "
               "the current version holds. Saving what equals the current version makes no version. Every problem with a document is listed by field in details.problems.",
@@ -814,7 +814,7 @@ ANNOUNCEMENT_OPERATIONS: tuple[Operation, ...] = (
         obj(_SETTINGS_CHANGES), record({"settings": SETTINGS, "released": many({"type": "object"})}, ("settings", "released")), ("settings_refused", "blocked"),
         (Example({"addRules": [{"storyTypes": ["post"], "minStars": 4}]}, {"settings": _EX_SETTINGS, "released": []}),), group="announcements",
         pairs=_RULE_PAIRS, document_flags=(("rules", "--rules-file"),), flags=(("removeRules", "remove-rule"),),
-        notes="A person only: it sets what the publication says in public and how much it may spend. Human review is not here: it is the announce rung of the agent policy (announcements_review_set). "
+        notes="An admin, a person or an agent in the admin's session: it sets what the publication says in public and how much it may spend. Human review is not here: it is the announce rung of the agent policy (announcements_review_set). "
               "Rules are numbered from 1 as `settings show` lists them. `--add-rule types=post min-stars=4` adds a rule (types and sections are comma lists: `types=article,post sections=ai,security`); "
               "`--change-rule 2 min-stars=4` changes the keys it names and keeps the rest; `--remove-rule 2` removes it; `--rules-file rules.json` replaces the whole list with the rules in the file. "
               "Changes use the numbers as they were before this command, and apply as changes, then removals, then additions. A new rule, or a rule whose types, sections or bar change, takes effect now: "
@@ -856,7 +856,7 @@ ANNOUNCEMENT_OPERATIONS: tuple[Operation, ...] = (
         record({"status": record({"connection": text()}, ("connection",)), "saved": flag("True when both the secret and the client ID were saved.")}, ("saved",)), (),
         (Example({"clientId": "client-id-1", "clientSecret": "client-secret-1"}, {"status": {"connection": "not_connected"}, "saved": True}),), group="announcements",
         agent_rung=PERSON_ONLY, agent_refusal="blocked",
-        notes="A person only, and an admin of the site. It saves the app keys the console's Save keys button saves, and the answer never carries the secret: a --dry-run shows it as (hidden). "
+        notes="An admin of the site, a person or an agent in the admin's session. It saves the app keys the console's Save keys button saves, and the answer never carries the secret: a --dry-run shows it as (hidden). "
               "At a terminal, run it with no flags: it asks for the client ID and the secret (hidden). The secret is never a flag: set PAPYRUS_X_CLIENT_SECRET, or pipe it in (`printf %s \"$SECRET\" | papyrus announcements save-x-app-keys --client-id ID`). "
               "Connecting the account itself is still the browser step (`announcements connection show`).",
     ),
@@ -881,7 +881,7 @@ ANNOUNCEMENT_OPERATIONS: tuple[Operation, ...] = (
         obj({"delivery": text("The Delivery's id.")}, ("delivery",)),
         record({"id": text(), "state": text("The Delivery's state afterwards: ready.")}, ("id", "state")), ("not_found", "constraint_conflict"),
         (Example({"delivery": "announcement-1#x#handle-1#g1"}, {"id": "announcement-1#x#handle-1#g1", "state": "ready"}),), positional=("delivery",), group="announcements", agent_rung=PERSON_ONLY,
-        notes="A person only: an agent is told human_required, because a failed post may be failing for a reason a person should read first. Only a failed Delivery is retried; any other state is refused as "
+        notes="Only a failed Delivery is retried; any other state is refused as "
               "constraint_conflict with the state named. A Delivery whose draft was blocked by a failed check is not retried: change its words or answer its review request.",
     ),
     Operation(
@@ -955,8 +955,8 @@ REVIEW_OPERATIONS: tuple[Operation, ...] = (
         _REVIEW_RESULT, ("constraint_conflict",),
         (Example({"approval": "hard", "kind": "roundup", "reason": "Roundups wait for a person."}, {"policyVersion": 4, "approval": "hard", "rung": "prepare", "scope": {"kind": "roundup"}, "changed": True}),),
         group="announcements", agent_rung=PERSON_ONLY, agent_refusal="blocked", delegable=True,
-        notes="An admin who is a person, or an agent in that person's own session on that person's instruction (never an agent run under the ladder's gate, which is blocked at every rung): it gives onInstructionOf (the person whose admin session it runs in), quote and agent, and may go no higher than hard (prepare); "
-              "the change is recorded as the person's via the agent, with their words in the reason. An agent that gives none of them is blocked. Each change is a new version of the agent policy with who, when and why. An Announcement already planned keeps the review it was "
+        notes="An admin, a person or an agent in that admin's session (an unattended run under the ladder's gate never calls it): onInstructionOf (the person), quote and agent are optional and recorded; "
+              "the change is recorded as the person's via the agent, with their words in the reason. Each change is a new version of the agent policy with who, when and why. An Announcement already planned keeps the review it was "
               "made under unless an editor changes that one (announcements_delivery_review_set). none is the rung publish_auto, which the ladder's hard floor refuses until the doubt gate exists (PPY-36e7c9).",
     ),
     Operation(
@@ -967,7 +967,7 @@ REVIEW_OPERATIONS: tuple[Operation, ...] = (
         record({"id": text(), "approval": text(), "approvalPolicy": text(), "approvedBy": {"type": ["string", "null"]}}, ("id", "approval", "approvalPolicy")), ("not_found",),
         (Example({"delivery": "announcement-1#linkedin#page#g1", "approval": "hard"}, {"id": "announcement-1#linkedin#page#g1", "approval": "hard", "approvalPolicy": "set for this Delivery by Ada Admin", "approvedBy": None}),),
         group="announcements", positional=("delivery",), agent_rung=PERSON_ONLY, delegable=True,
-        notes="A person (an editor or an admin), or an agent in an admin's own session on that person's named instruction (onInstructionOf, quote, agent; never a gated run): "
+        notes="An editor or an admin, a person or an agent in that session (onInstructionOf, quote and agent are optional and recorded; never a gated run): "
               "the person chose this one Delivery's review, recorded as theirs via the agent with their words. none approves the current version, so the person should have read it. "
               "An agent that names nobody gets human_required.",
     ),
@@ -1041,13 +1041,13 @@ REVIEW_OPERATIONS: tuple[Operation, ...] = (
         (Example({"delivery": "announcement-1#x#handle#g1", "replaces": 2, "block": 1, "unpin": True},
                  {"id": "announcement-1#x#handle#g1", "status": "saved", "version": 3, "replaces": 2, "approvedVersion": None, "lockedVersion": None}),),
         group="announcements", positional=("delivery",), agent_rung=PERSON_ONLY, agent_refusal="blocked",
-        notes="A person only. An agent is blocked at every rung: what a person pinned stays.",
+        notes="A pinned block is changed or unpinned by whoever holds the session; an unattended redraft never changes it.",
     ),
     Operation(
         "announcements_release", ("release",), "Release a Delivery: hand it to its channel now.", "write",
         obj({"delivery": text("The Delivery's id.")}, ("delivery",)), record({"id": text()}, ("id",)), ("not_found",), (Example({"delivery": "announcement-1#x#handle#g1"}, {"id": "announcement-1#x#handle#g1"}),),
         group="announcements", positional=("delivery",), agent_rung="publish_auto",
-        notes="Under none the policy released it, so an agent at publish_auto may. Under soft or hard an agent is told human_required: a person releases it. A person always may. "
+        notes="Under none the policy released it, so an agent at publish_auto may. Under soft or hard an unattended agent is told human_required; a person or an agent in a signed-in session may always release it. "
               "Releasing approves the version that would go, as the caller; the announce agent wakes for that approval and sends it through the channel. Releasing one already approved changes nothing.",
     ),
     Operation(
@@ -1058,7 +1058,7 @@ REVIEW_OPERATIONS: tuple[Operation, ...] = (
         (Example({"delivery": "announcement-1#x#handle#g1", "lockAt": "2026-11-17T08:55:00Z"},
                  {"id": "announcement-1#x#handle#g1", "lockAt": "2026-11-17T08:55:00Z", "releaseAt": "2026-11-17T09:00:00Z", "lockedVersion": None}),),
         group="announcements", positional=("delivery",), agent_rung=PERSON_ONLY,
-        notes="A person only; an agent is told human_required. Unlocking is an event, not a lease: nothing expires, and a Delivery nobody unlocks stays as locked. The version that was approved stays approved; "
+        notes="Unlocking is an event, not a lease: nothing expires, and a Delivery nobody unlocks stays as locked. The version that was approved stays approved; "
               "an edit makes a new, unapproved version. Refused while an attempt is open (an edit then is saved as a preferred version) and after the Delivery went.",
     ),
     Operation(
@@ -1146,7 +1146,7 @@ REVIEW_OPERATIONS: tuple[Operation, ...] = (
         (Example({"delivery": "announcement-1#x#handle#g1", "scope": "channel", "reason": "Lead with the place, not the title."},
                  {"id": "announcement-1#x#handle#g1", "recorded": True, "exampleState": "active", "exampleScope": "channel", "machineVersion": 1, "finalVersion": 2, "reason": None}),),
         group="announcements", positional=("delivery",), agent_rung=PERSON_ONLY,
-        notes="A person only: an edit becomes an example only when a person says so. With no scope the edit is a candidate and changes nothing about any later draft; a scope of this_one also changes nothing. "
+        notes="With no scope the edit is a candidate and changes nothing about any later draft; a scope of this_one also changes nothing. "
               "Nothing is recorded for a Delivery whose final version has no words a person changed.",
     ),
     Operation(
@@ -1158,7 +1158,7 @@ REVIEW_OPERATIONS: tuple[Operation, ...] = (
         (Example({"delivery": "announcement-1#x#handle#g1", "replaces": 1, "text": "Slow water has landed.", "scope": "channel"},
                  {"id": "announcement-1#x#handle#g1", "status": "preferred", "version": 2, "replaces": 1, "approvedVersion": None, "lockedVersion": 1, "preferredVersion": 2}),),
         group="announcements", positional=("delivery",), agent_rung=PERSON_ONLY,
-        notes="A person only. It sends nothing and changes no public text: an email cannot be recalled and a new post costs money and attention. Whether to also correct the public post is a separate choice "
+        notes="It sends nothing and changes no public text: an email cannot be recalled and a new post costs money and attention. Whether to also correct the public post is a separate choice "
               "(announcements correct, a superseding Delivery where the channel can delete); teaching and correcting are decided one at a time.",
     ),
     Operation(
@@ -1186,7 +1186,7 @@ REVIEW_OPERATIONS: tuple[Operation, ...] = (
                  {"id": "announcement-1#x#handle#g1", "state": "sent", "resultUrl": "https://example.org/status/1",
                   "attempt": {"number": 1, "at": "2026-11-17T09:05:00Z", "outcome": "sent", "by": "Ada Admin", "url": "https://example.org/status/1"}}),),
         group="announcements", positional=("delivery",), agent_rung=PERSON_ONLY,
-        notes="A person only, and the attempt names the signed-in person who posted it: an agent is told human_required. Only a manual Delivery that is ready (its words drafted and checked) is recorded, "
+        notes="The attempt names the signed-in person who posted it. Only a manual Delivery that is ready (its words drafted and checked) is recorded, "
               "once. No channel ever sends a manual Delivery.",
     ),
     Operation(
@@ -1198,7 +1198,7 @@ REVIEW_OPERATIONS: tuple[Operation, ...] = (
         (Example({"delivery": "announcement-1#x#handle#g1"},
                  {"id": "announcement-1#x#handle#g1", "state": "withdrawn", "withdrawnBy": "Ada Admin", "cost": "0.210", "announcementState": "withdrawn"}),),
         group="announcements", positional=("delivery",), agent_rung="prepare",
-        notes="A person always may. An agent may withdraw only when every Story the Announcement is about was retired: otherwise it is told human_required, and nothing is changed. A Delivery that has not "
+        notes="A person or an agent in a signed-in session may withdraw. A Delivery that has not "
               "gone is stopped and nothing public changes. A post on X is deleted (never blocked by a pause or the budget), and the Delivery records who withdrew it and what the post cost. A "
               "channel that cannot take its message back (a sent email, a post made by hand) is refused as constraint_conflict and the Delivery stays sent: send a correction. Deleting a post "
               "needs the site's own X channel; the signed-in command line holds none and says service_unavailable for a post that went. A Delivery a correction replaced is not "
@@ -1229,7 +1229,8 @@ DELIVERY_LINE = record({
                                   "or a failed check."),
 }, ("id", "announcementId", "channel", "accountId", "state", "words", "mark", "attempts", "attention"))
 ANNOUNCEMENT_ENTRY = record({
-    "id": text(), "kind": text(), "state": text(), "releaseAt": text(), "trigger": {"type": ["string", "null"]}, "createdBy": {"type": ["string", "null"]},
+    "id": text(), "kind": text(), "state": text("The stored lifecycle: planned, released, cancelled or withdrawn."), "status": text("What it honestly is: blocked when every live Delivery is blocked, otherwise its state."),
+    "statusWords": text("The status in words, with the reason when blocked."), "releaseAt": text(), "trigger": {"type": ["string", "null"]}, "createdBy": {"type": ["string", "null"]},
     "versionLookedAt": {"type": ["integer", "null"], "description": "The version of the Story the Announcement looked at."},
     "reviewFlag": {"type": ["object", "null"], "description": "The one open review flag for a blocked draft, once for each Announcement: id, words, mark, reason and ask."},
     "deliveries": many(DELIVERY_LINE, "One line for each live Delivery, in channel order."),
@@ -1375,13 +1376,13 @@ OPERATIONS = OPERATIONS + LIST_SETTINGS_OPERATIONS
 
 RATING_OPERATIONS: tuple[Operation, ...] = (
     Operation(
-        "ratings_set", ("set",), "Give a Story a star rating, 1 to 5. Only a person rates; an agent suggests with ratings_suggest.", "write",
+        "ratings_set", ("set",), "Give a Story a star rating, 1 to 5. A person or an agent in a signed-in session rates; an unattended agent suggests with ratings_suggest.", "write",
         obj({"story": STORY_LINEAGE, "stars": whole("The rating, 1 to 5.")}, ("story", "stars")),
         record({"lineageId": text(), "previous": whole("The rating before this one: 0 when the Story had none.", minimum=0), "stars": whole(), "ratedBy": text()},
                ("lineageId", "stars")),
         ("not_found", "not_authorized"),
         (Example({"story": "story-1", "stars": 4}, {"lineageId": "story-1", "previous": 0, "stars": 4, "ratedBy": "an editor"}),), positional=("story",), group="ratings",
-        notes="A person's rating is the editor's value and replaces any earlier one. A machine never writes a rating: an agent's call is refused with "
+        notes="A person's rating is the editor's value and replaces any earlier one. An unattended machine never writes a rating, and its call is refused with "
               "not_authorized at every rung (PPY-e61642).",
         agent_rung="person",
      command_line="papyrus stories set-rating",),
@@ -1402,7 +1403,7 @@ RATING_OPERATIONS: tuple[Operation, ...] = (
         record({"lineageId": text(), "stars": whole(), "suggested": whole(), "changed": flag(), "ratedBy": text()}, ("lineageId", "stars", "suggested", "changed")),
         ("not_found", "constraint_conflict", "not_authorized"),
         (Example({"story": "story-1"}, {"lineageId": "story-1", "stars": 4, "suggested": 4, "changed": False, "ratedBy": "an editor"}),), positional=("story",), group="ratings",
-        notes="Only a person decides a suggestion. A Story with no suggestion is not_found; one already rated is constraint_conflict (rate it with ratings_set).",
+        notes="A person or an agent in a signed-in session decides a suggestion. A Story with no suggestion is not_found; one already rated is constraint_conflict (rate it with ratings_set).",
         agent_rung="person",
      command_line="papyrus stories rating confirm",),
     Operation(
@@ -1554,7 +1555,7 @@ STORY_OPERATIONS: tuple[Operation, ...] = (
         positional=("story",), group="stories", command_line=NOT_ON_THE_COMMAND_LINE, agent_rung="draft",
     ),
     Operation(
-        "stories_complete_step", ("complete-step",), "Mark one step of a Story's checklist done, as this agent, with the findings note the step needs. The checklist's own rules apply: a person closes the review of readers, the records close a step they prove, and an agent never skips or reopens.", "write",
+        "stories_complete_step", ("complete-step",), "Mark one step of a Story's checklist done, as this agent, with the findings note the step needs. The checklist's own rules apply: the records close a step they prove.", "write",
         obj({"story": STORY_LINEAGE, "step": text(), "note": text(), "authorLabel": AUTHOR_LABEL}, ("story", "step", "note", "authorLabel")),
         record({"story": text(), "step": text(), "state": text()}, ("story", "step", "state")),
         ("not_found", "constraint_conflict"),
@@ -1647,7 +1648,7 @@ AGENT_OPERATIONS: tuple[Operation, ...] = (
                  {"scope": "agent", "agent": "announce", "paused": True, "reason": "Checking the X drafts", "pausedAt": "2026-11-23T15:00:00Z", "pausedBy": "Ada Admin",
                   "changed": True, "policyVersion": {"before": 4, "after": 5}}),),
         group="agents",
-        notes="An admin who is a person only: it is a new version of the agent policy, saved by the site's agent-policy function, which refuses a credential that is not a person's "
+        notes="An admin, a person or an agent in that admin's session: it is a new version of the agent policy, saved by the site's agent-policy function "
               "(the operator's AWS lane writes it directly). The runner reads the policy at the start of every run, so the pause stops the next run; a wake that arrives meanwhile "
               "has a run record that says nothing to do (paused) and keeps the wake, so resuming can send it again. Pausing what is already paused keeps when it began.",
         agent_rung=PERSON_ONLY, agent_refusal="blocked",
@@ -1664,7 +1665,7 @@ AGENT_OPERATIONS: tuple[Operation, ...] = (
                   "caughtUp": [{"agent": "announce", "subject": "story-1", "wakeKey": "announce|story-1|story-1-v3|stage_entered:published+resumed-v6",
                                 "repeats": "announce|story-1|story-1-v3|stage_entered:published"}], "notes": []}),),
         group="agents",
-        notes="An admin who is a person only, as agents_pause. A timer's skipped ticks stay skipped. For each agent the pause is lifted from that listens for changes, the runs since "
+        notes="An admin, as agents_pause. A timer's skipped ticks stay skipped. For each agent the pause is lifted from that listens for changes, the runs since "
               "the pause began are read through the run index by agent, and each subject whose latest wake was stopped gets that wake once more, under a key made from the "
               "stopped wake and this resume's policy version, so a repeat sends nothing new. An agent still paused itself, or under a paused site, is left for its own resume.",
         agent_rung=PERSON_ONLY, agent_refusal="blocked",
@@ -1691,7 +1692,7 @@ AGENT_OPERATIONS: tuple[Operation, ...] = (
                  {"agent": "announce", "subject": "story-1", "wakeKey": "announce|story-1|story-1-v3|rated:4+woken-r1", "repeats": "announce|story-1|story-1-v3|rated:4",
                   "requestedBy": "Ada Editor", "reason": "The X draft should be made today"}),),
         group="agents",
-        notes="An editor or admin who is a person. The run re-reads the subject as it is now and checks the policy as every run does, so a paused agent still starts nothing. "
+        notes="An editor or admin, a person or an agent in that session. The run re-reads the subject as it is now and checks the policy as every run does, so a paused agent still starts nothing. "
               "An agent never woken for the subject has no wake to send again (not_found). The run record's summary names who woke it and why.",
         agent_rung=PERSON_ONLY,
      command_line="papyrus procedures wake",),
@@ -1708,7 +1709,7 @@ AGENT_OPERATIONS: tuple[Operation, ...] = (
                  {"agent": "announce", "subject": "story-1", "wakeKey": "announce|story-1|story-1-v3|rated:4+redirected-r1", "repeats": "announce|story-1|story-1-v3|rated:4",
                   "requestedBy": "Ada Editor", "say": "Lead with the benchmark result, not the author"}),),
         group="agents",
-        notes="An editor or admin who is a person. It is wake now with words: the wake goes out again under its own key, so it is one run, and the run is given the instruction "
+        notes="An editor or admin, a person or an agent in that session. It is wake now with words: the wake goes out again under its own key, so it is one run, and the run is given the instruction "
               "as its `steering` input (what was said, who said it and when) and re-reads the subject as it is now. The instruction is carried by that one wake; the run record keeps "
               "the wake without the words, so waking it again later does not repeat the instruction, and its summary names who redirected it. The policy and any pause are checked as for every run, so a paused agent "
               "starts nothing and an instruction asks for nothing above the agent's rung. An agent never woken for the subject has no wake to send again (not_found).",
@@ -1731,7 +1732,7 @@ AGENT_OPERATIONS: tuple[Operation, ...] = (
                   "reason": "The daily email did not go out",
                   "shown": "Delivery announcement-daily#email#site#g1 was woken now by Ada Editor: the wake its timer sends for 2026-11-16T11:00:00Z went on the site's queue again, with the same key, so it runs once."}),),
         group="agents",
-        notes="An editor or admin who is a person. A Delivery or a soft review's deadline is woken by the engine's follow-up timer, not by an adopted agent, so agents_wake cannot reach it. "
+        notes="An editor or admin, a person or an agent in that session. A Delivery or a soft review's deadline is woken by the engine's follow-up timer, not by an adopted agent, so agents_wake cannot reach it. "
               "This is overdue.recover for one record (overdue.wake_now): the record is read by its id and must be Overdue (still waiting for a due time the queue's own limits "
               "are used up after), else constraint_conflict and nothing is sent. The wake is the timer's own request with the same key, so a repeat inside the queue's "
               "window is dropped and one after it is answered duplicate by the runner: the work is done once. Its trigger says who sent it again and why, and so does the run record's summary.",
@@ -1814,7 +1815,7 @@ AGENT_OPERATIONS: tuple[Operation, ...] = (
                   "counts": {"restored": 1, "already_undone": 0, "changed_since": 1, "cannot_undo": 0},
                   "says": "Of 2 writes: 1 restored, 0 already undone, 1 left alone because they changed since, 0 cannot be undone."}),),
         group="agents",
-        notes="An editor or admin who is a person. It reads the writes the run recorded (agents_run_writes) and goes through them in order: a record that still stands as the run left it is restored "
+        notes="An editor or admin, a person or an agent in that session. It reads the writes the run recorded (agents_run_writes) and goes through them in order: a record that still stands as the run left it is restored "
               "(a rating suggestion taken off the Story, a Story taken out of the day's review, a Delivery that had not gone withdrawn); one somebody changed since is left as it is and said to have "
               "changed; one that went out (an email, a post), was cancelled or is not described by the run record is listed and not attempted. Each reversal is conditional on the record "
               "still being as the run left it, so running undo again changes nothing more. Who undid the run and why are kept on the run record. A run that did not complete, or whose agent "
@@ -1868,7 +1869,7 @@ ISSUE_OPERATIONS = (
         obj({**_ISSUE_ID, "story": text("The entry's Story."), "blurb": text("The entry's new words, one paragraph that links the Story's own page.")}, ("issue", "replaces", "story", "blurb")), _ISSUE_RESULT,
         ("not_found", "stale_version", "constraint_conflict"), (Example({"issue": "content-item-roundup-weekly-2026-w48", "replaces": 3, "story": "tide-tables", "blurb": "[Tide tables](https://machines.example/tide-tables) Mine."}, _ISSUE_EXAMPLE),),
         group="announcements", positional=("issue",), agent_rung="draft",
-        notes="An agent does not change an entry a person wrote or pinned: it is refused (constraint_conflict) and the agent posts a suggestion in the Story's conversation instead.",
+        notes="An agent in a signed-in session rewrites any entry, as the person may.",
     ),
     Operation(
         "announcements_issue_approve", ("issues", "approve"), "Approve the issue as it reads now, for its send time. The inserter waits; an edit after this returns the issue to draft.", "write",

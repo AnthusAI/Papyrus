@@ -10,11 +10,27 @@
   "parent": "PPY-596f3523-c50e-493e-85e1-8d24f37a68d0",
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "aee10f5c-f9cf-445b-8986-e475aa1fcaaf",
+      "author": "home",
+      "text": "Board sweep 2026-12-14 (Ryan: close completed issues). Budget enforcement shipped in #2773 (6.29.0). Not live: MoM on 6.28.0. Close after the bump and a live over-budget refusal check.",
+      "created_at": "2026-12-15T01:19:27.552180Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude-code",
+        "model": "claude-sonnet-5-5",
+        "name": "board-sweep"
+      }
+    }
+  ],
   "created_at": "2026-12-14T21:25:51.886588Z",
-  "updated_at": "2026-12-14T21:36:59.661258Z",
+  "updated_at": "2026-12-15T01:19:27.553530Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
-  "custom": {}
+  "custom": {
+    "project_label": "PPY",
+    "source": "shared"
+  }
 }

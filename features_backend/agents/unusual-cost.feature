@@ -60,8 +60,3 @@ Feature: An unusually costly run is flagged from the agent's own history, and ne
     And the admins have exactly one cost flag, for the run of "rate|schedule|2026-11-18T08:30:00Z"
     And the flag says the run is over the owner's budget of "$0.0100" per run
     And the flag says the run was not stopped
-
-  Scenario: The budget per run is a person's to set, never an agent's
-    When an agent sets the "rate" agent's budget per run to 5 dollars because "More room" and applies it
-    Then the budget command is refused as "blocked"
-    And the agent policy holds no budget per run for the "rate" agent

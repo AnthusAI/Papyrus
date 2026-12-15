@@ -150,8 +150,6 @@ def _wake(event: dict, supplied, *, env, client_factory, invoker) -> dict:
     problem = check(operation(name).input, arguments)
     if problem:
         return {"ok": False, "error": "invalid_input", "message": problem[1]}
-    if request.get("actorKind") == "agent":
-        return {"ok": False, "error": "human_required", "message": f"{'A redirect' if name == REDIRECT else 'Undo' if name == UNDO else 'Wake now'} is a person's request. Nothing was {'changed' if name == UNDO else 'sent'}."}
     if name == UNDO:
         return _undo(event, arguments, env=env, client_factory=client_factory)
     if name == WAKE_OVERDUE:
@@ -213,7 +211,7 @@ def _wake_overdue(event: dict, arguments: dict, *, env, client_factory, invoker)
 
     try:
         client = (client_factory or default_client_factory(env))()
-        result = overdue.wake_now(client, kind=arguments["record"], record_id=arguments["id"], reason=arguments["reason"], by=actor_label(event), person=True,
+        result = overdue.wake_now(client, kind=arguments["record"], record_id=arguments["id"], reason=arguments["reason"], by=actor_label(event),
                                   wake_requests=overdue.site_timer_wake_requests(env, appsync_endpoint=str(env.get("PAPYRUS_GRAPHQL_ENDPOINT") or "")),
                                   send=invoker or agent_wakes.wake_sender())
         return {"ok": True, "result": result}

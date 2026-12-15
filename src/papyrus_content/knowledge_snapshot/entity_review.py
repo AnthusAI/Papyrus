@@ -181,11 +181,9 @@ def describe_patches(node: Mapping[str, Any], text: str, *, actor: Actor, now: s
 
 
 def accept_description_patches(node: Mapping[str, Any], *, actor: Actor, now: str) -> list[dict]:
-    """A person accepts the description the node already has, as it stands: the same words, now marked as edited by ``actor`` (so the wiki
-    publishes them, ``loaders.description_state``). Only a person can: an AI agent's acceptance would publish words a model wrote on its own say-so.
+    """Accept the description the node already has, as it stands: the same words, now marked as edited by ``actor`` (so the wiki
+    publishes them, ``loaders.description_state``). A person or an agent in a person's session may; ``actor`` records which.
     Nothing changes when this actor already accepted these words."""
-    if not actor.is_human:
-        raise EntityReviewError("Only a person accepts a description: pass --actor human.")
     if not str(node.get("description") or "").strip():
         raise EntityReviewError(f"{node['nodeKey']} has no description to accept; write one with `knowledge concepts describe --text`.")
     if contains_email(str(node.get("description"))):

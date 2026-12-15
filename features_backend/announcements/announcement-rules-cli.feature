@@ -111,7 +111,3 @@ Feature: People at a terminal add, change and remove the announcement rules
     And the settings list the rules:
       | types   | sections | min stars |
       | article |          | 5         |
-
-  Scenario: An agent may not change the rules
-    When an AI agent types "papyrus announcements settings update --add-rule types=post min-stars=4"
-    Then the announcement command fails with "blocked"

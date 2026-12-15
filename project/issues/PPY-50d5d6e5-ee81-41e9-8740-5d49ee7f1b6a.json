@@ -77,10 +77,22 @@
       "text": "Partly done: PRs #2577 (57879f94f), #2578 (3a09552c9), #2580 (d142cd5cf), merged to develop: assignment, research and outline recorded, publish request shows suggested stars, agent closes steps it did. Left: Distinctive-web stage bot and bump, concepts, related content and rating suggestion running as stages, and illustration (PPY-579260).",
       "created_at": "2026-12-12T14:58:44.356733Z",
       "comment_type": "default"
+    },
+    {
+      "id": "8770b196-bc02-470e-bbc9-d4e3bfc566fc",
+      "author": "home",
+      "text": "Board sweep 2026-12-14 (Ryan: close completed issues). Open. Remaining: Distinctive-web stage bot and bump, concepts/related content/rating suggestion as stages, and illustration (PPY-579260 is closed, wiring unverified).",
+      "created_at": "2026-12-15T01:18:59.349364Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude-code",
+        "model": "claude-sonnet-5-5",
+        "name": "board-sweep"
+      }
     }
   ],
   "created_at": "2026-12-12T06:24:51.666199Z",
-  "updated_at": "2026-12-12T14:58:44.592189Z",
+  "updated_at": "2026-12-15T01:18:59.349585Z",
   "closed_at": null,
   "agent": {
     "platform": "claude_code",
@@ -89,5 +101,8 @@
   },
   "right_now_summary": null,
   "right_now_updated_at": null,
-  "custom": {}
+  "custom": {
+    "project_label": "PPY",
+    "source": "shared"
+  }
 }

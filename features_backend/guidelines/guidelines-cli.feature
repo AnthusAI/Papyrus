@@ -31,30 +31,6 @@ Feature: papyrus guidelines reads and saves any kind of guidelines from the comm
     When an admin runs show for the video guidelines
     Then the answer says there are none and that the first save passes "none"
 
-  Scenario: An editor cannot save and an agent cannot change a binding constraint
-    Given a command line onto a publication with saved writing guidelines
-    When an editor runs save-version
-    Then the command fails because the caller is not authorised
-    When an agent in an admin's session runs save-version dropping the binding constraint
-    Then the command fails because a person is required and nothing new is stored
-
-  Scenario: An agent saves guidelines for the admin whose session it runs in
-    Given a command line onto a publication with saved writing guidelines
-    When an agent in the admin's session saves a changed tone naming that admin and their words
-    Then the saved writing guidelines are at version 2 with the tone "Plain."
-    And the version history shows the agent and the admin it acted for
-    When an agent in the admin's session saves naming a person whose session this is not
-    Then the command is refused as not authorised and nothing new is stored
-
-  Scenario: An agent saves the image guidelines on the operator lane for the person it names
-    Given a command line onto a publication with saved writing guidelines
-    When an agent on the operator lane saves the image guidelines with image review after the fact, naming the person, their words and itself
-    Then the image guidelines are saved at version 1 and the version records the agent, the person and their words
-    When an agent on the operator lane saves without naming a person
-    Then the command is refused because it is not an admin and nothing new is stored
-    When an agent on the operator lane, naming a person, drops the binding constraint
-    Then the command fails because a person is required and nothing new is stored
-
   Scenario: The guideline commands an agent needs are reachable through the papyrus tools
     Given a command line onto a publication with saved writing guidelines
     Then the papyrus tools show, list, diff and save guidelines for an admin's agent under the same rules

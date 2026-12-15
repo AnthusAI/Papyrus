@@ -602,6 +602,8 @@ INDEX_DEFINITIONS: dict[str, dict[str, str]] = {
     "entityLabelsByName": {"field": "listEntityLabelsByNameKey", "partitionKey": "nameKey", "fields": ENTITY_LABEL_FIELDS},
     "entityLabelsByWork": {"field": "listEntityLabelsByWorkKeyAndUpdatedAt", "partitionKey": "workKey", "fields": ENTITY_LABEL_FIELDS},
     "semanticNodesByLineage": {"field": "listSemanticNodesByLineageAndVersion", "partitionKey": "lineageId", "partitionType": "ID", "fields": SEMANTIC_NODE_LANGUAGE_FIELDS},
+    # Every current concept row (the partition `current` of the version-state index): what `knowledge concepts search` reads names from, with no table list.
+    "semanticNodesByVersionState": {"field": "listSemanticNodesByVersionStateAndUpdatedAt", "partitionKey": "versionState", "fields": SEMANTIC_NODE_LANGUAGE_FIELDS},
     "semanticNodesByNodeKey": {"field": "listSemanticNodesByNodeKeyAndVersion", "partitionKey": "nodeKey", "fields": SEMANTIC_NODE_FIELDS},
     "localizationRequestsByState": {"field": "listLocalizationRequestsByStateAndRequestedAt", "partitionKey": "state", "fields": LOCALIZATION_REQUEST_FIELDS},
     "itemBySlug": {"field": "itemBySlug", "partitionKey": "slug", "fields": ITEM_FIELDS},

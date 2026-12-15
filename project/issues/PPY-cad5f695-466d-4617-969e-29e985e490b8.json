@@ -24,10 +24,22 @@
       "text": "Board reconciliation 2026-10-22 (live checks 10:30-10:45Z). Blocked on Ryan: the Data Parade relevance criteria and classifier are still not provided; the starter doctrine (mission v1, policy v1) has no classifier question, so the editorial check ran with 0 classifier detectors. The router binding exists in dry-run mode and must not flip to live until the output has a classifier.",
       "created_at": "2026-10-22T10:45:28.610680Z",
       "comment_type": "default"
+    },
+    {
+      "id": "cdc71b13-c028-49b8-977e-9c61331c4a36",
+      "author": "home",
+      "text": "Board sweep 2026-12-14 (Ryan: close completed issues). Still blocked on Ryan: the Data Parade criteria and classifier have not been provided (no change since 10-22). Router stays in dry-run.",
+      "created_at": "2026-12-15T01:19:30.872806Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude-code",
+        "model": "claude-sonnet-5-5",
+        "name": "board-sweep"
+      }
     }
   ],
   "created_at": "2026-10-21T16:54:36.946102Z",
-  "updated_at": "2026-10-22T10:45:28.610719Z",
+  "updated_at": "2026-12-15T01:19:30.873020Z",
   "closed_at": null,
   "agent": {
     "platform": "claude_code",
@@ -36,5 +48,8 @@
   },
   "right_now_summary": null,
   "right_now_updated_at": null,
-  "custom": {}
+  "custom": {
+    "project_label": "PPY",
+    "source": "shared"
+  }
 }

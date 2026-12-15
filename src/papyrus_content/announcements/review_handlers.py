@@ -130,8 +130,8 @@ def record_manual(client: Any, arguments: dict, caller: Caller, policy: AgentPol
     from .deliveries import Deliveries
     from .records import RecordError, attempt_log
 
-    if caller.kind != "person" or not caller.subject:
-        raise ImageOperationError("human_required", "A manual post is recorded by the signed-in person who posted it.")
+    if not caller.subject:
+        raise ImageOperationError("not_authorized", "Nobody is signed in, so the manual post cannot record who posted it.")
     deliveries = Deliveries(client, files)
     if deliveries.get(arguments["delivery"]) is None:
         raise ImageOperationError("not_found", f"No Delivery {arguments['delivery']!r} on this site.")
@@ -191,21 +191,9 @@ def correct(client: Any, arguments: dict, caller: Caller, policy: AgentPolicySto
     return Outcome({"id": written["id"], "generation": int(written["generation"]), "supersedes": written["supersedes"], "state": written["state"], "approval": written["approval"],
                     "checks": [{"name": check["name"], "passed": check["passed"]} for check in checks]}, _publication(client))
 
-
-def _retired(client: Any, announcement: str, environ: Mapping[str, str] | None) -> bool:
-    """Whether every Story the Announcement is about was retired (and there is at least one)."""
-    from . import link_reads
-    from .eligibility import load_story
-
-    environment = os.environ if environ is None else environ
-    lineages = sorted({link["objectLineageId"] for link in link_reads.stories_of_announcement(client, announcement)})
-    return bool(lineages) and all(load_story(client, lineage, addresses=story_address.from_environment(environment)).retired for lineage in lineages)
-
-
 def withdraw(client: Any, arguments: dict, caller: Caller, policy: AgentPolicyStore, files: Any = None, removers: Callable[[Mapping[str, Any]], Any] | None = None,
              environ: Mapping[str, str] | None = None, timers: Any = None) -> Outcome:
-    """Withdraw a Delivery and record who. A person always may. An agent may only when every Story the Announcement is about was retired; otherwise it is told ``human_required`` and
-    nothing is changed. What has not gone is stopped; a post on X is deleted through the site's own X channel (``removers``), which this lane may not hold."""
+    """Withdraw a Delivery and record who. An agent in a signed-in session may, as the person may. What has not gone is stopped; a post on X is deleted through the site's own X channel (``removers``), which this lane may not hold."""
     from .decisions import Announcements
     from .deliveries import Deliveries
     from .records import RecordError
@@ -217,8 +205,6 @@ def withdraw(client: Any, arguments: dict, caller: Caller, policy: AgentPolicySt
     if row is None:
         raise ImageOperationError("not_found", f"No Delivery {arguments['delivery']!r} on this site.")
     by = caller.subject or "papyrus-cli"
-    if caller.kind != "person" and not _retired(client, row["announcementId"], environ):
-        raise ImageOperationError("human_required", "An agent withdraws a Delivery only when the Story it announces was retired. This Story was not, so a person decides: nothing was changed.")
     try:
         written = Withdrawals(deliveries, announcements, removers or (lambda row: None)).withdraw(row["id"], by=by)
     except ChannelUnavailable as unavailable:

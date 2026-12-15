@@ -282,7 +282,7 @@ def recorded_requests(context):
     client = RecordingClient()
     for kind in overdue.OVERDUE_KINDS:
         try:
-            overdue.wake_now(client, kind=kind, record_id="r1", reason="r", by=EDIE, person=True, wake_requests={}, send=lambda request: None)
+            overdue.wake_now(client, kind=kind, record_id="r1", reason="r", by=EDIE, wake_requests={}, send=lambda request: None)
         except overdue.OverdueWakeError as error:
             assert error.code == "not_found", error
     with mock.patch.object(user_auth_mode, "user_auth_requested", lambda: True):

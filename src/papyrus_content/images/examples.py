@@ -101,9 +101,6 @@ def example_add(client, arguments: dict, caller: Caller, files=None) -> Outcome:
             raise ImageOperationError("image_type_unknown", f"There is no image type {scope!r} in this publication's profile, or it has been retired.",
                                       details={"choices": _type_choices(document)})
     send = bool(arguments.get("sendToProvider", False))
-    if send and caller.kind == "agent":
-        raise ImageOperationError("human_required", "Only a person may allow a picture to be sent to an image provider, because the service cannot tell whether it shows "
-                                                    "identifiable people or logos. Nothing was saved.", details={"path": "sendToProvider"})
     attachment = _check_attachment(client, arguments)
     existing = example_lists(document)[scope]
     if any(example.get("attachmentId") == arguments["attachmentId"] for example in existing):

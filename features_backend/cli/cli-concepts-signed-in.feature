@@ -35,10 +35,10 @@ Feature: A signed-in editor manages concepts from the papyrus CLI, with no AWS l
     When a review asks to change a concept's kind, key, status to something unknown, or to write free text or an email address, or to touch another model
     Then the site refuses the whole review and writes nothing
 
-  Scenario: Only a person accepts a description, and the public page uses it from then on
+  Scenario: A person or an agent in their session accepts a description, and the public page uses it from then on
     Given the concept "Containment" has a description a model wrote
     When the editor tries to accept it as an AI agent
-    Then the CLI refuses: only a person accepts a description
+    Then the CLI accepts it with no error
     When the editor accepts it as a person
     Then the CLI sends one change that marks the description as accepted by that person and does not touch its words
     And the public wiki page for the concept uses the description instead of the factual line

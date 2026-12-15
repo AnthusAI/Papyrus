@@ -10,7 +10,7 @@ they read and save the publication's visual style profile and resolve it for a S
 Example add and remove are step 3. The newsroom and MCP reach the same operations through the `imageRead` and `imageWrite` fields of the `image-service` function; see [image style profiles](image-style-profiles.md#the-door-the-image-service-function).
 
 On the command line the profile operations run on the signed-in lane (`papyrus login`): each call acts as the person who signed in, so the backend applies their own rights.
-An agent (`PAPYRUS_ACTOR_KIND=agent`) may save a style document but not change a binding constraint, which needs a person who is an admin.
+An agent in a signed-in session may save a style document and change a binding constraint when the session is an admin's.
 
 ## Bringing a picture in with sign-in only (PPY-99b0d1)
 
@@ -120,7 +120,7 @@ It never publishes: the copy raises the storage event the renditions function al
 | [`image_iterate`](#image-iterate) | `papyrus images (no command offers it yet)` | spend | Make new pictures from one you have, with an instruction such as 'less busy'. |
 | [`image_select`](#image-select) | `papyrus images candidates select` | write | Record a picture as the pick. It changes no Story and is not approval. |
 | [`image_unapply`](#image-unapply) | `papyrus images unapply` | write | Undo an applied picture: the Story gets a newer version with the cover it replaced, or no cover, or the inline picture taken out. |
-| [`image_review`](#image-review) | `papyrus images (no command offers it yet)` | write | Keep or remove a picture that was added without a person looking at it. Only a person may. |
+| [`image_review`](#image-review) | `papyrus images (no command offers it yet)` | write | Keep or remove a picture that was added without a person looking at it. |
 | [`image_review_queue`](#image-review-queue) | `papyrus images (no command offers it yet)` | read | List the pictures that were added without a person, oldest first. |
 | [`image_apply`](#image-apply) | `papyrus images apply` | write | Put a candidate picture on a Story as its cover or an inline picture: copy it into the site's media and record where it came from. It never publishes. |
 | [`image_story_save`](#image-story-save) | `papyrus images (no command offers it yet)` | write | Save a Story's next version with its text and the pictures it names, uploaded through upload slots, in one step. It never publishes. |
@@ -144,10 +144,10 @@ Every operation may return `invalid_input`, `not_authorized`, `service_unavailab
 | `unknown_operation` | There is no image operation by that name. | no | operation, or command for the CLI |
 | `not_implemented` | This operation is described but not built yet. | no | operation |
 | `not_authorized` | You are not an editor or admin of this site, or the grant lacks the permission. | no |  |
-| `human_required` | A person has to do this one, or approve it; the agent's rung does not let it through. A review request is raised and the run ends asked. | no |  |
+| `human_required` | An unattended agent run reached something its rung does not let it through. A review request is raised and the run ends asked. A person, or an agent in a signed-in session, is never refused this way. | no |  |
 | `would_do` | The agent is at the rung observe, the dry run: the call did not happen, and the run records it as what it would have done. No review request is raised. | no |  |
 | `blocked` | No agent may do this at any rung: it changes policy, budget or accounts. | no |  |
-| `set_needs_person` | A set of several pictures is for a person choosing. Unattended work gets one picture. | no |  |
+| `set_needs_person` | Unattended work gets one picture; an agent in a signed-in session may ask for a set. | no |  |
 | `not_found` | No such Story, Reference, round or picture in this publication. | no |  |
 | `constraint_conflict` | The request asks for something one of the publication's rules forbids. | no | the constraint |
 | `image_type_required` | This request has to name an image type: an inline picture, or a use with no default, did not. | no | choices lists the publication's image types for that use, with their descriptions |
@@ -384,7 +384,7 @@ Save a style document as a new profile version.
 - MCP tool: `image_profile_save`
 - Effect: write
 - Agent may call: from `prepare`
-- Note: Adding, changing or removing a binding constraint needs an admin who is a person; an agent gets human_required. The document is laid over the current profile (objects merge, lists replace, null removes a key). For the very first profile pass none as expectedCurrentVersionId. Saving a document that changes nothing makes no version.
+- Note: Adding, changing or removing a binding constraint needs an admin, a person or an agent in that admin's session. The document is laid over the current profile (objects merge, lists replace, null removes a key). For the very first profile pass none as expectedCurrentVersionId. Saving a document that changes nothing makes no version.
 
 Input:
 
@@ -559,7 +559,7 @@ Add an example or an avoid-this picture to the profile, as a new version.
 - MCP tool: `image_profile_example_add`
 - Effect: write
 - Agent may call: from `prepare`
-- Note: From the command line, --file PICTURE uploads the picture first (the same three steps the newsroom takes) and fills in attachmentId. Only a person may set sendToProvider: an agent asking for it gets human_required, because the service cannot tell whether a picture shows identifiable people or logos. An example belongs to one image type; a child type does not inherit its parent's examples.
+- Note: From the command line, --file PICTURE uploads the picture first (the same three steps the newsroom takes) and fills in attachmentId. sendToProvider is allowed to whoever may save the profile, because the service cannot tell whether a picture shows identifiable people or logos. An example belongs to one image type; a child type does not inherit its parent's examples.
 
 Input:
 
@@ -1635,7 +1635,7 @@ Example result:
 
 ## image_review
 
-Keep or remove a picture that was added without a person looking at it. Only a person may.
+Keep or remove a picture that was added without a person looking at it.
 
 - Command: `papyrus images (no command offers it yet)`
 - MCP tool: `image_review`
@@ -1752,7 +1752,7 @@ Input:
 | `use` | string | yes | Where the picture goes: the cover, inline in the body, or a social card. One of: `cover`, `inline`, `social`. |
 | `imageType` | string | no | A key from the profile's imageTypes, such as cover-illustration. Omit for a cover or social card to get the publication's default; inside the article you must name one. |
 | `alt` | string | yes | Alt text written by someone who has seen the picture. Required: it describes what the picture shows, and is refused when empty or when it equals or contains the generation brief. |
-| `reviewed` | boolean | no | A person says they looked at the picture. Only a person may; an agent is refused. Without it the picture stays unreviewed. |
+| `reviewed` | boolean | no | Someone says they looked at the picture. Without it the picture stays unreviewed. |
 | `caption` | string | no |  |
 | `afterHeading` | string | no | An inline picture only: put it right below the heading with this text (case does not matter). Without this and afterParagraph it goes at the end of the first section. |
 | `afterParagraph` | integer | no | An inline picture only: put it after this paragraph of the text, counting prose paragraphs from 1. Not with afterHeading. |

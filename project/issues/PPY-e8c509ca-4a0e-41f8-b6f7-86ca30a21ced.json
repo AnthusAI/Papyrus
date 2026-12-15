@@ -24,10 +24,17 @@
       "text": "Scope broadened 2026-12-05 (coordinator, after Ryan asked why new videos were missing from /videos/): any public data rebuild an editor needs, not only concepts. Child: PPY-8131953f (home-page references snapshot / videos page; catch-up run is operator-only).",
       "created_at": "2026-12-05T15:23:50.236380Z",
       "comment_type": "default"
+    },
+    {
+      "id": "52bb47ed-5760-4aa2-a0a4-73235a6b63e6",
+      "author": "home",
+      "text": "2026-12-15: Ryan's connector request (concept create and page without AWS, tags that show on the live page, checklist step) is planned as epic PPY-57c5dc under this one's goal.",
+      "created_at": "2026-12-15T02:53:19.021976Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-05T13:22:39.622657Z",
-  "updated_at": "2026-12-05T15:23:50.246935Z",
+  "updated_at": "2026-12-15T02:53:19.022508Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

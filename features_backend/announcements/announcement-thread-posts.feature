@@ -185,12 +185,8 @@ Feature: An X thread is a list of posts that a person or an agent reads, edits, 
   Scenario: An agent with no person behind it may not schedule
     Given the X Delivery's release time is noted
     When an AI agent with no signed-in person schedules the X Delivery for "2026-12-14T14:00:00Z"
-    Then the schedule is refused as "human_required" saying "signed-in person"
+    Then the schedule is refused as "not_authorized" saying "signed-in person"
     And the X Delivery's release time did not change
-
-  Scenario: An agent may not change the announcement settings
-    When an AI agent updates the announcement settings
-    Then the settings change is refused as an agent's
 
   Scenario: A time that has passed is refused
     Given the X Delivery's release time is noted

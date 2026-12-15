@@ -143,3 +143,11 @@ An agent's record write is sent to the site's gated write door, which asks the s
 
 - [An agent's record write is checked by the site's own gate before it is made](runner-least-privilege.feature)
 - [The procedure runner reads a site's lists document and can never change it](runner-reads-lists.feature)
+
+## Not yet placed in the reading order
+
+Added by scripts/generate_feature_chapters.py. Move each entry into the group it belongs to, and say in your own words what it specifies.
+
+<!-- generated:chapter-features -->
+- [One daily hygiene sweep makes a silent failure loud, and Today says in one line whether it found anything](operations-hygiene.feature)
+<!-- /generated:chapter-features -->

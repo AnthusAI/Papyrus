@@ -257,17 +257,27 @@ def test_a_stale_save_is_refused_and_an_unchanged_save_makes_no_version():
     assert len([w for w in backend.writes if w[0] == "create"]) == 1
 
 
-def test_constraint_edits_need_a_person_who_is_an_admin():
+def test_constraint_edits_need_an_admin_a_person_or_an_agent_in_the_session():
     backend = FakeBackend(profile=profile_copy())
     guard = run(backend, "image_profile_get", {})["result"]["itemId"]
     edit = {"document": {"constraints": []}, "reason": "Drop the rule.", "expectedCurrentVersionId": guard}
     agent = run(backend, "image_profile_save", edit, AGENT)
     editor = run(backend, "image_profile_save", edit, EDITOR)
-    assert agent["error"]["code"] == "human_required" and editor["error"]["code"] == "not_authorized"
+    assert agent["error"]["code"] == "not_authorized" and editor["error"]["code"] == "not_authorized"   # not admins: the role decides, not who is typing
     assert len([w for w in backend.writes if w[0] == "create"]) == 1
     admin = run(backend, "image_profile_save", edit, ADMIN)
     assert admin["ok"] and run(backend, "image_profile_get", {})["result"]["profile"]["constraints"] == []
     assert run(backend, "image_profile_get", {"version": 1})["result"]["profile"]["constraints"][0]["id"] == "no-photoreal-generated"
+
+
+def test_an_agent_in_an_admins_session_edits_constraints_as_the_admin_does():
+    from dataclasses import replace
+
+    backend = FakeBackend(profile=profile_copy())
+    guard = run(backend, "image_profile_get", {})["result"]["itemId"]
+    edit = {"document": {"constraints": []}, "reason": "Drop the rule.", "expectedCurrentVersionId": guard}
+    answer = run(backend, "image_profile_save", edit, replace(ADMIN, kind="agent"))
+    assert answer["ok"] and run(backend, "image_profile_get", {})["result"]["profile"]["constraints"] == []
 
 
 def test_an_admin_adding_a_rule_gets_it_stamped_and_an_agent_may_edit_everything_else():
@@ -367,7 +377,7 @@ def test_the_profile_commands_save_diff_and_resolve_through_the_same_handlers(tm
     assert status == 0 and history["result"]["versions"][0]["by"] == "Edie Editor"
 
 
-def test_an_agent_on_the_command_line_cannot_edit_constraints(tmp_path):
+def test_an_agent_on_the_command_line_is_judged_by_the_signed_in_role_not_by_being_an_agent(tmp_path):
     import json
 
     backend = FakeBackend("ours", profile=profile_copy())
@@ -375,7 +385,7 @@ def test_an_agent_on_the_command_line_cannot_edit_constraints(tmp_path):
     document.write_text(json.dumps({"constraints": []}), encoding="utf-8")
     guard = run(backend, "image_profile_get", {})["result"]["itemId"]
     status, answer = command(backend, ["save-style", "--file", str(document), "--reason", "Drop", "--expected-current-version-id", guard], {"PAPYRUS_ACTOR_KIND": "agent"})
-    assert status == 2 and answer["error"]["code"] == "human_required"
+    assert status == 2 and answer["error"]["code"] == "not_authorized"   # the session here is an editor's: the role refuses, and human_required is gone
 
 
 def test_the_groups_an_id_token_names_are_read_without_trusting_it():

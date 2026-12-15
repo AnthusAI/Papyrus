@@ -24,7 +24,7 @@ papyrus images candidates select candidate-1 --reason "Calmest of the four"
 papyrus images apply candidate-1 --story story-1 --use cover --alt "A filing cabinet with one drawer open" --version-id v-3
 ```
 
-Apply copies the picture and its dark twin into the site's media and saves the Story's next draft version in one step; a stale `--version-id` changes nothing. It never publishes. Without `--reviewed` (only a person may say it) the picture stays unreviewed. Reject what you do not want:
+Apply copies the picture and its dark twin into the site's media and saves the Story's next draft version in one step; a stale `--version-id` changes nothing. It never publishes. Without `--reviewed` the picture stays unreviewed. Reject what you do not want:
 
 ```
 papyrus images candidates discard --round round-1 --reason "Kept the placeholder"

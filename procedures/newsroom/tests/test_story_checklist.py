@@ -126,8 +126,8 @@ def test_the_set_step_action_stamps_the_signed_in_person_and_records_an_agent_as
         assert agent["ok"]
         row = {r["stepKey"]: r for r in checklist.read_steps(client, lineage)}["review_search"]
         assert (row["actorKind"], row["actorLabel"], row["actorSub"]) == ("agent", "AI", "sub-1")
-        refused = handler.set_story_step_action({"lineageId": lineage, "stepKey": "review_search", "state": "open", "agent": "AI"}, person_event)
-        assert refused["ok"] is False and "Only a person reopens" in refused["errors"][0]["message"]
+        reopened = handler.set_story_step_action({"lineageId": lineage, "stepKey": "review_search", "state": "open", "agent": "AI"}, person_event)
+        assert reopened["ok"] and reopened["step"]["state"] == "open", "an agent in a person's session reopens a step as that person may (Ryan, 2026-12-14)"
         anonymous = handler.set_story_step_action({"lineageId": lineage, "stepKey": "outline", "state": "open"}, {"identity": IAM_IDENTITY})
         assert anonymous["errors"][0]["code"] == "not-signed-in"
 

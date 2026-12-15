@@ -10,11 +10,27 @@
   "parent": null,
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "f618cfd7-516c-47c9-bb4c-3eee643ec600",
+      "author": "home",
+      "text": "Board sweep 2026-12-14 (Ryan: close completed issues). Open. No merged PR or live check recorded in this sweep; nothing verified.",
+      "created_at": "2026-12-15T01:19:16.417319Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude-code",
+        "model": "claude-sonnet-5-5",
+        "name": "board-sweep"
+      }
+    }
+  ],
   "created_at": "2026-12-12T16:19:51.583404Z",
-  "updated_at": "2026-12-12T16:20:00.543016Z",
+  "updated_at": "2026-12-15T01:19:16.417533Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
-  "custom": {}
+  "custom": {
+    "project_label": "PPY",
+    "source": "shared"
+  }
 }

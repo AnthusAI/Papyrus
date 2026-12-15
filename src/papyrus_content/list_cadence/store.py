@@ -136,3 +136,48 @@ def apply_request(store: ListSettingsStore, tenant_id: str, caller: Caller, requ
     if not isinstance(entry, dict):
         raise ListSettingsError("invalid_input", "The list's entry is an object.")
     return store.set_list(tenant_id, caller, list_id, entry, reason=reason)
+
+
+# --- the deploy's migration ---------------------------------------------------------------------------------------------------------------------
+
+DEPLOY_MIGRATION = "retired-list-fields"
+MIGRATION_BY = "deploy"
+
+
+def remove_retired_fields(site_store: SiteStore, tenant_id: str) -> dict[str, Any]:
+    """Save the stored lists once more without the fields that were removed (``settings.RETIRED_FIELDS``), when the live document still holds any. A schema migration, never a settings
+    decision: a retired field has no meaning left, so nothing a person chose changes. Idempotent by content: a document without one is not written, so every deploy can ask. The
+    save is checked against the version it read, so a change saved meanwhile is never overwritten (``SiteSaveConflict``: the next deploy asks again). Runs where the lists are
+    written, the agent-policy function (``agent_policy/function.py``)."""
+    store = ListSettingsStore(site_store)
+    version = site_store.current_version(tenant_id, KIND)
+    if version == 0:
+        return {"listRetired": "no lists"}
+    state = store.read(tenant_id, rewriting=True)
+    if not state.retired:
+        return {"listRetired": "none", "version": state.version}
+    try:
+        saved = site_store.save(tenant_id, KIND, state.document, MIGRATION_BY, note="removed retired list fields: " + ", ".join(sorted(state.retired)), expected_version=state.version)
+    except SiteSaveConflict:
+        return {"listRetired": "changed meanwhile", "version": state.version}
+    return {"listRetired": "removed", "removed": state.retired, "version": saved}
+
+
+class RetiredListFieldsFailed(RuntimeError):
+    """Asking the site's function to take the retired list fields out failed. Names the site and the reason; nothing was changed and the next deploy asks again."""
+
+    def __init__(self, site: str, cause: Exception) -> None:
+        super().__init__(f"The retired list fields of {site} were not removed: {type(cause).__name__}: {cause}. Nothing was changed; the next deploy tries again.")
+        self.site = site
+
+
+def ensure_retired_list_fields_removed(invoke: Callable[[dict[str, Any]], dict[str, Any]], *, tenant_id: str | None, site: str) -> dict[str, Any]:
+    """The deploy's step: ask the agent-policy function (the writer of the lists) to take the retired fields out of the stored lists. ``invoke(event)`` is the direct invocation and
+    answers the function's JSON. A refusal or a failure raises and the next deploy asks again."""
+    try:
+        answer = invoke({"deployMigration": DEPLOY_MIGRATION, "tenantId": tenant_id or ""})
+        if not answer.get("ok"):
+            raise RuntimeError(str(answer.get("message") or answer.get("error") or "refused"))
+    except Exception as error:   # noqa: BLE001 - the deploy needs the site and the reason, whatever failed
+        raise RetiredListFieldsFailed(site, error) from error
+    return {key: value for key, value in answer.items() if key != "ok"}

@@ -239,3 +239,23 @@ def served_by_the_command_runner(context):
     served = StaffReads(Client())._operation_handlers()   # the real merge, not a stand-in: the command line answered "not built yet" when this module was left out of it
     missing = [name for name in handlers.LIST_SETTINGS_HANDLERS if name not in served]
     assert not missing, missing
+
+
+@when("the site's deploy asks the function to remove the retired list fields")
+@when("the site's deploy asks the function to remove the retired list fields again")
+def deploy_asks(context):
+    from papyrus_content.agent_policy.function import handle_deploy_migration
+    from papyrus_content.list_cadence.store import DEPLOY_MIGRATION
+
+    context.versions_before = context.policy.site_store.current_version("alpha", "lists")
+    context.migration = handle_deploy_migration({"deployMigration": DEPLOY_MIGRATION, "tenantId": "alpha"}, context.policy, "alpha")
+
+
+@then('the function says the retired list fields were "{summary}" on "{first}" and "{second}"')
+def migration_removed(context, summary, first, second):
+    assert context.migration["ok"] and context.migration["listRetired"] == summary and context.migration["removed"] == {"requireReviewedSource": [first, second]}, context.migration
+
+
+@then('the function says the retired list fields are "{summary}" and nothing was written')
+def migration_none(context, summary):
+    assert context.migration["listRetired"] == summary and context.policy.site_store.current_version("alpha", "lists") == context.versions_before, context.migration

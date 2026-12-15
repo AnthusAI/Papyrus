@@ -57,7 +57,7 @@ export function parseAmount(text: string): number | null {
 /** A refusal in words a person reads; the function's own sentence when it gave one. */
 export function budgetRefusalText(code: string, message?: string): string {
   if (message) return message;
-  if (code === "human_required") return "Only a person signed in to the newsroom sets the budget. Nothing was changed.";
+  if (code === "human_required") return "This session may not set the budget. Nothing was changed.";
   if (code === "not_authorized" || code === "forbidden") return "Setting the AI budget is for admins. Nothing was changed.";
   return "The AI budget could not be reached. Nothing was changed; try again in a minute.";
 }

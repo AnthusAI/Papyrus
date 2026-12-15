@@ -72,12 +72,27 @@
       "text": "Ryan approved the layout on the local preview 2026-12-13; #2627 merged to develop.",
       "created_at": "2026-12-13T14:55:19.948834Z",
       "comment_type": "default"
+    },
+    {
+      "id": "b35f22a8-2420-4c67-a813-c29d07807f03",
+      "author": "home",
+      "text": "Board sweep 2026-12-14 (Ryan: close completed issues). Open. Issue-as-Story and layout merged (#2622, #2623, #2627). Remaining: move approval/schedule/send ledger off the plugin and delete its code (needs sends frozen), and the Left out view.",
+      "created_at": "2026-12-15T01:19:05.055177Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude-code",
+        "model": "claude-sonnet-5-5",
+        "name": "board-sweep"
+      }
     }
   ],
   "created_at": "2026-11-12T12:46:02.872481Z",
-  "updated_at": "2026-12-13T14:55:19.949199Z",
+  "updated_at": "2026-12-15T01:19:05.055416Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
-  "custom": {}
+  "custom": {
+    "project_label": "PPY",
+    "source": "shared"
+  }
 }

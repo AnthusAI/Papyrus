@@ -41,10 +41,22 @@
       "text": "Partly done: PR #2571 (merge 36b450c82), merged to develop: the router closes TRIGGER#, MANUAL# and STAGE# runs past their time. Left: runs with no row in the monitor partition (schedule ticks, agent-definition wakes); Ryan's design choice A, B or C is pending.",
       "created_at": "2026-12-12T14:58:43.622125Z",
       "comment_type": "default"
+    },
+    {
+      "id": "1eca5db9-3393-4933-b88c-d6a1e642f398",
+      "author": "home",
+      "text": "Board sweep 2026-12-14 (Ryan: close completed issues). Open. #2571 merged. Remaining: runs with no monitor-partition row; Ryan's design choice A, B or C pending.",
+      "created_at": "2026-12-15T01:19:32.602380Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude-code",
+        "model": "claude-sonnet-5-5",
+        "name": "board-sweep"
+      }
     }
   ],
   "created_at": "2026-12-12T06:24:51.856150Z",
-  "updated_at": "2026-12-12T14:58:43.622473Z",
+  "updated_at": "2026-12-15T01:19:32.602598Z",
   "closed_at": null,
   "agent": {
     "platform": "claude_code",
@@ -53,5 +65,8 @@
   },
   "right_now_summary": null,
   "right_now_updated_at": null,
-  "custom": {}
+  "custom": {
+    "project_label": "PPY",
+    "source": "shared"
+  }
 }

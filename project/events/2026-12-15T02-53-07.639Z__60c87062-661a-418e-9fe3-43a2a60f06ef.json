@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "60c87062-661a-418e-9fe3-43a2a60f06ef",
+  "issue_id": "PPY-0cc91507-92c2-4a37-b576-87c3190064a8",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-15T02:53:07.639Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Publish a Concept's page from the site (server operation), used by set-page and by tagging",
+    "description": "Ryan 2026-12-15 want 1 and 2. content-actions operation builds the editor Concept's wiki_page Item (entity_page) and publishes it with the caller's review stamp; projection and the Story re-render follow from the publish.",
+    "issue_type": "story",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": "PPY-57c5dc36-1ce7-4de4-87c8-d40811712137",
+    "labels": []
+  }
+}

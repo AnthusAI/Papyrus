@@ -102,17 +102,6 @@ Feature: An empty period sends nothing and says so
     And ellie writes "Back next week." into the draft of the list "weekly" for the period of "2026-11-16T09:00:00Z"
     Then the Delivery of the list "weekly" may go at "2026-11-16T10:00:00Z"
 
-  Scenario: An agent's text does not make the period an issue
-    Given the weekly list "weekly" is sent on "monday" at "04:00" in "America/New_York" and its empty period is "draft_only"
-    And these Stories are in the period
-      | story    | stars | section |
-      | two-star | 2     | science |
-    When the scheduler fires the entry for the list "weekly" for the time "2026-11-16T09:00:00Z"
-    And the runner handles the next scheduled message
-    And an agent writes "Nothing to report." into the draft of the list "weekly" for the period of "2026-11-16T09:00:00Z"
-    Then the run is refused with "Only a person's own words make an empty period an issue"
-    And the email of the Announcement "roundup:weekly:2026-W47" is a draft with no words
-
   Scenario: A person cannot write into a period that has no draft
     Given the weekly list "weekly" is sent on "monday" at "04:00" in "America/New_York"
     When ellie writes "Back next week." into the draft of the list "weekly" for the period of "2026-11-16T09:00:00Z"

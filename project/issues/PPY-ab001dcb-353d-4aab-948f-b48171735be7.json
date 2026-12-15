@@ -17,10 +17,22 @@
       "text": "Milestone 1 delivered: PPY-92e946 closed (PR #2588, merged to develop). Left: live proof on Machines on Machines after release, and milestone 5 (PPY-26ba0c).",
       "created_at": "2026-12-12T14:58:42.101468Z",
       "comment_type": "default"
+    },
+    {
+      "id": "a5ff5cf3-7951-41bc-8c5c-bd6eb68120aa",
+      "author": "home",
+      "text": "Board sweep 2026-12-14 (Ryan: close completed issues). Open. Milestone 1 delivered (#2588). Remaining: live proof on MoM after bump, and milestone 5 (PPY-26ba0c, open).",
+      "created_at": "2026-12-15T01:19:32.041056Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude-code",
+        "model": "claude-sonnet-5-5",
+        "name": "board-sweep"
+      }
     }
   ],
   "created_at": "2026-12-11T20:03:03.161020Z",
-  "updated_at": "2026-12-12T14:58:42.281555Z",
+  "updated_at": "2026-12-15T01:19:32.041329Z",
   "closed_at": null,
   "agent": {
     "platform": "claude_code",
@@ -29,5 +41,8 @@
   },
   "right_now_summary": null,
   "right_now_updated_at": null,
-  "custom": {}
+  "custom": {
+    "project_label": "PPY",
+    "source": "shared"
+  }
 }

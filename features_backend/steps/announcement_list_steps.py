@@ -280,6 +280,14 @@ def checks_fail(context, channel, account, problem):
     blocked_drafts.block_and_flag(context.deliveries, context.deliveries.get(row["id"]), problems=[problem], by="announce", now=context.now)
 
 
+@when('the draft of "{channel:L}" "{account:L}" keeps its failed check "{name}" with "{problem}" and is blocked')
+def keeps_failed_check(context, channel, account, name, problem):
+    row = [row for row in context.backend.rows("Delivery") if row["channel"] == channel and row["accountId"] == account][0]
+    current = context.deliveries.get(row["id"])
+    kept = context.deliveries._change(current, {"checks": [{"name": name, "passed": False, "problems": [problem]}]}, by="announce", note="kept the failed check", now=context.now)
+    blocked_drafts.block_and_flag(context.deliveries, kept, problems=[problem], by="announce", now=context.now)
+
+
 @when('a person answers the review flag of the Announcement "{key:L}"')
 def flag_answered(context, key):
     from papyrus_content.review_requests import answer_review
@@ -563,3 +571,14 @@ def line_no_cost(context, channel, account):
 @then('the line for "{channel:L}" "{account:L}" lists the checks passed "{words:L}"')
 def line_checks(context, channel, account, words):
     assert [check["words"] for check in _line(context, channel, account)["checksPassed"]] == words.split(", "), _line(context, channel, account)["checksPassed"]
+
+
+@then('the Announcement\'s status is "{status}" and it reads "{words}"')
+def announcement_status(context, status, words):
+    entry = context.result["announcements"][0]
+    assert (entry["status"], entry["statusWords"]) == (status, words), entry
+
+
+@then('the Announcement\'s stored state is still "{state}"')
+def announcement_stored_state(context, state):
+    assert context.result["announcements"][0]["state"] == state, context.answer

@@ -25,6 +25,7 @@ export function editOriginOf(caller: CurationCaller): EditOrigin {
   if (caller.lane === "iam") return "operator"
   if (caller.lane === "cli-session") return "cli"
   if (caller.lane === "newsroom-session") return "newsroom"
+  if (caller.lane === "unseparated-session") return "signed-in"   // one client for web, CLI and console: nothing tells them apart
   return "signed-in"
 }
 

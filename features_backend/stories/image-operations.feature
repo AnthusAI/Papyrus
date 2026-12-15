@@ -54,13 +54,12 @@ Feature: One table of image operations that every front end is generated from
       | image_apply                  |
       | image_discard                |
 
-  Scenario: An agent may not call an operation that needs a person
+  Scenario: An agent in a signed-in session may call any operation a person may
     Given a backend that would answer image_review
     When an agent runs the command "review media-asset-1 --decision keep"
     And an agent calls the MCP tool image_review for media-asset-1 with the decision keep
-    Then both answer that a person is required
-    And the backend was never called
-    And the command exits with the error code
+    Then both answer ok
+    And the backend was called for each
 
   Scenario: A person may call it
     Given a backend that would answer image_review

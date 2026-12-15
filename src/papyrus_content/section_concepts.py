@@ -101,6 +101,12 @@ def current_concept_nodes(store: Any) -> list[dict[str, Any]]:
     return [row for row in store.safe_list_records("SemanticNode") if row and row.get("versionState", "current") == "current"]
 
 
+def current_concepts_by_index(client: Any) -> list[dict[str, Any]]:
+    """The current version of every concept with one key-condition query on the ``versionState`` index (``current`` partition), paged: never a table list.
+    A name search has to look at every name, and this is the cheapest honest read of them until a word index exists (docs/knowledge-base.md)."""
+    return [row for row in client.list_by_index("semanticNodesByVersionState", "current") if row]
+
+
 def nodes_by_lineage(nodes: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
     return {str(node.get("lineageId") or node["id"]): node for node in nodes}
 

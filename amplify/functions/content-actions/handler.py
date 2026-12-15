@@ -54,7 +54,8 @@ from papyrus_content.item_deck_backfill import ensure_item_decks
 from papyrus_content.item_language_backfill import ensure_item_languages
 from papyrus_content.localize.legacy_flags import ensure_localize_flags_closed
 from papyrus_content.announcements.records_door import FIELD as RECORDS_DOOR_FIELD, handle as handle_records_door
-from papyrus_content.announcements.rules_migration import RetiredSettingsFailed, RulesMigrationFailed, ensure_retired_settings_removed, ensure_rules_are_a_list
+from papyrus_content.list_cadence.store import RetiredListFieldsFailed, ensure_retired_list_fields_removed
+from papyrus_content.announcements.rules_migration import RetiredSettingsFailed, RulesMigrationFailed, ensure_retired_settings_removed, ensure_rules_are_a_list, site_name
 from papyrus_content.reference_intake import IntakeError, intake_email_submission_references, intake_references
 from papyrus_content.publishing import PUBLISHED_TASK_KEY
 from papyrus_content.localize.dispatch import PUBLISH_TASK as PUBLISH_LOCALIZATION_TASK
@@ -498,6 +499,19 @@ def run_deploy_render(client) -> dict:
     return run_deploy_render_task(client)
 
 
+def _invoke_agent_policy(event: dict) -> dict:
+    """A direct invocation of the site's agent-policy function (the writer of the lists), named in ``PAPYRUS_AGENT_POLICY_FUNCTION``."""
+    import boto3
+
+    name = (os.environ.get("PAPYRUS_AGENT_POLICY_FUNCTION") or "").strip()
+    if not name:
+        raise RuntimeError("PAPYRUS_AGENT_POLICY_FUNCTION names no function")
+    answer = boto3.client("lambda").invoke(FunctionName=name, InvocationType="RequestResponse", Payload=json.dumps(event).encode("utf-8"))
+    if answer.get("FunctionError"):
+        raise RuntimeError("the agent-policy function failed")
+    return json.loads(answer["Payload"].read())
+
+
 def run_deploy_render_task(client) -> dict:
     """Render every published page after a backend deploy, then report drift (a dry run: nothing is deleted)."""
     ensure_publication_from_environment(client)
@@ -519,6 +533,11 @@ def run_deploy_render_task(client) -> dict:
         print(json.dumps(ensure_retired_settings_removed(client)))
     except RetiredSettingsFailed as failed:
         print(json.dumps({"announcementRetiredError": str(failed), "site": failed.site}))
+    # The lists are written only by the agent-policy function: the deploy asks it to take a removed field out of the stored lists (list_cadence/store.py), idempotent.
+    try:
+        print(json.dumps(ensure_retired_list_fields_removed(_invoke_agent_policy, tenant_id=current_tenant_context().tenant_id, site=site_name())))
+    except RetiredListFieldsFailed as failed:
+        print(json.dumps({"listRetiredError": str(failed), "site": failed.site}))
     ensure_default_editorial_policies(client)
     if targeted_invalidation(os.environ):
         context.invalidate = None  # the default, "targeted": a deploy never purges; pages age out with the HTML lifetime (PPY-2745c1)
@@ -876,8 +895,8 @@ def set_story_step_action(arguments: dict, event: dict) -> dict:
     """Marks one step of a Story's checklist done, skipped, not applicable or open again, as the signed-in person, recorded under the display name of their own
     newsroom profile, read here from the token's subject (``signed_in_person.profile_display_name``); a name in the request is ignored, so nobody can sign a review
     with another person's name.
-    ``agent`` names an agent acting through that person's session: the change is recorded as the agent's, and an agent cannot reopen a step. An agent closes a review
-    step only on a person's instruction: ``onInstructionOf`` (the person) and ``quote`` (their words), recorded with the change; without them it is refused (``delegation-required``)."""
+    ``agent`` names an agent acting through that person's session: the change is recorded as the agent's. An agent in the session does what the person may, reopening a step and closing a review step included
+    (Ryan, 2026-12-14); ``onInstructionOf`` (the person) and ``quote`` (their words) are recorded with the change when given."""
     from papyrus_content.signed_in_person import profile_display_name
     from papyrus_content.story_checklist import ACTOR_AGENT, ACTOR_PERSON, ChecklistError, add_note, set_step
 

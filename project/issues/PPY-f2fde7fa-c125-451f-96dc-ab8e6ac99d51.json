@@ -10,11 +10,27 @@
   "parent": "PPY-596f3523-c50e-493e-85e1-8d24f37a68d0",
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "02f8fb82-fbfd-4749-a43e-349238581cdf",
+      "author": "home",
+      "text": "Board sweep 2026-12-14 (Ryan: close completed issues). Built in #2773 (6.29.0). Not live: MoM on 6.28.0. Close after the bump and a live status showing next run.",
+      "created_at": "2026-12-15T01:19:13.767186Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude-code",
+        "model": "claude-sonnet-5-5",
+        "name": "board-sweep"
+      }
+    }
+  ],
   "created_at": "2026-12-14T21:25:51.678108Z",
-  "updated_at": "2026-12-14T21:36:59.519391Z",
+  "updated_at": "2026-12-15T01:19:13.767402Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
-  "custom": {}
+  "custom": {
+    "project_label": "PPY",
+    "source": "shared"
+  }
 }

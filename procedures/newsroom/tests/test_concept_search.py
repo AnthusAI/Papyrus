@@ -153,6 +153,74 @@ class CommandAndToolTests(unittest.TestCase):
         self.assertIn("only names were matched", data["indexNote"])
 
 
+def add_copyright_concept(client):
+    client.tables["SemanticNode"]["copyright-v1"] = {"id": "copyright-v1", "lineageId": "copyright", "nodeKey": "semantic-node-editor_concept--ai-and-copyright",
+                                                    "displayName": "AI and copyright", "aliases": ["Intellectual property"], "versionState": "current", "status": "accepted",
+                                                    "nodeKind": None, "versionNumber": 1, "updatedAt": "2026-12-14T00:00:00Z"}
+    client.sync_concept_labels()
+    return client
+
+
+class WordAndAliasTests(unittest.TestCase):
+    """A word or a piece of a name or alias finds an accepted concept, in any case, with no concept-table list."""
+
+    def found(self, text, client=None):
+        client = client or add_copyright_concept(site())
+        result = search_concepts(client, None, text, limit=10)
+        return [entry["name"] for entry in result["results"]], result, client
+
+    def test_a_word_inside_a_name_finds_it(self):
+        names, result, _ = self.found("copyright")
+        self.assertEqual(names, ["AI and copyright"])
+        self.assertEqual(result["results"][0]["reason"], "name match (word)")
+
+    def test_a_word_of_an_alias_finds_it_and_case_does_not_matter(self):
+        self.assertEqual(self.found("PROPERTY")[0], ["AI and copyright"])
+        self.assertEqual(self.found("Copyright")[0], self.found("COPYRIGHT")[0])
+
+    def test_a_piece_of_a_word_finds_it_below_the_word_matches(self):
+        names, result, _ = self.found("right")
+        self.assertEqual((names, result["results"][0]["reason"]), (["AI and copyright"], "name match (contains)"))
+
+    def test_exact_then_prefix_then_word_then_piece_in_that_order(self):
+        client = add_copyright_concept(site())
+        for key, name in (("a", "Copyright"), ("b", "Copyright law"), ("c", "Music copyright"), ("d", "Copyrighted")):
+            add_nodes(client, (key, name))
+        result = search_concepts(client, None, "copyright", limit=10)
+        self.assertEqual([(e["name"], e["reason"]) for e in result["results"]],
+                         [("Copyright", "name match (exact)"), ("Copyright law", "name match (prefix)"), ("Copyrighted", "name match (prefix)"),
+                          ("AI and copyright", "name match (word)"), ("Music copyright", "name match (word)")])
+
+    def test_a_rejected_concept_is_never_found(self):
+        self.assertEqual(self.found("spam")[0], [])
+
+    def test_the_search_reads_an_index_and_lists_no_table(self):
+        _, result, client = self.found("copyright")
+        self.assertNotIn(("list", "SemanticNode", None), client.calls)
+        self.assertIn(("list_by_index", "semanticNodesByVersionState", "current"), client.calls)
+        self.assertEqual(result["acceptedConcepts"], 6)
+
+
+class ShowTests(unittest.TestCase):
+    def show(self, identifier):
+        from papyrus_content.command_runner import Principal, StaffReads
+
+        client = add_copyright_concept(site())
+        return StaffReads(client).knowledge_concept_show(Principal("staff", "editor"), id=identifier), client
+
+    def test_every_id_the_other_commands_print_shows_the_concept(self):
+        for identifier in ("semantic-node-editor_concept--ai-and-copyright", "copyright", "copyright-v1"):
+            data, client = self.show(identifier)
+            self.assertEqual(data["concept"]["displayName"], "AI and copyright")
+            self.assertNotIn(("list", "SemanticNode", None), client.calls)
+
+    def test_an_unknown_id_is_not_found(self):
+        from papyrus_content.command_runner import NotFound
+
+        with self.assertRaises(NotFound):
+            self.show("no-such-concept")
+
+
 def add_nodes(client, *pairs):
     for key, name in pairs:
         client.tables["SemanticNode"][f"{key}-v1"] = {"id": f"{key}-v1", "lineageId": key, "nodeKey": f"editor_concept--{key}", "displayName": name, "aliases": [], "versionState": "current",

@@ -955,8 +955,43 @@ Handle schema fields with `functionHandler("name", fn)` from `amplify/data/funct
 `a.handler.function(fn)`. Every field that calls the same Lambda then shares one data source, role, policy and function
 configuration, and a new field costs one resolver. The Lambda receives the same event as before (`typeName`, `fieldName`,
 `arguments`, `identity`). `defineSiteData` passes the registered functions to `defineData({ functions })`. The stack is
-about 230 resources with every plugin on; `scripts/test-function-directive-stack.ts` synthesizes the real backend and
-fails above 450.
+378 resources with every plugin on (334 with no plugins) on 2026-12-14, and the biggest stack in the backend.
+
+### Guard: every template stays under 450
+
+`scripts/test-function-directive-stack.ts` synthesizes the real backend with the plugins `newsletter`, `reader-steering`
+and `signup` on and counts the resources of **every** template in it: the root stack and each nested stack (the data API,
+`FunctionDirectiveStack`, one stack per model, one per function, auth, storage, agents). It fails when any template
+reaches 450 and names the stack and its count; 450 leaves 50 resources to split or consolidate before CloudFormation's
+500. `scripts/backend-stack-sizes.ts` holds the counting and the budget. `npx tsx scripts/report-backend-stack-sizes.ts '<backend json>'`
+prints the full table (resources, headroom, resource types) for any backend config in about a minute; Amplify allows one
+backend per process, so run one config per command. In a git worktree whose `node_modules` is a symlink, run it as
+`NODE_PRESERVE_SYMLINKS=1 node node_modules/tsx/dist/cli.mjs scripts/report-backend-stack-sizes.ts ...`, because Amplify checks that its
+entry paths sit under the project root.
+
+Largest templates on 2026-12-14 (resources; the limit is 500):
+
+| Stack | No plugins | Shipped | MoM | Guard config |
+| --- | ---: | ---: | ---: | ---: |
+| `data/PapyrusCmsApi/FunctionDirectiveStack` | 334 | 372 | 334 | 378 |
+| `data` (68 to 77 nested-stack entries, roles, policies) | 184 | 206 | 191 | 208 |
+| `data/PapyrusCmsApi/Reference` (largest model) | 110 | 110 | 110 | 110 |
+| `data/PapyrusCmsApi/Message` | 94 | 94 | 94 | 94 |
+| every other template | 85 or fewer | 85 or fewer | 85 or fewer | 85 or fewer |
+
+What one addition costs:
+
+- A custom operation that reuses a Lambda's data source (`functionHandler`): about 2.1 resources in `FunctionDirectiveStack`
+  (a resolver, plus 1.13 function configurations per resolver).
+- A new Lambda behind data fields: 3 more in `FunctionDirectiveStack` (data source, role, policy), about 4 in its own stack,
+  and 1 nested-stack entry in the root stack.
+- A model: its own nested stack of 40 to 110 resources (about 40 plus 10 to 13 per query, mutation or index; `Reference` is
+  the 110), and 2 to 3 resources in the `data` stack.
+- A scheduled agent: none. Agent definitions and their schedules are registered by the build, not by CloudFormation; the
+  agents stack is 9 resources whatever the agent count.
+
+The board epic `PPY-837780` ("Stay under CloudFormation's 500-resource per-stack limit") holds the growth forecast and the
+options for when a stack reaches the budget.
 
 Sites need nothing beyond the version bump. The first deploy replaces each per-field data source with the shared one
 inside the same nested stack (CloudFormation creates the new ones, repoints the resolvers, then deletes the old ones); the

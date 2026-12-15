@@ -53,10 +53,10 @@ Feature: The exact request to the image model is shown before anything is made
     And the preview warns "profile_missing"
     And the plan text is only "Subject: An advertising tile"
 
-  Scenario: An agent asking for a set of pictures is told a set needs a person
+  Scenario: An agent in a signed-in session may ask for a set of pictures
     Given an image publication "ours" with a saved style profile whose master prompt says "Flat shapes with generous rounded corners."
     When an agent previews a set of 4 "cover" prompts of type "cover-illustration" with no Story and no section with the brief "A locked filing cabinet"
-    Then the preview is refused with "set_needs_person"
+    Then the preview is not refused
 
   Scenario: A person asking for a set of four gets four plans and the cost is priced only when the model has a price
     Given an image publication "ours" with a saved style profile whose master prompt says "Flat shapes with generous rounded corners."
