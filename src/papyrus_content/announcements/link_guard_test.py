@@ -110,7 +110,7 @@ def test_valid_page_and_jpeg_return_exact_metadata_for_the_native_image_transpor
     assert share.canonical_url == CANONICAL
     assert share.image == {"url": IMAGE, "sha256": hashlib.sha256(IMAGE_BYTES).hexdigest(), "contentType": "image/jpeg", "size": len(IMAGE_BYTES)}
     assert page_reads == [(tagged_link(CANONICAL), ORIGIN, 1_000_000)]
-    assert image_reads == [(IMAGE, ORIGIN, 2_000_000)]
+    assert image_reads == [(IMAGE, ORIGIN, 5_000_000)]   # X's own limit for a card's picture: a 3 MB cover was refused at 2 MB (MoM, 2026-12-15)
 
     class Transport:
         def __init__(self):
