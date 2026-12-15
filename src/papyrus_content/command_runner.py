@@ -115,8 +115,6 @@ def _shown(value: Any) -> str:
 
 #: What a Reference card carries so an agent can call the write tools: ``id`` is the expectedCurrentVersionId, ``updatedAt`` (also ``revision``) is the
 #: expectedRevision, and the Cyclotron's prediction says how likely the newsroom is to accept it (PPY-f02343).
-MAXIMUM_LINEAGE_VERSION_PAGES = 50
-
 REFERENCE_FIELDS = ("id lineageId tenantId versionNumber versionState title sourceUri curationStatus starRating updatedAt "
                     "predictedAcceptProbability predictionDecidedAt curationSectionId captureState "
                     "curationStatusUpdatedBy curationStatusUpdatedAt curationStatusReason curationActorKind curationDelegation")
@@ -449,16 +447,19 @@ class StaffReads(
         return {"rating": result["setReferenceStars"], **self.reference_get(principal, lineageId=lineage_id)}
 
     def _every_page_of_lineage_versions(self, operation: str, list_field: str, lineage_id: str, *, kind: str) -> list[dict]:
-        """Every version row of one lineage, following the index's pages: the store ends a page at a size limit, so a lineage with long bodies spans several pages well before it reaches the row limit. Past a fixed number of pages the read is refused rather than left unbounded."""
+        """Every version row of one lineage, following the index's pages until the store has no more: the store ends a page at a size limit, so a lineage with long bodies spans several pages well before it reaches the row limit. A page token seen twice is a loop and is refused."""
         rows: list[dict] = []
         next_token = None
-        for _ in range(MAXIMUM_LINEAGE_VERSION_PAGES):
+        seen_tokens: set[str] = set()
+        while True:
             page = self.client.graphql(operation, {"lineageId": lineage_id, "limit": 100, "nextToken": next_token}).get(list_field) or {}
             rows.extend(row for row in page.get("items", []) if row)
             next_token = page.get("nextToken")
             if not next_token:
                 return rows
-        raise ValueError(f"{kind} has too many versions to resolve safely.")
+            if next_token in seen_tokens:
+                raise ValueError(f"{kind}'s version index repeated a page token, so it cannot be read to the end.")
+            seen_tokens.add(next_token)
 
     def _story_versions(self, lineage_id: str, *, ignore_other_tenants: bool = False) -> list[dict]:
         """Every saved version of a Story. A row of another tenant is refused as a mismatch, or with ``ignore_other_tenants`` is left out (so the Story reads as not there)."""

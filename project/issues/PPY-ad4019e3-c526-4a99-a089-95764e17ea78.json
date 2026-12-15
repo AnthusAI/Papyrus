@@ -17,12 +17,27 @@
       "text": "Fix in PR #2769 (in the next batch).",
       "created_at": "2026-12-14T21:54:53.556646Z",
       "comment_type": "default"
+    },
+    {
+      "id": "41842f18-59f3-4522-ae21-5a5740d3e3d7",
+      "author": "home",
+      "text": "Board sweep 2026-12-14 (Ryan: close completed issues). Fix is #2769, released in 6.29.0. Not live on sites: MoM and Anth.us on 6.28.0. Close after a bump and a live 'papyrus stories update --dek' check on a site.",
+      "created_at": "2026-12-15T01:19:23.487110Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude-code",
+        "model": "claude-sonnet-5-5",
+        "name": "board-sweep"
+      }
     }
   ],
   "created_at": "2026-12-14T21:00:28.290972Z",
-  "updated_at": "2026-12-14T21:54:53.556918Z",
+  "updated_at": "2026-12-15T01:19:23.487643Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
-  "custom": {}
+  "custom": {
+    "project_label": "PPY",
+    "source": "shared"
+  }
 }

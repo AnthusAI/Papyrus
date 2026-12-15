@@ -58,12 +58,27 @@
       "text": "PR #2529 merged to develop (ts and python passed): announcement help and refusals name today's commands; settings check and update take --require-native-image. Not released.",
       "created_at": "2026-12-12T07:46:07.727639Z",
       "comment_type": "default"
+    },
+    {
+      "id": "cd628293-4717-4b91-8474-33cce06bd629",
+      "author": "home",
+      "text": "Board sweep 2026-12-14 (Ryan: close completed issues). Open: children PPY-a326aa (announcement audit trail in newsroom, needs console layout and Ryan's LAN preview) and PPY-3c5468 (p.apyr.us scheduling page) still open. #2776, #2777, #2779, #2781 shipped in 6.29.0; #2782, #2785, #2786, #2787 are in 6.30.0 testing.",
+      "created_at": "2026-12-15T01:19:27.141482Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude-code",
+        "model": "claude-sonnet-5-5",
+        "name": "board-sweep"
+      }
     }
   ],
   "created_at": "2026-11-12T18:41:38.078215Z",
-  "updated_at": "2026-12-12T07:46:07.728183Z",
+  "updated_at": "2026-12-15T01:19:27.141724Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
-  "custom": {}
+  "custom": {
+    "project_label": "PPY",
+    "source": "shared"
+  }
 }

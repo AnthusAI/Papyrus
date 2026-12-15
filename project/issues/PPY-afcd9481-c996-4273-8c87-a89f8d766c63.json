@@ -59,12 +59,27 @@
       "text": "home 2026-12-14 DECISIONS (Ryan), supersede the open questions and decision 3 of my earlier comment.\n\n1. Drafts list on by default, disable-able. Ryan: \"turn on the drafts list for machines on machines and Anthus. That should be a default feature that should just always be enabled on Papyrus sites by default. We definitely do need to be able to disable it because not everybody would want that feature because like for some people that might be a privacy issue, but we want it on by default for most sites.\" urls.draftIndex now defaults to true; false is the opt-out; docs state the privacy reason. MoM and Anth.us are on by default (no site setting needed, and none changed).\n2. The preview itself has no setting. Ryan: \"The specific feature that you might want to disable would be the one that adds the unpublished articles to the indexes. We would never want to disable the feature that shows a preview before it's published because those can't be discovered because they have the eight character code in them... We don't even need an option to disable it. An option to disable that is Yagni. We'll add it if we ever care. But we do need to be able to disable the option to peek at a website's unpublished drafts because some people might not want that.\" urls.draftPreviews is REMOVED (hard break): previews are always on for id-address sites; a projection.json that still sets it fails with \"Unknown urls settings: draftPreviews\". No site repo sets it (checked the local checkouts of MoM, Anth.us, Shipped, Threat Intelligence, Distinctive, Pilobol.us, Papyrus-web, Prospectus, DataParade). stories preview link no longer reports \"previews off\"; the unavailable reasons are slug site, spiked, retired.\n3. Decision 12 of the epic stands for the address and privacy (unlisted by link). Signed-in only stays not built.\n4. Anth.us legacy state: draft migration stays PPY-5815c8, to do once Anth.us is on a release that has this.\nPR: https://github.com/AnthusAI/Papyrus/pull/2772",
       "created_at": "2026-12-14T21:33:00.823080Z",
       "comment_type": "default"
+    },
+    {
+      "id": "5baaa53b-a75f-4449-95c1-7fbc4e68b411",
+      "author": "home",
+      "text": "Board sweep 2026-12-14 (Ryan: close completed issues). Open. Slice 1 (#2772) released in 6.29.0. Papyrus-web #88 still OPEN. Decisions on drafts-list defaults and enabling it for MoM and Anth.us not live: both on 6.28.0.",
+      "created_at": "2026-12-15T01:19:29.300932Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude-code",
+        "model": "claude-sonnet-5-5",
+        "name": "board-sweep"
+      }
     }
   ],
   "created_at": "2026-12-09T15:24:33.772352Z",
-  "updated_at": "2026-12-14T21:55:19.176326Z",
+  "updated_at": "2026-12-15T01:19:29.301160Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
-  "custom": {}
+  "custom": {
+    "project_label": "PPY",
+    "source": "shared"
+  }
 }

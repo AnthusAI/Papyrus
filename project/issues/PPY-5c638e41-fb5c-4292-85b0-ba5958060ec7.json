@@ -10,11 +10,27 @@
   "parent": "PPY-596f3523-c50e-493e-85e1-8d24f37a68d0",
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "26adcf22-dcd5-4e04-8eae-5a6809c297eb",
+      "author": "home",
+      "text": "Board sweep 2026-12-14 (Ryan: close completed issues). Open. Docs belong with the monitors work in #2773 (6.29.0); remaining items (served guide, p.apyr.us page) not confirmed done.",
+      "created_at": "2026-12-15T01:19:26.618161Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude-code",
+        "model": "claude-sonnet-5-5",
+        "name": "board-sweep"
+      }
+    }
+  ],
   "created_at": "2026-12-14T21:25:52.306668Z",
-  "updated_at": "2026-12-14T21:36:59.951591Z",
+  "updated_at": "2026-12-15T01:19:26.618836Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
-  "custom": {}
+  "custom": {
+    "project_label": "PPY",
+    "source": "shared"
+  }
 }

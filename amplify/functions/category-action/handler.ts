@@ -942,6 +942,27 @@ async function writeReferenceStars(
 }
 
 /**
+ * Every version row of one Story lineage, following the index's pages. The store ends a page at its size limit, so a Story with long bodies
+ * spans several pages well before it reaches the row limit; a read of only the first page sees a partial history and mistakes a current
+ * version it did not receive for a stale one (PPY-6af9d5 for the Python reads, the rating writes here).
+ */
+async function everyStoryVersion(client: DataClient, lineageId: string) {
+  const versions: Array<NonNullable<Awaited<ReturnType<DataClient["models"]["Item"]["listItemsByLineageAndVersion"]>>["data"]>[number]> = [];
+  const seen = new Set<string>();
+  let nextToken: string | null | undefined;
+  do {
+    const page = await client.models.Item.listItemsByLineageAndVersion({ lineageId }, { limit: 200, nextToken });
+    if (page.errors?.length) throw new Error(page.errors[0]?.message ?? "Could not read the Story's versions.");
+    versions.push(...(page.data ?? []).filter(Boolean));
+    nextToken = page.nextToken;
+    // The read ends when the store has no more pages; a token seen twice is a loop, which is refused.
+    if (nextToken && seen.has(nextToken)) throw new Error("The Story's version index repeated a page token.");
+    if (nextToken) seen.add(nextToken);
+  } while (nextToken);
+  return versions;
+}
+
+/**
  * An editor's optional 1-5 star rating of a Story (an Item lineage): what to publish, and later how to rank and feature it. Same rules as
  * `setReferenceStars`: separate from stage changes, the newest rating wins, `stars: null` clears it (and who and when), no reason needed.
  *
@@ -959,14 +980,7 @@ async function setItemStars(event: Parameters<ItemStarsHandler>[0]) {
   const lineageId = normalizeOptionalString(item.lineageId) ?? itemId;
   const tenant = currentTenantContext().tenantId ?? null;
   if ((item.tenantId ?? null) !== tenant) throw new Error("Story is outside this site's scope.");
-  const versions: Array<{ id: string; versionNumber?: number | null; versionState?: string | null; versionCreatedAt?: string | null }> = [];
-  let nextToken: string | null | undefined;
-  do {
-    const page = await client.models.Item.listItemsByLineageAndVersion({ lineageId }, { limit: 200, nextToken });
-    if (page.errors?.length) throw new Error(page.errors[0]?.message ?? "Could not read the Story's versions.");
-    versions.push(...(page.data ?? []).filter(row => row && (row.tenantId ?? null) === tenant));
-    nextToken = page.nextToken;
-  } while (nextToken);
+  const versions = (await everyStoryVersion(client, lineageId)).filter(row => (row.tenantId ?? null) === tenant);
   // The working record, as `current_story_version` reads it: the row marked current (the most recently created if there are several), else the highest version.
   const marked = versions.filter((row) => row.versionState === "current");
   const pool = marked.length ? marked : versions;
@@ -1008,10 +1022,8 @@ async function agentSetItemStars(event: Parameters<AgentItemStarsHandler>[0]) {
   if (!isStoryItemType(normalizeOptionalString(item.type) ?? "")) throw new Error("Only Stories can be rated.");
   if (item.lineageId !== lineageId || item.versionState !== "current" || item.updatedAt !== updatedAt || (item.starRevision ?? null) !== starRevision)
     throw new Error("stale_revision: The Story changed. Refresh the card and try again.");
-  const page = await client.models.Item.listItemsByLineageAndVersion({ lineageId }, { limit: 200 });
-  if (page.errors?.length) throw new Error("Could not read the Story's versions.");
-  const current = (page.data ?? []).filter((row) => row?.versionState === "current" && (normalizeOptionalString(row.tenantId) ?? null) === tenant);
-  if (page.nextToken || current.length !== 1 || current[0].id !== itemId)
+  const current = (await everyStoryVersion(client, lineageId)).filter((row) => row.versionState === "current" && (normalizeOptionalString(row.tenantId) ?? null) === tenant);
+  if (current.length !== 1 || current[0].id !== itemId)
     throw new Error("stale_revision: The Story has moved or has ambiguous current versions.");
   // An agent's own client rates as that agent; a person's session (the Newsroom, or the CLI an editor is signed in to) rates as the person, with a note on how.
   const ratedBy = caller.lane === "mcp-session" ? `agent:${sub}` : withViaNote(getIdentityLabel(event) ?? sub, event, agentLabel);
@@ -1220,9 +1232,14 @@ async function referenceLinkStore(): Promise<ReferenceLinkStore & { updateSemant
       const direct = await client.models.SemanticNode.get({ id: lineageId });
       assertNoDataErrors(direct.errors, "get SemanticNode");
       if (direct.data) return direct.data;
-      const page = await (client.models.SemanticNode as any).listSemanticNodesByLineageAndVersion({ lineageId }, { limit: 100 });
-      assertNoDataErrors(page.errors, "list SemanticNode versions");
-      const versions: Array<{ id: string; lineageId?: string | null; versionNumber?: number | null; versionState?: string | null }> = page.data ?? [];
+      const versions: Array<{ id: string; lineageId?: string | null; versionNumber?: number | null; versionState?: string | null }> = [];
+      let nextToken: string | null | undefined;
+      do {
+        const page = await (client.models.SemanticNode as any).listSemanticNodesByLineageAndVersion({ lineageId }, { limit: 100, nextToken });
+        assertNoDataErrors(page.errors, "list SemanticNode versions");
+        versions.push(...(page.data ?? []));
+        nextToken = page.nextToken;
+      } while (nextToken);
       const current = versions.filter((version) => version.versionState === "current");
       const candidates = current.length ? current : versions;
       return candidates.reduce<(typeof versions)[number] | null>((best, version) => (best === null || (version.versionNumber ?? 0) > (best.versionNumber ?? 0) ? version : best), null);

@@ -38,12 +38,27 @@
       "text": "Checked 2026-12-12: the measured times are in the 12-11 comment (41, 57, 46 min from release merge to MoM Amplify end; 6.7.1 outlier 108 min, npm publish 75 min). Not closing: that comment's own close condition is MoM #482 landing and one Papyrus release reaching MoM live with no hand step. MoM #482 (ci: approve the held checks of bot-opened bump and release pull requests) is still OPEN.",
       "created_at": "2026-12-12T07:00:24.946157Z",
       "comment_type": "default"
+    },
+    {
+      "id": "db0b09ea-1eee-4b40-9540-38fec4453ce8",
+      "author": "home",
+      "text": "Board sweep 2026-12-14 (Ryan: close completed issues). Open. Close condition is MoM #482 landing and one Papyrus release reaching MoM live with no hand step. MoM #482 is still OPEN (checked 12-14).",
+      "created_at": "2026-12-15T01:19:14.902403Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude-code",
+        "model": "claude-sonnet-5-5",
+        "name": "board-sweep"
+      }
     }
   ],
   "created_at": "2026-12-08T21:13:29.495930Z",
-  "updated_at": "2026-12-12T07:00:24.946485Z",
+  "updated_at": "2026-12-15T01:19:14.903679Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
-  "custom": {}
+  "custom": {
+    "project_label": "PPY",
+    "source": "shared"
+  }
 }

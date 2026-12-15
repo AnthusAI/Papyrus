@@ -1,6 +1,6 @@
 from behave import given, when, then
 
-from papyrus_content.command_runner import MAXIMUM_LINEAGE_VERSION_PAGES, Principal, StaffReads
+from papyrus_content.command_runner import Principal, StaffReads
 
 
 class VersionIndexThatEndsPagesEarly:
@@ -16,11 +16,11 @@ class VersionIndexThatEndsPagesEarly:
             return {}
         page_token = variables.get("nextToken")
         self.page_tokens_asked_for.append(page_token)
-        start = int(page_token or 0)
+        start = 0 if self.endless else int(page_token or 0)
         page_rows = self.rows[start:start + self.rows_per_page]
         following_start = start + self.rows_per_page
         has_more_rows = self.endless or following_start < len(self.rows)
-        return {self.list_field: {"items": [dict(row) for row in page_rows], "nextToken": str(following_start) if has_more_rows else None}}
+        return {self.list_field: {"items": [dict(row) for row in page_rows], "nextToken": ("loop" if self.endless else str(following_start)) if has_more_rows else None}}
 
 
 def story_version_row(version_number, final_version_number):
@@ -49,7 +49,7 @@ def story_with_forty_versions(context):
     connect_editor(context, VersionIndexThatEndsPagesEarly("listItemsByLineageAndVersion", rows, 12))
 
 
-@given('a Story whose version index always answers another page')
+@given('a Story whose version index answers the same page token again')
 def story_with_endless_pages(context):
     rows = [story_version_row(1, 1)]
     connect_editor(context, VersionIndexThatEndsPagesEarly("listItemsByLineageAndVersion", rows, 1, endless=True))
@@ -87,11 +87,11 @@ def every_page_asked_for(context):
     assert asked_tokens[:4] == [None, "12", "24", "36"], asked_tokens
 
 
-@then('the read is refused because the Story has too many versions to resolve safely')
+@then('the read is refused because the version index repeated a page token')
 def refused_as_too_many(context):
     assert context.error is not None
-    assert "too many versions to resolve safely" in str(context.error)
-    assert len(context.site.page_tokens_asked_for) == MAXIMUM_LINEAGE_VERSION_PAGES
+    assert "repeated a page token" in str(context.error)
+    assert context.site.page_tokens_asked_for == [None, "loop"], context.site.page_tokens_asked_for
 
 
 @then('the Reference card shows the fifteenth version as current')

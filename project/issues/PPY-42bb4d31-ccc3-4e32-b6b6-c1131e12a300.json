@@ -17,12 +17,27 @@
       "text": "Slice a built in PR 2773: monitor_settings.py (list/show/create/update/enable/disable, per-site authorization, shared-monitor rules, spend settings admin-only and audited, every refusal lists every problem), monitorsRead/monitorsChange in the monitoring-view function (PutItem only on MONITOR#* and MONITORS partitions), operation-table rows and grammar verbs (CLI and MCP), monitors run and migrate on the operator lane. Reasoning for hosting it in monitoringView: that function already authenticates editors/admins of the site, knows the site's own endpoint, and sits in every site's data API, so the CLI, MCP and console reach it with no new route; the only infrastructure change is one write grant. Not built: a site's own pause of a shared monitor (needs the router to honour a per-publication flag).",
       "created_at": "2026-12-14T22:05:21.173705Z",
       "comment_type": "default"
+    },
+    {
+      "id": "d0423438-f4ef-4696-8f27-9e005974f49c",
+      "author": "home",
+      "text": "Board sweep 2026-12-14 (Ryan: close completed issues). Slice a built in #2773 (6.29.0). Not live: MoM on 6.28.0. Close after the bump and a live 'papyrus monitors list/create' check.",
+      "created_at": "2026-12-15T01:19:22.858510Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude-code",
+        "model": "claude-sonnet-5-5",
+        "name": "board-sweep"
+      }
     }
   ],
   "created_at": "2026-12-14T21:53:33.939478Z",
-  "updated_at": "2026-12-14T22:05:21.174014Z",
+  "updated_at": "2026-12-15T01:19:22.858741Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
-  "custom": {}
+  "custom": {
+    "project_label": "PPY",
+    "source": "shared"
+  }
 }

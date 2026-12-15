@@ -17,10 +17,22 @@
       "text": "Board reconciliation 2026-10-22 (live checks 10:30-10:45Z). Blocked on the Cyclotron session: M1 decision-flywheel-ea4ee9c3 (read the learned state and per-version provenance) is still open on the Cyclotron board (checked in ~/Projects/Cyclotron at origin/develop 0.34.0, 2026-10-22). Nothing to build on the Papyrus side until its read API ships.",
       "created_at": "2026-10-22T10:45:18.972569Z",
       "comment_type": "default"
+    },
+    {
+      "id": "98d7cfb5-8887-49c2-9ee9-f58ae6b84432",
+      "author": "home",
+      "text": "Board sweep 2026-12-14 (Ryan: close completed issues). Still blocked. Checked Cyclotron origin/develop 0.36.3: M1 decision-flywheel-ea4ee9c3 (read learned state and per-version provenance) is still open, so no read API to build on.",
+      "created_at": "2026-12-15T01:19:18.926825Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude-code",
+        "model": "claude-sonnet-5-5",
+        "name": "board-sweep"
+      }
     }
   ],
   "created_at": "2026-10-22T00:56:29.591750Z",
-  "updated_at": "2026-10-22T10:45:18.972593Z",
+  "updated_at": "2026-12-15T01:19:18.928687Z",
   "closed_at": null,
   "agent": {
     "platform": "claude_code",
@@ -29,5 +41,8 @@
   },
   "right_now_summary": null,
   "right_now_updated_at": null,
-  "custom": {}
+  "custom": {
+    "project_label": "PPY",
+    "source": "shared"
+  }
 }

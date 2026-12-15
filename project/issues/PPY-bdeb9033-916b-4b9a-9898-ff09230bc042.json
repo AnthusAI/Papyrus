@@ -17,10 +17,22 @@
       "text": "Verified 2026-12-12: SSM /papyrus/agent-runtime/switch (read with the papyrus-production SSO profile, last modified 2026-12-11 21:45 ET) holds the agent runtime's ARN (papyrus_agent_runtime) and sites = machines-on-machines. The switch is on. Not yet done and left open: watching the runtime's log group for AccessDenied and the 100-run measurement against the Lambda baseline (p50 5 s, p90 103 s, max 844 s, peak 318 MB).",
       "created_at": "2026-12-12T07:00:24.800447Z",
       "comment_type": "default"
+    },
+    {
+      "id": "da1e7f6e-817f-4679-9b43-c2158d85f410",
+      "author": "home",
+      "text": "Board sweep 2026-12-14 (Ryan: close completed issues). Open. Switch is on (verified 12-12). Remaining: watch the log group for AccessDenied and the 100-run measurement against the Lambda baseline.",
+      "created_at": "2026-12-15T01:19:03.990406Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude-code",
+        "model": "claude-sonnet-5-5",
+        "name": "board-sweep"
+      }
     }
   ],
   "created_at": "2026-12-11T21:30:45.102036Z",
-  "updated_at": "2026-12-12T07:00:51.049275Z",
+  "updated_at": "2026-12-15T01:19:03.990617Z",
   "closed_at": null,
   "agent": {
     "platform": "claude_code",
@@ -29,5 +41,8 @@
   },
   "right_now_summary": null,
   "right_now_updated_at": null,
-  "custom": {}
+  "custom": {
+    "project_label": "PPY",
+    "source": "shared"
+  }
 }
