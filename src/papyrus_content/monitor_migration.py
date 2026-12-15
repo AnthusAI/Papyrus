@@ -2,11 +2,11 @@
 
 What lives only outside the table today, and where it goes:
 
-* ``infra/monitoring/router-config/monitors.txt`` (which monitors exist) becomes the roster rows (``MONITORS`` / ``MONITOR#<id>``) that ``monitor_settings.Roster`` lists.
+* The monitors file (``monitors.txt``, one monitor id per line, kept in Git until PPY-480dea removed it) becomes the roster rows (``MONITORS`` / ``MONITOR#<id>``) that ``monitor_settings.Roster`` lists.
 * The saved-posts entries of the stack parameter ``BookmarkMonitorConfig`` (an SSM parameter, version-pinned in ``infra/pipeline/stacks.json``) become the monitor's own ``binding`` and
   ``xRead`` fields of its ``MONITOR#<id>`` / ``CONFIG`` record.
-* The router config files are already in the table: the stack's applier writes them at every release. Nothing is copied. After this move has run, the applier, the files and the
-  parameter are removed in a later change (no dual source, no fallback read).
+* The router configs are already in the table (the stack's applier wrote them at every release until PPY-480dea removed it). Nothing is copied. The applier, the files and the
+  parameter are gone (no dual source, no fallback read): after this move a monitor lives only in its records.
 
 ``plan`` never writes; ``apply`` writes the same actions. The SSM text is read by the caller and passed in, so no account or endpoint is in this repository, and the printed plan names no
 account id or endpoint.
@@ -16,6 +16,7 @@ from __future__ import annotations
 import json
 from typing import Any, Mapping
 
+from . import monitor_types
 from .monitor_roster import Roster
 from .monitoring import SOURCE_TYPES
 
@@ -38,12 +39,12 @@ def plan(roster: Roster, *, monitors_txt: str, saved_posts: str | None) -> dict:
         elif config is None:
             actions.append({"monitor": monitor_id, "do": "roster", "state": "skipped", "why": "it has no CONFIG record (a router-only entry); the router config stays as it is"})
         else:
-            actions.append({"monitor": monitor_id, "do": "roster", "state": "add", "sourceType": config.get("sourceType")})
+            actions.append({"monitor": monitor_id, "do": "roster", "state": "add", "sourceType": monitor_types.type_of(config)})
     entries: Mapping[str, Any] = json.loads(saved_posts) if saved_posts else {}
     for monitor_id, entry in sorted(entries.items()):
         config = roster.get(monitor_id, "CONFIG")
         binding = (entry or {}).get("binding") or {}
-        if config is None or config.get("sourceType") not in SAVED:
+        if config is None or monitor_types.type_of(config) not in SAVED:
             problems.append(f"{monitor_id}: the saved-posts entry has no x-bookmarks or x-likes monitor record to move into")
             continue
         missing = [key for key in READ_KEYS if (entry or {}).get(key) is None]
@@ -73,7 +74,7 @@ def apply(roster: Roster, result: dict) -> dict:
         monitor_id = action["monitor"]
         if action["do"] == "roster":
             config = roster.get(monitor_id, "CONFIG") or {}
-            roster.register(monitor_id, str(action.get("sourceType") or config.get("sourceType") or ""), config.get("ownerPublication"))
+            roster.register(monitor_id, str(action.get("sourceType") or monitor_types.type_of(config)), config.get("ownerPublication"))
         else:
             config = roster.get(monitor_id, "CONFIG")
             roster.put(monitor_id, "CONFIG", {**{k: v for k, v in config.items() if k not in ("pk", "sk")}, "binding": action["binding"], "xRead": action["xRead"]})
@@ -86,7 +87,7 @@ def command(argv: list[str], *, table=None, out=print) -> int:
     import argparse
 
     p = argparse.ArgumentParser(prog="papyrus monitors migrate")
-    p.add_argument("--monitors-file", required=True, help="infra/monitoring/router-config/monitors.txt (the roster of monitors)")
+    p.add_argument("--monitors-file", required=True, help="a text file of monitor ids, one per line (the roster to seed)")
     p.add_argument("--saved-posts-parameter", help="the SSM parameter holding the saved-posts entries (read once, never written)")
     p.add_argument("--saved-posts-version", type=int)
     p.add_argument("--apply", action="store_true", help="write the moves; without it nothing is written")

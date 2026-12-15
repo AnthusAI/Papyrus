@@ -51,3 +51,14 @@ Feature: Monitors are data changed through the site's own API
     When a site editor enables it and runs it now for the searches mode
     Then the collector was asked to run it once, ignoring the interval, for that mode only
     And the answer says the run started in the background
+
+  Scenario: The Hacker News monitor's old record, which names no type, can be read and changed
+    The hn record was written before records had a type, and the migration registered it in the roster with an empty type. The collector has always read a record with no type as the Hacker News feed,
+    so the settings answer, `monitors status` and `monitors update` read it the same way instead of failing with "unavailable".
+    Given a Hacker News monitor whose record names no type
+    When an admin asking for the whole pipeline shows it
+    Then the answer is its settings, as a hn-rss monitor
+    When that admin enables it
+    Then its record names its type and the roster row names it too
+    And changing its interval is accepted although the record still holds a field its type no longer declares
+    And an unknown setting of that monitor is still refused
