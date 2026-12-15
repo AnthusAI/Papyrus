@@ -51,12 +51,12 @@ VERBS: tuple[Verb, ...] = (
        cli_flags={"html": "html", "plainText": "plain-text"}, local_inputs=("html", "plainText"), local_outputs={"html": "rendering.html", "plainText": "rendering.plainText"}),
     _v("stories list", "Discover", "Where a Story was announced.", "Where a Story was announced: each Announcement that announces it, one line for each live Delivery, with its review and what it waits for.",
        ("papyrus announcements stories list story-1",), positionals=(S,)),
-    _v("opportunities search", "Discover", "Run one X search for a Reference; list the posts and their links.",
-       "Run one public X Recent Search for an accepted Reference rated 4 or 5 stars, and list the posts with their exact links, their context and the receipt. It spends from the site's "
-       "separate X search allowance (reserved in full before X is asked), makes one GET, keeps the receipt in the search history, never posts and never retries. --query is the X query; one page of ten posts is asked for. "
+    _v("opportunities search", "Discover", "Run one X search; list the posts and their links.",
+       "Run one public X Recent Search for any query, and list the posts with their exact links, their context and the receipt. It spends from the site's "
+       "separate X search allowance (reserved in full before X is asked), makes one GET, keeps the receipt in the search history, never posts and never retries. --query is the X query; one page of ten posts is asked for. --reference optionally seeds the search from an accepted Reference rated 4 or 5 stars (refused before anything is reserved if it is not). "
        "A signed-in editor or admin runs it, and so does an agent in that session; it needs X search turned on in the newsroom (Administration, Announcements, Opportunities search) and no other grant. --request-id names the request: "
        "the site admits one id once, so a repeat is refused before anything is reserved.",
-       ("papyrus announcements opportunities search reference-1 --query \"independent audit -is:retweet\"",), positionals=(REF,)),
+       ("papyrus announcements opportunities search --query \"independent audit -is:retweet\"", "papyrus announcements opportunities search --query \"independent audit\" --reference reference-1")),
     _v("blocked list", "Discover", "List the Stories that qualified and are waiting.", "List the Stories that qualified for X and are waiting, each with its reason and the next step that moves it for that reason (resume for a pause, the words or the Story for a failed check). Resuming, a bigger budget or a reconnected account puts them back to ready.",
        ("papyrus announcements blocked list",)),
     _v("explain", "Discover", "Why a Story was or was not announced.", "Give --story to learn why a Story was or was not announced, for each channel, naming the rule; or --delivery to learn what a Delivery's draft read. Reads the rules and writes nothing.",

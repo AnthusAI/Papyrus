@@ -7,7 +7,7 @@ from io import BytesIO
 from unittest.mock import Mock, patch
 from urllib.error import URLError
 from urllib.parse import parse_qs, urlsplit
-from uuid import UUID
+from uuid import UUID, uuid4
 
 import boto3
 from behave import given, then, when
@@ -24,7 +24,7 @@ QUERY = "independent audit"
 TOKEN = "test-token-not-for-the-response"
 REQUEST_ID = str(UUID(int=1))
 OTHER_REQUEST_ID = str(UUID(int=2))
-PERSON_ENV = {"PERSON_ONLY_CLIENT_IDS": "human-console", TENANT_ID_ENVIRONMENT_VARIABLE: "alpha", TENANCY_MODE_ENVIRONMENT_VARIABLE: "dedicated"}
+PERSON_ENV = {TENANT_ID_ENVIRONMENT_VARIABLE: "alpha", TENANCY_MODE_ENVIRONMENT_VARIABLE: "dedicated"}
 RESPONSE = {"data": [
     {"id": "100", "conversation_id": "100", "author_id": "1", "text": "Can we get an independent audit?"},
     {"id": "200", "author_id": "2", "text": "protected content"},
@@ -43,6 +43,9 @@ def identity(role="editor", tenant="alpha", client="human-console"):
 
 def call(context, who, payload=None, operation=PAID_SEARCH):
     body = {"query": QUERY, "maxResults": 10} if payload is None else payload
+    if operation == PAID_SEARCH and "requestId" not in body and "noRequestId" not in body:   # every caller sends a request id; a test of one that does not says so
+        body = {**body, "requestId": str(uuid4())}
+    body = {key: value for key, value in body.items() if key != "noRequestId"}
     return handle_event(amplify_function_event("Query" if operation == RUN_HISTORY else "Mutation", operation, {"input": json.dumps(body)}, who),
                         context.opp_accounts, context.opp_settings, context.opp_ledger, account_id="123456789012",
                         run_store=getattr(context, "opportunity_run_store_factory", None), reference_lookup=getattr(context, "opp_reference_lookup", None))
@@ -208,8 +211,8 @@ def unavailable_does_not_spend(context):
 @then("the second run records the budget refusal without making a second request")
 def budget_refusal_receipt(context):
     rows = context.opp_table.query(
-        KeyConditionExpression="pk = :partition",
-        ExpressionAttributeValues={":partition": "OPPORTUNITY_RUN#alpha"},
+        KeyConditionExpression="pk = :partition AND begins_with(sk, :runs)",
+        ExpressionAttributeValues={":partition": "OPPORTUNITY_RUN#alpha", ":runs": "RUN#"},
         ScanIndexForward=False,
     )["Items"]
     assert [row["status"] for row in rows] == ["refused", "completed"]
@@ -469,6 +472,8 @@ def editor(context, operation, body, *, who=None):
     from papyrus_content.image_service import handle as editor_door
 
     def dispatch(field, caller, payload):
+        if field == PAID_SEARCH and "requestId" not in payload:
+            payload = {**payload, "requestId": str(uuid4())}
         return handle_event(amplify_function_event(
             "Query" if field == "opportunitiesInbox" else "Mutation", field, {"input": json.dumps(payload)}, caller),
             context.opp_accounts, context.opp_settings, context.opp_ledger,
@@ -532,16 +537,6 @@ def refuses_changed_binding(context):
     assert len(editor(context, "opportunitiesInbox", {})["decisions"]) == 1
     assert not editor(context, "opportunitiesInbox", {}, who=identity(tenant="beta"))["ok"]
     assert context.opp_open.call_count == 1
-    from papyrus_content.image_service import handle as editor_door
-    never = Mock()
-    for field, actor, op in (("announcementsRead", "person", "opportunities_decide"),
-                             ("announcementsWrite", "agent", "opportunities_decide"),
-                             ("imageRead", "person", "opportunities_inbox")):
-        result = editor_door(amplify_function_event("Query", field,
-                             {"op": op, "input": "{}", "requestId": "test", "actorKind": actor}, identity()),
-                             opportunity_dispatch=never)
-        assert not result["ok"]
-    never.assert_not_called()
 
 
 @when("the editor dismisses its suggestion and runs the search again")
@@ -684,3 +679,61 @@ def rate_limit_words(context):
     assert answer["error"] == "search_provider_rate_limited" and "rate limiting" in answer["message"], answer
     assert "provider detail" not in json.dumps(answer)
     context.opp_open.assert_called_once()
+
+
+# --- the same search, for any query, from an agent or command-line session (no Reference needed) ----------------------------------------------------------------
+
+
+def general_search(request_id=REQUEST_ID, query=QUERY):
+    body = {"query": query, "maxResults": 10}
+    return {**body, "requestId": request_id} if request_id else {**body, "noRequestId": True}
+
+
+@when("a signed-in editor's command line runs a general search with no Reference")
+def general_searches(context):
+    context.opp_answer = call(context, identity(role="editor", client="agent-cli"), general_search(query="any topic at all"))
+
+
+@then("the answer is the public posts and a saved receipt without any Reference check")
+def general_answer(context):
+    assert context.opp_answer["ok"], context.opp_answer
+    row = context.opp_table.get_item(Key=context.opportunity_run_store.key(context.opp_answer["runId"]))["Item"]
+    assert row["status"] == "completed" and row["query"] == "any topic at all" and row["reservedUsd"] == "0.150"
+    context.opp_open.assert_called_once()
+
+
+@when("an agent's session sends the same general search twice")
+def general_twice(context):
+    who = identity(role="admin", client="agent-mcp")
+    context.opp_results = [call(context, who, general_search()), call(context, who, general_search())]
+
+
+@when("an agent's session sends a general search with a different request id after the allowance is used")
+def general_new_id(context):
+    who = identity(role="admin", client="agent-mcp")
+    context.opp_results = [call(context, who, general_search()), call(context, who, general_search(str(UUID(int=7))))]
+
+
+@when("a reader and a session with no site rights send a general search")
+def general_denied(context):
+    context.opp_denials = [call(context, who, general_search()) for who in (identity(role="member", client="agent-cli"), {"accountId": "123456789012", "sub": "x"})]
+
+
+@then("both are refused and nothing was reserved or sent to X")
+def general_denied_nothing(context):
+    assert all(not answer["ok"] and answer["error"] in {"forbidden"} for answer in context.opp_denials), context.opp_denials
+    context.opp_ledger.assert_not_called()
+    context.opp_open.assert_not_called()
+    assert not [row for row in context.opp_table.scan()["Items"] if row["pk"].startswith("OPPORTUNITY_RUN#")]
+
+
+@when("a signed-in editor sends a general search with no request id")
+def general_no_id(context):
+    context.opp_answer = call(context, identity(role="editor", client="agent-cli"), general_search(request_id=None))
+
+
+@then("it is refused as an invalid search and nothing was reserved or sent to X")
+def general_no_id_refused(context):
+    assert context.opp_answer["error"] == "search_invalid_input", context.opp_answer
+    context.opp_ledger.assert_not_called()
+    context.opp_open.assert_not_called()

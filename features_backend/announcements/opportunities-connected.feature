@@ -150,3 +150,33 @@ Feature: A newsroom editor can search X with the publication's existing connecti
     And X rate limits the search
     When a signed-in editor requests opportunities
     Then the editor is told X is rate limiting, with no provider text, and no second request was sent
+
+  Scenario: A command-line session runs a general search with no Reference
+    Given a dedicated site has an existing connected X account and a search cap for one page
+    And the site records search runs
+    When a signed-in editor's command line runs a general search with no Reference
+    Then the answer is the public posts and a saved receipt without any Reference check
+
+  Scenario: Repeating a general search request does not reserve money or reach X again
+    Given a dedicated site has an existing connected X account and a search cap for one page
+    And the site records search runs
+    When an agent's session sends the same general search twice
+    Then the repeat is refused naming the first run, and only one reservation and one X search were made
+
+  Scenario: A general search is held to the site's allowance
+    Given a dedicated site has an existing connected X account and a search cap for one page
+    And the site records search runs
+    When an agent's session sends a general search with a different request id after the allowance is used
+    Then the second search is refused for the allowance without contacting X
+
+  Scenario: A reader or a session with no site rights cannot run a general search
+    Given a dedicated site has an existing connected X account and a search cap for one page
+    And the site records search runs
+    When a reader and a session with no site rights send a general search
+    Then both are refused and nothing was reserved or sent to X
+
+  Scenario: A search without a request id is refused for every caller
+    Given a dedicated site has an existing connected X account and a search cap for one page
+    And the site records search runs
+    When a signed-in editor sends a general search with no request id
+    Then it is refused as an invalid search and nothing was reserved or sent to X

@@ -229,7 +229,7 @@ export function AnnouncementsPanel({ isAdmin, isDemo, sections }: { isAdmin: boo
     captureInFlight.current = true;
     try {
       await act("opportunities", async () => {
-        const result = await api<OpportunityCapture>("opportunitiesXSearch", { query: opportunityQuery.trim(), maxResults: 10, ...(opportunityBrief ? { brief: opportunityBrief } : {}) });
+        const result = await api<OpportunityCapture>("opportunitiesXSearch", { query: opportunityQuery.trim(), maxResults: 10, requestId: crypto.randomUUID(), ...(opportunityBrief ? { brief: opportunityBrief } : {}) });
         if (live.current) setHistoryRevision((value) => value + 1);
         if (isFailure(result)) {
           const run = result.runId ? ` Search run: ${result.runId}.` : "";
