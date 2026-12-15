@@ -42,7 +42,7 @@ from .eligibility import StoryFacts, Verdict, verdict
 from .learned_examples import Read
 from .previous_said import Said
 from .intake import NO_DELIVERY, Held, floor_refusal
-from .post import tagged_link
+from .post import LINK, tagged_link
 from .records import BLOCKED, DRAFTED, READY, RELEASE, json_list, now_iso
 from .review_policy import choose
 from .rules import DRY_RUN, OFF, ON, view
@@ -213,10 +213,12 @@ def finish(deliveries: Deliveries, row: Mapping[str, Any], settings: Mapping[str
     return dict(row)
 
 
-def revisit(services: XServices, deliveries: Deliveries, row: Mapping[str, Any], story: StoryFacts, *, by: str, now: str | None = None) -> tuple[dict[str, Any], str]:
+def revisit(services: XServices, deliveries: Deliveries, row: Mapping[str, Any], story: StoryFacts, *, by: str, now: str | None = None, relink: bool = False) -> tuple[dict[str, Any], str]:
     """An X Delivery that was blocked because its checks failed, and the Story woke the agent again. It is drafted again only when an input changed: the Story's version, or the
-    guidelines. Otherwise nothing is done (no model call, no second flag). Returns the Delivery as it stands and what was done: ``unchanged``, ``redrafted`` or ``still blocked``."""
-    if not blocked_drafts.blocked_for_check(row):
+    guidelines. Otherwise nothing is done (no model call, no second flag). Returns the Delivery as it stands and what was done: ``unchanged``, ``redrafted`` or ``still blocked``.
+    ``relink`` is the one other reason: a Delivery blocked because its link could not be verified, whose words link an address other than the one the site names the Story at now
+    (``recheck_link``); it is drafted again with the right link whatever else is unchanged."""
+    if not (blocked_drafts.blocked_for_check(row) or (relink and blocked_drafts.blocked_for_link(row))):
         return dict(row), "not blocked"
     if not story.path:
         return dict(row), "unchanged: " + story.no_path
@@ -231,7 +233,7 @@ def revisit(services: XServices, deliveries: Deliveries, row: Mapping[str, Any],
     earlier = recorded_inputs(row) or {}
     # A draft from before the origin was recorded has none to compare: it is not drafted again for that alone.
     origin_changed = "siteOrigin" in earlier and earlier["siteOrigin"] != origin
-    if not origin_changed and (earlier.get("storyVersion"), earlier.get("guidelines"), earlier.get("examples") or [], earlier.get("previous")) == (
+    if not relink and not origin_changed and (earlier.get("storyVersion"), earlier.get("guidelines"), earlier.get("examples") or [], earlier.get("previous")) == (
             inputs["storyVersion"], inputs["guidelines"], inputs["examples"], inputs["previous"]):
         return dict(row), "unchanged"
     draft, problems = _draft(services, story, link, guidelines, learned, previous)
@@ -254,16 +256,42 @@ def revisit(services: XServices, deliveries: Deliveries, row: Mapping[str, Any],
     return written, "redrafted"
 
 
-def recheck_link(services: XServices, deliveries: Deliveries, row: Mapping[str, Any], *, by: str, now: str | None = None) -> tuple[dict[str, Any], str]:
+def links_elsewhere(words: str, origin: str, path: str) -> bool:
+    """Whether the words link this site at an address other than ``path``, the one the site names the Story at (the slug after an id is decoration, so only the rest is compared)."""
+    from urllib.parse import urlsplit
+
+    from papyrus_content.story_public_path import id_path
+
+    ours = [urlsplit(url) for url in LINK.findall(words) if url.startswith(origin)]
+    if not ours:
+        return False
+    here = id_path(path) or path.rstrip("/")
+    return any((id_path(found.path) or found.path.rstrip("/")) != here for found in ours)
+
+
+def recheck_link(services: XServices, deliveries: Deliveries, row: Mapping[str, Any], story: StoryFacts | None = None, *, by: str, now: str | None = None) -> tuple[dict[str, Any], str]:
     """An X Delivery that was blocked at send time because its link or share image could not be verified, and the Story woke the agent again. The check depends on the site's own
     configuration (its public origin), so a changed or fixed origin is an input that changed: the Delivery goes back to ready and due now, and the send step that follows the wake
-    runs the check again. The origin it was blocked under is recorded when it is blocked (``x_runner``); a Delivery from before that was recorded counts as changed. With the origin
+    runs the check again. A Delivery whose words link an address other than the one the site names its Story at now (the site moved its Stories to id addresses, say) is drafted again with the
+    right link first (``revisit(relink=True)``): a check can never pass on a link that is not the Story's. The origin it was blocked under is recorded when it is blocked (``x_runner``); a Delivery from before that was recorded counts as changed. With the origin
     as it was, nothing is done, so a block that is not about the configuration is not tried in a loop. Nothing is checked or sent while announcements are off or paused.
     Returns the Delivery as it stands and what was done: ``unchanged`` or ``checked again``."""
     settings = settings_view(services)
     if settings["mode"] != ON or settings["paused"]:
         return dict(row), "unchanged"
     origin = services.site_origin().rstrip("/")
+    if story is not None and story.path and links_elsewhere(deliveries.text(row) or "", origin, story.path):
+        if row.get("lockedAt"):   # the locked words are the words that were approved: a machine never rewrites them, a person unlocks them and saves the right link
+            return dict(row), "unchanged: its locked words link another address than the Story's page now has; a person unlocks it (papyrus announcements unlock) and saves the right link"
+        row, did = revisit(services, deliveries, row, story, by=by, now=now, relink=True)
+        if did != "redrafted":
+            return row, did
+        # The words now link the Story where the site names it: the block was about the old link, so the Delivery is ready and due, and the send step that follows runs the check again.
+        now = now or now_iso()
+        if blocked_drafts.blocked_for_link(row):
+            row = deliveries.resume(row, by=by, now=now)
+        row = blocked_drafts.record_origin(deliveries, row, origin, by=by, now=now)
+        return deliveries.wait_until(row, now, RELEASE, by=by, now=now), "checked again"
     if blocked_drafts.recorded_origin(row) == origin:
         return dict(row), "unchanged"
     now = now or now_iso()
@@ -341,7 +369,7 @@ class XAnnouncer:
                 worked = worked or did in ("redrafted", "still blocked")
                 said.append(f"x: blocked draft, {did}")
             elif blocked_drafts.blocked_for_link(row):
-                row, did = recheck_link(self.services, self.deliveries, row, by=self.by, now=now)
+                row, did = recheck_link(self.services, self.deliveries, row, self.services.story(considered.lineage), by=self.by, now=now)
                 worked = worked or did == "checked again"
                 said.append(f"x: blocked link check, {did}")
             elif row.get("state") != existing.get("state"):

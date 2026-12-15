@@ -266,9 +266,10 @@ def _story_of(client: Any, row: dict[str, Any], stories: Callable[[Any, str], An
         raise ImageOperationError("constraint_conflict", f"{row['id']} is about {len(lineages)} Stories; a thread is about one, so its pictures cannot be chosen.")
     if stories is not None:
         return stories(client, lineages[0])
-    from .eligibility import load_story
+    from .eligibility import live_address_from, load_story
 
-    return load_story(client, lineages[0], addresses=story_address.from_environment(os.environ if environ is None else environ))
+    environment = os.environ if environ is None else environ
+    return load_story(client, lineages[0], addresses=story_address.from_environment(environment), live_address=live_address_from(environment))
 
 
 def _story_link(story: Any, origin: str) -> str:
@@ -440,7 +441,7 @@ def thread_start(client: Any, arguments: dict, caller: Caller, policy: AgentPoli
     from . import story_thread, thread
     from .decisions import Announcements
     from .deliveries import Deliveries
-    from .eligibility import load_story
+    from .eligibility import live_address_from, load_story
     from .link_reads import StoryRef
     from .records import RecordError
 
@@ -448,7 +449,7 @@ def thread_start(client: Any, arguments: dict, caller: Caller, policy: AgentPoli
     lineage = str(arguments["story"])
     environment = os.environ if environ is None else environ
     try:
-        story = stories(client, lineage) if stories is not None else load_story(client, lineage, addresses=story_address.from_environment(environment))
+        story = stories(client, lineage) if stories is not None else load_story(client, lineage, addresses=story_address.from_environment(environment), live_address=live_address_from(environment))
     except (KeyError, ValueError, IndexError) as unknown:
         raise ImageOperationError("not_found", f"No Story {lineage!r} on this site.") from unknown
     if story.retired:

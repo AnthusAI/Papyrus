@@ -59,6 +59,23 @@ def slug_of(path: str) -> str:
     return last[:-5] if last.endswith(".html") else last
 
 
+def live_path_by_id(origin: str, public_id: str, slug: str, *, fetch: Callable[[str], str] | None = None, now: Callable[[], float] = time.monotonic) -> str | None:
+    """The path the site's sitemap gives the Story with ``public_id`` (``story_public_path.path_by_id``), or ``None`` when the sitemap cannot be read or does not hold it.
+
+    This is how a function that has no projector asks where a published Story's page is (``story_public_path``): the page that is live, whatever the URL settings the function
+    was deployed with say. A Story that is not live yet is not in the sitemap, and its address is the one the URL settings give."""
+    if not origin or not public_id:
+        return None
+    try:
+        cached = _cache.get(origin)
+        if cached is None or now() - cached[0] > CACHE_SECONDS:
+            cached = (now(), sitemap_paths(origin, fetch or fetch_text))
+            _cache[origin] = cached
+    except Exception:
+        return None
+    return path_by_id(cached[1], public_id, slug)
+
+
 def canonical_published_path(origin: str, slug: str, rebuilt: str, *, fetch: Callable[[str], str] = fetch_text,
                              now: Callable[[], float] = time.monotonic, public_id: str = "") -> str | None:
     """Return the unique sitemap-published path for a Story, or ``None`` when it cannot be proven.
