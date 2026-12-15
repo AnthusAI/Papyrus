@@ -61,7 +61,7 @@ _LEGACY_DARK = """@media (prefers-color-scheme: dark) {
   .em-muted, .em-muted a { color: #bbbbbb !important; }
   .em-card a { color: #9ec5ff !important; }
   .em-card pre, .em-card .em-callout { background-color: #2a2a2a !important; color: #eeeeee !important; }
-}"""
+"""
 
 #: Dark tokens for a branded theme: ink page and panels, paper text. The bands and the button keep the brand colours.
 DARK_PAGE = "#1A1615"
@@ -104,14 +104,41 @@ def _branded_dark(theme: EmailTheme) -> str:
         rules.append(
             f".em-fband, .em-fband a, .em-fband p, .em-fband div, .em-fband span {{ color: {theme.footer_ink} !important; }}"
         )
-    fill, ink, _ = _button_colors(theme)
-    rules.append(f".em-btn-cell {{ background-color: {fill} !important; }}")
-    rules.append(f".em-card a.em-btn {{ color: {ink} !important; text-decoration: none !important; }}")
+    rules.extend(_button_rules(theme))
     return "@media (prefers-color-scheme: dark) {\n  " + "\n  ".join(rules) + "\n}"
 
 
+def _button_fill_and_ink(theme: EmailTheme) -> tuple[str, str]:
+    """The button's fill and its text colour: the brand button when set, else the accent with black or white text."""
+    if theme.button_fill or theme.button_border:
+        return _button_colors(theme)[:2]
+    return theme.accent, readable_on(theme.accent)
+
+
+def _button_rules(theme: EmailTheme) -> list[str]:
+    """Keep the button's own colours in dark mode, over the light link colour the card's links get."""
+    fill, ink = _button_fill_and_ink(theme)
+    return [
+        f".em-btn-cell {{ background-color: {fill} !important; }}",
+        f".em-card a.em-btn {{ color: {ink} !important; text-decoration: none !important; }}",
+    ]
+
+
+def _client_dark_overrides(theme: EmailTheme) -> str:
+    """Outlook.com and the Outlook apps recolour mail themselves and mark it with ``data-ogsc`` (text) and ``data-ogsb`` (backgrounds); these keep the button readable there."""
+    fill, ink = _button_fill_and_ink(theme)
+    return (
+        f"[data-ogsb] .em-btn-cell {{ background-color: {fill} !important; }}\n"
+        f"[data-ogsc] a.em-btn {{ color: {ink} !important; }}"
+    )
+
+
 def _head(subject: str, theme: EmailTheme) -> str:
-    dark = _branded_dark(theme) if theme.is_branded else _LEGACY_DARK
+    if theme.is_branded:
+        dark = _branded_dark(theme)
+    else:
+        dark = _LEGACY_DARK + "  " + "\n  ".join(_button_rules(theme)) + "\n}"
+    dark += "\n" + _client_dark_overrides(theme)
     root = "\n:root { color-scheme: light dark; supported-color-schemes: light dark; }" if theme.is_branded else ""
     return f"""<head>
 <meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
@@ -253,11 +280,11 @@ def _button(url: str, label: str, theme: EmailTheme) -> str:
             f'font-size:15px;font-weight:bold;color:{fg};text-decoration:none;">{escape(label)}</a>'
             "</td></tr></table>"
         )
-    fg = readable_on(theme.accent)
+    fg = _button_fill_and_ink(theme)[1]
     return (
         '<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 20px 0;">'
-        f'<tr><td align="center" bgcolor="{theme.accent}" style="background-color:{theme.accent};border-radius:4px;">'
-        f'<a href="{escape(url)}" style="display:inline-block;padding:12px 24px;font-family:{theme.font_family};'
+        f'<tr><td class="em-btn-cell" align="center" bgcolor="{theme.accent}" style="background-color:{theme.accent};border-radius:4px;">'
+        f'<a class="em-btn" href="{escape(url)}" style="display:inline-block;padding:12px 24px;font-family:{theme.font_family};'
         f'font-size:16px;font-weight:bold;color:{fg};text-decoration:none;">{escape(label)}</a>'
         "</td></tr></table>"
     )
