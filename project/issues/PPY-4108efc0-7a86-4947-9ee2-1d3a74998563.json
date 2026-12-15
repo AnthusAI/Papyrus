@@ -84,10 +84,17 @@
         "model": "claude-sonnet-5-5",
         "name": "board-sweep"
       }
+    },
+    {
+      "id": "e48a2153-4923-46c3-b051-dc5dbc82edb2",
+      "author": "home",
+      "text": "Claude 2026-12-15: nothing worked. Remaining: move approval/schedule/send ledger off the plugin and delete its code (needs sends frozen), and the Left out view.",
+      "created_at": "2026-12-15T19:06:53.551444Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-11-12T12:46:02.872481Z",
-  "updated_at": "2026-12-15T01:19:05.055416Z",
+  "updated_at": "2026-12-15T19:06:53.551786Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

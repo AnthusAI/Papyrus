@@ -1,0 +1,20 @@
+{
+  "id": "PPY-637778de-71be-446b-a74b-203b63f775d1",
+  "title": "papyrus announcements lists assemble times out on MoM (25 s), so no newsletter issue can be made from the CLI",
+  "description": "2026-12-15, MoM on 6.34.1, assembler rung already at draft (set-rung dry run: policy 11, nothing to change). 'papyrus announcements lists assemble weekly' and 'daily' each answer 'GraphQL request failed: Task timed out after 25.00 seconds' (AnnouncementsWrite), three tries, and 'announcements history list' shows no roundup Announcement afterwards. So no weekly or daily issue exists to review. Fix: make assembly finish inside the request (or run it in the background and report the issue id), then rerun for both lists. Needed for Ryan's manual test emails.",
+  "type": "bug",
+  "status": "open",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-de0b7afe-12a9-44bf-8e66-ef891f4db6fe",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-15T19:06:38.833050Z",
+  "updated_at": "2026-12-15T19:06:38.833150Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}
