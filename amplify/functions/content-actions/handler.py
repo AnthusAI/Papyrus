@@ -134,6 +134,11 @@ HOME_PAGE_SNAPSHOT_WORKERS = 8
 # answer comes back inside the 30 seconds AppSync allows (a held lease then schedules the build).
 QUEUED_LEASE_WAIT_SECONDS = 10.0
 INLINE_LEASE_WAIT_SECONDS = 20.0
+# A person's or agent's own page refresh (``system pages update-live``, ``stories page refresh``) waits this long for the lease, inside the 30 seconds
+# AppSync allows a call. It stands in line ahead of the drain (the lease's waiting marker), which lets go between builds, so the wait is a few seconds.
+INTERACTIVE_LEASE_WAIT_SECONDS = 25.0
+# How often a long build looks for an interactive task waiting for the lease (one read by key).
+INTERACTIVE_CHECK_SECONDS = 2.0
 # Draining stops this long before the function's own timeout; what is left is handed to a fresh invocation.
 DRAIN_RESERVE_SECONDS = 45.0
 ITEM_PAGES_JOB = "__item-pages__"   # the follow-up that renders every item page: one queued run covers every publish before it
@@ -318,11 +323,36 @@ def shorten_lease_wait(context, seconds: float) -> None:
 
 
 def waiting_for_lease(context, seconds: float | None):
-    """The context with its lease wait set to ``seconds`` (the default wait when None). For a background task that nobody waits for."""
+    """The context with its lease wait set to ``seconds``. With None the caller is a person or an agent waiting on the answer: the lease takes
+    its place in line ahead of the drain (``ProjectionLease.interactive``) and waits ``INTERACTIVE_LEASE_WAIT_SECONDS``. For a background task that nobody waits for, pass its wait."""
     lease = getattr(context, "lease", None)
-    if seconds is not None and isinstance(getattr(lease, "wait_seconds", None), (int, float)):
+    if not isinstance(getattr(lease, "wait_seconds", None), (int, float)):
+        return context
+    if seconds is None:
+        lease.interactive = True
+        lease.wait_seconds = INTERACTIVE_LEASE_WAIT_SECONDS
+    else:
         lease.wait_seconds = seconds
     return context
+
+
+def interactive_waiting(context) -> bool:
+    """Is a person or an agent waiting for this context's lease? One read by key; a context with no lease (a local run) has nobody to wait."""
+    lease = getattr(context, "lease", None)
+    return lease is not None and lease.interactive_waiting()
+
+
+def yielding_check(context, every: float = INTERACTIVE_CHECK_SECONDS):
+    """A function that says, at most once per ``every`` seconds, whether an interactive task is waiting for this context's lease: for a long build to stop on."""
+    last = [time.monotonic()]
+
+    def waiting() -> bool:
+        if time.monotonic() - last[0] < every:
+            return False
+        last[0] = time.monotonic()
+        return interactive_waiting(context)
+
+    return waiting
 
 
 def schedule_item_pages(except_item_id: str | None) -> None:
@@ -698,7 +728,8 @@ def build_item_pages_job(client, context, jobs, job_id: str | None, except_item_
         resume_after = (jobs.status(ITEM_PAGES_JOB) or {}).get(RESUME_AFTER)
         jobs.take(ITEM_PAGES_JOB)
         job_id = jobs.start(ITEM_PAGES_JOB, job_id)
-    out_of_time = None if deadline is None else (lambda: time.monotonic() >= deadline)
+    interrupted = yielding_check(context)   # a part also ends for an interactive task waiting for the lease; the pass goes on in the next part
+    out_of_time = (lambda: interrupted()) if deadline is None else (lambda: time.monotonic() >= deadline or interrupted())
     if hasattr(context, "tolerate_unrenderable"):
         context.tolerate_unrenderable = True   # one Story that cannot be rendered is reported, never a pass that fails for ever
     try:
@@ -765,6 +796,11 @@ def drain_queue(client, context, jobs, deadline: float, *, done: set[str], longe
             if retry["task"] == "item":
                 retry["itemId"] = item_id
             schedule_projection_task(retry, f"drain: {error}")
+        try:
+            if context.lease is not None:
+                context.lease.yield_to_interactive()   # a person's page refresh takes its turn between two builds
+        except ProjectionLeaseHeld:
+            break   # the interactive task is still running: what is queued stays queued, and the hand-on after release asks for a fresh drain
     return built
 
 
