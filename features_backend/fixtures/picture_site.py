@@ -90,6 +90,7 @@ class PictureSite(FakeBackend):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.slots, self.aborted, self.lane, self.groups, self.person = {}, [], "mcp", ["editor"], "Edie Editor"
+        self.shared_client = False   # a site that signs the command line and the console in with the web client: no CURATION_CLI_CLIENT_ID
         self.placer, self.dynamodb, self.door_requests = FakePlacer(), ItemTransactions(self), []
 
     def get_record(self, model, record_id):
@@ -116,10 +117,11 @@ class PictureSite(FakeBackend):
     def graphql(self, query, variables=None):
         assert "imageWrite(" in query, f"the site has no answer for: {query[:80]}"
         self.door_requests.append(variables)
-        identity = {"claims": {"sub": "editor-sub", "name": self.person, "aud": CLIENTS[self.lane], "token_use": "id", "cognito:groups": self.groups}, "groups": self.groups}
+        identity = {"claims": {"sub": "editor-sub", "name": self.person, "aud": CLIENTS["web" if self.shared_client else self.lane], "token_use": "id", "cognito:groups": self.groups}, "groups": self.groups}
         event = amplify_function_event("Mutation", "imageWrite", {key: variables.get(key) for key in ("op", "input", "requestId", "actorKind")}, identity)
         versions = TransactionalStoryVersions(self, self.dynamodb, item_table="Item", activity_table="StoryActivity", media_table="MediaAsset")
-        answer = handle(event, env=FUNCTION_ENVIRONMENT, client_factory=lambda: self, files_factory=lambda client: self.document_files, apply_collaborators={"placer": self.placer, "versions": versions})
+        environment = {key: value for key, value in FUNCTION_ENVIRONMENT.items() if not (self.shared_client and key == "CURATION_CLI_CLIENT_ID")}
+        answer = handle(event, env=environment, client_factory=lambda: self, files_factory=lambda client: self.document_files, apply_collaborators={"placer": self.placer, "versions": versions})
         return {"imageWrite": json.dumps(answer)}
 
     def create_model_attachment_upload(self, attachment):

@@ -159,6 +159,11 @@ def signed_in(context):
     assert not [key for key in os.environ if key.startswith("AWS_")], "the specs run with no AWS credentials in the environment"
 
 
+@given("the site signs the command line and the console in with the same client as the web")
+def shared_client(context):
+    main_world(context).backend.shared_client = True
+
+
 @given('a Story "{lineage}" with no cover')
 def story_without_cover(context, lineage):
     world = main_world(context)
