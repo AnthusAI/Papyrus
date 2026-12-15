@@ -1,8 +1,9 @@
 Feature: A Story goes live at the time an editor chose
   Our newsroom writes faster than we want to publish, so an editor picks when each Story goes out and the system publishes it then, without anyone at a keyboard.
-  The schedule is kept on the version it publishes, so what goes out is exactly the text that was reviewed. One timer per scheduled version delivers an event to the
-  site at the chosen moment, and the site claims the schedule before it publishes, so a duplicate event or a late event for an old time cannot publish twice or at
-  the wrong time. Times are kept as a UTC instant and typed and shown in the publication's time zone. Nothing here sweeps for late work: a schedule that did not run
+  The schedule belongs to the Story, so what goes out is its newest saved version at that moment: a tweak made after scheduling is published with it (Ryan,
+  2026-12-15). It is kept on the Story's newest version and follows every save. One timer per scheduled Story delivers an event to the site at the chosen moment, and
+  the site claims the schedule before it publishes, so a duplicate event or a late event for an old time cannot publish twice or at the wrong time. The normal
+  publish gate still decides then: a version that cannot publish blocks the schedule and the editors are told which steps are open. Times are kept as a UTC instant and typed and shown in the publication's time zone. Nothing here sweeps for late work: a schedule that did not run
   is shown as overdue and an editor decides.
 
   Background:
@@ -19,30 +20,62 @@ Feature: A Story goes live at the time an editor chose
     And the version records that it was published as scheduled by Sam
     And the Story no longer shows a schedule
 
-  Scenario: The schedule is kept on the version in UTC, with one timer
+  Scenario: The schedule is kept on the newest version in UTC, with one timer
     Given the Story "Robots in the warehouse" has 3 versions
     When Sam schedules version 3 for 13 November 2026 at 09:00 New York time
     Then version 3 carries the schedule: scheduled for 13 November 2026 at 14:00 UTC by Sam
     And one timer is set to deliver an event for version 3 at 14:00 UTC on 13 November 2026
     And the schedule index lists version 3 as scheduled
 
-  Scenario: A newer version saved after scheduling is not published by surprise
+  Scenario: A tweak saved after scheduling is what publishes at the time
     Given the Story "Robots in the warehouse" has 3 versions
     And Sam scheduled version 3 for 13 November 2026 at 09:00 New York time
     And the copywriting agent saved version 4 on 12 November 2026
     When 13 November 2026 at 14:00 UTC arrives
-    Then no version of the Story goes live
-    And the schedule says "A newer version was saved after this was scheduled. Schedule it again."
-    And the site's editors are told
+    Then version 4 is published
+    And version 3 is not published
+    And the Story no longer shows a schedule
 
-  Scenario: A new version does not inherit the schedule of the version before it
+  Scenario: Two saves after scheduling still publish the newest at the time
+    Given the Story "Robots in the warehouse" has 3 versions
+    And Sam scheduled version 3 for 13 November 2026 at 09:00 New York time
+    And the copywriting agent saved version 4 on 11 November 2026
+    And the copywriting agent saved version 5 on 12 November 2026
+    When 13 November 2026 at 14:00 UTC arrives
+    Then version 5 is published
+    And the Story no longer shows a schedule
+
+  Scenario: The schedule follows each save to the newest version
     Given the Story "Robots in the warehouse" has 3 versions
     And Sam scheduled version 3 for 13 November 2026 at 09:00 New York time
     When the copywriting agent saved version 4 on 12 November 2026
-    Then version 4 carries no schedule
-    And version 3 is still scheduled for 13 November 2026 at 14:00 UTC
+    Then version 4 carries the schedule: scheduled for 13 November 2026 at 14:00 UTC by Sam
+    And version 3 carries no schedule
+    And the schedule list shows one schedule for the Story, with version 4
+    And one timer is set to deliver an event for version 3 at 14:00 UTC on 13 November 2026
 
-  Scenario: Scheduling the newer version replaces the earlier schedule
+  Scenario: A version that cannot publish blocks the schedule and the editors are told which steps are open
+    Given the Story "Robots in the warehouse" has 3 versions
+    And Sam scheduled version 3 for 13 November 2026 at 09:00 New York time
+    And the copywriting agent saved version 4 on 12 November 2026
+    And the review steps copy_edit,review_people are open on the newest version
+    When 13 November 2026 at 14:00 UTC arrives
+    Then no version of the Story goes live
+    And the Story's schedule is blocked on version 4
+    And the schedule says "This was not published at its scheduled time. The review request says why; fix that, then schedule it again or publish it."
+    And the site's editors are told
+    And the editors' request names the open steps copy_edit,review_people and version 4
+
+  Scenario: A Story published by hand before the time is not published again
+    Given the Story "Robots in the warehouse" has 3 versions
+    And Sam scheduled version 3 for 13 November 2026 at 09:00 New York time
+    And the copywriting agent saved version 4 on 12 November 2026
+    And Sam published version 4
+    When the timer fires anyway at 13 November 2026 at 14:00 UTC
+    Then the schedule is removed and will not fire
+    And version 4 is published
+
+  Scenario: Scheduling again after a save moves the one schedule
     Given the Story "Robots in the warehouse" has 3 versions
     And Sam scheduled version 3 for 13 November 2026 at 09:00 New York time
     And the copywriting agent saved version 4 on 12 November 2026
@@ -143,10 +176,10 @@ Feature: A Story goes live at the time an editor chose
     Then the scheduling request is refused with "You can't publish on this site, so you can't schedule."
     And nothing is scheduled
 
-  Scenario: Only the newest version can be scheduled
+  Scenario: The version id checks that the newest version was read, and pins nothing
     Given the Story "Robots in the warehouse" has 3 versions
     When Sam asks to schedule version 2 for 13 November 2026 at 09:00 New York time
-    Then the scheduling request is refused with "Version 2 is not the newest version of this Story. Schedule version 3."
+    Then the scheduling request is refused with "Version 2 is not the newest version of this Story. Read version 3, then schedule the Story."
 
   Scenario: A site that has not set its time zone says scheduling is off
     Given the publication has no time zone set

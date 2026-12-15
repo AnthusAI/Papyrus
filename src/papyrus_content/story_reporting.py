@@ -200,6 +200,7 @@ def save_story_version(
     expected_current_id: str | None = None,
     atomic_persist: Callable[[str, str, dict[str, Any]], None] | None = None,
     carry_localization_provenance: bool = True,
+    rewrite: bool = False,
 ) -> dict[str, Any]:
     """Records the next draft version of a story and marks the previous latest version superseded.
 
@@ -207,6 +208,8 @@ def save_story_version(
     ``item_type`` gives the new version another Story type (the type is a field of the version, not of the lineage); the published version keeps the
     type it was published with, so the live address does not move until the new version is published.
     ``measurements`` (``story_measure.story_measurements``) are kept in the new version's metadata; a version saved without them has none, never the previous version's.
+    ``rewrite`` says the saver judges this version a rewrite (the claims, the argument or the structure changed); otherwise it is a tweak, and the
+    copy edit, the review lenses and skips keep their answers (``story_change_kind``). It is stored on the version and never carried to the next one.
     ``overrides`` replaces columns of the new row (``papyrus pods load`` sets the section this way); ``metadata_updates`` replaces keys of the new version's metadata.
 
     When supplied, ``expected_current_id`` requires ``atomic_persist``. The hook must
@@ -250,12 +253,15 @@ def save_story_version(
     metadata = json.loads(latest.get("metadata") or "{}") if isinstance(latest.get("metadata"), str) else dict(latest.get("metadata") or {})
     metadata["frontMatterYaml"] = fields.front_matter_yaml
     metadata.pop("measurements", None)
+    metadata.pop("revisionKind", None)   # what kind of revision a version is belongs to that save alone
+    if rewrite:
+        metadata["revisionKind"] = "rewrite"
     if measurements is not None:
         metadata["measurements"] = measurements
     metadata.update(metadata_updates or {})
     apply_stamp(metadata, machine_write, created=False, now=now)
     record = {
-        **{name: value for name, value in _without_server_fields(latest).items() if name not in SCHEDULE_FIELDS},   # a schedule pins the version it was set on, never the next one
+        **{name: value for name, value in _without_server_fields(latest).items() if name not in SCHEDULE_FIELDS},   # the schedule moves to the new version below (story_schedule.carry_forward), under a claim the run can win
         **compact_dict(columns),
         **(overrides or {}),
         "id": record_id,
@@ -306,6 +312,9 @@ def save_story_version(
     from .publishing import link_embedded_references
 
     link_embedded_references(client, record, fields.body_markus, actor=actor)
+    from .story_schedule import carry_forward_quietly
+
+    carry_forward_quietly(client, record)   # the Story's schedule follows its newest version, so a tweak is what publishes at the scheduled time
     from .story_checklist import reopen_after_save
 
     reopen_after_save(client, record, versions)   # a text edit reopens the steps that reviewed the old text, once, as the version is saved

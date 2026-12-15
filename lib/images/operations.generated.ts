@@ -991,6 +991,8 @@ export type ImageStorySaveInput = {
   reason: string;
   /** The stage the Story moves to with this save. Left out, it stays where it is. */
   stage?: string;
+  /** True when the claims, the argument or the structure changed: the copy edit, the review lenses and skips reopen. Left out, the version is a tweak and keeps them. */
+  rewrite?: boolean;
   /** The new pictures. A picture already stored for the Story is named in the text by its stored address and is not listed. */
   pictures: {
     /** The upload id of the picture, from image_upload_create, after its bytes were put to the address. */

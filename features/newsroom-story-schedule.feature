@@ -4,7 +4,7 @@ Feature: Editors see and change when a Story goes live, and see the whole schedu
   says so on its board card and in its drawer, in an icon and in words, in the publication's own time zone, so the page reads without colour. The drawer has a
   date and time picker in that zone to set, change or clear the time, beside the existing Published state and Publish button, which do not change. "Suggest a time"
   opens the picker on the time the publication's own rhythm suggests, learned by the backend from when it has published before, and the editor may pick any other time;
-  a publication with no history is told why there is no suggestion. The drawer says as soon as a newer version of the Story exists than the one scheduled, and tells an
+  a publication with no history is told why there is no suggestion. The schedule belongs to the Story and follows its saves, so the drawer shows one schedule whichever version is newest, and it tells an
   unrated Story what scheduling will and will not do, in the backend's words. A change
   shows at once and goes back to what was saved if the backend refuses it, and what the editor typed stays in the form. A time that does not exist on a
   spring-forward night is refused in plain words and a time that happens twice asks which one. A Schedule page shows the same Stories by day, week or month, in
@@ -14,11 +14,11 @@ Feature: Editors see and change when a Story goes live, and see the whole schedu
   in light and dark, and never touch production.
 
   Scenario: Every state is an icon and words on the board card
-    Given the Stories board with a scheduled Story, an overdue Story, a superseded Story and an unscheduled Story
+    Given the Stories board with a scheduled Story, an overdue Story, a blocked Story and an unscheduled Story
     When the editor looks at the cards
     Then the scheduled card shows a calendar-clock icon and "Scheduled: Fri 13 Nov, 9:00 AM ET", the time in New York
     And the overdue card shows a warning icon and "Overdue"
-    And the superseded card shows a slashed-circle icon and "Superseded: a newer version was saved"
+    And the blocked card shows a slashed-circle icon and "Blocked: not published at its time"
     And the unscheduled card shows no schedule line
 
   Scenario: The drawer says when the Story goes live, and in the editor's own zone when that differs
@@ -62,11 +62,6 @@ Feature: Editors see and change when a Story goes live, and see the whole schedu
     When the editor asks for a suggested time from a publication with no published Stories
     Then the picker says "No suggestion yet: this publication has no publishing history."
     And the editor can still pick a time and save it
-
-  Scenario: A newer version is flagged straight away
-    Given the Stories board with a scheduled Story whose newer version has just been saved
-    When the editor opens the Story
-    Then the drawer says "A newer version exists than the one scheduled" and still shows the Story as scheduled
 
   Scenario: An unrated Story says what scheduling will and will not do
     Given the Stories board with an unscheduled Story open in its drawer

@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "e2ed579c-3c9e-451b-9063-0b934f0647a4",
+  "issue_id": "PPY-cfff777a-e01e-4f0f-99f7-ac8c083f553a",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-15T22:49:38.874Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Scheduled publishing pinned a version and blocked on a newer save",
+    "description": "Ryan, 2026-12-15: \"If we tweak a scheduled article then we are going to want our tweaks to be published when it is published on schedule. It is incorrect for a schedule to point to a specific version and ignore later updates.\"\n\nNew rule: a schedule belongs to the Story and publishes its newest saved version at the time. Every save moves the schedule to the new version (story_schedule.carry_forward, called by save_story_version); the run resolves the Story from the event itemId and publishes the newest version, so schedules made before the rule (MoM, v24, 2026-12-16 06:00 ET) follow without being made again. The normal publish gate still decides: a version that cannot publish blocks the schedule and a review request names the open steps.\n\nWhy carry on save plus resolve at run time: the board, calendar and Today read the newest version row, so carrying keeps them right with no console change; the run resolve makes the publish correct on its own.",
+    "issue_type": "bug",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": "PPY-09ee8682-52eb-478c-ad2c-575028c7f9a1",
+    "labels": []
+  }
+}

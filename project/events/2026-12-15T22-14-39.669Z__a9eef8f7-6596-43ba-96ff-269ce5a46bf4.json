@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "a9eef8f7-6596-43ba-96ff-269ce5a46bf4",
+  "issue_id": "PPY-26fe9ddd-d33d-4852-808e-5426099b78d2",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-15T22:14:39.669Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "A failed announce run is never run again, so Stories that wake during a deploy gap stay unannounced",
+    "description": "MoM: Hinton lectures (12-13, S3 GetObject AccessDenied on 5 runs) and What Arthur Samuel taught his checkers program (12-14 14:35Z, KeyError EditorialCheckRun, 80 runs failed 12-14 14:24-15:37Z until the deploy) ended procedure_error. A wake's run record is its claim, so the same wake is a duplicate and a failed run never repeats; the Stories qualify (would_announce) and have no Announcement. Recover with papyrus procedures wake announce --subject <story> --reason ... (one wake each). Open: whether a failed announce run should ask for its own retry; not changed in the first PR.",
+    "issue_type": "bug",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-fb809ae7-26de-41d5-976c-c2cd72245b18",
+    "labels": []
+  }
+}

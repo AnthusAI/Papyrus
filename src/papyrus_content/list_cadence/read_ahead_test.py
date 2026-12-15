@@ -17,7 +17,7 @@ def test_warming_asks_for_25_stories_to_a_request_and_the_readers_then_ask_nothi
     site = backend(30)
     ahead = ReadAhead(site)
     ahead.warm([f"s{number}" for number in range(30)])
-    assert [size for _, _, size in site.batches] == [25, 5, 25, 5]   # the published copies, then the versions
+    assert sorted(size for _, _, size in site.batches) == [5, 5, 25, 25]   # the published copies and the versions, 25 to a request (the requests go out side by side)
     site.gets.clear(), site.reads.clear()
     assert ahead.get_record("PublishedItem", "published-s7")["lineageId"] == "s7"
     assert [row["id"] for row in ahead.list_by_index("itemsByLineageAndVersion", "s7")] == ["s7-v1"]
@@ -68,3 +68,30 @@ def test_a_row_is_read_in_full_only_when_it_can_be_in_an_issue():
 def test_a_tenant_prefixed_language_group_is_still_recognised_as_the_primary_of_a_translation():
     found = list(assembler.worth_reading(iter(rows(("a--fr", "2026-12-12T10:00:00Z", 4, "mom#a"), ("a", "2026-12-12T09:00:00Z", 4, "mom#a"))), None, "mom"))
     assert [row["lineageId"] for row in found] == ["a"]
+
+
+def test_a_warmed_partition_answers_a_read_by_sort_value_and_the_reference_reads_of_a_batch_are_25_to_a_request():
+    from papyrus_content.graphql_authoring import INDEX_DEFINITIONS
+
+    assert INDEX_DEFINITIONS["semanticRelationsByObjectState"]["sortKey"] == "predicate"
+    rows_by_key = {f"item#s{number}#current": [{"id": f"r{number}a", "predicate": "announces"}, {"id": f"r{number}b", "predicate": "based_on"}] for number in range(30)}
+
+    class Client:
+        def __init__(self):
+            self.asked, self.read = [], []
+
+        def index_many(self, index, keys, **options):
+            self.asked.append(len(keys))
+            return {key: rows_by_key[key] for key in keys}
+
+        def list_by_index(self, index, key, **options):
+            self.read.append(key)
+            return []
+
+    client = Client()
+    ahead = ReadAhead(client)
+    ahead.warm_index("semanticRelationsByObjectState", list(rows_by_key))
+    assert sorted(client.asked) == [5, 25]
+    assert [row["id"] for row in ahead.list_by_index("semanticRelationsByObjectState", "item#s3#current", sort_eq="announces")] == ["r3a"]
+    assert [row["id"] for row in ahead.list_by_index("semanticRelationsByObjectState", "item#s3#current")] == ["r3a", "r3b"]
+    assert client.read == []

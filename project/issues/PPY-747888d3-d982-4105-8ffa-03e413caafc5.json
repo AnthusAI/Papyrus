@@ -1,0 +1,20 @@
+{
+  "id": "PPY-747888d3-d982-4105-8ffa-03e413caafc5",
+  "title": "A fix to an X check never releases the posts it blocked",
+  "description": "A Delivery blocked by the facts check or the send-time link guard is looked at again only when the Story, guidelines, examples or site origin change, so a fix in our own code (the facts check above, the 2 MB share-image limit in PR 2861) released nothing. Fix: the recorded inputs name the version of the checks (announcements/check_revision.py, a fingerprint of fact_check.py, drafting.py, link_guard.py, x_runner.py); a blocked Delivery recorded under other checks or none is judged again by the next wake for its Story (papyrus procedures wake announce --subject <story> --reason ...). Needs a wake: nothing sweeps.",
+  "type": "bug",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-fb809ae7-26de-41d5-976c-c2cd72245b18",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-15T22:14:56.142096Z",
+  "updated_at": "2026-12-15T22:14:56.144352Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

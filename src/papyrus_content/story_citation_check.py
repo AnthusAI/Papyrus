@@ -251,8 +251,42 @@ def author_text(entry: Mapping[str, Any]) -> str:
     return "; ".join(text for text in texts if text)
 
 
-def worklist(*, lineage: str, version_id: str, version_number: int, body: str, entries: Mapping[str, Mapping[str, Any]]) -> dict[str, Any]:
-    """The answers file an agent fills in: one entry per cited source and one per cited passage, every answer left empty."""
+def carried_record(metadata: Mapping[str, Any]) -> Mapping[str, Any] | None:
+    """The passing citation check a version inherited from the version before it, or None. Its answers about a sentence that is unchanged (the same words, the same
+    citations, every source at the same address) stay true, so a new check of a tweak asks only about what changed (Ryan, 2026-12-15)."""
+    record = metadata.get(CITATION_CHECK_METADATA_KEY) if isinstance(metadata, Mapping) else None
+    return record if isinstance(record, Mapping) and record.get("passed") else None
+
+
+def carried_answers(body: str, entries: Mapping[str, Mapping[str, Any]], record: Mapping[str, Any] | None) -> tuple[dict[str, Mapping[str, Any]], set[str]]:
+    """``(passages, sources)`` whose recorded answers still hold for this text: ``passages`` maps a passage id to its recorded row, ``sources`` is the set of cited
+    keys whose every passage is carried, so their sources need no new reading. A passage is carried when the record answered the same words with the same citations,
+    quoted a line from each, and each cited source is still at the address the check read."""
+    if not record:
+        return {}, set()
+    recorded_sources = record.get("sources") if isinstance(record.get("sources"), Mapping) else {}
+    recorded = {(_text(row.get("text")), tuple(row.get("citations") or ())): row for row in record.get("passages") or [] if isinstance(row, Mapping)}
+    current_entries = entries_with_inline_links(body, entries)
+    passages = cited_passages(body)
+    carried: dict[str, Mapping[str, Any]] = {}
+    for passage in passages:
+        row = recorded.get((passage.text, passage.citation_keys))
+        if row is None:
+            continue
+        holds = all(isinstance(recorded_sources.get(key), Mapping) and recorded_sources[key].get("address") == source_address(current_entries.get(key) or {})
+                    and (row.get("quotes") or {}).get(key) for key in passage.citation_keys)
+        if holds:
+            carried[passage.passage_id] = row
+    uncarried_keys = {key for passage in passages if passage.passage_id not in carried for key in passage.citation_keys}
+    keys = {key for passage in passages for key in passage.citation_keys}
+    return carried, keys - uncarried_keys
+
+
+def worklist(*, lineage: str, version_id: str, version_number: int, body: str, entries: Mapping[str, Mapping[str, Any]],
+             carried: Mapping[str, Any] | None = None) -> dict[str, Any]:
+    """The answers file an agent fills in: one entry per cited source and one per cited passage, every answer left empty. With ``carried`` (the passing check the
+    version inherited, ``carried_record``) a passage or source whose recorded answers still hold is marked ``"carried": true``: it needs no new answer."""
+    carried_passages, carried_sources = carried_answers(body, entries, carried)
     passages = cited_passages(body)
     cited_keys = list(dict.fromkeys(key for passage in passages for key in passage.citation_keys))
     sources_by_key = entries_with_inline_links(body, entries)
@@ -272,10 +306,12 @@ def worklist(*, lineage: str, version_id: str, version_number: int, body: str, e
                 "primary": None,
                 "primarySearch": None,
                 "sourceText": None,
+                **({"carried": True} if key in carried_sources else {}),
             }
             for key in cited_keys
         },
-        "passages": [{"passage": passage.passage_id, "text": passage.text, "support": {key: None for key in passage.citation_keys}} for passage in passages],
+        "passages": [{"passage": passage.passage_id, "text": passage.text, "support": {key: None for key in passage.citation_keys},
+                      **({"carried": True} if passage.passage_id in carried_passages else {})} for passage in passages],
         "uncovered": [row.as_dict() for row in scan_body(body).uncovered],
         **({"embeddedPosts": embedded} if (embedded := {key: {"address": source_address(entry), "text": entry[TWEET_SNAPSHOT_TEXT_FIELD]} for key, entry in (entries or {}).items() if TWEET_SNAPSHOT_TEXT_FIELD in entry}) else {}),
     }
@@ -442,9 +478,12 @@ def readings_fetched_together(read_source: SourceReader, addresses: list[str]) -
 
 
 def verify_citation_check(answers: Mapping[str, Any], *, version_id: str, version_number: int, body: str, entries: Mapping[str, Mapping[str, Any]],
-                          read_source: SourceReader | None = None, checked_by: str, checked_at: str) -> CitationCheckOutcome:
+                          read_source: SourceReader | None = None, checked_by: str, checked_at: str, carried: Mapping[str, Any] | None = None) -> CitationCheckOutcome:
     """Checks an agent's answers against the version's text and against the sources, and returns every finding. Passes only with no finding; the record
-    it returns then is what is stored on the version."""
+    it returns then is what is stored on the version.
+
+    ``carried`` is the passing check the version inherited (``carried_record``): a passage whose words, citations and source addresses are unchanged keeps its recorded
+    answer and needs none now, and a source cited only by such passages is not read again."""
     read_source = read_source or fetch_source_reading
     findings: list[dict[str, str]] = []
     if _text(answers.get("textDigest")) != checked_text_digest(body, entries):
@@ -455,8 +494,9 @@ def verify_citation_check(answers: Mapping[str, Any], *, version_id: str, versio
     sources_by_key = entries_with_inline_links(body, entries)
     answered_sources = answers.get("sources") if isinstance(answers.get("sources"), Mapping) else {}
     answered_passages = {(_text(row.get("passage"))): row for row in answers.get("passages") or [] if isinstance(row, Mapping)}
+    carried_passages, carried_sources = carried_answers(body, entries, carried)
 
-    addresses_to_read = [source_address(sources_by_key[key]) for key in cited_keys if key in sources_by_key]
+    addresses_to_read = [source_address(sources_by_key[key]) for key in cited_keys if key in sources_by_key and key not in carried_sources]
     read_source = readings_fetched_together(read_source, [address for address in addresses_to_read if address])
     source_texts: dict[str, SourceText] = {}
     raw_source_texts: dict[str, str] = {}
@@ -464,6 +504,9 @@ def verify_citation_check(answers: Mapping[str, Any], *, version_id: str, versio
     for key in cited_keys:
         scope = f"source {key}"
         entry = sources_by_key.get(key)
+        if key in carried_sources and entry is not None:
+            recorded_sources[key] = dict(carried["sources"][key])   # unchanged: the reading and the answers recorded before stand
+            continue
         if entry is None:
             findings.append(_finding(scope, "exists", f"[@{key}] is cited in the text but has no entry in the front matter citations."))
             continue
@@ -519,6 +562,9 @@ def verify_citation_check(answers: Mapping[str, Any], *, version_id: str, versio
     recorded_passages: list[dict[str, Any]] = []
     for passage in passages:
         scope = f"passage {passage.passage_id}"
+        if passage.passage_id in carried_passages:
+            recorded_passages.append({"passage": passage.passage_id, "text": passage.text, "citations": list(passage.citation_keys), "quotes": dict(carried_passages[passage.passage_id].get("quotes") or {})})
+            continue
         answer = answered_passages.get(passage.passage_id) or {}
         support = answer.get("support") if isinstance(answer.get("support"), Mapping) else {}
         quotes: dict[str, str] = {}
@@ -645,7 +691,7 @@ def check_and_record(client, lineage: str, version: Mapping[str, Any], answers: 
 
     metadata, entries, body, number = story_version_facts(version)
     outcome = verify_citation_check(answers, version_id=version["id"], version_number=number, body=body, entries=entries, read_source=read_source,
-                                    checked_by=str(actor["label"]), checked_at=checked_at)
+                                    checked_by=str(actor["label"]), checked_at=checked_at, carried=carried_record(metadata))
     if not (outcome.passed and apply):
         return outcome, None
     stored = client.get_record("Item", version["id"]) or version

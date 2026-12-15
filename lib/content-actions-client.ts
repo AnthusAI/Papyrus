@@ -43,8 +43,8 @@ export type MoveStoryStageInput = { lineageId: string; stage: string; reason?: s
 export type MoveStoryStageResult = { ok: true; changed: boolean; stage: string };
 
 /**
- * Sets, changes or clears (`scheduledPublishAt: null`) the time a Story's version goes live: the `schedule` operation of the site's `scheduleItem` mutation
- * (docs/scheduled-publishing.md). `itemId` is the version being scheduled (the newest); clearing names the Story, whose schedule may sit on an earlier version. The
+ * Sets, changes or clears (`scheduledPublishAt: null`) the time a Story goes live (its newest version at that time): the `schedule` operation of the site's `scheduleItem` mutation
+ * (docs/scheduled-publishing.md). `itemId` is the Story's newest version, which the backend checks you read; it pins nothing. Clearing names the Story. The
  * instant is UTC: the console turns the publication-zone time an editor picked into it (lib/story-schedule.ts), so the backend never has to read a wall-clock time.
  */
 export type ScheduleStoryInput = { itemId: string; lineageId: string; scheduledPublishAt: string | null };
@@ -56,13 +56,12 @@ export type ScheduleStoryResult = {
 
 /**
  * One scheduled version in the `schedule_list` answer (`story_schedule.ScheduleService.entry`). `state` is the effective state (overdue when the time passed and it
- * has not published); `storedState` is what the row holds (scheduled, publishing or blocked). A one-Story read also says what the newest version is.
+ * has not published); `storedState` is what the row holds (scheduled, publishing or blocked). A Story has one schedule, listed with its newest version.
  */
 export type ScheduleEntry = {
   itemId: string; lineageId: string; versionNumber: number | null; title: string;
   state: "scheduled" | "publishing" | "blocked" | "overdue"; storedState: "scheduled" | "publishing" | "blocked";
   scheduledPublishAt: string; scheduledBy: string | null; scheduledAt: string | null;
-  headItemId?: string; headVersionNumber?: number | null; newerVersionExists?: boolean;
   /** One-Story reads only: what scheduling will and will not do for the Story's rating, in the backend's words. */
   notes?: string[];
 };

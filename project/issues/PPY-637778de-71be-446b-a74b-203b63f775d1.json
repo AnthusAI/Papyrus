@@ -22,10 +22,17 @@
         "model": "claude-opus-5-5",
         "name": "newsletter-test-emails"
       }
+    },
+    {
+      "id": "abe23bda-b4a6-4af2-b4ac-2d59535204dc",
+      "author": "home",
+      "text": "2026-12-15 measurement (read-only against MoM, this Mac to us-east-1, weekly list, 87 head rows, 75 qualified, 43 with covers, no writes). BEFORE: services_for+state 0.9 s; qualified_stories 24.6 s (published-copy/version batched reads 10.8 s, picture_of 44 sequential HTTP fetches 8.9 s, the rest head-row paging at 50 rows with bodies = 12 requests); groups_of 1.7 s; sent_twins 18.4 s (71 sequential relation reads); total about 47 s. The prior #2855 batching left sent_twins and picture_of one request each. AFTER (PR fix/roundup-covers-and-time): qualified_stories 12 to 14.4 s, groups_of 0.8 s, sent_twins 1.1 to 1.6 s, total 19.0 to 21.4 s over three runs. Changes: narrow head-row index (no Story words) at 250 rows a request, each page warmed while the next is asked for, warm requests side by side (per-thread connections), cover rendition sets fetched in parallel with a 6 s limit, twin check partitions batched 25 a request via ReadAhead, cheaper copies. Not measured: the fill and its saves (writes; no writes made). Still not far inside 25 s for a busy week: the head-row paging is about 6 s of sequential pages and cannot overlap further; use 'papyrus procedures wake assembler --subject STORY' (runner, no 25 s limit) with 'procedures runs show RUN' for status for the long case. State left by the timed-out run: weekly Announcement roundup:weekly:2026-W52 (planned, made 4:15 PM ET) with its email Delivery in state drafted, version 1, no Story words; a rerun finds it by its once-only key and fills it (no second issue is made). Daily roundup:daily:2026-12-16 is ready at version 1 holding one Story.",
+      "created_at": "2026-12-15T21:45:54.900026Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-15T19:06:38.833050Z",
-  "updated_at": "2026-12-15T19:36:24.769258Z",
+  "updated_at": "2026-12-15T21:45:54.921227Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

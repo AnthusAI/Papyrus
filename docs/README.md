@@ -187,7 +187,7 @@ The specifications are grouped into 18 product areas, and each area has a chapte
 - [announcement-records.md](announcement-records.md): the Announcement and Delivery records, their indexes and relations, the edit window, text versions, pinned blocks, candidates and threads.
 - [announcement-learning.md](announcement-learning.md): how a person's edit to an announcement teaches later ones, and never silently.
 - [x-announcements-setup.md](x-announcements-setup.md): connecting the X account and setting the rules, for the publication's owner.
-- [scheduled-publishing.md](scheduled-publishing.md): pinning a version of a Story to a time; the states, the time zone rules and the commands.
+- [scheduled-publishing.md](scheduled-publishing.md): scheduling a Story for a time, published as its newest saved version then; the states, the time zone rules and the commands.
 - [follow-up-timers.md](follow-up-timers.md): a record that waits names the time it waits for, and a timer puts one wake on the site's queue.
 - [notifications.md](notifications.md): the `notifications` plugin: subscriptions, cadence, preferences and the mail of each published story.
 - [operator-alerts.md](operator-alerts.md): CloudWatch alarms as triage-ready email, including the agents' alarms.

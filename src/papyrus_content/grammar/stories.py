@@ -43,8 +43,8 @@ VERBS: tuple[Verb, ...] = (
          "--type is checked against the site's types where the site's projection.json can be read (run from the site checkout or set PAPYRUS_SITE_STATIC_DIR). Prints the new Story's id, version-id and revision, then the next step.",
          ('papyrus stories create --title "School board votes on budget" --section news --reference ref-1', 'papyrus stories create --title "Council vote" --with-assignment')),
     Verb("stories:save-revision", "stories", "save-revision", "Write & Edit", "Save a new version of a Story's text.",
-         "Save a new immutable version of a Story. --version-id is the current version-id that stories show printed; if the Story has changed since, the save is refused as a stale revision, so read the Story again and retry. --reason says why the text changed. Give the Markdown in the tool's body field rather than the command line. --front-matter replaces the YAML front matter. --outline marks the saved version as the Story's outline, which closes the outline step: the draft step then counts the versions saved after it.",
-         ('papyrus stories save-revision story-1 --version-id v-3 --reason "Tighten the opening"', 'papyrus stories save-revision story-1 --version-id v-3 --reason "Outline" --outline'), positionals=(ID,), flags=REV_FLAGS, body="body"),
+         "Save a new immutable version of a Story. --version-id is the current version-id that stories show printed; if the Story has changed since, the save is refused as a stale revision, so read the Story again and retry. --reason says why the text changed. Give the Markdown in the tool's body field rather than the command line. --front-matter replaces the YAML front matter. --outline marks the saved version as the Story's outline, which closes the outline step: the draft step then counts the versions saved after it. --rewrite says this version is a rewrite: its claims, its argument or its structure changed. Leave it out for a tweak (a fixed typo, a clearer sentence, an updated figure, a new cover): a tweak keeps the copy edit, the review lenses and skips as they were, and a live Story publishes it judged only on what it changed. A rewrite reopens them, and a chain of versions since the live one that includes a rewrite is a rewrite. There is no word-count threshold; you decide. ",
+         ('papyrus stories save-revision story-1 --version-id v-3 --reason "Tighten the opening"', 'papyrus stories save-revision story-1 --version-id v-3 --reason "Outline" --outline', 'papyrus stories save-revision story-1 --version-id v-3 --reason "New argument" --rewrite'), positionals=(ID,), flags=REV_FLAGS, body="body"),
     Verb("stories:save-revision-from-files", "stories", "save-revision-from-files", "Write & Edit", "Save a new version of a Story from a body file and a folder of pictures.",
          "Save a new version from the Markdown in the body (on the command line, --body-file PATH) with the pictures it names from the folder --images, as the newsroom editor's Insert image does. "
          "The body's ::image lines and Markdown pictures, and the front matter's card pictures (image, cover, thumbnail and the social image, and their dark twins), that name a file in the folder are uploaded "
@@ -54,6 +54,7 @@ VERBS: tuple[Verb, ...] = (
          "The version is saved with a measurement of its size, structure and sourcing, then checked. "
          "--version-id is the current version-id that stories show printed; a stale one is refused before anything is uploaded. --advance moves the Story to the next stage with the save; --stage names one. "
          "--dry-run prints one line per picture (its file, stored path and size) and uploads and saves nothing. "
+         "--rewrite says this version is a rewrite: its claims, its argument or its structure changed. Leave it out for a tweak (a fixed typo, a clearer sentence, an updated figure, a new cover): a tweak keeps the copy edit, the review lenses and skips as they were, and a live Story publishes it judged only on what it changed. A rewrite reopens them, and a chain of versions since the live one that includes a rewrite is a rewrite. There is no word-count threshold; you decide. "
          "Your sign-in is enough. The hosted tools do not offer this command because it reads a folder on your machine; there, bring a picture in with images candidates create "
          "and put it on the Story with images apply.",
          ('papyrus stories save-revision-from-files story-1 --version-id v-3 --reason "Add the cover" --images ./pictures',
@@ -82,7 +83,7 @@ VERBS: tuple[Verb, ...] = (
          ("papyrus stories procedure show story-1", "papyrus stories procedure show story-1 --verbose"), positionals=(ID,), sub_noun="procedure"),
     Verb("stories:steps-complete", "stories", "complete", "Checklist & Links", "Mark one step of a Story's checklist.",
          "Mark the checklist step named by --step (a name stories procedure show prints) as done (the default), skipped or not_applicable, and record who did it and when. A skipped or not-applicable step needs --reason; a review step needs --note with the findings to be done. "
-         "An agent closes a review of people only on a person's instruction: --on-instruction-of names the person and --quote gives their words, both recorded with the change; without them it is refused. --evidence names what proves the step.",
+         "An agent in a signed-in session records a review itself; --on-instruction-of names a person and --quote gives their words when one asked for it, both recorded with the change and neither a condition. --evidence names what proves the step.",
          ('papyrus stories steps complete story-1 --step review_search --note "Title and dek read well in a result"',), positionals=(ID,), sub_noun="steps"),
     Verb("stories:references-link", "stories", "link", "Checklist & Links", "Link a Reference to a Story, with an optional role.",
          "The one way to tie a Reference to a Story, from the command line and the connector alike. Link the Reference --reference (its id) to the Story; --role is an optional label (consulted, cited, based_on, see_also or any short label). "
@@ -132,11 +133,11 @@ VERBS: tuple[Verb, ...] = (
          "This closes the direction step of the Story procedure. The run then searches the web, opens the sources it finds and reads as much of each as fits; its packet says which it read.",
          ('papyrus stories assign-research story-1', 'papyrus stories assign-research story-1 --type research.multi --title "Who owns the old mill"'),
          positionals=(ID,), body="direction"),
-    Verb("stories:schedule", "stories", "schedule", "Publish & Lifecycle", "Schedule a Story's version to publish at a time.",
-         f"Pin the version --version-id to a time (--at) when it is published by the normal publish path, once. A time without an offset is read in the publication's time zone; a time that does not exist there is refused. A newer version saved first blocks the schedule. {VERSION_NOTE}",
+    Verb("stories:schedule", "stories", "schedule", "Publish & Lifecycle", "Schedule a Story to publish at a time.",
+         f"Schedule the Story for a time (--at). At that time its newest saved version is published by the normal publish path, once, so a version saved after scheduling is the one that goes live and the schedule is never made again. --version-id is only a check that you read the newest version; it pins nothing. A time without an offset is read in the publication's time zone; a time that does not exist there is refused. If the newest version cannot publish then (review steps open), the schedule is blocked and the editors are told which steps are open. {VERSION_NOTE}",
          ('papyrus stories schedule story-1 --version-id v-3 --at "2026-12-09 09:00"',), positionals=(ID,), flags=VER_FLAGS),
     Verb("stories:clear-schedule", "stories", "clear-schedule", "Publish & Lifecycle", "Remove a Story's schedule.",
-         "Remove the schedule of every version of the Story. A Story with no schedule is reported and nothing changes.",
+         "Remove the Story's schedule. A Story with no schedule is reported and nothing changes.",
          ("papyrus stories clear-schedule story-1",), positionals=(ID,)),
     Verb("stories:check-lenses", "stories", "check-lenses", "Checklist & Links", "Check a Story's audience lenses.",
          "Read only. Run the checks of the four review lenses (people, agents, search, social) that code can run on the Story's current version, and answer with each finding, its state and where to look. "
@@ -199,9 +200,9 @@ VERBS: tuple[Verb, ...] = (
          "Rank published articles and posts and accepted References that share concepts with the Story, each with the shared concepts, how it was reached and the command that links it. Read only: it writes nothing. "
          "--kinds is a comma list of articles, posts and references (all three by default); --limit is how many to show for each kind (5); --min-score drops weaker matches; --include-linked also shows what is already linked.",
          ("papyrus stories links suggest story-1", "papyrus stories links suggest story-1 --kinds articles,posts --limit 10"), positionals=(ID,), sub_noun="links"),
-    Verb("stories:scheduled-list", "stories", "list", "Publish & Lifecycle", "List scheduled, overdue and blocked versions, soonest first.",
+    Verb("stories:scheduled-list", "stories", "list", "Publish & Lifecycle", "List scheduled, overdue and blocked Stories, soonest first.",
          "List the schedule of one Story (--story) or of every Story between --from and --to (both optional, inclusive; read as schedule-publish --at reads them), soonest first. "
-         "--states is a comma list of scheduled, publishing, blocked and overdue. Overdue is a version whose time has passed and that has not published; blocked is one a newer version superseded.",
+         "--states is a comma list of scheduled, publishing, blocked and overdue. Overdue is a Story whose time has passed and that has not published; blocked is one whose newest version could not be published at its time (a review request names the open steps).",
          ("papyrus stories scheduled list", 'papyrus stories scheduled list --from "2026-12-09" --states overdue,blocked'), flags={"storyLineageId": "story"}, sub_noun="scheduled"),
     Verb("stories:times-suggest", "stories", "suggest", "Publish & Lifecycle", "Suggest the next time to schedule a Story.",
          "Read the publication's own history of first publications and suggest the earliest hour after now and after the latest scheduled time plus the mean gap, in the hour of the following day the publication has used most. "
@@ -379,7 +380,21 @@ def _next_lines(result: dict, arguments: dict) -> list[str]:
     for step in procedure["steps"]:
         lines.append("\t".join(["step", step["key"], step["state"], _cell(step["title"]), "optional" if step.get("optional") else "required"]))
     following = procedure.get("next")
-    lines.append(f"next\t{following['key']}\t{_cell(following['title'])}" if following else "next\tnothing: every live step is closed")
+    open_steps = procedure.get("openSteps") or []
+    shown = {step["key"]: step for step in procedure["steps"]}
+    lines += ["\t".join(["open", step["key"], shown[step["key"]]["state"], _cell(shown[step["key"]]["title"]), "published before this step existed" if step.get("historic") else "required"])
+              for step in open_steps]
+    publishing = procedure.get("publishing") or {}
+    if publishing.get("note"):
+        blocked = publishing.get("blockedBy")
+        lines.append("\t".join(["publishing", str(publishing.get("judgedAs") or "unknown"), _cell(publishing["note"]),
+                                "blocked by " + ", ".join(blocked) if blocked else "nothing blocks it" if blocked is not None else "not computed"]))
+    if following:
+        lines.append(f"next\t{following['key']}\t{_cell(following['title'])}")
+    elif open_steps:
+        lines.append("next\tnone is due in order, but these steps are open: " + ", ".join(step["key"] for step in open_steps))   # a published Story has no next step, and its open ones are listed above
+    else:
+        lines.append("next\tnothing: every live step is closed")
     return lines   # the commands that do the open steps follow as hint lines
 
 
