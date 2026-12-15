@@ -13,6 +13,7 @@ from papyrus_content.item_language import with_item_language
 from papyrus_content.run_bodies_fakes import MemoryRunBodies
 
 INDEX_MODELS = {
+    "semanticNodesByVersionState": "SemanticNode",
     "userIdentitiesByCognitoSub": "UserIdentity",
     "procedureRunsByAutomation": "ProcedureRun",
     "referencesByCorpusAndExternalItem": "Reference",
