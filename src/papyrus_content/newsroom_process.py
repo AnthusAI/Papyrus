@@ -82,10 +82,11 @@ STEPS: tuple[Step, ...] = (
          "The research packet is stored on the Assignment."),
     Step("outline", "reporting", "Editor agent", "Write the outline after the research",
          "papyrus stories write-outline --story {story}", LIVE, False,
-         "A person can save their own with papyrus stories save-revision. A later version counts as the draft."),
+         "Done when a saved version is marked as the outline: papyrus stories save-revision {story} --version-id <version-id> --reason Outline --outline saves the outline and marks it in one call "
+         "(an editor, or an agent in an editor's session); a plain save-revision does not mark it. A later version counts as the draft."),
     Step("draft", "reporting", "Copywriter", "Write the draft",
          "papyrus stories write-draft --story {story}", LIVE, False,
-         "A version newer than the outline; a person can save their own with papyrus stories save-revision. Share a review link: after each save, show the editor the Story's console link, which opens its current version (the story console row of stories save-revision, or papyrus links --story LINEAGE on the command line), before asking for anything."),
+         "A version newer than the outline, saved with papyrus stories save-revision (a save with --outline is the outline, not the draft). Share a review link: after each save, show the editor the Story's console link, which opens its current version (the story console row of stories save-revision, or papyrus links --story LINEAGE on the command line), before asking for anything."),
     Step("copy_edit", "reporting", "Copywriter with Humanus", "Copy-edit the draft",
          "papyrus guidelines versions check --item <current version id>", LIVE, False,
          "A finished editorial check of the current version with no error-level violation. Share a review link: show the editor the Story's console link, which opens its current version, before asking to publish.",

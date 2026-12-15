@@ -45,7 +45,7 @@ OPERATIONS: dict[str, StoryOperation] = {operation.name: operation for operation
     _operation("update", _REVISION, ("title", "dek", "blurb", "slug", "section", "type", "reason")),
     _operation("move_stage", (*_REVISION, "stage"), ("reason",)),
     _operation("spike", (*_REVISION, "reason")),
-    _operation("retire", _REVISION, ("reason", "dryRun")),
+    _operation("retire", _REVISION, ("reason", "dryRun", "undo")),
     _operation("delete", (*_REVISION, "reason")),
     _operation("publish", ("expectedCurrentVersionId",), ("publicCorrection", "publicEvidenceUrl", "publicEvidenceLabel")),
     _operation("unpublish", ("expectedCurrentVersionId", "reason")),
@@ -181,7 +181,7 @@ def _validate(operation: StoryOperation, arguments: Any) -> None:
         if name not in arguments:
             raise Refused("invalid-input", f"Missing argument: {name}.")
     for key, value in arguments.items():
-        if key == "dryRun" and isinstance(value, bool):
+        if key in ("dryRun", "undo") and isinstance(value, bool):
             continue
         if not isinstance(value, str) or not value.strip():
             raise Refused("invalid-input", f"Invalid argument: {key} is a non-empty text.")
@@ -508,11 +508,9 @@ def _retire(client: Any, arguments: dict, caller: Caller, services: Services) ->
     lineage = arguments["lineageId"]
     require_current(client, lineage, arguments["expectedCurrentVersionId"], arguments["expectedRevision"])
     try:
-        plan = plan_retire(client, lineage)
+        plan = plan_retire(client, lineage, undo=bool(arguments.get("undo")))
     except RetireRefused as error:
         raise Refused("retire-refused", str(error)) from error
-    if plan.republish:
-        raise Refused("needs-console", "This would publish the Story again. Do that in the newsroom console.")
     if plan.unchanged:
         return {"unchanged": True, "lineageId": lineage}
     if arguments.get("dryRun"):
@@ -520,7 +518,12 @@ def _retire(client: Any, arguments: dict, caller: Caller, services: Services) ->
                 "changes": [{"label": label, "text": text} for label, text in plan.changes]}
     if plan.scheduled:
         services.schedule(client).clear_through(plan.lineage_id, None)
+    republish, plan.republish = plan.republish, False   # the publish below is the site's own publish, with the signed-in session's approval, not apply_retire's bare one
     apply_retire(client, plan, actor=caller.actor, now=_now(services))
+    if republish:   # un-retiring the version that was live puts its page back, as stories publish does (the site's approval setting applies to a call with no session)
+        published = services.publish({"id": plan.head_id, "async": True}, caller.actor, signed_in_approver(caller))
+        print(json.dumps({"event": "papyrus_story_unretired", "lineageId": lineage, "actor": caller.actor, "lane": caller.lane, "reason": arguments.get("reason")}))
+        return {key: value for key, value in published.items() if key != "ok"} | {"lineageId": lineage, "versionId": plan.head_id, "republished": True}
     withdraw_announcements(client, lineage, caller.actor)
     answer: dict[str, Any] = {"lineageId": lineage, "unscheduled": plan.scheduled}
     if services.project is not None:

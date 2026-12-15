@@ -128,7 +128,7 @@ REGISTRY: tuple[RegisteredCommand, ...] = (
     _command("assignments", "list", STAFF, "assignments_list", {}, {"storyLineageId": STRING, "queue": STRING, "status": STRING, "type": STRING, "section": STRING, **PAGE},
              operator_extra={"backend": STRING}),
     _command("assignments", "show", STAFF, "assignment_get", {"id": STRING}, cli_flag_aliases={"id": "assignment"}),
-    _command("stories", "save-revision", STAFF, "story_save_revision", {**VERSION, "body": STRING, "reason": STRING}, {"frontMatter": {"type": "string"}, "guidance": GUIDANCE}, writes="writes"),
+    _command("stories", "save-revision", STAFF, "story_save_revision", {**VERSION, "body": STRING, "reason": STRING}, {"frontMatter": {"type": "string"}, "outline": {"type": "boolean"}, "guidance": GUIDANCE}, writes="writes"),
     _command("references", "approve", STAFF, "reference_approve", {**REVISION, "decision": {"type": "string", "enum": ["accept", "reject"]}},
              {"note": STRING, "reasonCode": {"type": "string", "enum": sorted(REFERENCE_REJECTION_REASON_CODES)}}, writes="writes"),
     _command("references", "reject", STAFF, "reference_reject", {**REVISION, "decision": {"type": "string", "enum": ["accept", "reject"]}},
@@ -180,7 +180,7 @@ REGISTRY: tuple[RegisteredCommand, ...] = (
     _command("stories", "page-refresh", STAFF, "story_refresh_page", LINEAGE, {"confirm": {"type": "boolean"}}, **_STORY_NEW),
     _command("stories", "spike", STAFF, "story_spike", {**REVISION, "reason": REASON}, **_STORY_NEW),
     _command("stories", "retire", STAFF, "story_retire", REVISION,
-             {"reason": REASON, "dryRun": {"type": "boolean"}}, **_STORY_NEW),
+             {"reason": REASON, "dryRun": {"type": "boolean"}, "undo": {"type": "boolean"}}, **_STORY_NEW),
     _command("stories", "delete", STAFF, "story_delete", {**REVISION, "reason": REASON}, **_STORY_NEW),
     _command("stories", "clear-rating", STAFF, "story_clear_rating", REVISION, **_STORY_NEW),
     # --- stories operator commands that moved to the grammar: add-note replaces note and agent-note; the caller decides the kind ---

@@ -354,14 +354,19 @@ def test_unlink_retracts_and_is_idempotent():
     assert retract_relation(world.client, None, actor="x") == {"outcome": "absent"} and row["id"] == "rel-1"
 
 
-def test_retire_refuses_an_undo_that_republishes(monkeypatch):
+def test_retire_undo_that_republishes_publishes_in_the_same_call_as_the_signed_in_session(monkeypatch):
     from . import story_retire
 
     world = World(projector=lambda client: None, schedule=lambda client: None)
-    plan = story_retire.RetirePlan(LINEAGE, LINEAGE, LINEAGE, "robots", "article", republish=True)
+    plan = story_retire.RetirePlan(LINEAGE, LINEAGE, LINEAGE, "robots", "article", undo=True, republish=True)
     monkeypatch.setattr(story_retire, "plan_retire", lambda *args, **kwargs: plan)
-    refused = world.run("retire", **world.quote())
-    assert error_code(refused) == "needs-console"
+    applied = []
+    monkeypatch.setattr(story_retire, "apply_retire", lambda client, plan, **kwargs: applied.append(plan.republish))
+    answer = world.run("retire", AGENT, **world.quote(), undo=True)
+    assert answer["ok"] is True and answer["republished"] is True and answer["versionId"] == LINEAGE
+    assert applied == [False]   # the bare publish inside apply_retire is not used
+    arguments, actor, approver = world.recorder.published[0]
+    assert arguments == {"id": LINEAGE, "async": True} and actor == AGENT.actor and approver == AGENT.actor
     monkeypatch.setattr(story_retire, "plan_retire", lambda *args, **kwargs: (_ for _ in ()).throw(story_retire.RetireRefused("t is not published")))
     assert error_code(world.run("retire", **world.quote())) == "retire-refused"
 

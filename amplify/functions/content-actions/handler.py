@@ -1456,13 +1456,22 @@ def agent_save_story_draft_action(arguments: dict, identity: dict, *, client=Non
     with editing_as(actor):
         record = save_story_version(client, lineage, front_matter_yaml=front, body_markus=body, actor="AI" if actor["actorKind"] == "agent" else who.draft_actor, change_reason=reason,
                                 expected_current_id=expected, atomic_persist=persist)
+    outlined = None
+    if arguments.get("outline") is True:   # the saved version is the Story's outline (the draft step counts the versions after it); a failure here is told, never hidden
+        from papyrus_content.story_reporting import mark_story_outline
+
+        try:
+            outlined = mark_story_outline(client, record, actor=who.actor)
+        except Exception as error:   # noqa: BLE001 - the version is saved; say that the marker was not
+            outlined = {"error": f"The version is saved, but it could not be marked as the outline: {str(error)[:200]}"}
     # A successful transaction must always be reported as saved even if the subsequent check fails.
     try:
         from papyrus_content.editorial_commands import check_saved_version_best_effort
         check = check_saved_version_best_effort(record["id"])
     except Exception:
         check = {"itemId": record["id"], "notChecked": "Editorial check unavailable; run a check on this saved version."}
-    return {"ok": True, "item": {"id": record["id"], "lineageId": lineage, "versionNumber": record["versionNumber"]}, "editorialCheck": check}
+    return {"ok": True, "item": {"id": record["id"], "lineageId": lineage, "versionNumber": record["versionNumber"]}, "editorialCheck": check,
+            **({"outline": outlined} if outlined is not None else {})}
 
 
 # --- stories group (PPY-617c64, PPY-802c06) ------------------------------------------------------------------------------------------------------
