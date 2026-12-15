@@ -126,7 +126,7 @@ class StaffStoryCommands:
     def story_complete_step(self, principal, *, lineageId, step, state="done", reason=None, note=None, evidence=None, onInstructionOf=None, quote=None) -> dict:
         from .story_provenance import current_provenance
 
-        valid = [row["key"] for row in self.story_procedure_show(principal, lineageId=lineageId)["procedure"]["steps"]]   # a read, to check the name
+        valid = self._story_step_keys(principal, lineageId)   # a read, to check the name
         if step not in valid:
             raise _tools().InvalidArgument(f"Unknown step {_tools()._shown(step)}. This Story's steps: {', '.join(valid)}.", field="step")
         payload = {"lineageId": lineageId, "stepKey": step, "state": state, "reason": reason, "note": note, "evidence": evidence, "onInstructionOf": onInstructionOf, "quote": quote}
@@ -142,6 +142,18 @@ class StaffStoryCommands:
             first = (answer.get("errors") or [{}])[0]
             raise _tools().InvalidArgument(_remote(first.get("message"), "The step was not changed."))
         return answer
+
+    def _story_step_keys(self, principal, lineageId) -> list[str]:
+        """The step keys the Story's own checklist has: a translation's lineage has the language checklist (translate, faithfulness, copy_edit, human_review, publish), every other
+        Story the site's procedure. The server's ``set_step`` routes by the same rule, so a name this accepts is a name it records."""
+        from .story_checklist import is_translation_version, template_steps, translation_procedure
+        from .newsroom_process import procedure_of
+        from .story_reporting import working_rows
+
+        rows = working_rows(self._story_versions(lineageId))
+        if len(rows) == 1 and is_translation_version(self.client, rows[0]):
+            return [step.key for step in template_steps(translation_procedure(procedure_of(self.client)))]
+        return [row["key"] for row in self.story_procedure_show(principal, lineageId=lineageId)["procedure"]["steps"]]
 
     def story_citation_worklist(self, principal, *, lineageId, version=None) -> dict:
         return self._story_operation(principal, "citation_worklist", {"lineageId": lineageId, "version": version})

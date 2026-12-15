@@ -97,6 +97,59 @@ def test_complete_step_refuses_an_unknown_step_and_lists_valid_names():
     assert "Unknown step 'nonsense'" in refused.value.message and "draft" in refused.value.message and not [r for r in site.requests if "setStoryStep" in r[0]]
 
 
+class TranslationStaff(Staff):
+    """The staff adapter over a Spanish translation of ``story-1``: its newest version names the original it translates."""
+
+    def __init__(self, site, **row):
+        super().__init__(site)
+        self.row = {**CURRENT, "id": "story-1--es-419-v2", "lineageId": "story-1--es-419", "versionNumber": 2, "stage": "copywriting", "language": "es-419", "languageGroupId": "story-1", **row}
+
+    def _story_versions(self, lineage_id):
+        return [dict(self.row)]
+
+
+def _translation_site(monkeypatch, **row):
+    from . import story_checklist
+    from .newsroom_process import DEFAULT_PROCEDURE
+
+    monkeypatch.setattr(story_checklist, "procedure_of", lambda client: DEFAULT_PROCEDURE)
+    sent_steps = []
+
+    def record(variables):
+        sent_steps.append(json.loads(variables["input"]))
+        return json.dumps({"ok": True, "step": {"stepKey": sent_steps[-1]["stepKey"], "state": sent_steps[-1]["state"]}})
+
+    site = Site(setStoryStep=record)
+    return TranslationStaff(site, **row), site, sent_steps
+
+
+@pytest.mark.parametrize("step, state, extra", [("translate", "done", {"note": "Checked against the English, no correction needed"}),
+                                                ("faithfulness", "done", {"note": "Numbers, names and quotes match"}),
+                                                ("copy_edit", "skipped", {"reason": "Read in Spanish, nothing to edit"}),
+                                                ("translate", "not_applicable", {"reason": "Independently written, not translated"}),
+                                                ("human_review", "done", {"note": "Read against the English"})])
+def test_complete_step_on_a_translation_accepts_the_language_checklist_steps(monkeypatch, step, state, extra):
+    adapter, site, sent_steps = _translation_site(monkeypatch)
+    answer = adapter.story_complete_step(EDITOR, lineageId="story-1--es-419", step=step, state=state, **extra)
+    assert answer["step"] == {"stepKey": step, "state": state}
+    assert sent_steps[0]["lineageId"] == "story-1--es-419" and sent_steps[0]["stepKey"] == step and sent_steps[0]["state"] == state
+
+
+def test_complete_step_on_a_translation_refuses_an_original_only_step_and_lists_the_language_steps(monkeypatch):
+    adapter, site, sent_steps = _translation_site(monkeypatch)
+    with pytest.raises(InvalidArgument) as refused:
+        adapter.story_complete_step(EDITOR, lineageId="story-1--es-419", step="research", note="x")
+    assert "Unknown step 'research'" in refused.value.message
+    assert "translate, faithfulness, copy_edit, human_review, publish" in refused.value.message and not sent_steps
+
+
+def test_complete_step_on_an_authored_edition_keeps_the_sites_own_steps(monkeypatch):
+    adapter, site, sent_steps = _translation_site(monkeypatch, metadata=json.dumps({"authoredEdition": {"kind": "independent"}}))
+    with pytest.raises(InvalidArgument, match="Unknown step 'translate'"):
+        adapter.story_complete_step(EDITOR, lineageId="story-1--es-419", step="translate", note="x")
+    assert not sent_steps
+
+
 def test_complete_step_sends_the_step_to_the_site_and_marks_an_agent():
     site = Site(setStoryStep=lambda variables: json.dumps({"ok": True, "step": {"stepKey": "review_search", "state": "done"}}))
     answer = staff(site).story_complete_step(EDITOR, lineageId="story-1", step="review_search", note="Reads well")
