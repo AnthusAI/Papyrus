@@ -179,7 +179,7 @@ class Target:
 class Result:
     imported: int = 0
     unchanged: int = 0
-    refused: list[str] = field(default_factory=list)     # masked addresses Caducus refused (erased there, or two lists of one family)
+    refused: list[str] = field(default_factory=list)     # masked addresses Caducus refused (erased there)
     settled: int = 0                                      # list memberships ended because the reader left the newsletter since
     aliases: int = 0
 

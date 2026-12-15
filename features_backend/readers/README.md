@@ -38,7 +38,8 @@ A visitor gives an address, confirms it, and is subscribed.
 
 The reader decides cadence, lists and whether to stay.
 
-- [A reader chooses a cadence and consent is never assumed](subscription-preferences.feature)
+- [A reader chooses their lists and consent is never assumed](subscription-preferences.feature)
+- [A reader may hold any of a site's lists, the weekly and the daily together](independent-lists.feature)
 - [Unsubscribe, preferences and suppression](newsletter-unsubscribe.feature)
 
 ## What is mailed

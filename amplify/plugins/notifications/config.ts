@@ -33,9 +33,7 @@ export type NotificationsList = {
    * sent each story, so it carries no rule. A newsletter roundup list keeps its id and becomes a `roundup` list when its subscribers move (PPY-6b2d35).
    */
   kind?: "story.published" | "roundup";
-  /** The cadence family: lists that carry the same items at different cadences share one, and a reader holds one list of a family. None: its own family. */
-  family?: string;
-  /** `each`, `daily` or `weekly`, as in the site's `lists` document. A reader's switch between lists of a family waits for the next period start of its periodic list. */
+  /** `each`, `daily` or `weekly`, as in the site's `lists` document. Every list is its own choice: a reader may hold any of them, the weekly and the daily together. */
   cadence?: "each" | "daily" | "weekly";
   /** A periodic list's local send time (`time`, and `day` for a weekly list) and IANA time zone. */
   sendAt?: { time: string; day?: string };
@@ -77,7 +75,7 @@ const KNOWN_KEYS = [
   "name", "siteId", "siteOrigin", "basePath", "computeRoleArn", "sendingDomain", "fromAddress", "fromName", "theme", "lists",
   "configurationSet", "consent", "confirmWindowHours", "legacyNewsletterLinks",
 ];
-const LIST_KEYS = ["id", "name", "description", "rule", "approval", "kind", "family", "cadence", "sendAt", "timeZone", "selected"];
+const LIST_KEYS = ["id", "name", "description", "rule", "approval", "kind", "cadence", "sendAt", "timeZone", "selected"];
 const CADENCES = ["each", "daily", "weekly"];
 const WEEKDAYS = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
 
@@ -103,7 +101,6 @@ function resolveList(raw: unknown, index: number): NotificationsList {
   const kind = list.kind === undefined ? undefined : list.kind;
   if (kind !== undefined && kind !== "story.published" && kind !== "roundup") fail(`${label}.kind must be "story.published" or "roundup"`);
   if (kind === "roundup" && list.rule !== undefined) fail(`${label} is a roundup list, which is never sent each story, so it names no rule`);
-  const family = list.family === undefined ? undefined : matching(list.family, `${label}.family`, NEWSLETTER_LIST_ID, "lowercase letters, digits and hyphens, starting with a letter");
   const cadence = list.cadence === undefined ? undefined : list.cadence;
   if (cadence !== undefined && !CADENCES.includes(cadence as string)) fail(`${label}.cadence must be one of: ${CADENCES.join(", ")}`);
   const periodic = cadence === "daily" || cadence === "weekly";
@@ -124,7 +121,6 @@ function resolveList(raw: unknown, index: number): NotificationsList {
     rule: resolveRule(list.rule, `${label}.rule`),
     approval,
     ...(kind === undefined ? {} : { kind: kind as NotificationsList["kind"] }),
-    ...(family === undefined ? {} : { family }),
     ...(cadence === undefined ? {} : { cadence: cadence as NotificationsList["cadence"] }),
     ...(list.selected === true ? { selected: true } : {}),
     ...(periodic ? { sendAt: list.sendAt as NotificationsList["sendAt"], timeZone: list.timeZone as string } : {}),

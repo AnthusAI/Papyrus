@@ -233,8 +233,8 @@ export async function handleNotificationsPreferences(request: NextRequest, optio
   if (!token || !plugin.functionName) return to.go("expired");
   const action = form.get("action");
   if (action === "delete" && form.get("confirm") !== "1") return to.go("preferences", { token, step: "delete" });
-  // Joining a family the reader does not hold needs their consent: the page shows the site's wording and posts it back with the form, the page and the network as
-  // evidence, as the subscribe form does. The function uses them only for a new family; a cadence change inside a family the reader holds ignores them.
+  // Joining a list the reader does not hold needs their consent: the page shows the site's wording and posts it back with the form, the page and the network as
+  // evidence, as the subscribe form does. The function uses them only for a list the reader is joining.
   const operation =
     action === "save"
       ? {
@@ -274,17 +274,6 @@ function configuredLists(plugin: Enabled, ids: string[]): Array<{ id: string; na
   });
 }
 
-/** What the preferences page needs to group lists into families: the site's public settings, nothing about any reader. A list that names no family is its own. */
-function familiesOf(plugin: Enabled): Record<string, { family: string; cadence: string }> {
-  const known = Array.isArray(plugin.settings.lists) ? (plugin.settings.lists as Array<{ id?: unknown; family?: unknown; cadence?: unknown }>) : [];
-  const result: Record<string, { family: string; cadence: string }> = {};
-  for (const entry of known) {
-    if (typeof entry.id !== "string") continue;
-    result[entry.id] = { family: typeof entry.family === "string" ? entry.family : entry.id, cadence: typeof entry.cadence === "string" ? entry.cadence : "" };
-  }
-  return result;
-}
-
 function offeredLists(plugin: Enabled): Array<{ id: string; name: string; description: string; selected?: true }> {
   const known = Array.isArray(plugin.settings.lists) ? (plugin.settings.lists as Array<{ id?: unknown; name?: unknown; description?: unknown; selected?: unknown }>) : [];
   return known.flatMap((entry) =>
@@ -318,24 +307,13 @@ export async function handleNotificationsState(request: NextRequest, options: No
     if (result.body.status !== "ready") return json(400, { status: "invalid" });
     const lists = Array.isArray(result.body.lists) ? (result.body.lists as Array<Record<string, unknown>>) : [];
     if (kind === "confirm") return json(200, { status: "ready", lists: lists.flatMap((entry) => (typeof entry.name === "string" ? [{ name: entry.name }] : [])) });
-    const known = familiesOf(plugin);
-    // The wording the page shows, and posts back, when the reader chooses a family they do not hold: the same sentence as the subscribe form.
+    // The wording the page shows, and posts back, when the reader chooses a list they do not hold: the same sentence as the subscribe form.
     const consent = typeof plugin.settings.consent === "string" ? plugin.settings.consent : "";
     return json(200, {
       status: "ready",
       email: typeof result.body.email === "string" ? result.body.email : "",
       consent,
-      lists: lists.map((entry) => {
-        const own = typeof entry.id === "string" ? known[entry.id] : undefined;
-        return {
-          id: entry.id,
-          name: entry.name,
-          description: entry.description ?? "",
-          subscribed: entry.subscribed === true,
-          family: own?.family ?? entry.id,
-          cadence: own?.cadence ?? "",
-        };
-      }),
+      lists: lists.map((entry) => ({ id: entry.id, name: entry.name, description: entry.description ?? "", subscribed: entry.subscribed === true })),
     });
   } catch (error) {
     console.error(`Notifications state failed (${error instanceof Error ? error.name : "error"}).`);

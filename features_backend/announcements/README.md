@@ -113,7 +113,6 @@ Fixing a post that went out, and taking back what can be taken back.
 The same records carry email: alerts, cadences, roundups and assembled issues.
 
 - [A list carries its cadence, time, time zone and rule as data](list-cadence.feature)
-- [A reader picks one cadence of the same items](cadence-family.feature)
 - [A daily summary list sends one summary a day through the weekly assembly, lock and send](daily-summary.feature)
 - [A person assembles a list's coming issue now, as a draft](lists-assemble.feature)
 - [An issue of a roundup list is mailed as one issue, and can be looked at before it is sent](roundup-email.feature)

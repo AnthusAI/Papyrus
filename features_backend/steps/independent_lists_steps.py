@@ -1,7 +1,7 @@
-"""Cadence families (features_backend/announcements/cadence-family.feature): the site's notifications function on Caducus's in-memory fakes. Nothing is sent; every address is a placeholder.
+"""Independent lists (features_backend/readers/independent-lists.feature): the site's notifications function on Caducus's in-memory fakes. Nothing is sent; every address is a placeholder.
 
-The rule is Caducus's (the stock public audience); what these steps prove is Papyrus's part of it: the list settings that name a family, the hook that makes a switch
-wait for the next period start, and the ``audienceAsOf`` a periodic Delivery carries (``announcements/email_channel.py``)."""
+A reader may hold any of a site's lists, the weekly and the daily together (Ryan, 2026-12-14). What these steps prove is Papyrus's part: the audience has no choose-one rule, a
+periodic Delivery carries the ``audienceAsOf`` of its period (``announcements/email_channel.py``), and a list settings document that still names a ``family`` is refused in words."""
 from __future__ import annotations
 
 import re
@@ -81,20 +81,14 @@ def _facts(row, text):
     return {"title": text.splitlines()[0], "url": f"https://alpha.example.test/{row['id']}.html"}
 
 
-@given('a site with the lists "every-item" and "daily" in the family "new-stories" and the list "weekly" in its own family')
+@given('a site with the lists "every-item", "daily" and "weekly"')
 def site(context) -> None:
     base = {"description": "", "approval": "admin"}
     _start(context, (
-        {**base, "id": "every-item", "name": "Every new story", "family": "new-stories", "cadence": "each", "rule": {}},
-        {**base, "id": "daily", "name": "Daily summary", "family": "new-stories", "cadence": "daily", "sendAt": SEND_AT["daily"], "timeZone": ZONE, "rule": {"sections": ["digest"]}},
+        {**base, "id": "every-item", "name": "Every new story", "cadence": "each", "rule": {}},
+        {**base, "id": "daily", "name": "Daily summary", "cadence": "daily", "sendAt": SEND_AT["daily"], "timeZone": ZONE, "rule": {"sections": ["digest"]}},
         {**base, "id": "weekly", "name": "Weekly newsletter", "cadence": "weekly", "sendAt": SEND_AT["weekly"], "timeZone": ZONE, "rule": {"sections": ["digest"]}},
     ))
-
-
-@given('a site whose lists "first" and "second" form a family with no periodic list')
-def plain_family(context) -> None:
-    base = {"description": "", "approval": "admin", "family": "pair", "cadence": "each", "rule": {}}
-    _start(context, ({**base, "id": "first", "name": "First"}, {**base, "id": "second", "name": "Second"}))
 
 
 @given('the daily list is sent at "{time}" in "{zone}"')
@@ -105,13 +99,13 @@ def daily_time(context, time: str, zone: str) -> None:
 @given('the reader has confirmed "{list_id}" on "{moment}"')
 @when('the reader confirms "{list_id}" on "{moment}"')
 def confirmed(context, list_id: str, moment: str) -> None:
-    """A signup and the link in its confirmation: a list of a family the reader does not hold needs one (subscription-preferences.feature)."""
+    """A signup and the link in its confirmation: a list the reader does not hold needs one (subscription-preferences.feature)."""
     _at(context, moment)
     context.manage[READER] = _site(context).join(READER, [list_id])
     _site(context).mailer.calls.clear()
 
 
-@given('the reader turns off "{list_id}" on "{moment}"')
+@step('the reader turns off "{list_id}" on "{moment}"')
 def turns_off(context, list_id: str, moment: str) -> None:
     _at(context, moment)
     assert _save(context, [name for name in _chosen(context) if name != list_id])["body"]["status"] == "saved"
@@ -144,9 +138,9 @@ def saves(context, names: str, moment: str) -> None:
     context.answer = _save(context, _names(names))
 
 
-@when('the reader subscribes to "{first}" and "{second}" together')
+@when('the reader subscribes to "{first}" and "{second}" together and confirms')
 def subscribes_together(context, first: str, second: str) -> None:
-    context.answer = _site(context).subscribe(READER, [first, second])
+    context.manage[READER] = _site(context).join(READER, [first, second])
 
 
 @step('the mail provider posts the one-click unsubscribe from the message for "{title}"')
@@ -181,32 +175,19 @@ def weekly_sent(context, scheduled: str) -> None:
     _summary(context, "Weekly issue", "weekly", scheduled)
 
 
-@when('a list settings document names a daily and a weekly list of the family "{family}"')
-def two_periodic(context, family: str) -> None:
-    context.document = {"schemaVersion": 1, "lists": {"first": list_entry("daily", family=family), "second": list_entry("weekly", family=family, sendAt={"day": "monday", "time": "06:05"})}}
+@when('a list settings document still names the family "{family}" on a daily list')
+def names_a_family(context, family: str) -> None:
+    context.document = {"schemaVersion": 1, "lists": {"daily": {**list_entry("daily"), "family": family}}}
 
 
-@when('a list settings document names two daily lists of the family "{family}"')
-def two_daily(context, family: str) -> None:
-    context.document = {"schemaVersion": 1, "lists": {"first": list_entry("daily", family=family), "second": list_entry("daily", family=family)}}
-
-
-def _refused(context) -> str:
+@then("the settings are refused saying lists are no longer grouped into families")
+def refused_family(context) -> None:
     try:
         validate_document(context.document)
     except ListSettingsError as refusal:
-        return refusal.message
+        assert "daily.family no longer exists" in refusal.message and "choose-one" in refusal.message, refusal.message
+        return
     raise AssertionError("the settings were accepted")
-
-
-@then("the settings are refused saying a family has one periodic list")
-def refused_periodic(context) -> None:
-    assert "periodic lists of the family" in _refused(context)
-
-
-@then("the settings are refused saying a family has one list for each cadence")
-def refused_cadence(context) -> None:
-    assert "a family has one list for each cadence" in _refused(context)
 
 
 @then("nothing is mailed to the reader")

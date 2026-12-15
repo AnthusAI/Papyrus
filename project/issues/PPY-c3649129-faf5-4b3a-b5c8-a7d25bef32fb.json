@@ -17,10 +17,17 @@
       "text": "Ryan 2026-12-14: \"Yes, approved, that signup layout looks great.\" (signup form: descriptions inside the rows, weekly and daily On). The manage page got the same in-row descriptions on this PR; it still needs his look before release.",
       "created_at": "2026-12-15T01:29:57.244852Z",
       "comment_type": "default"
+    },
+    {
+      "id": "d1778a9c-9096-4dab-b91f-35752196b82a",
+      "author": "home",
+      "text": "Ryan 2026-12-14: \"Both, readers can get the weekly and the daily.\" Removed the choose-one cadence family everywhere (config, list settings, Caducus family/move hook, preferences save, manage page, docs). Every list is an independent On/Off toggle. No stored single-cadence format existed: membership is one row per list; MoM named no family and holds 0 confirmed subscribers (1 pending signup holding stories, weekly and daily).",
+      "created_at": "2026-12-15T01:50:20.839701Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-15T01:20:44.014893Z",
-  "updated_at": "2026-12-15T01:29:57.245497Z",
+  "updated_at": "2026-12-15T01:50:20.840435Z",
   "closed_at": null,
   "agent": {
     "platform": "claude_code",

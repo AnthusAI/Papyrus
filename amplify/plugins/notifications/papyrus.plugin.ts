@@ -128,7 +128,7 @@ export function notificationsEnvironment(config: NotificationsConfig, names: { t
 export function notificationsBundledEnvironment(config: NotificationsConfig): Record<string, string> {
   return {
     ...siteUrlsEnvironment(config.siteUrls),
-    LISTS_JSON: JSON.stringify(config.lists.map((list) => ({ id: list.id, name: list.name, description: list.description, rule: list.rule, approval: list.approval, kind: list.kind, family: list.family, cadence: list.cadence, sendAt: list.sendAt, timeZone: list.timeZone }))),
+    LISTS_JSON: JSON.stringify(config.lists.map((list) => ({ id: list.id, name: list.name, description: list.description, rule: list.rule, approval: list.approval, kind: list.kind, cadence: list.cadence, sendAt: list.sendAt, timeZone: list.timeZone }))),
     THEME_JSON: JSON.stringify(config.theme),
   };
 }
