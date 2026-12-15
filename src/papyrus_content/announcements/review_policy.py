@@ -23,8 +23,8 @@ document). It applies to Announcements created afterwards: a Delivery keeps what
 A Story's sources are checked once, by the Story checklist (its fact check, its reference review and the publish rule). An Announcement is only ever made for a published Story, so
 announcing adds no source check of its own.
 
-No value here is a default of the code: the only data this module names are the two sets the ticket lists for a publication that has just been made
-(``NEW_PUBLICATION``) and for Machines on Machines (``MACHINES_ON_MACHINES``), and neither is applied to any site by a deploy.
+No value here is a default of the code: the only data this module names is the set the ticket lists for a publication that has just been made
+(``NEW_PUBLICATION``), and it is not applied to any site by a deploy. A site's own settings live in its policy document, never in code.
 """
 from __future__ import annotations
 
@@ -47,9 +47,8 @@ REVIEW_SCOPES = ("list", "kind", "channel")
 RUNG_OF = {HARD: "prepare", SOFT: "publish_soft", NONE: "publish_auto"}
 APPROVAL_OF = {rung: approval for approval, rung in RUNG_OF.items()}
 
-#: What the ticket lists for a publication made from now on, and for Machines on Machines. Plain data for the person who applies it; a deploy never writes the policy document.
+#: What the ticket lists for a publication made from now on. Plain data for the person who applies it; a deploy never writes the policy document.
 NEW_PUBLICATION: dict[str, Any] = {"announce": {"rung": RUNG_OF[SOFT]}}
-MACHINES_ON_MACHINES: dict[str, Any] = {"announce": {"rung": RUNG_OF[SOFT], "overrides": [{"kind": "roundup", "rung": RUNG_OF[HARD]}]}}
 
 #: Why a channel gets no Delivery, in the words the Announcements list shows.
 OFF_WORDS = "the announce agent is off, so no Delivery is prepared"

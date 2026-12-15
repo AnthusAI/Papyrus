@@ -1,5 +1,5 @@
 Feature: At propose the rating agent suggests stars beside a Story's rating, and a person decides
-  A machine never writes a rating. At the rung propose the rating agent writes what it would have rated as a suggestion beside the Story's rating:
+  An unattended machine never writes a rating. At the rung propose the rating agent writes what it would have rated as a suggestion beside the Story's rating:
   three or four stars, or five for a five-star candidate, with who suggested it and the run whose record holds the reason. The rating itself stays
   empty until a person decides. Every suggestion of the day is gathered into one soft review, "N ratings suggested, M five-star candidates", that
   links each Story; a second run on the same day adds to it instead of raising another. A person confirms a suggestion (it becomes that person's
@@ -122,4 +122,25 @@ Feature: At propose the rating agent suggests stars beside a Story's rating, and
     And the person's rating of "story-g" is still 4 stars
     When an agent asks the operation "ratings_suggest" for "story-f" at 2 stars
     Then the answer is the error "invalid_input"
+    And no rating was written
+
+  Scenario: An agent signed in as an editor rates and decides a suggestion as that editor may
+    Given a Story "story-h" nobody has rated
+    And a Story "story-i" with 4 stars suggested by "agent:rate" and no rating
+    When a signed-in agent sets "story-h" to 5 stars
+    Then the answer is ok
+    And "story-h" is rated 5 stars by the agent "claude"
+    When a signed-in agent confirms the suggestion for "story-i"
+    Then the answer is ok
+    And "story-i" is rated 4 stars by the agent "claude"
+
+  Scenario: An unattended run is refused a rating at five stars and at any other, and nothing is written
+    Given a site where "rate" is at "propose"
+    And an agent run of "rate"
+    And a Story "story-j" nobody has rated
+    When the unattended run asks the operation "ratings_set" for "story-j" at 5 stars
+    Then the answer is not ok
+    And no rating was written
+    When the unattended run asks the operation "ratings_set" for "story-j" at 3 stars
+    Then the answer is not ok
     And no rating was written

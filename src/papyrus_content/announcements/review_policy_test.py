@@ -93,7 +93,6 @@ def test_the_floors():
 
 def test_the_review_settings_are_values_the_ticket_lists():
     assert review_policy.NEW_PUBLICATION == {"announce": {"rung": "publish_soft"}}
-    assert review_policy.MACHINES_ON_MACHINES["announce"]["overrides"] == [{"kind": "roundup", "rung": "prepare"}]
 
 
 def test_review_is_set_only_for_the_scopes_it_has():

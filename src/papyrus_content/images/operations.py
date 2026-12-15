@@ -1382,8 +1382,8 @@ RATING_OPERATIONS: tuple[Operation, ...] = (
                ("lineageId", "stars")),
         ("not_found", "not_authorized"),
         (Example({"story": "story-1", "stars": 4}, {"lineageId": "story-1", "previous": 0, "stars": 4, "ratedBy": "an editor"}),), positional=("story",), group="ratings",
-        notes="A person's rating is the editor's value and replaces any earlier one. An unattended machine never writes a rating, and its call is refused with "
-              "not_authorized at every rung (PPY-e61642).",
+        notes="A person's rating is the editor's value and replaces any earlier one. An unattended run under the site's agent policy never writes a rating, and its call is refused with "
+              "not_authorized at every rung (PPY-e61642); an agent in a signed-in session rates as that person may.",
         agent_rung="person",
      command_line="papyrus stories set-rating",),
     Operation(
@@ -1394,7 +1394,7 @@ RATING_OPERATIONS: tuple[Operation, ...] = (
         (Example({"story": "story-1", "stars": 4}, {"lineageId": "story-1", "stars": 4, "candidate": False, "suggestedBy": "agent:rate", "run": "run-1"}),),
         positional=("story",), group="ratings",
         notes="A Story somebody rated is refused with constraint_conflict: a person's rating always wins. The suggestion records who made it and the run whose "
-              "record holds the reason. A person confirms it with ratings_confirm, rates other stars, or leaves it.",
+              "record holds the reason. A signed-in editor (a person, or an agent in that person's session) confirms it with ratings_confirm, rates other stars, or leaves it.",
         agent_rung="propose",
      command_line="papyrus stories rating suggest",),
     Operation(
@@ -1875,7 +1875,7 @@ ISSUE_OPERATIONS = (
         "announcements_issue_approve", ("issues", "approve"), "Approve the issue as it reads now, for its send time. The inserter waits; an edit after this returns the issue to draft.", "write",
         obj({"issue": text("The issue Story's lineage id.")}, ("issue",)), _ISSUE_RESULT, ("not_found", "constraint_conflict", "human_required"), (Example({"issue": "content-item-roundup-weekly-2026-w48"}, _ISSUE_EXAMPLE),),
         group="announcements", positional=("issue",), agent_rung=PERSON_ONLY,
-        notes="An admin only; an agent is told human_required. An issue with no entries cannot be approved.",
+        notes="An admin only, a person or an agent in that admin's session; an unattended run is told human_required. An issue with no entries cannot be approved.",
     ),
 )
 

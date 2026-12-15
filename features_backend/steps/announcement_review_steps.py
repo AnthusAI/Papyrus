@@ -106,10 +106,9 @@ def new_publication(context):
 @given("the publication starts from the settings of Machines on Machines")
 def machines_on_machines(context):
     _fresh_policy(context)
-    entry = review_policy.MACHINES_ON_MACHINES["announce"]
-    _seed(context, review_policy.APPROVAL_OF[entry["rung"]])
-    for override in entry["overrides"]:
-        _seed(context, review_policy.APPROVAL_OF[override["rung"]], {key: value for key, value in override.items() if key != "rung"})
+    # The publication's own settings, set here for the scenario (a site's settings live in its policy document, never in the code): soft for everything, hard for roundups.
+    _seed(context, "soft")
+    _seed(context, "hard", {"kind": "roundup"})
 
 
 # --- the Story --------------------------------------------------------------------------------------------------------------------------------------
