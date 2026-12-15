@@ -2346,9 +2346,10 @@ Resources:
     Type: AWS::IAM::ManagedPolicy
     Properties:
       Description: >-
-        Lets the router read Distinctive Mark's Automation records (listAutomations) before it starts a procedure, to honour
-        enabled and the limits (PPY-112007). One read field; if it is missing or denied the router starts procedures as it
-        always did.
+        Two small read grants. (1) Distinctive Mark's Automation records (listAutomations), read before the router starts a procedure, to honour
+        enabled and the limits (PPY-112007); if it is missing or denied the router starts procedures as it always did. (2) The three index reads the
+        x-news-sections task makes on every publication (PPY-298fbe, src/papyrus_content/announcements/x_news_sections.py): the Sections by enabled
+        status, the References of one Section by topic date, and a concept's versions. Kept here because RouterRole is at the 20-managed-policy limit.
       Roles: [!Ref RouterRole]
       PolicyDocument:
         Version: "2012-10-17"
@@ -2358,6 +2359,37 @@ Resources:
             Action: appsync:GraphQL
             Resource:
               - !Sub "arn:${AWS::Partition}:appsync:${AWS::Region}:${AWS::AccountId}:apis/${DistinctiveApiId}/types/Query/fields/listAutomations"
+          # The router's x-news-sections task (PPY-298fbe) reads each Section's terms through index queries, which AppSync names by index, not by model: the Sections
+          # (sections_of), the References of a Section in a date range (read_scope) and a concept's versions (current_nodes). test_x_news_sections_iam.py records
+          # the fields the task asks for and fails when one is missing here, for any of the eight publication APIs.
+          - Sid: XNewsSectionReads
+            Effect: Allow
+            Action: appsync:GraphQL
+            Resource:
+              - !Sub "arn:${AWS::Partition}:appsync:${AWS::Region}:${AWS::AccountId}:apis/${AnthUsApiId}/types/Query/fields/listNewsroomSectionsByEnabledStatusAndSortOrder"
+              - !Sub "arn:${AWS::Partition}:appsync:${AWS::Region}:${AWS::AccountId}:apis/${AnthUsApiId}/types/Query/fields/listReferencesByTopicScopeAndTopicDate"
+              - !Sub "arn:${AWS::Partition}:appsync:${AWS::Region}:${AWS::AccountId}:apis/${AnthUsApiId}/types/Query/fields/listSemanticNodesByLineageAndVersion"
+              - !Sub "arn:${AWS::Partition}:appsync:${AWS::Region}:${AWS::AccountId}:apis/${PapyrusApiId}/types/Query/fields/listNewsroomSectionsByEnabledStatusAndSortOrder"
+              - !Sub "arn:${AWS::Partition}:appsync:${AWS::Region}:${AWS::AccountId}:apis/${PapyrusApiId}/types/Query/fields/listReferencesByTopicScopeAndTopicDate"
+              - !Sub "arn:${AWS::Partition}:appsync:${AWS::Region}:${AWS::AccountId}:apis/${PapyrusApiId}/types/Query/fields/listSemanticNodesByLineageAndVersion"
+              - !Sub "arn:${AWS::Partition}:appsync:${AWS::Region}:${AWS::AccountId}:apis/${ThreatIntelApiId}/types/Query/fields/listNewsroomSectionsByEnabledStatusAndSortOrder"
+              - !Sub "arn:${AWS::Partition}:appsync:${AWS::Region}:${AWS::AccountId}:apis/${ThreatIntelApiId}/types/Query/fields/listReferencesByTopicScopeAndTopicDate"
+              - !Sub "arn:${AWS::Partition}:appsync:${AWS::Region}:${AWS::AccountId}:apis/${ThreatIntelApiId}/types/Query/fields/listSemanticNodesByLineageAndVersion"
+              - !Sub "arn:${AWS::Partition}:appsync:${AWS::Region}:${AWS::AccountId}:apis/${DataParadeApiId}/types/Query/fields/listNewsroomSectionsByEnabledStatusAndSortOrder"
+              - !Sub "arn:${AWS::Partition}:appsync:${AWS::Region}:${AWS::AccountId}:apis/${DataParadeApiId}/types/Query/fields/listReferencesByTopicScopeAndTopicDate"
+              - !Sub "arn:${AWS::Partition}:appsync:${AWS::Region}:${AWS::AccountId}:apis/${DataParadeApiId}/types/Query/fields/listSemanticNodesByLineageAndVersion"
+              - !Sub "arn:${AWS::Partition}:appsync:${AWS::Region}:${AWS::AccountId}:apis/${PilobolusApiId}/types/Query/fields/listNewsroomSectionsByEnabledStatusAndSortOrder"
+              - !Sub "arn:${AWS::Partition}:appsync:${AWS::Region}:${AWS::AccountId}:apis/${PilobolusApiId}/types/Query/fields/listReferencesByTopicScopeAndTopicDate"
+              - !Sub "arn:${AWS::Partition}:appsync:${AWS::Region}:${AWS::AccountId}:apis/${PilobolusApiId}/types/Query/fields/listSemanticNodesByLineageAndVersion"
+              - !Sub "arn:${AWS::Partition}:appsync:${AWS::Region}:${AWS::AccountId}:apis/${ShippedApiId}/types/Query/fields/listNewsroomSectionsByEnabledStatusAndSortOrder"
+              - !Sub "arn:${AWS::Partition}:appsync:${AWS::Region}:${AWS::AccountId}:apis/${ShippedApiId}/types/Query/fields/listReferencesByTopicScopeAndTopicDate"
+              - !Sub "arn:${AWS::Partition}:appsync:${AWS::Region}:${AWS::AccountId}:apis/${ShippedApiId}/types/Query/fields/listSemanticNodesByLineageAndVersion"
+              - !Sub "arn:${AWS::Partition}:appsync:${AWS::Region}:${AWS::AccountId}:apis/${DistinctiveApiId}/types/Query/fields/listNewsroomSectionsByEnabledStatusAndSortOrder"
+              - !Sub "arn:${AWS::Partition}:appsync:${AWS::Region}:${AWS::AccountId}:apis/${DistinctiveApiId}/types/Query/fields/listReferencesByTopicScopeAndTopicDate"
+              - !Sub "arn:${AWS::Partition}:appsync:${AWS::Region}:${AWS::AccountId}:apis/${DistinctiveApiId}/types/Query/fields/listSemanticNodesByLineageAndVersion"
+              - !Sub "arn:${AWS::Partition}:appsync:${AWS::Region}:${AWS::AccountId}:apis/${MachinesOnMachinesApiId}/types/Query/fields/listNewsroomSectionsByEnabledStatusAndSortOrder"
+              - !Sub "arn:${AWS::Partition}:appsync:${AWS::Region}:${AWS::AccountId}:apis/${MachinesOnMachinesApiId}/types/Query/fields/listReferencesByTopicScopeAndTopicDate"
+              - !Sub "arn:${AWS::Partition}:appsync:${AWS::Region}:${AWS::AccountId}:apis/${MachinesOnMachinesApiId}/types/Query/fields/listSemanticNodesByLineageAndVersion"
 
   RouterDecisionRelationPolicy:
     Type: AWS::IAM::ManagedPolicy
