@@ -1,0 +1,20 @@
+{
+  "id": "PPY-298fbe09-db39-4854-b2f0-18be6ca81f5c",
+  "title": "By-Section query building with low-volume weighting",
+  "description": "Query from each Section's own curation; larger max_results for Sections with fewer recent Stories and References; all Sections or a subset.",
+  "type": "task",
+  "status": "in_progress",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-596f3523-c50e-493e-85e1-8d24f37a68d0",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-14T21:25:50.841769Z",
+  "updated_at": "2026-12-14T21:36:58.946547Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

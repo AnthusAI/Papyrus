@@ -1,0 +1,28 @@
+{
+  "id": "PPY-e5a891c1-1fad-487c-a6cf-348134086132",
+  "title": "Slice d: console Monitors screen generated from the type schemas",
+  "description": "List, enable/disable, edit settings, frequency, window, budget; status (last run, next run, spend); run now.",
+  "type": "task",
+  "status": "in_progress",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-596f3523-c50e-493e-85e1-8d24f37a68d0",
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "64f6aae7-024b-4e09-a7a4-99fe91ba80ff",
+      "author": "home",
+      "text": "Console Monitors page built (components/monitors-panel.tsx, lib/monitors-client.ts, lib/monitor-form.ts, scripts/test-monitor-form.ts): list, create, edit settings from the served type table, enable/disable or pause for my site, run now, X news mode status. Server problems are shown as listed.",
+      "created_at": "2026-12-14T22:15:39.471009Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-12-14T21:53:34.375140Z",
+  "updated_at": "2026-12-14T22:15:39.471269Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

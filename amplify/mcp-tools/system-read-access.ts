@@ -90,7 +90,9 @@ export function systemReadSettings(input: SystemReadInput & { region: string; ac
     // The site's agent policy document, which `procedures runbook show` and `procedures pauses list` read (PPY-7b05f7): only the bodies of the `agents` site document
     // (`tenants/<tenant>/site/agents/<version>.json`), of this site's tenant when it has one, and of the call's tenant on a shared stack (the code reads only the call's own).
     // The catalogue rows are read with the caller's own token, which only an admin holds, before any body is read.
-    statements.push({ actions: ["s3:GetObject"], resources: [`${input.siteBucketArn}/tenants/${tenant !== "" ? tenant : "*"}/site/agents/*`] });
+    // The site's list settings (`tenants/<tenant>/site/lists/<version>.json`) are read the same way, by `announcements lists show` and `lists check`: without this grant those commands
+    // failed on the hosted MCP tools with a bare site_error while the command line (the person's own credential) read them.
+    statements.push({ actions: ["s3:GetObject"], resources: [`${input.siteBucketArn}/tenants/${tenant !== "" ? tenant : "*"}/site/agents/*`, `${input.siteBucketArn}/tenants/${tenant !== "" ? tenant : "*"}/site/lists/*`] });
   }
   environment.PAPYRUS_SITE_CONFIG = siteConfigJson(input.siteConfig);
   return { environment, statements };

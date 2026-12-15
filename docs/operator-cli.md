@@ -473,12 +473,13 @@ Stories: read, write, check, link, rate, schedule and publish.
 | --- | --- | --- | --- |
 | `papyrus stories show <id> [--version N] [--bucket day|week|none]` | Read a Story's current version, or one saved version. | editorial | MCP and CLI |
 | `papyrus stories preview show <id> [--version N] [--full]` | Draw a saved version of a Story in the site's layout. | editorial | MCP and CLI |
+| `papyrus stories preview link <id>` | Give the public address for reading a draft before it is published. | editorial | MCP and CLI |
 | `papyrus stories versions list <id>` | List a Story's saved versions without their text. | editorial | MCP and CLI |
 | `papyrus stories localizations list <id>` | List a Story's translations, one row for each enabled language. | editorial | MCP and CLI |
 | `papyrus stories create --title VALUE [--type VALUE] [--section VALUE] [--stage idea|reporting] [--summary VALUE] [--reference VALUE] [--with-assignment]` | Create a Story at the idea or reporting stage. | editorial | MCP and CLI |
 | `papyrus stories save-revision <id> --version-id VALUE --body TEXT --reason VALUE [--front-matter VALUE] [--guidance VALUE]` | Save a new version of a Story's text. | editorial | MCP and CLI |
 | `papyrus stories save-revision-from-files <id> --version-id VALUE --body TEXT --reason VALUE [--images VALUE] [--front-matter VALUE] [--advance] [--stage VALUE] [--dry-run] [--guidance VALUE]` | Save a new version of a Story from a body file and a folder of pictures. | editorial | CLI only |
-| `papyrus stories update <id> --version-id VALUE --revision VALUE [--title VALUE] [--subtitle VALUE] [--blurb VALUE] [--slug VALUE] [--section VALUE] [--type VALUE] [--reason VALUE]` | Change a Story's title, blurb, slug, section or type. | editorial | MCP and CLI |
+| `papyrus stories update <id> --version-id VALUE --revision VALUE [--title VALUE] [--dek VALUE] [--blurb VALUE] [--slug VALUE] [--section VALUE] [--type VALUE] [--reason VALUE]` | Change a Story's title, blurb, slug, section or type. | editorial | MCP and CLI |
 | `papyrus stories set-rating <id> --version-id VALUE --revision VALUE --stars N [--dry-run] [--agent VALUE]` | Rate a Story from 1 to 5 stars. | editorial | MCP and CLI |
 | `papyrus stories clear-rating <id> --version-id VALUE --revision VALUE` | Remove a Story's star rating. | editorial | MCP and CLI |
 | `papyrus stories localizations create <id> --language VALUE` | Ask for a translation of a published Story. | editorial | MCP and CLI |
@@ -644,6 +645,12 @@ What monitors collect.
 | Command | What it does | Lane | Where |
 | --- | --- | --- | --- |
 | `papyrus monitors list [--section feeds|runs|router-runs|items|email-submissions|classifier-status] [--cursor VALUE] [--held] [--scope publication|all]` | List the site's monitoring feeds, or one page of a monitoring list. | editorial | MCP and CLI |
+| `papyrus monitors status <id> [--scope publication|all]` | Read a monitor's settings, routing and when it runs next. | editorial | MCP and CLI |
+| `papyrus monitors create <id> --type VALUE [--settings JSON] [--routing JSON] [--reason VALUE] [--scope publication|all]` | Create a monitor of any type, as data. | editorial | MCP and CLI |
+| `papyrus monitors update <id> [--settings JSON] [--routing JSON] [--reason VALUE] [--scope publication|all]` | Change a monitor's settings or your site's routing to it. | editorial | MCP and CLI |
+| `papyrus monitors run <id> [--mode VALUE] [--reason VALUE] [--scope publication|all]` | Run a monitor now, in the background. | editorial | MCP and CLI |
+| `papyrus monitors enable <id> [--reason VALUE] [--scope publication|all]` | Let a monitor run. | editorial | MCP and CLI |
+| `papyrus monitors disable <id> [--reason VALUE] [--scope publication|all]` | Stop a monitor from running. | editorial | MCP and CLI |
 | `papyrus monitors show <id>` | Read one monitoring feed. | editorial | MCP and CLI |
 | `papyrus monitors run-worker --config VALUE --auth iam [--watch] [--max-runs N] [--force]` | Collect one due Hacker News batch through the worker intake. | operator | CLI only |
 | `papyrus monitors show-checkpoint --config VALUE` | Read the worker's local checkpoint. | operator | CLI only |
@@ -651,6 +658,7 @@ What monitors collect.
 | `papyrus monitors backfill-history --monitor VALUE --since VALUE [--until VALUE] [--apply]` | Load a Hugging Face monitor's history for its configured filters. | operator | CLI only |
 | `papyrus monitors backfill-decision-relations [--monitor VALUE] [--publication VALUE] [--since VALUE] [--apply] [--dry-run]` | Write the relevance-decision relations the router left out. | operator | CLI only |
 | `papyrus monitors draft-web-queries [--publication VALUE] [--all] [--execute] [--approved-by VALUE] [--retire-editor] [--out VALUE]` | Draft one web-search query for each enabled section and for the site. | operator | CLI only |
+| `papyrus monitors migrate --monitors-file VALUE [--saved-posts-parameter VALUE] [--saved-posts-version N] [--apply]` | Move monitor definitions into the monitoring table (dry run first). | operator | CLI only |
 <!-- /generated:commands:monitors -->
 
 ### knowledge
@@ -757,7 +765,7 @@ Social announcements.
 | --- | --- | --- | --- |
 | `papyrus announcements scheduled list [--limit N] [--before VALUE] [--after VALUE]` | List the Deliveries waiting for a time, soonest first. | editorial | MCP and CLI |
 | `papyrus announcements history list [--limit N] [--before VALUE]` | List the Announcements, newest first, and what is overdue. | editorial | MCP and CLI |
-| `papyrus announcements preview <story>` | Build the exact post a Story would get, sending nothing. | editorial | CLI only |
+| `papyrus announcements preview <story>` | Build the exact post a Story would get, sending nothing. | editorial | MCP and CLI |
 | `papyrus announcements deliveries preview <delivery> [--version N] [--text VALUE] [--language VALUE] [--email-settings VALUE]` | Show a Delivery's words as its channel will show them. | editorial | MCP and CLI |
 | `papyrus announcements stories list <story>` | Where a Story was announced. | editorial | MCP and CLI |
 | `papyrus announcements opportunities search <reference> --query VALUE [--request-id VALUE]` | Run one X search for a Reference; list the posts and their links. | editorial | MCP and CLI |

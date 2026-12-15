@@ -304,9 +304,11 @@ def signed_in_handlers(client_factory: Callable[[], Any] | None = None, environ:
 
     def wrap(name: str, function, drafts: bool):
         def handler(arguments: dict, caller: Caller) -> Outcome:
-            from .review_handlers import through_write_door, uses_write_door
+            from .review_handlers import through_read_door, through_write_door, uses_read_door, uses_write_door
 
             client = factory()
+            if uses_read_door(name, client_factory, door):   # the draft post needs the site's own address, URL settings and model key: the site's function builds it
+                return through_read_door(name, arguments, caller, client)
             if uses_write_door(name, client_factory, door):   # a Delivery is the pipeline's record: a person's retry is written by the announcements write door
                 return through_write_door(name, arguments, caller, client)
             return function(client, arguments, caller, build_services(client, environ, model=drafts, llm=llm, judge=judge, guidelines_text=guidelines_text, files=files, functions=functions, now=now))

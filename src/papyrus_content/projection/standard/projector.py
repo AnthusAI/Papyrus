@@ -61,7 +61,7 @@ import inspect
 
 from . import spimes
 from ..history_paths import DIRECTORY as HISTORY_DIRECTORY, history_directory, is_history_payload
-from . import alexa_pages, blocks, card_images, components, forum_pages, home_page_blocks, home_page_components, home_page_lists, includes, knowledge_blocks, newsletter_pages, notifications_pages, page_twin
+from . import alexa_pages, blocks, card_images, components, draft_index, forum_pages, home_page_blocks, home_page_components, home_page_lists, includes, knowledge_blocks, newsletter_pages, notifications_pages, page_twin
 from .config import STANDARD_KEYS, CollectionConfig, CustomPage, SectionConfig, StandardSettings, standard_settings_from_mapping
 from .entries import SUMMARY_FIELDS, StandardEntry, apply_floor, build_entries, entry_for_summary, entry_title, first_text, is_id_addressed, newest_first, order_of, sorted_by
 from .environment import SiteEnvironment, resolve_environment
@@ -539,8 +539,25 @@ class StandardMarkusProjector(MarkusSiteProjector):
 
     @property
     def draft_previews_on(self) -> bool:
-        """Whether an unpublished Story is served at its own id address as a draft preview: an id site that has not set ``urls.draftPreviews`` to false."""
-        return self.id_addresses and self.standard.draft_previews
+        """Whether an unpublished Story is served at its own id address as a draft preview: every id-address site, always (Ryan, 2026-12-14: no setting)."""
+        return self.id_addresses
+
+    @property
+    def draft_index_on(self) -> bool:
+        """Whether the index pages offer ``?drafts`` and the drafts file is written: previews are on and ``urls.draftIndex`` is true."""
+        return self.draft_previews_on and self.standard.draft_index
+
+    @property
+    def draft_manifest_key(self) -> str:
+        return self.policy.asset_key(draft_index.MANIFEST_KEY)
+
+    def draft_card(self, item: ProjectedItem) -> dict | None:
+        """The line the drafts file holds for a draft: its title, dek and id address. None for a Story with no page here."""
+        paths = self.item_page_paths(item.summary)
+        return draft_index.card(item, self.policy.url_for_key(paths[0])) if paths else None
+
+    def draft_manifest(self, cards: list[dict]) -> bytes:
+        return draft_index.manifest(cards)
 
     def draft_item_pages(self, item: ProjectedItem, site: SiteIndex) -> dict[str, bytes]:
         """The draft preview of an unpublished Story: its page drawn as it would publish (``item_pages``, against the site with this version in it), only the
@@ -2849,6 +2866,8 @@ class StandardMarkusProjector(MarkusSiteProjector):
         if '<details class="spime"' in html_text:
             script = components.esc(self.policy.asset_path(spimes.SCRIPT))
             html_text = html_text.replace("</head>", f'<script defer src="{script}?v={self._spime_script[1]}"></script>\n</head>', 1)
+        if self.draft_index_on and page.kind in draft_index.INDEX_KINDS:   # ?drafts lists the drafts above the page (draft_index.py); the page is otherwise the same
+            html_text = html_text.replace("</body>", draft_index.snippet(components.esc(self.policy.asset_path(draft_index.MANIFEST_KEY))) + "</body>", 1)
         html_text = card_images.use_renditions(html_text, lambda: self._rendition_sources(page), self.policy.asset_root)
         if self.hooks.page_finish is not None:
             html_text = self.hooks.page_finish(html_text, page)

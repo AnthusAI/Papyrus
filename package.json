@@ -28,6 +28,7 @@
     "test:newspaper-layout-cursor-continuity": "tsx scripts/test-newspaper-layout-cursor-continuity.ts",
     "test:pretext-layout": "tsx scripts/test-pretext-layout.ts",
     "test:public-forms": "tsx scripts/test-public-forms.ts",
+    "test:monitors-demo": "tsx scripts/test-monitors-demo.ts",
     "test:wake-keys": "tsx --test amplify/functions/procedure-action/wake-key.test.ts && cucumber-js --profile wakeKeyDuplicate && poetry run behave features_backend/agents/wake-keys.feature features_backend/agents/wake-guard-check.feature",
     "test:item-change-feed": "poetry run pytest -q src/papyrus_content/item_change_feed_test.py src/papyrus_content/agent_listeners_test.py src/papyrus_content/agent_definitions/release_test.py && poetry run behave features_backend/agents/item-change-feed.feature",
     "test:agent-policy": "poetry run pytest -q src/papyrus_content/agent_policy src/papyrus_content/site_store_test.py && poetry run behave features_backend/agents/agent-policy.feature features_backend/site/site-documents.feature",

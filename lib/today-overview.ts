@@ -62,12 +62,33 @@ export type TodaySend = {
   cost: string | null;
 };
 
+/** Failed runs that share a cause: one line with how many, the first and last time, and the newest run to open (src/papyrus_content/today_attention.py `failure_groups`). */
+export type TodayFailureGroup = {
+  title: string;
+  procedureKey: string | null;
+  reason: string | null;
+  /** What the runs said, with the ids that differ from run to run replaced. */
+  cause: string;
+  count: number;
+  firstAt: string | null;
+  lastAt: string | null;
+  firstLocal: string | null;
+  lastLocal: string | null;
+  lastRunId: string;
+  runIds: string[];
+  command: string;
+};
+
 /** A record whose due time passed long enough ago that no wake is in flight and that nothing ran for (src/papyrus_content/overdue.py). */
 export type TodayOverdue = {
   kind: string;
   id: string;
   dueAt: string;
   waitingFor: string | null;
+  /** A hard-review Delivery that ran and is held for a person's release: it did not fail, so it is not "nothing ran". */
+  awaitingPerson?: boolean;
+  /** The command that releases it, when `awaitingPerson`. */
+  approveCommand?: string;
   /** The one flag raised for this record and the time it missed. */
   flagId: string;
   /** The words with their mark, as the command line prints it. */
@@ -175,6 +196,8 @@ export type TodayOverview = {
   /** Deliveries that go on their own unless a person stops them (absent from an older site's answer). */
   goingOut?: TodayGoingOut[];
   attention: TodayAttentionEntry[];
+  /** The failed runs that still need a person, grouped by cause, most repeated first (absent from an older site's answer). */
+  failureGroups?: TodayFailureGroup[];
   due: TodayDue[];
   overdue: TodayOverdue[];
   rows: TodayRow[];

@@ -59,3 +59,16 @@ Feature: The single announcement rule becomes a one-rule list without announcing
     When the deploy moves the announcement rules to the list
     And the announce agent looks at the Article
     Then the Article is not announced
+
+  Scenario: A setting that was removed is taken out of the stored document by the deploy, so no run fails on it and nobody has to save the settings
+    Given the site's stored settings are a rule list that still carries the removed reviewed-only setting
+    When the deploy removes the retired announcement settings
+    Then the retired-settings step says "removed"
+    And the settings do not hold the removed reviewed-only flag
+    And the settings keep the mode, the rule and the budget a person chose
+
+  Scenario: Removing retired settings changes nothing when there are none, and does it once
+    Given the site's stored settings are a rule list that still carries the removed reviewed-only setting
+    When the deploy removes the retired announcement settings
+    And the deploy removes the retired announcement settings again
+    Then the second retired-settings step says "none" and wrote nothing

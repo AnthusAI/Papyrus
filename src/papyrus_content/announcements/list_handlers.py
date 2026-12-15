@@ -121,7 +121,7 @@ DOOR_EDITOR_OPERATIONS = ("announcements_versions", "announcements_preview", "an
 DOOR_STATUS_OPERATION = "announcements_account_status"   # the settings page's cycle spend, our post count and the budget suggestion (PPY-8037b8)
 
 
-def with_client(client: Any, clock: Callable[[], str] = now_iso, *, guideline_files: Any = None, delivery_files: Any = None) -> dict[str, Handler]:
+def with_client(client: Any, clock: Callable[[], str] = now_iso, *, guideline_files: Any = None, delivery_files: Any = None, environ: Any = None) -> dict[str, Handler]:
     """The door's handlers over the service function's own client: the caller's role was checked at the door, and nothing is written.
 
     ``guideline_files`` is where the writing guidelines are kept (the preview lays the channel's rule files over the words) and ``delivery_files`` where a Delivery's words are read."""
@@ -134,6 +134,8 @@ def with_client(client: Any, clock: Callable[[], str] = now_iso, *, guideline_fi
     handlers = signed_in_handlers(client_factory=lambda: client, clock=clock)
     served = {name: handlers[name] for name in DOOR_OPERATIONS}
     served[DOOR_STATUS_OPERATION] = announcement_handlers(client_factory=lambda: client)[DOOR_STATUS_OPERATION]
+    # The draft post of a Story (``announcements preview``): built here, where the site's SITE_ORIGIN, SITE_URLS_JSON and model key are (``environ``), for the command line and the hosted tools.
+    served["announcements_dry_run"] = announcement_handlers(client_factory=lambda: client, environ=environ, files=delivery_files)["announcements_dry_run"]
     reads = {"announcements_versions": edit_handlers.versions_show, "announcements_thread_show": edit_handlers.thread_show,
              "announcements_preview": partial(edit_handlers.preview, rules=lambda built, section, language, channel: resolve_rules(built, section, language, channel, guideline_files))}
     from . import issue_ops

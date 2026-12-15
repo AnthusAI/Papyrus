@@ -47,14 +47,14 @@ def sanitize_segment(value: str) -> str:
     return re.sub(r"^[-.]+|-+$", "", value)
 
 
-def src_path_for(slug: str, filename: str, taken: set[str] | None = None) -> str:
-    """Port of ``srcPathFor``: ``assets/<slug>/<stem>.<ext>``, numbered ``-2``, ``-3`` when taken."""
+def src_path_for(folder: str, filename: str, taken: set[str] | None = None) -> str:
+    """Port of ``srcPathFor``: ``assets/<folder>/<stem>.<ext>`` (the folder is the Story's id, ``story_public_id.story_asset_folder``, never its slug), numbered ``-2``, ``-3`` when taken."""
     taken = taken if taken is not None else set()
     dot = filename.rfind(".")
     extension = sanitize_segment(filename[dot + 1:].lower()) if dot != -1 else ""
     raw_stem = filename[:dot] if dot != -1 else filename
     stem = sanitize_segment(raw_stem) or "image"
-    directory = sanitize_segment(slug) or "article"
+    directory = sanitize_segment(folder) or "article"
     suffix = f".{extension}" if extension else ""
     candidate = f"assets/{directory}/{stem}{suffix}"
     counter = 2
@@ -333,7 +333,7 @@ def plan_story_images(
     body: str,
     images_dir: Path,
     *,
-    slug: str,
+    asset_folder: str,
     existing: dict[str, str] | None = None,
     front_matter: str | None = None,
 ) -> StoryImagePlan:
@@ -342,7 +342,7 @@ def plan_story_images(
     ``existing`` is ``srcPath -> sha256`` of the story's current ``MediaAsset`` rows (``existing_assets``). Like the editor
     (which numbers a name against the item's existing ``srcPath``s) a file never takes a path that holds different content:
     it gets ``-2``, ``-3``. Unlike the editor a re-run is idempotent: a file whose content is already stored under its name
-    keeps that exact ``srcPath`` (even if the slug has since changed), so the S3 key and the stored body reference stay put.
+    keeps that exact ``srcPath`` (even if the Story's folder naming has since changed), so the S3 key and the stored body reference stay put.
 
     ``front_matter`` is the YAML the version will carry. Its card pictures (``image``, ``cover``, ``ogImage``, ``thumbnail`` and their
     Night counterparts) follow the body: a file name found under ``images_dir`` is uploaded and becomes its stored path, and a stored
@@ -384,7 +384,7 @@ def plan_story_images(
         if reusable:
             src_path = reusable[0]
         else:
-            src_path = src_path_for(slug, local.name, taken | set(existing))
+            src_path = src_path_for(asset_folder, local.name, taken | set(existing))
         taken.add(src_path)
         width, height = (None, None)
         if dimensions is not None and local.suffix.lower() != ".svg":

@@ -25,12 +25,12 @@ The mode is `off` (the default, nothing is made), `dry_run` (the exact post is b
 The words are drafted from the Story's title, dek and summary under the site's writing guidelines and its `announcement` rules, then checked: length as X counts it (a link weighs 23), no invented mention or link, and a fact check against the Story. A draft that fails a check is not sent: its Delivery reads "Blocked: check failed", one review request is raised, and it is drafted again only when the Story or the guidelines change. Up to two hashtags are added, chosen by their real activity on X: only a candidate with at least 50 posts in the last seven days is used, and none when none clears it. Each count is one paid read at the site's `countRecent` price.
 
 ```
-papyrus announcements preview slow-water  # (command line only)
+papyrus announcements preview slow-water
 papyrus announcements hashtags list slow-water
 papyrus announcements stories list slow-water
 ```
 
-`preview` builds the post a Story would get and sends nothing (it makes one model call). `stories list` shows where a Story was announced, one line for each Delivery.
+`preview` builds the post a Story would get and sends nothing (it makes one model call). The site's own function builds it, with the site's public address, URL settings and model key, so it answers the same from the command line and from the hosted tools; a Story whose page has no address under the site's URL settings says so and builds no post. `stories list` shows where a Story was announced, one line for each Delivery.
 
 ## Finding places to reply (Opportunities search)
 
@@ -99,6 +99,20 @@ papyrus announcements posts create delivery-9 --url https://x.com/example/status
 ```
 
 `correct` replaces a Delivery that went with a new one carrying the corrected text, checked like any new Delivery; the old post is deleted as part of it. `withdraw` stops a Delivery that has not gone and deletes a post that did. `retry` puts a failed Delivery back to ready. `posts create` is for a Delivery whose post a person made by hand: it records the address and the person's name.
+
+## Newsletter lists
+
+The same command group holds the site's periodic newsletter and subscription lists (a daily or weekly digest, say). A list has a cadence, a send time and zone, a rule for which Stories qualify, a working document and a rung; its coming issue is one Announcement with an email Delivery, reviewed and released like any Delivery.
+
+```
+papyrus announcements lists show               # every list, with the version of the lists
+papyrus announcements lists show weekly   # one list's entry; redirect it to weekly.yaml to edit
+papyrus announcements lists check weekly --body-file weekly.yaml   # every check a save makes; saves nothing
+papyrus announcements lists update weekly --reason "Send at 6" --body-file weekly.yaml
+papyrus announcements lists assemble weekly    # make or refill the coming issue now (a draft: it never approves or sends)
+```
+
+`check` and `update` both need the whole entry as the body (the entry under `lists.weekly` that `show` prints); there is no `--dry-run`, so `check` is the preview. `update` and `delete` are an editor's or an admin's, a person or an agent acting for one, and keep the reason. A change to a list's time is the next send's, never one already decided. A stored list that still carries a field that was removed (`requireReviewedSource`) is shown as `retired` by `lists show` and `check`, and the next `update` stores the lists without it. `lists assemble` and the email Delivery it makes are drafts: look at them with `deliveries preview` and release with `release` (only a person, unless the review is `none`). More: docs/notifications.md in the repository.
 
 ## Who may do what
 

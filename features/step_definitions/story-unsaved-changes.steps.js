@@ -13,19 +13,19 @@ for (const given of [
 ]) Given(given, function () {});
 
 for (const when of [
-  "the editor opens the draft Story and changes its subtitle",
-  "the editor opens the draft Story, changes its subtitle and presses Cancel",
-  "the editor changes its subtitle and presses Save in the bar",
+  "the editor opens the draft Story and changes its dek",
+  "the editor opens the draft Story, changes its dek and presses Cancel",
+  "the editor changes its dek and presses Save in the bar",
   "the editor opens that Story on the Edit view",
-  "the editor changes the subtitle of the draft Story and closes the drawer",
-  "the editor opens the draft Story on a phone and changes its subtitle",
+  "the editor changes the dek of the draft Story and closes the drawer",
+  "the editor opens the draft Story on a phone and changes its dek",
 ]) When(when, function () {});
 
 // Each outcome runs the named scenario of scripts/test-story-unsaved-changes-ui.ts (a real browser, local preview data).
 const browserScenarioForOutcome = {
   "a bar saying \"Unsaved changes\" with Cancel and Save is in view at the bottom of the drawer, and the toolbar has one Save button": "drawer_save",
-  "pressing Save saves the Story once, in place, keeps the new subtitle and the bar goes away": "drawer_save",
-  "the subtitle is as it was last saved, nothing was saved and the bar goes away": "drawer_cancel",
+  "pressing Save saves the Story once, in place, keeps the new dek and the bar goes away": "drawer_save",
+  "the dek is as it was last saved, nothing was saved and the bar goes away": "drawer_cancel",
   "the bar said that saving makes a new draft version that readers see once it is published": "published_story",
   "the Story was saved once as a new version, never in place, nothing was published, and the editor shows the new draft version": "published_story",
   "Title, Subtitle and Blurb are switched off and a note says to fix the front matter under Front matter (YAML)": "unreadable_front_matter",

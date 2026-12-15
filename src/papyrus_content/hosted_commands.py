@@ -37,8 +37,6 @@ DISCOVERY_COMMANDS = verb_words("stories list", "stories search", "references li
 #: Answered from the search document alone. A shared stack keeps one document per tenant (search_document.document_prefix), so these read only the caller's
 #: tenant's rows and are offered wherever the bucket is wired, though the Reference rows themselves carry no tenant key.
 TENANT_DOCUMENT_SEARCH = verb_words("stories search", "references search")
-#: A Story's draft post needs the site's origin and a model key; neither is in the function. (The pauses and a runbook read the agent policy document: the function's role holds a read of its bodies, PPY-7b05f7.)
-NOT_IN_THIS_FUNCTION = verb_words("announcements preview")
 #: References and Concepts carry no tenant key, so a tenant-scoped backend links and unlinks them only where it declares one publication.
 STORY_LINKS = verb_words("stories references link", "stories references unlink", "stories concepts link", "stories concepts unlink")
 #: A tenant backend never offers these (an Assignment has no tenant ownership key).
@@ -50,7 +48,7 @@ READ_TEXT = verb_words("references text show")
 
 #: Every set this module names, for the test that each word is a grammar verb.
 ALL_SETS = (REFERENCE_READS, REFERENCE_DECISIONS, TENANT_UNKEYED, KNOWLEDGE_COMMANDS, REFERENCE_WRITES, COMMAND_LINE_ONLY, DISCOVERY_COMMANDS, TENANT_DOCUMENT_SEARCH,
-            NOT_IN_THIS_FUNCTION, STORY_LINKS, TENANT_NEVER, STORY_DRAFTS, STORY_PUBLISH_REQUESTS, READ_TEXT, HOSTED_UNAVAILABLE_COMMANDS, VISUAL_COMMANDS,
+            STORY_LINKS, TENANT_NEVER, STORY_DRAFTS, STORY_PUBLISH_REQUESTS, READ_TEXT, HOSTED_UNAVAILABLE_COMMANDS, VISUAL_COMMANDS,
             SYSTEM_READ_COMMANDS)
 
 
@@ -84,7 +82,6 @@ def hosted_commands(environ: Mapping[str, str], *, tenant: str | None, single_pu
         available -= REFERENCE_WRITES
     elif tenant:
         available |= REFERENCE_WRITES
-    available -= NOT_IN_THIS_FUNCTION
     if tenant:
         available -= TENANT_NEVER
     if not owns_unkeyed_rows:

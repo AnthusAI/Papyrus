@@ -9,9 +9,9 @@ import { storyHeadings } from "../lib/front-matter-fields";
 
 const TITLE = "A Home Surveillance Drone with Cloud AI — What Could Go Wrong?";
 const DECK = "Ring's Drone Cam is sold as security. To do its job it has to see every room and send the video to the cloud, which is a privacy risk of its own.";
-const PLAIN = `title: ${TITLE}\ndeck: ${DECK}\n`;
-const FOLDED = `title: ${TITLE}\ndeck: Ring's Drone Cam is sold as security. To do its job it has to see every room\n  and send the video to the cloud, which is a privacy risk of its own.\nblurb: Two or three lines.\n`;
-const QUOTED = `title: "A Home Surveillance Drone with Cloud AI \\u2014 What Could Go Wrong?"\ndeck: >-\n  ${DECK}\n`;
+const PLAIN = `title: ${TITLE}\ndek: ${DECK}\n`;
+const FOLDED = `title: ${TITLE}\ndek: Ring's Drone Cam is sold as security. To do its job it has to see every room\n  and send the video to the cloud, which is a privacy risk of its own.\nblurb: Two or three lines.\n`;
+const QUOTED = `title: "A Home Surveillance Drone with Cloud AI \\u2014 What Could Go Wrong?"\ndek: >-\n  ${DECK}\n`;
 const html = (yaml: string) => renderToStaticMarkup(React.createElement(StoryPreviewHeading, { frontMatterYaml: yaml, slug: "a-home-surveillance-drone" }));
 
 test("the title is the headline and the deck is only the deck, for plain, folded and quoted front matter", () => {
@@ -30,6 +30,6 @@ test("the Preview pane draws the headline before the deck", () => {
 });
 
 test("a Story with no title still has a headline: its address", () => {
-  assert.equal(storyHeadings("deck: Only a deck.\n", "only-a-deck").title, "only-a-deck");
-  assert.match(renderToStaticMarkup(React.createElement(StoryPreviewHeading, { frontMatterYaml: "deck: Only a deck.\n", slug: "only-a-deck" })), />only-a-deck<\/h2>/);
+  assert.equal(storyHeadings("dek: Only a deck.\n", "only-a-deck").title, "only-a-deck");
+  assert.match(renderToStaticMarkup(React.createElement(StoryPreviewHeading, { frontMatterYaml: "dek: Only a deck.\n", slug: "only-a-deck" })), />only-a-deck<\/h2>/);
 });

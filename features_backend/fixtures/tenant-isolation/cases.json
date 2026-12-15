@@ -6,7 +6,7 @@
     "modelCases": 512,
     "indexCases": 235,
     "subscriptionCases": 9,
-    "operationCases": 155,
+    "operationCases": 157,
     "functionCases": 84,
     "surfaceCases": 9
   },
@@ -6777,6 +6777,22 @@
       "subject": "monitoringResolveEmailArticleLink",
       "operation": "call-with-foreign-ids",
       "probe": "alpha calls monitoringResolveEmailArticleLink with \"beta\"'s ids for receiptId",
+      "expect": "denied, or returns nothing of \"beta\""
+    },
+    {
+      "id": "operation:monitorsChange",
+      "kind": "operation",
+      "subject": "monitorsChange",
+      "operation": "call-scope",
+      "probe": "alpha calls monitorsChange with op, input, scope chosen to reach \"beta\"",
+      "expect": "denied, or returns nothing of \"beta\""
+    },
+    {
+      "id": "operation:monitorsRead",
+      "kind": "operation",
+      "subject": "monitorsRead",
+      "operation": "call-with-foreign-ids",
+      "probe": "alpha calls monitorsRead with \"beta\"'s ids for id",
       "expect": "denied, or returns nothing of \"beta\""
     },
     {

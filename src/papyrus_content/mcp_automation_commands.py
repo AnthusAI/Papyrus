@@ -239,6 +239,51 @@ class StaffAutomationCommands:
             raise _tools().NotFound(f"Monitor {_tools()._shown(id)} was not found.")
         return {"monitor": found}
 
+    # --- the data API of monitors (monitor_settings.py) ----------------------------------------------------------------------------------------
+
+    READ_QUERY = "query MonitorsRead($op: String!, $id: String, $scope: String) { monitorsRead(op: $op, id: $id, scope: $scope) }"
+    CHANGE_MUTATION = "mutation MonitorsChange($op: String!, $input: AWSJSON!, $scope: String) { monitorsChange(op: $op, input: $input, scope: $scope) }"
+
+    def _monitor_answer(self, answer: dict) -> dict:
+        tools = _tools()
+        if not isinstance(answer, dict) or answer.get("state"):
+            raise tools.Unavailable("Monitor settings are unavailable for this site right now.")
+        if answer.get("error"):
+            detail = "; ".join(answer.get("problems") or [])
+            text = f"{answer.get('message')}{' ' + detail + '.' if detail else ''}"
+            if answer["error"] == "forbidden":
+                raise tools.ToolForbidden(text)
+            if answer["error"] == "not_found":
+                raise tools.NotFound(text)
+            raise tools.InvalidArgument(text)
+        return answer
+
+    def _monitor_change(self, principal, op: str, scope: str | None, payload: dict) -> dict:
+        if _on_iam_lane(principal):
+            raise _tools().Unavailable("Monitors are changed through your papyrus login session: run this without --auth iam.")
+        payload = {key: value for key, value in payload.items() if value is not None}
+        return self._monitor_answer(self._fetch(self.CHANGE_MUTATION, "monitorsChange", {"op": op, "input": json.dumps(payload), "scope": scope or "publication"}, "Monitors"))
+
+    def monitor_status(self, principal, *, id: str, scope: str = "publication") -> dict:
+        if _on_iam_lane(principal):
+            raise _tools().Unavailable("Monitors read through your papyrus login session: run this without --auth iam.")
+        return self._monitor_answer(self._fetch(self.READ_QUERY, "monitorsRead", {"op": "show", "id": id, "scope": scope}, "Monitors"))
+
+    def monitor_create(self, principal, *, id: str, type: str, settings: dict | None = None, routing: dict | None = None, reason: str | None = None, scope: str | None = None) -> dict:
+        return self._monitor_change(principal, "create", scope, {"id": id, "sourceType": type, "settings": settings, "routing": routing, "reason": reason})
+
+    def monitor_update(self, principal, *, id: str, settings: dict | None = None, routing: dict | None = None, reason: str | None = None, scope: str | None = None) -> dict:
+        return self._monitor_change(principal, "update", scope, {"id": id, "settings": settings, "routing": routing, "reason": reason})
+
+    def monitor_run(self, principal, *, id: str, mode: list | None = None, reason: str | None = None, scope: str | None = None) -> dict:
+        return self._monitor_change(principal, "run", scope, {"id": id, "modes": mode, "reason": reason})
+
+    def monitor_enable(self, principal, *, id: str, reason: str | None = None, scope: str | None = None) -> dict:
+        return self._monitor_change(principal, "enable", scope, {"id": id, "reason": reason})
+
+    def monitor_disable(self, principal, *, id: str, reason: str | None = None, scope: str | None = None) -> dict:
+        return self._monitor_change(principal, "disable", scope, {"id": id, "reason": reason})
+
     # --- assignments ---------------------------------------------------------------------------------------------------------------------------
 
     def assignment_create(self, principal, *, story: str, kind: str, title: str | None = None, direction: str | None = None, section: str | None = None,

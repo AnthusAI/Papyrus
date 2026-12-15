@@ -7,7 +7,7 @@ from unittest.mock import patch
 from behave import given, then, when
 
 from papyrus_content.announcements.bookmark_intake import run_bookmark_intake
-from papyrus_content.announcements.bookmark_monitor_runtime import source_from_environment
+from papyrus_content.announcements.bookmark_monitor_runtime import source_from_config
 from papyrus_content.announcements.x_account import AnnouncementError
 from papyrus_content.reference_creation_paths_test import Memory
 from papyrus_content.tenancy import TENANCY_MODE_ENVIRONMENT_VARIABLE
@@ -35,9 +35,12 @@ def wrong_destination(context):
 
 @when("the shared saved-X worker runs once")
 def run_worker(context):
-    bindings = json.dumps({"example": {"binding": context.bookmark_binding, "connectionFunction": "connection",
-                                       "postPrice": "0.005", "userPrice": "0.010",
-                                       "cycleDay": 1, "cycleCap": "0.30"}})
+    record = context.bookmark_binding
+    config = {"sourceType": "x-bookmarks", "siteId": "example-site", "accountId": "123",
+              "binding": {"publication": record["publication"], "corpusId": record["corpus_id"], "endpoint": record["endpoint"], "tenantId": record["tenant_id"],
+                          "siteId": record["site_id"], "accountId": record["account_id"]},
+              "xRead": {"connectionFunction": "connection", "postPrice": "0.005", "userPrice": "0.010", "cycleDay": 1, "cycleCap": "0.30"}}
+    context.bookmark_config = config
     now = datetime(2026, 12, 7, tzinfo=timezone.utc)
 
     def make_client(endpoint, tenant):
@@ -50,7 +53,7 @@ def run_worker(context):
         if FunctionName == "router":
             context.bookmark_calls.append("preflight" if not event["urls"] else "intake")
             try:
-                outcome = run_bookmark_intake(event, bindings, make_client, queue)
+                outcome = run_bookmark_intake(event, config, make_client, queue)
             except ValueError:
                 return {"FunctionError": "Unhandled", "Payload": BytesIO(b"{}")}
         elif "consentId" in event:
@@ -75,8 +78,7 @@ def run_worker(context):
                 return_value=SimpleNamespace(clock=lambda: now)),
           patch("papyrus_content.announcements.bookmark_monitor_runtime.SpendLedger",
                 return_value=SimpleNamespace(reserve_search=reserve))):
-        worker = source_from_environment({"PAPYRUS_BOOKMARK_MONITORS": bindings,
-                                          "PAPYRUS_BOOKMARK_INTAKE_FUNCTION": "router"}, None, "example")
+        worker = source_from_config({"PAPYRUS_BOOKMARK_INTAKE_FUNCTION": "router"}, None, "example", config)
         try:
             context.bookmark_result, _ = worker({"siteId": "example-site", "accountId": "123",
                                                  "sourceType": "x-bookmarks"}, {}, now.isoformat(), lambda: True)

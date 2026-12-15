@@ -1,0 +1,20 @@
+{
+  "id": "PPY-1b1808b5-cb19-40a2-8397-a3caddcffe30",
+  "title": "File X news as candidate References and dedupe",
+  "description": "Source kind x-news, X/Grok label, disclaimer, related post ids; dedupe by news id; through the router and Cyclotron.",
+  "type": "task",
+  "status": "in_progress",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-596f3523-c50e-493e-85e1-8d24f37a68d0",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-14T21:25:51.465240Z",
+  "updated_at": "2026-12-14T21:36:59.375375Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

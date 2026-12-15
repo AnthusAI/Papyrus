@@ -941,6 +941,8 @@ Feature: Every way tenant A could reach tenant B is a generated case, and a gap 
       | monitoringQueueEmailReference        | denied, or returns nothing of "beta" |
       | monitoringQueueReferencePredictions  | denied, or returns nothing of "beta" |
       | monitoringResolveEmailArticleLink    | denied, or returns nothing of "beta" |
+      | monitorsChange                       | denied, or returns nothing of "beta" |
+      | monitorsRead                         | denied, or returns nothing of "beta" |
       | moveStoryStage                       | denied, or returns nothing of "beta" |
       | newsletterApproveIssue               | denied, or returns nothing of "beta" |
       | newsletterCancelIssue                | denied, or returns nothing of "beta" |

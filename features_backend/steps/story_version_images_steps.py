@@ -408,7 +408,7 @@ def step_publishable(context):
 def step_plan_light(context, name, storage):
     line = next(l for l in context.result["output"].splitlines() if "\timage\tlight\t" in l and f"\t{name}\t" in l)
     size = (context.folder / name).stat().st_size
-    assert media_id_for(f"{LINEAGE}-v2", "assets/hello/" + name) in line and storage in line and f"{size} bytes" in line, line
+    assert media_id_for(f"{LINEAGE}-v2", "assets/80a0cdd0/" + name) in line and storage in line and f"{size} bytes" in line, line
 
 
 @then('the plan lists "{dark}" as the dark version of "{light}"')
@@ -468,9 +468,9 @@ def step_not_operator(context):
 def step_one_new_version(context):
     assert [row["versionNumber"] for row in versions(context)] == [1, 2]
     body, front = saved_text(context)
-    assert 'src="assets/hello/chart.png"' in body and "picture-upload-" not in body, body
-    assert (front["image"], front["imageDark"]) == ("assets/hello/cover.png", "assets/hello/cover.dark.png"), front
-    assert sorted(context.s3_objects) == ["media/assets/hello/chart.png", "media/assets/hello/cover.dark.png", "media/assets/hello/cover.png"]
+    assert 'src="assets/80a0cdd0/chart.png"' in body and "picture-upload-" not in body, body
+    assert (front["image"], front["imageDark"]) == ("assets/80a0cdd0/cover.png", "assets/80a0cdd0/cover.dark.png"), front
+    assert sorted(context.s3_objects) == ["media/assets/80a0cdd0/chart.png", "media/assets/80a0cdd0/cover.dark.png", "media/assets/80a0cdd0/cover.png"]
 
 
 @then('it has a MediaAsset row for "{first}", "{second}" and "{third}"')
@@ -507,9 +507,9 @@ def step_refused_stale(context):
 @then("the second version names the same stored paths and no file was uploaded again")
 def step_same_paths(context):
     first, second = (row["bodyMarkus"] for row in versions(context)[1:])
-    assert first == second and 'src="assets/hello/chart.png"' in second, (first, second)
+    assert first == second and 'src="assets/80a0cdd0/chart.png"' in second, (first, second)
     assert context.results[1]["slots"] == 0 and context.results[1]["puts"] == 0, context.results[1]
-    assert sorted(context.s3_objects) == ["media/assets/hello/chart.png"]
+    assert sorted(context.s3_objects) == ["media/assets/80a0cdd0/chart.png"]
 
 
 @then("one line per picture is printed and no slot was asked for")
@@ -527,9 +527,9 @@ def step_help_text(context):
 
 # -- tenant sites (features_backend/tenancy/tenant-story-images.feature) ---------------------------------------------------
 
-TENANT_KEY = "media/machines-on-machines/assets/hello/chart.png"
-ONE_KEY = "media/assets/hello/chart.png"
-SOURCE = "assets/hello/chart.png"
+TENANT_KEY = "media/machines-on-machines/assets/80a0cdd0/chart.png"
+ONE_KEY = "media/assets/80a0cdd0/chart.png"
+SOURCE = "assets/80a0cdd0/chart.png"
 PROJECTION = {"PAPYRUS_PUBLICATION_KIND": "s3-projection"}
 
 

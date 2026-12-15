@@ -2,6 +2,11 @@
 
 Publish a Story, schedule it, take it down, and make an edit visible on the live site.
 
+### Preview first, then schedule the publish
+**Lane:** both. Read only.
+
+Publishing is not how to look at a Story. To show a person a draft in the site's real layout, give them its preview link with `papyrus stories preview link LINEAGE` (see Write and move a Story, "Show a person the draft on the site before it is published"), let them read it, then choose the time with `papyrus stories schedule` below (or publish when the site's rules say so). The preview is never indexed, listed or announced, and its address becomes the live page when the Story publishes.
+
 ### Publish a version
 **Lane:** both. **Writes:** yes; `--dry-run` previews.
 

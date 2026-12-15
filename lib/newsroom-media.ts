@@ -1,4 +1,5 @@
 import { MAX_PICTURE_BYTES } from "./images/picture-limits";
+import { computedPublicId } from "./story-public-id";
 
 export const MAX_IMAGE_BYTES = MAX_PICTURE_BYTES;
 
@@ -40,13 +41,19 @@ function sanitizeSegment(value: string): string {
     .replace(/^[-.]+|-+$/g, "");
 }
 
-export function srcPathFor(slug: string, filename: string, existingSrcPaths: Iterable<string> = []): string {
+/** The folder a Story's pictures go in, `assets/<this>/`: eight hex characters of its lineage id, never its slug, so a slug change cannot strand its files
+ * (the Python twin is `story_asset_folder` in src/papyrus_content/story_public_id.py). */
+export function storyAssetFolder(lineageId: string): string {
+  return computedPublicId(lineageId);
+}
+
+export function srcPathFor(folder: string, filename: string, existingSrcPaths: Iterable<string> = []): string {
   const taken = new Set(existingSrcPaths);
   const extension = sanitizeSegment(extensionOf(filename));
   const dot = filename.lastIndexOf(".");
   const rawStem = dot === -1 ? filename : filename.slice(0, dot);
   const stem = sanitizeSegment(rawStem) || "image";
-  const directory = sanitizeSegment(slug) || "article";
+  const directory = sanitizeSegment(folder) || "article";
   const suffix = extension ? `.${extension}` : "";
   let candidate = `assets/${directory}/${stem}${suffix}`;
   for (let counter = 2; taken.has(candidate); counter += 1) {
@@ -147,14 +154,14 @@ export type UploadedImage = { srcPath: string; directive: string | null; imageUr
 export async function uploadArticleImage(
   backend: NewsroomMediaBackend,
   readDimensions: ImageDimensionReader,
-  input: { itemId: string; slug: string; file: File },
+  input: { itemId: string; lineageId: string; file: File },
 ): Promise<UploadedImage> {
   const problem = validateImageFile(input.file);
   if (problem) throw new Error(problem);
   const contentType = contentTypeForFilename(input.file.name) as string;
   const existing = await backend.listMediaAssets(input.itemId);
   const srcPath = srcPathFor(
-    input.slug,
+    storyAssetFolder(input.lineageId),
     input.file.name,
     existing.map((asset) => asset.srcPath).filter((path): path is string => path !== null),
   );

@@ -1,0 +1,28 @@
+{
+  "id": "PPY-42bb4d31-ccc3-4e32-b6b6-c1131e12a300",
+  "title": "Slice a: monitor data model and the data API, and the monitors commands",
+  "description": "Signed-in function with write access to the monitoring table, authorised per publication; monitors list|show|create|update|enable|disable|run|status on CLI and MCP; validation lists every problem; hints after writes.",
+  "type": "task",
+  "status": "in_progress",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-596f3523-c50e-493e-85e1-8d24f37a68d0",
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "bf819a0f-5d6f-4b44-a6b7-f158c5339371",
+      "author": "home",
+      "text": "Slice a built in PR 2773: monitor_settings.py (list/show/create/update/enable/disable, per-site authorization, shared-monitor rules, spend settings admin-only and audited, every refusal lists every problem), monitorsRead/monitorsChange in the monitoring-view function (PutItem only on MONITOR#* and MONITORS partitions), operation-table rows and grammar verbs (CLI and MCP), monitors run and migrate on the operator lane. Reasoning for hosting it in monitoringView: that function already authenticates editors/admins of the site, knows the site's own endpoint, and sits in every site's data API, so the CLI, MCP and console reach it with no new route; the only infrastructure change is one write grant. Not built: a site's own pause of a shared monitor (needs the router to honour a per-publication flag).",
+      "created_at": "2026-12-14T22:05:21.173705Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-12-14T21:53:33.939478Z",
+  "updated_at": "2026-12-14T22:05:21.174014Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}
