@@ -147,8 +147,13 @@ VERBS: tuple[Verb, ...] = (
          "Take the published version's page down and have the site project the pages away; every version stays and the Story can be published again. --version-id is the version that is published now (stories versions list shows it); --reason says why and is recorded. Removing a Story from the site for good is stories retire or stories delete.",
          ('papyrus stories unpublish story-1 --version-id v-3 --reason "Correction pending"',), positionals=(ID,), flags=VER_FLAGS),
     Verb("stories:page-refresh", "stories", "refresh", "Publish & Lifecycle", "Make a Story's page show its latest text now.",
-         "Re-render the Story's page and the index pages that list it, then purge them from the edge cache, so an edit shows now instead of when the cache expires. More than five paths are a dry run until you repeat the command with --confirm.",
+         "Re-render the Story's page and the index pages that list it, then purge them from the edge cache, so an edit shows now instead of when the cache expires. More than five paths are a dry run until you repeat the command with --confirm. "
+         "The command starts the re-render and answers at once with its job key; it does not wait. Say how it ended with stories page status.",
          ("papyrus stories page refresh story-1", "papyrus stories page refresh story-1 --confirm"), positionals=(ID,), sub_noun="page"),
+    Verb("stories:page-status", "stories", "status", "Publish & Lifecycle", "Say how a Story's page re-render ended.",
+         "Ask once how a page re-render ended: state is done, failed (reason names why), running or unknown. A running or unknown re-render is not a failure: ask again later. "
+         "Without --job-key it asks about the re-render that stories page refresh starts; a re-render that saving, tagging or linking started names its job key in that command's answer.",
+         ("papyrus stories page status story-1", "papyrus stories page status story-1 --job-key 'rerender#story#story-1#no-purge#'"), positionals=(ID,), sub_noun="page"),
     Verb("stories:set-stage", "stories", "set-stage", "Publish & Lifecycle", "Move a Story to another board stage.",
          f"Move the Story to the board stage --stage (idea, reporting, review or held) and record who moved it and why. Review is refused while a development step (research, outline, draft, copy edit, illustration) is still open; the checklist says which. Publishing, spiking and retiring are their own commands. {STALE}",
          ("papyrus stories set-stage story-1 --version-id v-3 --revision '[\"2026-12-07T10:00:00Z\",null]' --stage review --reason \"Development is done\"",),
