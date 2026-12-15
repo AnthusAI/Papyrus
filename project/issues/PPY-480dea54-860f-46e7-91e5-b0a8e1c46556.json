@@ -36,10 +36,29 @@
         "model": "claude-sonnet-5-5",
         "name": "board-sweep"
       }
+    },
+    {
+      "id": "5c3ef1fb-d9bf-4add-b0b3-d3d7201208e8",
+      "author": "home",
+      "text": "MoM sweep 2026-12-15 (MoM runs Papyrus 6.30.0, deployed 04:20Z). Not closed: the migration has not completed on MoM; 'papyrus monitors status' answers for papers-arxiv-ai but not for hn, papers-arxiv-security, papers-huggingface or p-apyr-us-email ('Monitor settings are unavailable'). Removal of router-config files and the SSM parameter still pending.",
+      "created_at": "2026-12-15T05:20:26.661984Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "34b77183-2d25-454a-846a-c6b0b35cbaa4",
+      "author": "home",
+      "text": "MoM sweep 2026-12-15 (MoM runs Papyrus 6.30.0, deployed 04:20Z). Not closed: the migration has not completed on MoM; 'papyrus monitors status' answers for papers-arxiv-ai but not for hn, papers-arxiv-security, papers-huggingface or p-apyr-us-email ('Monitor settings are unavailable'). Removal of router-config files and the SSM parameter still pending.",
+      "created_at": "2026-12-15T05:20:41.788764Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude-code",
+        "model": "claude-sonnet-5-5",
+        "name": "board-sweep"
+      }
     }
   ],
   "created_at": "2026-12-14T21:53:34.156914Z",
-  "updated_at": "2026-12-15T01:18:58.111152Z",
+  "updated_at": "2026-12-15T05:20:41.789138Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
