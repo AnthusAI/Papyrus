@@ -1,0 +1,20 @@
+{
+  "id": "PPY-d77f7266-7dd4-4e27-9803-da7e7c57dda6",
+  "title": "Roundup issue refuses every Story with a cover: its picture address is read as an invented link",
+  "description": "Seen on MoM (Papyrus 6.35.0, 2026-12-15 ~4:15 PM ET): papyrus announcements lists assemble daily left out nine Stories with 'its link is not allowed' and the issue held one Story. blurb_of appends the cover as the block's last line for Stories of 4+ stars, and slot_links.link_problems (called by Assembly.fill, rewrite and swap) read that picture's address as a link that is neither the Story's page nor in the Story. Fix: the Story's own cover (Pick.picture, or the picture already in the slot for a rewrite) is allowed; any other picture or invented link is still refused. The tests missed it because blurb_of's picture and Assembly.fill were only tested separately, with hand-made picks that never carried a picture. Test: roundup_picture_test runs the real pick_of output through the real fill and rewrite; Gherkin scenario in newsletter-assembler-agent.feature.",
+  "type": "bug",
+  "status": "open",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-de0b7afe-12a9-44bf-8e66-ef891f4db6fe",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-15T21:39:27.429582Z",
+  "updated_at": "2026-12-15T21:39:29.095459Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}
