@@ -51,6 +51,11 @@ def queue_name(identifier: object) -> str:
     return f"{QUEUE_NAME_PREFIX}{site_id(identifier)}{QUEUE_NAME_SUFFIX}"
 
 
+def dead_letter_queue_name(identifier: object) -> str:
+    """The site's wake dead-letter queue (amplify/agents/wake-queue.ts WAKE_DEAD_LETTER_QUEUE_NAME_SUFFIX): where a wake the queue gave up on goes."""
+    return f"{QUEUE_NAME_PREFIX}{site_id(identifier)}-agent-wakes-dead-letters.fifo"
+
+
 def digest(text: str) -> str:
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
 

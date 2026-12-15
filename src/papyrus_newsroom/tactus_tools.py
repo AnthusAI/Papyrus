@@ -56,6 +56,7 @@ TOOLS_THAT_DO_NOT_WRITE_STORIES = {
     "papyrus_assign_section": "the section agent asks the gate for references_section_assign itself, and writes a Reference's Section, not a Story",
     "papyrus_review_deadline": "writes a review request's deadline, not a Story",
     "papyrus_deliver_due": "writes a Delivery's due time, not a Story",
+    "papyrus_operations_hygiene": "reads, writes flags and re-sends wakes, not a Story",
     "papyrus_announce_story": "the announce run asks the gate for its own operations",
     "papyrus_assemble_issue": "the assembler run asks the gate for its own operations",
     "papyrus_suggest_links": "reads",
@@ -196,6 +197,15 @@ def papyrus_deliver_due(delivery_id: str, due_at: str) -> dict:
     from papyrus_content.announcements.deliver_due import deliver_due
 
     return deliver_due(delivery_id, due_at)
+
+
+def papyrus_operations_hygiene() -> dict:
+    """The operations hygiene sweep (PPY-50445c): sends again the wake of each overdue record with its own timer's key, reports dead-letter queues and a failed deploy with one flag each, counts runs
+    still unknown, and says one line: clean, or what needs a person. It reads, writes flags and re-sends wakes, and nothing else: it never retries a deploy."""
+
+    from papyrus_content.operations_hygiene import run_sweep
+
+    return run_sweep()
 
 
 def papyrus_announce_story(story: str = "", version: str = "", change: str = "", what: str = "", stage: str = "") -> dict:

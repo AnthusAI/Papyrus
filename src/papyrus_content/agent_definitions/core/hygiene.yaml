@@ -1,0 +1,31 @@
+schemaVersion: 1
+id: hygiene
+version: 1
+responsibility: hygiene
+procedure: operations_hygiene
+wakes:
+  schedule: {cron: "0 6 * * *", timeZone: America/New_York}
+serialBy: agent
+paid: false
+safeToRepeat: true
+operations: {}
+tier: work
+template:
+  trigger: Once a day by its schedule, before the morning's Today is read.
+  inputs: The site's due indexes (Deliveries and soft reviews with a due time), the site's wake dead-letter queue, the newest deploy job of the site's app and branch, and the runs whose outcome is unknown, each read once by an index or a status call. Nothing is scanned.
+  decision: For each overdue record whose wake ran no run, the wake is sent again with the key its own timer used; a hard-review Delivery that ran and waits for a person is left alone. A dead-letter queue that holds a wake, and a newest deploy that failed, each get one flag. Runs with an unknown outcome are counted.
+  mayWrite:
+    - The run record, with the one line it ends on (clean, or what needs a person)
+    - One flag for each overdue record and the due time it missed, one for each dead-letter queue for each day it holds a wake, and one for each failed deploy job
+    - The wake of an overdue record put on the site's queue again, with the key its own timer used, so the runner does the work once
+  mustNever:
+    - Retry a deploy, purge a cache, delete a message, or change any AWS resource; it only reads them
+    - Do the work of the record it wakes, answer a review, release or send a Delivery
+    - Raise a second flag for the same record and due time, queue and day, or deploy job
+    - Skip a reader it cannot reach, which it says it could not check
+  seenAndReversed: Each morning's Today has a hygiene line (clean, or what needs a person, or that the sweep did not run), the flags it raised are open in Needs attention, and its run record lists each finding. A flag is closed by whoever handles what it names.
+  records: One run record a day, with what it found, what it flagged and which wakes it sent again.
+  fails: Closed. A sweep that cannot read the due indexes writes nothing and ends failed, and Today says the sweep failed; a reader of the queue or the deploy that cannot be reached is a finding, not a failure.
+  costAndBound: No model call. One query for each kind of due record, one read of each named queue's attributes, one read of the newest deploy job, one query of the attention index.
+  measured: How many flags a morning's sweep raises, and how many are closed by someone the same day.
+  gherkin: [operations-hygiene.feature, overdue.feature]

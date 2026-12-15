@@ -127,6 +127,12 @@ Resources:
                 Action: s3:GetObject
                 # The body of a site's agent policy document, read before each run starts (PPY-c8175e). Only that document's objects, in any site's bucket.
                 Resource: !Sub "arn:${AWS::Partition}:s3:::*/tenants/*/site/agents/*"
+              - Sid: WakeDeadLetterQueuesRead
+                Effect: Allow
+                Action: [sqs:GetQueueUrl, sqs:GetQueueAttributes]
+                # The operations hygiene sweep (PPY-50445c) reads how many wakes each site's dead-letter queue holds, and nothing else: no receive, no delete, no send. The queues are
+                # `papyrus-<site>-agent-wakes-dead-letters.fifo` (amplify/agents/wake-queue.ts); the wake queue's own statement above does not match them.
+                Resource: !Sub "arn:${AWS::Partition}:sqs:${AWS::Region}:${AWS::AccountId}:papyrus-*-agent-wakes-dead-letters.fifo"
               - Sid: SiteListsDocument
                 Effect: Allow
                 Action: s3:GetObject

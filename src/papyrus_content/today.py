@@ -203,6 +203,7 @@ def today_overview(client, *, day: str | None = None, time_zone: str | None = No
         "goingOut": today_attention.going_out(client, moment, zone, bounds["day"]),
         "attention": today_attention.needs_attention(attention_runs, overdue_entries, open_requests, zone, bounds["day"]),
         "failureGroups": today_attention.failure_groups(attention_runs, zone, bounds["day"]),
+        "hygiene": hygiene_line(rows, open_requests),
         "due": today_attention.due_today(client, bounds, zone, automation_rows, open_requests, moment),
         "overdue": overdue_entries, "rows": rows, "didNotRun": did_not_run(records, runs), "sends": sends_of_day(client, bounds),
         "totals": {"runs": len(runs), "counts": totals, "costUsd": round(sum(group["costUsd"] for group in rows), 6),
@@ -211,6 +212,22 @@ def today_overview(client, *, day: str | None = None, time_zone: str | None = No
 
 
 # --- the words -------------------------------------------------------------------------------------------------------
+
+
+def hygiene_line(rows: list[dict[str, Any]], open_requests: list[dict[str, Any]]) -> dict[str, Any]:
+    """The day's one hygiene line: clean, or what needs a person, or that the sweep did not run or failed (operations_hygiene.py). It reads the day's runs and the open requests Today already
+    holds: the newest run of the hygiene responsibility, and the open flags the sweep raised."""
+    flags = [request for request in open_requests if request.get("raisedBy") == overdue.RAISED_BY]
+    runs = [run for group in rows if group["key"] == "responsibility:hygiene" for run in group["runs"]]
+    if not runs:
+        return {"state": "did_not_run", "words": "Hygiene: the sweep has not run in this day.", "openFlags": len(flags)}
+    last = max(runs, key=lambda run: str(run.get("requestedAt")))
+    if last["outcome"] == "failed":
+        return {"state": "failed", "words": f"Hygiene: the sweep failed ({last.get('error') or last.get('outcomeReason') or 'no reason recorded'}).", "openFlags": len(flags)}
+    if last["outcome"] == "nothing" and not flags:
+        return {"state": "clean", "words": "Hygiene: clean.", "openFlags": 0}
+    count = len(flags)
+    return {"state": "needs_a_person", "words": f"Hygiene: {count} open flag{'' if count == 1 else 's'} for a person." if count else "Hygiene: the sweep found something for a person.", "openFlags": count}
 
 
 def dollars(value: float) -> str:
@@ -315,6 +332,8 @@ def render(overview: dict[str, Any]) -> list[str]:
     if groups:
         lines.append(f"FAILING ({sum(group['count'] for group in groups)} failed runs, {len(groups)} cause{'' if len(groups) == 1 else 's'})")
         lines.extend(f"  {failure_text(group)}" for group in groups)
+    if overview.get("hygiene"):
+        lines.append(overview["hygiene"]["words"])
     lines.append(f"WHAT RAN · {totals['runs']} run{'' if totals['runs'] == 1 else 's'} · {cost_text(totals)}")
     if not overview["rows"]:
         lines.append("  Nothing ran in this day.")
