@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "014213ec-a8d0-45a4-89db-a5c2836de01a",
+  "issue_id": "PPY-ddc67a07-f99d-4b8c-bafb-e1cb5cb81744",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-15T02:53:12.571Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Concepts checklist step passes only when a tag shows on the live page",
+    "description": "Ryan 2026-12-15 want 3. Stored data only; names the tags that will not show and the command to fix each.",
+    "issue_type": "story",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": "PPY-57c5dc36-1ce7-4de4-87c8-d40811712137",
+    "labels": []
+  }
+}

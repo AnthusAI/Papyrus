@@ -1,0 +1,35 @@
+{
+  "id": "PPY-450be564-d988-4cda-ab2e-07f66a629bf8",
+  "title": "Concepts create, describe, accept-description and set-page on the editorial lane (CLI and papyrus_write)",
+  "description": "Ryan 2026-12-15 want 1. Registered editorial commands, handlers in StaffKnowledge, signed-in lane through createEditorConcept and applyKnowledgeReview. Editor role required; provenance recorded; operator-only wording removed. Spec: features_backend/knowledge/concept-management-connector.feature.",
+  "type": "story",
+  "status": "in_progress",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-e8c509ca-4a0e-41f8-b6f7-86ca30a21ced",
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "10e05019-5bf0-43ac-ab74-966babf4adea",
+      "author": "home",
+      "text": "Built on feat/concept-connector, PR #2808 (CI queued, not merged). Tests: pytest concept_connector_test.py plus Gherkin concept-management-connector.feature; 1070 regression passed. Post-release live check is in the PR body.",
+      "created_at": "2026-12-15T03:27:35.661510Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "4e3783d9-70db-4d23-ab03-e78978b741f6",
+      "author": "home",
+      "text": "Built on feat/concept-connector, PR #2808 (CI queued, not merged). Tests: pytest concept_connector_test.py plus Gherkin concept-management-connector.feature; 1070 regression passed. Post-release live check is in the PR body.",
+      "created_at": "2026-12-15T03:27:49.030378Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-12-15T02:53:04.088182Z",
+  "updated_at": "2026-12-15T03:27:49.031670Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}
