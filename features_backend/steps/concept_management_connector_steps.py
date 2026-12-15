@@ -33,11 +33,12 @@ def when_then(when_text: str, then_text: str, name: str, also: tuple[str, ...] =
 when_then('an agent signed in as an editor creates the Concept "Post-quantum cryptography" over the connector',
           "the site made an accepted Concept with its other names and its description, with the words recorded as the agent's", "an_agent_editor_session_creates_a_concept",
           ("creating it again finds the same Concept and makes no second one",))
+when_then("an agent signed in as an editor creates a person Concept over the connector", "the site's operation made it with the operator command's checks, and no editor Concept was made for it", "an_agent_creates_a_person or sites_operation_creates_any_kind")
 when_then("an agent signed in as an editor creates a Concept whose alias another Concept holds", "the creation is refused in words and nothing is written", "cannot_take_an_alias")
 when_then("a reader and a session with no rights try to create a Concept", "both are refused and the site was sent nothing", "a_reader_and_a_session_with_no_rights")
 when_then("an agent signed in as an editor sets one Concept to have a page and another to have none",
           "the page of the first is published and the decision is recorded, and nothing is published for the second", "set_page_yes_records")
-when_then("an agent signed in as an editor describes a Concept and accepts its description", "the description is recorded as the agent's, and only a person accepts it", "an_agent_describes_a_concept")
+when_then("an agent signed in as an editor describes a Concept and accepts its description", "the description is recorded as the agent's", "an_agent_describes_and_accepts")
 when_then("an agent tags a Story with a Concept that has no page", "the page was published with its review stamp and the tag shows on the live page", "a_tag_of_a_concept_with_no_page_publishes")
 when_then("an agent tags a Story with a Concept an editor set to have no page", "no page was published and the answer says the tag will not show on the live Story page", "an_explicit_no_page")
 when_then("an agent tags a Story again with a Concept whose tag exists but has no page", "the page was published for the existing tag", "tagging_again_gives")

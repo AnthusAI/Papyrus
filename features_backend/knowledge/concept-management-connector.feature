@@ -12,6 +12,10 @@ Feature: An agent working for an editor makes a Concept, gives it a page and see
     Then the site made an accepted Concept with its other names and its description, with the words recorded as the agent's
     And creating it again finds the same Concept and makes no second one
 
+  Scenario: An agent creates a person, an organization or another kind of Concept through the site's own operation
+    When an agent signed in as an editor creates a person Concept over the connector
+    Then the site's operation made it with the operator command's checks, and no editor Concept was made for it
+
   Scenario: A Concept cannot take a name another Concept holds
     When an agent signed in as an editor creates a Concept whose alias another Concept holds
     Then the creation is refused in words and nothing is written
@@ -24,9 +28,9 @@ Feature: An agent working for an editor makes a Concept, gives it a page and see
     When an agent signed in as an editor sets one Concept to have a page and another to have none
     Then the page of the first is published and the decision is recorded, and nothing is published for the second
 
-  Scenario: An agent describes a Concept; accepting the description stays a person's
+  Scenario: An agent describes a Concept and accepts the description
     When an agent signed in as an editor describes a Concept and accepts its description
-    Then the description is recorded as the agent's, and only a person accepts it
+    Then the description is recorded as the agent's
 
   Scenario: Tagging a Story with a Concept that has no page publishes its page
     When an agent tags a Story with a Concept that has no page

@@ -345,8 +345,25 @@ class StaffKnowledge:
             self._apply([{"modelName": "SemanticNode", "expected": {**folded, "id": node["id"]}}], node["id"], node["updatedAt"])
         return self._node(node["id"])
 
-    def knowledge_concept_create(self, principal, *, name: str, aliases: str | None = None, description: str | None = None, actor: str | None = None) -> dict:
-        """Create an accepted Concept an editor invented (or find the one that has the name), with its other names and its description. Through the site's own mutation."""
+    def _create_of_a_kind(self, principal, *, name: str, kind: str, aliases: str | None, description: str | None, actor: str | None) -> dict:
+        """A person, organization or other kind of Concept: the site's own operation makes it (it holds the rights an editor's token lacks), with the operator command's checks."""
+        from .command_runner import InvalidArgument
+        from .story_operations import call_story_operation
+
+        who = self._knowledge_actor(principal, actor)
+        answer = call_story_operation(self.client, "concept_create", {"name": name, "kind": kind, "aliases": aliases or "", "description": description or "", "actorKind": who.actor, "actorName": who.name or ""})
+        if answer.get("ok") is False:
+            error = (answer.get("errors") or [{}])[0]
+            raise InvalidArgument(str(error.get("message") or "The site refused to create the Concept."))
+        node = answer["concept"]
+        return {"concept": node, "created": answer.get("created"), "ambiguous": answer.get("ambiguous") or [],
+                "next": f"Give it a page and tag a Story: papyrus knowledge concepts set-page {node['nodeKey']} --set yes; papyrus stories concepts link STORY --concept {node['nodeKey']}"}
+
+    def knowledge_concept_create(self, principal, *, name: str, kind: str | None = None, aliases: str | None = None, description: str | None = None, actor: str | None = None) -> dict:
+        """Create an accepted Concept (or find the one that has the name), with its other names and its description. An editor's own Concept goes through the site's mutation; another kind through the site's operation."""
+        if kind and kind.strip() and kind.strip() != "editor_concept":
+            self._reference_scope()
+            return self._create_of_a_kind(principal, name=name, kind=kind.strip(), aliases=aliases, description=description, actor=actor)
         from .command_runner import InvalidArgument
         from .concept_tags import ACCEPTED
         from .entity_labels.lookup import find_concepts

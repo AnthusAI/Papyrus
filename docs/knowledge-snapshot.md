@@ -75,7 +75,7 @@ papyrus knowledge proposals reject concept:task--voice-cloning --revision <revis
 papyrus knowledge concepts rename --key task--voice-cloning --name "Voice cloning" --actor ai
 papyrus knowledge concepts describe --key task--voice-cloning --text "..." --actor human --actor-name Ada
 papyrus knowledge concepts edit-aliases --key maker--mistral-ai --add Mistral --actor ai    # another name for an accepted entity; the extractor resolves it next run
-papyrus knowledge concepts accept-description --key editor_concept--containment --actor human --actor-name Ada   # a person accepts the description that is there; refuses --actor ai. Also on the signed-in lane and the hosted tools (`knowledge concepts describe|accept-description|set-page|publish-page CONCEPT`), no AWS
+papyrus knowledge concepts accept-description --key editor_concept--containment --actor human --actor-name Ada   # an editor, or an agent in the editor's session, accepts the description that is there (an agent's is recorded as AI-edited). Also on the signed-in lane and the hosted tools (`knowledge concepts describe|accept-description|set-page|publish-page CONCEPT`), no AWS
 papyrus knowledge concepts set-page --key task--voice-cloning --set yes|no|machine --actor human --actor-name Ada   # give the concept a page, take it away, or hand it back to the extractor's answer
 papyrus knowledge concepts link --key editor_concept--containment --to editor_concept--confinement-problem --note "Two sides of one fence"   # an editor's related_to link between two concepts, with its words
 papyrus knowledge concepts change-kind --key platform--swe-bench --kind benchmark --actor ai    # fixes a wrong kind; --dry-run shows the plan

@@ -803,8 +803,8 @@ def knowledge_entities_page(flags: list[str]) -> None:
 def knowledge_entities_accept_description(flags: list[str]) -> None:
     """papyrus knowledge concepts accept-description --key K --actor human [--actor-name N] [--dry-run]
 
-    A person accepts the description the entity already has, as it stands, so the wiki publishes it instead of the factual line. Only a person: the
-    command refuses ``--actor ai``. To accept words you typed yourself, ``knowledge concepts describe --text ... --actor human`` does it in one step."""
+    An editor, or an agent in the editor's session, accepts the description the entity already has, as it stands, so the wiki publishes it instead of
+    the factual line; an agent's acceptance is recorded as AI-edited and the page says so. To accept words you typed yourself, ``knowledge concepts describe --text ... --actor human`` does it in one step."""
     def build(options, node, client, rows, actor):
         return accept_description_patches(node, actor=actor, now=utc_now())
 

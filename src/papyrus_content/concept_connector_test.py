@@ -126,12 +126,11 @@ def test_set_page_yes_records_the_decision_and_publishes_the_page_and_no_does_no
     assert decode_review(site.rows["semantic-node-editor_concept--confinement-problem-v1"]["changeReason"]).page_taken_by.actor == "human"
 
 
-def test_an_agent_describes_a_concept_and_the_page_will_say_it_was_ai_edited_while_accepting_stays_a_persons(site):
+def test_an_agent_describes_and_accepts_a_description_and_the_record_says_it_was_an_agent(site):
     run(site, AGENT, "knowledge concepts describe", {"concept": "containment", "text": "Keeping a system inside its limits."})
-    editor = decode_review(site.rows["semantic-node-editor_concept--containment-v1"]["changeReason"]).description_edited_by
-    assert editor.actor == "ai"   # an agent's words publish as AI-edited, with the page's own label
-    with pytest.raises(InvalidArgument, match="Only a person accepts a description"):   # the earlier rule (2026-11-05) stands until Ryan lifts it: reported in PPY-e8c509
-        run(site, AGENT, "knowledge concepts accept-description", {"concept": "containment"})
+    assert decode_review(site.rows["semantic-node-editor_concept--containment-v1"]["changeReason"]).description_edited_by.actor == "ai"   # published as AI-edited
+    run(site, AGENT, "knowledge concepts accept-description", {"concept": "containment"})   # an agent in an editor's session accepts too (Ryan 12-14)
+    assert decode_review(site.rows["semantic-node-editor_concept--containment-v1"]["changeReason"]).description_edited_by.actor == "ai"
     run(site, EDITOR, "knowledge concepts accept-description", {"concept": "containment", "actor": "human"})
     assert decode_review(site.rows["semantic-node-editor_concept--containment-v1"]["changeReason"]).description_edited_by.actor == "human"
 
@@ -248,3 +247,43 @@ def test_the_public_page_flag_and_what_the_story_page_shows_never_drift_apart():
             shown = bool(read_site_relations(client, [("item-1", "L1", "2026-12-01")], pages).concepts)
             assert flag == shown, (kind, pages)
             assert concept_pages.tag_report(node, pages)["shows"] == shown
+
+
+# --- any kind of Concept: the site's own operation makes it, with the operator command's checks ----------------------------------------------------------
+
+def test_an_agent_creates_a_person_over_the_connector_through_the_sites_operation(site):
+    answers = []
+
+    def command(field_site, query, variables=None):
+        return None
+
+    original = site.graphql
+
+    def graphql(query, variables=None):
+        if "storyCommand" in query:
+            arguments = json.loads(variables["input"])
+            answers.append(arguments)
+            return {"storyCommand": json.dumps({"ok": True, "concept": {"nodeKey": "person--arthur-samuel", "name": "Arthur Samuel", "kind": "person", "aliases": ["A. L. Samuel"], "description": None},
+                                                "created": True, "ambiguous": []})}
+        return original(query, variables)
+
+    site.graphql = graphql
+    result = run(site, AGENT, "knowledge concepts create", {"name": "Arthur Samuel", "kind": "person", "aliases": "A. L. Samuel"})
+    assert result["concept"]["nodeKey"] == "person--arthur-samuel" and result["created"] is True
+    sent = answers[0]
+    assert sent["operation"] == "concept_create" and sent["arguments"]["kind"] == "person" and sent["arguments"]["actorKind"] == "ai"
+    assert not [name for name, _ in site.calls if name == "createEditorConcept"]   # no editor Concept was made for a person
+
+
+def test_the_sites_operation_creates_any_kind_with_the_operator_checks():
+    from papyrus_content.story_operations import Caller, Refused, Services, _concept_create
+
+    caller, services = Caller("agent:1", None, "cli"), Services()
+    site = story_site(concept_node("elon-musk", "Elon Musk", kind="person"))
+    made = _concept_create(site, {"name": "Arthur Samuel", "kind": "person", "aliases": "A. L. Samuel", "description": "Coined machine learning.", "actorKind": "ai"}, caller, services)
+    assert made["created"] is True and made["concept"]["nodeKey"] == "person--arthur-samuel" and made["concept"]["aliases"] == ["A. L. Samuel"]
+    assert made["concept"]["description"] == "Coined machine learning."
+    again = _concept_create(site, {"name": "Arthur Samuel", "kind": "person", "actorKind": "ai"}, caller, services)
+    assert again["created"] is False   # found, not made twice
+    with pytest.raises(Refused, match="already has one of these names|Elon Musk"):
+        _concept_create(site, {"name": "Someone Else", "kind": "person", "aliases": "Elon Musk", "actorKind": "ai"}, caller, services)

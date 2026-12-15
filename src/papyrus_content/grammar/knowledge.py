@@ -80,9 +80,9 @@ VERBS: tuple[Verb, ...] = (
          f"Accept a proposed Concept and confirm the mentions found for it. The same as proposals approve concept:<node key>. {REVISION_HELP} {ACTOR_HELP} Name the Concept by node key, id or lineage id.",
          ("papyrus knowledge concepts adopt person--ada-lovelace --revision 2026-12-07T10:00:00Z",), sub_noun="concepts", positionals=(CONCEPT,), flags=REVISION_FLAG),
     Verb("knowledge:concepts-create", "knowledge", "create", "Curate", "Create a Concept, with its other names and its description.",
-         f"Create an accepted Concept (or find the one that has the name): --name is its name, --aliases its other names separated by semicolons, --description what it is. It refuses an alias another Concept holds. "
+         f"Create an accepted Concept (or find the one that has the name): --name is its name, --kind its kind (an editor's own Concept by default; person, organization, software and so on make that kind), --aliases its other names separated by semicolons, --description what it is. It refuses a name or alias another Concept of the kind holds, and a name that duplicates one. "
          f"It runs on your sign-in, with no AWS credentials. Then give it a page (concepts set-page) and tag a Story with it (stories concepts link). {ACTOR_HELP}",
-         ('papyrus knowledge concepts create --name "Post-quantum cryptography" --aliases "PQC; quantum-safe cryptography" --description "Encryption designed to resist quantum computers."',),
+         ('papyrus knowledge concepts create --kind person --name "Arthur Samuel" --aliases "A. L. Samuel" --description "American computer scientist who coined machine learning."', 'papyrus knowledge concepts create --name "Post-quantum cryptography" --aliases "PQC; quantum-safe cryptography" --description "Encryption designed to resist quantum computers."',),
          sub_noun="concepts"),
     Verb("knowledge:concepts-describe", "knowledge", "describe", "Curate", "Set a Concept's description.",
          f"Set the words the Concept's page uses. A person's words are marked reviewed; an agent's are marked AI-edited and the page says so. Publish them with concepts publish-page. {ACTOR_HELP}",
