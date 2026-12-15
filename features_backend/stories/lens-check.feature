@@ -303,7 +303,7 @@ Feature: papyrus stories check-lenses reports what code can check about a Story 
     And the finding "P1" says "placeholder"
     And the finding "S1" lists "whether another Story on this site has the same title" as not checked
 
-  Scenario: The share picture comes from the Story, its first picture or the site default
+  Scenario: The share picture comes from the Story or its first picture, never the site default
     Given a Story with the front matter
       """
       title: Board refuses
@@ -323,7 +323,7 @@ Feature: papyrus stories check-lenses reports what code can check about a Story 
       """
     And the site has a default share picture
     When the lens checks run
-    Then the finding "C3" says "no picture of its own"
+    Then the finding "C3" says "never used for a Story"
 
   Scenario: A share picture needs its own description
     Given a Story with the front matter

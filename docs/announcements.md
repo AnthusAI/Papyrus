@@ -8,6 +8,8 @@ A Story that qualifies is announced once on the publication's own X account, aut
 
 **When it posts.** A Delivery is drafted with an edit window (`editWindows` in the announcement settings) and posts by itself at its time: under `soft` review it goes unless a person edits, stops or holds it first; under `hard` it waits for a person's release, and its lock time with no approval raises one flag. The engine's `deliver_due` run does it, woken by the Delivery's own timer, with the same guards as every send. How to configure "post N minutes after drafting unless a person steps in": [the scheduled send](announcement-records.md#the-scheduled-send-ppy-e2829f).
 
+**Pictures.** A post carries the Story's own picture (its cover or first body picture) as the X image, and nothing else. A Story with no picture of its own has no `og:image` or `twitter:image` on its page (the site's `seo.defaultImage` is for the home page and other non-Story pages only) and uses `twitter:card` `summary`, so X shows a plain link card and never the site's branding picture. The send-time link check (`link_guard.verify_delivery`) therefore treats a page without a share image as valid: it still verifies the canonical link, and when the page declares an image it still fetches and verifies it (JPEG or PNG, same origin). With no image the post is handed over with no `shareImage` and `shareImageRequired` false, even when the site's native-image setting is on.
+
 ## What decides
 
 `src/papyrus_content/announcements/`:
