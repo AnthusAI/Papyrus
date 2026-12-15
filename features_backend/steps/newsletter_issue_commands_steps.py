@@ -19,7 +19,7 @@ from papyrus_content.command_registry import GRAMMAR, REGISTRY  # noqa: E402
 from papyrus_content.mcp_automation_commands import StaffAutomationCommands  # noqa: E402
 
 PRINCIPAL = SimpleNamespace(is_operator=False, is_agent=False, subject="ellie", kind="staff")
-ISSUE = {"issueId": "delivery#9", "listId": "weekly", "listName": "The weekly", "status": "draft", "subject": "The weekly: tides", "sendAt": "2026-12-21T09:00:00Z"}
+ISSUE = {"issueId": "delivery-9", "listId": "weekly", "listName": "The weekly", "status": "draft", "subject": "The weekly: tides", "sendAt": "2026-12-21T09:00:00Z"}
 
 
 class Service(StaffAutomationCommands):
