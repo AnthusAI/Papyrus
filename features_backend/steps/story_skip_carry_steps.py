@@ -36,15 +36,23 @@ def saved_as_version(context, number, change):
     row = copy.deepcopy(previous)
     row.update({"id": f"{LINEAGE}-v{number}", "versionNumber": number, "versionState": "current", "versionCreatedAt": f"2026-11-08T10:0{number}:00Z",
                 "previousVersionId": previous["id"]})
+    loaded_metadata = json.loads(row.get("metadata") or "{}") if isinstance(row.get("metadata"), str) else dict(row.get("metadata") or {})
+    loaded_metadata.pop("revisionKind", None)   # what kind of revision a version is belongs to that save alone, as ``save_story_version`` leaves it
+    row["metadata"] = json.dumps(loaded_metadata)
     if change == "only its picture changed":
         row["metadata"] = _with_picture(previous.get("metadata") or "{}", f"cover-{number}")
-    elif change == "its text edited":
+    elif change in ("its text edited", "its text rewritten"):   # edited is a tweak (the default of every save); rewritten is saved as a rewrite
         row["bodyMarkus"] = (previous.get("bodyMarkus") or "") + f"\n\nA sentence added in version {number}."
+        if change == "its text rewritten":
+            loaded = json.loads(row.get("metadata") or "{}") if isinstance(row.get("metadata"), str) else dict(row.get("metadata") or {})
+            row["metadata"] = json.dumps({**loaded, "revisionKind": "rewrite"})
     elif change == "an image line added to its body":
         row["bodyMarkus"] = (previous.get("bodyMarkus") or "") + f'\n\n::image{{src="assets/story/figure-{number}.png" alt="A figure added in version {number}"}}\n'
     else:
         assert change == "nothing changed", change
     items[previous["id"]]["versionState"] = "superseded"
+    if "headStageKey" in previous:   # only the newest row of a Story carries it, as a real save leaves it
+        previous["headStageKey"] = None
     items[row["id"]] = row
     context.world.version_number = number
 

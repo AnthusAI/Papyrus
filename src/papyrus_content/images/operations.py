@@ -601,6 +601,7 @@ OPERATIONS: tuple[Operation, ...] = (
              "body": {"type": "string", "description": "The Markdown of the new version. Each new picture is named by its upload id where its address goes; the server puts the stored address there."},
              "frontMatter": {"type": "string", "description": "The YAML front matter of the new version, which may name an upload id too. Left out, the current front matter is kept."},
              "reason": REASON, "stage": text("The stage the Story moves to with this save. Left out, it stays where it is."),
+             "rewrite": {"type": "boolean", "description": "True when the claims, the argument or the structure changed: the copy edit, the review lenses and skips reopen. Left out, the version is a tweak and keeps them."},
              "pictures": many(obj({"upload": text("The upload id of the picture, from image_upload_create, after its bytes were put to the address."),
                                    "darkUpload": text("The upload id of its dark-mode twin, which must have the same shape."),
                                    "figure": {"type": "object", "description": "What the figure system recorded about a figure: embeddedText and textLabels."}}, ("upload",)),

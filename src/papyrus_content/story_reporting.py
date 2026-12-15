@@ -200,6 +200,7 @@ def save_story_version(
     expected_current_id: str | None = None,
     atomic_persist: Callable[[str, str, dict[str, Any]], None] | None = None,
     carry_localization_provenance: bool = True,
+    rewrite: bool = False,
 ) -> dict[str, Any]:
     """Records the next draft version of a story and marks the previous latest version superseded.
 
@@ -207,6 +208,8 @@ def save_story_version(
     ``item_type`` gives the new version another Story type (the type is a field of the version, not of the lineage); the published version keeps the
     type it was published with, so the live address does not move until the new version is published.
     ``measurements`` (``story_measure.story_measurements``) are kept in the new version's metadata; a version saved without them has none, never the previous version's.
+    ``rewrite`` says the saver judges this version a rewrite (the claims, the argument or the structure changed); otherwise it is a tweak, and the
+    copy edit, the review lenses and skips keep their answers (``story_change_kind``). It is stored on the version and never carried to the next one.
     ``overrides`` replaces columns of the new row (``papyrus pods load`` sets the section this way); ``metadata_updates`` replaces keys of the new version's metadata.
 
     When supplied, ``expected_current_id`` requires ``atomic_persist``. The hook must
@@ -250,6 +253,9 @@ def save_story_version(
     metadata = json.loads(latest.get("metadata") or "{}") if isinstance(latest.get("metadata"), str) else dict(latest.get("metadata") or {})
     metadata["frontMatterYaml"] = fields.front_matter_yaml
     metadata.pop("measurements", None)
+    metadata.pop("revisionKind", None)   # what kind of revision a version is belongs to that save alone
+    if rewrite:
+        metadata["revisionKind"] = "rewrite"
     if measurements is not None:
         metadata["measurements"] = measurements
     metadata.update(metadata_updates or {})

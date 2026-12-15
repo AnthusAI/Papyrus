@@ -46,14 +46,19 @@ def signed_in_named(context, name):
     site_of(context).actor = name
 
 
+@when('the operator saves the Story\'s next version with the text "{text}" and the reason "{reason}" as a rewrite')
+def operator_saves_rewrite(context, text, reason):
+    operator_saves(context, text, reason, extra="--rewrite")
+
+
 @when('the operator saves the Story\'s next version with the text "{text}" and the reason "{reason}"')
-def operator_saves(context, text, reason):
+def operator_saves(context, text, reason, extra=""):
     from unittest.mock import patch
 
     from story_procedure_steps import LINEAGE, site_of
     from stories_bridge import save_revision_from_files
 
     with patch("papyrus_content.editorial_commands.check_saved_version_best_effort", lambda item_id, execute=None: {"itemId": item_id, "notChecked": "test"}):
-        ran = save_revision_from_files(site_of(context), LINEAGE, text, reason)
+        ran = save_revision_from_files(site_of(context), LINEAGE, text, reason, extra=extra)
     context.succeeded, context.error = ran.status == 0, None if ran.status == 0 else ran.text
     context.output, context.errors = ran.out, ran.err
