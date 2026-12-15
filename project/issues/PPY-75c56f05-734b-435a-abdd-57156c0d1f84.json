@@ -1,0 +1,20 @@
+{
+  "id": "PPY-75c56f05-734b-435a-abdd-57156c0d1f84",
+  "title": "A new Story's X announcement is never drafted when its page is not in the sitemap at the first wake",
+  "description": "MoM 2026-12-15: Epistemia (15:16Z) and LLMorphism published 15:16Z and 15:18Z, both qualify under the posts rule (4 stars) and have no Announcement. Proof: run procedure-run-wake-7d751f3f... and -ee028ed8... (AgentCore runtime log, responsibility announce) ended nothing/no_list_carries_story with x: not announced (no_address): this function has no URL settings for the site (SITE_URLS_JSON). The agent run has no SITE_URLS_JSON, so a new page is named only from the live sitemap, which does not list it yet. The held text promised it is drafted when the Story wakes the agent again, but nothing changes on the Story when its page appears, so no wake ever comes (same for Hinton 12-13 14:23, no_address). Fix (PR fix/x-announcements-reach-x): the run ends acted/x_address_unknown and asks the runner for a follow-up wake (run_next_wake_at, five minutes) through the existing continuation chain.",
+  "type": "bug",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-fb809ae7-26de-41d5-976c-c2cd72245b18",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-15T22:14:26.875911Z",
+  "updated_at": "2026-12-15T22:14:26.921520Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}
