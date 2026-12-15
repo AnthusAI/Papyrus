@@ -64,7 +64,7 @@ papyrus stories citations convert LINEAGE --apply
 - The first form is a dry run: it prints the body diff and the front matter diff and saves nothing. `--apply` saves the next version of the Story, quoting the version it just read.
 - Each component's `data` is read as a plain object literal (never run; keys unquoted or in single or double quotes, `date-parts` arrays, an author as a string or a list of names) and becomes a front matter entry whose key is the first author's family name and the year, such as `zechner2025` (a second work of that author in that year takes `b`). The same address cited twice is one key. Citations that touch become one marker, `[@a; @b]`. `<CitationsList/>` becomes `::citations{format="apa"}`.
 - Nothing is converted while any component cannot be read; the refusal names each one.
-- Write authors as a list of names (`[{family: Zechner, given: Mario}]` or `["Mario Zechner"]`) for an inline credit by family name; a site whose projection sets `"citations": {"inline": "author-date"}` shows "(Zechner, 2025)" linked to the source in place of a bracketed number, and its References list is in APA style either way.
+- Write authors as a list of names (`[{family: Zechner, given: Mario}]` or `["Mario Zechner"]`) so the References entry credits the family name. Every site shows a citation as a superscript number linked to its entry in a `References` list, and ends each link that leaves the site (in the list, in the text, on finding cards) with the small external-link icon; you do not add either by hand, and a link you write in Markdown, `[the report](https://other.example/report)`, gets the icon by itself.
 - Then run the citation check again (`papyrus guide checks`): it reads the new keys.
 
 ### Which blocks a body may use

@@ -51,6 +51,7 @@ from ..engine import content_error_types
 from ..projector import (
     HOME_PAGE_PATH,
     PROJECTION_SETTINGS_FILE,
+    VENDOR_CSS_PATH,
     MarkusProjectorSettings,
     MarkusSiteProjector,
     digest_of,
@@ -61,6 +62,7 @@ from ..public_data import clipped, entry_for, hidden_from_public_data, owns_publ
 import inspect
 
 from . import spimes
+from ...markus_renderer.external_links import mark_outside_links, site_hosts
 from ..history_paths import DIRECTORY as HISTORY_DIRECTORY, history_directory, is_history_payload
 from . import alexa_pages, blocks, card_images, components, draft_index, forum_pages, home_page_blocks, home_page_components, home_page_lists, includes, knowledge_blocks, newsletter_pages, notifications_pages, page_twin
 from .config import STANDARD_KEYS, CollectionConfig, CustomPage, SectionConfig, StandardSettings, standard_settings_from_mapping
@@ -127,6 +129,7 @@ ARTICLE_OPEN_PATTERN = re.compile(r'^\s*<article class="markus-document"[^>]*>')
 COMPONENTS_CSS_PATH = "css/markus-components.css"
 
 KNOWLEDGE_CSS_PATH = "css/papyrus-knowledge.css"
+LINKS_CSS_PATH = "css/papyrus-links.css"   # citations and links that leave the site: linked on every page, before the site's own stylesheets
 HOME_PAGE_CSS_PATH = "css/papyrus-home-page.css"
 SECTION_FRONTS_CSS_PATH = "css/papyrus-section-fronts.css"
 NAV_SCRIPT_PATH = "_plugins/papyrus-nav-v1.js"
@@ -182,6 +185,7 @@ class StandardMarkusProjector(MarkusSiteProjector):
         if "css/markus-vendor.css" not in settings.chrome.stylesheets:
             files.pop("css/markus-vendor.css", None)  # a site that does not link Markus's stylesheet does not publish it
         self._passthrough = frozenset(copy_directories(static_directory, standard.static_copy, files))
+        files[LINKS_CSS_PATH] = (ASSET_DIRECTORY / "papyrus-links.css").read_bytes()
         if standard.components_css:
             files[COMPONENTS_CSS_PATH] = (ASSET_DIRECTORY / "markus-components.css").read_bytes()
             files[KNOWLEDGE_CSS_PATH] = (ASSET_DIRECTORY / "papyrus-knowledge.css").read_bytes()
@@ -1501,11 +1505,26 @@ class StandardMarkusProjector(MarkusSiteProjector):
         language = self.standard.identity.language
         return TweetRendering(language=language, strings=self._interface_strings.get(language, {}))
 
+    def _link_words(self):
+        from ...markus_renderer.external_links import LinkWords
+
+        language = self.standard.identity.language
+        return LinkWords(language=language, strings=self._interface_strings.get(language, {}))
+
+    def _own_hosts(self) -> frozenset[str]:
+        from ...markus_renderer.external_links import own_hosts
+
+        return own_hosts(self.standard.identity.production_url, self.environment.origin)
+
     def _fragment(self, text: str, depth: int, source: str = "", *, transform=None, trusted: bool = False, include=None, implicit_band: bool = False) -> str:
         """Tokens and page blocks are handled before Markus; a page with none is converted exactly as before.
 
         ``trusted`` (a page file of the static directory) allows ``::raw``; ``include`` places ``::include`` blocks.
         """
+        with site_hosts(self._own_hosts()):   # the cards an include draws know which addresses are the site's own
+            return self._standard_fragment(text, depth, source, transform=transform, trusted=trusted, include=include, implicit_band=implicit_band)
+
+    def _standard_fragment(self, text: str, depth: int, source: str, *, transform, trusted: bool, include, implicit_band: bool) -> str:
         values = dict(self.standard.values)
         text = blocks.substitute(text, values, source)
         if not blocks.uses_blocks(text):
@@ -1517,7 +1536,7 @@ class StandardMarkusProjector(MarkusSiteProjector):
             fragment = super(StandardMarkusProjector, self)._fragment(markdown, depth, transform=transform)
             return MARKUS_ARTICLE_CLOSE_PATTERN.sub("", ARTICLE_OPEN_PATTERN.sub("", fragment, count=1), count=1).strip()
 
-        return blocks.render(body, source, convert, include, trusted=trusted, implicit_band=implicit_band)
+        return mark_outside_links(blocks.render(body, source, convert, include, trusted=trusted, implicit_band=implicit_band), self._own_hosts())
 
     @staticmethod
     def _with_wiki_title(fragment: str, title) -> str:
@@ -2064,7 +2083,8 @@ class StandardMarkusProjector(MarkusSiteProjector):
             def render(index: int, paged=paged, rendered=rendered) -> tuple[bytes, bytes]:
                 if index not in rendered:
                     chunk = paged.chunks[index]
-                    fragment = home_page_lists.chunk_page_fragment(paged, index, home_page_lists.chunk_items(paged, chunk, self.policy.path))
+                    with site_hosts(self._own_hosts()):
+                        fragment = home_page_lists.chunk_page_fragment(paged, index, home_page_lists.chunk_items(paged, chunk, self.policy.path))
                     head = PageHead(
                         title=f"{paged.page_title}: more References", path=paged.address.page_href(chunk.name),
                         description=f"References that follow the first page of {paged.page_title}.",
@@ -2821,6 +2841,10 @@ class StandardMarkusProjector(MarkusSiteProjector):
             sheets.insert(1 if sheets and sheets[0] == "css/markus-vendor.css" else 0, COMPONENTS_CSS_PATH)
         if self.standard.components_css and KNOWLEDGE_CSS_PATH not in sheets and self._knowledge.digest():
             sheets.insert(sheets.index(COMPONENTS_CSS_PATH) + 1, KNOWLEDGE_CSS_PATH)
+        first_own = 0
+        while first_own < len(sheets) and sheets[first_own] in (VENDOR_CSS_PATH, COMPONENTS_CSS_PATH, KNOWLEDGE_CSS_PATH):
+            first_own += 1
+        sheets.insert(first_own, LINKS_CSS_PATH)   # after Markus's and the components' stylesheets, before the site's own: a site can restyle it
         if self._brand is not None:
             sheets += [TOKENS_CSS_PATH, PUBLICATION_CSS_PATH, self._brand.stylesheet_path]
         own_versions: tuple[tuple[str, str], ...] = ()

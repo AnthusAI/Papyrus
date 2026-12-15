@@ -1,6 +1,6 @@
 import pytest
 
-from papyrus_content.markus_renderer.citations import CitationCollector, CitationRendering, author_date_label
+from papyrus_content.markus_renderer.citations import CitationCollector, CitationRendering
 from papyrus_content.markus_renderer.derive import derive_body
 from papyrus_content.story_citation_components import component_problems, find_components
 from papyrus_content.story_citation_convert import ConversionRefused, convert, front_matter_with_citations
@@ -86,27 +86,15 @@ def test_an_entry_without_a_type_still_formats():
     assert result.ok
 
 
-def test_author_date_labels():
-    assert author_date_label({"author": [{"family": "Zechner", "given": "M"}], "issued": {"date-parts": [[2025, 11]]}}) == "(Zechner, 2025)"
-    assert author_date_label({"author": ["Ann Lee", "Bo Park"], "issued": {"date-parts": [[2024]]}}) == "(Lee & Park, 2024)"
-    assert author_date_label({"author": ["A One", "B Two", "C Three"], "issued": {"date-parts": [[2024]]}}) == "(One et al., 2024)"
-    assert author_date_label({"container-title": "Composio", "title": "T"}) == "(Composio, n.d.)"
-
-
-def test_author_date_markers_link_to_the_source_and_number_markers_are_unchanged():
-    entries = {"a": {"title": "T", "author": [{"family": "Zechner"}], "issued": {"date-parts": [[2025]]}, "URL": "https://e.org/a"}, "b": {"title": "U", "DOI": "10.1/b"}}
-    dated = CitationCollector(entries, CitationRendering(inline="author-date"))
-    assert dated.marker_html("a") == '<span class="citation citation-author-date"><a href="https://e.org/a">(Zechner, 2025)</a></span>'
-    assert 'href="https://doi.org/10.1/b"' in dated.marker_html("b")
+def test_a_marker_is_the_number_linked_to_its_entry():
+    entries = {"a": {"title": "T", "author": [{"family": "Zechner"}], "issued": {"date-parts": [[2025]]}, "URL": "https://e.org/a"}}
     assert CitationCollector(entries, CitationRendering()).marker_html("a") == '<span class="citation"><a href="#citation-1">1</a></span>'
-    with pytest.raises(Exception, match="inline citation style"):
-        CitationRendering(inline="footnote")
 
 
-def test_the_inline_style_is_a_projection_setting():
+@pytest.mark.parametrize("setting", ["inline", "externalIcon"])
+def test_a_removed_citations_setting_is_refused_with_the_reason(setting):
     from papyrus_content.projection.projector import settings_from_mapping
 
-    assert settings_from_mapping({"citations": {"inline": "author-date"}}).citation_inline == "author-date"
-    assert settings_from_mapping({}).citation_inline == "number"
-    with pytest.raises(ValueError, match="citations.inline"):
-        settings_from_mapping({"citations": {"inline": "x"}})
+    with pytest.raises(ValueError, match=f"citations.{setting}.*was removed"):
+        settings_from_mapping({"citations": {setting: "author-date" if setting == "inline" else True}})
+    assert settings_from_mapping({"citations": {"links": "internal"}}).citation_links == "internal"

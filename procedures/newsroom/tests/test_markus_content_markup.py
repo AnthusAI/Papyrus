@@ -198,14 +198,14 @@ class CitationNumberingTests(unittest.TestCase):
         self.assertEqual(listing.count("<li "), 2)
         self.assertIn('<li id="citation-1">', listing)
         self.assertIn('<li id="citation-2">', listing)
-        self.assertTrue(listing.startswith('<ol class="citationslist">'))
+        self.assertTrue(listing.startswith('<h2 id="references">References</h2><ol class="citationslist">'))
 
     def test_url_is_stripped_from_text_and_appended_as_a_link(self) -> None:
         collector = self._collector()
         collector.marker_html("j")
         listing = collector.list_html()
         self.assertIn(
-            '<a href="https://arxiv.org/abs/2511.23455" target="_blank" '
+            '<a class="citation-external" href="https://arxiv.org/abs/2511.23455" target="_blank" '
             'rel="noopener noreferrer">',
             listing,
         )
@@ -377,13 +377,13 @@ class ApaFormattingTests(unittest.TestCase):
         webpage.marker_html("w")
         self.assertIn(
             "Retrieved August 16, 2026, from "
-            '<a href="https://developers.openai.com/blog/run-long-horizon-tasks-with-codex" ',
+            '<a class="citation-external" href="https://developers.openai.com/blog/run-long-horizon-tasks-with-codex" ',
             webpage.list_html(),
         )
         journal = CitationCollector({"j": CSL_JOURNAL}, CitationRendering())
         journal.marker_html("j")
         self.assertIn(
-            "arXiv.2511.23455 <a href=\"https://arxiv.org/abs/2511.23455\"", journal.list_html()
+            "arXiv.2511.23455 <a class=\"citation-external\" href=\"https://arxiv.org/abs/2511.23455\"", journal.list_html()
         )
 
     def test_apostrophes_are_not_escaped_in_the_list(self) -> None:
