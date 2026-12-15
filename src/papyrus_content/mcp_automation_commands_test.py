@@ -342,3 +342,14 @@ def test_a_missing_monitor_is_not_found_with_the_sites_words():
     with pytest.raises(command_runner.NotFound) as error:
         as_tool(PERSON, "monitors_status", {"id": "nope"}, staff(missing))
     assert "There is no monitor nope." in error.value.message
+
+
+def test_monitors_run_mode_from_the_command_line_is_sent_as_a_list_of_modes():
+    sent = []
+
+    def changed(variables):
+        sent.append(json.loads(variables["input"]))
+        return answered("monitorsChange", {"monitor": {"id": "news-mom"}, "changed": ["run"]})
+
+    as_tool(PERSON, "monitors_run", {"id": "news-mom", "mode": "sections"}, staff(Client(MonitorsChange=changed)))
+    assert sent[0]["modes"] == ["sections"]

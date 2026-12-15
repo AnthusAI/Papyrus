@@ -276,7 +276,9 @@ class StaffAutomationCommands:
     def monitor_update(self, principal, *, id: str, settings: dict | None = None, routing: dict | None = None, reason: str | None = None, scope: str | None = None) -> dict:
         return self._monitor_change(principal, "update", scope, {"id": id, "settings": settings, "routing": routing, "reason": reason})
 
-    def monitor_run(self, principal, *, id: str, mode: list | None = None, reason: str | None = None, scope: str | None = None) -> dict:
+    def monitor_run(self, principal, *, id: str, mode: list | str | None = None, reason: str | None = None, scope: str | None = None) -> dict:
+        if isinstance(mode, str):   # `--mode sections` on the command line arrives as text; the data API names a list of modes
+            mode = [part.strip() for part in mode.split(",") if part.strip()]
         return self._monitor_change(principal, "run", scope, {"id": id, "modes": mode, "reason": reason})
 
     def monitor_enable(self, principal, *, id: str, reason: str | None = None, scope: str | None = None) -> dict:
