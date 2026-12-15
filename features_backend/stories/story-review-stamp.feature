@@ -49,7 +49,7 @@ Feature: The human review stamp is read from the checklist of the lineage being 
     And the Story's checklist exists
     And the review step "review_people" is done with the note "Read it through"
     When the operator saves the Story's next version with the text "A rewritten second paragraph" and the reason "edit"
-    Then the lineage "story-1" has a human review stamp on version 1 by "Editor"
+    Then the lineage "story-1" has no human review stamp on version 1
     And the lineage "story-1" has no human review stamp on version 2
     Given the signed-in editor is named "Ryan"
     When I run "stories steps complete" with "story-1 --step review_people --state done --note 'Read the rewrite'"
