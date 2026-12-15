@@ -158,16 +158,17 @@ VERBS: tuple[Verb, ...] = (
        ("papyrus announcements connection show",)),
     _v("issues list", "Discover", "List the newsletter issues with their list, status and console link.",
        "List the site's newsletter issues (the roundup emails of its lists), newest first: the id (a Delivery id), the list, its status (draft, scheduled, sending, sent, stopped, cancelled), the send time, "
-       "the counts and a note, and each issue's console link (the draft editor). --list-id and --status narrow the list and --limit (1 to 200, 50 by default) sizes it. It asks the site's newsletter "
-       "service, as the console's Newsletter panel does, so it is for editors and admins. An issue that is not here yet is made with lists assemble.",
+       "the counts and a note, and each issue's console link (the draft editor). --list-id and --status narrow the list and --limit (1 to 200, 50 by default) sizes it. It reads the "
+       "site's announcement records, so it works on every site whichever plugin sends its mail, and is for editors and admins. An issue that is not here yet is made with lists assemble.",
        ("papyrus announcements issues list", "papyrus announcements issues list --list-id weekly --status draft")),
     _v("issues show", "Discover", "Show one newsletter issue and its console link.",
-       "Show one newsletter issue by its id: its list, status, subject, send time, counts, who approved it and whether it was edited after, and its console link. Read the id from issues list.",
+       "Show one newsletter issue by its id: its list, status, send time, counts, who approved it and whether it was edited after, its lead and the titles of its entries, and its console link. Read the id from issues list.",
        ("papyrus announcements issues show delivery-9",), positionals=(D,)),
     _v("deliveries test-send", "Send & Correct", "Mail one test copy of a newsletter issue to the signed-in account.",
        "Mail one copy of the issue's newest words to the address of the account signed in here (never to an address you give): the subject starts with [Test], the footer links do not work, there are no "
        "unsubscribe headers and nothing is recorded as a send. It does not approve, schedule or release the issue and reaches no reader. It is the console's Test send, for editors and admins; "
-       "the site's postal address must be set. Preview first with deliveries preview.", ("papyrus announcements deliveries test-send delivery-9",), positionals=(D,)),
+       "the site's postal address must be set, the issue must have entries and your account must have a verified email address. The copy is rendered as a real issue is: the site's name, theme, footer and "
+       "postal address. --dry-run checks and renders it and sends nothing. Preview first with deliveries preview.", ("papyrus announcements deliveries test-send delivery-9", "papyrus announcements deliveries test-send delivery-9 --dry-run"), positionals=(D,)),
     wrapped("announcements", "save-x-app-keys", "announcements.cli:save_app_keys_command", "Control & Budget", "Save the X app's client ID and secret.",
             "Save the X app's client ID and secret together (admins). At a terminal it asks for the ID and the hidden secret; otherwise the secret is read from PAPYRUS_X_CLIENT_SECRET or "
             "standard input, never a flag.", lane=CLI_ANY, writes=True, note="", options={"client-id": TEXT, "dry-run": SWITCH, "input-file": TEXT}),
