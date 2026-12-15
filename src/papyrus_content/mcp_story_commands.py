@@ -126,7 +126,7 @@ class StaffStoryCommands:
     def story_complete_step(self, principal, *, lineageId, step, state="done", reason=None, note=None, evidence=None, onInstructionOf=None, quote=None) -> dict:
         from .story_provenance import current_provenance
 
-        valid = [row["key"] for row in self.story_procedure_show(principal, lineageId=lineageId)["procedure"]["steps"]]   # a read, to check the name
+        valid = self._story_step_keys(principal, lineageId)   # a read, to check the name
         if step not in valid:
             raise _tools().InvalidArgument(f"Unknown step {_tools()._shown(step)}. This Story's steps: {', '.join(valid)}.", field="step")
         payload = {"lineageId": lineageId, "stepKey": step, "state": state, "reason": reason, "note": note, "evidence": evidence, "onInstructionOf": onInstructionOf, "quote": quote}
@@ -142,6 +142,18 @@ class StaffStoryCommands:
             first = (answer.get("errors") or [{}])[0]
             raise _tools().InvalidArgument(_remote(first.get("message"), "The step was not changed."))
         return answer
+
+    def _story_step_keys(self, principal, lineageId) -> list[str]:
+        """The step keys the Story's own checklist has: a translation's lineage has the language checklist (translate, faithfulness, copy_edit, human_review, publish), every other
+        Story the site's procedure. The server's ``set_step`` routes by the same rule, so a name this accepts is a name it records."""
+        from .story_checklist import is_translation_version, template_steps, translation_procedure
+        from .newsroom_process import procedure_of
+        from .story_reporting import working_rows
+
+        rows = working_rows(self._story_versions(lineageId))
+        if len(rows) == 1 and is_translation_version(self.client, rows[0]):
+            return [step.key for step in template_steps(translation_procedure(procedure_of(self.client)))]
+        return [row["key"] for row in self.story_procedure_show(principal, lineageId=lineageId)["procedure"]["steps"]]
 
     def story_citation_worklist(self, principal, *, lineageId, version=None) -> dict:
         return self._story_operation(principal, "citation_worklist", {"lineageId": lineageId, "version": version})
@@ -296,18 +308,38 @@ class StaffStoryCommands:
         return self._story_operation(principal, "unpublish", {"lineageId": lineageId, "expectedCurrentVersionId": expectedCurrentVersionId, "reason": reason})
 
     def story_refresh_page(self, principal, *, lineageId, confirm=False) -> dict:
-        from .page_refresh.cli import rerender_with_job, run_signed_in
+        """Starts the re-render and answers at once with its job key. The function that runs this is stopped after 25 seconds, so it never waits for the job:
+        ``story_page_status`` says how it ended."""
+        from .page_refresh.cli import run_signed_in, start_rerender
 
         arguments: dict[str, Any] = {"scope": "story", "storyLineageId": lineageId}
         if confirm:
             arguments["confirm"] = True
         self._story_current(principal, lineageId=lineageId)   # a Story that is not there is not_found, not a refusal from the site
-        result = rerender_with_job(lambda name, given: run_signed_in(self.client, name, given), "site_rerender_pages", arguments,
-                                   check=f"papyrus stories page refresh {lineageId}")
+        result = start_rerender(lambda name, given: run_signed_in(self.client, name, given), "site_rerender_pages", arguments, check=_page_status_command(lineageId))
         if result.get("ok") is False:
             error = result.get("error") or {}
             raise _tools().InvalidArgument(_remote(error.get("message") or error.get("code"), "The page was not refreshed."))
+        if result.get("scheduled") and result.get("jobKey"):
+            result["check"] = _page_status_command(lineageId, result["jobKey"])
+            result["note"] = "The re-render was started and has not ended yet. Say how it ended with the check command; it names the failure reason if it failed."
         return result
+
+    def story_page_status(self, principal, *, lineageId, jobKey=None) -> dict:
+        """How a Story's page re-render ended: ``state`` is done, failed (with ``reason``), running or unknown. Asks once; reads one record."""
+        from .page_refresh.cli import rerender_status, run_signed_in
+        from .story_rerender import _outcome
+
+        arguments: dict[str, Any] = {"scope": "story", "storyLineageId": lineageId}
+        if jobKey:
+            arguments["jobKey"] = jobKey
+        self._story_current(principal, lineageId=lineageId)
+        result = rerender_status(lambda name, given: run_signed_in(self.client, name, given), "site_rerender_pages", arguments, check=_page_status_command(lineageId, jobKey))
+        if result.get("ok") is False and result.get("error") and not result.get("job"):
+            error = result["error"]
+            raise _tools().InvalidArgument(_remote(error.get("message") if isinstance(error, dict) else error, "The re-render status could not be read."))
+        state, reason = _outcome(result)
+        return {**result, "state": {"ok": "done", "failed": "failed", "running": "running", "unknown": "unknown"}[state], **({"reason": reason} if reason else {})}
 
     def story_move_stage(self, principal, *, lineageId, expectedCurrentVersionId, expectedRevision, stage, reason=None) -> dict:
         return self._story_operation(principal, "move_stage", {"lineageId": lineageId, "expectedCurrentVersionId": expectedCurrentVersionId,
@@ -324,3 +356,7 @@ class StaffStoryCommands:
     def story_delete(self, principal, *, lineageId, expectedCurrentVersionId, expectedRevision, reason) -> dict:
         return self._story_operation(principal, "delete", {"lineageId": lineageId, "expectedCurrentVersionId": expectedCurrentVersionId,
                                                            "expectedRevision": expectedRevision, "reason": reason})
+
+
+def _page_status_command(lineage: str, job_key: str | None = None) -> str:
+    return f"papyrus stories page status {lineage}" + (f" --job-key '{job_key}'" if job_key else "")

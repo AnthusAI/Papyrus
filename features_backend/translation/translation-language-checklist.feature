@@ -119,3 +119,39 @@ Feature: Each language of a Story has its own checklist, and publishing a transl
     When a person marks the translation's step "human_review" done with the note "Read it against the English; it reads naturally"
     Then the translation's checklist item "human_review" is "done"
     And the translation's checklist item "human_review" was changed by the person "An Editor"
+
+  Scenario: An agent signed in as an editor closes every step of a translation's checklist, then publishes
+    Given the translation run for "es-419" has finished
+    And the translation's checklist rows are removed, as for a translation saved before language checklists
+    When an agent marks the translation's step "translate" done with the note "Checked against the English; no correction needed"
+    And an agent marks the translation's step "faithfulness" done with the note "Numbers, names and quotes match the original"
+    And an agent marks the translation's step "copy_edit" skipped because "Read in Spanish; nothing to edit"
+    And an agent marks the translation's step "human_review" done with the note "Read it against the English; it reads naturally"
+    Then the step change is accepted
+    And the translation's checklist item "translate" is "done"
+    And the translation's checklist item "translate" was changed by the agent "AI agent"
+    And the translation's checklist item "faithfulness" is "done"
+    And the translation's checklist item "copy_edit" is "skipped"
+    And the translation's checklist item "human_review" is "done"
+    When a person publishes the translation
+    Then the translation is published as "story-waymo--es-419" at "es/articles/bajan-los-choques-de-waymo/index.html"
+
+  Scenario: A step the original has and the language checklist does not is refused, naming the language's steps
+    Given the translation run for "es-419" has finished
+    When an agent marks the translation's step "research" done with the note "x"
+    Then the step change is refused naming "translate, faithfulness, copy_edit, human_review, publish"
+
+  Scenario: A step needs the same words on a translation as on a Story: a reason to skip or set aside, and a note to review
+    Given the translation run for "es-419" has finished
+    When an agent marks the translation's step "translate" not applicable because "Independently written in Spanish, not translated"
+    Then the step change is accepted
+    And the translation's checklist item "translate" is "not_applicable"
+    When an agent marks the translation's step "human_review" done with no note
+    Then the step change is refused naming "needs a short findings note"
+
+  Scenario: A review an agent recorded stays held to its version
+    Given the translation run for "es-419" has finished
+    And an agent marks the translation's step "human_review" done with the note "Read it against the English; it reads naturally"
+    When a person named "Pat Editor" corrects "abarca" to "cubre" in the "es-419" translation because "the verb reads better"
+    And a person publishes the translation
+    Then publishing is refused as "checklist-open" naming "done for version 1, this is version 2"

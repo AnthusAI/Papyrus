@@ -48,10 +48,22 @@
         "model": "claude-sonnet-5-5",
         "name": "board-sweep"
       }
+    },
+    {
+      "id": "89164220-ae5f-4ff7-82f0-6670c3300dfe",
+      "author": "home",
+      "text": "MoM rollout attempt 2026-12-15. NOT closed: https://machines-on-machines.anth.us/papyrus-drafts.json is still 404 and the front page has no drafts script. 'papyrus --auth iam system pages rerender --indexes --dry-run' (on this machine it needs PAPYRUS_CONTENT_ACTIONS_FUNCTION set to the site content-actions function name) plans 124 index pages and 186 purge paths (cap 25 per call without --force-paths), but it was not run: the same projection lease is held back to back by the post-deploy item-pages 'drain' (about 800 s per part, 2,284 requests each), and the docs say the drafts file is written by the projector (draft_index / _sync_draft_manifest) and that a changed urls.draftIndex reaches pages with the next full render (system pages project --all), which exceeds 15 minutes on MoM and was not attempted. Next: once the drain ends, run rerender --indexes (dry run first) and check the JSON and the script; if still 404 it needs the full render or PR #2814.\n",
+      "created_at": "2026-12-15T06:32:23.572899Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude-code",
+        "model": "claude-sonnet-5-5",
+        "name": "mom-rollout"
+      }
     }
   ],
   "created_at": "2026-12-14T21:08:39.139669Z",
-  "updated_at": "2026-12-15T05:20:38.180423Z",
+  "updated_at": "2026-12-15T06:32:23.698337Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

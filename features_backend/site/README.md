@@ -118,6 +118,7 @@ How an editor makes a page current now, and how to see where it is behind.
 - [Editors refresh pages at the edge on demand](page-refresh.feature)
 - [Signed-in editors refresh pages without AWS credentials](page-refresh-editor-lane.feature)
 - [A page re-render reports how it really ended](rerender-jobs.feature)
+- [The connector starts a page re-render and says how it ended](page-refresh-connector.feature)
 - [Linking stories re-renders the affected pages without purging the edge](link-rerender.feature)
 - [Publishing purges exactly the pages it wrote, by default](targeted-invalidation.feature)
 - [A Pretext publish purges the CloudFront copies of revalidated pages](pretext-edge-invalidation.feature)

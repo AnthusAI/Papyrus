@@ -107,7 +107,7 @@ def deliver(context, request):
         context.executed.append(request["wakeKey"])
         return {"success": True, "output": {"title": "rated"}, "seconds": 1}
 
-    brake = SpendBrake(context.ledger, default_budget=Decimal("100"), clock=lambda: utc(context.clock))
+    brake = SpendBrake(context.ledger, default_budget=Decimal(str(getattr(context, "default_budget", 100))), clock=lambda: utc(context.clock))
     stop = spend_stop.SpendStop(timers=lambda _request: context.timers, send=context.send, now=lambda: context.clock)
     gate = PolicyGate(context.client, policy=context.policy, tenant_id=TENANT)
     import contextlib
@@ -153,6 +153,33 @@ def free(context, agent):
 @when('the wake "{key}" arrives')
 def arrives(context, key):
     deliver(context, from_queue(agent_wakes.message_body(wake_request(key))))
+
+
+@given("the ledger holds {amount:d} dollars of spend for the month of {start}")
+def spent_month(context, amount, start):
+    spend_ledger.record_run(context.ledger, tenant_id=TENANT, responsibility=AGENT, run_id="earlier-month-run", period="month", cost_usd=amount, calls=1,
+                            unpriced_calls=0, moment=utc(f"{start}T12:00:00Z"))
+
+
+@given("the budget the site gets when the policy names none is {amount:d} dollars")
+def default_budget(context, amount):
+    context.default_budget = amount
+
+
+@when('the scheduled send wake for the Delivery "{delivery}" due "{due}" arrives')
+def scheduled_send_arrives(context, delivery, due):
+    from papyrus_content import follow_up_timers
+
+    key = follow_up_timers.follow_up_key("deliver", delivery, due)
+    request = {**wake_request(key), "procedureKey": "deliver_due", "input": {"deliveryId": delivery, "dueAt": due},
+               "trigger": {"kind": follow_up_timers.KIND, "summary": f"{delivery} was waiting until {due}", "waitingFor": "post spacing", "dueAt": due}}
+    context.scheduled_send_key = key
+    deliver(context, from_queue(agent_wakes.message_body(request)))
+
+
+@then('the scheduled send ran for "{delivery}"')
+def scheduled_send_ran(context, delivery):
+    assert context.executed == [context.scheduled_send_key], (context.executed, context.result)
 
 
 @given('the paid wake "{key}" arrived and waited')

@@ -7216,7 +7216,7 @@
       "kind": "operation",
       "subject": "storyActivityPage",
       "operation": "call-with-foreign-ids",
-      "probe": "alpha calls storyActivityPage with \"beta\"'s ids for lineageId",
+      "probe": "alpha calls storyActivityPage with \"beta\"'s ids for lineageId, tenantId",
       "expect": "denied, or returns nothing of \"beta\""
     },
     {
@@ -9399,6 +9399,11 @@
     {
       "code": "open-operation",
       "subject": "requestCurationDelegation",
+      "note": "callable by private (identity pool) callers, so the handler must scope by the caller's tenant itself"
+    },
+    {
+      "code": "open-operation",
+      "subject": "storyActivityPage",
       "note": "callable by private (identity pool) callers, so the handler must scope by the caller's tenant itself"
     },
     {

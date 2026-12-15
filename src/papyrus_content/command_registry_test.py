@@ -374,7 +374,7 @@ NEW_NAMES = {
     "stories:related-link": ["stories related link"], "stories:related-unlink": ["stories related unlink"], "stories:schedule": ["stories schedule"],
     "stories:history-suppress": ["stories history suppress"],
     "stories:clear-schedule": ["stories clear-schedule"], "stories:publish": ["stories publish"], "stories:unpublish": ["stories unpublish"],
-    "stories:page-refresh": ["stories page refresh"], "stories:spike": ["stories spike"], "stories:retire": ["stories retire"], "stories:delete": ["stories delete"],
+    "stories:page-refresh": ["stories page refresh"], "stories:page-status": ["stories page status"], "stories:spike": ["stories spike"], "stories:retire": ["stories retire"], "stories:delete": ["stories delete"],
     "stories:clear-rating": ["stories clear-rating"],
     "stories:notes-create": ["stories notes create"], "stories:links-suggest": ["stories links suggest"], "stories:scheduled-list": ["stories scheduled list"],   # the stories operator commands
     "stories:times-suggest": ["stories times suggest"],

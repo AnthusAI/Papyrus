@@ -12,7 +12,7 @@ metadata:
 
 Papyrus sites keep a page at the edge for the cache lifetime (an hour by default). That stays. This skill is for the moments an edit has to be seen now.
 
-Start with `papyrus stories page refresh LINEAGE`: it re-renders the Story's page and the index pages that list it, then purges them, on the papyrus tools and on the command line. More than five paths are a dry run that lists them; read the list, then repeat the command with `--confirm`.
+Start with `papyrus stories page refresh LINEAGE`: it re-renders the Story's page and the index pages that list it, then purges them, on the papyrus tools and on the command line. More than five paths are a dry run that lists them; read the list, then repeat the command with `--confirm`. The command only starts the re-render and answers at once with a job key and a `check` command; it never waits (the connector's function is stopped after 25 seconds, and an "Internal error" there meant the wait ran out). Say how it ended with `papyrus stories page status LINEAGE`: `state` is `done`, `failed` (with `reason`), `running` or `unknown`; the last two are not failures, so ask again later instead of starting another. After tagging or linking a Story, read the `rerender` block of the answer: it lists each re-render's job key and says plainly that it is not confirmed yet or could not be started; ask with `papyrus stories page status LINEAGE --job-key KEY`, and run `stories page refresh LINEAGE` if it failed.
 
 On the command line, with AWS credentials, the operator commands reach further:
 

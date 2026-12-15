@@ -14,7 +14,7 @@ Publishing is not how to look at a Story. To show a person a draft in the site's
 papyrus stories publish LINEAGE --version-id LINEAGE-v3
 ```
 
-`--version-id` is the **current version** id (`LINEAGE-vN`, the one `stories show` prints); a stale one is refused. Stops with `[placeholder-slug]` for a placeholder address, `checklist-open` while procedure steps are open, and refuses an untyped Story. Close the checklist honestly first (see Checks).
+`--version-id` is the **current version** id (`LINEAGE-vN`, the one `stories show` prints); a stale one is refused. Stops with `[placeholder-slug]` for a placeholder address, `checklist-open` while procedure steps are open, and refuses an untyped Story. Close the checklist honestly first (see Checks). Related content is part of that: a Story publishes with at least one linked Story and one linked Reference (the step `related_content` is measured from the stored links, a kind with no suggested candidate is met by itself, and a skip needs a reason that the publish answer shows). Link before you publish: `papyrus stories links suggest LINEAGE`, then each link as an inline hyperlink in the copy plus `papyrus stories related link` or `papyrus stories references link`. A version that edits the text reopens the copy edit, the review lenses and any skip of them when it is saved, so a review done for an earlier text never lets the edited text publish: record each again for this version (a picture-only or metadata-only version keeps them).
 
 ### When the site needs approval
 
@@ -58,6 +58,7 @@ papyrus system pages update-live --story LINEAGE --dry-run  # (command line only
 papyrus system pages update-live --story LINEAGE --run  # (command line only)
 papyrus system pages rerender --story LINEAGE --no-invalidate  # (command line only)
 papyrus stories page refresh LINEAGE
+papyrus stories page status LINEAGE
 papyrus system pages inspect --story LINEAGE  # (command line only)
 ```
 
@@ -65,7 +66,7 @@ papyrus system pages inspect --story LINEAGE  # (command line only)
 - `update-live` re-projects one Story, purges exactly its pages and the index pages that list it (12 exact paths for a typical article) and checks the live page shows the new version. The dry run prints `site_update_live: ok (dry run: nothing written or invalidated)`, the pages and `invalidation: ok (dry-run), 12 paths`.
 - `rerender` is a job the CLI follows to the end: exit 0 done, 1 failed, 5 `STILL RUNNING, not failed` (the wait, `PAPYRUS_PROJECTION_TIMEOUT_SECONDS`, ran out) or `OUTCOME NOT KNOWN, not failed` (the start request got no answer). Never read exit 5 as failure and never start a second one: run the `rerender ... --status` command the output prints, which asks once where the job stands. It needs a backend with the async re-render handling (PPY-4611d5).
 - `rerender --no-invalidate` rebuilds the pages from the deployed hooks and **does not purge**; use it after link writes when the edge may wait five minutes. The link commands (`stories related link`, `stories concepts link`, `stories references link`) re-render the published Stories whose page changed by themselves (never purging, a failure is only a warning, at most 20 per command); there is no `--no-rerender` on them.
-- `stories page refresh LINEAGE` is the editor's way: it re-renders the Story's page and the index pages that list it and purges them; more than five paths are a dry run until you repeat it with `--confirm`.
+- `stories page refresh LINEAGE` is the editor's way: it re-renders the Story's page and the index pages that list it and purges them; more than five paths are a dry run until you repeat it with `--confirm`. It starts the re-render and answers at once with a job key (the connector's function is stopped after 25 seconds, so nothing waits). Say how it ended with `stories page status LINEAGE` (state `done`, `failed` with the `reason`, `running` or `unknown`; `running` and `unknown` are not failures, ask again later). A re-render that saving, tagging or linking started names its job key in its answer's `rerender` block (`jobs`, `warning`): ask with `stories page status LINEAGE --job-key KEY`, and repeat `stories page refresh LINEAGE` if it failed.
 - `system pages inspect (--story LINEAGE | --path PATH)` is read only unless `--fix`: the record, the stored page and what the edge serves, with one verdict.
 - Purge only exact pages (both URL forms and the Markdown twin), never `/*`.
 

@@ -42,7 +42,7 @@ def closed_story(client=None):
         if key == "rated":
             continue
         step = checklist.STEP_BY_KEY[key]
-        if key in ("fact_check", "illustration"):
+        if key in ("fact_check", "illustration", "related_content"):
             checklist.set_step(client, lineage, key, "skipped", actor=PERSON, reason="Judged from its own records in this test.")
         elif step.manual:
             checklist.set_step(client, lineage, key, "done", actor=PERSON, note="Read it through.")
@@ -132,14 +132,12 @@ def test_a_template_step_the_story_has_no_item_for_is_not_read_as_closed_when_a_
     for row_id in [row_id for row_id, row in client.tables["Item"].items() if row.get("parentLineageId") == lineage and row.get("lineageId", "").endswith(("-concepts", "-related_content", "-review_search"))]:
         client.delete_record("Item", row_id)
     assert not {"concepts", "related_content", "review_search"} & {row["stepKey"] for row in checklist.read_steps(client, lineage)}
-    revision = save_story_version(client, lineage, front_matter_yaml='title: "A Story"', body_markus="A revised text.", actor="AI", change_reason="revised")
+    revision = save_story_version(client, lineage, front_matter_yaml='title: "A Story"', body_markus=item.get("bodyMarkus") or "", actor="AI", change_reason="republished, the text unchanged")   # an edit of the text would reopen the reviews too
     with pytest.raises(checklist.ChecklistError) as refused:
         checklist.require_checklist_closed(client, revision)
     assert {step["key"] for step in refused.value.open_steps} == {"concepts", "related_content", "review_search"}
 
 
-@pytest.mark.xfail(strict=True, reason="Documented design (docs/story-procedure.md, Staleness): a copy edit or review lens done for an earlier version reads stale and is listed "
-                                       "under remaining, but the gate refuses only an open step. A translation's human review is held to its version; an original's is not. Ryan decides.")
 def test_a_review_done_for_an_earlier_text_does_not_let_the_edited_text_publish():
     client, item = closed_story()
     lineage = item["lineageId"]

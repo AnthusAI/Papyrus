@@ -413,3 +413,29 @@ class LinkStoryRerenderOutcomeTest(unittest.TestCase):
 def _signed(newsroom, name, arguments):
     data = newsroom.graphql("mutation Refresh", {"input": json.dumps({"operation": name, **arguments})})
     return json.loads(data["refreshSitePages"])
+
+
+class BackgroundTaskLeaseWaitTest(unittest.TestCase):
+    """The 2026-12-15 Bitcoin page: a scheduled re-render gave up after the default two-minute lease wait and Lambda's two retries while a whole-site projection held the lease."""
+
+    def test_a_scheduled_rerender_waits_for_the_lease_as_long_as_the_invocation_may_run(self) -> None:
+        class Context:
+            wait_seconds = 120.0
+            lease = None
+
+        context = Context()
+        context.lease = context
+        widened = handler.waiting_for_lease(context, 700.0)
+        self.assertEqual(widened.lease.wait_seconds, 700.0)
+        self.assertEqual(handler.waiting_for_lease(Context(), None).wait_seconds, 120.0)   # no deadline (a test, a local run): the default wait
+
+    def test_the_task_asks_for_the_wait_the_invocation_has_left_less_the_drain_reserve(self) -> None:
+        asked: list = []
+        service = FakeService(WROTE)
+        lambda_context = mock.Mock(get_remaining_time_in_millis=lambda: 900_000)
+        with mock.patch.object(handler, "refresh_service", side_effect=lambda client, who="x", lease_wait=None: asked.append(lease_wait) or service), \
+                mock.patch.object(handler, "publish_jobs_from_environment", return_value=None):
+            handler.run_page_refresh_rerender_task(object(), {"scope": "story", "storyLineageId": LINEAGE, "invalidate": False}, lambda_context)
+            handler.run_page_refresh_rerender_task(object(), {"scope": "story", "storyLineageId": LINEAGE, "invalidate": False})
+        self.assertAlmostEqual(asked[0], 900 - handler.DRAIN_RESERVE_SECONDS, delta=2)
+        self.assertIsNone(asked[1])

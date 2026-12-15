@@ -84,3 +84,11 @@ The tools do not quietly take a different path when the right one is missing. Th
 - [A backend that lacks a model is an error, not a reason to skip the work](no-fallbacks-missing-models.feature)
 - [A run writes where it is told to, or stops](no-fallbacks-run-directory.feature)
 - [Web search providers are named in one place](no-fallbacks-web-search.feature)
+
+## Not yet placed in the reading order
+
+Added by scripts/generate_feature_chapters.py. Move each entry into the group it belongs to, and say in your own words what it specifies.
+
+<!-- generated:chapter-features -->
+- [A deploy render that cannot run yet is queued, never reported done](deploy-render-queued.feature)
+<!-- /generated:chapter-features -->
