@@ -681,7 +681,7 @@ Concepts, sections, doctrine and relations.
 | `papyrus knowledge concepts show <id>` | Read one Concept. | editorial | MCP and CLI |
 | `papyrus knowledge related list <concept> [--limit N]` | Find the Concepts near one Concept. | editorial | MCP and CLI |
 | `papyrus knowledge concepts adopt <concept> --revision VALUE [--actor ai|human]` | Adopt a proposed Concept. | editorial | MCP and CLI |
-| `papyrus knowledge concepts create --name VALUE [--kind VALUE] [--aliases VALUE] [--description VALUE] [--actor ai|human]` | Create a Concept, with its other names and its description. | editorial | MCP and CLI |
+| `papyrus knowledge concepts create --name VALUE [--kind VALUE] [--aliases VALUE] [--description VALUE] [--distinct-from VALUE] [--actor ai|human]` | Create a Concept, with its other names and its description. | editorial | MCP and CLI |
 | `papyrus knowledge concepts describe <concept> --text VALUE [--actor ai|human]` | Set a Concept's description. | editorial | MCP and CLI |
 | `papyrus knowledge concepts accept-description <concept> [--actor ai|human]` | Accept the description a Concept already has. | editorial | MCP and CLI |
 | `papyrus knowledge concepts set-page <concept> --set yes|no|machine [--actor ai|human]` | Decide whether a Concept has a public page. | editorial | MCP and CLI |

@@ -198,6 +198,10 @@ def _validate(schema: dict, args: Any) -> None:
     for key, value in args.items():
         rule = schema["properties"][key]
         kind = rule["type"]
+        if rule.get("repeatable") and isinstance(value, list):   # a flag the CLI lets be given again arrives as a list
+            for each in value:
+                _validate({"properties": {key: {**rule, "repeatable": False}}, "required": []}, {key: each})
+            continue
         if ((kind == "string" and (not isinstance(value, str) or len(value) < rule.get("minLength", 0)))
             or (kind == "integer" and (type(value) is not int or value < rule.get("minimum", value) or value > rule.get("maximum", value)))
             or (kind == "number" and (isinstance(value, bool) or not isinstance(value, (int, float)) or value < rule.get("minimum", value) or value > rule.get("maximum", value)))

@@ -10,6 +10,7 @@ import json
 from datetime import datetime, timezone
 from typing import Any
 
+from .. import concept_match_keys as match_keys
 from ..localize.dispatch import decode_image
 from .keys import CONCEPT, entity_key
 from .primary import PRIMARY, lineage_of, sync_node
@@ -17,6 +18,8 @@ from .settings import site_primary_language  # noqa: F401 (the consumer's own na
 from .store import LabelStore
 
 WATCHED = ("displayName", "aliases", "description", "nodeKey", "language", "versionState")
+#: What the match keys (``concept_match_keys``) are made from: the names, the kind, and whether the Concept is accepted.
+MATCH_WATCHED = ("displayName", "aliases", "nodeKind", "status", "versionState")
 
 
 def _now() -> str:
@@ -31,9 +34,13 @@ def changed(old: dict[str, Any] | None, new: dict[str, Any]) -> bool:
     return old is None or any(old.get(name) != new.get(name) for name in WATCHED)
 
 
+def match_changed(old: dict[str, Any] | None, new: dict[str, Any]) -> bool:
+    return old is None or any(old.get(name) != new.get(name) for name in MATCH_WATCHED)
+
+
 def handle_changes(events: list[dict[str, Any]], client: Any, *, now: str | None = None) -> dict[str, int]:
     """``events`` are ``{"event": INSERT|MODIFY|REMOVE, "old": row|None, "new": row|None}``. Counts of the label rows written."""
-    totals = {"nodes": 0, "created": 0, "updated": 0, "deleted": 0, "language": 0, "stale": 0}
+    totals = {"nodes": 0, "created": 0, "updated": 0, "deleted": 0, "language": 0, "stale": 0, "matchKeysCreated": 0, "matchKeysDeleted": 0}
     stamp = now or _now()
     primary = None
     for event in events:
@@ -45,8 +52,15 @@ def handle_changes(events: list[dict[str, Any]], client: Any, *, now: str | None
                     if row.get("origin") == PRIMARY:
                         store.delete(row["id"])
                         totals["deleted"] += 1
+                if _current(old):
+                    totals["matchKeysDeleted"] += match_keys.remove_node(client, old)
             continue
-        if not _current(new) or not changed(old, new):
+        if not _current(new):
+            continue
+        if match_changed(old, new):
+            for name, value in match_keys.sync_node(client, new, now=stamp).items():
+                totals["matchKeys" + name.capitalize()] += value
+        if not changed(old, new):
             continue
         primary = primary or site_primary_language(client)
         counts = sync_node(client, new, primary_language=primary, now=stamp)

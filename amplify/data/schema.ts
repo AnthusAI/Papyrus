@@ -49,7 +49,7 @@ const realtimeModel = <Fields extends Parameters<typeof a.model>[0]>(fields: Fie
 export const OPTIONAL_MODEL_GROUPS = {
   editions: ["Edition", "EditionItem", "PublishedEdition", "PublishedEditionItem"],
   knowledge: ["KnowledgeArtifact", "KnowledgeCorpus", "KnowledgeImportRun", "KnowledgeRawPayload"],
-  semantic: ["SemanticNode", "SemanticRelation", "SemanticRelationType", "EntityLabel"],
+  semantic: ["SemanticNode", "SemanticRelation", "SemanticRelationType", "EntityLabel", "ConceptMatchKey"],
   review: ["ReviewRequest", "ReviewRecipientRule", "ReviewReadMark"],
   procedures: ["ProcedureDefinition", "ProcedureRun", "ProcedureVersion"],
   editorial: ["EditorialCheckRun", "EditorialFeedback", "EditorialPolicy", "EditorialCheckSettings"],
@@ -2388,6 +2388,27 @@ const definitions = {
       index("entityKey").sortKeys(["sortKey"]).queryField("listEntityLabelsByEntityAndSortKey"),
       index("nameKey").queryField("listEntityLabelsByNameKey"),
       index("workKey").sortKeys(["updatedAt"]).queryField("listEntityLabelsByWorkKeyAndUpdatedAt"),
+    ])
+    .authorization((allow) => [
+      allow.groups(contentWriteGroups),
+    ]),
+
+  /** One filing of a Concept name for the fuzzy duplicate rules (acronym, surname, containment; src/papyrus_content/concept_match_keys.py). The stream consumer
+   *  of the SemanticNode table writes a row for every key each name of an accepted, current Concept is filed under; a create reads the rows under the keys its own
+   *  name looks under, so a near-duplicate is found with a few index queries, never by comparing with every Concept of the kind. `matchKey` is
+   *  `{kind}#{check}#{side}#{value}` (tenant in front on a shared stack); `entityId` is the Concept's lineage id, the key of the rows to bring true when it changes. */
+  ConceptMatchKey: modelWithoutSubscriptions({
+      id: a.id().required(),
+      tenantId: a.string(),
+      entityId: a.id().required(),
+      nodeKind: a.string().required(),
+      matchKey: a.string().required(),
+      createdAt: a.datetime(),
+      updatedAt: a.datetime(),
+    })
+    .secondaryIndexes((index) => [
+      index("matchKey").queryField("listConceptMatchKeysByMatchKey"),
+      index("entityId").queryField("listConceptMatchKeysByEntityId"),
     ])
     .authorization((allow) => [
       allow.groups(contentWriteGroups),

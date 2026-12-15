@@ -9,6 +9,8 @@ INDEXES = {
     "entityLabelsByEntity": ("EntityLabel", "entityKey"),
     "entityLabelsByName": ("EntityLabel", "nameKey"),
     "entityLabelsByWork": ("EntityLabel", "workKey"),
+    "conceptMatchKeysByKey": ("ConceptMatchKey", "matchKey"),
+    "conceptMatchKeysByEntity": ("ConceptMatchKey", "entityId"),
     "semanticNodesByLineage": ("SemanticNode", "lineageId"),
     "semanticNodesByNodeKey": ("SemanticNode", "nodeKey"),
 }
@@ -16,7 +18,7 @@ INDEXES = {
 
 class FakeSite:
     def __init__(self, primary: str = "en", tenant_id: str | None = None):
-        self.tables: dict[str, dict[str, dict[str, Any]]] = {"SemanticNode": {}, "EntityLabel": {}}
+        self.tables: dict[str, dict[str, dict[str, Any]]] = {"SemanticNode": {}, "EntityLabel": {}, "ConceptMatchKey": {}}
         self.primary = primary
         self.tenant_id = tenant_id
         self.scans = 0
