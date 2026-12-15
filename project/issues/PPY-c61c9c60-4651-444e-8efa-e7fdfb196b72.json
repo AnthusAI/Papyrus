@@ -10,9 +10,17 @@
   "parent": "PPY-376e8515-5591-481a-b0a3-1be5294dd787",
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "16170492-bced-4cd5-8b38-26a6da9b64f1",
+      "author": "home",
+      "text": "Check FAILED 2026-12-15 on MoM 6.33.0: papyrus stories procedure show item-idea-0011976625727c7c--es-419 (published localization) lists the English template steps (direction, research, outline, fact_check, editor_review, concepts... not_done/unknown) rather than translate/faithfulness/copy_edit/publish. Left open.",
+      "created_at": "2026-12-15T15:56:55.780092Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-11-13T14:31:18.038792Z",
-  "updated_at": "2026-11-13T14:31:18.038840Z",
+  "updated_at": "2026-12-15T15:56:55.780358Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

@@ -60,10 +60,17 @@
       "text": "home (mom-close / claude-code / claude-sonnet-5-5): MoM 6.32.2 rollout 2026-12-15. NOT closed. CLI 6.32.2 update-live --run for item-wiki-steganography, item-wiki-organization-privacy-international and item-wiki-hallucination (PAPYRUS_CONTENT_ACTIONS_FUNCTION = the MoM content-actions function amplify-d260vp72hqglnc-...-Ri8ZqKDPLt2u, needed on this machine). Result now: /wiki/hallucination/ one h1, /wiki/organization-privacy-international/ and /wiki/steganography/ still two h1. Blocker: the deploy's item-pages drain (content-actions 'drain', one part about every 13 min, started 11:43Z) holds the site projection lease back to back, so a single-Story update-live waits 120 s and fails with ProjectionLeaseHeld (CLI shows a 120 s read timeout), and no Story page has been re-rendered since the 6.32.2 deploy (the newest article page is last-modified 12-14). Recheck the two pages when the drain ends, or rerun update-live then.",
       "created_at": "2026-12-15T12:56:48.236031Z",
       "comment_type": "default"
+    },
+    {
+      "id": "a8c51e8c-996b-4ef3-a080-a5270ceb75d0",
+      "author": "home",
+      "text": "Check FAILED 2026-12-15 on MoM 6.33.0: 3 update-live --run attempts per page (steganography, organization-privacy-international) with the content-actions function all hit Lambda read timeouts while the post-deploy drain holds the projection lease (back-to-back 11-15 min runs, other waiters 10 s retries). Both live pages still have 2 h1. Needs the drain to finish, then update-live.",
+      "created_at": "2026-12-15T15:56:56.513329Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-14T17:38:05.823157Z",
-  "updated_at": "2026-12-15T12:56:48.236553Z",
+  "updated_at": "2026-12-15T15:56:56.513611Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
