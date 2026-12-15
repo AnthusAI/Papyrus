@@ -315,37 +315,38 @@ class StaffKnowledge:
         node = self._node(applied["node"]["id"])
         return {"concept": self._concept_row(node), "applied": applied["applied"]}
 
-    def knowledge_concept_merge(self, principal, *, duplicate: str, into: str, expectedRevision: str, dryRun: bool = False) -> dict:
-        """Merge a duplicate Concept into the one that stays. It moves rows the site's review mutation cannot, so it needs AWS credentials."""
-        from .knowledge_snapshot.actors import Actor
-        from .knowledge_snapshot.entity_merge import merge_plan
-        from .knowledge_snapshot.entity_review import EntityReviewError, find_node
-        from .knowledge_snapshot.loaders import relations_of_nodes
-        from .knowledge_snapshot.review_writes import migration_changes
-        from .command_runner import InvalidArgument, ToolForbidden
-        from .records import apply_record_changes
+    def _concept_structure(self, principal, operation: str, arguments: dict, direct) -> dict:
+        """A merge or a kind change, which move rows an editor's token cannot write. A signed-in session (a person's, or an agent working in it) asks the site's own function, which checks the
+        editor; AWS credentials (``--auth iam``) write directly. Either way one plan (``concept_structure``) decides the change."""
+        from .command_runner import InvalidArgument
+        from .concept_structure import ConceptStructureError
         from .signed_in_concepts import on_signed_in_lane
 
-        if not principal.is_operator or on_signed_in_lane(self.client):
-            raise ToolForbidden("Merging Concepts moves their links and needs operator credentials: run papyrus knowledge concepts merge on the command line with --auth iam.")
+        if on_signed_in_lane(self.client) or not principal.is_operator:
+            return self._story_operation(principal, operation, arguments)
         self._reference_scope()
-        with request_meter.sweep("knowledge-concept-merge"):   # the alias check reads every Concept of the kind
-            rows = self.client.list_records("SemanticNode")
         try:
-            first, survivor = find_node(rows, duplicate), find_node(rows, into)
-            self._check_revision(first, expectedRevision)
-            records, patches = merge_plan(first, survivor, rows, relations_of_nodes(self.client, [first, survivor]),
-                                          actor=Actor("human", None, _today()), now=_now())
-        except EntityReviewError as error:
+            return direct()
+        except ConceptStructureError as error:
+            if str(error).startswith("The Concept changed"):
+                from .command_runner import StaleRevision
+
+                raise StaleRevision(str(error)) from None
             raise InvalidArgument(str(error)) from None
-        changes = migration_changes(self.client, records, patches)
-        counts: dict[str, int] = {}
-        for change in changes:
-            label = f"{change['modelName']} {change['action']}"
-            counts[label] = counts.get(label, 0) + 1
-        if not dryRun:
-            apply_record_changes(self.client, changes)
-        return {"duplicate": first["nodeKey"], "into": survivor["nodeKey"], "changes": counts, "dryRun": bool(dryRun), "next": MERGE_NEXT}
+
+    def knowledge_concept_merge(self, principal, *, duplicate: str, into: str, expectedRevision: str, dryRun: bool = False) -> dict:
+        """Merge a duplicate Concept into the one that stays: the site's function for a signed-in editor (a person or an agent in that session), or directly with AWS credentials."""
+        from .concept_structure import merge_concepts
+
+        return self._concept_structure(principal, "merge_concepts", {"duplicate": duplicate, "into": into, "expectedRevision": expectedRevision, "dryRun": bool(dryRun)},
+                                       lambda: merge_concepts(self.client, duplicate, into, expectedRevision, dry_run=bool(dryRun)))
+
+    def knowledge_concept_change_kind(self, principal, *, concept: str, kind: str, dryRun: bool = False) -> dict:
+        """Give a Concept another kind: the site's function for a signed-in editor, or directly with AWS credentials."""
+        from .concept_structure import change_concept_kind
+
+        return self._concept_structure(principal, "change_concept_kind", {"concept": concept, "kind": kind, "dryRun": bool(dryRun)},
+                                       lambda: change_concept_kind(self.client, concept, kind, dry_run=bool(dryRun)))
 
     # --- sections ---------------------------------------------------------------------------------------------------------------------------------
 

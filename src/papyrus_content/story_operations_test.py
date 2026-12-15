@@ -630,3 +630,24 @@ def test_apply_research_packet_runs_the_assignments_own_handler_as_the_signed_in
     assert error_code(world.run("apply_research_packet", AGENT, lineageId=LINEAGE, assignment="assignment-9", research=packet)) == "not-found"
     assert error_code(world.run("apply_research_packet", AGENT, lineageId=LINEAGE, assignment="assignment-1", research="/etc/passwd")) == "invalid-input"
     assert len(seen) == 1
+
+
+def test_merge_and_change_kind_run_the_concept_plan_as_the_signed_in_session(monkeypatch):
+    from . import concept_structure
+
+    world = World()
+    seen = []
+    monkeypatch.setattr(concept_structure, "merge_concepts", lambda client, duplicate, into, revision, **kwargs: seen.append(("merge", duplicate, into, revision, kwargs)) or
+                        {"duplicate": duplicate, "into": into, "changes": {}, "dryRun": kwargs["dry_run"], "next": "x"})
+    monkeypatch.setattr(concept_structure, "change_concept_kind", lambda client, concept, kind, **kwargs: seen.append(("kind", concept, kind, kwargs)) or
+                        {"concept": concept, "newKey": "maker--x", "kind": kind, "changes": {}, "dryRun": kwargs["dry_run"]})
+    merged = world.run("merge_concepts", AGENT, duplicate="a--b", into="a--c", expectedRevision="r1", dryRun=True)
+    assert merged["ok"] is True and merged["dryRun"] is True
+    assert world.run("change_concept_kind", AGENT, concept="a--b", kind="maker")["newKey"] == "maker--x"
+    assert seen[0][:4] == ("merge", "a--b", "a--c", "r1") and seen[0][4]["dry_run"] is True and seen[1][3]["dry_run"] is False
+
+    def refuse(*args, **kwargs):
+        raise concept_structure.ConceptStructureError("The Concept changed since you read it. Read it again.")
+
+    monkeypatch.setattr(concept_structure, "merge_concepts", refuse)
+    assert error_code(world.run("merge_concepts", AGENT, duplicate="a--b", into="a--c", expectedRevision="old")) == "stale_version"

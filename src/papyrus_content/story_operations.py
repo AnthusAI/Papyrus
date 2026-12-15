@@ -64,6 +64,8 @@ OPERATIONS: dict[str, StoryOperation] = {operation.name: operation for operation
     _operation("record_citation_check", ("answers",), ("version",)),
     _operation("refresh_tweets", (), ("post",)),
     _operation("apply_research_packet", ("assignment", "research"), ("researchMode",)),
+    StoryOperation("merge_concepts", True, {"required": ("duplicate", "into", "expectedRevision"), "optional": ("dryRun",)}),   # a Concept's, not a Story's: no lineage
+    StoryOperation("change_concept_kind", True, {"required": ("concept", "kind"), "optional": ("dryRun",)}),
 )}
 
 
@@ -961,7 +963,39 @@ def _apply_research_packet(client: Any, arguments: dict, caller: Caller, service
     return {"lineageId": lineage, **result}
 
 
+def _concept_structure_result(run: Callable[[], dict]) -> dict:
+    from .concept_structure import ConceptStructureError
+
+    try:
+        return run()
+    except ConceptStructureError as error:
+        raise Refused("stale_version" if str(error).startswith("The Concept changed") else "refused", str(error)) from None
+
+
+def _merge_concepts(client: Any, arguments: dict, caller: Caller, services: Services) -> dict:
+    """Merge a duplicate Concept into the one that stays, as ``knowledge concepts merge`` always did. It retires a node and moves its links, which only the site's function may write, so a
+    signed-in editor's session (a person's, or an agent working in it) asks here; the editor check is the function's. The Concept graph is written as the site's, never as the caller."""
+    from .concept_structure import merge_concepts
+
+    result = _concept_structure_result(lambda: merge_concepts(client, arguments["duplicate"], arguments["into"], arguments["expectedRevision"], dry_run=bool(arguments.get("dryRun")),
+                                                              actor_kind="human"))
+    print(json.dumps({"event": "papyrus_concepts_merged", "duplicate": result["duplicate"], "into": result["into"], "dryRun": result["dryRun"], "actor": caller.actor, "lane": caller.lane}))
+    return result
+
+
+def _change_concept_kind(client: Any, arguments: dict, caller: Caller, services: Services) -> dict:
+    """Give a Concept another kind, as ``knowledge concepts change-kind`` always did; the site's function writes it for a signed-in editor's session."""
+    from .concept_structure import change_concept_kind
+
+    result = _concept_structure_result(lambda: change_concept_kind(client, arguments["concept"], arguments["kind"], dry_run=bool(arguments.get("dryRun")),
+                                                                  actor_kind="human"))
+    print(json.dumps({"event": "papyrus_concept_kind_changed", "concept": result["concept"], "newKey": result["newKey"], "dryRun": result["dryRun"], "actor": caller.actor, "lane": caller.lane}))
+    return result
+
+
 _RUNNERS: dict[str, Callable[[Any, dict, Caller, Services], dict]] = {
+    "merge_concepts": _merge_concepts,
+    "change_concept_kind": _change_concept_kind,
     "apply_research_packet": _apply_research_packet,
     "suppress_history": suppress_history,
     "create": _create, "update": _update, "move_stage": _move_stage, "spike": _spike, "retire": _retire, "delete": _delete, "publish": _publish,

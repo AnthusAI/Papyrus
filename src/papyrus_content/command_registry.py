@@ -222,6 +222,7 @@ REGISTRY: tuple[RegisteredCommand, ...] = (
              {"limit": LIMIT}),
     _command("knowledge", "concepts-adopt", STAFF, "knowledge_concept_adopt", {"concept": STRING, "expectedRevision": STRING}, ACTOR,
              writes="writes"),
+    _command("knowledge", "concepts-change-kind", STAFF, "knowledge_concept_change_kind", {"concept": STRING, "kind": STRING}, {"dryRun": {"type": "boolean"}}, writes="writes"),
     _command("knowledge", "concepts-merge", STAFF, "knowledge_concept_merge", {"duplicate": STRING, "into": STRING, "expectedRevision": STRING}, {"dryRun": {"type": "boolean"}}, writes="writes"),
     _command("knowledge", "sections-list", STAFF, "knowledge_sections_list", {}, {"includeDisabled": {"type": "boolean"}}),
     _command("knowledge", "sections-show", STAFF, "knowledge_section_get", {"section": STRING}),
