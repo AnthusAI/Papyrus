@@ -44,3 +44,16 @@ Feature: A new Concept is checked for near-duplicates from the indexes
     When the label backfill is applied
     And an editor tries to create the organization "NTSB"
     Then the Concept create is refused with a warning that it looks like "National Transportation Safety Board"
+
+  Scenario: A caller who says the Concept is a different thing goes past a fuzzy warning
+    Given the accepted Concept of kind organization "Open Source" is filed
+    When an editor tries to create the organization "Open Source Initiative"
+    Then the Concept create is refused with a warning that it looks like "Open Source"
+    And the refusal says how to go on: add the name as an alias, or repeat with --distinct-from "organization--open-source"
+    When an editor tries to create the organization "Open Source Initiative" distinct from "organization--open-source"
+    Then the Concept is made
+
+  Scenario: Saying a Concept is different never overrides a same-name clash
+    Given the accepted Concept of kind organization "NTSB" is filed
+    When an editor tries to create the organization "The NTSB" distinct from "organization--ntsb"
+    Then the Concept create is refused with a warning that it looks like "NTSB"

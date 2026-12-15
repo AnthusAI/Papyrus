@@ -353,3 +353,15 @@ def test_without_accepted_nodes_the_review_behaves_as_before(client):
     typed = typed_run(("organization", "Redwood"))
     patches, decisions = review.review_entities([dup], typed, lambda n: [], AcceptingModel(), ACTOR, now=NOW, vocabulary={})
     assert decisions[0].applied is True
+
+
+def test_add_goes_past_a_fuzzy_warning_with_distinct_from_and_never_past_a_same_name_clash(client):
+    seed(client, "person", "Elon Musk")
+    with pytest.raises(ValueError, match="--distinct-from person--elon-musk"):
+        run(commands.knowledge_entities_add, "--kind", "person", "--name", "Musk", "--actor", "ai")
+    run(commands.knowledge_entities_add, "--kind", "person", "--name", "Musk", "--distinct-from", "person--elon-musk", "--actor", "ai")
+    assert len(nodes_named(client, "Musk")) == 1
+    assert [row for row in client.rows["ConceptMatchKey"].values() if "#distinct#" in row["matchKey"]]
+    seed(client, "organization", "NTSB")
+    with pytest.raises(ValueError, match="looks like"):
+        run(commands.knowledge_entities_add, "--kind", "organization", "--name", "The NTSB", "--distinct-from", "organization--ntsb", "--actor", "ai")

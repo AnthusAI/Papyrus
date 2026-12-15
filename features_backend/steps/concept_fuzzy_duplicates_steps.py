@@ -69,10 +69,11 @@ def step_rename(context, name, new_name):
 
 
 @when('an editor tries to create the {kind} "{name}"')
-def step_create(context, kind, name):
+@when('an editor tries to create the {kind} "{name}" distinct from "{key}"')
+def step_create(context, kind, name, key=""):
     context.refusal, context.made = None, None
     try:
-        context.made = _concept_create(context.site, {"name": name, "kind": kind, "actorKind": "ai"}, Caller("agent:1", None, "cli"), Services())
+        context.made = _concept_create(context.site, {"name": name, "kind": kind, "distinctFrom": key, "actorKind": "ai"}, Caller("agent:1", None, "cli"), Services())
     except Refused as error:
         context.refusal = str(error)
 
@@ -90,3 +91,8 @@ def step_created(context):
 @then("the Concept table was never listed")
 def step_not_listed(context):
     assert context.site.listed == [] and context.site.scans == 0
+
+
+@then('the refusal says how to go on: add the name as an alias, or repeat with --distinct-from "{key}"')
+def step_how_to_go_on(context, key):
+    assert "edit-aliases" in context.refusal and f"--distinct-from {key}" in context.refusal, context.refusal

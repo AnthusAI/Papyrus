@@ -209,3 +209,74 @@ def test_the_backfill_files_the_concepts_that_exist_and_a_dry_run_writes_nothing
     assert done["matchKeysCreated"] == dry["matchKeysCreated"] and site.tables["ConceptMatchKey"]
     assert backfill_entity_labels(site, apply=True, now=NOW)["matchKeysCreated"] == 0   # resumable: a second pass writes nothing
     assert match_keys.find_fuzzy_duplicate(site, "organization", "NTSB") is not None
+
+
+# --- a way past a near-duplicate warning: --distinct-from -----------------------------------------------------------------------------------------------
+
+def test_the_refusal_says_how_to_go_on():
+    site = concepts(NTSB)
+    with pytest.raises(EntityReviewError) as refused:
+        create(site, "organization", "NTSB")
+    assert "edit-aliases --key organization--national-transportation-safety-board" in str(refused.value)
+    assert "--distinct-from organization--national-transportation-safety-board" in str(refused.value)
+
+
+def test_distinct_from_lets_a_different_thing_through_and_records_it():
+    from papyrus_content.story_operations import Caller, Services, _concept_create
+
+    site = concepts(("organization", "Open Source"))
+    caller, services = Caller("agent:1", None, "cli"), Services()
+    from papyrus_content.story_operations import Refused
+
+    with pytest.raises(Refused, match=r"--distinct-from organization--open-source"):
+        _concept_create(site, {"name": "Open Source Initiative", "kind": "organization", "actorKind": "ai"}, caller, services)
+    made = _concept_create(site, {"name": "Open Source Initiative", "kind": "organization", "distinctFrom": "organization--open-source", "actorKind": "ai"}, caller, services)
+    assert made["created"] is True and site.scans == 0
+    assert any("#distinct#" in row["matchKey"] for row in site.tables["ConceptMatchKey"].values())
+    # another create of the same name (the first Concept gone) does not meet the warning again
+    site.tables["SemanticNode"] = {key: row for key, row in site.tables["SemanticNode"].items() if row["displayName"] != "Open Source Initiative"}
+    assert create(site, "organization", "Open Source Initiative").created is True
+    # filing the flagged Concept again keeps the answer
+    flagged = next(row for row in site.tables["SemanticNode"].values() if row["displayName"] == "Open Source")
+    match_keys.sync_node(site, flagged, now=NOW)
+    assert any("#distinct#" in row["matchKey"] for row in site.tables["ConceptMatchKey"].values())
+
+
+def test_two_people_sharing_a_surname_can_be_made_with_distinct_from():
+    from papyrus_content.story_operations import Caller, Services, _concept_create
+
+    site = concepts(("person", "Elon Musk"))
+    made = _concept_create(site, {"name": "Musk", "kind": "person", "distinctFrom": "person--elon-musk", "actorKind": "ai"}, Caller("a", None, "cli"), Services())
+    assert made["created"] is True
+
+
+def test_distinct_from_never_overrides_a_same_name_or_alias_clash():
+    from papyrus_content.story_operations import Caller, Refused, Services, _concept_create
+
+    site = concepts(("organization", "NTSB"))
+    caller = Caller("a", None, "cli")
+    with pytest.raises(Refused, match="looks like"):
+        _concept_create(site, {"name": "The NTSB", "kind": "organization", "distinctFrom": "organization--ntsb", "actorKind": "ai"}, caller, Services())
+    with pytest.raises(Refused, match="already has one of these names|looks like"):
+        _concept_create(site, {"name": "Safety Board", "kind": "organization", "aliases": "NTSB", "distinctFrom": "organization--ntsb", "actorKind": "ai"}, caller, Services())
+
+
+def test_distinct_from_an_unknown_concept_is_refused():
+    from papyrus_content.story_operations import Caller, Refused, Services, _concept_create
+
+    with pytest.raises(Refused, match="No entity"):
+        _concept_create(concepts(NTSB), {"name": "NTSB", "kind": "organization", "distinctFrom": "organization--nope", "actorKind": "ai"}, Caller("a", None, "cli"), Services())
+
+
+def test_the_flag_is_the_same_on_the_cli_and_the_connector():
+    """``--distinct-from KEY`` (repeatable) parses in the grammar and the command validates it as the connector's ``distinctFrom``."""
+    from papyrus_content.command_grammar import Run, parse_command
+    from papyrus_content.command_runner import _validate
+    from papyrus_content.command_registry import BY_PATH
+
+    run = parse_command(["knowledge", "concepts", "create", "--kind", "person", "--name", "Musk", "--distinct-from", "person--a", "--distinct-from", "person--b"], cli=True)
+    assert isinstance(run, Run) and run.arguments["distinctFrom"] == ["person--a", "person--b"]
+    command = BY_PATH[("knowledge", "concepts", "create")].command
+    schema = {"properties": {**command.required, **command.optional} if hasattr(command, "required") else command.schema["properties"], "required": []}
+    _validate(schema, {"distinctFrom": "person--a; person--b"})
+    _validate(schema, {"distinctFrom": ["person--a", "person--b"]})

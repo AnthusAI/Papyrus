@@ -60,7 +60,7 @@ OPERATIONS: dict[str, StoryOperation] = {operation.name: operation for operation
     _operation("unlink_concept", ("concept",)),
     # A Concept is not a Story: this takes no lineageId. The site runs them (it holds the rights the editor's token lacks) after the staff check.
     StoryOperation("concept_publish_page", True, {"required": ("concept",), "optional": ()}),
-    StoryOperation("concept_create", True, {"required": ("name", "kind"), "optional": ("aliases", "description", "actorKind", "actorName")}),
+    StoryOperation("concept_create", True, {"required": ("name", "kind"), "optional": ("aliases", "description", "distinctFrom", "actorKind", "actorName")}),
     _operation("link_story", ("to",), ("note", "reinstate")),
     _operation("unlink_story", ("to",)),
     _operation("citation_worklist", (), ("version",), writes=False),
@@ -766,10 +766,15 @@ def _concept_publish_page(client: Any, arguments: dict, caller: Caller, services
         raise Refused("refused", str(error)) from None
 
 
+def _lineage_of(node: dict) -> str:
+    return str(node.get("lineageId") or node["id"])
+
+
 def _concept_create(client: Any, arguments: dict, caller: Caller, services: Services) -> dict:
     """Create an accepted Concept of any kind (person, organization, ...), or find the one that has the name, with its other names and its description.
     The same plan as the operator command ``add_plan`` (the site holds the rights an editor's token lacks), checked against the Concepts that answer to the names given, found through the indexes: exact, leading-article and shared-key duplicates, alias clashes and cross-kind ambiguity, and the fuzzy rules (acronym, surname, containment) through the match keys of ``concept_match_keys`` (``ConceptMatchKey`` rows). No whole-table read."""
-    from .concept_candidates import candidates_for_create
+    from .concept_candidates import candidates_for_create, find_current_node
+    from .concept_match_keys import record_distinct
     from .knowledge_snapshot.actors import make_actor
     from .knowledge_snapshot.entity_add import add_plan
     from .knowledge_snapshot.entity_review import EntityReviewError, describe_patches
@@ -781,7 +786,10 @@ def _concept_create(client: Any, arguments: dict, caller: Caller, services: Serv
     aliases = [part for part in str(arguments.get("aliases") or "").split(";") if part.strip()]
     try:
         names = [arguments["name"], *aliases]
-        plan = add_plan(arguments["kind"], arguments["name"], aliases, candidates_for_create(client, arguments["kind"], arguments["name"], names), actor=who, now=now)
+        distinct = [_lineage_of(find_current_node(client, key.strip())) for key in str(arguments.get("distinctFrom") or "").split(";") if key.strip()]
+        plan = add_plan(arguments["kind"], arguments["name"], aliases, candidates_for_create(client, arguments["kind"], arguments["name"], names), actor=who, now=now, distinct_from=distinct)
+        if plan.created and distinct:
+            record_distinct(client, arguments["kind"], arguments["name"], distinct, now=now)
         apply_record_changes(client, migration_changes(client, plan.records, plan.patches))
         node = dict(client.get_record("SemanticNode", plan.node["id"]) or plan.node)
         description = str(arguments.get("description") or "").strip()

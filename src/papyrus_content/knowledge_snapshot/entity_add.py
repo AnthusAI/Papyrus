@@ -22,7 +22,7 @@ from typing import Any
 
 from ..section_concepts import concept_slug, editor_concept_key, editor_concept_lineage_id
 from .actors import Actor, decode_review
-from .entity_duplicates import find_duplicate
+from .entity_duplicates import PROPOSE, find_duplicate
 from .entity_review import EntityReviewError, accept_patches, alias_patches
 from .keys import contains_email, kind_key, name_identity
 from .publish_run import STATUS_ACCEPTED, STATUS_GENERATED, STATUS_REJECTED, new_node_row, create_only_record
@@ -49,6 +49,10 @@ class AddPlan:
     records: list[dict] = field(default_factory=list)
     patches: list[dict] = field(default_factory=list)
     ambiguities: list[Ambiguity] = field(default_factory=list)
+
+
+#: The rules that only say two names look alike (a person decides); a distinction the caller states silences these and never a same-name hit.
+FUZZY_RULES = frozenset({"acronym", "surname", "containment"})
 
 
 def _lineage(node: Mapping[str, Any]) -> str:
@@ -123,6 +127,7 @@ def add_plan(
     actor: Actor,
     now: str,
     corpus_id: str | None = None,
+    distinct_from: Iterable[str] = (),
 ) -> AddPlan:
     rows = [dict(row) for row in node_rows]
     kind = kind_key(kind)
@@ -140,7 +145,17 @@ def add_plan(
     patches: list[dict] = []
     if node is None:
         hit = find_duplicate(kind, display, rows)
+        # The caller may say a fuzzy hit (acronym, surname, containment: the rules that only look alike) is a different thing. A same-name hit never gives way.
+        distinct = {str(lineage) for lineage in distinct_from}
+        excluded: set[str] = set()
+        while hit is not None and hit.action == PROPOSE and hit.rule in FUZZY_RULES and _lineage(hit.node) in distinct:
+            excluded.add(_lineage(hit.node))
+            hit = find_duplicate(kind, display, rows, among=lambda other: _lineage(other) not in excluded)
         if hit is not None:
+            if hit.action == PROPOSE:
+                raise EntityReviewError(
+                    f"{hit.sentence()} If it is the same thing, add the name to it as an alias with `knowledge concepts edit-aliases --key {hit.key} --add {display!r}`. "
+                    f"If it is a different thing, run the create again with `--distinct-from {hit.key}`.")
             raise EntityReviewError(f"{hit.sentence()} Add the name to it with `knowledge concepts edit-aliases --key {hit.key} --add ...`, or give this entity one of its names.")
         marks = decode_review(None).replace(accepted_by=actor)
         plan_node = new_node_row(kind, display, STATUS_ACCEPTED, import_run_id=IMPORT_RUN_ID, corpus_id=corpus_id, now=now, reason=marks.encode())

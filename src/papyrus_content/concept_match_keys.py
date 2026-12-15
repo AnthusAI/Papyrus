@@ -17,6 +17,7 @@ import hashlib
 from collections.abc import Iterable
 from typing import Any
 
+from .entity_labels.keys import fold
 from .entity_labels.lookup import current_nodes
 from .knowledge_snapshot.entity_duplicates import CHECKS, DuplicateFinder, default_rules, is_target, names_of, read_name
 from .knowledge_snapshot.keys import kind_key
@@ -68,6 +69,29 @@ def lookup_keys(kind: str, name: str, *, tenant_id: str | None = None) -> list[s
     return list(found)
 
 
+def _distinct_key(kind: str, name: str, tenant_id: str | None) -> str:
+    return global_key(f"{kind_key(kind)}#distinct#{fold(name)}", tenant_id)
+
+
+def record_distinct(client: Any, kind: str, name: str, lineages: Iterable[str], *, now: str) -> int:
+    """Remember that a caller said ``name`` is not the Concepts ``lineages`` (a near-duplicate warning that was answered): one ``distinct`` row under each, so
+    a later create of the same name does not meet the same warning. Never read as a name's filing; ``sync_node`` leaves these rows alone."""
+    tenant_id, key, written = getattr(client, "tenant_id", None), None, 0
+    key = _distinct_key(kind, name, tenant_id)
+    for lineage in dict.fromkeys(str(item) for item in lineages):
+        row_id = _row_id(lineage, key)
+        if row_id in {row["id"] for row in client.list_by_index("conceptMatchKeysByEntity", lineage)}:
+            continue
+        row = {"id": row_id, "tenantId": tenant_id, "entityId": lineage, "nodeKind": kind_key(kind), "matchKey": key, "createdAt": now, "updatedAt": now}
+        client.create_record(MODEL, {field: value for field, value in row.items() if value is not None})
+        written += 1
+    return written
+
+
+def _is_distinct(row: Any) -> bool:
+    return "#distinct#" in str(row.get("matchKey") or "")
+
+
 def _row_id(lineage: str, key: str) -> str:
     return f"{lineage}#{hashlib.sha256(key.encode('utf-8')).hexdigest()[:20]}"
 
@@ -79,7 +103,7 @@ def sync_node(client: Any, node: Any, *, now: str) -> dict[str, int]:
     lineage = _lineage(node)
     kind = kind_key(node.get("nodeKind") or "")
     wanted = {_row_id(lineage, key): key for key in keys_of(node, tenant_id=tenant_id)}
-    have = {row["id"] for row in client.list_by_index("conceptMatchKeysByEntity", lineage)}
+    have = {row["id"] for row in client.list_by_index("conceptMatchKeysByEntity", lineage) if not _is_distinct(row)}
     counts = {"created": 0, "deleted": 0}
     for row_id, key in wanted.items():
         if row_id not in have:
@@ -103,12 +127,13 @@ def remove_node(client: Any, node: Any) -> int:
 def fuzzy_candidates(client: Any, kind: str, names: Iterable[str]) -> list[dict]:
     """The accepted, current Concepts of ``kind`` that could be a fuzzy duplicate of any of ``names``: one query per key a name looks under, then one lineage
     read per Concept found. Give them to ``add_plan`` with the Concepts ``concept_candidates.clash_candidates`` finds."""
-    tenant_id, wanted = getattr(client, "tenant_id", None), kind_key(kind)
+    tenant_id, wanted, names = getattr(client, "tenant_id", None), kind_key(kind), [str(name) for name in names]
     lineages: list[str] = []
     for name in names:
         for key in lookup_keys(wanted, str(name), tenant_id=tenant_id):
             lineages.extend(str(row["entityId"]) for row in client.list_by_index("conceptMatchKeysByKey", key))
-    return [node for node in current_nodes(client, lineages).values() if is_target(node) and kind_key(node.get("nodeKind") or "") == wanted]
+    answered = {str(row["entityId"]) for name in names for row in client.list_by_index("conceptMatchKeysByKey", _distinct_key(wanted, str(name), tenant_id))}
+    return [node for node in current_nodes(client, lineages).values() if is_target(node) and kind_key(node.get("nodeKind") or "") == wanted and _lineage(node) not in answered]
 
 
 def find_fuzzy_duplicate(client: Any, kind: str, name: str):

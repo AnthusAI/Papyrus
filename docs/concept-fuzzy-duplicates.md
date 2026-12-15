@@ -11,6 +11,14 @@ The rules are `src/papyrus_content/knowledge_snapshot/entity_duplicates.py` with
 | `surname` (people) | a single word is the last word of exactly one full-name person | `Musk`, `Elon Musk` |
 | `containment` (organizations) | one name is a whole-word start or end of the other | `Redwood`, `Redwood Research` |
 
+## Going past a warning: `--distinct-from`
+
+A fuzzy warning (`acronym`, `surname`, `containment`) is a judgement, so the caller can overrule it: two people who share a surname, or `Open Source Initiative` beside `Open Source`. The refusal says how: add the name to the flagged Concept as an alias (`knowledge concepts edit-aliases --key KEY --add NAME`), or, if it is a different thing, run the create again with `--distinct-from KEY` (repeatable on the CLI; on the connector `distinctFrom` is a string of node keys separated by semicolons, or a list). Same flag, same behaviour, on the signed-in CLI, the hosted tools and the operator command.
+
+* The create goes ahead and records the answer: a `ConceptMatchKey` row `<kind>#distinct#<folded name>` under each Concept named. A later create of the same name does not meet that warning again, and the consumer's re-filing of the flagged Concept leaves the row alone.
+* It silences only the fuzzy rules. A same-name, leading-article (`The NTSB`) or alias clash is the same name, not a judgement, and stays refused; `--distinct-from` does not change that.
+* A key that names no Concept is refused (`No entity ...`), so a typo cannot silently skip the check.
+
 ## How each rule is answered from an index
 
 No create compares a name with every Concept of the kind (PR #2817 removed those reads from the signed-in create; this restores the rules).
