@@ -3,7 +3,7 @@
   "title": "Unify story-to-Reference links: one link operation, any role, shown on the Related findings rail",
   "description": "Ryan, 2026-12-14: \"Unify story-to-Reference links. Today a Reference can be tied to a story as cited or consulted (connector) or as see-also (CLI stories related link --see-also-references), and the 'Related findings' rail shows only see-also. Linking through the connector therefore looks broken on the site. Want: one link operation, the same in the CLI and the connector, with an optional role label. The rail shows all linked References except those already in the citations list, ranked by the shared stars-and-recency ordering. A backfill treats existing cited and consulted links the same way. Done when: a Reference linked by either tool appears on the live rail after a page refresh.\"\n\nDESIGN. One stored relation: the story-to-Reference `uses_evidence` SemanticRelation (kind story.reference, id from story lineage + Reference lineage) that `papyrus stories references link|unlink` and the MCP tool of the same name already write, from the one command-registry definition. Its metadata `role` becomes an OPTIONAL free label (consulted, cited, based_on, see_also, or any short label), not a closed set. based_on is still never weakened. A link written with no role has no role.\n\nThe story-to-Reference `see_also` relation (kind item.reference-link) is retired as a writer and a reader (hard break, no alias, no \"did you mean\"): `papyrus_link_stories`/`stories_link_related` lose `see_also_references`/`seeAlsoReferences`; `link_reference_set`, `link_item_reference_see_also`, `references_of_story` go. Story-to-Story see_also is untouched.\n\nRAIL. `page.related_references` = every linked Reference with a current uses_evidence edge, any role, accepted only (the page never shows pending or rejected), minus any Reference whose address is already in the Story's own `citations:` list (url_key match: the same test the page's internal-link logic uses), in the shared stars-and-recency order (`quality_ranking.rank_in_buckets`, stars from `home_page.export.ranking_stars`, moment = accepted time, the site's listings bucket). Stars are read privately and never reach the page mapping. The mapping gains `role`.\n\nWHY. (1) Two relations for one idea (\"this Reference belongs with this Story\") made the connector look broken: the connector wrote the evidence edge, the rail read only the see-also edge. One relation with a label is one truth; the role is a label, not a second place to look. (2) The MCP link also never asked the site to re-render the page, while unlink did, so even a correct edge showed only after the next unrelated render; link now re-renders exactly as unlink does. (3) Excluding the citations list avoids showing the same source twice on a page; ranking by the shared order keeps the rail consistent with every other list (Ryan 12-09: quality sets prominence). (4) Hard break per Ryan's no-old-name-hints rule: old flag and field are refused with the plain unknown-argument message.\n\nBACKFILL. `papyrus system content migrate-reference-links` (dry run by default, `--apply` writes): finds the old story-to-Reference see_also edges through the relationTypeKey index (no scan), writes the same pair as a uses_evidence edge with role `see_also` carrying who, when and the note, retires the old edge (superseded, nothing deleted), and re-renders the published Stories whose rail changes, including those that only have cited or consulted links. Idempotent: a retired edge is not found again; a pair that already has an evidence edge keeps its role. Run it once per site right after the release that carries it.\n\nFollows the board-stage migration pattern (PPY-7165d2). No conflict found with earlier decisions: PPY-dc2abf32 (a linked Reference is accepted by the stream consumer, uses_evidence included) still holds and makes a linked pending Reference appear once accepted; the 12-13 link-both rule (inline hyperlink plus stored relation) concerns Story-to-Story links and is untouched.",
   "type": "epic",
-  "status": "in_progress",
+  "status": "closed",
   "priority": 1,
   "assignee": null,
   "creator": null,
@@ -45,11 +45,18 @@
       "text": "Not closed 2026-12-15: children PPY-32ae8a and PPY-71f4d3 now closed on live MoM evidence (rail shows 9 linked References, none duplicated from citations), but PPY-f835b0 (document Reference links and rail on the marketing site) is still open.",
       "created_at": "2026-12-15T15:56:54.994820Z",
       "comment_type": "default"
+    },
+    {
+      "id": "93ff3cac-1887-46c1-80c6-622aa60f5774",
+      "author": "home",
+      "text": "Claude 2026-12-15: all children closed; the last, PPY-f835b0, is done: https://p.apyr.us/reference-links.html.",
+      "created_at": "2026-12-15T19:14:11.589164Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-15T01:48:25.303306Z",
-  "updated_at": "2026-12-15T15:56:54.995112Z",
-  "closed_at": null,
+  "updated_at": "2026-12-15T19:14:11.771205Z",
+  "closed_at": "2026-12-15T19:14:11.771159Z",
   "agent": {
     "platform": "claude_code",
     "model": "Sonnet 5.5",
