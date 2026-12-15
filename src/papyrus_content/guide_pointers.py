@@ -28,7 +28,7 @@ GUIDE_COMMANDS: dict[str, tuple[str, ...]] = {
         "figures check", "figures render", "figures rules show", "figures primitives show", "figures directive show", "figures variants create", "figures variants save-revision",
         "figures design show", "figures download-design-system", "figures publish-design-system",
     ),
-    "revise-story": ("stories save-revision", "stories procedure show", "stories request-publish"),
+    "revise-story": ("stories save-revision", "stories procedure show", "stories publish"),
     "answer-reviews": ("reviews list", "reviews show", "reviews answer"),
     "make-a-cover-image": (
         "images capabilities show", "images prompt preview", "images generate", "images candidates list", "images candidates show", "images candidates select", "images apply",

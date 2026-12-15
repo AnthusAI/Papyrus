@@ -130,11 +130,11 @@ VERBS: tuple[Verb, ...] = (
     Verb("stories:clear-schedule", "stories", "clear-schedule", "Publish & Lifecycle", "Remove a Story's schedule.",
          "Remove the schedule of every version of the Story. A Story with no schedule is reported and nothing changes.",
          ("papyrus stories clear-schedule story-1",), positionals=(ID,)),
-    Verb("stories:request-publish", "stories", "request-publish", "Publish & Lifecycle", "Ask a person to approve publishing a Story.",
-         f"Request a person's approval to publish the Story. Nothing is published until that person approves. {VERSION_NOTE}",
+    Verb("stories:request-publish", "stories", "request-publish", "Publish & Lifecycle", "Request a Story's publication: it publishes where the site needs no approval.",
+         f"Request publication of the Story's current version in one call. Where the site needs no approval, the version is published. Where the site requires approval, the request is raised for whoever answers it (a person, or an agent in a signed-in session) and, once it is approved, the same call publishes the version. {VERSION_NOTE}",
          ("papyrus stories request-publish story-1 --version-id v-3",), positionals=(ID,), flags=VER_FLAGS),
     Verb("stories:publish", "stories", "publish", "Publish & Lifecycle", "Publish a Story’s current version under the site’s approval rules.",
-         f"Publish the current version. Where the site needs a person's approval, the approval is checked first: a command line or an agent never approves its own publish, so the answer is approval-required with the review request it filed. "
+         f"Publish the current version. Where the site requires approval, a signed-in session (a person, or an agent working in that person's sign-in) publishes as an editor pressing Publish does; a call with no session, such as an unattended run, is answered approval-required with the review request it filed. "
          f"Use --public-correction to publish a dated correction of the previous public version, optionally with --public-evidence-url and --public-evidence-label. The data is saved at once and the pages are built in the background. {VERSION_NOTE}",
          ("papyrus stories publish story-1 --version-id v-3",), positionals=(ID,), flags=VER_FLAGS),
     Verb("stories:history-suppress", "stories", "suppress", "Publish & Lifecycle", "Withhold all snapshots preceding a dated correction.",

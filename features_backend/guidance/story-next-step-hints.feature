@@ -14,7 +14,7 @@ Feature: A Story's next step is a hint with the exact command
       | draft         | stories.next.draft           | recommended | papyrus stories save-revision story-1 --version-id story-1-v1       | --reason            |
       | rated         | stories.next.rated           | recommended | papyrus stories set-rating story-1 --version-id story-1-v1 --revision | --stars           |
       | concepts      | stories.next.checklist-step  | recommended | papyrus stories steps complete story-1 --step concepts              | --note              |
-      | review_people | stories.next.review-step     | related     | papyrus stories steps complete story-1 --step review_people         | --on-instruction-of |
+      | review_people | stories.next.review-step     | related     | papyrus stories steps complete story-1 --step review_people         | --note              |
 
   Scenario: An open coverage check points to the lookup before the pitch, not to the generic findings hint
     Given a Story whose open steps are "coverage"
@@ -29,7 +29,7 @@ Feature: A Story's next step is a hint with the exact command
     Examples:
       | open    | id                           | kind        | command                                                                   |
       | coverage | stories.next.coverage       | recommended | papyrus stories coverage --story story-1                                  |
-      | publish | stories.next.request-publish | recommended | papyrus stories request-publish story-1 --version-id story-1-v1           |
+      | publish | stories.next.publish         | recommended | papyrus stories publish story-1 --version-id story-1-v1                   |
       | publish | stories.next.set-stage       | related     | papyrus stories set-stage story-1 --version-id story-1-v1 --revision      |
 
   Scenario: A write that changes the Story answers with the same hints and no suggest list

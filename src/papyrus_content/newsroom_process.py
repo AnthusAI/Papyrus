@@ -108,10 +108,10 @@ STEPS: tuple[Step, ...] = (
          versioned=True),
     Step("editor_review", "review", "Editor agent", "Editor review", "", OFF, False,
          "Off: needs the editor_review.tac procedure, which no site has on."),
-    Step("review_people", "review", "A person, or an agent on a person's instruction", "Reviewed for readers",
+    Step("review_people", "review", "An editor, or an agent in an editor's session", "Reviewed for readers",
          "papyrus stories steps complete {story} --step review_people --state done --note <findings>", LIVE, False,
-         "Human readers: a person reads the Story as a reader would and records the findings; this is the Story's human review stamp. An agent records it only on a "
-         "person's instruction (--on-instruction-of and --quote). What each lens checks is a later design (PPY-59c772df).", True, versioned=True),
+         "Human readers: a person reads the Story as a reader would and records the findings; this is the Story's human review stamp. An agent in a signed-in session records it "
+         "as that session's editor may; --on-instruction-of and --quote name the person and their words when it has them, and are optional. What each lens checks is a later design (PPY-59c772df).", True, versioned=True),
     Step("review_reader_agents", "review", "Editor or reviewing agent", "Reviewed for AI reader agents",
          "papyrus stories steps complete {story} --step review_reader_agents --state done --note <findings>", LIVE, False,
          "AI agents that read the page for a person. Findings are recorded by hand for now (PPY-59c772df).", True, versioned=True),
@@ -139,8 +139,9 @@ STEPS: tuple[Step, ...] = (
          "Required only for a site that turns on the design-system setting publishRequiresRating (off by default; a site without it has no item for this step). Done only when the records prove it: "
          "the Story has an editor's star rating of 1 to 5 recorded by a person (a rating of 0 or a model's prediction does not count). It cannot be marked done, skipped or not applicable by hand; "
          "an editor rates the Story with papyrus stories set-rating."),
-    Step("publish", "published", "A person", "Publish the Story", "papyrus stories publish --id <item id>", LIVE, False,
-         "The only hard gate."),
+    Step("publish", "published", "An editor, or an agent in an editor's session", "Publish the Story", "papyrus stories publish {story} --version-id <version-id>", LIVE, False,
+         "The only hard gate. A signed-in editor's publish, a person's or their agent's, is the site's approval: where the site requires approval, an editor in a signed-in session publishes "
+         "directly, and a run with no session files a review request for one."),
 )
 
 
