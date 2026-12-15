@@ -200,7 +200,7 @@ Feature: A site can address its Stories by a stable id so that a slug is never p
     And the id site page "articles/8100ac59/index.html" is canonical to "/articles/8100ac59/the-sound-later/"
 
   Scenario: A forwarding page stored at a Story's old address survives the Story's next publish
-    A site that moved to id addresses without recording pre-switch pages gets one-time forwarding pages written at the old addresses (PPY-326f67). Publishing the Story again must not delete the page of an address the Story no longer owns.
+    A site that moved to id addresses without recording pre-switch pages gets one-time forwarding pages written at the old addresses. Publishing the Story again must not delete the page of an address the Story no longer owns.
     Given a site that writes in English and Latin American Spanish, whose Stories are addressed by slug
     And the English article "the-sound" is published
     When the site now addresses its Stories by "id"
@@ -210,7 +210,7 @@ Feature: A site can address its Stories by a stable id so that a slug is never p
     And the id site stores the page "articles/8100ac59/index.html"
 
   Scenario: A forwarding page survives the next publish when only the item-pages job rendered the site after the switch
-    The deploys of MoM and Anth.us re-rendered through the item-pages job, which left every Story's remembered pages at its old slug addresses; the next publish of a Story deleted the forwarding page written there (PPY-326f67). A Story's remembered pages are the pages it owns now.
+    The deploys of MoM and Anth.us re-rendered through the item-pages job, which left every Story's remembered pages at its old slug addresses; the next publish of a Story deleted the forwarding page written there. A Story's remembered pages are the pages it owns now.
     Given a site that writes in English and Latin American Spanish, whose Stories are addressed by slug
     And the English article "the-sound" is published
     And its Spanish edition "el-sonido" is published

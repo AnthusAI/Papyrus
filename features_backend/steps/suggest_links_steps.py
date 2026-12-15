@@ -152,6 +152,6 @@ def _shown(context, name):
     assert context.shown["displayName"] == name, context.shown
 
 
-@then("the concept table was not listed")
+@then("no list call was made on the concept table")
 def _no_table_list(context):
     assert ("list", "SemanticNode", None) not in context.site.calls, context.site.calls

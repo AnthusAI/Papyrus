@@ -49,7 +49,7 @@ Feature: A person or a model judges a short ranked list of related content that 
     Then the only result is "AI and copyright" as a word match
     When I search the concepts by name only for "PROPERTY"
     Then the only result is "AI and copyright" as a word match
-    And the concept table was not listed
+    And no list call was made on the concept table
 
   Scenario: Concepts show takes the node key, the lineage id and the record id
     Given an accepted concept "AI and copyright" with the alias "Intellectual property"
@@ -57,4 +57,4 @@ Feature: A person or a model judges a short ranked list of related content that 
     Then the shown concept is "AI and copyright"
     When I show the concept "copyright"
     Then the shown concept is "AI and copyright"
-    And the concept table was not listed
+    And no list call was made on the concept table
