@@ -946,14 +946,16 @@ async function writeReferenceStars(
  * spans several pages well before it reaches the row limit; a read of only the first page sees a partial history and mistakes a current
  * version it did not receive for a stale one (PPY-6af9d5 for the Python reads, the rating writes here).
  */
-async function everyStoryVersion(client: DataClient, lineageId: string) {
-  const versions: Array<NonNullable<Awaited<ReturnType<DataClient["models"]["Item"]["listItemsByLineageAndVersion"]>>["data"]>[number]> = [];
+type StoryVersionRow = Schema["Item"]["type"];
+
+async function everyStoryVersion(client: DataClient, lineageId: string): Promise<StoryVersionRow[]> {
+  const versions: StoryVersionRow[] = [];
   const seen = new Set<string>();
   let nextToken: string | null | undefined;
   do {
     const page = await client.models.Item.listItemsByLineageAndVersion({ lineageId }, { limit: 200, nextToken });
     if (page.errors?.length) throw new Error(page.errors[0]?.message ?? "Could not read the Story's versions.");
-    versions.push(...(page.data ?? []).filter(Boolean));
+    versions.push(...((page.data ?? []).filter(Boolean) as StoryVersionRow[]));
     nextToken = page.nextToken;
     // The read ends when the store has no more pages; a token seen twice is a loop, which is refused.
     if (nextToken && seen.has(nextToken)) throw new Error("The Story's version index repeated a page token.");
@@ -986,7 +988,7 @@ async function setItemStars(event: Parameters<ItemStarsHandler>[0]) {
   const pool = marked.length ? marked : versions;
   const newest = pool.length
     ? pool.reduce((best, row) => (`${row.versionCreatedAt ?? ""}|${String(row.versionNumber ?? 0).padStart(9, "0")}` > `${best.versionCreatedAt ?? ""}|${String(best.versionNumber ?? 0).padStart(9, "0")}` ? row : best))
-    : { id: itemId };
+    : ({ id: itemId } as { id: string; versionState?: string | null });
   const target = newest.id === item.id ? item : await getRequiredRecord(client.models.Item, newest.id, "Item");
   if ((target.tenantId ?? null) !== tenant || (target.lineageId ?? target.id) !== lineageId) throw new Error("Story is outside this site's scope.");
   if (newest.versionState && target.versionState !== newest.versionState) throw new Error("stale_revision: The Story changed. Refresh and try again.");

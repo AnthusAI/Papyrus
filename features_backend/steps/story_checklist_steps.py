@@ -43,6 +43,8 @@ def evidence_patches(context) -> ExitStack:
     stack.enter_context(patch("papyrus_content.editorial_commands.read_item_check_run", lambda _item_id: world.check_run))
     stack.enter_context(patch("papyrus_content.assignments_workflow.load_assignment_research_packet_entries",
                               lambda _client, assignment_id: [{}] if assignment_id in world.packets else []))
+    # The concepts step's rule (a tag that shows on a published page) has its own scenarios; here the step is only closed.
+    stack.enter_context(patch("papyrus_content.story_checklist._concepts_rules", lambda _client, _lineage, _key, _state, evidence: evidence))
     return stack
 
 
