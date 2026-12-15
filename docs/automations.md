@@ -59,9 +59,17 @@ of its next live run the router sends the runner one wake of the same key marked
 again only after another full window), and the runner records the run `failed`, outcome `unknown`, reason `expired`, through the normal record path,
 runs nothing, and writes the trigger row. A run that already has an outcome is left as it is and its outcome goes to the row. This holds for every row that
 started a run, whoever started it (PPY-e9f21f): a monitor's trigger row, a run started by hand (`MANUAL#`) and a Stage Bot's claim (`STAGE#`); the last two
-are closed with the wake key they were started with. A run that has no row in the monitor's partition (a schedule's tick, an agent definition's change
-wake) is not reached by the router; see the open question on PPY-e9f21f. Spec:
-`features_backend/agents/run-expiry.feature`.
+are closed with the wake key they were started with. Spec: `features_backend/agents/run-expiry.feature`.
+
+**A run with no row in the monitor's partition is closed by the runner (PPY-e9f21f, option A).** A schedule's tick and an agent definition's change wake
+leave no row for the router to read. So each wake the runner starts first reads the ProcedureRun status index (`listProcedureRunsByStatusAndRequestedAt`,
+status `started`, oldest first) for runs requested before the expiry cutoff, and records each `failed`, outcome `unknown`, reason `expired`
+(`run_settle.settle_expired`, `run_sweep.py`). The cutoff is the router's rule with the longest timeout a run can have (840 s, the grace and the
+settling delivery), because the run record does not keep its own timeout: a run inside it is never touched, a run with an outcome is left as it is, and a run
+waiting for the budget is `waiting`, not `started`. The read is one key-condition query, never a scan, and bounded to 5 runs per wake; a backlog is worked off
+on the following wakes. A failure to read or close never fails the wake. The cost: it runs only when some wake starts, so a quiet site shows a dead run as
+`started` until its next wake. Exact-time failure on quiet sites would need one scheduled timer per run (option B, a stack change); it is not built. Spec:
+`features_backend/agents/run-sweep.feature`.
 
 **The trigger row names its run as soon as the run record exists (PPY-789531).** The record's id comes from the wake key, so the runner writes `runId` on the
 trigger row right after the record is made and changes nothing else on the row. The row moves to `running` (with `runStartedAt`) only after the policy gate
