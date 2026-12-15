@@ -99,7 +99,7 @@ def console_link(context, url):
 @then('the issue shown is "{issue}" with the subject "{subject}" and the same console link')
 def shown(context, issue, subject):
     row = context.ni_answer["issue"]
-    assert (row["id"], row["subject"]) == (issue, subject) and row["console"].endswith("/announcements/delivery%239"), row
+    assert (row["id"], row["subject"]) == (issue, subject) and row["console"].endswith("/announcements/delivery-9"), row
 
 
 @then('the newsletter service was asked to mail a test of the issue "{issue}" and was given no address')

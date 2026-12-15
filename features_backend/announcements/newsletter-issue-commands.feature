@@ -10,7 +10,7 @@ Feature: An editor or an agent lists newsletter issues and mails a test copy to 
   Scenario: The issues list gives each issue's id, list, status and console link
     When the signed-in account lists the newsletter issues
     Then the list has the issue "delivery-9" of the list "weekly" with the status "draft"
-    And its console link is "https://console.example.test/newsroom/announcements/delivery%239"
+    And its console link is "https://console.example.test/newsroom/announcements/delivery-9"
 
   Scenario: One issue can be read by its id
     When the signed-in account shows the newsletter issue "delivery-9"
