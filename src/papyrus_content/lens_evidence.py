@@ -760,7 +760,7 @@ def check_c1(facts: Facts) -> dict[str, Any]:
         return _unknown_site("C1")
     page = facts.head.absolute(facts.entry.url)
     image = facts.preview.head.image
-    picture = facts.head.og_image(image)
+    picture = facts.head.og_image(image, default_fallback=False)
     if page is None or (image and picture is None):
         return _no_origin("C1")
     return finding("C1", PASS, "The page and picture addresses can be built.", page=page, picture=picture)
@@ -769,8 +769,7 @@ def check_c1(facts: Facts) -> dict[str, Any]:
 def check_c3(facts: Facts) -> dict[str, Any]:
     source = facts.preview.image_source
     words = {"front_matter": "The Story has its own picture for share cards.", "body": "The share card will use the first picture in the Story's text.",
-             "site_default": "This Story has no picture of its own, so a share card will use the site's default picture. Nothing to check about the picture.",
-             "none": "This Story has no picture and the site has no default one, so a share card will have no picture."}
+             "none": "This Story has no picture, so its share card and its X post carry no picture (the site's default picture is never used for a Story)."}
     return finding("C3", PASS, words[source], source=source)
 
 
@@ -779,7 +778,7 @@ def check_c4(facts: Facts) -> dict[str, Any]:
     if not facts.known:
         return _unknown_site("C4")
     image = facts.preview.head.image
-    picture = facts.head.og_image(image)
+    picture = facts.head.og_image(image, default_fallback=False)
     if image and picture is None:
         return _no_origin("C4")
     verdict = assess_share_image(picture, facts.fetch_image)
@@ -793,8 +792,6 @@ def check_c5(facts: Facts) -> dict[str, Any]:
     if facts.preview.image_source == "none":
         return finding("C5", NOT_APPLICABLE, "There is no picture on the share card.")
     alt = meta(facts.head_html, "og:image:alt") if facts.known and facts.environment.origin else head.image_alt
-    if not alt and facts.known and facts.preview.image_source == "site_default":
-        alt = facts.standard.seo.default_image_alt
     if alt:
         return finding("C5", PASS, "The share card's picture has a description.", alt=short(alt, 160))
     return finding("C5", CONCERN, "The share card's picture has no description. Add imageAlt to the Story's front matter.", alt=None, image=head.image)

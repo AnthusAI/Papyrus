@@ -68,3 +68,15 @@ def test_the_description_falls_back_from_summary_to_the_opening_to_the_site():
 
     assert source("title: T\nsummary: Dek.\n") == "summary"
     assert source("title: T\n") == "opening"
+
+
+def test_a_story_with_no_picture_never_gets_the_site_default_share_picture():
+    page = project({"title": "Board refuses", "summary": "S."}, seo={"defaultImage": "/og/home.png", "defaultImageAlt": "The site's mark"})
+    assert tag(page, "og:image") is None and tag(page, "twitter:image") is None and tag(page, "og:image:alt") is None
+    assert tag(page, "twitter:card") == "summary"
+    assert "/og/home.png" not in page
+
+
+def test_a_story_with_its_own_picture_keeps_it_and_the_large_card_when_the_site_has_a_default():
+    page = project({"title": "Board refuses", "summary": "S.", "image": "/assets/own.jpg"}, seo={"defaultImage": "/og/home.png"})
+    assert tag(page, "og:image") == f"{ORIGIN}/assets/own.jpg" and tag(page, "twitter:card") == "summary_large_image"
