@@ -439,6 +439,15 @@ def row_credit(context, credit, source):
     assert metadata["credit"] == credit and metadata["sourceUrl"] == source and metadata["licence"] == "CC BY 4.0" and metadata["ours"] is False, metadata
 
 
+@then("the cover record says the picture is ours and keeps no credit")
+def cover_record_ours(context):
+    from papyrus_content.story_illustration import cover_is_third_party
+
+    world = main_world(context)
+    record = front_matter_of(world.backend.current("story-1"))["coverImage"]
+    assert record["ours"] is True and "credit" not in record and cover_is_third_party(record) is False, record
+
+
 @then("the body has no credit")
 def no_credit(context):
     world = main_world(context)

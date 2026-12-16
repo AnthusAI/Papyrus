@@ -32,7 +32,7 @@ import re
 from dataclasses import dataclass, field
 from typing import Any, Callable, Mapping
 
-from .citations import CitationCollector, CitationRendering
+from .citations import CitationCollector, CitationRendering, follows_own_heading
 from .images import ImageBuilder, ImagePipeline, ImageRequest
 from .video import VideoRendering, VideoRequest, parse_video, provider_of, render_plain, render_video
 from . import tweet as tweet_markup
@@ -602,7 +602,7 @@ def resolve_fragment(
             return tweet_markup.render_tweet(request, snapshot, tweets or TweetRendering(), render_picture)
         if collector is not None and token in page.citation_keys:
             rendered = [collector.marker_html(key) for key in page.citation_keys[token]]
-            return collector.marker_separator.join(bit for bit in rendered if bit)
+            return "".join(bit for bit in rendered if bit)
         if collector is not None and token in page.citation_lists:
             list_placeholders[token] = page.citation_lists[token] or collector.config.default_format
             return token
@@ -613,12 +613,14 @@ def resolve_fragment(
     fragment = _TOKEN_RE.sub(substitute, fragment)
 
     for token, fmt in list_placeholders.items():
-        fragment = fragment.replace(token, collector.list_html(fmt=fmt))  # type: ignore[union-attr]
+        at = fragment.find(token)
+        own_heading = at >= 0 and follows_own_heading(fragment[:at])
+        fragment = fragment.replace(token, collector.list_html(fmt=fmt, heading=not own_heading))  # type: ignore[union-attr]
 
     if collector is not None and page.citation_keys and not page.citation_lists:
         # Inside the document, before its closing tag, where a ``::citations{}`` line at the end would have put it.
         closing = fragment.rfind("</article>")
-        bibliography = collector.list_html()
+        bibliography = collector.list_html(heading=not follows_own_heading(fragment[:closing] if closing >= 0 else fragment))
         fragment = fragment + bibliography if closing < 0 else fragment[:closing] + bibliography + "\n" + fragment[closing:]
 
     return fragment

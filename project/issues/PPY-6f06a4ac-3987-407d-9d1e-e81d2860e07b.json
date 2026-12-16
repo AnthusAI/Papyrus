@@ -10,9 +10,17 @@
   "parent": null,
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "c1bf2eeb-d75c-46b8-9fee-61cf0e712677",
+      "author": "home",
+      "text": "Released in 6.36.0 (#2861) and live on MoM. The five blocked Stories need a new announce wake; held for Ryan's answer on the X rule and budget.",
+      "created_at": "2026-12-16T00:26:44.085010Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-15T21:40:53.206893Z",
-  "updated_at": "2026-12-15T21:40:53.207310Z",
+  "updated_at": "2026-12-16T00:26:44.085258Z",
   "closed_at": null,
   "agent": {
     "platform": "claude-code",

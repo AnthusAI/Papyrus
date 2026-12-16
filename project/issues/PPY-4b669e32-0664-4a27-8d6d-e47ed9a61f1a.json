@@ -1,0 +1,25 @@
+{
+  "id": "PPY-4b669e32-0664-4a27-8d6d-e47ed9a61f1a",
+  "title": "Links in a Story's text to the site's own Stories are never checked for an id or a target",
+  "description": "stories list-link-problems reported 0 problems for a Story whose text had five links to the site's own pages that return 404 (/articles/the-comprehension-gap/, /articles/mathematics-now-has-two-frontiers/, /articles/opinion-the-superintelligence-race-has-no-winner/, /posts/anthropic-14-day-wait-frontier-models/, /posts/openai-board-member-ai-accident-most-of-audience-will-die/). Cause: the audit reads only relation edges (stories, references, concepts), never the links written in the text, and no lens judged them. Stories are addressed /<type>/<id>/<slug>/ where the id selects and the slug is decorative, so a link with no id, or with an id no published Story has, is a dead or fragile page. Fix: story_link_check reports each such link, with the id address when exactly one published Story has the slug, in list-link-problems (text link: rows) and in the lens as P19 (an error). No redirects, no slug locks, no library scan: one claim and one published record per link, one slug index read per link with no id.",
+  "type": "bug",
+  "status": "open",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": null,
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-16T01:10:08.593095Z",
+  "updated_at": "2026-12-16T01:10:08.593130Z",
+  "closed_at": null,
+  "agent": {
+    "platform": "claude_code",
+    "model": "claude-sonnet-5-5",
+    "name": "cover-and-link-checks"
+  },
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

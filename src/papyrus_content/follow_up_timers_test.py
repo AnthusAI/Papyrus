@@ -116,3 +116,11 @@ def test_only_a_plain_https_origin_is_carried(origin: str) -> None:
     _, base = fu.site_follow_ups({**SITE, "SITE_ORIGIN": origin}, appsync_endpoint="https://api.example/graphql", procedure_key="deliver_due",
                                  actor_label="Papyrus", needed_for="a Delivery's release time", client=object())
     assert "siteOrigin" not in base
+
+
+def test_a_wake_carries_the_sites_url_settings_so_a_later_run_names_a_page_before_the_sitemap_does() -> None:
+    _, base = fu.site_follow_ups({**SITE, "SITE_URLS_JSON": '{"style": "directory"}'}, appsync_endpoint="https://api.example/graphql", procedure_key="deliver_due",
+                                 actor_label="Papyrus", needed_for="a Delivery's release time", client=object())
+    assert base["siteUrls"] == {"style": "directory"}
+    _, none = fu.site_follow_ups(SITE, appsync_endpoint="https://api.example/graphql", procedure_key="deliver_due", actor_label="Papyrus", needed_for="x", client=object())
+    assert "siteUrls" not in none

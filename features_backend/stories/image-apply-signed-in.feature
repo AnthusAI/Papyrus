@@ -80,6 +80,10 @@ Feature: Put a picture on a Story with sign-in only
     When I run "images apply c-1 --story story-1 --use cover --version-id V --alt 'A budget chart'" on the hosted tools
     Then the body has no credit
 
+  Scenario: A cover brought in as ours keeps that in the cover record, which the credit checks read
+    When I run "images apply c-1 --story story-1 --use cover --version-id V --alt 'A budget chart'" on the hosted tools
+    Then the cover record says the picture is ours and keeps no credit
+
   Scenario: A site that requires dark figures refuses a figure with no dark twin
     Given the site's design system requires a dark picture for every figure
     And a figure "c-5" drawn with no dark twin

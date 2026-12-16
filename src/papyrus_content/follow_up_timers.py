@@ -24,7 +24,7 @@ import re
 from datetime import datetime, timezone
 from typing import Any, Mapping
 
-from . import agent_wakes, wake_keys
+from . import agent_wakes, site_origin, wake_keys
 from .newsletter.scheduler import at_expression
 
 TIME_FORMAT = "%Y-%m-%dT%H:%M:%SZ"
@@ -206,6 +206,9 @@ def site_follow_ups(environment: Mapping[str, str], *, appsync_endpoint: str, pr
     origin = value("SITE_ORIGIN")
     if re.fullmatch(r"https://[A-Za-z0-9.-]+(:[0-9]+)?", origin):
         base["siteOrigin"] = origin
+    urls = site_origin.urls_from_environment(environment)   # the run's SITE_URLS_JSON, as the runner gave it, goes with the wake like the origin
+    if urls:
+        base["siteUrls"] = urls
     return timers, base
 
 

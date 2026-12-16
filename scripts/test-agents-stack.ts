@@ -14,7 +14,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { Template } from "aws-cdk-lib/assertions";
 import { MODEL_KEY_PARAMETER_ENV } from "../amplify/agents/model-key";
-import { SITE_ORIGIN_ENV } from "../amplify/agents/site-origin";
+import { SITE_ORIGIN_ENV, siteUrlsFile } from "../amplify/agents/site-origin";
 import { agentPieces } from "../amplify/agents/pieces";
 import { ITEM_FEED_API_FIELDS, ITEM_STREAM_VIEW, type ItemChangeFeedSource } from "../amplify/agents/item-change-feed";
 import {
@@ -458,6 +458,15 @@ try {
 } finally {
   if (originBefore === undefined) delete process.env[SITE_ORIGIN_ENV];
   else process.env[SITE_ORIGIN_ENV] = originBefore;
+}
+// The site's URL settings travel in the feeds' bundles (papyrus_environment.json; Lambda caps the environment at 4 KB), never in their environment, and the wake carries them to the run.
+assert.equal(siteUrlsFile(undefined), undefined, "a site with no URL settings bundles none");
+assert.deepEqual(siteUrlsFile({ style: "directory" }), [{ content: `${JSON.stringify({ SITE_URLS_JSON: '{"style":"directory"}' }, null, 2)}\n`, to: "papyrus_environment.json" }]);
+for (const id of ["item-change-feed", "change-feeds"]) {
+  const urlsScratch = new Stack(new App(), `urls-${id}`, { env: { account: "123456789012", region: "us-east-1" } });
+  const urlsSource = id === "item-change-feed" ? { ...feedSource, siteUrls: { style: "directory" } } : { ...changeFeedsSource, siteUrls: { style: "directory" } };
+  agentPieces(SAMPLE_BRAND, id === "item-change-feed" ? { itemChangeFeed: urlsSource as ItemChangeFeedSource } : { changeFeeds: urlsSource as typeof changeFeedsSource }).find((piece) => piece.id === id)!.add(new Construct(urlsScratch, id));
+  assert.ok(!("SITE_URLS_JSON" in feedVariables(Template.fromStack(urlsScratch))), `${id}: the URL settings are not in the function's environment`);
 }
 // The Python feed reads the name from the same variable, and the runner reads the parameter named on the wake.
 assert.ok(feedSourceText.includes(`"${MODEL_KEY_PARAMETER_ENV}"`), "the feed reads the variable the pieces set");

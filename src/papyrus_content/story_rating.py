@@ -42,6 +42,10 @@ def rating_evidence(inputs: dict[str, Any] | None) -> tuple[str, str]:
     that does not require a rating."""
     if not inputs:
         return UNKNOWN, "the rating evidence could not be read"
+    if inputs.get("unread"):
+        # A write-time read of an early Story leaves the rating unread. It then neither adds the step to the checklist nor lists it as still to do; any read that
+        # reports the rating (completing the step, `stories procedure show`, `stories next`) reads the records, so this never answers for a person.
+        return NOT_APPLICABLE, "the rating was not read in this view (the Story is at an early stage, where the checklist sync leaves it unread)"
     if not inputs["required"]:
         return NOT_APPLICABLE, f"this site does not require a rating before publishing ({SETTING_REQUIRED} is off)"
     if inputs["stars"] is None:

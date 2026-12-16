@@ -29,7 +29,7 @@ class RelatedSource(DirectoryContentSource):
 
 
 def project(items, relations: SiteRelations) -> DirectorySite:
-    created = DirectorySite(settings(urls={"style": "directory"}, citations={"externalIcon": True}), items)
+    created = DirectorySite(settings(urls={"style": "directory"}), items)
     source = RelatedSource(created.content)
     source.relations = relations
     projector = StandardMarkusProjector.from_static_directory(created.static, environ=created.environ)
@@ -364,12 +364,12 @@ def test_a_link_or_a_reference_changing_changes_the_shared_inputs_but_the_same_d
         created.cleanup()
 
 
-def test_outside_links_are_the_original_markup_unless_the_site_opts_in_to_the_icon():
+def test_outside_links_always_carry_the_icon_and_the_site_needs_no_setting_for_it():
     created = DirectorySite(settings(urls={"style": "directory"}), [item("reader", section="posts", body=BODY, citations=CITATIONS)])
     try:
         assert created.project_all().ok
         page = created.text("reader/index.html")
-        assert '<a href="https://example.net/elsewhere" target="_blank" rel="noopener noreferrer">' in page
-        assert "citation-external" not in page and 'data-icon="external-link"' not in page
+        assert '<a class="citation-external" href="https://example.net/elsewhere" target="_blank" rel="noopener noreferrer">' in page
+        assert 'data-icon="external-link"' in page and 'href="/css/papyrus-links.css' in page
     finally:
         created.cleanup()

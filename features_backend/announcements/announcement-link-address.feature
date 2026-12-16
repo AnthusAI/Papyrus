@@ -26,8 +26,7 @@ Feature: An X post links to the Story's page at the address the site's URL setti
   Scenario: A function without the site's URL settings drafts nothing and says why
     Given the announce agent was not given the site's URL settings
     When a 5-star Post in the section "ai-safety" is published
-    Then nothing is drafted for X
-    And the wake says "no URL settings for the site"
+    Then the run fails saying "no URL settings for the site"
 
   Scenario: A Story whose section and type have no page on the site is not drafted
     Given the site's URL settings declare only the section "security" and no Story types

@@ -28,7 +28,7 @@ The Anthus corpus (201 ``<Citation>`` + 25 ``<CitationsList>`` uses) rendered
 through ``gatsby-citation-manager``:
 
 * ``<Citation data={CSL}/>`` -> ``<span class="citation"><a href="#citation-N">N</a></span>``
-  (the surrounding ``[`` ``]`` come from CSS ``::before``/``::after``).
+  (the original drew the surrounding ``[`` ``]`` with CSS; the standard front end now draws the number as a superscript, one look for every site).
 * ``<CitationsList citationFormat="apa"/>`` -> ``<ol class="citationslist">``
   with ``<li id="citation-N">`` entries, the formatted text, and the URL
   appended as its own link.
@@ -57,6 +57,8 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Any, Callable, Mapping
 
+from .external_links import attach, LinkWords, ending
+
 CitationFormatter = Callable[[Mapping[str, Any]], str]
 
 
@@ -65,21 +67,14 @@ CitationFormatter = Callable[[Mapping[str, Any]], str]
 #: site's own page for it (the entry's ``internalUrl``, a path on this site), else plain text. ``none`` is plain text.
 LINK_MODES = ("external", "internal", "none")
 DEFAULT_LINK_MODE = "external"
-#: How a ``[@key]`` marker reads inline (``projection.json`` ``citations.inline``): ``number`` is the bracketed number of the original Anthus site, ``author-date`` the
-#: author-date credit APA uses in the text, "(Zechner, 2025)", linked to the source.
-INLINE_STYLES = ("number", "author-date")
-DEFAULT_INLINE_STYLE = "number"
 #: CSL-JSON fields that carry an outbound address; left out of an entry that must not show or link one.
 INTERNAL_URL_FIELD = "internalUrl"
 _OUTBOUND_FIELDS = ("URL", "url", "DOI", "doi")
 
-#: The Lucide ``external-link`` icon (lucide.dev, ISC licence), drawn in currentColor, that ends every link out of the site.
-EXTERNAL_LINK_ICON = (
-    '<svg class="citation-external-icon" xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" '
-    'stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" '
-    'data-icon="external-link"><path d="M15 3h6v6"/><path d="M10 14 21 3"/>'
-    '<path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg>'
-)
+#: The words of the heading over the bibliography, by language. A site's own interface string (``citations.references``) wins.
+REFERENCES_HEADING = {"en": "References", "es": "Referencias", "zh": "参考资料"}
+REFERENCES_KEY = "citations.references"
+REFERENCES_ID = "references"
 
 
 def _is_local_path(page: str) -> bool:
@@ -331,37 +326,6 @@ def format_apa(entry: Mapping[str, Any]) -> str:
 FORMATTERS: dict[str, CitationFormatter] = {"apa": format_apa}
 
 
-def _source_address(entry: Mapping[str, Any]) -> str:
-    url = str(entry.get("URL") or entry.get("url") or "").strip()
-    if url:
-        return url
-    doi = str(entry.get("DOI") or entry.get("doi") or "").strip()
-    return doi if doi.lower().startswith("http") else f"https://doi.org/{doi.removeprefix('doi:').strip()}" if doi else ""
-
-
-def _family_of(name: Mapping[str, Any]) -> str:
-    return str(name.get("family") or name.get("literal") or name.get("given") or "").strip()
-
-
-def author_date_label(entry: Mapping[str, Any]) -> str:
-    """The inline credit of a source, as APA writes it in the text: "(Zechner, 2025)", "(Zechner & Lee, 2025)", "(Zechner et al., 2025)". A source with no author is
-    credited to its publisher (``container-title``) or its title, and one with no date reads "n.d."."""
-    names = [_family_of(name) for name in (_csl_names(entry.get("author")) or _csl_names(entry.get("editor")) or [])]
-    names = [name for name in names if name]
-    if names:
-        who = names[0] if len(names) == 1 else f"{names[0]} & {names[1]}" if len(names) == 2 else f"{names[0]} et al."
-    else:
-        who = str(entry.get("container-title") or entry.get("title") or "Source").strip()
-    issued = entry.get("issued")
-    parts = issued.get("date-parts") if isinstance(issued, Mapping) else None
-    try:
-        year = str(int(parts[0][0]))
-    except (TypeError, ValueError, IndexError, KeyError):
-        found = re.search(r"\b(1[5-9]\d\d|20\d\d)\b", str(entry.get("year") or entry.get("date") or ""))
-        year = found.group(1) if found else "n.d."
-    return f"({who}, {year})"
-
-
 # -- configuration ---------------------------------------------------------
 
 
@@ -384,21 +348,16 @@ class CitationRendering:
     strict: bool = True
     #: ``external`` | ``internal`` | ``none``: see ``LINK_MODES``.
     links: str = DEFAULT_LINK_MODE
+    #: The language of the page and the site's interface strings: the words of the References heading and of the spoken "opens in a new tab" note.
+    words: LinkWords = field(default_factory=LinkWords)
     #: Resolves a cited source to this site's own page: ``entry -> path`` or ``None``. The collector writes the answer into the
     #: entry's ``internalUrl`` (the projection sets it per page; see ``projection/site_relations.py``). With the ``external``
-    #: mode a source that has a page links to it, with no icon and in the same tab; one that has none links out.
-    #: Opt-in (``projection.json`` ``citations.externalIcon``): an outside link gets the class ``citation-external`` and ends with the Lucide
-    #: ``external-link`` icon. Off, an outside link is the original markup, byte for byte.
-    external_icon: bool = False
-    #: ``number`` | ``author-date``: see ``INLINE_STYLES``.
-    inline: str = DEFAULT_INLINE_STYLE
+    #: mode a source that has a page links to it, with no icon and in the same tab; one that has none links out, with the icon and in a new tab.
     page_for: Callable[[Mapping[str, Any]], str | None] | None = None
 
     def __post_init__(self) -> None:
         if self.links not in LINK_MODES:
             raise CitationError(f"Unknown citation links mode {self.links!r}. Known modes: {', '.join(LINK_MODES)}.")
-        if self.inline not in INLINE_STYLES:
-            raise CitationError(f"Unknown inline citation style {self.inline!r}. Known styles: {', '.join(INLINE_STYLES)}.")
 
     def formatter(self, name: str) -> CitationFormatter:
         if name in self.formatters:
@@ -442,26 +401,14 @@ class CitationCollector:
             self._order.append(key)
         return self._order.index(key) + 1
 
-    @property
-    def marker_separator(self) -> str:
-        """What goes between the markers of one ``[@a; @b]``: nothing for bracketed numbers, a space for author-date credits."""
-        return " " if self.config.inline == "author-date" else ""
-
     def marker_html(self, key: str) -> str | None:
+        """The superscript number of a source, linked to its entry in the References list."""
         number = self.number_for(key)
         if number is None:
             return None
-        href = f"#{self.config.anchor_prefix}{number}"
-        if self.config.inline == "author-date":
-            entry = self.entries[key]
-            address = _source_address(entry)
-            if self.config.links == "external" and address and not _is_local_path(str(entry.get(INTERNAL_URL_FIELD) or "")):
-                href = address
-            klass = html.escape(f"{self.config.marker_class} {self.config.marker_class}-author-date", quote=True)
-            return f'<span class="{klass}"><a href="{html.escape(href, quote=True)}">{html.escape(author_date_label(entry), quote=False)}</a></span>'
         return (
             f'<span class="{html.escape(self.config.marker_class, quote=True)}">'
-            f'<a href="{html.escape(href, quote=True)}">{number}</a></span>'
+            f'<a href="#{html.escape(self.config.anchor_prefix, quote=True)}{number}">{number}</a></span>'
         )
 
     @staticmethod
@@ -474,8 +421,8 @@ class CitationCollector:
             return f'<a href="{html.escape(page, quote=True)}">{text}</a>'
         return text
 
-    def list_html(self, *, fmt: str | None = None) -> str:
-        """The end-of-article bibliography, in first-reference order."""
+    def list_html(self, *, fmt: str | None = None, heading: bool = True) -> str:
+        """The end-of-article bibliography, in first-reference order, under the heading ``heading_html`` writes (``heading=False``: the body already has one)."""
         if not self._order:
             return ""
         formatter = self.config.formatter(fmt or self.config.default_format)
@@ -505,12 +452,29 @@ class CitationCollector:
             body = html.escape(text, quote=False)
             if url:
                 safe = html.escape(url, quote=True)
-                klass = 'class="citation-external" ' if self.config.external_icon else ""
-                icon = EXTERNAL_LINK_ICON if self.config.external_icon else ""
                 body += (
-                    f'<a {klass}href="{safe}" target="_blank" '
-                    f'rel="noopener noreferrer">{html.escape(url, quote=False)}{icon}</a>'
+                    f'<a class="citation-external" href="{safe}" target="_blank" rel="noopener noreferrer">'
+                    f'{attach(html.escape(url, quote=False), ending(new_tab=True, words=self.config.words))}</a>'
                 )
             items.append(f'<li id="{anchor}">{body}</li>')
         klass = html.escape(self.config.list_class, quote=True)
-        return f'<ol class="{klass}">' + "".join(items) + "</ol>"
+        return (self.heading_html() if heading else "") + f'<ol class="{klass}">' + "".join(items) + "</ol>"
+
+    def heading_html(self) -> str:
+        """The heading over the bibliography; written with the list, so a page with no citations has none."""
+        own = (self.config.words.strings or {}).get(REFERENCES_KEY, "").strip()
+        language = (self.config.words.language or "en").lower()
+        text = own or REFERENCES_HEADING.get(language) or REFERENCES_HEADING.get(language.split("-")[0]) or REFERENCES_HEADING["en"]
+        return f'<h2 id="{REFERENCES_ID}">{html.escape(text, quote=False)}</h2>'
+
+
+
+#: The words of a heading an author wrote over the bibliography themselves; the page then adds none of its own.
+_OWN_HEADINGS = {"references", "bibliography", "sources", "works cited", "citations", "referencias", "参考资料", "参考文献"}
+_HEADING_BEFORE = re.compile(r"<h[1-6]\b[^>]*>(?P<text>(?:(?!</?h[1-6]\b).)*)</h[1-6]>\s*(?:<p>\s*)?$", re.S | re.I)
+
+
+def follows_own_heading(preceding_html: str) -> bool:
+    """True when the HTML before the bibliography ends with a heading that already says "References" (or "Sources", "Bibliography"...)."""
+    found = _HEADING_BEFORE.search(preceding_html)
+    return bool(found) and re.sub(r"<[^>]+>", "", found.group("text")).strip().rstrip(":").casefold() in _OWN_HEADINGS

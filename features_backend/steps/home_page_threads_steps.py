@@ -19,6 +19,7 @@ from papyrus_content.home_page.task import home_page_settings_of, run_home_page_
 from papyrus_content.home_page.threads import NEVER_PUBLISHED_FIELDS, PUBLIC_MESSAGE_FIELDS, opaque_key  # noqa: E402
 from procedures.newsroom.tests.reader_privacy import scan_files  # noqa: E402
 from procedures.newsroom.tests.standard_frontend_support import FIXTURES, ProjectedSite  # noqa: E402
+from papyrus_content.markus_renderer.external_links import without_tails  # noqa: E402
 
 SITE_DIRECTORY = FIXTURES / "home-page"
 SECTION_PAGES = REPO_ROOT / "features_backend" / "fixtures" / "home-page" / "section-pages"   # only these scenarios place them; the recorded home-page fixture stays as it was
@@ -570,7 +571,7 @@ def thread_page_messages(context, title: str, names: str) -> None:
 def thread_page_reference(context, title: str, reference: str) -> None:
     page = thread_page(context, title)
     anchor = re.search(r'<div class="home-page-thread-anchor" data-kind="reference">(.*?)</div>\s*<h1', page, re.S)
-    assert anchor and 'class="home-page-row"' in anchor.group(1) and html.escape(reference) in anchor.group(1), page
+    assert anchor and 'class="home-page-row"' in anchor.group(1) and html.escape(reference) in without_tails(anchor.group(1)), page
 
 
 @then('the thread page of "{title}" is about the Story "{story}" with a link to "{href}"')

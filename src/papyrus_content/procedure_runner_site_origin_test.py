@@ -44,3 +44,27 @@ def test_the_runner_names_the_site_whose_follow_up_timers_a_procedure_sets(monke
     environment = child_environment(request(publicationId="machines-on-machines"), None)
     assert environment["PAPYRUS_AGENT_PUBLICATION_ID"] == "machines-on-machines" and environment["PAPYRUS_AWS_ACCOUNT_ID"] == "123456789012"
     assert "PAPYRUS_AGENT_PUBLICATION_ID" not in child_environment(request(publicationId="Not A Site!"), None)
+
+
+URLS = {"style": "directory", "types": {"article": {"base": "articles"}}}
+
+
+def test_the_wakes_site_urls_become_site_urls_json_and_the_runners_own_are_not_inherited(monkeypatch):
+    import json
+
+    monkeypatch.setenv("SITE_URLS_JSON", '{"style": "inherited"}')
+    assert json.loads(child_environment(request(siteUrls=URLS), None)["SITE_URLS_JSON"]) == URLS
+    assert "SITE_URLS_JSON" not in child_environment(request(), None)
+
+
+def test_validation_keeps_the_site_urls_and_refuses_ones_that_are_not_an_object():
+    import pytest
+
+    from papyrus_content.procedure_runner import ProcedureNotRunnable, validate_request
+
+    base = {"appsyncEndpoint": "https://abcdefghijklmnopqrstuvwxyz.appsync-api.us-east-1.amazonaws.com/graphql", "procedureKey": "announce_story",
+            "wakeKey": "announce|s|s-v1|rated.5.2026-11-21T00:00:00Z", "tenantId": "alpha", "siteBucket": "bucket"}
+    assert validate_request({**base, "siteUrls": URLS})["siteUrls"] == URLS
+    assert validate_request(base)["siteUrls"] is None
+    with pytest.raises(ProcedureNotRunnable):
+        validate_request({**base, "siteUrls": "style=directory"})

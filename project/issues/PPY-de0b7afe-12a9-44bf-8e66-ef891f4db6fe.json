@@ -52,10 +52,17 @@
       "text": "Claude 2026-12-15 (claude-sonnet-5-5): Assembler rung is already draft on MoM (set-rung dry run: policy 11, nothing to change); no person was needed. Ryan asked for manual test emails to himself only. Blocked by two bugs: PPY-637778 (lists assemble weekly/daily time out at 25 s, no issue exists) and PPY-e490d0 (the test send exists only as the console panel's GraphQL operation; no CLI or MCP command, and no command lists issues or gives their console link). Nothing was sent, approved or scheduled.",
       "created_at": "2026-12-15T19:06:52.844747Z",
       "comment_type": "default"
+    },
+    {
+      "id": "39cc8eea-6dd7-4461-b3e3-fc4e71b13d99",
+      "author": "home",
+      "text": "Both issues filled on 6.36.0 and one test copy of each was mailed to Ryan for review on 2026-12-15. Waiting for his review before either issue is approved.",
+      "created_at": "2026-12-16T00:26:43.795444Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-12T13:30:36.618008Z",
-  "updated_at": "2026-12-15T19:06:52.845888Z",
+  "updated_at": "2026-12-16T00:26:43.795747Z",
   "closed_at": null,
   "agent": {
     "platform": "claude_code",
