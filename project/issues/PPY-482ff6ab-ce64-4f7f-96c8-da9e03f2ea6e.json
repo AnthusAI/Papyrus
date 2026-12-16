@@ -3,17 +3,25 @@
   "title": "An uploaded cover of ours is judged third-party by the credit lenses",
   "description": "stories check-lenses gave P10 and C6 errors ('1 third-party picture with no credit', origin 'the stock cover record') for an uploaded picture of ours whose coverImage record is {srcPath, origin: upload, candidateId} with no pickedBy, while cover_evidence (story_illustration.py) treated it as ours. Cause: two rules. lens_evidence._cover_record treated any picture matching coverImage.srcPath as third-party; cover_evidence treated only pickedBy as third-party. An upload records who owns the picture in the candidate's provenance (ours, credit, licence, sourceUrl); images apply copied credit, licence and sourceUrl into the cover record but not ours. Fix: one shared rule, story_illustration.cover_is_third_party, read by both; apply now keeps ours in the record; a real third-party upload (credit, licence or source in the record, or origin url or stock, or pickedBy) still needs a credit.",
   "type": "bug",
-  "status": "open",
+  "status": "closed",
   "priority": 1,
   "assignee": null,
   "creator": null,
   "parent": null,
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "d22ecc36-5d1a-4ff1-9690-4e6d1eeb7dab",
+      "author": "home",
+      "text": "Released in Papyrus 6.36.1 (#2870). Checked on the live MoM Story: P10 and C6 both pass and the uploaded cover reads origin ours, thirdParty false.",
+      "created_at": "2026-12-16T03:17:45.422542Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-16T01:10:08.383493Z",
-  "updated_at": "2026-12-16T01:10:08.383550Z",
-  "closed_at": null,
+  "updated_at": "2026-12-16T03:18:17.289842Z",
+  "closed_at": "2026-12-16T03:18:17.289806Z",
   "agent": {
     "platform": "claude_code",
     "model": "claude-sonnet-5-5",
