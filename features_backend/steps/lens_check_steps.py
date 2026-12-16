@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import io
 import json
+import os
 import shlex
 import sys
 import tempfile
@@ -256,6 +257,22 @@ def web_directory(context, origin):
     state(context)["environ"] = {"PAPYRUS_SITE_PUBLIC_URL": origin}
 
 
+def settings_place(context) -> ExitStack:
+    """Where the run is: in the site's checkout (``context.checkout``), or in a place with no checkout, no PAPYRUS_SITE_STATIC_DIR and the bundle the scenario gave it (or none)."""
+    from papyrus_content import site_settings
+
+    stack = ExitStack()
+    stack.enter_context(patch.object(site_settings, "BUNDLE_ROOT", Path(getattr(context, "bundle_root", None) or tempfile.mkdtemp(prefix="lens-nobundle-"))))
+    stack.enter_context(patch.dict("os.environ", {"PAPYRUS_SITE_STATIC_DIR": ""}))
+    here = Path(getattr(context, "checkout", None) or tempfile.mkdtemp(prefix="lens-nowhere-"))
+    previous = Path.cwd()
+    os.chdir(here)
+    stack.callback(os.chdir, previous)
+    if state(context)["lookup"] is not None:   # the site's records, as the link check reads them
+        stack.enter_context(patch("papyrus_content.story_link_check.ClientLookup", lambda client, lookup=state(context)["lookup"]: lookup))
+    return stack
+
+
 def run_command(context, flags: str) -> None:
     client = context.client
     out, err = io.StringIO(), io.StringIO()
@@ -264,6 +281,7 @@ def run_command(context, flags: str) -> None:
     with ExitStack() as stack:
         stack.enter_context(patch.object(story_commands, "create_authoring_client", lambda: (client, None)))
         stack.enter_context(patch.dict("os.environ", {"PAPYRUS_SITE_PUBLIC_URL": state(context)["environ"].get("PAPYRUS_SITE_PUBLIC_URL", "")}))
+        stack.enter_context(settings_place(context))
         stack.enter_context(redirect_stdout(out))
         stack.enter_context(redirect_stderr(err))
         try:
@@ -394,3 +412,82 @@ def no_lookup(context):
 def finding_names_address(context, key, address):
     rows = finding(context, key)["evidence"]["links"]
     assert any(row["right"] == address for row in rows), rows
+
+
+# --- where the checks find the site's settings (PPY-4b669e) ---------------------------------------------------------------------------------
+
+def site_settings_document(base: str) -> str:
+    return json.dumps({**LIVE, "urls": {"storyAddress": "id", "style": "directory", "types": {"article": {"base": base}}}})
+
+
+@given('the site'"'"'s checkout has a web/projection.json that addresses its Stories by id under "{base}"')
+def site_checkout(context, base):
+    directory = tempfile.mkdtemp(prefix="lens-checkout-")
+    context.add_cleanup(lambda: __import__("shutil").rmtree(directory, ignore_errors=True))
+    Path(directory, "web").mkdir()
+    Path(directory, "web", "projection.json").write_text(site_settings_document(base), encoding="utf-8")
+    context.checkout = directory
+    state(context)["lookup"] = Stories()
+    state(context)["environ"] = {"PAPYRUS_SITE_PUBLIC_URL": ORIGIN}
+
+
+@given('the deploy bundled the site'"'"'s projection.json into the hosted function, addressing its Stories by id under "{base}"')
+def deploy_bundled_settings(context, base):
+    directory = tempfile.mkdtemp(prefix="lens-bundle-")
+    context.add_cleanup(lambda: __import__("shutil").rmtree(directory, ignore_errors=True))
+    Path(directory, "site_static").mkdir()
+    Path(directory, "site_static", "projection.json").write_text(site_settings_document(base), encoding="utf-8")
+    context.bundle_root = directory
+    state(context)["lookup"] = Stories()
+
+
+@given("the deploy bundled no settings for the site")
+def deploy_bundled_nothing(context):
+    context.bundle_root = tempfile.mkdtemp(prefix="lens-bundle-")
+    context.add_cleanup(lambda: __import__("shutil").rmtree(context.bundle_root, ignore_errors=True))
+
+
+@when("the hosted tool checks the Story's lenses")
+def hosted_tool(context):
+    from papyrus_content.command_runner import Principal, StaffReads
+
+    with settings_place(context):
+        answer = StaffReads(context.client).story_check_lenses(Principal("staff", "someone", is_agent=True), lineageId=LINEAGE, noNetwork=True)
+    context.hosted_answer, context.findings = answer, answer["findings"]
+
+
+@then("the hosted answer says the site's settings were read")
+def hosted_read_settings(context):
+    assert context.hosted_answer["siteSettingsRead"] is True
+
+
+@then("the hosted answer says the site's settings were not read")
+def hosted_not_read_settings(context):
+    assert context.hosted_answer["siteSettingsRead"] is False
+
+
+@then("the hosted answer blocks no lens step")
+def hosted_blocks_nothing(context):
+    assert context.hosted_answer["problems"] == [], context.hosted_answer["problems"]
+
+
+@then('the finding "{key}" is only a warning')
+def finding_is_warning(context, key):
+    assert finding(context, key)["severity"] == "warn", finding(context, key)
+
+
+@then('the lens-check output says "{text}" for "{key}"')
+def output_says_for(context, text, key):
+    line = next(line for line in lines_of(context) if line[:1] == ["finding"] and line[2] == key)
+    assert text in line[5], line
+
+
+@then('the lens-check output does not say "{text}" for "{key}"')
+def output_does_not_say_for(context, text, key):
+    line = next(line for line in lines_of(context) if line[:1] == ["finding"] and line[2] == key)
+    assert text not in line[5], line
+
+
+@then('the lens-check output has no "blocked" line for "{key}"')
+def output_has_no_blocked(context, key):
+    assert not [line for line in lines_of(context) if line[:1] == ["blocked"] and line[2] == key], context.output

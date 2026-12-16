@@ -41,7 +41,8 @@ from .share_image_check import Fetch, assess_share_image
 SETTINGS_FILE = "projection.json"
 
 #: Plain words for what could not be checked, shown with the finding (docs/four-lens-review.md).
-NO_SETTINGS = "Papyrus cannot read this site's settings here, so this was not checked. Run from the site's checkout, or pass --static with the web directory that holds projection.json."
+NO_SETTINGS = ("Papyrus cannot read this site's settings here, so this was not checked. The papyrus command reads them from web/projection.json when it runs from the site's checkout, "
+               "or from the web directory named in PAPYRUS_SITE_STATIC_DIR; the hosted tools read the copy this site's deploy bundles, and this deploy has none.")
 NO_ORIGIN = "Papyrus cannot build the page's web address yet, because the site has no public address. Share and search tags cannot be checked."
 NOT_LIVE = "This site is not open to search or to AI readers yet (it asks them to stay away). We checked what we could on the draft."
 
@@ -88,6 +89,13 @@ def story_from_row(row: Mapping[str, Any]) -> LensStory:
         stage=str(row.get("stage") or ""), title=str(row.get("headline") or row.get("title") or ""), body=str(row.get("bodyMarkus") or ""),
         front_matter_yaml=str(metadata.get("frontMatterYaml") or ""), row=row,
     )
+
+
+def site_for_checks(static: Path | str | None = None, environ: Mapping[str, str] | None = None) -> LensSite | None:
+    """The site's settings, found the one way every run finds them (``site_settings.site_static_directory``): the CLI in the site's checkout, the hosted tools in the bundle."""
+    from .site_settings import site_static_directory
+
+    return load_site(site_static_directory(static, environ), environ)
 
 
 def load_site(static_directory: Path | str | None, environ: Mapping[str, str] | None = None) -> LensSite | None:

@@ -392,9 +392,12 @@ def test_assign_research_leaves_a_story_past_the_idea_stage_where_it_is(monkeypa
     assert answer["movedToReporting"] is False and not site.requests
 
 
-def test_check_lenses_is_a_read_on_the_hosted_tools_with_no_network_fetch(monkeypatch):
-    from . import lens_evidence, story_reporting
+def test_check_lenses_is_a_read_on_the_hosted_tools_with_no_network_fetch(monkeypatch, tmp_path):
+    from . import lens_evidence, site_settings, story_reporting
 
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.delenv("PAPYRUS_SITE_STATIC_DIR", raising=False)
+    monkeypatch.setattr(site_settings, "BUNDLE_ROOT", tmp_path / "no-bundle")
     seen = {}
     monkeypatch.setattr(story_reporting, "current_story_version", lambda client, lineage: {**CURRENT, "lineageId": lineage})
     monkeypatch.setattr(lens_evidence, "run_checks", lambda story, site, *, lens=None, fetch_image=None, story_lookup=None: seen.update(lens=lens, fetch=fetch_image, site=site, lookup=story_lookup) or [])
@@ -402,6 +405,32 @@ def test_check_lenses_is_a_read_on_the_hosted_tools_with_no_network_fetch(monkey
     assert answer["lineageId"] == "story-1" and answer["findings"] == [] and answer["siteSettingsRead"] is False
     assert seen["lens"] == "people" and seen["fetch"] is None   # --no-network skips the share-picture fetch
     assert seen["lookup"] is not None   # the links to the site's own Stories (P19) are answered from the site's records
+
+
+def test_check_lenses_reads_the_settings_the_deploy_bundled_into_the_hosted_function(monkeypatch, tmp_path):
+    from . import site_settings, story_reporting
+
+    bundled = tmp_path / "bundle" / "site_static"
+    bundled.mkdir(parents=True)
+    (bundled / "projection.json").write_text(json.dumps({"site": {"name": "Example", "productionUrl": "https://example.test"}, "urls": {"storyAddress": "id", "basePath": "/articles"}}))
+    monkeypatch.chdir(tmp_path)   # no checkout and no PAPYRUS_SITE_STATIC_DIR: the hosted function has neither
+    monkeypatch.delenv("PAPYRUS_SITE_STATIC_DIR", raising=False)
+    monkeypatch.setattr(site_settings, "BUNDLE_ROOT", tmp_path / "bundle")
+    body = "Read [the gap](/articles/the-comprehension-gap/)."
+
+    class NoStories:   # the site's records: no Story has this slug
+        def __init__(self, client): pass
+        def by_slug(self, slug): return []
+        def by_public_id(self, public_id): return None
+
+    monkeypatch.setattr("papyrus_content.story_link_check.ClientLookup", NoStories)
+    monkeypatch.setattr(story_reporting, "current_story_version", lambda client, lineage: {**CURRENT, "lineageId": lineage, "bodyMarkus": body})
+    answer = staff(Site()).story_check_lenses(EDITOR, lineageId="story-1", noNetwork=True)
+    p19 = next(row for row in answer["findings"] if row["check"] == "P19")
+    assert answer["siteSettingsRead"] is True
+    assert p19["state"] != "not_assessable" and "cannot read this site's settings" not in p19["message"]
+    assert p19["severity"] != "error" and "P19" not in answer["problems"]   # a warning only: it blocks nothing
+    assert not [row for row in answer["findings"] if row["state"] == "not_assessable" and "cannot read this site's settings" in row["message"]]
 
 
 def test_import_translation_attaches_the_copy_as_the_signed_in_session_and_never_publishes(monkeypatch):
