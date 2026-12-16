@@ -13,6 +13,7 @@ for entry in (REPO_ROOT / "src", REPO_ROOT):
         sys.path.insert(0, str(entry))
 
 from papyrus_content.home_page import incremental_test as corpus  # noqa: E402
+from papyrus_content.markus_renderer.external_links import without_tails  # noqa: E402
 from procedures.newsroom.tests.test_reference_list_page_dependencies import (  # noqa: E402
     FRONTS_SNAPSHOT, LIST_PAGES, VideoSite, fronts_site, full_rebuild, reader_keys, rewrite_snapshot, rewritten_list_pages,
 )
@@ -128,7 +129,7 @@ def retitle_front_reference(context, title: str, new_title: str) -> None:
 
 @when("a Reference on that grid is retitled and the snapshot file is written")
 def _(context):
-    assert "Walls atlas" in context.fronts.text("essays/index.html")
+    assert "Walls atlas" in without_tails(context.fronts.text("essays/index.html"))
     retitle_front_reference(context, "Walls atlas", "Walls atlas, second edition")
 
 
@@ -140,7 +141,7 @@ def _(context):
 @then("the Essays front is re-projected and shows the new title")
 def _(context):
     assert "essays/index.html" in context.fronts_written, context.fronts_written
-    assert "Walls atlas, second edition" in context.fronts.text("essays/index.html")
+    assert "Walls atlas, second edition" in without_tails(context.fronts.text("essays/index.html"))
 
 
 @then("the Essays front is not re-projected")

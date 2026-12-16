@@ -13,7 +13,7 @@ import re
 from collections.abc import Mapping
 from datetime import datetime
 
-from ...markus_renderer.external_links import NEW_TAB_ATTRIBUTES, attach, ending, external_link_icon, leaves_site
+from ...markus_renderer.external_links import attach, ending, external_link_icon, leaves_site
 from .knowledge_components import esc, safe_href
 
 METER_SEGMENTS = 5
@@ -137,7 +137,7 @@ def _read_original(reference: Mapping) -> str:
     href = safe_href(reference.get("url"))
     if not (safe_href(reference.get(PAGE_PATH)) and href):
         return ""
-    return f'<p class="home-page-original"><a href="{esc(href)}"{NEW_TAB_ATTRIBUTES}>{attach(html.escape(READ_ORIGINAL), ending(new_tab=True, extra_class="home-page-icon")) if leaves_site(href) else html.escape(READ_ORIGINAL)}</a></p>'
+    return f'<p class="home-page-original"><a href="{esc(href)}" rel="noopener" target="_blank">{attach(html.escape(READ_ORIGINAL), ending(new_tab=True, extra_class="home-page-icon")) if leaves_site(href) else html.escape(READ_ORIGINAL)}</a></p>'
 
 
 def _dates(reference: Mapping) -> str:

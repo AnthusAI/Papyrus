@@ -17,6 +17,7 @@ for entry in (REPO_ROOT / "src", REPO_ROOT):
 
 from papyrus_content.projection.standard.config import standard_settings_from_mapping  # noqa: E402
 from procedures.newsroom.tests.standard_frontend_support import FIXTURES, ProjectedSite, fixture_settings, written_keys  # noqa: E402
+from papyrus_content.markus_renderer.external_links import without_tails  # noqa: E402
 
 FRONTS_DIRECTORY = FIXTURES / "sectioned-fronts"
 SNAPSHOT_KEY = "_data/home-page/references.json"
@@ -25,7 +26,7 @@ CARD_TITLE = re.compile(r'class="markus-card-title"><a [^>]*>(?P<title>[^<]*)</a
 BLOCK = re.compile(r'<section class="markus-section-block" data-section="(?P<name>[^"]*)".*?</section>', re.S)
 HEADING = re.compile(r'<h2 id="section-block-[^"]*"><a href="(?P<href>[^"]*)">(?P<label>[^<]*)</a></h2>')
 MORE = re.compile(r'<p class="markus-section-more"><a href="(?P<href>[^"]*)">(?P<text>[^<]*?) <svg')
-REFERENCE_TITLE = re.compile(r'class="home-page-title"><a [^>]*>(?P<title>[^<]*)</a>')
+REFERENCE_TITLE = re.compile(r'class="home-page-title"><a [^>]*>(?P<title>[^<]*)(?:<svg.*?</svg>)?</a>', re.S)   # a headline that leaves the site ends with the icon
 MAIN_HOOK = '''
 def main(page):
     if page.kind == "home" or (page.kind == "listing" and page.section_index is not None):
@@ -58,7 +59,7 @@ def set_path(settings: dict, dotted: str, value) -> None:
 
 
 def main_of(context, path: str) -> str:
-    return MAIN.search(context.site.text(path)).group(0)
+    return MAIN.search(without_tails(context.site.text(path))).group(0)
 
 
 def titles_in(markup: str) -> list[str]:

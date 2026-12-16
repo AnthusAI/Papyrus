@@ -13,6 +13,11 @@ from unittest import mock
 
 from behave import given, then, when
 
+def shown(context, path: str) -> str:
+    """A page of the projected site as a reader reads it: the unbreakable group that keeps an icon on its link's last letter is taken apart, so a headline reads whole."""
+    return without_tails(context.site.text(path))
+
+
 REPO_ROOT = Path(__file__).resolve().parents[2]
 for entry in (REPO_ROOT / "src", REPO_ROOT):
     if str(entry) not in sys.path:
@@ -23,6 +28,7 @@ from papyrus_content import reference_creation_paths_test as paths  # noqa: E402
 from papyrus_content.reference_medium import classify_address  # noqa: E402
 from papyrus_content.reference_medium_backfill import backfill_medium  # noqa: E402
 from procedures.newsroom.tests.standard_frontend_support import FIXTURES, ProjectedSite, fixture_settings  # noqa: E402
+from papyrus_content.markus_renderer.external_links import without_tails  # noqa: E402
 
 PLAYLIST = "PLJkNSeYcYBlCaamscxip0l2LGYCZ2TIom"
 CORPUS = "knowledge-corpus-example"
@@ -297,7 +303,7 @@ TITLE = re.compile(r'class="home-page-title">(?:<a [^>]*>)?([^<]*)')
 
 
 def video_cards(context) -> list[str]:
-    page = context.site.text("videos/index.html")
+    page = shown(context, "videos/index.html")
     section = re.search(r'<section class="home-page-references"[^>]*data-medium="video".*?</section>', page, re.S)
     assert section, "the page has no videos block"
     return GRID_CARD.findall(section.group(0))
@@ -312,7 +318,7 @@ def page_lists(context, titles: str) -> None:
 
 @then('the videos page does not list {titles}')
 def page_omits(context, titles: str) -> None:
-    text = context.site.text("videos/index.html")
+    text = shown(context, "videos/index.html")
     for title in re.findall(r'"([^"]*)"', titles):
         assert f">{title}<" not in text, title
 
@@ -340,7 +346,7 @@ def mixed_site(context) -> None:
 
 
 def mixed_card(context, title: str) -> str:
-    page = context.site.text("videos/index.html")
+    page = shown(context, "videos/index.html")
     for card in GRID_CARD.findall(page):
         if TITLE.search(card).group(1) == title:
             return card
@@ -372,7 +378,7 @@ def cards_image_and_link(context) -> None:
 
 @then("the videos page embeds nothing and loads no third-party script")
 def embeds_nothing(context) -> None:
-    page = context.site.text("videos/index.html")
+    page = shown(context, "videos/index.html")
     main = re.search(r"<main.*?</main>", page, re.S).group(0)
     assert "<iframe" not in main and "<video" not in main and "<embed" not in main and "<script" not in main
     scripts = re.findall(r'<script[^>]*src="([^"]+)"', page)
@@ -388,7 +394,7 @@ def no_star_leak(context) -> None:
 
 @then("no page has a videos block")
 def no_block(context) -> None:
-    assert 'data-medium="video"' not in context.site.text("videos/index.html")
+    assert 'data-medium="video"' not in shown(context, "videos/index.html")
 
 
 @then('the videos build failed saying "{first}" and "{second}"')
