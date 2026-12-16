@@ -34,6 +34,29 @@ caffeinate -i scripts/ci-worker    # optional: stops idle sleep while it runs (i
 
 It refuses to start when `scripts/ci-local --doctor` finds installed packages that differ from the lock files; fix that with `scripts/ci-local --sync` when no other session is mid-run. One poll marks the queue, takes the lease, reuses a success for an identical code tree or runs `scripts/ci-local --report` on GitHub's test merge commit in a throwaway worktree at background priority (`nice`, `taskpolicy -b`), posts the two statuses and releases the lease. Stop it with Ctrl-C; nothing about the queue or the run is kept on the machine, so starting it on another machine continues the queue.
 
+### Prefer dedicated mode on the M1 when it is reserved for CI
+
+From the checkout, run one queue poll (at most one suite), or leave the worker running to serve the queue:
+
+```sh
+caffeinate -i scripts/ci-worker --once --repo AnthusAI/Papyrus --priority dedicated
+caffeinate -i scripts/ci-worker --repo AnthusAI/Papyrus --priority dedicated
+```
+
+Use one of these commands, not both. Dedicated mode keeps `nice -n 19` but omits macOS `taskpolicy -b`; the shared-machine default remains `--priority background`. The queue, lease, test groups and status rules are identical. Check `scripts/ci-queue status` and the current worker and lease before starting; do not overlap full suites.
+
+If exactly one run must survive a terminal disconnect, use a supervised long-lived terminal or a one-shot launchd plist with `RunAtLoad=true` and `KeepAlive=false`. Set the working directory to the checkout, supply the toolchain PATH and log paths, and pass the worker command above. Do not use `launchctl submit` for a one-shot worker: its job can relaunch after `--once` exits. Check the worker log for the selected mode and result, confirm the lease while the suite runs, and confirm the exact PR head’s statuses afterward.
+
+**Preflight the launcher’s PATH.** launchd does not inherit your interactive shell setup, and `ci-local --doctor`'s lockfile check does not prove that the separate CloudFormation linter is reachable. Using the exact PATH the launcher will pass to the worker, append the bin directory that holds the linter, rather than prepending it and switching the selected Python or Node. On the M1, use:
+
+```sh
+export PATH="$PATH:$HOME/miniconda3/bin"
+command -v cfn-lint
+cfn-lint --version   # match .github/workflows/tests.yml (currently 1.57.1)
+```
+
+Carry that resulting PATH into the launchd job. If the executable is missing or its version is wrong, correct the launcher before starting the suite. Also check that `gh`, `git`, `python3`, `node` and `npm` resolve in that same environment; the shared Python virtualenv and Node package binaries are set up separately by the suite.
+
 Only one machine runs at a time. The lease is the ref `refs/ci-lease/run` on GitHub (`infra/pipeline/ci_lease.py`): the holder refreshes it every minute and any other worker treats a lease older than five minutes as expired.
 
 ## What happens when the machine sleeps or goes away

@@ -44,11 +44,11 @@ RECENT_COMMITS = 30
 ABORT = "aborted"
 
 
-def suite_command(cores: int, which: Callable[[str], str | None] = shutil.which) -> tuple[list[str], dict[str, str]]:
+def suite_command(cores: int, which: Callable[[str], str | None] = shutil.which, *, priority: str = "background") -> tuple[list[str], dict[str, str]]:
     """The command prefix that keeps interactive work responsive, and the environment that sizes the suite to this machine's cores.
-    `taskpolicy -b` (macOS background class: lowest CPU, disk and network priority) and nice both apply where they exist."""
+    `taskpolicy -b` (macOS background class: lowest CPU, disk and network priority) is the default; dedicated keeps nice without the macOS background class."""
     prefix = ["nice", "-n", "19"]
-    if which("taskpolicy"):
+    if priority == "background" and which("taskpolicy"):
         prefix += ["taskpolicy", "-b"]
     return prefix, {"CI_LOCAL_SCALE_TO_CORES": str(cores)}
 
@@ -74,8 +74,9 @@ def recent_heads(github, repo: str) -> list[str]:
 class SuiteRunner:
     """Runs scripts/ci-local on one pull request's test merge commit, in a clean worktree. Returns (report, why-not)."""
 
-    def __init__(self, repo: str, root: Path = REPO_ROOT, poll_seconds: float = 5.0) -> None:
+    def __init__(self, repo: str, root: Path = REPO_ROOT, poll_seconds: float = 5.0, *, priority: str = "background") -> None:
         self.repo, self.root, self.poll_seconds = repo, root, poll_seconds
+        self.priority = priority
 
     def run(self, pr: PullRequest, tick: Callable[[], str | None]) -> tuple[dict | None, str]:
         scratch = Path(tempfile.mkdtemp(prefix="ci-worker-"))
@@ -85,7 +86,7 @@ class SuiteRunner:
             git = lambda *args: subprocess.run(["git", "-C", str(self.root), *args], check=True, capture_output=True, text=True)
             git("fetch", "--quiet", "origin", f"refs/pull/{pr.number}/merge")  # a merge ref of a pull request from this repository only (the queue has no forks)
             git("worktree", "add", "--detach", "--quiet", str(worktree), "FETCH_HEAD")
-            prefix, env = suite_command(os.cpu_count() or 1)
+            prefix, env = suite_command(os.cpu_count() or 1, priority=self.priority)
             process = subprocess.Popen(
                 [*prefix, sys.executable, "scripts/ci-local", "--scale-to-cores", "--report", str(report_path), "--base", pr.base_sha],
                 cwd=worktree, env={**os.environ, **env}, stdout=open(scratch / "ci-local.log", "w"), stderr=subprocess.STDOUT, start_new_session=True,
@@ -183,15 +184,17 @@ def main() -> int:
     parser.add_argument("--repo")
     parser.add_argument("--mode", choices=sorted(ci_queue.MODES), default="gate",
                         help="gate (default): post the required `ts` and `python`; shadow: post `ts (local, shadow)` and `python (local, shadow)` instead")
+    parser.add_argument("--priority", choices=("background", "dedicated"), default="background",
+                        help="background (default): nice 19 plus macOS taskpolicy -b; dedicated: nice 19 only")
     options = parser.parse_args()
     repo = options.repo or ci_queue.current_repository()
     problems = subprocess.run([sys.executable, str(REPO_ROOT / "scripts" / "ci-local"), "--doctor"], capture_output=True, text=True)
     if problems.returncode != 0:
         sys.exit("ci-worker cannot start:\n" + problems.stdout + problems.stderr)
     github = ci_queue.GitHub(repo)
-    worker = Worker(github, repo, SuiteRunner(repo), Lease(github), names=ci_queue.MODES[options.mode])
+    worker = Worker(github, repo, SuiteRunner(repo, priority=options.priority), Lease(github), names=ci_queue.MODES[options.mode])
     cores = os.cpu_count() or 1
-    print(f"ci-worker: {repo}, {cores} cores, holder {worker.lease.holder}, polling every {options.interval}s, mode {options.mode}", flush=True)
+    print(f"ci-worker: {repo}, {cores} cores, holder {worker.lease.holder}, polling every {options.interval}s, mode {options.mode}, priority {options.priority}", flush=True)
     while True:
         print(time.strftime("%H:%M:%S"), worker.poll_once(), flush=True)
         if options.once:
