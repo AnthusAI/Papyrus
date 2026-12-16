@@ -3,7 +3,7 @@
   "title": "Public draft preview with a DRAFT overlay, or 404 when the site disallows it",
   "description": "## Behaviour\n- A site setting controls public draft previews. When it is on (the default for sites configured to allow it), an unpublished Story has a public preview address in production, reachable by its stable id.\n- The preview renders the Story as it would publish, with a large transparent \"DRAFT\" overlay written across the content so no reader mistakes it for a published Story.\n- Previews are never indexed (noindex, no sitemap or feed entry, no canonical as a published page) and never announced.\n- When the site does not allow previews, the preview address returns 404.\n\n## Acceptance\n- Gherkin: setting on shows the draft with the overlay and noindex; setting off returns 404; a published Story at its public address has no overlay.",
   "type": "story",
-  "status": "in_progress",
+  "status": "closed",
   "priority": 2,
   "assignee": null,
   "creator": null,
@@ -102,11 +102,18 @@
         "model": "claude-sonnet-5-5",
         "name": "board-verify"
       }
+    },
+    {
+      "id": "cf554c1e-44ee-46ff-bf1f-e701327f6f4e",
+      "author": "home",
+      "text": "Verified on live Machines on Machines 6.36.2 and Anth.us 6.36.1, December 16, 2026: their article/post index scripts fetch no draft data without the query; with ?drafts each adds noindex,nofollow and renders DRAFT links from the live manifest (17 MoM, 4 Anth.us). The checked preview links return 200 with a DRAFT overlay and noindex,nofollow; neither sampled draft is listed in its sitemap. The published MoM article at the old preview id has no draft treatment. Public guide https://p.apyr.us/draft-previews.html is live after https://github.com/AnthusAI/Papyrus-web/pull/88 merged. This verifies the documented article/post indexes; these custom homepages are not claimed. Preview opt-out was superseded by the December 14 decision; Anth.us legacy migration remains separately tracked in PPY-5815c8.",
+      "created_at": "2026-12-16T11:25:22.406815Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-09T15:24:33.772352Z",
-  "updated_at": "2026-12-15T19:20:57.608264Z",
-  "closed_at": null,
+  "updated_at": "2026-12-16T11:25:22.548484Z",
+  "closed_at": "2026-12-16T11:25:22.548434Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {
