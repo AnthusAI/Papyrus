@@ -17,10 +17,22 @@
       "text": "Released in 6.36.0 (#2865) and live on MoM. First real run: the Story scheduled for 6:00 AM ET 2026-12-16.",
       "created_at": "2026-12-16T00:26:44.231799Z",
       "comment_type": "default"
+    },
+    {
+      "id": "705c2842-4ea3-474c-99b8-173bcd93b603",
+      "author": "home",
+      "text": "HANDOFF 2026-12-16 (Claude paused until Sat 12-19; overview in PPY-89ba1a). Next: after 6:00 AM ET on 12-16, check that 'AI Is Starting to Build AI' (version 25) published on time. If so, close. If not, 'papyrus stories scheduled list' and 'papyrus stories procedure show' say why. Do not edit or move the Story.",
+      "created_at": "2026-12-16T05:44:49.041715Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-opus-5-5",
+        "name": "Papyrus lead"
+      }
     }
   ],
   "created_at": "2026-12-15T22:49:38.874818Z",
-  "updated_at": "2026-12-16T00:26:44.232063Z",
+  "updated_at": "2026-12-16T05:44:49.041927Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

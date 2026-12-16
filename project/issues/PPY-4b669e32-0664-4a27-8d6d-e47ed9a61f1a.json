@@ -34,10 +34,22 @@
         "model": "claude-opus-5-5",
         "name": "Papyrus lead"
       }
+    },
+    {
+      "id": "5e84422c-aa9c-4426-8df6-ad59f9e72eb6",
+      "author": "home",
+      "text": "HANDOFF 2026-12-16 (Claude paused until Sat 12-19; overview in PPY-89ba1a). Next: once MoM is on 6.36.2, run the story lens checks through the MoM connector on a Story that links to our own Stories. P19 must give a verdict, not 'cannot read this site's settings'. Then close.",
+      "created_at": "2026-12-16T05:44:48.761522Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-opus-5-5",
+        "name": "Papyrus lead"
+      }
     }
   ],
   "created_at": "2026-12-16T01:10:08.593095Z",
-  "updated_at": "2026-12-16T04:06:08.103835Z",
+  "updated_at": "2026-12-16T05:44:48.761731Z",
   "closed_at": null,
   "agent": {
     "platform": "claude_code",

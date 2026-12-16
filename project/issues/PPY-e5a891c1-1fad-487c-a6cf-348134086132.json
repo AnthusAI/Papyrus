@@ -60,10 +60,22 @@
         "model": "claude-sonnet-5-5",
         "name": "board-verify"
       }
+    },
+    {
+      "id": "c74a73eb-b560-413a-87ac-61f05ec95e84",
+      "author": "home",
+      "text": "HANDOFF 2026-12-16 (Claude paused until Sat 12-19; overview in PPY-89ba1a). Waiting for Ryan to look at the Monitors page in the MoM newsroom. Close if it is fine.",
+      "created_at": "2026-12-16T05:44:49.467616Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-opus-5-5",
+        "name": "Papyrus lead"
+      }
     }
   ],
   "created_at": "2026-12-14T21:53:34.375140Z",
-  "updated_at": "2026-12-15T19:20:58.377044Z",
+  "updated_at": "2026-12-16T05:44:49.467822Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

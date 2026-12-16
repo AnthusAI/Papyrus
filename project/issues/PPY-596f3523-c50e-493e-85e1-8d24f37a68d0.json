@@ -36,10 +36,22 @@
         "model": "claude-opus-5-5",
         "name": "coordinator"
       }
+    },
+    {
+      "id": "795700bd-2b49-41e0-9012-59a414ad6329",
+      "author": "home",
+      "text": "HANDOFF 2026-12-16 (Claude paused until Sat 12-19; overview in PPY-89ba1a). Stays paused: the X news monitor is off until the redesign is ready and tested by hand.",
+      "created_at": "2026-12-16T05:44:49.743350Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-opus-5-5",
+        "name": "Papyrus lead"
+      }
     }
   ],
   "created_at": "2026-12-14T21:25:43.138255Z",
-  "updated_at": "2026-12-15T18:42:01.337975Z",
+  "updated_at": "2026-12-16T05:44:49.743560Z",
   "closed_at": null,
   "agent": {
     "platform": "claude_code",
