@@ -9,6 +9,11 @@ from pathlib import Path
 
 from behave import given, then, when
 
+def shown(context, path: str) -> str:
+    """A page of the projected site as a reader reads it: the unbreakable group that keeps an icon on its link's last letter is taken apart, so a headline reads whole."""
+    return without_tails(context.site.text(path))
+
+
 REPO_ROOT = Path(__file__).resolve().parents[2]
 for entry in (REPO_ROOT / "src", REPO_ROOT):
     if str(entry) not in sys.path:
@@ -17,6 +22,7 @@ for entry in (REPO_ROOT / "src", REPO_ROOT):
 from papyrus_content.projection.standard.config import standard_settings_from_mapping  # noqa: E402
 from procedures.newsroom.tests.reader_privacy import scan_files  # noqa: E402
 from procedures.newsroom.tests.standard_frontend_support import FIXTURES, ProjectedSite  # noqa: E402
+from papyrus_content.markus_renderer.external_links import without_tails  # noqa: E402
 
 SITE_DIRECTORY = FIXTURES / "home-page"
 SNAPSHOT_KEY = "_data/home-page/references.json"
@@ -50,7 +56,7 @@ def fixture_settings_copy() -> dict:
 
 
 def grids(context, path: str, select: str) -> list[dict]:
-    page = MAIN.search(context.site.text(path)).group(0)
+    page = MAIN.search(shown(context, path)).group(0)
     found = [{"card": match["card"], "cards": [card["card"] for card in CARD.finditer(match["body"])]} for match in GRID.finditer(page) if match["select"] == select]
     assert found, f"{path} has no {select!r} grid"
     return found
@@ -152,18 +158,18 @@ def no_title_twice(context, path: str) -> None:
 
 
 def grids_if_any(context, path: str, select: str) -> list[dict]:
-    page = MAIN.search(context.site.text(path)).group(0)
+    page = MAIN.search(shown(context, path)).group(0)
     return [{"cards": [card["card"] for card in CARD.finditer(match["body"])]} for match in GRID.finditer(page) if match["select"] == select]
 
 
 @then('"{path}" shows the text "{text}"')
 def page_shows(context, path: str, text: str) -> None:
-    assert html.escape(text, quote=True) in context.site.text(path) or text in context.site.text(path)
+    assert html.escape(text, quote=True) in shown(context, path) or text in shown(context, path)
 
 
 @then('"{path}" shows these in document order: {texts}')
 def page_in_order(context, path: str, texts: str) -> None:
-    page = context.site.text(path)
+    page = shown(context, path)
     position = 0
     for text in quoted(texts):
         found = page.find(text, position)
@@ -173,17 +179,17 @@ def page_in_order(context, path: str, texts: str) -> None:
 
 @then('"{path}" contains the line \'{line}\'')
 def twin_has_line(context, path: str, line: str) -> None:
-    assert line in context.site.text(path).splitlines(), context.site.text(path)
+    assert line in shown(context, path).splitlines(), shown(context, path)
 
 
 @then('"{path}" does not contain "{text}"')
 def page_lacks(context, path: str, text: str) -> None:
-    assert text not in context.site.text(path)
+    assert text not in shown(context, path)
 
 
 @then('"{path}" has no Reference grid')
 def page_without_grid(context, path: str) -> None:
-    page = context.site.text(path)
+    page = shown(context, path)
     assert "home-page-references" not in page and "home-page-tile" not in page, page
 
 
@@ -250,7 +256,7 @@ def no_borders(context) -> None:
     declarations = re.findall(r"(?<![-\w])(border[\w-]*|outline[\w-]*|box-shadow)\s*:\s*([^;}]*)", stylesheet)
     allowed = [(name, value) for name, value in declarations if name == "border-radius" or (name == "border" and value.strip() == "0")]
     assert declarations == allowed, [declaration for declaration in declarations if declaration not in allowed]
-    assert "<hr" not in context.site.text("front/index.html")
+    assert "<hr" not in shown(context, "front/index.html")
 
 
 @then('the card for "{title}" does not say who accepted it')
@@ -271,7 +277,7 @@ def no_unsafe_links(context, scheme: str) -> None:
     for key, body in context.site.tree.items():
         if key.endswith(".html"):
             assert f'href="{scheme}' not in body.decode("utf-8") and f'src="{scheme}' not in body.decode("utf-8"), key
-    assert "home-page-tile" in context.site.text("defaults/index.html")
+    assert "home-page-tile" in shown(context, "defaults/index.html")
 
 
 @given('a projection.json that sets {setting} to "{segment}"')

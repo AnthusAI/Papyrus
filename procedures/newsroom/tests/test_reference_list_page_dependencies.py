@@ -13,6 +13,7 @@ import json
 
 import pytest
 
+from papyrus_content.markus_renderer.external_links import without_tails
 from papyrus_content.home_page import incremental_test as corpus
 from papyrus_content.home_page.export import public_key
 from papyrus_content.home_page.state_store import DirtyBatch, MemoryStateStore
@@ -204,10 +205,10 @@ def test_a_section_front_with_a_reference_grid_is_rewritten_by_the_snapshot_run_
         assert "essays/index.html" in reader_keys(site)   # index.references: the front reads the snapshot
         assert "notes/index.html" not in reader_keys(site)   # its page file places no references include
         document = json.loads(FRONTS_SNAPSHOT.read_text(encoding="utf-8"))
-        assert "Walls atlas" in site.text("essays/index.html")   # one of the two the grid shows
+        assert "Walls atlas" in without_tails(site.text("essays/index.html"))   # one of the two the grid shows
         next(found for found in document["references"] if found["title"] == "Walls atlas")["title"] = "Walls atlas, second edition"
         written = rewrite_snapshot(site, document)
-        assert "essays/index.html" in written and "Walls atlas, second edition" in site.text("essays/index.html")
+        assert "essays/index.html" in written and "Walls atlas, second edition" in without_tails(site.text("essays/index.html"))
         other = next(found for found in document["references"] if found["section"] == "Notes")
         other["title"] = "Tide notes, retitled"
         assert "essays/index.html" not in rewrite_snapshot(site, document)   # a Notes Reference is not on the Essays grid

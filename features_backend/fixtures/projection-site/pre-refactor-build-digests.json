@@ -1,6 +1,6 @@
 {
  "custom-chrome-no-vendor-css": {
-  "articles/alpha.html": "ab1be95e8b6bc170c167e87d40e93995f1885bf8e0519c6bfdf256277921f4d8",
+  "articles/alpha.html": "83b26016803dceda83f03a9412e93c5c294099c9b003ecda6d5a17be56188ddc",
   "articles/beta.html": "67b2f056d7f8423554d3e414fd74dc7c2afaf09f24647a0a333bdfd102880549",
   "articles/gamma-note.html": "d1751fde65bf95b0b37d1914ababf4341d2b93faf479659431cbd6282feeaa09",
   "assets/data/x.json": "547b8a378ac3a98c6f0d0f8326c028604423e6e62247d9947301c0a2307c8703",
@@ -10,7 +10,7 @@
   "notes/field-note.html": "a59aa2c53c1cedeaa2890ab2510750a8d227b8b217a2bab9f3e28f5232a577d0"
  },
  "fixture-default-citations": {
-  "articles/alpha.html": "ca1454ce809db9bd8fcca33c51083d403acd2059c76b5751d8543f68cd888f59",
+  "articles/alpha.html": "a5b3987c98518454fc75d1fe9c73a4054d41d66053e55963efdf2b7b9d5320b1",
   "articles/beta.html": "85f2e7e0ddee6091f11359313910698f3d8bae0103722c686f58c2a03bc33c85",
   "articles/gamma-note.html": "0df26933515df49d8a0c10978a852b979a6f534615000a4d43fed4b10eea3399",
   "assets/data/x.json": "547b8a378ac3a98c6f0d0f8326c028604423e6e62247d9947301c0a2307c8703",
@@ -20,7 +20,7 @@
   "index.html": "14bf7782bfd370a75933c3557ae2ceb02a94979c0c0ba23bfb35edcd5ece6a9f"
  },
  "fixture-no-index-md": {
-  "articles/alpha.html": "ca1454ce809db9bd8fcca33c51083d403acd2059c76b5751d8543f68cd888f59",
+  "articles/alpha.html": "a5b3987c98518454fc75d1fe9c73a4054d41d66053e55963efdf2b7b9d5320b1",
   "articles/beta.html": "85f2e7e0ddee6091f11359313910698f3d8bae0103722c686f58c2a03bc33c85",
   "articles/gamma-note.html": "0df26933515df49d8a0c10978a852b979a6f534615000a4d43fed4b10eea3399",
   "assets/data/x.json": "547b8a378ac3a98c6f0d0f8326c028604423e6e62247d9947301c0a2307c8703",
@@ -31,7 +31,7 @@
   "notes/field-note.html": "84f4d6d1e37bdf8a584a30b35da7ab57e20ae12d70b93592e8dd2d2343f12dd6"
  },
  "fixture-notes-section-no-theme": {
-  "articles/alpha.html": "b833727b8d9fe8de9e53d3f84b097e6a8503b1584788c8d20e9f9f7caca5d8b3",
+  "articles/alpha.html": "fdafb920a3d3eb8bd3f1d8cb5f4b4dafa9dfd013d716d0f24810ddacc859d7e7",
   "articles/beta.html": "031aff39578459405a7183c323b7ce095327c76833be8da5a81dbe8b4e7899a9",
   "articles/gamma-note.html": "aef38c9dd9dc435405550ce59cf67b8f31ea09bc639f99a69429ebc00cb8e523",
   "assets/data/x.json": "547b8a378ac3a98c6f0d0f8326c028604423e6e62247d9947301c0a2307c8703",

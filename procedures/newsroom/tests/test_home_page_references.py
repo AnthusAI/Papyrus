@@ -8,6 +8,7 @@ from pathlib import Path
 
 import pytest
 
+from papyrus_content.markus_renderer.external_links import without_tails
 from papyrus_content.home_page.settings import HomePageSettings, home_page_settings_from_mapping
 from papyrus_content.projection.standard import blocks, home_page_blocks, home_page_components, includes
 from papyrus_content.projection.standard.config import standard_settings_from_mapping
@@ -317,7 +318,7 @@ def test_text_is_escaped_and_unsafe_addresses_are_dropped():
 
 
 def test_a_row_is_one_line_of_host_title_and_date():
-    markup = home_page_components.row(record("a", acceptedAt="2026-10-20T09:12:00.000Z"))
+    markup = without_tails(home_page_components.row(record("a", acceptedAt="2026-10-20T09:12:00.000Z")))
     assert markup.startswith('<div class="home-page-row"') and "example.org" in markup and "Title a" in markup and "20 Oct 2026" in markup
     assert "<h3" not in markup and "<img" not in markup
 
@@ -398,7 +399,7 @@ def test_render_uses_the_configured_default_count(snapshot):
 def test_render_passes_the_section_labels(snapshot):
     tagged = document(record("a", acceptedAt="2026-10-01T00:00:00.000Z", section="Articles"))
     markup = home_page_blocks.render({"select": "recent", "section": "how-to"}, tagged, PageLedger(), HomePageSettings(), {"how-to": "Articles"})
-    assert "Title a" in markup
+    assert "Title a" in without_tails(markup)
 
 
 # ------------------------------------------------------------------ twin

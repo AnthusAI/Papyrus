@@ -91,6 +91,16 @@ def attach(text_html: str, link_ending: str) -> str:
     return f'{found.group("head")}<span class="{TAIL_CLASS}">{found.group("last")}{link_ending}</span>'
 
 
+_TAIL_GROUP = re.compile(rf'<span class="{TAIL_CLASS}">(.*?)((?:<span class="{NOTE_CLASS}">.*?</span>)?<svg\b.*?</svg>)</span>', re.S)
+
+
+def without_tails(html_text: str) -> str:
+    """``html_text`` with every unbreakable group :func:`attach` made taken apart, so the words of a link read whole (``Accepted eight``, not ``Accepted eigh`` and ``t``).
+
+    For tests and tools that read a page's words; the pages themselves keep the group. A browser, a screen reader and copy and paste already read the words whole."""
+    return _TAIL_GROUP.sub(r"\1\2", html_text)
+
+
 def host_of(address: str) -> str:
     """The lower-case host of an absolute ``http(s)`` address, without ``www.``; empty for anything else (a path, ``mailto:``, a fragment)."""
     value = (address or "").strip()

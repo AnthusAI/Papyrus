@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import pytest
 
+from papyrus_content.markus_renderer.external_links import without_tails
 from papyrus_content.projection.standard import home_page_blocks, knowledge_blocks
 from papyrus_content.projection.standard.page_ledger import PageLedger
 from procedures.newsroom.tests import concept_index_support as c
@@ -60,6 +61,7 @@ def test_a_reference_with_a_page_of_its_own_links_to_it_and_to_the_original(site
     site.project()
     markup = c.section_of(site.page(), "references")
     assert f'<a href="/findings/{c.reference_key("a")}/">Finding a</a>' in markup
+    markup = without_tails(markup)   # the icon's unbreakable group splits a link's last letter: read the words whole
     assert 'Read the original' in markup and 'href="https://example.org/a" rel="noopener" target="_blank"' in markup
     assert 'href="https://example.org/b"' not in markup   # not tagged
 
