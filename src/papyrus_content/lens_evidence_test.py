@@ -76,6 +76,22 @@ def test_a_credit_that_only_says_a_machine_made_it_still_passes():
     assert credit_states('::image{src="/assets/own.jpg" alt="A harbour" credit="Generated."}\n\nWords.\n') == ("pass", "pass")
 
 
+def test_markdown_twin_still_detects_lost_visible_credit_in_a_story_with_generated_art(monkeypatch):
+    body = (
+        '::image{src="/assets/own.jpg" alt="A harbour" credit="Generated." caption="At the quay"}\n\n'
+        '::image{src="https://p.example.test/x.jpg" alt="A boat" credit="A. Photographer, CC0"}\n\n'
+        "Words.\n"
+    )
+    assert findings(body, live_site())["A2"]["state"] == "pass"
+    render = evidence.item_markdown
+
+    def loses_visible_credit(*args, **kwargs):
+        return render(*args, **kwargs).replace(' credit="A. Photographer, CC0"', "")
+
+    monkeypatch.setattr(evidence, "item_markdown", loses_visible_credit)
+    assert findings(body, live_site())["A2"]["state"] == "problem"
+
+
 def test_a_remote_picture_with_no_credit_fails():
     assert credit_states('::image{src="https://p.example.test/x.jpg" alt="A harbour"}\n\nWords.\n') == ("problem", "problem")
 

@@ -529,7 +529,8 @@ def never_saved(world, *, covered=True):
     if covered:
         from .story_checklist import set_step
 
-        set_step(world.client, created["lineageId"], "coverage", "done", actor={"kind": "person", "label": "Editor"}, note="Checked the archive.")
+        # Use a different second from the create clock so this write invalidates the creation revision.
+        set_step(world.client, created["lineageId"], "coverage", "done", actor={"kind": "person", "label": "Editor"}, note="Checked the archive.", now="2026-12-07T10:00:01Z")
     row = world.client.tables["Item"][created["versionId"]]
     assert row["versionState"] == "draft"
     return created, row
@@ -539,6 +540,8 @@ def test_a_story_never_saved_is_updated_and_moved_by_the_verbs_that_quote_it():
     world = World()
     created, row = never_saved(world)
     quote = {"lineageId": created["lineageId"], "expectedCurrentVersionId": row["id"], "expectedRevision": created["revision"]}
+    assert error_code(world.run("move_stage", **quote, stage="reporting")) == "stale_version"
+    quote = {**quote, "expectedRevision": _revision(row)}
     moved = world.run("move_stage", **quote, stage="reporting")
     assert moved["ok"] is True and moved["changed"] is True and world.client.tables["Item"][row["id"]]["stage"] == "reporting", moved
     again = {**quote, "expectedRevision": moved["revision"]}
@@ -592,9 +595,10 @@ def test_create_and_move_stage_bring_the_checklist_up_to_date_and_name_the_next_
     original = story_checklist.sync_quietly
     story_checklist.sync_quietly = lambda *args, **kwargs: (seen.append(args[1]), original(*args, **kwargs))[1]
     try:
-        moved = world.run("move_stage", lineageId=lineage, expectedCurrentVersionId=row["id"], expectedRevision=created["revision"], stage="reporting")
+        moved = world.run("move_stage", lineageId=lineage, expectedCurrentVersionId=row["id"], expectedRevision=_revision(row), stage="reporting")
     finally:
         story_checklist.sync_quietly = original
+    assert moved["ok"] is True, moved
     assert seen and set(seen) == {lineage}, "a move brings the stored checklist up to date"
     from .hints.conditions import next_stage_named
 
