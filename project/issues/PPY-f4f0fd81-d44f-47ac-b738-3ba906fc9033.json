@@ -22,10 +22,22 @@
         "model": "assistant",
         "name": "dot"
       }
+    },
+    {
+      "id": "8496e11a-5940-41a2-aba8-6840ce42d90f",
+      "author": "home",
+      "text": "Merged PR #2878 to develop at 3fca1a5e5. Exact head f70896a0b passed M1 ts and python and hosted package smoke (tested tree 29b35608, base 1c690e09c). Kept open pending normal release and first organic production publish verifying returned URL and projected HTML/Markdown agree.",
+      "created_at": "2026-12-16T21:15:36.998813Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "codex",
+        "model": "gpt-6-luna",
+        "name": "Papyrus closeout"
+      }
     }
   ],
   "created_at": "2026-12-14T15:32:06.032497Z",
-  "updated_at": "2026-12-16T14:35:04.029027Z",
+  "updated_at": "2026-12-16T21:15:36.999034Z",
   "closed_at": null,
   "agent": {
     "platform": "chatgpt",
