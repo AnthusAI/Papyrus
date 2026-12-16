@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "event_id": "91137eb2-b839-47d4-9745-03f4f8277987",
+  "issue_id": "PPY-05d0774c-46f7-4915-9ec8-a2c46696ac81",
+  "event_type": "comment_added",
+  "occurred_at": "2026-12-16T14:34:38.088Z",
+  "actor_id": "home",
+  "payload": {
+    "comment_id": "fc1b7b0b-e028-4419-ac84-24f7974219b0",
+    "comment_author": "home",
+    "agent": {
+      "platform": "chatgpt",
+      "model": "gpt-6-luna",
+      "name": "flight-coverage"
+    }
+  }
+}
