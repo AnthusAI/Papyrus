@@ -18,6 +18,7 @@ const site = resolve(root, "features/fixtures/newsletter-site");
 const assets = {
   "/css/markus-components.css": resolve(root, "src/papyrus_content/projection/standard/assets/markus-components.css"),
   "/css/markus-vendor.css": resolve(root, "src/papyrus_content/projection/standard/assets/markus-components.css"),
+  "/css/papyrus-links.css": resolve(root, "src/papyrus_content/projection/standard/assets/papyrus-links.css"),
   "/_plugins/papyrus-newsletter-pages@1.js": resolve(root, "src/papyrus_content/projection/plugin_assets/papyrus-newsletter-pages.js"),
 };
 const screenshots = process.env.NEWSLETTER_SCREENSHOTS;
