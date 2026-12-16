@@ -34,7 +34,18 @@ caffeinate -i scripts/ci-worker    # optional: stops idle sleep while it runs (i
 
 It refuses to start when `scripts/ci-local --doctor` finds installed packages that differ from the lock files; fix that with `scripts/ci-local --sync` when no other session is mid-run. One poll marks the queue, takes the lease, reuses a success for an identical code tree or runs `scripts/ci-local --report` on GitHub's test merge commit in a throwaway worktree at background priority (`nice`, `taskpolicy -b`), posts the two statuses and releases the lease. Stop it with Ctrl-C; nothing about the queue or the run is kept on the machine, so starting it on another machine continues the queue.
 
-When the Mac can be dedicated to CI, opt in with `caffeinate -i scripts/ci-worker --priority dedicated`. This keeps `nice -n 19` but omits macOS `taskpolicy -b`, which throttles the test processes. The default remains `--priority background` for a machine you are using interactively, and machines without `taskpolicy` are niced in either mode. This changes only process scheduling: it still runs the same checks under the same lease and posts statuses by the same rules.
+### Prefer dedicated mode on the M1 when it is reserved for CI
+
+From the checkout, run one queue poll (at most one suite), or leave the worker running to serve the queue:
+
+```sh
+caffeinate -i scripts/ci-worker --once --repo AnthusAI/Papyrus --priority dedicated
+caffeinate -i scripts/ci-worker --repo AnthusAI/Papyrus --priority dedicated
+```
+
+Use one of these commands, not both. Dedicated mode keeps `nice -n 19` but omits macOS `taskpolicy -b`; the shared-machine default remains `--priority background`. The queue, lease, test groups and status rules are identical. Check `scripts/ci-queue status` and the current worker and lease before starting; do not overlap full suites.
+
+If exactly one run must survive a terminal disconnect, use a supervised long-lived terminal or a one-shot launchd plist with `RunAtLoad=true` and `KeepAlive=false`. Set the working directory to the checkout, supply the toolchain PATH and log paths, and pass the worker command above. Do not use `launchctl submit` for a one-shot worker: its job can relaunch after `--once` exits. Check the worker log for the selected mode and result, confirm the lease while the suite runs, and confirm the exact PR head’s statuses afterward.
 
 Only one machine runs at a time. The lease is the ref `refs/ci-lease/run` on GitHub (`infra/pipeline/ci_lease.py`): the holder refreshes it every minute and any other worker treats a lease older than five minutes as expired.
 
