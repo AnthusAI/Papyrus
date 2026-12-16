@@ -3,7 +3,7 @@
   "title": "Newsletter test send has no CLI or MCP command (console panel only)",
   "description": "2026-12-15. The test send (newsletterTestSend: one [Test] copy to the signed-in editor's own address, no ledger, no unsubscribe headers; docs/newsletter.md 'Test send') exists only as a GraphQL operation used by the newsroom panel (lib/newsletter-client.ts, src/papyrus_content/newsletter/ops_proxy.py). The command registry has no verb for it, so agents with the person's sign-in cannot do what the person can in the console: this is a person-only gate by omission. Add 'papyrus announcements deliveries test-send DELIVERY' (recipient always the signed-in account, never an argument), the same on MCP, and a Gherkin feature. Also missing: no verb lists or shows newsletter issues (newsletterIssues/newsletterIssue/newsletterApproveIssue) from the CLI, so the console link of an issue cannot be found.",
   "type": "bug",
-  "status": "open",
+  "status": "closed",
   "priority": 1,
   "assignee": null,
   "creator": null,
@@ -29,11 +29,18 @@
       "text": "6.35.0 shipped these commands on the newsletter plugin's operations (newsletterIssues, newsletterIssue, newsletterTestSend). Machines on Machines sends through the notifications plugin and has none of them: issues list failed with the field undefined, and test-send could not have worked. Fix in PR 2862: list and show read the roundup Deliveries from the announcement records on any site; test-send calls a new notificationsTestSend (thin AppSync function to the notifications email function, which has the settings, postal address and SES rights), rendered as a real issue, to the verified email claim only, with --dry-run. Newsletter-only sites fall back to the old operation. Added a schema check that a notifications-only site has every operation these commands call. deliveries preview still needs emailSettings from the caller.",
       "created_at": "2026-12-15T21:45:11.332313Z",
       "comment_type": "default"
+    },
+    {
+      "id": "0910a380-7b5a-4d9f-b7e9-b337480b6da4",
+      "author": "home",
+      "text": "Fixed in 6.36.0 (#2862). On MoM, deliveries test-send dry-ran and then mailed one weekly and one daily test copy to the signed-in account only, 7:26 PM ET 2026-12-15. Nothing approved, scheduled or sent to readers.",
+      "created_at": "2026-12-16T00:26:43.511745Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-15T19:06:39.149574Z",
-  "updated_at": "2026-12-15T21:45:11.383468Z",
-  "closed_at": null,
+  "updated_at": "2026-12-16T00:26:43.652473Z",
+  "closed_at": "2026-12-16T00:26:43.652430Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {
