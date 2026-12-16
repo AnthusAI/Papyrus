@@ -53,13 +53,16 @@ def renders(context, text: str) -> None:
 
 
 def link(page: str, words: str) -> str:
-    return re.search(rf"<a\b[^>]*>(?:(?!</a>).)*?{re.escape(words)}.*?</a>", page, re.S).group(0)
+    for anchor in re.finditer(r"<a\b[^>]*>.*?</a>", page, re.S):
+        if words in re.sub(r"<svg.*?</svg>|<[^>]+>", "", anchor.group(0), flags=re.S):   # the words as a reader sees them, whatever tags split them
+            return anchor.group(0)
+    raise AssertionError(f"no link reads {words!r}: {page}")
 
 
 @then('the link "{words}" ends with the external-link icon')
 def ends_with_icon(context, words: str) -> None:
     anchor = link(context.page, words)
-    assert re.search(rf"{re.escape(words)}<svg[^>]*{ICON}", anchor), anchor
+    assert re.search(rf"{re.escape(words[:-1])}<span class=\"papyrus-external-tail\">{re.escape(words[-1])}<svg[^>]*{ICON}", anchor), anchor
 
 
 @then("the icon is hidden from screen readers")
@@ -99,7 +102,7 @@ def card_for_site(context, title: str, url: str) -> None:
 
 @then('the card headline "{title}" ends with the external-link icon')
 def headline_icon(context, title: str) -> None:
-    assert re.search(rf'<h3 class="home-page-title"><a [^>]*>{re.escape(title)}<svg[^>]*{ICON}', context.card), context.card
+    assert re.search(rf'<h3 class="home-page-title"><a [^>]*>{re.escape(title[:-1])}<span class="papyrus-external-tail">{re.escape(title[-1])}<svg[^>]*{ICON}', context.card), context.card
 
 
 @then('the card headline "{title}" has no icon')
@@ -128,3 +131,15 @@ def stylesheet(context, path: str) -> None:
     assert LINKS_CSS_PATH == path
     text = (REPO_ROOT / "src/papyrus_content/projection/standard/assets/papyrus-links.css").read_text(encoding="utf-8")
     assert ".citation {" in text and ".papyrus-external-icon" in text and ".papyrus-external-note" in text
+
+
+@then('the last character of the link "{words}" and its icon are one unbreakable group')
+def tail_group(context, words: str) -> None:
+    anchor = link(context.page, words)
+    assert re.search(rf'<span class="papyrus-external-tail">{re.escape(words[-1])}<svg[^>]*{ICON}', anchor), anchor
+
+
+@then("the stylesheet keeps that group on one line")
+def tail_style(context) -> None:
+    text = (REPO_ROOT / "src/papyrus_content/projection/standard/assets/papyrus-links.css").read_text(encoding="utf-8")
+    assert re.search(r"\.papyrus-external-tail \{ white-space: nowrap; \}", text)

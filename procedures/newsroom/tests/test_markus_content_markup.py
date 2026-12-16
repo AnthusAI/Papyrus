@@ -209,7 +209,8 @@ class CitationNumberingTests(unittest.TestCase):
             'rel="noopener noreferrer">',
             listing,
         )
-        self.assertEqual(listing.count("https://arxiv.org/abs/2511.23455"), 2)
+        self.assertEqual(listing.count("https://arxiv.org/abs/2511.23455"), 1)   # the address as the href; as text its last character goes with the icon
+        self.assertIn('>https://arxiv.org/abs/2511.2345<span class="papyrus-external-tail">5<', listing)
 
     def test_uncited_entries_are_omitted(self) -> None:
         collector = self._collector()

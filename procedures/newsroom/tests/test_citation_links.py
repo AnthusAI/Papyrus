@@ -76,7 +76,7 @@ def test_a_citation_without_an_address_is_plain_text_and_a_source_cited_twice_ke
 
 def test_a_link_in_the_text_that_leaves_the_site_gets_the_icon_and_one_that_stays_does_not():
     page = render("See [theirs](https://elsewhere.example/a) and [ours](/about/) and ![pic](https://elsewhere.example/p.png).\n")
-    assert re.search(r'<a href="https://elsewhere.example/a">theirs<svg[^>]*data-icon="external-link"', page)
+    assert re.search(r'<a href="https://elsewhere.example/a">their<span class="papyrus-external-tail">s<svg[^>]*data-icon="external-link"', page)
     assert '<a href="/about/">ours</a>' in page
 
 

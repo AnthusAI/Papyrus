@@ -7,6 +7,7 @@
 .citation a { font-weight: 700; text-decoration: none; }
 .citation a:hover, .citation a:focus-visible { text-decoration: underline; }
 .citationslist li, .citationslist a { overflow-wrap: anywhere; }
+.papyrus-external-tail { white-space: nowrap; }   /* the last character and the icon: the icon never wraps alone, a long address still breaks before it */
 .papyrus-external-icon { width: .85em; height: .85em; margin-inline-start: .25em; vertical-align: -.1em; flex: none; display: inline-block; }
 .papyrus-external-note { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; border: 0; }
 @media print { .papyrus-external-icon { display: none; } }

@@ -74,6 +74,23 @@ def ending(*, new_tab: bool, words: LinkWords | None = None, extra_class: str = 
     return (new_tab_note(words) if new_tab else "") + external_link_icon(extra_class)
 
 
+TAIL_CLASS = "papyrus-external-tail"
+_LAST_CHARACTER = re.compile(r"(?P<head>.*?)(?P<last>(?:&#?\w+;|[^<>\s])[\u0300-\u036f\u200d\ufe0f]*)$", re.S)
+WORD_JOINER = "\u2060"
+
+
+def attach(text_html: str, link_ending: str) -> str:
+    """``text_html`` followed by ``link_ending`` (the note and icon from :func:`ending`), joined so the icon never wraps onto a line of its own.
+
+    The last character of the text and the ending go in one unbreakable span, so a long address still breaks anywhere before its last character
+    (``overflow-wrap: anywhere`` on a list would otherwise put the icon alone on the next line). Text that ends in a tag (``<em>words</em>``) gets a word joiner
+    before the ending instead, the best a browser lets us do without rewriting the markup."""
+    found = _LAST_CHARACTER.match(text_html) if text_html else None
+    if found is None:
+        return text_html + WORD_JOINER + link_ending if text_html else link_ending
+    return f'{found.group("head")}<span class="{TAIL_CLASS}">{found.group("last")}{link_ending}</span>'
+
+
 def host_of(address: str) -> str:
     """The lower-case host of an absolute ``http(s)`` address, without ``www.``; empty for anything else (a path, ``mailto:``, a fragment)."""
     value = (address or "").strip()
@@ -137,6 +154,6 @@ def mark_outside_links(fragment: str, own: Iterable[str] = ()) -> str:
             return found.group(0)
         if not _VISIBLE_TEXT.sub("", inner).strip():
             return found.group(0)
-        return f"<a{attrs}>{inner}{external_link_icon()}</a>"
+        return f"<a{attrs}>{attach(inner, external_link_icon())}</a>"
 
     return _ANCHOR.sub(mark, fragment)

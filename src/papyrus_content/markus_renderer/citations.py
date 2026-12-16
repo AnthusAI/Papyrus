@@ -57,7 +57,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Any, Callable, Mapping
 
-from .external_links import LinkWords, ending
+from .external_links import attach, LinkWords, ending
 
 CitationFormatter = Callable[[Mapping[str, Any]], str]
 
@@ -454,7 +454,7 @@ class CitationCollector:
                 safe = html.escape(url, quote=True)
                 body += (
                     f'<a class="citation-external" href="{safe}" target="_blank" rel="noopener noreferrer">'
-                    f'{html.escape(url, quote=False)}{ending(new_tab=True, words=self.config.words)}</a>'
+                    f'{attach(html.escape(url, quote=False), ending(new_tab=True, words=self.config.words))}</a>'
                 )
             items.append(f'<li id="{anchor}">{body}</li>')
         klass = html.escape(self.config.list_class, quote=True)

@@ -14,6 +14,12 @@ Feature: Every link that leaves the site ends with the same external-link icon
     Then the link "their report" ends with the external-link icon
     And the icon is hidden from screen readers
 
+  Scenario: The icon stays with the end of the link's text and never wraps onto a line of its own
+    Given a Papyrus site at "https://news.example"
+    When the site renders an article with the text "See [their report on the long road](https://other.example/report)."
+    Then the last character of the link "their report on the long road" and its icon are one unbreakable group
+    And the stylesheet keeps that group on one line
+
   Scenario: A link to one of the site's own pages carries no icon
     Given a Papyrus site at "https://news.example"
     When the site renders an article with the text "See [our guide](/guide/) and [the home page](https://news.example/) and [www](https://www.news.example/x)."
