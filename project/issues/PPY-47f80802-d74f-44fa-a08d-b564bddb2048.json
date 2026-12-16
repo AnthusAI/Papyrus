@@ -3,17 +3,25 @@
   "title": "Sites behind the shared edge have no PAPYRUS_SITE_PUBLIC_URL, so the draft preview is unavailable",
   "description": "Live trial 12-12 on MoM (Papyrus 6.16.0): 'stories preview show' answers unavailable 'This site has no public address set'. No MoM function has PAPYRUS_SITE_PUBLIC_URL. amplify/publication/s3-projection.ts sets publicHostName only when the site has its own distribution; MoM uses the shared edge (edgeDistributionArn, PAPYRUS_EDGE_DISTRIBUTION_ID set), so the public URL is never set. page_refresh checks and publish_stages also read it. Fix: set the public URL from the site's configured public origin when it uses the shared edge, and give it to the content-actions function, which serves the preview. Verify live: stories preview show on the Arthur Samuel draft.",
   "type": "bug",
-  "status": "open",
+  "status": "closed",
   "priority": 2,
   "assignee": null,
   "creator": null,
   "parent": "PPY-83bba153-8156-4750-a80b-c1422a709877",
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "541d4ea6-6f93-410f-8d12-3e9889334500",
+      "author": "home",
+      "text": "Fix #2606 (a13df0810, first release v6.17.0) provides the public origin for shared-edge sites and includes shared-edge-public-url.feature. On live MoM 6.36.2, signed-in editor command stories preview show content-item-with-an-ai-at-hand-people-stopped-saying-i-don-t-know-00ba3c84c52cc9ca --json reached StoryCommand and returned a populated preview record (11 fields), not the historical missing-public-address error. The larger MoM draft at 48276fdb separately timed out on the GraphQL read; this acceptance proves the origin fix, not universal preview latency. No content was changed.",
+      "created_at": "2026-12-16T11:28:26.624295Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-12T12:23:33.659126Z",
-  "updated_at": "2026-12-12T12:23:33.659195Z",
-  "closed_at": null,
+  "updated_at": "2026-12-16T11:28:26.756051Z",
+  "closed_at": "2026-12-16T11:28:26.755895Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {}
