@@ -3,17 +3,35 @@
   "title": "MoM release-pr.yml opens no release PR when develop moves by a commit that is not a Papyrus bump",
   "description": "Seen 2026-12-16 after Machines-on-Machines #603: run 49726736428 succeeded but opened nothing, so #607 was opened by hand. Cause not confirmed; the likely one is that it only looks for a bump commit. Workaround: open the develop to main PR by hand and merge it with a merge commit. Overview: PPY-89ba1a.",
   "type": "bug",
-  "status": "open",
+  "status": "in_progress",
   "priority": 2,
   "assignee": null,
   "creator": null,
   "parent": null,
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "fc47ba83-2ce3-4f83-9b21-3dad8607dbb7",
+      "author": "home",
+      "text": "Root cause verified for #603: the release workflow used the commit title, missing a real pin advance. MoM #608 checks infra/site.json instead and merged to develop at 21af8e06; 26 focused scenarios and actionlint passed. Main release PR #609 is open under normal checks; this manual release is not automated acceptance. Close after a later organic pin increase opens exactly one release PR on the default branch. PPY-ca5d85 separately owns the full hands-off cycle and timing.",
+      "created_at": "2026-12-16T14:32:33.865330Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "chatgpt",
+        "model": "gpt-6-luna",
+        "name": "flight-coverage"
+      }
+    }
+  ],
   "created_at": "2026-12-16T05:44:50.322736Z",
-  "updated_at": "2026-12-16T05:44:50.322764Z",
+  "updated_at": "2026-12-16T14:32:33.865566Z",
   "closed_at": null,
+  "agent": {
+    "platform": "chatgpt",
+    "model": "gpt-6-luna",
+    "name": "flight-coverage"
+  },
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {}
