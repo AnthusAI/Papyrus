@@ -562,7 +562,7 @@ Feature: papyrus stories check-lenses reports what code can check about a Story 
     When I run "stories check-lenses" with "--story story-1 --static" and that web directory
     Then the lens-check output reads "Looks fine" for "A13"
 
-  # PPY-4b669e: one lookup finds the site's settings wherever the checks run. The CLI finds web/projection.json in the site's checkout; the hosted tool
+  # one lookup finds the site's settings wherever the checks run. The CLI finds web/projection.json in the site's checkout; the hosted tool
   # reads the copy the deploy bundles into the function (a file in the bundle, never an environment variable). With neither, the check says so and names only advice that works.
   Scenario: The command run from the site's checkout reads the settings with no flag and judges links to the site's own Stories
     Given the site's checkout has a web/projection.json that addresses its Stories by id under "articles"
