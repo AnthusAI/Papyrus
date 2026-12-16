@@ -3,16 +3,26 @@ Feature: "papyrus stories procedure show" gives one answer about what remains
   The Story's stored checklist is the record of what was done, so "papyrus stories procedure show" reads every step's state from it.
   The records (the research packet, the outline, the draft, the copy-edit check) only add a hint where they differ; they never
   contradict a step's state. A review lens or the copy edit that was recorded done against an earlier version of the Story is
-  shown as stale, with the version it was recorded against, and it still remains until it is recorded again for the current
+  shown as stale when a rewrite came after it (a tweak keeps it done), with the version it was recorded against, and it still remains until it is recorded again for the current
   version. One list says what remains, and its count always agrees with the checklist progress.
 
   Scenario: The next-steps command shows a review recorded against an earlier version as stale
     Given a Story at the "review" stage
     And the Story's checklist exists
     And the review step "review_people" is done with the note "Read as a reader would."
-    And a new version of the Story is saved
+    And a new version of the Story is saved as a rewrite
     When I run "stories procedure show" with "story-1"
     Then the procedure output has a "step" line for "review_people" showing "stale"
+
+  Scenario: A published Story with a step still open says so instead of saying nothing is left
+    Given a Story at the "published" stage
+    And the Story's checklist exists
+    And the checklist item "review_people" is reopened by a person
+    When I run "stories procedure show" with "story-1"
+    Then the procedure output has an "open" line naming "review_people"
+    And the procedure output has a "publishing" line saying "blocked by"
+    And the procedure output has a "publishing" line saying "review_people"
+    And the procedure output does not mention "nothing: every live step is closed"
 
   # The scenarios below read the full view of the procedure (the stored checklist beside the records) from the library that builds it: the grammar's
   # next-steps answers an editor's compact view and does not print the remaining, lens, version and hint rows.
@@ -50,7 +60,7 @@ Feature: "papyrus stories procedure show" gives one answer about what remains
     Given a Story at the "review" stage
     And the Story's checklist exists
     And the review step "review_people" is done with the note "Read as a reader would."
-    And a new version of the Story is saved
+    And a new version of the Story is saved as a rewrite
     When the full procedure view of the Story is read
     Then the procedure output has a "step" line for "review_people" showing "stale"
     And the procedure output has a "version" line for "review_people" saying "STALE: recorded against v1, story is now v2"
@@ -73,7 +83,7 @@ Feature: "papyrus stories procedure show" gives one answer about what remains
     Given a Story at the "review" stage
     And the Story's checklist exists
     And the checklist item "copy_edit" is marked "done" by the person "Ryan" with the reason "Checked v1"
-    And a new version of the Story is saved
+    And a new version of the Story is saved as a rewrite
     When the full procedure view of the Story is read
     Then the procedure output has a "step" line for "copy_edit" showing "stale"
     And the procedure output has a "version" line for "copy_edit" saying "STALE: recorded against v1, story is now v2"
@@ -133,6 +143,6 @@ Feature: "papyrus stories procedure show" gives one answer about what remains
     Given a Story at the "review" stage
     And the Story's checklist exists
     And the review step "review_people" is done with the note "Read as a reader would."
-    And a new version of the Story is saved
+    And a new version of the Story is saved as a rewrite
     When the full procedure view of the Story is read as JSON
     Then the JSON answer has the status "blocked" and lists "review_people" as stale

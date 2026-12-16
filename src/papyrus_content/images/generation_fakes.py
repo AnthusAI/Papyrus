@@ -29,7 +29,7 @@ class FakeStoryVersions:
     def __init__(self) -> None:
         self.saved: list[dict] = []
 
-    def save(self, *, lineage: str, expected_current_version_id: str, front_matter_yaml: str, body_markus: str, actor: str, reason: str, added_rows: Callable[[str], list[dict]]) -> dict:
+    def save(self, *, lineage: str, expected_current_version_id: str, front_matter_yaml: str, body_markus: str, actor: str, reason: str, added_rows: Callable[[str], list[dict]], rewrite: bool = False) -> dict:
         version_id = f"{lineage}-v{len(self.saved) + 2}"
         self.saved.append({"lineage": lineage, "expected": expected_current_version_id, "frontMatterYaml": front_matter_yaml, "body": body_markus, "actor": actor, "reason": reason,
                            "rows": added_rows(version_id)})
@@ -42,8 +42,8 @@ class ClientStoryVersions:
     def __init__(self, client: Any) -> None:
         self.client = client
 
-    def save(self, *, lineage: str, expected_current_version_id: str, front_matter_yaml: str, body_markus: str, actor: str, reason: str, added_rows: Callable[[str], list[dict]]) -> dict:
+    def save(self, *, lineage: str, expected_current_version_id: str, front_matter_yaml: str, body_markus: str, actor: str, reason: str, added_rows: Callable[[str], list[dict]], rewrite: bool = False) -> dict:
         from papyrus_content.story_reporting import save_story_version
 
-        record = save_story_version(self.client, lineage, front_matter_yaml=front_matter_yaml, body_markus=body_markus, actor=actor, change_reason=reason, media_rows=added_rows)
+        record = save_story_version(self.client, lineage, front_matter_yaml=front_matter_yaml, body_markus=body_markus, actor=actor, change_reason=reason, media_rows=added_rows, rewrite=rewrite)
         return {"versionId": record["id"], "versionNumber": record["versionNumber"]}

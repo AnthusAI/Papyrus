@@ -130,26 +130,59 @@ class StaffAutomationCommands:
             return None
 
     def newsletter_issues_list(self, principal, *, listId: str | None = None, status: str | None = None, limit: int | None = None) -> dict:
-        from .newsletter.signed_in import DEFAULT_LIMIT, ISSUES_QUERY, NO_CONSOLE, issue_row
+        """The roundup issues, read from the announcement records: the same on every site, whichever plugin sends its mail."""
+        from .announcements import roundup_issues
+        from .newsletter.signed_in import DEFAULT_LIMIT, NO_CONSOLE, issue_row
 
-        wanted = {key: value for key, value in (("listId", listId), ("status", status)) if value}
-        answer = self._newsletter(principal, ISSUES_QUERY, "newsletterIssues", {**wanted, "limit": limit or DEFAULT_LIMIT}, "Newsletter issues")
+        issues = self._issue_read(lambda: roundup_issues.listing(self.client, list_id=listId, status=status, limit=limit or DEFAULT_LIMIT))
         base = self._console_base()
-        return {"issues": [issue_row(issue, base) for issue in answer.get("issues") or []], **({} if base else {"note": NO_CONSOLE})}
+        return {"issues": [issue_row(issue, base) for issue in issues], **({} if base else {"note": NO_CONSOLE})}
 
     def newsletter_issue_show(self, principal, *, delivery: str) -> dict:
-        from .newsletter.signed_in import ISSUE_QUERY, NO_CONSOLE, issue_row
+        from .announcements import roundup_issues
+        from .newsletter.signed_in import NO_CONSOLE, issue_row
 
-        answer = self._newsletter(principal, ISSUE_QUERY, "newsletterIssue", {"issueId": delivery}, "Newsletter issue")
+        issue = self._issue_read(lambda: roundup_issues.show(self.client, delivery))
         base = self._console_base()
-        return {"issue": issue_row(answer["issue"], base), **({} if base else {"note": NO_CONSOLE})}
+        row = issue_row(issue, base)
+        row.update({name: issue[name] for name in ("entries", "intro") if name in issue})
+        return {"issue": row, **({} if base else {"note": NO_CONSOLE})}
 
-    def newsletter_test_send(self, principal, *, delivery: str) -> dict:
-        """One test copy of the issue to the address of the account signed in here. The recipient is never an argument: the newsletter service reads it from the caller's token."""
-        from .newsletter.signed_in import TEST_SEND_MUTATION
+    @staticmethod
+    def _issue_read(read):
+        from .announcements.roundup_issues import IssueRefused
 
-        self._newsletter(principal, TEST_SEND_MUTATION, "newsletterTestSend", {"issueId": delivery}, "Test send")
-        return {"delivery": delivery, "sent": "test", "to": "the account you are signed in as", "approved": False, "scheduled": False, "readersReached": 0}
+        tools = _tools()
+        try:
+            return read()
+        except IssueRefused as refused:
+            raise (tools.NotFound if refused.kind == "not_found" else tools.InvalidArgument)(str(refused)) from None
+
+    def newsletter_test_send(self, principal, *, delivery: str, dryRun: bool = False) -> dict:
+        """One test copy of the issue to the address of the account signed in here. The recipient is never an argument: the site's mailer reads it from the caller's verified token claims.
+        It asks ``notificationsTestSend`` (the notifications plugin) and, where the schema has only the older newsletter plugin, ``newsletterTestSend``. With ``dryRun`` the site checks
+        everything and renders the copy and mails nothing."""
+        from .announcements import roundup_issues
+        from .newsletter.signed_in import NEWSLETTER_TEST_SEND_MUTATION, TEST_SEND_MUTATION
+
+        tools = _tools()
+        if _on_iam_lane(principal):
+            raise tools.Unavailable("Test send runs on your papyrus login session: run this without --auth iam.")
+        request = self._issue_read(lambda: roundup_issues.trial_input(self.client, delivery))
+        if dryRun:
+            request["dryRun"] = True
+        try:
+            answer = self._newsletter(principal, TEST_SEND_MUTATION, "notificationsTestSend", request, "Test send")
+        except tools.Unavailable as unavailable:
+            if "notificationsTestSend" not in str(unavailable) or "undefined" not in str(unavailable):
+                raise
+            if dryRun:
+                raise tools.Unavailable("This site sends through the older newsletter plugin, which has no dry run: run the test send itself.") from None
+            answer = self._newsletter(principal, NEWSLETTER_TEST_SEND_MUTATION, "newsletterTestSend", {"issueId": delivery}, "Test send")
+        done = {"delivery": delivery, "sent": None if dryRun else "test", "to": "the account you are signed in as", "approved": False, "scheduled": False, "readersReached": 0}
+        if isinstance(answer, dict) and answer.get("subject"):
+            done["subject"] = answer["subject"]
+        return {**done, "dryRun": True, "note": "Dry run: the copy was checked and rendered, and nothing was sent."} if dryRun else done
 
     # --- procedures ----------------------------------------------------------------------------------------------------------------------------
 

@@ -1832,6 +1832,7 @@ Input:
 | `frontMatter` | string | no | The YAML front matter of the new version, which may name an upload id too. Left out, the current front matter is kept. |
 | `reason` | string | yes | Why, in plain words. It is recorded with who and when. |
 | `stage` | string | no | The stage the Story moves to with this save. Left out, it stays where it is. |
+| `rewrite` | boolean | no | True when the claims, the argument or the structure changed: the copy edit, the review lenses and skips reopen. Left out, the version is a tweak and keeps them. |
 | `pictures` | array | yes | The new pictures. A picture already stored for the Story is named in the text by its stored address and is not listed. |
 
 Result:

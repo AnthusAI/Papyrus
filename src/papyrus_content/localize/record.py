@@ -397,6 +397,7 @@ def save(client, request: LocalizeRequest, outcome: dict[str, Any], *, now: str 
     number = (max(int(row.get("versionNumber") or 0) for row in versions) + 1) if versions else 1
     record_id = next_version_record_id(request.localization_lineage, number, {row["id"] for row in versions})
     metadata = {"frontMatterYaml": front_matter,
+                "revisionKind": "rewrite",   # a translation run translates the whole text again: only a correction (``correct_translation``) is a tweak, and it keeps the human review
                 "localization": {"runKey": request.run_key, "outcome": outcome["outcome"], "reason": outcome["reason"], "translation": "machine",
                                  "reviewed": False, "sourceContentHash": request.source.content_hash, "rounds": outcome["rounds"],
                                  "agentReviewed": agent_reviewed(outcome["provenance"]),

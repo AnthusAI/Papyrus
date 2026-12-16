@@ -30,7 +30,7 @@ const ScheduleCalendar = dynamic(() => import("./schedule-calendar"), {
   loading: () => <p className="schedule-zone-note" role="status">Loading the calendar…</p>,
 });
 
-const STATE_WORD = { scheduled: "Scheduled", overdue: "Overdue", superseded: "Superseded" } as const;
+const STATE_WORD = { scheduled: "Scheduled", overdue: "Overdue", blocked: "Blocked" } as const;
 /** The backend's own words for a time that has passed; the drop is refused here first, so nothing is sent. */
 const PAST_DROP_MESSAGE = "That time has passed.";
 type Notice = { tone: "done" | "problem"; text: string; undo?: () => void };
@@ -50,7 +50,7 @@ function usePhone(): boolean | null {
 }
 
 /**
- * The Schedule page: the Stories that are scheduled, overdue or superseded, and the ones published in the same range, by day, week or month in the publication's
+ * The Schedule page: the Stories that are scheduled, overdue or blocked, and the ones published in the same range, by day, week or month in the publication's
  * time zone, with a plain list of the same items under the calendar for keyboard and screen-reader use. It reads one time range of the schedule index and of the
  * published index at a time. Dragging a scheduled Story to a new time reschedules it through the same operation as the drawer and offers Undo.
  */
@@ -152,7 +152,7 @@ export function NewsroomSchedulePage() {
 
 const sectionTitle = (section: string | null | undefined) => section ? displayNewsroomSectionShortTitle({ id: section } as NewsroomSectionRecord) : null;
 
-/** Scheduled, overdue and superseded Stories from the schedule index, with the Stories published in the same range, earliest first. */
+/** Scheduled, overdue and blocked Stories from the schedule index, with the Stories published in the same range, earliest first. */
 function scheduleRows(versions: readonly ContentItemVersionRecord[], published: readonly PublishedStoryRow[], zone: string): { items: ScheduleCalendarItem[] } {
   const now = new Date();
   const items: ScheduleCalendarItem[] = [];

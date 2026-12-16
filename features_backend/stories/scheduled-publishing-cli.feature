@@ -28,12 +28,19 @@ Feature: The command line and the agents' tools schedule Stories and read the sc
     When an agent types "papyrus stories show LINEAGE"
     Then the output has a schedule line: scheduled, version 3, "2026-11-13T14:00:00Z", by Sam
 
-  Scenario: Stories show says when a schedule is blocked by a newer version
+  Scenario: Stories show names the newest version after a save
     Given Sam scheduled version 3 for 13 November 2026 at 09:00 New York time
     And the copywriting agent saved version 4 on 12 November 2026
+    When an agent types "papyrus stories show LINEAGE"
+    Then the output has a schedule line: scheduled, version 4, "2026-11-13T14:00:00Z", by Sam
+
+  Scenario: Stories show says when a schedule is blocked because the newest version could not publish
+    Given Sam scheduled version 3 for 13 November 2026 at 09:00 New York time
+    And the copywriting agent saved version 4 on 12 November 2026
+    And the review steps copy_edit,review_people are open on the newest version
     And the timer delivered its event at 13 November 2026 at 14:00 UTC
     When an agent types "papyrus stories show LINEAGE"
-    Then the output has a schedule line: blocked, version 3, "A newer version was saved after this was scheduled. Schedule it again."
+    Then the output has a schedule line: blocked, version 4, "This was not published at its scheduled time. The review request says why; fix that, then schedule it again or publish it."
 
   Scenario: Listing the schedule of a week
     Given Sam scheduled version 3 for 13 November 2026 at 09:00 New York time

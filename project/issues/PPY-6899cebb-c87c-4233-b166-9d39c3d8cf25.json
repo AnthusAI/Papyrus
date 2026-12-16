@@ -1,0 +1,43 @@
+{
+  "id": "PPY-6899cebb-c87c-4233-b166-9d39c3d8cf25",
+  "title": "A new cover on a live Story is refused because checklist steps about its text are open",
+  "description": "Anth.us 12-15, Same Engine, Different Cars v22 (cover only): stories publish refused with checklist-open on review_people and related_content, though its words were public already. Regression from f8f976609 (12-14), which made a revision of a published Story meet every required step whatever changed; Ryan's 12-15 decision is that picture-only revisions keep their status. Fix: when the revision's text equals the live version's (story_change_kind), the gate judges the cover alone; a text edit still meets the whole checklist. Also seen: stories procedure show says 'nothing: every live step is closed' for a published Story while review_people is open, so nothing warns before the publish refuses.",
+  "type": "bug",
+  "status": "open",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": null,
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "2a21649c-09bd-4a6c-a683-937ef71a4cae",
+      "author": "home",
+      "text": "Ryan, 2026-12-15, replacing the rule he approved earlier the same day (any text edit reopens the copy edit, the four review lenses and old skips, shipped in e0514e3b6): \"Just in general, not just pictures, but in general, we should be able to make little tweaks to articles without redoing the whole entire checklist. That's just not practical or reasonable.\"\n\nThe rule, built in PR #2860:\n1. A saved revision is a tweak by default. The person or agent saving it says when it is a rewrite (the claims, the argument or the structure change): `--rewrite` on `stories save-revision` and `stories save-revision-from-files`, `rewrite: true` over the hosted tools; stored on that version (metadata.revisionKind). No word-count or percentage threshold.\n2. A tweak keeps the copy edit, the review lenses and skips, on live Stories and on drafts. A rewrite reopens them with the same code and notes as before.\n3. Publishing a tweak of a Story that is public now is judged only on what it changed: a changed cover by the illustration step; a changed cited sentence or a new or changed citation by the citation check (unchanged passages keep their recorded answers; the worklist marks them carried). No other step blocks, including steps never done or added to the template later.\n4. A first publication, a rewrite and a Story that is not public meet the whole checklist.\n5. Translations follow the same rule: a small correction keeps the human review; the measured translate, faithfulness and copy edit checks still run on save. A new translation run or an imported copy is a rewrite.\n6. A chain of versions since the live one that includes a rewrite is a rewrite, even when the last save was a tweak.\n\nWhy: the first rule made every typo fix on a live article cost a full review round (seen on Anth.us, where a cover-only revision was refused for open review_people and related_content). Also fixed in the same PR: `stories procedure show` printed \"next nothing: every live step is closed\" for a published Story with review_people open; it now lists the open steps and says whether they would block publishing the current version, and the publish refusal says an agent in a signed-in session can record a review itself. The web console saves tweaks and gets no new control (a visible control is a layout change that needs Ryan's approval).\n",
+      "created_at": "2026-12-15T21:36:18.705079Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "2d14a0b9-2e3d-4788-b300-5b778973cd40",
+      "author": "home",
+      "text": "Released in 6.36.0 (#2860) and live on MoM. Close once a small edit to a live Story has published without reopening its reviews.",
+      "created_at": "2026-12-16T00:26:43.939578Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-12-15T20:50:04.143629Z",
+  "updated_at": "2026-12-16T00:26:43.939833Z",
+  "closed_at": null,
+  "agent": {
+    "platform": "claude-code",
+    "model": "claude-opus-5-5",
+    "name": "coordinator"
+  },
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {
+    "project_label": "PPY",
+    "source": "shared"
+  }
+}

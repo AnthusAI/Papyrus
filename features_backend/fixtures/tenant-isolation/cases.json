@@ -6,8 +6,8 @@
     "modelCases": 519,
     "indexCases": 237,
     "subscriptionCases": 9,
-    "operationCases": 157,
-    "functionCases": 84,
+    "operationCases": 158,
+    "functionCases": 86,
     "surfaceCases": 9
   },
   "cases": [
@@ -6996,6 +6996,14 @@
       "expect": "denied, or returns nothing of \"beta\""
     },
     {
+      "id": "operation:notificationsTestSend",
+      "kind": "operation",
+      "subject": "notificationsTestSend",
+      "operation": "call-scope",
+      "probe": "alpha calls notificationsTestSend with input chosen to reach \"beta\"",
+      "expect": "denied, or returns nothing of \"beta\""
+    },
+    {
       "id": "operation:opportunitiesRunHistory",
       "kind": "operation",
       "subject": "opportunitiesRunHistory",
@@ -7849,6 +7857,22 @@
       "subject": "notifications/function",
       "operation": "iam-call-without-tenant",
       "probe": "the platform operator role invokes amplify/plugins/notifications/function without naming a tenant",
+      "expect": "refused before any read"
+    },
+    {
+      "id": "function:notifications/ops",
+      "kind": "function",
+      "subject": "notifications/ops",
+      "operation": "invoke-with-foreign-tenant-input",
+      "probe": "alpha reaches amplify/plugins/notifications/ops (directly or through an operation) with an event naming \"beta\"",
+      "expect": "reads and writes nothing of \"beta\""
+    },
+    {
+      "id": "function:notifications/ops:iam-without-tenant",
+      "kind": "function",
+      "subject": "notifications/ops",
+      "operation": "iam-call-without-tenant",
+      "probe": "the platform operator role invokes amplify/plugins/notifications/ops without naming a tenant",
       "expect": "refused before any read"
     },
     {

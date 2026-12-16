@@ -146,7 +146,7 @@ def test_suggesting_needs_a_time_zone() -> None:
 # --- what the drawer reads for one Story -------------------------------------------------------------------------------------------------------------
 
 
-def test_one_story_listing_says_when_a_newer_version_exists_and_what_an_unrated_story_gets() -> None:
+def test_one_story_listing_follows_a_saved_version_and_says_what_an_unrated_story_gets() -> None:
     client, clock, _store, service = suggesting(now="2026-11-10T15:00:00Z")
     new_story(client, versions=3)
     version_three = next(row for row in client.tables["Item"].values() if row.get("versionNumber") == 3)["id"]
@@ -155,5 +155,5 @@ def test_one_story_listing_says_when_a_newer_version_exists_and_what_an_unrated_
 
     save_story_version(client, "item-articles-robots", front_matter_yaml="title: Robots in the warehouse\n", body_markus="Version four.\n", actor="Alex", change_reason="edit", now="2026-11-10T16:00:00Z")
     entry = run_operation("schedule_list", {"storyLineageId": "item-articles-robots"}, service, SAM)["schedules"][0]
-    assert entry["newerVersionExists"] is True and entry["state"] == "scheduled"
+    assert entry["versionNumber"] == 4 and entry["state"] == "scheduled" and "newerVersionExists" not in entry
     assert entry["notes"] == [UNRATED_NOTE]

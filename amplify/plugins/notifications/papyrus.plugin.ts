@@ -15,9 +15,11 @@ import { fileURLToPath } from "node:url";
 import { pythonLambdaCode } from "../../functions/shared/python-bundle";
 import { SecureStringParameter } from "../newsletter/secure-string-parameter";
 import { ALARM_MINIMUM_SENDS, BOUNCE_RATE_THRESHOLD, COMPLAINT_RATE_THRESHOLD } from "../newsletter/papyrus.plugin";
-import { postalAddressParameterArns } from "../newsletter/sending";
+import { functionArn, postalAddressParameterArns } from "../newsletter/sending";
 import type { PapyrusPlugin, PluginManifest, PluginWiringContext } from "../types";
 import { resolveNotificationsConfig, type NotificationsConfig } from "./config";
+import { notificationsOps } from "./ops/resource";
+import { NOTIFICATIONS_MUTATIONS, notificationsSchemaDefinitions } from "./schema";
 import { CADUCUS_REQUIREMENT } from "../../functions/shared/caducus-requirement";
 import { siteApiEnvironment } from "../../site-api-access";
 import { X_ENDPOINTS, announcementsParameterPrefix } from "../../functions/announcements/wire";
@@ -57,7 +59,7 @@ export const notificationsManifest: PluginManifest = {
   contract: 1,
   models: [],
   queries: [],
-  mutations: [],
+  mutations: NOTIFICATIONS_MUTATIONS,
   guest: { mutations: [] },
   newsroomPanels: [],
   staticAssets: [],
@@ -133,11 +135,11 @@ export function notificationsBundledEnvironment(config: NotificationsConfig): Re
   };
 }
 
-export const notificationsPlugin: PapyrusPlugin<NotificationsConfig, Record<string, never>> = {
+export const notificationsPlugin: PapyrusPlugin<NotificationsConfig, { notificationsOps: typeof notificationsOps }> = {
   manifest: notificationsManifest,
   resolveConfig: resolveNotificationsConfig,
-  functions: () => ({}),
-  schemaDefinitions: () => ({}),
+  functions: () => ({ notificationsOps }),
+  schemaDefinitions: notificationsSchemaDefinitions,
   publicSettings: (config) => ({
     contract: notificationsManifest.contract,
     fromName: config.fromName,
@@ -492,6 +494,15 @@ export const notificationsPlugin: PapyrusPlugin<NotificationsConfig, Record<stri
         comparisonOperator: ComparisonOperator.GREATER_THAN_OR_EQUAL_TO_THRESHOLD,
         treatMissingData: TreatMissingData.NOT_BREACHING,
       });
+    }
+
+    // The newsroom's test send reaches the email function (which holds the settings, the postal address and the SES rights) through the thin AppSync function the plugin defines.
+    const operations = backend.notificationsOps?.resources.lambda as LambdaFunction | undefined;
+    if (operations) {
+      operations.addEnvironment("NOTIFICATIONS_EMAIL_FUNCTION_NAME", notificationsEmailName(config.siteId));
+      operations.addToRolePolicy(
+        new PolicyStatement({ effect: Effect.ALLOW, actions: ["lambda:InvokeFunction"], resources: [functionArn(Stack.of(operations), notificationsEmailName(config.siteId))] }),
+      );
     }
 
     // The CMS routes are the only caller: a publish tells this function nothing (the announce agent is woken by the Item change feed).

@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "cc70ca8d-99fc-4b16-accb-0e5c6e4076ac",
+  "issue_id": "PPY-df9f8776-2253-4cd3-b102-6113b5799590",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-16T01:09:55.776Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "A cover the checklist did not read is reported as missing",
+    "description": "stories steps complete --step illustration refused with 'the Story has no cover picture (front matter image)' for the MoM Story ai-is-starting-to-build-ai-nobody-can-check-the-blueprints (v24), which has image and coverImage and a served picture. Cause: story_facts (newsroom_process.py) skips reading the cover while the Story's stage is in EARLY_STAGES (idea) and passes an empty front matter, so cover_evidence reports the placeholder as a missing cover. The Story has a full draft but is still at idea because nothing moves a stage on a save: only assign-research, set-stage, the editor agent's pick and story triggers do. Fix: an unread cover reads unknown, never missing; the saving applies only to the write-time sync; completing the step, procedure show and next read the cover at any stage.",
+    "issue_type": "bug",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": null,
+    "labels": []
+  }
+}

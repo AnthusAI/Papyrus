@@ -177,7 +177,7 @@ def test_a_long_complete_step_refusal_is_shown_whole_and_only_text_past_the_safe
     assert len(cut.value.message) == REMOTE_MESSAGE_LIMIT and cut.value.message.endswith("…")
 
 
-def test_schedule_publish_pins_the_quoted_version():
+def test_schedule_publish_sends_the_quoted_version_as_a_check_only():
     site = Site(scheduleItem=json.dumps({"ok": True, "scheduledPublishAt": "2026-12-09T14:00:00Z"}))
     staff(site).story_schedule_publish(EDITOR, lineageId="story-1", expectedCurrentVersionId="story-1-v1", at="2026-12-09 09:00")
     assert json.loads(site.requests[-1][1]["input"]) == {"operation": "schedule", "arguments": {"storyLineageId": "story-1", "itemId": "story-1-v1", "at": "2026-12-09 09:00"}}

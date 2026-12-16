@@ -10,9 +10,17 @@
   "parent": "PPY-09ee8682-52eb-478c-ad2c-575028c7f9a1",
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "53c68959-06a0-4a90-909f-79f693283f34",
+      "author": "home",
+      "text": "Released in 6.36.0 (#2865) and live on MoM. First real run: the Story scheduled for 6:00 AM ET 2026-12-16.",
+      "created_at": "2026-12-16T00:26:44.231799Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-15T22:49:38.874818Z",
-  "updated_at": "2026-12-15T22:49:38.874885Z",
+  "updated_at": "2026-12-16T00:26:44.232063Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

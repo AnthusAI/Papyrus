@@ -38,6 +38,11 @@ def has_stamp(context, lineage, version, person):
     assert (stamp["by"], stamp["delegated"]) == (person, False), stamp
 
 
+@then('the lineage "{lineage}" has a human review stamp on version {version:d} whatever its person')
+def has_any_stamp(context, lineage, version):
+    assert _stamp(context, lineage, version) is not None, f"{lineage} version {version} has no stamp"
+
+
 @then('the lineage "{lineage}" has a delegated human review stamp on version {version:d} naming "{person}" and the agent "{agent}"')
 def has_delegated_stamp(context, lineage, version, person, agent):
     stamp = _stamp(context, lineage, version)

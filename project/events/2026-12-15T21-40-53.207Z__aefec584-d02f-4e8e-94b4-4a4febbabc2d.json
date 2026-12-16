@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "aefec584-d02f-4e8e-94b4-4a4febbabc2d",
+  "issue_id": "PPY-6f06a4ac-3987-407d-9d1e-e81d2860e07b",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-15T21:40:53.207Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "X posts are blocked when a Story's cover is over 2 MB",
+    "description": "MoM 12-15: at least five X posts blocked since 12-11 with 'the page or share image exceeded the verification size limit'. link_guard.py refused a share image over 2,000,000 bytes; X accepts 5 MB for a card picture. Measured: the cover of /articles/4207b146/ is 2,947,449 bytes. Fix: use X's 5 MB limit and name the file in the refusal. After release, the blocked posts need a fresh check: the agent only looks again when the Story or the words change.",
+    "issue_type": "bug",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": null,
+    "labels": [],
+    "agent": {
+      "platform": "claude-code",
+      "model": "claude-opus-5-5",
+      "name": "coordinator"
+    }
+  }
+}

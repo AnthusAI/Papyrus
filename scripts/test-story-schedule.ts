@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { ORGANIZER_NAV_GROUPS } from "../lib/newsroom-organizer-nav";
-import { NEWER_VERSION_NOTE, UNRATED_NOTE, ownZoneTime, resolveWallTime, scheduleFromEntries, scheduleFromFields, scheduleKind, scheduleFromResult, scheduleSentence, scheduleWording, wallTimeOf } from "../lib/story-schedule";
+import { UNRATED_NOTE, ownZoneTime, resolveWallTime, scheduleFromEntries, scheduleFromFields, scheduleKind, scheduleFromResult, scheduleSentence, scheduleWording, wallTimeOf } from "../lib/story-schedule";
 import { readPublishedRange, readScheduledRange, SCHEDULE_PAGE_STATES, type PublishedQueryFetch, type ScheduleQueryFetch } from "../lib/story-schedule-query";
 
 const NY = "America/New_York";
@@ -23,9 +23,10 @@ test("each state has its words, in the publication's zone", () => {
   assert.equal(scheduleWording(row("publishing"), NY, NOW).text, "Scheduled: Mon 16 Nov, 4:00 AM ET", "being published before its time is still scheduled");
   assert.equal(scheduleWording(row("scheduled", "2026-11-11T14:00:00.000Z"), NY, NOW).text, "Overdue", "a time that passed while still scheduled is overdue");
   assert.equal(scheduleKind(row("publishing", "2026-11-11T14:00:00.000Z"), NOW), "overdue", "and so is one whose publish never finished");
-  assert.equal(scheduleWording(row("blocked"), NY, NOW).text, "Superseded: a newer version was saved");
+  assert.equal(scheduleWording(row("blocked"), NY, NOW).text, "Blocked: not published at its time");
+  assert.equal(scheduleKind(row("blocked"), NOW), "blocked");
   assert.equal(scheduleSentence({ ...row("scheduled"), by: "Sam" }, NY), "Mon 16 Nov 2026, 4:00 AM ET (New York), by Sam");
-  assert.deepEqual(scheduleFromResult({ scheduledPublishAt: at, scheduledBy: "Sam" }, NOW), { at, state: "scheduled", by: "Sam", scheduledAt: NOW.toISOString(), notes: [], newerVersion: false });
+  assert.deepEqual(scheduleFromResult({ scheduledPublishAt: at, scheduledBy: "Sam" }, NOW), { at, state: "scheduled", by: "Sam", scheduledAt: NOW.toISOString(), notes: [] });
   assert.equal(scheduleFromResult({ scheduledPublishAt: null, scheduledBy: null }), undefined, "a clear leaves no schedule");
 });
 
@@ -105,26 +106,24 @@ test("the page reads the published Stories of the range from the typeStatus and 
   assert.equal(seen.length, 3, "and the second page of one type");
 });
 
-test("the drawer's schedule is what schedule_list says of the Story: the newest scheduled version, with its stored state", async () => {
+test("the drawer's schedule is what schedule_list says of the Story: one schedule, with its stored state", async () => {
   const { createContentActionsClient } = await import("../lib/content-actions-client");
   const sent: string[] = [];
   const entry = (versionNumber: number, state: string, storedState: string, at: string) => ({ itemId: `v${versionNumber}`, lineageId: "l1", versionNumber, title: "T", state, storedState, scheduledPublishAt: at, scheduledBy: "Sam", scheduledAt: "2026-11-12T01:00:00.000Z" });
-  const data = { ok: true, timeZone: NY, now: "2026-11-12T15:00:00Z", schedules: [entry(2, "blocked", "blocked", "2026-11-13T14:00:00.000Z"), entry(3, "scheduled", "scheduled", "2026-11-20T14:00:00.000Z")] };
+  const data = { ok: true, timeZone: NY, now: "2026-11-12T15:00:00Z", schedules: [entry(3, "scheduled", "scheduled", "2026-11-20T14:00:00.000Z")] };
   const transport = { queries: { deriveMarkus: async () => ({}) }, mutations: new Proxy({ scheduleItem: async (args: { input: string }) => { sent.push(args.input); return { data: JSON.stringify(data) }; } }, { get: (target, name) => (target as Record<string, unknown>)[name as string] ?? (async () => ({})) }) } as never;
   const result = await createContentActionsClient(transport).scheduleList({ storyLineageId: "l1" });
   assert.deepEqual(JSON.parse(sent[0]), { operation: "schedule_list", arguments: { storyLineageId: "l1" } });
-  assert.equal(result.schedules.length, 2);
-  assert.deepEqual(scheduleFromEntries(result.schedules), { at: "2026-11-20T14:00:00.000Z", state: "scheduled", by: "Sam", scheduledAt: "2026-11-12T01:00:00.000Z", notes: [], newerVersion: false });
-  assert.deepEqual(scheduleFromEntries([entry(2, "blocked", "blocked", "2026-11-13T14:00:00.000Z")]), { at: "2026-11-13T14:00:00.000Z", state: "blocked", by: "Sam", scheduledAt: "2026-11-12T01:00:00.000Z", notes: [], newerVersion: false }, "a schedule that only sits on an older version is the superseded one");
+  assert.equal(result.schedules.length, 1, "a Story has one schedule, with its newest version");
+  assert.deepEqual(scheduleFromEntries(result.schedules), { at: "2026-11-20T14:00:00.000Z", state: "scheduled", by: "Sam", scheduledAt: "2026-11-12T01:00:00.000Z", notes: [] });
+  assert.deepEqual(scheduleFromEntries([entry(2, "blocked", "blocked", "2026-11-13T14:00:00.000Z")]), { at: "2026-11-13T14:00:00.000Z", state: "blocked", by: "Sam", scheduledAt: "2026-11-12T01:00:00.000Z", notes: [] }, "a blocked schedule keeps its stored state");
   assert.equal(scheduleFromEntries([]), undefined);
 });
 
-test("the drawer says a newer version exists as soon as the backend does, and carries the backend's notes about the rating", () => {
-  const flagged = scheduleFromEntries([{ versionNumber: 3, storedState: "scheduled", scheduledPublishAt: "2026-11-20T14:00:00.000Z", scheduledBy: "Sam", scheduledAt: "2026-11-12T01:00:00.000Z", newerVersionExists: true, notes: [UNRATED_NOTE] }]);
-  assert.equal(flagged?.newerVersion, true);
-  assert.equal(scheduleKind(flagged!, NOW), "scheduled", "it is still scheduled: only the backend's run at the time marks it superseded");
+test("the drawer carries the backend's notes about the rating", () => {
+  const flagged = scheduleFromEntries([{ versionNumber: 3, storedState: "scheduled", scheduledPublishAt: "2026-11-20T14:00:00.000Z", scheduledBy: "Sam", scheduledAt: "2026-11-12T01:00:00.000Z", notes: [UNRATED_NOTE] }]);
+  assert.equal(scheduleKind(flagged!, NOW), "scheduled", "a saved version leaves it scheduled: only the backend's run at the time can block it");
   assert.deepEqual(flagged?.notes, ["Unrated: it will publish but will not be listed or announced until it is rated."]);
-  assert.equal(NEWER_VERSION_NOTE, "A newer version exists than the one scheduled");
   assert.deepEqual(scheduleFromResult({ scheduledPublishAt: "2026-11-13T14:00:00.000Z", scheduledBy: "Sam", notes: [UNRATED_NOTE] }, NOW)?.notes, [UNRATED_NOTE], "a schedule just saved carries the answer's notes");
 });
 
