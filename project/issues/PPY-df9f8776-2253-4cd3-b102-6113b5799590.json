@@ -3,17 +3,25 @@
   "title": "A cover the checklist did not read is reported as missing",
   "description": "stories steps complete --step illustration refused with 'the Story has no cover picture (front matter image)' for the MoM Story ai-is-starting-to-build-ai-nobody-can-check-the-blueprints (v24), which has image and coverImage and a served picture. Cause: story_facts (newsroom_process.py) skips reading the cover while the Story's stage is in EARLY_STAGES (idea) and passes an empty front matter, so cover_evidence reports the placeholder as a missing cover. The Story has a full draft but is still at idea because nothing moves a stage on a save: only assign-research, set-stage, the editor agent's pick and story triggers do. Fix: an unread cover reads unknown, never missing; the saving applies only to the write-time sync; completing the step, procedure show and next read the cover at any stage.",
   "type": "bug",
-  "status": "open",
+  "status": "closed",
   "priority": 1,
   "assignee": null,
   "creator": null,
   "parent": null,
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "0eb6be90-bb12-4a8d-b03b-3496a0d9b618",
+      "author": "home",
+      "text": "Released in Papyrus 6.36.1 (#2870). Checked with the 6.36.1 code against the live MoM Story it was found on, still at the idea stage: the illustration step reads its cover and accepts it. No write was made.",
+      "created_at": "2026-12-16T03:17:45.116759Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-16T01:09:55.775883Z",
-  "updated_at": "2026-12-16T01:09:55.776215Z",
-  "closed_at": null,
+  "updated_at": "2026-12-16T03:18:17.134219Z",
+  "closed_at": "2026-12-16T03:18:17.134196Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {}

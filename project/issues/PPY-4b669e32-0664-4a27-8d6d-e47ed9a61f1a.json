@@ -3,16 +3,29 @@
   "title": "Links in a Story's text to the site's own Stories are never checked for an id or a target",
   "description": "stories list-link-problems reported 0 problems for a Story whose text had five links to the site's own pages that return 404 (/articles/the-comprehension-gap/, /articles/mathematics-now-has-two-frontiers/, /articles/opinion-the-superintelligence-race-has-no-winner/, /posts/anthropic-14-day-wait-frontier-models/, /posts/openai-board-member-ai-accident-most-of-audience-will-die/). Cause: the audit reads only relation edges (stories, references, concepts), never the links written in the text, and no lens judged them. Stories are addressed /<type>/<id>/<slug>/ where the id selects and the slug is decorative, so a link with no id, or with an id no published Story has, is a dead or fragile page. Fix: story_link_check reports each such link, with the id address when exactly one published Story has the slug, in list-link-problems (text link: rows) and in the lens as P19 (an error). No redirects, no slug locks, no library scan: one claim and one published record per link, one slug index read per link with no id.",
   "type": "bug",
-  "status": "open",
+  "status": "in_progress",
   "priority": 1,
   "assignee": null,
   "creator": null,
   "parent": null,
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "fdbae4d0-4ae9-4646-81ca-e8e4421a2bc4",
+      "author": "home",
+      "text": "Released in Papyrus 6.36.1 (#2870), and half of it works. With the site's web directory named (PAPYRUS_SITE_STATIC_DIR) P19 judges the MoM Story's links correctly. Without it P19 and 11 other checks answer not_assessable, even when run from the site's checkout as the message advises, and the message names a --static flag that stories check-lenses does not have. The hosted tools never have a web directory, so an agent on a connector cannot get these checks at all. Left to do: the site's own deployed settings reach these checks wherever they run, and the message names only what works.",
+      "created_at": "2026-12-16T03:18:17.593012Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-opus-5-5",
+        "name": "Papyrus lead"
+      }
+    }
+  ],
   "created_at": "2026-12-16T01:10:08.593095Z",
-  "updated_at": "2026-12-16T01:10:08.593130Z",
+  "updated_at": "2026-12-16T03:18:17.593309Z",
   "closed_at": null,
   "agent": {
     "platform": "claude_code",
