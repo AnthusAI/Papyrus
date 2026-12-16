@@ -2,7 +2,9 @@ import { Duration, Stack } from 'aws-cdk-lib';
 import { ArnPrincipal, PolicyStatement } from 'aws-cdk-lib/aws-iam';
 import { Architecture, Code, Function as LambdaFunction, Runtime } from 'aws-cdk-lib/aws-lambda';
 import { execFileSync } from 'node:child_process';
-import { packageRoot, pythonLambdaCode } from '../functions/shared/python-bundle';
+import { existsSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { packageRoot, pythonLambdaCode, type SiteBundleFile } from '../functions/shared/python-bundle';
 import type { McpOAuthPlan } from '../mcp-oauth/resource';
 import { siteApiEnvironment } from '../site-api-access';
 import { systemReadSettings, type SystemReadInput } from './system-read-access';
@@ -37,9 +39,23 @@ export function mcpToolsOutput(tools: { functionArn: string }, env: Record<strin
   return { functionArn: tools.functionArn, ...mcpBrowserOptions(env), ...(uploadOrigin ? { uploadOrigin } : {}), ...(previewDomains.length ? { previewDomains } : {}) };
 }
 
+/** Where in the bundle the site's settings sit: the directory `papyrus_content.site_settings` looks in beside the package (`BUNDLED_SITE_DIRECTORY`). */
+export const BUNDLED_SITE_SETTINGS = 'site_static/projection.json';
+
+/**
+ * The site's own `projection.json` as a file of the tools function's bundle, or nothing when the site has no static directory or no such file (a shared stack serves many sites and names none).
+ * The story checks (`stories check-lenses`: the share, search and agent tags, the site's own addresses) judge a Story against these settings, so the hosted tool reads the same file the CLI reads in the site's
+ * checkout (`papyrus_content/site_settings.py`). It is a file in the bundle, never an environment variable: Lambda caps the environment at 4 KB (`functions/shared/bundled-environment.ts`).
+ */
+export function mcpSiteSettingsFiles(staticDir: string | undefined, baseDirectory: string = process.cwd()): SiteBundleFile[] | undefined {
+  if (staticDir === undefined) return undefined;
+  const settingsFile = join(staticDir, 'projection.json');
+  return existsSync(resolve(baseDirectory, settingsFile)) ? [{ from: settingsFile, to: BUNDLED_SITE_SETTINGS }] : undefined;
+}
+
 /** Only the site's compute role can hand a verified principal to this function. */
-export function addMcpTools(stack: Stack, plan: McpOAuthPlan, options: { endpoint: string; tenant: string; publication: string; reader?: LambdaFunction; referenceSingleTenant?: boolean; singlePublication?: boolean; siteId?: string; publicationName?: string; storyPublishRequests?: boolean; storyDrafts?: boolean; systemReads?: SystemReadInput }, bundledCode?: Code) {
-  const code = bundledCode ?? pythonLambdaCode({ functionDir: 'mcp-tools', modules: ['papyrus_content'], checkoutExtras: outputDir => {
+export function addMcpTools(stack: Stack, plan: McpOAuthPlan, options: { endpoint: string; tenant: string; publication: string; reader?: LambdaFunction; referenceSingleTenant?: boolean; singlePublication?: boolean; siteId?: string; publicationName?: string; storyPublishRequests?: boolean; storyDrafts?: boolean; systemReads?: SystemReadInput; siteFiles?: SiteBundleFile[] }, bundledCode?: Code) {
+  const code = bundledCode ?? pythonLambdaCode({ functionDir: 'mcp-tools', modules: ['papyrus_content'], ...(options.siteFiles ? { siteFiles: options.siteFiles } : {}), checkoutExtras: outputDir => {
     const extra = (process.env.PAPYRUS_PIP_EXTRA_ARGS ?? '').trim().split(/\s+/).filter(Boolean);
     // Install the local project's declared runtime dependencies, preserving checkout source.
     execFileSync((process.env.PAPYRUS_PIP_PYTHON ?? 'python3').trim(), ['-m', 'pip', 'install', '--no-compile', '--target', outputDir, '--platform', 'manylinux2014_aarch64', '--implementation', 'cp', '--python-version', '3.12', '--only-binary=:all:', ...extra, packageRoot], { stdio: 'inherit' });

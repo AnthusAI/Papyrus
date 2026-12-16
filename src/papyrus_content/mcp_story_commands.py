@@ -163,16 +163,14 @@ class StaffStoryCommands:
 
     def story_check_lenses(self, principal, *, lineageId, lens=None, noNetwork=False) -> dict:
         """The deterministic checks of the four review lenses on the Story's current version (read only). The share picture the Story plans is fetched unless ``noNetwork``, and the site's settings
-        are read from the site's own web directory (``PAPYRUS_SITE_STATIC_DIR``), so a session without one says what it could not check."""
-        from .lens_evidence import blockers, load_site, not_run, run_checks, story_from_row, summarize
+        are the site's own: the copy the deploy bundles into this function, or on a local run the web directory (``site_settings.site_static_directory``). A run with none says what it could not check."""
+        from .lens_evidence import blockers, not_run, site_for_checks, run_checks, story_from_row, summarize
         from .audience_lenses import LENS_VERSION
         from .story_reporting import current_story_version
-        from .story_types import SITE_STATIC_DIRECTORY_ENV
-        import os
 
         row = current_story_version(self.client, lineageId)
         story = story_from_row(row)
-        site = load_site(os.environ.get(SITE_STATIC_DIRECTORY_ENV, "").strip() or None)
+        site = site_for_checks()
         fetch = None
         if not noNetwork:
             from .share_image_check import fetch_over_http as fetch

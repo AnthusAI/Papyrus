@@ -46,7 +46,7 @@ import { cliLoginBrokerCode, cliLoginPagesCode } from "./cli-login/bundle";
 import { addCliRemoteLogin, planCliEnrollment, planCliRemoteLogin } from "./cli-login/remote-login";
 import { addMcpOAuth, planMcpOAuth } from "./mcp-oauth/resource";
 import { addMcpStaffClient, assertDistinctMcpClients, planMcpStaffClient } from "./auth/mcp-staff-client";
-import { addMcpTools, mcpToolsOutput, readerPublication, storageUploadOrigin } from "./mcp-tools/resource";
+import { addMcpTools, mcpSiteSettingsFiles, mcpToolsOutput, readerPublication, storageUploadOrigin } from "./mcp-tools/resource";
 import { papyrusVersion } from "./functions/shared/python-bundle";
 import { storyPublicationRequestsAvailable, wireMcpStoryTables } from "./mcp-tools/story-availability";
 import { cognitoAuthorizeEndpoint, cognitoTokenEndpoint } from "./cli-login/cognito-endpoint";
@@ -318,6 +318,7 @@ export function defineSiteBackend(papyrusSite: PapyrusSite, options: DefineSiteB
     publicationName: (activeBrand?.publicationName ?? "").trim() || undefined,
     storyPublishRequests: storyPublicationRequestsAvailable(backend.data.resources.tables),
     storyDrafts: Boolean(backend.data.resources.tables.Item),
+    siteFiles: mcpSiteSettingsFiles(publication?.staticDir),   // the site's projection.json, in the bundle: the story checks judge a Story against it (PPY-4b669e)
     systemReads: {
       cmsAppId: amplifyAppId,
       cmsBranch: amplifyBranch,

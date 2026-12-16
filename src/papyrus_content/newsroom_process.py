@@ -123,7 +123,7 @@ STEPS: tuple[Step, ...] = (
          "Search crawlers. Findings are recorded by hand for now (PPY-59c772df).", True, versioned=True),
     Step("review_social", "review", "Editor or reviewing agent", "Reviewed for social previews",
          "papyrus stories steps complete {story} --step review_social --state done --note <findings>", LIVE, False,
-         "Social previews (link cards). Run `papyrus stories check-lenses {story} --lens social` (the site's web directory is read from PAPYRUS_SITE_STATIC_DIR): it fetches the planned og:image (absolute HTTPS, status, Content-Type, format, size, shape). "
+         "Social previews (link cards). Run `papyrus stories check-lenses {story} --lens social` (the site's settings are read from web/projection.json in the checkout, or the directory in PAPYRUS_SITE_STATIC_DIR, or the copy the hosted tool has): it fetches the planned og:image (absolute HTTPS, status, Content-Type, format, size, shape). "
          "A WebP or AVIF, a small or oddly shaped picture, a missing, invalid or unreachable one is a warning or not verified, never a pass; make a JPEG or PNG share rendition and keep the modern format for the page. "
          "Also read title, description and picture together for relevance, legibility, alt text and misleading context. The findings note records the tested URL, format, dimensions and result, and any platform uncertainty "
          "(no result is proof a platform shows the card). After publishing, fetch the live page and check its og:image and twitter:image and the public picture; report CDN or platform cache staleness separately.", True, versioned=True),

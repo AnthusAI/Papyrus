@@ -1,6 +1,6 @@
 Feature: papyrus stories check-lenses reports what code can check about a Story for the four audiences
   An agent about to hand a Story to a person runs papyrus stories check-lenses first, fixes what it can and records what it found. The
-  command reads one Story's current version and, when it is given the site's web directory, the site's settings. It reads nothing else
+  command reads one Story's current version and, when it can find them, the site's settings (web/projection.json in the checkout, the directory in PAPYRUS_SITE_STATIC_DIR, or the copy the deploy bundles into the hosted function). It reads nothing else
   from the site, writes nothing, calls no model and shows no number Papyrus made up. Every check ends in one of five states: it looks
   fine, it needs a look, it is a problem, it could not be checked or it does not apply. Each finding is one plain sentence with the
   evidence behind it. Four problems must be fixed before a lens step can close as done, and the command says so clearly: an image with
@@ -561,6 +561,47 @@ Feature: papyrus stories check-lenses reports what code can check about a Story 
       """
     When I run "stories check-lenses" with "--story story-1 --static" and that web directory
     Then the lens-check output reads "Looks fine" for "A13"
+
+  # PPY-4b669e: one lookup finds the site's settings wherever the checks run. The CLI finds web/projection.json in the site's checkout; the hosted tool
+  # reads the copy the deploy bundles into the function (a file in the bundle, never an environment variable). With neither, the check says so and names only advice that works.
+  Scenario: The command run from the site's checkout reads the settings with no flag and judges links to the site's own Stories
+    Given the site's checkout has a web/projection.json that addresses its Stories by id under "articles"
+    And a Story at the "copywriting" stage with this body
+      """
+      Read [the gap](/articles/the-comprehension-gap/).
+      """
+    When I run "stories check-lenses" with "--story story-1"
+    Then the lens-check output reads "Needs a look" for "P19"
+    And the lens-check output says "no Story has that slug" for "P19"
+    And the lens-check output reads "Looks fine" for "A13"
+    And the lens-check output has no "blocked" line for "P19"
+
+  Scenario: The hosted tool reads the settings the deploy bundled and judges links to the site's own Stories
+    Given the deploy bundled the site's projection.json into the hosted function, addressing its Stories by id under "articles"
+    And a Story at the "copywriting" stage with this body
+      """
+      Read [the gap](/articles/the-comprehension-gap/).
+      """
+    When the hosted tool checks the Story's lenses
+    Then the hosted answer says the site's settings were read
+    And the finding "P19" is a "concern"
+    And the finding "P19" says "no Story has that slug"
+    And the finding "P19" is only a warning
+    And the finding "A13" is a "pass"
+    And the hosted answer blocks no lens step
+
+  Scenario: With no settings anywhere the checks say so and name only advice that works
+    Given the deploy bundled no settings for the site
+    And a Story at the "copywriting" stage with this body
+      """
+      Read [the gap](/articles/the-comprehension-gap/).
+      """
+    When the hosted tool checks the Story's lenses
+    Then the hosted answer says the site's settings were not read
+    And the finding "P19" is a "not_assessable"
+    And the finding "P19" says "web/projection.json"
+    And the finding "P19" says "PAPYRUS_SITE_STATIC_DIR"
+    And the finding "P19" does not say "--static"
 
   Scenario: The command reads one Story and nothing else from the site
     Given a Story at the "copywriting" stage with this body

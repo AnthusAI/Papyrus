@@ -524,21 +524,20 @@ def stories_lens_check(flags: list[str]) -> None:
     Read only; it writes nothing. Runs the checks of the four review lenses that code can run on the Story's current version and prints each finding
     with its state (Looks fine, Needs a look, Problem, Could not check; P19, links to the site's own Stories, is only ever a warning and needs the site's projection.json), plain words and where to look. These problems must be fixed before a lens
     step can close as done: an image with no alt text, a third-party image with no credit, a video with no title or no credit, and a Markdown copy that differs from the source.
-    --static names the site's web directory (it holds projection.json; default PAPYRUS_SITE_STATIC_DIR); without it the checks that need the site's
-    settings say they could not be checked (docs/four-lens-review.md). The social lens fetches the planned share picture (status, type, format, size);
+    --static names the site's web directory (it holds projection.json); without it the settings come from PAPYRUS_SITE_STATIC_DIR, then web/projection.json in the working
+    directory, the one lookup every run uses (site_settings.site_static_directory); with none the checks that need them say they could not be checked (docs/four-lens-review.md). The social lens fetches the planned share picture (status, type, format, size);
     --no-network skips that fetch and the check reports the picture as not verified."""
     from .audience_lenses import LENS_VERSION, STATE_LABELS
-    from .lens_evidence import blockers, load_site, not_run, run_checks, story_from_row, summarize
+    from .lens_evidence import blockers, not_run, run_checks, site_for_checks, story_from_row, summarize
     from .story_reporting import current_story_version
-    from .story_types import SITE_STATIC_DIRECTORY_ENV
 
     options = parse_options(flags)
     lineage_id = _required_option(options, "story")
     lens = normalize_string(options.get("lens"))
-    static = normalize_string(options.get("static")) or os.environ.get(SITE_STATIC_DIRECTORY_ENV, "").strip() or None
+    static = normalize_string(options.get("static")) or None
     client, _ = create_authoring_client()
     story = story_from_row(current_story_version(client, lineage_id))
-    site = load_site(static)
+    site = site_for_checks(static)
     from .share_image_check import fetch_over_http
 
     from .story_link_check import ClientLookup

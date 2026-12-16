@@ -620,12 +620,12 @@ def papyrus_check_story_lenses(story: str, lens: str = "") -> dict:
     Leave lens empty for all four."""
 
     from papyrus_content.graphql_authoring import create_authoring_client
-    from papyrus_content.lens_evidence import blockers, load_site, run_checks, story_from_row, summarize
+    from papyrus_content.lens_evidence import blockers, run_checks, site_for_checks, story_from_row, summarize
     from papyrus_content.story_reporting import current_story_version
 
     client, _ = create_authoring_client()
     row = story_from_row(current_story_version(client, story))
-    findings = run_checks(row, load_site(None), lens=lens or None, fetch_image=None)
+    findings = run_checks(row, site_for_checks(), lens=lens or None, fetch_image=None)
     return {"story": story, "versionId": row.version_id, "findings": findings, "counts": summarize(findings), "problems": [f"{f['step']}: {f['check']}: {f['message']}" for f in blockers(findings)]}
 
 
