@@ -144,3 +144,15 @@ Feature: Publishing through the content actions projects the site
     When the editor publishes a new article
     Then the publish response succeeds
     And the publish response has no projection fields
+
+  Scenario Outline: A queued tenant publish reports the same id address as the public files
+    Given a tenant publication using stable story addresses and Markdown twins
+    When the editor queues the first publish of a new article with a "<mode>" id
+    Then the queued address and file keys use story id "<public_id>"
+    When the queued article build runs
+    Then the public bucket holds both files named by the queued publish
+
+    Examples:
+      | mode     | public_id |
+      | computed | 36cdd316  |
+      | pinned   | 0a0b0c0d  |
