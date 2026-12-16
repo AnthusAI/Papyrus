@@ -354,7 +354,7 @@ writes `tagged_with` through the site's `createReferenceLink`, which also accept
 
 `papyrus stories list-link-problems [--story ...] [--json]` and `papyrus references list-link-problems (--reference ID | --corpus-id ID) [--json]` are read only audits. They list every
 story-to-story, story-to-concept and Reference-to-concept relation that is not the official shape: a wrong predicate or kind, a state that is not `current`, a concept that
-is missing, not accepted or without a public page, a story target that is not published, a legacy `related_to` tag (`--legacy-only` lists only those and counts them; a `superseded` row is not reported), and duplicate pairs. `mentions` to an accepted
+is missing, not accepted or without a public page, a story target that is not published, a link in the Story's text to one of the site's own Stories that has no id or whose id names no published Story (a `text link:` row with the id address when one Story clearly matches; it needs the site's `projection.json`, `PAPYRUS_SITE_STATIC_DIR`, and a site addressed by id, and reads each Story's text once), a legacy `related_to` tag (`--legacy-only` lists only those and counts them; a `superseded` row is not reported), and duplicate pairs. `mentions` to an accepted
 concept is an accepted shape. Fixing is out of scope. Cost: the stories audit reads the published-story summaries once, then three index reads per story (25 keys to a
 request) and one batched concept read; the References audit reads the corpus's accepted References through `referencesByCurationStatusKey` and the same three index reads
 per Reference (827 References: about 100 relation requests), with no table scan. Specs: `features_backend/knowledge/concept-tags.feature`.

@@ -351,7 +351,8 @@ def _cover_front(front: dict, src: str, dark_src: str | None, alt: str, candidat
     else:
         front.pop("imageDark", None)
     changed["coverImage"] = {"srcPath": src, "origin": candidate["origin"], "candidateId": candidate["id"],
-                             **{name: value for name, value in (("credit", credit), ("licence", source.get("licence")), ("sourceUrl", source.get("sourceUrl"))) if value}}
+                             **{name: value for name, value in (("credit", credit), ("licence", source.get("licence")), ("sourceUrl", source.get("sourceUrl"))) if value},
+                             **({"ours": True} if source.get("ours") is True else {})}   # who owns the picture: story_illustration.cover_is_third_party reads it
     front.update(changed)
     return changed
 

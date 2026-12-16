@@ -35,7 +35,7 @@ DEFAULT_FRONT = "title: Board refuses\n"
 
 def state(context) -> dict:
     if not hasattr(context, "lens"):
-        context.lens = {"front": DEFAULT_FRONT, "body": "", "stage": "copywriting", "site": None, "settings": None, "environ": {}, "fault": False, "title": None, "fetch_image": None}
+        context.lens = {"front": DEFAULT_FRONT, "body": "", "stage": "copywriting", "site": None, "settings": None, "environ": {}, "fault": False, "title": None, "fetch_image": None, "lookup": None}
     return context.lens
 
 
@@ -55,7 +55,7 @@ def set_site(context, mapping: dict, environ: dict | None = None) -> None:
     lens = state(context)
     lens["settings"], lens["environ"] = mapping, environ or {}
     standard = standard_settings_from_mapping(mapping)
-    lens["site"] = evidence.LensSite(standard, resolve_environment(standard, lens["environ"]))
+    lens["site"] = evidence.LensSite(standard, resolve_environment(standard, lens["environ"]), mapping.get("urls"))
 
 
 LIVE = {"site": {"name": "Example", "productionUrl": ORIGIN}, "seo": {"publisherName": "Example"}}
@@ -140,7 +140,7 @@ def run_checks(context, lens_name=None):
                 return text.rstrip("\n").rsplit("\n\n", 1)[0] + "\n"
 
             stack.enter_context(patch.object(evidence, "item_markdown", lossy))
-        context.findings = evidence.run_checks(story, lens["site"], lens=lens_name, fetch_image=lens["fetch_image"])
+        context.findings = evidence.run_checks(story, lens["site"], lens=lens_name, fetch_image=lens["fetch_image"], story_lookup=lens["lookup"])
 
 
 @given('the share picture answers with status {status:d}, type "{content_type}" and a {image_format} of {width:d} by {height:d} pixels')
@@ -348,3 +348,49 @@ def json_no_settings(context):
 @then('the lens-check command failed saying "{text}"')
 def command_failed(context, text):
     assert not context.succeeded and text in str(context.error), repr(context.error)
+
+
+# --- links to the site's own Stories (P19) -------------------------------------------------------------------------------------------------
+
+class Stories:
+    """The Stories a site holds, as the link check reads them (``story_link_check.Lookup``)."""
+
+    def __init__(self) -> None:
+        self.rows: list = []
+
+    def by_public_id(self, public_id):
+        return next((row for row in self.rows if row.public_id == public_id), None)
+
+    def by_slug(self, slug):
+        return [row for row in self.rows if row.slug == slug]
+
+
+@given('the site addresses its Stories by id under "{base}"')
+def site_by_id(context, base):
+    set_site(context, {**LIVE, "urls": {"storyAddress": "id", "style": "directory", "types": {"article": {"base": base}}}}, {"PAPYRUS_SITE_PUBLIC_URL": ORIGIN})
+    state(context)["lookup"] = Stories()
+
+
+@given('the site has a published Story with the id "{public_id}" and the slug "{slug}"')
+def site_has_story(context, public_id, slug):
+    from papyrus_content.story_link_check import Target
+
+    state(context)["lookup"].rows.append(Target(f"lineage-{public_id}", public_id, "article", None, slug, True))
+
+
+@given('the site has an unpublished Story with the id "{public_id}" and the slug "{slug}"')
+def site_has_unpublished_story(context, public_id, slug):
+    from papyrus_content.story_link_check import Target
+
+    state(context)["lookup"].rows.append(Target(f"lineage-{public_id}", public_id, "article", None, slug, False))
+
+
+@given("the lens checks have no record of the site's Stories")
+def no_lookup(context):
+    state(context)["lookup"] = None
+
+
+@then('the finding "{key}" names the address "{address}"')
+def finding_names_address(context, key, address):
+    rows = finding(context, key)["evidence"]["links"]
+    assert any(row["right"] == address for row in rows), rows

@@ -116,6 +116,11 @@ def _site_urls(environ: Mapping[str, str] | None = None) -> dict:
     return dict(read_projection_settings(found).get("urls") or {})
 
 
+def site_urls(environ: Mapping[str, str] | None = None) -> dict:
+    """The site's ``urls`` block (where its pages are) from the ``projection.json`` in ``PAPYRUS_SITE_STATIC_DIR`` or ``./web``; empty when there is none."""
+    return _site_urls(environ)
+
+
 def draft_previews_on(environ: Mapping[str, str] | None = None) -> bool:
     """Whether the site serves an unpublished Story at its own id address as a draft preview: an id site (``urls.storyAddress: "id"``); there is no setting to
     turn them off. Read from the site's ``projection.json``, as :func:`stories_addressed_by_id` is; no request is made."""

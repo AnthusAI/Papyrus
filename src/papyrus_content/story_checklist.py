@@ -400,7 +400,7 @@ def sync_checklist(client, lineage: str, *, facts: dict[str, Any] | None = None,
     Story that has a checklist is a record. ``require_checklist_closed`` passes False: the version being published is not a record, so a template step it has no
     item for is created (open, or done where the records prove it) and then judged like any other step."""
     now = now or utc_now()
-    facts = facts or story_facts(client, lineage, versions=[story] if story else None, read_cover=read_cover)
+    facts = facts or story_facts(client, lineage, versions=[story] if story else None, read_cover=read_cover, skip_early_cover=True)   # the sync runs on every change: an early Story's cover stays unread (and so unknown, never missing)
     if facts.get("localizationOf"):
         # A translation's rows are written by the run, the import or the correction that saved its version (``record_translation_steps``), or by a person; the
         # Story template (research, draft, review lenses, cover, rating) does not describe it, and the records it reads are the original's.

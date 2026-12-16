@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import sys
 
 from .concept_tags import audit_reference_links, audit_story_links, tag_with_concepts
@@ -97,7 +98,9 @@ def stories_check_links(flags: list[str]) -> None:
     kind, a state that is not current, a concept that is missing, not accepted or has no public page, a story target that is not published, a legacy related_to tag
     ("legacy: migrate"; a row `papyrus knowledge concepts migrate-tags` has retired is `superseded` and is not read), and duplicate pairs. `--legacy-only` lists only the
     legacy tags and ends with their count. Fixing is out of scope. Cost: one read of the published-story summaries, then three index reads per story (25 keys to a request)
-    and one batched read of the concepts they name."""
+    and one batched read of the concepts they name. With the site's projection.json found (PAPYRUS_SITE_STATIC_DIR) on a site addressed by id it also reads each
+    story's text (one read per story) and reports a link in it to one of the site's own Stories that has no id, or whose id names no published Story, with the id address
+    when one Story clearly matches."""
     options = parse_options(flags)
     client, _ = create_authoring_client()
     story = normalize_string(options.get("story"))
@@ -108,7 +111,18 @@ def stories_check_links(flags: list[str]) -> None:
         lineages = [found.get("lineageId") or found["id"]]
     else:
         lineages = sorted({str(row["itemLineageId"]) for row in client.list_published_item_summaries() if row.get("itemLineageId") and row.get("type") not in SYSTEM_ITEM_TYPES})
-    _print_findings("stories", len(lineages), audit_story_links(client, lineages), bool(options.get("json")), "stories", legacy_only=bool(options.get("legacy-only")))
+    findings = audit_story_links(client, lineages)
+    from .story_link_check import audit_text_links
+    from .story_types import site_urls
+
+    urls = site_urls()
+    if not options.get("legacy-only"):
+        if urls:
+            findings = sorted([*findings, *audit_text_links(client, lineages, urls, origin=os.environ.get("PAPYRUS_SITE_PUBLIC_URL"))],
+                              key=lambda f: (f["owner"], str(f["relationId"]), f["problem"]))
+        elif not options.get("json"):
+            print("stories\tcheck-links\tnot checked\tlinks in the text to the site's own Stories: the site's projection.json was not found (set PAPYRUS_SITE_STATIC_DIR to its web directory)", file=sys.stderr)
+    _print_findings("stories", len(lineages), findings, bool(options.get("json")), "stories", legacy_only=bool(options.get("legacy-only")))
 
 
 def references_check_links(flags: list[str]) -> None:

@@ -115,6 +115,68 @@ Feature: papyrus stories check-lenses reports what code can check about a Story 
     And the finding "C6" is a "pass"
     And no lens step is blocked
 
+  Scenario: An uploaded cover of ours is not third-party
+    Given a Story with the front matter
+      """
+      title: Board refuses
+      image: /assets/harbour/harbour.png
+      coverImage:
+        srcPath: assets/harbour/harbour.png
+        origin: upload
+        candidateId: candidate-upload-e4a45d289453
+      """
+    And the Story body
+      """
+      ::image{src="/assets/harbour/harbour.png" alt="A harbour"}
+
+      The harbour.
+      """
+    When the lens checks run
+    Then the finding "P10" is a "pass"
+    And the finding "C6" is a "pass"
+    And no lens step is blocked
+
+  Scenario: An upload that is somebody else's still needs its credit
+    Given a Story with the front matter
+      """
+      title: Board refuses
+      image: /assets/harbour/harbour.png
+      coverImage:
+        srcPath: assets/harbour/harbour.png
+        origin: upload
+        credit: "Image: Ana Example, CC BY 4.0"
+        licence: CC BY 4.0
+      """
+    And the Story body
+      """
+      ::image{src="/assets/harbour/harbour.png" alt="A harbour"}
+
+      The harbour.
+      """
+    When the lens checks run
+    Then the finding "P10" is a "problem"
+    And the finding "C6" is a "problem"
+
+  Scenario: An upload marked ours in its record is ours even with a source address
+    Given a Story with the front matter
+      """
+      title: Board refuses
+      image: /assets/harbour/harbour.png
+      coverImage:
+        srcPath: assets/harbour/harbour.png
+        origin: upload
+        ours: true
+        sourceUrl: https://example.test/our-photo
+      """
+    And the Story body
+      """
+      ::image{src="/assets/harbour/harbour.png" alt="A harbour"}
+
+      The harbour.
+      """
+    When the lens checks run
+    Then the finding "P10" is a "pass"
+
   Scenario: A local picture with a credit passes
     Given a Story with this body
       """
@@ -642,3 +704,59 @@ Feature: papyrus stories check-lenses reports what code can check about a Story 
     When the lens checks run
     Then the finding "P2" is a "concern"
     And the finding "P2" says "copy of the blurb"
+
+  Scenario: A link to a Story with no id is a problem that names the id address
+    Given the site addresses its Stories by id under "articles"
+    And the site has a published Story with the id "4e4f510b" and the slug "the-comprehension-gap"
+    And a Story with this body
+      """
+      Read [the gap](/articles/the-comprehension-gap/) first.
+      """
+    When the lens checks run
+    Then the finding "P19" is a "concern"
+    And the finding "P19" says "with no id that may still answer"
+    And the finding "P19" names the address "/articles/4e4f510b/the-comprehension-gap/"
+    And no lens step is blocked
+
+  Scenario: A link whose id names no published Story is a problem
+    Given the site addresses its Stories by id under "articles"
+    And the site has an unpublished Story with the id "aaaa1111" and the slug "draft"
+    And a Story with this body
+      """
+      See [one](/articles/aaaa1111/draft/) and [two](/articles/bbbb2222/ghost/).
+      """
+    When the lens checks run
+    Then the finding "P19" is a "concern"
+    And the finding "P19" says "broken link"
+    And the finding "P19" says "is not published"
+    And the finding "P19" says "no Story has the id bbbb2222"
+
+  Scenario: A link with no id to a slug nobody has is reported without an address
+    Given the site addresses its Stories by id under "articles"
+    And a Story with this body
+      """
+      Read [more](/articles/mathematics-now-has-two-frontiers/).
+      """
+    When the lens checks run
+    Then the finding "P19" is a "concern"
+    And the finding "P19" says "no Story has that slug"
+
+  Scenario: Links by id to published Stories, other pages and other sites pass
+    Given the site addresses its Stories by id under "articles"
+    And the site has a published Story with the id "4e4f510b" and the slug "the-comprehension-gap"
+    And a Story with this body
+      """
+      Read [the gap](/articles/4e4f510b/the-comprehension-gap/), the [list](/articles/), the [about page](/about/) and [a source](https://other.example.org/articles/x/).
+      """
+    When the lens checks run
+    Then the finding "P19" is a "pass"
+
+  Scenario: Without a record of the site's Stories the links are not verified, never passed
+    Given the site addresses its Stories by id under "articles"
+    And the lens checks have no record of the site's Stories
+    And a Story with this body
+      """
+      Read [the gap](/articles/the-comprehension-gap/).
+      """
+    When the lens checks run
+    Then the finding "P19" is a "not_assessable"
