@@ -3,8 +3,8 @@ Feature: papyrus stories check-lenses reports what code can check about a Story 
   command reads one Story's current version and, when it is given the site's web directory, the site's settings. It reads nothing else
   from the site, writes nothing, calls no model and shows no number Papyrus made up. Every check ends in one of five states: it looks
   fine, it needs a look, it is a problem, it could not be checked or it does not apply. Each finding is one plain sentence with the
-  evidence behind it. These problems must be fixed before a lens step can close as done, and the command says so clearly: an image with
-  no alt text, a third-party image with no credit, a video with no title or no credit, a link to one of the site's own Stories that has no id or whose id names no published Story, and a Markdown copy that differs from the Story's source. A check that could not be
+  evidence behind it. Four problems must be fixed before a lens step can close as done, and the command says so clearly: an image with
+  no alt text, a third-party image with no credit, a video with no title or no credit, and a Markdown copy that differs from the Story's source. A check that could not be
   made is never a pass: it says what Papyrus could not tell and why. The preview the checks judge is built by the same function the
   projector uses for the page's head, so a check never judges a stand-in.
 
@@ -713,10 +713,10 @@ Feature: papyrus stories check-lenses reports what code can check about a Story 
       Read [the gap](/articles/the-comprehension-gap/) first.
       """
     When the lens checks run
-    Then the finding "P19" is a "problem"
-    And the finding "P19" says "the link has no id"
+    Then the finding "P19" is a "concern"
+    And the finding "P19" says "with no id that may still answer"
     And the finding "P19" names the address "/articles/4e4f510b/the-comprehension-gap/"
-    And "P19" is among the problems that block a lens step
+    And no lens step is blocked
 
   Scenario: A link whose id names no published Story is a problem
     Given the site addresses its Stories by id under "articles"
@@ -726,7 +726,8 @@ Feature: papyrus stories check-lenses reports what code can check about a Story 
       See [one](/articles/aaaa1111/draft/) and [two](/articles/bbbb2222/ghost/).
       """
     When the lens checks run
-    Then the finding "P19" is a "problem"
+    Then the finding "P19" is a "concern"
+    And the finding "P19" says "broken link"
     And the finding "P19" says "is not published"
     And the finding "P19" says "no Story has the id bbbb2222"
 
@@ -737,7 +738,7 @@ Feature: papyrus stories check-lenses reports what code can check about a Story 
       Read [more](/articles/mathematics-now-has-two-frontiers/).
       """
     When the lens checks run
-    Then the finding "P19" is a "problem"
+    Then the finding "P19" is a "concern"
     And the finding "P19" says "no Story has that slug"
 
   Scenario: Links by id to published Stories, other pages and other sites pass

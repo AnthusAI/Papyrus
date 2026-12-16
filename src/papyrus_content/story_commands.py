@@ -522,9 +522,8 @@ def stories_lens_check(flags: list[str]) -> None:
     """papyrus stories check-lenses --story <lineage> [--lens people|agents|search|social] [--static <web directory>] [--no-network] [--json]
 
     Read only; it writes nothing. Runs the checks of the four review lenses that code can run on the Story's current version and prints each finding
-    with its state (Looks fine, Needs a look, Problem, Could not check), plain words and where to look. These problems must be fixed before a lens
-    step can close as done: an image with no alt text, a third-party image with no credit, a video with no title or no credit, a link to one of the site's own Stories that has
-    no id or whose id names no published Story (P19; it needs the site's projection.json) and a Markdown copy that differs from the source.
+    with its state (Looks fine, Needs a look, Problem, Could not check; P19, links to the site's own Stories, is only ever a warning and needs the site's projection.json), plain words and where to look. These problems must be fixed before a lens
+    step can close as done: an image with no alt text, a third-party image with no credit, a video with no title or no credit, and a Markdown copy that differs from the source.
     --static names the site's web directory (it holds projection.json; default PAPYRUS_SITE_STATIC_DIR); without it the checks that need the site's
     settings say they could not be checked (docs/four-lens-review.md). The social lens fetches the planned share picture (status, type, format, size);
     --no-network skips that fetch and the check reports the picture as not verified."""

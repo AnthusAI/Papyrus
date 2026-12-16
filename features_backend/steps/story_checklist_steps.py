@@ -838,3 +838,34 @@ def full_view_wrote_nothing(context):
 def adds_note(context, kind, label, text, key):
     with evidence_patches(context):
         checklist.add_note(client_of(context), lineage_of(context), key, text, actor={"kind": kind, "label": label}, now=AT)
+
+
+@given('the Story\'s text links to "{path}", which no published Story answers')
+def text_links_to_dead_page(context, path):
+    client = client_of(context)
+    version_id = f"{LINEAGE}-v{context.world.version_number}"
+    row = client.get_record("Item", version_id)
+    client.update_record("Item", {"id": version_id, "bodyMarkus": (row.get("bodyMarkus") or "") + f"\n\nSee [the report]({path}).\n"})
+
+
+@then("the lens checks report the link as a warning that blocks no lens step")
+def lens_checks_warn_only(context):
+    from papyrus_content import lens_evidence
+    from papyrus_content.projection.standard.config import standard_settings_from_mapping
+    from papyrus_content.projection.standard.environment import resolve_environment
+
+    class Nothing:
+        def by_public_id(self, public_id):
+            return None
+
+        def by_slug(self, slug):
+            return []
+
+    mapping = {"site": {"name": "Example", "productionUrl": "https://example.test"}, "urls": {"storyAddress": "id", "style": "directory", "types": {"article": {"base": "articles"}}}}
+    standard = standard_settings_from_mapping(mapping)
+    site = lens_evidence.LensSite(standard, resolve_environment(standard, {"PAPYRUS_SITE_PUBLIC_URL": "https://example.test"}), mapping["urls"])
+    row = client_of(context).get_record("Item", f"{LINEAGE}-v{context.world.version_number}")
+    found = lens_evidence.run_checks(lens_evidence.story_from_row(row), site, story_lookup=Nothing())
+    p19 = next(each for each in found if each["check"] == "P19")
+    assert p19["state"] == "concern" and p19["severity"] == "warn" and "broken link" in p19["message"], p19
+    assert "P19" not in {each["check"] for each in lens_evidence.blockers(found)}

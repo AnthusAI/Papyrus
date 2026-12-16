@@ -34,6 +34,9 @@ NOT_PUBLISHED = "the Story is not published"
 NO_SUCH_SLUG = "no Story has this slug"
 WRONG_BASE = "the Story lives under another address"
 PROBLEMS = (NO_ID, UNKNOWN_ID, NOT_PUBLISHED, NO_SUCH_SLUG, WRONG_BASE)
+#: How bad a finding is. ``broken``: the link reaches no published Story. ``note``: it has no id but a published Story has that slug, so the page may still
+#: answer (an address kept from before the site used ids); the id address is the one that cannot move. Neither blocks anything (P19 is a warning).
+BROKEN, NOTE = "broken", "note"
 
 
 @dataclass(frozen=True)
@@ -155,7 +158,7 @@ def check_links(links: Iterable[Mapping[str, Any]], addresses: SiteAddresses | N
             continue   # the group's own index page
         verdict = _judge(rest, base, addresses, lookup)
         if verdict is not None:
-            problems.append({"line": link.get("line"), "text": link.get("text"), "href": link["href"], **verdict})
+            problems.append({"line": link.get("line"), "text": link.get("text"), "href": link["href"], "level": NOTE if verdict["problem"] == NO_ID else BROKEN, **verdict})
     return problems
 
 
@@ -200,7 +203,7 @@ def audit_text_links(client, lineage_ids: list[str], urls: Mapping[str, Any] | N
         links = links_in(str(current_story_version(client, lineage).get("bodyMarkus") or ""))
         for row in check_links(links, addresses, lookup, origin=origin):
             findings.append({"owner": lineage, "relationId": f"line {row['line']}", "predicate": "text link", "state": "-", "object": row["href"],
-                             "problem": "text link: " + row["problem"], "detail": row["detail"] + (f" -> {row['right']}" if row.get("right") else "")})
+                             "problem": "text link: " + row["problem"], "detail": ("broken: " if row["level"] == BROKEN else "note: ") + row["detail"] + (f" -> {row['right']}" if row.get("right") else "")})
     return findings
 
 
@@ -208,3 +211,9 @@ def describe(problem: Mapping[str, Any]) -> str:
     """One finding in plain words."""
     where = f"line {problem['line']}" if problem.get("line") else "the text"
     return f"{problem['href']} ({where}): {problem['detail']}"
+
+
+def split(problems: Iterable[Mapping[str, Any]]) -> tuple[list[Mapping[str, Any]], list[Mapping[str, Any]]]:
+    """``(broken, notes)`` of the findings of ``check_links``."""
+    rows = list(problems)
+    return [row for row in rows if row["level"] == BROKEN], [row for row in rows if row["level"] == NOTE]

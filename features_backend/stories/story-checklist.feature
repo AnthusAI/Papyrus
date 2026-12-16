@@ -188,6 +188,14 @@ Feature: The editorial checklist of a Story
     Then publishing succeeded
     And the checklist item "publish" is "done"
 
+  Scenario: A Story with a broken link to the site's own pages still closes its lens steps and publishes
+    Given a Story at the "review" stage
+    And the Story's text links to "/articles/gone-story/", which no published Story answers
+    And every required step is closed
+    Then the lens checks report the link as a warning that blocks no lens step
+    When the Story is published by an editor
+    Then publishing succeeded
+
   Scenario: One open review lens blocks publishing
     Given a Story at the "review" stage
     And every required step is closed

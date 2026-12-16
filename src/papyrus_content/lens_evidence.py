@@ -477,8 +477,13 @@ def check_p19(facts: Facts) -> dict[str, Any]:
         return finding("P19", NOT_ASSESSABLE, "Not verified: reading whether a linked Story exists needs the site's records, and this run has none.")
     problems = links.check_links(found, addresses, facts.story_lookup, origin=facts.environment.origin)
     if problems:
-        return finding("P19", CONCERN, f"{many(len(problems), 'link')} to the site's own Stories to fix: " + "; ".join(links.describe(row) for row in problems)
-                       + ". Link a Story by its id address (/<base>/<id>/<slug>/); the id selects the page and the slug only decorates it.", links=problems)
+        broken, notes = links.split(problems)
+        parts = []
+        if broken:
+            parts.append(f"{many(len(broken), 'broken link')} (no published Story answers): " + "; ".join(links.describe(row) for row in broken))
+        if notes:
+            parts.append(f"{many(len(notes), 'link')} with no id that may still answer; the id address cannot move: " + "; ".join(links.describe(row) for row in notes))
+        return finding("P19", CONCERN, ". ".join(parts) + ". A Story's address is /<base>/<id>/<slug>/: the id selects the page and the slug only decorates it. This is a warning; it blocks nothing.", links=problems)
     return finding("P19", PASS, "Every link to one of the site's own Stories carries the id of a published Story.")
 
 
