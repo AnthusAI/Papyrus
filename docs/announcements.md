@@ -59,7 +59,9 @@ An Announcement keeps its stored lifecycle state (`planned` until the release st
 
 ## Blocked draft: one request, no loop
 
-A draft that fails a check is a blocked Delivery and **one** review request, a flag nobody waits for, for the Announcement (not one for each channel or each wake). It is drafted again only when an input changed: the Story's version or the guidelines (the draft's checks record the version and a fingerprint of the guidelines it was written under). The check is made whenever the announce agent wakes for the Story; a guidelines change has no wake of its own yet.
+A draft that fails a check is a blocked Delivery and **one** review request, a flag nobody waits for, for the Announcement (not one for each channel or each wake). It is drafted again only when an input changed: the Story's version or the guidelines (the draft's checks record the version and a fingerprint of the guidelines it was written under). The check is made whenever the announce agent wakes for the Story; a guidelines change has no wake of its own yet. The checks themselves are an input too: the draft's recorded inputs name the version of the check code that judged it (`check_revision.py`, a fingerprint of `fact_check.py`, `drafting.py`, `link_guard.py` and `x_runner.py`), and a blocked Delivery recorded under other checks, or under none, is judged again by the next wake for its Story, so a fix to a check that blocked a post wrongly releases it: `papyrus procedures wake announce --subject <story> --reason <why>` is that wake. The facts check reads a draft's sentences as prose (`check_claims(prose=True)`): a word capitalised only because it opens a sentence is not a name the Story must contain.
+
+Every announce wake carries the site's URL settings (`siteUrls` on the wake request, beside `siteOrigin`; the runner gives them to the run as `SITE_URLS_JSON`), so a new Story's page is named at the first wake, before the sitemap lists it. The send step still checks that the page is live before posting. A run with no URL settings and no sitemap entry fails visibly (`MissingUrlSettings`) instead of waiting.
 
 ## The link in a post
 

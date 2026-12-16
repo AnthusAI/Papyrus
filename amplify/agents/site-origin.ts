@@ -1,4 +1,7 @@
 import type { Function as LambdaFunction } from "aws-cdk-lib/aws-lambda";
+import { bundledEnvironmentFile } from "../functions/shared/bundled-environment";
+import type { SiteBundleFile } from "../functions/shared/python-bundle";
+import { siteUrlsEnvironment } from "../publication/site-urls";
 
 /**
  * The site's public address on a function that starts agent runs.
@@ -14,4 +17,14 @@ export const SITE_ORIGIN_ENV = "PAPYRUS_SITE_ORIGIN";
 export function setSiteOrigin(target: Pick<LambdaFunction, "addEnvironment">, environment: NodeJS.ProcessEnv = process.env): void {
   const origin = (environment[SITE_ORIGIN_ENV] ?? "").trim();
   if (origin) target.addEnvironment(SITE_ORIGIN_ENV, origin);
+}
+
+/**
+ * The site's URL settings as a bundle file (`papyrus_environment.json`: `SITE_URLS_JSON`), for a function that puts wakes on the queue. They go in the bundle, never the environment (Lambda caps
+ * that at 4 KB; `bundled-environment.ts`). The function puts them on each wake as `siteUrls` beside `siteOrigin`, and the runner gives them to the run as `SITE_URLS_JSON`
+ * (`papyrus_content.site_origin.urls_from_environment`, `procedure_runner.child_environment`), so a run names a new Story's page before the page is in the sitemap. Nothing when the site has none.
+ */
+export function siteUrlsFile(urls: Record<string, unknown> | undefined): SiteBundleFile[] | undefined {
+  const file = bundledEnvironmentFile(siteUrlsEnvironment(urls));
+  return file === undefined ? undefined : [file];
 }

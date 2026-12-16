@@ -803,6 +803,9 @@ def run_now(automation: dict[str, Any], *, reader: MonitoringReader | None, writ
     origin = site_origin or public_origin.from_environment(os.environ)
     if origin:
         request["siteOrigin"] = origin
+    urls = public_origin.urls_from_environment(os.environ)   # the site's URL settings, so a run that links to a Story names its page (the announce agent, the assembler)
+    if urls:
+        request["siteUrls"] = urls
     result = {"started": not dry_run, "dryRun": dry_run, "automationId": automation["id"], "procedureKey": automation["procedureKey"],
               "input": input_values, "timeoutSeconds": gate.timeout_seconds, "requestedBy": actor, "key": key}
     if dry_run:

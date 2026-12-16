@@ -13,6 +13,10 @@ import json
 import os
 from typing import Any
 
+from papyrus_content.bundled_settings import load_bundled_environment
+
+load_bundled_environment()   # the site's URL settings travel in the bundle, not the 4 KB Lambda environment (bundled_settings.py)
+
 _INDEX: Any = None      # held across invocations of one container: the listener index re-reads the body only when the live version moves
 _CLIENT: Any = None
 

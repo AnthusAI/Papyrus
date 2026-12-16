@@ -9,7 +9,7 @@ import { allowStoryActivityAppend, allowStoryOwnerResolution } from "../data/sto
 import { connectToSiteApi } from "../site-api-access";
 import { tableStream } from "./stream-readers";
 import { setModelKeyParameter } from "./model-key";
-import { setSiteOrigin } from "./site-origin";
+import { setSiteOrigin, siteUrlsFile } from "./site-origin";
 import { allowFollowUpTimers } from "./schedule-group";
 import { allowWakeSending } from "./wake-queue";
 import type { AgentPiece } from "./stack";
@@ -57,6 +57,9 @@ export type ItemChangeFeedSource = {
   bucketArn: string;
   /** The NAME of the SSM parameter the runs this feed wakes read their model key from (`agents.openAiKeyParameter`; see `model-key.ts`). Unset: the wakes carry none. */
   openAiKeyParameter?: string;
+  /** The `urls` settings of the site's projection.json (`readSiteUrls`). They travel in the function's bundle (`papyrus_environment.json`, never the 4 KB environment), the feed puts them on each
+   *  wake as `siteUrls`, and the runner gives them to the run as `SITE_URLS_JSON`, so a run names a new Story's page before it is in the sitemap. Unset: the wakes carry none. */
+  siteUrls?: Record<string, unknown>;
   /**
    * The content-actions function, on a site that serves draft previews (every id-address site, docs/story-public-ids.md): the feed asks it, with one asynchronous
    * invocation, to build a changed Story's draft page (`papyrus_content.projection.draft_trigger`). Unset: the feed asks nothing.
@@ -85,7 +88,7 @@ export function itemChangeFeedPiece(brandId: string, source: ItemChangeFeedSourc
         memorySize: 256,
         description: "Puts a wake on the site's agent wake queue for each agent that listens for a change to a Story or its checklist (PPY-8a374e).",
         code: pythonLambdaCode(
-          { functionDir: "item-change-feed", modules: ["papyrus_content"], noDeps: true },
+          { functionDir: "item-change-feed", modules: ["papyrus_content"], noDeps: true, siteFiles: siteUrlsFile(source.siteUrls) },
           [
             "bash",
             "-c",
