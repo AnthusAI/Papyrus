@@ -47,6 +47,16 @@ Use one of these commands, not both. Dedicated mode keeps `nice -n 19` but omits
 
 If exactly one run must survive a terminal disconnect, use a supervised long-lived terminal or a one-shot launchd plist with `RunAtLoad=true` and `KeepAlive=false`. Set the working directory to the checkout, supply the toolchain PATH and log paths, and pass the worker command above. Do not use `launchctl submit` for a one-shot worker: its job can relaunch after `--once` exits. Check the worker log for the selected mode and result, confirm the lease while the suite runs, and confirm the exact PR head’s statuses afterward.
 
+**Preflight the launcher’s PATH.** launchd does not inherit your interactive shell setup, and `ci-local --doctor`'s lockfile check does not prove that the separate CloudFormation linter is reachable. Using the exact PATH the launcher will pass to the worker, append the bin directory that holds the linter, rather than prepending it and switching the selected Python or Node. On the M1, use:
+
+```sh
+export PATH="$PATH:$HOME/miniconda3/bin"
+command -v cfn-lint
+cfn-lint --version   # match .github/workflows/tests.yml (currently 1.57.1)
+```
+
+Carry that resulting PATH into the launchd job. If the executable is missing or its version is wrong, correct the launcher before starting the suite. Also check that `gh`, `git`, `python3`, `node` and `npm` resolve in that same environment; the shared Python virtualenv and Node package binaries are set up separately by the suite.
+
 Only one machine runs at a time. The lease is the ref `refs/ci-lease/run` on GitHub (`infra/pipeline/ci_lease.py`): the holder refreshes it every minute and any other worker treats a lease older than five minutes as expired.
 
 ## What happens when the machine sleeps or goes away
