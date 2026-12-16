@@ -32,6 +32,7 @@ Settings, the rule list, the floors no setting can lower, and the agent that sta
 - [The announce agent listens for the changes that start an Announcement](announce-agent-definition.feature)
 - [A page going live and a rating change reach the announce agent durably](announce-durable-triggers.feature)
 - ["Why was this Story not announced?" has an answer](announcement-explain.feature)
+- [A Story that missed X because of our own code is looked at again once the code is fixed](x-announcement-recovery.feature)
 
 ## Review, approval and release
 
