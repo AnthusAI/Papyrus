@@ -1215,15 +1215,20 @@ keys are not among the Story's entries.
 A publication chooses in `web/projection.json`:
 
 ```json
-{ "citations": { "links": "internal", "externalIcon": false } }
+{ "citations": { "links": "internal" } }
 ```
 
 `citations` is `true` / `false` (as before: `false` turns citations off) or an
-object with the keys `links` and (optional, default `false`) `externalIcon`:
+object with the one key `links`. Nothing else is chosen per site: the
+superscript number, the References heading and the external-link icon are the
+standard front end's (see "How a marker reads in the text" and "CSS contract").
+The settings `citations.inline` (author-date markers) and `citations.externalIcon`
+were removed in 2026-12; a `projection.json` that still sets either is refused
+with a message that says it was removed and why, and there is no alias.
 
 | `links` | Bibliography entry |
 | --- | --- |
-| `external` (default; also what `true` or no setting gives) | The formatted entry plus the source's own URL as a link, exactly as above, (outside links already open in a new tab with `target="_blank" rel="noopener noreferrer"`). With `"citations": {"externalIcon": true}` an outside link also gets the class `citation-external` and ends with the Lucide `external-link` icon (`svg.citation-external-icon`, `data-icon="external-link"`, drawn in `currentColor`); without it the markup is byte-identical to before. An entry whose CSL-JSON carries `internalUrl` links to that page of this site instead: the formatted entry is the link text, with no icon and no new tab. |
+| `external` (default; also what `true` or no setting gives) | The formatted entry plus the source's own URL as a link, exactly as above. The link opens in a new tab (`target="_blank" rel="noopener noreferrer"`), has the class `citation-external` and ends with the shared external-link icon (below) and, for screen readers, a visually hidden "(opens in a new tab)". An entry whose CSL-JSON carries `internalUrl` links to that page of this site instead: the formatted entry is the link text, with no icon and no new tab. |
 | `internal` | No outside address, linked or printed. An entry is linked only to the site's own page for it when its CSL-JSON carries `internalUrl` (a path starting with `/` on this site), otherwise it is plain text. |
 | `none` | Plain text: title, publisher and date. No link of any kind in the list. |
 
@@ -1291,7 +1296,20 @@ The dry run prints a body diff and a front matter diff. `--apply` quotes the ver
 
 ### How a marker reads in the text
 
-By default a `[@key]` marker is the bracketed number of the original Anth.us site (`[1]`, linked to the list entry). A site whose `projection.json` sets `"citations": {"inline": "author-date"}` shows the APA author-date credit instead, "(Zechner, 2025)", "(Lee & Park, 2024)" or "(Gundlach et al., 2025)", linked to the source's URL or DOI (to its list entry when it has neither, or when `links` is `internal` or `none`). A source with no author is credited to its `container-title` or `title`; one with no year reads "n.d.". The credit is taken from the entry's `author` names, so give authors as a list of names for a family-name credit: a bare string author is shown as written. The References list is APA either way.
+A `[@key]` marker is always a superscript number linked to its entry in the References list (`<span class="citation"><a href="#citation-1">1</a></span>`). Adjacent markers (`[@a][@b]`, or `[@a; @b]`) sit beside each other with a small gap. The list is introduced by a `References` heading (`<h2 id="references">`) that the renderer writes with the list, in the page's language (interface string `citations.references`; English, Spanish and Chinese are built in), unless the body already has its own heading called References, Sources, Bibliography or Works cited just above the `::citations` line, in which case the heading is not doubled. The entry is formatted in APA (a source with no author is credited to its `container-title` or `title`; one with no year reads "n.d."; give authors as a list of names for a family-name credit) and ends with the source's address as the link to the outside page. A source cited again keeps its first number; a source with no address is plain text.
+
+### The external-link icon
+
+Every link that leaves the site ends with the same Lucide `external-link` icon, drawn once by `papyrus_content.markus_renderer.external_links` (`external_link_icon()`, `mark_outside_links()`, `leaves_site()`, `new_tab_note()`); a site does not choose it and does not copy it:
+
+- the source link of a bibliography entry (above);
+- ordinary outside links in an article's text (a link with an absolute address on another host; the link keeps its own target, so one that opens in the same tab still does and then has no spoken note);
+- the headline of a Reference card on a Findings page, in Related findings, in See also and on a Concept page, and the card's "Read the original" link (the headline of a card that opens the site's own page has no icon);
+- the headline link of a home page story card whose address leaves the site.
+
+The icon never wraps onto a line of its own: `attach(text_html, ending)` puts the last character of the link's text and the icon in one unbreakable `span.papyrus-external-tail` (`white-space: nowrap` in `css/papyrus-links.css`), so a long address still breaks anywhere before its last character (text that ends in a tag gets a word joiner before the icon instead). A site that draws its own card or row around an outside link ends it with `attach(text, ending(...))`, not by appending the icon.
+
+The rules are the same everywhere: only an absolute `http(s)` address on a host that is not the site's own (its production address, its origin and the `www.` twin) gets the icon; the icon is decoration (`aria-hidden="true"`, `focusable="false"`); where the link really opens a new tab a visually hidden "(opens in a new tab)" in the page's language (interface string `links.newTab`) says so. Nothing is added to a link that holds only a picture, video, iframe or SVG, to an empty link, to a link that already has the icon, or to a link carrying the attribute `data-external-icon` (any value) (a site's own navigation, ads, share buttons and page actions are left alone; a site's own hook that draws an outside link outside the article text calls `external_link_icon()` itself). A site that rewrites links after Papyrus has rendered the article (for example a URL map that turns a path into a sister site's address) calls `mark_outside_links(fragment, own_hosts(origin))` on the article fragment afterwards.
 
 ### Numbering rules
 
@@ -1317,21 +1335,16 @@ time. "Matching live" means matching the DOM a browser shows after hydration.
 
 ### CSS contract
 
-The renderer emits structure, not style. A reader stylesheet needs, at
-minimum, the bracket rule the markup relies on:
-
-```css
-.citation { display: inline; vertical-align: baseline; font-size: 0.75em; }
-.citation::before { content: "["; }
-.citation::after  { content: "]"; }
-.citation a { text-decoration: none; color: inherit; }
-.citationslist { text-align: left; word-break: break-word; }
-.citationslist li { margin-bottom: 1.5rem; }
-```
-
-The brackets are CSS rather than markup because that is where the ported site
-put them, and because it keeps the number the only text in the DOM — a
-selection or a screen reader is not fighting punctuation.
+The renderer emits structure; the standard front end styles it. Every page of a
+standard-front-end site links `css/papyrus-links.css` before the site's own
+stylesheets. It draws the superscript number (`.citation`, a small raised link
+without brackets), the gap between adjacent markers, the icon
+(`.papyrus-external-icon`, a little under the text height, in the link's colour),
+the visually hidden note (`.papyrus-external-note`) and long addresses that wrap
+(`.citationslist`). A site restyles them only by overriding these classes in its
+own stylesheet (a colour, the list's font size); it does not repeat the
+superscript rule or the icon. The older brackets-in-CSS look (`.citation::before
+{ content: "[" }`) was Anth.us's and is gone.
 
 ### Formatting
 

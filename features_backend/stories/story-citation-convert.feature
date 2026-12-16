@@ -80,7 +80,7 @@ Feature: A Story cites in one syntax, and a Gatsby component is converted to it
     When the body is checked for saving
     Then the check accepts the body
 
-  Scenario: The one syntax renders an inline author-date credit and an APA References list
+  Scenario: The one syntax renders a superscript number and an APA References list under a heading
     Given the draft body is
       """
       Zechner built it small.[@zechner2025] Two authors agree.[@lee2024]
@@ -89,12 +89,12 @@ Feature: A Story cites in one syntax, and a Gatsby component is converted to it
       """
     And the front matter cites "zechner2025" as "Mario Zechner" in 2025 at "https://example.org/zechner"
     And the front matter cites "lee2024" as the authors "Ann Lee" and "Bo Park" in 2024 at "https://example.org/lee"
-    When the body is rendered on a site whose citations inline style is "author-date"
-    Then the page reads "(Zechner, 2025)" linked to "https://example.org/zechner"
-    And the page reads "(Lee & Park, 2024)" linked to "https://example.org/lee"
+    When the body is rendered on a site whose citations setting is not declared
+    Then the page holds the bracketed number 1 linking to "#citation-1"
+    And the page holds the bracketed number 2 linking to "#citation-2"
     And the References list has 2 entries in APA style, the first starting with "Zechner, M. (2025)"
 
-  Scenario: A site that declares nothing keeps the numbered markers
+  Scenario: A site that declares nothing gets the numbered markers
     Given the draft body is
       """
       Zechner built it small.[@zechner2025]

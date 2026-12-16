@@ -13,6 +13,7 @@ import re
 from collections.abc import Mapping
 from datetime import datetime
 
+from ...markus_renderer.external_links import NEW_TAB_ATTRIBUTES, attach, ending, external_link_icon, leaves_site
 from .knowledge_components import esc, safe_href
 
 METER_SEGMENTS = 5
@@ -113,10 +114,6 @@ def row_confidence_markup(reference: Mapping) -> str:
     )
 
 
-EXTERNAL_LINK_ICON = (
-    f'<svg class="home-page-icon" data-icon="external-link" {SVG_ATTRIBUTES}><path d="M15 3h6v6"/><path d="M10 14 21 3"/>'
-    '<path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg>'
-)
 READ_ORIGINAL = "Read the original"
 #: A record key a caller sets (never the snapshot) when the site has its own page for the Reference (``StandardMarkusProjector.reference_page_path``): the headline links there
 #: and a "Read the original" link goes to the source. Without it the headline is the link out, as it always was.
@@ -129,7 +126,10 @@ def _link(reference: Mapping) -> str:
     if own:
         return f'<a href="{esc(own)}">{title}</a>'
     href = safe_href(reference.get("url"))
-    return f'<a href="{esc(href)}" rel="noopener">{title}</a>' if href else title
+    if not href:
+        return title
+    # A headline that leaves the site ends with the icon (it opens in the same tab, as it always has, so there is no spoken note); one that stays does not.
+    return f'<a href="{esc(href)}" rel="noopener">{attach(title, external_link_icon("home-page-icon")) if leaves_site(href) else title}</a>'
 
 
 def _read_original(reference: Mapping) -> str:
@@ -137,7 +137,7 @@ def _read_original(reference: Mapping) -> str:
     href = safe_href(reference.get("url"))
     if not (safe_href(reference.get(PAGE_PATH)) and href):
         return ""
-    return f'<p class="home-page-original"><a href="{esc(href)}" rel="noopener" target="_blank">{html.escape(READ_ORIGINAL)}{EXTERNAL_LINK_ICON}</a></p>'
+    return f'<p class="home-page-original"><a href="{esc(href)}"{NEW_TAB_ATTRIBUTES}>{attach(html.escape(READ_ORIGINAL), ending(new_tab=True, extra_class="home-page-icon")) if leaves_site(href) else html.escape(READ_ORIGINAL)}</a></p>'
 
 
 def _dates(reference: Mapping) -> str:
