@@ -32,6 +32,7 @@ Settings, the rule list, the floors no setting can lower, and the agent that sta
 - [The announce agent listens for the changes that start an Announcement](announce-agent-definition.feature)
 - [A page going live and a rating change reach the announce agent durably](announce-durable-triggers.feature)
 - ["Why was this Story not announced?" has an answer](announcement-explain.feature)
+- [A Story that missed X because of our own code is looked at again once the code is fixed](x-announcement-recovery.feature)
 
 ## Review, approval and release
 
@@ -113,7 +114,6 @@ Fixing a post that went out, and taking back what can be taken back.
 The same records carry email: alerts, cadences, roundups and assembled issues.
 
 - [A list carries its cadence, time, time zone and rule as data](list-cadence.feature)
-- [A reader picks one cadence of the same items](cadence-family.feature)
 - [A daily summary list sends one summary a day through the weekly assembly, lock and send](daily-summary.feature)
 - [A person assembles a list's coming issue now, as a draft](lists-assemble.feature)
 - [An issue of a roundup list is mailed as one issue, and can be looked at before it is sent](roundup-email.feature)
@@ -162,4 +162,5 @@ Added by scripts/generate_feature_chapters.py. Move each entry into the group it
 - [One working document per list: an issue Story or the Delivery](list-working-document.feature)
 - [Switching a weekly list to an issue Story is checked first, over the command line and the MCP tools](list-switch-check.feature)
 - [A weekly issue that is a Story is read and steered through the operation table](issue-story-operations.feature)
+- [An editor or an agent lists newsletter issues and mails a test copy to the signed-in account](newsletter-issue-commands.feature)
 <!-- /generated:chapter-features -->

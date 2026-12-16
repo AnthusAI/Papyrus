@@ -32,10 +32,11 @@ class Site:
             return {"listSemanticRelationsBySubjectState": {"items": self.relations, "nextToken": None}}
         if "CurrentReference" in query:
             return {"listReferencesByLineageAndVersion": {"items": [r for r in self.references if r["lineageId"] == variables["lineageId"]], "nextToken": None}}
-        if "Concepts" in query:
-            wanted = variables["filter"]["and"][0]["lineageId"]["eq"]
-            return {"listSemanticNodes": {"items": [n for n in self.nodes if n["lineageId"] == wanted], "nextToken": None}}
         raise AssertionError(query)
+
+    def list_by_index(self, index, key):
+        assert index == "semanticNodesByLineage"   # a concept is read by its lineage index, never by listing the concept table
+        return [n for n in self.nodes if n["lineageId"] == key]
 
 
 def document_staff(site, references=()):
@@ -66,12 +67,12 @@ def test_search_finds_a_match_however_old_without_reading_pages():
     assert [s["lineageId"] for s in result["stories"]] == ["s129"] and result["nextToken"] is None
 
 
-def test_search_matches_any_case_across_title_headline_subtitle_blurb_and_body_and_says_where():
-    front = "subtitle: A Quiet SUBTITLE\nblurb: The BLURB mentions Zebra\n"
+def test_search_matches_any_case_across_title_headline_dek_blurb_and_body_and_says_where():
+    front = "dek: A Quiet DEK\nblurb: The BLURB mentions Zebra\n"
     site = Site([story(1, title="Zebra crossing"), story(2, headline="the ZEBRA headline"), story(3, bodyMarkus="Deep in the body: zEbRa."),
-                 story(4, metadata=json.dumps({"frontMatterYaml": front})), story(5, metadata=json.dumps({"frontMatterYaml": "subtitle: zebra herd\n"})), story(6)])
+                 story(4, metadata=json.dumps({"frontMatterYaml": front})), story(5, metadata=json.dumps({"frontMatterYaml": "dek: zebra herd\n"})), story(6)])
     hits = {s["lineageId"]: s["matchedIn"] for s in search(site, "ZEBRA")["stories"]}
-    assert hits == {"s1": ["title"], "s2": ["title"], "s3": ["text"], "s4": ["title"], "s5": ["title"]}   # title, headline, subtitle and blurb are the title-like fields
+    assert hits == {"s1": ["title"], "s2": ["title"], "s3": ["text"], "s4": ["title"], "s5": ["title"]}   # title, headline, dek and blurb are the title-like fields
 
 
 def test_search_sorted_by_recent_is_newest_first_and_never_the_text():
@@ -107,7 +108,7 @@ def test_search_lists_only_this_sites_stories_and_never_a_checklist_step():
 
 # PPY-08e5a6
 
-FRONT = "title: Roblox\ndek: The dek\nsubtitle: The subtitle\nblurb: The blurb\nauthors:\n  - Ana Ortiz\n  - Bot Two\n"
+FRONT = "title: Roblox\ndek: The dek\nblurb: The blurb\nauthors:\n  - Ana Ortiz\n  - Bot Two\n"
 
 
 def current(**fields):
@@ -119,7 +120,7 @@ def current(**fields):
 def test_show_returns_the_editorial_metadata_an_editor_needs():
     card = run_command(EDITOR, "stories show", {"lineageId": "x"}, staff=StaffReads(Site(versions=[current()])))["story"]
     assert (card["slug"], card["urlPath"], card["section"]) == ("roblox-tests", "/gaming/roblox-tests", "gaming")
-    assert (card["subtitle"], card["blurb"], card["dek"]) == ("The subtitle", "The blurb", "The dek")
+    assert (card["blurb"], card["dek"]) == ("The blurb", "The dek") and "subtitle" not in card
     assert card["authors"] == ["Ana Ortiz", "Bot Two"] and card["publishedAt"] == "2026-12-02T10:00:00.000Z"
     assert card["frontMatter"] == FRONT and card["bodyMarkus"] == "Body text."
 

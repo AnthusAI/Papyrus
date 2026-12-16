@@ -24,7 +24,7 @@ with `feed: false` is left out.
 sites that syndicate each other's articles as cards):
 
 - `image` is the entry's **absolute** Open Graph image URL: the front matter
-  image (`image`, `cover`, `ogImage`, `thumbnail`) or else `seo.defaultImage`,
+  image (`image`, `cover`, `ogImage`, `thumbnail`); an entry with no picture of its own has no image (the site default is never used for a Story),
   made absolute with the site's origin by the same function the page's
   `og:image` tag uses (`HeadBuilder.og_image`). An image that is already an
   `http(s)` URL is kept as written. The key is **omitted**, never `null`, when

@@ -52,3 +52,34 @@ def test_the_queue_facts_come_from_the_queues_own_address():
 
     names = schedules.names_for("distinctive")
     assert schedules.queue_facts(Sqs(), names) == (f"arn:aws:sqs:eu-west-1:123456789012:{names.queue}", f"arn:aws:iam::123456789012:role/{names.role}")
+
+
+def _record_and_publication():
+    record = {"id": "assembler", "procedureKey": "assembler", "limits": {}, "inputTemplate": {},
+              "trigger": {"kind": "schedule", "config": {"monitorId": "hn", "publicationId": "machines-on-machines"}}}
+    publication = {"publicationId": "machines-on-machines", "appsyncEndpoint": "https://abcdefghijklmnopqrstuvwxyz.appsync-api.us-east-1.amazonaws.com/graphql",
+                   "tenantId": "machines-on-machines", "siteBucket": "bucket", "openaiKeyParameter": "/amplify/shared/app/OPENAI_API_KEY"}
+    return record, publication
+
+
+def test_a_tick_carries_the_sites_public_address_the_deploy_named_and_none_when_it_named_none():
+    record, publication = _record_and_publication()
+    schedule = {"cron": "0 4 * * 1", "timeZone": "America/New_York"}
+    assert schedules.wake_request(record, schedule, publication, site_origin="https://machines.example")["siteOrigin"] == "https://machines.example"
+    assert "siteOrigin" not in schedules.wake_request(record, schedule, publication)
+
+
+def test_a_list_tick_is_refused_when_the_deploy_gave_the_step_no_public_address():
+    record, publication = _record_and_publication()
+    row = {"id": "assembler"}
+    names = schedules.names_for("machines-on-machines")
+    lists = {"weekly": {"agent": "assembler", "cron": "0 4 * * 1", "timeZone": "America/New_York"}}
+    from unittest import mock
+
+    with mock.patch.object(schedules, "read_record", lambda _row: {**record, "enabled": True}), mock.patch.object(schedules, "registered_schedules", lambda rows: {}):
+        arguments = dict(publication_for=lambda _record: publication, queue_arn="arn:aws:sqs:us-east-1:123456789012:q.fifo", role_arn="arn:aws:iam::123456789012:role/r", lists=lists)
+        with pytest.raises(schedules.ScheduleError, match="PAPYRUS_SITE_ORIGIN"):
+            schedules.desired_entries([row], names, **arguments)
+        [entry] = schedules.desired_entries([row], names, site_origin="https://machines.example", **arguments).values()
+    body = entry["Target"]["Input"].replace(schedules.SCHEDULED_TIME, "2026-12-14T09:00:00Z")
+    assert agent_wakes.request_from_event({"Records": [{"eventSource": "aws:sqs", "body": body}]})["siteOrigin"] == "https://machines.example"

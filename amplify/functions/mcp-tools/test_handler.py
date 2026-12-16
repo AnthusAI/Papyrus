@@ -184,9 +184,11 @@ def test_reference_curation_writes_follow_the_reference_decision_switch(monkeypa
     assert not REFERENCE_WRITES & _available(monkeypatch, tenant="account-one", decisions=False, declared=True)
 
 
-def test_merge_is_never_offered(monkeypatch):
+def test_merge_and_change_kind_are_offered_to_a_signed_in_editor(monkeypatch):
+    # A merge or a kind change runs on a signed-in editor's session (a person's, or an agent's in it): the site's function checks the editor and does the write.
     for tenant, decisions, declared in ((None, False, False), (None, True, False), ("account-one", True, True)):
-        assert "knowledge concepts merge" not in _available(monkeypatch, tenant=tenant, decisions=decisions, declared=declared)
+        offered = _available(monkeypatch, tenant=tenant, decisions=decisions, declared=declared)
+        assert {"knowledge concepts merge", "knowledge concepts change-kind"} <= offered
 
 
 def _failure_of(monkeypatch, error):
@@ -399,15 +401,15 @@ def test_tenant_gating_covers_references_list(monkeypatch):
     assert unified_call("papyrus", command="references list")["structuredContent"] == {"ok": True, "result": {"references": []}}
 # --- automation and distribution commands (PPY-50ce3b) ---
 
-def test_pauses_and_the_runbook_are_offered_and_a_story_preview_is_not(monkeypatch):
-    """The pauses and the runbook read the agent policy document with this function's own role (PPY-7b05f7); a Story's preview needs the site's origin and a model key, which it lacks."""
+def test_pauses_and_the_runbook_and_a_story_preview_are_offered(monkeypatch):
+    """The pauses and the runbook read the agent policy document with this function's own role (PPY-7b05f7); a Story's preview is answered by the site's own announcements read door (it needs the site's origin and a model key, which only the site's functions hold)."""
     monkeypatch.setenv("PAPYRUS_GRAPHQL_ENDPOINT", "https://example.org/graphql")
     monkeypatch.delenv("PAPYRUS_TENANT_ID", raising=False)
-    assert unified_call("papyrus", command="announcements preview story-1")["structuredContent"]["error"]["code"] == "unavailable"
+    assert unified_call("papyrus", command="announcements preview story-1")["structuredContent"]["error"]["code"] != "unavailable"
     procedures = unified_call("papyrus", command="procedures --help")["structuredContent"]["result"]["text"]
     announcements = unified_call("papyrus", command="announcements --help")["structuredContent"]["result"]["text"]
     assert "runs list" in procedures and "pauses list" in procedures and "runbook show" in procedures
-    assert "deliveries preview" in announcements and "scheduled list" in announcements and not any(line.strip().startswith("preview ") for line in announcements.splitlines())
+    assert "deliveries preview" in announcements and "scheduled list" in announcements and any(line.strip().startswith("preview ") for line in announcements.splitlines())
 
 
 def test_the_rating_commands_are_offered(monkeypatch):
@@ -549,3 +551,15 @@ def test_a_stale_refusal_carries_the_expected_and_actual_version_and_never_says_
     monkeypatch.setattr(module, "call_tool", bare)
     message = module.handler(request, None)["structuredContent"]["error"]["message"]
     assert "card" not in message.lower() and "Read it again" in message
+
+
+def test_an_unexpected_failure_is_answered_as_site_error_and_its_cause_is_logged(monkeypatch, capsys):
+    monkeypatch.setenv("PAPYRUS_GRAPHQL_ENDPOINT", "https://example.org/graphql")
+    def refused(*args, **kwargs):
+        raise RuntimeError("AccessDenied: s3:GetObject on tenants/news/site/lists/3.json")
+    monkeypatch.setattr(module, "call_tool", refused)
+    result = module.handler({"operation": "call", "principal": {"kind": "staff", "subject": "editor", "idToken": "token"},
+                             "name": "papyrus", "arguments": connection_arguments({"command": "announcements lists show"})}, None)
+    assert result["structuredContent"]["error"]["code"] == "site_error"
+    assert "AccessDenied" not in str(result), "the caller is not told the cause"
+    assert "AccessDenied: s3:GetObject" in capsys.readouterr().out, "the function's log is"

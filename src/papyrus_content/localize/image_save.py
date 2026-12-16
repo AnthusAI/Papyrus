@@ -40,6 +40,7 @@ def save_variant(client, *, story: str, language: str, original: str, light: Pat
                  pool_id: str | None = None) -> list[str]:
     """Output lines. ``original`` is the stored path of the picture the variant stands in for, as the Story's body or front matter names it.
     ``require_dark`` None reads the site's ``requireDarkFigures`` setting only when a figure has no dark picture (as ``save-version`` does)."""
+    from ..story_public_id import story_asset_folder
     from ..story_images import dark_figures_required, existing_assets, light_only_figure_error, open_media_store, plan_lines, plan_story_images, upload_planned_images
     from ..story_reporting import current_story_version, planned_version_record_id, save_story_version, story_versions
     from ..story_commands import _site_requires_dark_figures
@@ -70,7 +71,7 @@ def save_variant(client, *, story: str, language: str, original: str, light: Pat
             raise ValueError(f"the {language} translation shows no picture stored as {original}, so there is nothing to localize. "
                              "Its figures and cover are named in its body and front matter (`papyrus stories export-files`).")
         stored = [row for version in story_versions(client, lineage) for row in client.list_by_index("mediaAssetsByItemAndSortKey", version["id"])]
-        plan = plan_story_images(body, folder, slug=latest["slug"], existing=existing_assets(stored), front_matter=front_matter)
+        plan = plan_story_images(body, folder, asset_folder=story_asset_folder(latest), existing=existing_assets(stored), front_matter=front_matter)
         plan.retain_uploaders(stored)
         paths = {image.ref: image.src_path for image in plan.images}
         final = ImageVariant(original, paths[light_name], language, "", paths.get(dark_name or "", ""))
@@ -90,7 +91,7 @@ def save_variant(client, *, story: str, language: str, original: str, light: Pat
             store = open_media_store(bucket, pool_id)
             lines += [f"figures\tvariant\timage-{outcome}\t{image.storage_path}" for image, outcome in upload_planned_images(plan, store)]
         record = save_story_version(client, lineage, front_matter_yaml=saved_front_matter, body_markus=saved_body, actor=author, change_reason=reason,
-                                    media_rows=plan.media_rows)
-    carry_provenance(client, latest, record)
+                                    media_rows=plan.media_rows, carry_localization_provenance=False)
+    carry_provenance(client, latest, record, same_text=True)
     lines.append(f"figures\tvariant\tsaved\t{record['id']}")
     return lines

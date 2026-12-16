@@ -25,6 +25,7 @@ from papyrus_content.record_helpers import to_aws_json
 from papyrus_content.renditions import media_key_for_source
 from papyrus_content.story_illustration import alt_problem, directive_for, normalize_path
 from papyrus_content.story_images import src_path_for
+from papyrus_content.story_public_id import story_asset_folder
 from papyrus_content.story_provenance import AI_FIELDS, current_provenance, media_change
 
 from .candidates import CLOSED, CandidateStore
@@ -49,7 +50,7 @@ class MediaPlacer(Protocol):
 
 class StoryVersions(Protocol):
     def save(self, *, lineage: str, expected_current_version_id: str, front_matter_yaml: str, body_markus: str, actor: str, reason: str,
-             added_rows: Callable[[str], list[dict]], stage: str | None = None, measurements: dict | None = None) -> dict: ...
+             added_rows: Callable[[str], list[dict]], stage: str | None = None, measurements: dict | None = None, rewrite: bool = False) -> dict: ...
 
 
 class AlreadyStored(Exception):
@@ -130,9 +131,9 @@ class ApplyService:
 
         return bool(read_policy(self.client)["requireDark"])
 
-    def _place(self, slug: str, filename: str, data: bytes, media_type: str, sha256: str) -> tuple[str, str]:
+    def _place(self, folder: str, filename: str, data: bytes, media_type: str, sha256: str) -> tuple[str, str]:
         """The Story's ``srcPath`` for this file and its storage key, copying the file there unless that name already holds the same content."""
-        src_path, key, _ = place_picture(self.placer, slug, filename, data, media_type, sha256)
+        src_path, key, _ = place_picture(self.placer, folder, filename, data, media_type, sha256)
         return src_path, key
 
     @staticmethod
@@ -171,8 +172,6 @@ class ApplyService:
         story = self._story(arguments["target"], arguments["expectedCurrentVersionId"])
         if use == "inline":   # a place the Story does not have is refused before anything is copied
             _body_with_inline(story.get("bodyMarkus") or "", "", after_heading=arguments.get("afterHeading"), after_paragraph=arguments.get("afterParagraph"))
-        if arguments.get("reviewed") and caller.kind != "person":
-            raise ImageOperationError("human_required", "Only a person who has looked at the picture may say it was reviewed. Leave `reviewed` out: the picture stays unreviewed and a person is asked to look.")
         data = self.store.read_file(candidate["filePath"]) if candidate.get("filePath") else None
         dark_data = self.store.read_file(candidate["darkFilePath"]) if candidate.get("darkFilePath") else None
         alt = (arguments.get("alt") or "").strip()
@@ -191,13 +190,13 @@ class ApplyService:
             raise ImageOperationError("invalid_input", "A picture that is not ours is applied with its credit, and this candidate has none. Bring it in again with --credit, or say it is ours.", details={"path": "candidateId"})
 
         light_name, dark_name = self._names(candidate)
-        slug = story.get("slug") or story["lineageId"]
-        src, key = self._place(slug, light_name, data, candidate["mediaType"], candidate["sha256"] if candidate.get("sha256") else _digest(data))
+        folder = story_asset_folder(story)
+        src, key = self._place(folder, light_name, data, candidate["mediaType"], candidate["sha256"] if candidate.get("sha256") else _digest(data))
         dark_src = dark_key = None
         if dark_data is not None:
-            dark_src, dark_key = self._place(slug, dark_name, dark_data, candidate.get("darkMediaType") or candidate["mediaType"], candidate.get("darkSha256") or _digest(dark_data))
+            dark_src, dark_key = self._place(folder, dark_name, dark_data, candidate.get("darkMediaType") or candidate["mediaType"], candidate.get("darkSha256") or _digest(dark_data))
 
-        person_reviewed = caller.kind == "person" and bool(arguments.get("reviewed"))
+        person_reviewed = bool(arguments.get("reviewed"))
         applied_at = self.now()
         review_status = "human-verified" if person_reviewed else "unreviewed"
         credit = None if candidate["origin"] in ("figure", "generated") else (source.get("credit") or None)
@@ -289,12 +288,12 @@ class ApplyService:
         return Outcome({"mediaAssetId": row["id"], "restored": restored, "savedVersion": saved}, publication)
 
 
-def place_picture(placer: MediaPlacer, slug: str, filename: str, data: bytes, media_type: str, sha256: str) -> tuple[str, str, bool]:
+def place_picture(placer: MediaPlacer, folder: str, filename: str, data: bytes, media_type: str, sha256: str) -> tuple[str, str, bool]:
     """The Story's ``srcPath`` for this file, its storage key, and whether it was copied there now (False: that name already held the same content). A name that holds other
     content is numbered ``-2``, ``-3``; a key that holds anything is never written again."""
     taken: set[str] = set()
     while True:
-        src_path = src_path_for(slug, filename, taken)
+        src_path = src_path_for(folder, filename, taken)
         key = media_key_for_source(src_path)
         held = placer.stored_sha256(key)
         if held == sha256:
@@ -352,7 +351,8 @@ def _cover_front(front: dict, src: str, dark_src: str | None, alt: str, candidat
     else:
         front.pop("imageDark", None)
     changed["coverImage"] = {"srcPath": src, "origin": candidate["origin"], "candidateId": candidate["id"],
-                             **{name: value for name, value in (("credit", credit), ("licence", source.get("licence")), ("sourceUrl", source.get("sourceUrl"))) if value}}
+                             **{name: value for name, value in (("credit", credit), ("licence", source.get("licence")), ("sourceUrl", source.get("sourceUrl"))) if value},
+                             **({"ours": True} if source.get("ours") is True else {})}   # who owns the picture: story_illustration.cover_is_third_party reads it
     front.update(changed)
     return changed
 

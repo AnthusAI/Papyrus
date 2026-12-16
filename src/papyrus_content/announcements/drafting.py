@@ -160,7 +160,7 @@ def check_draft(text: str, link: str, story: StoryFacts, *, judge: fact_check.Ju
         checks.append({"name": "rules", "passed": not problems, "problems": problems})
     claims = [{"claim": sentence, "sources": ["story"]} for sentence in sentences(text)]
     if claims:
-        report = fact_check.check_claims(claims, {"story": story_source(story)}, judge=judge, titles={"story": story.title})
+        report = fact_check.check_claims(claims, {"story": story_source(story)}, judge=judge, titles={"story": story.title}, prose=True)
         held = [row for row in report["claims"] if row["verdict"] != fact_check.VERIFIED]
         problems = [f"This claim is not in the Story: {row['claim']}" if row["verdict"] != fact_check.UNCHECKED else f"This claim could not be checked: {row['claim']}" for row in held]
     else:

@@ -14,10 +14,11 @@ for entry in (REPO_ROOT / "src", REPO_ROOT):
 
 from procedures.newsroom.tests.reference_list_support import list_files, project, record  # noqa: E402
 from procedures.newsroom.tests.test_reference_list_paging import chain, keys_in, section_of  # noqa: E402
+from papyrus_content.markus_renderer.external_links import without_tails  # noqa: E402
 
 
 def numbers_in(markup: str) -> set[int]:
-    return {int(number) for number in re.findall(r"Reference number (\d+)", markup)}
+    return {int(number) for number in re.findall(r"Reference number (\d+)", without_tails(markup))}   # a headline reads whole, whatever keeps its icon beside its last character
 
 
 def numbers_of(records: list[dict], keep) -> set[int]:

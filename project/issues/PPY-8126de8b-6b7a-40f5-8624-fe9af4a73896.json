@@ -3,18 +3,29 @@
   "title": "The citation check can pass while checking none of a Story's real citations: it ignores <Citation> components",
   "description": "Reported 2026-12-12 by a content session using the Anth.us MCP App on Papyrus 6.17.0.\n\n1. stories citations worklist on a Story returned one source, an inline [oh-my-opencode](...) link, and ignored all nine <Citation data={{...}}/> components. That is the house format of every Anthus Story (<CitationsList> renders them); the checker only understood front matter citations with [@key] markers and inline links. A check could pass while checking none of the real citations.\n2. guide checks and the 'unavailable' error still named the old stories check-facts (the new verbs stories citations worklist|record shipped in the same release; the hosted build the reporter used still printed the old text).\n3. Checking by hand found real errors the check did not catch, including a cited blog that now redirects to a login page (arena.ai -> vercel.com/login).\n\nFix (PR fix/citations-read-citation-components): read <Citation> components with a JSX tag scanner and a JavaScript object-literal parser (no regex over the tag), keyed by a hash of the URL or by position, passage = text before the component; list unreadable <Citation, footnotes and reference-style links as uncovered in the worklist and refuse record while any is uncovered; report a redirect to a sign-in page as its own finding; record pasted sourceText as checker-supplied with who supplied it; match quotes past quote, dash, whitespace, NBSP and ellipsis differences and show the closest line found with a similarity; guide and skill name stories citations worklist|record.",
   "type": "bug",
-  "status": "open",
+  "status": "closed",
   "priority": 0,
   "assignee": null,
   "creator": null,
   "parent": null,
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "462b2cfc-bb86-4a90-95fc-c209c978c265",
+      "author": "home",
+      "text": "The reading of <Citation> components shipped in #2654 and stays (a version saved earlier is still checked). The claim in this issue and in the checks guide that the component is the Anth.us house format was wrong: a Papyrus body cites with [@key] + front matter citations + ::citations{format=apa} on every site (Ryan 2026-12-14, one format). Guides now say so; a save or publish refuses the component and stories citations convert hoists it. See PPY-457df5b3.",
+      "created_at": "2026-12-14T14:10:22.083001Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-12T17:56:37.667768Z",
-  "updated_at": "2026-12-12T17:56:37.668359Z",
-  "closed_at": null,
+  "updated_at": "2026-12-14T14:10:25.461518Z",
+  "closed_at": "2026-12-14T14:10:25.461473Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
-  "custom": {}
+  "custom": {
+    "project_label": "PPY",
+    "source": "shared"
+  }
 }

@@ -59,11 +59,20 @@ def test_an_unreviewed_story_carries_no_reviewer():
     assert REVIEWED_BY_KEY not in summary_from_row(row).front_matter
 
 
-def test_a_review_of_an_earlier_version_carries_no_reviewer():
+def test_a_small_edit_keeps_the_reviewer_of_the_version_before_it():
     client = FakeAuthoringClient()
     story = a_story(client)
     record_review(client, story["lineageId"], {"kind": "person", "label": "Ana Reviewer", "sub": "sub-ana"})
-    second = save_story_version(client, story["lineageId"], front_matter_yaml="title: A Story\n", body_markus="A rewritten paragraph.\n", actor="AI", change_reason="edit")
+    second = save_story_version(client, story["lineageId"], front_matter_yaml="title: A Story\n", body_markus="A corrected paragraph.\n", actor="AI", change_reason="typo")
+    publish_item(client, second["id"], actor="editor", approved_by="sub-ana")
+    assert published_metadata(client, story["lineageId"])[REVIEWED_BY_KEY] == {"name": "Ana Reviewer", "at": REVIEW_TIME}
+
+
+def test_a_review_of_the_version_before_a_rewrite_carries_no_reviewer():
+    client = FakeAuthoringClient()
+    story = a_story(client)
+    record_review(client, story["lineageId"], {"kind": "person", "label": "Ana Reviewer", "sub": "sub-ana"})
+    second = save_story_version(client, story["lineageId"], front_matter_yaml="title: A Story\n", body_markus="A rewritten paragraph.\n", actor="AI", change_reason="rewrite", rewrite=True)
     publish_item(client, second["id"], actor="editor", approved_by="sub-ana")
     assert REVIEWED_BY_KEY not in published_metadata(client, story["lineageId"])
 

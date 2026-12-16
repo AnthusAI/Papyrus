@@ -159,6 +159,11 @@ def signed_in(context):
     assert not [key for key in os.environ if key.startswith("AWS_")], "the specs run with no AWS credentials in the environment"
 
 
+@given("the site signs the command line and the console in with the same client as the web")
+def shared_client(context):
+    main_world(context).backend.shared_client = True
+
+
 @given('a Story "{lineage}" with no cover')
 def story_without_cover(context, lineage):
     world = main_world(context)
@@ -328,9 +333,9 @@ def new_draft_with_cover(context):
     new = world.backend.current("story-1")
     front = front_matter_of(new)
     assert new["versionNumber"] == 2 and new["status"] == "draft", new
-    assert front["image"] == "assets/story-1/cover.png" and front["imageDark"] == "assets/story-1/cover.dark.png" and front["imageAlt"] == ALT, front
+    assert front["image"] == "assets/4f099da1/cover.png" and front["imageDark"] == "assets/4f099da1/cover.dark.png" and front["imageAlt"] == ALT, front
     assert front["coverImage"]["srcPath"] == front["image"] and front["coverImage"]["origin"] == "upload", front["coverImage"]
-    assert new["bodyMarkus"].startswith('::image{src="assets/story-1/cover.png" srcDark="assets/story-1/cover.dark.png" alt="A budget chart"}'), new["bodyMarkus"]
+    assert new["bodyMarkus"].startswith('::image{src="assets/4f099da1/cover.png" srcDark="assets/4f099da1/cover.dark.png" alt="A budget chart"}'), new["bodyMarkus"]
 
 
 @then('the files are at "{prefix}" and the version has a MediaAsset row for each')
@@ -342,7 +347,7 @@ def files_and_rows(context, prefix):
     assert objects[prefix + "cover.png"][0] == light and objects[prefix + "cover.dark.png"][0] == dark
     rows = rows_of(world, world.backend.current("story-1"))
     assert sorted(row["storagePath"] for row in rows) == sorted(objects), rows
-    assert sorted(metadata_of(row)["srcPath"] for row in rows) == ["assets/story-1/cover.dark.png", "assets/story-1/cover.png"]
+    assert sorted(metadata_of(row)["srcPath"] for row in rows) == ["assets/4f099da1/cover.dark.png", "assets/4f099da1/cover.png"]
     assert {metadata_of(row)["pictureRole"] for row in rows} == {"light", "dark"} and all(row["alt"] == ALT for row in rows)
 
 
@@ -386,7 +391,7 @@ def equals_hosted(context):
     assert cli.status == 0, (cli.out, cli.err)
     assert hosted.answer["ok"], hosted.answer
     assert comparable(cli.answer) == comparable(hosted.answer), (comparable(cli.answer), comparable(hosted.answer))
-    assert comparable(cli.answer)["patch"]["frontMatter"]["image"] == "assets/story-1/cover.png"
+    assert comparable(cli.answer)["patch"]["frontMatter"]["image"] == "assets/4f099da1/cover.png"
 
 
 @then("the new version names c-2's picture and the row records the cover it replaced")
@@ -394,10 +399,10 @@ def names_second(context):
     world = main_world(context)
     new = world.backend.current("story-1")
     front = front_matter_of(new)
-    assert new["versionNumber"] == 3 and front["image"] == "assets/story-1/second.png" and front["imageDark"] == "assets/story-1/second.dark.png", front
+    assert new["versionNumber"] == 3 and front["image"] == "assets/4f099da1/second.png" and front["imageDark"] == "assets/4f099da1/second.dark.png", front
     replaced = metadata_of(light_row(world, new))["replaced"]
-    assert replaced["frontMatter"]["image"] == "assets/story-1/cover.png" and replaced["frontMatter"]["imageDark"] == "assets/story-1/cover.dark.png", replaced
-    assert replaced["bodyLine"].startswith('::image{src="assets/story-1/cover.png"') and new["bodyMarkus"].count("::image") == 1, new["bodyMarkus"]
+    assert replaced["frontMatter"]["image"] == "assets/4f099da1/cover.png" and replaced["frontMatter"]["imageDark"] == "assets/4f099da1/cover.dark.png", replaced
+    assert replaced["bodyLine"].startswith('::image{src="assets/4f099da1/cover.png"') and new["bodyMarkus"].count("::image") == 1, new["bodyMarkus"]
 
 
 @then("a newer version names the earlier cover again")
@@ -405,9 +410,9 @@ def earlier_cover_back(context):
     world = main_world(context)
     newest = world.backend.current("story-1")
     front = front_matter_of(newest)
-    assert newest["versionNumber"] == 4 and front["image"] == "assets/story-1/cover.png" and front["imageDark"] == "assets/story-1/cover.dark.png" and front["imageAlt"] == ALT, front
-    assert front["coverImage"]["srcPath"] == "assets/story-1/cover.png" and "second" not in newest["bodyMarkus"] and "cover.png" in newest["bodyMarkus"]
-    assert sorted(metadata_of(row)["srcPath"] for row in rows_of(world, newest)) == ["assets/story-1/cover.dark.png", "assets/story-1/cover.png"], rows_of(world, newest)
+    assert newest["versionNumber"] == 4 and front["image"] == "assets/4f099da1/cover.png" and front["imageDark"] == "assets/4f099da1/cover.dark.png" and front["imageAlt"] == ALT, front
+    assert front["coverImage"]["srcPath"] == "assets/4f099da1/cover.png" and "second" not in newest["bodyMarkus"] and "cover.png" in newest["bodyMarkus"]
+    assert sorted(metadata_of(row)["srcPath"] for row in rows_of(world, newest)) == ["assets/4f099da1/cover.dark.png", "assets/4f099da1/cover.png"], rows_of(world, newest)
     assert world.answer["result"]["restored"] == "previous-cover"
 
 
@@ -424,7 +429,7 @@ def numbered(context, src, key):
 def inline_line(context, credit):
     world = main_world(context)
     body = world.backend.current("story-1")["bodyMarkus"]
-    assert f'::image{{src="assets/story-1/photo.png" alt="A photograph of the vote" credit="{credit}"}}' in body and "image" not in front_matter_of(world.backend.current("story-1")), body
+    assert f'::image{{src="assets/4f099da1/photo.png" alt="A photograph of the vote" credit="{credit}"}}' in body and "image" not in front_matter_of(world.backend.current("story-1")), body
 
 
 @then('the row records the credit "{credit}" and the source "{source}"')
@@ -432,6 +437,15 @@ def row_credit(context, credit, source):
     world = main_world(context)
     metadata = metadata_of(light_row(world, world.backend.current("story-1")))
     assert metadata["credit"] == credit and metadata["sourceUrl"] == source and metadata["licence"] == "CC BY 4.0" and metadata["ours"] is False, metadata
+
+
+@then("the cover record says the picture is ours and keeps no credit")
+def cover_record_ours(context):
+    from papyrus_content.story_illustration import cover_is_third_party
+
+    world = main_world(context)
+    record = front_matter_of(world.backend.current("story-1"))["coverImage"]
+    assert record["ours"] is True and "credit" not in record and cover_is_third_party(record) is False, record
 
 
 @then("the body has no credit")
@@ -493,7 +507,7 @@ def nothing_copied(context):
 @then("the copied files are still in the site's media and no row points at them")
 def copied_stay(context):
     world = main_world(context)
-    assert sorted(world.backend.placer.objects) == ["media/assets/story-1/cover.dark.png", "media/assets/story-1/cover.png"], sorted(world.backend.placer.objects)
+    assert sorted(world.backend.placer.objects) == ["media/assets/4f099da1/cover.dark.png", "media/assets/4f099da1/cover.png"], sorted(world.backend.placer.objects)
     assert not world.backend.media_assets
     world.stored_before_retry = dict(world.backend.placer.objects)
     world.puts_before_retry = len(world.backend.placer.put_calls)
@@ -504,7 +518,7 @@ def retry_reuses(context):
     world = main_world(context)
     assert sorted(world.backend.placer.objects) == sorted(world.stored_before_retry) and len(world.backend.placer.put_calls) == world.puts_before_retry, world.backend.placer.put_calls
     new = world.backend.current("story-1")
-    assert sorted(metadata_of(row)["srcPath"] for row in rows_of(world, new)) == ["assets/story-1/cover.dark.png", "assets/story-1/cover.png"]
+    assert sorted(metadata_of(row)["srcPath"] for row in rows_of(world, new)) == ["assets/4f099da1/cover.dark.png", "assets/4f099da1/cover.png"]
 
 
 @then("it is refused and nothing is copied")

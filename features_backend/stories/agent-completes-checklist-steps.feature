@@ -15,10 +15,9 @@ Feature: An agent closes the checklist steps it did, under the checklist's own r
     When the agent "Ruling finisher" completes the step "review_search" with the note ""
     Then the change is refused saying it needs a short findings note
 
-  Scenario: The review of readers is left to a person
+  Scenario: An agent in a person's session closes the review of readers as the person may
     When the agent "Ruling finisher" completes the step "review_people" with the note "Read it."
-    Then the change is refused saying it needs a person's recorded instruction
-    And the step "review_people" is still open
+    Then the step "review_people" is done and was closed by the agent "Ruling finisher"
 
   Scenario: A step the records prove cannot be closed by hand
     When the agent "Ruling finisher" completes the step "fact_check" with the note "Looks right."

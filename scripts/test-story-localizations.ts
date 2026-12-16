@@ -46,7 +46,7 @@ test("a column leaves out the localizations and keeps reading until it holds a p
 
 test("a Story is one card on the board: the original, never its localizations", () => {
   const original = story("alpha", { headline: "The harbor" });
-  const cards = projectContentItemBoard({ contentItemVersions: [original, translation("alpha", "es-419", { headline: "El puerto" }), translation("alpha", "zh-Hans", { stage: "copywriting" }), story("beta")] });
+  const cards = projectContentItemBoard({ contentItemVersions: [original, translation("alpha", "es-419", { headline: "El puerto" }), translation("alpha", "zh-Hans", { stage: "review" }), story("beta")] });
   assert.deepEqual(cards.map(card => card.nativeId).sort(), ["alpha", "beta"]);
   const card = cards.find(candidate => candidate.nativeId === "alpha")!;
   assert.equal(card.title, "The harbor");

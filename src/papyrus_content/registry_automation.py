@@ -51,6 +51,10 @@ def _announcements() -> tuple[RegisteredCommand, ...]:
         op("settings-show", "announcements_settings_show"), op("settings-update", "announcements_settings_set", extra=CHANGES),
         op("settings-check", "announcements_settings_check", extra=CHANGES), op("review-show", "announcements_review_show"), op("set-review", "announcements_review_set"),
         op("set-delivery-review", "announcements_delivery_review_set"), op("lists-show", "announcements_lists_show"), op("lists-check", "announcements_lists_check", extra=ENTRY), op("lists-assemble", "announcements_lists_assemble"),
+        # The roundup issues: read from the announcement records, so every site has them; the test send is the site's own mailer, asked as the person signed in (PPY-e490d0).
+        _cmd("announcements", "issues-list", "newsletter_issues_list", {}, {"listId": STRING, "status": STRING, "limit": {"type": "integer", "minimum": 1, "maximum": 200}}),
+        _cmd("announcements", "issues-show", "newsletter_issue_show", {"delivery": STRING}),
+        _cmd("announcements", "deliveries-test-send", "newsletter_test_send", {"delivery": STRING}, {"dryRun": {"type": "boolean"}}, writes="writes"),
         op("lists-update", "announcements_lists_update", extra=ENTRY), op("lists-delete", "announcements_lists_delete"), op("connection-show", "announcements_account_connect"),
     )
 
@@ -75,10 +79,21 @@ AUTOMATION_COMMANDS: tuple[RegisteredCommand, ...] = (
     _cmd("assignments", "create", "assignment_create", {"story": STRING, "kind": {"type": "string", "enum": ["research", "reporting", "handoff"]}},
          {"title": STRING, "direction": STRING, "section": STRING, "type": STRING, "priority": {"type": "integer", "minimum": 0, "maximum": 100}, "responsibility": STRING},
          writes="writes"),
+    _cmd("assignments", "apply-research-packet", "assignment_apply_research_packet", {"assignment": STRING, "research": STRING}, {"researchMode": STRING, "dryRun": {"type": "boolean"}}, writes="writes"),
     *_procedures(),
     _cmd("monitors", "list", "monitors_list", {},
          {"section": {"type": "string", "enum": ["feeds", "runs", "router-runs", "items", "email-submissions", "classifier-status"]}, "cursor": STRING,
           "held": {"type": "boolean"}, "scope": {"type": "string", "enum": ["publication", "all"]}}),
     _cmd("monitors", "show", "monitor_get", {"id": STRING}),
+    # The data API of monitors (PPY-596f35): the definition of any monitor type as data. A site changes its own; a shared monitor's source is an admin's (--scope all).
+    _cmd("monitors", "status", "monitor_status", {"id": STRING}, {"scope": {"type": "string", "enum": ["publication", "all"]}}),
+    _cmd("monitors", "create", "monitor_create", {"id": STRING, "type": STRING}, {"settings": {"type": "object"}, "routing": {"type": "object"}, "reason": STRING,
+                                                                               "scope": {"type": "string", "enum": ["publication", "all"]}}, writes="writes"),
+    _cmd("monitors", "update", "monitor_update", {"id": STRING}, {"settings": {"type": "object"}, "routing": {"type": "object"}, "reason": STRING,
+                                                                "scope": {"type": "string", "enum": ["publication", "all"]}}, writes="writes"),
+    _cmd("monitors", "run", "monitor_run", {"id": STRING}, {"mode": {"type": "array", "items": {"type": "string", "enum": ["sections", "searches", "trends"]}}, "reason": STRING,
+                                                          "scope": {"type": "string", "enum": ["publication", "all"]}}, writes="writes"),
+    _cmd("monitors", "enable", "monitor_enable", {"id": STRING}, {"reason": STRING, "scope": {"type": "string", "enum": ["publication", "all"]}}, writes="writes"),
+    _cmd("monitors", "disable", "monitor_disable", {"id": STRING}, {"reason": STRING, "scope": {"type": "string", "enum": ["publication", "all"]}}, writes="writes"),
     *_announcements(),
 )

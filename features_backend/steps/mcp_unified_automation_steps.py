@@ -180,8 +180,19 @@ def research_created(context, story, direction):
     assert context.answer["result"]["assignment"]["itemLineageId"] == story, context.answer
 
 
-@then("the help of the announcements group does not list preview")
-def no_preview(context):
+@given('the site builds the draft post of the Story "{story}" from its own address')
+def draft_post(context, story):
+    operations(context, announcements_dry_run=lambda arguments, caller: Outcome({"lineageId": arguments["story"], "eligible": True, "text": "A draft.", "post": "A draft. https://news.example/a/1/slow/", "link": "https://news.example/a/1/slow/",
+                                                                                   "passed": True, "failures": [], "sent": False}, "pub"))
+
+
+@then('the answer is the draft post of "{story}" with its link on the site\'s address and sent false')
+def draft_post_answer(context, story):
+    result = context.answer["result"]
+    assert result["lineageId"] == story and result["link"].startswith("https://news.example/") and result["sent"] is False and result["post"], context.answer
+
+
+@then("the help of the announcements group lists preview")
+def lists_preview(context):
     call(context, "papyrus", command="announcements --help")
-    text = context.answer["result"]["text"]
-    assert "history list" in text and "Build the exact post a Story would get" not in text, text
+    assert "Build the exact post a Story would get" in context.answer["result"]["text"], context.answer

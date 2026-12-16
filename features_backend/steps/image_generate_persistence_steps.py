@@ -129,7 +129,7 @@ def story_rows(context):
 def step_draft(context):
     new = story_rows(context)[-1]
     assert new["versionNumber"] == 2 and new["status"] == "draft" and not new.get("publishedAt"), new
-    assert new["bodyMarkus"].startswith('::image{src="assets/story-1/') and "assets/story-1/" in json.loads(new["metadata"])["frontMatterYaml"], new["bodyMarkus"]
+    assert new["bodyMarkus"].startswith('::image{src="assets/4f099da1/') and "assets/4f099da1/" in json.loads(new["metadata"])["frontMatterYaml"], new["bodyMarkus"]
     assert "credit" not in new["bodyMarkus"]
 
 

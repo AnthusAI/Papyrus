@@ -53,16 +53,6 @@ Feature: Adopting an automation onto a standing responsibility
     Then the automation's responsibility is "improve"
     And the result records the admin's instruction
 
-  Scenario: An editor cannot adopt
-    When an editor adopts "distinctive.ttab" as "accept"
-    Then the adoption is refused saying only an admin who is a person adopts
-    And the automation has no responsibility
-
-  Scenario: An agent cannot adopt, even with an admin's session
-    When an agent adopts "distinctive.ttab" as "accept"
-    Then the adoption is refused saying only an admin who is a person adopts
-    And the automation has no responsibility
-
   Scenario: A name that is not a responsibility is refused
     When an admin adopts "distinctive.ttab" as "do_everything"
     Then the adoption is refused saying "do_everything" is not a responsibility

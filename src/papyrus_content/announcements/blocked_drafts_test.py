@@ -5,7 +5,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from papyrus_content.announcements import blocked_drafts
+from papyrus_content.announcements import blocked_drafts, check_revision
 from papyrus_content.announcements.deliveries import Deliveries, Plan
 from papyrus_content.announcements.link_guard import LINK_BLOCKED_CODE
 from papyrus_content.announcements.records import BUDGET_REACHED_CODE, CHECK_FAILED_CODE, PAUSED_CODE, RecordError
@@ -93,7 +93,7 @@ def test_a_fixed_origin_puts_a_link_blocked_delivery_back_to_ready_and_due(setti
 
 
 def test_the_same_origin_does_nothing(settings):
-    deliveries, row = make([{"name": "inputs", "passed": True, "siteOrigin": GOOD}])
+    deliveries, row = make([{"name": "inputs", "passed": True, "siteOrigin": GOOD, "checks": check_revision.current()}])
     blocked = blocked_by_link(deliveries, row)
     again, did = recheck_link(services(GOOD), deliveries, blocked, by="announce", now=NOW)
     assert did == "unchanged" and again["state"] == "blocked"
@@ -111,3 +111,24 @@ def test_nothing_is_checked_again_while_announcements_are_not_on_or_are_paused(s
     deliveries, row = make([{"name": "inputs", "passed": True, "siteOrigin": ""}])
     _, did = recheck_link(services(GOOD), deliveries, blocked_by_link(deliveries, row), by="announce", now=NOW)
     assert did == "unchanged"
+
+
+def test_a_link_block_from_other_checks_is_checked_again_though_nothing_else_changed(settings):
+    """A fix in our own code to the link or image check changes neither the Story nor the origin: a Delivery recorded under no checks, or other ones, is released to be checked again."""
+    for recorded in ({"name": "inputs", "passed": True, "siteOrigin": GOOD}, {"name": "inputs", "passed": True, "siteOrigin": GOOD, "checks": "an-earlier-version"}):
+        deliveries, row = make([recorded])
+        blocked = blocked_by_link(deliveries, row)
+        again, did = recheck_link(services(GOOD), deliveries, blocked, by="announce", now=NOW)
+        assert did == "checked again" and again["state"] == "ready"
+        assert blocked_drafts.judged_by_current_checks(again) and blocked_drafts.recorded_origin(again) == GOOD
+        # ...and once, not in a loop: blocked again under the current checks, the next wake leaves it.
+        reblocked = blocked_by_link(deliveries, again)
+        assert recheck_link(services(GOOD), deliveries, reblocked, by="announce", now=NOW)[1] == "unchanged"
+
+
+def test_the_recorded_inputs_of_a_draft_name_the_checks_that_judged_it():
+    from papyrus_content.announcements.eligibility import StoryFacts
+
+    story = StoryFacts(lineage_id="s", item_id="s-v1", version_number=1, story_type="post", section=None, published=True, retired=False, stars=4, title="T", dek="", summary="", body="",
+                       path="/posts/t/", slug="t", no_path="", public_id="", rated_by="", rated_at="", first_published_at="", cover="", cover_dark="", cover_alt="", doubts=())
+    assert inputs_of(story, "guidelines", "model")["checks"] == check_revision.current()

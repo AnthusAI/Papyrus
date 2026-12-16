@@ -65,11 +65,11 @@ Feature: ideas, editions, videos and readers run on the papyrus grammar, and the
     When the agent runs the rating command "stories rating suggest story-a --stars 4" on papyrus_write
     Then the answer is ok and the suggestion handler was asked for "story-a" with 4 stars as an agent
 
-  Scenario: An agent's attempt to confirm a rating is refused
+  Scenario: An agent in a person's session confirms a rating as the person may
     Given a site on the papyrus tools whose rating handlers record what they are asked
     When the agent runs the rating command "stories rating confirm story-a" on papyrus_write
-    Then the rating command is refused with "human_required"
-    And no rating handler was asked to confirm
+    Then the answer is ok
+    And a rating handler was asked to confirm
 
   Scenario: A person's confirmation on the command line becomes their rating
     Given a site on the papyrus tools whose rating handlers record what they are asked

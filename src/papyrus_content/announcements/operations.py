@@ -19,7 +19,7 @@ from .deliveries import Deliveries
 from .drafting import DraftRefused, draft_announcement
 from .eligibility import verdict
 from .post import tagged_link
-from .records import ATTEMPT_SENT, BLOCKED, attempt_log
+from .records import ATTEMPT_SENT, BLOCKED, attempt_log, blocked_reason_words
 from .rules import OFF, SettingsIncomplete, money
 from .settings import without_retired
 from .x_account import NOT_CONNECTED, AnnouncementError, has_media_permission
@@ -211,7 +211,7 @@ def blocked_stories(services: Services) -> list[dict[str, Any]]:
         if row.get("state") != BLOCKED:
             continue
         stories = [{"lineageId": link["objectLineageId"]} for link in link_reads.stories_of_announcement(services.client, row["announcementId"])]
-        waiting.append({"delivery": row["id"], "announcementId": row["announcementId"], "stories": stories, "reason": row.get("blockedReason") or "", "words": f"Blocked: {row.get('blockedReason') or 'waiting'}",
+        waiting.append({"delivery": row["id"], "announcementId": row["announcementId"], "stories": stories, "reason": blocked_reason_words(row), "words": f"Blocked: {blocked_reason_words(row) or 'waiting'}",
                         "nextStep": blocked_drafts.next_step(row), "since": row.get("updatedAt")})
     return waiting
 

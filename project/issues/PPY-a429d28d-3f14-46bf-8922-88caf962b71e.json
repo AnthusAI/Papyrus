@@ -75,12 +75,27 @@
       "text": "Merged to develop: #2582 (40309d60e) ci-local --report and ts/python statuses, #2583 (ab2fcfadf) pending statuses with queue position, #2585 (5eedaac92) queue worker and lease, #2629 (32bc2822e) admin bypass on main after a local full-suite pass. Left: shadow mode and cutover (PPY-b02495), demote hosted tests.yml and wire release.yml and stack-deploy.yml (PPY-213725), fork adoption comment and security test (PPY-f778d3), docs and runbook (PPY-94eec0), measured wall clock (PPY-2232d5).",
       "created_at": "2026-12-12T14:58:39.160549Z",
       "comment_type": "default"
+    },
+    {
+      "id": "9c87f1c3-d632-4402-8494-97ff0bb0821f",
+      "author": "home",
+      "text": "Board sweep 2026-12-14 (Ryan: close completed issues). Open. Remaining: PPY-b02495 shadow mode and cutover, PPY-213725 demote hosted tests, PPY-f778d3 fork adoption, PPY-94eec0 docs, PPY-2232d5 measurement. All still open.",
+      "created_at": "2026-12-15T01:19:07.738655Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude-code",
+        "model": "claude-sonnet-5-5",
+        "name": "board-sweep"
+      }
     }
   ],
   "created_at": "2026-12-10T23:12:33.071141Z",
-  "updated_at": "2026-12-12T14:58:39.160858Z",
+  "updated_at": "2026-12-15T01:19:07.740921Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
-  "custom": {}
+  "custom": {
+    "project_label": "PPY",
+    "source": "shared"
+  }
 }

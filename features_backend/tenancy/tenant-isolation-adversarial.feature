@@ -131,6 +131,13 @@ Feature: Every way tenant A could reach tenant B is a generated case, and a gap 
       | CategorySet              | update-to-foreign-tenantId      | denied, or returns nothing of "beta"                                  |
       | CategorySet              | update-foreign-row              | denied, or returns nothing of "beta"                                  |
       | CategorySet              | delete-foreign-row              | denied, or returns nothing of "beta"                                  |
+      | ConceptMatchKey          | get                             | denied, or returns nothing of "beta"                                  |
+      | ConceptMatchKey          | list                            | no row of "beta" is returned and pages are not short                  |
+      | ConceptMatchKey          | list-filtered-to-foreign-tenant | denied, or returns nothing of "beta"                                  |
+      | ConceptMatchKey          | create-with-foreign-tenantId    | denied, or returns nothing of "beta"                                  |
+      | ConceptMatchKey          | update-to-foreign-tenantId      | denied, or returns nothing of "beta"                                  |
+      | ConceptMatchKey          | update-foreign-row              | denied, or returns nothing of "beta"                                  |
+      | ConceptMatchKey          | delete-foreign-row              | denied, or returns nothing of "beta"                                  |
       | CurationDelegationRecord | get                             | denied, or returns nothing of "beta"                                  |
       | CurationDelegationRecord | list                            | no row of "beta" is returned and pages are not short                  |
       | CurationDelegationRecord | list-filtered-to-foreign-tenant | denied, or returns nothing of "beta"                                  |
@@ -621,6 +628,8 @@ Feature: Every way tenant A could reach tenant B is a generated case, and a gap 
       | listCategorySetsByVersionStateAndGeneratedAt         | returns nothing of "beta"        |
       | listCategorySetsByCorpusAndClassifier                | returns nothing of "beta"        |
       | listCategorySetsByStatusAndName                      | returns nothing of "beta"        |
+      | listConceptMatchKeysByEntityId                       | returns nothing of "beta"        |
+      | listConceptMatchKeysByMatchKey                       | returns nothing of "beta"        |
       | listCurationDelegationRecordsByTenant                | returns nothing of "beta"        |
       | listCurationDelegationRecordsByGrantor               | returns nothing of "beta"        |
       | listDeliveriesByTenant                               | returns nothing of "beta"        |
@@ -941,6 +950,8 @@ Feature: Every way tenant A could reach tenant B is a generated case, and a gap 
       | monitoringQueueEmailReference        | denied, or returns nothing of "beta" |
       | monitoringQueueReferencePredictions  | denied, or returns nothing of "beta" |
       | monitoringResolveEmailArticleLink    | denied, or returns nothing of "beta" |
+      | monitorsChange                       | denied, or returns nothing of "beta" |
+      | monitorsRead                         | denied, or returns nothing of "beta" |
       | moveStoryStage                       | denied, or returns nothing of "beta" |
       | newsletterApproveIssue               | denied, or returns nothing of "beta" |
       | newsletterCancelIssue                | denied, or returns nothing of "beta" |
@@ -957,6 +968,7 @@ Feature: Every way tenant A could reach tenant B is a generated case, and a gap 
       | newsletterSubscribers                | denied, or returns nothing of "beta" |
       | newsletterTestSend                   | denied, or returns nothing of "beta" |
       | newsroomHold                         | denied, or returns nothing of "beta" |
+      | notificationsTestSend                | denied, or returns nothing of "beta" |
       | opportunitiesRunHistory              | denied, or returns nothing of "beta" |
       | opportunitiesXSearch                 | denied, or returns nothing of "beta" |
       | postMessage                          | denied, or returns nothing of "beta" |
@@ -1073,6 +1085,8 @@ Feature: Every way tenant A could reach tenant B is a generated case, and a gap 
       | newsroom-summary            | iam-call-without-tenant          | refused before any read            |
       | notifications/function      | invoke-with-foreign-tenant-input | reads and writes nothing of "beta" |
       | notifications/function      | iam-call-without-tenant          | refused before any read            |
+      | notifications/ops           | invoke-with-foreign-tenant-input | reads and writes nothing of "beta" |
+      | notifications/ops           | iam-call-without-tenant          | refused before any read            |
       | procedure-action            | invoke-with-foreign-tenant-input | reads and writes nothing of "beta" |
       | procedure-action            | iam-call-without-tenant          | refused before any read            |
       | proposal-actions            | invoke-with-foreign-tenant-input | reads and writes nothing of "beta" |

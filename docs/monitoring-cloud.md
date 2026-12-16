@@ -26,7 +26,7 @@ accepts a `sourceUrl` on its own host (a `feed` on a host in `FEED_HOSTS`: `rss.
 Cyclotron per publication) or `direct` (deliver every collected item to every configured publication,
 recorded as the monitor's own rule; no Cyclotron block, no feedback). Seed a TTAB monitor with
 `seed_config.py --monitor-id ttab --source-type ttab-decisions --interval-seconds 86400` and
-a router config file `infra/monitoring/router-config/ttab.json` with `"decisions": "direct"` ([router config in Git](#router-config-in-git)). A third value,
+a router config with `"decisions": "direct"` ([router config in the table](#router-config-in-the-table)). A third value,
 `hold`, is for a publication that has no Cyclotron yet: the router collects and enriches its items and never
 decides; the config needs no `cyclotron` block (see [web search](#web-search-monitors-web-search)).
 
@@ -183,7 +183,7 @@ posted](#hold-settles-what-was-already-posted) for a held monitor that does carr
 Distinctive's own run, re-seed its router config with `decisions: "cyclotron"` and the cyclotron block. (Stale as of 2026-12-10: the stored
 `web-distinctive` config already carries a `cyclotron` block naming Distinctive's own run, with `decisions: "hold"`.) Every web router config
 is `mode: "live"` and held: enrichment runs, no decide request is posted, and the receipt says
-`stoppedBy: decisions_held`. The six shared monitors' router configs are now in Git (`infra/monitoring/router-config/web-<id>.json`, [router config in Git](#router-config-in-git)); as stored on 2026-12-10 they say
+`stoppedBy: decisions_held`. The six shared monitors' router configs are in the table ([router config in the table](#router-config-in-the-table)); as stored on 2026-12-10 they say
 `decisions: "hold"` with `holdDecisions: false` and a `cyclotron` block (settle only), and `postSinceHours: 48`. Release by setting `decisions` to `"cyclotron"` in each file and releasing. Cyclotron items from a web monitor carry `values.source: "web-search"`; the Cyclotron must accept that source.
 
 **Queries (drafting).** One query per enabled newsroom section plus one for the site (see [search monitors](search-monitors.md#queries-per-section)).
@@ -321,10 +321,10 @@ Nothing here has been deployed. In account 712236451410 with `AWS_PROFILE=papyru
    ```sh
    TABLE=$(aws ssm get-parameter --name /papyrus/monitoring/table-name --query Parameter.Value --output text)
    python3 infra/monitoring/seed_config.py --table "$TABLE" --monitor-id huggingface --source-type huggingface-models --file shipped-huggingface-config.json
-   # the router config is the file infra/monitoring/router-config/huggingface.json (starts in dry-run); a release applies it
+   # the router config is the monitor's CONFIG#router record (`monitors create --routing` starts it in dry-run)
    ```
 4. Check a dry run, then flip: `aws lambda invoke --function-name papyrus-monitoring-collector --cli-binary-format raw-in-base64-out --payload '{"monitorId":"huggingface","force":true}' /dev/stdout`, read the `RUN#` receipt and the router's dry-run receipts
-   (`wouldDeliver`), then set `mode` to `live` in the monitor's router config file (`infra/monitoring/router-config/huggingface.json`) and release.
+   (`wouldDeliver`), then set `mode` to `live` in the monitor's router config record.
 5. Load history, dry run first, then apply (repeat the apply until it reports `complete`):
    ```sh
    papyrus monitors backfill-history --monitor huggingface --since 2025-10-25T00:00:00Z
@@ -470,7 +470,7 @@ python3 infra/monitoring/seed_config.py --table "$TABLE" --monitor-id papers-hug
 ```
 
 A monitor also needs what any monitor needs: its collect and route schedules, which `papyrus-monitoring.yaml` has for these three
-(routing at minutes 6, 23 and 51), and `infra/monitoring/router-config/<id>.json` for its publications
+(routing at minutes 6, 23 and 51), and the `CONFIG#router` record for its publications
 (`decisions: cyclotron` with the shared `cyclotron` block, or `hold` while a site has no Cyclotron). The ids are already in the
 Monitoring page's `MONITOR_IDS` (`monitoring_view.py`), so the page lists them as soon as they have items.
 
@@ -508,7 +508,7 @@ host, the template carries the schedules). Nobody deploys it by hand: merging th
 `.github/workflows/stack-deploy.yml`, which builds the zips and creates, checks and executes the change set through GitHub OIDC; the pull
 request shows the same change set as a read-only dry run in its job summary (`infra/pipeline/README.md`). The change set should add the
 two schedules and the code updates, and nothing else; read it before merging. Until it runs, the schedules do not
-exist and the `metr.org` host is refused. After the deploy, a person (not CI) seeds the table with the `seed_config.py` command above; the release applies `infra/monitoring/router-config/feed-metr.json` for the publications (`decisions: cyclotron`, or `hold`
+exist and the `metr.org` host is refused. After the deploy, a person (not CI) seeds the table with the `seed_config.py` command above; a person writes its `CONFIG#router` record for the publications (`decisions: cyclotron`, or `hold`
 while a site has no Cyclotron).
 
 **Gherkin.** `monitoring-paper-feeds`. Recorded responses are in `procedures/newsroom/tests/fixtures/feeds`.
@@ -637,7 +637,7 @@ new, so the decisions on jobs already posted are delivered even while the monito
   delivered as usual and the ended binding keeps its `ended` mark. A later `decisions` change does not re-post a refused story; an operator who wants
   one asked again removes its `final` by hand, as for any refusal. A monitor that is only `holdDecisions: true` keeps the live behaviour (drop, re-post
   once the hold is lifted).
-- **Doorbell.** The roster `infra/monitoring/router-config/monitors.txt` (shipped in the router zip, read by `monitor_roster()`) lists every monitor that can hold a router config, so a bell for a `web-*` or `papers-*` job finds its pointer. Add a new monitor there.
+- **Doorbell.** The roster (the `MONITORS` partition of the table, read by `monitor_roster()`) lists every monitor that can hold a router config, so a bell for a `web-*` or `papers-*` job finds its pointer. `monitors create` adds a new monitor to it.
 - **Safety net.** `papyrus-monitoring-held-router-collect` (`rate(15 minutes)`, state `DecisionCollectionState`; the name is older than what it
   does) invokes the router with `{"task":"collect","allMonitors":true}`; the handler reads each roster monitor's stored config and starts one
   `collect` per monitor that is live and enabled with a cyclotron block, held or not, **and has a job due** in its due index (one key read and one
@@ -812,7 +812,7 @@ On 2026-12-06 and 2026-12-07 the collect asked the lab about every pending job o
 calls and 9 million write units a day while one wedged lab job blocked thousands of decisions. The collect now works like this:
 
 - **Overdue only.** A job is overdue `DECISION_OVERDUE_SECONDS` (600 s) after it was posted. A healthy decision answers inside the router's own wait
-  (`cyclotron.pollSeconds`, 150 s in `router-config/hn.json`) and rings its bell seconds after it was posted; four times that wait with no answer
+  (`cyclotron.pollSeconds`, 150 s in hn's router config) and rings its bell seconds after it was posted; four times that wait with no answer
   means a slow job or a lost bell. Before that the collect asks nothing. The route pass follows the same rule for stored jobs: a job it did not just post is asked about only
   when its bell rang or it is overdue.
 - **An index, not a scan.** Every posted job has a pointer row (`JOB#<jobId>`, see the [doorbell](#decision-ready-events)). While the job waits, the pointer
@@ -872,30 +872,26 @@ aws dynamodb query --table-name "$TABLE" --key-condition-expression 'pk = :p AND
 aws dynamodb get-item --table-name "$TABLE" --key '{"pk":{"S":"MONITOR#hn"},"sk":{"S":"ROUTE#<sourceId>#000001"}}'
 ```
 
-## Router config in Git
+## Router config in the table
 
-A monitor's router config (the `CONFIG#router` item of `MONITOR#<monitorId>`) is one JSON file in `infra/monitoring/router-config/`, named for the monitor
-(`hn.json`, ...). The file is the item without its key. Nothing writes these items by hand: the `papyrus-monitoring` stack runs
-`papyrus_content.monitoring_router_config` as the custom resource `RouterConfigApplier` on every release that changes a file (the files ship in the router zip,
-so a changed file is a changed zip key), with its own role that can only `GetItem` and `PutItem` on the table. Merging the change to `main` is the deploy, like any
-stack change (`.github/workflows/stack-deploy.yml`), so the deploy role gets no table access. (The one pipeline-roles change it needed is the pipeline service role's permission to start the applier's function, `RunTheCustomResources` in `infra/pipeline/papyrus-stack-pipeline.yaml`, like the other custom resources.)
+> **Decision reversed, 2026-12-14 (PPY-596f35); the move finished 2026-12-15 (PPY-480dea).** Ryan: "this is the kind of thing that really belongs in DynamoDB or something... I'm going to constantly be telling agents to make changes to the way that the monitors are set up. And like it needs to all just be kind of done through the normal API that we already use for the CLI and the MCP for all the other stuff. Seems like we're cleaning up a technical debt item here because it should have already been done that way in the first place." Every monitor's definition (its `CONFIG`, its `CONFIG#router` routing and Cyclotron blocks, its X binding) is data, changed through the data API on the CLI, the MCP and a console screen. There are no router config files in Git, no `RouterConfigApplier` custom resource and no `BookmarkMonitorConfig` stack parameter: the table is the one place.
 
-- **What a file says.** The shape under [Config shape](#config-shape): `mode`, `enabled`, `holdDecisions`, `decisions`, `postSinceHours`, `cyclotron`, and the `publications` list. Each publication
+A monitor's router config is the `CONFIG#router` item of `MONITOR#<monitorId>`, beside its `CONFIG` (the source settings) and `STATE`. The roster of monitors is the `MONITORS` partition (one `MONITOR#<id>` row each), which the router reads for the doorbell and the safety-net collect (`monitor_roster()`).
+
+- **What it says.** The shape under [Config shape](#config-shape): `mode`, `enabled`, `holdDecisions`, `decisions`, `postSinceHours`, `cyclotron`, and the `publications` list. Each publication
   entry carries `publicationId`, `site`, `appsyncEndpoint`, `monitorStories` (vector index and bucket, copied from the site's `amplify_outputs.json`), and for anything that
   starts a procedure on the site's runner: `openaiKeyParameter` (the SSM SecureString `/amplify/shared/<amplifyAppId>/OPENAI_API_KEY`, a name, never a key) and optional `procedureTriggers`.
   **A site's automations (Run now, translate on publish, Stage Bots) need its entry on the `hn` router to have `openaiKeyParameter`**: they refuse to start without it.
-- **No ids in files; references instead.** This repository is public, so a file holds no account id, endpoint host or Cyclotron id. It holds references the applier resolves at deploy time, and a reference that does not resolve fails the deploy: `${AccountId}` and `${CyclotronInvokerRoleArn}` (stack values); `${AppSyncEndpoint:<Site>}` (the endpoint of the AppSync API the stack's `<Site>ApiId` parameter names, read with `appsync:GetGraphqlApi`); `${Ssm:/papyrus/monitoring/...}` (a String parameter). The Cyclotron's own API endpoint, account id and standing run id are held by the Cyclotron, so they come from three SSM String parameters, `/papyrus/monitoring/cyclotron/endpoint`, `/papyrus/monitoring/cyclotron/account-id` and `/papyrus/monitoring/cyclotron/run-id`, which exist before the release that first applies the files. A new run or binding changes the parameter (and `bindingRevision` in the file).
-- **Change one.** Edit the file, open a pull request (tests run every file through the router's own validator, so a config the router would refuse never merges; the stack dry run lists the change), merge. The release
-  writes the item. A release that changes no file writes nothing: the apply is idempotent, and it replaces an item whole, so a field taken out of the file is taken out of the table.
-- **Add a monitor, or bring an existing one under Git.** Add its file (for an existing monitor, its stored item without `pk` and `sk`; `aws dynamodb get-item` on `MONITOR#<id>` / `CONFIG#router` shows it). A monitor with no file is never touched, and removing a file or the stack deletes nothing. Files exist for `hn`, `papers-arxiv-ai`, `papers-arxiv-security`, `papers-huggingface` and the six shared web monitors (`web-anth-us`, `web-p-apyr-us`, `web-threat-intelligence`, `web-data-parade`, `web-pilobol-us`, `web-shipped`); each reproduces the stored item as it was on 2026-12-10 plus `postSinceHours`. `ttab` (Distinctive Mark's TTAB rulings) reproduces its stored item without the retired `maxItemsPerRun` and `feedback`, and adds the publication's `tenantId` and `siteBucket` (PPY-e5ccf1). The applier reads every `*.json` in the directory (no list to add to; `monitors.txt` is the doorbell's roster, not a list of files). `web-distinctive` has no file yet: its `cyclotron.runId` is Distinctive's own run, which has no `/papyrus/monitoring/` SSM parameter to reference, and a file cannot hold the id. Until the Cyclotron publishes that parameter its stored entry names no tenant (PPY-a0bed2). Other monitors' stored items stay as they are until their files are added.
-- **Lifting a hold** is an edit to the file: for a `decisions: "hold"` monitor set `decisions` to `"cyclotron"` (and `holdDecisions` to `false` where the file has it; `papers-arxiv-ai` also needs `mode` set to `"live"`); for `hn` set `holdDecisions` to `false`. With `postSinceHours` set, only recent items are posted.
-- **A bad file fails the deploy** before anything is written (the stack update rolls back; the message names the file). The custom resource's function is `papyrus-monitoring-RouterConfigApplierFunction-*`; its log group is `/aws/lambda/` plus that name.
-- **Emergency off**: set `enabled` to `false` in the file and release, or `ScheduleState=DISABLED` on the stack for the schedules.
-- `seed_router_config.py` is retired; there is no second way to write these items. `seed_web_monitors.py` still creates a web monitor's router config if none is stored (it never replaces one); once the monitor has a file, the file owns the item.
+- **Read one.** `papyrus monitors status <id>` (add `--scope all` as an admin to see every site's routing and the source settings of a shared monitor); `papyrus monitors list`.
+- **Change one.** `papyrus monitors update <id> --routing '{...}'` changes your site's routing entry, `--settings` the monitor's own settings (an admin with `--scope all` for a shared monitor's source); every change is checked against the router's own validator, listed in full when refused, and recorded with who made it. `monitors enable` and `disable` pause or resume.
+- **Add a monitor.** `papyrus monitors create <id> --type <type> --routing '{...}'` (disabled until `monitors enable`). It registers the roster row, so the doorbell and the safety net see it.
+- **What no command changes yet.** The router-level fields of an existing config (`holdDecisions`, `decisions`, `postSinceHours`, `cyclotron`) are written when a monitor is created and have no `monitors update` flag; until one exists they are changed with a documented one-off by an operator, never by editing a file.
+- **The move.** `papyrus monitors migrate` (operator lane, dry run first, idempotent) seeded the roster from the old `monitors.txt` and moved the saved-posts entries of the old stack parameter into each monitor's own `binding` and `xRead`. It ran on 2026-12-15. The router configs were already in the table, written by the old applier; they were not copied.
+- `seed_router_config.py` is retired; `seed_web_monitors.py` still creates a web monitor's router config if none is stored (it never replaces one).
 
 ## Config shape
 
-`docs/monitoring-router-config.example.json`; kept as one file per monitor in `infra/monitoring/router-config/` ([router config in Git](#router-config-in-git)).
+`docs/monitoring-router-config.example.json`; stored as the `CONFIG#router` item of each monitor ([router config in the table](#router-config-in-the-table)).
 
 ```json
 {"mode": "dry-run|live", "enabled": true,
@@ -930,8 +926,8 @@ prediction requests of, only items observed within the last N hours. It is a low
 older rows are never read. They are not deleted and not made final: they keep their place, and lowering the bound or removing it brings them
 back. The `decided` partition (References still to deliver for items already decided; delivering posts nothing to the Cyclotron), an
 editor's imported email candidates (`email-references` lane), the polling of jobs already posted (the `job-polls` index and the doorbell)
-and feedback are never bounded. A `direct` config refuses it (it posts nothing to the Cyclotron). Every file in
-`infra/monitoring/router-config/` with a `cyclotron` block sets `"postSinceHours": 48`, so lifting a hold does not post a backlog
+and feedback are never bounded. A `direct` config refuses it (it posts nothing to the Cyclotron). Every router config
+with a `cyclotron` block is set to `"postSinceHours": 48`, so lifting a hold does not post a backlog
 (Hacker News held about 13,000 old items and 852 old prediction requests). Spec: `features_backend/monitoring/monitoring-router-post-since.feature`.
 
 Editor feedback is sent under the publication's *current* `cyclotron.bindingRevision`, never the revision stored
@@ -1319,7 +1315,7 @@ its signed GET.
   Lambda with the event unchanged, with a small retry policy and the router dead-letter queue.
 - **Handler**: a strictly validated event is accepted; anything malformed is dropped with a log line
   (it never raises, so EventBridge never retries it). Monitors are not derived from `itemId`. The
-  handler looks at every monitor that can hold a router config, held ones included (the roster file `router-config/monitors.txt`; a test keeps it a superset of the monitors the stack schedules) and skips any whose `CONFIG#router` `cyclotron.accountId`
+  handler looks at every monitor that can hold a router config, held ones included (the roster in the table) and skips any whose `CONFIG#router` `cyclotron.accountId`
   or `cyclotron.runId` differs from the event's (counted in the log). For the rest it runs the `doorbell` task
   with the event's `jobId`: it delivers that one job and nothing else.
 - **Job pointer.** When the router records a posted job (a combined `/machine/decisions` job or a per-publication one) it also
@@ -1371,7 +1367,7 @@ cleanly. `papyrus-monitoring-decisions-stopped` watches for that.
 
 ## Operating the router
 
-- Config: edit `infra/monitoring/router-config/<monitorId>.json` (a new monitor starts as `dry-run`) and release ([router config in Git](#router-config-in-git)).
+- Config: `papyrus monitors update <monitorId> --routing ...` (a new monitor starts as `dry-run`) ([router config in the table](#router-config-in-the-table)).
 - **Flip to live**: set `mode` to `live` in the file and release.
   Dry-run receipts are harmless; `dry-run-validated` items are processed as live items.
 - **Monitor stories** need no setting either; to run them now, invoke the router with `{"task":"monitor-stories","monitorId":"hn"}`. The same task first keeps the vector index current and writes suggestions ([vector index and suggestions](#vector-index-and-suggestions)). Turn a publication off by setting its `monitorStories` to `{"enabled": false}` in the file; stop the schedule with `ScheduleState=DISABLED`. Shape it with `singleItem` and `contextPacks` in the same block ([monitor stories](#monitor-stories-daily)).

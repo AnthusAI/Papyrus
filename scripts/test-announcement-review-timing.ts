@@ -97,7 +97,7 @@ async function reviewRequests(): Promise<void> {
   assert.ok(sent.every((request) => !("tenantId" in request) && !("actorKind" in request)), "the function takes the tenant and the caller from the session");
   const refused = announcementReviewApi(async () => ({ errors: [{ errorType: "Unauthorized", message: "Not Authorized to access agentPolicyChange on type Mutation" }] }));
   await assert.rejects(refused.show(), /Only an admin/);
-  assert.equal(reviewRefusalText("human_required"), "Only a person signed in to the newsroom sets this. Nothing was saved.");
+  assert.equal(reviewRefusalText("human_required"), "This session may not set this. Nothing was saved.");
 
   // The demo holds the publish_auto floor, as the function does.
   const demo = createDemoReviewApi();

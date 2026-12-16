@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "event_id": "aff523dc-77a5-479c-a2d7-ffd555f7fb9c",
+  "issue_id": "PPY-af8974f2-3936-442d-b258-f676cc231e56",
+  "event_type": "comment_added",
+  "occurred_at": "2026-12-15T06:32:21.487Z",
+  "actor_id": "home",
+  "payload": {
+    "comment_id": "3fb03369-210b-497a-a612-b75a88ea618e",
+    "comment_author": "home",
+    "agent": {
+      "platform": "claude-code",
+      "model": "claude-sonnet-5-5",
+      "name": "mom-rollout"
+    }
+  }
+}

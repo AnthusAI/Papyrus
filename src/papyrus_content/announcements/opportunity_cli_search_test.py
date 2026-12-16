@@ -55,6 +55,15 @@ def test_the_command_sends_one_bounded_request_with_a_request_id_and_returns_exa
     assert result["moreAvailable"] is True and "extra" not in result["receipt"] and result["runId"] == "run-1"
 
 
+def test_a_search_without_a_reference_sends_none():
+    functions = Functions()
+    from unittest.mock import patch
+
+    with patch.object(handlers, "_publication", return_value="site"):
+        handlers.opportunities_search(None, {"query": "any topic"}, None, Services(functions))
+    assert "referenceId" not in functions.sent[0] and len(functions.sent[0]["requestId"]) == 36
+
+
 def test_a_given_request_id_is_sent_as_it_is():
     functions = Functions()
     run(functions, requestId=REQUEST_ID)
@@ -85,8 +94,14 @@ def test_only_a_four_or_five_star_reference_is_searched_for(row, ok):
         assert caught.value.code == "opportunity_reference_unavailable"
 
 
-@pytest.mark.parametrize("change", [{"extra": 1}, {"requestId": "not-a-uuid"}, {"requestId": 5}])
-def test_a_command_line_request_is_exactly_its_four_fields(change):
+@pytest.mark.parametrize("change", [{"requestId": "not-a-uuid"}, {"requestId": 5}, {"requestId": None}, {"referenceId": 7}, {"referenceId": ""}])
+def test_a_search_needs_a_uuid_request_id_and_an_optional_text_reference(change):
     payload = {"query": "q", "maxResults": 10, "referenceId": "r", "requestId": REQUEST_ID, **change}
     with pytest.raises(AnnouncementError):
-        opportunity_search.cli_request(payload)
+        opportunity_search.search_request_fields(payload)
+
+
+def test_the_request_fields_come_off_the_payload_and_the_reference_is_optional():
+    payload = {"query": "q", "maxResults": 10, "requestId": REQUEST_ID}
+    assert opportunity_search.search_request_fields(payload) == (REQUEST_ID, None)
+    assert payload == {"query": "q", "maxResults": 10}

@@ -69,12 +69,34 @@
       "text": "Partly done: PR #2624 (68e12bb2d), merged to develop: inserter keeps one entry per same-source group, retirement wakes the assembler, cross-issue duplicates. Left: the candidate and Left out view in the console (needs Ryan's LAN preview).",
       "created_at": "2026-12-12T14:58:45.211825Z",
       "comment_type": "default"
+    },
+    {
+      "id": "784d36a3-e60f-43bb-adf3-855ae14386a7",
+      "author": "home",
+      "text": "Board sweep 2026-12-14 (Ryan: close completed issues). Open. Inserter rules merged (#2624). Remaining: candidate / Left out view in the console (needs Ryan's LAN preview).",
+      "created_at": "2026-12-15T01:19:20.973707Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude-code",
+        "model": "claude-sonnet-5-5",
+        "name": "board-sweep"
+      }
+    },
+    {
+      "id": "79604b22-270c-40a1-aa5f-260296d9b127",
+      "author": "home",
+      "text": "Claude 2026-12-15: nothing worked. Remaining: the candidate / Left out console view, which needs Ryan's LAN preview.",
+      "created_at": "2026-12-15T19:06:53.326794Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-11-12T12:46:03.122275Z",
-  "updated_at": "2026-12-12T14:58:45.411252Z",
+  "updated_at": "2026-12-15T19:06:53.327125Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
-  "custom": {}
+  "custom": {
+    "project_label": "PPY",
+    "source": "shared"
+  }
 }

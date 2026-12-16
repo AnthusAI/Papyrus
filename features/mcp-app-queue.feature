@@ -23,7 +23,7 @@ Feature: The newsroom queue as a view
     And it shows an expand button that asks for fullscreen from a click
 
   Scenario: Drafts in progress include every in-progress stage
-    Given a Story in the reporting stage and a Story in the copywriting stage
+    Given a Story in the reporting stage and a Story in the review stage
     When the queue is drawn
     Then both Stories appear under drafts in progress, newest first
 

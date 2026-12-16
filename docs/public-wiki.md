@@ -99,15 +99,15 @@ A site's graph holds nodes that are not subjects: paper authors, the editorial c
 | `superseded_by` | Optional, set by an editor and kept by the sync. See "Stamps". |
 | `review`, `updated` | Written by `wiki publish`. See "Stamps". |
 
-The body of a page of any kind but a Concept is the name as a heading, the description (or the factual line), then `::include{kind="block" name="knowledge-entity" key=... part="trend"}`, `part="neighbourhood"` and `part="related"` under a "Related coverage" heading. The Markdown twin keeps those lines as written. The body of a Concept's page (an entity of kind `editor_concept`) is different: see [the index of a Concept page](#the-index-of-a-concept-page).
+**One title per page.** A page's title is its front matter `title` and only that: the body has no `# name` heading. The standard front end draws the title once, as the `<header class="markus-header"><h1>` Markus draws for any page (for a page with blocks, which is every generated wiki page, the projector adds that header itself, `StandardMarkusProjector._with_wiki_title`). A site that draws its own heading takes the header away the same way it does for a Story (`article_body`, or a regex on `markus-header`) and draws `entry.title`. Pages written before this change still have the heading in their body and show the title twice until the next `knowledge wiki sync` (it is a layout-only change, so review stamps stay: see below).
+
+The body of a page of any kind but a Concept is the description (or the factual line), then `::include{kind="block" name="knowledge-entity" key=... part="trend"}`, `part="neighbourhood"` and `part="related"` under a "Related coverage" heading. The Markdown twin keeps those lines as written. The body of a Concept's page (an entity of kind `editor_concept`) is different: see [the index of a Concept page](#the-index-of-a-concept-page).
 
 ### The index of a Concept page
 
 A Concept page is an index: the Concept's description, then the Stories tagged with it, then the References tagged with it, then (secondary) the Concepts it is mentioned with and its trend chart. The body the sync writes for an `editor_concept` entity is
 
 ```
-# Human oversight
-
 People staying in charge of what machines decide.
 
 ::include{kind="block" name="knowledge-concept-index" key="human-oversight"}
@@ -197,4 +197,6 @@ Concepts that editors invent by typing a hashtag have the kind `editor_concept`.
 
 **Their address has no kind in it.** Every other kind keeps it (`maker-acme-loom`); a concept an editor invented is at its name alone: `containment`, from the name part of its node key (`editor_concept--containment`). The same plain name is its key in the knowledge snapshot, so the page and the snapshot agree. Two concepts cannot share a name part; a collision gets `-2`. If a page that is not that concept's already has the address (written by hand, or generated for another subject), the sync leaves that page as it is, writes nothing for the concept, and warns with both addresses; move or rename one of the two pages and sync again. This check applies to every generated page. An older page for the concept that has the kind in its address (`editor-concept-containment`) is reported, not moved: the address of a published page is locked, so if it was ever published, add its old address to the new page's `aliases` so readers are redirected, then retire it.
 
-**The description.** A page uses a concept's description only once a person accepted it (`knowledge concepts describe --text ... --actor human` accepts the words as they are typed; `knowledge concepts accept-description --key ... --actor human` accepts the words already there, and refuses `--actor ai`). Until then the page has the factual line and the sync warns that the description is a draft nobody accepted. Nothing accepts a model's words on its own. See [idea context packs](idea-context-packs.md#concepts-an-editor-invents-by-typing-a-hashtag).
+**The description.** A page uses a concept's description only once it was accepted (`knowledge concepts describe --text ... --actor human` accepts the words as they are typed; `knowledge concepts accept-description --key ... --actor human` accepts the words already there). Until then the page has the factual line and the sync warns that the description is a draft nobody accepted. An agent signed in as an editor may accept too: who accepted is recorded, an agent's acceptance is marked AI-edited and the page says so. An editor's agent can make a Concept, describe it and give it a page over the connector (`knowledge concepts create`, `describe`, `set-page`, `publish-page`); its description is then marked AI-edited, and the page says so.
+
+A Story's tag of a Concept shows on the live Story page only when this wiki page is published, for every kind of Concept (the Story page reads each published page's `entityKey`, so `organization--google` shows once `/wiki/organization-google/` is live). `stories concepts link` publishes a missing page for an editor Concept unless an editor set it to have none (PPY-e8c509). See [idea context packs](idea-context-packs.md#concepts-an-editor-invents-by-typing-a-hashtag).

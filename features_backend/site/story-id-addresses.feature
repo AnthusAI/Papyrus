@@ -198,3 +198,40 @@ Feature: A site can address its Stories by a stable id so that a slug is never p
     Then the edit wrote only pages and state and deleted no page
     And the stored state of "the-sound-v1" remembers no former page
     And the id site page "articles/8100ac59/index.html" is canonical to "/articles/8100ac59/the-sound-later/"
+
+  Scenario: A forwarding page stored at a Story's old address survives the Story's next publish
+    A site that moved to id addresses without recording pre-switch pages gets one-time forwarding pages written at the old addresses. Publishing the Story again must not delete the page of an address the Story no longer owns.
+    Given a site that writes in English and Latin American Spanish, whose Stories are addressed by slug
+    And the English article "the-sound" is published
+    When the site now addresses its Stories by "id"
+    And a forwarding page is stored at "articles/the-sound/index.html"
+    And the English article "the-sound" is published again with the slug "the-sound-now"
+    Then the forwarding page "articles/the-sound/index.html" is still stored unchanged
+    And the id site stores the page "articles/8100ac59/index.html"
+
+  Scenario: A forwarding page survives the next publish when only the item-pages job rendered the site after the switch
+    The deploys of MoM and Anth.us re-rendered through the item-pages job, which left every Story's remembered pages at its old slug addresses; the next publish of a Story deleted the forwarding page written there. A Story's remembered pages are the pages it owns now.
+    Given a site that writes in English and Latin American Spanish, whose Stories are addressed by slug
+    And the English article "the-sound" is published
+    And its Spanish edition "el-sonido" is published
+    When the site now addresses its Stories by "id" and only the item-pages job renders its pages
+    And a forwarding page is stored at "articles/the-sound/index.html"
+    And a forwarding page is stored at "es/articles/el-sonido/index.html"
+    Then the stored state of "the-sound-v1" no longer names the page "articles/the-sound/index.html"
+    When the English article "the-sound" is published again with the slug "the-sound-now"
+    And its Spanish edition "el-sonido" is published again
+    Then the forwarding page "articles/the-sound/index.html" is still stored unchanged
+    And the forwarding page "es/articles/el-sonido/index.html" is still stored unchanged
+    And the id site stores the page "articles/8100ac59/index.html"
+
+  Scenario: A whole-site reconcile keeps a marked forwarding page and still deletes a real orphan page
+    A forwarding page is a one-time object written outside Papyrus at an address a Story left; it carries the object metadata papyrus-inputs "forwarding-page". The reconcile reads that metadata with one HEAD per orphan candidate and keeps the page. A stray page nothing renders and nothing marked is still an orphan and is deleted.
+    Given a site that writes in English and Latin American Spanish, whose Stories are addressed by slug
+    And the English article "the-sound" is published
+    When the site now addresses its Stories by "id"
+    And a marked forwarding page is stored at "articles/the-sound/index.html"
+    And a page nothing renders is stored at "articles/stray/index.html"
+    And the whole site is reconciled for orphan pages
+    Then the forwarding page "articles/the-sound/index.html" is still stored unchanged
+    And the page "articles/stray/index.html" is no longer stored
+    And the reconcile did not list the page "articles/the-sound/index.html" as an orphan

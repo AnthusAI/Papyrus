@@ -102,10 +102,22 @@
       "text": "Ryan 2026-12-13: non-critical work moved to PPY-074e8c (Always-on: later) so this initiative can finish sooner. Audit: Papyrus-worktrees/always-on-audit.md.",
       "created_at": "2026-12-13T13:10:05.495661Z",
       "comment_type": "default"
+    },
+    {
+      "id": "21b2a8f3-5127-400b-91ee-815411c65f61",
+      "author": "home",
+      "text": "Board sweep 2026-12-14 (Ryan: close completed issues). Open initiative. Remaining children not all closed; non-critical work moved to PPY-074e8c on 12-13.",
+      "created_at": "2026-12-15T01:19:00.847356Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude-code",
+        "model": "claude-sonnet-5-5",
+        "name": "board-sweep"
+      }
     }
   ],
   "created_at": "2026-11-16T22:42:23.490946Z",
-  "updated_at": "2026-12-13T13:10:05.495929Z",
+  "updated_at": "2026-12-15T01:19:00.847598Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

@@ -53,7 +53,11 @@ def capture_relation(record, *, db, table, client, rollout_at, refresh):
             if (not reference or reference.get("tenantId") != client.tenant_id or reference.get("curationStatus") != "accepted"):
                 return False
             cleared = reference.get("curationStatusUpdatedAt") or reference.get("updatedAt")
-            card = _reference_entry(reference, "")
+            from .public_text import WithheldReference
+            try:
+                card = _reference_entry(reference, "")
+            except WithheldReference:
+                return False   # its address carries identity: the link is not public, so it is not a public change
             return bool(cleared and event_time(cleared)[:19] < event_time(at)[:19] and card["url"] and card["title"]
                         and _published_when(client, db, table, row["subjectLineageId"], event_time(at)))
         if row.get("objectKind") != "item" or row["subjectLineageId"] == row["objectLineageId"]:

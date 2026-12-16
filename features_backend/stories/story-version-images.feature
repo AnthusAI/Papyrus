@@ -31,24 +31,24 @@ Feature: Saving a story version with the pictures its text uses, signed in
     And the new text is an image line for "chart.png"
     When the story is saved with the folder of pictures
     Then the save succeeds
-    And the saved text points at "assets/hello/chart.png" with srcDark "assets/hello/chart.dark.png"
-    And the new version has media rows for "assets/hello/chart.png" and "assets/hello/chart.dark.png"
-    And the media row for "assets/hello/chart.png" is a body image stored at "media/assets/hello/chart.png" named "chart.png"
-    And the stored files are "media/assets/hello/chart.png" and "media/assets/hello/chart.dark.png"
+    And the saved text points at "assets/80a0cdd0/chart.png" with srcDark "assets/80a0cdd0/chart.dark.png"
+    And the new version has media rows for "assets/80a0cdd0/chart.png" and "assets/80a0cdd0/chart.dark.png"
+    And the media row for "assets/80a0cdd0/chart.png" is a body image stored at "media/assets/80a0cdd0/chart.png" named "chart.png"
+    And the stored files are "media/assets/80a0cdd0/chart.png" and "media/assets/80a0cdd0/chart.dark.png"
     And the new version can be published
 
   Scenario: A Markdown picture is uploaded too, and a web picture is left alone
     Given the folder holds "photo.png" at 300 by 200 pixels
     And the new text has a Markdown picture "photo.png" and a Markdown picture "https://example.com/web.png"
     When the story is saved with the folder of pictures
-    Then the saved text has the Markdown picture "assets/hello/photo.png" and the Markdown picture "https://example.com/web.png"
-    And the new version has media rows for "assets/hello/photo.png"
+    Then the saved text has the Markdown picture "assets/80a0cdd0/photo.png" and the Markdown picture "https://example.com/web.png"
+    And the new version has media rows for "assets/80a0cdd0/photo.png"
 
   Scenario: The plan lists each picture, its dark version and where it is stored
     Given the folder holds "chart.png" at 800 by 400 pixels and "chart.dark.png" at 800 by 400 pixels
     And the new text is an image line for "chart.png"
     When the save of the folder of pictures is planned
-    Then the plan lists "chart.png" with its media id, "media/assets/hello/chart.png" and its size in bytes
+    Then the plan lists "chart.png" with its media id, "media/assets/80a0cdd0/chart.png" and its size in bytes
     And the plan lists "chart.dark.png" as the dark version of "chart.png"
 
   Scenario: A picture over 10 MB is rejected by name
@@ -82,7 +82,7 @@ Feature: Saving a story version with the pictures its text uses, signed in
     Given the folder holds "chart.png" at 800 by 400 pixels and "night.png" at 800 by 400 pixels
     And the new text is an image line with src "chart.png" and srcDark "night.png"
     When the story is saved with the folder of pictures
-    Then the saved text points at "assets/hello/chart.png" with srcDark "assets/hello/night.png"
+    Then the saved text points at "assets/80a0cdd0/chart.png" with srcDark "assets/80a0cdd0/night.png"
 
   Scenario: Running the same save again does not duplicate media rows or stored files
     Given the folder holds "chart.png" at 800 by 400 pixels and "chart.dark.png" at 800 by 400 pixels
@@ -91,17 +91,17 @@ Feature: Saving a story version with the pictures its text uses, signed in
     And the story is saved again with the same text and the same folder
     Then the second save succeeds
     And the second save found the stored files already in place
-    And each version has exactly one media row for each of "assets/hello/chart.png" and "assets/hello/chart.dark.png"
+    And each version has exactly one media row for each of "assets/80a0cdd0/chart.png" and "assets/80a0cdd0/chart.dark.png"
     And the media ids are the same ones the editor and the Markus import derive from the version and the stored path
-    And the stored files are still just "media/assets/hello/chart.png" and "media/assets/hello/chart.dark.png"
+    And the stored files are still just "media/assets/80a0cdd0/chart.png" and "media/assets/80a0cdd0/chart.dark.png"
 
   Scenario: A story with only a generated draft address stores its pictures under that address, as the editor does
     Given the story's address becomes "draft-unsectioned-1a2b3c4d"
     And the folder holds "chart.png" at 800 by 400 pixels
     And the new text is an image line for "chart.png"
     When the story is saved with the folder of pictures
-    Then the saved text points at "assets/draft-unsectioned-1a2b3c4d/chart.png" with no srcDark
-    And the stored files are "media/assets/draft-unsectioned-1a2b3c4d/chart.png" and "media/assets/draft-unsectioned-1a2b3c4d/chart.png"
+    Then the saved text points at "assets/80a0cdd0/chart.png" with no srcDark
+    And the stored files are "media/assets/80a0cdd0/chart.png" and "media/assets/80a0cdd0/chart.png"
 
   Scenario: Giving the story a real address later does not move its pictures, and a re-run keeps the stored path
     Given the story's address becomes "draft-unsectioned-1a2b3c4d"
@@ -111,9 +111,9 @@ Feature: Saving a story version with the pictures its text uses, signed in
     And the story's address becomes "a-real-title"
     And the story is saved again with the same text and the same folder
     Then the second save succeeds
-    And the saved text points at "assets/draft-unsectioned-1a2b3c4d/chart.png" with no srcDark
+    And the saved text points at "assets/80a0cdd0/chart.png" with no srcDark
     And the second save found the stored files already in place
-    And the stored files are "media/assets/draft-unsectioned-1a2b3c4d/chart.png" and "media/assets/draft-unsectioned-1a2b3c4d/chart.png"
+    And the stored files are "media/assets/80a0cdd0/chart.png" and "media/assets/80a0cdd0/chart.png"
 
   Scenario: A different picture under a name already used is numbered, never overwritten
     Given the folder holds "chart.png" at 800 by 400 pixels
@@ -121,45 +121,45 @@ Feature: Saving a story version with the pictures its text uses, signed in
     When the story is saved with the folder of pictures
     And the picture "chart.png" is replaced by a different one at 600 by 300 pixels
     And the story is saved again with the same text and the same folder
-    Then the saved text points at "assets/hello/chart-2.png" with no srcDark
-    And the stored files are "media/assets/hello/chart.png" and "media/assets/hello/chart-2.png"
+    Then the saved text points at "assets/80a0cdd0/chart-2.png" with no srcDark
+    And the stored files are "media/assets/80a0cdd0/chart.png" and "media/assets/80a0cdd0/chart-2.png"
 
   Scenario: A card picture named by a bare file name in the front matter is uploaded and points at the stored path
     Given the folder holds "chart.png" at 800 by 400 pixels and "cover.png" at 800 by 450 pixels
     And the new text is an image line for "chart.png"
     And the front matter names the card picture "cover.png"
     When the story is saved with the folder of pictures
-    Then the saved front matter has the card picture "assets/hello/cover.png"
-    And the new version has media rows for "assets/hello/chart.png" and "assets/hello/cover.png"
-    And the stored files are "media/assets/hello/chart.png" and "media/assets/hello/cover.png"
+    Then the saved front matter has the card picture "assets/80a0cdd0/cover.png"
+    And the new version has media rows for "assets/80a0cdd0/chart.png" and "assets/80a0cdd0/cover.png"
+    And the stored files are "media/assets/80a0cdd0/chart.png" and "media/assets/80a0cdd0/cover.png"
 
   Scenario: A card picture holding the old stored path follows a picture that was numbered
     Given the folder holds "chart.png" at 800 by 400 pixels and "chart.dark.png" at 800 by 400 pixels
     And the new text is an image line for "chart.png"
-    And the front matter names the card pair "assets/hello/chart.png" and "assets/hello/chart.dark.png"
+    And the front matter names the card pair "assets/80a0cdd0/chart.png" and "assets/80a0cdd0/chart.dark.png"
     When the story is saved with the folder of pictures
     And the picture "chart.png" is replaced by a different one at 600 by 300 pixels
     And the picture "chart.dark.png" is replaced by a different one at 600 by 300 pixels
     And the story is saved again with the same text and the same folder
-    Then the saved text points at "assets/hello/chart-2.png" with srcDark "assets/hello/chart.dark-2.png"
-    And the saved front matter has the card pair "assets/hello/chart-2.png" and "assets/hello/chart.dark-2.png"
+    Then the saved text points at "assets/80a0cdd0/chart-2.png" with srcDark "assets/80a0cdd0/chart.dark-2.png"
+    And the saved front matter has the card pair "assets/80a0cdd0/chart-2.png" and "assets/80a0cdd0/chart.dark-2.png"
 
   Scenario: A card picture that is a web address or a rendition is left alone
     Given the folder holds "chart.png" at 800 by 400 pixels
     And the new text is an image line for "chart.png"
-    And the front matter names the card picture "/assets/responsive/assets/hello/chart-1024.png"
+    And the front matter names the card picture "/assets/responsive/assets/80a0cdd0/chart-1024.png"
     When the story is saved with the folder of pictures
     Then the save succeeds
-    And the saved front matter has the card picture "/assets/responsive/assets/hello/chart-1024.png"
+    And the saved front matter has the card picture "/assets/responsive/assets/80a0cdd0/chart-1024.png"
 
   Scenario: A card picture with a leading slash keeps it
     Given the folder holds "chart.png" at 800 by 400 pixels
     And the new text is an image line for "chart.png"
-    And the front matter names the card picture "/assets/hello/chart.png"
+    And the front matter names the card picture "/assets/80a0cdd0/chart.png"
     When the story is saved with the folder of pictures
     And the picture "chart.png" is replaced by a different one at 600 by 300 pixels
     And the story is saved again with the same text and the same folder
-    Then the saved front matter has the card picture "/assets/hello/chart-2.png"
+    Then the saved front matter has the card picture "/assets/80a0cdd0/chart-2.png"
 
   Scenario: The folder command works with sign-in only
     Given the folder holds cover.png, cover.dark.png, chart.png and chart.figure.json

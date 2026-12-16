@@ -30,10 +30,11 @@ for (const name of ["setItemStars", "agentSetItemStars"]) {
   assert.equal(print(args!.find(arg => arg.name.value === "operationId")!.type), "String");
 }
 const query = field("Query", "storyActivityPage")!;
-assert.deepEqual(query.arguments!.map(arg => [arg.name.value, print(arg.type)]), [["lineageId", "ID!"], ["limit", "Int"], ["cursor", "String"]]);
+assert.deepEqual(query.arguments!.map(arg => [arg.name.value, print(arg.type)]), [["lineageId", "ID!"], ["limit", "Int"], ["cursor", "String"], ["tenantId", "String"]]);
 const rules = query.directives!.find(directive => directive.name.value === "auth")!.arguments!.find(arg => arg.name.value === "rules")!;
 assert.deepEqual(valueFromASTUntyped(rules.value)[0].groups, ["editor", "admin"]);
-assert.equal(valueFromASTUntyped(rules.value).length, 1);
+assert.deepEqual(valueFromASTUntyped(rules.value)[1].provider, "identityPool");   // the operator's IAM profile; the function refuses every principal but an editor and the account's own IAM principals
+assert.equal(valueFromASTUntyped(rules.value).length, 2);
 assert.equal(field("Query", "listStoryActivities"), undefined);
 console.log("Spime schema supports old writers, structured provenance and a private story-scoped query");
 

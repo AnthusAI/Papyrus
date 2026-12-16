@@ -48,14 +48,33 @@ const base = {
 const refuses = (request: Record<string, unknown>, pattern: RegExp, message?: string) =>
   assert.throws(() => resolveNotificationsConfig(request as never), pattern, message);
 
-// The manifest and the registry agree; it adds no model, operation, guest access, panel or static file.
+// The manifest and the registry agree; it adds no model, guest access, panel or static file, and one operation: the test send (PPY-e490d0).
 assert.equal(KNOWN_PLUGINS.notifications, notificationsPlugin);
 assert.deepEqual(notificationsManifest, {
-  name: "notifications", contract: 1, models: [], queries: [], mutations: [], guest: { mutations: [] }, newsroomPanels: [], staticAssets: [],
+  name: "notifications", contract: 1, models: [], queries: [], mutations: ["notificationsTestSend"], guest: { mutations: [] }, newsroomPanels: [], staticAssets: [],
 });
-assert.deepEqual(notificationsPlugin.schemaDefinitions(), {}, "no GraphQL models or operations, so no AppSync realtime");
-assert.deepEqual(notificationsPlugin.functions(), {});
-assert.equal(schemaWithPlugins(notificationsPlugin.schemaDefinitions()).transform().schema, schemaWithPlugins({}).transform().schema);
+assert.deepEqual(Object.keys(notificationsPlugin.schemaDefinitions()), ["notificationsTestSend"], "no GraphQL models, so no AppSync realtime");
+assert.deepEqual(Object.keys(notificationsPlugin.functions()), ["notificationsOps"]);
+{
+  // A site that sends through `notifications` and has no `newsletter` plugin must have every operation the issue commands call
+  // (`papyrus announcements issues list|show`, `deliveries test-send`): this gap shipped once, with the commands built on the newsletter plugin's operations.
+  const schema = schemaWithPlugins(notificationsPlugin.schemaDefinitions()).transform().schema;
+  const lines = schema.split("\n");
+  const python = (file: string) => readFileSync(path.join(process.cwd(), "src/papyrus_content", file), "utf8");
+  const calledByTestSend = /\{ (notifications\w+)\(input: \$input\) \}/.exec(python("newsletter/signed_in.py"))?.[1];
+  assert.equal(calledByTestSend, "notificationsTestSend", "the command asks the notifications plugin's operation");
+  assert.ok(lines.some((line) => line.includes(`${calledByTestSend}(`)), `${calledByTestSend} is in a notifications-only site's schema`);
+  // issues list and show, and the test send's read of the issue, read the Delivery model (get, and the account index newest first): announcements/roundup_issues.py.
+  assert.ok(lines.some((line) => line.startsWith("type Delivery @model")), "the Delivery model (getDelivery) is in the schema");
+  assert.ok(lines.some((line) => line.includes('queryField: "listDeliveriesByAccountKeyAndCreatedAt"')), "the account index issues list reads is in the schema");
+  const line = lines.find((entry) => entry.includes("notificationsTestSend("))!;
+  assert.match(line, /input: AWSJSON/);
+  assert.match(line, /@function\(/, "handled by the thin operations function");
+  for (const group of ["editor", "admin"]) assert.match(line, new RegExp(`"${group}"`));
+  assert.ok(!/@aws_(api_key|iam)/.test(line), "closed to guests");
+  assert.notEqual(schema, schemaWithPlugins({}).transform().schema);
+  assert.match(python("announcements/roundup_issues.py"), /for_account\(records\.EMAIL/, "issues list reads the account's email Deliveries through the index named above");
+}
 
 // Config: defaults, derived names and refusals that stop the synth.
 const config = resolvePlugins([base])[0].config as NotificationsConfig;
@@ -81,10 +100,13 @@ refuses({ ...base, lists: [{ ...roundup, rule: { sections: ["News"] } }] }, /rou
 // Old newsletter links are off unless asked for, and the old key is read only then.
 assert.equal(config.legacyNewsletterLinks, false);
 refuses({ ...base, legacyNewsletterLinks: "yes" }, /legacyNewsletterLinks must be true or false/);
-const family = resolveNotificationsConfig({ ...base, lists: [{ ...base.lists[0], family: "new-stories", cadence: "daily", sendAt: { time: "06:00" }, timeZone: "America/New_York" }] } as never);
-assert.deepEqual(family.lists[0].sendAt, { time: "06:00" }, "a periodic list keeps its local send time, so a switch can wait for the next period start");
-assert.equal(family.lists[0].family, "new-stories");
-refuses({ ...base, lists: [{ ...base.lists[0], family: "Not A Family" }] }, /family/);
+const periodic = resolveNotificationsConfig({ ...base, lists: [{ ...base.lists[0], cadence: "daily", sendAt: { time: "06:00" }, timeZone: "America/New_York" }] } as never);
+assert.deepEqual(periodic.lists[0].sendAt, { time: "06:00" }, "a periodic list keeps its local send time");
+assert.equal(resolveNotificationsConfig({ ...base, lists: [{ ...base.lists[0], selected: true }] } as never).lists[0].selected, true);
+assert.equal("selected" in config.lists[0], false, "no selected means Off, as before");
+assert.deepEqual((notificationsPlugin.publicSettings(resolveNotificationsConfig({ ...base, lists: [{ ...base.lists[0], selected: true }] } as never)) as { lists: unknown[] }).lists, [{ id: "stories", name: "New stories", description: "Every published story.", selected: true }]);
+refuses({ ...base, lists: [{ ...base.lists[0], selected: "yes" }] }, /selected must be true or false/);
+refuses({ ...base, lists: [{ ...base.lists[0], family: "new-stories" }] }, /family/i); // there are no families: a reader may hold any list
 refuses({ ...base, lists: [{ ...base.lists[0], cadence: "hourly" }] }, /cadence must be one of/);
 refuses({ ...base, lists: [{ ...base.lists[0], cadence: "daily" }] }, /sendAt/);
 refuses({ ...base, lists: [{ ...base.lists[0], cadence: "each", timeZone: "America/New_York" }] }, /names no sendAt or timeZone/);
@@ -163,8 +185,12 @@ function synthesize(settings: NotificationsConfig = config) {
   const outputs: unknown[] = [];
   const stacks: Stack[] = [];
   const dataStack = new Stack(app, "Data", { env: awsEnvironment });
+  const operations = new Function(dataStack, "NotificationsOps", {
+    runtime: Runtime.PYTHON_3_12, architecture: Architecture.ARM_64, handler: "handler.handler", code: Code.fromInline("x"),
+  });
   const backend = {
     data: { resources: { tables: announcementTables(dataStack), graphqlApi: { apiId: "api" }, cfnResources: { cfnGraphqlApi: { attrGraphQlUrl: "https://x.test/graphql" } } } },
+    notificationsOps: { resources: { lambda: operations } },
     createStack: (name: string) => {
       const stack = new Stack(app, name, { env: awsEnvironment });
       stacks.push(stack);
@@ -181,6 +207,16 @@ function synthesize(settings: NotificationsConfig = config) {
 
 const { template, dataTemplate, outputs, stacks } = synthesize();
 assert.deepEqual(stacks.map((stack) => stack.node.id), ["notifications"], "one stack, and only where the plugin is enabled");
+
+// The test send's thin AppSync function may invoke the email function and nothing else, and names it in its environment (additions only: no existing resource changes).
+dataTemplate.hasResourceProperties("AWS::Lambda::Function", {
+  Environment: { Variables: Match.objectLike({ NOTIFICATIONS_EMAIL_FUNCTION_NAME: notificationsEmailName("example") }) },
+});
+const invokers = Object.values(dataTemplate.findResources("AWS::IAM::Policy")).flatMap((policy) =>
+  (policy.Properties.PolicyDocument.Statement as Array<{ Action: unknown; Resource: unknown }>).filter((statement) => statement.Action === "lambda:InvokeFunction"),
+);
+assert.equal(invokers.length, 1, "exactly one invoke statement");
+assert.ok(JSON.stringify(invokers[0].Resource).endsWith(`:function:${notificationsEmailName("example")}"]]}`), "it may invoke the email function and nothing else");
 
 // The table: retained, customer-managed key, TTL, byRecipient and byList, no point-in-time recovery.
 template.resourceCountIs("AWS::DynamoDB::Table", 1);

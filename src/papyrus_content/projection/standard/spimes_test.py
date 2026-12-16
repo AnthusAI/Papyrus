@@ -41,3 +41,56 @@ def test_versions_that_both_have_no_headline_picture_say_nothing_about_one():
 def test_the_note_is_in_the_sites_language():
     assert "Sin imagen de portada." in sides(version(False), version(True), "es")["before"]
     assert "无头图。" in sides(version(False), version(True), "zh-Hans")["before"]
+
+
+# Ryan, 2026-12-14: no "Updated" date when it is the published date's own calendar day, read in the site's time zone.
+UPDATED_WORDS = {"en": ("Updated", {}), "es-419": ("Actualizado", {"spime.updated": "Actualizado {date}"}), "zh-Hans": ("更新于", {"spime.updated": "更新于 {date}"})}
+
+
+def updated_markup(published: str, updated: str | None, *, language: str = "en", time_zone: str = "") -> str:
+    from ..spimes import PublicStorySpime
+
+    history = PublicStorySpime(published, None, (), updated)
+    strings = UPDATED_WORDS[language][1]
+    presentation = SpimePresentation(lambda: history, convert_text_in_process, strings, language, "iso", language if language != "en" else "", time_zone=time_zone)
+    return presentation.updated()
+
+
+@pytest.mark.parametrize("language", sorted(UPDATED_WORDS))
+def test_an_update_on_the_published_day_is_not_shown(language):
+    assert updated_markup("2026-12-15T09:00:00Z", "2026-12-15T21:30:00Z", language=language) == ""
+
+
+@pytest.mark.parametrize("language", sorted(UPDATED_WORDS))
+def test_an_update_on_another_day_is_shown_in_the_sites_language(language):
+    markup = updated_markup("2026-12-15T09:00:00Z", "2026-12-17T01:00:00Z", language=language)
+    assert UPDATED_WORDS[language][0] in markup and 'datetime="2026-12-17T01:00:00Z"' in markup
+
+
+def test_no_update_means_no_updated_date():
+    assert updated_markup("2026-12-15T09:00:00Z", None) == ""
+
+
+def test_days_that_differ_in_utc_but_match_in_the_sites_zone_are_hidden():
+    # 23:30 on the 15th and 02:00 on the 16th UTC are 18:30 and 21:00 on the 15th in New York.
+    assert updated_markup("2026-12-15T23:30:00Z", "2026-12-16T02:00:00Z") != ""
+    assert updated_markup("2026-12-15T23:30:00Z", "2026-12-16T02:00:00Z", time_zone="America/New_York") == ""
+
+
+def test_days_that_match_in_utc_but_differ_in_the_sites_zone_are_shown_on_the_zones_day():
+    # 02:00 and 06:00 UTC on the 16th are the evening of the 15th and the morning of the 16th in New York.
+    assert updated_markup("2026-12-16T02:00:00Z", "2026-12-16T06:00:00Z") == ""
+    markup = updated_markup("2026-12-16T02:00:00Z", "2026-12-16T06:00:00Z", time_zone="America/New_York")
+    assert ">December 16, 2026<" in markup
+
+
+def test_the_shown_day_is_the_one_in_the_sites_zone():
+    markup = updated_markup("2026-12-10T09:00:00Z", "2026-12-16T02:00:00Z", time_zone="America/New_York")
+    assert ">December 15, 2026<" in markup
+
+
+def test_a_time_zone_that_is_not_an_iana_name_fails_the_site_settings():
+    from .config import standard_settings_from_mapping
+
+    with pytest.raises(ValueError, match="site.timeZone"):
+        standard_settings_from_mapping({"site": {"name": "Site", "timeZone": "Mars/Olympus"}})

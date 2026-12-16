@@ -407,7 +407,7 @@ def operator_story_show(client, lineage_id: str, bucket: str | None = None) -> d
     result = {"lineageId": lineage_id, "title": latest.get("headline") or latest.get("title"), "type": latest.get("type"), "stage": latest.get("stage"),
               "currentVersion": latest.get("versionNumber"), "versionCount": len(versions), "hasVersions": bool(versions),
               "consoleRows": [], "signals": None, "suggestion": None, "claims": [], "schedule": [], "moves": list(metadata.get(STAGE_MOVES_KEY) or []),
-              "references": story_references(client, lineage_id), "related": [], "relatedReferences": [], "unofficialRelations": [],
+              "references": related_references(client, lineage_id), "related": [], "unofficialRelations": [],
               "messages": story_messages(client, lineage_id), "agentNotes": []}
     if not versions:
         return result
@@ -418,9 +418,8 @@ def operator_story_show(client, lineage_id: str, bucket: str | None = None) -> d
     for row in scheduled_versions(client, lineage_id):
         state = effective_state(row, datetime.now(timezone.utc))
         note = BLOCKED_MESSAGE if state == BLOCKED else ("overdue: publish it now or schedule it again" if state == OVERDUE else "")
-        result["schedule"].append({"state": state, "versionNumber": row.get("versionNumber"), "scheduledPublishAt": row.get("scheduledPublishAt"), "scheduledBy": row.get("scheduledBy"), "note": note})
+        result["schedule"].append({"state": state, "versionNumber": latest.get("versionNumber"), "scheduledPublishAt": row.get("scheduledPublishAt"), "scheduledBy": row.get("scheduledBy"), "note": note})
     result["related"] = related_stories(client, lineage_id)
-    result["relatedReferences"] = related_references(client, lineage_id)
     result["unofficialRelations"] = unofficial_item_relations(client, lineage_id)
     result["agentNotes"] = story_agent_notes(client, lineage_id)
     return result
@@ -459,11 +458,10 @@ def story_show_rows(result: dict) -> list[str]:
     for move in result["moves"]:
         rows.append("\t".join(["stories", "show", "moved", str(move.get("at") or ""), f"{move.get('from')} -> {move.get('to')}", str(move.get("by") or ""), str(move.get("reason") or "")]))
     for reference in result["references"]:
-        rows.append(f"stories\tshow\treference\t{reference['referenceLineageId']}\t{reference['role']}\t{reference.get('citationKey') or ''}")
+        rows.append("\t".join(["stories", "show", "reference", reference["referenceLineageId"], reference.get("role") or "no role", str(reference.get("citationKey") or ""), reference["title"],
+                               f"host {reference['host']}", f"status {reference['status']}", str(reference.get("note") or "")]))
     for linked in result["related"]:
         rows.append("\t".join(["stories", "show", "related", linked["lineageId"], linked["title"], f"type {linked['type']}", f"stage {linked['stage']}", str(linked.get("note") or "")]))
-    for linked in result["relatedReferences"]:
-        rows.append("\t".join(["stories", "show", "see-also-reference", linked["referenceId"], linked["title"], f"host {linked['host']}", f"status {linked['status']}", str(linked.get("note") or "")]))
     for odd in result["unofficialRelations"]:
         rows.append("\t".join(["stories", "show", "unofficial-relation", odd["relationId"], odd["predicate"], odd["otherLineageId"], "seeded type" if odd["knownType"] else "unknown name",
                                "not shown as a Related story"]))
@@ -524,26 +522,27 @@ def stories_lens_check(flags: list[str]) -> None:
     """papyrus stories check-lenses --story <lineage> [--lens people|agents|search|social] [--static <web directory>] [--no-network] [--json]
 
     Read only; it writes nothing. Runs the checks of the four review lenses that code can run on the Story's current version and prints each finding
-    with its state (Looks fine, Needs a look, Problem, Could not check), plain words and where to look. Four problems must be fixed before a lens
-    step can close as done: an image with no alt text, a third-party image with no credit, a video with no title or no credit and a Markdown copy that differs from the source.
-    --static names the site's web directory (it holds projection.json; default PAPYRUS_SITE_STATIC_DIR); without it the checks that need the site's
-    settings say they could not be checked (docs/four-lens-review.md). The social lens fetches the planned share picture (status, type, format, size);
+    with its state (Looks fine, Needs a look, Problem, Could not check; P19, links to the site's own Stories, is only ever a warning and needs the site's projection.json), plain words and where to look. These problems must be fixed before a lens
+    step can close as done: an image with no alt text, a third-party image with no credit, a video with no title or no credit, and a Markdown copy that differs from the source.
+    --static names the site's web directory (it holds projection.json); without it the settings come from PAPYRUS_SITE_STATIC_DIR, then web/projection.json in the working
+    directory, the one lookup every run uses (site_settings.site_static_directory); with none the checks that need them say they could not be checked (docs/four-lens-review.md). The social lens fetches the planned share picture (status, type, format, size);
     --no-network skips that fetch and the check reports the picture as not verified."""
     from .audience_lenses import LENS_VERSION, STATE_LABELS
-    from .lens_evidence import blockers, load_site, not_run, run_checks, story_from_row, summarize
+    from .lens_evidence import blockers, not_run, run_checks, site_for_checks, story_from_row, summarize
     from .story_reporting import current_story_version
-    from .story_types import SITE_STATIC_DIRECTORY_ENV
 
     options = parse_options(flags)
     lineage_id = _required_option(options, "story")
     lens = normalize_string(options.get("lens"))
-    static = normalize_string(options.get("static")) or os.environ.get(SITE_STATIC_DIRECTORY_ENV, "").strip() or None
+    static = normalize_string(options.get("static")) or None
     client, _ = create_authoring_client()
     story = story_from_row(current_story_version(client, lineage_id))
-    site = load_site(static)
+    site = site_for_checks(static)
     from .share_image_check import fetch_over_http
 
-    findings = run_checks(story, site, lens=lens, fetch_image=None if options.get("no-network") else fetch_over_http)
+    from .story_link_check import ClientLookup
+
+    findings = run_checks(story, site, lens=lens, fetch_image=None if options.get("no-network") else fetch_over_http, story_lookup=ClientLookup(client))
     counts, problems, skipped = summarize(findings), blockers(findings), not_run(lens)
     if options.get("json"):
         print(json.dumps({"ok": True, "story": lineage_id, "versionId": story.version_id, "versionNumber": story.version_number, "lensVersion": LENS_VERSION,
@@ -590,7 +589,7 @@ def stories_assign_research(flags: list[str]) -> None:
 
     An editor's research assignment on a Story: an Assignment working on the Story's lineage, in the Story's section, with the direction as its
     instructions. The run searches the web, opens the sources it finds and reads as much of each as fits the model's input; its packet says which it read. Its context profile is ``reporter`` (``papyrus assignments context-pack`` shows what the reporting agent is given). A Story at the
-    idea stage moves to the assignment stage through the recorded stage move; a Story at any other stage stays where it is."""
+    idea stage moves to the reporting stage through the recorded stage move; a Story at any other stage stays where it is."""
     options = parse_options(flags)
     apply = resolve_mutation_apply(options, "stories assign-research")
     lineage_id = _required_option(options, "story")
@@ -598,6 +597,22 @@ def stories_assign_research(flags: list[str]) -> None:
     if not direction or not direction.strip():
         raise ValueError("--direction (or --direction-file) is required.")
     client, _ = create_authoring_client()
+    actor = normalize_string(options.get("actor-label")) or "papyrus-cli"
+    result = assign_research(client, lineage_id, direction, actor=actor, title=options.get("title"), kind=options.get("type"), extra=options)
+    print(f"stories\tassign-research\tnote\t{RESEARCH_RUN_NOTE}")
+    moves = result["story"].get("stage") == "idea"
+    print(f"stories\tassign-research\t{lineage_id}\t{result['assignmentId']}\t{'moves the Story to reporting' if moves else 'Story stays at ' + str(result['story'].get('stage'))}\t{'write' if apply else 'dry run'}")
+    if apply and moves:
+        moved = move_story_stage(client, lineage_id, "reporting", actor=actor, reason=f"Research assignment {result['assignmentId']} created")
+        print(f"stories\tassign-research\tmoved\t{moved['from']}\t{moved['stage']}")
+    if apply:
+        print_reminder(client, lineage_id)
+
+
+def assign_research(client, lineage_id: str, direction: str, *, actor: str, title: Any = None, kind: Any = None, extra: dict | None = None) -> dict:
+    """The research assignment of ``stories assign-research``, on whatever client runs it (the command line's, or the hosted tools' for a signed-in editor's session): the
+    coverage check at the pitch, the Assignment in the Story's section with the direction as its instructions. The caller moves an idea to reporting. Returns the Assignment's id
+    and the Story as read."""
     story = current_story_version(client, lineage_id)
     if story.get("stage") == "idea":   # committing the pitch: the coverage check comes first, and it is refused before any Assignment is made
         from .story_checklist import require_coverage_recorded
@@ -609,19 +624,11 @@ def stories_assign_research(flags: list[str]) -> None:
 
     section_value = normalize_string(story.get("section"))
     section = find_section(client, section_value) if section_value and not is_type_shaped(section_value, story.get("type")) else None
-    actor = normalize_string(options.get("actor-label")) or "papyrus-cli"
     result = create_research_assignment(client, {
-        **options,
-        **research_assignment_options(story, lineage_id, direction, section, actor=actor, title=options.get("title"), kind=options.get("type")),
+        **(extra or {}),
+        **research_assignment_options(story, lineage_id, direction, section, actor=actor, title=title, kind=kind),
     })
-    print(f"stories\tassign-research\tnote\t{RESEARCH_RUN_NOTE}")
-    moves = story.get("stage") == "idea"
-    print(f"stories\tassign-research\t{lineage_id}\t{result['assignmentId']}\t{'moves the Story to assignment' if moves else 'Story stays at ' + str(story.get('stage'))}\t{'write' if apply else 'dry run'}")
-    if apply and moves:
-        moved = move_story_stage(client, lineage_id, "assignment", actor=actor, reason=f"Research assignment {result['assignmentId']} created")
-        print(f"stories\tassign-research\tmoved\t{moved['from']}\t{moved['stage']}")
-    if apply:
-        print_reminder(client, lineage_id)
+    return {**result, "story": story}
 
 
 def stories_fire_triggers(flags: list[str]) -> None:

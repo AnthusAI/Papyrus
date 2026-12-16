@@ -1,0 +1,20 @@
+{
+  "id": "PPY-ed11d01e-a24f-4f73-b4d7-4c0a3147d480",
+  "title": "Today groups repeated failed runs by cause",
+  "description": "Done in PR feat/announcements-today-failure-groups: failureGroups, FAILING text, console Failing section.",
+  "type": "task",
+  "status": "open",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-fb809ae7-26de-41d5-976c-c2cd72245b18",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-14T22:12:45.258524Z",
+  "updated_at": "2026-12-14T22:12:45.258556Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

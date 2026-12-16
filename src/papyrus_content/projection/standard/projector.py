@@ -40,6 +40,7 @@ from ...markus_renderer.video import csp_text as video_csp_text
 from ...renditions import PrefixedRenditionStore, RenditionCatalog
 
 from ...item_language import translation_kind
+from ...quality_ranking import BUCKETS, rank, rank_in_buckets
 from ...story_from_reference import url_key
 from ...story_public_id import ID_SEGMENT_KEY_SHAPE, check_unique, public_id_of
 from ...story_public_path import id_path
@@ -50,6 +51,7 @@ from ..engine import content_error_types
 from ..projector import (
     HOME_PAGE_PATH,
     PROJECTION_SETTINGS_FILE,
+    VENDOR_CSS_PATH,
     MarkusProjectorSettings,
     MarkusSiteProjector,
     digest_of,
@@ -60,8 +62,9 @@ from ..public_data import clipped, entry_for, hidden_from_public_data, owns_publ
 import inspect
 
 from . import spimes
+from ...markus_renderer.external_links import mark_outside_links, site_hosts
 from ..history_paths import DIRECTORY as HISTORY_DIRECTORY, history_directory, is_history_payload
-from . import alexa_pages, blocks, card_images, components, forum_pages, home_page_blocks, home_page_components, home_page_lists, includes, knowledge_blocks, newsletter_pages, notifications_pages, page_twin
+from . import alexa_pages, blocks, card_images, components, draft_index, forum_pages, home_page_blocks, home_page_components, home_page_lists, includes, knowledge_blocks, newsletter_pages, notifications_pages, page_twin
 from .config import STANDARD_KEYS, CollectionConfig, CustomPage, SectionConfig, StandardSettings, standard_settings_from_mapping
 from .entries import SUMMARY_FIELDS, StandardEntry, apply_floor, build_entries, entry_for_summary, entry_title, first_text, is_id_addressed, newest_first, order_of, sorted_by
 from .environment import SiteEnvironment, resolve_environment
@@ -81,7 +84,7 @@ from .home_page_blocks import LEAD_CLASS
 from . import prominence, prominence_config, reference_prominence
 from .prominence_blocks import Placed, brief_cap, build_rows, front_html, place, placements, style_html, tiers_of
 from .forms import FORM_SCRIPT_PATH, render_form
-from .fragments import MARKUS_ARTICLE_CLOSE_PATTERN, first_image_of, lede_of, with_date_format, with_lede, with_listing
+from .fragments import MARKUS_ARTICLE_CLOSE_PATTERN, MARKUS_HEADER_PATTERN, first_image_of, lede_of, with_date_format, with_lede, with_listing
 from .family import family_footer
 from .grouping import group_entries, group_key, group_label
 from .hooks import NO_HOOKS, HookSite, Hooks, load_hooks
@@ -126,6 +129,7 @@ ARTICLE_OPEN_PATTERN = re.compile(r'^\s*<article class="markus-document"[^>]*>')
 COMPONENTS_CSS_PATH = "css/markus-components.css"
 
 KNOWLEDGE_CSS_PATH = "css/papyrus-knowledge.css"
+LINKS_CSS_PATH = "css/papyrus-links.css"   # citations and links that leave the site: linked on every page, before the site's own stylesheets
 HOME_PAGE_CSS_PATH = "css/papyrus-home-page.css"
 SECTION_FRONTS_CSS_PATH = "css/papyrus-section-fronts.css"
 NAV_SCRIPT_PATH = "_plugins/papyrus-nav-v1.js"
@@ -147,6 +151,16 @@ def own_page_actions_stylesheet(standard: StandardSettings) -> bool:
 
 #: The pages core generates that carry the page actions when ``pageActions.everywhere`` is on (items and authored pages always could).
 EVERYWHERE_KINDS = ("home", "listing", "tags", "tag", "archive", "showcase", "thread", "reference_list")
+
+
+
+def _cited_address_keys(front_matter: Mapping[str, Any]) -> set[str]:
+    """The address keys (``url_key``) of the sources in a Story's own ``citations:`` list, so the rail never repeats what the list already shows."""
+    entries = front_matter.get("citations") if isinstance(front_matter, Mapping) else None
+    if not isinstance(entries, Mapping):
+        return set()
+    keys = {url_key(str(entry.get(name) or "")) for entry in entries.values() if isinstance(entry, Mapping) for name in ("URL", "url")}
+    return {key for key in keys if key}
 
 
 class StandardMarkusProjector(MarkusSiteProjector):
@@ -171,6 +185,7 @@ class StandardMarkusProjector(MarkusSiteProjector):
         if "css/markus-vendor.css" not in settings.chrome.stylesheets:
             files.pop("css/markus-vendor.css", None)  # a site that does not link Markus's stylesheet does not publish it
         self._passthrough = frozenset(copy_directories(static_directory, standard.static_copy, files))
+        files[LINKS_CSS_PATH] = (ASSET_DIRECTORY / "papyrus-links.css").read_bytes()
         if standard.components_css:
             files[COMPONENTS_CSS_PATH] = (ASSET_DIRECTORY / "markus-components.css").read_bytes()
             files[KNOWLEDGE_CSS_PATH] = (ASSET_DIRECTORY / "papyrus-knowledge.css").read_bytes()
@@ -539,8 +554,25 @@ class StandardMarkusProjector(MarkusSiteProjector):
 
     @property
     def draft_previews_on(self) -> bool:
-        """Whether an unpublished Story is served at its own id address as a draft preview: an id site that has not set ``urls.draftPreviews`` to false."""
-        return self.id_addresses and self.standard.draft_previews
+        """Whether an unpublished Story is served at its own id address as a draft preview: every id-address site, always (Ryan, 2026-12-14: no setting)."""
+        return self.id_addresses
+
+    @property
+    def draft_index_on(self) -> bool:
+        """Whether the index pages offer ``?drafts`` and the drafts file is written: previews are on and ``urls.draftIndex`` is true."""
+        return self.draft_previews_on and self.standard.draft_index
+
+    @property
+    def draft_manifest_key(self) -> str:
+        return self.policy.asset_key(draft_index.MANIFEST_KEY)
+
+    def draft_card(self, item: ProjectedItem) -> dict | None:
+        """The line the drafts file holds for a draft: its title, dek and id address. None for a Story with no page here."""
+        paths = self.item_page_paths(item.summary)
+        return draft_index.card(item, self.policy.url_for_key(paths[0])) if paths else None
+
+    def draft_manifest(self, cards: list[dict]) -> bytes:
+        return draft_index.manifest(cards)
 
     def draft_item_pages(self, item: ProjectedItem, site: SiteIndex) -> dict[str, bytes]:
         """The draft preview of an unpublished Story: its page drawn as it would publish (``item_pages``, against the site with this version in it), only the
@@ -785,9 +817,18 @@ class StandardMarkusProjector(MarkusSiteProjector):
         )
 
     def _related_references(self, site: SiteIndex, summary: ItemSummary) -> tuple[dict, ...]:
-        """The accepted References this Story points a reader to with a ``see_also`` relation, read with the relations (``site_relations.py``), newest linked
-        first. Empty where the Story has none or the client reads no relations. The evidence trail (``uses_evidence``) is not part of it."""
-        return tuple(dict(entry) for entry in site.relations.references.get(summary.item_id, ()))
+        """The References linked to this Story in any role (``site_relations.py``), minus every one its own citations list already has, in the shared order of
+        ``quality_ranking`` (stars inside the site's listing bucket, newest accepted first). Empty where the Story has none or the client reads no relations."""
+        entries = site.relations.references.get(summary.item_id, ())
+        if not entries:
+            return ()
+        cited = _cited_address_keys(summary.front_matter)
+        left = [dict(entry) for entry in entries if url_key(str(entry.get("url") or "")) not in cited]
+        stars, bucket = site.relations.reference_stars, self.standard.listings.bucket
+        if bucket in BUCKETS:
+            return tuple(rank_in_buckets(left, stars=lambda entry: stars.get(str(entry["referenceId"])), moment=lambda entry: entry.get("acceptedAt"), bucket=bucket, as_of=self._day(),
+                                         newest=lambda entry: str(entry.get("acceptedAt") or ""), key=lambda entry: str(entry["referenceId"])))
+        return tuple(rank(left, stars=lambda entry: stars.get(str(entry["referenceId"])), newest=lambda entry: str(entry.get("acceptedAt") or ""), key=lambda entry: str(entry["referenceId"])))
 
     def _citation_pages(self, site: SiteIndex, summary: ItemSummary):
         """``entry -> path`` of our own page for a cited source: the newest published Story (never this page) based on the accepted Reference at
@@ -1458,11 +1499,32 @@ class StandardMarkusProjector(MarkusSiteProjector):
 
     # ------------------------------------------------------------------ page blocks
 
+    def _tweet_rendering(self):
+        from ...markus_renderer.tweet import TweetRendering
+
+        language = self.standard.identity.language
+        return TweetRendering(language=language, strings=self._interface_strings.get(language, {}))
+
+    def _link_words(self):
+        from ...markus_renderer.external_links import LinkWords
+
+        language = self.standard.identity.language
+        return LinkWords(language=language, strings=self._interface_strings.get(language, {}))
+
+    def _own_hosts(self) -> frozenset[str]:
+        from ...markus_renderer.external_links import own_hosts
+
+        return own_hosts(self.standard.identity.production_url, self.environment.origin)
+
     def _fragment(self, text: str, depth: int, source: str = "", *, transform=None, trusted: bool = False, include=None, implicit_band: bool = False) -> str:
         """Tokens and page blocks are handled before Markus; a page with none is converted exactly as before.
 
         ``trusted`` (a page file of the static directory) allows ``::raw``; ``include`` places ``::include`` blocks.
         """
+        with site_hosts(self._own_hosts()):   # the cards an include draws know which addresses are the site's own
+            return self._standard_fragment(text, depth, source, transform=transform, trusted=trusted, include=include, implicit_band=implicit_band)
+
+    def _standard_fragment(self, text: str, depth: int, source: str, *, transform, trusted: bool, include, implicit_band: bool) -> str:
         values = dict(self.standard.values)
         text = blocks.substitute(text, values, source)
         if not blocks.uses_blocks(text):
@@ -1474,7 +1536,19 @@ class StandardMarkusProjector(MarkusSiteProjector):
             fragment = super(StandardMarkusProjector, self)._fragment(markdown, depth, transform=transform)
             return MARKUS_ARTICLE_CLOSE_PATTERN.sub("", ARTICLE_OPEN_PATTERN.sub("", fragment, count=1), count=1).strip()
 
-        return blocks.render(body, source, convert, include, trusted=trusted, implicit_band=implicit_band)
+        return mark_outside_links(blocks.render(body, source, convert, include, trusted=trusted, implicit_band=implicit_band), self._own_hosts())
+
+    @staticmethod
+    def _with_wiki_title(fragment: str, title) -> str:
+        """The front matter ``title`` of a wiki page as the Markus header, ahead of the text, when the fragment has none.
+
+        Markus draws that header itself for a page converted whole, but a page with blocks (every generated wiki page) is converted in pieces
+        without its front matter, so its title would otherwise be a heading written in the body. It is the header Markus draws, so a site that
+        draws its own heading takes it away like any other (``article_body``)."""
+        text = str(title).strip() if isinstance(title, str) else ""
+        if not text or MARKUS_HEADER_PATTERN.search(fragment):
+            return fragment
+        return f'<header class="markus-header"><h1>{components.esc(text)}</h1></header>' + fragment
 
     def preflight_fragment(self, text: str, depth: int, source: str = "", item_type: str = "") -> str:
         """``_fragment`` as the publish check renders a body: ``::include`` blocks are placed (knowledge blocks) or only checked (listings,
@@ -1538,6 +1612,7 @@ class StandardMarkusProjector(MarkusSiteProjector):
             spime = spimes.SpimePresentation(
                 lambda: site.load_spime(summary), self._convert_text, self._interface_strings.get(language, {}), language,
                 self.standard.identity.date_format, self.standard.identity.date_locale, self.item_history_directory(summary),
+                self.standard.identity.time_zone,
             )
         def story_include(attributes):
             if spimes.check_include(attributes, summary.output_path):
@@ -1558,6 +1633,8 @@ class StandardMarkusProjector(MarkusSiteProjector):
             )
         finally:
             self._citation_page_for = None
+        if is_wiki:
+            fragment = self._with_wiki_title(fragment, summary.front_matter.get("title"))
         if self.hooks.item_decorator is not None:
             keywords = {"site": self._hook_site(site)} if "site" in inspect.signature(self.hooks.item_decorator).parameters else {}
             fragment = self.hooks.item_decorator(fragment, summary, **keywords)
@@ -2006,7 +2083,8 @@ class StandardMarkusProjector(MarkusSiteProjector):
             def render(index: int, paged=paged, rendered=rendered) -> tuple[bytes, bytes]:
                 if index not in rendered:
                     chunk = paged.chunks[index]
-                    fragment = home_page_lists.chunk_page_fragment(paged, index, home_page_lists.chunk_items(paged, chunk, self.policy.path))
+                    with site_hosts(self._own_hosts()):
+                        fragment = home_page_lists.chunk_page_fragment(paged, index, home_page_lists.chunk_items(paged, chunk, self.policy.path))
                     head = PageHead(
                         title=f"{paged.page_title}: more References", path=paged.address.page_href(chunk.name),
                         description=f"References that follow the first page of {paged.page_title}.",
@@ -2480,7 +2558,7 @@ class StandardMarkusProjector(MarkusSiteProjector):
         ]
 
     def _public_entry(self, entry: StandardEntry, settings):
-        found = entry_for(entry.summary, entry.key, settings, date=entry.date, image=self.head.og_image(entry.image), publication=self.standard.feeds.title)
+        found = entry_for(entry.summary, entry.key, settings, date=entry.date, image=self.head.og_image(entry.image, default_fallback=False), publication=self.standard.feeds.title)
         return dataclasses.replace(found, url=entry.url) if self.id_addresses and entry.url else found   # a Story at its id address is named with its slug
 
     def _public_data_inputs(self, site):
@@ -2763,6 +2841,10 @@ class StandardMarkusProjector(MarkusSiteProjector):
             sheets.insert(1 if sheets and sheets[0] == "css/markus-vendor.css" else 0, COMPONENTS_CSS_PATH)
         if self.standard.components_css and KNOWLEDGE_CSS_PATH not in sheets and self._knowledge.digest():
             sheets.insert(sheets.index(COMPONENTS_CSS_PATH) + 1, KNOWLEDGE_CSS_PATH)
+        first_own = 0
+        while first_own < len(sheets) and sheets[first_own] in (VENDOR_CSS_PATH, COMPONENTS_CSS_PATH, KNOWLEDGE_CSS_PATH):
+            first_own += 1
+        sheets.insert(first_own, LINKS_CSS_PATH)   # after Markus's and the components' stylesheets, before the site's own: a site can restyle it
         if self._brand is not None:
             sheets += [TOKENS_CSS_PATH, PUBLICATION_CSS_PATH, self._brand.stylesheet_path]
         own_versions: tuple[tuple[str, str], ...] = ()
@@ -2829,6 +2911,8 @@ class StandardMarkusProjector(MarkusSiteProjector):
         if '<details class="spime"' in html_text:
             script = components.esc(self.policy.asset_path(spimes.SCRIPT))
             html_text = html_text.replace("</head>", f'<script defer src="{script}?v={self._spime_script[1]}"></script>\n</head>', 1)
+        if self.draft_index_on and page.kind in draft_index.INDEX_KINDS:   # ?drafts lists the drafts above the page (draft_index.py); the page is otherwise the same
+            html_text = html_text.replace("</body>", draft_index.snippet(components.esc(self.policy.asset_path(draft_index.MANIFEST_KEY))) + "</body>", 1)
         html_text = card_images.use_renditions(html_text, lambda: self._rendition_sources(page), self.policy.asset_root)
         if self.hooks.page_finish is not None:
             html_text = self.hooks.page_finish(html_text, page)

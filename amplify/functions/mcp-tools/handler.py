@@ -75,6 +75,13 @@ def _failure(code: str, message: str, *, unified: bool = False, usage: str = "")
             "structuredContent": {"code": code, "message": message}}
 
 
+def _log_site_error(error: BaseException) -> None:
+    """The cause of a site_error goes to the function's log, never to the caller. Without it a missing grant looks the same as any other failure (``announcements lists show`` failed on the hosted tools for days, unexplained)."""
+    import traceback
+
+    print(json.dumps({"siteError": type(error).__name__, "detail": str(error)[:500], "trace": traceback.format_exc()[-1500:]}))
+
+
 _STALE_DETAIL = re.compile(r"stale_(?:version|revision): (Expected [^\n\"]*)")
 _STALE_FALLBACK = "The record changed since you read it. Read it again (papyrus <noun> show <id>) and retry with the version id or revision it shows."
 
@@ -177,6 +184,8 @@ def handler(event: dict, context: Any) -> dict:
     except GraphQLRequestError as error:
         if "stale_revision" in str(error) or "stale_version" in str(error):
             return _failure("stale_revision", _stale_message(error), unified=unified, usage=usage(error))
+        _log_site_error(error)
         return _failure("site_error", "The site could not complete the request.", unified=unified, usage=usage(error))
     except Exception as error:
+        _log_site_error(error)
         return _failure("site_error", "The site could not complete the request.", unified=unified, usage=usage(error))

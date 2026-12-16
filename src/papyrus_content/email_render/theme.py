@@ -4,6 +4,7 @@ import re
 from dataclasses import dataclass
 from typing import Any, Mapping
 
+MIN_BUTTON_CONTRAST = 4.5
 _HTTPS_URL = re.compile(r"https://[^\s\"'<>\\`]{1,500}")
 _CONTROL = re.compile(r"[\x00-\x1f\x7f]")
 _OPTIONAL_CSS = (
@@ -57,6 +58,13 @@ class EmailTheme:
                 value = getattr(self, name)
                 if not isinstance(value, int) or isinstance(value, bool) or not 1 <= value <= 2000:
                     raise ValueError(f"Email theme value {name!r} is required with a wordmark image (1 to 2000 pixels)")
+        if self.button_text and self.button_fill:
+            ratio = contrast_ratio(self.button_text, self.button_fill)
+            if ratio is not None and ratio < MIN_BUTTON_CONTRAST:
+                raise ValueError(
+                    f"Email theme 'button_text' {self.button_text} on {self.button_fill} has contrast {ratio:.1f}:1; "
+                    f"at least {MIN_BUTTON_CONTRAST}:1 is required"
+                )
         if self.footer_wordmark_width is not None:
             value = self.footer_wordmark_width
             if not isinstance(value, int) or isinstance(value, bool) or not 1 <= value <= 400:
@@ -128,6 +136,30 @@ def theme_from_config(cfg: Mapping[str, Any], site_name: str) -> EmailTheme:
         if cfg.get(key) is not None:
             kwargs[attr] = cfg[key]
     return EmailTheme(**kwargs)
+
+
+def contrast_ratio(foreground: str, background: str) -> float | None:
+    """WCAG contrast ratio of two hex colours; ``None`` when either is not a hex colour."""
+    lums = []
+    for color in (foreground, background):
+        m = re.fullmatch(r"#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})", color.strip())
+        if not m:
+            return None
+        h = m.group(1)
+        if len(h) == 3:
+            h = "".join(c * 2 for c in h)
+        lums.append(_luminance(h))
+    hi, lo = max(lums), min(lums)
+    return (hi + 0.05) / (lo + 0.05)
+
+
+def _luminance(h: str) -> float:
+    r, g, b = (int(h[i : i + 2], 16) / 255 for i in (0, 2, 4))
+
+    def lin(c: float) -> float:
+        return c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4
+
+    return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b)
 
 
 def readable_on(color: str) -> str:

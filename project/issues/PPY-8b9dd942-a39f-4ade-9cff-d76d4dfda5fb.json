@@ -1,0 +1,28 @@
+{
+  "id": "PPY-8b9dd942-a39f-4ade-9cff-d76d4dfda5fb",
+  "title": "Docs: ::tweet in repo docs, agent guides, skills, hints, command help",
+  "description": "docs/markus-content-markup.md, docs/embedded-posts.md linked from docs/README.md, regenerate docs/operator-cli.md, guides (write-story), editor skills, skill hints in docs/agent-guidance.md, guidance_checks.py passes.",
+  "type": "task",
+  "status": "closed",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-bc550555-ad74-4426-afdd-0ccc71ae0708",
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "ed25aebe-5042-4e48-9a8f-ba3e60c9d951",
+      "author": "home",
+      "text": "Shipped in Papyrus 6.28.0 (release #2770, batch #2768, 2026-12-14); MoM is live on 6.28.0.",
+      "created_at": "2026-12-14T21:54:52.628852Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-12-14T18:08:57.761380Z",
+  "updated_at": "2026-12-14T21:54:52.862490Z",
+  "closed_at": "2026-12-14T21:54:52.862463Z",
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

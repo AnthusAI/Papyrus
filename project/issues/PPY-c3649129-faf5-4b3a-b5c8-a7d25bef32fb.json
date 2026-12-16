@@ -1,0 +1,66 @@
+{
+  "id": "PPY-c3649129-faf5-4b3a-b5c8-a7d25bef32fb",
+  "title": "Notifications form: lists can start On (selected), description inside the row",
+  "description": "Ryan 2026-12-14: \"This should have weekly and daily enable by default.\" and \"it also needs a description under the new articles since the other two have descriptions.\" and \"The descriptions should be inside those boxes not outside?\" Adds optional per-list `selected: true` to the notifications plugin (config, kind=offered, papyrus-notifications.js); moves the description inside the toggle row (aria-describedby). Machines on Machines: description PR ships now; `selected` PR after the Papyrus release.",
+  "type": "task",
+  "status": "closed",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": null,
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "c4e97068-c61d-4013-abdb-87ad76c32819",
+      "author": "home",
+      "text": "Ryan 2026-12-14: \"Yes, approved, that signup layout looks great.\" (signup form: descriptions inside the rows, weekly and daily On). The manage page got the same in-row descriptions on this PR; it still needs his look before release.",
+      "created_at": "2026-12-15T01:29:57.244852Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "d1778a9c-9096-4dab-b91f-35752196b82a",
+      "author": "home",
+      "text": "Ryan 2026-12-14: \"Both, readers can get the weekly and the daily.\" Removed the choose-one cadence family everywhere (config, list settings, Caducus family/move hook, preferences save, manage page, docs). Every list is an independent On/Off toggle. No stored single-cadence format existed: membership is one row per list; MoM named no family and holds 0 confirmed subscribers (1 pending signup holding stories, weekly and daily).",
+      "created_at": "2026-12-15T01:50:20.839701Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "015b9cd3-2069-40ca-831c-022fea9761fe",
+      "author": "home",
+      "text": "Ryan 2026-12-14: \"Yes, the manage page works.\" (manage page layout approved; the signup layout was approved earlier). He also confirmed his MoM subscription.",
+      "created_at": "2026-12-15T01:58:42.501079Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "8758169f-ff20-4723-8b5e-1c4ec97efacb",
+      "author": "home",
+      "text": "home (mom-close / claude-code / claude-sonnet-5-5): MoM 6.32.2 rollout 2026-12-15. NOT closed. https://machines-on-machines.anth.us/notifications/ on 6.32.2 shows the three lists (New articles and posts, The weekly, The daily) with descriptions in their rows, but all three toggles are Off. The Papyrus feature (per-list selected) is released; MoM's config has no selected: true on weekly and daily (no MoM PR for it, last MoM PR was #576 for the description). Needs a MoM config change.",
+      "created_at": "2026-12-15T12:56:49.239696Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "458a4618-8b91-4cec-a9d6-79f33929b80a",
+      "author": "home",
+      "text": "Live on MoM 12-15 (MoM PR #596, released with the 6.34.1 bump): the notifications form starts with The weekly and The daily switched on and New articles off, checked in the browser. Closing.",
+      "created_at": "2026-12-15T17:39:27.822490Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude-code",
+        "model": "claude-opus-5-5",
+        "name": "coordinator"
+      }
+    }
+  ],
+  "created_at": "2026-12-15T01:20:44.014893Z",
+  "updated_at": "2026-12-15T17:39:28.193925Z",
+  "closed_at": "2026-12-15T17:39:28.193883Z",
+  "agent": {
+    "platform": "claude_code",
+    "model": "Claude Opus 5.5",
+    "name": "Claude"
+  },
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

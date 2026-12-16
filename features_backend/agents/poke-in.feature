@@ -100,10 +100,6 @@ Feature: Poking in: pause, resume, wake now, redirect and undo
     And the site's wake queue is delivered
     Then the announce agent drafted for "story-1" 1 time
 
-  Scenario: An agent may not redirect
-    When an agent asks the command line to redirect "announce" for "story-1" saying "Do it differently"
-    Then the command line refuses it as "human_required" and the site's wake queue is empty
-
   Scenario Outline: A redirect works the same in the newsroom and on the command line
     Given Story "story-1" is rated 4 stars
     And the site's wake queue is delivered
@@ -116,12 +112,6 @@ Feature: Poking in: pause, resume, wake now, redirect and undo
       | door                 |
       | in the newsroom      |
       | on the command line  |
-
-  Scenario: An agent may not pause, resume or wake
-    When an agent asks the command line to pause "announce" because "I am stuck"
-    Then the command line refuses it as "blocked" and the policy is unchanged
-    When an agent asks the command line to wake "announce" now for "story-1" because "Again"
-    Then the command line refuses it as "human_required" and the site's wake queue is empty
 
   Scenario Outline: Every poke-in works the same in the newsroom and on the command line
     Given Story "story-1" is rated 4 stars
@@ -206,14 +196,6 @@ Feature: Poking in: pause, resume, wake now, redirect and undo
     Given a run "run-9" that recorded no list of its writes
     When Edie undoes run "run-9" in the newsroom because "Just in case"
     Then the undo is refused as "constraint_conflict", saying "recorded no list of what it wrote"
-    And the site's records are as they were
-
-  Scenario: An agent may not undo
-    Given the rating agent's run "run-1" suggested these stars
-      | story   | stars |
-      | story-1 | 4     |
-    When an agent asks the command line to undo run "run-1" because "I made a mistake"
-    Then the undo is refused as "human_required", saying "needs a person"
     And the site's records are as they were
 
   Scenario Outline: Undo works the same in the newsroom and on the command line

@@ -19,12 +19,39 @@
       "text": "Partly done: the portable worker (scripts/ci-worker, --doctor, --scale-to-cores) merged to develop in PR #2585 (5eedaac92). Left: record idle and loaded wall clocks and peak load from a real run on the coding machine; start the worker on a second machine to prove the queue carries over.",
       "created_at": "2026-12-12T14:58:38.760258Z",
       "comment_type": "default"
+    },
+    {
+      "id": "b09f7a64-a6f6-4349-a28e-9a18e871bda1",
+      "author": "home",
+      "text": "Board sweep 2026-12-14 (Ryan: close completed issues). Open. Portable worker merged (#2585). Remaining: record idle and loaded wall clocks and peak load from a real run, and start the worker on a second machine to prove the queue carries over.",
+      "created_at": "2026-12-15T01:18:56.201970Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude-code",
+        "model": "claude-sonnet-5-5",
+        "name": "board-sweep"
+      }
+    },
+    {
+      "id": "a5519cb3-39cf-408b-b6d6-19a5cbbaef55",
+      "author": "home",
+      "text": "Recorded 2026-12-15 from today's real ci-local runs on BlackbookM1 (10 cores; the worker log says '10 cores'). Every run was under agent load; the lowest starting load average seen was 9.0 and typical starts were 17 to 104, so no idle run exists. Groups run in parallel, so wall clock is the slowest group.\nFull 9-group runs (wall clock, peak 1-minute load; slowest group): batch-i first run 983 s, peak 138.0 (python-behave 983, ts-test 956, python-unit 786 fail, ts-check 563, ts-misc 569, ts-build 370, ts-policy 152, ts-boundary 123, python-checks 28); PR 2846 run 926 s, peak 103.8 (python-behave 926.1, ts-test 915.7, python-unit 735.1, ts-misc 567.3, ts-check 531.0, ts-build 361.0, ts-policy 154.7, ts-boundary 127.2, python-checks 45.9); batch-k first run: wall clock and peak load not captured, the report's slowest group is python-behave 1557.1 (python-unit 1220.1 fail, ts-test 1479.2 fail, ts-misc 675.2 fail, ts-check 806.5, ts-build 461.3, ts-policy 146.2, ts-boundary 119.8, python-checks 24.1). Reruns of failed groups: batch-i python-unit + python-checks 298 s, peak 17.6; batch-k python-unit, ts-misc, ts-test 767 s, peak 114.6 (python-unit 623.7, ts-misc 296.4, ts-test 767.2). Full-suite equivalent for batch-i after the rerun: 983 s (python-behave); for batch-k: 1557 s. Compare hosted median 18 min (1080 s) and p90 45 min (2700 s): the loaded full suite ran 15 to 26 min.\nNot recorded by ci-local itself: peak load is printed to the console only, not stored in the JSON report (the reports hold group name, result, seconds). A small follow-up would add wall_clock and peak_load to the report. Left open: (1) an idle run (no agents running) for the baseline; (2) starting the worker on a second machine to prove the queue carries over, which cannot be done from this machine.\n",
+      "created_at": "2026-12-15T19:20:59.706277Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude-code",
+        "model": "claude-sonnet-5-5",
+        "name": "board-verify"
+      }
     }
   ],
   "created_at": "2026-12-12T06:59:35.755063Z",
-  "updated_at": "2026-12-12T14:58:38.961474Z",
+  "updated_at": "2026-12-15T19:20:59.706622Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
-  "custom": {}
+  "custom": {
+    "project_label": "PPY",
+    "source": "shared"
+  }
 }

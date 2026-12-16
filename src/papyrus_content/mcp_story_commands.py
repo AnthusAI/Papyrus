@@ -78,13 +78,36 @@ class StaffStoryCommands:
             return {"created": False, "error": (str(error).splitlines() or [type(error).__name__])[0], "retry": retry}
         return {"created": True, "id": made["assignmentId"], "assignmentTypeKey": made["assignmentTypeKey"], "queueKey": made["queueKey"], "status": made["status"]}
 
-    def story_update(self, principal, *, lineageId, expectedCurrentVersionId, expectedRevision, title=None, subtitle=None, blurb=None, slug=None, section=None,
+    def story_update(self, principal, *, lineageId, expectedCurrentVersionId, expectedRevision, title=None, dek=None, blurb=None, slug=None, section=None,
                      type=None, reason=None) -> dict:
-        if not any(value is not None for value in (title, subtitle, blurb, slug, section, type)):
-            raise _tools().InvalidArgument("Give at least one of title, subtitle, blurb, slug, section or type to change.")
+        if not any(value is not None for value in (title, dek, blurb, slug, section, type)):
+            raise _tools().InvalidArgument("Give at least one of title, dek, blurb, slug, section or type to change.")
         type = self._checked_type(type)
         return self._story_operation(principal, "update", {"lineageId": lineageId, "expectedCurrentVersionId": expectedCurrentVersionId, "expectedRevision": expectedRevision,
-                                                           "title": title, "subtitle": subtitle, "blurb": blurb, "slug": slug, "section": section, "type": type, "reason": reason})
+                                                           "title": title, "dek": dek, "blurb": blurb, "slug": slug, "section": section, "type": type, "reason": reason})
+
+    def story_assign_research(self, principal, *, lineageId, direction, type=None, title=None) -> dict:
+        """``stories assign-research`` for a signed-in editor, a person or an agent in that session: the same Assignment as the command line's (``story_commands.assign_research``),
+        and an idea moves to reporting through the recorded stage move."""
+        import contextlib
+        import io
+
+        from .story_commands import assign_research
+
+        current = self._story_current(principal, lineageId=lineageId)["story"]
+        who = f"agent:{principal.subject}" if getattr(principal, "is_agent", False) else getattr(principal, "subject", None) or "papyrus-cli"
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                made = assign_research(self.client, lineageId, direction, actor=who, title=title, kind=type)
+        except ValueError as error:
+            raise _tools().InvalidArgument(str(error)) from None
+        result = {"lineageId": lineageId, "assignmentId": made["assignmentId"], "assignmentTypeKey": made["assignmentTypeKey"], "queueKey": made["queueKey"], "status": made["status"],
+                  "movedToReporting": False}
+        if current.get("stage") == "idea":
+            moved = self.story_move_stage(principal, lineageId=lineageId, expectedCurrentVersionId=current["id"], expectedRevision=current["revision"], stage="reporting",
+                                          reason=f"Research assignment {made['assignmentId']} created")
+            result["movedToReporting"] = bool(moved.get("changed", True))
+        return result
 
     def story_localize(self, principal, *, lineageId, language) -> dict:
         return self._story_operation(principal, "localize", {"lineageId": lineageId, "language": language})
@@ -93,17 +116,17 @@ class StaffStoryCommands:
         return self._story_operation(principal, "list_localizations", {"lineageId": lineageId})
 
     def story_save_revision_from_files(self, principal, *, lineageId, expectedCurrentVersionId, body, reason, images=None, frontMatter=None, advance=False, stage=None,
-                                       dryRun=False) -> dict:
+                                       dryRun=False, rewrite=False) -> dict:
         from .story_folder_save import save_from_folder
 
         return save_from_folder(self, principal, lineageId, expected=expectedCurrentVersionId, body=body, reason=reason, images=images, front_matter=frontMatter,
-                                advance=bool(advance), stage=stage, dry_run=bool(dryRun))
+                                advance=bool(advance), stage=stage, dry_run=bool(dryRun), rewrite=bool(rewrite))
 
     # --- Checklist & Links ---------------------------------------------------------------------------------------------------------------------
     def story_complete_step(self, principal, *, lineageId, step, state="done", reason=None, note=None, evidence=None, onInstructionOf=None, quote=None) -> dict:
         from .story_provenance import current_provenance
 
-        valid = [row["key"] for row in self.story_procedure_show(principal, lineageId=lineageId)["procedure"]["steps"]]   # a read, to check the name
+        valid = self._story_step_keys(principal, lineageId)   # a read, to check the name
         if step not in valid:
             raise _tools().InvalidArgument(f"Unknown step {_tools()._shown(step)}. This Story's steps: {', '.join(valid)}.", field="step")
         payload = {"lineageId": lineageId, "stepKey": step, "state": state, "reason": reason, "note": note, "evidence": evidence, "onInstructionOf": onInstructionOf, "quote": quote}
@@ -120,26 +143,98 @@ class StaffStoryCommands:
             raise _tools().InvalidArgument(_remote(first.get("message"), "The step was not changed."))
         return answer
 
+    def _story_step_keys(self, principal, lineageId) -> list[str]:
+        """The step keys the Story's own checklist has: a translation's lineage has the language checklist (translate, faithfulness, copy_edit, human_review, publish), every other
+        Story the site's procedure. The server's ``set_step`` routes by the same rule, so a name this accepts is a name it records."""
+        from .story_checklist import is_translation_version, template_steps, translation_procedure
+        from .newsroom_process import procedure_of
+        from .story_reporting import working_rows
+
+        rows = working_rows(self._story_versions(lineageId))
+        if len(rows) == 1 and is_translation_version(self.client, rows[0]):
+            return [step.key for step in template_steps(translation_procedure(procedure_of(self.client)))]
+        return [row["key"] for row in self.story_procedure_show(principal, lineageId=lineageId)["procedure"]["steps"]]
+
     def story_citation_worklist(self, principal, *, lineageId, version=None) -> dict:
         return self._story_operation(principal, "citation_worklist", {"lineageId": lineageId, "version": version})
 
     def story_record_citation_check(self, principal, *, lineageId, body, version=None) -> dict:
         return self._story_operation(principal, "record_citation_check", {"lineageId": lineageId, "answers": body, "version": version})
 
-    def story_link_reference(self, principal, *, lineageId, reference, role, note=None, citationKey=None) -> dict:
+    def story_check_lenses(self, principal, *, lineageId, lens=None, noNetwork=False) -> dict:
+        """The deterministic checks of the four review lenses on the Story's current version (read only). The share picture the Story plans is fetched unless ``noNetwork``, and the site's settings
+        are the site's own: the copy the deploy bundles into this function, or on a local run the web directory (``site_settings.site_static_directory``). A run with none says what it could not check."""
+        from .lens_evidence import blockers, not_run, site_for_checks, run_checks, story_from_row, summarize
+        from .audience_lenses import LENS_VERSION
+        from .story_reporting import current_story_version
+
+        row = current_story_version(self.client, lineageId)
+        story = story_from_row(row)
+        site = site_for_checks()
+        fetch = None
+        if not noNetwork:
+            from .share_image_check import fetch_over_http as fetch
+        from .story_link_check import ClientLookup
+
+        findings = run_checks(story, site, lens=lens, fetch_image=fetch, story_lookup=ClientLookup(self.client))
+        return {"lineageId": lineageId, "versionId": story.version_id, "versionNumber": story.version_number, "lensVersion": LENS_VERSION, "siteSettingsRead": site is not None,
+                "findings": findings, "counts": summarize(findings), "problems": [found["check"] for found in blockers(findings)], "notRun": not_run(lens)}
+
+    def story_import_translation(self, principal, *, lineageId, language, body, writtenBy, reason, frontMatter=None, draftingByAi=False, dryRun=False) -> dict:
+        """Attach finished copy, written by a person or another agent, as the unpublished translation of a published Story, checked with no model. Never publishes."""
+        from .localize.import_copy import import_translation
+
+        who = f"agent:{principal.subject}" if principal.is_agent else principal.subject
+        try:
+            done = import_translation(self.client, story=lineageId, language=language, body=body, front_matter=frontMatter or None, written_by=writtenBy, applied_by=who, reason=reason,
+                                      drafting_by_ai=bool(draftingByAi), apply=not dryRun)
+        except ValueError as error:
+            raise _tools().InvalidArgument(str(error)) from None
+        record = done.record
+        return {"dryRun": bool(dryRun), "lineageId": done.lineage, "language": done.language, "blocks": done.pairs, "findings": done.findings, "unresolved": done.unresolved,
+                "reason": done.reason, "replaces": done.replaces, "unchanged": done.unchanged, "versionId": record["id"] if record else None, "published": False}
+
+    def story_citations_convert(self, principal, *, lineageId, apply=False) -> dict:
+        """Hoist the ``<Citation>`` and ``<CitationsList>`` components of the Story's current version into front matter ``citations:``, ``[@key]`` markers and
+        ``::citations{}``. A dry run (the default) answers with the diffs; ``apply`` saves them as the next version, quoting the version just read."""
+        from .story_citation_convert import CONVERT_REASON, ConversionRefused, convert, unified_diff
+        from .story_citation_check import story_version_facts
+        from .story_reporting import current_story_version
+
+        row = current_story_version(self.client, lineageId)
+        metadata, _, body, number = story_version_facts(row)
+        front = metadata.get("frontMatterYaml") or ""
+        try:
+            conversion = convert(body, front)
+        except ConversionRefused as error:
+            raise _tools().InvalidArgument(str(error)) from error
+        answer = {"lineageId": lineageId, "versionId": row["id"], "versionNumber": number, "applied": False, "citations": len(conversion.replaced), "lists": conversion.lists,
+                  "newKeys": list(conversion.new_keys), "reusedKeys": list(conversion.reused_keys), "replaced": list(conversion.replaced)}
+        if not conversion.changed:
+            return {**answer, "message": "The current version holds no <Citation> or <CitationsList> component; nothing to convert."}
+        answer["bodyDiff"] = unified_diff(body, conversion.body, "body")
+        answer["frontMatterDiff"] = unified_diff(front, conversion.front_matter, "front matter")
+        if not apply:
+            return {**answer, "message": f"Dry run: nothing was saved. Save it with: papyrus stories citations convert {lineageId} --apply"}
+        saved = self.story_save_revision(principal, lineageId=lineageId, expectedCurrentVersionId=row["id"], body=conversion.body, reason=CONVERT_REASON, frontMatter=conversion.front_matter)
+        return {**answer, "applied": True, "saved": saved, "message": "Saved as the next version. The citation check reads the new keys; run it again."}
+    def story_refresh_tweets(self, principal, *, lineageId, post=None) -> dict:
+        return self._story_operation(principal, "refresh_tweets", {"lineageId": lineageId, "post": post})
+
+    def story_link_reference(self, principal, *, lineageId, reference, role=None, note=None, citationKey=None) -> dict:
         return self._story_operation(principal, "link_reference", {"lineageId": lineageId, "reference": reference, "role": role, "note": note, "citationKey": citationKey})
 
     def story_unlink_reference(self, principal, *, lineageId, reference) -> dict:
         return self._story_operation(principal, "unlink_reference", {"lineageId": lineageId, "reference": reference})
 
-    def story_link_concept(self, principal, *, lineageId, concept, note=None) -> dict:
-        return self._story_operation(principal, "link_concept", {"lineageId": lineageId, "concept": concept, "note": note})
+    def story_link_concept(self, principal, *, lineageId, concept, note=None, reinstate=None) -> dict:
+        return self._story_operation(principal, "link_concept", {"lineageId": lineageId, "concept": concept, "note": note, "reinstate": reinstate})
 
     def story_unlink_concept(self, principal, *, lineageId, concept) -> dict:
         return self._story_operation(principal, "unlink_concept", {"lineageId": lineageId, "concept": concept})
 
-    def story_link_story(self, principal, *, lineageId, to, note=None) -> dict:
-        return self._story_operation(principal, "link_story", {"lineageId": lineageId, "to": to, "note": note})
+    def story_link_story(self, principal, *, lineageId, to, note=None, reinstate=None) -> dict:
+        return self._story_operation(principal, "link_story", {"lineageId": lineageId, "to": to, "note": note, "reinstate": reinstate})
 
     def story_unlink_story(self, principal, *, lineageId, to) -> dict:
         return self._story_operation(principal, "unlink_story", {"lineageId": lineageId, "to": to})
@@ -213,18 +308,38 @@ class StaffStoryCommands:
         return self._story_operation(principal, "unpublish", {"lineageId": lineageId, "expectedCurrentVersionId": expectedCurrentVersionId, "reason": reason})
 
     def story_refresh_page(self, principal, *, lineageId, confirm=False) -> dict:
-        from .page_refresh.cli import rerender_with_job, run_signed_in
+        """Starts the re-render and answers at once with its job key. The function that runs this is stopped after 25 seconds, so it never waits for the job:
+        ``story_page_status`` says how it ended."""
+        from .page_refresh.cli import run_signed_in, start_rerender
 
         arguments: dict[str, Any] = {"scope": "story", "storyLineageId": lineageId}
         if confirm:
             arguments["confirm"] = True
         self._story_current(principal, lineageId=lineageId)   # a Story that is not there is not_found, not a refusal from the site
-        result = rerender_with_job(lambda name, given: run_signed_in(self.client, name, given), "site_rerender_pages", arguments,
-                                   check=f"papyrus stories page refresh {lineageId}")
+        result = start_rerender(lambda name, given: run_signed_in(self.client, name, given), "site_rerender_pages", arguments, check=_page_status_command(lineageId))
         if result.get("ok") is False:
             error = result.get("error") or {}
             raise _tools().InvalidArgument(_remote(error.get("message") or error.get("code"), "The page was not refreshed."))
+        if result.get("scheduled") and result.get("jobKey"):
+            result["check"] = _page_status_command(lineageId, result["jobKey"])
+            result["note"] = "The re-render was started and has not ended yet. Say how it ended with the check command; it names the failure reason if it failed."
         return result
+
+    def story_page_status(self, principal, *, lineageId, jobKey=None) -> dict:
+        """How a Story's page re-render ended: ``state`` is done, failed (with ``reason``), running or unknown. Asks once; reads one record."""
+        from .page_refresh.cli import rerender_status, run_signed_in
+        from .story_rerender import _outcome
+
+        arguments: dict[str, Any] = {"scope": "story", "storyLineageId": lineageId}
+        if jobKey:
+            arguments["jobKey"] = jobKey
+        self._story_current(principal, lineageId=lineageId)
+        result = rerender_status(lambda name, given: run_signed_in(self.client, name, given), "site_rerender_pages", arguments, check=_page_status_command(lineageId, jobKey))
+        if result.get("ok") is False and result.get("error") and not result.get("job"):
+            error = result["error"]
+            raise _tools().InvalidArgument(_remote(error.get("message") if isinstance(error, dict) else error, "The re-render status could not be read."))
+        state, reason = _outcome(result)
+        return {**result, "state": {"ok": "done", "failed": "failed", "running": "running", "unknown": "unknown"}[state], **({"reason": reason} if reason else {})}
 
     def story_move_stage(self, principal, *, lineageId, expectedCurrentVersionId, expectedRevision, stage, reason=None) -> dict:
         return self._story_operation(principal, "move_stage", {"lineageId": lineageId, "expectedCurrentVersionId": expectedCurrentVersionId,
@@ -234,10 +349,14 @@ class StaffStoryCommands:
         return self._story_operation(principal, "spike", {"lineageId": lineageId, "expectedCurrentVersionId": expectedCurrentVersionId,
                                                           "expectedRevision": expectedRevision, "reason": reason})
 
-    def story_retire(self, principal, *, lineageId, expectedCurrentVersionId, expectedRevision, reason=None, dryRun=None) -> dict:
+    def story_retire(self, principal, *, lineageId, expectedCurrentVersionId, expectedRevision, reason=None, dryRun=None, undo=None) -> dict:
         return self._story_operation(principal, "retire", {"lineageId": lineageId, "expectedCurrentVersionId": expectedCurrentVersionId,
-                                                           "expectedRevision": expectedRevision, "reason": reason, "dryRun": dryRun})
+                                                           "expectedRevision": expectedRevision, "reason": reason, "dryRun": dryRun, "undo": undo})
 
     def story_delete(self, principal, *, lineageId, expectedCurrentVersionId, expectedRevision, reason) -> dict:
         return self._story_operation(principal, "delete", {"lineageId": lineageId, "expectedCurrentVersionId": expectedCurrentVersionId,
                                                            "expectedRevision": expectedRevision, "reason": reason})
+
+
+def _page_status_command(lineage: str, job_key: str | None = None) -> str:
+    return f"papyrus stories page status {lineage}" + (f" --job-key '{job_key}'" if job_key else "")

@@ -1,7 +1,7 @@
 """Story verbs that come from the old ``ratings`` and ``items`` groups (PPY-e509d3): ``suggest-rating``, ``confirm-rating``, ``raise-rating-review`` and ``backfill-reference-links``.
 
 This module has VERBS only (no GROUP): the verbs belong to the stories group, which ``grammar/stories.py`` owns. ``suggest-rating`` and ``confirm-rating`` run the rows of the
-operation table (``ratings_suggest``, ``ratings_confirm``) on the hosted tools and on the command line. An agent suggests stars and a person confirms them: an agent's
+operation table (``ratings_suggest``, ``ratings_confirm``) on the hosted tools and on the command line. An unattended run suggests stars and a signed-in editor, a person or an agent in that person's session, confirms them: only an unattended run's
 ``confirm-rating`` is refused.
 """
 from ._wrapped import wrapped
@@ -14,11 +14,10 @@ STALE_VERSION = "--version-id is the version-id that quality show printed (none 
 VERBS: tuple[Verb, ...] = (
     Verb("stories:rating-suggest", "stories", "suggest", "Write & Edit", "Suggest stars for a Story nobody has rated.",
          "Suggest three or four stars for a Story nobody has rated, or five for a five-star candidate. The suggestion sits beside the rating and is never the rating; a Story a person "
-         "has rated is refused, because a person's rating always wins. A person decides it with stories rating confirm.",
+         "has rated is refused, because a person's rating always wins. A signed-in editor (a person, or an agent in that person's session) decides it with stories rating confirm.",
          ("papyrus stories rating suggest story-1 --stars 4",), positionals=(S,), sub_noun="rating"),
     Verb("stories:rating-confirm", "stories", "confirm", "Write & Edit", "Make a Story's suggested stars your rating.",
-         "Make the stars an agent suggested for a Story your rating, or give other stars with --stars instead. Only a person may confirm a rating: an agent is refused, "
-         "so it should ask a person.",
+         "Make the stars an agent suggested for a Story your rating, or give other stars with --stars instead. A person, or an agent working in a signed-in session, may confirm; an unattended run under the site's agent policy never does.",
          ("papyrus stories rating confirm story-1", "papyrus stories rating confirm story-1 --stars 3"), positionals=(S,), sub_noun="rating"),
     Verb("stories:quality-show", "stories", "show", "Write & Edit", "Read the quality rubric for a Story type, or all of the site's rubrics.",
          "Read the explicit quality rubric the star suggestion starts from. --type names a Story type and answers its own rubric, else the site-wide one (scope type or site); without --type it answers "

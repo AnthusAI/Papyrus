@@ -185,6 +185,8 @@ def job_of(context, story):
 def ring(context, event):
     from papyrus_content import monitoring_router as mr
 
+    if not any(key[0] == "MONITORS" for key in context.table_.items):   # a scenario that names its own roster keeps it
+        tr.enrol(context.table_)
     context.rings = getattr(context, "rings", [])
     context.rings.append(mr.handle_decision_ready(
         context.store, event, lambda monitor_id, job_id: tr.run_with(
@@ -353,3 +355,15 @@ def step_no_limit_stop(context):
 @then("the retired fields were ignored with one log line")
 def step_log_line(context):
     assert len(context.log_lines) == 1 and "ceilings" in context.log_lines[0] and "maxItemsPerRun" in context.log_lines[0]
+
+
+@given("another monitor has a router config bound to the same run but is not on the roster")
+def step_not_on_roster(context):
+    hn = context.table_.items[("MONITOR#hn", "CONFIG#router")]
+    context.table_.put_item({**hn, "pk": "MONITOR#off-the-roster"})
+    tr.enrol(context.table_, "hn")
+
+
+@then("the monitor that is not on the roster was not rung")
+def step_not_rung(context):
+    assert context.outcome["collected"] == {"hn": "checked"} and "off-the-roster" not in context.outcome["collected"], context.outcome

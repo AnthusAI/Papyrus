@@ -40,7 +40,7 @@ def public_fields(row):
     if not isinstance(review, dict):
         review = {}
     content = (hashlib.sha256(view.body_markus.encode()).hexdigest(), view.cover_src, view.cover_dark_src)
-    front_copy = tuple((key, front[key]) for key in ("title", "subtitle", "dek", "deck", "description", "summary", "date") if isinstance(front.get(key), str))
+    front_copy = tuple((key, front[key]) for key in ("title", "dek", "deck", "description", "summary", "date") if isinstance(front.get(key), str))
     categories = front.get("categories")
     if isinstance(categories, list):
         categories = tuple(value for value in categories if isinstance(value, str))

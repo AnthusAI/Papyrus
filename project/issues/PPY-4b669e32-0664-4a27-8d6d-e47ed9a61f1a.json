@@ -1,0 +1,62 @@
+{
+  "id": "PPY-4b669e32-0664-4a27-8d6d-e47ed9a61f1a",
+  "title": "Links in a Story's text to the site's own Stories are never checked for an id or a target",
+  "description": "stories list-link-problems reported 0 problems for a Story whose text had five links to the site's own pages that return 404 (/articles/the-comprehension-gap/, /articles/mathematics-now-has-two-frontiers/, /articles/opinion-the-superintelligence-race-has-no-winner/, /posts/anthropic-14-day-wait-frontier-models/, /posts/openai-board-member-ai-accident-most-of-audience-will-die/). Cause: the audit reads only relation edges (stories, references, concepts), never the links written in the text, and no lens judged them. Stories are addressed /<type>/<id>/<slug>/ where the id selects and the slug is decorative, so a link with no id, or with an id no published Story has, is a dead or fragile page. Fix: story_link_check reports each such link, with the id address when exactly one published Story has the slug, in list-link-problems (text link: rows) and in the lens as P19 (an error). No redirects, no slug locks, no library scan: one claim and one published record per link, one slug index read per link with no id.",
+  "type": "bug",
+  "status": "in_progress",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": null,
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "fdbae4d0-4ae9-4646-81ca-e8e4421a2bc4",
+      "author": "home",
+      "text": "Released in Papyrus 6.36.1 (#2870), and half of it works. With the site's web directory named (PAPYRUS_SITE_STATIC_DIR) P19 judges the MoM Story's links correctly. Without it P19 and 11 other checks answer not_assessable, even when run from the site's checkout as the message advises, and the message names a --static flag that stories check-lenses does not have. The hosted tools never have a web directory, so an agent on a connector cannot get these checks at all. Left to do: the site's own deployed settings reach these checks wherever they run, and the message names only what works.",
+      "created_at": "2026-12-16T03:18:17.593012Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-opus-5-5",
+        "name": "Papyrus lead"
+      }
+    },
+    {
+      "id": "43541d1d-108b-40d2-adf2-304f8c3605c2",
+      "author": "home",
+      "text": "The second half is released in Papyrus 6.36.2 (#2874): one lookup finds the site's settings on the command line and in the hosted tools, whose bundle now carries projection.json. Checked on the live MoM Story with the new code from the site's checkout and from a real bundle: P19 passes and every settings check is judged. The hosted MoM tools get it with Machines-on-Machines #603; close this once they are checked live.",
+      "created_at": "2026-12-16T04:06:08.103290Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-opus-5-5",
+        "name": "Papyrus lead"
+      }
+    },
+    {
+      "id": "5e84422c-aa9c-4426-8df6-ad59f9e72eb6",
+      "author": "home",
+      "text": "HANDOFF 2026-12-16 (Claude paused until Sat 12-19; overview in PPY-89ba1a). Next: once MoM is on 6.36.2, run the story lens checks through the MoM connector on a Story that links to our own Stories. P19 must give a verdict, not 'cannot read this site's settings'. Then close.",
+      "created_at": "2026-12-16T05:44:48.761522Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-opus-5-5",
+        "name": "Papyrus lead"
+      }
+    }
+  ],
+  "created_at": "2026-12-16T01:10:08.593095Z",
+  "updated_at": "2026-12-16T05:44:48.761731Z",
+  "closed_at": null,
+  "agent": {
+    "platform": "claude_code",
+    "model": "claude-sonnet-5-5",
+    "name": "cover-and-link-checks"
+  },
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

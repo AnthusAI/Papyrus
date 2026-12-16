@@ -11,6 +11,7 @@ import { assertLiteralResourceName, sanitizeAwsName } from "../site-backend-name
 import { LISTENER_INDEX_KIND } from "./item-change-feed";
 import { FEED_STREAM_VIEW, FEED_TABLES, tableStream, type FeedPlacement, type FeedTable, type StreamReaderId } from "./stream-readers";
 import { setModelKeyParameter } from "./model-key";
+import { setSiteOrigin, siteUrlsFile } from "./site-origin";
 import { allowWakeSending } from "./wake-queue";
 import type { AgentPiece } from "./stack";
 
@@ -76,6 +77,9 @@ export type ChangeFeedsSource = {
   bucketArn: string;
   /** The NAME of the SSM parameter the runs this feed wakes read their model key from (`agents.openAiKeyParameter`; see `model-key.ts`). Unset: the wakes carry none. */
   openAiKeyParameter?: string;
+  /** The `urls` settings of the site's projection.json (`readSiteUrls`). They travel in the function's bundle (`papyrus_environment.json`, never the 4 KB environment), the feed puts them on each
+   *  wake as `siteUrls`, and the runner gives them to the run as `SITE_URLS_JSON`, so a run names a new Story's page before it is in the sitemap. Unset: the wakes carry none. */
+  siteUrls?: Record<string, unknown>;
 };
 
 /** The streams of every feed table the schema has. The Reference, Message and LocalizationRequest streams are the readers' own where they exist; ReviewRequest, Delivery and Assignment had none. */
@@ -122,7 +126,7 @@ export function changeFeedsPiece(brandId: string, source: ChangeFeedsSource): Ag
         memorySize: 256,
         description: "Puts a wake on the site's agent wake queue for each agent that listens for a change to a Reference, review request, Message, translation request or Delivery (PPY-9b9e64).",
         code: pythonLambdaCode(
-          { functionDir: "change-feed", modules: ["papyrus_content"], noDeps: true },
+          { functionDir: "change-feed", modules: ["papyrus_content"], noDeps: true, siteFiles: siteUrlsFile(source.siteUrls) },
           [
             "bash",
             "-c",
@@ -140,6 +144,8 @@ export function changeFeedsPiece(brandId: string, source: ChangeFeedsSource): Ag
       feed.addEnvironment("PAPYRUS_AGENT_PUBLICATION_ID", brandId);
       feed.addEnvironment("PAPYRUS_TENANT_ID", source.tenantId);
       feed.addEnvironment("PAPYRUS_SITE_BUCKET", source.bucketName);
+      // The site's public address goes on each wake, as on the Item feed: a Delivery change wakes the announce agent, which verifies the post's link against it.
+      setSiteOrigin(feed);
       setModelKeyParameter(feed, source.openAiKeyParameter);
       feed.addEnvironment(CHANGE_FEED_STREAMS_ENV, stack.toJsonString(tables.map((table) => ({ stream: source.streams[table], table }))));
       feed.addToRolePolicy(

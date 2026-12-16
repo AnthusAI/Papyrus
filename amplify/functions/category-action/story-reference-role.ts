@@ -13,7 +13,9 @@ import { hasEditorRights } from "../../../lib/staff-groups";
 export const STORY_REFERENCE_PREDICATE = "uses_evidence";
 export const STORY_REFERENCE_KIND = "story.reference";
 export const BASED_ON = "based_on";
-export const STORY_REFERENCE_ROLES: readonly string[] = ["consulted", "cited", BASED_ON];
+/** The labels the guides name. A role is an optional label, not a closed set: any short label of letters, digits and `_` is stored. */
+export const STORY_REFERENCE_ROLES: readonly string[] = ["consulted", "cited", BASED_ON, "see_also"];
+const MAXIMUM_ROLE_LENGTH = 60;
 const MAXIMUM_CITATION_KEY_LENGTH = 200;
 const MAXIMUM_NOTE_LENGTH = 4000;
 
@@ -55,6 +57,16 @@ function parseMetadata(value: unknown): Record<string, unknown> {
   return value && typeof value === "object" && !Array.isArray(value) ? { ...(value as Record<string, unknown>) } : {};
 }
 
+/** The stored form of a role label, as the Python writer stores it (`normalize_role` in story_reporting.py): lower case, words joined by `_`. */
+export function normalizeRole(value: string): string {
+  const text = String(value ?? "").trim().toLowerCase().replace(/[\s-]+/g, "_").replace(/^_+|_+$/g, "");
+  if (!text) throw new Error("The route changes a role to a label; give one.");
+  if (text.length > MAXIMUM_ROLE_LENGTH || !/^[a-z0-9_]+$/.test(text)) {
+    throw new Error(`A role is a short label of letters and digits (at most ${MAXIMUM_ROLE_LENGTH} characters), such as ${STORY_REFERENCE_ROLES.join(", ")}.`);
+  }
+  return text;
+}
+
 function optionalText(value: string | null | undefined, name: string, limit: number): string | null {
   const text = typeof value === "string" ? value.trim() : "";
   if (text.length > limit) throw new Error(`${name} is at most ${limit} characters.`);
@@ -72,7 +84,7 @@ export function isStoryReferenceRow(row: StoryReferenceRow, metadata: Record<str
 
 export async function setStoryReferenceRole(store: StoryReferenceRoleStore, input: StoryReferenceRoleInput): Promise<StoryReferenceRoleResult> {
   if (!hasEditorRights(input.callerGroups)) throw new Error("Only an editor or administrator can change a Story source's role.");
-  if (!STORY_REFERENCE_ROLES.includes(input.role)) throw new Error(`role must be one of ${STORY_REFERENCE_ROLES.join(", ")}.`);
+  const label = normalizeRole(input.role);
   const actor = input.actor.trim();
   if (!actor) throw new Error("Sign in to change a Story's source.");
   const citationKey = optionalText(input.citationKey, "citationKey", MAXIMUM_CITATION_KEY_LENGTH);
@@ -85,7 +97,7 @@ export async function setStoryReferenceRole(store: StoryReferenceRoleStore, inpu
   }
   const previousRole = typeof previous.role === "string" ? previous.role : null;
   // The strongest statement about a reference is never weakened by a later citation (the Python writer keeps the same rule).
-  const role = previousRole === BASED_ON ? BASED_ON : input.role;
+  const role = previousRole === BASED_ON ? BASED_ON : label;
   const metadata: Record<string, unknown> = { ...previous, role, updatedBy: actor, updatedAt: input.now };
   if (citationKey) metadata.citationKey = citationKey;
   if (note) metadata.note = note;

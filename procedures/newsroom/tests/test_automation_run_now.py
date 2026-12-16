@@ -54,6 +54,14 @@ def test_run_now_writes_a_linking_row_then_starts_the_runner_with_the_automation
                                   "summary": "Started by ryan@example.test with Run now on automation distinctive.ttab"}
 
 
+def test_run_now_carries_the_sites_public_address_the_deploy_named_for_the_function(monkeypatch):
+    monkeypatch.setenv("PAPYRUS_SITE_ORIGIN", "https://news.example")
+    assert start()[2][0]["siteOrigin"] == "https://news.example"
+    assert start(site_origin="https://other.example")[2][0]["siteOrigin"] == "https://other.example"
+    monkeypatch.delenv("PAPYRUS_SITE_ORIGIN")
+    assert "siteOrigin" not in start()[2][0]
+
+
 def test_the_row_run_now_writes_is_the_one_the_history_joins():
     _, table, _ = start()
     table.rows[("MONITOR#ttab", f"MANUAL#distinctive.ttab#{NOW}")].update(runId="run-1", status="running")

@@ -1,7 +1,7 @@
 """Lambda entry points of the ``notifications`` plugin. Each builds its dependencies once per container.
 
 * ``router``     direct (asynchronous) invocations: Caducus events handed over by an email Delivery's attempt (``announcements/email_channel.py``), reader actions from the CMS routes (Caducus's public audience)
-* ``email``      the site's email queue: one queued delivery, or one fan-out page of a public kind, per message
+* ``email``      the site's email queue: one queued delivery, or one fan-out page of a public kind, per message; also a direct call for one test copy of an issue (``trial_send.py``)
 * ``x``         the site's x queue: one queued announcement post per message (``x_sender.py``); only where the site is wired for X
 * ``broadcast``  direct (synchronous) invocations by the shared procedure runner: submit, read or withdraw one X announcement through this site's Caducus wiring
                  (``announcements/remote_broadcaster.py``); only where the site is wired for X
@@ -47,6 +47,10 @@ def email_with(rt: Runtime, event: Mapping[str, Any]) -> dict[str, Any]:
 
 
 def email(event: Mapping[str, Any], context: Any = None) -> dict[str, Any]:
+    if event.get("action") == "test_send":   # a direct call from the newsroom's AppSync operation (``ops_proxy.py``), not a queue batch: one test copy of an issue (``trial_send.py``)
+        from .trial_send import email_trial_send
+
+        return email_trial_send(event)
     from .runtime import runtime
 
     return email_with(runtime(), event)

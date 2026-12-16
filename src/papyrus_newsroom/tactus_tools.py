@@ -56,6 +56,7 @@ TOOLS_THAT_DO_NOT_WRITE_STORIES = {
     "papyrus_assign_section": "the section agent asks the gate for references_section_assign itself, and writes a Reference's Section, not a Story",
     "papyrus_review_deadline": "writes a review request's deadline, not a Story",
     "papyrus_deliver_due": "writes a Delivery's due time, not a Story",
+    "papyrus_operations_hygiene": "reads, writes flags and re-sends wakes, not a Story",
     "papyrus_announce_story": "the announce run asks the gate for its own operations",
     "papyrus_assemble_issue": "the assembler run asks the gate for its own operations",
     "papyrus_suggest_links": "reads",
@@ -198,6 +199,15 @@ def papyrus_deliver_due(delivery_id: str, due_at: str) -> dict:
     return deliver_due(delivery_id, due_at)
 
 
+def papyrus_operations_hygiene() -> dict:
+    """The operations hygiene sweep (PPY-50445c): sends again the wake of each overdue record with its own timer's key, reports dead-letter queues and a failed deploy with one flag each, counts runs
+    still unknown, and says one line: clean, or what needs a person. It reads, writes flags and re-sends wakes, and nothing else: it never retries a deploy."""
+
+    from papyrus_content.operations_hygiene import run_sweep
+
+    return run_sweep()
+
+
 def papyrus_announce_story(story: str = "", version: str = "", change: str = "", what: str = "", stage: str = "") -> dict:
     """The announce agent's run for one wake: a Story's page went live (stage_entered into published) or its rating changed (rated). Re-reads the Story as it is now and
     decides from the records, never from the wake: one Announcement and one email Delivery for the Story at a rung the site's policy allows, once however many wakes
@@ -273,50 +283,47 @@ def papyrus_save_story_version(story: str, body_markus: str, reason: str, author
     return result
 
 
-def papyrus_link_story_reference(story: str, reference: str, role: str, author_label: str, note: str = "", citation_key: str = "") -> dict:
-    """Attach a reference to a story as consulted (used in reporting), cited (appears in the article) or based_on (the story is made from it)."""
+def papyrus_link_story_reference(story: str, reference: str, author_label: str, role: str = "", note: str = "", citation_key: str = "") -> dict:
+    """Link a Reference to a story: the one link, whatever the reason. role is an optional label (consulted, cited, based_on, see_also or any short label); a Reference linked again keeps or changes its role, and based_on is never weakened.
+    Every linked Reference that is accepted shows on the story's Related findings rail unless the story's own citations list already has it. A published story's page is re-rendered at once with no purge (`rerendered`; a failure is in `rerenderWarnings`, never an error)."""
 
     _ask_the_gate("papyrus_link_story_reference")
 
     from papyrus_content.graphql_authoring import create_authoring_client
     from papyrus_content.story_reporting import link_reference_to_story
+    from papyrus_content.story_rerender import rerender_after_write, tool_result
 
     client, _ = create_authoring_client()
-    return link_reference_to_story(client, story, reference, role=role, actor=author_label, note=note or None, citation_key=citation_key or None)
+    result = link_reference_to_story(client, story, reference, role=role or None, actor=author_label, note=note or None, citation_key=citation_key or None)
+    changed = [story] if result.get("outcome") in ("created", "updated") else []
+    return {**result, **tool_result(rerender_after_write(client, changed))}
 
 
-def papyrus_link_stories(story: str, see_also_stories: Any, author_label: str, note: str = "", see_also_references: Any = None) -> dict:
+def papyrus_link_stories(story: str, see_also_stories: Any, author_label: str, note: str = "") -> dict:
     """Link a story to other stories for its See also block: pass the story (lineage id or slug) and see_also_stories (a list, or comma separated), each a lineage id or slug.
-    There is no relation to choose. Every one must be an existing story and none the story itself; a link that exists in either direction is left alone.
+    There is no relation to choose. Every one must be an existing story and none the story itself; a link that exists in either direction is left alone. A Reference is linked with papyrus_link_story_reference.
     Returns one row per target with its title, type, stage, outcome (write or exists) and a warning when it is not published yet.
-    see_also_references (optional, a list or comma separated) are Reference ids to "read this source too"; each must exist and be accepted, or nothing is written.
     After a write that created a link, the published stories whose page changed are re-rendered at once with no purge: `rerendered` lists them (lineageId, status ok or failed, purged false);
     a failure is a warning in `rerenderWarnings`, never an error. The change shows on the site within about five minutes."""
 
     _ask_the_gate("papyrus_link_stories")
-    see_also_stories, see_also_references = _plain_lua_data(see_also_stories), _plain_lua_data(see_also_references)
+    see_also_stories = _plain_lua_data(see_also_stories)
 
     from papyrus_content.graphql_authoring import create_authoring_client
-    from papyrus_content.story_links import link_reference_set, link_story_set, resolve_link_references, resolve_link_targets, resolve_story
+    from papyrus_content.story_links import link_story_set, resolve_link_targets
 
     targets = see_also_stories.split(",") if isinstance(see_also_stories, str) else list(see_also_stories or [])
-    reference_ids = see_also_references.split(",") if isinstance(see_also_references, str) else list(see_also_references or [])
+    if not targets:
+        raise ValueError("At least one related story is required.")
     client, _ = create_authoring_client()
-    if targets:
-        resolved, others = resolve_link_targets(client, story, targets)
-    else:
-        if not reference_ids:
-            raise ValueError("At least one related story or Reference is required.")
-        resolved, others = resolve_story(client, story), []
-    references = resolve_link_references(client, reference_ids)
+    resolved, others = resolve_link_targets(client, story, targets)
     from papyrus_content.story_rerender import rerender_after_write, tool_result
 
     lineage = resolved.get("lineageId") or resolved["id"]
     links = link_story_set(client, resolved, others, actor=author_label, provenance="derived", note=note or None)
-    reference_links = link_reference_set(client, resolved, references, actor=author_label, provenance="derived", note=note or None)
     wrote = [row for row in links if row["outcome"] == "write"]
-    changed = [lineage, *(row["lineageId"] for row in wrote)] if wrote or any(row["outcome"] == "write" for row in reference_links) else []
-    return {"story": lineage, "links": links, "referenceLinks": reference_links, **tool_result(rerender_after_write(client, changed))}
+    changed = [lineage, *(row["lineageId"] for row in wrote)] if wrote else []
+    return {"story": lineage, "links": links, **tool_result(rerender_after_write(client, changed))}
 
 
 def papyrus_link_concepts(target_kind: str, target: str, concepts: Any, author_label: str, note: str = "") -> dict:
@@ -613,12 +620,12 @@ def papyrus_check_story_lenses(story: str, lens: str = "") -> dict:
     Leave lens empty for all four."""
 
     from papyrus_content.graphql_authoring import create_authoring_client
-    from papyrus_content.lens_evidence import blockers, load_site, run_checks, story_from_row, summarize
+    from papyrus_content.lens_evidence import blockers, run_checks, site_for_checks, story_from_row, summarize
     from papyrus_content.story_reporting import current_story_version
 
     client, _ = create_authoring_client()
     row = story_from_row(current_story_version(client, story))
-    findings = run_checks(row, load_site(None), lens=lens or None, fetch_image=None)
+    findings = run_checks(row, site_for_checks(), lens=lens or None, fetch_image=None)
     return {"story": story, "versionId": row.version_id, "findings": findings, "counts": summarize(findings), "problems": [f"{f['step']}: {f['check']}: {f['message']}" for f in blockers(findings)]}
 
 

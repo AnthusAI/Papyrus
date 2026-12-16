@@ -87,3 +87,12 @@ Runs are archived, priced, previewable and reversible.
 ## Cleanup
 
 - [Suggestions to nodes that are not concepts are listed and retired](junk-concept-suggestions.feature)
+
+## Not yet placed in the reading order
+
+Added by scripts/generate_feature_chapters.py. Move each entry into the group it belongs to, and say in your own words what it specifies.
+
+<!-- generated:chapter-features -->
+- [An agent working for an editor makes a Concept, gives it a page and sees its tag on the live Story page, all over the connector](concept-management-connector.feature)
+- [A new Concept is checked for near-duplicates from the indexes](concept-fuzzy-duplicates.feature)
+<!-- /generated:chapter-features -->

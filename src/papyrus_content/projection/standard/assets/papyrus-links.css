@@ -1,0 +1,13 @@
+/* Citations and links that leave the site: one look for every Papyrus site, linked on every page before the site's own stylesheets, so a site may restyle any of it.
+   A citation is a small raised number beside the claim, linked to its entry in the References list; an entry links to the source, and any link that
+   leaves the site ends with the external-link icon. The icon is decoration (aria-hidden); a link that opens a new tab says so in words that only a
+   screen reader hears (.papyrus-external-note). Sizes are in em, so they follow the type they sit in. */
+.citation { font-size: .7em; line-height: 0; vertical-align: baseline; position: relative; top: -.55em; margin-left: -.3em; }
+.citation + .citation { margin-left: .15em; }
+.citation a { font-weight: 700; text-decoration: none; }
+.citation a:hover, .citation a:focus-visible { text-decoration: underline; }
+.citationslist li, .citationslist a { overflow-wrap: anywhere; }
+.papyrus-external-tail { white-space: nowrap; }   /* the last character and the icon: the icon never wraps alone, a long address still breaks before it */
+.papyrus-external-icon { width: .85em; height: .85em; margin-inline-start: .25em; vertical-align: -.1em; flex: none; display: inline-block; }
+.papyrus-external-note { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; border: 0; }
+@media print { .papyrus-external-icon { display: none; } }

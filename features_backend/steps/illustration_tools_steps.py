@@ -103,7 +103,7 @@ def agent_chooses_stock(context, url, credit, licence):
 @then("the Story got a cover and a new version")
 def story_has_cover(context):
     saved = context.stories.saved
-    assert len(saved) == 1 and saved[0]["frontMatterYaml"].startswith("image: assets/story-1/"), saved
+    assert len(saved) == 1 and saved[0]["frontMatterYaml"].startswith("image: assets/4f099da1/"), saved
     assert "published" not in str(saved[0]).lower()
     assert context.picture_result["savedVersion"]["versionNumber"] == 2, context.picture_result
 

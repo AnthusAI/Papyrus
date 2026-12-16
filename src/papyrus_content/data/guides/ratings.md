@@ -15,7 +15,7 @@ papyrus references clear-rating ref-123 --version-id v-9 --revision 2026-12-07T1
 ```
 
 - A rating from a signed-in session is recorded as that person, with a plain note on how: `NAME via cli`, and `NAME via cli (AGENT)` when the agent that typed it passes `--agent AGENT` to `stories set-rating`. `--dry-run` on `stories set-rating` checks the version and revision and says what would change without writing.
-- An agent's own session on the hosted tools is recorded as that agent (`agent:<id>`), never as a person's judgement.
+- An agent working in a signed-in session on the hosted tools is recorded as that agent (`agent:<id>`), never as a person's judgement.
 - There is no star value for "none": `clear-rating` removes a rating. Clearing never changes a Reference's status.
 - `references create URL --title T --rationale W` approves a new source at once and takes `--stars` and `--section` too.
 
@@ -25,9 +25,9 @@ Rating a Reference accepts it, in the same write, as the person who rated: a sta
 
 An agent's star on the hosted tools is an agent decision. It accepts a pending or archived Reference, or one a machine rejected, and leaves any acceptance as it was. It never overrides a rejection a person made: the rating is saved and the Reference stays rejected. A person's own star accepts it again.
 
-## An agent suggests, a person decides
+## An unattended agent suggests, a signed-in editor decides
 
-An agent does not rate a Story on its own say-so. It suggests stars for a Story nobody has rated, and a person decides:
+An agent signed in as an editor rates exactly as that editor may: `set-rating` and `rating confirm` work for it, and the rating is recorded as the agent. An unattended run under the site's agent policy (the rating agent on its schedule) never writes a rating, at any rung; it suggests stars for a Story nobody has rated, and a signed-in editor, a person or an agent in that person's session, decides:
 
 ```
 papyrus stories rating suggest story-1 --stars 3
@@ -36,8 +36,8 @@ papyrus stories rating confirm story-1 --stars 4
 ```
 
 - `suggest-rating` takes 3 or 4, or 5 for a five-star candidate. The suggestion sits beside the rating and is never the rating. A Story somebody has rated is refused, because a person's rating always wins.
-- `confirm-rating` makes the suggested stars the person's rating, or `--stars N` gives other stars instead. Only a person may confirm: an agent is refused and should ask a person. A Story with no suggestion has nothing to confirm (rate it with `set-rating`), and one that is already rated is refused (rate it again with `set-rating` to change it).
-- The rating agent that does this on its own (`rate`) reads the published Stories nobody has rated and asks one question about each. **Three stars is the default**: a sound Story that does what the publication publishes. Four only when the Story is clearly better than the usual one, in the reporting, the evidence or the writing. Five is never a rating a machine gives; it flags a five-star candidate for a person, and is used sparingly. It never suggests one or two stars. What it may write is the site's agent policy: at `observe` it records what it would suggest and writes nothing.
+- `confirm-rating` makes the suggested stars the person's rating, or `--stars N` gives other stars instead. A person, or an agent in a signed-in session, may confirm; an unattended run is refused with `not_authorized`. A Story with no suggestion has nothing to confirm (rate it with `set-rating`), and one that is already rated is refused (rate it again with `set-rating` to change it).
+- The rating agent that does this on its own (`rate`) reads the published Stories nobody has rated and asks one question about each. **Three stars is the default**: a sound Story that does what the publication publishes. Four only when the Story is clearly better than the usual one, in the reporting, the evidence or the writing. Five is never a rating an unattended run gives; it flags a five-star candidate for a signed-in editor, and is used sparingly. It never suggests one or two stars. What it may write is the site's agent policy: at `observe` it records what it would suggest and writes nothing.
 - `raise-rating-review` puts a day's suggestions in front of people as one review request, "N ratings suggested, M five-star candidates". A second run the same day adds its Stories to the review while it is open, and never raises a second one. Each row is answered in the console: use the suggested stars, choose others, or leave it. It takes `--day YYYY-MM-DD`, the suggestions in a JSON file named by `--input-file PATH` (a list of `{story, title, stars, reason}`), and `--dry-run`.
 
 ```sh
@@ -62,7 +62,7 @@ papyrus stories quality set-rubric --type release --clear --reason "Use the site
 
 ## Whose decision wins
 
-- A person's rating always wins over a suggestion: none is written beside it, and confirming one needs a person.
+- A person's rating always wins over a suggestion: none is written beside it, and confirming one is a person's or a signed-in agent's decision.
 - A person's rejection of a Reference wins over an agent's star.
 - A person's own acceptance of a Reference is never overwritten by a star.
 - A model's prediction (the Cyclotron's confidence or predicted accept probability, the "recommended" status) is not a rating and never counts as one, however high.

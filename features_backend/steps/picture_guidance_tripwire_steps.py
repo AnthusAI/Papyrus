@@ -14,7 +14,7 @@ from papyrus_content.hints import tripwire
 from papyrus_content.hosted_commands import hosted_commands
 
 BODY = "The text of the Story."
-FIGURE_LINE = '\n\n::image{src="assets/story-1/flow.png" srcDark="assets/story-1/flow.dark.png" alt="A flow" caption="The flow."}\n'
+FIGURE_LINE = '\n\n::image{src="assets/4f099da1/flow.png" srcDark="assets/4f099da1/flow.dark.png" alt="A flow" caption="The flow."}\n'
 
 
 def _patch(context, target, name, value):

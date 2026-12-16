@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "65cc3c8e-2629-4e11-a3ac-359d2d8bd09e",
+  "issue_id": "PPY-d688986a-f657-42a1-9735-f1c6f00067f5",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-14T18:08:55.733Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "::tweet fallback blockquote and checker warning",
+    "description": "Fetch failure, deleted or protected post: plain blockquote with URL and a save/check warning.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-bc550555-ad74-4426-afdd-0ccc71ae0708",
+    "labels": []
+  }
+}

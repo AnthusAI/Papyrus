@@ -11,6 +11,10 @@ How Papyrus tells an agent what to do. The first reader is an agent connected on
 
 Each fact has one home; the others point to it by name and never restate it. The design, with the evidence for each choice, is epic PPY-439a1a on the board. Specifications: [the guidance chapter](../features_backend/guidance/README.md).
 
+## The Markus directive guide
+
+`papyrus guide markus-directives` (`src/papyrus_content/data/guides/markus-directives.md`) lists every directive a body or page may hold and the save codes that refuse a mistake; the full reference is the [Directive reference](markus-content-markup.md#directive-reference). `src/papyrus_content/markus_directive_reference.py` reads the directives from the code (Markus's registry as `papyrus_registry()` registers it, the Papyrus content markup, the page blocks) and `src/papyrus_content/markus_directive_reference_test.py` fails when the reference or the guide leaves one out, so a new directive ships with its section. It has no hint of its own: a refused save already names the code and the line.
+
 ## Skills and guides are checked like code
 
 `src/papyrus_content/guidance_checks.py` reads every packaged skill, every guide and every Story procedure step note (`skill_problems`, `text_problems`, `note_problems`; the guidance features run them). An agent connected only over MCP reads the same text, so for an `editor` skill, a guide or a step note:

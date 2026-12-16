@@ -1,6 +1,6 @@
 Feature: papyrus stories check-lenses reports what code can check about a Story for the four audiences
   An agent about to hand a Story to a person runs papyrus stories check-lenses first, fixes what it can and records what it found. The
-  command reads one Story's current version and, when it is given the site's web directory, the site's settings. It reads nothing else
+  command reads one Story's current version and, when it can find them, the site's settings (web/projection.json in the checkout, the directory in PAPYRUS_SITE_STATIC_DIR, or the copy the deploy bundles into the hosted function). It reads nothing else
   from the site, writes nothing, calls no model and shows no number Papyrus made up. Every check ends in one of five states: it looks
   fine, it needs a look, it is a problem, it could not be checked or it does not apply. Each finding is one plain sentence with the
   evidence behind it. Four problems must be fixed before a lens step can close as done, and the command says so clearly: an image with
@@ -114,6 +114,68 @@ Feature: papyrus stories check-lenses reports what code can check about a Story 
     Then the finding "P10" is a "pass"
     And the finding "C6" is a "pass"
     And no lens step is blocked
+
+  Scenario: An uploaded cover of ours is not third-party
+    Given a Story with the front matter
+      """
+      title: Board refuses
+      image: /assets/harbour/harbour.png
+      coverImage:
+        srcPath: assets/harbour/harbour.png
+        origin: upload
+        candidateId: candidate-upload-e4a45d289453
+      """
+    And the Story body
+      """
+      ::image{src="/assets/harbour/harbour.png" alt="A harbour"}
+
+      The harbour.
+      """
+    When the lens checks run
+    Then the finding "P10" is a "pass"
+    And the finding "C6" is a "pass"
+    And no lens step is blocked
+
+  Scenario: An upload that is somebody else's still needs its credit
+    Given a Story with the front matter
+      """
+      title: Board refuses
+      image: /assets/harbour/harbour.png
+      coverImage:
+        srcPath: assets/harbour/harbour.png
+        origin: upload
+        credit: "Image: Ana Example, CC BY 4.0"
+        licence: CC BY 4.0
+      """
+    And the Story body
+      """
+      ::image{src="/assets/harbour/harbour.png" alt="A harbour"}
+
+      The harbour.
+      """
+    When the lens checks run
+    Then the finding "P10" is a "problem"
+    And the finding "C6" is a "problem"
+
+  Scenario: An upload marked ours in its record is ours even with a source address
+    Given a Story with the front matter
+      """
+      title: Board refuses
+      image: /assets/harbour/harbour.png
+      coverImage:
+        srcPath: assets/harbour/harbour.png
+        origin: upload
+        ours: true
+        sourceUrl: https://example.test/our-photo
+      """
+    And the Story body
+      """
+      ::image{src="/assets/harbour/harbour.png" alt="A harbour"}
+
+      The harbour.
+      """
+    When the lens checks run
+    Then the finding "P10" is a "pass"
 
   Scenario: A local picture with a credit passes
     Given a Story with this body
@@ -303,7 +365,7 @@ Feature: papyrus stories check-lenses reports what code can check about a Story 
     And the finding "P1" says "placeholder"
     And the finding "S1" lists "whether another Story on this site has the same title" as not checked
 
-  Scenario: The share picture comes from the Story, its first picture or the site default
+  Scenario: The share picture comes from the Story or its first picture, never the site default
     Given a Story with the front matter
       """
       title: Board refuses
@@ -323,7 +385,7 @@ Feature: papyrus stories check-lenses reports what code can check about a Story 
       """
     And the site has a default share picture
     When the lens checks run
-    Then the finding "C3" says "no picture of its own"
+    Then the finding "C3" says "never used for a Story"
 
   Scenario: A share picture needs its own description
     Given a Story with the front matter
@@ -500,6 +562,47 @@ Feature: papyrus stories check-lenses reports what code can check about a Story 
     When I run "stories check-lenses" with "--story story-1 --static" and that web directory
     Then the lens-check output reads "Looks fine" for "A13"
 
+  # one lookup finds the site's settings wherever the checks run. The CLI finds web/projection.json in the site's checkout; the hosted tool
+  # reads the copy the deploy bundles into the function (a file in the bundle, never an environment variable). With neither, the check says so and names only advice that works.
+  Scenario: The command run from the site's checkout reads the settings with no flag and judges links to the site's own Stories
+    Given the site's checkout has a web/projection.json that addresses its Stories by id under "articles"
+    And a Story at the "copywriting" stage with this body
+      """
+      Read [the gap](/articles/the-comprehension-gap/).
+      """
+    When I run "stories check-lenses" with "--story story-1"
+    Then the lens-check output reads "Needs a look" for "P19"
+    And the lens-check output says "no Story has that slug" for "P19"
+    And the lens-check output reads "Looks fine" for "A13"
+    And the lens-check output has no "blocked" line for "P19"
+
+  Scenario: The hosted tool reads the settings the deploy bundled and judges links to the site's own Stories
+    Given the deploy bundled the site's projection.json into the hosted function, addressing its Stories by id under "articles"
+    And a Story at the "copywriting" stage with this body
+      """
+      Read [the gap](/articles/the-comprehension-gap/).
+      """
+    When the hosted tool checks the Story's lenses
+    Then the hosted answer says the site's settings were read
+    And the finding "P19" is a "concern"
+    And the finding "P19" says "no Story has that slug"
+    And the finding "P19" is only a warning
+    And the finding "A13" is a "pass"
+    And the hosted answer blocks no lens step
+
+  Scenario: With no settings anywhere the checks say so and name only advice that works
+    Given the deploy bundled no settings for the site
+    And a Story at the "copywriting" stage with this body
+      """
+      Read [the gap](/articles/the-comprehension-gap/).
+      """
+    When the hosted tool checks the Story's lenses
+    Then the hosted answer says the site's settings were not read
+    And the finding "P19" is a "not_assessable"
+    And the finding "P19" says "web/projection.json"
+    And the finding "P19" says "PAPYRUS_SITE_STATIC_DIR"
+    And the finding "P19" does not say "--static"
+
   Scenario: The command reads one Story and nothing else from the site
     Given a Story at the "copywriting" stage with this body
       """
@@ -642,3 +745,59 @@ Feature: papyrus stories check-lenses reports what code can check about a Story 
     When the lens checks run
     Then the finding "P2" is a "concern"
     And the finding "P2" says "copy of the blurb"
+
+  Scenario: A link to a Story with no id is a problem that names the id address
+    Given the site addresses its Stories by id under "articles"
+    And the site has a published Story with the id "4e4f510b" and the slug "the-comprehension-gap"
+    And a Story with this body
+      """
+      Read [the gap](/articles/the-comprehension-gap/) first.
+      """
+    When the lens checks run
+    Then the finding "P19" is a "concern"
+    And the finding "P19" says "with no id that may still answer"
+    And the finding "P19" names the address "/articles/4e4f510b/the-comprehension-gap/"
+    And no lens step is blocked
+
+  Scenario: A link whose id names no published Story is a problem
+    Given the site addresses its Stories by id under "articles"
+    And the site has an unpublished Story with the id "aaaa1111" and the slug "draft"
+    And a Story with this body
+      """
+      See [one](/articles/aaaa1111/draft/) and [two](/articles/bbbb2222/ghost/).
+      """
+    When the lens checks run
+    Then the finding "P19" is a "concern"
+    And the finding "P19" says "broken link"
+    And the finding "P19" says "is not published"
+    And the finding "P19" says "no Story has the id bbbb2222"
+
+  Scenario: A link with no id to a slug nobody has is reported without an address
+    Given the site addresses its Stories by id under "articles"
+    And a Story with this body
+      """
+      Read [more](/articles/mathematics-now-has-two-frontiers/).
+      """
+    When the lens checks run
+    Then the finding "P19" is a "concern"
+    And the finding "P19" says "no Story has that slug"
+
+  Scenario: Links by id to published Stories, other pages and other sites pass
+    Given the site addresses its Stories by id under "articles"
+    And the site has a published Story with the id "4e4f510b" and the slug "the-comprehension-gap"
+    And a Story with this body
+      """
+      Read [the gap](/articles/4e4f510b/the-comprehension-gap/), the [list](/articles/), the [about page](/about/) and [a source](https://other.example.org/articles/x/).
+      """
+    When the lens checks run
+    Then the finding "P19" is a "pass"
+
+  Scenario: Without a record of the site's Stories the links are not verified, never passed
+    Given the site addresses its Stories by id under "articles"
+    And the lens checks have no record of the site's Stories
+    And a Story with this body
+      """
+      Read [the gap](/articles/the-comprehension-gap/).
+      """
+    When the lens checks run
+    Then the finding "P19" is a "not_assessable"

@@ -1,0 +1,20 @@
+{
+  "id": "PPY-5762a6bf-fffc-41a2-bc9c-3c0e4fd51a47",
+  "title": "Editors on shared-client sites (Anthus) cannot apply a picture: images apply and the console refuse every sign-in",
+  "description": "Observed 2026-12-14 on anth-us (newsroom.anth.us): papyrus images apply and the newsroom console both fail with 'forbidden: This sign-in is not one that may put a picture on a Story.' Story content-item-same-engine-different-cars-...-01bcad747f4f0745 v21, candidate candidate-upload-1831ae9e486f.\n\nRoot cause: the Anthus image-service Lambda has CURATION_WEB_CLIENT_ID (...019v) and CURATION_MCP_CLIENT_ID but no CURATION_CLI_CLIENT_ID; the CLI and console both sign in with the 019v client. classify_caller (src/papyrus_content/curation_caller.py) returns unseparated-session for every user-pool token; image_service.APPLY_THROUGH only mapped cli/mcp/newsroom sessions, so _apply_operation refused. The apply door (#2482) never worked on a shared-client site. The lanes only separate who may approve a publish; apply never publishes.\n\nFix: APPLY_THROUGH maps unseparated-session to 'signed-in'; verified_declaration treats a missing declaration on unseparated-session as the person (console declares none; CLI always declares). Tests: src/papyrus_content/images/apply_test.py (4 fail before, pass after) and image-apply-signed-in.feature. Stacks on #2791.",
+  "type": "bug",
+  "status": "open",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-326f675d-d439-4169-a287-a8235e626525",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-15T00:02:28.145792Z",
+  "updated_at": "2026-12-15T00:02:28.145855Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

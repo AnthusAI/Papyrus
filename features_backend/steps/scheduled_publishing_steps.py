@@ -62,6 +62,7 @@ class World:
         self.handler = load_handler()
         self.response: dict | None = None
         self.published_log: list[str] = []
+        self.open_steps: str | None = None   # when set, the publish gate refuses with these open steps (a rewrite left review steps open)
 
     def story(self) -> None:
         if not self.built:
@@ -93,11 +94,17 @@ class World:
         """Run the handler with the world's client, service and clock: everything outside the data (the page build) is stood in for."""
         handler = self.handler
         go_live = self.clock.iso()
-        with mock.patch.object(handler, "create_authoring_client", return_value=(self.client, {})), mock.patch.object(handler, "schedule_service", side_effect=lambda client: self.service), \
+        gate = mock.patch("papyrus_content.story_checklist.require_checklist_closed", side_effect=self._gate) if self.open_steps else contextlib.nullcontext()
+        with gate, mock.patch.object(handler, "create_authoring_client", return_value=(self.client, {})), mock.patch.object(handler, "schedule_service", side_effect=lambda client: self.service), \
                 mock.patch.object(handler, "cadence_from_environment", side_effect=lambda zone: self.cadence(zone)), \
                 mock.patch.object(handler, "render_preflight"), mock.patch.object(handler, "projection_configured", return_value=False), \
                 mock.patch.object(handler, "project_item_action", return_value={"projected": True}), mock.patch("papyrus_content.publishing.utc_now_iso", return_value=go_live):
             return handler.handler(event, None)
+
+    def _gate(self, client, item) -> list:
+        from papyrus_content.story_checklist import ChecklistError
+
+        raise ChecklistError(f"Open steps: {self.open_steps}.", open_steps=[{"key": key.strip(), "label": key.strip()} for key in (self.open_steps or "").split(",")])
 
     def schedule(self, payload: dict, caller: Caller | None = None) -> dict:
         self.response = self.call(self.event("scheduleItem", {"operation": "schedule", "arguments": payload}, caller))
@@ -188,6 +195,11 @@ def _agent_saved(context, number, day, month, year) -> None:
     assert saved["versionNumber"] == number, saved
 
 
+@given("the review steps {steps} are open on the newest version")
+def _steps_open(context, steps) -> None:
+    world(context).open_steps = steps
+
+
 @given("Sam published version {number:d}")
 def _published_now(context, number) -> None:
     w = world(context)
@@ -255,28 +267,44 @@ def _both(context) -> None:
     w = world(context)
     event = _scheduled_event(w)
     snapshot = {"claimed_by_rival": None}
-    real_get = w.client.get_record
+    real_list = w.client.list_by_index
     state = {"rival_running": False}
 
-    def get_record(model_name: str, record_id: str):
-        row = real_get(model_name, record_id)
-        if model_name == "Item" and record_id == event["itemId"] and not state["rival_running"] and snapshot["claimed_by_rival"] is None:
+    def list_by_index(index_name: str, key_value: str, **kwargs):
+        rows = real_list(index_name, key_value, **kwargs)
+        if index_name == "itemScheduleByLineage" and not state["rival_running"] and snapshot["claimed_by_rival"] is None:
             state["rival_running"] = True
             snapshot["claimed_by_rival"] = w.fire(event["itemId"], event["scheduledPublishAt"])   # run A, complete, between B's read and B's claim
             state["rival_running"] = False
-        return row
+        return rows
 
-    w.client.get_record = get_record   # type: ignore[method-assign]
+    w.client.list_by_index = list_by_index   # type: ignore[method-assign]
     context.first_run = None
     second = w.fire(event["itemId"], event["scheduledPublishAt"])
-    w.client.get_record = real_get   # type: ignore[method-assign]
+    w.client.list_by_index = real_list   # type: ignore[method-assign]
     context.first_run, context.second_run = snapshot["claimed_by_rival"], second
+
+
+@when("the timer delivers an event naming another time at {day:d} {month} {year:d} at {hour:d}:{minute:d} UTC")
+def _event_for_another_time(context, day, month, year, hour, minute) -> None:
+    w = world(context)
+    w.clock.set(w.utc(day, month, year, hour, minute))
+    event = _scheduled_event(w)
+    w.response = w.fire(event["itemId"], event["scheduledPublishAt"].replace("Z", ".000Z"))   # the same instant written another way is not the stored text
 
 
 @when("a run for 09:00 arrives late")
 def _late(context) -> None:
     w = world(context)
     w.clock.set("2026-11-13T14:05:00Z")
+    old = w.scheduler.history[0]
+    w.response = w.fire(old["itemId"], old["scheduledPublishAt"])
+
+
+@when("the timer fires anyway at {day:d} {month} {year:d} at {hour:d}:{minute:d} UTC")
+def _fires_anyway(context, day, month, year, hour, minute) -> None:
+    w = world(context)
+    w.clock.set(w.utc(day, month, year, hour, minute))
     old = w.scheduler.history[0]
     w.response = w.fire(old["itemId"], old["scheduledPublishAt"])
 
@@ -362,6 +390,32 @@ def _is_published(context, number) -> None:
     assert row["status"] == "published" and served["sourceItemId"] == row["id"], (row, served)
 
 
+@then("version {number:d} is not published")
+def _is_not_published(context, number) -> None:
+    assert world(context).row(number).get("status") != "published"
+
+
+@then("the editors' request names the open steps {steps} and version {number:d}")
+def _request_names_steps(context, steps, number) -> None:
+    requests = list(world(context).client.tables.get("ReviewRequest", {}).values())
+    ask = requests[0]["ask"] if requests else ""
+    assert len(requests) == 1 and requests[0]["id"].startswith("rr-schedule-blocked-") and all(step.strip() in ask for step in steps.split(",")) and f"version {number}" in ask, requests
+
+
+@then("the Story's schedule is blocked on version {number:d}")
+def _blocked_on(context, number) -> None:
+    w = world(context)
+    assert [(row["id"], row["scheduleState"]) for row in _lineage_state(w)] == [(w.row(number)["id"], "blocked")]
+    assert w.service.listing({})["schedules"][0]["state"] == "blocked"
+
+
+@then("the schedule list shows one schedule for the Story, with version {number:d}")
+def _one_listed(context, number) -> None:
+    w = world(context)
+    listed = w.service.listing({})["schedules"]
+    assert [(entry["itemId"], entry["versionNumber"]) for entry in listed] == [(w.row(number)["id"], number)], listed
+
+
 @then("no version of the Story goes live")
 def _nothing_published(context) -> None:
     w = world(context)
@@ -414,14 +468,27 @@ def _indexed(context, number) -> None:
 def _schedule_says(context, message) -> None:
     w = world(context)
     entries = w.service.listing({})["schedules"]
-    assert [entry["message"] for entry in entries] == [message] and entries[0]["state"] == "blocked", entries
+    assert [entry["message"] for entry in entries] == [message] and entries[0]["state"] == "blocked" and message == BLOCKED_MESSAGE, entries
 
 
 @then("the site's editors are told")
 def _editors_told(context) -> None:
     w = world(context)
     requests = list(w.client.tables.get("ReviewRequest", {}).values())
-    assert len(requests) == 1 and requests[0]["mode"] == "flag" and BLOCKED_MESSAGE in requests[0]["ask"], requests
+    assert len(requests) == 1 and requests[0]["mode"] == "flag" and "could not be published" in requests[0]["ask"], requests
+
+
+@then("the run says why it published nothing")
+def _run_says_why(context) -> None:
+    w = world(context)
+    assert w.response["published"] is False and "scheduled for 2026-11-13T14:00:00Z, not for 2026-11-13T14:00:00.000Z" in w.response["reason"], w.response
+
+
+@then("the site's editors are told the schedule is overdue")
+def _editors_told_overdue(context) -> None:
+    w = world(context)
+    requests = list(w.client.tables.get("ReviewRequest", {}).values())
+    assert len(requests) == 1 and requests[0]["mode"] == "flag" and requests[0]["id"].startswith("rr-schedule-overdue-") and "has not gone live" in requests[0]["ask"], requests
 
 
 @then("version {number:d} carries no schedule")
@@ -455,7 +522,7 @@ def _once(context) -> None:
 
 @then("the second run stops without changing anything")
 def _second_stops(context) -> None:
-    assert context.second_run["published"] is False and "claimed" in context.second_run["reason"], context.second_run
+    assert context.second_run["published"] is False and "no schedule" in context.second_run["reason"], context.second_run   # it lost the claim, read the Story again and found nothing left to publish
 
 
 @then("the schedule is removed and will not fire")
@@ -738,10 +805,11 @@ def _tool_answer(context, label) -> None:
     assert context.tool_answer["suggestion"]["label"] == label, context.tool_answer
 
 
-@then("the schedule entry says a newer version exists and that it is still scheduled")
-def _newer_exists(context) -> None:
-    entry = _answer_of(world(context))["schedules"][0]
-    assert entry["newerVersionExists"] is True and entry["state"] == "scheduled" and entry["versionNumber"] == 3 and entry["headVersionNumber"] == 4, entry
+@then("the schedule entry is for the newest version, version {number:d}, and is still scheduled")
+def _entry_follows(context, number) -> None:
+    answer = _answer_of(world(context))
+    entry = answer["schedules"][0]
+    assert len(answer["schedules"]) == 1 and entry["state"] == "scheduled" and entry["versionNumber"] == number and "newerVersionExists" not in entry, answer
 
 
 @then('the schedule entry carries the note "{note}"')

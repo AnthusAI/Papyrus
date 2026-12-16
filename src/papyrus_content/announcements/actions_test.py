@@ -83,29 +83,25 @@ def save_event(mode, claims):
     return event
 
 
-def test_a_credential_issued_to_no_person_client_cannot_turn_announcements_on(monkeypatch):
-    monkeypatch.setenv(actions.PERSON_CLIENT_IDS_VARIABLE, "console-client")
+def test_a_credential_issued_to_the_command_line_client_turns_announcements_on_as_the_console_does(monkeypatch):
     settings = SettingsInMode("dry_run")
     answer = actions.handle_event(save_event("on", {"aud": "cli-client"}), ConnectedAccounts(), settings)
-    assert answer["error"] == "person_only" and settings.saved == []
+    assert answer["ok"] is True and len(settings.saved) == 1
 
 
 def test_a_credential_issued_to_the_console_client_can_turn_announcements_on(monkeypatch):
-    monkeypatch.setenv(actions.PERSON_CLIENT_IDS_VARIABLE, "console-client")
     settings = SettingsInMode("dry_run")
     for claims in ({"aud": "console-client"}, {"client_id": "console-client"}):
         assert actions.handle_event(save_event("on", claims), ConnectedAccounts(), settings)["ok"] is True
     assert len(settings.saved) == 2
 
 
-def test_with_no_person_client_configured_no_credential_is_a_person(monkeypatch):
-    monkeypatch.delenv(actions.PERSON_CLIENT_IDS_VARIABLE, raising=False)
+def test_with_no_client_configured_an_admin_still_turns_announcements_on(monkeypatch):
     answer = actions.handle_event(save_event("on", {"aud": "console-client"}), ConnectedAccounts(), SettingsInMode("off"))
-    assert answer["error"] == "person_only"
+    assert answer["ok"] is True
 
 
 def test_any_credential_may_still_save_other_modes_and_leave_on_alone(monkeypatch):
-    monkeypatch.setenv(actions.PERSON_CLIENT_IDS_VARIABLE, "console-client")
     agent_claims = {"aud": "cli-client"}
     assert actions.handle_event(save_event("dry_run", agent_claims), ConnectedAccounts(), SettingsInMode("off"))["ok"] is True
     assert actions.handle_event(save_event("off", agent_claims), ConnectedAccounts(), SettingsInMode("on"))["ok"] is True

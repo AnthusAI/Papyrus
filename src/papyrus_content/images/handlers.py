@@ -24,6 +24,12 @@ class Caller:
     instruction: str = ""   # an agent acting for an admin: that person's own words (``delegated_by`` is the person), recorded with the version it saves
     gate_run: Any = field(default=None, compare=False)   # an agent's run (agent_gate.GateRun): every call it makes is answered by the one gate
 
+    @property
+    def has_session_authority(self) -> bool:
+        """True for anyone acting in a signed-in session, a person or an agent working in that person's sign-in: what the person may do, the agent may do (Ryan, 2026-12-14). Only an
+        unattended run under the site's agent policy (it has a ``gate_run``) is limited by its rung. Who acted is recorded (``kind``, ``through``); it decides nothing here."""
+        return self.kind == "person" or self.gate_run is None
+
 
 def saved_by_note(caller: Caller) -> dict:
     """The ``savedBy`` note a saved guideline version carries (every kind, the image profile included): who saved it and as what, the person an agent acted for with
@@ -138,8 +144,6 @@ def execute(name: str, arguments: Any, caller: Caller | None = None, handlers: d
             return error_envelope(name, answer.answer, answer.reason, details={"gate": answer.as_record()})
         if not answer.allowed:
             return error_envelope(name, answer.answer, answer.reason, details={"gate": answer.as_record()})
-    elif caller.kind == "agent" and not item.agent_allowed and not item.delegable:
-        return error_envelope(name, item.agent_refusal, f"{name} needs a person; an agent may not call it.")
     problem = check(item.input, arguments if arguments is not None else {})
     if problem:
         return error_envelope(name, "invalid_input", problem[1], details={"path": problem[0]})

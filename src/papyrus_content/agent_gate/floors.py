@@ -6,8 +6,9 @@ scenario failing.
 
 The floors that bear on the *call* are decided here, by ``GateRun.ask``/``decide``:
 
-* **A five is a person's.** An agent's rating is three or four, or a suggestion (``ratings_suggest``) that lists a five-star candidate. No operation lets an agent
-  set a rating (``ratings_set`` and ``ratings_confirm`` are person-only), and ``five_star_refusal`` refuses a five any agent operation carries in its arguments.
+* **An unattended run never rates.** A gated run's rating is three or four, or a suggestion (``ratings_suggest``) that lists a five-star candidate. No operation lets a
+  gated run set a rating (``ratings_set`` and ``ratings_confirm`` need a signed-in session: ``Caller.has_session_authority``), and ``five_star_refusal`` refuses a five any
+  gated run's operation carries in its arguments. An agent working in an editor's signed-in session has no gate and rates as that editor may (Ryan, 2026-12-14).
 * **Doubt stops automatic publishing.** An operation that publishes (the table says ``publish_soft`` or ``publish_auto``) is answered ``human_required``, the hard
   gate, when the call carries doubt: an error-level finding, a contradicted claim, a legal-screen hit or the loop limit (``Doubt``). At any rung, on any site.
 * **Policy, budget, accounts, a person's pinned block, a decided Reference, an existing concept and every Message are a person's.** The operation table says so
@@ -76,13 +77,13 @@ def doubt_refusal(operation: Any, doubts: Sequence[Doubt]) -> str | None:
 
 
 def five_star_refusal(operation: str, arguments: Mapping[str, Any] | None) -> str | None:
-    """A rating of five stars in the arguments of an agent's call. A machine never supplies a five: it lists a candidate (``ratings_suggest``, stars 5 marks one) for a person."""
+    """A rating of five stars in the arguments of an agent's call. An unattended run never supplies a five: it lists a candidate (``ratings_suggest``, stars 5 marks one) for a signed-in editor."""
     if operation == "ratings_suggest" or not arguments:
         return None
     for field in ("stars", "rating", "starRating"):
         value = arguments.get(field)
         if isinstance(value, int) and not isinstance(value, bool) and value >= 5:
-            return f"{operation} carries five stars. A machine never supplies a five; it lists a candidate with ratings_suggest and a person rates."
+            return f"{operation} carries five stars. An unattended run never supplies a five; it lists a candidate with ratings_suggest and a signed-in editor rates."
     return None
 
 
@@ -95,8 +96,8 @@ class Floor:
 
 
 FLOORS: tuple[Floor, ...] = (
-    Floor("five_stars", "A machine never sets five stars; it lists five-star candidates for a person.",
-          "the gate: ratings_set and ratings_confirm are person-only, five_star_refusal refuses a five in any agent call, ratings_suggest lists the candidate; announcements/intake.py floor_refusal",
+    Floor("five_stars", "An unattended run never sets stars, five least of all; it lists five-star candidates for a signed-in editor.",
+          "the gate: ratings_set and ratings_confirm need a signed-in session, five_star_refusal refuses a five in any agent call, ratings_suggest lists the candidate; announcements/intake.py floor_refusal",
           ("agents/hard-floors.feature", "agents/rating-suggestions.feature", "announcements/announcement-review-floors.feature")),
     Floor("three_star_floor", "Nothing under three stars, unrated or only predicted reaches a public page or a notification.",
           "announcements/intake.py floor_refusal; the projection quality floor", ("agents/hard-floors.feature", "references/three-star-floor.feature", "announcements/announcement-review-floors.feature")),

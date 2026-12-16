@@ -73,7 +73,7 @@ class Functions:
         return self._call("announcementsXSpend", {"accountId": account_id, "cycleStart": start.isoformat()})["spent"]
 
     def search_opportunities(self, payload: dict) -> dict:
-        """One search for one Reference through the site's ``opportunitiesXSearch``: the function checks the grant, the Reference and the request id, and keeps the receipt."""
+        """One search for any query through the site's ``opportunitiesXSearch``, the same as the console: the function checks the role, the optional Reference and the request id, and keeps the receipt."""
         return self._call("opportunitiesXSearch", payload, mutation=True)
 
     def save_app(self, client_id: str, client_secret: str) -> dict:
@@ -122,7 +122,7 @@ def x_services(client: Any, environ: Mapping[str, str] | None = None, *, model: 
     from papyrus_content.guidelines.announcement import announcement_rules, announcement_text
     from papyrus_content.model_defaults import DEFAULT_LLM_MODEL
 
-    from .eligibility import load_story
+    from .eligibility import live_address_from, load_story
     from .x_announce import XServices
 
     guidelines = GuidelineStore(client)
@@ -166,7 +166,7 @@ def x_services(client: Any, environ: Mapping[str, str] | None = None, *, model: 
         llm, judge = _lazy_model()
     functions = functions or Functions(client)
     addresses = story_address.from_environment(environment)
-    return XServices(settings=functions.read, connection=functions.status, story=lambda lineage: load_story(client, lineage, addresses=addresses), site_origin=origin,
+    return XServices(settings=functions.read, connection=functions.status, story=lambda lineage: load_story(client, lineage, addresses=addresses, live_address=live_address_from(environment)), site_origin=origin,
                      guidelines_for=guidelines_for, llm=llm, judge=judge, model=DEFAULT_LLM_MODEL, learned=learned, guideline_layers=guideline_layers,
                      hashtags=lambda lineage: story_hashtags(client, lineage), activity=site_activity(environment, functions.status), said=said)
 
@@ -254,8 +254,8 @@ def opportunities_search(client, arguments: dict, caller: Caller, services: Serv
 
     functions = services.control.settings
     try:
-        answer = functions.search_opportunities({"query": arguments["query"], "maxResults": 10, "referenceId": arguments["reference"],
-                                                 "requestId": arguments.get("requestId") or str(uuid4())})
+        answer = functions.search_opportunities({"query": arguments["query"], "maxResults": 10, "requestId": arguments.get("requestId") or str(uuid4()),
+                                                 **({"referenceId": arguments["reference"]} if arguments.get("reference") else {})})
     except AnnouncementError as refused:
         raise ImageOperationError("search_refused", refused.message, details={"code": refused.code}) from refused
     query = arguments["query"].strip()
@@ -264,7 +264,7 @@ def opportunities_search(client, arguments: dict, caller: Caller, services: Serv
               **({"conversationId": post["conversation_id"]} if post.get("conversation_id") else {}), **({"createdAt": post["created_at"]} if post.get("created_at") else {}),
               "links": [link for row in (post.get("entities") or {}).get("urls", []) for link in (row.get("unwound_url") or row.get("expanded_url"),) if link]}
              for post in page.get("data", []) if re.fullmatch(r"[0-9]{1,20}", str(post.get("id"))) and isinstance(post.get("text"), str)]
-    return Outcome({"runId": answer["runId"], "query": query, "reference": arguments["reference"], "posts": posts, "moreAvailable": (page.get("meta") or {}).get("more_available") is True,
+    return Outcome({"runId": answer["runId"], "query": query, **({"reference": arguments["reference"]} if arguments.get("reference") else {}), "posts": posts, "moreAvailable": (page.get("meta") or {}).get("more_available") is True,
                     "receipt": {key: answer["receipt"][key] for key in ("publicPosts", "postsReturnedByX", "usersReturnedByX", "reservedUsd", "reservedThisCycleUsd", "estimatedUsd")}},
                    _publication(client))
 
@@ -304,9 +304,11 @@ def signed_in_handlers(client_factory: Callable[[], Any] | None = None, environ:
 
     def wrap(name: str, function, drafts: bool):
         def handler(arguments: dict, caller: Caller) -> Outcome:
-            from .review_handlers import through_write_door, uses_write_door
+            from .review_handlers import through_read_door, through_write_door, uses_read_door, uses_write_door
 
             client = factory()
+            if uses_read_door(name, client_factory, door):   # the draft post needs the site's own address, URL settings and model key: the site's function builds it
+                return through_read_door(name, arguments, caller, client)
             if uses_write_door(name, client_factory, door):   # a Delivery is the pipeline's record: a person's retry is written by the announcements write door
                 return through_write_door(name, arguments, caller, client)
             return function(client, arguments, caller, build_services(client, environ, model=drafts, llm=llm, judge=judge, guidelines_text=guidelines_text, files=files, functions=functions, now=now))

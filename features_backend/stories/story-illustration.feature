@@ -30,12 +30,12 @@ Feature: Illustration is a checklist step and a publish gate
   Scenario: The newsroom panel and the command line list the same step
     Given a Story at the "reporting" stage
     And the Story's checklist exists
-    Then the stored step "illustration" is a sub-task the newsroom lists as "Illustrate" in position 14 of 15
+    Then the stored step "illustration" is a sub-task the newsroom lists as "Illustrate" in position 7 of 15
     And the Story summary lists "illustration" among the required steps still open
-    And every checklist item records template version 8
+    And every checklist item records template version 10
 
   Scenario: A stock cover that a person picked closes the step by itself
-    Given a Story at the "copywriting" stage
+    Given a Story at the "review" stage
     And the Story's checklist exists
     And the Story has a stock cover picked by "Ryan"
     When the checklist is brought up to date after a change
@@ -44,7 +44,7 @@ Feature: Illustration is a checklist step and a publish gate
     And the checklist item "illustration" has evidence naming "picked by Ryan"
 
   Scenario: A figure cover that a person approved closes the step by itself
-    Given a Story at the "copywriting" stage
+    Given a Story at the "review" stage
     And the Story's checklist exists
     And the Story has a figure cover approved by "Sierra"
     When the checklist is brought up to date after a change
@@ -52,7 +52,7 @@ Feature: Illustration is a checklist step and a publish gate
     And the checklist item "illustration" has evidence naming "approved by Sierra"
 
   Scenario: A generated cover whose alt text is the generation brief does not close the step
-    Given a Story at the "copywriting" stage
+    Given a Story at the "review" stage
     And the Story's checklist exists
     And the Story has a generated cover whose alt text is the generation brief "A locked filing cabinet. No devils, horns, flames or pitchforks."
     When the checklist is brought up to date after a change
@@ -61,7 +61,7 @@ Feature: Illustration is a checklist step and a publish gate
     Then the procedure command was refused saying "copied from the generation brief"
 
   Scenario: A cover with no alt text does not close the step
-    Given a Story at the "copywriting" stage
+    Given a Story at the "review" stage
     And the Story's checklist exists
     And the Story has a generated cover with no alt text made from the brief "A locked filing cabinet"
     When the checklist is brought up to date after a change
@@ -70,14 +70,14 @@ Feature: Illustration is a checklist step and a publish gate
     Then the procedure command was refused saying "has no alt text"
 
   Scenario: A cover described by someone who saw it closes the step
-    Given a Story at the "copywriting" stage
+    Given a Story at the "review" stage
     And the Story's checklist exists
     And the Story has a generated cover described as "A steel cabinet with a padlock in a bare grey room." made from the brief "A locked filing cabinet"
     When the checklist is brought up to date after a change
     Then the checklist item "illustration" is "done"
 
   Scenario: A cover with no approval of any kind closes the step and publishes by default
-    Given a Story at the "copywriting" stage
+    Given a Story at the "review" stage
     And the Story has a figure cover that nobody approved
     And every required step is closed
     When the Story is published by an editor
@@ -86,7 +86,7 @@ Feature: Illustration is a checklist step and a publish gate
     And the cover shows no credit line and no approval text
 
   Scenario: A cover whose image line names an approver is refused, loudly, on every site
-    Given a Story at the "copywriting" stage
+    Given a Story at the "review" stage
     And the Story has a figure cover approved by "Sierra" and an "Approved by" line on its image
     And every required step is closed
     When the Story is published by an editor
@@ -94,7 +94,7 @@ Feature: Illustration is a checklist step and a publish gate
     And publishing was refused with the code "image-credit-approver" saying "coverImage"
 
   Scenario: A third-party picture keeps its credit and needs no approval line
-    Given a Story at the "copywriting" stage
+    Given a Story at the "review" stage
     And the Story's checklist exists
     And the Story has a stock cover picked by "Ryan"
     When the checklist is brought up to date after a change
@@ -102,7 +102,7 @@ Feature: Illustration is a checklist step and a publish gate
     And the cover keeps its third-party credit line
 
   Scenario Outline: A cover without proof leaves the step open
-    Given a Story at the "copywriting" stage
+    Given a Story at the "review" stage
     And the Story's checklist exists
     And <cover>
     When the checklist is brought up to date after a change
@@ -114,7 +114,7 @@ Feature: Illustration is a checklist step and a publish gate
       | the Story has a remote cover address        |
 
   Scenario: The step cannot be marked done by hand
-    Given a Story at the "copywriting" stage
+    Given a Story at the "review" stage
     And the Story's checklist exists
     When I run "stories steps complete" with "story-1 --step illustration --state done --note 'It looks fine'"
     Then the procedure command was refused saying "cannot be marked done by hand"
@@ -122,7 +122,7 @@ Feature: Illustration is a checklist step and a publish gate
     And the checklist item "illustration" is "open"
 
   Scenario: Marking the step done is accepted when the records prove the cover
-    Given a Story at the "copywriting" stage
+    Given a Story at the "review" stage
     And the Story's checklist exists
     And the Story has a stock cover picked by "Ryan"
     When I run "stories steps complete" with "story-1 --step illustration --state done"
@@ -130,8 +130,39 @@ Feature: Illustration is a checklist step and a publish gate
     And the checklist item "illustration" is "done"
     And the checklist item "illustration" has evidence naming "picked by Ryan"
 
+  Scenario: A Story still at the idea stage with a full draft and a cover can complete Illustration
+    Given a Story at the "idea" stage
+    And the Story's checklist exists
+    And the Story has a stock cover picked by "Ryan"
+    When I run "stories steps complete" with "story-1 --step illustration --state done"
+    Then the procedure command succeeded
+    And the checklist item "illustration" is "done"
+    And the checklist item "illustration" has evidence naming "picked by Ryan"
+
+  Scenario: A write-time sync leaves an idea's cover unread, never missing
+    Given a Story at the "idea" stage
+    And the Story's checklist exists
+    And the Story has a stock cover picked by "Ryan"
+    When the checklist is brought up to date after a change
+    Then the cover of the Story reads as unread, not as missing
+
+  Scenario: An uploaded cover of ours needs no credit and closes the step
+    Given a Story at the "review" stage
+    And the Story's checklist exists
+    And the Story has an uploaded cover of ours
+    When I run "stories steps complete" with "story-1 --step illustration --state done"
+    Then the procedure command succeeded
+    And the checklist item "illustration" is "done"
+
+  Scenario: An uploaded cover that is somebody else's keeps needing its credit
+    Given a Story at the "review" stage
+    And the Story's checklist exists
+    And the Story has an uploaded cover from a third party whose image line has no credit
+    When I run "stories steps complete" with "story-1 --step illustration --state done"
+    Then the procedure command was refused saying "third-party picture"
+
   Scenario: A person records an exception with a reason
-    Given a Story at the "copywriting" stage
+    Given a Story at the "review" stage
     And the Story's checklist exists
     When I run "stories steps complete" with "story-1 --step illustration --state skipped --reason 'A data table needs no picture'"
     Then the procedure command succeeded
@@ -139,21 +170,21 @@ Feature: Illustration is a checklist step and a publish gate
     And the checklist item "illustration" has the reason "A data table needs no picture"
 
   Scenario: An exception without a reason is refused
-    Given a Story at the "copywriting" stage
+    Given a Story at the "review" stage
     And the Story's checklist exists
     When I run "stories steps complete" with "story-1 --step illustration --state skipped"
     Then the procedure command was refused saying "needs a reason"
     And the checklist item "illustration" is "open"
 
-  Scenario: An agent cannot record the exception
-    Given a Story at the "copywriting" stage
+  Scenario: An agent in a person's session records the exception as the person may
+    Given a Story at the "review" stage
     And the Story's checklist exists
     When an agent marks the step "illustration" skipped with the reason "No time"
-    Then the procedure command was refused saying "Only a person records an exception for Illustration"
-    And the checklist item "illustration" is "open"
+    Then the procedure command succeeded
+    And the checklist item "illustration" is "skipped"
 
   Scenario: First publication is refused without a cover and says how to resolve it
-    Given a Story at the "copywriting" stage
+    Given a Story at the "review" stage
     And every required step except Illustration is closed
     When the Story is published by an editor
     Then publishing was refused saying "Illustrate (illustration)"
@@ -162,7 +193,7 @@ Feature: Illustration is a checklist step and a publish gate
     And publishing was refused saying "papyrus stories steps complete story-1 --step illustration --state skipped --reason"
 
   Scenario: First publication works with an approved cover
-    Given a Story at the "copywriting" stage
+    Given a Story at the "review" stage
     And the Story has a stock cover picked by "Ryan"
     And every required step is closed
     When the Story is published by an editor
@@ -170,14 +201,14 @@ Feature: Illustration is a checklist step and a publish gate
     And the checklist item "illustration" is "done"
 
   Scenario: A cover added after the last checklist update still lets the Story publish
-    Given a Story at the "copywriting" stage
+    Given a Story at the "review" stage
     And every required step except Illustration is closed
     And the Story has a stock cover picked by "Ryan"
     When the Story is published by an editor
     Then publishing succeeded
 
   Scenario: First publication works with a person's exception
-    Given a Story at the "copywriting" stage
+    Given a Story at the "review" stage
     And every required step except Illustration is closed
     And the Story's checklist exists
     When a person marks the step "illustration" skipped with the reason "The piece is a plain list"
@@ -185,7 +216,7 @@ Feature: Illustration is a checklist step and a publish gate
     Then publishing succeeded
 
   Scenario: A cover that was taken off after the step was done reads stale and blocks publishing
-    Given a Story at the "copywriting" stage
+    Given a Story at the "review" stage
     And the Story has a stock cover picked by "Ryan"
     And the Story's checklist exists
     And the cover is taken off the Story in a new version
@@ -196,7 +227,7 @@ Feature: Illustration is a checklist step and a publish gate
     Then publishing was refused saying "the Story has no cover picture"
 
   Scenario: Where the site requires dark figures, a figure cover with no dark picture is not enough
-    Given a Story at the "copywriting" stage
+    Given a Story at the "review" stage
     And the site requires dark figures
     And the Story's checklist exists
     And the Story has a figure cover approved by "Sierra"
@@ -207,7 +238,7 @@ Feature: Illustration is a checklist step and a publish gate
     And the checklist item "illustration" is "open"
 
   Scenario: Where the site requires dark figures, a figure cover with a stored dark picture is enough
-    Given a Story at the "copywriting" stage
+    Given a Story at the "review" stage
     And the site requires dark figures
     And the Story's checklist exists
     And the Story has a figure cover approved by "Sierra" with a dark picture
@@ -216,7 +247,7 @@ Feature: Illustration is a checklist step and a publish gate
     And the checklist item "illustration" has evidence naming "dark"
 
   Scenario: A new version saved with only a body change keeps both pictures of a figure cover
-    Given a Story at the "copywriting" stage
+    Given a Story at the "review" stage
     And the site requires dark figures
     And the Story's checklist exists
     And the Story has a figure cover approved by "Sierra" with a dark picture
@@ -227,7 +258,7 @@ Feature: Illustration is a checklist step and a publish gate
     And the checklist item "illustration" has evidence naming "dark"
 
   Scenario: A stock photograph is never asked for a dark picture
-    Given a Story at the "copywriting" stage
+    Given a Story at the "review" stage
     And the site requires dark figures
     And the Story's checklist exists
     And the Story has a stock cover picked by "Ryan"
@@ -235,7 +266,7 @@ Feature: Illustration is a checklist step and a publish gate
     Then the checklist item "illustration" is "done"
 
   Scenario: A Story type the site does not list has no Illustration item and is not held to it
-    Given a Story at the "copywriting" stage
+    Given a Story at the "review" stage
     And the Story has the type "post"
     And the Story's checklist exists
     Then the checklist has no item for "illustration"
@@ -247,7 +278,7 @@ Feature: Illustration is a checklist step and a publish gate
     And publishing was refused saying "papyrus stories steps complete"
 
   Scenario: A site can require a cover for another Story type
-    Given a Story at the "copywriting" stage
+    Given a Story at the "review" stage
     And the site requires a cover for "post" Stories
     And the Story has the type "post"
     And the Story's checklist exists
@@ -267,7 +298,7 @@ Feature: Illustration is a checklist step and a publish gate
     And the checklist has no item for "illustration"
 
   Scenario: An existing draft gets the step when its checklist is brought up to date
-    Given a Story at the "copywriting" stage
+    Given a Story at the "review" stage
     And the Story's checklist was made before the step "illustration" existed
     And the Story has a stock cover picked by "Ryan"
     When I run "stories backfill-checklists" with "--page-size 50"
@@ -275,7 +306,7 @@ Feature: Illustration is a checklist step and a publish gate
     And the checklist item "illustration" was changed by the system "Automatically, from the cover"
 
   Scenario: An existing draft with no cover gets the step open
-    Given a Story at the "copywriting" stage
+    Given a Story at the "review" stage
     And the Story's checklist was made before the step "illustration" existed
     When the checklist is brought up to date after a change
     Then the checklist item "illustration" is "open"
@@ -283,7 +314,7 @@ Feature: Illustration is a checklist step and a publish gate
   Scenario: A revision of a Story published before the step existed is refused until the step is closed
     Given a Story at the "published" stage
     And the Story's checklist exists
-    And a revision of the published Story is saved at the "copywriting" stage
+    And a revision of the published Story is saved at the "review" stage
     And every required step except Illustration is closed
     When the Story is published by an editor
     Then publishing was refused saying "Illustrate (illustration)"
@@ -292,7 +323,7 @@ Feature: Illustration is a checklist step and a publish gate
   Scenario: That revision publishes once a cover is added
     Given a Story at the "published" stage
     And the Story's checklist exists
-    And a revision of the published Story is saved at the "copywriting" stage
+    And a revision of the published Story is saved at the "review" stage
     And the Story has a stock cover picked by "Ryan"
     And every required step is closed
     When the Story is published by an editor
@@ -301,7 +332,7 @@ Feature: Illustration is a checklist step and a publish gate
   Scenario: That revision publishes once a person records an exception
     Given a Story at the "published" stage
     And the Story's checklist exists
-    And a revision of the published Story is saved at the "copywriting" stage
+    And a revision of the published Story is saved at the "review" stage
     And every required step except Illustration is closed
     And the Story's checklist exists
     When a person marks the step "illustration" skipped with the reason "Revised for a typo only"

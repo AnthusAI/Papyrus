@@ -50,15 +50,18 @@ def settle(client, item: dict[str, Any], *, person: str) -> dict[str, Any]:
     result = {"rated": None, "reviewed": False}
     if not enabled(client):
         return result
-    from .story_checklist import ACTOR_PERSON, set_step
+    from .story_checklist import ACTOR_AGENT, ACTOR_PERSON, set_step
     from .story_signals import set_story_stars
 
     lineage = item.get("lineageId") or item["id"]
     suggestion = _suggestion(client, item)
     if suggestion is not None:
-        set_story_stars(client, lineage, suggestion["stars"], apply=True)
+        set_story_stars(client, lineage, suggestion["stars"], apply=True, agent=person.removeprefix("agent:") if person.startswith("agent:") else None)
         result["rated"] = suggestion["stars"]
     if _review_open(client, lineage):
-        set_step(client, lineage, REVIEW_STEP, "done", actor={"kind": ACTOR_PERSON, "label": person}, note=REVIEW_NOTE)
+        from .publish_gate import AGENT_APPROVER_PREFIX
+
+        kind = ACTOR_AGENT if person.startswith(AGENT_APPROVER_PREFIX) else ACTOR_PERSON   # an agent in an editor's session approves as that session; it is recorded as the agent
+        set_step(client, lineage, REVIEW_STEP, "done", actor={"kind": kind, "label": person}, note=REVIEW_NOTE)
         result["reviewed"] = True
     return result

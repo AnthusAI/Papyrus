@@ -11,7 +11,7 @@ from .options import normalize_positive_integer, parse_boolean_option, parse_opt
 def relations_label_backfill(flags: list[str], *, client=None) -> None:
     """papyrus knowledge concepts backfill-labels [--limit N] [--apply] [--json]
 
-    Gives every concept its language (the site's primary language) and its name rows, so a concept is found by name with one index query. DRY RUN IS THE
+    Gives every concept its language (the site's primary language), its name rows (so a concept is found by name with one index query) and its match keys (so a create finds a fuzzy near-duplicate: acronym, surname, containment, with index queries). DRY RUN IS THE
     DEFAULT. Operator lane (IAM): editors cannot write concepts. Run it again after an interruption: a concept already in order is skipped."""
     from .entity_labels.backfill import backfill_entity_labels
 
@@ -25,7 +25,7 @@ def relations_label_backfill(flags: list[str], *, client=None) -> None:
         print(json.dumps(report, indent=2))
         return
     print(f"Concept name rows: {'APPLY' if apply else 'dry run (nothing written; add --apply to write)'}")
-    for name in ("concepts", "language", "created", "updated", "deleted", "stale") + (() if apply else ("wouldChange",)):
+    for name in ("concepts", "language", "created", "updated", "deleted", "stale", "matchKeysCreated", "matchKeysDeleted") + (() if apply else ("wouldChange",)):
         print(f"{name}\t{report[name]}")
 
 

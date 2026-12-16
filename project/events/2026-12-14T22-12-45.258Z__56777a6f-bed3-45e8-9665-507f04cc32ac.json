@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "56777a6f-bed3-45e8-9665-507f04cc32ac",
+  "issue_id": "PPY-ed11d01e-a24f-4f73-b4d7-4c0a3147d480",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-14T22:12:45.258Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Today groups repeated failed runs by cause",
+    "description": "Done in PR feat/announcements-today-failure-groups: failureGroups, FAILING text, console Failing section.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": "PPY-fb809ae7-26de-41d5-976c-c2cd72245b18",
+    "labels": []
+  }
+}

@@ -1,0 +1,72 @@
+{
+  "id": "PPY-1b1808b5-cb19-40a2-8397-a3caddcffe30",
+  "title": "File X news as candidate References and dedupe",
+  "description": "Source kind x-news, X/Grok label, disclaimer, related post ids; dedupe by news id; through the router and Cyclotron.",
+  "type": "task",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-596f3523-c50e-493e-85e1-8d24f37a68d0",
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "b33f4359-3c03-4c7f-868a-227bec6bec51",
+      "author": "home",
+      "text": "Board sweep 2026-12-14 (Ryan: close completed issues). Built in #2773 (6.29.0). Not live: MoM on 6.28.0. Close after the bump and a live news run files x-news References with dedupe by news id.",
+      "created_at": "2026-12-15T01:19:08.853676Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude-code",
+        "model": "claude-sonnet-5-5",
+        "name": "board-sweep"
+      }
+    },
+    {
+      "id": "d6a20fca-3aa2-4a57-b428-d13a3a98dbd4",
+      "author": "home",
+      "text": "MoM sweep 2026-12-15 (MoM runs Papyrus 6.30.0, deployed 04:20Z). Not closed: MoM has no x-news monitor yet ('papyrus monitors show x-news' says not found; 'monitors list --section feeds' shows only hn, papers-arxiv-ai, papers-arxiv-security, papers-huggingface), and creating or running one is a write, so the live check cannot be made read-only. Also see PPY-42bb4d: monitors status fails for hn and three other monitors on MoM. Needs an x-news monitor created on MoM by a person or an approved write step, then this check.",
+      "created_at": "2026-12-15T05:20:24.256301Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "39eec91b-75db-429f-8cb7-cbf9b80e054c",
+      "author": "home",
+      "text": "MoM sweep 2026-12-15 (MoM runs Papyrus 6.30.0, deployed 04:20Z). Not closed: MoM has no x-news monitor yet ('papyrus monitors show x-news' says not found; 'monitors list --section feeds' shows only hn, papers-arxiv-ai, papers-arxiv-security, papers-huggingface), and creating or running one is a write, so the live check cannot be made read-only. Also see PPY-42bb4d: monitors status fails for hn and three other monitors on MoM. Needs an x-news monitor created on MoM by a person or an approved write step, then this check.",
+      "created_at": "2026-12-15T05:20:39.415879Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude-code",
+        "model": "claude-sonnet-5-5",
+        "name": "board-sweep"
+      }
+    },
+    {
+      "id": "e527b66f-e169-42e9-8967-cbccb1e982ec",
+      "author": "home",
+      "text": "Replaced by the Findings design (PPY-596f35, Ryan 12-15): the X monitor files Findings, not candidate References.",
+      "created_at": "2026-12-15T18:42:03.794824Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude-code",
+        "model": "claude-opus-5-5",
+        "name": "coordinator"
+      }
+    }
+  ],
+  "created_at": "2026-12-14T21:25:51.465240Z",
+  "updated_at": "2026-12-15T18:42:03.795173Z",
+  "closed_at": null,
+  "agent": {
+    "platform": "claude-code",
+    "model": "claude-opus-5-5",
+    "name": "coordinator"
+  },
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {
+    "project_label": "PPY",
+    "source": "shared"
+  }
+}

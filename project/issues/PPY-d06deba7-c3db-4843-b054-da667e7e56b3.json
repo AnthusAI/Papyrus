@@ -3,18 +3,41 @@
   "title": "One card for each Story on the board, with its localizations on the card and in the detail view",
   "description": "Ryan, 2026-12-12: \"Our localizations show on the board as completely separate stories, which is confusing. Now we have one ID for the story that includes the localizations, right? Could we use that to set up the board so that each story only exists one time on the board, even if it also has localizations? We would add some localization UI to the detail view of the kanban board when you're looking at a story.\"\n\nDesign (why): a Story's translations share its language group, whose key is the original's lineage (docs/story-public-ids.md, item_language.py). The original is the group's row whose own lineage is its languageGroupId, read from the rows and never from an id's shape. The board shows the original as the card; localizations are dropped from the column reads (no filter expression can compare two attributes) and read for the shown cards in batched requests of the languageGroupId+language index, 25 groups to a request. The card has a badge for each language (es-419 published, zh-Hans draft). The detail view has a Localizations section (stage, status, last change, link). Starting a translation is not a console action today (CLI/MCP localizations create, or translate on publish), so the section is read-only and says so; a console action is a follow-up.\n\nCLI and MCP: `stories list` groups by default (one row, the original, with a translations list), because an MCP-only agent should see what an editor sees; `--include-translations` lists every language version as a row.\n\nSpecs: features/newsroom-board-localizations.feature, features_backend/stories/story-list-language-groups.feature. Branch feat/board-one-card-per-story. Needs Ryan's preview before merge.",
   "type": "story",
-  "status": "in_progress",
+  "status": "closed",
   "priority": 2,
   "assignee": null,
   "creator": null,
   "parent": null,
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "f618cfd7-516c-47c9-bb4c-3eee643ec600",
+      "author": "home",
+      "text": "Board sweep 2026-12-14 (Ryan: close completed issues). Open. No merged PR or live check recorded in this sweep; nothing verified.",
+      "created_at": "2026-12-15T01:19:16.417319Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude-code",
+        "model": "claude-sonnet-5-5",
+        "name": "board-sweep"
+      }
+    },
+    {
+      "id": "98619592-3ea9-43b2-8f09-6bd84ce1f4c4",
+      "author": "home",
+      "text": "Ryan, 2026-12-15, checked on the live MoM board: localizations no longer show as separate cards, and the one card for each Story names its localizations. Closing as verified.",
+      "created_at": "2026-12-15T14:23:32.487498Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-12T16:19:51.583404Z",
-  "updated_at": "2026-12-12T16:20:00.543016Z",
-  "closed_at": null,
+  "updated_at": "2026-12-15T14:23:33.159987Z",
+  "closed_at": "2026-12-15T14:23:33.159727Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
-  "custom": {}
+  "custom": {
+    "project_label": "PPY",
+    "source": "shared"
+  }
 }

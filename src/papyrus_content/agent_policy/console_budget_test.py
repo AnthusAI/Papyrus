@@ -48,6 +48,6 @@ def test_not_a_number_is_refused_whatever_json_allows():
         assert answer["ok"] is False and answer["error"] == "invalid_input", (amount, answer)
 
 
-def test_a_token_from_another_client_is_refused_before_anything_is_read():
+def test_a_token_from_the_command_line_client_reads_the_budget_too():
     answer = ask(store(), {"op": "agents_budget"}, Runs(), [], client="cli-client")
-    assert answer["ok"] is False and answer["error"] == "human_required"
+    assert answer["ok"] is True

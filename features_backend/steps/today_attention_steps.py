@@ -507,3 +507,27 @@ def printed_going_out(context, words, action):
     heading = next(index for index, line in enumerate(lines) if line.startswith("GOING OUT UNLESS YOU STOP IT"))
     assert heading > next(index for index, line in enumerate(lines) if line.startswith("WAITING FOR YOU")), lines
     assert any(words in line and action in line for line in lines[heading:]), lines
+
+
+@given('{count:d} "{responsibility}" runs that failed with "{reason}" for the same cause on {deliveries:d} different Deliveries and nobody has acknowledged them')
+def repeated_failures(context, count, responsibility, reason, deliveries):
+    for number in range(count):
+        finished = f"2026-11-1{3 + number}T14:00:00Z"
+        error = f"Lua execution error: the site origin is not known for announcement-{number}{'a' * 23}#x#machines#g1"
+        context.client.runs.append({"id": f"run-{responsibility}-{number}", "procedureKey": f"proc.{responsibility}", "runStatus": "failed", "outcome": "failed", "outcomeReason": reason,
+                                    "responsibility": responsibility, "requestedAt": finished, "finishedAt": finished, "errorSummary": error, **run_attention.attention_fields("failed", finished)})
+
+
+@then('Today shows one failing group for "{title}" with {count:d} runs, the first and last time they failed, and the cause without the Delivery ids')
+def failing_group(context, title, count):
+    (group,) = [group for group in context.today["failureGroups"] if group["title"] == title]
+    assert group["count"] == count and group["firstAt"] == "2026-11-13T14:00:00Z" and group["lastAt"] == f"2026-11-1{2 + count}T14:00:00Z", group
+    assert "<delivery>" in group["cause"] and "announcement-" not in group["cause"], group
+    context.failure_group = group
+
+
+@then("the plain text of Today has a FAILING line for it with the command to open its newest run")
+def failing_line(context):
+    lines = today.render(context.today)
+    assert any(line.startswith("FAILING (3 failed runs, 1 cause)") for line in lines), lines
+    assert any(f"× 3" in line and context.failure_group["command"] in line for line in lines), lines

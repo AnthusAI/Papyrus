@@ -206,12 +206,10 @@ def test_the_run_list_shows_what_the_run_wrote_in_words_and_who_undid_it():
 # --- what undo refuses ---------------------------------------------------------------------------------------------------------------------------------
 
 
-def test_an_agent_may_not_undo_and_a_reason_is_needed():
+def test_an_agent_in_a_signed_in_session_may_undo_and_a_reason_is_needed():
     backend = UndoBackend()
     rate(backend, "run-1", {"s1": 4})
-    with pytest.raises(PolicyError) as refused:
-        undo(backend, "run-1", caller=Caller(kind="agent", subject="rate"))
-    assert refused.value.code == "human_required" and backend.suggestion("s1")["starSuggestion"] == 4
+    assert undo(backend, "run-1", caller=Caller(kind="agent", subject="Edie via cli (Claude)"))["undoneBy"] == "Edie via cli (Claude)"
     with pytest.raises(PolicyError) as missing:
         undo(backend, "run-1", reason="  ")
     assert missing.value.code == "invalid_input"

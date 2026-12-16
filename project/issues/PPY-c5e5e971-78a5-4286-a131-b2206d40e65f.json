@@ -10,9 +10,34 @@
   "parent": "PPY-2bb2a998-1ac7-45ae-b0b0-83b96f1369c4",
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "1fe1fd81-28a6-4b84-851c-4eeca4b705a8",
+      "author": "home",
+      "text": "Board sweep 2026-12-14 (Ryan: close completed issues). Open. No merged PR or live check recorded in this sweep; nothing verified.",
+      "created_at": "2026-12-15T01:19:27.844921Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude-code",
+        "model": "claude-sonnet-5-5",
+        "name": "board-sweep"
+      }
+    },
+    {
+      "id": "17f02b32-ae38-4ca9-8264-be5163613bf9",
+      "author": "home",
+      "text": "Checked 2026-12-15. Code: same PR #2705 (88dacbe8d: category-action/vote-neighbours.ts, curationNeighbours on the Reference, specs vote-neighbour-numbers.feature), in 6.25.0 and so in 6.34.1; on MoM since 6.26.0 (12-13 14:31 ET). Live evidence that the schema field is deployed: the Reference table has curationNeighbours attributes written as NULL by non-person votes (120 agent accepts since 12-14 clear it, as designed).\nLive check of a person's vote NOT possible yet: no person's accept or reject has been cast since the deploy. The 400 human rejections and 17 human accepts in the index since 12-13 are all before 14:31 ET on 12-13 (the last at 12:35 ET, before the release reached MoM), and the five human accepts at 12-14 15:00 ET are backfill rows. 'references show' does not print curationNeighbours (read through the Reference table with the SSO profile instead). I did not cast a test vote: a person's vote trains the Cyclotron. Remaining: the next person's accept or reject on MoM; check its Reference for curationNeighbours JSON (available true with maxAcceptedSimilarity, kNN accepted share, predictedAcceptProbability, or available false with the reason). Also worth a small follow-up: show curationNeighbours in 'papyrus references show' so agents can check it without table access.\n",
+      "created_at": "2026-12-15T19:20:59.130509Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude-code",
+        "model": "claude-sonnet-5-5",
+        "name": "board-verify"
+      }
+    }
+  ],
   "created_at": "2026-12-13T11:42:14.430337Z",
-  "updated_at": "2026-12-13T11:42:19.423552Z",
+  "updated_at": "2026-12-15T19:20:59.130821Z",
   "closed_at": null,
   "agent": {
     "platform": "claude_code",
@@ -21,5 +46,8 @@
   },
   "right_now_summary": null,
   "right_now_updated_at": null,
-  "custom": {}
+  "custom": {
+    "project_label": "PPY",
+    "source": "shared"
+  }
 }

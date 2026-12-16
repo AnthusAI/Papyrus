@@ -1,7 +1,8 @@
-Feature: An agent asks a person to approve publishing a Story
-  An agent that has finished a draft can ask for a person's decision. It cannot publish, and it cannot approve its own work. The
-  request names the exact draft, so a draft that changed needs a new request, and a Story that would fail the publish checks is
-  not sent for approval at all. An approval is only an approval: publishing remains a separate act by a person.
+Feature: An agent signed in as an editor requests publication and finishes the Story alone
+  An agent signed in as an editor can request a Story's publication. Where the site needs no approval, that one call publishes it. Where the site
+  requires approval, the request is raised for whoever answers it, a person or an agent in a signed-in session, and once it is approved the same call
+  publishes the version. The request names the exact draft, so a draft that changed needs a new request, and a Story that would fail the publish checks
+  is not sent for approval at all. An unattended run under the site's agent policy never answers a request.
 
   Scenario: A current draft needs a person's approval
     Given a site requires human publication approval
@@ -23,20 +24,20 @@ Feature: An agent asks a person to approve publishing a Story
     When the Story changes before the request is recorded
     Then the request is refused and nothing is published
 
-  Scenario: Approval is never publication
+  Scenario: An approval is carried out by the next request
     Given a site requires human publication approval
     When a person approves the version
-    Then the agent is directed to the staff console and nothing is published
+    Then the agent is told to run stories publish, and with a publisher the same call publishes
 
-  Scenario: A site without a gate hands publishing to staff
+  Scenario: A site without a gate publishes in the one call
     Given a site does not require publication approval
     When an agent requests publication of its current draft
-    Then it receives a staff console handoff and no record is written
+    Then it is told to run stories publish and no record is written, and with a publisher the same call publishes
 
-  Scenario: An agent cannot satisfy the person's gate
+  Scenario: An agent in a signed-in session satisfies the gate
     Given a site requires human publication approval
     When an agent answers a previous approval request
-    Then another person must still approve the version
+    Then that approval lets the version publish
 
   Scenario: A Story failing publish preflight is not sent for approval
     Given a site requires human publication approval

@@ -49,6 +49,7 @@ Agents start from changes, timers and schedules. Each wake has a key, runs once 
 - [Every change to a Story or its checklist wakes the agents that listen](item-change-feed.feature)
 - [A change to other records wakes the agents that listen, once](change-feeds.feature)
 - [An agent runs on a clock that comes from its definition](schedule-trigger.feature)
+- [Every wake carries the site's public address the deploy named](site-public-origin.feature)
 - [A due time on a record raises one wake](follow-up-timers.feature)
 - [Bots act as a story moves between stages](story-state-triggers.feature)
 - [One run per wake, recorded before the work starts](wake-keys.feature)
@@ -142,3 +143,12 @@ An agent's record write is sent to the site's gated write door, which asks the s
 
 - [An agent's record write is checked by the site's own gate before it is made](runner-least-privilege.feature)
 - [The procedure runner reads a site's lists document and can never change it](runner-reads-lists.feature)
+
+## Not yet placed in the reading order
+
+Added by scripts/generate_feature_chapters.py. Move each entry into the group it belongs to, and say in your own words what it specifies.
+
+<!-- generated:chapter-features -->
+- [One daily hygiene sweep makes a silent failure loud, and Today says in one line whether it found anything](operations-hygiene.feature)
+- [The runner closes the runs that passed their time, whoever started them](run-sweep.feature)
+<!-- /generated:chapter-features -->

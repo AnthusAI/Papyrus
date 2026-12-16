@@ -62,7 +62,7 @@ export function rungText(rung: string): string {
 /** A refusal in words a person reads; the function's own sentence when it gave one. */
 export function rungRefusalText(code: string, message?: string): string {
   if (message) return message;
-  if (code === "human_required") return "Only a person signed in to the newsroom sets a rung. Nothing was changed.";
+  if (code === "human_required") return "This session may not set a rung. Nothing was changed.";
   if (code === "not_authorized" || code === "forbidden") return "Setting an agent's rung is for admins. Nothing was changed.";
   return "The agent policy could not be reached. Nothing was changed; try again in a minute.";
 }

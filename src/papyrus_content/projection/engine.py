@@ -408,20 +408,24 @@ def _merge_sibling_states(own: ItemState | None, siblings: list[ItemState]) -> I
     )
 
 
-def _sibling_states(context: ProjectionContext, item_id: str) -> list[tuple[str, ItemState]]:
-    """The states, other than the item's own, that belong to the same lineage (`<lineage>` or `<lineage>-v<n>`)."""
+def _sibling_states(context: ProjectionContext, item_id: str, stored_keys: Collection[str] | None = None) -> list[tuple[str, ItemState]]:
+    """The states, other than the item's own, that belong to the same lineage (`<lineage>` or `<lineage>-v<n>`).
+
+    ``stored_keys`` is a listing the caller already holds: the keys are taken from it, with no listing of their own."""
     lineage_id_of = getattr(context.source, "lineage_id_of", None)
     lineage_id = lineage_id_of(item_id) if lineage_id_of is not None else _lineage_of_state_id(item_id)
     sibling = re.compile(rf"^{re.escape(lineage_id)}(-v\d+)?$")
     own_key = item_state_key(item_id)
     found: list[tuple[str, ItemState]] = []
-    for entry in context.writer.list(ITEM_STATE_PREFIX + quote(lineage_id, safe="")):
-        sibling_id = item_id_from_state_key(entry.key)
-        if entry.key == own_key or not sibling.match(sibling_id):
+    prefix = ITEM_STATE_PREFIX + quote(lineage_id, safe="")
+    keys = [entry.key for entry in context.writer.list(prefix)] if stored_keys is None else [key for key in stored_keys if key.startswith(prefix)]
+    for key in keys:
+        sibling_id = item_id_from_state_key(key)
+        if key == own_key or not sibling.match(sibling_id):
             continue
         state = read_item_state(context.writer, sibling_id)
         if state is not None:
-            found.append((entry.key, state))
+            found.append((key, state))
     return found
 
 
@@ -467,9 +471,10 @@ def project(context: ProjectionContext, item_id: str, *, unpublished: bool = Fal
 # page is written when the Story changes (an ``item`` task, the same one a publish runs), at the key a published Story would use, so publishing it simply
 # replaces the page. A draft page is told from a published one by its ``inputs`` (``draft-preview:<lineage>``) and by a marker in its head; a small record
 # per Story (``state/draft-previews/<lineage>``) remembers where its draft page is, so it can be taken down when the Story is spiked, deleted, moved or when
-# the site turns previews off, without listing the bucket.
+# the site stops being an id site, without listing the bucket.
 
 DRAFT_INPUTS_PREFIX = "draft-preview:"
+FORWARDING_PAGE_INPUTS = "forwarding-page"   # the papyrus-inputs value of a forwarding page written outside Papyrus; the reconcile never deletes such a page
 DRAFT_REGISTRY_PREFIX = STATE_PREFIX + "draft-previews/"
 
 
@@ -493,13 +498,18 @@ def _is_draft_object(stored: StoredObject | None) -> bool:
     return stored is not None and (stored.inputs or "").startswith(DRAFT_INPUTS_PREFIX)
 
 
+def _is_forwarding_object(stored: StoredObject | None) -> bool:
+    """A one-time forwarding page, stored at an address a Story left, marked by the ``papyrus-inputs`` object metadata ``FORWARDING_PAGE_INPUTS``."""
+    return stored is not None and (stored.inputs or "") == FORWARDING_PAGE_INPUTS
+
+
 def _sync_draft_page(context: ProjectionContext, report: ProjectionReport, item_id: str, draft, site: SiteIndex) -> None:
     """Write the draft page of the Story, or take down the one it had. A page at the key that is not a draft (the published page) is never deleted."""
     import json
 
     lineage_of = getattr(context.source, "lineage_id_of", None)
     if not _previews_on(context) or (draft is None and lineage_of is None):
-        return   # previews off: the next full render takes every draft page down (``remove_draft_pages``)
+        return   # no previews here (a slug site): the next full render takes every draft page down (``remove_draft_pages``)
     lineage_id = draft.summary.lineage_id if draft is not None else None
     if not lineage_id:
         found = lineage_of(item_id) if lineage_of is not None else item_id
@@ -513,12 +523,51 @@ def _sync_draft_page(context: ProjectionContext, report: ProjectionReport, item_
         version = draft.summary.version_number
         _put_pages(context, report, [(key, _marked(context, key, body, version), version, f"{DRAFT_INPUTS_PREFIX}{lineage_id}")])
         report.item_paths = [*report.item_paths, key]
-        if remembered != key:
-            context.writer.put(registry_key, json.dumps({"key": key, "itemId": draft.summary.item_id}, sort_keys=True).encode("utf-8"))
+        card = _draft_card(context, draft)
+        record = {"key": key, "itemId": draft.summary.item_id, **({"card": card} if card else {})}
+        previous = json.loads(remembered_body.decode("utf-8")) if remembered_body else None
+        if previous != record:
+            context.writer.put(registry_key, json.dumps(record, sort_keys=True).encode("utf-8"))
+            _sync_draft_manifest(context, report)
     if remembered and remembered not in pages and _is_draft_object(context.writer.head(remembered)):
         _delete_pages(context, report, [remembered])
     if remembered and not pages:
         context.writer.delete(registry_key)
+        _sync_draft_manifest(context, report)
+
+
+def _draft_card(context: ProjectionContext, draft) -> dict | None:
+    """The line the drafts file holds for a draft, when the site offers ``?drafts`` (``urls.draftIndex``)."""
+    if not getattr(context.projector, "draft_index_on", False):
+        return None
+    return context.projector.draft_card(draft)
+
+
+def _sync_draft_manifest(context: ProjectionContext, report: ProjectionReport) -> None:
+    """Write the drafts file from the records of the draft pages, or take it down when the site does not offer ``?drafts`` (``standard/draft_index.py``). It names
+    only the drafts, which are few; a record from before the option has no line yet, so its draft is read once to make it."""
+    import json
+
+    projector = context.projector
+    key = getattr(projector, "draft_manifest_key", None)
+    if key is None:
+        return
+    if not getattr(projector, "draft_index_on", False) or not _previews_on(context):
+        if context.writer.head(key) is not None:
+            _delete_pages(context, report, [key])
+        return
+    cards = []
+    for entry in context.writer.list(DRAFT_REGISTRY_PREFIX):
+        body = context.writer.get(entry.key)
+        record = json.loads(body.decode("utf-8")) if body else {}
+        if not record.get("card") and record.get("itemId"):
+            draft = _draft_of(context, record["itemId"])
+            record["card"] = projector.draft_card(draft) if draft is not None else None
+            if record["card"]:
+                context.writer.put(entry.key, json.dumps(record, sort_keys=True).encode("utf-8"))
+        if record.get("card"):
+            cards.append(record["card"])
+    _put_pages(context, report, [(key, projector.draft_manifest(cards), None, None)])
 
 
 def draft_page_keys(context: ProjectionContext) -> list[str]:
@@ -536,7 +585,7 @@ def draft_page_keys(context: ProjectionContext) -> list[str]:
 
 
 def remove_draft_pages(context: ProjectionContext, report: ProjectionReport) -> None:
-    """Take down every draft page and its record: what turning previews off does at the next full render."""
+    """Take down every draft page and its record: what a site that stopped addressing Stories by id gets at the next full render."""
     keys = draft_page_keys(context)
     _delete_pages(context, report, keys)
     for entry in context.writer.list(DRAFT_REGISTRY_PREFIX):
@@ -840,7 +889,8 @@ def project_all(context: ProjectionContext) -> ProjectionReport:
     _write_listing_pages(context, report, listings, inputs)
     _delete_pages(context, report, planned)
     if not _previews_on(context):
-        remove_draft_pages(context, report)   # a site that turned previews off: every draft address answers not found from this render on
+        remove_draft_pages(context, report)   # a site with no previews (a slug site): every draft address answers not found from this render on
+    _sync_draft_manifest(context, report)   # the drafts file follows urls.draftIndex: written from the records, or taken down
     if context.keep_state:
         for state in states:
             write_item_state(context.writer, state)
@@ -920,6 +970,8 @@ def project_item_pages(
             continue
         different = {key: body for key, body in pages.items() if stored.get(key) != body_etag(_marked(context, key, body, item.summary.version_number))}
         _write_item_pages(context, report, different, {key: item.summary.version_number for key in different})
+        if context.keep_state and getattr(projector, "id_addresses", False):
+            _remember_id_pages(context, item, pages, stored)
         directory = getattr(projector, "item_history_directory", None)
         if directory is not None:
             existing = history_by_directory.get(directory(item.summary), set())
@@ -938,6 +990,33 @@ def project_item_pages(
     else:
         report.resume_after = None
     return _finish(context, report) if finish else report
+
+
+def _remember_id_pages(context: ProjectionContext, item, pages: dict[str, bytes], stored: dict[str, str | None]) -> None:
+    """After the switch to id addresses, make the item's state name the pages it owns now, and no page at an address it left.
+
+    The item-pages pass renders the id pages but, unlike ``project_all``, left each Story's remembered pages at its old slug addresses; the next publish of the
+    Story then deleted whatever stood there, such as a forwarding page written at the old address. A page the Story no longer renders is not its page: it moves
+    to ``former_page_keys`` and is neither deleted here nor by a later publish. The states of the Story's other versions are folded in and removed, as ``project`` does.
+    Nothing is read for a Story that has no state."""
+    summary = item.summary
+    siblings = _sibling_states(context, summary.item_id, stored)
+    own_key = item_state_key(summary.item_id)
+    if not siblings and own_key not in stored:
+        return
+    own = read_item_state(context.writer, summary.item_id) if own_key in stored else None
+    merged = _merge_sibling_states(own, [state for _key, state in siblings])
+    if merged is None or not merged.projected:
+        return
+    rendered = tuple(sorted(key for key in pages if not is_history_payload(key)))
+    remembered = tuple(key for key in merged.page_keys if not is_history_payload(key))
+    if not siblings and set(rendered) == set(remembered):
+        return
+    history = tuple(key for key in merged.page_keys if is_history_payload(key))
+    write_item_state(context.writer, _updated_state(merged, summary, rendered + history))
+    for key, _state in siblings:
+        if key != own_key:
+            context.writer.delete(key)
 
 
 @dataclass
@@ -1081,9 +1160,14 @@ def _reconcile(context: ProjectionContext, *, dry_run: bool, only: str | None = 
         for key in objects
         if not key.startswith(STATE_PREFIX) and not is_plugin_runtime_key(key) and projector.owns_page_key(key) and key not in expected
     )
-    if report.orphan_pages and _previews_on(context):
-        orphan_heads = _head_many(context.writer, report.orphan_pages)
-        report.orphan_pages = [key for key in report.orphan_pages if not _is_draft_object(orphan_heads.get(key))]   # a draft preview is expected (its Story is a draft)
+    if report.orphan_pages:
+        orphan_heads = _head_many(context.writer, report.orphan_pages)   # one HEAD per orphan, never a read of every object
+        report.orphan_pages = [
+            key
+            for key in report.orphan_pages
+            if not _is_forwarding_object(orphan_heads.get(key))   # a forwarding page written at an old address is kept (PPY-1350ef)
+            and not (_previews_on(context) and _is_draft_object(orphan_heads.get(key)))   # a draft preview is expected (its Story is a draft)
+        ]
     prefix = _only_prefix(projector, only)
     if prefix is not None:
         report.orphan_pages = [key for key in report.orphan_pages if key.startswith(prefix)]

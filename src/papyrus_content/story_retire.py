@@ -120,7 +120,7 @@ def apply_retire(client, plan: RetirePlan, *, actor: str = DEFAULT_ACTOR, now: s
         info = metadata.pop(RETIRED_INTO_KEY, None) or {}
         metadata[UNRETIRED_KEY] = {**info, "at": now, "by": actor}
         previous = info.get("previousStage")
-        stage = previous if previous in CONTENT_ITEM_STAGES and previous != "published" else "copywriting"
+        stage = previous if previous in CONTENT_ITEM_STAGES and previous != "published" else "review"
         client.update_record(
             "Item",
             {"id": plan.head_id, "stage": stage, **head_stage_fields({**head, "stage": stage}), "metadata": to_aws_json(metadata), "versionCreatedAt": now,

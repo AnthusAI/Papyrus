@@ -123,7 +123,7 @@ def _one_story(context, links, rows) -> None:
 def three_links(context) -> None:
     _one_story(
         context,
-        [t.see_also_reference("L1", "old", "2026-10-01"), t.see_also_reference("L1", "new", "2026-11-05", note="Start here"), t.see_also_reference("L1", "mid", "2026-10-20")],
+        [t.linked_reference("L1", "old", "2026-10-01"), t.linked_reference("L1", "new", "2026-11-05", note="Start here"), t.linked_reference("L1", "mid", "2026-10-20")],
         [t.reference_row("old"), t.reference_row("new"), t.reference_row("mid")],
     )
 
@@ -131,18 +131,18 @@ def three_links(context) -> None:
 @given("a Story that points to pending, recommended, rejected and accepted References")
 def several_statuses(context) -> None:
     statuses = ("pending", "recommended", "rejected", "accepted")
-    _one_story(context, [t.see_also_reference("L1", f"r-{status}") for status in statuses], [t.reference_row(f"r-{status}", status=status) for status in statuses])
+    _one_story(context, [t.linked_reference("L1", f"r-{status}") for status in statuses], [t.reference_row(f"r-{status}", status=status) for status in statuses])
 
 
-@given("a Story that cites, consults and is based on References without any see-also link")
-def evidence_only(context) -> None:
-    _one_story(context, [t.evidence("L1", "a", "cited"), t.evidence("L1", "b", "consulted"), t.evidence("L1", "c", "based_on")], [t.reference_row(name) for name in "abc"])
+@given("a Story that cites, consults and is based on References")
+def evidence_linked(context) -> None:
+    _one_story(context, [t.linked_reference("L1", "a", role="cited"), t.linked_reference("L1", "b", role="consulted"), t.linked_reference("L1", "c", role="based_on")], [t.reference_row(name) for name in "abc"])
 
 
 @given("a Story that points to an accepted Reference with a card image, summary and captured text")
 def card_reference(context) -> None:
     row = t.reference_row("r1", "2026-11-02", cardImage="https://cdn.example.org/a.png", cardSummary="A summary.", cardSiteName="Example", medium="video", extractedText="SECRET CAPTURED TEXT")
-    _one_story(context, [t.see_also_reference("L1", "r1", note="Primary filing")], [row])
+    _one_story(context, [t.linked_reference("L1", "r1", note="Primary filing")], [row])
 
 
 @given("a snapshot client")
@@ -164,6 +164,11 @@ def listed(context) -> None:
     assert [entry["referenceId"] for entry in found] == ["new", "mid", "old"] and found[0]["note"] == "Start here"
 
 
+@then("all three are listed with the role of each link")
+def every_role(context) -> None:
+    assert {entry["referenceId"]: entry["role"] for entry in context.found.references["item-1"]} == {"a": "cited", "b": "consulted", "c": "based_on"}
+
+
 @then("only the accepted Reference is listed")
 def only_accepted(context) -> None:
     assert [entry["referenceId"] for entry in context.found.references["item-1"]] == ["r-accepted"]
@@ -173,7 +178,7 @@ def only_accepted(context) -> None:
 def card_fields(context) -> None:
     (entry,) = context.found.references["item-1"]
     assert entry == {"referenceId": "r1", "lineageId": "lin-r1", "title": "Title r1", "url": "https://www.example.org/r1", "host": "Example",
-                     "image": "https://cdn.example.org/a.png", "summary": "A summary.", "medium": "video", "acceptedAt": "2026-11-02", "note": "Primary filing"}
+                     "image": "https://cdn.example.org/a.png", "summary": "A summary.", "medium": "video", "acceptedAt": "2026-11-02", "note": "Primary filing", "role": "consulted"}
     assert "CAPTURED" not in str(entry)
 
 

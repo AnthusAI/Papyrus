@@ -12,35 +12,37 @@ papyrus announcements explain --story slow-water
 papyrus announcements blocked list
 ```
 
-`explain` names the rule that matched, or why none did. `blocked list` lists the Stories that qualified and are waiting, each with its reason (paused, budget reached, a failed check, an account to reconnect).
+`explain` names the rule that matched, or why none did. `blocked list` lists the Stories that qualified and are waiting, each with its reason (paused, budget reached, a failed check, an account to reconnect). A failed check names itself and its problem: `Blocked: check failed: length: Too long for X by 45 characters`.
 
 A hand-written X thread replaces all of this for one Story: see `papyrus guide x-threads`. A Story has one X announcement, so a thread and an automatic post never both go out.
 
 ## Modes
 
-The mode is `off` (the default, nothing is made), `dry_run` (the exact post is built and checked and shown as "Dry run: not sent", with no cost and no send) or `on`. Only a person can turn announcements on.
+The mode is `off` (the default, nothing is made), `dry_run` (the exact post is built and checked and shown as "Dry run: not sent", with no cost and no send) or `on`. An admin turns announcements on, a person or an agent in the admin's session.
 
 ## The post
 
 The words are drafted from the Story's title, dek and summary under the site's writing guidelines and its `announcement` rules, then checked: length as X counts it (a link weighs 23), no invented mention or link, and a fact check against the Story. A draft that fails a check is not sent: its Delivery reads "Blocked: check failed", one review request is raised, and it is drafted again only when the Story or the guidelines change. Up to two hashtags are added, chosen by their real activity on X: only a candidate with at least 50 posts in the last seven days is used, and none when none clears it. Each count is one paid read at the site's `countRecent` price.
 
 ```
-papyrus announcements preview slow-water  # (command line only)
+papyrus announcements preview slow-water
 papyrus announcements hashtags list slow-water
 papyrus announcements stories list slow-water
 ```
 
-`preview` builds the post a Story would get and sends nothing (it makes one model call). `stories list` shows where a Story was announced, one line for each Delivery.
+`preview` builds the post a Story would get and sends nothing (it makes one model call). The site's own function builds it, with the site's public address, URL settings and model key, so it answers the same from the command line and from the hosted tools; a Story whose page has no address under the site's URL settings says so and builds no post. `stories list` shows where a Story was announced, one line for each Delivery.
 
 ## Finding places to reply (Opportunities search)
 
-An admin opts the site in to paid X search in the newsroom (Administration, Announcements, Opportunities search): a separate allowance, the billing cycle day and X's read prices. A signed-in editor or admin, or an agent working in that session, can then run one bounded search for an accepted Reference rated 4 or 5 stars, with no other grant:
+An admin opts the site in to paid X search in the newsroom (Administration, Announcements, Opportunities search): a separate allowance, the billing cycle day and X's read prices. A signed-in editor or admin, or an agent working in that session, can then run one bounded search for any query, the same as the newsroom console, with no other grant:
 
 ```
-papyrus announcements opportunities search reference-1 --query "independent audit -is:retweet"
+papyrus announcements opportunities search --query "independent audit -is:retweet"
 ```
 
-It lists the public posts with their exact links, their context (the conversation, the time and the links in the post) and a receipt, and keeps the receipt in the search history. It reserves the worst case from the allowance before X is asked, makes one GET, never retries and never posts. Each request carries a request id (made for you, or `--request-id`): the site admits an id once, so a repeat is refused with the first run's id before anything is reserved. To search again, run the command again. The command is refused for a reader, another site's editor, a Reference that is not accepted and rated 4 or 5 stars, and when the allowance is used.
+`--reference ID` optionally seeds the search from an accepted Reference rated 4 or 5 stars; it is never required.
+
+It lists the public posts with their exact links, their context (the conversation, the time and the links in the post) and a receipt, and keeps the receipt in the search history. It reserves the worst case from the allowance before X is asked, makes one GET, never retries and never posts. Each request carries a request id (made for you, or `--request-id`): the site admits an id once, so a repeat is refused with the first run's id before anything is reserved. To search again, run the command again. The command is refused for a reader, another site's editor, a `--reference` that is not accepted and rated 4 or 5 stars, and when the allowance is used.
 
 ## Review and approval
 
@@ -63,6 +65,8 @@ papyrus announcements scheduled list --limit 10
 papyrus announcements schedule delivery-9 --at "2026-12-14 09:00" --zone America/New_York
 papyrus announcements history list --limit 10
 ```
+
+Each Announcement in `history list` and `stories list` has its stored `state` (planned, released, cancelled, withdrawn) and an honest `status`: `blocked`, with the reason, when every live Delivery is blocked, so an Announcement a blocked draft holds back no longer reads `planned` for days.
 
 Post spacing is the minimum number of minutes between posts on one account, set in the settings as `spacing`, keyed by `x#<account id>`. A post that would come too soon stays ready, says "post spacing" and is held back to a later time. `schedule` still makes the move and names every other post of the account that is nearer than the spacing.
 
@@ -100,6 +104,33 @@ papyrus announcements posts create delivery-9 --url https://x.com/example/status
 
 `correct` replaces a Delivery that went with a new one carrying the corrected text, checked like any new Delivery; the old post is deleted as part of it. `withdraw` stops a Delivery that has not gone and deletes a post that did. `retry` puts a failed Delivery back to ready. `posts create` is for a Delivery whose post a person made by hand: it records the address and the person's name.
 
+## Newsletter lists
+
+The same command group holds the site's periodic newsletter and subscription lists (a daily or weekly digest, say). A list has a cadence, a send time and zone, a rule for which Stories qualify, a working document and a rung; its coming issue is one Announcement with an email Delivery, reviewed and released like any Delivery.
+
+```
+papyrus announcements lists show               # every list, with the version of the lists
+papyrus announcements lists show weekly   # one list's entry; redirect it to weekly.yaml to edit
+papyrus announcements lists check weekly --body-file weekly.yaml   # every check a save makes; saves nothing
+papyrus announcements lists update weekly --reason "Send at 6" --body-file weekly.yaml
+papyrus announcements lists assemble weekly    # make or refill the coming issue now (a draft: it never approves or sends)
+```
+
+`check` and `update` both need the whole entry as the body (the entry under `lists.weekly` that `show` prints); there is no `--dry-run`, so `check` is the preview. `update` and `delete` are an editor's or an admin's, a person or an agent acting for one, and keep the reason. A change to a list's time is the next send's, never one already decided. A stored list that still carries a field that was removed (`requireReviewedSource`) is shown as `retired` by `lists show` and `check`, and the next `update` stores the lists without it. `lists assemble` and the email Delivery it makes are drafts: look at them with `deliveries preview` and release with `release` (only a person, unless the review is `none`). More: docs/notifications.md in the repository.
+
+### Newsletter issues: find one, preview it, mail yourself a test
+
+An issue is one email Delivery; its id is the Delivery's id. These commands ask the site's newsletter service, as the Newsletter panel does, for an editor or an admin (an agent in that person's session included).
+
+```
+papyrus announcements issues list --list-id weekly --status draft   # id, list, status, send time, counts and the console link of each issue
+papyrus announcements issues show DELIVERY                          # one issue: subject, status, who approved it, and its console link
+papyrus announcements deliveries preview DELIVERY --html issue.html # the message as it would be sent, written to a file
+papyrus announcements deliveries test-send DELIVERY                 # one [Test] copy, to the account you are signed in as
+```
+
+`test-send` takes no address: the copy goes to the email of the signed-in account, with the real footer (its links do not work), no unsubscribe headers and no send recorded. It never approves, schedules or releases the issue and reaches no reader; the site's postal address must be set. The console link of an issue is its draft editor; say it in your report (the console address comes from `--console-url`, `PAPYRUS_CONSOLE_URL` or the site's `/.well-known/papyrus-site.json`; with none, the link is empty and the answer says so).
+
 ## Who may do what
 
-Only a person may: change the settings (`settings update`, `set-budget`), turn announcements on, set the review (`set-review`, `set-delivery-review`), `resume`, `retry`, `unlock`, `pins update`, `examples create`, `set-preferred-version` and `posts create`. An agent that tries one is refused as `human_required` and should ask a person. `schedule` and `threads create` are not on that list: an agent acting for the signed-in person may run them (`--agent NAME` records `{person} via cli (NAME)`), and review still decides whether the Delivery goes out. Saving the X app's keys needs a person who is an admin. An agent may withdraw a Delivery only when every Story it announces was retired. Whether an agent may release a Delivery depends on the review: only under `none`. Connecting the X account is a browser step (`papyrus announcements connection show` prints the page), and the CLI never takes a token or secret.
+An agent in a signed-in session may run every command here as that person may, `settings update`, `set-budget`, turning announcements on, `set-review`, `set-delivery-review`, `resume`, `retry`, `unlock`, `pins update`, `examples create`, `set-preferred-version`, `posts create`, `withdraw`, `release` and `schedule` included (`--agent NAME` records `{person} via cli (NAME)`; the role, editor or admin, decides what is allowed). The publication's review still decides whether a Delivery goes out. Saving the X app's keys needs an admin. Connecting the X account is a browser step (`papyrus announcements connection show` prints the page), and the CLI never takes a token or secret.

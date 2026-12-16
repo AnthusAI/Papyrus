@@ -665,3 +665,25 @@ def test_the_beat_parts_are_styled_with_theme_tokens_only():
     assert entities and "list-style: none" in entities.group(1) and "padding: 0" in entities.group(1)
     for rule in (trend.group(1), entities.group(1)):
         assert not re.search(r"var\((?!--papyrus-knowledge-)", rule) and not re.search(r"#[0-9a-fA-F]{3,6}\b", rule)
+
+
+# ------------------------------------------------------------------ one title per wiki page
+
+def _wiki_main(body, **front):
+    pages = [item("brier", section="wiki", type="wiki_page", title="Brier", body=body, **front)]
+    created = DirectorySite(settings(urls={"style": "directory"}, listings={"types": ["article", "wiki_page"], "pageSize": 10}), pages)
+    try:
+        assert created.project_all().ok
+        return re.search(r"<main.*?</main>", created.text("brier/index.html"), re.S).group(0)
+    finally:
+        created.cleanup()
+
+
+def test_a_wiki_page_with_blocks_draws_its_front_matter_title_once_as_the_markus_header():
+    main = _wiki_main('Text about it.\n\n::include{kind="block" name="knowledge-topic-count"}\n')
+    assert main.count("<h1") == 1 and '<header class="markus-header"><h1>Brier</h1></header>' in main
+    assert main.index("papyrus-wiki-stamp") < main.index("<h1")
+
+
+def test_a_wiki_page_without_blocks_has_the_one_header_markus_draws():
+    assert _wiki_main("Text about it.\n").count("<h1") == 1

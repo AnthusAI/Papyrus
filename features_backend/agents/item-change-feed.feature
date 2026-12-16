@@ -14,21 +14,21 @@ Feature: Every change to a Story or its checklist wakes the agents that listen f
     Given the site "sample" with its wake queue and its listener index
     And these agents listen
       | agent         | procedure          | paid  | change        | filter                 |
-      | stage-copy    | story.copy_edit    | true  | stage_entered | stage=copywriting      |
+      | stage-copy    | story.copy_edit    | true  | stage_entered | stage=reporting      |
       | sources-check | story.sources      | false | version_created | type=story           |
       | fact-check    | story.fact_check   | true  | version_created | type=story           |
       | illustrate    | story.illustrate   | true  | step_changed  | step=illustration,state=open |
       | rating-watch  | story.rating_watch | false | rated         | stage=published      |
 
   Scenario: A console board move wakes the agent for the stage
-    When a person moves the Story "story-1" to "copywriting" in the console board
+    When a person moves the Story "story-1" to "reporting" in the console board
     Then the queue holds 1 wake, for the agent "stage-copy"
-    And the wake key is "stage-copy|story-1|story-1-v3|stage_entered.copywriting"
-    And the wake says the Story entered copywriting and who moved it
+    And the wake key is "stage-copy|story-1|story-1-v3|stage_entered.reporting"
+    And the wake says the Story entered reporting and who moved it
     And the wake is in the message group of "stage-copy" and "story-1"
 
   Scenario: A move to a stage nobody listens for sends nothing
-    When a person moves the Story "story-1" to "typesetting" in the console board
+    When a person moves the Story "story-1" to "review" in the console board
     Then the queue holds 0 wakes
 
   Scenario: A new version wakes each listening step once
@@ -57,11 +57,11 @@ Feature: Every change to a Story or its checklist wakes the agents that listen f
     And no wake is for the agent "fact-check"
 
   Scenario: An agent's own stage move does not wake that agent
-    When the agent "stage-copy" moves the Story "story-1" to "copywriting"
+    When the agent "stage-copy" moves the Story "story-1" to "reporting"
     Then the queue holds 0 wakes
 
   Scenario: Another agent's change wakes the agent
-    When the agent "sources-check" moves the Story "story-1" to "copywriting"
+    When the agent "sources-check" moves the Story "story-1" to "reporting"
     Then the queue holds 1 wake, for the agent "stage-copy"
     And the wake says the change was made by an agent
 
@@ -99,7 +99,7 @@ Feature: Every change to a Story or its checklist wakes the agents that listen f
     And the wake says the Story was left unrated
 
   Scenario: A rating on a Story that is not published does not wake an agent that listens for published Stories
-    When a person rates the Story "story-1" 4 stars while it is in "copywriting"
+    When a person rates the Story "story-1" 4 stars while it is in "reporting"
     Then the queue holds 0 wakes
 
   Scenario: A new version that only carries the rating over is no rating
@@ -118,7 +118,7 @@ Feature: Every change to a Story or its checklist wakes the agents that listen f
 
   Scenario: A change never lists the Automation table or any table
     When a person saves version 4 of the Story "story-1"
-    And a person moves the Story "story-1" to "copywriting" in the console board
+    And a person moves the Story "story-1" to "reporting" in the console board
     Then the queue holds 3 wakes
     And no table was listed or scanned
     And the feed's code has no list of the Automation table

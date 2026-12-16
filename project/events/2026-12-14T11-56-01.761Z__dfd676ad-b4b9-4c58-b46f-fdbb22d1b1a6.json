@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "dfd676ad-b4b9-4c58-b46f-fdbb22d1b1a6",
+  "issue_id": "PPY-c9dcf2cd-3b50-486a-894f-37fd33bee2b4",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-14T11:56:01.761Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "MoM translation failures: placeholder slips, retry replay and versions saved without provenance",
+    "description": "See comment for findings.",
+    "issue_type": "bug",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": "PPY-376e8515-5591-481a-b0a3-1be5294dd787",
+    "labels": []
+  }
+}

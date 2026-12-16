@@ -62,8 +62,6 @@ Feature: Wake now on an Overdue Delivery or review deadline sends its timer's wa
     Given the Delivery "weekly" waits for its release at "2026-11-19T09:00:00Z" and its timer fired into a queue that lost it
     When Rita, a reader, presses Wake now on the Delivery "weekly" because "I can see it"
     Then Wake now is refused as "not_authorized", saying "Only an editor or an admin"
-    When an agent asks the command line to wake the Delivery "weekly" now because "I am stuck"
-    Then Wake now is refused as "human_required", saying "needs a person"
     And Wake now put nothing on the site's queue
 
   Scenario Outline: Wake now works the same on Today and on the command line

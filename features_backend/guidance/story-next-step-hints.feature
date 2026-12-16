@@ -14,7 +14,7 @@ Feature: A Story's next step is a hint with the exact command
       | draft         | stories.next.draft           | recommended | papyrus stories save-revision story-1 --version-id story-1-v1       | --reason            |
       | rated         | stories.next.rated           | recommended | papyrus stories set-rating story-1 --version-id story-1-v1 --revision | --stars           |
       | concepts      | stories.next.checklist-step  | recommended | papyrus stories steps complete story-1 --step concepts              | --note              |
-      | review_people | stories.next.review-step     | related     | papyrus stories steps complete story-1 --step review_people         | --on-instruction-of |
+      | review_people | stories.next.review-step     | related     | papyrus stories steps complete story-1 --step review_people         | --note              |
 
   Scenario: An open coverage check points to the lookup before the pitch, not to the generic findings hint
     Given a Story whose open steps are "coverage"
@@ -29,7 +29,7 @@ Feature: A Story's next step is a hint with the exact command
     Examples:
       | open    | id                           | kind        | command                                                                   |
       | coverage | stories.next.coverage       | recommended | papyrus stories coverage --story story-1                                  |
-      | publish | stories.next.request-publish | recommended | papyrus stories request-publish story-1 --version-id story-1-v1           |
+      | publish | stories.next.publish         | recommended | papyrus stories publish story-1 --version-id story-1-v1                   |
       | publish | stories.next.set-stage       | related     | papyrus stories set-stage story-1 --version-id story-1-v1 --revision      |
 
   Scenario: A write that changes the Story answers with the same hints and no suggest list
@@ -47,3 +47,13 @@ Feature: A Story's next step is a hint with the exact command
       | write                            | id                         |
       | stories save-revision            | stories.preview.after-save |
       | stories save-revision-from-files | stories.preview.after-save |
+
+  Scenario Outline: A saved revision also gives the address to show a person the draft before it is published
+    Given a Story whose open steps are "draft"
+    When the answer to "<write>" for the Story is built
+    Then a hint "<id>" of kind "recommended" has a command that starts "papyrus stories preview link story-1"
+
+    Examples:
+      | write                            | id                              |
+      | stories save-revision            | stories.preview.link.after-save |
+      | stories save-revision-from-files | stories.preview.link.after-save |

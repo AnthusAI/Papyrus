@@ -6,6 +6,7 @@ import os
 import re
 import random
 import sys
+import threading
 import time
 import http.client
 import urllib.parse
@@ -150,6 +151,7 @@ ENTITY_LABEL_FIELDS = (
     "id tenantId entityKind entityId entityKey language role text textLanguage nameKey sortKey description equivalence origin pinned reviewedBy reviewedAt "
     "sourceContentHash syncState workKey slug provenanceId createdAt updatedAt"
 )
+CONCEPT_MATCH_KEY_FIELDS = "id tenantId entityId nodeKind matchKey createdAt updatedAt"
 STORY_VARIATION_FIELDS = (
     "id storyLineageId variationNumber status point headline deck bodyMarkus section connections origin basedOnVariationIds requestMessageId "
     "pointCheck runId model createdBy decidedBySub decidedByLabel decidedAt decisionReason createdAt updatedAt"
@@ -252,6 +254,7 @@ LIST_DEFINITIONS: dict[str, dict[str, str]] = {
     "ReviewReadMark": {"field": "listReviewReadMarks", "fields": REVIEW_READ_MARK_FIELDS},
     "LocalizationRequest": {"field": "listLocalizationRequests", "fields": LOCALIZATION_REQUEST_FIELDS},
     "EntityLabel": {"field": "listEntityLabels", "fields": ENTITY_LABEL_FIELDS},
+    "ConceptMatchKey": {"field": "listConceptMatchKeys", "fields": CONCEPT_MATCH_KEY_FIELDS},
     "StoryVariation": {"field": "listStoryVariations", "fields": STORY_VARIATION_FIELDS},
     "AnnouncementSpend": {"field": "listAnnouncementSpends", "fields": ANNOUNCEMENT_SPEND_FIELDS},
     "AnnouncementDecision": {"field": "listAnnouncementDecisions", "fields": ANNOUNCEMENT_DECISION_FIELDS},
@@ -279,12 +282,15 @@ LIST_DEFINITIONS: dict[str, dict[str, str]] = {
     "KnowledgeArtifact": {"field": "listKnowledgeArtifacts", "fields": KNOWLEDGE_ARTIFACT_FIELDS},
 }
 
+#: Models read by key that have no ``list<Model>`` field of their own (they are listed through an index): a stored editorial check, which the hard floor of the
+#: announce agent and the newsletter assembler reads for one Story version (``announcements.eligibility._doubts``).
+GET_ONLY_DEFINITIONS: dict[str, str] = {
+    "EditorialCheckRun": "id tenantId itemId lineageId versionNumber section contentHash packVersion violations reviews findings lanes checkedAt",
+}
+
 GET_DEFINITIONS: dict[str, dict[str, str]] = {
-    model: {
-        "field": f"get{model}",
-        "fields": LIST_DEFINITIONS[model]["fields"],
-    }
-    for model in LIST_DEFINITIONS
+    **{model: {"field": f"get{model}", "fields": LIST_DEFINITIONS[model]["fields"]} for model in LIST_DEFINITIONS},
+    **{model: {"field": f"get{model}", "fields": fields} for model, fields in GET_ONLY_DEFINITIONS.items()},
 }
 
 UPDATE_NEWSROOM_SUMMARY_MUTATION = """
@@ -552,6 +558,10 @@ INDEX_DEFINITIONS: dict[str, dict[str, str]] = {
     # The published head rows with what the rating agent judges, whether a person rated them and whether stars were suggested (src/papyrus_content/rating_agent.py). Same partition as itemsByHeadStage.
     "itemsByHeadStageForRating": {"field": "listItemsByHeadStageAndUpdatedAt", "partitionKey": "headStageKey",
                                   "fields": "id tenantId lineageId versionState stage status type section title headline deck bodyMarkus sourceLineageId languageGroupId starRating starRatedBy starSuggestion updatedAt"},
+    # The published head rows with only what the roundup assembler judges from the row (its lineage, language group, rating and update time), not the Story's body or words: a row with its
+    # body is up to ~20 KB, which cut each page of 50 to as few as 19 rows and made a week's read 12 requests. Same partition as itemsByHeadStage.
+    "itemsByHeadStageForRoundup": {"field": "listItemsByHeadStageAndUpdatedAt", "partitionKey": "headStageKey",
+                                   "fields": "id tenantId lineageId versionState stage type languageGroupId starRating updatedAt"},
     # The published head rows with who rated each and when, for the quality decision to learn from a site's person ratings (src/papyrus_content/story_quality_cyclotron.py). Same partition as itemsByHeadStage.
     "itemsByHeadStageForQuality": {"field": "listItemsByHeadStageAndUpdatedAt", "partitionKey": "headStageKey",
                                    "fields": "id tenantId lineageId versionState stage status type section title headline deck bodyMarkus sourceLineageId languageGroupId starRating starRatedBy starRatedAt updatedAt"},
@@ -564,6 +574,9 @@ INDEX_DEFINITIONS: dict[str, dict[str, str]] = {
     # The runs that wait for the budget cycle (PPY-9376f8, spend_stop.py): the same status index, with the wake each one keeps to run again.
     "procedureRunsWaiting": {"field": "listProcedureRunsByStatusAndRequestedAt", "partitionKey": "runStatus", "sortKey": "requestedAt",
                              "fields": "id tenantId procedureKey runStatus automationId requestedAt wakeKey waitingFor dueAt wake"},
+    # The runs still `started`, with the wake each began from (PPY-e9f21f, run_sweep.py): the runner closes the ones past their time.
+    "procedureRunsStarted": {"field": "listProcedureRunsByStatusAndRequestedAt", "partitionKey": "runStatus", "sortKey": "requestedAt",
+                             "fields": "id tenantId procedureKey runStatus outcome automationId requestedAt startedAt wakeKey"},
     # The runs that need a person: failed or outcome unknown, not acknowledged (sparse; run_attention.py). Sorted by when they needed attention.
     "procedureRunsByAttention": {"field": "listProcedureRunsByAttentionKeyAndDueAt", "partitionKey": "attentionKey", "sortKey": "dueAt", "fields": PROCEDURE_RUN_ATTENTION_FIELDS},
     # One procedure's runs, newest last, and the definitions of one procedure key (the priming export reads a monitor's runs this way).
@@ -598,7 +611,12 @@ INDEX_DEFINITIONS: dict[str, dict[str, str]] = {
     "entityLabelsByEntity": {"field": "listEntityLabelsByEntityAndSortKey", "partitionKey": "entityKey", "fields": ENTITY_LABEL_FIELDS},
     "entityLabelsByName": {"field": "listEntityLabelsByNameKey", "partitionKey": "nameKey", "fields": ENTITY_LABEL_FIELDS},
     "entityLabelsByWork": {"field": "listEntityLabelsByWorkKeyAndUpdatedAt", "partitionKey": "workKey", "fields": ENTITY_LABEL_FIELDS},
+    # The filings of Concept names for the fuzzy duplicate rules (src/papyrus_content/concept_match_keys.py): the Concepts filed under one key, the filings of one Concept.
+    "conceptMatchKeysByKey": {"field": "listConceptMatchKeysByMatchKey", "partitionKey": "matchKey", "fields": CONCEPT_MATCH_KEY_FIELDS},
+    "conceptMatchKeysByEntity": {"field": "listConceptMatchKeysByEntityId", "partitionKey": "entityId", "partitionType": "ID", "fields": CONCEPT_MATCH_KEY_FIELDS},
     "semanticNodesByLineage": {"field": "listSemanticNodesByLineageAndVersion", "partitionKey": "lineageId", "partitionType": "ID", "fields": SEMANTIC_NODE_LANGUAGE_FIELDS},
+    # Every current concept row (the partition `current` of the version-state index): what `knowledge concepts search` reads names from, with no table list.
+    "semanticNodesByVersionState": {"field": "listSemanticNodesByVersionStateAndUpdatedAt", "partitionKey": "versionState", "fields": SEMANTIC_NODE_LANGUAGE_FIELDS},
     "semanticNodesByNodeKey": {"field": "listSemanticNodesByNodeKeyAndVersion", "partitionKey": "nodeKey", "fields": SEMANTIC_NODE_FIELDS},
     "localizationRequestsByState": {"field": "listLocalizationRequestsByStateAndRequestedAt", "partitionKey": "state", "fields": LOCALIZATION_REQUEST_FIELDS},
     "itemBySlug": {"field": "itemBySlug", "partitionKey": "slug", "fields": ITEM_FIELDS},
@@ -1068,7 +1086,8 @@ class PapyrusGraphQLAuthoringClient:
         self._endpoint_path = self._parsed_endpoint.path or "/"
         if self._parsed_endpoint.query:
             self._endpoint_path = f"{self._endpoint_path}?{self._parsed_endpoint.query}"
-        self._connection: http.client.HTTPSConnection | None = None
+        self._local = threading.local()   # each thread keeps its own connection, so reads may run side by side (``list_cadence.read_ahead``)
+        self._connection = None
         self._schema_lacks_newer_reference_fields = False
         self._schema_lacks_medium_fields = False
 
@@ -1169,6 +1188,14 @@ class PapyrusGraphQLAuthoringClient:
         finally:
             self.timeout_seconds = previous
             self._reset_connection()
+
+    @property
+    def _connection(self) -> http.client.HTTPSConnection | None:
+        return getattr(self._local, "connection", None)
+
+    @_connection.setter
+    def _connection(self, connection: http.client.HTTPSConnection | None) -> None:
+        self._local.connection = connection
 
     def _open_connection(self) -> http.client.HTTPSConnection:
         connection = http.client.HTTPSConnection(
@@ -1512,11 +1539,13 @@ class PapyrusGraphQLAuthoringClient:
         return rows
 
     def list_by_index(
-        self, index_name: str, key_value: str, *, limit: int = 100, sort_eq: str | None = None, sort_condition: dict[str, Any] | None = None
+        self, index_name: str, key_value: str, *, limit: int = 100, sort_eq: str | None = None, sort_condition: dict[str, Any] | None = None,
+        max_items: int | None = None
     ) -> list[dict[str, Any]]:
         """Every row of one index partition. ``sort_eq`` (for an index whose definition names a ``sortKey``) keeps only the rows with that sort value;
         ``sort_condition`` keeps the rows whose sort value meets one key condition (``{"le": value}``, ``{"between": [low, high]}``): a key condition, so only
-        those rows are read."""
+        those rows are read. ``max_items`` stops the read once that many rows are in hand (the first ones in sort order, oldest first), so a bounded
+        reader never pages through a whole partition."""
         index_name, key_value = tenant_scoped_index(self.tenant_id, index_name, key_value)
         definition = INDEX_DEFINITIONS[index_name]
         if sort_eq is not None and sort_condition is not None:
@@ -1537,7 +1566,7 @@ class PapyrusGraphQLAuthoringClient:
         while True:
             variables = {
                 definition["partitionKey"]: key_value,
-                "limit": limit,
+                "limit": min(limit, max_items) if max_items else limit,
                 "nextToken": next_token,
             }
             if sort_key:
@@ -1546,9 +1575,9 @@ class PapyrusGraphQLAuthoringClient:
             connection = result.get(definition["field"]) or {}
             items.extend(entry for entry in connection.get("items") or [] if entry)
             next_token = connection.get("nextToken")
-            if not next_token:
+            if not next_token or (max_items and len(items) >= max_items):
                 break
-        return items
+        return items[:max_items] if max_items else items
 
     def reference_null_typed_fields(self, index_name: str, key_value: str, fields: tuple[str, ...]) -> dict[str, list[str]]:
         """``{row id: [the named fields stored as the NULL type]}`` for one partition of a Reference index. A stored NULL reads back as null, exactly like an

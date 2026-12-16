@@ -195,8 +195,6 @@ def _attempts(row: Mapping[str, Any]) -> list[dict[str, Any]]:
 
 def undo(client: Any, tenant_id: str | None, caller: Caller, *, run_id: str, reason: str, at: str | None = None) -> dict[str, Any]:
     """``agents_undo``: take back what one run wrote, where it can be, and list what cannot be. A person's request; the record keeps who and why."""
-    if caller.kind != "person":
-        raise PolicyError("human_required", "Undoing a run is a person's request; an agent asks a person.")
     if not reason.strip():
         raise PolicyError("invalid_input", "Say why the run is undone.")
     row = read_run(client, tenant_id, run_id)

@@ -112,7 +112,7 @@ def record_decision(client: Any, row: dict[str, Any], decision: Mapping[str, Any
 def start_research(client: Any, row: dict[str, Any], section: Mapping[str, Any] | None, direction: str) -> str:
     lineage = str(row.get("lineageId") or row["id"])
     result = create_research_assignment(client, research_assignment_options(row, lineage, direction, dict(section) if section else None, actor=ACTOR))
-    move_story_stage(client, lineage, "assignment", actor=ACTOR, reason=f"Picked by the editor agent. Research assignment {result['assignmentId']}.")
+    move_story_stage(client, lineage, "reporting", actor=ACTOR, reason=f"Picked by the editor agent. Research assignment {result['assignmentId']}.")
     return str(result["assignmentId"])
 
 

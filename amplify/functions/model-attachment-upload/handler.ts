@@ -47,6 +47,7 @@ const ALLOWED_ROLES = new Set([
   "localization_provenance",   // a translation version's provenance record (src/papyrus_content/localize/record.py)
   "localize_stage",            // a translation run's stored stage results, on the source version (src/papyrus_content/localize/record.py)
   "item_excerpt",
+  "see_also",                  // a Story's linked Reference, with its note (src/papyrus_content/story_reporting.py)
   "message_body",
   "metadata",
   "preview",

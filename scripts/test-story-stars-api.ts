@@ -58,6 +58,7 @@ async function main() {
   const rows = new Map<string, Row>();
   const writes: Array<{ model: string; operation: string; input: Row }> = [];
   let conflict = false;
+  let versionPageSize = Infinity;
   const history: Record<string, unknown>[] = [];
   const transactions: TransactWriteItemsCommandInput[] = [];
   const receipts = new Map<string, Record<string, AttributeValue>>();
@@ -97,7 +98,13 @@ async function main() {
   const client = { models: {
     Item: {
       get: async ({ id }: { id: string }) => ({ data: clone(rows.get(id) ?? null) }),
-      listItemsByLineageAndVersion: async ({ lineageId }: { lineageId: string }) => ({ data: [...rows.values()].filter((row) => row.lineageId === lineageId).map(clone), nextToken: null }),
+      // Pages of `versionPageSize` rows, as the store ends a page at its size limit: the token is the offset of the next row.
+      listItemsByLineageAndVersion: async ({ lineageId }: { lineageId: string }, options?: { nextToken?: string | null }) => {
+        const all = [...rows.values()].filter((row) => row.lineageId === lineageId).map(clone);
+        const start = Number(options?.nextToken ?? 0);
+        const end = start + versionPageSize;
+        return { data: all.slice(start, end), nextToken: end < all.length ? String(end) : null };
+      },
       create: async (input: Row) => { writes.push({ model: "Item", operation: "create", input: clone(input) }); return { data: input }; },
       update: async (input: Row) => {
         assert.ok(rows.has(input.id), "update needs an existing Item");
@@ -154,7 +161,7 @@ async function main() {
   const ai = { actorKind: "agent", executionMode: "interactive", agentVendor: "Anthropic", agentProduct: "Claude", modelName: "test", modelVersionStatus: "unavailable" };
   const stars = (itemId: string, count: number | null) => handler({ info: { fieldName: "setItemStars" }, identity: editor, arguments: { itemId, stars: count, provenance: person } });
 
-  rows.set("story-v1", { id: "story-v1", lineageId: "story", versionNumber: 1, versionState: "superseded", versionCreatedAt: "2026-11-01T09:00:00Z", type: "article", status: "draft", stage: "copywriting", updatedAt: "2026-11-01T09:00:00Z" });
+  rows.set("story-v1", { id: "story-v1", lineageId: "story", versionNumber: 1, versionState: "superseded", versionCreatedAt: "2026-11-01T09:00:00Z", type: "article", status: "draft", stage: "review", updatedAt: "2026-11-01T09:00:00Z" });
   rows.set("story-v2", { id: "story-v2", lineageId: "story", versionNumber: 2, versionState: "current", versionCreatedAt: "2026-11-01T10:00:00Z", type: "article", status: "published", stage: "published", updatedAt: "2026-11-01T10:00:00Z", publishedAt: "2026-11-01T10:00:00Z" });
   rows.set("page-v1", { id: "page-v1", lineageId: "page", versionNumber: 1, versionState: "current", type: "page", status: "draft" });
 
@@ -188,6 +195,28 @@ async function main() {
   rows.get("story-v2")!.starRatedAt = null;
   rows.get("story-v2")!.starRatedBy = null;
   rows.get("story-v2")!.starRevision = null;
+
+  const before = { writes: writes.length, history: history.length, transactions: transactions.length };
+  // A Story whose history spans more pages than one: the rating is judged against the true current version, not the first page's.
+  for (let number = 1; number <= 30; number += 1) {
+    rows.set(`long-v${number}`, { id: `long-v${number}`, lineageId: "long", versionNumber: number, versionState: number === 30 ? "current" : "superseded",
+      versionCreatedAt: `2026-11-01T${String(number % 24).padStart(2, "0")}:00:00Z`, type: "article", status: "draft", stage: "review", updatedAt: `2026-11-02T00:00:${String(number).padStart(2, "0")}Z` });
+  }
+  versionPageSize = 7;
+  const longRating = (itemId: string, updatedAt: string, count = 4) => handler({ info: { fieldName: "agentSetItemStars" }, identity: editor,
+    arguments: { provenance: person, itemId, lineageId: "long", stars: count, expectedUpdatedAt: updatedAt, expectedStarRevision: null } });
+  await longRating("long-v30", "2026-11-02T00:00:30Z");
+  assert.equal(rows.get("long-v30")!.starRating, 4, "a Story with 30 versions over several pages accepts a rating with the current revision");
+  await assert.rejects(longRating("long-v29", "2026-11-02T00:00:29Z", 5), /stale_revision/, "a genuinely stale version is still refused");
+  await assert.rejects(longRating("long-v30", "2026-11-02T00:00:01Z", 5), /stale_revision/, "a stale updatedAt is still refused");
+  assert.equal(rows.get("long-v30")!.starRating, 4);
+  await stars("long-v1", 5);
+  assert.equal(rows.get("long-v30")!.starRating, 5, "setItemStars finds the current version across pages");
+  versionPageSize = Infinity;
+  for (let number = 1; number <= 30; number += 1) rows.delete(`long-v${number}`);
+  writes.length = before.writes;
+  history.length = before.history;
+  transactions.length = before.transactions;
 
   const protectedHistory = history.slice();
   writes.length = 0;
@@ -234,7 +263,7 @@ async function main() {
   await assert.rejects(stars("story-v2", 0), /stars must be an integer from 1 to 5/);
   await assert.rejects(stars("page-v1", 3), /Only Stories can be rated/, "a system page is not a Story");
   await assert.rejects(stars("missing", 3), /not found/i);
-  for (const stage of ["idea", "reporting", "copywriting", "published", "spiked"]) {
+  for (const stage of ["idea", "reporting", "review", "published", "spiked"]) {
     rows.set("staged-v1", { id: "staged-v1", lineageId: "staged", versionNumber: 1, versionState: "current", type: "article", status: stage === "published" ? "published" : "draft", stage });
     assert.equal((await stars("staged-v1", 5)).ok, true, `a Story at the ${stage} stage can be rated`);
     assert.equal(rows.get("staged-v1")!.stage, stage, "rating never moves the Story to another stage");
@@ -252,11 +281,11 @@ async function main() {
   await assert.rejects(stars("story-v2", 9), /stars must be/);
   assert.equal(invocations.length, 2, "a refused rating asks for nothing");
   // The board card carries the rating it was read with; a card read from a published-only row has none to show, which is not the same as unrated.
-  const base = { lineageId: "s", versionNumber: 1, stage: "copywriting", type: "article", status: "draft", slug: "s" };
+  const base = { lineageId: "s", versionNumber: 1, stage: "review", type: "article", status: "draft", slug: "s" };
   const board = projectContentItemBoard({ contentItemVersions: [{ ...base, id: "rated-v1", lineageId: "rated", starRating: 4 }, { ...base, id: "unrated-v1", lineageId: "unrated", starRating: null }, { ...base, id: "unknown-v1", lineageId: "unknown" }] });
   assert.deepEqual(board.map((issue) => [issue.nativeId, issue.starRating]), [["rated", 4], ["unrated", null], ["unknown", undefined]]);
   environment.env.CURATION_CLI_CLIENT_ID = "cli-fixture-client";
-  rows.set("cli-v1", { id: "cli-v1", lineageId: "cli-lineage", versionNumber: 1, versionState: "current", versionCreatedAt: "2026-11-01T09:00:00Z", type: "article", status: "draft", stage: "copywriting", updatedAt: "2026-11-01T09:00:00Z" });
+  rows.set("cli-v1", { id: "cli-v1", lineageId: "cli-lineage", versionNumber: 1, versionState: "current", versionCreatedAt: "2026-11-01T09:00:00Z", type: "article", status: "draft", stage: "review", updatedAt: "2026-11-01T09:00:00Z" });
   const cliRated = await handler({ info: { fieldName: "setItemStars" }, identity: sessionOf("cli-fixture-client"), arguments: { provenance: person, itemId: "cli-v1", stars: 4 } });
   assert.equal(cliRated.ok, true, "the CLI federation client rates as the person");
   if (process.env.PAPYRUS_SHOW_RATING_HISTORY === "1") console.log(JSON.stringify({ protectedHistory, history, ratingTransactions }));

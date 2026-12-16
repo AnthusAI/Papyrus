@@ -36,7 +36,7 @@ test("the step offers a thread when X has nothing or a single post that has not 
 
 test("starting a thread makes a draft with the Story's link post, which the thread editor then fills in and saves", async () => {
   const store = createDemoDraftStore(() => Date.parse("2026-12-09T15:00:00Z"));
-  const started = await startThread(store.write, "preview-item-lineage-copywriting-0");
+  const started = await startThread(store.write, "preview-item-lineage-review-0");
   assert.equal(started.kind, "started");
   if (started.kind !== "started") return;
   assert.match(started.words, /It goes out when the Story publishes/);

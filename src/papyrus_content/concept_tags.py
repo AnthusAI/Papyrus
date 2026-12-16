@@ -8,7 +8,7 @@ choose a predicate or a state, or match a name loosely:
 * A concept is found by exact node key, exact hashtag (the part after ``--``), or exact name or alias, case-insensitive. None found is an error listing the closest
   accepted concepts; several found is an error listing them, so the caller picks a node key; a concept that is not accepted is refused by name.
 * An existing current tag (``tagged_with``, the legacy ``related_to``, or a ``mentions`` the enrichment found) is reported and nothing is written; an edge a person
-  rejected stays rejected and is reported (only the newsroom reinstates it).
+  rejected stays rejected and is reported (an editor reinstates it with ``reinstate``).
 * Each concept is reported with whether it has a public wiki page, because a story shows the concept as a link only once a published wiki page has the concept's slug
   (the part after ``editor_concept--``, else the whole node key) as its ``entityKey``.
 
@@ -29,12 +29,10 @@ from .reference_links import (
     CONCEPT_TAG_PREDICATES,
     ITEM_CONCEPT_KIND,
     ITEM_LINK_KIND,
-    ITEM_REFERENCE_LINK_KIND,
     LEGACY_CONCEPT_TAG_PREDICATE,
     REFERENCE_CONCEPT_KIND,
     link_concept,
     link_item_concept,
-    reference_link_relation_id,
 )
 from .section_concepts import concept_label
 from .story_links import STORY_LINK_RELATION, resolve_story
@@ -145,10 +143,15 @@ def _existing_tag(client, state_kind: str, lineage: str, node: dict[str, Any]) -
 
 
 def tag_with_concepts(client, target_kind: str, target: str, concepts: list[str], *, actor: str | None, provenance: str, note: str | None = None, apply: bool = True,
-                      on_row: Any = None) -> dict[str, Any]:
+                      on_row: Any = None, publish_page: Any = None, reinstate: bool = False, decide_edge: Any = None) -> dict[str, Any]:
     """Tags a story or a Reference with accepted concepts. Everything is resolved before anything is written; one row per concept:
     ``nodeKey``, ``name``, ``outcome`` (``write``, ``exists``, ``rejected`` or ``dry run``), ``predicate`` of an existing edge, ``legacy`` (it is ``related_to``),
-    ``publicPage`` and a ``warning`` when the concept has no public page or the edge was rejected."""
+    ``publicPage`` (a published page carries the concept's key, so the tag shows) and a ``warning`` when the concept has no public page or the edge was rejected.
+
+    ``publish_page(node)`` (given by a caller that can publish, the site's own function) makes and publishes the page of a concept that has none, for a tag just written and for
+    one that already existed: the row says ``pagePublished``. A concept an editor set to have no page keeps that choice and the warning says in words that the tag will not show.
+
+    ``reinstate`` accepts a rejected tag again (an editor's decision, a person's or an agent's in that session): ``decide_edge(relation_id)`` does it where the caller's client cannot write the relation, else ``reference_links.decide`` does."""
     if target_kind not in TARGET_KINDS:
         raise ValueError(f"target_kind must be one of {', '.join(TARGET_KINDS)}.")
     if provenance not in PROVENANCES:
@@ -174,8 +177,16 @@ def tag_with_concepts(client, target_kind: str, target: str, concepts: list[str]
     for node in nodes:
         row: dict[str, Any] = {"target": lineage, "nodeKey": node.get("nodeKey"), "name": concept_label(node), "publicPage": has_public_page(node, pages)}
         existing = _existing_tag(client, state_kind, lineage, node)
-        if existing and existing.get("relationState") == "rejected":
-            row.update(outcome="rejected", predicate=existing.get("predicate"), warning="A person rejected this tag; nothing was written. Use the newsroom to reinstate it.")
+        if existing and existing.get("relationState") == "rejected" and reinstate and apply and actor:
+            if decide_edge:
+                decide_edge(existing["id"])
+            else:
+                from .reference_links import decide
+
+                decide(client, existing["id"], "accepted", None, note, actor)
+            row.update(outcome="write", predicate=existing.get("predicate"), relationId=existing["id"], reinstated=True)
+        elif existing and existing.get("relationState") == "rejected":
+            row.update(outcome="rejected", predicate=existing.get("predicate"), relationId=existing["id"], warning="A person rejected this tag; nothing was written. Pass reinstate (--reinstate) to accept it again.")
         elif existing:
             row.update(outcome="exists", predicate=existing.get("predicate"), legacy=existing.get("predicate") == LEGACY_CONCEPT_TAG_PREDICATE)
         elif not apply:
@@ -187,7 +198,18 @@ def tag_with_concepts(client, target_kind: str, target: str, concepts: list[str]
                 done = link_concept(client, lineage, node, provenance, actor=actor, note=note, predicate=CONCEPT_TAG_PREDICATE)
             row.update(outcome="rejected" if done.get("outcome") == "rejected" else "write", relationId=done["relationId"])
         if row["outcome"] != "rejected" and not row["publicPage"]:
-            row["warning"] = f"{row['name']} has no public wiki page yet, so the page will not show this concept as a link until one is published."
+            from .concept_pages import tag_report
+
+            if publish_page is not None and apply and row["outcome"] in ("write", "exists"):
+                try:
+                    made = publish_page(node)
+                except ValueError as error:
+                    made = {"outcome": "refused", "message": str(error)}
+                if made.get("outcome") in ("published", "live"):
+                    row.update(publicPage=True, pagePublished=made["outcome"] == "published")
+            if not row["publicPage"]:
+                report = tag_report(node, pages)
+                row["warning"] = report["why"] + (f" Give it a page with: {report['fix']}" if report["fix"] else "")
         rows.append(row)
         if on_row:
             on_row(row)
@@ -321,25 +343,12 @@ def audit_story_links(client, lineage_ids: list[str]) -> list[dict[str, Any]]:
     findings: list[dict[str, Any]] = []
     all_rows = {lineage: [row for state in STATES for row in by_key.get(f"item#{lineage}#{state}") or []] for lineage in lineage_ids}
     nodes = _fetch_nodes(client, [row for rows in all_rows.values() for row in rows])
-    reference_ids = [str(row["objectId"]) for rows in all_rows.values() for row in rows if row.get("objectKind") == "reference" and row.get("objectId")]
-    references = client.get_records_by_id("Reference", reference_ids) if reference_ids else {}
     pairs: dict[frozenset, list[dict[str, Any]]] = {}
     for lineage, rows in all_rows.items():
         concept_rows = [row for row in rows if row.get("objectKind") == "semanticNode"]
         findings.extend(_audit_concept_edges(lineage, concept_rows, ITEM_CONCEPT_KIND, nodes, pages))
         for row in (row for row in rows if row.get("objectKind") == "reference" and row.get("predicate") != STORY_REFERENCE_PREDICATE):
-            if row.get("predicate") != STORY_LINK_RELATION:
-                findings.append(_finding(lineage, row, "wrong predicate", f"expected {STORY_LINK_RELATION} or {STORY_REFERENCE_PREDICATE}"))
-                continue
-            if row.get("relationState") != "current":
-                findings.append(_finding(lineage, row, "state not current", str(row.get("relationState"))))
-            if _metadata(row).get("kind") != ITEM_REFERENCE_LINK_KIND:
-                findings.append(_finding(lineage, row, "wrong kind", f"expected {ITEM_REFERENCE_LINK_KIND}, found {_metadata(row).get('kind')}"))
-            found = references.get(str(row.get("objectId")))
-            if found is None:
-                findings.append(_finding(lineage, row, "reference missing", "no Reference with that id"))
-            elif found.get("curationStatus") != ACCEPTED:
-                findings.append(_finding(lineage, row, "reference not accepted", f"status {found.get('curationStatus')}"))
+            findings.append(_finding(lineage, row, "wrong predicate", f"expected {STORY_REFERENCE_PREDICATE}; a see_also edge to a Reference is retired: run papyrus system content migrate-reference-links"))
         for row in (row for row in rows if row.get("objectKind") == "item"):
             pairs.setdefault(frozenset((str(row.get("subjectLineageId")), str(row.get("objectLineageId")))), []).append(row)
             if row.get("predicate") != STORY_LINK_RELATION:

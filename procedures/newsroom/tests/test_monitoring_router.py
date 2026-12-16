@@ -127,10 +127,11 @@ class FakeTable:
         del self.items[(Key["pk"], Key["sk"])]
 
     def query(self, KeyConditionExpression, ExpressionAttributeValues, IndexName=None, ScanIndexForward=True, Limit=None, **_):
-        if IndexName is None:   # the base table: one partition, sort keys that start with a prefix
-            assert KeyConditionExpression == "pk = :pk AND begins_with(sk, :prefix)"
+        if IndexName is None:   # the base table: one partition, sort keys that start with a prefix (or all of them)
+            assert KeyConditionExpression in ("pk = :pk AND begins_with(sk, :prefix)", "pk = :pk")
+            prefix = ExpressionAttributeValues.get(":prefix", "")
             rows = [deepcopy(v) for k, v in sorted(self.items.items())
-                    if k[0] == ExpressionAttributeValues[":pk"] and k[1].startswith(ExpressionAttributeValues[":prefix"])]
+                    if k[0] == ExpressionAttributeValues[":pk"] and k[1].startswith(prefix)]
             page = getattr(self, "page_size", None)    # a table that answers a few rows at a time, as DynamoDB does at 1 MB
             if page:
                 start = int(_.get("ExclusiveStartKey") or 0)
@@ -1175,7 +1176,7 @@ def test_router_zip_imports_with_only_the_standard_library(tmp_path):
     assert not [name for name in names if name.split("/")[0] in {"youtube_transcript_api", "defusedxml", "requests", "urllib3", "certifi", "charset_normalizer"}], \
         "the router zip carries no YouTube transcript package, nor the packages only it needed"
     assert any(name.startswith("yaml/") for name in names) and any(name.startswith("idna/") for name in names)
-    assert out.stat().st_size < 6_600_000  # (6.26: the quality decision, gated-write door, lists handlers and coverage lookup add about 130 KB; PPY-dd0653 and PPY-7b05f7: the agent context loader, the runbook generator and the `agents_runbook` row, about 30 KB; PPY-34785c: the neighbour evidence module and its gate in the section selector and the vote's recorded neighbourhood, about 20 KB; PPY-617c64 and PPY-08bb30: the references and knowledge handlers, the review writes and the grammar words net about 1 KB over the CLI commands they replace; PPY-ab68be: announcement hashtags chosen by their activity on X add the candidate proposal, the count through the broadcast function and the choice, measured 6,370,413 bytes; PPY-daf8fc: announcement rules as a list add the operation `announcements_settings_check`, the rule schemas and the rule-flag fields of the operation table, about 5 KB; PPY-45c2ef: monitor stories under the spend ledger bring the spend brake, ledger, unusual-cost flag and agent-policy reader, about 20 KB; the operation table grows with each operation the router carries but never calls: PPY-e4ae3a added three, PPY-51f96f one; PPY-9b8e59's review index and engine wake a few hundred bytes; PPY-97180c's agents_wake_overdue) PyYAML, the drafting modules, and the editorial gate's wheels (Humanus, the Jev client, pydantic-core, rpds); no YouTube transcript package (PPY-d294d8: YouTube refuses cloud addresses)
+    assert out.stat().st_size < 6_700_000  # (batch 12-15 e: the measured related_content step and the automatic Reference links add about 4 KB, which crossed 6,600,000; 6.26: the quality decision, gated-write door, lists handlers and coverage lookup add about 130 KB; PPY-dd0653 and PPY-7b05f7: the agent context loader, the runbook generator and the `agents_runbook` row, about 30 KB; PPY-34785c: the neighbour evidence module and its gate in the section selector and the vote's recorded neighbourhood, about 20 KB; PPY-617c64 and PPY-08bb30: the references and knowledge handlers, the review writes and the grammar words net about 1 KB over the CLI commands they replace; PPY-ab68be: announcement hashtags chosen by their activity on X add the candidate proposal, the count through the broadcast function and the choice, measured 6,370,413 bytes; PPY-daf8fc: announcement rules as a list add the operation `announcements_settings_check`, the rule schemas and the rule-flag fields of the operation table, about 5 KB; PPY-45c2ef: monitor stories under the spend ledger bring the spend brake, ledger, unusual-cost flag and agent-policy reader, about 20 KB; the operation table grows with each operation the router carries but never calls: PPY-e4ae3a added three, PPY-51f96f one; PPY-9b8e59's review index and engine wake a few hundred bytes; PPY-97180c's agents_wake_overdue) PyYAML, the drafting modules, and the editorial gate's wheels (Humanus, the Jev client, pydantic-core, rpds); no YouTube transcript package (PPY-d294d8: YouTube refuses cloud addresses)
     code = (
         "import sys; sys.path.insert(0, sys.argv[1])\n"
         "import papyrus_content.monitoring_router as r, papyrus_content.monitoring_intake as i, papyrus_content.editorial_context as e\n"
@@ -2379,7 +2380,14 @@ def decision_event(**detail):
     return {"source": "cyclotron.lab", "detail-type": "Decision Ready", "detail": base | detail}
 
 
+def enrol(table, *ids):
+    """What `monitors create` and `monitors migrate` do: a roster row (``MONITORS`` / ``MONITOR#<id>``) for each monitor, by default every one that has a router config in the table."""
+    for monitor_id in ids or sorted({k[0].removeprefix("MONITOR#") for k in table.items if k[1] == mr.ROUTER_CONFIG_SK}):
+        table.put_item({"pk": "MONITORS", "sk": f"MONITOR#{monitor_id}", "sourceType": "feed"})
+
+
 def ring(table, event, collected=None):
+    enrol(table)
     calls = []
     outcome = mr.handle_decision_ready(mr.RouterStore(table), event, lambda m, job=None: calls.append(m) or {"status": "checked"})
     return outcome, calls
@@ -2427,11 +2435,13 @@ def test_doorbell_survives_a_failing_delivery(table):
     table.put_item(router_config())
     def boom(m, job=None):
         raise RuntimeError("down")
+    enrol(table)
     assert mr.handle_decision_ready(mr.RouterStore(table), decision_event(), boom)["collected"] == {"hn": "error"}
 
 
 def bell(table, store, cyclotron, job_id, now=2200, deliver=None):
     """The Lambda's wiring: a Decision Ready event for `job_id` delivers that one route."""
+    enrol(table)
     return mr.handle_decision_ready(store, decision_event(jobId=job_id), lambda monitor, job: run_with(
         table, store, cyclotron, now=now, deliver=deliver, task="doorbell", job_id=job))
 
@@ -3429,20 +3439,35 @@ def test_the_doorbell_rings_every_monitor_that_can_hold_a_router_config_includin
     assert outcome["status"] == "delivered"
 
 
-def test_the_roster_is_every_monitor_the_stack_schedules_and_names_no_one_twice():
-    template = (Path(__file__).resolve().parents[3] / "infra" / "monitoring" / "papyrus-monitoring.yaml").read_text()
-    scheduled = set(re.findall(r'"monitorId":"([a-z0-9-]+)"', template))
-    roster = mr.monitor_roster()
-    assert scheduled <= set(roster), scheduled - set(roster)
-    assert len(set(roster)) == len(roster)
-    assert not re.search(r"web-(anth-us|shipped|distinctive)", Path(mr.__file__).read_text())   # the code names no site's monitor: the roster file does
+def test_the_roster_is_the_monitors_records_in_the_table_and_the_doorbell_rings_only_those(table):
+    table.put_item(router_config())
+    table.put_item(router_config() | {"pk": "MONITOR#ttab"})
+    table.put_item(router_config() | {"pk": "MONITOR#not-on-the-roster"})
+    enrol(table, "hn", "ttab")
+    assert mr.monitor_roster(mr.RouterStore(table)) == ("hn", "ttab")
+    calls = []
+    mr.handle_decision_ready(mr.RouterStore(table), decision_event(), lambda m, job=None: calls.append(m) or {"status": "checked"})
+    assert calls == ["hn", "ttab"]
 
 
-def test_the_roster_ships_in_the_router_zip():
-    sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "infra" / "monitoring"))
+def test_the_due_job_collect_looks_only_at_the_rostered_monitors(table):
+    table.put_item(router_config() | {"mode": "live"})
+    store = mr.RouterStore(table)
+    store.has_due_job = lambda monitor_id, now: True
+    assert mr.monitors_with_due_jobs(store, 0) == []
+    enrol(table, "hn")
+    assert mr.monitors_with_due_jobs(store, 0) == ["hn"]
+
+
+def test_no_router_config_file_is_read_or_shipped():
+    root = Path(__file__).resolve().parents[3]
+    sys.path.insert(0, str(root / "infra" / "monitoring"))
     import build
-    assert (build.ROUTER_CONFIG / "monitors.txt").is_file()
-    assert "router-config/monitors.txt" in Path(build.__file__).read_text()
+    assert not hasattr(build, "ROUTER_CONFIG") and "monitoring_router_config" not in build.ROUTER_ROOTS
+    assert not (root / "infra" / "monitoring" / "router-config").exists() and not (root / "src" / "papyrus_content" / "monitoring_router_config.py").exists()
+    template = (root / "infra" / "monitoring" / "papyrus-monitoring.yaml").read_text()
+    assert "RouterConfigApplier" not in template and "BookmarkMonitorConfig" not in template and "PAPYRUS_BOOKMARK_MONITORS" not in template
+    assert not re.search(r"web-(anth-us|shipped|distinctive)", Path(mr.__file__).read_text())   # the code names no site's monitor: the roster rows do
 
 
 def test_web_distinctive_with_no_cyclotron_is_unchanged_by_the_settle_path(table3):
@@ -3479,6 +3504,7 @@ def test_the_safety_net_schedule_starts_one_collect_per_live_cyclotron_monitor_w
     blockless = router_config(decisions="hold") | {"pk": "MONITOR#web-distinctive"}
     del blockless["cyclotron"]
     table.put_item(blockless)
+    enrol(table)
     for monitor in ("web-shipped", "papers-arxiv-security", "web-distinctive"):   # one overdue job each; web-anth-us has nothing due
         table.put_item(mr.job_pointer(monitor, f"job-{monitor}", {"sourceId": "1", "revision": 1}, 0, next_poll_at=1000))
     table.put_item(mr.job_pointer("web-anth-us", "job-later", {"sourceId": "2", "revision": 1}, 0, next_poll_at=4_000_000_000))

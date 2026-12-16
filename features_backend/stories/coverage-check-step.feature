@@ -44,7 +44,7 @@ Feature: Every Story's checklist starts with checking what the newsroom already 
   Scenario: Moving an idea to the next stage with the coverage check open is refused
     Given a Story at the "idea" stage
     And the Story's checklist exists
-    When I run "stories set-stage" for the Story to "assignment", quoting the version-id and revision it has now
+    When I run "stories set-stage" for the Story to "reporting", quoting the version-id and revision it has now
     Then the procedure command was refused saying "Check existing coverage"
 
   Scenario: Assigning research goes through once the coverage check is recorded
@@ -55,7 +55,7 @@ Feature: Every Story's checklist starts with checking what the newsroom already 
     Then the procedure command succeeded
 
   Scenario: A Story past the idea stage has no coverage item and publishes without it
-    Given a Story at the "copywriting" stage
+    Given a Story at the "review" stage
     And every required step is closed
     When the Story is published by an editor
     Then publishing succeeded

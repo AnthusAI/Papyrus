@@ -17,10 +17,22 @@
       "text": "Board reconciliation 2026-10-22 (live checks 10:30-10:45Z). Blocked on the Cyclotron session: M2 decision-flywheel-cd0b4705 is open (Cyclotron origin/develop 0.34.0, 2026-10-22).",
       "created_at": "2026-10-22T10:45:20.395286Z",
       "comment_type": "default"
+    },
+    {
+      "id": "247bb177-d58a-465f-b8f7-6b2d3f9282d5",
+      "author": "home",
+      "text": "Board sweep 2026-12-14 (Ryan: close completed issues). Still blocked. Cyclotron origin/develop 0.36.3: M2 decision-flywheel-cd0b4705 still open.",
+      "created_at": "2026-12-15T01:18:56.836157Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude-code",
+        "model": "claude-sonnet-5-5",
+        "name": "board-sweep"
+      }
     }
   ],
   "created_at": "2026-10-22T00:56:31.383446Z",
-  "updated_at": "2026-10-22T10:45:20.395331Z",
+  "updated_at": "2026-12-15T01:18:56.836385Z",
   "closed_at": null,
   "agent": {
     "platform": "claude_code",
@@ -29,5 +41,8 @@
   },
   "right_now_summary": null,
   "right_now_updated_at": null,
-  "custom": {}
+  "custom": {
+    "project_label": "PPY",
+    "source": "shared"
+  }
 }

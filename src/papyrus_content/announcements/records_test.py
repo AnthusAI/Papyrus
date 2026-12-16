@@ -57,3 +57,13 @@ def test_the_history_only_grows():
     first = records.history_with({}, at="t1", by="a", state="planned", note="decided")
     second = records.history_with({"history": first}, at="t2", by="b", state="released", note="released")
     assert second[:1] == first and len(second) == 2
+
+
+def test_a_blocked_draft_names_the_checks_that_failed_and_why():
+    from papyrus_content.announcements.records import blocked_reason_words
+
+    row = {"blockedReason": "check failed", "checks": [{"name": "length", "passed": True, "problems": []}, {"name": "facts", "passed": False, "problems": ["the post says 40% but the Story says 14%"]},
+                                                       {"name": "rules", "passed": False, "problems": []}]}
+    assert blocked_reason_words(row) == "check failed: facts: the post says 40% but the Story says 14%; rules"
+    assert blocked_reason_words({"blockedReason": "check failed"}) == "check failed"
+    assert blocked_reason_words({"blockedReason": "paused", "checks": row["checks"]}) == "paused"

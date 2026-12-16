@@ -21,11 +21,6 @@ Feature: Agents run the site's automation and distribution through the papyrus g
     When the editor runs "procedures runs show run-1" on papyrus
     Then the answer lists the write "Suggested 4 stars for story-1."
 
-  Scenario: Redirecting a run needs a person
-    Given an editor connected to a site with MCP
-    When the editor runs "procedures redirect fact-checker --subject story-1 --say 'Check the figures first'" on papyrus_write
-    Then the answer refuses because only a person may do it
-
   Scenario: An agent lists the monitors and reads one
     Given an editor connected to a site with MCP
     And the site's monitoring overview lists the feed "hn"
@@ -46,11 +41,6 @@ Feature: Agents run the site's automation and distribution through the papyrus g
     When the editor runs "announcements deliveries preview delivery-9 --version 2" on papyrus
     Then the answer is the channel preview of version 2 of "delivery-9"
 
-  Scenario: Setting the announcement budget needs a person
-    Given an editor connected to a site with MCP
-    When the editor runs "announcements set-budget --amount 10.00" on papyrus_write
-    Then the answer refuses because only a person may do it
-
   Scenario: An agent lists the publish approvals waiting for a person
     Given an editor connected to a site with MCP
     And the site holds the publish approval "rr-publish-1" and the soft review "rr-2", both open
@@ -69,8 +59,9 @@ Feature: Agents run the site's automation and distribution through the papyrus g
     When the editor sends "assignments create story-1 --kind research --title 'Who owns the old mill'" to papyrus_write with the direction "Start with the deed"
     Then the research assignment is created on "story-1" with the direction "Start with the deed" in the name of the agent
 
-  Scenario: An automation command the site cannot serve over MCP is not offered
+  Scenario: An agent previews the post a Story would get, built by the site's own function
     Given an editor connected to a site with MCP
+    And the site builds the draft post of the Story "story-1" from its own address
     When the editor runs "announcements preview story-1" on papyrus
-    Then the answer is the error "unavailable"
-    And the help of the announcements group does not list preview
+    Then the answer is the draft post of "story-1" with its link on the site's address and sent false
+    And the help of the announcements group lists preview

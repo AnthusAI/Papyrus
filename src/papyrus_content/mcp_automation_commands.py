@@ -105,15 +105,95 @@ class StaffAutomationCommands:
             merged.update(module.signed_in_handlers(factory, **({"door": True} if module in (handlers, edit_handlers, review_handlers) else {})))
         return merged
 
+    # --- newsletter issues (PPY-e490d0) --------------------------------------------------------------------------------------------------------
+
+    def _newsletter(self, principal, query: str, field: str, arguments: dict, noun: str) -> dict:
+        """One of the site's newsletter operations, asked as the signed-in person; a refusal is worded as a tool error. The AWS lane has no person to act for, so it is refused."""
+        from .newsletter.signed_in import refusal_words
+
+        tools = _tools()
+        if _on_iam_lane(principal):
+            raise tools.Unavailable(f"{noun} runs on your papyrus login session: run this without --auth iam.")
+        answer = self._fetch(query, field, {"input": json.dumps(arguments)}, noun, keep_refusals=True)
+        if isinstance(answer, dict) and answer.get("ok") is False:
+            kind, words = refusal_words(answer, noun)
+            raise {"forbidden": tools.ToolForbidden, "not_found": tools.NotFound, "unavailable": tools.Unavailable}.get(kind, tools.InvalidArgument)(words)
+        return answer
+
+    @staticmethod
+    def _console_base() -> str | None:
+        from .console_links import ConsoleLinkError, resolve_console_url
+
+        try:
+            return resolve_console_url()
+        except ConsoleLinkError:
+            return None
+
+    def newsletter_issues_list(self, principal, *, listId: str | None = None, status: str | None = None, limit: int | None = None) -> dict:
+        """The roundup issues, read from the announcement records: the same on every site, whichever plugin sends its mail."""
+        from .announcements import roundup_issues
+        from .newsletter.signed_in import DEFAULT_LIMIT, NO_CONSOLE, issue_row
+
+        issues = self._issue_read(lambda: roundup_issues.listing(self.client, list_id=listId, status=status, limit=limit or DEFAULT_LIMIT))
+        base = self._console_base()
+        return {"issues": [issue_row(issue, base) for issue in issues], **({} if base else {"note": NO_CONSOLE})}
+
+    def newsletter_issue_show(self, principal, *, delivery: str) -> dict:
+        from .announcements import roundup_issues
+        from .newsletter.signed_in import NO_CONSOLE, issue_row
+
+        issue = self._issue_read(lambda: roundup_issues.show(self.client, delivery))
+        base = self._console_base()
+        row = issue_row(issue, base)
+        row.update({name: issue[name] for name in ("entries", "intro") if name in issue})
+        return {"issue": row, **({} if base else {"note": NO_CONSOLE})}
+
+    @staticmethod
+    def _issue_read(read):
+        from .announcements.roundup_issues import IssueRefused
+
+        tools = _tools()
+        try:
+            return read()
+        except IssueRefused as refused:
+            raise (tools.NotFound if refused.kind == "not_found" else tools.InvalidArgument)(str(refused)) from None
+
+    def newsletter_test_send(self, principal, *, delivery: str, dryRun: bool = False) -> dict:
+        """One test copy of the issue to the address of the account signed in here. The recipient is never an argument: the site's mailer reads it from the caller's verified token claims.
+        It asks ``notificationsTestSend`` (the notifications plugin) and, where the schema has only the older newsletter plugin, ``newsletterTestSend``. With ``dryRun`` the site checks
+        everything and renders the copy and mails nothing."""
+        from .announcements import roundup_issues
+        from .newsletter.signed_in import NEWSLETTER_TEST_SEND_MUTATION, TEST_SEND_MUTATION
+
+        tools = _tools()
+        if _on_iam_lane(principal):
+            raise tools.Unavailable("Test send runs on your papyrus login session: run this without --auth iam.")
+        request = self._issue_read(lambda: roundup_issues.trial_input(self.client, delivery))
+        if dryRun:
+            request["dryRun"] = True
+        try:
+            answer = self._newsletter(principal, TEST_SEND_MUTATION, "notificationsTestSend", request, "Test send")
+        except tools.Unavailable as unavailable:
+            if "notificationsTestSend" not in str(unavailable) or "undefined" not in str(unavailable):
+                raise
+            if dryRun:
+                raise tools.Unavailable("This site sends through the older newsletter plugin, which has no dry run: run the test send itself.") from None
+            answer = self._newsletter(principal, NEWSLETTER_TEST_SEND_MUTATION, "newsletterTestSend", {"issueId": delivery}, "Test send")
+        done = {"delivery": delivery, "sent": None if dryRun else "test", "to": "the account you are signed in as", "approved": False, "scheduled": False, "readersReached": 0}
+        if isinstance(answer, dict) and answer.get("subject"):
+            done["subject"] = answer["subject"]
+        return {**done, "dryRun": True, "note": "Dry run: the copy was checked and rendered, and nothing was sent."} if dryRun else done
+
     # --- procedures ----------------------------------------------------------------------------------------------------------------------------
 
-    def _fetch(self, query: str, field: str, variables: dict, noun: str) -> Any:
-        """One query or mutation whose result is a JSON field, with its refusals worded as tool errors."""
+    def _fetch(self, query: str, field: str, variables: dict, noun: str, *, keep_refusals: bool = False) -> Any:
+        """One query or mutation whose result is a JSON field, with its refusals worded as tool errors. A caller that words the site's own refusal (its message and
+        every problem) passes ``keep_refusals``."""
         from .signed_in_lane import Refusal, fetch
 
         tools = _tools()
         try:
-            return fetch(self.client, query, field, variables, noun=noun, forbidden=lambda: Refusal("forbidden"))
+            return fetch(self.client, query, field, variables, noun=noun, forbidden=lambda: Refusal("forbidden"), keep_refusals=keep_refusals)
         except Refusal as refusal:
             if str(refusal) == "forbidden":
                 raise tools.ToolForbidden(f"{noun} is for editors and admins.") from None
@@ -239,7 +319,64 @@ class StaffAutomationCommands:
             raise _tools().NotFound(f"Monitor {_tools()._shown(id)} was not found.")
         return {"monitor": found}
 
+    # --- the data API of monitors (monitor_settings.py) ----------------------------------------------------------------------------------------
+
+    READ_QUERY = "query MonitorsRead($op: String!, $id: String, $scope: String) { monitorsRead(op: $op, id: $id, scope: $scope) }"
+    CHANGE_MUTATION = "mutation MonitorsChange($op: String!, $input: AWSJSON!, $scope: String) { monitorsChange(op: $op, input: $input, scope: $scope) }"
+
+    def _monitor_answer(self, answer: dict) -> dict:
+        tools = _tools()
+        if not isinstance(answer, dict) or answer.get("state"):
+            raise tools.Unavailable("Monitor settings are unavailable for this site right now.")
+        if answer.get("error"):
+            detail = "; ".join(answer.get("problems") or [])
+            text = f"{answer.get('message')}{' ' + detail + '.' if detail else ''}"
+            if answer["error"] == "forbidden":
+                raise tools.ToolForbidden(text)
+            if answer["error"] == "not_found":
+                raise tools.NotFound(text)
+            raise tools.InvalidArgument(text)
+        return answer
+
+    def _monitor_change(self, principal, op: str, scope: str | None, payload: dict) -> dict:
+        if _on_iam_lane(principal):
+            raise _tools().Unavailable("Monitors are changed through your papyrus login session: run this without --auth iam.")
+        payload = {key: value for key, value in payload.items() if value is not None}
+        return self._monitor_answer(self._fetch(self.CHANGE_MUTATION, "monitorsChange", {"op": op, "input": json.dumps(payload), "scope": scope or "publication"}, "Monitors", keep_refusals=True))
+
+    def monitor_status(self, principal, *, id: str, scope: str = "publication") -> dict:
+        if _on_iam_lane(principal):
+            raise _tools().Unavailable("Monitors read through your papyrus login session: run this without --auth iam.")
+        return self._monitor_answer(self._fetch(self.READ_QUERY, "monitorsRead", {"op": "show", "id": id, "scope": scope}, "Monitors", keep_refusals=True))
+
+    def monitor_create(self, principal, *, id: str, type: str, settings: dict | None = None, routing: dict | None = None, reason: str | None = None, scope: str | None = None) -> dict:
+        return self._monitor_change(principal, "create", scope, {"id": id, "sourceType": type, "settings": settings, "routing": routing, "reason": reason})
+
+    def monitor_update(self, principal, *, id: str, settings: dict | None = None, routing: dict | None = None, reason: str | None = None, scope: str | None = None) -> dict:
+        return self._monitor_change(principal, "update", scope, {"id": id, "settings": settings, "routing": routing, "reason": reason})
+
+    def monitor_run(self, principal, *, id: str, mode: list | str | None = None, reason: str | None = None, scope: str | None = None) -> dict:
+        if isinstance(mode, str):   # `--mode sections` on the command line arrives as text; the data API names a list of modes
+            mode = [part.strip() for part in mode.split(",") if part.strip()]
+        return self._monitor_change(principal, "run", scope, {"id": id, "modes": mode, "reason": reason})
+
+    def monitor_enable(self, principal, *, id: str, reason: str | None = None, scope: str | None = None) -> dict:
+        return self._monitor_change(principal, "enable", scope, {"id": id, "reason": reason})
+
+    def monitor_disable(self, principal, *, id: str, reason: str | None = None, scope: str | None = None) -> dict:
+        return self._monitor_change(principal, "disable", scope, {"id": id, "reason": reason})
+
     # --- assignments ---------------------------------------------------------------------------------------------------------------------------
+
+    def assignment_apply_research_packet(self, principal, *, assignment: str, research: str, researchMode: str | None = None, dryRun: bool | None = None) -> dict:
+        """Apply a finished research packet to its Story (the site's function writes the Message and the relation; this session's editor rights decide who may ask)."""
+        row = self.client.get_record("Assignment", assignment)
+        if not row:
+            raise _tools().NotFound(f"Assignment {assignment!r} was not found.")
+        lineage = str(row.get("itemLineageId") or "").strip()
+        if not lineage:
+            raise _tools().InvalidArgument("That Assignment has no Story, so a packet cannot be applied to one.", field="assignment")
+        return self._story_operation(principal, "apply_research_packet", {"lineageId": lineage, "assignment": assignment, "research": research, "researchMode": researchMode, "dryRun": dryRun})
 
     def assignment_create(self, principal, *, story: str, kind: str, title: str | None = None, direction: str | None = None, section: str | None = None,
                           type: str | None = None, priority: int | None = None, responsibility: str | None = None) -> dict:

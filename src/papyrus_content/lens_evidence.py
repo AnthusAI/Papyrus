@@ -35,12 +35,14 @@ from .projection.standard.markdown import body_of, item_markdown
 from .projection.standard.share_preview import SharePreview, item_share_preview
 from .projection.standard.urls import UrlPolicy
 from .projection.stored import parse_front_matter
+from .story_illustration import cover_is_third_party
 from .share_image_check import Fetch, assess_share_image
 
 SETTINGS_FILE = "projection.json"
 
 #: Plain words for what could not be checked, shown with the finding (docs/four-lens-review.md).
-NO_SETTINGS = "Papyrus cannot read this site's settings here, so this was not checked. Run from the site's checkout, or pass --static with the web directory that holds projection.json."
+NO_SETTINGS = ("Papyrus cannot read this site's settings here, so this was not checked. The papyrus command reads them from web/projection.json when it runs from the site's checkout, "
+               "or from the web directory named in PAPYRUS_SITE_STATIC_DIR; the hosted tools read the copy this site's deploy bundles, and this deploy has none.")
 NO_ORIGIN = "Papyrus cannot build the page's web address yet, because the site has no public address. Share and search tags cannot be checked."
 NOT_LIVE = "This site is not open to search or to AI readers yet (it asks them to stay away). We checked what we could on the draft."
 
@@ -74,6 +76,7 @@ class LensStory:
 class LensSite:
     standard: StandardSettings
     environment: SiteEnvironment
+    urls: Mapping[str, Any] | None = None   # the site's ``urls`` block (where a Story's page is), for the check of links to the site's own Stories
 
 
 def story_from_row(row: Mapping[str, Any]) -> LensStory:
@@ -88,6 +91,13 @@ def story_from_row(row: Mapping[str, Any]) -> LensStory:
     )
 
 
+def site_for_checks(static: Path | str | None = None, environ: Mapping[str, str] | None = None) -> LensSite | None:
+    """The site's settings, found the one way every run finds them (``site_settings.site_static_directory``): the CLI in the site's checkout, the hosted tools in the bundle."""
+    from .site_settings import site_static_directory
+
+    return load_site(site_static_directory(static, environ), environ)
+
+
 def load_site(static_directory: Path | str | None, environ: Mapping[str, str] | None = None) -> LensSite | None:
     """The site's settings from the ``projection.json`` in its web directory, or None when there is none."""
     if not static_directory:
@@ -95,8 +105,9 @@ def load_site(static_directory: Path | str | None, environ: Mapping[str, str] | 
     path = Path(static_directory) / SETTINGS_FILE
     if not path.is_file():
         return None
-    standard = standard_settings_from_mapping(json.loads(path.read_text(encoding="utf-8")))
-    return LensSite(standard, resolve_environment(standard, environ))
+    raw = json.loads(path.read_text(encoding="utf-8"))
+    standard = standard_settings_from_mapping(raw)
+    return LensSite(standard, resolve_environment(standard, environ), raw.get("urls") if isinstance(raw.get("urls"), dict) else None)
 
 
 # --- reading the text -------------------------------------------------------------------------------------------------------------
@@ -243,8 +254,8 @@ def digest(text: str) -> str:
 class Facts:
     """Everything derived from the Story once, so no check recomputes it."""
 
-    def __init__(self, story: LensStory, site: LensSite | None, fetch_image: Fetch | None = None) -> None:
-        self.story, self.site, self.fetch_image = story, site, fetch_image
+    def __init__(self, story: LensStory, site: LensSite | None, fetch_image: Fetch | None = None, story_lookup: Any = None) -> None:
+        self.story, self.site, self.fetch_image, self.story_lookup = story, site, fetch_image, story_lookup
         self.known = site is not None
         self.standard = site.standard if site else standard_settings_from_mapping({"site": {"name": "This site"}})
         self.environment = site.environment if site else SiteEnvironment(production=True, origin=None)
@@ -428,21 +439,22 @@ def _cover_record(facts: Facts) -> dict:
 def check_p10(facts: Facts) -> list[dict[str, Any]]:
     record = _cover_record(facts)
     cover_src = str(record.get("srcPath") or "").lstrip("/")
+    cover_third = cover_is_third_party(record)   # the Illustration step's rule: an upload of ours (no credit) is not third-party
     seeded = facts.front_matter.get("seededImage")
     seeded_url = str(seeded.get("url") or "") if isinstance(seeded, dict) else ""
     cover_image = str(facts.front_matter.get("image") or "").lstrip("/")
     rows = []
     for image in facts.images:
         src = image.src.lstrip("/")
-        # Ours: a local picture that is not the stock cover record and not a Reference's picture. Our own pictures carry no credit line (a credit that
+        # Ours: a local picture that is not a third-party cover record and not a Reference's picture. Our own pictures carry no credit line (a credit that
         # only said a machine made it is dropped), so a local picture with no credit counts as ours. Only a remote address, the stock cover record
         # and a Reference's picture are third-party and need a credit.
-        third = not image.ours and bool(image.remote or (cover_src and src == cover_src) or (seeded_url and image.src == seeded_url))
-        origin = ("ours (generated)" if image.ours else "a remote address" if image.remote else "the stock cover record" if cover_src and src == cover_src
+        third = not image.ours and bool(image.remote or (cover_third and src == cover_src) or (seeded_url and image.src == seeded_url))
+        origin = ("ours (generated)" if image.ours else "a remote address" if image.remote else "the stock cover record" if cover_third and src == cover_src
                   else "a Reference's picture" if third else "ours")
         row = {"line": image.line, "src": image.src, "thirdParty": bool(third), "origin": origin, "credit": image.credit.strip() or None}
         rows.append(row)
-    if cover_src and cover_image and not any(image.src.lstrip("/") == cover_src for image in facts.images):
+    if cover_third and cover_image and not any(image.src.lstrip("/") == cover_src for image in facts.images):
         rows.append({"line": None, "src": "/" + cover_src, "thirdParty": True, "origin": "the stock cover record (front matter only)", "credit": None})
     uncredited = [row for row in rows if row["thirdParty"] and not row["credit"]]
     if not rows:
@@ -453,6 +465,34 @@ def check_p10(facts: Facts) -> list[dict[str, Any]]:
     else:
         results = [finding(key, PASS, "Every third-party picture is credited; the rest are ours and need no credit.", images=rows) for key in ("P10", "C6")]
     return results
+
+
+def check_p19(facts: Facts) -> dict[str, Any]:
+    """Links to the site's own Stories carry the id of a published Story (``story_link_check``): the id selects the page, the slug only decorates it."""
+    from . import story_link_check as links
+
+    found = links.links_in(facts.masked)
+    if not found:
+        return finding("P19", NOT_APPLICABLE, "The Story has no links.")
+    if not facts.known or facts.site is None or facts.site.urls is None:
+        return _unknown_site("P19")
+    from .story_address import SiteAddresses
+
+    addresses = SiteAddresses.from_urls(facts.site.urls)
+    if addresses.story_address != "id":
+        return finding("P19", NOT_APPLICABLE, "This site does not address its Stories by id, so a link to one is not judged by its id.")
+    if facts.story_lookup is None:
+        return finding("P19", NOT_ASSESSABLE, "Not verified: reading whether a linked Story exists needs the site's records, and this run has none.")
+    problems = links.check_links(found, addresses, facts.story_lookup, origin=facts.environment.origin)
+    if problems:
+        broken, notes = links.split(problems)
+        parts = []
+        if broken:
+            parts.append(f"{many(len(broken), 'broken link')} (no published Story answers): " + "; ".join(links.describe(row) for row in broken))
+        if notes:
+            parts.append(f"{many(len(notes), 'link')} with no id that may still answer; the id address cannot move: " + "; ".join(links.describe(row) for row in notes))
+        return finding("P19", CONCERN, ". ".join(parts) + ". A Story's address is /<base>/<id>/<slug>/: the id selects the page and the slug only decorates it. This is a warning; it blocks nothing.", links=problems)
+    return finding("P19", PASS, "Every link to one of the site's own Stories carries the id of a published Story.")
 
 
 def check_p16(facts: Facts) -> dict[str, Any]:
@@ -760,7 +800,7 @@ def check_c1(facts: Facts) -> dict[str, Any]:
         return _unknown_site("C1")
     page = facts.head.absolute(facts.entry.url)
     image = facts.preview.head.image
-    picture = facts.head.og_image(image)
+    picture = facts.head.og_image(image, default_fallback=False)
     if page is None or (image and picture is None):
         return _no_origin("C1")
     return finding("C1", PASS, "The page and picture addresses can be built.", page=page, picture=picture)
@@ -769,8 +809,7 @@ def check_c1(facts: Facts) -> dict[str, Any]:
 def check_c3(facts: Facts) -> dict[str, Any]:
     source = facts.preview.image_source
     words = {"front_matter": "The Story has its own picture for share cards.", "body": "The share card will use the first picture in the Story's text.",
-             "site_default": "This Story has no picture of its own, so a share card will use the site's default picture. Nothing to check about the picture.",
-             "none": "This Story has no picture and the site has no default one, so a share card will have no picture."}
+             "none": "This Story has no picture, so its share card and its X post carry no picture (the site's default picture is never used for a Story)."}
     return finding("C3", PASS, words[source], source=source)
 
 
@@ -779,7 +818,7 @@ def check_c4(facts: Facts) -> dict[str, Any]:
     if not facts.known:
         return _unknown_site("C4")
     image = facts.preview.head.image
-    picture = facts.head.og_image(image)
+    picture = facts.head.og_image(image, default_fallback=False)
     if image and picture is None:
         return _no_origin("C4")
     verdict = assess_share_image(picture, facts.fetch_image)
@@ -793,8 +832,6 @@ def check_c5(facts: Facts) -> dict[str, Any]:
     if facts.preview.image_source == "none":
         return finding("C5", NOT_APPLICABLE, "There is no picture on the share card.")
     alt = meta(facts.head_html, "og:image:alt") if facts.known and facts.environment.origin else head.image_alt
-    if not alt and facts.known and facts.preview.image_source == "site_default":
-        alt = facts.standard.seo.default_image_alt
     if alt:
         return finding("C5", PASS, "The share card's picture has a description.", alt=short(alt, 160))
     return finding("C5", CONCERN, "The share card's picture has no description. Add imageAlt to the Story's front matter.", alt=None, image=head.image)
@@ -820,10 +857,10 @@ def check_c7(facts: Facts) -> dict[str, Any]:
 PAGE_CHECKS = ("A1", "A2", "A3", "A4", "S2", "C2", "S4", "S5", "S6", "S7", "C1", "C3", "C4", "C5", "C7")
 
 
-def run_checks(story: LensStory, site: LensSite | None, *, lens: str | None = None, fetch_image: Fetch | None = None) -> list[dict[str, Any]]:
-    """Every deterministic finding for one Story version, in the order of the lenses; ``lens`` limits them to one lens (a key or a step). ``fetch_image`` fetches the share picture (C4); without it C4 says not verified."""
-    facts = Facts(story, site, fetch_image)
-    found = [check_p1(facts), check_p2(facts), *check_p6(facts), *check_p7(facts), check_p8(facts), *check_p10(facts), check_p16(facts), check_p17(facts), check_p18(facts), check_a5(facts), check_a15(facts), check_a8(facts),
+def run_checks(story: LensStory, site: LensSite | None, *, lens: str | None = None, fetch_image: Fetch | None = None, story_lookup: Any = None) -> list[dict[str, Any]]:
+    """Every deterministic finding for one Story version, in the order of the lenses; ``lens`` limits them to one lens (a key or a step). ``fetch_image`` fetches the share picture (C4); without it C4 says not verified. ``story_lookup`` (``story_link_check.ClientLookup``) answers P19; without it P19 says not verified."""
+    facts = Facts(story, site, fetch_image, story_lookup)
+    found = [check_p1(facts), check_p2(facts), *check_p6(facts), *check_p7(facts), check_p8(facts), *check_p10(facts), check_p16(facts), check_p17(facts), check_p18(facts), check_p19(facts), check_a5(facts), check_a15(facts), check_a8(facts),
              check_a11(facts), check_a13(facts), check_s1(facts)]
     if facts.entry is None:
         reason = "The Story has no page of its own under this site's settings, so its search, share and Markdown checks were not run."

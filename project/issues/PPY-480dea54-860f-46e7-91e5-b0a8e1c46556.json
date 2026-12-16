@@ -1,0 +1,126 @@
+{
+  "id": "PPY-480dea54-860f-46e7-91e5-b0a8e1c46556",
+  "title": "Slice b: migrate existing monitors, collector and router read the records, remove Git files, applier and the SSM parameter",
+  "description": "Dry-run-first idempotent migration of router-config/*.json, monitors.txt and the X saved-posts SSM entry into the records; then remove files, applier, BookmarkMonitorConfig(Ssm) and its pin. Hard break, no fallback. Reverses the router-config-in-Git decision.",
+  "type": "task",
+  "status": "in_progress",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-596f3523-c50e-493e-85e1-8d24f37a68d0",
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "6106b92b-41b2-47a0-a3cb-02cd31f761e1",
+      "author": "home",
+      "text": "Slice b started: monitors migrate (roster from monitors.txt, saved-posts entries into the monitors' own binding/xRead). Still to do after it has run in a release: switch the saved-posts runtime and router intake to read the records, then remove router-config/*.json, monitors.txt, the applier custom resource, BookmarkMonitorConfig(Ssm) and the pin.",
+      "created_at": "2026-12-14T22:05:21.335044Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "7e423600-eea3-43d7-8116-1352d12a1e94",
+      "author": "home",
+      "text": "Step 3 built: the saved-posts runtime, the router intake and the tick read each monitor's own record and the roster; a monitor with no binding is refused in words. Remaining after the migration has run in a release: remove router-config/*.json, monitors.txt, the RouterConfigApplier custom resource, the BookmarkMonitorConfig(Ssm) parameters, their env variable and the pin (these are CloudFormation removals: allowed-changes.json entries will be needed then).",
+      "created_at": "2026-12-14T22:15:39.617281Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "ff78f26d-861e-43f3-92fc-87cf1920f9d1",
+      "author": "home",
+      "text": "Board sweep 2026-12-14 (Ryan: close completed issues). Open. Migration and read-the-records built in #2773 (6.29.0). Remaining after the migration runs in a release: remove router-config/*.json, monitors.txt, RouterConfigApplier, BookmarkMonitorConfig(Ssm) and the pin (CloudFormation removals needing allowed-changes entries). Not live on MoM (6.28.0).",
+      "created_at": "2026-12-15T01:18:58.110937Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude-code",
+        "model": "claude-sonnet-5-5",
+        "name": "board-sweep"
+      }
+    },
+    {
+      "id": "5c3ef1fb-d9bf-4add-b0b3-d3d7201208e8",
+      "author": "home",
+      "text": "MoM sweep 2026-12-15 (MoM runs Papyrus 6.30.0, deployed 04:20Z). Not closed: the migration has not completed on MoM; 'papyrus monitors status' answers for papers-arxiv-ai but not for hn, papers-arxiv-security, papers-huggingface or p-apyr-us-email ('Monitor settings are unavailable'). Removal of router-config files and the SSM parameter still pending.",
+      "created_at": "2026-12-15T05:20:26.661984Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "34b77183-2d25-454a-846a-c6b0b35cbaa4",
+      "author": "home",
+      "text": "MoM sweep 2026-12-15 (MoM runs Papyrus 6.30.0, deployed 04:20Z). Not closed: the migration has not completed on MoM; 'papyrus monitors status' answers for papers-arxiv-ai but not for hn, papers-arxiv-security, papers-huggingface or p-apyr-us-email ('Monitor settings are unavailable'). Removal of router-config files and the SSM parameter still pending.",
+      "created_at": "2026-12-15T05:20:41.788764Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude-code",
+        "model": "claude-sonnet-5-5",
+        "name": "board-sweep"
+      }
+    },
+    {
+      "id": "a3e61b68-a948-43a7-838c-e20ec96807bd",
+      "author": "home",
+      "text": "MoM rollout attempt 2026-12-15 (CLI 6.30.0, --auth iam). NOT closed.\n1) 'papyrus --auth iam monitors migrate --monitors-file infra/monitoring/router-config/monitors.txt' (dry run) crashes in the installed wheel before it prints a plan: FileNotFoundError '.../uv/tools/papyrus-newsroom/lib/python3.12/config/web-monitors.json' from monitoring_web_publications.py:21, which reads config/web-monitors.json relative to the source tree (Path(__file__).resolve().parents[2] / \"config\"). The wheel does not ship that file, so the migration cannot run from an installed CLI at all. No write was attempted; --apply was not run.\n2) State now: 'monitors status' answers for papers-arxiv-ai, papers-arxiv-security and papers-huggingface (it did not for the last two at 05:20Z). 'monitors status hn' (also --scope all) still says 'Monitor settings are unavailable for this site right now'; 'monitors status p-apyr-us-email' says not_found (it is not in the feeds list; the list shows hn, papers-arxiv-ai, papers-arxiv-security, papers-huggingface). 'monitors show hn' still returns the legacy row: lastFinishedAt 2026-12-14T20:00:16Z, nextDueAt 2026-12-14T20:15:12Z, so hn has not recorded a run since.\n3) 'monitors list' answered without a timeout, in 27 s (2.0 s CPU).\n4) No X news monitor exists on MoM. The migration would not create it either: it seeds the roster from monitors.txt and moves saved-posts entries; x-news-mom.json is documented as off and is not in monitors.txt. It would be created with 'monitors create news-mom --type x-news' (docs/x-news-monitors.md); not done by hand.\nNext: fix the packaging (see the new bug), release, bump MoM, then dry-run and --apply the migration.\n",
+      "created_at": "2026-12-15T06:32:16.570943Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude-code",
+        "model": "claude-sonnet-5-5",
+        "name": "mom-rollout"
+      }
+    },
+    {
+      "id": "90cb98da-3950-41d2-831c-76768fe32a61",
+      "author": "home",
+      "text": "home (mom-close / claude-code / claude-sonnet-5-5): MoM 6.32.2 rollout 2026-12-15. NOT closed. 'monitors migrate' (dry run, then --apply) now runs from the 6.32.2 wheel: 13 roster adds applied (hn, huggingface, ttab, papers-arxiv-ai, papers-arxiv-security, papers-huggingface, web-anth-us, web-p-apyr-us, web-threat-intelligence, web-data-parade, web-pilobol-us, web-shipped, web-distinctive), feed-metr skipped (router-only entry, no CONFIG record). 'monitors status' answers with sourceType and settings for papers-arxiv-ai, papers-arxiv-security, papers-huggingface and all six web-* monitors. Still failing: 'monitors status hn' says 'Monitor settings are unavailable for this site right now'; 'monitors status huggingface' and 'ttab' return the type table with no enabled/settings (no config record). 'monitors list' feeds show hn, papers-arxiv-ai, papers-arxiv-security, papers-huggingface. Also still pending for 480dea: removing router-config files, applier, SSM parameter. Note 'monitors status' needs the signed-in session, not --auth iam.",
+      "created_at": "2026-12-15T12:56:48.765480Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "a110b3b6-ad38-4aa5-af98-c3b72a160013",
+      "author": "home",
+      "text": "2026-12-15 progress. hn IS RUNNING: the collector ran at 08:00Z (3 AM ET), 19 new, 1 revised, 10 unchanged, 0 errors; its schedule is twice daily (3 AM and 3 PM ET), so the next collect is 20:00Z (3 PM ET) today; the router has run every 2 minutes since (stoppedBy awaiting/time_budget, none from the AI budget stop). The 'no run since 12-14 20:00Z' reading was the stale legacy row. CODE (PR 2842, queued in ci-queue, not merged): the router roster (doorbell and safety-net collect) now reads the MONITORS partition instead of monitors.txt; removed infra/monitoring/router-config (13 files + monitors.txt), monitoring_router_config.py (applier), the RouterConfigApplier custom resource/function/role, the zip's router-config entries, BookmarkMonitorConfig and BookmarkMonitorConfigSsm parameters, PAPYRUS_BOOKMARK_MONITORS (nothing read it) and the stacks.json pin; docs rewritten. WHAT IS LEFT BEFORE CLOSE: (1) a person's approval words for three allowed-changes entries (Remove RouterConfigApplier, RouterConfigApplierFunction, RouterConfigApplierRole in papyrus-monitoring) in allowed-changes.json and allowed-changes-approvals.json; the stack deploy stops at the Removes without them; (2) after that release, remove the applier line from the pipeline service role (RunTheCustomResources in infra/pipeline/papyrus-stack-pipeline.yaml; the delete needs it) and delete the SSM parameter /papyrus/monitoring/x-saved-pilot/bindings through infra code; (3) router-level fields of an existing config (holdDecisions, decisions, postSinceHours, cyclotron) have no 'monitors update' flag, so lifting a hold is no longer a file edit and needs a command; (4) feed-metr has schedules but no CONFIG or CONFIG#router record, and x-news-mom is dry-run with no CONFIG: neither is on the roster (the migration skipped them); (5) merge, release, MoM bump, live check.\n",
+      "created_at": "2026-12-15T14:50:05.536900Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude-code",
+        "model": "claude-sonnet-5-5",
+        "name": "monitors-migration"
+      }
+    },
+    {
+      "id": "8a02edb4-51dc-4654-b54d-33045620aad7",
+      "author": "home",
+      "text": "12-15, v6.34.1 deployed: router reads the roster from the MONITORS partition; router-config files, applier Lambda, role and custom resource removed (stack-deploy 49585106998, Removes approved by Ryan). Left: remove RunTheCustomResources from papyrus-stack-pipeline.yaml and the SSM parameter /papyrus/monitoring/x-saved-pilot/bindings via infra code.",
+      "created_at": "2026-12-15T17:39:28.535340Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude-code",
+        "model": "claude-opus-5-5",
+        "name": "coordinator"
+      }
+    },
+    {
+      "id": "94b66e0c-9bc7-4cfd-80ce-d1b7987c942a",
+      "author": "home",
+      "text": "PR https://github.com/AnthusAI/Papyrus/pull/2849 (queued in ci-queue, not merged): removes the RouterConfigApplierFunction line from RunTheCustomResources in infra/pipeline/papyrus-stack-pipeline.yaml (the statement stays; it still covers OperatorRecipientKey and OperatorDeadmanSeed) and lists the two changed-statement fingerprints in allowed-role-changes.json (role_stack.py check passes locally). Deploys via role-stack-deploy.yml on merge to develop; no CloudFormation Remove, so no allowed-changes approval. NOT done: the SSM parameter /papyrus/monitoring/x-saved-pilot/bindings is not defined in any infra file (it was a hand-made parameter that the removed BookmarkMonitorConfigSsm stack parameter pointed at), so there is nothing to remove through infra code; deleting it would be a manual cloud action. git grep finds no code or infra that reads it (only the connection-arn sibling remains in stacks.json). Ryan to decide whether it is deleted by hand.",
+      "created_at": "2026-12-15T17:48:32.947541Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "cb56f605-45f1-4817-b075-299deef2d507",
+      "author": "home",
+      "text": "The RouterConfigApplierFunction line is removed from infra/pipeline/papyrus-stack-pipeline.yaml and deployed: PR #2849 released in Papyrus 6.34.2 (release PR #2852); role-stack-deploy and stack-deploy both succeeded on main e931d0f.",
+      "created_at": "2026-12-15T19:24:38.047488Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-12-14T21:53:34.156914Z",
+  "updated_at": "2026-12-15T19:24:38.047739Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {
+    "project_label": "PPY",
+    "source": "shared"
+  }
+}

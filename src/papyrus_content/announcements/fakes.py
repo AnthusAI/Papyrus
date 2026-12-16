@@ -70,10 +70,19 @@ class StoryRecordsBackend(StoryFixtures, RecordsBackend):
 
     def iterate_newest_first(self, index: str, key: str, **options: Any):
         """The published head rows (``itemsByHeadStageForRating``): every current published version, newest first."""
-        if index == "itemsByHeadStageForRating":
+        if index in ("itemsByHeadStageForRating", "itemsByHeadStageForRoundup"):
             yield from copy.deepcopy(sorted((row for row in self.items.values() if row.get("stage") == "published" and row.get("versionState") == "current"), key=lambda row: str(row.get("updatedAt") or ""), reverse=True))
             return
         yield from super().iterate_newest_first(index, key, **options)
+
+    def index_many(self, index: str, keys: list[str], **options: Any) -> dict[str, list[dict[str, Any]]]:
+        """The batched form of ``list_by_index``, 25 keys to a request, each request one entry of ``batches``; Story versions are answered from the items."""
+        if index != "itemsByLineageAndVersion":
+            return super().index_many(index, keys, **options)
+        unique = [key for key in dict.fromkeys(keys) if key]
+        for offset in range(0, len(unique), 25):
+            self.batches.append(("index", index, len(unique[offset:offset + 25])))
+        return {key: copy.deepcopy([row for row in self.items.values() if row["lineageId"] == key]) for key in unique}
 
     def list_by_index(self, index: str, key: str, **options: Any) -> list[dict[str, Any]]:
         if index == "itemsByLineageAndVersion":

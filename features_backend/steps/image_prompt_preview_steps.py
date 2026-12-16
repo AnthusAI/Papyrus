@@ -140,6 +140,11 @@ def step_type(context, image_type):
     assert plans(context)[0]["imageType"] == image_type
 
 
+@then("the preview is not refused")
+def step_not_refused(context):
+    assert context.preview_answer["ok"] is True, context.preview_answer
+
+
 @then('the preview is refused with "{code}"')
 def step_refused(context, code):
     assert context.preview_answer["ok"] is False and context.preview_answer["error"]["code"] == code, context.preview_answer

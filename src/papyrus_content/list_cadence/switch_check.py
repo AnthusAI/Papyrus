@@ -20,7 +20,7 @@ from papyrus_content.announcements.decisions import Announcements
 from papyrus_content.announcements.deliveries import Deliveries
 
 from .announce import local_period, qualifies
-from .family import next_period_start
+from .period import next_period_start
 from .periods import read_history, window_start
 from .settings import ListSettingsError, validate_list
 

@@ -24,12 +24,27 @@
       "text": "Progress: PPY-88bed3, 1081ad, 6b2d35 closed; PPY-4108ef and PPY-849bf1 partly delivered (merged to develop). Left: PPY-5a1607, a85725, f4b164, 6bcae9.",
       "created_at": "2026-12-12T14:58:46.430505Z",
       "comment_type": "default"
+    },
+    {
+      "id": "0de0f188-aecf-439e-82fb-844bc2f600a9",
+      "author": "home",
+      "text": "Board sweep 2026-12-14 (Ryan: close completed issues). Open. Children PPY-5a1607, a85725, f4b164 and 6bcae9 still open; PPY-4108ef and PPY-849bf1 partly delivered.",
+      "created_at": "2026-12-15T01:18:58.634826Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude-code",
+        "model": "claude-sonnet-5-5",
+        "name": "board-sweep"
+      }
     }
   ],
   "created_at": "2026-11-12T12:44:57.478234Z",
-  "updated_at": "2026-12-12T14:58:46.603614Z",
+  "updated_at": "2026-12-15T01:18:58.635042Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
-  "custom": {}
+  "custom": {
+    "project_label": "PPY",
+    "source": "shared"
+  }
 }

@@ -14,7 +14,12 @@ finishes. The lease is a single item keyed by the site bucket name (on a shared 
 * a projection that finds the lease held waits with exponential backoff and
   jitter up to ``PAPYRUS_PROJECTION_LOCK_WAIT_SECONDS``, then fails with
   ``ProjectionLeaseHeld``;
-* nested engine calls in one context share one hold, so they cannot deadlock.
+* nested engine calls in one context share one hold, so they cannot deadlock;
+* an interactive acquirer (one a person or agent is waiting on, ``interactive=True``) that finds the lease held leaves a short-lived waiting marker
+  in the same table (one item beside the lease, written and read by key). Every other acquirer defers to a standing marker, and a long holder (the
+  post-deploy drain) checks it between builds with ``interactive_waiting`` and lets go with ``yield_to_interactive``, so the interactive task gets a fair
+  turn instead of polling for a gap that back-to-back holders never leave. The marker expires with the waiter's own wait, so a waiter that is gone
+  delays nobody for longer than that.
 
 Without a lock table (no environment variable, no SSM parameter) there is no
 lease and projection behaves as it always did.
@@ -43,6 +48,8 @@ DEFAULT_TTL_SECONDS = 30 * 60
 BACKOFF_BASE_SECONDS = 1.0
 BACKOFF_CAP_SECONDS = 15.0
 CONDITION_FAILED = "ConditionalCheckFailedException"
+WAITING_SUFFIX = "#interactive-waiting"
+INTERACTIVE_BACKOFF_CAP_SECONDS = 2.0
 
 _table_name_cache: dict[str, str | None] = {}
 
@@ -84,9 +91,9 @@ class ProjectionLeaseLost(RuntimeError):
     """The lease expired and was taken over while this projection was still writing."""
 
 
-def backoff_seconds(attempt: int, jitter: float = 1.0) -> float:
-    """Delay before retry number ``attempt`` (0-based): 1, 2, 4, 8, 15, 15 ... seconds, scaled by jitter in [0.5, 1]."""
-    return min(BACKOFF_BASE_SECONDS * 2**attempt, BACKOFF_CAP_SECONDS) * (0.5 + jitter / 2)
+def backoff_seconds(attempt: int, jitter: float = 1.0, cap: float = BACKOFF_CAP_SECONDS) -> float:
+    """Delay before retry number ``attempt`` (0-based): 1, 2, 4, 8, 15, 15 ... seconds (up to ``cap``), scaled by jitter in [0.5, 1]."""
+    return min(BACKOFF_BASE_SECONDS * 2**attempt, cap) * (0.5 + jitter / 2)
 
 
 def _is_condition_failure(error: Exception) -> bool:
@@ -111,12 +118,15 @@ class ProjectionLease:
         clock: Callable[[], float] = time.time,
         sleep: Callable[[float], None] = time.sleep,
         jitter: Callable[[], float] = random.random,
+        interactive: bool = False,
     ) -> None:
         self.table, self.key, self.table_name, self.purpose = table, key, table_name, purpose
         self.owner = owner or f"{socket.gethostname()}-{uuid.uuid4().hex[:12]}"
         self.ttl_seconds, self.wait_seconds = ttl_seconds, wait_seconds
         self.clock, self.sleep, self.jitter = clock, sleep, jitter
         self.depth = 0
+        self.interactive = interactive
+        self.waiting_key = f"{key}{WAITING_SUFFIX}"
         self._renewed_at = 0.0
         #: An epoch time the lease never outlives, however it is renewed: a holder that can be stopped without running its ``finally`` (a Lambda
         #: function at its timeout) sets it to its own end, so a stopped holder blocks the site for seconds, not for the rest of ``ttl_seconds``.
@@ -147,20 +157,66 @@ class ProjectionLease:
         self._renewed_at = now
         return True
 
+    def _interactive_ahead(self) -> bool:
+        """True while another owner's waiting marker stands: an interactive task is ahead in line. One read by key."""
+        item = self.table.get_item(Key={"publication": self.waiting_key}, ConsistentRead=True).get("Item")
+        return bool(item) and item.get("owner") != self.owner and float(item.get("expiresAt", 0)) >= self.clock()
+
+    def interactive_waiting(self) -> bool:
+        """For a long holder to ask between builds: is an interactive task waiting for this lease?"""
+        return self.depth > 0 and self._interactive_ahead()
+
+    def _mark_waiting(self, started: float) -> None:
+        """Say an interactive task is waiting, until its own wait runs out (re-written on each poll)."""
+        self.table.put_item(Item={"publication": self.waiting_key, "owner": self.owner, "expiresAt": int(started + self.wait_seconds) + 1, "purpose": self.purpose})
+
+    def _clear_waiting(self) -> None:
+        try:
+            self.table.delete_item(
+                Key={"publication": self.waiting_key},
+                ConditionExpression="#owner = :owner",
+                ExpressionAttributeNames={"#owner": "owner"},
+                ExpressionAttributeValues={":owner": self.owner},
+            )
+        except Exception as error:  # noqa: BLE001
+            if not _is_condition_failure(error):
+                raise  # a marker another waiter took over is theirs to clear
+
     def acquire(self) -> None:
         if self.depth:
             self.depth += 1
             return
         started = self.clock()
         attempt = 0
-        while not self._try_put():
-            waited = self.clock() - started
-            if waited >= self.wait_seconds:
-                holder = self.table.get_item(Key={"publication": self.key}, ConsistentRead=True).get("Item") or {}
-                raise ProjectionLeaseHeld(self.key, self.table_name, holder, waited)
-            self.sleep(min(backoff_seconds(attempt, self.jitter()), self.wait_seconds - waited))
-            attempt += 1
+        marked = False
+        cap = INTERACTIVE_BACKOFF_CAP_SECONDS if self.interactive else BACKOFF_CAP_SECONDS
+        try:
+            while True:
+                # Anyone but an interactive task lets one that is already waiting go first.
+                if not (not self.interactive and self._interactive_ahead()) and self._try_put():
+                    break
+                waited = self.clock() - started
+                if self.interactive:
+                    self._mark_waiting(started)
+                    marked = True
+                if waited >= self.wait_seconds:
+                    holder = self.table.get_item(Key={"publication": self.key}, ConsistentRead=True).get("Item") or {}
+                    raise ProjectionLeaseHeld(self.key, self.table_name, holder, waited)
+                self.sleep(min(backoff_seconds(attempt, self.jitter(), cap), self.wait_seconds - waited))
+                attempt += 1
+        finally:
+            if marked:
+                self._clear_waiting()
         self.depth = 1
+
+    def yield_to_interactive(self) -> bool:
+        """Let go of the outermost hold and take it again, if an interactive task is waiting; the waiting task takes its turn in between, because taking
+        the lease again defers to its marker. Returns whether it yielded. Does nothing inside a nested hold (the outer holder is the one to yield)."""
+        if self.depth != 1 or not self._interactive_ahead():
+            return False
+        self.release()
+        self.acquire()
+        return True
 
     def release(self) -> None:
         if self.depth > 1:

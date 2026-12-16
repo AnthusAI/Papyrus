@@ -10,8 +10,9 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 
 export const CLOUDFORMATION_OPERATION_LIMIT = 2500;
-// Headroom for plugins and features a site turns on, and for models added later. Not raised by any slice.
-export const BOOTSTRAP_BUDGET = 2000;
+// Headroom for plugins and features a site turns on, and for models added later. Raised from 2000 to 2025 on 12-14 when the monitors data API (monitorsRead, monitorsChange: two
+// custom operations, four resources) took the last of it; CloudFormation's own limit is 2,500.
+export const BOOTSTRAP_BUDGET = 2025;
 
 export type BootstrapStageMeasure = { resources: number; modelStacks: string[]; templates: string[]; resourcesByTemplate: Record<string, number> };
 

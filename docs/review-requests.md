@@ -1,9 +1,13 @@
 # Review requests: flags, soft reviews and hard gates
 
-> **Review Requests** are how automation asks a person to look (a flag, a soft review with a timeout, or a hard gate) without making review a story state. They are listed in the Notification Center. See [feature-names.md](feature-names.md#review-requests-and-the-notification-center).
+> **Review Requests** are how automation asks a person to look (a flag, a soft review with a timeout, or a hard gate) without making a person's review a story state. They are listed in the Notification Center. See [feature-names.md](feature-names.md#review-requests-and-the-notification-center).
 
-A step in a site's automation (a procedure, an automation, an AI step) can ask a person to look at an item without making review a story
+A step in a site's automation (a procedure, an automation, an AI step) can ask a person to look at an item without making a person's review a story
 state. This is PPY-ab6a50; the console page that lists the requests is the [Notification Center](notification-center.md).
+
+## Review requests and the board's review stage
+
+The Stories board has a `review` stage (epic PPY-7165d2). Ryan, 2026-12-13: "We do need a review state on our board." Ryan, 2026-12-14: "illustration and typesetting are both story development tasks that need to happen before a story is ready for review", and, of the plan to add the stage: "The way you are planning it is correct." It is a board stage that the Story's checklist gates: a Story enters it only once every development step is done, and it holds the remaining checks (fact check, the editor review, the reader lenses, Concepts, related content, rating). It does not record a person's decision. A person's review is still a review request raised on the Story, or the `review_people` checklist step a person closes; the Story's stage does not change when one is raised or answered, and "waiting for a person" is never stored as a stage or status. See [the Story procedure](story-procedure.md#the-board-stages).
 
 ## Modes
 
@@ -111,9 +115,9 @@ papyrus reviews backfill-state-index [--apply]                   # once per site
 
 ## The publish gate
 
-A site whose [publish approval](how-a-publish-flows.md#a-site-can-require-a-persons-approval-to-publish) is `required` (PPY-8c5438) uses `hard_gate` requests as its publish gate: any publish without a signed-in person waits for one. The gate lives in `src/papyrus_content/publish_gate.py` and raises one request per version. An agent is held by this setting exactly as anyone else is; there is no separate rule for a Story that is already published (removed 2026-12-13, the permission design comes later). Requests that the removed rule filed earlier (`rr-publish-` for a live Story's change, `rr-unpublish-` for taking it down) may still be open on a site: nothing files new ones, and the console still carries out a person's approval of one (`require_approved_request`, the `unpublishItem` path), so they can be approved or rejected as before.
+A site whose [publish approval](how-a-publish-flows.md#a-site-can-require-a-persons-approval-to-publish) is `required` (PPY-8c5438) uses `hard_gate` requests as its publish gate: any publish without a signed-in editor (a person, or an agent in an editor's session) waits for a person. The gate lives in `src/papyrus_content/publish_gate.py` and raises one request per version. A signed-in agent is the approval, exactly as the editor it works for is; there is no separate rule for a Story that is already published (removed 2026-12-13, the permission design comes later). Requests that the removed rule filed earlier (`rr-publish-` for a live Story's change, `rr-unpublish-` for taking it down) may still be open on a site: nothing files new ones, and the console still carries out a person's approval of one (`require_approved_request`, the `unpublishItem` path), so they can be approved or rejected as before.
 
-`publish_item` refuses unless the call carries a signed-in person (`approved_by`: the console's Publish and live Save, through the content-actions function's Cognito identity) or a person already approved a request for that version. Otherwise it raises one request and stops:
+`publish_item` refuses unless the call carries a signed-in editor (`approved_by`: the console's Publish and live Save, or a CLI or MCP session, through the content-actions function's Cognito identity) or a person already approved a request for that version. Otherwise it raises one request and stops:
 
 | Field | Value |
 |---|---|

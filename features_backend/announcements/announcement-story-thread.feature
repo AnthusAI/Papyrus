@@ -95,7 +95,7 @@ Feature: The X thread is written with the article, and a Story is never announce
   Scenario: An agent with no person behind it cannot write a thread
     Given a 5-star Article that is not published yet
     When an AI agent with no signed-in person writes a thread for that Article
-    Then the thread is refused as "human_required"
+    Then the thread is refused as "not_authorized"
     And the Story has no X Delivery
 
   Scenario: The thread starts with only the Story's link, and the editor writes the posts before it

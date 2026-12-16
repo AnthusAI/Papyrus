@@ -43,16 +43,16 @@ VERBS: tuple[Verb, ...] = (
          positionals=(ID,), flags=REV_FLAGS),
     Verb("references:concepts-link", "references", "link", "Links", "Tag a Reference with an accepted Concept.",
          "Tag the Reference with a Concept that already exists, named exactly by its node key, #hashtag, name or alias. A Concept is never created here. The answer says whether the tag was written or was already there, "
-         "and whether the Concept has a public page. A tag a person rejected stays rejected. --note says why.",
+         "and whether the Concept has a public page. A tag a person rejected stays rejected unless you pass --reinstate, an editor's decision to accept it again. --note says why.",
          ('papyrus references concepts link ref-123 --concept "city council"',), positionals=(ID,), sub_noun="concepts"),
     Verb("references:concepts-unlink", "references", "unlink", "Links", "Remove a Concept tag from a Reference.",
-         "Remove the Concept tag an editor or agent added to the Reference. The tag is rejected, not deleted, so it records who removed it and why (--note) and can be reinstated in the newsroom. "
+         "Remove the Concept tag an editor or agent added to the Reference. The tag is rejected, not deleted, so it records who removed it and why (--note) and can be reinstated with concepts link --reinstate. "
          "A tag found by text extraction cannot be removed here; reject it in the newsroom. The answer says removed, or absent when there was no tag.",
          ('papyrus references concepts unlink ref-123 --concept "city council" --note "Not about the council"',), positionals=(ID,), sub_noun="concepts"),
     # --- references operator commands (legacy-routes slice): the editorial link between two References ---
     Verb("references:related-link", "references", "link", "Links", "Link a Reference to another Reference.",
          "Link the Reference to another Reference (--to) with --predicate: how they relate, one of the values in the usage line (the default is the first). --note says why. "
-         "Linking the same pair with the same predicate again changes nothing. To tag a Reference with a Concept use link-concept; a Concept tag is refused here.",
+         "Linking the same pair with the same predicate again changes nothing; a link a person rejected stays rejected unless you pass --reinstate. To tag a Reference with a Concept use link-concept; a Concept tag is refused here.",
          ('papyrus references related link ref-123 --to ref-456 --predicate supports --note "Same budget figures"',), positionals=(ID,), flags={"toReference": "to"}, sub_noun="related"),
     # --- end references operator commands ---
 )

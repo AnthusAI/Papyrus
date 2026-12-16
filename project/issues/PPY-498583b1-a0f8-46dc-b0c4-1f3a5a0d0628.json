@@ -1,0 +1,20 @@
+{
+  "id": "PPY-498583b1-a0f8-46dc-b0c4-1f3a5a0d0628",
+  "title": "Publish path: hints, step commands, guides and request-publish point a signed-in agent at stories publish",
+  "description": "",
+  "type": "task",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-986dd0da-7665-4c25-bf4e-0e9fc5cc46b1",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-15T03:51:33.053372Z",
+  "updated_at": "2026-12-15T03:51:33.053428Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

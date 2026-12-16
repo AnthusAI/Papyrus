@@ -29,10 +29,22 @@
       "text": "Board reconciliation 2026-10-22 (live checks 10:30-10:45Z). Blocked on the Cyclotron session: M4 decision-flywheel-2b9747b3 is open. Safe undo decision-flywheel-2abb3445 is now closed on the Cyclotron board, so the console undo control is no longer waiting on it.",
       "created_at": "2026-10-22T10:45:23.291533Z",
       "comment_type": "default"
+    },
+    {
+      "id": "3dc420c0-2adc-438b-a2b9-99f1fbf14420",
+      "author": "home",
+      "text": "Board sweep 2026-12-14 (Ryan: close completed issues). Still blocked. Cyclotron origin/develop 0.36.3: M4 decision-flywheel-2b9747b3 still open (safe undo 2abb3445 is closed).",
+      "created_at": "2026-12-15T01:19:25.506060Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude-code",
+        "model": "claude-sonnet-5-5",
+        "name": "board-sweep"
+      }
     }
   ],
   "created_at": "2026-10-22T00:56:33.262285Z",
-  "updated_at": "2026-10-22T10:45:23.291561Z",
+  "updated_at": "2026-12-15T01:19:25.506285Z",
   "closed_at": null,
   "agent": {
     "platform": "claude_code",
@@ -41,5 +53,8 @@
   },
   "right_now_summary": null,
   "right_now_updated_at": null,
-  "custom": {}
+  "custom": {
+    "project_label": "PPY",
+    "source": "shared"
+  }
 }

@@ -46,7 +46,7 @@ import { cliLoginBrokerCode, cliLoginPagesCode } from "./cli-login/bundle";
 import { addCliRemoteLogin, planCliEnrollment, planCliRemoteLogin } from "./cli-login/remote-login";
 import { addMcpOAuth, planMcpOAuth } from "./mcp-oauth/resource";
 import { addMcpStaffClient, assertDistinctMcpClients, planMcpStaffClient } from "./auth/mcp-staff-client";
-import { addMcpTools, mcpToolsOutput, readerPublication, storageUploadOrigin } from "./mcp-tools/resource";
+import { addMcpTools, mcpSiteSettingsFiles, mcpToolsOutput, readerPublication, storageUploadOrigin } from "./mcp-tools/resource";
 import { papyrusVersion } from "./functions/shared/python-bundle";
 import { storyPublicationRequestsAvailable, wireMcpStoryTables } from "./mcp-tools/story-availability";
 import { cognitoAuthorizeEndpoint, cognitoTokenEndpoint } from "./cli-login/cognito-endpoint";
@@ -318,6 +318,7 @@ export function defineSiteBackend(papyrusSite: PapyrusSite, options: DefineSiteB
     publicationName: (activeBrand?.publicationName ?? "").trim() || undefined,
     storyPublishRequests: storyPublicationRequestsAvailable(backend.data.resources.tables),
     storyDrafts: Boolean(backend.data.resources.tables.Item),
+    siteFiles: mcpSiteSettingsFiles(publication?.staticDir),   // the site's projection.json, in the bundle: the story checks judge a Story against it (PPY-4b669e)
     systemReads: {
       cmsAppId: amplifyAppId,
       cmsBranch: amplifyBranch,
@@ -1154,7 +1155,7 @@ export function defineSiteBackend(papyrusSite: PapyrusSite, options: DefineSiteB
     });
   wireProposalActions(backend);
   // Announcements are off until the owner turns them on; the parameters and the lease are per site (the brand id names the site).
-  wireAnnouncements(backend, siteBackendIdentity.brandId, [backend.auth.resources.userPoolClient.userPoolClientId], tenancyMode !== "shared" && Boolean(backendTenantId));
+  wireAnnouncements(backend, siteBackendIdentity.brandId, tenancyMode !== "shared" && Boolean(backendTenantId));
   // Every always-on agent resource is in the one `agents` stack, which the first deploy of a new site leaves out (amplify/agents/stack.ts).
   // The Item change feed (slice B2) reads the Item table's stream, so the stream is switched on with the stack that reads it, never in the first deploy. A dedicated site
   // with a tenant id only: a shared stack's rows carry tenants it does not act for, and the listener index is one site's document.
@@ -1219,6 +1220,7 @@ export function defineSiteBackend(papyrusSite: PapyrusSite, options: DefineSiteB
               bucketName: storageBucket.bucketName,
               bucketArn: storageBucket.bucketArn,
               openAiKeyParameter: site.agents?.openAiKeyParameter,
+              siteUrls: readSiteUrls(publication?.staticDir),
               draftPreviewFunction: readDraftPreviews(publication?.staticDir) ? { name: contentActionsLambda.functionName, arn: contentActionsLambda.functionArn } : undefined,
             },
       changeFeeds:
@@ -1240,6 +1242,7 @@ export function defineSiteBackend(papyrusSite: PapyrusSite, options: DefineSiteB
               bucketName: storageBucket.bucketName,
               bucketArn: storageBucket.bucketArn,
               openAiKeyParameter: site.agents?.openAiKeyParameter,
+              siteUrls: readSiteUrls(publication?.staticDir),
             },
       // The unknown-run check and the budget alarm read this one site's own runs and metric; a shared stack acts for no one tenant, so it has neither (`feedsRun`).
       health: !feedsRun
@@ -1290,11 +1293,12 @@ export function defineSiteBackend(papyrusSite: PapyrusSite, options: DefineSiteB
       backend.auth.resources.groups[ADMIN_AGENT_POLICY_GROUP].role,
       storageBucket.bucketArn,
     );
-    wireAgentPolicy(backend, storageBucket.bucketName, storageBucket.bucketArn, [backend.auth.resources.userPoolClient.userPoolClientId], siteBackendIdentity.brandId, {
-      web: backend.auth.resources.userPoolClient.userPoolClientId,
-      cli: prospectusGoogleOnlyClient && featureFlags.cliOnFederationClient ? prospectusGoogleOnlyClient.ref : undefined,
-      mcp: mcpStaffClient?.ref,
-    });
+    wireAgentPolicy(backend, storageBucket.bucketName, storageBucket.bucketArn, siteBackendIdentity.brandId);
+    // The deploy asks the agent-policy function (the only writer of the lists) to take a removed field out of the stored lists (list_cadence/store.py `remove_retired_fields`), by a direct
+    // invocation: its role alone may make it, and nothing of a signed-in person's reaches this event shape. The name is the one variable this adds to the function nearest the 4 KB cap.
+    const agentPolicyLambda = backend.agentPolicy.resources.lambda as LambdaFunction;
+    contentActionsLambda.addEnvironment("PAPYRUS_AGENT_POLICY_FUNCTION", agentPolicyLambda.functionName);
+    contentActionsLambda.addToRolePolicy(new PolicyStatement({ actions: ["lambda:InvokeFunction"], resources: [agentPolicyLambda.functionArn] }));
   }
   wirePlugins(backend, plugins, contentActionsLambda, s3ProjectionPublication !== undefined);
   if (feedStreams !== undefined) {

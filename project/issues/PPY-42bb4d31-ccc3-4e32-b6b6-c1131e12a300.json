@@ -1,0 +1,105 @@
+{
+  "id": "PPY-42bb4d31-ccc3-4e32-b6b6-c1131e12a300",
+  "title": "Slice a: monitor data model and the data API, and the monitors commands",
+  "description": "Signed-in function with write access to the monitoring table, authorised per publication; monitors list|show|create|update|enable|disable|run|status on CLI and MCP; validation lists every problem; hints after writes.",
+  "type": "task",
+  "status": "closed",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-596f3523-c50e-493e-85e1-8d24f37a68d0",
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "bf819a0f-5d6f-4b44-a6b7-f158c5339371",
+      "author": "home",
+      "text": "Slice a built in PR 2773: monitor_settings.py (list/show/create/update/enable/disable, per-site authorization, shared-monitor rules, spend settings admin-only and audited, every refusal lists every problem), monitorsRead/monitorsChange in the monitoring-view function (PutItem only on MONITOR#* and MONITORS partitions), operation-table rows and grammar verbs (CLI and MCP), monitors run and migrate on the operator lane. Reasoning for hosting it in monitoringView: that function already authenticates editors/admins of the site, knows the site's own endpoint, and sits in every site's data API, so the CLI, MCP and console reach it with no new route; the only infrastructure change is one write grant. Not built: a site's own pause of a shared monitor (needs the router to honour a per-publication flag).",
+      "created_at": "2026-12-14T22:05:21.173705Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "d0423438-f4ef-4696-8f27-9e005974f49c",
+      "author": "home",
+      "text": "Board sweep 2026-12-14 (Ryan: close completed issues). Slice a built in #2773 (6.29.0). Not live: MoM on 6.28.0. Close after the bump and a live 'papyrus monitors list/create' check.",
+      "created_at": "2026-12-15T01:19:22.858510Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude-code",
+        "model": "claude-sonnet-5-5",
+        "name": "board-sweep"
+      }
+    },
+    {
+      "id": "07fc245a-a89d-476a-90b0-6af47d2de606",
+      "author": "home",
+      "text": "MoM sweep 2026-12-15 (MoM runs Papyrus 6.30.0, deployed 04:20Z). CHECK FAILED on MoM. With CLI 6.30.0, 'papyrus monitors status papers-arxiv-ai' answers (settings, routing, status), but 'papyrus monitors status hn', 'papyrus monitors status hn --scope all' and the status of papers-arxiv-security, papers-huggingface and p-apyr-us-email answer 'Monitor settings are unavailable for this site right now.' (a first 'papyrus monitors list' also timed out at 15 s once; 'monitors list --section feeds' works). Write verbs (create/update) not exercised: read-only sweep. Slice b migration looks incomplete.",
+      "created_at": "2026-12-15T05:20:23.516293Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "c1a81c47-7882-4fda-8108-7fbe8df2eac8",
+      "author": "home",
+      "text": "MoM sweep 2026-12-15 (MoM runs Papyrus 6.30.0, deployed 04:20Z). CHECK FAILED on MoM. With CLI 6.30.0, 'papyrus monitors status papers-arxiv-ai' answers (settings, routing, status), but 'papyrus monitors status hn', 'papyrus monitors status hn --scope all' and the status of papers-arxiv-security, papers-huggingface and p-apyr-us-email answer 'Monitor settings are unavailable for this site right now.' (a first 'papyrus monitors list' also timed out at 15 s once; 'monitors list --section feeds' works). Write verbs (create/update) not exercised: read-only sweep. Slice b migration looks incomplete.",
+      "created_at": "2026-12-15T05:20:38.825609Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude-code",
+        "model": "claude-sonnet-5-5",
+        "name": "board-sweep"
+      }
+    },
+    {
+      "id": "a435d4f3-f9ba-4660-bcfb-9b678d5fb4ae",
+      "author": "home",
+      "text": "MoM rollout attempt 2026-12-15. NOT closed. 'monitors status' now answers for papers-arxiv-ai, papers-arxiv-security and papers-huggingface, but 'monitors status hn' still returns 'Monitor settings are unavailable for this site right now' and p-apyr-us-email is not a monitor record (not_found). 'monitors list' answered in 27 s with no timeout. The migration that would create the missing records cannot run from the installed 6.30.0 CLI (see PPY-480dea): config/web-monitors.json is not packaged. No X news monitor exists on MoM.\n",
+      "created_at": "2026-12-15T06:32:18.738970Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude-code",
+        "model": "claude-sonnet-5-5",
+        "name": "mom-rollout"
+      }
+    },
+    {
+      "id": "f9bfd77f-44fa-46aa-9cd5-1353e3b734c5",
+      "author": "home",
+      "text": "home (mom-close / claude-code / claude-sonnet-5-5): MoM 6.32.2 rollout 2026-12-15. NOT closed. 'monitors migrate' (dry run, then --apply) now runs from the 6.32.2 wheel: 13 roster adds applied (hn, huggingface, ttab, papers-arxiv-ai, papers-arxiv-security, papers-huggingface, web-anth-us, web-p-apyr-us, web-threat-intelligence, web-data-parade, web-pilobol-us, web-shipped, web-distinctive), feed-metr skipped (router-only entry, no CONFIG record). 'monitors status' answers with sourceType and settings for papers-arxiv-ai, papers-arxiv-security, papers-huggingface and all six web-* monitors. Still failing: 'monitors status hn' says 'Monitor settings are unavailable for this site right now'; 'monitors status huggingface' and 'ttab' return the type table with no enabled/settings (no config record). 'monitors list' feeds show hn, papers-arxiv-ai, papers-arxiv-security, papers-huggingface. Also still pending for 480dea: removing router-config files, applier, SSM parameter. Note 'monitors status' needs the signed-in session, not --auth iam.",
+      "created_at": "2026-12-15T12:56:48.923243Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "0256863a-d2fd-48fe-84e1-9a2dd3d6b580",
+      "author": "home",
+      "text": "MoM check 2026-12-15 (CLI 6.33.0, signed-in session). FINDINGS. 'monitors status hn' answered 'unavailable' because the hn CONFIG record has no sourceType (it predates types) and 'monitors migrate' registered hn in the MONITORS roster with an empty type; show/update read config[\"sourceType\"], raised KeyError, and the monitoring-view function turned it into the unavailable state (CloudWatch: 'monitor settings failed: KeyError'). 'monitors update hn' would also have been refused for the stored limit and sourceUrl fields, which hn-rss does not declare. huggingface and ttab are not broken: both have full CONFIG records; without --scope all the answer shows settings only for monitors routed to the caller's site, and neither routes to MoM (with --scope all, as admin, both show their settings). FIX: PR 2842 (queued in ci-queue, not merged): a record with no type is the Hacker News feed, as the collector has always read it; the first change writes the type and mends the roster row; an update checks as unknown only the settings it was asked to set. After the release and MoM bump: 'papyrus monitors enable hn --scope all' (idempotent) heals the record and the roster row, then 'monitors status hn' answers. Remaining to close: that bump and live check of status/update on hn; write verbs (create/update) exercised on MoM.\n",
+      "created_at": "2026-12-15T14:50:01.870942Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude-code",
+        "model": "claude-sonnet-5-5",
+        "name": "monitors-migration"
+      }
+    },
+    {
+      "id": "b90828e9-8d46-4654-9515-616acb9dd6f8",
+      "author": "home",
+      "text": "Live on MoM 12-15 with 6.34.1: monitors status/show/enable answer for hn (record without a type now reads as hn-rss; enable --scope all wrote its type), plus papers-*, web-*, news-mom. Refusals now carry the site's reason (PR #2840). Router-settings gap filed as PPY-3b3f07. Closing.",
+      "created_at": "2026-12-15T17:39:27.298284Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude-code",
+        "model": "claude-opus-5-5",
+        "name": "coordinator"
+      }
+    }
+  ],
+  "created_at": "2026-12-14T21:53:33.939478Z",
+  "updated_at": "2026-12-15T17:39:27.590897Z",
+  "closed_at": "2026-12-15T17:39:27.590853Z",
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {
+    "project_label": "PPY",
+    "source": "shared"
+  }
+}

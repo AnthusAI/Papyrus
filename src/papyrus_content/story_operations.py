@@ -42,10 +42,10 @@ def _operation(name: str, required: tuple[str, ...], optional: tuple[str, ...] =
 _REVISION = ("expectedCurrentVersionId", "expectedRevision")
 OPERATIONS: dict[str, StoryOperation] = {operation.name: operation for operation in (
     StoryOperation("create", True, {"required": ("title",), "optional": ("type", "section", "stage", "summary", "reference", "variation")}),
-    _operation("update", _REVISION, ("title", "subtitle", "blurb", "slug", "section", "type", "reason")),
+    _operation("update", _REVISION, ("title", "dek", "blurb", "slug", "section", "type", "reason")),
     _operation("move_stage", (*_REVISION, "stage"), ("reason",)),
     _operation("spike", (*_REVISION, "reason")),
-    _operation("retire", _REVISION, ("reason", "dryRun")),
+    _operation("retire", _REVISION, ("reason", "dryRun", "undo")),
     _operation("delete", (*_REVISION, "reason")),
     _operation("publish", ("expectedCurrentVersionId",), ("publicCorrection", "publicEvidenceUrl", "publicEvidenceLabel")),
     _operation("unpublish", ("expectedCurrentVersionId", "reason")),
@@ -53,14 +53,22 @@ OPERATIONS: dict[str, StoryOperation] = {operation.name: operation for operation
     _operation("localize", ("language",)),
     _operation("list_localizations", (), writes=False),
     _operation("preview", (), ("version",), writes=False),
-    _operation("link_reference", ("reference", "role"), ("note", "citationKey")),
+    _operation("preview_link", (), (), writes=False),
+    _operation("link_reference", ("reference",), ("role", "note", "citationKey")),
     _operation("unlink_reference", ("reference",)),
-    _operation("link_concept", ("concept",), ("note",)),
+    _operation("link_concept", ("concept",), ("note", "reinstate")),
     _operation("unlink_concept", ("concept",)),
-    _operation("link_story", ("to",), ("note",)),
+    # A Concept is not a Story: this takes no lineageId. The site runs them (it holds the rights the editor's token lacks) after the staff check.
+    StoryOperation("concept_publish_page", True, {"required": ("concept",), "optional": ()}),
+    StoryOperation("concept_create", True, {"required": ("name", "kind"), "optional": ("aliases", "description", "distinctFrom", "actorKind", "actorName")}),
+    _operation("link_story", ("to",), ("note", "reinstate")),
     _operation("unlink_story", ("to",)),
     _operation("citation_worklist", (), ("version",), writes=False),
     _operation("record_citation_check", ("answers",), ("version",)),
+    _operation("refresh_tweets", (), ("post",)),
+    _operation("apply_research_packet", ("assignment", "research"), ("researchMode", "dryRun")),
+    StoryOperation("merge_concepts", True, {"required": ("duplicate", "into", "expectedRevision"), "optional": ("dryRun",)}),   # a Concept's, not a Story's: no lineage
+    StoryOperation("change_concept_kind", True, {"required": ("concept", "kind"), "optional": ("dryRun",)}),
 )}
 
 
@@ -90,6 +98,7 @@ class Services:
     s3: Any = None
     rerender: Callable[[Any, list[str]], Any] | None = None
     preview: Callable[[Any, dict], dict] | None = None   # draws one saved version row as its article, writing nothing (projection/draft_preview.py)
+    preview_link: Callable[[Any, dict], dict] | None = None   # where a draft is shared before publishing (projection/draft_preview.py ``preview_link``)
     tenant_id: str | None = None
     clock: Callable[[], str] | None = None
 
@@ -178,7 +187,7 @@ def _validate(operation: StoryOperation, arguments: Any) -> None:
         if name not in arguments:
             raise Refused("invalid-input", f"Missing argument: {name}.")
     for key, value in arguments.items():
-        if key == "dryRun" and isinstance(value, bool):
+        if key in ("dryRun", "undo", "reinstate") and isinstance(value, bool):
             continue
         if not isinstance(value, str) or not value.strip():
             raise Refused("invalid-input", f"Invalid argument: {key} is a non-empty text.")
@@ -315,17 +324,35 @@ def retract_relation(client: Any, relation: dict | None, *, actor: str, now: str
 
 
 def _rerender(client: Any, services: Services, lineages: list[str]) -> dict:
-    """Ask the site to re-render the published Stories whose page changed (no purge). A failure is a warning: the change is saved."""
+    """Ask the site to re-render the published Stories whose page changed (no purge). A failure is a warning: the change is saved.
+
+    The re-render runs as a job, so the answer cannot say it worked: it says which re-renders started (with their job keys), which were refused (with the
+    reason) and, for every one that started, that it is not confirmed yet and how to ask (``stories page status``)."""
     from .story_rerender import is_published
 
     published = [lineage for lineage in dict.fromkeys(lineages) if is_published(client, lineage)]
     if not published or services.rerender is None:
         return {"rerender": {"requested": [], "note": "no published page changed" if not published else "this site cannot re-render here"}}
     try:
-        services.rerender(client, published)
+        answers = services.rerender(client, published)
     except Exception as error:   # noqa: BLE001
-        return {"rerender": {"requested": [], "warning": f"{type(error).__name__}: {str(error)[:200]}"}}
-    return {"rerender": {"requested": published, "note": "visible on the site within about five minutes; nothing was purged"}}
+        return {"rerender": {"requested": [], "warning": f"The re-render could not be requested ({type(error).__name__}: {str(error)[:200]}). The change is saved; run: papyrus stories page refresh {published[0]}"}}
+    answers = list(answers) if isinstance(answers, (list, tuple)) and len(answers) == len(published) else [{}] * len(published)
+    jobs, requested, warnings = [], [], []
+    for lineage, answer in zip(published, answers):
+        answer = answer if isinstance(answer, dict) else {}
+        if answer.get("ok") is False:
+            error = answer.get("error") or {}
+            reason = (error.get("message") or error.get("code") or "the site refused the request") if isinstance(error, dict) else str(error)
+            jobs.append({"lineageId": lineage, "state": "failed", "reason": reason})
+            warnings.append(f"The change is saved, but the page re-render of {lineage} was not started: {reason}. Run: papyrus stories page refresh {lineage}")
+            continue
+        key = answer.get("jobKey")
+        requested.append(lineage)
+        check = f"papyrus stories page status {lineage} --job-key '{key}'" if key else None
+        jobs.append({"lineageId": lineage, "state": "started", **({"jobKey": key} if key else {}), **({"check": check} if check else {})})
+        warnings.append(f"The page re-render of {lineage} was started but has not been confirmed" + (f" (job {key}). Check how it ended: {check}" if key else " (this site keeps no job records, so it cannot be checked). Run papyrus stories page refresh if the page does not change within about five minutes"))
+    return {"rerender": {"requested": requested, "jobs": jobs, "warning": " ".join(warnings), "note": "visible on the site within about five minutes once the re-render ends; nothing was purged"}}
 
 
 # ------------------------------------------------------------------------------------------------------------------------------------ operations
@@ -382,7 +409,7 @@ def _front_matter_text(row: dict) -> str | None:
 
 
 def _merged_front_matter(row: dict, changes: dict[str, str]) -> str | None:
-    """The version's YAML front matter with ``title``, ``subtitle`` or ``blurb`` replaced; keys keep their order."""
+    """The version's YAML front matter with ``title``, ``dek`` or ``blurb`` replaced; keys keep their order."""
     import yaml
 
     text = _front_matter_text(row)
@@ -391,6 +418,8 @@ def _merged_front_matter(row: dict, changes: dict[str, str]) -> str | None:
     if all(front.get(key) == value for key, value in changes.items()):
         return text
     front.update(changes)
+    if "dek" in changes:
+        front.pop("deck", None)   # one dek key: the older spelling would be read after `dek`, never instead of it
     return yaml.safe_dump(front, sort_keys=False, allow_unicode=True, width=1000)
 
 
@@ -401,9 +430,9 @@ def _update(client: Any, arguments: dict, caller: Caller, services: Services) ->
     from .story_types import require_story_type
 
     lineage = arguments["lineageId"]
-    fields = {key: arguments[key] for key in ("title", "subtitle", "blurb", "slug", "section", "type") if arguments.get(key)}
+    fields = {key: arguments[key] for key in ("title", "dek", "blurb", "slug", "section", "type") if arguments.get(key)}
     if not fields:
-        raise Refused("invalid-input", "Give at least one of title, subtitle, blurb, slug, section or type to change.")
+        raise Refused("invalid-input", "Give at least one of title, dek, blurb, slug, section or type to change.")
     row = require_current(client, lineage, arguments["expectedCurrentVersionId"], arguments["expectedRevision"])
     section = row.get("section")
     if "section" in fields:
@@ -421,7 +450,7 @@ def _update(client: Any, arguments: dict, caller: Caller, services: Services) ->
             raise Refused("slug-taken", f"The slug {fields['slug']!r} is already used by {clash.get('lineageId') or clash['id']} in this section.")
         overrides["slug"] = fields["slug"]
     item_type = require_story_type(fields["type"], "type") if "type" in fields else None
-    front_changes = {key: fields[key] for key in ("title", "subtitle", "blurb") if key in fields}
+    front_changes = {key: fields[key] for key in ("title", "dek", "blurb") if key in fields}
     front_matter = _merged_front_matter(row, front_changes) if front_changes else _front_matter_text(row)
     same_text = not front_changes or front_matter == _front_matter_text(row)
     same_address = overrides.get("slug", row.get("slug")) == row.get("slug") and section == row.get("section")
@@ -503,11 +532,9 @@ def _retire(client: Any, arguments: dict, caller: Caller, services: Services) ->
     lineage = arguments["lineageId"]
     require_current(client, lineage, arguments["expectedCurrentVersionId"], arguments["expectedRevision"])
     try:
-        plan = plan_retire(client, lineage)
+        plan = plan_retire(client, lineage, undo=bool(arguments.get("undo")))
     except RetireRefused as error:
         raise Refused("retire-refused", str(error)) from error
-    if plan.republish:
-        raise Refused("needs-console", "This would publish the Story again. Do that in the newsroom console.")
     if plan.unchanged:
         return {"unchanged": True, "lineageId": lineage}
     if arguments.get("dryRun"):
@@ -515,7 +542,12 @@ def _retire(client: Any, arguments: dict, caller: Caller, services: Services) ->
                 "changes": [{"label": label, "text": text} for label, text in plan.changes]}
     if plan.scheduled:
         services.schedule(client).clear_through(plan.lineage_id, None)
+    republish, plan.republish = plan.republish, False   # the publish below is the site's own publish, with the signed-in session's approval, not apply_retire's bare one
     apply_retire(client, plan, actor=caller.actor, now=_now(services))
+    if republish:   # un-retiring the version that was live puts its page back, as stories publish does (the site's approval setting applies to a call with no session)
+        published = services.publish({"id": plan.head_id, "async": True}, caller.actor, signed_in_approver(caller))
+        print(json.dumps({"event": "papyrus_story_unretired", "lineageId": lineage, "actor": caller.actor, "lane": caller.lane, "reason": arguments.get("reason")}))
+        return {key: value for key, value in published.items() if key != "ok"} | {"lineageId": lineage, "versionId": plan.head_id, "republished": True}
     withdraw_announcements(client, lineage, caller.actor)
     answer: dict[str, Any] = {"lineageId": lineage, "unscheduled": plan.scheduled}
     if services.project is not None:
@@ -524,10 +556,21 @@ def _retire(client: Any, arguments: dict, caller: Caller, services: Services) ->
     return answer
 
 
+SIGNED_IN_LANES = ("newsroom-session", "unseparated-session", "cli-session", "mcp-session")   # a person's own sign-in, however it is driven (curation_caller.py)
+
+
+def signed_in_approver(caller: Caller) -> str | None:
+    """Who approves a publish the caller makes: the person at the Newsroom, or the name a CLI or MCP session records (``agent:<sub>`` for an agent's). Nothing for a caller with no
+    signed-in session (a lane such as IAM or an unreadable client): an unattended run under the site's agent policy is gated by that policy, never by its own say-so."""
+    if caller.lane not in SIGNED_IN_LANES:
+        return None
+    return caller.person or caller.actor or None
+
+
 def _publish(client: Any, arguments: dict, caller: Caller, services: Services) -> dict:
     lineage = arguments["lineageId"]
     row = require_current(client, lineage, arguments["expectedCurrentVersionId"])
-    approver = caller.person if caller.lane == "newsroom-session" else None   # only a person at the Newsroom approves; a CLI or agent session never approves itself
+    approver = signed_in_approver(caller)   # anyone in a signed-in session approves their own publish, as an editor pressing Publish in the console does
     publish_arguments = {"id": row["id"], "async": True}
     publish_arguments.update({key: arguments[key] for key in ("publicCorrection", "publicEvidenceUrl", "publicEvidenceLabel") if key in arguments})
     # A refusal of the gate (approval-required, approval-rejected) is the gate's own words with the review request it filed (publish_gate.py), as is.
@@ -583,7 +626,8 @@ def _localize(client: Any, arguments: dict, caller: Caller, services: Services) 
     automation = serving.auto.automation if serving.auto else ((settings.get("languages") or {}).get("auto") or {}).get("automation")
     if not automation:
         raise Refused("no-translation-automation", "This site has no translation automation (languages.auto.automation), so nothing would run the translation.")
-    record = desired_state.want(client, source=live, language=language, requested_by=caller.actor, automation_id=automation, publish=False, now=_now(services))
+    publish = bool(serving.auto.publish) if serving.auto else False   # the site's choice, as for a translation requested by a publish: nobody reviews a translation, so a site that publishes clean ones publishes this one too
+    record = desired_state.want(client, source=live, language=language, requested_by=caller.actor, automation_id=automation, publish=publish, now=_now(services))
     return {"lineageId": lineage, "language": language, "request": {"id": record["id"], "state": record["state"], "sourceVersionId": record["sourceVersionId"],
                                                                     "sourceVersionNumber": record["sourceVersionNumber"], "automation": automation}}
 
@@ -638,14 +682,32 @@ def _preview(client: Any, arguments: dict, caller: Caller, services: Services) -
     return {"lineageId": lineage, "versionNumber": int(row.get("versionNumber") or 0), "versionId": row["id"], **drawn}
 
 
+def _preview_link(client: Any, arguments: dict, caller: Caller, services: Services) -> dict:
+    """The public address of a Story's draft preview, or why it has none. Reads only."""
+    from .projection.draft_preview import PreviewUnavailable
+    from .story_reporting import working_rows
+
+    lineage = arguments["lineageId"]
+    owned = [row for row in _versions(client, lineage) if (row.get("tenantId") or None) == (getattr(client, "tenant_id", None) or None)]
+    if not owned:
+        raise Refused("not-found", f"Story {lineage!r} was not found.")
+    if services.preview_link is None:
+        raise Refused("unavailable", "This site does not make preview links.")
+    try:
+        return {"lineageId": lineage, **services.preview_link(client, (working_rows(owned) or owned)[0])}
+    except PreviewUnavailable as error:
+        raise Refused("unavailable", str(error)) from None
+
+
 def _link_reference(client: Any, arguments: dict, caller: Caller, services: Services) -> dict:
     from .story_reporting import link_reference_to_story
 
     lineage = arguments["lineageId"]
     _versions(client, lineage)
-    result = link_reference_to_story(client, lineage, arguments["reference"], role=arguments["role"], actor=caller.actor, note=arguments.get("note"),
+    result = link_reference_to_story(client, lineage, arguments["reference"], role=arguments.get("role"), actor=caller.actor, note=arguments.get("note"),
                                      citation_key=arguments.get("citationKey"), now=_now(services))
-    return {"lineageId": lineage, **result}
+    # The Related findings rail shows every linked Reference, so a link changes the public page: ask the site to render it again, as unlink does.
+    return {"lineageId": lineage, **result, **_rerender_if(client, services, [lineage], result.get("outcome") in ("created", "updated"))}
 
 
 def _unlink_reference(client: Any, arguments: dict, caller: Caller, services: Services) -> dict:
@@ -675,9 +737,69 @@ def _link_concept(client: Any, arguments: dict, caller: Caller, services: Servic
 
     lineage = arguments["lineageId"]
     _versions(client, lineage)
-    result = tag_with_concepts(client, "story", lineage, [arguments["concept"]], actor=caller.actor, provenance=_provenance(caller), note=arguments.get("note"))
+    result = tag_with_concepts(client, "story", lineage, [arguments["concept"]], actor=caller.actor, provenance=_provenance(caller), note=arguments.get("note"),
+                               publish_page=_page_publisher(client, caller, services),
+                               reinstate=bool(arguments.get("reinstate")))
     wrote = any(row.get("outcome") == "write" for row in result["concepts"])
     return {"lineageId": lineage, "concepts": result["concepts"], **_rerender_if(client, services, [lineage], wrote)}
+
+
+def _page_publisher(client: Any, caller: Caller, services: Services):
+    """What a tag calls to give a page-less Concept its page: the site's own publish, or nothing where this process cannot publish."""
+    from .concept_pages import publish_concept_page
+
+    if services.publish is None:
+        return None
+    return lambda node: publish_concept_page(client, node, actor=caller.actor, publish=services.publish)
+
+
+def _concept_publish_page(client: Any, arguments: dict, caller: Caller, services: Services) -> dict:
+    from .concept_tags import resolve_concept_exact
+    from .concept_pages import publish_concept_page
+
+    if services.publish is None:
+        raise Refused("unavailable", "This site cannot publish pages from here.")
+    try:
+        node = resolve_concept_exact(client, arguments["concept"])
+        return {"concept": node.get("nodeKey"), **publish_concept_page(client, node, actor=caller.actor, publish=services.publish)}
+    except ValueError as error:
+        raise Refused("refused", str(error)) from None
+
+
+def _lineage_of(node: dict) -> str:
+    return str(node.get("lineageId") or node["id"])
+
+
+def _concept_create(client: Any, arguments: dict, caller: Caller, services: Services) -> dict:
+    """Create an accepted Concept of any kind (person, organization, ...), or find the one that has the name, with its other names and its description.
+    The same plan as the operator command ``add_plan`` (the site holds the rights an editor's token lacks), checked against the Concepts that answer to the names given, found through the indexes: exact, leading-article and shared-key duplicates, alias clashes and cross-kind ambiguity, and the fuzzy rules (acronym, surname, containment) through the match keys of ``concept_match_keys`` (``ConceptMatchKey`` rows). No whole-table read."""
+    from .concept_candidates import candidates_for_create, find_current_node
+    from .concept_match_keys import record_distinct
+    from .knowledge_snapshot.actors import make_actor
+    from .knowledge_snapshot.entity_add import add_plan
+    from .knowledge_snapshot.entity_review import EntityReviewError, describe_patches
+    from .knowledge_snapshot.review_writes import migration_changes
+    from .records import apply_record_changes
+
+    now = _now(services)
+    who = make_actor(arguments.get("actorKind") or "ai", arguments.get("actorName"), now[:10])
+    aliases = [part for part in str(arguments.get("aliases") or "").split(";") if part.strip()]
+    try:
+        names = [arguments["name"], *aliases]
+        distinct = [_lineage_of(find_current_node(client, key.strip())) for key in str(arguments.get("distinctFrom") or "").split(";") if key.strip()]
+        plan = add_plan(arguments["kind"], arguments["name"], aliases, candidates_for_create(client, arguments["kind"], arguments["name"], names), actor=who, now=now, distinct_from=distinct)
+        if plan.created and distinct:
+            record_distinct(client, arguments["kind"], arguments["name"], distinct, now=now)
+        apply_record_changes(client, migration_changes(client, plan.records, plan.patches))
+        node = dict(client.get_record("SemanticNode", plan.node["id"]) or plan.node)
+        description = str(arguments.get("description") or "").strip()
+        if description:
+            apply_record_changes(client, migration_changes(client, [], describe_patches(node, description, actor=who, now=now)))
+            node = dict(client.get_record("SemanticNode", node["id"]) or node)
+    except EntityReviewError as error:
+        raise Refused("refused", str(error)) from None
+    return {"concept": {"nodeKey": node.get("nodeKey"), "name": node.get("displayName"), "kind": node.get("nodeKind"), "aliases": node.get("aliases") or [], "description": node.get("description")},
+            "created": plan.created, "ambiguous": [{"name": item.name, "also": [str(other.get("nodeKey")) for other in item.others]} for item in plan.ambiguities]}
 
 
 def _unlink_concept(client: Any, arguments: dict, caller: Caller, services: Services) -> dict:
@@ -693,7 +815,7 @@ def _link_story(client: Any, arguments: dict, caller: Caller, services: Services
     from .story_links import link_story_set, resolve_link_targets
 
     story, others = resolve_link_targets(client, arguments["lineageId"], [arguments["to"]])
-    rows = link_story_set(client, story, others, actor=caller.actor, provenance=_provenance(caller), note=arguments.get("note"), apply=True)
+    rows = link_story_set(client, story, others, actor=caller.actor, provenance=_provenance(caller), note=arguments.get("note"), apply=True, reinstate=bool(arguments.get("reinstate")))
     lineage = story.get("lineageId") or story["id"]
     changed = [lineage, *(row["lineageId"] for row in rows if row["outcome"] == "write")] if any(row["outcome"] == "write" for row in rows) else []
     return {"lineageId": lineage, "links": rows, **_rerender_if(client, services, changed, bool(changed))}
@@ -826,12 +948,12 @@ def _citation_version(client: Any, lineage: str, version: Any) -> dict:
 
 def _citation_worklist(client: Any, arguments: dict, caller: Caller, services: Services) -> dict:
     """The citation check's worklist for a version as data: each cited source and passage with its answers empty, and the digest that ties answers to this text."""
-    from .story_citation_check import story_version_facts, worklist
+    from .story_citation_check import carried_record, story_version_facts, worklist
 
     lineage = arguments["lineageId"]
     row = _citation_version(client, lineage, arguments.get("version"))
-    _, entries, body, number = story_version_facts(row)
-    return worklist(lineage=lineage, version_id=row["id"], version_number=number, body=body, entries=entries)
+    metadata, entries, body, number = story_version_facts(row)
+    return worklist(lineage=lineage, version_id=row["id"], version_number=number, body=body, entries=entries, carried=carried_record(metadata))
 
 
 def _record_citation_check(client: Any, arguments: dict, caller: Caller, services: Services) -> dict:
@@ -863,10 +985,106 @@ def _record_citation_check(client: Any, arguments: dict, caller: Caller, service
     return {"lineageId": lineage, "versionNumber": number, "passed": True, "findings": [], "step": step}
 
 
+def _refresh_tweets(client: Any, arguments: dict, caller: Caller, services: Services) -> dict:
+    """Fetch the embedded X posts again (every one, or the post ``post``) and save the Story's next version with the new snapshots; a post that cannot be
+    fetched keeps the snapshot it had. Nothing is saved when no snapshot changed."""
+    from .markus_renderer.tweet import post_id_of
+    from .publishing import PublishError, with_tweet_snapshots
+    from .story_reporting import save_story_version
+    from .tweet_snapshot import embedded_posts
+
+    lineage = arguments["lineageId"]
+    row = _citation_version(client, lineage, None)
+    body, front_matter = row.get("bodyMarkus") or "", _front_matter_text(row)
+    posts = embedded_posts(body)
+    if not posts:
+        raise Refused("no-embedded-posts", "This Story embeds no X post (::tweet).")
+    wanted = str(arguments.get("post") or "").strip()
+    if wanted:
+        wanted = post_id_of(wanted) or wanted   # an address is accepted as well as an id
+        if wanted not in {post.post_id for post in posts}:
+            raise Refused("unknown-post", f"This Story does not embed the post {wanted}. It embeds: {', '.join(post.post_id for post in posts)}.")
+    refreshed = with_tweet_snapshots(front_matter, body, None, refresh={wanted} if wanted else {"*"})
+    if refreshed == front_matter:
+        return {"changed": False, "lineageId": lineage, "versionId": row["id"], "posts": [post.post_id for post in posts],
+                "note": "Nothing changed: the posts could not be fetched again, or they read the same."}
+    try:
+        saved = save_story_version(client, lineage, front_matter_yaml=refreshed, body_markus=body, actor=caller.actor, change_reason="refreshed the embedded X posts")
+    except (ValueError, PublishError) as error:
+        raise Refused("story-not-saved", str(error)) from error
+    return {"changed": True, "lineageId": lineage, "versionId": saved["id"], "versionNumber": saved.get("versionNumber"), "posts": [wanted] if wanted else [post.post_id for post in posts]}
+
+
+def _apply_research_packet(client: Any, arguments: dict, caller: Caller, services: Services) -> dict:
+    """Apply a finished research packet to its Assignment's Story, as ``assignments apply-research-packet`` always did. The Message and the relation it writes are the site function's
+    to write, so a signed-in editor's session (a person's, or an agent working in it) asks here; the editor check is the function's (``_require_agent_staff``)."""
+    import contextlib
+    import io
+
+    from .assignments_workflow import apply_research_packet
+
+    lineage = arguments["lineageId"]
+    _versions(client, lineage)
+    assignment = client.get_record("Assignment", arguments["assignment"])
+    if not assignment:
+        raise Refused("not-found", f"Assignment {arguments['assignment']!r} was not found.")
+    if str(assignment.get("itemLineageId") or "") != lineage:
+        raise Refused("refused", f"Assignment {arguments['assignment']!r} is not work on Story {lineage!r}.")
+    try:
+        packet = json.loads(arguments["research"])
+    except ValueError as error:
+        raise Refused("invalid-input", "research must be the packet as JSON text.") from error
+    if not isinstance(packet, dict):
+        raise Refused("invalid-input", "research must be one JSON object, the packet.")
+    options = {"assignment": arguments["assignment"], "research-json": json.dumps(packet), "actor-label": caller.actor}   # JSON text, so nothing is read from a file path
+    if arguments.get("researchMode"):
+        options["research-mode"] = arguments["researchMode"]
+    if arguments.get("dryRun"):
+        options["dry-run"] = True
+    with contextlib.redirect_stdout(io.StringIO()):
+        result = apply_research_packet(client, options)
+    print(json.dumps({"event": "papyrus_research_packet_applied", "lineageId": lineage, "assignment": arguments["assignment"], "actor": caller.actor, "lane": caller.lane}))
+    return {"lineageId": lineage, **result}
+
+
+def _concept_structure_result(run: Callable[[], dict]) -> dict:
+    from .concept_structure import ConceptStructureError
+
+    try:
+        return run()
+    except ConceptStructureError as error:
+        raise Refused("stale_version" if str(error).startswith("The Concept changed") else "refused", str(error)) from None
+
+
+def _merge_concepts(client: Any, arguments: dict, caller: Caller, services: Services) -> dict:
+    """Merge a duplicate Concept into the one that stays, as ``knowledge concepts merge`` always did. It retires a node and moves its links, which only the site's function may write, so a
+    signed-in editor's session (a person's, or an agent working in it) asks here; the editor check is the function's. The Concept graph is written as the site's, never as the caller."""
+    from .concept_structure import merge_concepts
+
+    result = _concept_structure_result(lambda: merge_concepts(client, arguments["duplicate"], arguments["into"], arguments["expectedRevision"], dry_run=bool(arguments.get("dryRun")),
+                                                              actor_kind="human"))
+    print(json.dumps({"event": "papyrus_concepts_merged", "duplicate": result["duplicate"], "into": result["into"], "dryRun": result["dryRun"], "actor": caller.actor, "lane": caller.lane}))
+    return result
+
+
+def _change_concept_kind(client: Any, arguments: dict, caller: Caller, services: Services) -> dict:
+    """Give a Concept another kind, as ``knowledge concepts change-kind`` always did; the site's function writes it for a signed-in editor's session."""
+    from .concept_structure import change_concept_kind
+
+    result = _concept_structure_result(lambda: change_concept_kind(client, arguments["concept"], arguments["kind"], dry_run=bool(arguments.get("dryRun")),
+                                                                  actor_kind="human"))
+    print(json.dumps({"event": "papyrus_concept_kind_changed", "concept": result["concept"], "newKey": result["newKey"], "dryRun": result["dryRun"], "actor": caller.actor, "lane": caller.lane}))
+    return result
+
+
 _RUNNERS: dict[str, Callable[[Any, dict, Caller, Services], dict]] = {
+    "merge_concepts": _merge_concepts,
+    "change_concept_kind": _change_concept_kind,
+    "apply_research_packet": _apply_research_packet,
     "suppress_history": suppress_history,
     "create": _create, "update": _update, "move_stage": _move_stage, "spike": _spike, "retire": _retire, "delete": _delete, "publish": _publish,
-    "unpublish": _unpublish, "localize": _localize, "list_localizations": _list_localizations, "preview": _preview, "link_reference": _link_reference,
-    "unlink_reference": _unlink_reference, "link_concept": _link_concept, "unlink_concept": _unlink_concept, "link_story": _link_story,
+    "unpublish": _unpublish, "localize": _localize, "list_localizations": _list_localizations, "preview": _preview, "preview_link": _preview_link, "link_reference": _link_reference,
+    "unlink_reference": _unlink_reference, "link_concept": _link_concept, "unlink_concept": _unlink_concept, "concept_publish_page": _concept_publish_page, "concept_create": _concept_create, "link_story": _link_story,
     "unlink_story": _unlink_story, "citation_worklist": _citation_worklist, "record_citation_check": _record_citation_check,
+    "refresh_tweets": _refresh_tweets,
 }

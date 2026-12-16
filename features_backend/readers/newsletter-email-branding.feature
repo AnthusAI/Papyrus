@@ -53,11 +53,11 @@ Feature: Newsletter emails carry the site's branding
     When a roundup email is rendered for the list "The Shipped roundup"
     Then every link in the body is underlined
 
-  Scenario: A theme without branding renders exactly as before
+  Scenario: A theme without branding renders with no bands and a plain accent button
     Given a theme with only an accent, text and background
     When the confirmation email and an alert email are rendered
-    Then they have no header band, footer band or branded button
-    And their markup matches what the renderer produced before branding existed
+    Then they have no header band, footer band or brand-bordered button
+    And their markup is the unbranded markup, with the accent button, as pinned
 
   Scenario: Dark mode swaps the page and keeps the brand
     Given a branded theme with a lime header band and a lime footer band

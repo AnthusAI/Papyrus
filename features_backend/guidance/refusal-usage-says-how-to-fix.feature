@@ -16,11 +16,6 @@ Feature: A refusal's usage line says how to fix what was refused
     And its usage gives the provenance argument and the X-Papyrus-Provenance header with every required key
     And its usage names "papyrus guide provenance"
 
-  Scenario: An operator command run without AWS credentials
-    When the agent types "knowledge concepts merge person--a --into person--b --revision r-1" at the command line, asking for JSON
-    Then the refusal is "forbidden"
-    And its usage starts with "papyrus --auth iam knowledge concepts merge"
-
   Scenario: No site signed in
     Given no site is signed in and no site is configured
     When the agent types "stories list" at the command line, asking for JSON

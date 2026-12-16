@@ -20,7 +20,7 @@ from __future__ import annotations
 import json
 from dataclasses import dataclass
 from datetime import datetime, timezone
-from typing import Any, Mapping
+from typing import Any, Callable, Mapping
 
 from papyrus_content.content_item_lifecycle import RETIRED_INTO_KEY, RETIRED_STAGE, is_story_item_type
 from papyrus_content.item_stars import effective_rating
@@ -86,11 +86,21 @@ def _line(value: Any) -> str:
     return " ".join(str(value or "").split())
 
 
-def load_story(client: Any, lineage_id: str, *, addresses: SiteAddresses | None) -> StoryFacts:
+def live_address_from(environment: Mapping[str, str]) -> Callable[[str, str], str | None]:
+    """``(public id, slug) -> the path the site's sitemap gives that published Story``, on the origin the function runs under (``SITE_ORIGIN``); nothing when it has none."""
+    from . import public_paths
+
+    origin = (environment.get("SITE_ORIGIN") or "").strip().rstrip("/")
+    return lambda public_id, slug: public_paths.live_path_by_id(origin, public_id, slug) if origin else None
+
+
+def load_story(client: Any, lineage_id: str, *, addresses: SiteAddresses | None, live_address: Callable[[str, str], str | None] | None = None, doubts: bool = True) -> StoryFacts:
     """The facts of one Story: its head (rating, retirement), its live version (text). One lineage query and one get; no table is listed.
 
     Its ``path`` is the address the projector gives its page, worked out from the site's URL settings (``addresses``), the same whether or not the page is
-    up yet; with no settings, or no page under them, it is "" and ``no_path`` says why. It is never rebuilt from the section and the slug (PPY-8086a8)."""
+    up yet; with no settings, or no page under them, it is "" and ``no_path`` says why. It is never rebuilt from the section and the slug (PPY-8086a8).
+
+    ``doubts`` says whether to read the Story's stored editorial check (one more get); a reader that does not use the doubts (the assembler) leaves it off and ``doubts`` is empty."""
     versions = story_versions(client, lineage_id)
     head = current_story_version(client, lineage_id, versions)
     live = published_story_version(client, lineage_id, versions)
@@ -102,6 +112,12 @@ def load_story(client: Any, lineage_id: str, *, addresses: SiteAddresses | None)
     retired = head.get("stage") == RETIRED_STAGE and bool(_metadata(head).get(RETIRED_INTO_KEY))
     slug = str(source.get("slug") or "")
     path, no_path = story_path(addresses, item_type=str(source.get("type") or head.get("type") or ""), section=source.get("section") or None, slug=slug, public_id=public_id)
+    # A published Story is named where the live site names it (``story_public_path.path_by_id`` over the sitemap), because the URL settings a function was deployed with can lag the site's
+    # (the site switched to id addresses, and every post then linked the old address, which the link guard refuses). A Story that is not live yet is named by the settings.
+    if live_address is not None and live is not None and public_id and not retired:
+        found = live_address(public_id, slug)
+        if found:
+            path, no_path = found, ""
     return StoryFacts(
         lineage_id=lineage_id,
         item_id=str(source["id"]),
@@ -125,7 +141,7 @@ def load_story(client: Any, lineage_id: str, *, addresses: SiteAddresses | None)
         cover=_first(front, COVER_FIELDS),
         cover_dark=_first(front, COVER_DARK_FIELDS),
         cover_alt=_line(front.get(COVER_ALT_FIELD) or ""),
-        doubts=tuple(_doubts(client, source)),
+        doubts=tuple(_doubts(client, source)) if doubts else (),
     )
 
 

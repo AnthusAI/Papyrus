@@ -211,7 +211,7 @@ SAME_REQUEST_DETAIL = "retry the same request id"
 LAB_SAME_REQUEST_RETRIES, LAB_SAME_REQUEST_WAIT, LAB_SAME_REQUEST_WAIT_MAX = 4, 5, 10
 #: The Decision Ready doorbell is how a finished decision reaches the router, and it is immediate. The scheduled collect is only the safety
 #: net for a job whose bell never came, so it asks about a job only once the job is OVERDUE: posted longer ago than a healthy decision takes.
-#: A healthy decision answers inside the router's own wait for it (`cyclotron.pollSeconds`, 150 s in router-config/hn.json) and rings the bell
+#: A healthy decision answers inside the router's own wait for it (`cyclotron.pollSeconds`, 150 s in hn's router config) and rings the bell
 #: seconds after it was posted; 600 s is four times that wait, so a job that old with no answer is slow or its bell was lost, not normal.
 DECISION_OVERDUE_SECONDS = 600
 #: After each safety-net check of a job that is still running, its next check waits twice as long as the last one (first wait
@@ -343,7 +343,40 @@ def feedback_partition(monitor_id: str) -> str:
 RETIRED_ROUTER_FIELDS = ("ceilings", "maxItemsPerRun", "feedback")   # limits and the feedback switch the router no longer has; stored copies are ignored
 
 
+def site_routing_state(publication_id: str, entry: dict) -> dict:
+    """A site's own switches on its routing entry (PPY-596f35): ``paused`` (the site receives nothing from this monitor until it resumes) and ``mode`` (``dry-run`` or ``live``: a site in
+    dry-run is validated and receives nothing). Both are the site's to set; the monitor's own ``mode`` and ``enabled`` stay an admin's."""
+    state = {}
+    if entry.get("paused") is not None:
+        if not isinstance(entry["paused"], bool):
+            raise ValueError(f"router publication {publication_id} paused must be true or false")
+        state["paused"] = entry["paused"]
+    if entry.get("mode") is not None:
+        if entry["mode"] not in ("dry-run", "live"):
+            raise ValueError(f"router publication {publication_id} mode must be dry-run or live")
+        state["mode"] = entry["mode"]
+    return state
+
+
+def receives(publication: dict) -> bool:
+    return publication.get("paused") is not True and publication.get("mode") != "dry-run"
+
+
+def routed_publications(publications: list[dict]) -> tuple[list[dict], bool]:
+    """The publications a monitor routes to now, and whether any does. A paused site, or one in dry-run, is left out; when every site is, the monitor routes to none and is switched off."""
+    active = [p for p in publications if receives(p)]
+    return (active, True) if active else (publications, False)
+
+
 def validate_router_config(raw: dict) -> dict:
+    config = _validate_router_config(raw)
+    config["publications"], routes = routed_publications(config["publications"])
+    if not routes:
+        config["enabled"] = False
+    return config
+
+
+def _validate_router_config(raw: dict) -> dict:
     account = raw.get("accountId")
     if account is not None and (not isinstance(account, str) or not account.strip() or len(account) > 128):
         raise ValueError("router accountId must be a nonempty Account identifier")
@@ -505,7 +538,8 @@ def validate_router_publications(raw: dict) -> list[dict]:
             "autoAccept": validate_auto_accept(publication_id, entry.get("autoAccept")),
             "monitorStories": validate_monitor_stories(publication_id, entry.get("monitorStories")),
             "researchAssignments": validate_research_assignments(publication_id, entry.get("researchAssignments")),
-            "openaiKeyParameter": entry.get("openaiKeyParameter")})
+            "openaiKeyParameter": entry.get("openaiKeyParameter"),
+            **site_routing_state(publication_id, entry)})
     if not publications:
         raise ValueError("router needs at least one publication")
     return publications
@@ -3790,23 +3824,20 @@ def run_router(store, monitor_id: str = "hn", *, now: float | None = None, owner
         store.release_router_lock(monitor_id, owner, sk=lock_sk)
 
 
-ROSTER_FILE = "monitors.txt"   # infra/monitoring/router-config/monitors.txt, shipped in the router zip beside the router config files
-
-
-def monitor_roster() -> tuple[str, ...]:
+def monitor_roster(store) -> tuple[str, ...]:
     """Every monitor that can hold a router config, held ones included: a held monitor with a cyclotron block still settles the jobs it posted, so its
-    bell must ring too. The list is a file the release ships (configuration, not code); a monitor with no stored config costs one key read."""
-    from .monitoring_router_config import config_directory
+    bell must ring too. The list is the roster of the monitors' own records in the table (``monitor_roster.Roster``, written by ``monitors create`` and ``monitors migrate``);
+    a monitor with no stored config costs one key read."""
+    from .monitor_roster import Roster
 
-    lines = (line.split("#")[0].strip() for line in (config_directory() / ROSTER_FILE).read_text().splitlines())
-    return tuple(line for line in lines if line)
+    return tuple(Roster(store.table).ids())
 
 
 def monitors_with_due_jobs(store, now: float) -> list[str]:
     """The roster's monitors whose stored config is live and enabled with a cyclotron block, held or not, and that have a job due for a safety-net
     check now: the ones a collect has work for. A monitor with nothing due costs one key read and one one-row index read, and no invocation."""
     due = []
-    for monitor_id in monitor_roster():
+    for monitor_id in monitor_roster(store):
         raw = store.get_router_config(monitor_id) or {}
         if isinstance(raw.get("cyclotron"), dict) and raw.get("mode") == "live" and raw.get("enabled", True) is not False \
                 and store.has_due_job(monitor_id, now):
@@ -3845,7 +3876,7 @@ def handle_decision_ready(store, event, deliver: Callable[..., dict], monitors: 
         print(json.dumps({"doorbell": "malformed"}))
         return {"status": "malformed", "collected": {}}
     collected, ignored = {}, 0
-    for monitor_id in monitors if monitors is not None else monitor_roster():
+    for monitor_id in monitors if monitors is not None else monitor_roster(store):
         raw = store.get_router_config(monitor_id)
         cyclotron = (raw or {}).get("cyclotron") if isinstance((raw or {}).get("cyclotron"), dict) else None
         if cyclotron is None:
@@ -4006,9 +4037,16 @@ def handler(event, context):
         if not lane:
             raise ValueError("Saved-X intake needs the reference prediction lane (ReferencePredictionMonitorId); nothing was delivered.")
         lane_store = TableViewStore(boto3.resource("dynamodb").Table(os.environ["TABLE_NAME"]), lane)
-        return run_bookmark_intake(event, os.environ.get("PAPYRUS_BOOKMARK_MONITORS", "{}"), make_appsync_client,
+        intake_item = boto3.resource("dynamodb").Table(os.environ["TABLE_NAME"]).get_item(Key={"pk": f"MONITOR#{event.get('monitorId')}", "sk": "CONFIG"}).get("Item")
+        return run_bookmark_intake(event, intake_item, make_appsync_client,
                                    lambda endpoint, references: queue_reference_predictions(lane_store, endpoint=endpoint, references=references,
                                                                                             subject="x-saved"))
+    if event.get("task") == "x-news-sections":
+        from .announcements.x_news_sections import run_x_news_sections
+
+        sections_store = boto3.resource("dynamodb").Table(os.environ["TABLE_NAME"])
+        item = sections_store.get_item(Key={"pk": f"MONITOR#{event.get('monitorId')}", "sk": "CONFIG"}).get("Item")
+        return run_x_news_sections(event, item, make_appsync_client)
     store = RouterStore(boto3.resource("dynamodb").Table(os.environ["TABLE_NAME"]))
     if is_story_queue_event(event):
         from .monitor_stories_spend import MonitorStoriesSpend

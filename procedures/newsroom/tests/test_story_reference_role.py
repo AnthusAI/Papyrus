@@ -66,10 +66,10 @@ class SignedInRoleChangeTests(unittest.TestCase):
                 link_reference_to_story(site, LINEAGE, REFERENCE, role="cited", actor="Grace Editor")
         self.assertEqual(site.route_calls, [])
 
-    def test_an_unknown_role_is_refused_before_anything_is_sent(self):
+    def test_a_role_that_is_not_a_label_is_refused_before_anything_is_sent(self):
         site = SignedInSite(RECORDS, groups=["editor"])
-        with self.assertRaisesRegex(ValueError, "role must be one of"):
-            set_story_reference_role(site, RELATION, role="quoted")
+        with self.assertRaisesRegex(ValueError, "short label"):
+            set_story_reference_role(site, RELATION, role="not a label!")
         self.assertEqual(site.route_calls, [])
 
 

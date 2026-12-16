@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "dff06e62-bcb5-4f34-af8d-75cd592b6543",
+  "issue_id": "PPY-f2fde7fa-c125-451f-96dc-ab8e6ac99d51",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-14T21:25:51.678Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Frequency and lookback window per mode",
+    "description": "everyDays and windowHours per mode, last run per mode in state, next run in status, skipped: not due until <date>.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-596f3523-c50e-493e-85e1-8d24f37a68d0",
+    "labels": []
+  }
+}

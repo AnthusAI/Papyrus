@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "4cad7df3-3983-4f8e-b4f5-95246d04495a",
+  "issue_id": "PPY-68b7d589-9c3d-49d3-8b06-6dbe0ca04bbb",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-14T21:25:52.715Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Later: per-monitor budgets and spend view",
+    "description": "Per-cycle and per-run budget per monitor, spend on Today / costs. Deferred by Ryan 12-14: reuse the existing budget first.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-596f3523-c50e-493e-85e1-8d24f37a68d0",
+    "labels": []
+  }
+}

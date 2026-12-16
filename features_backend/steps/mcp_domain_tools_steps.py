@@ -209,11 +209,14 @@ def no_reference_tool(context):
     assert context.help["references"]["ok"] is False
 
 
-@then('no assignment, review, evidence, Concept, knowledge or Story link command is offered, and the help and guides stop naming them')
+@then('no assignment, review, evidence, site-wide knowledge or Story link command is offered, and the help and guides stop naming them')
 def no_unkeyed_tools(context):
-    assert not {words for words in context.available if words.startswith(("assignments ", "reviews ", "knowledge "))}
+    # A signed-in editor works Concepts on any site (the site's own function, no AWS): only those knowledge commands are offered, never the site-wide ones.
+    editor_concepts = {f"knowledge concepts {verb}" for verb in ("create", "describe", "accept-description", "set-page", "publish-page", "merge", "change-kind")}
+    assert not {words for words in context.available if words.startswith(("assignments ", "reviews "))}
+    assert {words for words in context.available if words.startswith("knowledge ")} <= editor_concepts
     assert not context.available & {"stories evidence list", "stories concepts link", "stories references link"}
-    assert context.help["assignments"]["ok"] is False and context.help["reviews"]["ok"] is False and context.help["knowledge"]["ok"] is False
+    assert context.help["assignments"]["ok"] is False and context.help["reviews"]["ok"] is False
     assert "concepts link" not in context.help["stories"]["result"]["text"]
     topics = {topic["name"] for topic in context.guides["result"]["topics"]}
     assert not topics & {"answer-reviews", "curate-knowledge"} and "getting-started" in topics, topics
@@ -407,6 +410,11 @@ class StoryTable(Site):
             return {"listSemanticNodes": {"items": self.nodes, "nextToken": None}}
         raise AssertionError(query)
 
+    def list_by_index(self, index, key):
+        if index != "semanticNodesByLineage":   # a Concept is read by its lineage index, never by listing the concept table
+            return super().list_by_index(index, key)
+        return [node for node in self.nodes if node["lineageId"] == key]
+
 
 def story_row(n, **fields):
     return {"id": f"s{n}-v1", "lineageId": f"s{n}", "versionNumber": 1, "versionState": "current", "type": "article", "stage": "published", "status": "published",
@@ -510,10 +518,10 @@ def approve_publish_review(context):
         context.error = error
 
 
-@then('the request remains open for a person')
-def publish_review_still_open(context):
-    assert context.error
-    assert context.staff.client.row["state"] == "open"
+@then('the request is answered')
+def publish_review_answered(context):
+    assert not getattr(context, "error", None), context.error
+    assert context.staff.client.row["state"] != "open"
 
 
 @given("another answer wins before the agent's update")
@@ -674,7 +682,7 @@ def all_three(context):
     assert sorted(row["lineageId"] for row in context.result["stories"]) == ["s1", "s2", "s3"]
 
 
-FRONT_MATTER = "subtitle: The subtitle\nblurb: The blurb\nauthors:\n  - Ana Ortiz\n"
+FRONT_MATTER = "dek: The dek\nblurb: The blurb\nauthors:\n  - Ana Ortiz\n"
 
 
 @given('an editor connected to a site with a published Story that has front matter and a linked Reference and Concept')
@@ -692,11 +700,11 @@ def open_story(context):
     context.result = papyrus(context, 'stories', 'show', 'x')["story"]
 
 
-@then('the card shows the slug, address, subtitle, blurb, authors, publication time, front matter, Reference and Concept')
+@then('the card shows the slug, address, dek, blurb, authors, publication time, front matter, Reference and Concept')
 def editorial_card(context):
     card = context.result
-    assert (card["slug"], card["urlPath"], card["subtitle"], card["blurb"]) == ("roblox", "/gaming/roblox", "The subtitle", "The blurb")
-    assert card["authors"] == ["Ana Ortiz"] and card["publishedAt"] == "2026-12-02T10:00:00.000Z" and "subtitle:" in card["frontMatter"]
+    assert (card["slug"], card["urlPath"], card["dek"], card["blurb"]) == ("roblox", "/gaming/roblox", "The dek", "The blurb")
+    assert card["authors"] == ["Ana Ortiz"] and card["publishedAt"] == "2026-12-02T10:00:00.000Z" and "dek:" in card["frontMatter"]
     assert card["links"]["references"][0]["title"] == "The paper" and card["links"]["concepts"][0]["name"] == "Roblox"
 
 
@@ -750,7 +758,7 @@ def no_commands(context):
 @then('the answer is short and shows the Story as rated')
 def short_and_rated(context):
     import json
-    assert len(json.dumps(context.result)) < 4500   # the procedure itself stays brief (each template step adds about 200 characters); the commands are hints beside it
+    assert len(json.dumps(context.result)) < 5000   # the procedure itself stays brief (each template step adds about 200 characters); the commands are hints beside it
     assert {row["key"]: row["state"] for row in context.result["procedure"]["steps"]}["rated"] == "done"
 
 

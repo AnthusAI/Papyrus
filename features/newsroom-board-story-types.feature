@@ -7,10 +7,10 @@ Feature: The Stories board lists stories, not every kind of Item
   board asks to leave the system types out in the query itself. Because a filtered index query can return a short or empty page that still has more
   behind it, a column keeps reading until it has its page of stories. These scenarios use synthetic Items and never touch production.
 
-  Scenario: A wiki page in Copywriting is not shown, and an article there is
-    Given a Copywriting column holding a wiki page and an article
+  Scenario: A wiki page in Review is not shown, and an article there is
+    Given a Review column holding a wiki page and an article
     When the Stories board is built
-    Then the article is a card in Copywriting
+    Then the article is a card in Review
     And the wiki page is not on the board
 
   Scenario: A published wiki page is not a Published story
@@ -19,9 +19,9 @@ Feature: The Stories board lists stories, not every kind of Item
     Then only the article is in the Published column
 
   Scenario: Counts include stories only
-    Given forty wiki pages, a doctrine page, three articles in Copywriting and one published article
+    Given forty wiki pages, a doctrine page, three articles in Review and one published article
     When the Stories board is built
-    Then the board counts four records, three in Copywriting and one in Published
+    Then the board counts four records, three in Review and one in Published
 
   Scenario: A column of articles loads past a long run of wiki pages
     Given a stage with 1,362 newer wiki pages ahead of 25 articles
@@ -43,7 +43,7 @@ Feature: The Stories board lists stories, not every kind of Item
     Then the guide, the post, the newsletter issue and the untyped story are cards and the wiki page is not
 
   Scenario: A published Story is not shown in the column it was once written in
-    Given a Story written in Copywriting and later published, whose newest version is not in the first page of the Published column
-    When the Stories board loads the Copywriting column
-    Then the superseded Copywriting version is not loaded and the Story is not a Copywriting card
+    Given a Story written in Review and later published, whose newest version is not in the first page of the Published column
+    When the Stories board loads the Review column
+    Then the superseded Review version is not loaded and the Story is not a Review card
     And the board asks for story types that are not superseded

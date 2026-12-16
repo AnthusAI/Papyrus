@@ -9,6 +9,11 @@ the cover's front matter (``image``, its alt text, credit and caption). Two vers
 
 A step whose answer depends on the text (a ``versioned`` step: the copy edit, the four review lenses, a translation's human review) is reopened when a version
 after its skip is ``text_edited`` against the version the skip was made for; a picture-only change never reopens it.
+
+A saved version is also a **tweak** or a **rewrite** (Ryan, 2026-12-15: "we should be able to make little tweaks to articles without redoing the whole entire
+checklist"). The person or agent who saves it says when it is a rewrite (the claims, the argument or the structure change); everything else is a tweak. There is no
+word-count or percentage threshold. The saving command stores the word on the version's metadata (``revisionKind``); only a rewrite reopens the steps that
+reviewed the old text, and only a rewrite (anywhere in the chain of versions since the live one) makes a publish meet the whole checklist.
 """
 from __future__ import annotations
 
@@ -62,3 +67,31 @@ def text_fingerprints_by_version(versions: list[Mapping[str, Any]]) -> dict[int,
     """``{version number: text fingerprint}`` for a Story's versions, so a done step recorded against an earlier version can be compared with the current one
     (PPY-a2c230: a revision whose text is unchanged keeps the text-review steps closed; the pictures never count)."""
     return {int(row.get("versionNumber") or 0): text_and_picture_fingerprints(row)[0] for row in versions}
+
+
+#: The metadata key of a version that says what kind of revision it is, and the one value ever stored: a tweak is the absence of the key.
+REVISION_KIND_KEY = "revisionKind"
+REWRITE = "rewrite"
+
+
+def _metadata(row: Mapping[str, Any]) -> Mapping[str, Any]:
+    import json
+
+    raw = row.get("metadata")
+    if isinstance(raw, str):
+        try:
+            raw = json.loads(raw or "{}")
+        except ValueError:
+            return {}
+    return raw if isinstance(raw, Mapping) else {}
+
+
+def is_rewrite(row: Mapping[str, Any] | None) -> bool:
+    """Whether the person or agent who saved this version said it is a rewrite (its claims, argument or structure changed)."""
+    return row is not None and _metadata(row).get(REVISION_KIND_KEY) == REWRITE
+
+
+def rewrite_between(versions: Mapping[int, Mapping[str, Any]], after: int | None, through: int) -> bool:
+    """Whether any version numbered above ``after`` and up to ``through`` is a rewrite: a chain of saves that includes a rewrite is a rewrite even if the last
+    save was a tweak. ``after`` None means every version up to ``through``."""
+    return any(is_rewrite(row) for number, row in versions.items() if (after is None or number > after) and number <= through)

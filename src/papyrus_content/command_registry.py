@@ -91,8 +91,8 @@ def _command(group: str, command: str, audience: str, handler: str, required: di
 
 
 # --- stories group (PPY-617c64, PPY-802c06) ---
-STAGE3 = {"type": "string", "enum": ["idea", "assignment", "reporting"]}
-ROLE = {"type": "string", "enum": ["consulted", "cited", "based_on"]}
+STAGE_AT_CREATE = {"type": "string", "enum": ["idea", "reporting"]}
+ROLE = {"type": "string", "maxLength": 60}   # an optional label: consulted, cited, based_on, see_also or any short label (story_reporting.normalize_role)
 STEP_STATE = {"type": "string", "enum": ["done", "skipped", "not_applicable"]}
 SLUG = {"type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"}
 REASON = {"type": "string", "minLength": 1, "maxLength": 1000}
@@ -119,15 +119,19 @@ REGISTRY: tuple[RegisteredCommand, ...] = (
     _command("stories", "search", STAFF, "story_search", {"query": STRING}, STORY_DISCOVERY),
     _command("stories", "coverage", STAFF, "story_coverage", {}, {**LINEAGE, "reference": STRING, "url": STRING, "text": STRING, "limit": LIMIT}, **{**_STORY_NEW, "writes": "reads"}),
     _command("stories", "show", STAFF, "story_get", LINEAGE, {"version": {"type": "integer", "minimum": 1}, "bucket": {"type": "string", "enum": ["day", "week", "none"]}}),
+    _command("stories", "check-lenses", STAFF, "story_check_lenses", LINEAGE, {"lens": {"type": "string", "enum": ["people", "agents", "search", "social"]}, "noNetwork": {"type": "boolean"}}, **{**_STORY_NEW, "writes": "reads"}),
+    _command("stories", "import-translation", STAFF, "story_import_translation", {**LINEAGE, "language": STRING, "body": STRING, "writtenBy": STRING, "reason": STRING},
+             {"frontMatter": STRING, "draftingByAi": {"type": "boolean"}, "dryRun": {"type": "boolean"}}, **_STORY_NEW),
     _command("stories", "versions-list", STAFF, "story_versions_list", LINEAGE),
     _command("stories", "preview-show", STAFF, "story_preview_show", LINEAGE, {"version": {"type": "integer", "minimum": 1}, "full": {"type": "boolean"}}),
+    _command("stories", "preview-link", STAFF, "story_preview_link", LINEAGE, **{**_STORY_NEW, "writes": "reads"}),
     _command("stories", "evidence-list", STAFF, "story_evidence_list", LINEAGE, PAGE),
     _command("stories", "procedure-show", STAFF, "story_procedure_show", LINEAGE, {"verbose": {"type": "boolean"}}),
     # PPY-50ce3b: the Story is optional here and required of anyone who is not an operator (the handler says so); queue, status, type and section narrow one Story's list.
     _command("assignments", "list", STAFF, "assignments_list", {}, {"storyLineageId": STRING, "queue": STRING, "status": STRING, "type": STRING, "section": STRING, **PAGE},
              operator_extra={"backend": STRING}),
     _command("assignments", "show", STAFF, "assignment_get", {"id": STRING}, cli_flag_aliases={"id": "assignment"}),
-    _command("stories", "save-revision", STAFF, "story_save_revision", {**VERSION, "body": STRING, "reason": STRING}, {"frontMatter": {"type": "string"}, "guidance": GUIDANCE}, writes="writes"),
+    _command("stories", "save-revision", STAFF, "story_save_revision", {**VERSION, "body": STRING, "reason": STRING}, {"frontMatter": {"type": "string"}, "outline": {"type": "boolean"}, "rewrite": {"type": "boolean"}, "guidance": GUIDANCE}, writes="writes"),
     _command("references", "approve", STAFF, "reference_approve", {**REVISION, "decision": {"type": "string", "enum": ["accept", "reject"]}},
              {"note": STRING, "reasonCode": {"type": "string", "enum": sorted(REFERENCE_REJECTION_REASON_CODES)}}, writes="writes"),
     _command("references", "reject", STAFF, "reference_reject", {**REVISION, "decision": {"type": "string", "enum": ["accept", "reject"]}},
@@ -148,25 +152,27 @@ REGISTRY: tuple[RegisteredCommand, ...] = (
     _command("today", "show", STAFF, "today", {},
              {"day": STRING, "timeZone": STRING, "runs": {"type": "boolean"}, "attentionLimit": {"type": "integer", "minimum": 1, "maximum": 200}, "attentionNextToken": STRING}),
     # --- stories group (PPY-617c64, PPY-802c06): grammar-only commands; the others of the group keep their names ---
-    _command("stories", "create", STAFF, "story_create", {"title": STRING}, {"type": STRING, "section": STRING, "stage": STAGE3, "summary": STRING, "reference": STRING, "withAssignment": {"type": "boolean"}}, **_STORY_NEW),
+    _command("stories", "create", STAFF, "story_create", {"title": STRING}, {"type": STRING, "section": STRING, "stage": STAGE_AT_CREATE, "summary": STRING, "reference": STRING, "withAssignment": {"type": "boolean"}}, **_STORY_NEW),
     _command("stories", "update", STAFF, "story_update", REVISION,
-             {"title": STRING, "subtitle": STRING, "blurb": STRING, "slug": SLUG, "section": STRING, "type": STRING, "reason": REASON}, **_STORY_NEW),
-    _command("stories", "save-revision-from-files", STAFF, "story_save_revision_from_files", {**VERSION, "body": STRING, "reason": STRING}, {"images": STRING, "frontMatter": {"type": "string"}, "advance": {"type": "boolean"}, "stage": STRING, "dryRun": {"type": "boolean"}, "guidance": GUIDANCE}, **_STORY_NEW),
+             {"title": STRING, "dek": STRING, "blurb": STRING, "slug": SLUG, "section": STRING, "type": STRING, "reason": REASON}, **_STORY_NEW),
+    _command("stories", "save-revision-from-files", STAFF, "story_save_revision_from_files", {**VERSION, "body": STRING, "reason": STRING}, {"images": STRING, "frontMatter": {"type": "string"}, "advance": {"type": "boolean"}, "stage": STRING, "dryRun": {"type": "boolean"}, "rewrite": {"type": "boolean"}, "guidance": GUIDANCE}, **_STORY_NEW),
     _command("stories", "set-stage", STAFF, "story_move_stage", {**REVISION, "stage": STRING}, {"reason": REASON}, **_STORY_NEW),
     _command("stories", "steps-complete", STAFF, "story_complete_step", {**LINEAGE, "step": STRING},
              {"state": STEP_STATE, "reason": STRING, "note": STRING, "evidence": STRING, "onInstructionOf": STRING, "quote": STRING}, **_STORY_NEW),
     _command("stories", "localizations-create", STAFF, "story_localize", {**LINEAGE, "language": STRING}, **_STORY_NEW),
     _command("stories", "localizations-list", STAFF, "story_localizations", LINEAGE,
              **{**_STORY_NEW, "writes": "reads"}),
-    _command("stories", "references-link", STAFF, "story_link_reference", {**LINEAGE, "reference": STRING, "role": ROLE},
-             {"note": STRING, "citationKey": STRING}, **_STORY_NEW),
+    _command("stories", "references-link", STAFF, "story_link_reference", {**LINEAGE, "reference": STRING},
+             {"role": ROLE, "note": STRING, "citationKey": STRING}, **_STORY_NEW),
     _command("stories", "citations-worklist", STAFF, "story_citation_worklist", LINEAGE, {"version": {"type": "integer", "minimum": 1}},
              **{**_STORY_NEW, "writes": "reads"}),
     _command("stories", "citations-record", STAFF, "story_record_citation_check", {**LINEAGE, "body": STRING}, {"version": {"type": "integer", "minimum": 1}}, **_STORY_NEW),
+    _command("stories", "citations-convert", STAFF, "story_citations_convert", LINEAGE, {"apply": {"type": "boolean"}}, **_STORY_NEW),
+    _command("stories", "tweets-refresh", STAFF, "story_refresh_tweets", LINEAGE, {"post": STRING}, **_STORY_NEW),
     _command("stories", "references-unlink", STAFF, "story_unlink_reference", {**LINEAGE, "reference": STRING}, **_STORY_NEW),
-    _command("stories", "concepts-link", STAFF, "story_link_concept", {**LINEAGE, "concept": STRING}, {"note": STRING}, **_STORY_NEW),
+    _command("stories", "concepts-link", STAFF, "story_link_concept", {**LINEAGE, "concept": STRING}, {"note": STRING, "reinstate": {"type": "boolean"}}, **_STORY_NEW),
     _command("stories", "concepts-unlink", STAFF, "story_unlink_concept", {**LINEAGE, "concept": STRING}, **_STORY_NEW),
-    _command("stories", "related-link", STAFF, "story_link_story", {**LINEAGE, "to": STRING}, {"note": STRING}, **_STORY_NEW),
+    _command("stories", "related-link", STAFF, "story_link_story", {**LINEAGE, "to": STRING}, {"note": STRING, "reinstate": {"type": "boolean"}}, **_STORY_NEW),
     _command("stories", "related-unlink", STAFF, "story_unlink_story", {**LINEAGE, "to": STRING}, **_STORY_NEW),
     _command("stories", "schedule", STAFF, "story_schedule_publish", {**VERSION, "at": STRING}, **_STORY_NEW),
     _command("stories", "clear-schedule", STAFF, "story_cancel_schedule", LINEAGE, **_STORY_NEW),
@@ -175,9 +181,11 @@ REGISTRY: tuple[RegisteredCommand, ...] = (
     _command("stories", "history-suppress", STAFF, "story_suppress_history", {**LINEAGE, "correctionId": STRING}, {"assetSha256": STRING}, **_STORY_NEW),
     _command("stories", "unpublish", STAFF, "story_unpublish", {**VERSION, "reason": REASON}, **_STORY_NEW),
     _command("stories", "page-refresh", STAFF, "story_refresh_page", LINEAGE, {"confirm": {"type": "boolean"}}, **_STORY_NEW),
+    _command("stories", "assign-research", STAFF, "story_assign_research", {**LINEAGE, "direction": STRING}, {"type": STRING, "title": STRING}, **_STORY_NEW),
+    _command("stories", "page-status", STAFF, "story_page_status", LINEAGE, {"jobKey": STRING}, **{**_STORY_NEW, "writes": "reads"}),
     _command("stories", "spike", STAFF, "story_spike", {**REVISION, "reason": REASON}, **_STORY_NEW),
     _command("stories", "retire", STAFF, "story_retire", REVISION,
-             {"reason": REASON, "dryRun": {"type": "boolean"}}, **_STORY_NEW),
+             {"reason": REASON, "dryRun": {"type": "boolean"}, "undo": {"type": "boolean"}}, **_STORY_NEW),
     _command("stories", "delete", STAFF, "story_delete", {**REVISION, "reason": REASON}, **_STORY_NEW),
     _command("stories", "clear-rating", STAFF, "story_clear_rating", REVISION, **_STORY_NEW),
     # --- stories operator commands that moved to the grammar: add-note replaces note and agent-note; the caller decides the kind ---
@@ -200,11 +208,11 @@ REGISTRY: tuple[RegisteredCommand, ...] = (
     _command("references", "clear-rating", STAFF, "reference_clear_rating", REVISION, writes="writes"),
     _command("references", "set-section", STAFF, "reference_set_section", REVISION,
              {"section": STRING, "clear": {"type": "boolean"}}, writes="writes"),
-    _command("references", "concepts-link", STAFF, "reference_link_concept", {**LINEAGE, "concept": STRING}, {"note": STRING}, writes="writes"),
+    _command("references", "concepts-link", STAFF, "reference_link_concept", {**LINEAGE, "concept": STRING}, {"note": STRING, "reinstate": {"type": "boolean"}}, writes="writes"),
     _command("references", "concepts-unlink", STAFF, "reference_unlink_concept", {**LINEAGE, "concept": STRING}, {"note": STRING}, writes="writes"),
     # --- references operator commands (legacy-routes slice): reached by their words ---
     _command("references", "related-link", STAFF, "reference_link_reference", {**LINEAGE, "toReference": STRING},
-             {"predicate": {"type": "string", "enum": ["related_to", "cites", "supports", "contradicts"]}, "note": STRING}, writes="writes"),
+             {"predicate": {"type": "string", "enum": ["related_to", "cites", "supports", "contradicts"]}, "note": STRING, "reinstate": {"type": "boolean"}}, writes="writes"),
     # --- end references operator commands ---
     _command("knowledge", "proposals-list", STAFF, "knowledge_proposals_list", {},
              {"kind": {"type": "string", "enum": ["concept", "relation", "cluster"]}, "status": {"type": "string", "enum": ["proposed", "accepted", "rejected", "all"]},
@@ -218,6 +226,15 @@ REGISTRY: tuple[RegisteredCommand, ...] = (
              {"limit": LIMIT}),
     _command("knowledge", "concepts-adopt", STAFF, "knowledge_concept_adopt", {"concept": STRING, "expectedRevision": STRING}, ACTOR,
              writes="writes"),
+    # --- a Concept, its description and its page: the editor's work, no AWS (PPY-e8c509) ---
+    _command("knowledge", "concepts-create", STAFF, "knowledge_concept_create", {"name": {**STRING, "maxLength": 200}},
+             {"kind": {**STRING, "maxLength": 60}, "aliases": {**STRING, "maxLength": 500}, "description": {**STRING, "maxLength": 4000},
+              "distinctFrom": {**STRING, "maxLength": 500, "repeatable": True}, **ACTOR}, writes="writes"),
+    _command("knowledge", "concepts-describe", STAFF, "knowledge_concept_describe", {"concept": STRING, "text": {**STRING, "maxLength": 4000}}, ACTOR, writes="writes"),
+    _command("knowledge", "concepts-accept-description", STAFF, "knowledge_concept_accept_description", {"concept": STRING}, ACTOR, writes="writes"),
+    _command("knowledge", "concepts-set-page", STAFF, "knowledge_concept_set_page", {"concept": STRING, "set": {"type": "string", "enum": ["yes", "no", "machine"]}}, ACTOR, writes="writes"),
+    _command("knowledge", "concepts-publish-page", STAFF, "knowledge_concept_publish_page", {"concept": STRING}, writes="writes"),
+    _command("knowledge", "concepts-change-kind", STAFF, "knowledge_concept_change_kind", {"concept": STRING, "kind": STRING}, {"dryRun": {"type": "boolean"}}, writes="writes"),
     _command("knowledge", "concepts-merge", STAFF, "knowledge_concept_merge", {"duplicate": STRING, "into": STRING, "expectedRevision": STRING}, {"dryRun": {"type": "boolean"}}, writes="writes"),
     _command("knowledge", "sections-list", STAFF, "knowledge_sections_list", {}, {"includeDisabled": {"type": "boolean"}}),
     _command("knowledge", "sections-show", STAFF, "knowledge_section_get", {"section": STRING}),

@@ -25,8 +25,7 @@ from ..share_image_check import sniff_format
 from ..story_public_path import same_story_address
 
 PAGE_LIMIT = 1_000_000
-IMAGE_LIMIT = 2_000_000
-#: X's limit for a picture attached to a post.
+#: X's limit for a picture, on a link's card and attached to a post.
 MEDIA_LIMIT = 5_000_000
 TIMEOUT_SECONDS = 8
 USER_AGENT = "Papyrus-announcement-link-check/1"
@@ -48,7 +47,8 @@ class Resource:
 @dataclass(frozen=True)
 class VerifiedShare:
     canonical_url: str
-    image: Mapping[str, Any]
+    #: The page's own share picture, verified; None when the Story has no picture of its own (the post then carries no image and X shows a plain link card).
+    image: Mapping[str, Any] | None
     #: A thread: the description of each of its pictures, in the order of the thread, read from the published page and checked byte for byte (``verify_illustrations``).
     media: tuple[Mapping[str, Any], ...] = ()
 
@@ -100,7 +100,7 @@ def fetch_same_origin(url: str, origin: str, *, limit: int) -> Resource:
         with opener.open(request, timeout=TIMEOUT_SECONDS) as response:
             body = response.read(limit + 1)
             if len(body) > limit:
-                raise LinkGuardRejected("the page or share image exceeded the verification size limit")
+                raise LinkGuardRejected(f"{url} is larger than the {limit // 1_000_000} MB this check allows")
             return Resource(response.status, response.geturl(), response.headers.get("Content-Type", ""), body)
     except urllib.error.HTTPError as error:
         return Resource(error.code, error.geturl(), error.headers.get("Content-Type", "") if error.headers else "", b"")
@@ -225,16 +225,16 @@ def verify_delivery(client: Any, row: Mapping[str, Any], text: str, *, site_orig
     declared_canonical = urllib.parse.urljoin(page.final_url, tags.canonical or "")
     if not tags.canonical or _clean_page_url(declared_canonical, origin) != canonical_url:
         raise LinkGuardRejected("the Story page's canonical tag does not identify the intended published Story")
-    if not tags.image:
-        raise LinkGuardRejected("the Story page has no share image for X to display")
-    image_url = urllib.parse.urljoin(page.final_url, tags.image)
-    if not _same_origin(image_url, origin):
-        raise LinkGuardRejected("the Story's share image is not hosted on the publication's HTTPS origin")
-    image = fetch_image(image_url, origin, IMAGE_LIMIT)
-    content_type = image.content_type.split(";", 1)[0].strip().lower()
-    image_format = sniff_format(image.body)
-    if image.status != 200 or not content_type.startswith("image/") or image_format not in ("jpeg", "png"):
-        raise LinkGuardRejected(f"the Story's share image is not a verified JPEG or PNG (HTTP {image.status}, {content_type or 'unknown type'})")
+    image_url = image = content_type = None
+    if tags.image:
+        image_url = urllib.parse.urljoin(page.final_url, tags.image)
+        if not _same_origin(image_url, origin):
+            raise LinkGuardRejected("the Story's share image is not hosted on the publication's HTTPS origin")
+        image = fetch_image(image_url, origin, MEDIA_LIMIT)
+        content_type = image.content_type.split(";", 1)[0].strip().lower()
+        image_format = sniff_format(image.body)
+        if image.status != 200 or not content_type.startswith("image/") or image_format not in ("jpeg", "png"):
+            raise LinkGuardRejected(f"the Story's share image is not a verified JPEG or PNG (HTTP {image.status}, {content_type or 'unknown type'})")
     media = ()
     if thread.is_thread(row):
         pictures = [{"src": post.picture["source"], "alt": post.picture["alt"]} for post in thread.posts_of(row, text) if post.picture]
@@ -244,4 +244,4 @@ def verify_delivery(client: Any, row: Mapping[str, Any], text: str, *, site_orig
         "sha256": hashlib.sha256(image.body).hexdigest(),
         "contentType": content_type,
         "size": len(image.body),
-    }, media=media)
+    } if image is not None else None, media=media)

@@ -71,11 +71,11 @@ def _refuse_rung(definition: Any, rung: str) -> str:
 def plan(policy: AgentPolicyStore, tenant_id: str, caller: Caller, definitions: Sequence[Any], agent_id: str, rung: str, *, reason: str,
          scope: Mapping[str, str] | None = None) -> RungChange:
     """What setting the rung would do, written nowhere. Refuses as the write would."""
-    may_change(caller, agent_may=True)
+    may_change(caller)
     definition = _definition(definitions, agent_id)
     scope = check_scope(scope, "scope") if scope else None
     ceiling = _refuse_rung(definition, rung)
-    state, document = policy.prepare(tenant_id, caller, reason, policy.rung_edit(definition.responsibility, rung, scope), agent_may=True)
+    state, document = policy.prepare(tenant_id, caller, reason, policy.rung_edit(definition.responsibility, rung, scope))
     changed = document != state.document
     return RungChange(agent_id, definition.responsibility, scope, rung, ceiling, reason.strip(), state.version, state.document["agents"].get(definition.responsibility),
                       state.version + 1 if changed else state.version, document["agents"].get(definition.responsibility), changed, False)

@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "4618e77f-929a-4887-b644-0b690da4a2cc",
+  "issue_id": "PPY-99501e10-2eb9-40cd-ab06-2f384a103541",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-14T21:39:59.168Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Later: X news Section queries also use the terms of the Stories a Section holds",
+    "description": "Ryan 12-14: later. Today a Section's query uses its title, short title and accepted core concepts with aliases; add accepted Concepts and terms of the Stories the Section holds.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 3,
+    "assignee": null,
+    "parent": "PPY-596f3523-c50e-493e-85e1-8d24f37a68d0",
+    "labels": []
+  }
+}

@@ -49,11 +49,35 @@ def test_a_body_without_markers_gets_no_bibliography():
     assert "citationslist" not in render("Plain words.\n")
 
 
-def test_default_links_are_external_and_unchanged_for_a_source_with_no_page_of_ours():
+def test_default_links_are_external_and_end_with_the_icon_for_a_source_with_no_page_of_ours():
     page = render(WITH_DIRECTIVE)
     assert page == render(WITH_DIRECTIVE, {"citations": True}) == render(WITH_DIRECTIVE, {"citations": {"links": "external"}})
-    assert '<a href="https://example.net/other" target="_blank" rel="noopener noreferrer">https://example.net/other</a>' in page
-    assert "citation-external" not in page and "<svg" not in page   # the icon is opt-in (citations.externalIcon)
+    link = re.search(r'<a class="citation-external" href="https://example.net/other" target="_blank" rel="noopener noreferrer">.*?</a>', page).group(0)
+    assert 'data-icon="external-link"' in link and 'aria-hidden="true"' in link and "(opens in a new tab)" in link
+    assert page.count('data-icon="external-link"') == 1   # the source that has a page of ours carries none
+
+
+def test_the_references_heading_comes_with_the_list_and_never_twice():
+    page = render(WITH_DIRECTIVE)
+    assert page.count('<h2 id="references">References</h2><ol class="citationslist">') == 1
+    own = render("As shown [@smith].\n\n## References\n\n::citations\n")
+    assert own.count("References</h2>") == 1 and own.count('id="references"') == 1
+    assert "References" not in render("Plain words.\n")
+
+
+def test_a_citation_without_an_address_is_plain_text_and_a_source_cited_twice_keeps_one_number():
+    front = "title: T\ncitations:\n  bare:\n    type: book\n    title: A Book\n    issued: {date-parts: [[2019]]}\n  one:\n    type: webpage\n    title: Web\n    URL: https://example.net/o\n"
+    site = MarkusSiteProjector(settings_from_mapping({}), read_static_files(None, None))
+    page = site._fragment(f"---\n{front}---\nA [@bare; @one] and B [@one] and C [@bare].\n\n::citations\n", 1)
+    assert fragment_targets(page) == ["citation-1", "citation-2", "citation-2", "citation-1"]
+    assert page.count("<li ") == 2 and page.count('data-icon="external-link"') == 1
+    assert "A Book" in page and '<span class="citation"><a href="#citation-1">1</a></span><span class="citation"><a href="#citation-2">2</a></span>' in page
+
+
+def test_a_link_in_the_text_that_leaves_the_site_gets_the_icon_and_one_that_stays_does_not():
+    page = render("See [theirs](https://elsewhere.example/a) and [ours](/about/) and ![pic](https://elsewhere.example/p.png).\n")
+    assert re.search(r'<a href="https://elsewhere.example/a">their<span class="papyrus-external-tail">s<svg[^>]*data-icon="external-link"', page)
+    assert '<a href="/about/">ours</a>' in page
 
 
 def test_a_source_whose_entry_names_a_page_of_ours_links_to_it_in_the_default_mode():
@@ -146,7 +170,7 @@ def bibliography_entry(**identifiers: str) -> str:
 
 def test_a_source_with_a_doi_and_a_url_separates_the_url_link_from_the_doi():
     entry = bibliography_entry(DOI=DOI, URL=URL)
-    assert f"ssrn.7682724 <a href=\"{URL}\"" in entry
+    assert f"ssrn.7682724 <a class=\"citation-external\" href=\"{URL}\"" in entry
     assert "ssrn.7682724<a" not in entry
 
 
@@ -158,5 +182,5 @@ def test_a_source_with_only_a_doi_ends_with_the_doi():
 
 def test_a_source_with_only_a_url_links_it_after_a_space():
     entry = bibliography_entry(URL=URL)
-    assert f"In SSRN. <a href=\"{URL}\"" in entry
+    assert f"In SSRN. <a class=\"citation-external\" href=\"{URL}\"" in entry
     assert "doi.org" not in entry

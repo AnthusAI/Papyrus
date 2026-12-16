@@ -46,7 +46,7 @@ def test_apply_writes_then_writes_nothing(core, tmp_path):
     site = Site()
     code, body = run([], site, core, tmp_path)
     assert code == 0 and body["result"]["action"] == "apply"
-    assert [(item["definitionId"], item["status"], item["applied"]) for item in body["result"]["definitions"]] == [("announce", "new", True), ("assembler", "new", True), ("rate", "new", True), ("section", "new", True), ("translate", "new", True)]
+    assert [(item["definitionId"], item["status"], item["applied"]) for item in body["result"]["definitions"]] == [("announce", "new", True), ("assembler", "new", True), ("hygiene", "new", True), ("rate", "new", True), ("section", "new", True), ("translate", "new", True)]
     record = site.rows["rate"]
     assert record["enabled"] is False and record["definitionVersion"] == 1 and "responsibility" not in record
     written = site.writes
@@ -67,7 +67,7 @@ def test_check_exits_2_on_drift_and_0_when_in_step(core, tmp_path):
     assert code == 2 and body["error"]["code"] == "constraint_conflict" and "announce is missing" in body["error"]["message"] and "rate is missing" in body["error"]["message"]
     run([], site, core, tmp_path)
     code, body = run(["--check"], site, core, tmp_path)
-    assert code == 0 and body["result"]["action"] == "check" and site.writes == 10
+    assert code == 0 and body["result"]["action"] == "check" and site.writes == 12
 
 
 def test_unknown_procedure_stops_before_any_write(core, tmp_path):
@@ -195,7 +195,7 @@ def test_an_untenanted_site_plans_from_its_own_untenanted_rows(core):
     from papyrus_content.agent_definitions import release
 
     client, backend = _real_client(None, [_stored("rate"), _stored("elsewhere", tenantId="other-site")])
-    entries, _ = release.plan(client, release.load(None, core), {"rate_items", "announce_story", "assemble_issue", "story.localize", "assign_section"})
+    entries, _ = release.plan(client, release.load(None, core), {"rate_items", "announce_story", "assemble_issue", "story.localize", "assign_section", "operations_hygiene"})
     assert {entry.definition_id: entry.status for entry in entries}["rate"] != "new", "the untenanted row 'rate' was not found"
     assert not any("ListAutomationsByTenant" in query for query, _ in backend.queries)
     assert "elsewhere" not in {row["id"] for row in client.list_tenant_rows("Automation", "id")}
@@ -230,14 +230,14 @@ def test_folded_by_is_agent_and_only_for_a_paid_agent():
         assert [problem.line for problem in refused] == ["foldedBy"], refused
 
 
-STAGE_TRIGGER = {"kind": "event", "config": {"event": "story.stage_entered", "onStage": "reporting", "nextStage": "copywriting", "monitorId": "ttab", "publicationId": "distinctive"}}
+STAGE_TRIGGER = {"kind": "event", "config": {"event": "story.stage_entered", "onStage": "reporting", "nextStage": "review", "monitorId": "ttab", "publicationId": "distinctive"}}
 
 
 def site_with_stage_bot(core, tmp_path, trigger=None, automation="bot.one"):
     from papyrus_content.automations import build_record, stored_payload
 
     data = yaml.safe_load((core / "rate.yaml").read_text(encoding="utf-8"))
-    data.update(id="bot-one", responsibility="improve", procedure="rate_items", wakes={"stage": {"on": "reporting", "next": "copywriting"}}, automation=automation,
+    data.update(id="bot-one", responsibility="improve", procedure="rate_items", wakes={"stage": {"on": "reporting", "next": "review"}}, automation=automation,
                 operations={"stories_save_version": "draft"})
     folder = tmp_path / "papyrus-site-agents"
     folder.mkdir()
@@ -262,7 +262,7 @@ def test_a_definition_registers_onto_the_automation_it_names_and_adds_no_listene
 
 
 def test_a_definition_whose_wakes_disagree_with_the_automations_trigger_is_refused(core, tmp_path):
-    other = {"kind": "event", "config": {**STAGE_TRIGGER["config"], "onStage": "copywriting", "nextStage": "typesetting"}}
+    other = {"kind": "event", "config": {**STAGE_TRIGGER["config"], "onStage": "idea", "nextStage": "reporting"}}
     site = site_with_stage_bot(core, tmp_path, trigger=other)
     writes = site.writes
     code, body = run([], site, core, tmp_path)

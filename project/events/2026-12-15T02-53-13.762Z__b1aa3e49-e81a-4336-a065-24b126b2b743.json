@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "b1aa3e49-e81a-4336-a065-24b126b2b743",
+  "issue_id": "PPY-7e590e8f-c476-49b1-bfdc-4d19bc6549fd",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-15T02:53:13.762Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Docs, guides and skills: Concept work needs no AWS",
+    "description": "Repo docs (cli-login, public-wiki, agent guides, MCP docs) and packaged skills lose the operator-only wording for concepts create, describe, accept-description, set-page. Merge stays operator (PPY-91008c).",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": "PPY-57c5dc36-1ce7-4de4-87c8-d40811712137",
+    "labels": []
+  }
+}

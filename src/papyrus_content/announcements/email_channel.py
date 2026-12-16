@@ -5,9 +5,9 @@ Delivery's ``audience``; Caducus fans the event out over the confirmed subscribe
 on, and checks suppression and the reader's choices again when each reader's turn comes. Papyrus never sees an address: it reads the delivery log's rows, and the
 Delivery keeps only their counts (``counts.py``).
 
-A periodic Delivery (a daily or weekly summary) names ``audienceAsOf``, the start of the period it covers (``list_cadence/family.period_start`` of its release time):
+A periodic Delivery (a daily or weekly summary) names ``audienceAsOf``, the start of the period it covers (``list_cadence/period.period_start`` of its release time):
 its readers are the members of the list at that instant, so a reader who switched cadence since still gets the summary they were due and one who joined after it does
-not. An every-item Delivery omits it: its readers are the members at the moment it is sent (docs/notifications.md, cadence families).
+not. An every-item Delivery omits it: its readers are the members at the moment it is sent (docs/notifications.md, periodic lists).
 
 ``CaducusEmail`` is both of the contracts the attempt log and the counts need: ``Transport`` (``submit``, ``delivery``) and ``RecordSource`` (``records``). It is
 built over Caducus's own router and delivery log, the same two a site's notifications function runs, so the specs run the real pieces in memory.
@@ -17,7 +17,7 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from typing import Any, Callable, Mapping, Sequence
 
-from papyrus_content.list_cadence.family import period_start
+from papyrus_content.list_cadence.period import period_start
 from papyrus_content.list_cadence.settings import PERIODIC
 
 from .attempts import ANSWER_FAILED, ANSWER_REFUSED, ANSWER_SENT, QUEUED, Answer

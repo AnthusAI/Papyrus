@@ -81,11 +81,6 @@ Feature: Withdrawing a Delivery takes it back where it can be taken back, and sa
     And the X Delivery reads "Sent"
     And no post was deleted
 
-  Scenario: An agent is told a person must when the Story is not retired
-    When the announce agent withdraws the X Delivery from the signed-in command line
-    Then the withdrawal is refused as "human_required" saying "was retired"
-    And the X Delivery reads "Ready"
-
   Scenario: An agent may withdraw when the Story was retired, and the Delivery records the agent
     Given the Article is retired
     When the announce agent withdraws the X Delivery from the signed-in command line

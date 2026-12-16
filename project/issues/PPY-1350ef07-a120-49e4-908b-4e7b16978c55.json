@@ -1,0 +1,33 @@
+{
+  "id": "PPY-1350ef07-a120-49e4-908b-4e7b16978c55",
+  "title": "Publishing a Story deletes its forwarding page at the old slug address",
+  "description": "Evidence (Anth.us, 2026-12-14): 110 one-time forwarding pages were written at old addresses articles/<slug>/index.html after the id switch (PPY-326f67). Publishing v21 of 'Same Engine, Different Cars' (id 8bed0bd4) deleted articles/pi-oh-my-pi-and-pi-durable/index.html; once the CloudFront cache expired, https://anth.us/articles/pi-oh-my-pi-and-pi-durable/ answered 404. An agent rewrote it with a scratchpad script (a workaround). Cause: the deploy re-render after the switch runs project_item_pages, which writes the id pages but leaves each Story's stored state (_papyrus/items/*) naming its old slug pages; project() then deletes previous_state.page_keys minus the new page keys, which includes the forwarding page. Anth.us: 129 of 135 stored states still name slug pages; MoM: about 2250 of 2308, so MoM publishes delete its 686 stubs too. Related: PPY-461dbb (no redirect mechanism; stubs are one-time objects outside Papyrus). Fix: item-pages pass makes state name only the pages the Story renders now (old keys go to formerPageKeys, sibling version states folded in); publish then leaves the former addresses alone. Open design point: a whole-site reconcile still deletes stubs as orphan pages (PPY-461dbb 12-13 transition rule).",
+  "type": "bug",
+  "status": "open",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-326f675d-d439-4169-a287-a8235e626525",
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "0b9c2dc9-dafe-485d-8d71-aec20c1146be",
+      "author": "home",
+      "text": "Ryan 12-14: \"rebuilds should just skip forwarding pages.\" Decision: the whole-site reconcile (and the deploy render) skips any orphan carrying the S3 object metadata papyrus-inputs=forwarding-page; Papyrus still never generates forwarding pages (PPY-461dbb). Branch fix/reconcile-skips-forwarding-pages, stacked on #2790.",
+      "created_at": "2026-12-15T01:23:13.462497Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-12-14T23:23:10.626837Z",
+  "updated_at": "2026-12-15T01:23:13.464844Z",
+  "closed_at": null,
+  "agent": {
+    "platform": "claude-code",
+    "model": "claude-opus-5-5",
+    "name": "forwarding-fix"
+  },
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

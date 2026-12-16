@@ -12,7 +12,7 @@ from papyrus_content.graphql_authoring import create_authoring_client
 from papyrus_content.tenant_context import acting_for, build_event_tenant_context, build_invocation_tenant_context, current_tenant_context
 from papyrus_content.markus_renderer.body_features import install_body_features
 from papyrus_content.markus_renderer.derive import derive_body
-from papyrus_content.projection.deploy_render import deploy_render_shell, drift_metric_line, skipped_metric_line
+from papyrus_content.projection.deploy_render import deploy_render_shell, drift_metric_line, queued_metric_line
 from papyrus_content.projection.freshness import FRESHNESS_TASK, check as freshness_check, metric_line as freshness_metric_line
 from papyrus_content.projection.lease import ProjectionLeaseHeld
 from papyrus_content.projection.publish_jobs import DONE, FAILED, QUEUED, RESUME_AFTER, RUNNING, publish_jobs_from_environment
@@ -46,7 +46,7 @@ from papyrus_content.rebuild_trigger import (
 )
 from papyrus_content.publication_cadence import cadence_from_environment
 from papyrus_content.story_reporting import save_story_version
-from papyrus_content.story_schedule import TASK_NAME as PUBLISH_SCHEDULED_TASK, Caller, ScheduleError, ScheduleService, run_operation as run_schedule_operation, scheduler_from_environment, ZONE_ENV as PUBLICATION_ZONE_ENV
+from papyrus_content.story_schedule import save_note as schedule_save_note, TASK_NAME as PUBLISH_SCHEDULED_TASK, Caller, ScheduleError, ScheduleService, run_operation as run_schedule_operation, scheduler_from_environment, ZONE_ENV as PUBLICATION_ZONE_ENV
 from papyrus_content.live_schema import wait_for_live_schema
 from papyrus_content.publication import ensure_publication_from_environment
 from papyrus_content.editorial_checks import GraphQLEditorialStore, ensure_default_policies
@@ -54,7 +54,8 @@ from papyrus_content.item_deck_backfill import ensure_item_decks
 from papyrus_content.item_language_backfill import ensure_item_languages
 from papyrus_content.localize.legacy_flags import ensure_localize_flags_closed
 from papyrus_content.announcements.records_door import FIELD as RECORDS_DOOR_FIELD, handle as handle_records_door
-from papyrus_content.announcements.rules_migration import RulesMigrationFailed, ensure_rules_are_a_list
+from papyrus_content.list_cadence.store import RetiredListFieldsFailed, ensure_retired_list_fields_removed
+from papyrus_content.announcements.rules_migration import RetiredSettingsFailed, RulesMigrationFailed, ensure_retired_settings_removed, ensure_rules_are_a_list, site_name
 from papyrus_content.reference_intake import IntakeError, intake_email_submission_references, intake_references
 from papyrus_content.publishing import PUBLISHED_TASK_KEY
 from papyrus_content.localize.dispatch import PUBLISH_TASK as PUBLISH_LOCALIZATION_TASK
@@ -133,9 +134,16 @@ HOME_PAGE_SNAPSHOT_WORKERS = 8
 # answer comes back inside the 30 seconds AppSync allows (a held lease then schedules the build).
 QUEUED_LEASE_WAIT_SECONDS = 10.0
 INLINE_LEASE_WAIT_SECONDS = 20.0
+# A person's or agent's own page refresh (``system pages update-live``, ``stories page refresh``) waits this long for the lease, inside the 30 seconds
+# AppSync allows a call. It stands in line ahead of the drain (the lease's waiting marker), which lets go between builds, so the wait is a few seconds.
+INTERACTIVE_LEASE_WAIT_SECONDS = 25.0
+# How often a long build looks for an interactive task waiting for the lease (one read by key).
+INTERACTIVE_CHECK_SECONDS = 2.0
 # Draining stops this long before the function's own timeout; what is left is handed to a fresh invocation.
 DRAIN_RESERVE_SECONDS = 45.0
 ITEM_PAGES_JOB = "__item-pages__"   # the follow-up that renders every item page: one queued run covers every publish before it
+DEPLOY_RENDER_JOB = "__deploy-render__"   # the deploy's static files and listing pages (``deploy_render_shell``), queued when a deploy found the site's lease held
+DEPLOY_RENDER_TASK = "deploy-render-shell"
 
 
 # When this invocation ends (``time.time``), from its remaining time: a projection lease taken here never outlives it by more than the grace, so an
@@ -314,6 +322,39 @@ def shorten_lease_wait(context, seconds: float) -> None:
         lease.wait_seconds = min(lease.wait_seconds, seconds)
 
 
+def waiting_for_lease(context, seconds: float | None):
+    """The context with its lease wait set to ``seconds``. With None the caller is a person or an agent waiting on the answer: the lease takes
+    its place in line ahead of the drain (``ProjectionLease.interactive``) and waits ``INTERACTIVE_LEASE_WAIT_SECONDS``. For a background task that nobody waits for, pass its wait."""
+    lease = getattr(context, "lease", None)
+    if not isinstance(getattr(lease, "wait_seconds", None), (int, float)):
+        return context
+    if seconds is None:
+        lease.interactive = True
+        lease.wait_seconds = INTERACTIVE_LEASE_WAIT_SECONDS
+    else:
+        lease.wait_seconds = seconds
+    return context
+
+
+def interactive_waiting(context) -> bool:
+    """Is a person or an agent waiting for this context's lease? One read by key; a context with no lease (a local run) has nobody to wait."""
+    lease = getattr(context, "lease", None)
+    return lease is not None and lease.interactive_waiting()
+
+
+def yielding_check(context, every: float = INTERACTIVE_CHECK_SECONDS):
+    """A function that says, at most once per ``every`` seconds, whether an interactive task is waiting for this context's lease: for a long build to stop on."""
+    last = [time.monotonic()]
+
+    def waiting() -> bool:
+        if time.monotonic() - last[0] < every:
+            return False
+        last[0] = time.monotonic()
+        return interactive_waiting(context)
+
+    return waiting
+
+
 def schedule_item_pages(except_item_id: str | None) -> None:
     """Schedule the follow-up that renders every item page again, unless one is already queued: that run reads the site when it starts, so it covers this change too."""
     jobs = publish_jobs_from_environment()
@@ -345,13 +386,13 @@ def schedule_unpurged_invalidation(keys: list[str]) -> None:
 PAGE_REFRESH_RERENDER_TASK = "page-refresh-rerender"
 
 
-def refresh_service(client, who: str = "content-actions") -> RefreshService:
+def refresh_service(client, who: str = "content-actions", lease_wait: float | None = None) -> RefreshService:
     """The page-refresh operations (``papyrus_content/page_refresh``) over this site's projection context and CloudFront distribution.
 
     This function is the only place the operations purge: it enforces the per-call path cap and dry-run-first. A caller never needs ``cloudfront:CreateInvalidation`` itself."""
     return RefreshService(
         distribution_id=(os.environ.get(EDGE_DISTRIBUTION_ENV) or "").strip() or None,
-        context=lambda: projection_context(client),
+        context=lambda: waiting_for_lease(projection_context(client), lease_wait),
         budget=budget_from_environment(os.environ),
         public_url=(os.environ.get("PAPYRUS_SITE_PUBLIC_URL") or "").strip() or None,
     )
@@ -498,6 +539,19 @@ def run_deploy_render(client) -> dict:
     return run_deploy_render_task(client)
 
 
+def _invoke_agent_policy(event: dict) -> dict:
+    """A direct invocation of the site's agent-policy function (the writer of the lists), named in ``PAPYRUS_AGENT_POLICY_FUNCTION``."""
+    import boto3
+
+    name = (os.environ.get("PAPYRUS_AGENT_POLICY_FUNCTION") or "").strip()
+    if not name:
+        raise RuntimeError("PAPYRUS_AGENT_POLICY_FUNCTION names no function")
+    answer = boto3.client("lambda").invoke(FunctionName=name, InvocationType="RequestResponse", Payload=json.dumps(event).encode("utf-8"))
+    if answer.get("FunctionError"):
+        raise RuntimeError("the agent-policy function failed")
+    return json.loads(answer["Payload"].read())
+
+
 def run_deploy_render_task(client) -> dict:
     """Render every published page after a backend deploy, then report drift (a dry run: nothing is deleted)."""
     ensure_publication_from_environment(client)
@@ -514,6 +568,16 @@ def run_deploy_render_task(client) -> dict:
     except RulesMigrationFailed as failed:
         # Never fails the deploy: the site's pages do not depend on it. The announcements say the rules are being moved until a later deploy finishes it.
         print(json.dumps({"announcementRulesError": str(failed), "site": failed.site}))
+    # A setting that was removed (``settings.RETIRED_SETTINGS``) is taken out of the stored document by the deploy, so no run fails on it and no person has to save the settings again.
+    try:
+        print(json.dumps(ensure_retired_settings_removed(client)))
+    except RetiredSettingsFailed as failed:
+        print(json.dumps({"announcementRetiredError": str(failed), "site": failed.site}))
+    # The lists are written only by the agent-policy function: the deploy asks it to take a removed field out of the stored lists (list_cadence/store.py), idempotent.
+    try:
+        print(json.dumps(ensure_retired_list_fields_removed(_invoke_agent_policy, tenant_id=current_tenant_context().tenant_id, site=site_name())))
+    except RetiredListFieldsFailed as failed:
+        print(json.dumps({"listRetiredError": str(failed), "site": failed.site}))
     ensure_default_editorial_policies(client)
     if targeted_invalidation(os.environ):
         context.invalidate = None  # the default, "targeted": a deploy never purges; pages age out with the HTML lifetime (PPY-2745c1)
@@ -522,22 +586,58 @@ def run_deploy_render_task(client) -> dict:
         report = deploy_render_shell(context)
     except ProjectionLeaseHeld as held:
         # Another projection (a page refresh, a publish) holds the site's lease and a whole-site render takes minutes, so waiting longer than the lease wait would
-        # outlast this function. The deploy is not failed for it: the data is deployed, the holder is writing the same site, and the drift alarm is told.
-        reason = f"another projection holds the lease until {held.expires_at:.0f} ({held.purpose}, {held.owner})"
-        print(skipped_metric_line(reason))
-        return {"ok": True, "skipped": reason}
+        # outlast this function. The render is not done and is not called done: it is queued, and the lease holder (or the task scheduled here) renders it as soon as
+        # the lease is free. The deploy is not failed for it: the data is deployed and the holder is writing the same site.
+        return queue_deploy_render(held)
+    return finish_deploy_render(report, publish_jobs_from_environment())
+
+
+def queue_deploy_render(held: ProjectionLeaseHeld) -> dict:
+    """A deploy render that found the lease held waits in the build queue (the one the item-pages pass uses), where a drain builds it before anything else."""
+    reason = f"another projection holds the lease until {held.expires_at:.0f} ({held.purpose}, {held.owner})"
+    print(queued_metric_line(reason))
     jobs = publish_jobs_from_environment()
+    if jobs is None:   # no queue (a local run): the task itself is asked for again
+        schedule_projection_task({"task": DEPLOY_RENDER_TASK}, "deploy render")
+        return {"ok": True, "queued": reason}
+    job, joined = jobs.request(DEPLOY_RENDER_JOB, None)   # a render already queued reads the site when it starts, so it covers this deploy too
+    if not joined:
+        schedule_projection_task({"task": DEPLOY_RENDER_TASK, "jobId": job["jobId"]}, "deploy render")
+    return {"ok": True, "queued": reason, "jobId": job.get("jobId")}
+
+
+def finish_deploy_render(report, jobs, *, hand_on: bool = True) -> dict:
+    """What follows the deploy's shell render, run by the deploy itself or by the drain that took a queued one: the item-pages pass, the drift line, the purge."""
     if jobs is None:
         schedule_item_pages(None)
     else:
         jobs.request_pass(ITEM_PAGES_JOB)   # queued: the one drain below builds waiting stories first, then the item pages in parts
-    after_release(jobs)   # publishes that arrived during the render were queued; build them now
+    if hand_on:
+        after_release(jobs)   # publishes that arrived during the render were queued; build them now (a drain holds the lease still and builds them itself)
     print(drift_metric_line(report))
     if report.render.unpurged:
         schedule_unpurged_invalidation(report.render.unpurged)
     if not report.ok:
         raise ProjectionTaskFailed("; ".join([*report.render.errors, *report.drift.errors]))
     return report.to_dict()
+
+
+def build_deploy_render_job(client, context, jobs, job_id: str | None) -> dict:
+    """Run a queued deploy render under the lease the caller holds, with its job record kept up to date. The steps before the shell ran in the deploy."""
+    request_meter.add_units(1)
+    if jobs is not None:
+        jobs.take(DEPLOY_RENDER_JOB)
+        job_id = jobs.start(DEPLOY_RENDER_JOB, job_id)
+    try:
+        report = deploy_render_shell(bulk_projection_context_from(context))
+        answer = finish_deploy_render(report, jobs, hand_on=False)
+    except Exception as error:
+        if jobs is not None:
+            jobs.finish(DEPLOY_RENDER_JOB, job_id, ok=False, outcome={"error": f"{type(error).__name__}: {error}"[:1000]})
+        raise
+    if jobs is not None:
+        jobs.finish(DEPLOY_RENDER_JOB, job_id, ok=True, outcome={"written": len(report.render.written)})
+    return answer
 
 
 def run_home_page_snapshot_task(client, task: dict | None = None) -> dict:
@@ -628,7 +728,8 @@ def build_item_pages_job(client, context, jobs, job_id: str | None, except_item_
         resume_after = (jobs.status(ITEM_PAGES_JOB) or {}).get(RESUME_AFTER)
         jobs.take(ITEM_PAGES_JOB)
         job_id = jobs.start(ITEM_PAGES_JOB, job_id)
-    out_of_time = None if deadline is None else (lambda: time.monotonic() >= deadline)
+    interrupted = yielding_check(context)   # a part also ends for an interactive task waiting for the lease; the pass goes on in the next part
+    out_of_time = (lambda: interrupted()) if deadline is None else (lambda: time.monotonic() >= deadline or interrupted())
     if hasattr(context, "tolerate_unrenderable"):
         context.tolerate_unrenderable = True   # one Story that cannot be rendered is reported, never a pass that fails for ever
     try:
@@ -651,9 +752,10 @@ def build_item_pages_job(client, context, jobs, job_id: str | None, except_item_
     return report
 
 
-def drain_order(item_id: str) -> tuple[bool, str]:
-    """Stories first, the item-pages pass last: a publish never waits behind a pass over the whole site."""
-    return (item_id == ITEM_PAGES_JOB, item_id)
+def drain_order(item_id: str) -> tuple[int, str]:
+    """A deploy's render first (the static files and listing pages: a deploy that has not rendered is not done, and it is short), then stories, the item-pages
+    pass last: a publish never waits behind a pass over the whole site."""
+    return ({DEPLOY_RENDER_JOB: 0, ITEM_PAGES_JOB: 2}.get(item_id, 1), item_id)
 
 
 def drain_queue(client, context, jobs, deadline: float, *, done: set[str], longest: float = 0.0) -> list[str]:
@@ -679,6 +781,8 @@ def drain_queue(client, context, jobs, deadline: float, *, done: set[str], longe
         try:
             if item_id == ITEM_PAGES_JOB:
                 build_item_pages_job(client, bulk_projection_context_from(fresh), jobs, None, None, deadline=deadline)
+            elif item_id == DEPLOY_RENDER_JOB:
+                build_deploy_render_job(client, fresh, jobs, None)
             else:
                 build_item_job(client, fresh, jobs, item_id, None)
                 longest = max(longest, time.monotonic() - started)
@@ -688,8 +792,15 @@ def drain_queue(client, context, jobs, deadline: float, *, done: set[str], longe
         except Exception as error:  # noqa: BLE001 - one story that fails must not stop the others; its job says why, and it is retried
             print(json.dumps({"event": "papyrus_publish_drain_failed", "itemId": item_id, "error": f"{type(error).__name__}: {error}"[:500]}))
             # The pass is retried as the pass: as a story task it would "build" an item named __item-pages__ and drop the rest of the pass.
-            retry = {"task": "item-pages"} if item_id == ITEM_PAGES_JOB else {"task": "item", "itemId": item_id}
+            retry = {"task": {ITEM_PAGES_JOB: "item-pages", DEPLOY_RENDER_JOB: DEPLOY_RENDER_TASK}.get(item_id, "item")}
+            if retry["task"] == "item":
+                retry["itemId"] = item_id
             schedule_projection_task(retry, f"drain: {error}")
+        try:
+            if context.lease is not None:
+                context.lease.yield_to_interactive()   # a person's page refresh takes its turn between two builds
+        except ProjectionLeaseHeld:
+            break   # the interactive task is still running: what is queued stays queued, and the hand-on after release asks for a fresh drain
     return built
 
 
@@ -717,15 +828,17 @@ def run_queued_build(client, task: dict, lambda_context=None) -> dict:
     whose job a drain already finished does nothing."""
     kind = task.get("task")
     jobs = publish_jobs_from_environment()
-    item_id = ITEM_PAGES_JOB if kind == "item-pages" else task.get("itemId")
+    item_id = {"item-pages": ITEM_PAGES_JOB, DEPLOY_RENDER_TASK: DEPLOY_RENDER_JOB}.get(kind) or task.get("itemId")
     job_id = task.get("jobId")
     if jobs is not None and item_id and job_id:
         current = jobs.status(item_id)
         if current is not None and current.get("jobId") == job_id and current.get("state") in (DONE, FAILED):
             return {"ok": current.get("state") == DONE, "alreadyBuilt": True, "jobId": job_id, "state": current.get("state")}
-    context = bulk_projection_context(client) if kind == "item-pages" else projection_context(client)
+    context = bulk_projection_context(client) if kind in ("item-pages", DEPLOY_RENDER_TASK) else projection_context(client)
     if jobs is None:
         # No lock table (a local run): no records, no queue; the engine takes the lease itself, as it always did.
+        if kind == DEPLOY_RENDER_TASK:
+            return {"ok": True, **build_deploy_render_job(client, context, None, None)}
         if kind == "item-pages":
             report = build_item_pages_job(client, context, None, None, task.get("exceptItemId"))
         elif kind == "item":
@@ -737,7 +850,7 @@ def run_queued_build(client, task: dict, lambda_context=None) -> dict:
         return {"ok": True, "paths": [*report.written, *report.deleted]}
     shorten_lease_wait(context, QUEUED_LEASE_WAIT_SECONDS)
     deadline = _deadline_of(lambda_context)
-    report = None
+    report = deploy_answer = None
     built: list[str] = []
     try:
         with context.leased():
@@ -748,6 +861,9 @@ def run_queued_build(client, task: dict, lambda_context=None) -> dict:
                 done.add(ITEM_PAGES_JOB)
                 built = drain_queue(client, context, jobs, deadline, done=done)
                 report = build_item_pages_job(client, context, jobs, job_id, task.get("exceptItemId"), deadline=deadline)
+            elif kind == DEPLOY_RENDER_TASK:
+                done.add(DEPLOY_RENDER_JOB)
+                deploy_answer = build_deploy_render_job(client, context, jobs, job_id)
             elif kind == "item":
                 started = time.monotonic()
                 report = build_item_job(client, context, jobs, item_id, job_id, unpublished=bool(task.get("unpublished")), published=task.get(PUBLISHED_TASK_KEY))
@@ -763,6 +879,8 @@ def run_queued_build(client, task: dict, lambda_context=None) -> dict:
             return {"ok": True, "busy": True}
         raise
     after_release(jobs)
+    if deploy_answer is not None:
+        return {"ok": True, "deployRender": deploy_answer, "drained": built}
     if report is None:
         return {"ok": True, "drained": built}
     if not report.ok:
@@ -781,8 +899,12 @@ def hand_on_item_pages(jobs) -> dict:
     return {"queued": True, "jobId": job.get("jobId")}
 
 
-def run_page_refresh_rerender_task(client, task: dict) -> dict:
-    """A scheduled page re-render, with its job record kept up to date: running when it starts, done or failed (with the outcome) when it ends."""
+def run_page_refresh_rerender_task(client, task: dict, lambda_context=None) -> dict:
+    """A scheduled page re-render, with its job record kept up to date: running when it starts, done or failed (with the outcome) when it ends.
+
+    Nobody waits for it, so it waits for a busy site as long as the invocation may run (less ``DRAIN_RESERVE_SECONDS``) instead of the two minutes of the
+    default: a whole-site projection holds the lease for up to 15 minutes, and a re-render that gave up after two minutes and two retries was lost
+    (the 2026-12-15 Bitcoin page)."""
     jobs = publish_jobs_from_environment()
     key, job_id = task.get("jobKey"), task.get("jobId")
     tracked = jobs is not None and bool(key) and bool(job_id)
@@ -795,7 +917,7 @@ def run_page_refresh_rerender_task(client, task: dict) -> dict:
     try:
         # The whole site is never one invocation: a site of three thousand pages outlasts the 15 minutes a function may run, and the retry then finds the
         # lease held. The listing pages are written here (quick); every item page goes through the item-pages pass, which stops at its own deadline and goes on in the next part.
-        result = refresh_service(client, task.get("who") or "scheduled").rerender("indexes" if whole_site else task["scope"], lineage=task.get("storyLineageId"), invalidate=task.get("invalidate", True) is not False, confirm=True, force_paths=task.get("forcePaths"), under=task.get("under"))
+        result = refresh_service(client, task.get("who") or "scheduled", lease_wait=None if lambda_context is None else max(0.0, _deadline_of(lambda_context) - time.monotonic())).rerender("indexes" if whole_site else task["scope"], lineage=task.get("storyLineageId"), invalidate=task.get("invalidate", True) is not False, confirm=True, force_paths=task.get("forcePaths"), under=task.get("under"))
         if whole_site and result["ok"]:
             result = {**result, "rendered": {**result["rendered"], "itemPages": hand_on_item_pages(jobs)}}
     except Exception as error:
@@ -811,7 +933,7 @@ def run_page_refresh_rerender_task(client, task: dict) -> dict:
 
 def _run_projection_task(task: dict, lambda_context=None) -> dict:
     client = authoring_client()
-    if task.get("task") in ("item", "item-pages", "drain"):
+    if task.get("task") in ("item", "item-pages", "drain", DEPLOY_RENDER_TASK):
         return run_queued_build(client, task, lambda_context)
     if task.get("task") == DRAFT_PREVIEW_TASK:
         # A Story changed (projection/draft_trigger.py): its draft page is built only when it has no published version; a live Story's page stays as it is.
@@ -837,7 +959,7 @@ def _run_projection_task(task: dict, lambda_context=None) -> dict:
             raise ProjectionTaskFailed("; ".join(result["errors"]))
         return result
     elif task.get("task") == PAGE_REFRESH_RERENDER_TASK:
-        return run_page_refresh_rerender_task(client, task)
+        return run_page_refresh_rerender_task(client, task, lambda_context)
     elif task.get("task") == PUBLISH_SCHEDULED_TASK:
         return publish_scheduled_action(client, task)
     elif task.get("task") == PUBLISH_LOCALIZATION_TASK:
@@ -871,8 +993,8 @@ def set_story_step_action(arguments: dict, event: dict) -> dict:
     """Marks one step of a Story's checklist done, skipped, not applicable or open again, as the signed-in person, recorded under the display name of their own
     newsroom profile, read here from the token's subject (``signed_in_person.profile_display_name``); a name in the request is ignored, so nobody can sign a review
     with another person's name.
-    ``agent`` names an agent acting through that person's session: the change is recorded as the agent's, and an agent cannot reopen a step. An agent closes a review
-    step only on a person's instruction: ``onInstructionOf`` (the person) and ``quote`` (their words), recorded with the change; without them it is refused (``delegation-required``)."""
+    ``agent`` names an agent acting through that person's session: the change is recorded as the agent's. An agent in the session does what the person may, reopening a step and closing a review step included
+    (Ryan, 2026-12-14); ``onInstructionOf`` (the person) and ``quote`` (their words) are recorded with the change when given."""
     from papyrus_content.signed_in_person import profile_display_name
     from papyrus_content.story_checklist import ACTOR_AGENT, ACTOR_PERSON, ChecklistError, add_note, set_step
 
@@ -937,6 +1059,7 @@ def save_item_draft_action(arguments: dict, actor: str, approved_by: str | None 
         except ValueError as error:
             raise PublishError("story-not-saved", str(error)) from error
         sync_story_checklist(client, record)
+        scheduled_note = schedule_save_note(client, record)   # a scheduled Story hears now, not at the time, that this version would not publish
         return {
             "ok": True,
             "item": {
@@ -946,6 +1069,7 @@ def save_item_draft_action(arguments: dict, actor: str, approved_by: str | None 
                 "slug": record["slug"],
                 "versionNumber": record.get("versionNumber"),
             },
+            **({"scheduleNote": scheduled_note} if scheduled_note else {}),
         }
     live = client.get_record("Item", arguments["id"]) if arguments.get("id") else None
     if live is not None and not arguments.get("newVersion"):
@@ -1189,7 +1313,7 @@ def schedule_item_action(arguments: dict, event: dict) -> dict:
         who = story_command_caller(identity, client)
         provenance = verified_declaration(arguments.get("provenance"), lane=who.lane, subject=identity.get("sub"), client=client)
         caller = Caller(actor=provenance.get("agentProduct") or who.actor, groups=caller.groups,
-                        person=who.person if provenance["actorKind"] == "person" else None)
+                        person=who.approver)   # a signed-in editor's agent schedules as that session, as the editor does (publish_gate.py)
     with editing_as(provenance):   # an agent scheduling a new version of a live Story meets the publish gate now, not when the timer fires (publish_gate.py)
         return run_schedule_operation(operation, arguments.get("arguments") or {}, service, caller)
 
@@ -1223,19 +1347,17 @@ def publish_localization_action(client, task: dict) -> dict:
 
 
 def publish_scheduled_action(client, task: dict) -> dict:
-    """The Scheduler's event at the scheduled moment: claim the schedule once, then publish its pinned version by the normal publish path (see story_schedule.py).
-    A refusal of the publish (an open checklist, an unrendered page) fails the run so Lambda retries it and then sends it to the dead letter queue; the version stays
-    scheduled and is shown as overdue."""
+    """The Scheduler's event at the scheduled moment: claim the Story's schedule once, then publish its newest version by the normal publish path (see story_schedule.py).
+    ``task["itemId"]`` may be an older version than the newest: the schedule belongs to the Story. A refusal of the publish gate (an open checklist, an unrendered page)
+    blocks the schedule and tells the editors what is open; any other failure fails the run so Lambda retries it and then sends it to the dead letter queue, and the
+    Story stays scheduled and is shown as overdue."""
     service = schedule_service(client)
 
     def publish(row: dict) -> dict:
         by = str(row.get("scheduledBy") or "unknown")
         return publish_item_action({"id": row["id"], "async": True}, f"scheduled by {by}", by)
 
-    try:
-        return service.run_scheduled_publish(str(task["itemId"]), str(task["scheduledPublishAt"]), publish)
-    except PublishError as error:
-        raise ProjectionTaskFailed(f"scheduled publish of {task['itemId']} refused [{error.code}]: {error.message}") from error
+    return service.run_scheduled_publish(str(task["itemId"]), str(task["scheduledPublishAt"]), publish)
 
 
 def move_story_stage_action(arguments: dict, actor: str) -> dict:
@@ -1375,9 +1497,14 @@ def agent_request_story_publish_action(arguments: dict, identity: dict, *, clien
 
     who = story_command_caller(identity, client)
     actor = verified_declaration(arguments.get("provenance"), lane=who.lane, subject=identity["sub"], client=client)
+    def publish() -> dict:   # a site that needs no approval, or a request a person approved: this call is the publish (the one ``stories publish`` runs)
+        from papyrus_content.story_operations import Caller, run_story_operation
+
+        return run_story_operation("publish", {"lineageId": lineage, "expectedCurrentVersionId": expected}, client, Caller(who.actor, who.person, who.lane), story_command_services(client))
+
     with editing_as(actor):
         return request_publish(client, dynamodb, os.environ.get("PAPYRUS_ITEM_TABLE", ""), os.environ.get("PAPYRUS_REVIEW_REQUEST_TABLE", ""),
-                               lineage=lineage, expected=expected, actor=who.actor, single_publication=current_tenant_context().single_publication)
+                               lineage=lineage, expected=expected, actor=who.actor, single_publication=current_tenant_context().single_publication, publish=publish)
 
 
 def _stale_story_message(client, lineage: str, expected: str, found: dict | None) -> str:
@@ -1426,14 +1553,24 @@ def agent_save_story_draft_action(arguments: dict, identity: dict, *, client=Non
     actor = verified_declaration(arguments.get("provenance"), lane=who.lane, subject=identity["sub"], client=client)
     with editing_as(actor):
         record = save_story_version(client, lineage, front_matter_yaml=front, body_markus=body, actor="AI" if actor["actorKind"] == "agent" else who.draft_actor, change_reason=reason,
-                                expected_current_id=expected, atomic_persist=persist)
+                                expected_current_id=expected, atomic_persist=persist, rewrite=arguments.get("rewrite") is True)
+    outlined = None
+    if arguments.get("outline") is True:   # the saved version is the Story's outline (the draft step counts the versions after it); a failure here is told, never hidden
+        from papyrus_content.story_reporting import mark_story_outline
+
+        try:
+            outlined = mark_story_outline(client, record, actor=who.actor)
+        except Exception as error:   # noqa: BLE001 - the version is saved; say that the marker was not
+            outlined = {"error": f"The version is saved, but it could not be marked as the outline: {str(error)[:200]}"}
     # A successful transaction must always be reported as saved even if the subsequent check fails.
     try:
         from papyrus_content.editorial_commands import check_saved_version_best_effort
         check = check_saved_version_best_effort(record["id"])
     except Exception:
         check = {"itemId": record["id"], "notChecked": "Editorial check unavailable; run a check on this saved version."}
-    return {"ok": True, "item": {"id": record["id"], "lineageId": lineage, "versionNumber": record["versionNumber"]}, "editorialCheck": check}
+    scheduled_note = schedule_save_note(client, record)   # a scheduled Story hears now, not at the time, that this version would not publish
+    return {"ok": True, "item": {"id": record["id"], "lineageId": lineage, "versionNumber": record["versionNumber"]}, "editorialCheck": check,
+            **({"outline": outlined} if outlined is not None else {}), **({"scheduleNote": scheduled_note} if scheduled_note else {})}
 
 
 # --- stories group (PPY-617c64, PPY-802c06) ------------------------------------------------------------------------------------------------------
@@ -1442,6 +1579,13 @@ class StoryCommandCaller:
 
     def __init__(self, lane: str, actor: str, person: str | None, draft_actor: str):
         self.lane, self.actor, self.person, self.draft_actor = lane, actor, person, draft_actor
+
+    @property
+    def approver(self) -> str | None:
+        """Who approves a publish this caller makes (``story_operations.signed_in_approver``): the person, or the name a signed-in CLI or MCP session records."""
+        from papyrus_content.story_operations import Caller, signed_in_approver
+
+        return signed_in_approver(Caller(self.actor, self.person, self.lane))
 
 
 def story_command_caller(identity: dict, client=None) -> StoryCommandCaller:
@@ -1463,13 +1607,14 @@ def story_command_caller(identity: dict, client=None) -> StoryCommandCaller:
 
 def story_command_services(client) -> "Services":
     import boto3
-    from papyrus_content.projection.draft_preview import render_saved_version
+    from papyrus_content.projection.draft_preview import preview_link, render_saved_version
     from papyrus_content.projection.runtime import load_projector
     from papyrus_content.story_operations import Services
 
-    def rerender(authoring, lineages: list[str]) -> None:
-        for lineage in lineages:
-            refresh_site_pages_action({"operation": "site_rerender_pages", "scope": "story", "storyLineageId": lineage, "invalidate": False, "async": True}, "story-command")
+    def rerender(authoring, lineages: list[str]) -> list[dict]:
+        """One answer per Story: the refusal or the scheduled job (its ``jobKey``), so the command can say plainly what it knows."""
+        return [refresh_site_pages_action({"operation": "site_rerender_pages", "scope": "story", "storyLineageId": lineage, "invalidate": False, "async": True}, "story-command")
+                for lineage in lineages]
 
     return Services(
         publish=publish_item_action, unpublish=unpublish_item_action, project=lambda c, item_id: project_item_action(c, item_id, unpublished=True),
@@ -1480,6 +1625,7 @@ def story_command_services(client) -> "Services":
             DistributionId=distribution, Id=request)["Invalidation"]["Status"] == "Completed",
         media_bucket=(os.environ.get("PAPYRUS_MEDIA_BUCKET_NAME") or "").strip() or None, s3=boto3.client("s3"), rerender=rerender,
         preview=lambda authoring, row: render_saved_version(authoring, row, os.environ),   # the draft preview: reads the site, writes nothing, takes no lease
+        preview_link=lambda authoring, row: preview_link(authoring, row, os.environ),
         tenant_id=current_tenant_context().tenant_id,
     )
 
@@ -1508,7 +1654,7 @@ def story_command_action(arguments: dict, event: dict, *, client=None, services=
 # --- end stories group ----------------------------------------------------------------------------------------------------------------------
 
 
-SWEEP_TASKS = frozenset({"all", "deploy-render", PAGE_REFRESH_RERENDER_TASK, SEARCH_DOCUMENT_BUILD_TASK})   # whole-site renders: their reads are a named sweep, never over budget
+SWEEP_TASKS = frozenset({"all", "deploy-render", DEPLOY_RENDER_TASK, PAGE_REFRESH_RERENDER_TASK, SEARCH_DOCUMENT_BUILD_TASK})   # whole-site renders: their reads are a named sweep, never over budget
 
 
 def metered_caller(event: dict) -> tuple[str, bool]:
@@ -1521,6 +1667,10 @@ def metered_caller(event: dict) -> tuple[str, bool]:
     if "refreshSitePages" in event:
         return "lambda:content-actions:refreshSitePages", False
     return f"lambda:content-actions:{event.get('fieldName') or 'unknown'}", False
+
+
+def _own_account_id() -> str | None:
+    return (INVOKED_FUNCTION_ARN or "").split(":")[4] if INVOKED_FUNCTION_ARN and INVOKED_FUNCTION_ARN.count(":") >= 4 else None
 
 
 def issue_story_save_action(arguments, identity):
@@ -1605,10 +1755,15 @@ def _handle_field(event):
         from papyrus_content.spime_query import story_activity_page
         from papyrus_content.staff_groups import has_editor_rights
 
-        _require_agent_staff(event.get("identity") or {})
+        from papyrus_content.announcements.actions import is_operator_of_this_account
+
+        identity = event.get("identity") or {}
         tenant = current_tenant_context()
-        if tenant.mode == "shared" and not has_editor_rights(tenant.roles):
-            raise PermissionError("An editor of this publication is required.")
+        # The platform operator's IAM profile (``papyrus --auth iam system pages project``) reads the history the Lambda's projection reads; any other caller is a verified editor.
+        if not is_operator_of_this_account(identity, _own_account_id()):
+            _require_agent_staff(identity)
+            if tenant.mode == "shared" and not has_editor_rights(tenant.roles):
+                raise PermissionError("An editor of this publication is required.")
         args = event["arguments"]
         return story_activity_page(tenant.tenant_id, args["lineageId"], limit=args.get("limit"), cursor=args.get("cursor"))
     if field == "newsroomHold":
@@ -1667,7 +1822,7 @@ def _handle_field(event):
                 identity = event.get("identity") or {}
                 who = story_command_caller(identity, client)
                 provenance = verified_declaration(arguments.get("provenance"), lane=who.lane, subject=identity.get("sub"), client=client)
-                approver = who.person if provenance["actorKind"] == "person" else None
+                approver = who.approver   # an agent in an editor's sign-in approves as that session does
                 if provenance["actorKind"] == "agent":
                     actor = provenance["agentProduct"]
             with editing_as(provenance):

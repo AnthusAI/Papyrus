@@ -15,6 +15,7 @@ for entry in (REPO_ROOT / "src", REPO_ROOT):
 
 from papyrus_content.projection.standard.markdown import item_markdown  # noqa: E402
 from procedures.newsroom.tests.standard_frontend_support import ProjectedSite  # noqa: E402
+from papyrus_content.markus_renderer.external_links import without_tails  # noqa: E402
 
 ISLAND_FILES = {"assets/islands.js": "window.papyrusIslands = {};\n"}
 
@@ -87,7 +88,7 @@ def project_agent_site(context) -> None:
 
 @then('the agent page "{key}" says "{text}"')
 def agent_page_says(context, key: str, text: str) -> None:
-    body = context.site.text(key)
+    body = without_tails(context.site.text(key))   # a headline reads whole, whatever keeps its icon beside its last letter
     assert text in body, body[:4000]
 
 

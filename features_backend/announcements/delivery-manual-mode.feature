@@ -78,9 +78,3 @@ Feature: Manual mode: Papyrus drafts the words, a person posts them and records 
     When the person "ryan" records the address "https://example.org/page/1" for the Delivery "linkedin" "page"
     Then the record is refused saying "automatic Delivery"
     And the Delivery "linkedin" "page" is not sent and has no address
-
-  Scenario: A machine does not record that a person posted
-    Given the words of the Delivery "x" "ryan" are checked against the Story titled "A look at how slow water shapes stone"
-    When an agent tries to record the address "https://example.org/ryan/status/1" for the Delivery "x" "ryan"
-    Then the record is refused as "human_required"
-    And the Delivery "x" "ryan" is not sent and has no address

@@ -23,39 +23,39 @@ Feature: Pictures saved on a tenant site can be published
   Scenario: A tenant story's picture is stored at the same key as on any other site
     When the story is saved with the folder of pictures
     Then the save succeeds
-    And the only stored file is "media/assets/hello/chart.png"
-    And the media row for "assets/hello/chart.png" is stored at "media/assets/hello/chart.png"
+    And the only stored file is "media/assets/80a0cdd0/chart.png"
+    And the media row for "assets/80a0cdd0/chart.png" is stored at "media/assets/80a0cdd0/chart.png"
 
   Scenario: The media rows name the key where the file exists, never a tenant folder
     When the story is saved with the folder of pictures
-    Then the media row for "assets/hello/chart.png" is stored at "media/assets/hello/chart.png" where the file exists
+    Then the media row for "assets/80a0cdd0/chart.png" is stored at "media/assets/80a0cdd0/chart.png" where the file exists
 
   Scenario: The published media row names the key where the file exists
     When the story is saved with the folder of pictures
     And the bucket announces the stored pictures to the site's image function
     Then the new version can be published
-    And the published media row for "assets/hello/chart.png" is stored at "media/assets/hello/chart.png" where the file exists
+    And the published media row for "assets/80a0cdd0/chart.png" is stored at "media/assets/80a0cdd0/chart.png" where the file exists
 
   Scenario: Save, renditions and publish agree on a tenant site
     When the story is saved with the folder of pictures
     And the bucket announces the stored pictures to the site's image function
-    Then the renditions exist for "assets/hello/chart.png"
+    Then the renditions exist for "assets/80a0cdd0/chart.png"
     And the publish check of the new version passes
     And the new version can be published
 
   Scenario: Publishing before the renditions exist is refused with a command that works
     When the story is saved with the folder of pictures
     Then the publish check of the new version is refused before anything is written
-    And the refusal names "assets/hello/chart.png", "media/assets/hello/chart.png" and "papyrus system pages create-renditions --source assets/hello/chart.png"
+    And the refusal names "assets/80a0cdd0/chart.png", "media/assets/80a0cdd0/chart.png" and "papyrus system pages create-renditions --source assets/80a0cdd0/chart.png"
     And nothing is published
 
   Scenario: A story saved with the old tenant key is repaired without uploading again
     Given the story's picture was saved under the old tenant key
     When the repair is planned
-    Then the plan copies "media/machines-on-machines/assets/hello/chart.png" to "media/assets/hello/chart.png"
+    Then the plan copies "media/machines-on-machines/assets/80a0cdd0/chart.png" to "media/assets/80a0cdd0/chart.png"
     And nothing was changed by the repair
     When the repair is written
-    Then the story's media rows point at "media/assets/hello/chart.png"
+    Then the story's media rows point at "media/assets/80a0cdd0/chart.png"
     And both the old and the new file are stored
     And no file was uploaded again
     When the bucket announces the stored pictures to the site's image function
@@ -64,10 +64,10 @@ Feature: Pictures saved on a tenant site can be published
   Scenario: A row left pointing at the tenant key while the file sits at the one key is pointed at the file
     Given the story's picture was saved at the one key but its media rows name the old tenant key
     When the repair is planned
-    Then the plan copies nothing and re-points the rows to "media/assets/hello/chart.png"
+    Then the plan copies nothing and re-points the rows to "media/assets/80a0cdd0/chart.png"
     And nothing was changed by the repair
     When the repair is written
-    Then the story's media rows point at "media/assets/hello/chart.png"
+    Then the story's media rows point at "media/assets/80a0cdd0/chart.png"
     And only the rows' storage paths were written
     And no file was uploaded again
 
@@ -75,8 +75,8 @@ Feature: Pictures saved on a tenant site can be published
     Given the story's picture was saved under the old tenant key
     And the old file is gone from the bucket
     When the repair is written
-    Then the repair fails naming "media/machines-on-machines/assets/hello/chart.png"
-    And the story's media rows still point at "media/machines-on-machines/assets/hello/chart.png"
+    Then the repair fails naming "media/machines-on-machines/assets/80a0cdd0/chart.png"
+    And the story's media rows still point at "media/machines-on-machines/assets/80a0cdd0/chart.png"
 
   Scenario: A story that is already at the one key has nothing to repair
     When the story is saved with the folder of pictures
@@ -86,12 +86,12 @@ Feature: Pictures saved on a tenant site can be published
 
   Scenario: A signed-in editor asks for renditions without an AWS login
     When the story is saved with the folder of pictures
-    And renditions are requested for "assets/hello/chart.png" by the signed-in editor
+    And renditions are requested for "assets/80a0cdd0/chart.png" by the signed-in editor
     Then the request succeeds and the file was announced again
     When the bucket announces the stored pictures to the site's image function
     Then the publish check of the new version passes
 
   Scenario: Asking for renditions of a picture stored under the old tenant key says how to move it
     Given the story's picture was saved under the old tenant key
-    When renditions are requested for "assets/hello/chart.png" by the signed-in editor
-    Then the request fails naming "media/assets/hello/chart.png" and "papyrus stories repair-image-paths"
+    When renditions are requested for "assets/80a0cdd0/chart.png" by the signed-in editor
+    Then the request fails naming "media/assets/80a0cdd0/chart.png" and "papyrus stories repair-image-paths"

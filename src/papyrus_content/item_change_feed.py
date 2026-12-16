@@ -35,6 +35,7 @@ import json
 from dataclasses import dataclass, field
 from typing import Any, Callable, Mapping
 
+from . import site_origin as public_origin
 from . import wake_keys
 from . import agent_listeners as listener_index
 from .item_stars import item_stars
@@ -164,6 +165,7 @@ class Site:
     site_bucket: str | None = None
     openai_key_parameter: str | None = None
     site_origin: str | None = None
+    site_urls: Mapping[str, Any] | None = None
 
     @classmethod
     def from_environment(cls, environment: Mapping[str, str]) -> "Site":
@@ -172,7 +174,7 @@ class Site:
 
         return cls(publication_id=value("PAPYRUS_AGENT_PUBLICATION_ID") or "", appsync_endpoint=value("PAPYRUS_GRAPHQL_ENDPOINT") or "",
                    tenant_id=value("PAPYRUS_TENANT_ID"), site_bucket=value("PAPYRUS_SITE_BUCKET"), openai_key_parameter=value("PAPYRUS_OPENAI_KEY_PARAMETER"),
-                   site_origin=value("PAPYRUS_SITE_ORIGIN"))
+                   site_origin=public_origin.from_environment(environment), site_urls=public_origin.urls_from_environment(environment))
 
 
 def _reason(change: Change, agent: str) -> str:
@@ -211,6 +213,8 @@ def wake_request(change: Change, listener: Mapping[str, Any], site: Site) -> dic
                         ("siteOrigin", site.site_origin)):
         if value:
             request[name] = value
+    if site.site_urls:
+        request["siteUrls"] = dict(site.site_urls)   # what names a Story's page before it is in the sitemap (``story_address``)
     return request
 
 

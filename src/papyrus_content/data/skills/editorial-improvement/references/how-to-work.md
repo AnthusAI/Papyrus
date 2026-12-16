@@ -123,6 +123,10 @@ names Markus accepts are `callout` (with `note`, `tip`, `warning` and
 and `::video` handle pictures and video (see
 [markus-content-markup.md and the
 Markus language reference for attributes).
+`::tweet{url="https://x.com/USER/status/ID"}` shows an X post as a static card:
+the save fetches it once and stores a snapshot, so write only the line (never
+the `tweets:` front matter) and cite it as `[@tweet-ID]`. Run
+`papyrus guide write-story` for refresh and the fallback.
 
 Good uses:
 - A short "the short version" note near the top of a long piece.
@@ -147,8 +151,8 @@ blockquote means; on some sites it draws the large pull-quote panel.
    --front-matter-file F --images DIR --reason R`. Pass `--images` with
    every picture the body names, day and Night versions, whenever the body
    names pictures by local file name.
-3. Run the lens checks on the saved version (`stories check-lenses`; pass
-   `--static <site repo>/web` so the site-level checks can run). If they
+3. Run the lens checks on the saved version (`stories check-lenses`; the site-level checks read the
+   site's web directory from `PAPYRUS_SITE_STATIC_DIR`). If they
    find something to fix, fix it and save again. Expect check, save,
    lens-check, and perhaps one more save.
 4. Close the Story's checklist steps honestly. A skip needs a real reason.

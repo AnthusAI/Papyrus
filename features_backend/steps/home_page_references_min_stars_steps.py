@@ -15,6 +15,7 @@ for entry in (REPO_ROOT / "src", REPO_ROOT):
 from features_backend.steps.home_page_references_filters_steps import document_of, numbers_in, page_with  # noqa: E402
 from procedures.newsroom.tests.reference_list_support import list_files, project, record  # noqa: E402
 from procedures.newsroom.tests.test_reference_list_paging import chain, keys_in, section_of  # noqa: E402
+from papyrus_content.markus_renderer.external_links import without_tails  # noqa: E402
 
 LOW_RATED_NEWEST = 8
 HIGH_RATINGS = (3, 4, 5, 4, 3, 5)
@@ -110,7 +111,7 @@ def _(context, count):
 @then("the page shows the 22 videos not rated 1 or 2 in the order a page without minStars gives them")
 def _(context):
     html = context.site.text("wire/index.html")
-    order = [int(number) for number in re.findall(r"Reference number (\d+)", html)]
+    order = [int(number) for number in re.findall(r"Reference number (\d+)", without_tails(html))]
     order = list(dict.fromkeys(order))
     unfiltered = [number_of(found["key"]) for found in sorted(context.records, key=lambda found: found["rank"])]
     expected = [number for number in unfiltered if number not in low_rated_numbers(context)]

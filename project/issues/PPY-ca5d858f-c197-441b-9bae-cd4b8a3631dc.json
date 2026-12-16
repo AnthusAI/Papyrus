@@ -38,12 +38,39 @@
       "text": "Checked 2026-12-12: the measured times are in the 12-11 comment (41, 57, 46 min from release merge to MoM Amplify end; 6.7.1 outlier 108 min, npm publish 75 min). Not closing: that comment's own close condition is MoM #482 landing and one Papyrus release reaching MoM live with no hand step. MoM #482 (ci: approve the held checks of bot-opened bump and release pull requests) is still OPEN.",
       "created_at": "2026-12-12T07:00:24.946157Z",
       "comment_type": "default"
+    },
+    {
+      "id": "db0b09ea-1eee-4b40-9540-38fec4453ce8",
+      "author": "home",
+      "text": "Board sweep 2026-12-14 (Ryan: close completed issues). Open. Close condition is MoM #482 landing and one Papyrus release reaching MoM live with no hand step. MoM #482 is still OPEN (checked 12-14).",
+      "created_at": "2026-12-15T01:19:14.902403Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude-code",
+        "model": "claude-sonnet-5-5",
+        "name": "board-sweep"
+      }
+    },
+    {
+      "id": "d75a1594-8621-40ec-b293-92a7fa7f0325",
+      "author": "home",
+      "text": "Checked 2026-12-15 for the close condition. MoM #482 is already MERGED (to develop, 03:17Z today; follow-up #587 'approver reads a held run from its conclusion' merged 08:23Z), so there is nothing to rebase. It fixes the held-checks half: bump and release PRs now get their own ci and synth runs approved (approve-checks job in bump-papyrus.yml, tools/approve_held_bot_runs.py in release-pr.yml), and the auto-merge works. The release-pr.yml deploy-main job now also dispatches deploy.yml on main by itself: the dispatches of 'CI and deploy' on main for 6.33.0 and 6.34.1 were made by github-actions[bot], not by a person.\nNOT closed: a release still needs two hand dispatches. Runs 49588448693 (Bump Papyrus, 6.34.1, 11:22 ET) and 49619232011 (6.34.2) and the Release PR runs 49589876899 and 49547971703 were workflow_dispatch by a person (endymion). Reasons: (1) the bump workflow's '*/30' schedule is run by GitHub only every few hours (scheduled runs on 12-15: 07:51Z only; the others were hand dispatches), so a new Papyrus release waits for the next scheduled bump; (2) the bump PR merges with GITHUB_TOKEN, which fires no push event, so release-pr.yml's push trigger never starts and the release PR waits for its 6-hourly schedule or a hand dispatch. Measured today, release merge to main to MoM deploy dispatch: 6.34.1 PR #598 merged 11:32 ET, deploy run 11:33 ET.\nSmallest fix, not built here: (a) in bump-papyrus.yml, after approve-checks wait for the bump PR to merge and dispatch release-pr.yml, the same way deploy-main waits and dispatches deploy.yml; (b) a trigger for the bump that does not depend on GitHub's schedule: the Papyrus release workflow (after npm publish) dispatching MoM's bump-papyrus.yml needs a token that can dispatch in another repository (a fine-grained token or the Papyrus app installation), which is a decision for Ryan. Close when one Papyrus release reaches MoM live inside 60 minutes with no one dispatching anything.",
+      "created_at": "2026-12-15T19:20:59.468063Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude-code",
+        "model": "claude-sonnet-5-5",
+        "name": "board-verify"
+      }
     }
   ],
   "created_at": "2026-12-08T21:13:29.495930Z",
-  "updated_at": "2026-12-12T07:00:24.946485Z",
+  "updated_at": "2026-12-15T19:21:12.261815Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
-  "custom": {}
+  "custom": {
+    "project_label": "PPY",
+    "source": "shared"
+  }
 }

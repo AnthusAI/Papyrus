@@ -602,7 +602,7 @@ References get the Stories' rule (epic PPY-fb6150, successor of PPY-3c4b68): ran
 
 Every site has `::image{...}` (responsive pictures from renditions), `[@key]` and `::citations` without declaring anything in
 `web/projection.json`. A site opts out with `"images": false` or `"citations": false`, sets `"citations": {"links": "external" | "internal" | "none"}` to change how
-the bibliography links a source (default `external`; see [markus-content-markup.md](markus-content-markup.md#how-the-bibliography-links-a-source)), and configures pictures by declaring
+the bibliography links a source (default `external`; see [markus-content-markup.md](markus-content-markup.md#how-the-bibliography-links-a-source)), shows every marker as a superscript number under a References heading and ends every outside link with the external-link icon, with no setting (see [markus-content-markup.md](markus-content-markup.md#how-a-marker-reads-in-the-text) and [the icon](markus-content-markup.md#the-external-link-icon); the settings `citations.inline` and `citations.externalIcon` were removed), and configures pictures by declaring
 `"images": { ... }` (`widths`, `formats`, `quality`, `layouts`, `gatsby_parity`, `listing_max_width`; Anth.us declares
 `gatsby_parity`, `placeholder` and `listing_max_width` only to match its earlier Gatsby site). With nothing declared the
 renditions are the pipeline defaults: widths 480, 768, 1024, 1366 and 1920, WebP, a 1024 px fallback, lazy loading, no

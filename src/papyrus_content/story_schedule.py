@@ -1,14 +1,20 @@
-"""Scheduled publishing: one version of a Story goes live at a chosen moment (docs/scheduled-publishing.md; plan: docs/plans/scheduled-publishing-and-announcements.md).
+"""Scheduled publishing: a Story goes live at a chosen moment (docs/scheduled-publishing.md; plan: docs/plans/scheduled-publishing-and-announcements.md).
 
-The schedule lives on the Item row of the version it publishes: ``scheduledPublishAt`` (a UTC instant), ``scheduledBy``, ``scheduledAt``, ``scheduleName`` (the
-EventBridge Scheduler schedule) and ``scheduleState`` (``scheduled``, ``publishing`` or ``blocked``; present only while a schedule exists, so the index
-``scheduleState`` + ``scheduledPublishAt`` stays sparse). Each scheduled version has one one-off Scheduler schedule that invokes content-actions at that moment with
-``{"projectionTask": {"task": "publish-scheduled", "itemId", "scheduledPublishAt"}}``.
+The schedule belongs to the Story and publishes its newest saved version (Ryan, 2026-12-15: "If we tweak a scheduled article then we're going to want our tweaks to be
+published when it's published on schedule. It is incorrect for a schedule to point to a specific version and ignore later updates."). It is stored on the Item row of
+the Story's newest version: ``scheduledPublishAt`` (a UTC instant), ``scheduledBy``, ``scheduledAt``, ``scheduleName`` (the EventBridge Scheduler schedule) and
+``scheduleState`` (``scheduled``, ``publishing`` or ``blocked``; present only while a schedule exists, so the index ``scheduleState`` + ``scheduledPublishAt`` stays
+sparse). Each scheduled Story has one one-off Scheduler schedule that invokes content-actions at that moment with
+``{"projectionTask": {"task": "publish-scheduled", "itemId", "scheduledPublishAt"}}``; ``itemId`` is only the version the schedule was made on.
 
+* **Follows the Story.** Every save of a Story moves its schedule to the new version (``carry_forward``, called by ``save_story_version``, the one door every save
+  path goes through), so the board, the calendar, Today and ``stories scheduled list`` read the Story's newest version without looking anything up. The run does not
+  rely on that: it reads the Story's lineage, finds the schedule wherever it sits (the event's ``itemId`` may be an older version, as for a schedule made before this
+  rule) and publishes the newest version at that moment.
 * **Exactly once.** The run first claims the row with a conditional update (``scheduled`` at exactly the time the event names -> ``publishing``). A duplicate run, or a
-  run for a time the editor has since changed, fails the condition and stops without touching anything.
-* **Pinned version.** Versions are immutable, so the schedule is the reviewed text. If a newer version was saved after scheduling, nothing is published: the row
-  becomes ``blocked`` and the site's editors get a review request in the Notification Center.
+  run for a time the editor has since changed, fails the condition and stops without touching anything. A save that lands while a run holds the claim does not move it.
+* **The normal publish gate decides at that time.** If the newest version cannot publish (a rewrite left review steps open), the row becomes ``blocked`` and the site's
+  editors get a review request in the Notification Center that names what is open.
 * **Time zones.** Only the UTC instant is stored. A time typed without an offset is read in the publication's time zone; a wall-clock time that does not exist
   (the spring-forward gap) is refused and one that happens twice (fall back) asks which.
 
@@ -20,6 +26,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import os
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -29,10 +36,14 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from .content_item_lifecycle import UNTYPED_ITEM_TYPE, is_story_item_type
 from .follow_up_timers import OneShotSchedules
 
+log = logging.getLogger(__name__)
+
 SCHEDULE_FIELDS = ("scheduledPublishAt", "scheduledBy", "scheduledAt", "scheduleState", "scheduleName")
 SCHEDULED, PUBLISHING, BLOCKED = "scheduled", "publishing", "blocked"
 STATES = (SCHEDULED, PUBLISHING, BLOCKED)
 OVERDUE = "overdue"
+#: How many times a run reads the schedule again when a save moves it between the read and the claim.
+CLAIM_ATTEMPTS = 3
 #: The task the Scheduler event carries (inside ``projectionTask``, as every other scheduled content-actions task does).
 TASK_NAME = "publish-scheduled"
 ZONE_ENV = "PAPYRUS_PUBLICATION_TIME_ZONE"
@@ -42,7 +53,7 @@ DEAD_LETTER_ARN_ENV = "PAPYRUS_SCHEDULER_DEAD_LETTER_ARN"
 NAME_PREFIX_ENV = "PAPYRUS_SCHEDULE_NAME_PREFIX"
 #: Who may schedule: the groups that may call ``publishItem`` (amplify/data/schema.ts ``contentWriteGroups``).
 PUBLISH_GROUPS = ("editor", "admin")
-BLOCKED_MESSAGE = "A newer version was saved after this was scheduled. Schedule it again."
+BLOCKED_MESSAGE = "This was not published at its scheduled time. The review request says why; fix that, then schedule it again or publish it."
 UNRATED_NOTE = "Unrated: it will publish but will not be listed or announced until it is rated."
 REQUIRED_RATING_NOTE = ("This site requires a rating before a Story publishes: rate it (papyrus stories set-rating) before the scheduled time, "
                         "or the publish is refused and it shows as overdue.")
@@ -219,6 +230,67 @@ def scheduled_versions(client: Any, lineage_id: str) -> list[dict[str, Any]]:
     return [row for row in client.list_by_index("itemScheduleByLineage", lineage_id) if row.get("scheduleState")]
 
 
+def carry_forward(client: Any, record: Mapping[str, Any], now: str | None = None) -> bool:
+    """A Story's schedule follows its newest version: ``record`` is a version that was just saved, and the Story's schedule moves onto it from the version that holds it.
+    Called by ``save_story_version``, the one door every save path (command line, tools, console, pictures, agents) goes through.
+
+    Only a ``scheduled`` or ``blocked`` row moves. A row a run is publishing (``publishing``) stays: the run holds its claim and reads the newest version itself. The
+    old row is cleared only if it is still in the state it was read in; if a run claimed it in between, the copy is taken off the new version again, so one run is
+    the only thing that can publish the schedule. A failure leaves the schedule where it was, which is still correct: the run finds it by the Story, not by the version.
+    Returns whether the schedule moved."""
+    has_fields = getattr(client, "has_schedule_fields", None)
+    if has_fields is None or not has_fields():
+        return False
+    lineage_id = str(record.get("lineageId") or record["id"])
+    holders = [row for row in scheduled_versions(client, lineage_id) if row["id"] != record["id"] and row.get("scheduleState") in (SCHEDULED, BLOCKED)]
+    if not holders:
+        return False
+    stamp = now or utc_text(datetime.now(timezone.utc))
+    holders.sort(key=lambda row: int(row.get("versionNumber") or 0))
+    holder = holders[-1]
+    client.update_record("Item", {"id": record["id"], **{name: holder[name] for name in SCHEDULE_FIELDS if holder.get(name)}, "updatedAt": stamp})
+    if not client.update_record_if("Item", clearing_update(holder, stamp), {"scheduleState": {"eq": holder["scheduleState"]}}):
+        client.update_record("Item", clearing_update(record, stamp))
+        return False
+    for older in holders[:-1]:   # a Story has one schedule; an older rule could leave a second row, and it goes
+        client.update_record("Item", clearing_update(older, stamp))
+    return True
+
+
+def carry_forward_quietly(client: Any, record: Mapping[str, Any]) -> bool:
+    """``carry_forward`` for the save path: the version is already saved, so a failure is logged and never fails the save."""
+    try:
+        return carry_forward(client, record)
+    except Exception:   # noqa: BLE001 - the schedule stays on its earlier version, where the run still finds it
+        log.warning(json.dumps({"event": "papyrus_schedule_carry_failed", "itemId": record.get("id")}), exc_info=True)
+        return False
+
+
+def save_note(client: Any, record: Mapping[str, Any], environment: Mapping[str, str] | None = None) -> str | None:
+    """What an editor should hear in the answer to a save: the Story is scheduled and the normal publish gate would refuse this version at that time, in the gate's own
+    words. None when the Story is not scheduled or the version can publish. Reads only, and never fails the save."""
+    try:
+        has_fields = getattr(client, "has_schedule_fields", None)
+        if has_fields is None or not has_fields():
+            return None
+        held = [row for row in scheduled_versions(client, str(record.get("lineageId") or record["id"])) if row.get("scheduleState") in (SCHEDULED, BLOCKED)]
+        if not held:
+            return None
+        from .story_checklist import ChecklistError, require_checklist_closed
+
+        try:
+            require_checklist_closed(client, dict(record))
+        except ChecklistError as error:
+            env = os.environ if environment is None else environment
+            at = str(held[-1].get("scheduledPublishAt"))
+            zone_name = (env.get(ZONE_ENV) or "").strip() or None
+            when = (local_view(at, zone_name).get("label") if zone_name else None) or f"{at} UTC"
+            return f"This Story is scheduled for {when}, and this version would not publish then: {error} Close those steps before then or the schedule is blocked."
+    except Exception:   # noqa: BLE001 - a note never fails a save
+        log.warning(json.dumps({"event": "papyrus_schedule_save_note_failed", "itemId": record.get("id")}), exc_info=True)
+    return None
+
+
 # --- the service ---------------------------------------------------------------------------------------------------------------------------------------
 
 
@@ -315,7 +387,7 @@ class ScheduleService:
             raise ScheduleError("not-found", f"No Story {lineage_id} in this site.")
         dry_run = bool(arguments.get("dryRun"))
         if wants_clear:
-            return self._clear(lineage_id, rows, pinned_id, dry_run)
+            return self._clear(lineage_id, rows, dry_run)
         return self._set(lineage_id, rows, pinned_id, str(at_text), caller, dry_run)
 
     def _set(self, lineage_id: str, rows: list[dict[str, Any]], pinned_id: str | None, at_text: str, caller: Caller, dry_run: bool) -> dict[str, Any]:
@@ -323,8 +395,8 @@ class ScheduleService:
         scheduler = self._require_scheduler()
         newest = rows[-1]
         row = next((candidate for candidate in rows if candidate["id"] == pinned_id), newest) if pinned_id else newest
-        if row["id"] != newest["id"]:
-            raise ScheduleError("not-newest", f"Version {row.get('versionNumber')} is not the newest version of this Story. Schedule version {newest.get('versionNumber')}.")
+        if row["id"] != newest["id"]:   # itemId only checks that the caller read the newest version; the schedule is the Story's and publishes whatever is newest then
+            raise ScheduleError("not-newest", f"Version {row.get('versionNumber')} is not the newest version of this Story. Read version {newest.get('versionNumber')}, then schedule the Story.")
         if not is_story_item_type(row.get("type")):
             raise ScheduleError("not-a-story", "Only Stories can be scheduled.")
         if row.get("type") == UNTYPED_ITEM_TYPE:
@@ -333,8 +405,8 @@ class ScheduleService:
         if instant <= self.now():
             raise ScheduleError("time-passed", "That time has passed.")
         at = utc_text(instant)
-        if row.get("scheduleState") == PUBLISHING:
-            raise ScheduleError("publishing", "This version is being published right now.")
+        if any(other.get("scheduleState") == PUBLISHING for other in rows):
+            raise ScheduleError("publishing", "This Story is being published right now.")
         item = self.client.get_record("Item", row["id"]) or row
         from .publish_gate import ensure_publish_approval
         from .publishing import PublishError
@@ -355,7 +427,7 @@ class ScheduleService:
             raise ScheduleError(error.code, error.message) from error
         for other in replaced:   # a Story has one schedule: scheduling this version replaces the earlier one
             self._remove(other)
-        name = scheduler.name_for(row["id"])
+        name = row.get("scheduleName") or scheduler.name_for(row["id"])   # a Story already scheduled keeps its one Scheduler entry, moved to the new time
         scheduler.upsert(name, row["id"], at, self.client.tenant_id)   # the timer first: a timer without a row fires harmlessly, a row without a timer would never fire
         written = self.client.update_record_if(
             "Item",
@@ -364,16 +436,16 @@ class ScheduleService:
             {"or": [{"scheduleState": {"attributeExists": False}}, {"scheduleState": {"ne": PUBLISHING}}]},
         )
         if not written:
-            raise ScheduleError("publishing", "This version started publishing while you were scheduling it.")
+            raise ScheduleError("publishing", "This Story started publishing while you were scheduling it.")
         return result
 
-    def _clear(self, lineage_id: str, rows: list[dict[str, Any]], pinned_id: str | None, dry_run: bool) -> dict[str, Any]:
-        scheduled = [row for row in rows if row.get("scheduleState") and (pinned_id is None or row["id"] == pinned_id)]
+    def _clear(self, lineage_id: str, rows: list[dict[str, Any]], dry_run: bool) -> dict[str, Any]:
+        scheduled = [row for row in rows if row.get("scheduleState")]   # the schedule is the Story's, wherever it sits
         if not scheduled:
             raise ScheduleError("not-scheduled", "This Story has no schedule.")
         busy = [row for row in scheduled if row.get("scheduleState") == PUBLISHING]
         if busy:
-            raise ScheduleError("publishing", "This version is being published right now.")
+            raise ScheduleError("publishing", "This Story is being published right now.")
         if not dry_run:
             for row in scheduled:
                 self._remove(row)
@@ -415,9 +487,10 @@ class ScheduleService:
             stored = [state for state in STATES if state in wanted or (state != BLOCKED and OVERDUE in wanted)]
             found = [row for state in stored for row in self.client.list_schedule(state, start, end)]
         entries = [self.entry(row) for row in sorted(found, key=lambda row: str(row.get("scheduledPublishAt")))]
-        if head is not None:   # one Story's read has every version, so it can say what the newest one is
+        if head is not None:   # one Story's read has every version: the schedule is the Story's, so it is shown with the newest version (a schedule made before it followed saves may still sit on an earlier one)
             for entry in entries:
-                entry.update({"headItemId": head["id"], "headVersionNumber": head.get("versionNumber"), "newerVersionExists": head["id"] != entry["itemId"]})
+                if head["id"] != entry["itemId"]:
+                    entry.update({"itemId": head["id"], "versionNumber": head.get("versionNumber"), "title": _title(head)})
             if entries:   # what scheduling does for this Story's rating, read from its newest version (the one an editor would schedule)
                 notes = self.rating_notes(self.client.get_record("Item", head["id"]) or head)
                 for entry in entries:
@@ -449,48 +522,109 @@ class ScheduleService:
     # the run at the scheduled time
 
     def run_scheduled_publish(self, item_id: str, scheduled_at: str, publish: Callable[[dict[str, Any]], Any]) -> dict[str, Any]:
-        """What the Scheduler's event does. ``publish(row)`` publishes the version (the normal publish path) and returns its answer."""
-        row = self.client.get_record("Item", item_id)
-        if row is None or row.get("scheduleState") != SCHEDULED or row.get("scheduledPublishAt") != scheduled_at:
-            return {"ok": True, "published": False, "reason": "no longer scheduled for this time", "itemId": item_id}
-        claimed = self.client.update_record_if(
-            "Item", {"id": item_id, "scheduleState": PUBLISHING, "updatedAt": utc_text(self.now())},
-            {"scheduleState": {"eq": SCHEDULED}, "scheduledPublishAt": {"eq": scheduled_at}},
-        )
-        if not claimed:
-            return {"ok": True, "published": False, "reason": "another run claimed it or the schedule changed", "itemId": item_id}
-        lineage_id = str(row.get("lineageId") or item_id)
-        newest = max(int(other.get("versionNumber") or 0) for other in self.lineage_rows(lineage_id))
-        if newest > int(row.get("versionNumber") or 0):
-            self.client.update_record_if(
-                "Item", {"id": item_id, "scheduleState": BLOCKED, "updatedAt": utc_text(self.now())},
-                {"scheduleState": {"eq": PUBLISHING}},
-            )
-            self._tell_editors(row, newest)
-            return {"ok": True, "published": False, "blocked": True, "reason": BLOCKED_MESSAGE, "itemId": item_id}
+        """What the Scheduler's event does. ``publish(row)`` publishes the Story's newest version (the normal publish path) and returns its answer.
+
+        ``item_id`` is the version the schedule was made on, which may be an older version: the run reads the Story's lineage, finds the schedule wherever it sits now and
+        publishes the newest version at this moment."""
+        # The Item read leaves the schedule fields out (they are not in ITEM_FIELDS), so ask for them: without them every run reads a row that "is not scheduled".
+        anchor = self.client.get_record_with_fields("Item", item_id, " ".join(SCHEDULE_FIELDS))
+        if anchor is None:
+            return self._skip(item_id, None, scheduled_at, "the version no longer exists")
+        lineage_id = str(anchor.get("lineageId") or item_id)
+        holder: dict[str, Any] | None = None
+        for _attempt in range(CLAIM_ATTEMPTS):   # a save moves the schedule to its new version between the read and the claim: read again
+            rows = self.lineage_rows(lineage_id)
+            holder = self._holder(rows, scheduled_at)
+            if holder is None:
+                scheduled = [row for row in rows if row.get("scheduleState")]
+                if not scheduled:
+                    return self._skip(item_id, None, scheduled_at, "the Story has no schedule (it was published, taken down or cleared)")
+                return self._skip(item_id, scheduled[-1], scheduled_at, self._skip_reason(scheduled[-1], scheduled_at) or "the schedule changed")
+            if self.client.update_record_if(
+                "Item", {"id": holder["id"], "scheduleState": PUBLISHING, "updatedAt": utc_text(self.now())},
+                {"scheduleState": {"eq": SCHEDULED}, "scheduledPublishAt": {"eq": scheduled_at}},
+            ):
+                break
+            holder = None
+        if holder is None:
+            return self._skip(item_id, None, scheduled_at, "another run claimed it or the schedule changed")
+        # The claim is held, so a save no longer moves the schedule; the newest version is read now and is what publishes.
+        newest = max(self.lineage_rows(lineage_id), key=lambda row: int(row.get("versionNumber") or 0))
+        target = {**newest, "scheduledBy": holder.get("scheduledBy"), "scheduledPublishAt": holder.get("scheduledPublishAt")}
+        from .publishing import PublishError
+
         try:
-            answer = publish(row)
+            answer = publish(target)
+        except PublishError as error:
+            # The normal publish gate refuses this version (review steps open, an unrendered page): repeating the run cannot change that, so the schedule is blocked and the
+            # editors are told what is open.
+            self.client.update_record_if("Item", {"id": holder["id"], "scheduleState": BLOCKED, "updatedAt": utc_text(self.now())}, {"scheduleState": {"eq": PUBLISHING}})
+            self._tell_editors_blocked(holder, newest, error.message)
+            return {"ok": True, "published": False, "blocked": True, "reason": error.message, "code": error.code, "itemId": newest["id"]}
         except Exception:
             # Nothing was published (or the publish is safe to repeat): hand the schedule back so the retry can claim it. It stays overdue until it publishes.
             self.client.update_record_if(
-                "Item", {"id": item_id, "scheduleState": SCHEDULED, "updatedAt": utc_text(self.now())}, {"scheduleState": {"eq": PUBLISHING}}
+                "Item", {"id": holder["id"], "scheduleState": SCHEDULED, "updatedAt": utc_text(self.now())}, {"scheduleState": {"eq": PUBLISHING}}
             )
             raise
-        self.clear_through(lineage_id, int(row.get("versionNumber") or 0))
-        return {"ok": True, "published": True, "itemId": item_id, "publish": answer}
+        self.clear_through(lineage_id, int(newest.get("versionNumber") or 0))
+        return {"ok": True, "published": True, "itemId": newest["id"], "publish": answer}
 
-    def _tell_editors(self, row: Mapping[str, Any], newest: int) -> None:
-        """A flag in the Notification Center: the schedule did not publish. One request per version (raising it again returns the same one)."""
+    @staticmethod
+    def _holder(rows: list[dict[str, Any]], scheduled_at: str) -> dict[str, Any] | None:
+        """The row that holds the schedule this event is for: ``scheduled`` at exactly the time the event names. The newest wins if an older rule left two."""
+        due = [row for row in rows if row.get("scheduleState") == SCHEDULED and row.get("scheduledPublishAt") == scheduled_at]
+        return max(due, key=lambda row: int(row.get("versionNumber") or 0)) if due else None
+
+    def _skip_reason(self, row: Mapping[str, Any] | None, scheduled_at: str) -> str | None:
+        """Why this run has nothing to publish, in plain words, or None when the row is scheduled for exactly this time."""
+        if row is None:
+            return "the version no longer exists"
+        if not row.get("scheduleState"):
+            return "the version has no schedule (it was published, taken down or cleared)"
+        if row.get("scheduleState") != SCHEDULED:
+            return f"the Story's schedule is {row.get('scheduleState')}, not scheduled"
+        if row.get("scheduledPublishAt") != scheduled_at:
+            return f"the Story is scheduled for {row.get('scheduledPublishAt')}, not for {scheduled_at}"
+        return None
+
+    def _skip(self, item_id: str, row: Mapping[str, Any] | None, scheduled_at: str, reason: str) -> dict[str, Any]:
+        """A run that publishes nothing says why: in the log always, and to the editors when the version is still waiting past its time (an overdue schedule
+        must not go quiet)."""
+        overdue = row is not None and row.get("scheduleState") == SCHEDULED and effective_state(row, self.now()) == OVERDUE
+        log.log(logging.ERROR if overdue else logging.WARNING, json.dumps({"event": "papyrus_scheduled_publish_skipped", "itemId": item_id, "scheduledPublishAt": scheduled_at,
+                                                                         "reason": reason, "overdue": overdue}))
+        if overdue:
+            self._tell_editors_overdue(row, reason)
+        return {"ok": True, "published": False, "reason": f"no longer scheduled for this time: {reason}", "itemId": item_id}
+
+    def _tell_editors_overdue(self, row: Mapping[str, Any], reason: str) -> None:
+        """The flag for a schedule whose time passed with the version still waiting. One request per version and time (raising it again returns the same one)."""
         from . import review_requests as rr
 
-        lineage_id = str(row.get("lineageId") or row["id"])
         digest = hashlib.sha256(f"{row['id']}\n{row.get('scheduledPublishAt')}".encode("utf-8")).hexdigest()[:20]
         label = local_view(str(row.get("scheduledPublishAt")), self.zone_name).get("label") or str(row.get("scheduledPublishAt"))
         rr.raise_review(
-            self.client, request_id=f"rr-schedule-blocked-{digest}", subject={"type": "story", "id": lineage_id}, mode="flag",
+            self.client, request_id=f"rr-schedule-overdue-{digest}", subject={"type": "story", "id": str(row.get("lineageId") or row["id"])}, mode="flag",
             reason=f"Not published as scheduled: {_title(row)}",
-            ask=f"Version {row.get('versionNumber')} was scheduled for {label}, but version {newest} was saved after that. {BLOCKED_MESSAGE}",
+            ask=f"Version {row.get('versionNumber')} was scheduled for {label} and has not gone live: {reason}. Publish it now or schedule it again.",
             raised_by=REVIEW_REQUEST_RAISED_BY, links=[{"type": "story", "id": str(row["id"]), "label": f"version {row.get('versionNumber')}"}],
+        )
+
+    def _tell_editors_blocked(self, row: Mapping[str, Any], newest: Mapping[str, Any], reason: str) -> None:
+        """A flag in the Notification Center: the schedule did not publish because the normal publish gate refused the newest version, and the reason names what is
+        open. One request per Story and time (raising it again returns the same one)."""
+        from . import review_requests as rr
+
+        lineage_id = str(newest.get("lineageId") or newest["id"])
+        digest = hashlib.sha256(f"{lineage_id}\n{row.get('scheduledPublishAt')}".encode("utf-8")).hexdigest()[:20]
+        label = local_view(str(row.get("scheduledPublishAt")), self.zone_name).get("label") or str(row.get("scheduledPublishAt"))
+        rr.raise_review(
+            self.client, request_id=f"rr-schedule-blocked-{digest}", subject={"type": "story", "id": lineage_id}, mode="flag",
+            reason=f"Not published as scheduled: {_title(newest)}",
+            ask=f"The Story was scheduled for {label}, but version {newest.get('versionNumber')} could not be published: {reason} "
+                "Fix that, then schedule it again or publish it.",
+            raised_by=REVIEW_REQUEST_RAISED_BY, links=[{"type": "story", "id": str(newest["id"]), "label": f"version {newest.get('versionNumber')}"}],
         )
 
 
@@ -517,10 +651,11 @@ class Operation:
 OPERATIONS: dict[str, Operation] = {
     "schedule": Operation(
         "schedule", "schedule", True,
-        "Pins a Story's newest version to a time (at), or removes the Story's schedule (clear). The version is published at that time by the normal publish path, once; "
-        "a time without an offset is read in the publication's time zone; a time that does not exist there is refused and one that happens twice asks which. "
-        "If a newer version is saved first, nothing is published and the editors are told. dryRun checks and writes nothing.",
-        _closed({"storyLineageId": _STR, "itemId": {"type": "string", "description": "One version's id (the newest); storyLineageId names the Story instead."},
+        "Schedules a Story for a time (at), or removes the Story's schedule (clear). The Story's newest version at that time is published by the normal publish path, once, "
+        "so a version saved after scheduling is the one that goes live; a time without an offset is read in the publication's time zone; a time that does not exist there "
+        "is refused and one that happens twice asks which. If the newest version cannot publish then (review steps open), nothing is published and the editors are told what is open. "
+        "dryRun checks and writes nothing.",
+        _closed({"storyLineageId": _STR, "itemId": {"type": "string", "description": "A check that you read the newest version: the id of the Story's newest version, refused if it is not. It pins nothing; storyLineageId names the Story instead."},
                  "at": _TIME, "clear": {"type": "boolean"}, "dryRun": {"type": "boolean"}}),
     ),
     "schedule_settings": Operation(
@@ -537,7 +672,7 @@ OPERATIONS: dict[str, Operation] = {
     ),
     "schedule_list": Operation(
         "schedule_list", "schedule-list", False,
-        "Read only. The scheduled, publishing, blocked and overdue versions soonest first, from the schedule index: of one Story (storyLineageId) or of the site between from and to. "
+        "Read only. The scheduled, publishing, blocked and overdue Stories soonest first (one schedule for each Story, with its newest version), from the schedule index: of one Story (storyLineageId) or of the site between from and to. "
         "Each carries the stored state, the effective state (overdue when the time passed and it has not published), the UTC time and the publication-zone time.",
         _closed({"storyLineageId": _STR, "from": _TIME, "to": _TIME, "states": {"type": "array", "items": {"type": "string", "enum": [*STATES, OVERDUE]}}}),
     ),

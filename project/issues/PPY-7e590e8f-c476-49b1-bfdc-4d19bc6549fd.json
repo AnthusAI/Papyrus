@@ -1,0 +1,42 @@
+{
+  "id": "PPY-7e590e8f-c476-49b1-bfdc-4d19bc6549fd",
+  "title": "Docs, guides and skills: Concept work needs no AWS",
+  "description": "Repo docs (cli-login, public-wiki, agent guides, MCP docs) and packaged skills lose the operator-only wording for concepts create, describe, accept-description, set-page. Merge stays operator (PPY-91008c).",
+  "type": "task",
+  "status": "closed",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-e8c509ca-4a0e-41f8-b6f7-86ca30a21ced",
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "3e2b3853-fcea-49d6-93f6-47be2fa01a11",
+      "author": "home",
+      "text": "Built on feat/concept-connector, PR #2808 (CI queued, not merged). Tests: pytest concept_connector_test.py plus Gherkin concept-management-connector.feature; 1070 regression passed. Post-release live check is in the PR body.",
+      "created_at": "2026-12-15T03:27:36.897973Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "85b48802-de30-4dfa-9177-5def14c41e37",
+      "author": "home",
+      "text": "Built on feat/concept-connector, PR #2808 (CI queued, not merged). Tests: pytest concept_connector_test.py plus Gherkin concept-management-connector.feature; 1070 regression passed. Post-release live check is in the PR body.",
+      "created_at": "2026-12-15T03:27:51.173993Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "f92ef916-633e-46c4-8260-9ba821c89325",
+      "author": "home",
+      "text": "home (mom-close / claude-code / claude-sonnet-5-5): MoM 6.32.2 rollout 2026-12-15. Docs check passed on v6.32.2: docs/cli-login.md lists 'knowledge concepts create' on createEditorConcept and applyKnowledgeReview with no operator-only wording, and 'papyrus knowledge concepts create|describe|accept-description|set-page|publish-page --help' on the 6.32.2 CLI all say 'Lane: editorial' (merge stays operator, PPY-91008c).",
+      "created_at": "2026-12-15T12:56:31.288526Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-12-15T02:53:13.762526Z",
+  "updated_at": "2026-12-15T12:56:31.439013Z",
+  "closed_at": "2026-12-15T12:56:31.438977Z",
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

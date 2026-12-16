@@ -881,7 +881,7 @@ export type ImageUnapplyResult = {
   };
 };
 
-/** Keep or remove a picture that was added without a person looking at it. Only a person may. */
+/** Keep or remove a picture that was added without a person looking at it. */
 export type ImageReviewInput = {
   mediaAssetId: string;
   decision: "keep" | "remove";
@@ -942,7 +942,7 @@ export type ImageApplyInput = {
   imageType?: string;
   /** Alt text written by someone who has seen the picture. Required: it describes what the picture shows, and is refused when empty or when it equals or contains the generation brief. */
   alt: string;
-  /** A person says they looked at the picture. Only a person may; an agent is refused. Without it the picture stays unreviewed. */
+  /** Someone says they looked at the picture. Without it the picture stays unreviewed. */
   reviewed?: boolean;
   caption?: string;
   /** An inline picture only: put it right below the heading with this text (case does not matter). Without this and afterParagraph it goes at the end of the first section. */
@@ -991,6 +991,8 @@ export type ImageStorySaveInput = {
   reason: string;
   /** The stage the Story moves to with this save. Left out, it stays where it is. */
   stage?: string;
+  /** True when the claims, the argument or the structure changed: the copy edit, the review lenses and skips reopen. Left out, the version is a tweak and keeps them. */
+  rewrite?: boolean;
   /** The new pictures. A picture already stored for the Story is named in the text by its stored address and is not listed. */
   pictures: {
     /** The upload id of the picture, from image_upload_create, after its bytes were put to the address. */
@@ -1577,12 +1579,12 @@ export type AnnouncementsRetryResult = {
   state: string;
 };
 
-/** Run one bounded public X Recent Search (one page of ten posts) for a recent accepted Reference rated four or five stars, on the site's connected X account and its opted-in search allowance, and return the exact post links, their context and a receipt. Nothing is posted. */
+/** Run one bounded public X Recent Search (one page of ten posts) for any query, on the site's connected X account and its opted-in search allowance, and return the exact post links, their context and a receipt. Nothing is posted. */
 export type AnnouncementsOpportunitiesSearchInput = {
-  /** The id of an accepted, current Reference rated 4 or 5 stars and accepted recently. */
-  reference: string;
   /** The X Recent Search query, at most 4096 characters. */
   query: string;
+  /** Optional: the id of an accepted Reference rated 4 or 5 stars, when the search is seeded from it. Refused before anything is reserved if it is not. Leave it out for any other search. */
+  reference?: string;
   /** A UUID naming this request; made for you when left out. The site admits one request id once: a repeat is refused before any money is reserved. */
   requestId?: string;
 };
@@ -1591,7 +1593,8 @@ export type AnnouncementsOpportunitiesSearchResult = {
   /** The saved receipt's run id. */
   runId: string;
   query: string;
-  reference: string;
+  /** Echoed when the search was seeded from a Reference. */
+  reference?: string;
   /** Public posts only, in X's order. */
   posts: {
     id: string;
@@ -2111,7 +2114,12 @@ export type AnnouncementsWhereResult = {
   announcements: ({
     id: string;
     kind: string;
+    /** The stored lifecycle: planned, released, cancelled or withdrawn. */
     state: string;
+    /** What it honestly is: blocked when every live Delivery is blocked, otherwise its state. */
+    status?: string;
+    /** The status in words, with the reason when blocked. */
+    statusWords?: string;
     releaseAt: string;
     trigger?: string | null;
     createdBy?: string | null;
@@ -2185,7 +2193,12 @@ export type AnnouncementsRecentResult = {
   announcements: ({
     id: string;
     kind: string;
+    /** The stored lifecycle: planned, released, cancelled or withdrawn. */
     state: string;
+    /** What it honestly is: blocked when every live Delivery is blocked, otherwise its state. */
+    status?: string;
+    /** The status in words, with the reason when blocked. */
+    statusWords?: string;
     releaseAt: string;
     trigger?: string | null;
     createdBy?: string | null;
@@ -2359,7 +2372,7 @@ export type AnnouncementsListsShowResult = {
 export type AnnouncementsListsCheckInput = {
   /** The list's id: lowercase letters, digits and hyphens, starting with a letter (at most 40 characters). */
   list: string;
-  /** One list's settings, as a whole: name, cadence (each, daily or weekly), sendAt and timeZone for a periodic list, rule (sections, types, tags, minStars of 3 or more), workingDocument, template, agent, optionally rung, family, issueType (a story list), and emptyPeriod. The entry replaces the list. */
+  /** One list's settings, as a whole: name, cadence (each, daily or weekly), sendAt and timeZone for a periodic list, rule (sections, types, tags, minStars of 3 or more), workingDocument, template, agent, optionally rung, issueType (a story list), and emptyPeriod. The entry replaces the list. */
   entry: Record<string, unknown>;
 };
 
@@ -2444,7 +2457,7 @@ export type AnnouncementsListsAssembleResult = {
 export type AnnouncementsListsUpdateInput = {
   /** The list's id: lowercase letters, digits and hyphens, starting with a letter (at most 40 characters). */
   list: string;
-  /** One list's settings, as a whole: name, cadence (each, daily or weekly), sendAt and timeZone for a periodic list, rule (sections, types, tags, minStars of 3 or more), workingDocument, template, agent, optionally rung, family, issueType (a story list), and emptyPeriod. The entry replaces the list. */
+  /** One list's settings, as a whole: name, cadence (each, daily or weekly), sendAt and timeZone for a periodic list, rule (sections, types, tags, minStars of 3 or more), workingDocument, template, agent, optionally rung, issueType (a story list), and emptyPeriod. The entry replaces the list. */
   entry: Record<string, unknown>;
   /** Why, in plain words. It is recorded with who and when. */
   reason: string;
@@ -2480,7 +2493,7 @@ export type AnnouncementsListsDeleteResult = {
   retired?: Record<string, unknown>;
 };
 
-/** Give a Story a star rating, 1 to 5. Only a person rates; an agent suggests with ratings_suggest. */
+/** Give a Story a star rating, 1 to 5. A person or an agent in a signed-in session rates; an unattended agent suggests with ratings_suggest. */
 export type RatingsSetInput = {
   /** The lineage id of the Story. */
   story: string;
@@ -2588,12 +2601,12 @@ export type HandoffsRequestResult = {
   created: boolean;
 };
 
-/** Create a Story at the idea, assignment or reporting stage, with its first draft version. */
+/** Create a Story at the idea or reporting stage, with its first draft version. */
 export type StoriesCreateInput = {
   title: string;
   /** The section's id, slug or name. */
   section: string;
-  stage?: "idea" | "assignment" | "reporting";
+  stage?: "idea" | "reporting";
   /** The name recorded on what is written. */
   authorLabel: string;
   /** Reference ids the Story is based on; each is linked. A Reference that already has a Story based on it is refused, naming that Story. */
@@ -2643,7 +2656,7 @@ export type StoriesSetSlugResult = {
 export type StoriesSetStageInput = {
   /** The lineage id of the Story. */
   story: string;
-  stage: "idea" | "assignment" | "reporting" | "copywriting" | "illustration" | "typesetting" | "held" | "spiked";
+  stage: "idea" | "reporting" | "review" | "held" | "spiked";
   /** Why, in plain words. It is recorded with who and when. */
   reason?: string;
 };
@@ -2670,12 +2683,13 @@ export type StoriesRegisterSourceResult = {
   id: string;
 };
 
-/** Attach a Reference to a Story as consulted, cited or based_on. */
+/** Link a Reference to a Story with an optional role label. Every linked, accepted Reference shows on the Story's Related findings rail unless its citations list has it. */
 export type StoriesLinkReferenceInput = {
   /** The lineage id of the Story. */
   story: string;
   reference: string;
-  role: "consulted" | "cited" | "based_on";
+  /** An optional label: consulted, cited, based_on, see_also or any short label. */
+  role?: string;
   /** The name recorded on what is written. */
   authorLabel: string;
   note?: string;
@@ -2685,15 +2699,14 @@ export type StoriesLinkReferenceInput = {
 export type StoriesLinkReferenceResult = {
   story?: string;
   reference?: string;
-  role: string;
+  role?: string;
 };
 
-/** Link a Story to other Stories, and to References to read too, for its See also block. */
+/** Link a Story to other Stories for its See also block. A Reference is linked with stories_link_reference. */
 export type StoriesLinkRelatedInput = {
   /** The lineage id of the Story. */
   story: string;
-  seeAlsoStories?: string[];
-  seeAlsoReferences?: string[];
+  seeAlsoStories: string[];
   /** The name recorded on what is written. */
   authorLabel: string;
   note?: string;
@@ -2740,7 +2753,7 @@ export type StoriesRecordReviewResult = {
   verdict?: string;
 };
 
-/** Mark one step of a Story's checklist done, as this agent, with the findings note the step needs. The checklist's own rules apply: a person closes the review of readers, the records close a step they prove, and an agent never skips or reopens. */
+/** Mark one step of a Story's checklist done, as this agent, with the findings note the step needs. The checklist's own rules apply: the records close a step they prove. */
 export type StoriesCompleteStepInput = {
   /** The lineage id of the Story. */
   story: string;

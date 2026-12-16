@@ -130,8 +130,8 @@ def record_manual(client: Any, arguments: dict, caller: Caller, policy: AgentPol
     from .deliveries import Deliveries
     from .records import RecordError, attempt_log
 
-    if caller.kind != "person" or not caller.subject:
-        raise ImageOperationError("human_required", "A manual post is recorded by the signed-in person who posted it.")
+    if not caller.subject:
+        raise ImageOperationError("not_authorized", "Nobody is signed in, so the manual post cannot record who posted it.")
     deliveries = Deliveries(client, files)
     if deliveries.get(arguments["delivery"]) is None:
         raise ImageOperationError("not_found", f"No Delivery {arguments['delivery']!r} on this site.")
@@ -191,21 +191,9 @@ def correct(client: Any, arguments: dict, caller: Caller, policy: AgentPolicySto
     return Outcome({"id": written["id"], "generation": int(written["generation"]), "supersedes": written["supersedes"], "state": written["state"], "approval": written["approval"],
                     "checks": [{"name": check["name"], "passed": check["passed"]} for check in checks]}, _publication(client))
 
-
-def _retired(client: Any, announcement: str, environ: Mapping[str, str] | None) -> bool:
-    """Whether every Story the Announcement is about was retired (and there is at least one)."""
-    from . import link_reads
-    from .eligibility import load_story
-
-    environment = os.environ if environ is None else environ
-    lineages = sorted({link["objectLineageId"] for link in link_reads.stories_of_announcement(client, announcement)})
-    return bool(lineages) and all(load_story(client, lineage, addresses=story_address.from_environment(environment)).retired for lineage in lineages)
-
-
 def withdraw(client: Any, arguments: dict, caller: Caller, policy: AgentPolicyStore, files: Any = None, removers: Callable[[Mapping[str, Any]], Any] | None = None,
              environ: Mapping[str, str] | None = None, timers: Any = None) -> Outcome:
-    """Withdraw a Delivery and record who. A person always may. An agent may only when every Story the Announcement is about was retired; otherwise it is told ``human_required`` and
-    nothing is changed. What has not gone is stopped; a post on X is deleted through the site's own X channel (``removers``), which this lane may not hold."""
+    """Withdraw a Delivery and record who. An agent in a signed-in session may, as the person may. What has not gone is stopped; a post on X is deleted through the site's own X channel (``removers``), which this lane may not hold."""
     from .decisions import Announcements
     from .deliveries import Deliveries
     from .records import RecordError
@@ -217,8 +205,6 @@ def withdraw(client: Any, arguments: dict, caller: Caller, policy: AgentPolicySt
     if row is None:
         raise ImageOperationError("not_found", f"No Delivery {arguments['delivery']!r} on this site.")
     by = caller.subject or "papyrus-cli"
-    if caller.kind != "person" and not _retired(client, row["announcementId"], environ):
-        raise ImageOperationError("human_required", "An agent withdraws a Delivery only when the Story it announces was retired. This Story was not, so a person decides: nothing was changed.")
     try:
         written = Withdrawals(deliveries, announcements, removers or (lambda row: None)).withdraw(row["id"], by=by)
     except ChannelUnavailable as unavailable:
@@ -384,6 +370,29 @@ def door_write_handlers(client: Any, files: Any = None, timers: Any = None, envi
             function = partial(EDIT_HANDLERS[name], environ=environ)   # the link a saved thread must carry is the Story's address on the same origin
         handlers[name] = (lambda function: lambda arguments, caller: function(client, arguments, caller, None, files, timers=timers))(function)
     return handlers
+
+
+READ_DOOR_QUERY = "query AnnouncementsRead($op: String!, $input: AWSJSON, $actorKind: String) { announcementsRead(op: $op, input: $input, actorKind: $actorKind) }"
+#: What the announcements read door runs for the command line and the hosted tools, beyond the console's reads: the draft post of a Story. It needs the site's public address and URL settings
+#: (``SITE_ORIGIN``, ``SITE_URLS_JSON``) and a model key, which only the site's functions hold.
+DOOR_READ_OPERATIONS = ("announcements_dry_run",)
+
+
+def uses_read_door(name: str, client_factory: Callable[[], Any] | None, door: bool | None) -> bool:
+    """Whether ``name`` is answered by the site's ``announcementsRead`` door (the same rule as ``uses_write_door``)."""
+    return name in DOOR_READ_OPERATIONS and (client_factory is None if door is None else door) and signed_in_lane()
+
+
+def through_read_door(name: str, arguments: dict, caller: Caller, client: Any) -> Outcome:
+    """On the signed-in lane: ask the site's ``announcementsRead`` door, declaring an agent as one, and read its envelope back as the local handler's answer."""
+    import json
+
+    raw = client.graphql(READ_DOOR_QUERY, {"op": name, "input": json.dumps(arguments), "actorKind": "agent" if caller.kind == "agent" else None})["announcementsRead"]
+    envelope = json.loads(raw) if isinstance(raw, str) else raw
+    if not envelope.get("ok"):
+        error = envelope.get("error") or {}
+        raise ImageOperationError(str(error.get("code") or "service_unavailable"), str(error.get("message") or "The announcements door refused the request."))
+    return Outcome(envelope.get("result"), str(envelope.get("publication") or _publication(client)))
 
 
 def through_write_door(name: str, arguments: dict, caller: Caller, client: Any) -> Outcome:

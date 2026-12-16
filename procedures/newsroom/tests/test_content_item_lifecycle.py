@@ -69,7 +69,7 @@ class ContentItemLifecycleTests(unittest.TestCase):
     def test_stages_follow_the_newsroom_story_workflow(self) -> None:
         self.assertEqual(
             CONTENT_ITEM_STAGES,
-            ("idea", "assignment", "reporting", "copywriting", "illustration", "typesetting", "published", "held", "spiked"),
+            ("idea", "reporting", "review", "published", "held", "spiked"),
         )
 
     def test_new_work_mints_one_content_item_version_at_its_stage(self) -> None:
@@ -148,7 +148,7 @@ class ContentItemLifecycleTests(unittest.TestCase):
         self.assertEqual(draft["lineageId"], CONTENT_ITEM_LINEAGE_ID)
         self.assertEqual(draft["versionNumber"], 2)
         self.assertEqual(draft["previousVersionId"], f"{CONTENT_ITEM_LINEAGE_ID}-v1")
-        self.assertEqual(draft["stage"], "copywriting")
+        self.assertEqual(draft["stage"], "reporting")
 
 
 class ContentItemBackfillTests(unittest.TestCase):
@@ -164,7 +164,7 @@ class ContentItemBackfillTests(unittest.TestCase):
     def expected_records(self, plan, model_name):
         return {change["expected"]["id"]: change for change in plan["changes"] if change["modelName"] == model_name}
 
-    def test_items_without_a_stage_get_published_or_copywriting(self) -> None:
+    def test_items_without_a_stage_get_published_or_reporting(self) -> None:
         plan = self.plan(
             items=[
                 {"id": "item-published-v3", "lineageId": "item-published", "status": "published"},
@@ -174,7 +174,7 @@ class ContentItemBackfillTests(unittest.TestCase):
         )
         items = self.expected_records(plan, "Item")
         self.assertEqual(items["item-published-v3"]["expected"]["stage"], "published")
-        self.assertEqual(items["item-draft-v1"]["expected"]["stage"], "copywriting")
+        self.assertEqual(items["item-draft-v1"]["expected"]["stage"], "reporting")
         self.assertNotIn("item-staged-v1", items)
 
     def test_drafted_reporting_candidate_adopts_its_draft_lineage(self) -> None:
@@ -210,8 +210,8 @@ class ContentItemBackfillTests(unittest.TestCase):
         stage_by_lineage = {
             change["expected"]["lineageId"]: change["expected"]["stage"] for change in self.expected_records(plan, "Item").values()
         }
-        self.assertEqual(stage_by_lineage[assignments[in_progress["id"]]["expected"]["itemLineageId"]], "assignment")
-        self.assertEqual(stage_by_lineage[assignments[completed["id"]]["expected"]["itemLineageId"]], "assignment")
+        self.assertEqual(stage_by_lineage[assignments[in_progress["id"]]["expected"]["itemLineageId"]], "reporting")
+        self.assertEqual(stage_by_lineage[assignments[completed["id"]]["expected"]["itemLineageId"]], "reporting")
         self.assertEqual(
             assignments[copywriting["id"]]["expected"]["itemLineageId"],
             assignments[completed["id"]]["expected"]["itemLineageId"],
@@ -256,10 +256,10 @@ class UndraftedBackfillDemotionTests(unittest.TestCase):
             **overrides,
         }
 
-    def test_unedited_placeholders_named_after_a_reporting_assignment_move_to_assignment(self) -> None:
+    def test_unedited_placeholders_named_after_a_reporting_assignment_move_to_reporting(self) -> None:
         reporting = [reporting_assignment(itemLineageId="content-item-a")]
         changes = plan_undrafted_backfill_story_demotion(items=[self.placeholder()], reporting_assignments=reporting)
-        self.assertEqual([change["expected"]["stage"] for change in changes], ["assignment"])
+        self.assertEqual([change["expected"]["stage"] for change in changes], ["reporting"])
 
     def test_real_stories_are_left_alone(self) -> None:
         reporting = [reporting_assignment(itemLineageId="content-item-a")]

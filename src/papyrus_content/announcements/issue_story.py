@@ -33,7 +33,7 @@ from .records import DRAFTED, EMAIL, LIVE_STATES, READY, RecordError, now_iso, u
 #: What a Delivery's version log keeps beside its words when the Delivery is rendered from an issue Story.
 WORKING_STORY, STORY_VERSION = "workingStory", "storyVersion"
 ISSUE = "issue"   # the key of a Story version's metadata that holds the issue's block flags, slots and removals
-CREATED_STAGE = "copywriting"
+CREATED_STAGE = "reporting"
 EDITED_AFTER_APPROVAL = "edited after approval; approve again"
 EMPTY_ISSUE = "An issue with no entries cannot be approved: nothing qualified yet. It is sent only once a person or the inserter has put something in it."
 
@@ -303,6 +303,14 @@ def sent_twins(client: Any, announcements: Any, list_id: str, current_key: str, 
 
     found: dict[str, str] = {}
     prefix = f"roundup:{list_id}:"
+    warm = getattr(client, "warm_index", None)   # a run's read-ahead (``list_cadence.read_ahead``) fetches the partitions below 25 to a request, and not one request each
+    if warm is not None:
+        from .link_reads import BY_OBJECT, CURRENT
+        from .records import STORY_KIND
+
+        warm(BY_OBJECT, [f"reference#{reference}#{CURRENT}" for reference in groups.values()])
+        warm(BY_OBJECT, [f"{STORY_KIND}#{link.get('storyLineageId')}#{CURRENT}" for reference in dict.fromkeys(groups.values()) for link in stories_based_on_reference(client, reference)
+                         if link.get("role") == BASED_ON and link.get("storyLineageId")])
     for story, reference in groups.items():
         for link in stories_based_on_reference(client, reference):
             sibling = str(link.get("storyLineageId") or "")

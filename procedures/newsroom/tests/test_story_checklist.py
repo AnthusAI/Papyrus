@@ -70,7 +70,7 @@ def test_the_editors_create_story_from_a_reference_makes_a_checklist_with_the_ch
     result = create_from_reference(client)
     rows = {row["stepKey"]: row for row in checklist.read_steps(client, result["lineageId"])}
     assert len(rows) == ITEMS_PER_PITCHED_STORY and "coverage" not in rows
-    assert rows["choose"]["state"] == "done" and rows["choose"]["actorKind"] == "system"   # created at copywriting
+    assert rows["choose"]["state"] == "done" and rows["choose"]["actorKind"] == "system"   # created at reporting
     assert rows["review_people"]["state"] == "open"
 
 
@@ -79,7 +79,7 @@ def test_an_assignment_that_mints_a_story_makes_its_checklist():
     from papyrus_content.content_item_lifecycle import build_new_content_item_version
 
     client = FakeAuthoringClient()
-    version = build_new_content_item_version(lineage_id="minted-1", title="Minted", summary=None, section_key=None, stage="assignment", actor_label="AI", now="2026-11-07T10:00:00Z")
+    version = build_new_content_item_version(lineage_id="minted-1", title="Minted", summary=None, section_key=None, stage="reporting", actor_label="AI", now="2026-11-07T10:00:00Z")
     client.create_record("Item", version)
     _checklist_for_new_content_item(client, version)
     assert len(checklist.read_steps(client, "minted-1")) == ITEMS_PER_PITCHED_STORY
@@ -126,8 +126,8 @@ def test_the_set_step_action_stamps_the_signed_in_person_and_records_an_agent_as
         assert agent["ok"]
         row = {r["stepKey"]: r for r in checklist.read_steps(client, lineage)}["review_search"]
         assert (row["actorKind"], row["actorLabel"], row["actorSub"]) == ("agent", "AI", "sub-1")
-        refused = handler.set_story_step_action({"lineageId": lineage, "stepKey": "review_search", "state": "open", "agent": "AI"}, person_event)
-        assert refused["ok"] is False and "Only a person reopens" in refused["errors"][0]["message"]
+        reopened = handler.set_story_step_action({"lineageId": lineage, "stepKey": "review_search", "state": "open", "agent": "AI"}, person_event)
+        assert reopened["ok"] and reopened["step"]["state"] == "open", "an agent in a person's session reopens a step as that person may (Ryan, 2026-12-14)"
         anonymous = handler.set_story_step_action({"lineageId": lineage, "stepKey": "outline", "state": "open"}, {"identity": IAM_IDENTITY})
         assert anonymous["errors"][0]["code"] == "not-signed-in"
 
@@ -398,3 +398,58 @@ def test_the_set_step_action_without_a_state_adds_a_note_as_the_signed_in_person
         assert refused["ok"] is False and "needs some text" in refused["errors"][0]["message"]
     step = {r["stepKey"]: r for r in checklist.read_steps(client, lineage)}["draft"]
     assert [(n["actorKind"], n["actorLabel"], n["actorSub"]) for n in step["notes"]] == [("person", "ryan", "sub-1"), ("agent", "AI", "sub-1")] and step["state"] == "open"
+
+
+# --- the board stages (epic PPY-7165d2): reporting is development, review needs every development step closed ---------------------------------------------
+
+
+def test_the_development_steps_are_the_reporting_steps_and_the_checks_are_review_steps():
+    stages = {step.key: step.stage for step in process.STEPS}
+    assert [key for key, stage in stages.items() if stage == "reporting"] == ["research", "outline", "draft", "copy_edit", "illustration", "typesetting"]
+    assert {"fact_check", "review_people", "review_reader_agents", "review_search", "review_social", "concepts", "related_content", "rated"} <= {key for key, stage in stages.items() if stage == "review"}
+    assert stages["direction"] == "idea" and stages["publish"] == "published"
+    order = list(stages.values())
+    assert order == sorted(order, key=["idea", "reporting", "review", "published"].index), "the procedure lists its steps in the order of the stages"
+
+
+def test_a_story_enters_review_only_once_every_development_step_is_closed(real_development_gate):
+    from papyrus_content.story_reporting import move_story_stage
+
+    client = FakeAuthoringClient()
+    lineage = create_story(client, title="A Story", section_key=None, stage="reporting", actor="AI")["lineageId"]
+    with pytest.raises(checklist.ChecklistError) as refused:
+        move_story_stage(client, lineage, "review", actor="AI")
+    assert {step["key"] for step in refused.value.open_steps} == {"research", "outline", "draft", "copy_edit", "illustration"}
+    assert "not ready for review" in str(refused.value) and latest_story_version(client, lineage)["stage"] == "reporting"
+    for key in ("research", "outline", "draft", "copy_edit"):
+        checklist.set_step(client, lineage, key, "skipped", actor=PERSON, reason="Not needed for this Story", now="2026-12-14T10:00:00Z")
+    with pytest.raises(checklist.ChecklistError) as refused:
+        move_story_stage(client, lineage, "review", actor="AI")
+    assert [step["key"] for step in refused.value.open_steps] == ["illustration"], "illustration is a development step too (Ryan, 2026-12-14)"
+    checklist.set_step(client, lineage, "illustration", "skipped", actor=PERSON, reason="No cover for this one", now="2026-12-14T10:05:00Z")
+    assert move_story_stage(client, lineage, "review", actor="AI")["changed"] is True
+    assert latest_story_version(client, lineage)["stage"] == "review"
+    assert move_story_stage(client, lineage, "reporting", actor="a person")["changed"] is True, "a Story can always go back to development"
+
+
+def test_the_checks_of_the_review_stage_do_not_hold_a_story_out_of_review(real_development_gate):
+    from papyrus_content.story_reporting import move_story_stage
+
+    client = FakeAuthoringClient()
+    lineage = create_story(client, title="A Story", section_key=None, stage="reporting", actor="AI")["lineageId"]
+    for key in ("research", "outline", "draft", "copy_edit", "illustration"):
+        checklist.set_step(client, lineage, key, "skipped", actor=PERSON, reason="Done elsewhere", now="2026-12-14T10:00:00Z")
+    move_story_stage(client, lineage, "review", actor="AI")
+    rows = {row["stepKey"]: row for row in checklist.read_steps(client, lineage)}
+    assert rows["fact_check"]["state"] == "open" and rows["review_people"]["state"] == "open"
+
+
+def test_an_old_stage_name_is_a_hard_break_with_no_hint():
+    from papyrus_content.story_reporting import move_story_stage
+
+    client = FakeAuthoringClient()
+    lineage = create_story(client, title="A Story", section_key=None, actor="AI")["lineageId"]
+    for old in ("assignment", "copywriting", "illustration", "typesetting"):
+        with pytest.raises(ValueError) as refused:
+            move_story_stage(client, lineage, old, actor="AI")
+        assert str(refused.value) == f"Unknown content item stage {old!r}. Expected one of: idea, reporting, review, published, held, spiked."

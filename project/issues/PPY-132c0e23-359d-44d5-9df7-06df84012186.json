@@ -1,0 +1,25 @@
+{
+  "id": "PPY-132c0e23-359d-44d5-9df7-06df84012186",
+  "title": "set-rating returns stale_revision on Stories whose version index spans several pages",
+  "description": "Ryan 12-14: set-rating returns stale_revision on stories with many versions. On the science-audit story (24 versions, Machines on Machines) every connector rating write fails with 'stale_revision: The record changed since you read it', even with the revision read a second earlier, with or without --agent. The dry run passes and the same call works on a 9-version story. Root cause: agentSetItemStars (amplify/functions/category-action/handler.ts) read the lineage's versions with one page (limit 200) and refused when a nextToken came back; DynamoDB ends a page at 1 MB so long-bodied Stories always got one. Same fault class as PPY-6af9d5 (fixed in the Python reads only). Fix: read every page through one helper for setItemStars and agentSetItemStars, and the SemanticNode lineage read; no page cap.",
+  "type": "bug",
+  "status": "open",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": null,
+  "labels": [],
+  "dependencies": [
+    {
+      "target": "PPY-6af9d503-2259-4717-9ce1-1e24d63198d1",
+      "type": "relates-to"
+    }
+  ],
+  "comments": [],
+  "created_at": "2026-12-15T01:49:29.102451Z",
+  "updated_at": "2026-12-15T01:49:34.625853Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}
