@@ -130,6 +130,37 @@ Feature: Illustration is a checklist step and a publish gate
     And the checklist item "illustration" is "done"
     And the checklist item "illustration" has evidence naming "picked by Ryan"
 
+  Scenario: A Story still at the idea stage with a full draft and a cover can complete Illustration
+    Given a Story at the "idea" stage
+    And the Story's checklist exists
+    And the Story has a stock cover picked by "Ryan"
+    When I run "stories steps complete" with "story-1 --step illustration --state done"
+    Then the procedure command succeeded
+    And the checklist item "illustration" is "done"
+    And the checklist item "illustration" has evidence naming "picked by Ryan"
+
+  Scenario: A write-time sync leaves an idea's cover unread, never missing
+    Given a Story at the "idea" stage
+    And the Story's checklist exists
+    And the Story has a stock cover picked by "Ryan"
+    When the checklist is brought up to date after a change
+    Then the cover of the Story reads as unread, not as missing
+
+  Scenario: An uploaded cover of ours needs no credit and closes the step
+    Given a Story at the "review" stage
+    And the Story's checklist exists
+    And the Story has an uploaded cover of ours
+    When I run "stories steps complete" with "story-1 --step illustration --state done"
+    Then the procedure command succeeded
+    And the checklist item "illustration" is "done"
+
+  Scenario: An uploaded cover that is somebody else's keeps needing its credit
+    Given a Story at the "review" stage
+    And the Story's checklist exists
+    And the Story has an uploaded cover from a third party whose image line has no credit
+    When I run "stories steps complete" with "story-1 --step illustration --state done"
+    Then the procedure command was refused saying "third-party picture"
+
   Scenario: A person records an exception with a reason
     Given a Story at the "review" stage
     And the Story's checklist exists

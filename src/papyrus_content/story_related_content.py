@@ -143,6 +143,8 @@ def related_evidence(inputs: dict[str, Any] | None) -> tuple[str, str]:
     """``(state, text)``: ``done`` with what proves it, ``not_done`` with what is missing and the exact commands, or ``unknown`` when the links cannot be read."""
     if not inputs:
         return UNKNOWN, "the Story's links could not be read"
+    if inputs.get("unread"):
+        return UNKNOWN, "the Story's links were not read in this view"
     if inputs.get("early"):
         return NOT_DONE, "the Story has no draft yet; its related Stories and References are checked from the draft on"
     lineage = inputs["lineage"]

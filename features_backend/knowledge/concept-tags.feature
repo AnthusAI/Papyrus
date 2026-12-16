@@ -86,3 +86,9 @@ Feature: An editor or an agent tags a story or a Reference with an existing conc
     Given the story "big" is already tagged with "Voice Cloning" under the older name "related_to"
     When an editor audits the links of the story "big"
     Then the audit lists the problem "legacy: migrate"
+
+  Scenario: The audit lists a link in the text to one of the site's own Stories that has no id, with the id address
+    Given the site addresses its Stories by id under "articles", and "A big story" links to "/articles/a-big-story/" and "/articles/gone-story/"
+    When an editor audits the links in the text of the story "big"
+    Then the audit has a "text link: no id" finding that names the address "/articles/4e4f510b/a-big-story/"
+    And the audit lists the problem "text link: no Story has this slug"

@@ -565,6 +565,10 @@ def add_cover(context, kind: str, *, picked_by: str = "Ryan", dark: bool = False
         front["coverImage"] = {"source": "wikimedia-commons", "creator": "A. Photographer", "licence": "CC BY 4.0", "srcPath": COVER,
                                "pickedAt": AT, "pickedBy": picked_by}
         attributes += ' credit="Image: A. Photographer, CC BY 4.0, via Wikimedia Commons"' if credited else ""
+    if kind == "upload":
+        front["coverImage"] = {"srcPath": COVER, "origin": "upload", "candidateId": "candidate-upload-e4a45d289453"}
+        if not credited:   # somebody else's upload: its record keeps the credit and the licence, its image line has none
+            front["coverImage"].update(credit="Image: A. Photographer", licence="CC BY 4.0")
     if kind == "figure":
         if approved:
             front["coverImage"] = {"srcPath": COVER, "approvedAt": AT, "approvedBy": picked_by}
@@ -597,6 +601,28 @@ def stock_cover(context, name):
 @given('the Story has a stock cover picked by "{name}" whose image line has no credit')
 def stock_cover_uncredited(context, name):
     add_cover(context, "stock", picked_by=name, credited=False)
+
+
+@given("the Story has an uploaded cover of ours")
+def uploaded_cover_ours(context):
+    add_cover(context, "upload")
+
+
+@given("the Story has an uploaded cover from a third party whose image line has no credit")
+def uploaded_cover_third_party(context):
+    add_cover(context, "upload", credited=False)
+
+
+@then("the cover of the Story reads as unread, not as missing")
+def cover_unread(context):
+    from papyrus_content.newsroom_process import story_facts
+    from papyrus_content.story_illustration import UNKNOWN, cover_evidence
+
+    client = client_of(context)
+    skipped = story_facts(client, LINEAGE, skip_early_cover=True)
+    assert cover_evidence(skipped["illustration"])[0] == UNKNOWN, cover_evidence(skipped["illustration"])
+    read = story_facts(client, LINEAGE)
+    assert cover_evidence(read["illustration"])[0] == "done", cover_evidence(read["illustration"])
 
 
 @given('the Story has a figure cover approved by "{name}"')
