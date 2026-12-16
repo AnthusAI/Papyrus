@@ -3,17 +3,35 @@
   "title": "stories publish reports an id address the page is not built at",
   "description": "On MoM (an id-address site) on 2026-12-14, `papyrus stories publish content-item-social-security-pulled-a-kill-switch-on-the-states-d4a343a95d68a06c --version-id ...-v11` (a Post's first publish) answered url https://machines-on-machines.anth.us/posts/61b8c0c4/social-security-kill-switch/ and itemPaths posts/61b8c0c4/index.html and posts/61b8c0c4/index.md. Those addresses answer 404 to this day. The page was built at /posts/c01f757f/social-security-kill-switch/ (200), the same id the newsroom console link uses (/newsroom/stories/c01f757f), and the posts listing links there. So the publish result names an id that no page uses, and an agent that waits on it waits forever.\n\nExpected: the publish result's url and itemPaths use the Story's public id (URL 1, PPY-158a0d: 8 hex from the language group lineage), the one the projection writes.\n\nScenario: The publish answer names the address the page is built at\n  Given an id-address site and a Story never published before\n  When the Story is published\n  Then the url and itemPaths in the answer are the address the projection writes, and that address answers 200 once the build finishes",
   "type": "bug",
-  "status": "open",
+  "status": "in_progress",
   "priority": 1,
   "assignee": null,
   "creator": null,
   "parent": "PPY-8b3eb539-a731-4097-ae06-0ce4fb6b12d6",
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "18ac75b0-e7c4-4172-ab10-b8d1cf4a7f79",
+      "author": "home",
+      "text": "Reproduced: tenant-prefixed group hashes to 9758fcba, public renderer uses bare group 528f8543. Implementing reviewed plan to share tenant-aware summary and verify queued answer and persisted render locally.",
+      "created_at": "2026-12-16T14:35:04.028822Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "chatgpt",
+        "model": "assistant",
+        "name": "dot"
+      }
+    }
+  ],
   "created_at": "2026-12-14T15:32:06.032497Z",
-  "updated_at": "2026-12-14T15:32:06.032560Z",
+  "updated_at": "2026-12-16T14:35:04.029027Z",
   "closed_at": null,
+  "agent": {
+    "platform": "chatgpt",
+    "model": "assistant",
+    "name": "dot"
+  },
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {}
