@@ -1167,12 +1167,8 @@ def start_projection_job(client, item_id: str, *, version: int | None, published
     """Start building a story's pages (or, for ``unpublished``, taking them down) in the background, or join the build already queued or running for it.
     Returns what the caller is told. The build decides from the stored state whether the page stays or goes, so a queued unpublish is built by the same drain."""
     context = projection_context(client)
-    item_paths: list[str] = []
-    row = context.source.published_row(item_id)
-    if row is not None:
-        from papyrus_content.projection.source import summary_from_row
-
-        item_paths = list(context.projector.item_page_paths(summary_from_row(row)))
+    summary = context.source.published_summary(item_id)
+    item_paths = list(context.projector.item_page_paths(summary)) if summary is not None else []
     answer: dict = {"projected": None, "scheduled": True, "itemPaths": item_paths, "live": False}
     url = public_item_url(os.environ, item_paths, context.projector)
     if url:
