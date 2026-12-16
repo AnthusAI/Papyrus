@@ -82,13 +82,16 @@ def validate_request(request: dict) -> dict:
     site_origin = request.get("siteOrigin")
     if site_origin is not None and not is_plain_https_origin(site_origin):
         raise ProcedureNotRunnable("siteOrigin must be a plain https origin")
+    site_urls = request.get("siteUrls")
+    if site_urls is not None and not isinstance(site_urls, dict):
+        raise ProcedureNotRunnable("siteUrls must be the urls object of the site's projection.json")
     timeout = request.get("timeoutSeconds")
     if timeout is not None and (isinstance(timeout, bool) or not isinstance(timeout, int) or timeout < 1):
         raise ProcedureNotRunnable("timeoutSeconds must be a positive whole number")
     return {"appsyncEndpoint": endpoint, "procedureKey": key, "wakeKey": wake_key, "openaiKeyParameter": parameter or None,
             "timeoutSeconds": None if timeout is None else min(timeout, MAX_TIMEOUT_SECONDS),
             "input": dict(request.get("input") or {}), "publicationId": str(request.get("publicationId") or ""),
-            "tenantId": tenant_id or None, "siteBucket": site_bucket or None, "siteOrigin": site_origin or None,
+            "tenantId": tenant_id or None, "siteBucket": site_bucket or None, "siteOrigin": site_origin or None, "siteUrls": site_urls or None,
             "actorLabel": str(request.get("actorLabel") or "Papyrus procedure runner"),
             "trigger": request.get("trigger") if isinstance(request.get("trigger"), dict) else None,
             **({"settle": run_settle.EXPIRED} if settle_of(request) else {})}
@@ -565,6 +568,10 @@ def child_environment(request: dict, openai_api_key: str | None) -> dict:
     environment.pop("SITE_ORIGIN", None)
     if is_plain_https_origin(request.get("siteOrigin")):
         environment["SITE_ORIGIN"] = request["siteOrigin"]
+    # The site's URL settings, which name a Story's page before the page is in the sitemap (story_address). Never inherited from the runner's own process.
+    environment.pop("SITE_URLS_JSON", None)
+    if isinstance(request.get("siteUrls"), dict) and request["siteUrls"]:
+        environment["SITE_URLS_JSON"] = json.dumps(request["siteUrls"])
     return environment
 
 

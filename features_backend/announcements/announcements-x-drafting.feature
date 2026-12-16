@@ -41,7 +41,7 @@ Feature: The words of an X post say only what the Story says, and a draft that f
   Scenario: A draft with its own link is blocked
     Given the model drafts "Read it at https://example.org/x"
     When a 5-star Article is published
-    Then the X Delivery reads "Blocked: check failed: markup: The draft has its own link; the announcement adds the Story's link; facts: This claim is not in the Story: Read it at https://example.org/x"
+    Then the X Delivery reads "Blocked: check failed: markup: The draft has its own link; the announcement adds the Story's link"
 
   Scenario: An editorial rule violation blocks the draft
     Given the editorial rules reject the draft with "Uses an AI-writing cliché"

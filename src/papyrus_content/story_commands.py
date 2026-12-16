@@ -522,8 +522,8 @@ def stories_lens_check(flags: list[str]) -> None:
     """papyrus stories check-lenses --story <lineage> [--lens people|agents|search|social] [--static <web directory>] [--no-network] [--json]
 
     Read only; it writes nothing. Runs the checks of the four review lenses that code can run on the Story's current version and prints each finding
-    with its state (Looks fine, Needs a look, Problem, Could not check), plain words and where to look. Four problems must be fixed before a lens
-    step can close as done: an image with no alt text, a third-party image with no credit, a video with no title or no credit and a Markdown copy that differs from the source.
+    with its state (Looks fine, Needs a look, Problem, Could not check; P19, links to the site's own Stories, is only ever a warning and needs the site's projection.json), plain words and where to look. These problems must be fixed before a lens
+    step can close as done: an image with no alt text, a third-party image with no credit, a video with no title or no credit, and a Markdown copy that differs from the source.
     --static names the site's web directory (it holds projection.json; default PAPYRUS_SITE_STATIC_DIR); without it the checks that need the site's
     settings say they could not be checked (docs/four-lens-review.md). The social lens fetches the planned share picture (status, type, format, size);
     --no-network skips that fetch and the check reports the picture as not verified."""
@@ -541,7 +541,9 @@ def stories_lens_check(flags: list[str]) -> None:
     site = load_site(static)
     from .share_image_check import fetch_over_http
 
-    findings = run_checks(story, site, lens=lens, fetch_image=None if options.get("no-network") else fetch_over_http)
+    from .story_link_check import ClientLookup
+
+    findings = run_checks(story, site, lens=lens, fetch_image=None if options.get("no-network") else fetch_over_http, story_lookup=ClientLookup(client))
     counts, problems, skipped = summarize(findings), blockers(findings), not_run(lens)
     if options.get("json"):
         print(json.dumps({"ok": True, "story": lineage_id, "versionId": story.version_id, "versionNumber": story.version_number, "lensVersion": LENS_VERSION,

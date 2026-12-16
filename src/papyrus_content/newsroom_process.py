@@ -293,12 +293,14 @@ def _metadata_of(row: dict[str, Any]) -> dict[str, Any]:
 
 
 def story_facts(client, lineage: str, read_check_run: Callable[[str], dict[str, Any] | None] | None = None, *, read_cover: bool = True,
-                versions: list[dict[str, Any]] | None = None) -> dict[str, Any]:
+                skip_early_cover: bool = False, versions: list[dict[str, Any]] | None = None) -> dict[str, Any]:
     """Reads the records once: the current version, the lineage's Assignments with their direction and research packets, and the stored check run.
 
-    The cover evidence (the version's media and the site's design-system settings) is read only from the reporting stage on (``read_cover=False`` skips it
-    anywhere): before a draft there is no cover to find, and the router and the research worker, which work on Stories then, run under roles that cannot read media.
-    Until then the cover reads as missing, and the next change to the Story (an editor's, past that stage) reads the records.
+    The cover evidence (the version's media and the site's design-system settings), the rating and the links are read at every stage, because a Story at the
+    idea stage can already hold a full draft and a cover. ``read_cover=False`` skips them (the router and the research worker run under roles that cannot read media).
+    ``skip_early_cover=True`` is the saving for the reads that run on every change and do not report the cover (the checklist sync, a board-wide read): it
+    leaves them unread for a Story at an early stage. Unread is never missing: the evidence then reads ``unknown`` ("not read"), and the next read that needs
+    it (completing the step, ``stories procedure show``, ``stories next``) reads the records.
 
     ``versions`` are the Story's rows when the caller has just written them: the lineage index is eventually consistent and may not hold them yet."""
     from .assignments import assignment_metadata
@@ -323,22 +325,24 @@ def story_facts(client, lineage: str, read_check_run: Callable[[str], dict[str, 
     try:
         from .story_illustration import default_policy, inputs_for_item
 
-        if read_cover and (current.get("stage") or "idea") not in EARLY_STAGES:
+        if read_cover and not (skip_early_cover and (current.get("stage") or "idea") in EARLY_STAGES):
             illustration = inputs_for_item(client, current, _metadata_of(current))
         else:
-            illustration = {"type": current.get("type"), "frontMatter": {}, "body": "", "mediaPaths": [], "policy": default_policy()}
+            illustration = {"unread": True, "type": current.get("type"), "frontMatter": {}, "body": "", "mediaPaths": [], "policy": default_policy()}
     except Exception:  # noqa: BLE001 - the step then reads unknown instead of the Story failing to load
         illustration = None
     rating = None
     try:
         from .story_rating import inputs_for_item as rating_inputs, not_required
 
-        rating = rating_inputs(client, current) if read_cover and (current.get("stage") or "idea") not in EARLY_STAGES else not_required()
+        rating = (
+            rating_inputs(client, current) if read_cover and not (skip_early_cover and (current.get("stage") or "idea") in EARLY_STAGES) else {**not_required(), "unread": True}
+        )
     except Exception:  # noqa: BLE001 - the step then reads unknown instead of the Story failing to load
         rating = None
     related = None
     try:
-        related = _related_inputs(client, lineage, current, read_cover=read_cover)
+        related = _related_inputs(client, lineage, current, read_cover=read_cover, skip_early=skip_early_cover)
     except Exception:  # noqa: BLE001 - the step then reads unknown instead of the Story failing to load
         related = None
     check_run, check_run_error = None, False
@@ -369,15 +373,15 @@ def story_facts(client, lineage: str, read_check_run: Callable[[str], dict[str, 
     }
 
 
-def _related_inputs(client, lineage: str, current: dict[str, Any], *, read_cover: bool) -> dict[str, Any] | None:
+def _related_inputs(client, lineage: str, current: dict[str, Any], *, read_cover: bool, skip_early: bool = False) -> dict[str, Any] | None:
     """The links and stored suggestions the step ``related_content`` reads (story_related_content). Before the draft, or where the cover and rating are not read
     (a role that cannot read the graph), the Story's links are not read at all."""
     from .story_related_content import inputs_for
 
     stage = current.get("stage") or "idea"
     body = bool(str(current.get("bodyMarkus") or "").strip())
-    if not read_cover or stage in EARLY_STAGES:
-        return {"lineage": lineage, "early": True, "linkedStories": 0, "linkedReferences": 0, "candidateStories": None, "candidateReferences": None,
+    if not read_cover or (skip_early and stage in EARLY_STAGES):
+        return {"lineage": lineage, "early": True, "unread": True, "linkedStories": 0, "linkedReferences": 0, "candidateStories": None, "candidateReferences": None,
                 "stories": [], "references": [], "needsRefresh": False}
     outline = _metadata_of(current).get(OUTLINE_KEY)
     if isinstance(outline, dict) and outline.get("versionNumber") is not None:   # a version newer than the outline is the draft (as the draft step reads it)
@@ -682,15 +686,17 @@ def step_lines(assessment: dict[str, Any]) -> list[str]:
     return ["\t".join(["step", row["key"], row["state"], row["status"], row["stage"], row["role"], row["title"]]) for row in assessment["steps"]]
 
 
-def reminder_assessment(client, lineage: str, read_check_run=None, *, sync_checklist: bool = False, read_cover: bool = True) -> dict[str, Any] | None:
+def reminder_assessment(client, lineage: str, read_check_run=None, *, sync_checklist: bool = False, read_cover: bool = True,
+                        skip_early_cover: bool = False) -> dict[str, Any] | None:
     """The assessment for a reminder after a write; a failure prints one line to stderr and returns None, never raises.
 
     ``sync_checklist`` is for a reminder printed after a write: the same facts then bring the Story's stored checklist up to date once
     (new template steps open, evidence marks steps done). It never fails the write either; a problem prints one line to stderr.
 
-    ``read_cover=False`` leaves the cover and rating records unread (the Story's stored checklist still answers for those steps): a context pack is built under roles that cannot read media."""
+    ``read_cover=False`` leaves the cover and rating records unread (the Story's stored checklist still answers for those steps): a context pack is built under roles that cannot read media.
+    ``skip_early_cover=True`` leaves them unread for a Story at the idea stage (the reminder after every write); those steps then read ``unknown``, never missing."""
     try:
-        facts = story_facts(client, lineage, read_check_run, read_cover=read_cover)
+        facts = story_facts(client, lineage, read_check_run, read_cover=read_cover, skip_early_cover=skip_early_cover)
         assessment = assess(facts)
     except Exception as error:
         print(f"next\tnot computed\t{type(error).__name__}: {str(error)[:160]}", file=sys.stderr)
@@ -708,7 +714,7 @@ def reminder_assessment(client, lineage: str, read_check_run=None, *, sync_check
 
 
 def print_reminder(client, lineage: str, read_check_run=None) -> dict[str, Any] | None:
-    assessment = reminder_assessment(client, lineage, read_check_run, sync_checklist=True)
+    assessment = reminder_assessment(client, lineage, read_check_run, sync_checklist=True, skip_early_cover=True)
     print_next_lines(assessment)
     return assessment
 

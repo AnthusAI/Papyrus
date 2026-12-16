@@ -176,7 +176,9 @@ class StaffStoryCommands:
         fetch = None
         if not noNetwork:
             from .share_image_check import fetch_over_http as fetch
-        findings = run_checks(story, site, lens=lens, fetch_image=fetch)
+        from .story_link_check import ClientLookup
+
+        findings = run_checks(story, site, lens=lens, fetch_image=fetch, story_lookup=ClientLookup(self.client))
         return {"lineageId": lineageId, "versionId": story.version_id, "versionNumber": story.version_number, "lensVersion": LENS_VERSION, "siteSettingsRead": site is not None,
                 "findings": findings, "counts": summarize(findings), "problems": [found["check"] for found in blockers(findings)], "notRun": not_run(lens)}
 

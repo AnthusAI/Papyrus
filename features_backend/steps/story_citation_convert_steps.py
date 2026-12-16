@@ -155,19 +155,9 @@ def _render(context, raw: dict) -> None:
     context.page = site._fragment(f"---\n{front}---\n{world(context).body}\n", 1)
 
 
-@when('the body is rendered on a site whose citations inline style is "{style}"')
-def rendered_inline(context, style):
-    _render(context, {"citations": {"inline": style}})
-
-
 @when("the body is rendered on a site whose citations setting is not declared")
 def rendered_default(context):
     _render(context, {})
-
-
-@then('the page reads "{label}" linked to "{address}"')
-def page_reads(context, label, address):
-    assert re.search(rf'<a href="{re.escape(address)}">{re.escape(label.replace("&", "&amp;"))}</a>', context.page), context.page
 
 
 @then('the References list has {count:d} entries in APA style, the first starting with "{start}"')

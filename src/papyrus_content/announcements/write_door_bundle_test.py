@@ -318,6 +318,6 @@ def test_no_operation_the_write_door_serves_imports_what_the_image_service_does_
 def test_a_person_gets_every_operation_of_the_door_done():
     """The probe reaches the end of each operation: a refusal before the line that imports would let a missing module through."""
     answers = run_door_operations("person")
-    judged = "This claim is not in the Story"   # an X post's facts need the model, and the probe has no key: the judge answered nothing, so the claim stands unchecked
+    judged = "This claim could not be checked"   # an X post's facts need the model, and the probe has no key: the judge answered nothing, so the claim stands unchecked (its first word, capitalised only by its place, is no name the Story lacks)
     assert {operation: found for operation, found in answers.items() if operation != "announcements_correct"} == {operation: ["ok"] for operation in DOOR_WRITE_OPERATIONS if operation != "announcements_correct"}, answers
     assert answers["announcements_correct"][0].startswith("refused checks_failed") and judged in answers["announcements_correct"][0] and answers["announcements_correct"][1] == "ok", answers

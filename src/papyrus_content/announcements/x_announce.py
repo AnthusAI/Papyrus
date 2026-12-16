@@ -32,8 +32,9 @@ from typing import Any, Callable, Mapping
 
 from papyrus_content import fact_check
 from papyrus_content.agent_policy.resolve import PolicyState
+from papyrus_content.story_address import NO_SETTINGS
 
-from . import blocked_drafts, story_thread
+from . import blocked_drafts, check_revision, story_thread
 from .decisions import Outcome
 from .deliveries import Deliveries, Plan
 from .delivery_versions import Versions
@@ -109,7 +110,8 @@ def inputs_of(story: StoryFacts, guidelines: str, model: str, *, layers: list[di
     Delivery of each), and the site origin its link was built on (the link's base). When the Story, the guidelines, the examples or the origin change, a blocked draft is drafted again
     and a Delivery blocked at send time because its link could not be checked is checked again; otherwise it never is. ``papyrus announcements explain --delivery`` prints this."""
     entry = {"name": INPUTS, "passed": True, "storyVersion": story.version_number, "guidelines": hashlib.sha256(guidelines.encode("utf-8")).hexdigest()[:16], "model": model,
-             "guidelineLayers": list(layers or []), "examples": learned.ids if learned else [], "previous": previous.delivery if previous else None}
+             "guidelineLayers": list(layers or []), "examples": learned.ids if learned else [], "previous": previous.delivery if previous else None,
+             "checks": check_revision.current()}
     if origin is not None:
         entry["siteOrigin"] = origin
     if matched is not None and matched.eligible:
@@ -172,6 +174,10 @@ def prepare(services: XServices, story: StoryFacts, policy: PolicyState) -> Prep
     if not choice.prepares:
         return Prepared(held=Held(NO_DELIVERY, str(choice.reason), CHANNEL))
     if not story.path:
+        if story.no_path.startswith(NO_SETTINGS):
+            # The deploy gave this run no URL settings, and the page is not in the sitemap either: a missing setting, not a Story that has no page. Say so as a failed run
+            # (Today shows it) instead of holding the post quietly; a run that has the settings names even a page that is not live yet.
+            raise MissingUrlSettings(f"X qualified for the Story but its address cannot be named: {story.no_path}")
         return Prepared(held=Held(NO_ADDRESS, f"Nothing was drafted for X: {story.no_path}. It is drafted when the Story wakes the announce agent again with its address known.", CHANNEL))
     origin = services.site_origin().rstrip("/")
     link = tagged_link(origin + story.path)
@@ -233,7 +239,9 @@ def revisit(services: XServices, deliveries: Deliveries, row: Mapping[str, Any],
     earlier = recorded_inputs(row) or {}
     # A draft from before the origin was recorded has none to compare: it is not drafted again for that alone.
     origin_changed = "siteOrigin" in earlier and earlier["siteOrigin"] != origin
-    if not relink and not origin_changed and (earlier.get("storyVersion"), earlier.get("guidelines"), earlier.get("examples") or [], earlier.get("previous")) == (
+    # A draft judged by another version of the checks (or by none recorded) is drafted again: a fix to a check that blocked it wrongly changes none of the other inputs.
+    checks_changed = earlier.get("checks") != inputs["checks"]
+    if not relink and not origin_changed and not checks_changed and (earlier.get("storyVersion"), earlier.get("guidelines"), earlier.get("examples") or [], earlier.get("previous")) == (
             inputs["storyVersion"], inputs["guidelines"], inputs["examples"], inputs["previous"]):
         return dict(row), "unchanged"
     draft, problems = _draft(services, story, link, guidelines, learned, previous)
@@ -292,12 +300,16 @@ def recheck_link(services: XServices, deliveries: Deliveries, row: Mapping[str, 
             row = deliveries.resume(row, by=by, now=now)
         row = blocked_drafts.record_origin(deliveries, row, origin, by=by, now=now)
         return deliveries.wait_until(row, now, RELEASE, by=by, now=now), "checked again"
-    if blocked_drafts.recorded_origin(row) == origin:
+    if blocked_drafts.recorded_origin(row) == origin and blocked_drafts.judged_by_current_checks(row):
         return dict(row), "unchanged"
     now = now or now_iso()
     row = blocked_drafts.record_origin(deliveries, row, origin, by=by, now=now)
     row = deliveries.resume(row, by=by, now=now)
     return deliveries.wait_until(row, now, RELEASE, by=by, now=now), "checked again"
+
+
+class MissingUrlSettings(RuntimeError):
+    """The run has no ``SITE_URLS_JSON`` (the wake carried no ``siteUrls``) and the Story's page is not in the sitemap, so its link cannot be named."""
 
 
 @dataclass

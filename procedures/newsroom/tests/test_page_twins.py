@@ -12,6 +12,7 @@ import re
 
 import pytest
 
+from papyrus_content.markus_renderer.external_links import without_tails
 from papyrus_content.projection.engine import project_stale_listings
 from papyrus_content.projection.standard import page_twin
 from procedures.newsroom.tests.reader_privacy import scan_files
@@ -106,8 +107,8 @@ def test_includes_on_one_page_do_not_repeat_a_reference_as_on_the_page(wire):
     titles = re.findall(r"^- \[(Accepted [a-z]+[^\]]*)\]", twin, re.M)
     assert len(titles) == len(set(titles)) == 5
     assert titles[:2] == ["Accepted eight", "Accepted seven"] and "Accepted six" in titles
-    html = wire.text("wire/index.html")
-    assert all(f">{title}</a>" in html for title in titles)
+    html = without_tails(wire.text("wire/index.html"))
+    assert all(re.search(rf">{re.escape(title)}(?:<svg.*?</svg>)?</a>", html, re.S) for title in titles)   # a headline that leaves the site ends with the icon
 
 
 def test_a_recommended_reference_is_labelled_as_not_yet_accepted(wire):

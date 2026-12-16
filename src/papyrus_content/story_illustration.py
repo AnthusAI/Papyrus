@@ -35,6 +35,34 @@ def normalize_path(value: Any) -> str:
     return text[len("media/"):] if text.startswith("media/") else text
 
 
+THIRD_PARTY_ORIGINS = ("stock", "url")
+OURS_ORIGINS = ("generated", "figure")
+#: What a ``coverImage`` record keeps about somebody else's picture (the newsroom's Cover image records the first five; an applied candidate the rest).
+THIRD_PARTY_KEYS = ("source", "creator", "licence", "licenceUrl", "filePage", "credit", "sourceUrl")
+
+
+def cover_is_third_party(record: Any) -> bool:
+    """Whether a Story's ``coverImage`` record says the cover is somebody else's picture (so it is always credited). The one rule the Illustration step and
+    the credit lenses (P10, C6) share.
+
+    * ``ours: true`` (written when a picture is applied from a candidate marked ours) is ours;
+    * ``pickedBy`` (a stock picture picked in the newsroom's Cover image) and the origins ``stock`` and ``url`` are third-party;
+    * a generated picture or a figure is ours;
+    * any other record (an ``upload``, or one of the older records with no origin) is whoever its uploader said: applying a candidate that is not ours needs a
+      credit and the record keeps it, with its licence and source, so a record that names any of ``THIRD_PARTY_KEYS`` is third-party and one that names none is
+      ours (an uploaded picture of ours, recorded before ``ours`` was kept)."""
+    if not isinstance(record, dict) or record.get("ours") is True:
+        return False
+    if str(record.get("pickedBy") or "").strip():
+        return True
+    origin = str(record.get("origin") or "")
+    if origin in OURS_ORIGINS:
+        return False
+    if origin in THIRD_PARTY_ORIGINS:
+        return True
+    return any(str(record.get(name) or "").strip() for name in THIRD_PARTY_KEYS)
+
+
 def default_policy() -> dict[str, Any]:
     return {"requiredTypes": list(DEFAULT_REQUIRED_TYPES), "requireDark": False, "unreadable": False}
 
@@ -140,6 +168,8 @@ def cover_evidence(inputs: dict[str, Any] | None) -> tuple[str, str]:
         return UNKNOWN, "the cover evidence could not be read"
     if not is_required(inputs):
         return NOT_APPLICABLE, f"this site does not require a cover for {inputs.get('type') or 'this'} Stories"
+    if inputs.get("unread"):   # an unread cover is never a missing one (the type was judged above, from the site's default policy)
+        return UNKNOWN, "the cover was not read in this view (the Story is at an early stage, where the checklist sync leaves it unread)"
     front_matter = inputs["frontMatter"]
     stored = set(inputs["mediaPaths"])
     cover = normalize_path(front_matter.get("image") or front_matter.get("cover"))
@@ -152,6 +182,7 @@ def cover_evidence(inputs: dict[str, Any] | None) -> tuple[str, str]:
     record = front_matter.get("coverImage")
     record = record if isinstance(record, dict) and normalize_path(record.get("srcPath")) == cover else {}
     picked_by = str(record.get("pickedBy") or "").strip()
+    third_party = cover_is_third_party(record)
     approver = picked_by or str(record.get("approvedBy") or "").strip()
     approved_at = record.get("pickedAt") if picked_by else record.get("approvedAt")
     directive = _directive_for(inputs["body"], cover)
@@ -159,7 +190,7 @@ def cover_evidence(inputs: dict[str, Any] | None) -> tuple[str, str]:
     dark = normalize_path((directive or {}).get("srcDark") or front_matter.get("imageDark") or front_matter.get("coverDark"))
     if dark and dark not in stored:
         return NOT_DONE, f"the dark picture {dark} is not a stored asset of this version"
-    if not picked_by:   # a figure or generated picture; a stock photograph has no dark twin and is never asked for one
+    if not third_party:   # a figure, a generated or an uploaded picture of ours; a third-party photograph has no dark twin and is never asked for one
         if policy.get("unreadable") and not dark:
             return UNKNOWN, "the site's requireDarkFigures setting could not be read, so a figure with no dark picture cannot be checked"
         if not dark and policy["requireDark"]:
@@ -175,7 +206,7 @@ def cover_evidence(inputs: dict[str, Any] | None) -> tuple[str, str]:
         problem = alt_problem(alt, brief) if alt.strip() or alt is effective else ""
         if problem:
             return NOT_DONE, f"{label} {problem}: write the alt text from the picture itself (a person or agent who has seen it) and save a new version"
-    if picked_by and not (directive or {}).get("credit", "").strip():   # a third-party picture is always credited, wherever its credit is wanted
-        return NOT_DONE, f"the stock picture {cover} has no credit line, and a third-party picture is always credited: add credit=\"...\" to its image line"
+    if third_party and not (directive or {}).get("credit", "").strip():   # a third-party picture is always credited, wherever its credit is wanted
+        return NOT_DONE, f"the third-party picture {cover} has no credit line, and a third-party picture is always credited: add credit=\"...\" to its image line"
     who = (f", stock picture picked by {approver}" if picked_by else f", approved by {approver}") + (f" on {approved_at}" if approved_at else "") if approver else ""
-    return DONE, f"cover {cover}{who}" + (f", dark {dark}" if dark and not picked_by else "")
+    return DONE, f"cover {cover}{who}" + (f", dark {dark}" if dark and not third_party else "")
