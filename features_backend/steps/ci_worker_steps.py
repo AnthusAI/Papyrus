@@ -391,3 +391,15 @@ def shadow_still_runs(context):
     assert context.runner.ran == [1], context.runner.ran
     assert status_of(context, context.sha[1], "ts (local, shadow)")["state"] == "success"
     assert status_of(context, context.sha[1], "ts")["description"] == "hosted"
+
+
+@when('the suite command is made for a dedicated Mac with ten cores')
+def dedicated_command_made(context):
+    context.dedicated = ci_worker.suite_command(10, which=lambda name: "/usr/bin/" + name, priority="dedicated")
+
+
+@then('it keeps nice and core scaling without the background class')
+def dedicated_is_still_niced(context):
+    prefix, env = context.dedicated
+    assert prefix == ["nice", "-n", "19"], prefix
+    assert env == {"CI_LOCAL_SCALE_TO_CORES": "10"}, env

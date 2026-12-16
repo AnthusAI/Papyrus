@@ -1,0 +1,25 @@
+{
+  "id": "PPY-2114a4f1-4b3d-47b1-a9f1-d9969fb05932",
+  "title": "Capable dedicated Mac CI runs can opt out of background throttling",
+  "description": "The current Mac worker combines nice 19 with taskpolicy -b. A controlled CPU-loop comparison found nice-only close to normal but taskpolicy several times slower. Preserve the default background behavior; expose an explicit dedicated setting which keeps nice and every test/lease/receipt check. Verify runtime benefit later on the same exact tree.",
+  "type": "bug",
+  "status": "open",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-ee027be2-3371-45c9-87df-99dfd5b50122",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-16T18:51:44.586234Z",
+  "updated_at": "2026-12-16T18:51:44.586296Z",
+  "closed_at": null,
+  "agent": {
+    "platform": "codex",
+    "model": "gpt-6-luna",
+    "name": "Papyrus CI"
+  },
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}
