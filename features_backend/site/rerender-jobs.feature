@@ -69,6 +69,19 @@ Feature: A page re-render reports how it really ended
     Then the re-render wrote the listing pages itself and not the whole site
     And the item pages were queued as the pass that goes on in parts
 
+  Scenario: A no-purge preview reports its pages without rendering or scheduling
+    Given a site with two planned pages and the real re-render guard
+    When the operator runs a whole-site re-render with no purge as a dry run
+    Then the dry run lists the two pages it would write
+    And no pages were rendered, purged or queued
+
+  Scenario: A confirmed whole-site re-render with no purge queues before rendering
+    Given a site with two planned pages and the real re-render guard
+    When the operator confirms a whole-site re-render with no purge
+    Then the command reports a queued re-render without writing pages in its first call
+    When the scheduled re-render runs
+    Then only the listing pages were rendered and the item-pages pass was queued without a purge
+
   Scenario: A whole-site re-render is not done until its item pages are done
     Given a site that keeps job records
     And the editor asked the newsroom to re-render the whole site in the background
