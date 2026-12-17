@@ -12,9 +12,22 @@
     "ci"
   ],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "b95642c5-fa00-4018-98d0-32ea8410aa79",
+      "author": "home",
+      "text": "2026-12-17: release #2880 had exact worker ts and python; production stack workflow 50038371275 attempt 2 found the passing matching code tree on 8136ac7f5 and deployed. Read-only invocation of the same verifier against unmerged draft head 57c5524c3 returned exit 1 and named the untested code tree aa362f54 plus ci-queue/ci-worker recovery steps. No deploy was attempted for the negative test. #2882 documented package workflow's premerge gate vs stack workflow's independent verifier. Still open for current-worker board-only drift reuse on the main release route.",
+      "created_at": "2026-12-17T12:08:55.610437Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "chatgpt",
+        "model": "gpt-6-luna",
+        "name": "Papyrus overnight release"
+      }
+    }
+  ],
   "created_at": "2026-12-12T06:59:36.591035Z",
-  "updated_at": "2026-12-12T07:03:50.839800Z",
+  "updated_at": "2026-12-17T12:08:55.610726Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
