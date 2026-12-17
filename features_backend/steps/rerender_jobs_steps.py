@@ -5,6 +5,7 @@ import io
 import json
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 from unittest import mock
 
 from behave import given, then, when
@@ -16,6 +17,8 @@ for entry in (REPO_ROOT / "src", REPO_ROOT, REPO_ROOT / "procedures/newsroom/tes
 
 from papyrus_content.operator_errors import GraphQLTimeoutError  # noqa: E402
 from papyrus_content.page_refresh import cli as refresh_cli  # noqa: E402
+from papyrus_content.page_refresh import service as refresh_service  # noqa: E402
+from papyrus_content.projection.engine import ProjectionReport  # noqa: E402
 from papyrus_content.projection.publish_jobs import DONE, FAILED, QUEUED  # noqa: E402
 from procedures.newsroom.tests import test_rerender_jobs as support  # noqa: E402
 
@@ -214,6 +217,106 @@ def step_pass_done(context, count: int) -> None:
     job_id = case.scheduled[1]["jobId"]
     case.jobs.start(support.handler.ITEM_PAGES_JOB, job_id)
     case.jobs.finish(support.handler.ITEM_PAGES_JOB, job_id, ok=True, outcome={"written": count})
+
+
+@given("a site with two planned pages and the real re-render guard")
+def step_real_guard(context) -> None:
+    case = server(context)
+    projection = SimpleNamespace(
+        source=SimpleNamespace(site_index=lambda: SimpleNamespace(items=[object()])),
+        projector=SimpleNamespace(
+            item_page_paths=lambda _item: ["articles/example/index.html"],
+            index_page_keys=lambda _site: ["index.html"],
+            listing_inputs=lambda _site: {},
+        ),
+    )
+    context.edge = mock.Mock()
+    context.render = mock.Mock(return_value=ProjectionReport(written=["index.html"]))
+    case.patches.extend([
+        mock.patch.object(support.handler, "refresh_service", return_value=refresh_service.RefreshService(
+            distribution_id="fixture", context=lambda: projection, cloudfront=context.edge,
+        )),
+        mock.patch.object(refresh_service, "run_rerender", context.render),
+    ])
+    for patcher in case.patches[-2:]:
+        patcher.start()
+
+
+def run_operator_cli(context, mode: str) -> None:
+    # Only the AWS transport is replaced: CLI parsing, handler dispatch, the
+    # planning service and the durable job records below all actually run.
+    captured = io.StringIO()
+    context.operator_inputs = []
+
+    def invoke(**request):
+        payload = json.loads(request["Payload"])
+        context.operator_inputs.append(payload["refreshSitePages"])
+        answer = support.handler.handler(payload, None)
+        return {"Payload": io.BytesIO(json.dumps(answer).encode())}
+
+    with (
+        mock.patch("papyrus_content.user_auth_mode.user_auth_requested", return_value=False),
+        mock.patch("papyrus_content.graphql_authoring.create_authoring_client", return_value=(object(), {})),
+        mock.patch("boto3.client", return_value=mock.Mock(invoke=invoke)),
+        mock.patch.dict("os.environ", {
+            "PAPYRUS_CONTENT_ACTIONS_FUNCTION": "local-fixture",
+            "PAPYRUS_PROJECTION_TIMEOUT_SECONDS": "0.01",
+        }),
+        contextlib.redirect_stdout(captured),
+    ):
+        try:
+            refresh_cli.content_rerender(["--all", "--no-invalidate", mode, "--json"])
+        except SystemExit as stop:
+            context.exit_code = stop.code
+        else:
+            context.exit_code = 0
+    context.answer = json.loads(captured.getvalue())
+
+
+@when("the operator runs a whole-site re-render with no purge as a dry run")
+def step_operator_plan(context) -> None:
+    run_operator_cli(context, "--dry-run")
+
+
+@then("the dry run lists the two pages it would write")
+def step_preview_pages(context) -> None:
+    assert context.exit_code == 0, context.answer
+    assert context.answer["dryRun"], context.answer
+    assert context.answer["rendered"]["wouldWrite"] == ["articles/example/index.html", "index.html"], context.answer
+    assert context.answer["invalidation"]["paths"] == [], context.answer
+
+
+@then("no pages were rendered, purged or queued")
+def step_preview_no_writes(context) -> None:
+    assert len(context.operator_inputs) == 1, context.operator_inputs
+    context.render.assert_not_called()
+    context.edge.create_invalidation.assert_not_called()
+    assert not server(context).scheduled, server(context).scheduled
+
+
+@when("the operator confirms a whole-site re-render with no purge")
+def step_operator_confirm(context) -> None:
+    run_operator_cli(context, "--run")
+
+
+@then("the command reports a queued re-render without writing pages in its first call")
+def step_operator_queued(context) -> None:
+    assert context.exit_code == 5 and context.answer["status"] == "still-running", context.answer
+    assert context.answer["job"]["state"] == QUEUED, context.answer
+    assert context.operator_inputs[0]["async"] and not context.operator_inputs[0]["invalidate"], context.operator_inputs
+    context.render.assert_not_called()
+    context.edge.create_invalidation.assert_not_called()
+    assert [task["task"] for task in server(context).scheduled] == ["page-refresh-rerender"], server(context).scheduled
+
+
+@then("only the listing pages were rendered and the item-pages pass was queued without a purge")
+def step_operator_queued_item_pages(context) -> None:
+    tasks = server(context).scheduled
+    assert [task["task"] for task in tasks] == ["page-refresh-rerender", "item-pages"], tasks
+    assert not tasks[0]["invalidate"], tasks
+    assert [call.args[1] for call in context.render.call_args_list] == ["indexes"], context.render.call_args_list
+    assert tasks[1]["jobId"] == server(context).jobs.status(support.handler.ITEM_PAGES_JOB)["jobId"], tasks
+    context.edge.create_invalidation.assert_not_called()
 
 
 @when("the operator command invokes the content-actions function")
