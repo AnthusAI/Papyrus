@@ -101,3 +101,64 @@ def test_references_list_marks_each_row_automatic_or_a_persons_and_leaves_the_lo
     listed = {row["lineageId"]: row for row in run_command(EDITOR, "references list", {}, staff=staff)["references"]}
     assert listed["auto"]["acceptance"] == {"decider": "automatic", "automaticBy": "cyclotron", "by": "auto:cyclotron", "at": "2026-12-03T01:00:00Z"}
     assert listed["person"]["acceptance"]["decider"] == "person" and listed["waiting"]["acceptance"] is None
+
+
+@pytest.mark.parametrize("stored,expected", [
+    (None, None),
+    ('{"schema":"reference-vote-neighbours/v1","available":true,"knnAcceptedShare":0.5}',
+     {"schema": "reference-vote-neighbours/v1", "available": True, "knnAcceptedShare": 0.5}),
+    ('{"available":false,"reason":"No vector index"}', {"available": False, "reason": "No vector index"}),
+])
+def test_only_reference_show_reports_the_existing_neighbour_payload(stored, expected):
+    site = Site(status="rejected")
+    site.row.update(curationActorKind=HUMAN, curationNeighbours=stored)
+    staff = show_staff(site)
+    assert run_command(EDITOR, "references show", {"lineageId": "ref"}, staff=staff)["reference"]["neighbours"] == expected
+    assert "neighbours" not in staff._reference_get(EDITOR, lineageId="ref")["reference"]
+    assert site.sent == []
+
+
+def test_reference_show_falls_back_on_an_older_schema_but_not_an_authorization_error():
+    from .operator_errors import GraphQLRequestError
+
+    class OlderSite(Site):
+        refusal = "FieldUndefined: Field 'curationNeighbours' in type 'Reference'"
+
+        def graphql(self, query, variables=None):
+            if "curationNeighbours" in query:
+                raise GraphQLRequestError(self.refusal)
+            return super().graphql(query, variables)
+
+    site = OlderSite()
+    assert show_staff(site).reference_get(EDITOR, lineageId="ref")["reference"]["neighbours"] is None
+    for refusal in (
+        "Not authorized to access curationNeighbours",
+        "FieldUndefined: Field 'curationNeighbours' in type 'Reference'; Not authorized",
+        "FieldUndefined: Field 'starRating' in type 'Reference' (curationNeighbours selected too)",
+        "FieldUndefined: Field 'curationNeighbours' in type 'OtherType'",
+    ):
+        site.refusal = refusal
+        with pytest.raises(GraphQLRequestError) as error:
+            show_staff(site).reference_get(EDITOR, lineageId="ref")
+        assert str(error.value) == refusal
+
+
+def test_reference_show_does_not_expose_neighbours_to_readers_or_other_tenants():
+    from .command_runner import Principal, StaffReads, ToolForbidden
+
+    site = Site(status="rejected")
+    site.row.update(tenantId="other", curationActorKind=HUMAN, curationNeighbours='{"available":true}')
+    for principal in (Principal("reader", "reader", "reader"), Principal("public", "public")):
+        with pytest.raises(ToolForbidden):
+            run_command(principal, "references show", {"lineageId": "ref"}, staff=show_staff(site))
+
+    site.tenant_id = "this-site"
+    with pytest.raises(ToolForbidden):
+        run_command(EDITOR, "references show", {"lineageId": "ref"}, staff=StaffReads(site, single_publication=True))
+
+
+def test_reference_list_omits_recorded_neighbours():
+    row = listed_reference("one", "2026-12-03T00:00:00.000Z", curationNeighbours='{"available":true}')
+    staff = list_site({("referencesByNewsroomFeedForList", "references"): [row]})
+    [entry] = run_command(EDITOR, "references list", {}, staff=staff)["references"]
+    assert "neighbours" not in entry and "curationNeighbours" not in entry

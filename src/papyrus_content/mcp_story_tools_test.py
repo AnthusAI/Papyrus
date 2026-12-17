@@ -310,9 +310,10 @@ def references(table, **arguments):
 
 
 def test_reference_get_and_search_carry_ids_revision_and_prediction():
-    table = ReferenceTable([reference(1)])
+    table = ReferenceTable([reference(1) | {"curationNeighbours": '{"available":true}'}])
     shown = run_command(EDITOR, "references show", {"lineageId": "r1"}, staff=StaffReads(table, single_publication=True))["reference"]
     hit = references(table, query="reference")["references"][0]
+    assert "neighbours" not in hit and "curationNeighbours" not in hit
     assert (shown["id"], shown["updatedAt"], shown["revision"]) == ("r1-v2", "2026-12-01T00:01:00.000Z", "2026-12-01T00:01:00.000Z")
     assert (shown["starRating"], shown["curationStatus"], shown["predictedAcceptProbability"]) == (3, "pending", 0.7)
     assert (hit["lineageId"], hit["updatedAt"], hit["starRating"], hit["status"], hit["prediction"]) == ("r1", "2026-12-01T00:01:00.000Z", 3, "pending", 0.7)

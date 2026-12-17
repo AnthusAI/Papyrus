@@ -8,12 +8,13 @@ with a read followed by an unconditional update.
 """
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from typing import Any
 
 from .images.handlers import Caller
 from .reference_policy import REFERENCE_REJECTION_REASON_CODES
-from .reference_vote import acceptance_of
+from .reference_vote import acceptance_of, latest_vote
 
 
 @dataclass(frozen=True)
@@ -362,6 +363,9 @@ class StaffReads(
             raise ToolForbidden("The Reference belongs to another publication.")
 
     def reference_get(self, principal: Principal, *, lineageId: str) -> dict:
+        return self._reference_get(principal, lineageId=lineageId, vote_neighbours=True)
+
+    def _reference_get(self, principal: Principal, *, lineageId: str, vote_neighbours: bool = False) -> dict:
         self._reference_scope()
         query = """query CurrentReference($lineageId: ID!, $limit: Int!, $nextToken: String) {
           listReferencesByLineageAndVersion(lineageId: $lineageId, limit: $limit, nextToken: $nextToken) {
@@ -369,13 +373,39 @@ class StaffReads(
             nextToken
           }
         }""" % REFERENCE_FIELDS
-        every_version = self._every_page_of_lineage_versions(query, "listReferencesByLineageAndVersion", lineageId, kind="Reference")
+        field = "curationNeighbours"
+        list_field = "listReferencesByLineageAndVersion"
+        if vote_neighbours:
+            from .operator_errors import GraphQLRequestError
+
+            try:
+                every_version = self._every_page_of_lineage_versions(
+                    query.replace(REFERENCE_FIELDS, f"{REFERENCE_FIELDS} {field}"), list_field, lineageId, kind="Reference",
+                )
+            except GraphQLRequestError as error:
+                # The client flattens multiple GraphQL errors into one string. Only
+                # a single validation error for precisely this field is safe to retry.
+                message = str(error).removeprefix("GraphQL request failed: ")
+                if not re.fullmatch(
+                    r"Validation error of type FieldUndefined: Field 'curationNeighbours' in type 'Reference' is undefined"
+                    r"(?: @ 'listReferencesByLineageAndVersion/items/curationNeighbours')?"
+                    r"|FieldUndefined: Field 'curationNeighbours' in type 'Reference'"
+                    r'|Cannot query field "curationNeighbours" on type "Reference"\.',
+                    message,
+                ):
+                    raise
+                every_version = self._every_page_of_lineage_versions(query, list_field, lineageId, kind="Reference")
+        else:
+            every_version = self._every_page_of_lineage_versions(query, list_field, lineageId, kind="Reference")
         rows = [r for r in every_version if r and r.get("lineageId") == lineageId and r.get("versionState") == "current"]
         if len(rows) != 1 or not rows[0].get("updatedAt"):
             raise NotFound(f"Reference {_shown(lineageId)} was not found, or has no single current version.")
         self._reference_belongs(rows[0])
         card = _reference_card(rows[0])
         card["acceptance"] = acceptance_of(rows[0])   # automatic or a person's, and who: from the recorded actor kind
+        if vote_neighbours:
+            vote = latest_vote(rows[0])
+            card["neighbours"] = vote["neighbours"] if vote else None
         card["section"] = self._section_of(card.get("curationSectionId"))
         card["intake"] = reference_progress(card)
         return {"reference": card}
@@ -396,7 +426,7 @@ class StaffReads(
             raise InvalidArgument("Invalid argument: note. A rejection needs a reason.", field="note")
         if reasonCode is not None and reasonCode not in REFERENCE_REJECTION_REASON_CODES:
             raise InvalidArgument(f"Invalid argument: reasonCode. Use one of: {', '.join(sorted(REFERENCE_REJECTION_REASON_CODES))}.", field="reasonCode")
-        current = self.reference_get(principal, lineageId=lineageId)["reference"]
+        current = self._reference_get(principal, lineageId=lineageId)["reference"]
         if current["id"] != expectedCurrentVersionId or current["updatedAt"] != expectedRevision:
             raise StaleRevision("The Reference changed. Refresh the card and try again.")
         if self.decides_as_signed_in_person:
@@ -405,7 +435,7 @@ class StaffReads(
             answer = direct.get("reviewReferenceCuration")
             if not isinstance(answer, dict) or not answer.get("ok"):
                 raise RuntimeError("The site did not confirm the Reference decision.")
-            return {"decision": answer, **self.reference_get(principal, lineageId=lineageId)}
+            return {"decision": answer, **self._reference_get(principal, lineageId=lineageId)}
         mutation = """mutation AgentReviewReference($referenceId: ID!, $lineageId: ID!, $expectedRevision: String!, $action: String!, $note: String, $reasonCode: String) {
           agentReviewReferenceCuration(referenceId: $referenceId, lineageId: $lineageId, expectedRevision: $expectedRevision, action: $action, note: $note, reasonCode: $reasonCode) {
             ok action referenceId status reasonCode
@@ -416,7 +446,7 @@ class StaffReads(
         answer = result.get("agentReviewReferenceCuration")
         if not isinstance(answer, dict) or not answer.get("ok"):
             raise RuntimeError("The site did not confirm the Reference decision.")
-        return {"decision": answer, **self.reference_get(principal, lineageId=lineageId)}
+        return {"decision": answer, **self._reference_get(principal, lineageId=lineageId)}
 
     def reference_approve(self, principal: Principal, **arguments: Any) -> dict:
         return self._decide_reference(principal, **arguments)
@@ -427,7 +457,7 @@ class StaffReads(
     def reference_set_rating(self, principal: Principal, *, lineageId: str, expectedCurrentVersionId: str,
                        expectedRevision: str, stars: int) -> dict:
         self._reference_scope()
-        current = self.reference_get(principal, lineageId=lineageId)["reference"]
+        current = self._reference_get(principal, lineageId=lineageId)["reference"]
         if current["id"] != expectedCurrentVersionId or current["updatedAt"] != expectedRevision:
             raise StaleRevision("The Reference changed. Refresh the card and try again.")
         if self.decides_as_signed_in_person:
@@ -441,14 +471,14 @@ class StaffReads(
                                                 "stars": stars, "expectedRevision": expectedRevision})
         if not (result.get("agentSetReferenceStars") or {}).get("ok"):
             raise RuntimeError("The site did not confirm the Reference rating.")
-        return {"rating": result["agentSetReferenceStars"], **self.reference_get(principal, lineageId=lineageId)}
+        return {"rating": result["agentSetReferenceStars"], **self._reference_get(principal, lineageId=lineageId)}
 
     def _direct_stars(self, principal: Principal, lineage_id: str, reference_id: str, stars: int | None) -> dict:
         """Rate (1 to 5) or clear (``None``) as the signed-in person, through the editors' own ``setReferenceStars``."""
         result = self.client.graphql(DIRECT_REFERENCE_STARS_MUTATION, {"referenceId": reference_id, "stars": stars, "agentLabel": signed_in_agent_label(principal)})
         if not (result.get("setReferenceStars") or {}).get("ok"):
             raise RuntimeError("The site did not confirm the Reference rating.")
-        return {"rating": result["setReferenceStars"], **self.reference_get(principal, lineageId=lineage_id)}
+        return {"rating": result["setReferenceStars"], **self._reference_get(principal, lineageId=lineage_id)}
 
     def _every_page_of_lineage_versions(self, operation: str, list_field: str, lineage_id: str, *, kind: str) -> list[dict]:
         """Every version row of one lineage, following the index's pages until the store has no more: the store ends a page at a size limit, so a lineage with long bodies spans several pages well before it reaches the row limit. A page token seen twice is a loop and is refused."""
@@ -551,7 +581,7 @@ class StaffReads(
             target = relation.get("objectLineageId")
             if relation.get("predicate") == "uses_evidence" and relation.get("objectKind") == "reference":
                 try:
-                    title = self.reference_get(Principal("staff", "links"), lineageId=target)["reference"].get("title")
+                    title = self._reference_get(Principal("staff", "links"), lineageId=target)["reference"].get("title")
                 except NotFound:
                     title = None   # the link names a Reference that no longer has a current version: listed by id
                 references.append({"referenceLineageId": target, "title": title, "role": metadata.get("role", "consulted"), "citationKey": metadata.get("citationKey")})
