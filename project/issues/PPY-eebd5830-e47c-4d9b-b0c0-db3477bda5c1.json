@@ -10,9 +10,22 @@
   "parent": null,
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "a9e511f4-4551-495a-b497-5b454098095e",
+      "author": "home",
+      "text": "Papyrus #2885 merged to develop at 20dba721. The no-purge dry-run and scheduled whole-site handoff passed targeted regression tests and all nine M1 groups on integrated tree 74cc31d9. The earlier MoM rebuild finished via the existing recovery path, not this patch. Keep open until normal release/deployment and evidence of the new path.",
+      "created_at": "2026-12-17T14:35:44.394043Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "chatgpt",
+        "model": "gpt-6-luna",
+        "name": "Papyrus overnight release"
+      }
+    }
+  ],
   "created_at": "2026-12-14T08:54:39.841971Z",
-  "updated_at": "2026-12-14T08:54:39.842061Z",
+  "updated_at": "2026-12-17T14:35:44.394292Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

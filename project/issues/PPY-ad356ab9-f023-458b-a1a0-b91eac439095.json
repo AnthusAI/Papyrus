@@ -17,10 +17,22 @@
       "text": "Another case, 2026-12-10, MoM release #506 (main 06a7756): CI and deploy run 48677201056 and Amplify job 220 succeeded at 19:16 ET. But the post-deploy render (the ReprojectOnDeploy custom resource, token fp-43af7496421e283bd0f4) returned {\"ok\": true, \"skipped\": \"another projection holds the lease until 1796948634 (lambda projection, 169.254.25.75-daf89e4a1dd7)\"}, a lease that ran until 19:23:54 ET. The deploy reported success, yet index.html and /css/site-theme.css stayed at the pre-release render, so the release was not live. This is the same bug: a held lease drops the render instead of retrying it. Worked around at 19:27 ET by invoking the content-actions Lambda directly (async) with {\"projectionTask\":{\"task\":\"deploy-render\",\"deployToken\":\"fp-43af7496421e283bd0f4\"}}. (PPY-022b31)",
       "created_at": "2026-12-11T00:28:22.896870Z",
       "comment_type": "default"
+    },
+    {
+      "id": "03e7317a-896c-4a48-b9b0-e4091b1c60fa",
+      "author": "home",
+      "text": "Papyrus #2886 merged to develop at 73d48c6b with both M1 checks green; integrated #2885 coverage also passed. The fix covers a previously paused item-only continuation and the existing single Lambda retry. It does not cover every queued task or a holder that outlasts the retry, and it does not clear any dead letters. This is partial, not the full close condition.",
+      "created_at": "2026-12-17T14:35:44.564673Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "chatgpt",
+        "model": "gpt-6-luna",
+        "name": "Papyrus overnight release"
+      }
     }
   ],
   "created_at": "2026-12-10T22:28:55.805979Z",
-  "updated_at": "2026-12-11T00:28:22.897514Z",
+  "updated_at": "2026-12-17T14:35:44.564931Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
