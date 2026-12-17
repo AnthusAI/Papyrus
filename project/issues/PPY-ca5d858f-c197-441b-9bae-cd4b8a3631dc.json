@@ -74,10 +74,22 @@
         "model": "gpt-6-luna",
         "name": "Papyrus overnight release"
       }
+    },
+    {
+      "id": "553ade14-8967-42e9-87f2-084fe8ca535c",
+      "author": "home",
+      "text": "Dec 17 organic run 50094676912 pushed the exact 6.36.4 branch but failed opening its PR with a GitHub internal GraphQL error. Recovered by opening that same branch as MoM #615; normal CI+synth passed, and the develop push opened release #616. This is not hands-off acceptance. Papyrus #2890 bounded exact PR lookup and one transient retry passed 30 focused tests and both M1 checks, merged to develop f7bb743b. Await normal production rollout and a genuine hands-off bump. Ryan clarified that 60 minutes is a target, not a closure gate; record actual elapsed time.",
+      "created_at": "2026-12-17T16:52:16.145685Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "chatgpt",
+        "model": "gpt-6-luna",
+        "name": "Papyrus release closeout"
+      }
     }
   ],
   "created_at": "2026-12-08T21:13:29.495930Z",
-  "updated_at": "2026-12-17T13:37:21.973987Z",
+  "updated_at": "2026-12-17T16:52:16.146116Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
