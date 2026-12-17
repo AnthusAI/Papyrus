@@ -4,7 +4,7 @@ import "./announcement-lines.css";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Coins, ListChecks, Megaphone, Pencil, ShieldCheck, TriangleAlert } from "lucide-react";
-import { channelName, kindName, readDoor, waitingWords, type AnnouncementEntry, type AnnouncementsDoor, type AnnouncementsRecent, type DeliveryLine } from "../lib/announcement-lines";
+import { channelName, kindName, readDoor, waitingWords, workingIssueHref, type AnnouncementEntry, type AnnouncementsDoor, type AnnouncementsRecent, type DeliveryLine } from "../lib/announcement-lines";
 import { formatWhen } from "../lib/announcements-model";
 import { MarkIcon } from "./announcement-marks";
 
@@ -16,6 +16,7 @@ const OUTCOME_MARK = { started: "circle-help", unknown: "circle-help", sent: "ci
  */
 export function DeliveryLineView({ line, editHref }: { line: DeliveryLine; editHref?: (line: DeliveryLine) => string | null }) {
   const edit = editHref?.(line) ?? null;
+  const issue = edit ? workingIssueHref(line) : null;
   const waiting = waitingWords(line, formatWhen);
   const attempts = line.attemptLog ?? (line.lastAttempt ? [line.lastAttempt] : []);
   return (
@@ -36,7 +37,8 @@ export function DeliveryLineView({ line, editHref }: { line: DeliveryLine; editH
           {line.humanTouched ? <> &middot; <span data-delivery-human-touched={String(line.humanTouched.touched)}><MarkIcon mark={line.humanTouched.mark} /> {line.humanTouched.words}</span></> : null}
         </p>
       ) : null}
-      {edit && line.lastEditor ? <p className="ann-line__quiet" data-delivery-edit><Link href={edit} className="ann-line__edit"><Pencil aria-hidden="true" size={14} /> Open the draft</Link></p> : null}
+      {issue ? <p className="ann-line__quiet" data-working-issue><Link href={issue} className="ann-line__edit"><Pencil aria-hidden="true" size={14} /> Open the working issue</Link></p> : null}
+      {edit && line.lastEditor ? <p className="ann-line__quiet" data-delivery-edit><Link href={edit} className="ann-line__edit"><Pencil aria-hidden="true" size={14} /> {issue ? "Open the email draft" : "Open the draft"}</Link></p> : null}
       {line.rule ? <p className="ann-line__review" data-delivery-rule><ListChecks aria-hidden="true" size={14} /> {line.rule}</p> : null}
       {waiting ? <p className="ann-line__quiet" data-delivery-waiting>{waiting}</p> : null}
       {line.checksPassed?.length ? (
