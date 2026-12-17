@@ -22,10 +22,22 @@
         "model": "gpt-6-luna",
         "name": "flight-coverage"
       }
+    },
+    {
+      "id": "cfe82da8-6178-49cd-9532-6c6a5e44a8b8",
+      "author": "home",
+      "text": "MoM #614 is live: exact main b4c2a5fa, GitHub workflow 50059773713 and Amplify job 276 succeeded (13:16 UTC Dec 17). The bot bump now explicitly starts the release workflow after merge. Still open: latest stable is the deployed 6.36.3, so no newer real automatic bump has verified exactly one release PR.",
+      "created_at": "2026-12-17T13:37:21.817567Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "chatgpt",
+        "model": "gpt-6-luna",
+        "name": "Papyrus overnight release"
+      }
     }
   ],
   "created_at": "2026-12-16T05:44:50.322736Z",
-  "updated_at": "2026-12-16T14:32:33.865566Z",
+  "updated_at": "2026-12-17T13:37:21.817836Z",
   "closed_at": null,
   "agent": {
     "platform": "chatgpt",

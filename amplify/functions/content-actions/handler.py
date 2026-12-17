@@ -821,6 +821,16 @@ def after_release(jobs) -> None:
         print(json.dumps({"event": "papyrus_publish_drain_not_scheduled", "error": f"{type(error).__name__}: {error}"[:500]}))
 
 
+def queued_item_pages_checkpoint(jobs) -> tuple[str, str, float | None] | None:
+    """Read the one retryable continuation: a paused pass and no other queued work."""
+    if jobs.queued_items() != {ITEM_PAGES_JOB}:
+        return None
+    job = jobs.status(ITEM_PAGES_JOB)
+    if not job or job.get("state") != QUEUED or not job.get("jobId") or not job.get(RESUME_AFTER):
+        return None
+    return job["jobId"], job[RESUME_AFTER], job.get("updatedAt")
+
+
 def run_queued_build(client, task: dict, lambda_context=None) -> dict:
     """An ``item``, ``item-pages`` or ``drain`` task: take the lease (waiting a few seconds at most), build, build what else is queued, let go.
 
@@ -850,6 +860,8 @@ def run_queued_build(client, task: dict, lambda_context=None) -> dict:
         return {"ok": True, "paths": [*report.written, *report.deleted]}
     shorten_lease_wait(context, QUEUED_LEASE_WAIT_SECONDS)
     deadline = _deadline_of(lambda_context)
+    background_drain = kind == "drain" and callable(getattr(lambda_context, "get_remaining_time_in_millis", None))
+    checkpoint = queued_item_pages_checkpoint(jobs) if background_drain else None
     report = deploy_answer = None
     built: list[str] = []
     try:
@@ -876,7 +888,9 @@ def run_queued_build(client, task: dict, lambda_context=None) -> dict:
             if job_id:
                 jobs.touch(item_id, job_id)
         if kind == "drain":
-            return {"ok": True, "busy": True}
+            if checkpoint is None or queued_item_pages_checkpoint(jobs) != checkpoint:
+                return {"ok": True, "busy": True}
+            # The identical paused item-only pass is still waiting. Use Lambda's one redelivery of this event instead of starting a second drain here.
         raise
     after_release(jobs)
     if deploy_answer is not None:
