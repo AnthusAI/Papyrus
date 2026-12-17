@@ -12,7 +12,7 @@ Merges to `develop` and `main` need two commit statuses on the pull request's he
 
 Nobody posts `ts` or `python` by hand except an admin in break-glass (below). Agents never post them, never run the full suite themselves (parallel runs caused the 99-minute timeouts) and never re-enable the hosted triggers. A cheap subset is fine: `scripts/ci-local --only python-checks`.
 
-A status is `success` only when every group of its check ran and passed (`infra/pipeline/ci_status.py`); a report whose lock check did not pass posts nothing, because a pass on packages that differ from `poetry.lock` and `package-lock.json` proves nothing. `release.yml` and `stack-deploy.yml` publish or deploy only when a success of both exists for the commit's code tree (`infra/pipeline/require_tested_tree.py`); otherwise their `tests` job fails and names the tree.
+A status is `success` only when every group of its check ran and passed (`infra/pipeline/ci_status.py`); a report whose lock check did not pass posts nothing, because a pass on packages that differ from `poetry.lock` and `package-lock.json` proves nothing. Package releases rely on the protected pull-request checks before merge; `release.yml` does not independently check the tree after merge. `stack-deploy.yml` separately requires successful `ts` and `python` statuses for the deploy commit's code tree (`infra/pipeline/require_tested_tree.py`); otherwise its `tests` job fails and names the tree.
 
 ## See the queue
 
@@ -81,7 +81,7 @@ For when the gate cannot produce a result and a change must ship (the machine is
 1. **Another machine.** Start `scripts/ci-worker` on it. This is the normal answer and needs no bypass.
 2. **A hosted second opinion.** `gh workflow run tests.yml --ref <branch>` runs the suite on GitHub's runners and reports `ts (hosted)` and `python (hosted)`. These are not required, so they do not merge anything; they tell you whether the suite is green.
 3. **Run it yourself and say so.** An admin runs `scripts/ci-local --report <file>` in a clean worktree of the exact commit, then `scripts/ci-status --report <file> --sha <full head sha>`. Statuses posted this way come from a person with write access, which is the whole trust model (GitHub lets only repository writers post statuses); they carry the same tree description a worker would write.
-4. **Admin bypass.** Both rulesets let the repository admin role bypass (`protect-branches.sh`). After the suite passed locally on the exact commit (step 3's report, or `scripts/ci-local`), merge with the admin override (`gh pr merge <n> --merge --admin`). Say in the pull request which step was used and why. A release still needs a success for its code tree before `release.yml` or `stack-deploy.yml` will publish or deploy, so post the statuses (step 3) or the release job stops and names the tree.
+4. **Admin bypass.** Both rulesets let the repository admin role bypass (`protect-branches.sh`). After the suite passed locally on the exact commit (step 3's report, or `scripts/ci-local`), merge with the admin override (`gh pr merge <n> --merge --admin`). Say in the pull request which step was used and why. Package publishing has no independent post-merge tested-tree check. Do not skip the exact-commit tests or their report. Post the statuses as in step 3: `stack-deploy.yml` independently checks the deploy commit's code tree and stops if it cannot find both successful statuses.
 
 Rollback of the whole gate is reverting the cutover pull request for PPY-213725: hosted gating returns, no ruleset change.
 
