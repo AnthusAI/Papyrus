@@ -1,3 +1,6 @@
+import pytest
+
+from ..operator_errors import GraphQLRequestError, GraphQLTimeoutError
 from .lines import _working_issues
 
 
@@ -27,3 +30,16 @@ def test_only_explicit_current_same_site_working_issue_links_are_offered(monkeyp
 
 def test_normal_delivery_list_makes_no_story_lookup():
     assert _working_issues(object(), [{"id": "legacy", "channel": "email", "version": 1}]) == {}
+
+@pytest.mark.parametrize("error", [GraphQLTimeoutError("timeout"), GraphQLRequestError("unauthorized", status_code=403)])
+def test_unavailable_issue_lookup_omits_story_links_without_failing_the_delivery_list(error, caplog):
+    class Site:
+        def index_many(self, index, lineages, *, fields):
+            raise error
+
+    assert _working_issues(Site(), [
+        {"id": "backed", "channel": "email", "version": 1, "versions": [{"number": 1, "workingStory": "private"}]},
+        {"id": "legacy", "channel": "email", "version": 1},
+    ]) == {}
+    assert "keeping Delivery links only" in caplog.text
+    assert "private" not in caplog.text

@@ -16,9 +16,11 @@ read once for each Announcement (``blocked_drafts.open_flag``).
 """
 from __future__ import annotations
 
+import logging
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any, Iterator, Mapping
 
+from ..operator_errors import GraphQLRequestError
 from ..tenancy import row_belongs_to_tenant
 from . import delivery_text as dt
 from . import issue_story, link_reads
@@ -220,7 +222,12 @@ def _working_issues(client: Any, rows: list[dict[str, Any]]) -> dict[str, str]:
     lineages = list(dict.fromkeys(lineage for lineage in linked.values() if isinstance(lineage, str) and lineage))
     if not lineages:
         return {}
-    found = client.index_many("itemsByLineageAndVersion", lineages, fields="lineageId tenantId")
+    try:
+        found = client.index_many("itemsByLineageAndVersion", lineages, fields="lineageId tenantId")
+    except GraphQLRequestError:
+        # This is a secondary link only. Never show an unverified Story or hide existing Delivery links.
+        logging.getLogger(__name__).warning("Could not verify working issue links; keeping Delivery links only.")
+        return {}
     tenant = getattr(client, "tenant_id", None)
     return {delivery: lineage for delivery, lineage in linked.items()
             if lineage and any(item.get("lineageId") == lineage and row_belongs_to_tenant("Item", tenant, item)
