@@ -19,6 +19,7 @@ ERROR = ("pull request create failed: GraphQL: Something went wrong while execut
 BRANCH = "chore/bump-papyrus-6.36.4"
 REPO = "AnthusAI/Machines-on-Machines"
 SHA = "a" * 40
+DUPLICATE = f'a pull request for branch "{BRANCH}" into branch "develop" already exists:\nhttps://github.com/{REPO}/pull/615'
 
 
 def record(*, repo=REPO, sha=SHA, branch=BRANCH, base="develop", state="open"):
@@ -58,6 +59,7 @@ def exercise(tmp_path, monkeypatch, outcomes, replies, *, remote_sha=SHA):
     ([ERROR], [[record()]], 1),
     ([ERROR, ""], [[]], 2),
     ([ERROR, ERROR], [[], [record()]], 2),
+    ([ERROR, DUPLICATE], [[], [record()]], 2),
 ])
 def test_recovers_ambiguous_creation_without_a_duplicate(tmp_path, monkeypatch, outcomes, replies, count):
     action, create, _ = exercise(tmp_path, monkeypatch, outcomes, iter(replies))
@@ -76,7 +78,7 @@ def test_mismatch_or_lookup_failure_never_retries(tmp_path, monkeypatch, reply):
     assert create.call_count == 1
 
 
-@pytest.mark.parametrize("error", ["Resource not accessible by integration", ERROR + "\nNot authorized"])
+@pytest.mark.parametrize("error", ["Resource not accessible by integration", ERROR + "\nNot authorized", DUPLICATE])
 def test_permanent_error_never_reconciles_or_retries(tmp_path, monkeypatch, error):
     action, create, reads = exercise(tmp_path, monkeypatch, [error], iter([]))
     with pytest.raises(SystemExit):
@@ -94,3 +96,11 @@ def test_stops_after_retry_or_if_the_remote_branch_moved(tmp_path, monkeypatch):
     with pytest.raises(SystemExit, match="no longer points"):
         action()
     assert create.call_count == 1
+
+
+@pytest.mark.parametrize("reply", [[], [record(sha="b" * 40)]])
+def test_duplicate_after_retry_requires_exact_readback(tmp_path, monkeypatch, reply):
+    action, create, _ = exercise(tmp_path, monkeypatch, [ERROR, DUPLICATE], iter([[], reply]))
+    with pytest.raises(SystemExit):
+        action()
+    assert create.call_count == 2

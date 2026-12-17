@@ -271,7 +271,12 @@ def create_bump_pr(site: Path, branch: str, base: str, args: list[str]) -> None:
                 print(result.stdout.strip())
             return
         error = result.stderr.strip() or result.stdout.strip()
-        if not PR_CREATE_INTERNAL.fullmatch(error):
+        duplicate = attempt == 1 and re.fullmatch(
+            rf'a pull request for branch "{re.escape(branch)}" into branch "{re.escape(base)}" already exists:\n'
+            r"https://github\.com/[^/\s]+/[^/\s]+/pull/\d+",
+            error,
+        )
+        if not PR_CREATE_INTERNAL.fullmatch(error) and not duplicate:
             sys.exit(f"Could not create bump PR: {error}")
 
         repo = run(["gh", "repo", "view", "--json", "nameWithOwner", "--jq", ".nameWithOwner"], site).strip()
