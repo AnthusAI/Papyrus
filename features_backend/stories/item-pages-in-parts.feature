@@ -27,6 +27,34 @@ Feature: The item-pages pass is done in parts, so no publish waits behind it
     When that function runs with time to spare
     Then it goes on after that item and the pass is done
 
+  Scenario: A continuation waits for a short interactive render, then resumes its checkpoint
+    Given a site that keeps build records, with an item-pages pass waiting
+    When the pass runs in a function with no time to spare
+    And its continuation meets a lease that will clear in 60 seconds
+    Then it goes on after that item and the pass is done
+    And the continuation used the same job without queueing another task
+
+  Scenario: A busy continuation can be redelivered without replacing its checkpoint
+    Given a site that keeps build records, with an item-pages pass waiting
+    When the pass runs in a function with no time to spare
+    And its continuation meets a lease held beyond its wait
+    Then the invocation fails for redelivery and the checkpoint remains queued
+    When the same continuation is redelivered after the lease clears
+    Then it goes on after that item and the pass is done
+    And the continuation used the same job without queueing another task
+
+  Scenario: A continuation stops waiting if the current holder empties the queue
+    Given a site that keeps build records, with an item-pages pass waiting
+    When the pass runs in a function with no time to spare
+    And the current holder finishes the pass during the continuation's first wait
+    Then the continuation stops without waiting for that lease again or rebuilding a page
+
+  Scenario: A continuation with too little invocation time leaves its checkpoint alone
+    Given a site that keeps build records, with an item-pages pass waiting
+    When the pass runs in a function with no time to spare
+    And its continuation has only 150 seconds left
+    Then the continuation fails for redelivery without trying to take the lease
+
   Scenario: A change during the pass makes it run once more from the start
     Given a site that keeps build records, with an item-pages pass waiting
     When the pass runs in a function with no time to spare

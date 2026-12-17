@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import os
 import time
+from contextlib import ExitStack
 from datetime import datetime
 from typing import Any
 
@@ -141,6 +142,7 @@ INTERACTIVE_LEASE_WAIT_SECONDS = 25.0
 INTERACTIVE_CHECK_SECONDS = 2.0
 # Draining stops this long before the function's own timeout; what is left is handed to a fresh invocation.
 DRAIN_RESERVE_SECONDS = 45.0
+DRAIN_BUILD_RUNWAY_SECONDS = 120.0   # do not start a fresh drain with only time to wait
 ITEM_PAGES_JOB = "__item-pages__"   # the follow-up that renders every item page: one queued run covers every publish before it
 DEPLOY_RENDER_JOB = "__deploy-render__"   # the deploy's static files and listing pages (``deploy_render_shell``), queued when a deploy found the site's lease held
 DEPLOY_RENDER_TASK = "deploy-render-shell"
@@ -821,8 +823,28 @@ def after_release(jobs) -> None:
         print(json.dumps({"event": "papyrus_publish_drain_not_scheduled", "error": f"{type(error).__name__}: {error}"[:500]}))
 
 
+def acquire_background_drain(stack: ExitStack, context, jobs, deadline: float) -> bool:
+    """Take the normal lease if there is still a queue and time to work. No lease is held between attempts."""
+    wait_until = deadline - DRAIN_BUILD_RUNWAY_SECONDS
+    held = None
+    while jobs.queued_items():
+        remaining = wait_until - time.monotonic()
+        if remaining <= 0:
+            if held is not None:
+                raise held   # use Lambda's bounded redelivery of this same event
+            raise ProjectionTaskFailed("Not enough invocation time remains to drain the projection queue.")
+        waiting_for_lease(context, min(QUEUED_LEASE_WAIT_SECONDS, remaining))
+        try:
+            stack.enter_context(context.leased())
+        except ProjectionLeaseHeld as error:
+            held = error
+            continue   # after at most 10 seconds, see whether another holder drained the queue
+        return True
+    return False
+
+
 def run_queued_build(client, task: dict, lambda_context=None) -> dict:
-    """An ``item``, ``item-pages`` or ``drain`` task: take the lease (waiting a few seconds at most), build, build what else is queued, let go.
+    """An ``item``, ``item-pages`` or ``drain`` task: take the lease, build, build what else is queued, let go.
 
     A build that finds the site busy leaves its story queued for whoever holds the lease and fails, so Lambda retries it once later; a retry
     whose job a drain already finished does nothing."""
@@ -850,10 +872,17 @@ def run_queued_build(client, task: dict, lambda_context=None) -> dict:
         return {"ok": True, "paths": [*report.written, *report.deleted]}
     shorten_lease_wait(context, QUEUED_LEASE_WAIT_SECONDS)
     deadline = _deadline_of(lambda_context)
+    background_drain = kind == "drain" and callable(getattr(lambda_context, "get_remaining_time_in_millis", None))
     report = deploy_answer = None
     built: list[str] = []
     try:
-        with context.leased():
+        with ExitStack() as stack:
+            if background_drain:
+                if not acquire_background_drain(stack, context, jobs, deadline):
+                    return {"ok": True, "drained": []}
+                shorten_lease_wait(context, QUEUED_LEASE_WAIT_SECONDS)   # keep reacquiring after an interactive turn short
+            else:
+                stack.enter_context(context.leased())
             done: set[str] = set()
             longest = 0.0
             if kind == "item-pages":
@@ -875,7 +904,7 @@ def run_queued_build(client, task: dict, lambda_context=None) -> dict:
             jobs.enqueue(item_id)   # whoever holds the lease builds it before letting go; this task's retry is the backstop
             if job_id:
                 jobs.touch(item_id, job_id)
-        if kind == "drain":
+        if kind == "drain" and not background_drain:
             return {"ok": True, "busy": True}
         raise
     after_release(jobs)
