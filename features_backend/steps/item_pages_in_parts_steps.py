@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import sys
-from contextlib import contextmanager
 from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
@@ -77,55 +76,81 @@ def step_pass_done(context) -> None:
     assert context.parts_case.jobs_status(PASS)["state"] == DONE
 
 
-def continue_behind_lease(context, busy_for: float, *, seconds_left: float = 900, holder_finishes: bool = False) -> None:
+def continue_behind_lease(context, change: str | None = None) -> None:
     case = context.parts_case
     lease = case.lease
-    actual_hold = lease.held
-    clock = SimpleNamespace(now=0.0)
-    context.checkpoint_job = case.jobs_status(PASS)["jobId"]
+    context.checkpoint_job = (case.jobs_status(PASS) or {}).get("jobId")
     context.tasks_before_retry = len(case.scheduled)
-    context.continuation = {"projectionTask": case.scheduled[-1]}
+    context.continuation = {"projectionTask": {"task": "drain"}}
     context.acquisition_waits = []
+    context.parts_before_busy = list(case.item_page_parts)
 
-    @contextmanager
-    def held_after_wait():
+    def held_by_editor():
         context.acquisition_waits.append(lease.wait_seconds)
-        still_busy = max(0.0, busy_for - clock.now)
-        clock.now += min(still_busy, lease.wait_seconds)
-        if still_busy > lease.wait_seconds:
-            if holder_finishes:
-                assert len(context.acquisition_waits) == 1, context.acquisition_waits
-                case.jobs.take(PASS)
-                case.jobs.start(PASS, context.checkpoint_job)
-                case.jobs.finish(PASS, context.checkpoint_job, ok=True, outcome={"written": 2})
-            raise ProjectionLeaseHeld("fixture", "fixture", {"owner": "editor", "expiresAt": busy_for}, lease.wait_seconds)
-        with actual_hold():
-            yield
+        if change == "adds a Story":
+            case.queue("story-1")
+        elif change == "empties":
+            case.jobs.take(PASS)
+            case.jobs.start(PASS, context.checkpoint_job)
+            case.jobs.finish(PASS, context.checkpoint_job, ok=True, outcome={"written": 2})
+        elif change == "moves to a new checkpoint":
+            case.jobs.take(PASS)
+            case.jobs.start(PASS, context.checkpoint_job)
+            case.jobs.pause(PASS, context.checkpoint_job, "story-6")
+        context.queue_after_lease_wait = case.jobs.queued_items()
+        raise ProjectionLeaseHeld("fixture", "fixture", {"owner": "editor", "expiresAt": 60}, lease.wait_seconds)
 
-    with mock.patch.object(lease, "held", held_after_wait), \
-            mock.patch.object(handler, "time", SimpleNamespace(monotonic=lambda: clock.now, time=lambda: 1_000_000.0 + clock.now)):
+    with mock.patch.object(lease, "held", held_by_editor):
         try:
-            context.continuation_result = handler.handler(context.continuation, _invocation(seconds_left))
+            context.continuation_result = handler.handler(context.continuation, _invocation(900))
         except handler.ProjectionTaskFailed as error:
             context.continuation_result = error
 
 
-@when("its continuation meets a lease that will clear in {seconds:d} seconds")
-def step_short_contention(context, seconds: int) -> None:
-    continue_behind_lease(context, seconds)
+@when("its continuation meets a lease held by an interactive render")
+def step_busy_continuation(context) -> None:
+    continue_behind_lease(context)
 
 
-@when("its continuation meets a lease held beyond its wait")
-def step_long_contention(context) -> None:
-    continue_behind_lease(context, 900.0)
+@when("the queue also has a {work}")
+def step_add_unrelated_work(context, work: str) -> None:
+    if work == "Story":
+        context.parts_case.queue("story-1")
+    else:
+        assert work == "deploy shell", work
+        context.parts_case.jobs.request(handler.DEPLOY_RENDER_JOB, None)
+
+
+@given("a site that keeps build records without an item-pages pass")
+def step_no_pass(context) -> None:
+    context.parts_case = _harness(context)
+
+
+@given("its queue contains {work}")
+def step_queue_contents(context, work: str) -> None:
+    if work != "nothing":
+        step_add_unrelated_work(context, work.removeprefix("a "))
+
+
+@when("the durable queue {change} during the first lease wait")
+def step_queue_changes(context, change: str) -> None:
+    continue_behind_lease(context, change)
+
+
+@then("the normal short busy result leaves the queue alone")
+def step_normal_busy(context) -> None:
+    case = context.parts_case
+    assert context.continuation_result == {"ok": True, "busy": True}, context.continuation_result
+    assert case.jobs.queued_items() == context.queue_after_lease_wait, case.jobs.queued_items()
+    assert context.acquisition_waits == [handler.QUEUED_LEASE_WAIT_SECONDS], context.acquisition_waits
+    assert case.item_page_parts == context.parts_before_busy and len(case.scheduled) == context.tasks_before_retry, case.scheduled
 
 
 @then("the invocation fails for redelivery and the checkpoint remains queued")
 def step_redelivery_pending(context) -> None:
     case = context.parts_case
     assert isinstance(context.continuation_result, handler.ProjectionTaskFailed), context.continuation_result
-    assert max(context.acquisition_waits) <= handler.QUEUED_LEASE_WAIT_SECONDS, context.acquisition_waits
-    assert sum(context.acquisition_waits) == 900 - handler.DRAIN_RESERVE_SECONDS - handler.DRAIN_BUILD_RUNWAY_SECONDS, context.acquisition_waits
+    assert context.acquisition_waits == [handler.QUEUED_LEASE_WAIT_SECONDS], context.acquisition_waits
     assert case.item_page_parts == [None], case.item_page_parts
     status = case.jobs_status(PASS)
     assert (status["state"], status["resumeAfter"], status["jobId"]) == (QUEUED, STOPPED_AT, context.checkpoint_job), status
@@ -144,34 +169,6 @@ def step_one_continuation(context) -> None:
     assert case.jobs_status(PASS)["jobId"] == context.checkpoint_job, case.jobs_status(PASS)
     assert len(case.scheduled) == context.tasks_before_retry, case.scheduled
     assert not case.jobs.queued_items(), case.jobs.queued_items()
-
-
-@when("the current holder finishes the pass during the continuation's first wait")
-def step_holder_finishes(context) -> None:
-    continue_behind_lease(context, 900.0, holder_finishes=True)
-
-
-@then("the continuation stops without waiting for that lease again or rebuilding a page")
-def step_wait_stopped(context) -> None:
-    case = context.parts_case
-    assert context.continuation_result == {"ok": True, "drained": []}, context.continuation_result
-    assert len(context.acquisition_waits) == 1 and case.item_page_parts == [None], (context.acquisition_waits, case.item_page_parts)
-    assert case.jobs_status(PASS)["state"] == DONE and len(case.scheduled) == context.tasks_before_retry, case.scheduled
-
-
-@when("its continuation has only {seconds:d} seconds left")
-def step_not_enough_time(context, seconds: int) -> None:
-    continue_behind_lease(context, 900.0, seconds_left=seconds)
-
-
-@then("the continuation fails for redelivery without trying to take the lease")
-def step_no_acquisition(context) -> None:
-    case = context.parts_case
-    assert isinstance(context.continuation_result, handler.ProjectionTaskFailed), context.continuation_result
-    assert context.acquisition_waits == [] and case.item_page_parts == [None], (context.acquisition_waits, case.item_page_parts)
-    status = case.jobs_status(PASS)
-    assert (status["state"], status["resumeAfter"], status["jobId"]) == (QUEUED, STOPPED_AT, context.checkpoint_job), status
-    assert len(case.scheduled) == context.tasks_before_retry, case.scheduled
 
 
 @when("a publish asks for the pass again while it waits part way")
