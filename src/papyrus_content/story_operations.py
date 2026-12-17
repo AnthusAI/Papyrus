@@ -54,6 +54,7 @@ OPERATIONS: dict[str, StoryOperation] = {operation.name: operation for operation
     _operation("list_localizations", (), writes=False),
     _operation("preview", (), ("version",), writes=False),
     _operation("preview_link", (), (), writes=False),
+    StoryOperation("preview_revision", False, {"required": ("publicId", "version"), "optional": ("revision", "mode")}),
     _operation("link_reference", ("reference",), ("role", "note", "citationKey")),
     _operation("unlink_reference", ("reference",)),
     _operation("link_concept", ("concept",), ("note", "reinstate")),
@@ -682,6 +683,24 @@ def _preview(client: Any, arguments: dict, caller: Caller, services: Services) -
     return {"lineageId": lineage, "versionNumber": int(row.get("versionNumber") or 0), "versionId": row["id"], **drawn}
 
 
+def _preview_revision(client: Any, arguments: dict, caller: Caller, services: Services) -> dict:
+    """Staff-only pinned preview on the production publication, never the public canonical."""
+    from .projection.draft_preview import PreviewUnavailable
+    from .projection.pending_review import find_pending_review
+
+    review = find_pending_review(client, arguments)
+    if not arguments.get("revision"):
+        return {"revision": review.revision}
+    if services.preview is None:
+        raise Refused("unavailable", "This site does not draw previews.")
+    try:
+        drawn = services.preview(client, review.draft)
+    except PreviewUnavailable as error:
+        raise Refused("unavailable", str(error)) from None
+    return {"revision": review.revision, "publishedVersion": review.live["versionNumber"],
+            "version": review.draft["versionNumber"], "changes": review.changes() if arguments.get("mode") == "changes" else [], **drawn}
+
+
 def _preview_link(client: Any, arguments: dict, caller: Caller, services: Services) -> dict:
     """The public address of a Story's draft preview, or why it has none. Reads only."""
     from .projection.draft_preview import PreviewUnavailable
@@ -1083,7 +1102,7 @@ _RUNNERS: dict[str, Callable[[Any, dict, Caller, Services], dict]] = {
     "apply_research_packet": _apply_research_packet,
     "suppress_history": suppress_history,
     "create": _create, "update": _update, "move_stage": _move_stage, "spike": _spike, "retire": _retire, "delete": _delete, "publish": _publish,
-    "unpublish": _unpublish, "localize": _localize, "list_localizations": _list_localizations, "preview": _preview, "preview_link": _preview_link, "link_reference": _link_reference,
+    "unpublish": _unpublish, "localize": _localize, "list_localizations": _list_localizations, "preview": _preview, "preview_link": _preview_link, "preview_revision": _preview_revision, "link_reference": _link_reference,
     "unlink_reference": _unlink_reference, "link_concept": _link_concept, "unlink_concept": _unlink_concept, "concept_publish_page": _concept_publish_page, "concept_create": _concept_create, "link_story": _link_story,
     "unlink_story": _unlink_story, "citation_worklist": _citation_worklist, "record_citation_check": _record_citation_check,
     "refresh_tweets": _refresh_tweets,

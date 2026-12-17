@@ -22,6 +22,8 @@
     "lint": "eslint .",
     "test:curation-caller": "tsx scripts/test-curation-caller.ts",
     "test:curation-delegation-helpers": "tsx scripts/test-curation-delegation-helpers.ts",
+    "test:pending-story-preview": "tsx --test scripts/test-pending-story-preview.ts",
+    "test:pending-story-preview:browser": "tsx --test scripts/test-pending-story-preview-browser.ts",
     "test:newsroom": "node scripts/test-newsroom-session.cjs && node --import tsx scripts/test-newsroom-loading.ts && node scripts/test-newsroom-forum-routes.cjs && node scripts/test-theme-packs.cjs && tsx scripts/test-kanbus-themes.mts",
     "test:revalidate-secret-policy": "tsx scripts/test-revalidate-secret-policy.ts",
     "test:rebuild-trigger-settings": "tsx scripts/test-rebuild-trigger-settings.ts",
