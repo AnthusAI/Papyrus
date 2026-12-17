@@ -1,6 +1,9 @@
 // The upload view in a host fixture (PPY-c08b0b). Spec: features/mcp/upload-widget.feature.
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
+import { mkdtemp, open, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { chromium, type Browser } from "playwright";
 import { listMcpAppResources, readMcpAppResource } from "../lib/mcp/apps";
 import { openHost } from "./mcp-app-host-fixture";
@@ -92,8 +95,28 @@ async function main() {
     const early = await session(browser);
     await choose(early.frame, "notes.txt", "text/plain", Buffer.from("hello"));
     await early.frame.getByText("That file is not a PNG, JPEG, GIF, WebP, AVIF or SVG picture.").waitFor();
-    await choose(early.frame, "big.png", "image/png", Buffer.alloc(10 * 1024 * 1024 + 1));
-    await early.frame.getByText(/The limit is 10 MB\./).waitFor();
+    // A path lets local Chromium read the same 10 MiB + 1 zero-filled PNG
+    // without serializing a multi-megabyte Playwright FilePayload.
+    const oversizedDir = await mkdtemp(join(tmpdir(), "papyrus-upload-limit-"));
+    try {
+      const oversizedPath = join(oversizedDir, "big.png");
+      const file = await open(oversizedPath, "wx");
+      try {
+        await file.truncate(10 * 1024 * 1024 + 1);
+      } finally {
+        await file.close();
+      }
+      const chooser = early.frame.locator("input[type=file]");
+      await chooser.evaluate(input => input.addEventListener("change", () => {
+        const selected = (input as HTMLInputElement).files?.[0];
+        if (selected) input.ownerDocument.documentElement.dataset.fixtureFile = JSON.stringify([selected.name, selected.type, selected.size]);
+      }, { capture: true, once: true }));
+      await chooser.setInputFiles(oversizedPath);
+      assert.equal(await early.frame.locator("html").getAttribute("data-fixture-file"), JSON.stringify(["big.png", "image/png", 10 * 1024 * 1024 + 1]));
+      await early.frame.getByText(/The limit is 10 MB\./).waitFor();
+    } finally {
+      await rm(oversizedDir, { recursive: true, force: true });
+    }
     assert.equal(early.written.length, 0);
     await early.page.close();
 
