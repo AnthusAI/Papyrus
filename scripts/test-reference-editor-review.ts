@@ -106,23 +106,29 @@ async function setup(options = "", width = 1280) {
   const script = await browserBundle();
   const tailwind = await compiledTailwind();
   const browser = await chromium.launch({ args: ["--no-proxy-server"], executablePath: process.env.PAPYRUS_CHROMIUM_PATH || undefined });
-  const page = await browser.newPage({ viewport: { width, height: 900 } });
-  page.setDefaultTimeout(2500);
-  const errors: string[] = [];
-  page.on("pageerror", (error) => errors.push(error.message));
-  await page.route("**/*", async (route) => {
-    const url = new URL(route.request().url());
-    if (url.origin !== origin) return route.abort();
-    if (url.pathname === "/fixture.js") return route.fulfill({ contentType: "text/javascript", body: script });
-    const history = url.searchParams.has("deep-link") ? `<script>history.replaceState(null,"","/newsroom/references");history.pushState(null,"","/newsroom/references/reference-a");</script>` : "";
-    return route.fulfill({ contentType: "text/html", body: `<html><head><style>${tailwind}</style><style>${fixtureCss}</style></head><body><div id="root"></div>${history}<script src="/fixture.js"></script></body></html>` });
-  });
-  await page.goto(`${origin}/newsroom/references${options}`);
-  // The page opens as a feed; these scenarios are about the list and queue, one tap away.
-  const toggle = page.locator("[data-reference-view=list]");
-  await toggle.waitFor();
-  await toggle.click();
-  return { browser, page, errors };
+  try {
+    const page = await browser.newPage({ viewport: { width, height: 900 } });
+    page.setDefaultTimeout(2500);
+    const errors: string[] = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    await page.route("**/*", async (route) => {
+      const url = new URL(route.request().url());
+      if (url.origin !== origin) return route.abort();
+      if (url.pathname === "/fixture.js") return route.fulfill({ contentType: "text/javascript", body: script });
+      const history = url.searchParams.has("deep-link") ? `<script>history.replaceState(null,"","/newsroom/references");history.pushState(null,"","/newsroom/references/reference-a");</script>` : "";
+      return route.fulfill({ contentType: "text/html", body: `<html><head><style>${tailwind}</style><style>${fixtureCss}</style></head><body><div id="root"></div>${history}<script src="/fixture.js"></script></body></html>` });
+    });
+    // The list toggle, not the window load event, is the fixture readiness signal.
+    await page.goto(`${origin}/newsroom/references${options}`, { waitUntil: "commit" });
+    // The page opens as a feed; these scenarios are about the list and queue, one tap away.
+    const toggle = page.locator("[data-reference-view=list]");
+    await toggle.waitFor({ state: "visible" });
+    await toggle.click();
+    return { browser, page, errors };
+  } catch (error) {
+    await browser.close();
+    throw error;
+  }
 }
 
 const detail = (page: Page) => page.locator('[data-news-desk-reference-detail="reference-a"]:visible');
