@@ -86,3 +86,19 @@ test("external TERM is forwarded to detached fixture groups", { skip: process.pl
     }
   });
 });
+
+test("a successful fixture exit is not treated as cancellation", async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "papyrus-successful-child-"));
+  const marker = path.join(dir, "completed");
+  try {
+    const descendant = "const fs = require('node:fs'), marker = process.argv[1]; const clock = setInterval(() => { if (fs.existsSync(marker + '.go')) { fs.writeFileSync(marker, 'done'); clearInterval(clock); } }, 10); setTimeout(() => clearInterval(clock), 3000).unref();";
+    const wrapper = "const child = require('node:child_process').spawn(process.execPath, ['-e', process.argv[1], process.argv[2]], {stdio:'ignore'}); child.unref();";
+    await runOwned(process.execPath, ["-e", wrapper, descendant, marker], { deadline: performance.now() + 4000 });
+    assert.equal(fs.existsSync(marker), false, "wrapper succeeded before its quiet descendant");
+    fs.writeFileSync(marker + ".go", "go");
+    for (let i = 0; i < 150 && !fs.existsSync(marker); i++) await delay(10);
+    assert.equal(fs.readFileSync(marker, "utf8"), "done");
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});

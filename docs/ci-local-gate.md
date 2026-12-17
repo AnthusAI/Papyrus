@@ -94,3 +94,15 @@ Papyrus is public, so a pull request can come from a fork. No fork code runs on 
 ## Where things are
 
 `scripts/ci-local` (the suite and its `--report`), `scripts/ci-status`, `scripts/ci-queue`, `scripts/ci-worker`, `scripts/ci-shadow-compare` and their code in `infra/pipeline/ci_*.py`; the stories are `features_backend/platform/*local*`, `one-suite-runs-at-a-time-on-the-coding-machine.feature`, `pull-requests-wait-pending-for-a-run.feature` and `release-and-deploy-rely-on-the-local-gate.feature`.
+
+### Fixture subprocess deadlines
+
+Alexa step fixtures share one deadline across the subprocesses in their step.
+The permissions-boundary check stops its owned synth process groups on timeout,
+cancellation or sibling failure before removing its scratch data. Both use the
+same POSIX group cleanup. A normal successful exit is not a cancellation:
+fixtures must wait for any work they intentionally start. After normal exit and
+stdio closure, signaling the old group ID would risk targeting a reused ID.
+The bounded regression runs in the existing `ts-test` group's
+`scripts/test-*.cjs` discovery, and can be run alone with
+`node --test scripts/test-ci-owned-process.cjs`.
