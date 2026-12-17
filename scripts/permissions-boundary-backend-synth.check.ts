@@ -4,7 +4,8 @@
  * glob that `npm test` runs; CI runs it as its own step (npm run test:permissions-boundary-backend-synth).
  */
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
+import { performance } from "node:perf_hooks";
+import { runOwned, runSiblings } from "./ci-owned-process.cjs";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -19,18 +20,16 @@ const rolesOf = (template: any): any[] => Object.values<any>(template.Resources 
 const synthScript = fileURLToPath(new URL("./synth-site-backend.mts", import.meta.url));
 const repo = path.resolve(path.dirname(synthScript), "..");
 
-function synthBackend(outDirectory: string, boundary: string | undefined): Promise<void> {
+async function synthBackend(outDirectory: string, boundary: string | undefined, deadline: number, signal: AbortSignal): Promise<void> {
   const environment: NodeJS.ProcessEnv = { ...process.env };
   delete environment[PERMISSIONS_BOUNDARY_ENV];
   if (boundary !== undefined) environment[PERMISSIONS_BOUNDARY_ENV] = boundary;
-  return new Promise((resolve, reject) => {
-    const child = spawn(process.execPath, ["--import", "tsx", synthScript, outDirectory], { cwd: repo, env: environment, stdio: ["ignore", "pipe", "pipe"] });
-    let output = "";
-    child.stdout.on("data", (chunk) => (output += chunk));
-    child.stderr.on("data", (chunk) => (output += chunk));
-    child.on("error", reject);
-    child.on("close", (code) => (code === 0 ? resolve() : reject(new Error(`backend synth exited ${code} (boundary ${boundary}):\n${output.slice(-4000)}`))));
-  });
+  try {
+    await runOwned(process.execPath, ["--import", "tsx", synthScript, outDirectory], { cwd: repo, env: environment, deadline, signal });
+  } catch (failure) {
+    const error = failure as Error & { stdout?: string; stderr?: string };
+    throw new Error(`backend synth (boundary ${boundary}): ${error.message}\n${((error.stdout ?? "") + (error.stderr ?? "")).slice(-4000)}`, { cause: error });
+  }
 }
 
 /** Every CloudFormation template the synth wrote: the stacks' and the nested stacks'. */
@@ -51,12 +50,14 @@ function templatesIn(directory: string): { file: string; template: any }[] {
   return found;
 }
 
-test("the whole Amplify backend: every role of every stack and nested stack carries the boundary, and with it off none does", { timeout: 40 * 60 * 1000 }, async () => {
+test("the whole Amplify backend: every role of every stack and nested stack carries the boundary, and with it off none does", { timeout: 40 * 60 * 1000 }, async ({ signal }) => {
+  const deadline = performance.now() + 40 * 60 * 1000 - 1000;
   const work = fs.mkdtempSync(path.join(os.tmpdir(), "papyrus-boundary-backend-"));
   try {
     const on = path.join(work, "on");
     const off = path.join(work, "off");
-    await Promise.all([synthBackend(on, NAME), synthBackend(off, undefined)]);
+    await runSiblings([(abort: AbortSignal) => synthBackend(on, NAME, deadline, abort),
+      (abort: AbortSignal) => synthBackend(off, undefined, deadline, abort)], signal);
 
     const onTemplates = templatesIn(on);
     assert.ok(onTemplates.length > 3, `the backend has a root template and nested stack templates (${onTemplates.length})`);
