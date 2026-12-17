@@ -23,7 +23,7 @@ VERBS: tuple[Verb, ...] = (
          "In the Papyrus app it opens beside the chat and draws the layout; run it again after saving a revision and the view shows the new version. "
          "On the command line it prints the title and the version and says the layout is drawn in the app; --full prints the markup. It reads and draws only: nothing is saved or published.",
          ("papyrus stories preview show story-1", "papyrus stories preview show story-1 --version 2", "papyrus stories preview show story-1 --full"), positionals=(ID,), sub_noun="preview", view="preview"),
-    Verb("stories:preview-link", "stories", "link", "Discover", "Give a Story's preview address or pin an unpublished update for editorial review.",
+    Verb("stories:preview-link", "stories", "link", "Discover", "Show the live or draft link, or pin an exact pending revision.",
          "Print the address of a Story's public draft preview: the Story's own id address, served with a large DRAFT across it, noindex, in no sitemap, feed, search or announcement. "
          "Send it to a person who needs to see the Story in the site's real layout before it goes live, instead of publishing to look; then set the publish time with stories schedule. "
          "Anyone who has the address can read the draft. When the Story is published the same address is the live page. A slug site, or a spiked or retired Story, prints why and no address. "
