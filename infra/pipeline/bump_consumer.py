@@ -25,6 +25,7 @@ import sys
 import time
 import urllib.request
 from pathlib import Path
+from urllib.parse import urlencode
 
 PYPI_URL = "https://pypi.org/pypi/papyrus-newsroom/json"
 NPM_URL = "https://registry.npmjs.org/@anthusai%2fpapyrus"
@@ -252,6 +253,50 @@ def open_bump_branches(site: Path) -> dict[str, int]:
     return {pr["headRefName"]: pr["number"] for pr in listing if pr["headRefName"].startswith(BRANCH_PREFIX)}
 
 
+PR_CREATE_INTERNAL = re.compile(
+    r"pull request create failed: GraphQL: Something went wrong while executing your query on "
+    r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z\. Please include `[0-9A-F]+(?::[0-9A-F]+)+` when reporting this issue\."
+)
+
+
+def create_bump_pr(site: Path, branch: str, base: str, args: list[str]) -> None:
+    """Recover one ambiguous GitHub creation error, and retry at most once."""
+    command = ["gh", "pr", "create", "--base", base, "--head", branch, *args]
+    # Capture the just-pushed commit, never an arbitrary branch discovered later.
+    expected_sha = run(["git", "rev-parse", "HEAD"], site).strip()
+    for attempt in range(2):
+        result = subprocess.run(command, cwd=site, capture_output=True, text=True)
+        if result.returncode == 0:
+            if result.stdout.strip():
+                print(result.stdout.strip())
+            return
+        error = result.stderr.strip() or result.stdout.strip()
+        if not PR_CREATE_INTERNAL.fullmatch(error):
+            sys.exit(f"Could not create bump PR: {error}")
+
+        repo = run(["gh", "repo", "view", "--json", "nameWithOwner", "--jq", ".nameWithOwner"], site).strip()
+        query = urlencode({"state": "open", "head": f"{repo.split('/')[0]}:{branch}", "base": base, "per_page": 100})
+        matches = json.loads(run(["gh", "api", f"repos/{repo}/pulls?{query}"], site))
+        if not isinstance(matches, list):
+            sys.exit("Cannot recover bump PR: GitHub did not return a pull request list.")
+        if matches:
+            if len(matches) == 1:
+                pr = matches[0]
+                head, target = pr["head"], pr["base"]
+                if (
+                    pr["state"] == "open" and head["repo"]["full_name"] == target["repo"]["full_name"] == repo
+                    and head["ref"] == branch and head["sha"] == expected_sha and target["ref"] == base
+                ):
+                    print(f"Recovered creation of pull request #{pr['number']} for {branch}.")
+                    return
+            sys.exit("Cannot recover bump PR: lookup did not return exactly the just-pushed same-repository head and expected base.")
+        if attempt:
+            sys.exit(f"Could not create bump PR after one retry: {error}")
+        ref = f"refs/heads/{branch}"
+        if run(["git", "ls-remote", "origin", ref], site).strip() != f"{expected_sha}\t{ref}":
+            sys.exit("Cannot retry bump PR creation: the pushed branch no longer points to the expected commit.")
+
+
 def requires_checks(site: Path, base: str) -> bool:
     """True when the base branch makes some status check required, by a ruleset or by classic branch protection."""
     rules = run(["gh", "api", f"repos/{{owner}}/{{repo}}/rules/branches/{base}"], site, check=False)
@@ -322,7 +367,7 @@ def main() -> None:
     run(["git", "-c", "user.name=github-actions[bot]", "-c", "user.email=41898282+github-actions[bot]@users.noreply.github.com", "commit", "-a", "-m", title], site)
     run(["git", "push", "origin", branch], site)
     draft = ["--draft"] if staged else []
-    run(["gh", "pr", "create", "--base", args.base, "--head", branch, "--title", title, "--body", pr_body(old, new, notes, unlisted, staged), *draft], site)
+    create_bump_pr(site, branch, args.base, ["--title", title, "--body", pr_body(old, new, notes, unlisted, staged), *draft])
     if not draft:
         print(enable_auto_merge(site, branch, args.base))
     if args.ci_workflow:
