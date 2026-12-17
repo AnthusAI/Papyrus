@@ -110,6 +110,17 @@ def broadcast_with(rt: Runtime, event: Mapping[str, Any]) -> dict[str, Any]:
             rt.broadcaster.submit(account_id=str(event["accountId"]), event_id=str(event["eventId"]), text=str(event["text"]), url=str(event["url"]),
                                   image=image if isinstance(image, Mapping) else None, image_required=event.get("shareImageRequired") is True)
             return {"ok": True}
+        if operation == "supports_threads":
+            return {"ok": True, "supported": rt.broadcaster.supports_threads()}
+        if operation == "submit_thread":
+            posts, after = event["posts"], event.get("after", [])
+            if not isinstance(posts, list) or not all(isinstance(post, Mapping) for post in posts):
+                raise RecordError("The thread posts must be a list of objects.")
+            if not isinstance(after, list) or not all(isinstance(post_id, str) for post_id in after):
+                raise RecordError("The thread continuation must be a list of post IDs.")
+            rt.broadcaster.submit_thread(account_id=str(event["accountId"]), event_id=str(event["eventId"]),
+                                         posts=posts, url=str(event["url"]), after=after)
+            return {"ok": True}
         if operation == "delivery":
             return {"ok": True, "delivery": view_payload(rt.broadcaster.delivery(str(event["eventId"])))}
         if operation == "count":

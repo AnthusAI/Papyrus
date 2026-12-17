@@ -8,7 +8,7 @@ from __future__ import annotations
 import json
 import re
 from dataclasses import asdict
-from typing import Any, Callable, Mapping
+from typing import Any, Callable, Mapping, Sequence
 
 from .channel import DeliveryView
 from .records import RecordError
@@ -48,6 +48,22 @@ class RemoteBroadcaster:
                image: Mapping[str, Any] | None = None, image_required: bool = False) -> None:
         self._call("submit", accountId=account_id, eventId=event_id, text=text, url=url,
                    image=dict(image) if image is not None else None, shareImageRequired=image_required)
+
+    def supports_threads(self) -> bool:
+        answer = self._invoke(self.function_name, {"operation": "supports_threads"})
+        if answer.get("ok"):
+            return answer.get("supported") is True
+        # A site can still be on the previous broadcast contract during rollout.
+        if answer.get("message") == "Unknown broadcast operation 'supports_threads'.":
+            return False
+        from .caducus_errors import refusal
+
+        raise refusal(answer)
+
+    def submit_thread(self, *, account_id: str, event_id: str, posts: Sequence[Mapping[str, Any]], url: str,
+                      after: Sequence[str] = ()) -> None:
+        self._call("submit_thread", accountId=account_id, eventId=event_id,
+                   posts=[dict(post) for post in posts], url=url, after=list(after))
 
     def delivery(self, event_id: str) -> DeliveryView | None:
         return view_from(self._call("delivery", eventId=event_id).get("delivery"))
