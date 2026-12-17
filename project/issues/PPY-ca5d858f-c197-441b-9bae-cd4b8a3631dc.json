@@ -62,10 +62,22 @@
         "model": "claude-sonnet-5-5",
         "name": "board-verify"
       }
+    },
+    {
+      "id": "7114650b-9fdd-4842-8253-46a769fc1725",
+      "author": "home",
+      "text": "The MoM same-repository handoff shipped in #614, Amplify job 276 on b4c2a5fa. It removes the second manual dispatch after a stable bump lands. Full hands-off acceptance and timing still await a genuine newer stable pin; the initial scheduled bump remains subject to GitHub scheduling. No manual dispatch used as acceptance.",
+      "created_at": "2026-12-17T13:37:21.973737Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "chatgpt",
+        "model": "gpt-6-luna",
+        "name": "Papyrus overnight release"
+      }
     }
   ],
   "created_at": "2026-12-08T21:13:29.495930Z",
-  "updated_at": "2026-12-15T19:21:12.261815Z",
+  "updated_at": "2026-12-17T13:37:21.973987Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

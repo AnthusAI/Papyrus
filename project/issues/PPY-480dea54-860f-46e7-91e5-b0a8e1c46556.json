@@ -112,10 +112,22 @@
       "text": "The RouterConfigApplierFunction line is removed from infra/pipeline/papyrus-stack-pipeline.yaml and deployed: PR #2849 released in Papyrus 6.34.2 (release PR #2852); role-stack-deploy and stack-deploy both succeeded on main e931d0f.",
       "created_at": "2026-12-15T19:24:38.047488Z",
       "comment_type": "default"
+    },
+    {
+      "id": "6f54a904-eccc-40a3-968f-3ace518bb205",
+      "author": "home",
+      "text": "2026-12-17 12:08 UTC: Signed-in live status with --scope all shows enabled and fully configured Hugging Face models (Shipped only; complete Dec 16 20:00:49Z) and TTAB (Distinctive only; complete 20:00:20Z). They intentionally omit settings in MoM publication scope, not a migration defect. MoM HN and Hugging Face papers are configured and completed Dec 17 08:00Z; X news stays disabled. Cleanup #2849/#2852 shipped and current develop has no old parameter reader. Do not delete the orphaned parameter without the separate disposition decision.",
+      "created_at": "2026-12-17T12:08:39.903594Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "chatgpt",
+        "model": "gpt-6-luna",
+        "name": "Papyrus overnight release"
+      }
     }
   ],
   "created_at": "2026-12-14T21:53:34.156914Z",
-  "updated_at": "2026-12-15T19:24:38.047739Z",
+  "updated_at": "2026-12-17T12:08:39.904856Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

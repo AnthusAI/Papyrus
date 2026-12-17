@@ -321,12 +321,13 @@ class RefreshService:
                 "message": f"{count} paths is over the cap of {cap} paths per call. Nothing was written or invalidated. Narrow the request, or force this one call with --force-paths {count} (setting: publication.cache.maxInvalidationPaths). The first {FREE_PATHS_PER_MONTH:,} paths a month are free, then {USD_PER_PATH_AFTER_FREE} USD each.",
             }
         by_default = requested and not dry_run and not confirm and count > DRY_RUN_ABOVE
-        return {"dry": bool(requested and (dry_run or by_default)), "needsRun": bool(by_default), "refusal": refusal, "cap": cap}
+        # A caller can preview the render itself even when it wants no edge purge.
+        return {"dry": dry_run or by_default, "needsRun": by_default, "refusal": refusal, "cap": cap}
 
     def _finish(self, operation: str, target: dict, paths: list[str], *, dry_run: bool, invalidate: bool = True, confirm: bool = False, force_paths: int | None = None, verdict: dict | None = None) -> dict[str, Any]:
         guard = verdict or self._guard(paths, dry_run=dry_run, confirm=confirm, force_paths=force_paths, requested=invalidate)
         invalidation = self._invalidate(paths, guard=guard, requested=invalidate, operation=operation)
-        result: dict[str, Any] = {"ok": invalidation["ok"], "operation": operation, "dryRun": invalidation["status"] == "dry-run", "target": target, "invalidation": invalidation}
+        result: dict[str, Any] = {"ok": invalidation["ok"], "operation": operation, "dryRun": guard["dry"], "target": target, "invalidation": invalidation}
         if guard["needsRun"] and invalidation["status"] == "dry-run":
             result["needsRun"] = True
             result["hint"] = "This was a dry run: more than 5 paths need a second, explicit call. Repeat the same request with --run (confirm: true) to do it."

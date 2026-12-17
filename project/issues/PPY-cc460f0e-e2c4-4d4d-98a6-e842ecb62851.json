@@ -3,7 +3,7 @@
   "title": "credit=\"Generated.\" on an image line makes the Markdown copy check (A2) fail",
   "description": "On MoM (2026-12-14), adding credit=\"Generated.\" to a Story's ::image line (which docs/guide checks says \"still works\" for a generated picture) makes check-lenses A2 a Problem: \"The Markdown copy differs from the Story's source, first at line 1.\" The Markdown twin drops the credit attribute (generated credits are dropped at render), so a generated picture can pass the credit checks (P10/C6) only by failing A2, which blocks review_reader_agents.\n\nSeen on: content-item-social-security-pulled-a-kill-switch-on-the-states-d4a343a95d68a06c v10, line 1: ::image{src=\"assets/social-security-kill-switch/ssa-open-switch-approved.png\" alt=\"...\" credit=\"Generated.\"}\n\nExpected: the Markdown twin keeps the directive exactly as the source (A2 passes), or A2 ignores a credit the renderer drops on purpose, and the guide says which.\n\nScenario: A generated credit does not break the Markdown copy check\n  Given a Story whose ::image line has credit=\"Generated.\"\n  When the Story's lenses are checked\n  Then A2 reports that the Markdown copy is the Story's source",
   "type": "bug",
-  "status": "in_progress",
+  "status": "closed",
   "priority": 1,
   "assignee": null,
   "creator": null,
@@ -22,11 +22,23 @@
         "model": "gpt-6-luna",
         "name": "Papyrus closeout"
       }
+    },
+    {
+      "id": "b1eba6a6-2f6c-49ed-b414-d8e07b64641c",
+      "author": "home",
+      "text": "Released fix #2877 in v6.36.3 via #2880; MoM #612 deployed 6.36.3 at b5e35ccf (Amplify 275). Exact archived v10 line with credit=\"Generated.\" replayed locally against official 6.36.2 and 6.36.3 wheels: A2 failed at line 1 before and passed after. Missing visible third-party credit still fails in both, including a mixed fixture on 6.36.3. Current v11 passed actual MoM lens checks with its visible revised credit; this was not a live v10 replay, and there were no production story edits.",
+      "created_at": "2026-12-17T11:47:59.652063Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "chatgpt",
+        "model": "ChatGPT",
+        "name": "Papyrus overnight"
+      }
     }
   ],
   "created_at": "2026-12-14T14:26:15.281885Z",
-  "updated_at": "2026-12-16T11:29:34.927523Z",
-  "closed_at": null,
+  "updated_at": "2026-12-17T11:47:59.807491Z",
+  "closed_at": "2026-12-17T11:47:59.807448Z",
   "agent": {
     "platform": "codex",
     "model": "gpt-6-luna",
