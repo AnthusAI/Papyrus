@@ -8,10 +8,12 @@ import re
 from dataclasses import dataclass
 from difflib import SequenceMatcher
 from typing import Any
+from urllib.parse import urlsplit
 
 from ..public_id_claims import CLAIM_MODEL, claim_id
 from ..publishing import published_item_id_for
 from ..story_operations import Refused, _versions
+from ..story_public_id import story_public_id
 
 
 def _identity(row: dict) -> list:
@@ -60,3 +62,22 @@ def find_pending_review(client: Any, arguments: dict) -> PendingReview:
     if revision and (not re.fullmatch(r"[0-9a-f]{64}", revision) or not hmac.compare_digest(revision, review.revision)):
         raise Refused("stale_version", "The review pair changed. Open a new preview link.")
     return review
+
+def pending_review_link(client: Any, row: dict, origin: str | None) -> dict:
+    """Pin through the same stable-id and tenant checks as the browser renderer, without drawing."""
+    origin = (origin or "").strip().rstrip("/")
+    try:
+        parts = urlsplit(origin)
+        valid = (parts.scheme == "https" and parts.hostname and not parts.username and not parts.password
+                 and origin == f"https://{parts.netloc}" and not re.search(r"[\s\\]", origin))
+    except ValueError:
+        valid = False
+    if not valid:
+        raise Refused("unavailable", "This site has no configured editorial review address.")
+    public_id, version = story_public_id(row, getattr(client, "tenant_id", None)), str(row["versionNumber"])
+    review = find_pending_review(client, {"publicId": public_id, "version": version})
+    if review.draft["id"] != row["id"]:
+        raise Refused("not-found", "No pending review at this address.")
+    return {"state": "pending-review", "versionNumber": int(version), "publishedVersion": review.live["versionNumber"],
+            "url": f"{origin}/api/story-preview/{public_id}/{version}?revision={review.revision}",
+            "note": "Only a signed-in editor can open this exact unpublished review. It is not the live page."}

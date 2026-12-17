@@ -53,7 +53,7 @@ OPERATIONS: dict[str, StoryOperation] = {operation.name: operation for operation
     _operation("localize", ("language",)),
     _operation("list_localizations", (), writes=False),
     _operation("preview", (), ("version",), writes=False),
-    _operation("preview_link", (), (), writes=False),
+    _operation("preview_link", (), ("version",), writes=False),
     StoryOperation("preview_revision", False, {"required": ("publicId", "version"), "optional": ("revision", "mode")}),
     _operation("link_reference", ("reference",), ("role", "note", "citationKey")),
     _operation("unlink_reference", ("reference",)),
@@ -100,6 +100,7 @@ class Services:
     rerender: Callable[[Any, list[str]], Any] | None = None
     preview: Callable[[Any, dict], dict] | None = None   # draws one saved version row as its article, writing nothing (projection/draft_preview.py)
     preview_link: Callable[[Any, dict], dict] | None = None   # where a draft is shared before publishing (projection/draft_preview.py ``preview_link``)
+    pending_preview_origin: str | None = None
     tenant_id: str | None = None
     clock: Callable[[], str] | None = None
 
@@ -710,6 +711,13 @@ def _preview_link(client: Any, arguments: dict, caller: Caller, services: Servic
     owned = [row for row in _versions(client, lineage) if (row.get("tenantId") or None) == (getattr(client, "tenant_id", None) or None)]
     if not owned:
         raise Refused("not-found", f"Story {lineage!r} was not found.")
+    if "version" in arguments:
+        from .projection.pending_review import pending_review_link
+
+        row = next((row for row in owned if str(row.get("versionNumber")) == arguments["version"]), None)
+        if not row:
+            raise Refused("not-found", "No pending review at this address.")
+        return {"lineageId": lineage, **pending_review_link(client, row, services.pending_preview_origin)}
     if services.preview_link is None:
         raise Refused("unavailable", "This site does not make preview links.")
     try:

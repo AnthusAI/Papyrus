@@ -157,6 +157,7 @@ def build_groups(workers: dict[str, int]) -> list[Group]:
             # next build rewrites .next/types, which the type check reads; the rest of ts-check is far shorter than ts-policy, so this costs no wall clock.
             Step("typecheck", "npm run typecheck", after_group="ts-build"),
             Step("lint", "npm run lint"),
+            Step("pending Story preview route policy", "npm run test:pending-story-preview"),
             Step("tenant key inventory", "npm run check:tenant-key-inventory"),
             APP_SHELL_BUILD,
             Step("execution policy template lints", "cfn-lint infra/account/execution-policy.yaml"),
