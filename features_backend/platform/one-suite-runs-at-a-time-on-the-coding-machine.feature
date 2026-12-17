@@ -30,6 +30,10 @@ Feature: One suite runs at a time, on whichever machine is in use for coding
     Then it runs niced and at background priority and sizes the suite to the cores
     And on a machine without the background class it is niced only
 
+  Scenario: An explicitly dedicated Mac worker stays niced without background throttling
+    When the suite command is made for a dedicated Mac with ten cores
+    Then it keeps nice and core scaling without the background class
+
   Scenario: A newer push replaces a queued or running run
     Given a run in progress for a pull request into develop
     When the author pushes a newer commit during the run

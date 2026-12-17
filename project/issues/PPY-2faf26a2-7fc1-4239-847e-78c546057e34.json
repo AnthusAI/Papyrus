@@ -3,7 +3,7 @@
   "title": "Per-type reference for every monitor type: repo docs, agent guide/skill, Papyrus-web",
   "description": "monitor_types.py table (done) feeds docs/sources-and-monitoring.md reference (done) and a completeness test (done); still: the served guide and the Papyrus-web page.",
   "type": "task",
-  "status": "in_progress",
+  "status": "closed",
   "priority": 2,
   "assignee": null,
   "creator": null,
@@ -29,11 +29,23 @@
       "text": "Claude 2026-12-15: Papyrus-web page live: https://p.apyr.us/monitors.html (PR #91; x-news page left alone). Served guide 'papyrus guide monitors' is Papyrus PR #2854, enqueued in ci-queue; close when it merges and releases.",
       "created_at": "2026-12-15T19:14:11.991128Z",
       "comment_type": "default"
+    },
+    {
+      "id": "60569e92-dace-41f6-9bb4-410a516bce53",
+      "author": "home",
+      "text": "Checked 2026-12-15 on the released CLI (6.36.2): 'papyrus guide monitors' is served and covers the types, settings, routing and commands (#2854, merged 3:34 PM ET). The public pages were already live. Nothing is left.",
+      "created_at": "2026-12-16T04:07:46.119922Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-opus-5-5",
+        "name": "Papyrus lead"
+      }
     }
   ],
   "created_at": "2026-12-14T21:53:34.590481Z",
-  "updated_at": "2026-12-15T19:14:11.991451Z",
-  "closed_at": null,
+  "updated_at": "2026-12-16T04:07:46.293571Z",
+  "closed_at": "2026-12-16T04:07:46.293522Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {

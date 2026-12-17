@@ -3,7 +3,7 @@
   "title": "A new Story's X announcement is never drafted when its page is not in the sitemap at the first wake",
   "description": "MoM 2026-12-15: Epistemia (15:16Z) and LLMorphism published 15:16Z and 15:18Z, both qualify under the posts rule (4 stars) and have no Announcement. Proof: run procedure-run-wake-7d751f3f... and -ee028ed8... (AgentCore runtime log, responsibility announce) ended nothing/no_list_carries_story with x: not announced (no_address): this function has no URL settings for the site (SITE_URLS_JSON). The agent run has no SITE_URLS_JSON, so a new page is named only from the live sitemap, which does not list it yet. The held text promised it is drafted when the Story wakes the agent again, but nothing changes on the Story when its page appears, so no wake ever comes (same for Hinton 12-13 14:23, no_address). Fix (PR fix/x-announcements-reach-x, revised 12-15): the cause is the missing setting, so the wake request now carries the site's URL settings (siteUrls, beside siteOrigin; the feeds read them from their bundle's papyrus_environment.json) and the runner gives them to the run as SITE_URLS_JSON; the new page is named at the first wake. No follow-up wake. A run with neither settings nor a sitemap entry fails visibly (MissingUrlSettings).",
   "type": "bug",
-  "status": "open",
+  "status": "closed",
   "priority": 2,
   "assignee": null,
   "creator": null,
@@ -22,11 +22,30 @@
         "model": "claude-opus-5-5",
         "name": "Papyrus lead"
       }
+    },
+    {
+      "id": "47396518-74d7-448d-87da-6784794bee21",
+      "author": "home",
+      "text": "HANDOFF 2026-12-16 (Claude paused until Sat 12-19; overview in PPY-89ba1a). The fix reaches MoM with 6.36.2. Next: close when a newly published Story that qualifies gets its X draft without help. No wakes or posts by hand.",
+      "created_at": "2026-12-16T05:44:48.902370Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-opus-5-5",
+        "name": "Papyrus lead"
+      }
+    },
+    {
+      "id": "a7072841-f7d4-4f97-a3bd-60472167ec59",
+      "author": "home",
+      "text": "Verified on live MoM after #607: the qualifying five-star AI Is Starting to Build AI story received its automatic X draft at 06:04:07 ET on Dec 16 (page_live trigger, machine-authored, ready, zero attempts at readback). No manual wake or post.",
+      "created_at": "2026-12-16T11:08:52.390456Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-15T22:14:26.875911Z",
-  "updated_at": "2026-12-16T03:18:17.899939Z",
-  "closed_at": null,
+  "updated_at": "2026-12-16T11:08:52.528378Z",
+  "closed_at": "2026-12-16T11:08:52.528353Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {}

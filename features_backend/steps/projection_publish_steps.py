@@ -451,3 +451,67 @@ def run_queued_item_pages(context) -> None:
         side_effect=lambda name, **_kwargs: {"s3": context.s3, "cloudfront": context.cloudfront, "sqs": context.sqs, "lambda": context.lambda_client, "ssm": NoLockParameter()}[name],
     ), mock.patch.dict("os.environ", context.environment, clear=False):
         context.task_result = context.handler_module.handler(dict(task), None)
+
+
+@given("a tenant publication using stable story addresses and Markdown twins")
+def stable_tenant_publication(context) -> None:
+    from tempfile import TemporaryDirectory
+
+    start_backend(context, publication=True)
+    context.client.tenant_id = "example-newsroom"
+    static = TemporaryDirectory()
+    context.add_cleanup(static.cleanup)
+    (Path(static.name) / "projection.json").write_text(json.dumps({
+        "site": {"name": "Test newsroom", "description": "Test newsroom.", "productionUrl": "https://site.example", "language": "en"},
+        "urls": {"storyAddress": "id", "style": "directory", "sections": {"articles": {"base": "articles", "label": "Articles"}}},
+        "agents": {"markdown": True},
+    }))
+    context.environment["PAPYRUS_SITE_STATIC_DIR"] = static.name
+
+
+@when('the editor queues the first publish of a new article with a "{mode}" id')
+def queue_first_tenant_publish(context, mode: str) -> None:
+    saved = save_draft(context)
+    assert saved["ok"], saved
+    story = saved["item"]["id"]
+    # The fake client does not stamp group IDs as the real tenant client does.
+    fields = {"id": story, "languageGroupId": f"example-newsroom#{story}"}
+    if mode == "pinned":
+        metadata = json.loads(context.client.get_record("Item", story)["metadata"])
+        fields["metadata"] = json.dumps({**metadata, "publicId": "0a0b0c0d"})
+    context.client.update_record("Item", fields)
+    context.queued_answer = call_action(context, "publishItem", {"id": story, "async": True})
+    assert context.queued_answer["ok"], context.queued_answer
+    live = context.client.get_record("PublishedItem", "published-item-articles-hello")
+    assert live["languageGroupId"] == "example-newsroom#item-articles-hello", live
+
+
+@then('the queued address and file keys use story id "{public_id}"')
+def expect_stable_queued_paths(context, public_id: str) -> None:
+    answer = context.queued_answer
+    assert answer["scheduled"] and not answer["live"], answer
+    assert answer["url"] == f"https://site.example/articles/{public_id}/hello/", answer
+    assert answer["itemPaths"] == [f"articles/{public_id}/index.html", f"articles/{public_id}/index.md"], answer
+    assert not set(answer["itemPaths"]) & context.s3.objects.keys()
+
+
+@when("the queued article build runs")
+def run_queued_article_build(context) -> None:
+    task = next(invocation["Payload"]["projectionTask"] for invocation in context.lambda_client.invocations
+                if invocation["Payload"].get("projectionTask", {}).get("task") == "item")
+    with mock.patch.object(context.handler_module, "create_authoring_client", return_value=(context.client, {})), mock.patch(
+        "boto3.client", side_effect=lambda name, **_kwargs: {
+            "s3": context.s3, "cloudfront": context.cloudfront, "sqs": context.sqs,
+            "lambda": context.lambda_client, "ssm": NoLockParameter(),
+        }[name]
+    ), mock.patch.dict("os.environ", context.environment, clear=False):
+        result = context.handler_module.handler({"projectionTask": task}, None)
+    assert result["ok"], result
+
+
+@then("the public bucket holds both files named by the queued publish")
+def expect_stable_written_paths(context) -> None:
+    html_key, markdown_key = context.queued_answer["itemPaths"]
+    html = context.s3.objects[html_key]["Body"].decode()
+    assert f'<link rel="canonical" href="{context.queued_answer["url"]}"' in html, html
+    assert "Hello." in context.s3.objects[markdown_key]["Body"].decode()

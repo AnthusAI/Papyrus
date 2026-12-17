@@ -3,7 +3,7 @@
   "title": "One standard for citations and the external-link icon on every Papyrus site",
   "description": "Ryan, 2026-12-15, dictated: \"Anth.us needs to work like the machines-on-machines site does, where there's a superscript number that links to the references section, and then the references section entry links to the actual third-party site. We also need to standardize that across both sites because we need to add the icon that indicates that you're linking to a third-party site. We also, separately, need to add that icon to the standard cards that we use to display references on pages when we call them findings, like on the findings page, or when we display references as findings underneath, like in the See Also section. Anytime we link to a third-party site, we need to show the icon.\"\n\nTHE STANDARD (no per-site settings): a citation marker is a superscript number linked to its entry under a References heading; the entry links to the source; every link that leaves the site ends with one shared Lucide external-link icon (aria-hidden, with a visually hidden \"(opens in a new tab)\" where it opens one): bibliography entries, outside links in article text, Reference card headlines and \"Read the original\" (Findings pages, Related findings, See also, Concept pages), home page story card headlines. Own-page cards, navigation, ads, share buttons, page actions and picture-only links get none. The look lives in css/papyrus-links.css, linked on every page before the site's own stylesheets. citations.inline (author-date) and citations.externalIcon are removed, refused with the reason, no alias.\n\nWHY: the two sites had two ways to show one thing (Anth.us author-date credits with no icon, MoM numbers with a per-site opt-in icon and its own CSS), and the cards had a third hand-drawn icon. A reader should recognise a third-party link the same way on every Papyrus site; a site that wants it different overrides the classes, it does not rebuild it.\n\nSTATE 2026-12-15: Papyrus branch fix/standard-citations-and-external-links (ce02cecad), PRs to develop and draft PRs for Anth.us-web and Machines-on-Machines, which need the new Papyrus version. Local before/after renders; nothing deployed.",
   "type": "story",
-  "status": "in_progress",
+  "status": "closed",
   "priority": 1,
   "assignee": null,
   "creator": null,
@@ -25,11 +25,30 @@
         "model": "claude-opus-5-5",
         "name": "Papyrus lead"
       }
+    },
+    {
+      "id": "cc7c24b4-7ccc-482e-b6d3-e883ad2b6f03",
+      "author": "home",
+      "text": "HANDOFF 2026-12-16 (Claude paused until Sat 12-19; overview in PPY-89ba1a). Ryan approved the finding cards. MoM #603 is on main (release #607, deploy run 49728794183: in_progress  when this was written). Next: on live MoM pages check that citation numbers reach the References list and that links to other sites, finding cards included, show the icon. Then close.",
+      "created_at": "2026-12-16T05:44:48.589342Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-opus-5-5",
+        "name": "Papyrus lead"
+      }
+    },
+    {
+      "id": "898f9456-937b-47f1-a103-e668da508786",
+      "author": "home",
+      "text": "Verified MoM #607 deploy 49728794183 succeeded. Live off-switch article: all 15 citation anchors resolve to Reference entries; external icons present. Live /findings/: 95 outside links carry the standard icon.",
+      "created_at": "2026-12-16T11:08:52.671445Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-15T23:44:37.689371Z",
-  "updated_at": "2026-12-16T03:18:17.748052Z",
-  "closed_at": null,
+  "updated_at": "2026-12-16T11:08:52.810729Z",
+  "closed_at": "2026-12-16T11:08:52.810690Z",
   "agent": {
     "platform": "claude_code",
     "model": "claude-sonnet-5-5",

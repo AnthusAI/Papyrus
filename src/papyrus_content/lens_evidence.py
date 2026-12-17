@@ -21,7 +21,7 @@ from typing import Any, Mapping
 
 from . import audience_lenses as lenses
 from .audience_lenses import CONCERN, ERROR, NOT_APPLICABLE, NOT_ASSESSABLE, PASS, PROBLEM
-from .markus_renderer.content_markup import _IMAGE_DIRECTIVE_RE, _VIDEO_DIRECTIVE_RE, parse_attrs, visible_credit
+from .markus_renderer.content_markup import _IMAGE_DIRECTIVE_RE, _VIDEO_DIRECTIVE_RE, drop_hidden_credits, parse_attrs, visible_credit
 from .markus_renderer.derive import compose_source
 from .markus_renderer.video import REGISTRY, parse_address, provider_of
 from .projection.public_data import SUMMARY_FIELD_NAMES
@@ -591,8 +591,10 @@ def _twin(facts: Facts) -> tuple[str, str, str, list[dict]]:
     omitted = blocks.twin_omissions(body)
     left_out = {line for row in omitted for line in range(row["line"], row["line"] + row["lines"])}
     kept = [line for number, line in enumerate(body.split("\n"), start=1) if number not in left_out]
-    expected = re.sub(r"\n{3,}", "\n\n", "\n".join(kept)).strip()
-    return text, body_of(twin_source), expected, omitted
+    # A Markdown twin applies the same image-credit visibility rules as the web page.
+    # Keep the rendered suffix check below, so a change to real credit or copy still fails.
+    expected = re.sub(r"\n{3,}", "\n\n", drop_hidden_credits("\n".join(kept))).strip()
+    return text, drop_hidden_credits(body_of(twin_source)), expected, omitted
 
 
 def check_agents(facts: Facts) -> list[dict[str, Any]]:

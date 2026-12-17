@@ -196,6 +196,11 @@ class PublishedContentSource:
                 return None   # a translation is served only while its original is published
         return row
 
+    def published_summary(self, item_id: str) -> ItemSummary | None:
+        """Read the summary used for rendering, without loading or caching the body."""
+        row = self.published_row(item_id)
+        return self._summary(row) if row is not None else None
+
     def localizations_of(self, lineage_id: str) -> list[str]:
         """The source item ids of the published translations of the Story ``lineage_id``: the pages whose being served changes when this Story is published
         or taken down. One query on the language group and a point read per translation."""

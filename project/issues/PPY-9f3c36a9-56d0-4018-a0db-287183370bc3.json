@@ -3,17 +3,37 @@
   "title": "Scheduled publish never ran: the run read the Item without its schedule fields",
   "description": "MoM 2026-12-15: Story a-fake-bank-login-page-cost-a-nonprofit-483-501-who-pays-bab565bca5b61027 v18, scheduled for 19:00Z by Claude Code at 18:13:58Z, did not publish. Evidence: content-actions publish-scheduled at 19:00:04Z made one Item.GetItem and zero writes; afterwards the list showed storedState scheduled, overdue. Root cause: run_scheduled_publish read the row with get_record('Item'), whose ITEM_FIELDS omit scheduleState/scheduledPublishAt (SCHEDULE_ROW_FIELDS only), so its first check always returned 'no longer scheduled for this time'; the in-memory fake returned all fields so tests passed. Fix in PR https://github.com/AnthusAI/Papyrus/pull/2857: read with get_record_with_fields(schedule fields); every skipped run logs papyrus_scheduled_publish_skipped with its reason; an overdue skip raises a Notification Center flag like blocked; fake client now drops schedule fields as the real read does. Gherkin + pytest added. Not merged; every scheduled publish before this fix on any site that scheduled was affected.",
   "type": "bug",
-  "status": "open",
+  "status": "closed",
   "priority": 1,
   "assignee": null,
   "creator": null,
   "parent": "PPY-09ee8682-52eb-478c-ad2c-575028c7f9a1",
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "48943940-0883-4a01-8b03-bba3f629fc59",
+      "author": "home",
+      "text": "HANDOFF 2026-12-16 (Claude paused until Sat 12-19; overview in PPY-89ba1a). Next: after 6:00 AM ET on 12-16, check that 'AI Is Starting to Build AI' (version 25) published on time. If so, close. If not, 'papyrus stories scheduled list' and 'papyrus stories procedure show' say why. Do not edit or move the Story.",
+      "created_at": "2026-12-16T05:44:49.180582Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-opus-5-5",
+        "name": "Papyrus lead"
+      }
+    },
+    {
+      "id": "0f8ada02-b3fe-4b59-96e2-f21198ccc664",
+      "author": "home",
+      "text": "Verified the 06:00 ET scheduled run on live MoM after #607: v25 published at 06:00:27 ET without manual publish; ID-canonical article returns HTTP 200.",
+      "created_at": "2026-12-16T11:08:52.104006Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-15T19:41:27.673476Z",
-  "updated_at": "2026-12-15T19:41:27.673588Z",
-  "closed_at": null,
+  "updated_at": "2026-12-16T11:08:52.242800Z",
+  "closed_at": "2026-12-16T11:08:52.242748Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {}

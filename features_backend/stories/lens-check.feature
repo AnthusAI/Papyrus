@@ -213,6 +213,18 @@ Feature: papyrus stories check-lenses reports what code can check about a Story 
     When the lens checks run
     Then the finding "A2" is a "pass"
 
+  Scenario: A generated-picture credit omitted by design does not break the Markdown copy check
+    Given a Story with this body
+      """
+      ::image{src="assets/harbour.jpg" alt="A harbour" credit="Generated." caption="At the quay"}
+
+      The harbour.
+      """
+    When the lens checks run
+    Then the finding "A2" is a "pass"
+    And the finding "P10" is a "pass"
+    And the finding "C6" is a "pass"
+
   Scenario: A Markdown copy that differs from the source is a problem that blocks the step
     Given a Story with this body
       """
