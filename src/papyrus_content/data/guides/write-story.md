@@ -129,7 +129,7 @@ A person who needs to see a Story as readers will see it (same template, cover, 
 
 ```sh
 papyrus stories preview link LINEAGE               # first draft, or live address if already published
-papyrus stories preview link LINEAGE --version N   # a private review of saved pending version N
+papyrus stories preview link LINEAGE --version 3   # a private review of saved pending version 3
 ```
 
 The exact version form requires a signed-in editor to view. It never substitutes the live address.
