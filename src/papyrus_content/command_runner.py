@@ -688,14 +688,15 @@ class StaffReads(
                             "stylesheets": drawn["stylesheets"], "bodyClass": drawn.get("bodyClass", ""), "origin": drawn["origin"],
                             **({"consoleUrl": console} if console else {})}}
 
-    def story_preview_link(self, principal: Principal, *, lineageId: str) -> dict:
+    def story_preview_link(self, principal: Principal, *, lineageId: str, version: int | None = None) -> dict:
         """Where to send a person to read a Story before it is published: its public draft-preview address, or why it has none (``preview_link``)."""
         _identity(principal)
         if principal.kind != "staff":
             raise ToolForbidden("Only the site's staff can make a preview link.")
         if not self._story_versions(lineageId, ignore_other_tenants=True):
             raise NotFound(f"Story {_shown(lineageId)} was not found.")
-        return {"previewLink": self._story_operation(principal, "preview_link", {"lineageId": lineageId})}
+        args = {"lineageId": lineageId, **({"version": str(version)} if version is not None else {})}
+        return {"previewLink": self._story_operation(principal, "preview_link", args)}
 
     def story_evidence_list(self, principal: Principal, *, lineageId: str, limit: int = 20, nextToken: str | None = None) -> dict:
         self._story_current(principal, lineageId=lineageId)
