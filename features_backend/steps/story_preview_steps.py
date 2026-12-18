@@ -4,12 +4,18 @@ operation table and the projector the content-actions function runs."""
 import io
 import json
 import os
+import re
 from contextlib import redirect_stderr, redirect_stdout
 from unittest.mock import patch
 
 from behave import given, then, when
 
-from features_backend.fixtures.story_preview_site import FOREIGN_LINEAGE, LINEAGE, SECOND_DRAFT_TEXT, StoryPreviewSite
+from features_backend.fixtures.story_preview_site import (
+    FOREIGN_LINEAGE,
+    LINEAGE,
+    SECOND_DRAFT_TEXT,
+    StoryPreviewSite,
+)
 from features_backend.fixtures.tool_session import AGENT_ENV, connection_arguments
 from papyrus_content import grammar_cli
 from papyrus_content.command_runner import StaffReads
@@ -106,13 +112,13 @@ def runs_on_the_command_line(context, line):
     environment.start()
     context.add_cleanup(environment.stop)
     context.printed = {}
-    for flags in ("", " --full"):
+    for flags in (("", " --full") if line.startswith("stories preview show") else ("",)):
         out, err = io.StringIO(), io.StringIO()
         with redirect_stdout(out), redirect_stderr(err):
             status = grammar_cli.run([*context.line.split(), *flags.split()], client=object(), out=out, err=err)
         assert status == 0, err.getvalue() or out.getvalue()
         context.printed[flags.strip()] = out.getvalue()
-    ask(context, "stories preview show <id>")
+    ask(context, line)
 
 
 def preview(context):
@@ -212,6 +218,27 @@ def the_link_has_state(context, state, address):
     assert link["state"] == state and link["url"] == address, link
 
 
-@then("the preview link note says a newer unpublished version has no public preview")
+@then("the preview link note distinguishes the live address from an exact editorial review")
 def the_link_note_says(context):
-    assert "newer unpublished version has no public preview" in context.answer["result"]["previewLink"]["note"], context.answer
+    assert "--version N" in context.answer["result"]["previewLink"]["note"], context.answer
+
+
+@then("the pending link is pinned to draft version {number:d} on the publication")
+def pending_link_is_pinned(context, number):
+    assert context.answer["ok"] is True, context.answer
+    link = context.answer["result"]["previewLink"]
+    assert link["state"] == "pending-review" and link["versionNumber"] == number, link
+    assert re.fullmatch(rf"https://news\.example/api/story-preview/[a-f0-9]{{8}}/{number}\?revision=[a-f0-9]{{64}}", link["url"]), link
+    assert "editor" in link["note"] and "markup" not in link
+
+
+@then("it prints the same editorial link as MCP")
+def same_editorial_link(context):
+    assert context.answer["ok"] is True, context.answer
+    assert context.answer["result"]["previewLink"]["url"] in context.printed[""]
+
+
+@then("the preview link is refused and no address is returned")
+def no_link_in_refusal(context):
+    assert context.answer["ok"] is False and "previewLink" not in context.answer.get("result", {}), context.answer
+    assert "/essays/fords/" not in str(context.answer)

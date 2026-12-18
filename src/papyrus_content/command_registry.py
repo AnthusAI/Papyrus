@@ -124,7 +124,7 @@ REGISTRY: tuple[RegisteredCommand, ...] = (
              {"frontMatter": STRING, "draftingByAi": {"type": "boolean"}, "dryRun": {"type": "boolean"}}, **_STORY_NEW),
     _command("stories", "versions-list", STAFF, "story_versions_list", LINEAGE),
     _command("stories", "preview-show", STAFF, "story_preview_show", LINEAGE, {"version": {"type": "integer", "minimum": 1}, "full": {"type": "boolean"}}),
-    _command("stories", "preview-link", STAFF, "story_preview_link", LINEAGE, **{**_STORY_NEW, "writes": "reads"}),
+    _command("stories", "preview-link", STAFF, "story_preview_link", LINEAGE, {"version": {"type": "integer", "minimum": 1}}, **{**_STORY_NEW, "writes": "reads"}),
     _command("stories", "evidence-list", STAFF, "story_evidence_list", LINEAGE, PAGE),
     _command("stories", "procedure-show", STAFF, "story_procedure_show", LINEAGE, {"verbose": {"type": "boolean"}}),
     # PPY-50ce3b: the Story is optional here and required of anyone who is not an operator (the handler says so); queue, status, type and section narrow one Story's list.

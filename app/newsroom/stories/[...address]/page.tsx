@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import { NewsroomStoryPage } from "../../../../components/newsroom-story-page";
 import { parseStoryAddress } from "../../../../lib/story-newsroom-address";
-import { tenantIdFromEnvironment, tenantScopedValue } from "../../../../lib/tenant-keys";
+import { isSharedStack, tenantIdFromEnvironment, tenantScopedValue } from "../../../../lib/tenant-keys";
 
 export const dynamic = "force-dynamic";
 
@@ -16,5 +16,6 @@ export default async function NewsroomStoryAddressPage({ params }: NewsroomStory
   const address = parseStoryAddress(segments);
   if (!address) notFound();
   const tenantId = tenantIdFromEnvironment() ?? null;
-  return <NewsroomStoryPage address={address} claimId={tenantScopedValue(tenantId ?? undefined, address.publicId)} tenantId={tenantId} />;
+  const reviewOrigin = isSharedStack() ? undefined : (process.env.PAPYRUS_CONSOLE_ORIGIN ?? process.env.PAPYRUS_SITE_ORIGIN)?.trim();
+  return <NewsroomStoryPage reviewOrigin={reviewOrigin} address={address} claimId={tenantScopedValue(tenantId ?? undefined, address.publicId)} tenantId={tenantId} />;
 }

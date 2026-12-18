@@ -31,7 +31,7 @@ papyrus stories preview link STORY
 
 prints the Story's preview address and a note; the same command runs over MCP. The state is `draft-preview` (the address is served now), `published` (the Story is live; the address is its page) or `unavailable` (previews are off, the site addresses Stories by slug, or the Story is spiked, retired or a kind with no page; no address is printed). `papyrus stories preview show STORY` draws the same draft inside the Papyrus app instead of on the site. After every saved revision the answer's hints name `stories preview link`. The guides `write-story` and `publish` and the `copywriting` skill say: preview, then schedule the publish ([Scheduled publishing](scheduled-publishing.md)); never publish to look.
 
-A save of a Story's text changes the preview within moments, because the page is rebuilt when the Item changes, never on a request. A Story that is already live shows its published version at its address: a newer unpublished version of it has no public preview (`stories preview show` and the newsroom show it).
+A save of a Story's text changes the preview within moments, because the page is rebuilt when the Item changes, never on a request. A Story that is already live shows its published version at its address: a newer unpublished version does not replace that address. Use the private editorial preview below.
 
 ## What the build does
 
@@ -42,5 +42,15 @@ Specs: `features_backend/site/draft-previews.feature`, `features_backend/guidanc
 ## Not built yet
 
 - The console Story drawer's "copy preview link" (the console already shows the Story; the link is one command away).
-- A signed-in-only preview. The site is static files behind a private bucket with no per-request code (decision 12 of epic PPY-8b3eb5), so the address cannot check who asks.
+- A signed-in-only policy for the static first-draft preview. Its address is served from the public projection, not the private editorial review route below.
 - Anth.us's legacy `state: draft` / `?drafts` feature (`web/cards.py`) can be replaced by this; it is left as it is until Anth.us is on a release that has this (PPY-5815c8).
+
+## Reviewing a pending change to a live Story
+
+On a dedicated publication, open the saved draft in the newsroom and choose **Preview this revision on the publication**. The production-host link opens the pending revision in the publication's article layout. The clean draft is the default. **Show changes** adds a labelled comparison of the changed text blocks, without replacing the article or its figures and links. **Hide changes** goes back to the clean view.
+
+The preview is not the live article. The separate `/api/story-preview/<public-id>/<newsroom-version>` route requires the publication's verified editor or admin sign-in, even if someone knows the link. On sites with a separate newsroom host, sign in there in a normal tab, then return to the preview. The publication URL displays a private, sandboxed render from that newsroom host without sending credentials or draft text through the publication shell. The route pins the exact draft and the published record it was compared with; copy the resulting address to review the same pair. If either record's content changes it refuses rather than silently comparing different revisions. This uses the actual published record, not the previous newsroom version. The response is private and not cached, indexed, saved to the public bucket, or included in listings and announcements. Publishing and existing previews for never-published Stories are unchanged.
+
+Agents can ask for the same pinned editorial link via the CLI or MCP: `papyrus stories preview link STORY --version N`. Use the saved newsroom version number, not a published revision counter. Without `--version`, the command still gives the public first-draft or live address. The exact form refuses if that revision is not a pending editorial draft.
+
+This first version serves original-language Stories on dedicated CMS deployments with the existing uncached `/api/*` CMS behavior. Shared deployments fail closed until the route can use a verified tenant session, and localized versions may still be reviewed in the newsroom. The diff labels removed and added blocks rather than using color alone; it is a textual comparison alongside the real layout, not a visual markup diff.
