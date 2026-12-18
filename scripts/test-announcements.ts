@@ -3,6 +3,7 @@
  * features_backend/announcements/x-account-connection.feature and announcement-settings.feature; the page is in features/newsroom-announcements.feature.
  */
 import assert from "node:assert/strict";
+import { workingIssueHref } from "../lib/announcement-lines";
 import { opportunityProblemText } from "../lib/opportunity-search-view";
 import { readFileSync } from "node:fs";
 import { Kind, parse, type OperationDefinitionNode, type FieldNode } from "graphql";
@@ -256,3 +257,7 @@ assert.match(opportunityProblemText("search_provider_rate_limited"), /rate limit
 assert.match(opportunityProblemText("search_permission"), /authorize/);
 assert.equal(opportunityProblemText("search_reservation_receipt_failed", "Nothing was searched on X. $0.150 was reserved."), "Nothing was searched on X. $0.150 was reserved.");
 assert.match(opportunityProblemText("anything_else"), /did not finish/);
+
+// Delivery-backed lists keep their existing route; an explicit Story opens the issue work surface.
+assert.equal(workingIssueHref({}), null);
+assert.match(workingIssueHref({workingIssueLineage: "content-item-issue:&"}) ?? "", /\/announcements\/issue\?issue=content-item-issue%3A%26$/);
