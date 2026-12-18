@@ -3,7 +3,7 @@
   "title": "A person's accept or reject records the neighbourhood it was cast in",
   "description": "Ryan approved 2026-12-13 (PPY-f41e27): relevance could not be backtested because every person rejection fell in the first week and the features were not kept. Editors will now reject routinely (about 100 rejections needed).\n\nDesign (docs/reference-auto-section.md, 'Neighbour numbers on a vote'): the category-action function, as it records a person's accept or reject (a signed-in session or a delegated relay; never an agent or machine), asks the site's content-actions function once (direct invoke, 4 second latency budget) for the vote's neighbourhood from the site's vectors alone: max similarity to an accepted and to a rejected Reference, similarity-weighted accepted share of the 10 nearest decided References, plus the Cyclotron confidence (predictedAcceptProbability and when it was decided). Stored as JSON in a new Reference field curationNeighbours beside the vote's other details; the latest vote's only, cleared by any other vote. A lookup that fails, times out or has no index records available:false with the reason and never blocks the vote. Scope noted on the record: the index cannot tell a person's decision from a machine's, so neighbours are whoever-decided.",
   "type": "story",
-  "status": "in_progress",
+  "status": "closed",
   "priority": 2,
   "assignee": null,
   "creator": null,
@@ -46,11 +46,23 @@
         "model": "gpt-6-luna",
         "name": "Papyrus overnight release"
       }
+    },
+    {
+      "id": "8692e405-5d97-4086-89c8-af567fef277b",
+      "author": "home",
+      "text": "Production acceptance 2026-12-18: #2705 wrote evidence for a genuine signed-in person's MoM accept (Reference lineage ending c367e, 2026-12-17T19:07:31.158Z). The official PyPI 6.36.5 staff CLI, including #2889 (c00e5036), read the persisted reference-vote-neighbours/v1 record, available=false with explicit no_vector reason, computed 19:07:31.530134Z, and saved Cyclotron probability 0.31 from 17:23:10.591Z. This is the documented unavailable-with-reason path. MoM 6.36.5 deployment: https://github.com/AnthusAI/Machines-on-Machines/actions/runs/50339992359. No synthetic vote, configuration or role writes. Hosted MCP acceptance is separate.",
+      "created_at": "2026-12-18T17:43:05.229739Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "chatgpt",
+        "model": "gpt-6-luna",
+        "name": "Papyrus WIP closeout"
+      }
     }
   ],
   "created_at": "2026-12-13T11:42:14.430337Z",
-  "updated_at": "2026-12-17T16:19:47.294943Z",
-  "closed_at": null,
+  "updated_at": "2026-12-18T17:43:05.714235Z",
+  "closed_at": "2026-12-18T17:43:05.714189Z",
   "agent": {
     "platform": "claude_code",
     "model": "claude-opus-5-5",
