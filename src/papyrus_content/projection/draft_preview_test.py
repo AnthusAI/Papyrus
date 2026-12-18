@@ -87,3 +87,59 @@ def test_a_site_hook_sees_preview_true_in_the_preview_and_false_on_the_public_re
         assert 'data-preview="False"' in next(iter(site.projector.item_pages(item, index).values())).decode(), "the flag is off again after a preview"
     finally:
         site.cleanup()
+
+
+def test_pending_review_does_not_load_the_corpus_and_uses_the_same_article_renderer(preview_site, monkeypatch):
+    from papyrus_content.projection.source import PublishedContentSource
+
+    row = preview_site.versions[3]
+    want = render_saved_version(preview_site.client, row, preview_site.environ, s3_client=preview_site.store)
+
+    def forbidden(*_args, **_kwargs):
+        pytest.fail("a pending review tried to load the whole site")
+
+    monkeypatch.setattr(PublishedContentSource, "site_index", forbidden)
+    monkeypatch.setattr(preview_site.client, "list_published_item_summaries", forbidden)
+    got = render_saved_version(preview_site.client, row, preview_site.environ, s3_client=preview_site.store, bounded=True)
+    assert got == want
+    assert preview_site.store.writes == []
+
+
+def test_bounded_article_keeps_headings_figures_and_numbered_citations(preview_site, monkeypatch):
+    import json
+
+    from papyrus_content.projection.source import PublishedContentSource
+
+    row = dict(preview_site.versions[3])
+    metadata = json.loads(row["metadata"])
+    metadata["frontMatterYaml"] = """title: River crossings
+citations:
+  law:
+    title: The crossing decision
+    URL: https://source.example/opinion
+  history:
+    title: Earlier bridges
+    URL: https://source.example/archive
+"""
+    row["metadata"] = json.dumps(metadata)
+    row["bodyMarkus"] = """An introduction to crossings.[@law]
+
+## Crossing rules
+
+![River ford](https://news.example/images/fords.png)
+
+## Earlier practice
+
+Read the earlier account.[@history]
+
+## What changed
+
+[Another story](/articles/89abcdef/) and the decision again.[@law]
+"""
+    want = render_saved_version(preview_site.client, row, preview_site.environ, s3_client=preview_site.store)
+    monkeypatch.setattr(PublishedContentSource, "site_index", lambda _self: pytest.fail("corpus scan"))
+    got = render_saved_version(preview_site.client, row, preview_site.environ, s3_client=preview_site.store, bounded=True)
+    assert got == want
+    for text in ("Crossing rules", "Earlier practice", "What changed", "River ford", "Another story", "The crossing decision", "Earlier bridges"):
+        assert text in got["markup"]
+    assert 'href="#citation-1"' in got["markup"] and 'href="#citation-2"' in got["markup"]
