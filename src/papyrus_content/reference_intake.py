@@ -11,7 +11,6 @@ publication is added to such a backend.
 """
 from __future__ import annotations
 
-import hashlib
 import json
 import os
 import re
@@ -24,7 +23,7 @@ from .model_attachments import build_json_model_payload_attachment, upload_attac
 from .reference_identity import IdentityIndex, identity_keys
 from .reference_stars import star_fields, validated_stars
 from .reference_vote import AGENT, vote_fields
-from .reference_intake_validation import IntakeError, _actor, canonical_source_url, intake_tenant
+from .reference_intake_validation import IntakeError, _actor, canonical_source_url, intake_tenant, source_url_intake_digest
 from .tenant_knowledge_keys import tenant_corpus_id
 
 
@@ -335,7 +334,7 @@ def find_or_create_source_reference(client, existing: list[dict], *, publication
                 "created": False, "reusedExisting": True,
                 "matchedBy": sorted(identity_keys({"sourceUri": item["source_uri"]}) & identity_keys(held))}
     else:
-        digest = hashlib.sha256(f"{publication}\n{corpus_id}\n{item['source_uri']}".encode()).hexdigest()
+        digest = source_url_intake_digest(publication, corpus_id, item["source_uri"])
         now = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
         approval = item.get("approval")
         plan = reference_record({**{k: v for k, v in item.items() if k != "approval"}, "item_id": f"url-{digest}", "curation_status": "accepted" if approval else "pending"}, {

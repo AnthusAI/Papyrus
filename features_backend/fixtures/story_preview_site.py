@@ -118,6 +118,7 @@ class StoryPreviewSite:
             assert query == STORY_COMMAND_MUTATION, query
             request = json.loads(variables["input"])
             services = Services(preview=lambda authoring, row: render_saved_version(authoring, row, self.environ, s3_client=self.store),
+                                pending_preview=lambda authoring, row: render_saved_version(authoring, row, self.environ, s3_client=self.store, bounded=True),
                                 preview_link=lambda authoring, row: preview_link(authoring, row, self.environ, s3_client=self.store),
                                 pending_preview_origin=self.origin)
             return {"storyCommand": json.dumps(run_story_operation(request["operation"], request["arguments"], self.client, Caller("editor", "sub-1", "mcp-session"), services))}

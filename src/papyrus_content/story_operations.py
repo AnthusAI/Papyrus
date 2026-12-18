@@ -99,6 +99,7 @@ class Services:
     s3: Any = None
     rerender: Callable[[Any, list[str]], Any] | None = None
     preview: Callable[[Any, dict], dict] | None = None   # draws one saved version row as its article, writing nothing (projection/draft_preview.py)
+    pending_preview: Callable[[Any, dict], dict] | None = None
     preview_link: Callable[[Any, dict], dict] | None = None   # where a draft is shared before publishing (projection/draft_preview.py ``preview_link``)
     pending_preview_origin: str | None = None
     tenant_id: str | None = None
@@ -692,10 +693,11 @@ def _preview_revision(client: Any, arguments: dict, caller: Caller, services: Se
     review = find_pending_review(client, arguments)
     if not arguments.get("revision"):
         return {"revision": review.revision}
-    if services.preview is None:
+    draw = services.pending_preview
+    if draw is None:
         raise Refused("unavailable", "This site does not draw previews.")
     try:
-        drawn = services.preview(client, review.draft)
+        drawn = draw(client, review.draft)
     except PreviewUnavailable as error:
         raise Refused("unavailable", str(error)) from None
     return {"revision": review.revision, "publishedVersion": review.live["versionNumber"],
