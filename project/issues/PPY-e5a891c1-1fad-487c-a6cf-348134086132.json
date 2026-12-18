@@ -3,7 +3,7 @@
   "title": "Slice d: console Monitors screen generated from the type schemas",
   "description": "List, enable/disable, edit settings, frequency, window, budget; status (last run, next run, spend); run now.",
   "type": "task",
-  "status": "in_progress",
+  "status": "closed",
   "priority": 2,
   "assignee": null,
   "creator": null,
@@ -84,11 +84,23 @@
         "model": "gpt-6-luna",
         "name": "Papyrus overnight release"
       }
+    },
+    {
+      "id": "3056fda6-cdaa-4452-b364-2dd962cdcb7e",
+      "author": "home",
+      "text": "Verified the deployed Machines on Machines Monitors screen on 2026-12-17 in a signed-in administrator browser, completing the previously outstanding visual acceptance. The list showed 11 monitors including X news explicitly Disabled. Hacker News detail showed Enabled/Shared, completed last run, next due, spend/token state, typed interval and schedule controls, and pause/run/save actions. No settings changed or runs triggered. The banner about scheduling is separate from the displayed history; this check is not a fresh scheduler run receipt.",
+      "created_at": "2026-12-17T15:23:08.080182Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "chatgpt",
+        "model": "gpt-6-luna",
+        "name": "Papyrus overnight release"
+      }
     }
   ],
   "created_at": "2026-12-14T21:53:34.375140Z",
-  "updated_at": "2026-12-17T12:08:40.506819Z",
-  "closed_at": null,
+  "updated_at": "2026-12-17T15:23:08.232432Z",
+  "closed_at": "2026-12-17T15:23:08.232384Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {
