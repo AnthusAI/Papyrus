@@ -134,12 +134,13 @@ function failureMessage(error: unknown): string {
 
 const NO_DESK_VALUE = "__no-desk__";
 
-export function NewsroomArticleEditor({ articleId, demo, embedded = false, starsController, onScheduleChanged, onUnsavedChangesChange, currentVersionHref, after }: {
+export function NewsroomArticleEditor({ articleId, demo, embedded = false, starsController, onScheduleChanged, onUnsavedChangesChange, currentVersionHref, revisionPreviewBase, after }: {
   articleId: string;
   demo: boolean;
   embedded?: boolean;
   /** On a version page (`/newsroom/stories/<id>/versions/<n>/`): the Story's current-version address, linked when a newer version exists. */
   currentVersionHref?: string;
+  revisionPreviewBase?: string;
   /** Shown under the editor on its own page (the Story page puts the checklist there). */
   after?: ReactNode;
   /** The rating store of the surface this editor sits in (the board's), so the card, the drawer and this editor show one rating. Without it the editor keeps its own. */
@@ -979,6 +980,9 @@ export function NewsroomArticleEditor({ articleId, demo, embedded = false, stars
                   {linkCopied ? "Copied" : "Copy link"}
                 </button>
               </p> : null}
+              {revisionPreviewBase && editor.status === "draft" && everPublished && editor.versionNumber && !dirty ? (
+                <p><a href={`${revisionPreviewBase}/${editor.versionNumber}`} target="_blank" rel="noopener noreferrer">Preview this revision on the publication</a></p>
+              ) : null}
               {!isOlderVersion ? <SeededFromReferenceNote frontMatterYaml={editor.frontMatterYaml} /> : null}
               {!isNew && editor.id && !isOlderVersion && isGeneratedIdeaFrontMatter(editor.frontMatterYaml) ? (
                 <IdeaDecision

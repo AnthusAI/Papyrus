@@ -128,10 +128,13 @@ papyrus stories update LINEAGE --version-id <version-id> --revision <revision> -
 A person who needs to see a Story as readers will see it (same template, cover, figures and citations) gets its **preview link**. This is how to show a draft to someone: never publish a Story just to look at it, and never publish early to share it.
 
 ```sh
-papyrus stories preview link LINEAGE
+papyrus stories preview link LINEAGE               # first draft, or live address if already published
+papyrus stories preview link LINEAGE --version 3   # a private review of saved pending version 3
 ```
 
-Prints `stories preview-link LINEAGE draft-preview ADDRESS` and a note. The address is the Story's own id address on the public site, drawn as it would publish with a large DRAFT across it, marked noindex and left out of every sitemap, feed, search, announcement and email. **Anyone who has the address can read the draft**, so send it only to the people who should see it. When the Story is published the same address is the live page. The state is `published` (the Story is live; the address is its page), or `unavailable` with the reason and no address: the site addresses Stories by slug, or the Story is spiked or retired. A saved revision shows on the preview within moments, with no republish. `papyrus stories preview show LINEAGE` draws the same draft inside the Papyrus app instead. A visitor can also add `?drafts` to a listing page to see the drafts in the list (on by default; a site that wants its drafts private turns it off with `urls.draftIndex: false`). Then set the time with `papyrus stories schedule` (see `papyrus guide publish`).
+The exact version form requires a signed-in editor to view. It never substitutes the live address.
+
+Without `--version`, a first-draft link prints `stories preview-link LINEAGE draft-preview ADDRESS` and a note. The address is the Story's own id address on the public site, drawn as it would publish with a large DRAFT across it, marked noindex and left out of every sitemap, feed, search, announcement and email. **Anyone who has the address can read the draft**, so send it only to the people who should see it. When the Story is published the same address is the live page. The state is `published` (the Story is live; the address is its page), or `unavailable` with the reason and no address: the site addresses Stories by slug, or the Story is spiked or retired. A saved revision shows on the preview within moments, with no republish. `papyrus stories preview show LINEAGE` draws the same draft inside the Papyrus app instead. A visitor can also add `?drafts` to a listing page to see the drafts in the list (on by default; a site that wants its drafts private turns it off with `urls.draftIndex: false`). Then set the time with `papyrus stories schedule` (see `papyrus guide publish`).
 
 ### Show the editor the console link (required)
 **Lane:** both. The console address must be known. Read only.

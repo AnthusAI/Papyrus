@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { after, before, test } from "node:test";
+import { after, before, test, type TestContext } from "node:test";
 import { chromium, type Browser, type Page } from "playwright";
 
 // Behaviour of the standard front end's Mermaid support in a real browser. The page is shaped like a projected article;
@@ -25,16 +25,21 @@ function article(sources: string[], withLoader = true): string {
   return `<!doctype html><html><head><title>t</title></head><body style="--papyrus-ink:#202020;--papyrus-bg:#fafafa"><main><article><p>Hi</p>${sources.map(block).join("")}</article></main>${withLoader ? tag : ""}</body></html>`;
 }
 
-let browser: Browser;
+let browser: Browser | undefined;
 before(async () => {
   browser = await chromium.launch({ args: ["--no-proxy-server"], executablePath: process.env.PAPYRUS_CHROMIUM_PATH || undefined });
 });
 after(async () => {
-  await browser.close();
+  const launched = browser;
+  browser = undefined;
+  await launched?.close();
 });
 
-async function open(sources: string[], options: { javaScript?: boolean; colorScheme?: "light" | "dark"; path?: string } = {}): Promise<{ page: Page; requested: string[] }> {
+async function open(t: TestContext, sources: string[], options: { javaScript?: boolean; colorScheme?: "light" | "dark"; path?: string } = {}): Promise<{ page: Page; requested: string[] }> {
+  assert.ok(browser, "the browser launched before opening a test page");
   const context = await browser.newContext({ javaScriptEnabled: options.javaScript ?? true, colorScheme: options.colorScheme ?? "light" });
+  // Each context owns its page and route handlers; dispose of it even if setup or assertions fail.
+  t.after(async () => { await context.close(); });
   const requested: string[] = [];
   await context.route("**/*", async (route) => {
     const url = new URL(route.request().url());
@@ -50,8 +55,8 @@ async function open(sources: string[], options: { javaScript?: boolean; colorSch
   return { page, requested };
 }
 
-test("a Mermaid block becomes a diagram with a text alternative and its source kept", async () => {
-  const { page, requested } = await open([FLOW]);
+test("a Mermaid block becomes a diagram with a text alternative and its source kept", async (t) => {
+  const { page, requested } = await open(t, [FLOW]);
   await page.locator(".papyrus-diagram-canvas svg").waitFor();
   assert.equal(await page.locator(".papyrus-diagram-canvas").getAttribute("role"), "img");
   assert.match((await page.locator(".papyrus-diagram-canvas").getAttribute("aria-label")) ?? "", /^Diagram \(flowchart\)/);
@@ -61,21 +66,21 @@ test("a Mermaid block becomes a diagram with a text alternative and its source k
   assert.ok(requested.every((entry) => entry.startsWith(ORIGIN)), `nothing leaves the origin: ${requested.join(", ")}`);
 });
 
-test("a page without a diagram never requests the library", async () => {
-  const { page, requested } = await open([], { path: "/none.html" });
+test("a page without a diagram never requests the library", async (t) => {
+  const { page, requested } = await open(t, [], { path: "/none.html" });
   await page.waitForTimeout(300);
   assert.equal(await page.locator("script[src]").count(), 0, "no script at all");
   assert.ok(!requested.some((entry) => entry.includes("mermaid")), requested.join(", "));
 });
 
-test("with JavaScript off the source is a readable pre", async () => {
-  const { page } = await open([FLOW], { javaScript: false });
+test("with JavaScript off the source is a readable pre", async (t) => {
+  const { page } = await open(t, [FLOW], { javaScript: false });
   assert.equal(await page.locator(".papyrus-diagram").count(), 0);
   assert.ok((await page.locator("pre code.language-mermaid").innerText()).includes("A[\"Start\"] --> B"));
 });
 
-test("HTML in diagram text is shown as text and never runs", async () => {
-  const { page } = await open([HOSTILE]);
+test("HTML in diagram text is shown as text and never runs", async (t) => {
+  const { page } = await open(t, [HOSTILE]);
   await page.locator(".papyrus-diagram-canvas svg").waitFor();
   await page.waitForTimeout(300);
   assert.equal(await page.evaluate(() => (window as unknown as { pwned?: number }).pwned), undefined);
@@ -83,8 +88,8 @@ test("HTML in diagram text is shown as text and never runs", async () => {
   assert.ok((await page.locator(".papyrus-diagram-canvas").innerText()).includes("<img"), "the markup is displayed as text");
 });
 
-test("a diagram that cannot be drawn leaves its source and says so", async () => {
-  const { page } = await open([BROKEN, FLOW]);
+test("a diagram that cannot be drawn leaves its source and says so", async (t) => {
+  const { page } = await open(t, [BROKEN, FLOW]);
   await page.locator(".papyrus-diagram-canvas svg").waitFor();
   assert.equal(await page.locator(".papyrus-diagram").count(), 1, "the good diagram still draws");
   assert.match(await page.getByRole("status").innerText(), /could not be drawn/);
@@ -92,8 +97,8 @@ test("a diagram that cannot be drawn leaves its source and says so", async () =>
   assert.equal(await page.locator("body > [id^=dpapyrus-mermaid]").count(), 0, "no error artefact is left in the page");
 });
 
-test("the diagram follows the site's colour tokens and uses no colour coding", async () => {
-  const { page } = await open([FLOW]);
+test("the diagram follows the site's colour tokens and uses no colour coding", async (t) => {
+  const { page } = await open(t, [FLOW]);
   await page.locator(".papyrus-diagram-canvas svg").waitFor();
   const colours = await page.evaluate(() =>
     Array.from(document.querySelectorAll(".papyrus-diagram-canvas svg path.flowchart-link, .papyrus-diagram-canvas svg .node rect, .papyrus-diagram-canvas svg .node polygon")).map((element) => {

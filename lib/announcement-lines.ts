@@ -5,6 +5,8 @@
  */
 import type { AnnouncementsAccountStatusResult, AnnouncementsPreviewResult, AnnouncementsThreadShowResult, AnnouncementsVersionsResult, ImageEnvelope, ImageOperations } from "./images/operations.generated";
 
+import { newsroomHref } from "./newsroom-base-path";
+
 export type Marked = { words: string; mark: string };
 
 /** A Delivery's review: `approval` is none, soft or hard (the words say what that means). Null for a Delivery that will not go. */
@@ -20,6 +22,8 @@ export type AttemptLine = Marked & { number: number; at?: string | null; outcome
 export type DeliveryLine = Marked & {
   id: string;
   announcementId: string;
+  /** The verified, persisted issue Story that owns this email draft; absent for Delivery drafts. */
+  workingIssueLineage?: string;
   channel: string;
   accountId: string;
   generation?: number;
@@ -50,6 +54,11 @@ export type DeliveryLine = Marked & {
   resultUrl?: string | null;
   attention: AttentionLine[];
 };
+
+/** Only a verified working-issue association merits a second link; keep the ordinary Delivery route. */
+export function workingIssueHref(line: Pick<DeliveryLine, "workingIssueLineage">): string | null {
+  return line.workingIssueLineage ? `${newsroomHref("announcements", "issue")}?issue=${encodeURIComponent(line.workingIssueLineage)}` : null;
+}
 
 /** The one open review flag of an Announcement whose draft was blocked: shown once, however many channels are blocked. */
 export type ReviewFlagLine = Marked & { id: string; reason: string; ask?: string | null; raisedAt?: string | null };

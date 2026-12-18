@@ -16,17 +16,20 @@ read once for each Announcement (``blocked_drafts.open_flag``).
 """
 from __future__ import annotations
 
+import logging
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any, Iterator, Mapping
 
+from ..operator_errors import GraphQLRequestError
+from ..tenancy import row_belongs_to_tenant
 from . import delivery_text as dt
-from . import link_reads
+from . import issue_story, link_reads
 from .attempts import shown
 from .blocked_drafts import blocked_for_check, open_flag
 from .decisions import Announcements
 from .deliveries import Deliveries
 from .records import (
-    json_list, blocked_reason_words, ANNOUNCEMENT_STATES, BLOCKED, DELIVERY_WITHDRAWN, DRAFTED, DRY_RUN, FAILED, LIVE_STATES, READY, SENDING, SENT, SUPERSEDED, attempt_log, open_attempt_of, utc,
+    json_list, blocked_reason_words, ANNOUNCEMENT_STATES, BLOCKED, DELIVERY_WITHDRAWN, DRAFTED, DRY_RUN, EMAIL, FAILED, LIVE_STATES, READY, SENDING, SENT, SUPERSEDED, attempt_log, open_attempt_of, utc,
 )
 from .approval_words import MARKS as APPROVAL_MARKS, approval_label
 
@@ -213,6 +216,24 @@ def _titles(client: Any, announcement_ids: list[str]) -> dict[str, list[dict[str
             for announcement_id, found in links.items()}
 
 
+def _working_issues(client: Any, rows: list[dict[str, Any]]) -> dict[str, str]:
+    """Verify explicit email-to-issue links in the same tenant, with one batched index lookup."""
+    linked = {row["id"]: issue_story.working_story_of(row) for row in rows if row["channel"] == EMAIL}
+    lineages = list(dict.fromkeys(lineage for lineage in linked.values() if isinstance(lineage, str) and lineage))
+    if not lineages:
+        return {}
+    try:
+        found = client.index_many("itemsByLineageAndVersion", lineages, fields="lineageId tenantId")
+    except GraphQLRequestError:
+        # This is a secondary link only. Never show an unverified Story or hide existing Delivery links.
+        logging.getLogger(__name__).warning("Could not verify working issue links; keeping Delivery links only.")
+        return {}
+    tenant = getattr(client, "tenant_id", None)
+    return {delivery: lineage for delivery, lineage in linked.items()
+            if lineage and any(item.get("lineageId") == lineage and row_belongs_to_tenant("Item", tenant, item)
+                               for item in found.get(lineage, []))}
+
+
 def recent(client: Any, now: str, *, limit: int, before: str | None = None) -> dict[str, Any]:
     """The Announcements list: a page of Announcements newest first, and every Delivery that is overdue.
 
@@ -234,7 +255,12 @@ def recent(client: Any, now: str, *, limit: int, before: str | None = None) -> d
     live = deliveries.live_for_announcements(ids)
     titles = _titles(client, ids)
     page = [{**announcement_entry(client, row, live[str(row["id"])], now), "stories": titles[str(row["id"])]} for row in rows]
-    overdue = [delivery_line(row, now) for row in deliveries.due(now) if is_overdue(row, now)]
+    due = [row for row in deliveries.due(now) if is_overdue(row, now)]
+    overdue = [delivery_line(row, now) for row in due]
+    working = _working_issues(client, [*due, *(row for group in live.values() for row in group)])
+    for line in [*overdue, *(line for entry in page for line in entry["deliveries"])]:
+        if line["id"] in working:
+            line["workingIssueLineage"] = working[line["id"]]
     return {"announcements": page, "overdue": overdue, "next": page[-1]["releaseAt"] if more else None}
 
 

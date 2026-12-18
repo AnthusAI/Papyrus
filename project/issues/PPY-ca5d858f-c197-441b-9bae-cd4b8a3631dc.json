@@ -3,7 +3,7 @@
   "title": "Cut the time from a merged fix to live on Machines on Machines",
   "description": "A one-line fix took about an hour to reach MoM on 2026-12-08. Done: release chains wait only for required checks; #2242 reuses green tests; #2241 caches pip bundles; #2245 renders only when render code changed; #2246 adds backend-synth and bump auto-merge; MoM ruleset 29050597 requires ci. Remaining: MoM #445 and #447 after the next bump; add synth to the MoM ruleset when #447 lands; measure the next releases against the 60-minute baseline. No larger build instances (Ryan: we can't spend a lot more on builds).",
   "type": "task",
-  "status": "in_progress",
+  "status": "closed",
   "priority": 1,
   "assignee": null,
   "creator": null,
@@ -86,11 +86,18 @@
         "model": "gpt-6-luna",
         "name": "Papyrus release closeout"
       }
+    },
+    {
+      "id": "e47e1327-5862-465b-83fb-cd2913d5cbd9",
+      "author": "home",
+      "text": "Verified the normal hands-off 6.36.5 release on 2026-12-18: scheduled Bump Papyrus 50337661323 -> #617 -> 50339155733 -> exactly one release PR #618 -> exact main 212519547aaeeab4cd8a2c9d2141229f19687ee7 -> Amplify 278 SUCCEED at 16:51:10Z, https://github.com/AnthusAI/Machines-on-Machines/actions/runs/50339992359. MoM #445 and #447 are merged; effective main rulesets 29050597 and 29080941 enforce ci and synth; #618 synth run 50339225724 passed. Papyrus v6.36.5 published 14:22:02Z to live in about 149 min (merge #2891 to live about 155 min), of which about 123 min were wait for the scheduled GitHub run and 26 min from its start to live. The one-hour target was missed, not a closure requirement per Ryan; no larger instances or gate changes.",
+      "created_at": "2026-12-18T16:56:19.055397Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-08T21:13:29.495930Z",
-  "updated_at": "2026-12-17T16:52:16.146116Z",
-  "closed_at": null,
+  "updated_at": "2026-12-18T16:56:19.217770Z",
+  "closed_at": "2026-12-18T16:56:19.217730Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {

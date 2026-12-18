@@ -79,3 +79,14 @@ Feature: An unpublished Story is served at its own id address as a draft, unless
     And the site turns ?drafts off and renders everything
     Then the site has no drafts file
     And the id site page "articles/af602b3e/index.html" is a draft preview of "work-in-progress"
+
+  Scenario: A live Story's exact review observes its published source rather than the previous draft
+    Given an already published Story with an intervening draft and a pending third version
+    When the reviewer opens a pinned comparison on the production publication
+    Then the rendered preview contains the pending third version and compares with the real published revision
+    And the pinned preview cannot silently select newer text and changes nothing public
+
+  Scenario: A pending review cannot compare content from another publication
+    Given an already published Story with an intervening draft and a pending third version
+    When the published revision belongs to another publication
+    Then its pending review is unavailable without disclosing either revision
