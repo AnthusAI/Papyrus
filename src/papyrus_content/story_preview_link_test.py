@@ -1,14 +1,18 @@
 """``stories preview link`` (PPY-afcd94): the address a draft is shared at before it is published, or why there is none."""
 from __future__ import annotations
 
+import json
 from types import SimpleNamespace
+from urllib.parse import parse_qs, urlsplit
 
 import pytest
 
 from features_backend.fixtures.story_preview_site import LINEAGE, StoryPreviewSite
+
 from .command_runner import Principal, StaffReads, run_command
 from .grammar.stories import _preview_link_lines
 from .projection import draft_preview
+from .story_operations import STORY_COMMAND_MUTATION
 
 STAFF = Principal("staff", "editor", is_agent=True)
 ENVIRON = {draft_preview.PUBLIC_URL_ENV: "https://news.example/"}
@@ -76,6 +80,32 @@ def test_the_command_runs_through_the_site_for_a_published_story():
         reads.available_commands = frozenset({"stories preview link"})
         answer = run_command(STAFF, "stories preview link", {"lineageId": LINEAGE}, staff=reads)["previewLink"]
         assert answer["lineageId"] == LINEAGE and answer["state"] in ("published", "unavailable")
+        assert site.store.writes == []
+    finally:
+        site.cleanup()
+
+
+def test_the_explicit_pending_link_opens_the_same_verified_pair():
+    site = StoryPreviewSite()
+    try:
+        class SiteClient:
+            tenant_id = None
+            graphql = site.graphql
+
+        reads = StaffReads(client=SiteClient())
+        reads.available_commands = frozenset({"stories preview link"})
+        answer = run_command(STAFF, "stories preview link", {"lineageId": LINEAGE, "version": 3}, staff=reads)["previewLink"]
+        assert answer["state"] == "pending-review" and answer["versionNumber"] == 3, answer
+        assert "markup" not in answer
+        url = urlsplit(answer["url"])
+        assert (url.scheme, url.netloc) == ("https", "news.example")
+        public_id, version = url.path.split("/")[-2:]
+        revision = parse_qs(url.query)["revision"][0]
+        rendered = json.loads(site.graphql(STORY_COMMAND_MUTATION, {"input": json.dumps({
+            "operation": "preview_revision", "arguments": {"publicId": public_id, "version": version, "revision": revision},
+        })})["storyCommand"])
+        assert rendered["ok"] and rendered["version"] == 3
+        assert rendered["revision"] == revision and "The third version crosses" in rendered["markup"]
         assert site.store.writes == []
     finally:
         site.cleanup()

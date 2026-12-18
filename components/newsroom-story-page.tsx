@@ -17,7 +17,7 @@ import { storyAddressPath, type StoryAddress } from "../lib/story-newsroom-addre
  * without a version the page opens the newest one, so a shared link always shows the current text. A version page shows that version and says when a
  * newer one exists, with a link to the current-version address. The Story's checklist is under the editor.
  */
-export function NewsroomStoryPage({ address, claimId, tenantId }: { address: StoryAddress; claimId: string; tenantId: string | null }) {
+export function NewsroomStoryPage({ address, claimId, tenantId, reviewOrigin }: { address: StoryAddress; claimId: string; tenantId: string | null; reviewOrigin?: string }) {
   const session = useOptionalNewsDeskClient();
   const preview = isLocalPreviewEnabled();
   const blocked = !preview && articlesAccessBlocked(session?.shell.phase);
@@ -55,6 +55,7 @@ export function NewsroomStoryPage({ address, claimId, tenantId }: { address: Sto
       articleId={resolved.versionId}
       demo={false}
       currentVersionHref={versionPage ? storyAddressPath(address) : undefined}
+      revisionPreviewBase={reviewOrigin && !address.language && /^https:\/\/[^/]+$/.test(reviewOrigin) ? `${reviewOrigin}/api/story-preview-link/${address.publicId}` : undefined}
       after={<StoryChecklistPanel lineageId={resolved.lineageId} storyIssueId={`contentItem:${resolved.lineageId}`} />}
     />
   );

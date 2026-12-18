@@ -54,7 +54,7 @@ def preview_link(client: Any, row: dict, environ: Mapping[str, str] | None = Non
     paths = getattr(projector, "item_page_paths", lambda _summary: [])(item.summary)
     address = origin + projector.policy.url_for_key(paths[0]) if paths else None
     if client.get_record("PublishedItem", published_item_id_for(lineage)) is not None:
-        return {"state": "published", "url": address, "note": "This Story is published, so its public address is the live page. A newer unpublished version has no public preview; read it with stories preview show."}
+        return {"state": "published", "url": address, "note": "This Story is published, so its public address is the live page. For a private review of a saved pending revision, use stories preview link --version N."}
     if not getattr(projector, "draft_previews_on", False):
         return {"state": "unavailable", "url": None, "note": "This site addresses Stories by slug, which has no stable address for a draft, so there is no public preview. Read the draft with stories preview show."}
     if address is None or context.source.draft_item(row["id"]) is None:

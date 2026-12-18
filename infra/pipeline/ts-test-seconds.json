@@ -9,6 +9,7 @@
   "scripts/test-bootstrap-stage.ts": 109,
   "scripts/test-brand-render-snapshots.ts": 17,
   "scripts/test-card-suggestions-ui.ts": 20,
+  "scripts/test-ci-owned-process.cjs": 4,
   "scripts/test-cli-remote-login.ts": 22,
   "scripts/test-cloud-email-infra.ts": 9,
   "scripts/test-cognito-domain-prefix.ts": 31,
