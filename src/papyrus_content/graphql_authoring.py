@@ -1526,9 +1526,9 @@ class PapyrusGraphQLAuthoringClient:
                 results[key] = rows
         return results
 
-    def index_first_pages(self, index_name: str, key_values: list[str], *, limit: int) -> dict[str, list[dict[str, Any]]]:
+    def index_first_pages(self, index_name: str, key_values: list[str], *, limit: int, fields: str | None = None) -> dict[str, list[dict[str, Any]]]:
         """A strictly bounded indexed read: at most one page per named partition."""
-        return self.index_many(index_name, key_values, limit=limit, first_page_only=True)
+        return self.index_many(index_name, key_values, limit=limit, fields=fields, first_page_only=True)
 
     def _index_pages_after(self, index_name: str, key_value: str, next_token: str, *, limit: int, fields: str | None = None) -> list[dict[str, Any]]:
         index_name, key_value = tenant_scoped_index(self.tenant_id, index_name, key_value)

@@ -4,7 +4,7 @@ from papyrus_content.public_id_claims import CLAIM_MODEL
 from papyrus_content.publishing import published_item_id_for
 
 from .model import ItemSummary, ProjectedItem
-from .pending_context import MAX_DEPENDENCIES, pending_article_context
+from .pending_context import MAX_DEPENDENCIES, MAX_SECONDARY_ROWS_PER_KEY, pending_article_context
 
 
 def test_pending_context_only_reads_immediate_targets_even_when_some_are_missing():
@@ -30,8 +30,9 @@ def test_pending_context_only_reads_immediate_targets_even_when_some_are_missing
         tenant_id = "site"
         index_many = True  # relation capability marker; only the bounded path may use the index
 
-        def index_first_pages(self, name, keys, *, limit):
-            assert limit == MAX_DEPENDENCIES
+        def index_first_pages(self, name, keys, *, limit, fields):
+            assert limit == (MAX_SECONDARY_ROWS_PER_KEY if keys[0].startswith("reference#") else MAX_DEPENDENCIES)
+            assert fields and "frontMatter" not in fields
             return {key: expected.pop((name, key)) for key in keys}
 
         def get_many(self, model, ids):
@@ -78,9 +79,10 @@ def test_citation_only_uses_current_accepted_exact_reference_and_only_visible_pu
         tenant_id = None
         index_many = True
 
-        def index_first_pages(self, index, keys, *, limit):
+        def index_first_pages(self, index, keys, *, limit, fields):
             index_log.append((index, keys))
-            assert limit == MAX_DEPENDENCIES
+            assert limit == (MAX_DEPENDENCIES if keys[0] == "item#main#current" else MAX_SECONDARY_ROWS_PER_KEY)
+            assert fields and "frontMatter" not in fields
             if index == "knowledgeCorporaByRoleAndName":
                 return {"canonical": [{"id": corpus, "role": "canonical"}]}
             if index == "referencesByLineageAndVersion":
@@ -122,6 +124,7 @@ def test_batched_graphql_first_pages_never_follow_continuations(monkeypatch):
 
     def batch(query, variables):
         calls.append(variables)
+        assert "items { id }" in query
         return {alias.replace("k", "r"): {"items": [{"id": key}], "nextToken": "more"} for alias, key in variables.items()}
 
     monkeypatch.setattr(client, "graphql", batch)
@@ -131,6 +134,6 @@ def test_batched_graphql_first_pages_never_follow_continuations(monkeypatch):
 
     monkeypatch.setattr(client, "_index_pages_after", unexpected)
     keys = [f"item#story-{n}#current" for n in range(32)]
-    rows = client.index_first_pages("semanticRelationsBySubjectState", keys, limit=32)
+    rows = client.index_first_pages("semanticRelationsBySubjectState", keys, limit=32, fields="id")
     assert list(rows) == keys
     assert len(calls) == 2

@@ -8,17 +8,36 @@ from ..batched_reads import references_by_id
 from ..ids import reference_lineage_id_for
 from ..public_id_claims import CLAIM_MODEL, claim_id
 from ..publishing import published_item_id_for
-from ..reference_intake_validation import IntakeError, canonical_source_url, source_url_intake_digest
+from ..reference_intake_validation import (
+    IntakeError,
+    canonical_source_url,
+    source_url_intake_digest,
+)
 from ..story_from_reference import url_key
 from ..story_reporting import BASED_ON, STORY_REFERENCE_PREDICATE
 from ..tenant_knowledge_keys import is_corpus_id, own_corpora
 from .model import SiteIndex
-from .site_relations import ACCEPTED, ITEM_KIND, SEE_ALSO, SiteRelations, _linked_references, _metadata, _reference_stars, _rows_by_id, can_read_relations
+from .site_relations import (
+    ACCEPTED,
+    ITEM_KIND,
+    SEE_ALSO,
+    SiteRelations,
+    _linked_references,
+    _metadata,
+    _reference_stars,
+    _rows_by_id,
+    can_read_relations,
+)
 from .source import is_projectable
 
 # A private browser request is not a site rebuild. The article body is always
 # rendered in full; cap the optional dependency reads, including indexed edges.
 MAX_DEPENDENCIES = 32
+MAX_SECONDARY_ROWS_PER_KEY = 8
+_OUTBOUND_FIELDS = "relationState predicate objectKind objectLineageId objectId metadata"
+_INBOUND_FIELDS = "relationState predicate subjectKind subjectLineageId"
+_CITATION_EDGE_FIELDS = _INBOUND_FIELDS + " metadata"
+_CITATION_REF_FIELDS = "id lineageId corpusId tenantId sourceUri versionState curationStatus"
 _LINK = re.compile(r"""(?:https?://[^\s<>'"\])]+)?/(?:[^\s<>'"\])/?#]+/)+[0-9a-f]{8}(?=/|[\s<>'"\])?#]|$)""")
 _PUBLIC_ID = re.compile(r"/([0-9a-f]{8})(?:/|$)")
 
@@ -27,15 +46,15 @@ def _limit(values):
     return list(dict.fromkeys(value for value in values if value))[:MAX_DEPENDENCIES]
 
 
-def _index(client, name, keys):
+def _index(client, name, keys, *, fields, limit=MAX_DEPENDENCIES):
     keys = _limit(keys)
     if not keys:
         return {}
     batch = getattr(client, "index_first_pages", None)
     if callable(batch):
-        return batch(name, keys, limit=MAX_DEPENDENCIES)
+        return batch(name, keys, limit=limit, fields=fields)
     indexed = getattr(client, "list_by_index", None)
-    return {key: indexed(name, key, limit=MAX_DEPENDENCIES, max_items=MAX_DEPENDENCIES)[:MAX_DEPENDENCIES] for key in keys} if callable(indexed) else {}
+    return {key: indexed(name, key, limit=limit, max_items=limit)[:limit] for key in keys} if callable(indexed) else {}
 
 
 def _current(row):
@@ -73,14 +92,16 @@ def _citation_references(client, summary, endpoint, known):
     if not missing:
         return []
     tenant = getattr(client, "tenant_id", None) or None
-    corpora = own_corpora(_index(client, "knowledgeCorporaByRoleAndName", ["canonical"]).get("canonical", []), tenant)
+    corpora = own_corpora(_index(client, "knowledgeCorporaByRoleAndName", ["canonical"], fields="id role",
+                               limit=MAX_SECONDARY_ROWS_PER_KEY).get("canonical", []), tenant)
     if len(corpora) != 1 or corpora[0].get("role") != "canonical" or not is_corpus_id(str(corpora[0].get("id") or "")):
         return []
     corpus = corpora[0]["id"]
     lineages = {reference_lineage_id_for(corpus, f"url-{source_url_intake_digest(endpoint, corpus, canonical)}"): key
                 for canonical, key in missing.items()}
     result = []
-    for lineage, rows in _index(client, "referencesByLineageAndVersion", lineages).items():
+    for lineage, rows in _index(client, "referencesByLineageAndVersion", lineages, fields=_CITATION_REF_FIELDS,
+                                limit=MAX_SECONDARY_ROWS_PER_KEY).items():
         for row in rows:
             if (row.get("lineageId") == lineage and row.get("corpusId") == corpus and (row.get("tenantId") or None) == tenant
                     and row.get("versionState") == "current" and row.get("curationStatus") == ACCEPTED
@@ -98,8 +119,8 @@ def pending_article_context(source, client, item, origin: str, endpoint: str = "
     based_pairs = []
     if can_read_relations(client):
         key = f"item#{lineage}#current"
-        outbound = [row for row in _index(client, "semanticRelationsBySubjectState", [key]).get(key, ()) if _current(row)]
-        inbound = [row for row in _index(client, "semanticRelationsByObjectState", [key]).get(key, ()) if _current(row)]
+        outbound = [row for row in _index(client, "semanticRelationsBySubjectState", [key], fields=_OUTBOUND_FIELDS).get(key, ()) if _current(row)]
+        inbound = [row for row in _index(client, "semanticRelationsByObjectState", [key], fields=_INBOUND_FIELDS).get(key, ()) if _current(row)]
         related_lineages = _limit([
             *(row.get("objectLineageId") for row in outbound if row.get("predicate") == SEE_ALSO and row.get("objectKind") == ITEM_KIND),
             *(row.get("subjectLineageId") for row in inbound if row.get("predicate") == SEE_ALSO and row.get("subjectKind") == ITEM_KIND),
@@ -117,7 +138,8 @@ def pending_article_context(source, client, item, origin: str, endpoint: str = "
             f"reference#{row.get('lineageId') or row['id']}#current": url_key(str(row.get("sourceUri") or ""))
             for row in [*citation_refs, *accepted]
         }
-        reference_edges = _index(client, "semanticRelationsByObjectState", reference_keys)
+        reference_edges = _index(client, "semanticRelationsByObjectState", reference_keys,
+                                 fields=_CITATION_EDGE_FIELDS, limit=MAX_SECONDARY_ROWS_PER_KEY)
         for key, rows in reference_edges.items():
             address = reference_keys.get(key)
             if address:
