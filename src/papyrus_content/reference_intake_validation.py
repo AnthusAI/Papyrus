@@ -21,6 +21,13 @@ TTAB_READING_ROOM_HOST = "ttab-reading-room.uspto.gov"
 TTAB_DOCUMENT_DOUBLE_SLASH = "/ttab-document//"
 
 
+def source_url_intake_digest(publication: str, corpus_id: str, canonical_url: str) -> str:
+    """The deterministic identity suffix for a URL filed through newsroom intake."""
+    from hashlib import sha256
+
+    return sha256(f"{publication}\n{corpus_id}\n{canonical_url}".encode()).hexdigest()
+
+
 def canonical_source_url(value: Any) -> str:
     if not isinstance(value, str) or len(value) > 4096 or any(ord(c) <= 32 for c in value):
         raise IntakeError("source_uri must be an HTTP(S) URL without whitespace.")
