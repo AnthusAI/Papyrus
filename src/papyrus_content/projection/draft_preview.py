@@ -18,7 +18,7 @@ class PreviewUnavailable(ValueError):
     """This site cannot draw a preview, and says why in a sentence an agent can read."""
 
 
-def render_saved_version(client: Any, row: dict, environ: Mapping[str, str] | None = None, *, s3_client: Any = None) -> dict:
+def render_saved_version(client: Any, row: dict, environ: Mapping[str, str] | None = None, *, s3_client: Any = None, bounded: bool = False) -> dict:
     """The article of the saved version ``row`` (an Item row): ``{"markup", "bodyClass", "stylesheets", "origin"}``. The stylesheets are absolute addresses on the site's public origin."""
     environment = os.environ if environ is None else environ
     origin = (environment.get(PUBLIC_URL_ENV) or "").strip().rstrip("/")
@@ -29,7 +29,12 @@ def render_saved_version(client: Any, row: dict, environ: Mapping[str, str] | No
     if draw is None:
         raise PreviewUnavailable("This site's projector cannot draw a single Story as an article.")
     item = context.source.saved_version_item(row)
-    site = with_saved_version(context.source.site_index(), item.summary)
+    if bounded:
+        from .pending_context import pending_article_context
+
+        site = pending_article_context(context.source, client, item, origin, environment.get("PAPYRUS_GRAPHQL_ENDPOINT", "").rstrip("/"))
+    else:
+        site = with_saved_version(context.source.site_index(), item.summary)
     article = draw(item, site)
     if article is None:
         raise PreviewUnavailable("This site draws no page for this kind of Story.")

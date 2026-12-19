@@ -1504,9 +1504,9 @@ class PapyrusGraphQLAuthoringClient:
                     resolved[record_id] = tenant_row_with_bare_record_id(model_name, self.tenant_id, row)
         return resolved
 
-    def index_many(self, index_name: str, key_values: list[str], *, limit: int = 100, fields: str | None = None) -> dict[str, list[dict[str, Any]]]:
+    def index_many(self, index_name: str, key_values: list[str], *, limit: int = 100, fields: str | None = None, first_page_only: bool = False) -> dict[str, list[dict[str, Any]]]:
         """`list_by_index` for many partition keys with the same rows for each (`{key: rows}`), 25 keys to one request. A key with more
-        than one page is finished on its own, so every key's list is complete. ``fields`` asks for fewer fields than the index definition names."""
+        than one page is finished on its own, so each key's list is complete unless ``first_page_only`` is set. ``fields`` asks for fewer fields."""
         unique_keys = [key for key in dict.fromkeys(key_values) if key]
         scoped_name = tenant_scoped_index(self.tenant_id, index_name, "")[0]   # the tenant's own index may be a different one
         definition = INDEX_DEFINITIONS[scoped_name]
@@ -1521,10 +1521,14 @@ class PapyrusGraphQLAuthoringClient:
                 connection = result.get(f"r{index}") or {}
                 rows = [entry for entry in connection.get("items") or [] if entry]
                 token = connection.get("nextToken")
-                if token:
+                if token and not first_page_only:
                     rows.extend(self._index_pages_after(index_name, key, token, limit=limit, fields=fields))
                 results[key] = rows
         return results
+
+    def index_first_pages(self, index_name: str, key_values: list[str], *, limit: int, fields: str | None = None) -> dict[str, list[dict[str, Any]]]:
+        """A strictly bounded indexed read: at most one page per named partition."""
+        return self.index_many(index_name, key_values, limit=limit, fields=fields, first_page_only=True)
 
     def _index_pages_after(self, index_name: str, key_value: str, next_token: str, *, limit: int, fields: str | None = None) -> list[dict[str, Any]]:
         index_name, key_value = tenant_scoped_index(self.tenant_id, index_name, key_value)
