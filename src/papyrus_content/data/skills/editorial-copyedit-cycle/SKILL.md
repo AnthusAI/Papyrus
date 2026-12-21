@@ -41,6 +41,8 @@ Read `papyrus skills show editorial-copyedit-cycle --file references/the-cycle.m
 
 **Required:** after each `papyrus stories save-revision`, show the editor the console link of the version you saved (the `console ... story` row, or `papyrus links --story LINEAGE --version N`) before you ask to publish. Say so if the link is unavailable or unopened; never guess one.
 
+**In Claude, after every saved version, run `papyrus stories preview show LINEAGE`.** It opens the draft beside the chat in the site's own layout, so the person sees what you changed as a reader will. Run it again after each later save; the view redraws with the new version. Where the host draws no views (a terminal, a scheduled run) it prints the title and version only; give the console link as well.
+
 - **Save** each edited article as a new version. The original version is kept,
   and the front matter carries over:
 

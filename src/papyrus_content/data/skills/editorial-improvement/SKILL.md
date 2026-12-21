@@ -59,6 +59,7 @@ skill (`papyrus skills show figures`). For new sources and reporting notes, see
   image layout and section headings.
 - **Links.** Internal links to related Stories, and see-also relations.
 - **Publishing.** Publish the improved version and verify it live.
+- **Showing the draft.** In Claude, after each saved version run `papyrus stories preview show LINEAGE`: it opens the draft beside the chat in the site's own layout and redraws when you run it again after the next save.
 
 ## What stays the person's call
 
