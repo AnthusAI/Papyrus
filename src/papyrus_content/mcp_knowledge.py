@@ -504,7 +504,8 @@ class StaffKnowledge:
         shown = sorted(rows, key=lambda row: (row.get("sortOrder") or 0, str(row.get("id")))) if includeDisabled else available_sections(rows)
         return {"sections": [self._section_row(row) for row in shown]}
 
-    def knowledge_section_get(self, principal, *, section: str) -> dict:
+    def _find_section(self, section: str) -> dict:
+        """The section a slug, id or name means, found through the enabled-status index (never a table scan)."""
         from .command_runner import InvalidArgument, NotFound, _shown
         from .reference_section import available_sections, sections_of
         from .section_ids import match_section
@@ -518,6 +519,11 @@ class StaffKnowledge:
         if found is None:
             names = ", ".join(str(row.get("id")) for row in available_sections(rows)) or "none"
             raise NotFound(f"Section {_shown(section)} was not found. Available sections: {names}.")
+        self._reference_belongs(found)
+        return dict(found)
+
+    def knowledge_section_get(self, principal, *, section: str) -> dict:
+        found = self._find_section(section)
         return {"section": {**{key: value for key, value in found.items() if value is not None}, **self._section_row(found), "revision": found.get("updatedAt")}}
 
     def knowledge_section_create(self, principal, *, id: str, title: str, editorialMission: str, editorialPolicy: str, shortTitle: str | None = None,
@@ -558,6 +564,80 @@ class StaffKnowledge:
                 raise InvalidArgument("A section like that already exists.", field="id") from None
             raise
         return {"section": self._section_row(record), "note": "" if record["enabled"] else "The section is hidden. Turn it on when it is ready."}
+
+    def _section_text_file(self, name: str) -> str | None:
+        """The text of a file the command line named for a section field (``--editorial-policy-file``); a hosted tool has none and takes the text itself."""
+        from .command_runner import InvalidArgument
+
+        path = (getattr(self, "local_inputs", None) or {}).get(name)
+        if path is None:
+            return None
+        try:
+            from pathlib import Path
+
+            return Path(path).read_text(encoding="utf-8")
+        except OSError as error:
+            raise InvalidArgument(f"Cannot read {path}: {error.strerror or error}.", field=name) from None
+
+    def knowledge_section_update(self, principal, *, id: str, editorialMission: str | None = None, editorialPolicy: str | None = None, assignmentGuidance: str | None = None,
+                                 killCriteria: str | None = None, enabled: bool | None = None, dryRun: bool = False) -> dict:
+        """Change a section's mission, policy, assignment guidance, kill criteria or whether it shows. Only the fields given change; text that equals what is stored is not a
+        change. Empty guidance or kill criteria clears it; mission and policy can never be empty. ``dryRun`` reports the changes and writes nothing."""
+        from .command_runner import InvalidArgument
+        from .publishing import utc_now_iso
+        from .section_editing import plan_section_update, section_update_payload
+
+        current = self._find_section(id)
+        given = {"editorialMission": editorialMission, "editorialPolicy": editorialPolicy, "assignmentGuidance": assignmentGuidance, "killCriteria": killCriteria}
+        for field in given:
+            from_file = self._section_text_file(f"{field}File")
+            if from_file is not None:
+                if given[field] is not None:
+                    raise InvalidArgument(f"Give {field} or {field}File, not both.", field=field)
+                given[field] = from_file
+        try:
+            changes = plan_section_update(current, given, enabled)
+        except ValueError as error:
+            raise InvalidArgument(str(error)) from None
+        shown = [{"field": field, "before": current.get(field), "after": value} for field, value in changes.items()]
+        answer = {"section": self._section_row(current), "changes": shown, "dryRun": bool(dryRun)}
+        if not changes:
+            return {**answer, "unchanged": True, "dryRun": False}
+        if dryRun:
+            return answer
+        patch = section_update_payload(str(current["id"]), changes, utc_now_iso())
+        self.client.update_record("NewsroomSection", patch)
+        return {**answer, "section": self._section_row({**current, **patch}), "revision": patch["updatedAt"]}
+
+    def knowledge_section_concepts_list(self, principal, *, section: str) -> dict:
+        """The core concepts every agent working in a section knows, in the order they were added."""
+        from .section_concepts import list_section_concepts
+
+        found = self._find_section(section)
+        return {"section": found["id"], "concepts": list_section_concepts(self.client, found)}
+
+    def knowledge_section_concept_link(self, principal, *, section: str, concept: str, note: str | None = None, create: bool = False, displayName: str | None = None,
+                                       dryRun: bool = False) -> dict:
+        """Add a core concept to a section (or change its note). The concept is found by name, alias, hashtag or node key; ``create`` makes an editor concept when none has the name."""
+        from .command_runner import InvalidArgument
+        from .section_concepts import link_section_concept
+
+        found = self._find_section(section)
+        try:
+            return link_section_concept(self.client, found, concept, note=note, create=bool(create), display_name=displayName, apply=not dryRun)
+        except ValueError as error:
+            raise InvalidArgument(str(error), field="concept") from None
+
+    def knowledge_section_concept_unlink(self, principal, *, section: str, concept: str, dryRun: bool = False) -> dict:
+        """Remove a core concept from a section."""
+        from .command_runner import InvalidArgument
+        from .section_concepts import unlink_section_concept
+
+        found = self._find_section(section)
+        try:
+            return unlink_section_concept(self.client, found, concept, apply=not dryRun)
+        except ValueError as error:
+            raise InvalidArgument(str(error), field="concept") from None
 
     # --- relations --------------------------------------------------------------------------------------------------------------------------------
 

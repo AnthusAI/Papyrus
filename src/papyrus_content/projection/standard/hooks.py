@@ -32,7 +32,8 @@ do nothing. Anything that needs more than a slot is a signal to add a core optio
 its list, from 0), by those names; a hook without ``variant`` rejects an include that names one. It may take ``count`` (how many cards the list holds) and
 ``tier`` (``lead``, ``feature`` or ``minimum``), given only to a card that sits in the prominence rows (an ``::include`` with ``prominence="..."``, a section front, the
 home of sections, the first page of a listing, collection or tag; epic PPY-3c4b68): draw a ``lead`` largest and a ``feature`` in the middle. A hook without ``tier`` is
-called exactly as before and its cards sit in the rows unchanged. The tier is a layout name: no rating reaches a hook.
+called exactly as before and its cards sit in the rows unchanged. The tier is a layout name: no rating reaches a hook. A site with no ``card`` hook gets the
+standard cards for every tier and for the names in ``components.CARD_VARIANTS`` (docs/standard-site.md, Prominence tier cards); a hook replaces them all.
 
 A hook that builds a listing itself (``main`` or ``page_body``) asks the page for the plan instead of drawing rows of its own: ``page.prominent(page.ranked(entries),
 block="listing")`` returns ``Placement`` records in reading order (``entry``, ``tier``, ``pattern`` of its row, ``row``, ``slot``, ``columns``, ``mirrored``) from the same

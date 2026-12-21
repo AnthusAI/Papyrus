@@ -693,10 +693,10 @@ Concepts, sections, doctrine and relations.
 | `papyrus knowledge sections create <slug> --title VALUE --editorial-mission VALUE --editorial-policy VALUE [--short-title VALUE] [--type canonical|floating] [--sort-order N] [--enabled]` | Create a section. | editorial | MCP and CLI |
 | `papyrus knowledge relations list [--state proposed|accepted|rejected|all] [--concept VALUE] [--limit N] [--next-token VALUE]` | List relations between Concepts. | editorial | MCP and CLI |
 | `papyrus knowledge sections import-from-file [--config VALUE] [--tenant VALUE]` | Create the sections a seed file lists that the site lacks. | cli | CLI only |
-| `papyrus knowledge sections update --id VALUE [--editorial-mission-file VALUE] [--editorial-policy-file VALUE] [--assignment-guidance-file VALUE] [--kill-criteria-file VALUE] [--enabled VALUE] [--tenant VALUE] [--dry-run]` | Change a section's mission, policy, guidance or whether it shows. | cli | CLI only |
-| `papyrus knowledge sections list-concepts --section VALUE [--tenant VALUE]` | List a section's core concepts. | cli | CLI only |
-| `papyrus knowledge sections link-concept --section VALUE --concept VALUE [--note VALUE] [--display-name VALUE] [--tenant VALUE] [--create] [--dry-run]` | Add a core concept to a section. | cli | CLI only |
-| `papyrus knowledge sections unlink-concept --section VALUE --concept VALUE [--tenant VALUE] [--dry-run]` | Remove a core concept from a section. | cli | CLI only |
+| `papyrus knowledge sections update --id VALUE [--editorial-mission VALUE] [--editorial-policy VALUE] [--assignment-guidance VALUE] [--kill-criteria VALUE] [--enabled] [--dry-run]` | Change a section's mission, policy, guidance or whether it shows. | editorial | MCP and CLI |
+| `papyrus knowledge sections list-concepts --section VALUE` | List a section's core concepts. | editorial | MCP and CLI |
+| `papyrus knowledge sections link-concept --section VALUE --concept VALUE [--note VALUE] [--create] [--display-name VALUE] [--dry-run]` | Add a core concept to a section. | editorial | MCP and CLI |
+| `papyrus knowledge sections unlink-concept --section VALUE --concept VALUE [--dry-run]` | Remove a core concept from a section. | editorial | MCP and CLI |
 | `papyrus knowledge sections translate-labels [--approved-file VALUE] [--reviewed-by VALUE] [--descriptions-file VALUE] [--dry-run] [--json] [--language VALUE] [--section VALUE]` | Translate section names and descriptions into other languages. | operator | CLI only |
 | `papyrus knowledge doctrine import-from-file --config VALUE` | Create the doctrine records a seed file lists that the site lacks. | cli | CLI only |
 | `papyrus knowledge doctrine update --file VALUE --kind mission|policy [--tenant VALUE] [--dry-run]` | Set the publication's mission or policy from a Markdown file. | cli | CLI only |

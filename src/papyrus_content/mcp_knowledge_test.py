@@ -311,6 +311,98 @@ def test_create_refuses_an_existing_section(site):
         staff(site).knowledge_section_create(EDITOR, id="Bad Slug", title="t", editorialMission="m", editorialPolicy="p")
 
 
+def test_update_turns_a_hidden_section_on_and_back_off(site):
+    site.rows["NewsroomSection"] = {row["id"]: row for row in (section("security"), section("agents", enabled=False, order=2))}
+    done = staff(site).knowledge_section_update(EDITOR, id="agents", enabled=True)
+    stored = site.rows["NewsroomSection"]["site#agents"]
+    assert (stored["enabled"], stored["enabledStatus"]) == (True, "enabled") and stored["updatedAt"] != REVISION
+    assert done["section"]["enabled"] is True and done["changes"] == [{"field": "enabled", "before": False, "after": True}] and done["dryRun"] is False
+    staff(site).knowledge_section_update(EDITOR, id="agents", enabled=False)
+    assert site.rows["NewsroomSection"]["site#agents"]["enabledStatus"] == "disabled"
+
+
+def test_update_changes_only_the_text_given_and_clears_guidance_with_empty_text(site):
+    site.rows["NewsroomSection"] = {"site#security": {**section("security"), "assignmentGuidance": "Old guidance", "killCriteria": "Old kill"}}
+    done = staff(site).knowledge_section_update(EDITOR, id="security", editorialPolicy="  New policy.  ", assignmentGuidance="")
+    stored = site.rows["NewsroomSection"]["site#security"]
+    assert stored["editorialPolicy"] == "New policy." and stored["assignmentGuidance"] is None
+    assert (stored["editorialMission"], stored["killCriteria"]) == ("m", "Old kill")
+    assert {change["field"] for change in done["changes"]} == {"editorialPolicy", "assignmentGuidance"}
+
+
+def test_update_dry_run_and_no_change_write_nothing(site):
+    site.rows["NewsroomSection"] = {"site#security": section("security")}
+    before = copy.deepcopy(site.rows["NewsroomSection"])
+    dry = staff(site).knowledge_section_update(EDITOR, id="security", editorialMission="Changed", dryRun=True)
+    assert dry["dryRun"] is True and dry["changes"][0]["after"] == "Changed" and site.rows["NewsroomSection"] == before
+    same = staff(site).knowledge_section_update(EDITOR, id="security", editorialMission="m", enabled=True)
+    assert same["unchanged"] is True and same["changes"] == [] and site.rows["NewsroomSection"] == before
+
+
+def test_update_refuses_empty_mission_nothing_to_update_and_an_unknown_section(site):
+    site.rows["NewsroomSection"] = {"site#security": section("security")}
+    with pytest.raises(InvalidArgument, match="editorialMission cannot be empty"):
+        staff(site).knowledge_section_update(EDITOR, id="security", editorialMission="  ")
+    with pytest.raises(InvalidArgument, match="Nothing to update"):
+        staff(site).knowledge_section_update(EDITOR, id="security")
+    with pytest.raises(NotFound, match="Available sections"):
+        staff(site).knowledge_section_update(EDITOR, id="nope", enabled=True)
+
+
+def test_update_reads_a_text_file_only_where_the_command_line_names_one(site, tmp_path):
+    site.rows["NewsroomSection"] = {"site#security": section("security")}
+    policy = tmp_path / "policy.md"
+    policy.write_text("From a file.\n", encoding="utf-8")
+    handlers = staff(site)
+    handlers.local_inputs = {"editorialPolicyFile": str(policy)}
+    handlers.knowledge_section_update(EDITOR, id="security")
+    assert site.rows["NewsroomSection"]["site#security"]["editorialPolicy"] == "From a file."
+    with pytest.raises(InvalidArgument, match="not both"):
+        handlers.knowledge_section_update(EDITOR, id="security", editorialPolicy="Inline too.")
+    handlers.local_inputs = {"editorialPolicyFile": str(tmp_path / "missing.md")}
+    with pytest.raises(InvalidArgument, match="Cannot read"):
+        handlers.knowledge_section_update(EDITOR, id="security")
+
+
+def test_a_shared_tenant_backend_refuses_section_updates_and_another_tenants_row(site):
+    site.rows["NewsroomSection"] = {"site#security": section("security")}
+    site.tenant_id = "t"
+    with pytest.raises(ToolForbidden):
+        StaffReads(site).knowledge_section_update(EDITOR, id="security", enabled=False)
+    site.rows["NewsroomSection"]["site#security"]["tenantId"] = "other"
+    with pytest.raises(ToolForbidden, match="another publication"):
+        StaffReads(site, single_publication=True).knowledge_section_update(EDITOR, id="security", enabled=False)
+    assert site.rows["NewsroomSection"]["site#security"]["enabled"] is True
+
+
+def test_core_concepts_of_a_section_link_list_and_unlink(site):
+    site.rows["NewsroomSection"] = {"site#security": section("security")}
+    handlers = staff(site)
+    assert handlers.knowledge_section_concepts_list(EDITOR, section="security")["concepts"] == []
+    dry = handlers.knowledge_section_concept_link(EDITOR, section="security", concept="maker--lab", dryRun=True)
+    assert dry["action"] == "add" and dry["dryRun"] is True and "coreConcepts" not in site.rows["NewsroomSection"]["site#security"]
+    done = handlers.knowledge_section_concept_link(EDITOR, section="security", concept="maker--lab", note="The lab.")
+    assert done["action"] == "add" and done["concept"] == "Some Lab" and done["section"] == "site#security"
+    listed = handlers.knowledge_section_concepts_list(EDITOR, section="Security")["concepts"]
+    assert [(row["concept"], row["state"], row["note"]) for row in listed] == [("Some Lab", "core", "The lab.")]
+    assert handlers.knowledge_section_concept_link(EDITOR, section="security", concept="maker--lab", note="The lab.")["action"] == "unchanged"
+    assert handlers.knowledge_section_concept_link(EDITOR, section="security", concept="maker--lab", note="Changed.")["action"] == "update note"
+    assert handlers.knowledge_section_concept_unlink(EDITOR, section="security", concept="maker--lab", dryRun=True)["dryRun"] is True
+    assert len(handlers.knowledge_section_concepts_list(EDITOR, section="security")["concepts"]) == 1
+    assert handlers.knowledge_section_concept_unlink(EDITOR, section="security", concept="maker--lab")["action"] == "remove"
+    assert handlers.knowledge_section_concepts_list(EDITOR, section="security")["concepts"] == []
+
+
+def test_core_concept_links_refuse_an_unknown_concept_and_one_not_in_the_section(site):
+    site.rows["NewsroomSection"] = {"site#security": section("security")}
+    with pytest.raises(InvalidArgument, match="No concept is named"):
+        staff(site).knowledge_section_concept_link(EDITOR, section="security", concept="Nothing Like It")
+    with pytest.raises(InvalidArgument, match="does not have the core concept"):
+        staff(site).knowledge_section_concept_unlink(EDITOR, section="security", concept="maker--lab")
+    with pytest.raises(NotFound):
+        staff(site).knowledge_section_concepts_list(EDITOR, section="nope")
+
+
 def test_concept_search_list_and_query(site, monkeypatch):
     seen = {}
 
@@ -349,3 +441,23 @@ def test_knowledge_lambda_imports_stay_light():
             "print(heavy)")
     out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True, env={"PYTHONPATH": "src", "PATH": ""}).stdout
     assert out.strip() == "[]"
+
+
+def test_the_command_line_reads_a_section_text_from_a_file_and_the_enabled_switch(site, tmp_path, monkeypatch):
+    import io
+
+    from . import grammar_cli
+
+    monkeypatch.setenv("PAPYRUS_SITE", "")
+    monkeypatch.delenv("PAPYRUS_GRAPHQL_AUTH", raising=False)
+    monkeypatch.delenv("PAPYRUS_GRAPHQL_ENDPOINT", raising=False)
+    monkeypatch.setattr("papyrus_content.grammar_cli._staff", lambda client, verb: StaffReads(client))
+    site.rows["NewsroomSection"] = {"site#agents": section("agents", enabled=False)}
+    policy = tmp_path / "policy.md"
+    policy.write_text("Name sources.\n", encoding="utf-8")
+    for words in (["--id", "agents", "--editorial-policy-file", str(policy), "--enabled"], ):
+        out, err = io.StringIO(), io.StringIO()
+        status = grammar_cli.run(["knowledge", "sections", "update", *words, "--json"], client=site, out=out, err=err)
+        assert status == 0, err.getvalue() + out.getvalue()
+    stored = site.rows["NewsroomSection"]["site#agents"]
+    assert (stored["editorialPolicy"], stored["enabledStatus"]) == ("Name sources.", "enabled")

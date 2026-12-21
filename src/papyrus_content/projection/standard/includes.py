@@ -28,7 +28,9 @@ source) says where generated blocks go::
               slots of ``listings.prominence`` and ``lead``, ``feature`` and ``briefs`` (how many briefs the side column of its newspaper front is sent; or
               ``streamRows``, a cap in rows of three after the cards beside the lead and the features) override them. The ranking only sorts the plain cards. ``prominence="none"``
               (and no attribute) is the plain list, and so is a block where no Story is featured. It goes with the default grid (no ``tag``, not ``layout="bare"``) and
-              with groups; a hook that builds its own markup calls ``page.prominent`` instead. A card hook that takes ``tier`` is told ``lead``, ``feature`` or ``minimum``.
+              with groups; a hook that builds its own markup calls ``page.prominent`` instead. A card hook that takes ``tier`` is told ``lead``, ``feature`` or ``minimum``. With no card hook
+              the standard front end draws the cards: ``card`` is one of ``components.CARD_VARIANTS`` (``lead``, ``large``, ``small``, ``post``, ``cover``, ``featured``,
+              ``brief``, ``line``) and each tier is drawn as a lead, a feature or a brief (docs/standard-site.md, Prominence tier cards).
 ``showcase``  the logo wall of the ``showcase`` settings.
 ``form``      a ``forms`` entry of ``projection.json``.
 ``references`` a grid of Reference cards from the home-page snapshot (see ``home_page_blocks.py``); needs ``homePage`` in

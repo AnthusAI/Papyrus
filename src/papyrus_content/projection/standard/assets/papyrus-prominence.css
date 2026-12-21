@@ -49,14 +49,42 @@
   .papyrus-front-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .markus-brief { grid-template-columns: 6rem minmax(0, 1fr); }
   .markus-brief-media { width: 6rem; }
-  /* A feature in the main column: its picture beside its words, each half the column, on a panel so the two read as one card */
+  /* A feature in the main column sits on a panel; with a picture, the picture is beside its words, each half the column. A feature with no picture draws no
+     empty half: its words take the panel. */
   .papyrus-front-main > .papyrus-slot[data-tier="feature"] > .markus-card {
-    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 1.25rem; align-content: start; align-items: start;
     background: var(--papyrus-front-panel, color-mix(in srgb, currentColor 6%, transparent)); border-radius: var(--papyrus-radius-xl, 1rem); padding: 1.25rem;
   }
-  .papyrus-front-main > .papyrus-slot[data-tier="feature"] > .markus-card > * { grid-column: 2; }
-  .papyrus-front-main > .papyrus-slot[data-tier="feature"] > .markus-card > img.markus-card-image,
-  .papyrus-front-main > .papyrus-slot[data-tier="feature"] > .markus-card > span > img.markus-card-image { grid-column: 1; grid-row: 1 / span 4; width: 100%; }
+  .papyrus-front-main > .papyrus-slot[data-tier="feature"] > .markus-card:has(.markus-card-image) {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 1.25rem; align-content: start; align-items: start;
+  }
+  .papyrus-front-main > .papyrus-slot[data-tier="feature"] > .markus-card:has(.markus-card-image) > * { grid-column: 2; }
+  .papyrus-front-main > .papyrus-slot[data-tier="feature"] > .markus-card:has(.markus-card-image) > img.markus-card-image,
+  .papyrus-front-main > .papyrus-slot[data-tier="feature"] > .markus-card:has(.markus-card-image) > span > img.markus-card-image { grid-column: 1; grid-row: 1 / span 4; width: 100%; }
+}
+
+/* The built-in cards of ::include card="..." (components.card), for a site with no card hook. A lead is the largest headline; a "large" card is a group's card,
+   the first larger and a card alone beside its picture; a post is a cover (16:9 picture above its headline), a featured card (a large picture beside a large
+   headline) or a line. Colours, radii and fonts come from the site's theme tokens; the markup has no picture box when the Story has no picture. */
+.markus-card--lead .markus-card-title, .markus-card--large.markus-card--first .markus-card-title { font-size: 1.75rem; line-height: 1.2; }
+.markus-card--lead .markus-card-summary { font-size: 1.21875rem; line-height: 1.4; }
+.markus-card--lead .markus-card-image, .markus-card--large .markus-card-image, .markus-card--feature .markus-card-image { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: var(--papyrus-radius-md, 0.5rem); }
+.markus-card--cover, .markus-card--featured { display: flex; flex-direction: column; gap: 0.5rem; }
+.markus-card--cover .markus-brief-media, .markus-card--featured .markus-brief-media { display: block; width: 100%; }
+.markus-card--cover .markus-card-image, .markus-card--featured .markus-card-image { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: var(--papyrus-radius-md, 0.5rem); }
+.markus-card--cover .markus-brief-text, .markus-card--featured .markus-brief-text { display: flex; flex-direction: column; gap: 0.25rem; min-width: 0; }
+.markus-card--cover .markus-card-title, .markus-card--featured .markus-card-title { margin: 0; font-size: 1.0625rem; line-height: 1.3; }
+.markus-card--cover .markus-byline, .markus-card--featured .markus-byline, .markus-card--line .markus-byline { margin: 0; font-size: 0.875rem; }
+.markus-card--line { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.25rem 0.75rem; }
+.markus-card--line .markus-card-title { margin: 0; font-size: 1rem; line-height: 1.35; }
+@media (min-width: 56rem) {
+  .markus-card--lead .markus-card-title, .markus-card--large.markus-card--first .markus-card-title { font-size: 2.25rem; line-height: 1.15; }
+  .markus-card--large.markus-card--solo:has(.markus-card-image) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 1.25rem; align-content: start; align-items: start; }
+  .markus-card--large.markus-card--solo:has(.markus-card-image) > * { grid-column: 2; }
+  .markus-card--large.markus-card--solo:has(.markus-card-image) > img.markus-card-image,
+  .markus-card--large.markus-card--solo:has(.markus-card-image) > span > img.markus-card-image { grid-column: 1; grid-row: 1 / span 4; width: 100%; }
+  .markus-card--featured { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 1.25rem; align-items: start; }
+  .markus-card--featured:not(:has(.markus-card-image)) { grid-template-columns: minmax(0, 1fr); }
+  .markus-card--featured .markus-card-title { font-size: 1.375rem; line-height: 1.25; }
 }
 
 /* A block of References drawn as a newspaper front (reference_prominence.py; home_page_components.front_card). The lead and a feature are the Reference tile
