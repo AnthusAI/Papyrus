@@ -250,12 +250,35 @@ async function main() {
     assert.equal((await on.app.consent(post(second, { csrf: secondCsrf, decision: "allow", identity: "staff" }))).status, 400);
   }
 
+  // A staff approval whose sign-in was stale or refused explains itself and offers to sign in again; real expiry keeps its own page.
+  {
+    const service = fakeGrantService();
+    let answer: "sign_in_refused" | "not_permitted" | null = "sign_in_refused";
+    const invoke: typeof service.invoke = async request => (request.operation === "pending_approve" && answer ? { error: answer } : service.invoke(request));
+    let state = "";
+    const provider: StaffProvider = { start: values => { state = values.state; return `https://idp.example/authorize?state=${values.state}`; } };
+    const app = createOAuthHttp({ origin, clients: stubClients({ [stubClientId]: [callback] }), invoke, staffProvider: provider, identity: async () => null });
+    const cookie = cookieOf(await app.authorize(new Request(authorizeUrl())));
+    await app.consent(get(cookie, "/mcp/authorize?sign_in=staff"));
+    assert.equal((await app.callback(get(cookie, `/mcp/callback?code=c&state=${state}`))).status, 303);
+    const csrf = await csrfOf(await app.consent(get(cookie)));
+    const stale = await app.consent(post(cookie, { csrf, decision: "allow", identity: "staff" }));
+    const body = await stale.text();
+    assert.equal(stale.status, 400); assert.match(body, /Sign-in was not accepted/); assert.ok(body.includes('href="/mcp/authorize?sign_in=staff"'));
+    assert.ok(!/expired|does not belong/.test(body)); assert.equal(stale.headers.get("set-cookie"), null, "the pending request stays so the person can retry");
+    answer = "not_permitted";
+    const denied = await (await app.consent(post(cookie, { csrf, decision: "allow", identity: "staff" }))).text();
+    assert.match(denied, /cannot connect/);
+    answer = null;
+  }
+
   // Cognito provider: only the authorization URL is built here; the grant service exchanges the code.
   {
     const provider = cognitoStaffProvider({ domain: "auth.example.test", clientId: "mcp-client", redirectUri: `${origin}/mcp/callback` });
     const start = new URL(provider.start({ state: "st", nonce: "n1", challenge: "ch" }));
     assert.equal(start.origin + start.pathname, "https://auth.example.test/oauth2/authorize");
     assert.deepEqual([start.searchParams.get("client_id"), start.searchParams.get("redirect_uri"), start.searchParams.get("code_challenge_method"), start.searchParams.get("identity_provider"), start.searchParams.get("nonce")], ["mcp-client", `${origin}/mcp/callback`, "S256", "Google", "n1"]);
+    assert.equal(start.searchParams.get("prompt"), "login");
     assert.deepEqual(Object.keys(provider), ["start"]);
   }
 

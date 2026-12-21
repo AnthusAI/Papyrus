@@ -31,7 +31,10 @@ MIN_REFRESH_INTERVAL = 5
 # that is still running when another arrives is always inside it, and one that has ended without committing is always past it.
 RESERVATION_TTL = 30
 # A new staff connection must come from a sign-in this recent, so a reconnect after the hard deadline is a fresh authentication and never a replay.
-FRESH_AUTH_WINDOW = 300
+# The site pools use the classic Cognito hosted UI, which ignores prompt=login and max_age and reuses its browser session (one hour) when the
+# person approves, so a sign-in as old as that session is a genuine sign-in by this person in this browser. The window is that session plus the
+# ten-minute pending request, so an approval after a recent sign-in never fails; the seven-day deadline is far outside it.
+FRESH_AUTH_WINDOW = 60 * 60 + 600
 # The reviewed client's refresh token validity; the deadline is recorded once from the first successful exchange and never extended.
 PROVIDER_REFRESH_LIFETIME = 7 * 24 * 60 * 60
 
@@ -40,6 +43,17 @@ audit_log = logging.getLogger("mcp-oauth.audit")
 
 class InvalidGrant(Exception):
     pass
+
+
+class SignInRefused(InvalidGrant):
+    """The provider sign-in behind an approval was not usable (stale, mismatched, spent). Signing in again can fix it; `reason` is a fixed label."""
+    def __init__(self, reason: str):
+        super().__init__()
+        self.reason = reason
+
+
+class NotPermitted(InvalidGrant):
+    """The sign-in was genuine but the person may not publish here, so signing in again changes nothing."""
 
 
 class InvalidClient(InvalidGrant):
@@ -167,19 +181,23 @@ class Grants:
         except ProviderNotConsumed:
             self.audit("issue_staff", "unavailable", transaction_id)
             raise GrantUnavailable("Provider unavailable") from None
-        except (ProviderRejected, ProviderAmbiguous):
-            self.audit("issue_staff", "refused", transaction_id)
-            raise InvalidGrant() from None
+        except (ProviderRejected, ProviderAmbiguous) as error:
+            reason = "provider_rejected" if isinstance(error, ProviderRejected) else "provider_ambiguous"
+            self.audit("issue_staff", "refused", transaction_id, reason=reason)
+            raise SignInRefused(reason) from None
         if not tokens.refresh_token:
-            self.audit("issue_staff", "refused", transaction_id)
-            raise InvalidGrant()
+            self.audit("issue_staff", "refused", transaction_id, reason="no_refresh_token")
+            raise SignInRefused("no_refresh_token")
         try:
             identity = self.staff.provider.verify_pair(tokens.id_token, tokens.access_token, jwks=self.staff.jwks, now=now,
                                                        nonce=nonce, newer_than=now - FRESH_AUTH_WINDOW - 1)
-        except InvalidProviderToken:
+        except InvalidProviderToken as error:
             self.staff.revoke(tokens.refresh_token)
-            self.audit("issue_staff", "refused", transaction_id)
-            raise InvalidGrant() from None
+            reason = re.sub(r"[^a-z0-9]+", "_", str(error).lower()).strip("_")[:40] or "invalid"   # a fixed label from the verifier, never token text
+            self.audit("issue_staff", "refused", transaction_id, reason=reason)
+            if reason == "not_staff":
+                raise NotPermitted() from None
+            raise SignInRefused(reason) from None
         try:
             allowed = self.staff.permitted(identity.username, identity.subject)
         except DirectoryUnavailable:
@@ -187,8 +205,8 @@ class Grants:
             raise GrantUnavailable("Directory unavailable") from None
         if not allowed:
             self.staff.revoke(tokens.refresh_token)
-            self.audit("issue_staff", "refused", transaction_id)
-            raise InvalidGrant()
+            self.audit("issue_staff", "refused", transaction_id, reason="not_permitted")
+            raise NotPermitted()
         deadline = now + PROVIDER_REFRESH_LIFETIME
         expires = min(now + MAX_LIFETIME, deadline)
         key, secret = transaction_id, token()
@@ -206,7 +224,7 @@ class Grants:
             raise
         if not created:
             self.staff.revoke(tokens.refresh_token)
-            self.audit("issue_staff", "refused", key)
+            self.audit("issue_staff", "refused", key, reason="duplicate")
             raise InvalidGrant()
         self.audit("issue_staff", "ok", key, kind="renewable_staff", expires=expires)
         return key + "." + secret
@@ -297,8 +315,12 @@ class Grants:
                 self.audit("pending_approve", "refused", key)
                 raise InvalidGrant()
             self._pending_write(key, row, "pending_approve", status="consumed", provider=None, staff_upstream=None)
-            code = self.issue_staff_code(client=row["client"], redirect=row["redirect"], resource=row["resource"], challenge=row["challenge"],
-                                         transaction_id=key, upstream_code=upstream["code"], upstream_verifier=upstream["verifier"], nonce=upstream["nonce"])
+            try:
+                code = self.issue_staff_code(client=row["client"], redirect=row["redirect"], resource=row["resource"], challenge=row["challenge"],
+                                             transaction_id=key, upstream_code=upstream["code"], upstream_verifier=upstream["verifier"], nonce=upstream["nonce"])
+            except SignInRefused:
+                self._reopen_pending(key)   # the single-use upstream code is spent; the same browser may sign in again for this connection
+                raise
         else:
             # A verified browser-session identity, chosen explicitly. Any escrowed provider code is discarded unredeemed.
             if principal.get("kind") != kind or not isinstance(upstream_expiry, int) or isinstance(upstream_expiry, bool):
@@ -310,6 +332,12 @@ class Grants:
                                    principal=principal, upstream_expiry=upstream_expiry, transaction_id=key)
         self.audit("pending_approve", "ok", key)
         return {"code": code}
+
+    def _reopen_pending(self, key: str) -> None:
+        """After an unusable provider sign-in, let the person start the provider again on the same pending request. Best effort and bounded by its own expiry."""
+        current = self.store.get(PENDING_PREFIX + key)
+        if current and current.get("kind") == "pending" and current.get("status") == "consumed" and int(self.clock()) < current["expires"]:
+            self.store.replace(PENDING_PREFIX + key, current["version"], dict(current, status="open", provider=None, staff_upstream=None, version=current["version"] + 1))
 
     def pending_deny(self, handle: str) -> dict[str, Any]:
         """Discard the pending request and the unredeemed upstream code escrowed with it."""

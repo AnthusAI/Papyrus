@@ -20,6 +20,8 @@ from cryptography.hazmat.primitives.asymmetric import padding, rsa
 
 STAFF_GROUPS = ("editor", "admin")
 CALLBACK_PATH = "/mcp/callback"
+# Cognito and this service keep separate clocks: a sign-in stamped a moment ahead of our `now` is still a good sign-in.
+CLOCK_LEEWAY = 60
 
 
 class ProviderConfigError(Exception):
@@ -114,7 +116,7 @@ class StaffProvider:
             raise InvalidProviderToken("nonce")
         auth_time = id_claims.get("auth_time")
         if (id_claims["sub"] != access_claims["sub"] or isinstance(auth_time, bool) or not isinstance(auth_time, int)
-                or access_claims.get("auth_time") != auth_time or auth_time > now):
+                or access_claims.get("auth_time") != auth_time or auth_time > now + CLOCK_LEEWAY):
             raise InvalidProviderToken("login mismatch")
         username = access_claims.get("username")
         if not isinstance(username, str) or not username or id_claims.get("cognito:username") != username:

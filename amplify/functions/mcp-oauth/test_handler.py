@@ -188,3 +188,26 @@ def test_a_client_other_than_the_grants_gets_invalid_client_for_code_and_refresh
     assert handler.handler(dict(refresh, client='https://other.example/client.json'), None) == {'error': 'invalid_client'}
     assert handler.handler(dict(refresh, client=client, token='a' * 43 + '.' + 'b' * 43), None) == {'error': 'invalid_grant'}
     assert 'access_token' in handler.handler(dict(refresh, client=client), None)
+
+
+def test_a_refused_staff_approval_is_told_apart_and_the_audit_line_carries_the_reason(monkeypatch, capsys):
+    for key, value in {'MCP_ORIGIN': 'https://cms.example', 'MCP_GRANT_TABLE': 'table', 'MCP_KMS_KEY': 'key'}.items():
+        monkeypatch.setenv(key, value)
+    monkeypatch.setattr(handler.boto3, 'client', lambda service: Mock())
+    monkeypatch.setattr(handler, 'DynamoGrantStore', lambda *args: Mock())
+    monkeypatch.setattr(handler, 'staff_upstream', lambda: object())
+    raised = {}
+
+    class Service:
+        def __init__(self, *args, **kwargs): pass
+        def pending_approve(self, *args, **kwargs): raise raised['error']
+
+    monkeypatch.setattr(handler, 'Grants', Service)
+    request = {'operation': 'pending_approve', 'handle': 'a' * 43 + '.' + 'b' * 43, 'kind': 'staff'}
+    raised['error'] = handler.SignInRefused('authentication_is_not_fresh')
+    assert handler.handler(request, None) == {'error': 'sign_in_refused'}
+    raised['error'] = handler.NotPermitted()
+    assert handler.handler(request, None) == {'error': 'not_permitted'}
+    handler.audit_line({'stage': 'issue_staff', 'outcome': 'refused', 'grant': 'g', 'reason': 'authentication_is_not_fresh', 'token': 'secret'})
+    printed = capsys.readouterr().out
+    assert '"reason":"authentication_is_not_fresh"' in printed and 'secret' not in printed
