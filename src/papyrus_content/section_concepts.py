@@ -176,7 +176,7 @@ def link_section_concept(client: Any, section: dict[str, Any], text: str, *, not
         if existing is not None:
             raise ValueError(f"The concept {concept_label(existing)!r} was rejected, so a section cannot have it as a core concept.")
         if not create or invented is None:
-            raise ValueError(f"No concept is named {text!r}. Name an existing concept, or ask for it to be made (create).")
+            raise ValueError(f"No concept is named {text!r}. Name an existing concept, or pass --create (create: true over MCP) to make it.")
         node, made = invented, True
     lineage = str(node.get("lineageId") or node["id"])
     entries = core_concepts(section)
