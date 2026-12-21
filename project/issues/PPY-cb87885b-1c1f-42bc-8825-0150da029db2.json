@@ -1,0 +1,20 @@
+{
+  "id": "PPY-cb87885b-1c1f-42bc-8825-0150da029db2",
+  "title": "Threat Intelligence: new Stories have no page address of their own (slug-and-section addresses, no story types)",
+  "description": "Seen 2026-12-21 on 6.37.1 with draft content-item-proactive-defensive-shutdowns-during-dangerous-vulnerability-2ead7ebb30f7be1d: 'stories preview link' says the site addresses Stories by slug so there is no public preview, and check-lenses leaves 15 checks not_assessable ('The Story has no page of its own under this site's settings'). web/projection.json has urls.style directory with section bases, no story types with their own bases, no urls.storyAddress. Fix: the MoM and Anth.us standard (article and post types, urls.storyAddress id, /<base>/<id>/<slug>/), done the way Anth.us did on 2026-12-14 (Anth.us-web #214, PPY-326f67): id claims backfilled, forwarding stubs for the 18 old addresses, edge function redeployed, addresses verified. Changes the public addresses of a live site, so it waits for Ryan's yes (auto mode blocked starting it without one).",
+  "type": "task",
+  "status": "open",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-1286fa84-bf7c-4562-abb2-43f919c0a000",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-21T16:56:27.407101Z",
+  "updated_at": "2026-12-21T16:56:27.407155Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}
