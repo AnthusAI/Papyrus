@@ -25,7 +25,8 @@ TENANT_UNKEYED = (REFERENCE_READS | REFERENCE_DECISIONS
 #: Knowledge rows carry no tenant authorization.
 KNOWLEDGE_COMMANDS = verb_words("knowledge proposals list", "knowledge proposals show", "knowledge proposals approve", "knowledge proposals reject",
                                 "knowledge related list", "knowledge concepts adopt", "knowledge sections list", "knowledge sections show",
-                                "knowledge sections create", "knowledge relations list")
+                                "knowledge sections create", "knowledge sections update", "knowledge sections list-concepts", "knowledge sections link-concept",
+                                "knowledge sections unlink-concept", "knowledge relations list")
 #: The Reference writes follow the decision switch.
 REFERENCE_WRITES = verb_words("references create", "references clear-rating", "references set-section", "references concepts link", "references concepts unlink",
                               "references related link")

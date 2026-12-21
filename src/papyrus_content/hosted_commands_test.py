@@ -11,7 +11,8 @@ READS = {"references show", "references search", "references list"}
 DECISIONS = {"references approve", "references reject", "references set-rating"}
 WRITES = {"references create", "references clear-rating", "references set-section", "references concepts link", "references concepts unlink", "references related link"}
 KNOWLEDGE = {"knowledge proposals list", "knowledge proposals show", "knowledge proposals approve", "knowledge proposals reject", "knowledge related list",
-             "knowledge concepts adopt", "knowledge sections list", "knowledge sections show", "knowledge sections create", "knowledge relations list"}
+             "knowledge concepts adopt", "knowledge sections list", "knowledge sections show", "knowledge sections create", "knowledge relations list",
+             "knowledge sections update", "knowledge sections list-concepts", "knowledge sections link-concept", "knowledge sections unlink-concept"}
 UNKEYED_OTHERS = {"knowledge concepts show", "knowledge concepts search", "stories evidence list", "assignments list", "assignments show", "reviews list", "reviews show", "reviews answer"}
 LINKS = {"stories references link", "stories references unlink", "stories concepts link", "stories concepts unlink"}
 DISCOVERY = {"stories list", "stories search", "references list", "references search"}

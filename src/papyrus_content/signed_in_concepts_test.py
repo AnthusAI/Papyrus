@@ -238,14 +238,8 @@ def test_sections_concepts_create_keeps_the_typed_capitals_and_uses_the_sites_mu
     section = {"id": "security", "coreConcepts": None}
     updates: list[tuple[str, dict[str, Any]]] = []
     site.update_record = lambda model, payload: updates.append((model, payload))   # type: ignore[attr-defined]
-    with mock.patch.object(section_concepts, "create_authoring_client", return_value=(site, None)), mock.patch.object(section_concepts, "find_section", return_value=section):
-        with contextlib.redirect_stdout(io.StringIO()):
-            section_concepts.sections_concepts(["add", "--section", "security", "--concept", "Non-interference", "--create"])
+    done = section_concepts.link_section_concept(site, section, "Non-interference", create=True)
+    assert done["action"] == "create and add" and done["dryRun"] is False
     assert [call[0] for call in site.calls] == ["createEditorConcept"]
     assert site.calls[0][1] == {"name": "Non-interference", "displayName": "Non-interference"}
     assert updates and json.loads(updates[0][1]["coreConcepts"])[0]["conceptLineageId"] == "semantic-node-editor_concept--non-interference"
-    with mock.patch.object(section_concepts, "create_authoring_client", return_value=(site, None)), mock.patch.object(section_concepts, "find_section", return_value=section):
-        out = io.StringIO()
-        with contextlib.redirect_stdout(out):
-            section_concepts.sections_concepts(["add", "--help"])
-    assert "--display-name" in out.getvalue() and len(site.calls) == 1

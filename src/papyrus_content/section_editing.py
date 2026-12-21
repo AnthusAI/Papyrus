@@ -1,4 +1,4 @@
-"""`papyrus knowledge doctrine update` and `papyrus knowledge sections update`: edit publication doctrine and newsroom sections.
+"""`papyrus knowledge doctrine update` edits publication doctrine; this module also holds what `knowledge sections update` (mcp_knowledge.py) changes in a newsroom section.
 
 These make the same writes the newsroom does: the doctrine Item body (topic-steering workspace) and the NewsroomSection
 update (Administration > Sections).
@@ -13,17 +13,9 @@ from typing import Any
 
 from .graphql_authoring import create_authoring_client
 from .newsroom_doctrine import DOCTRINE_DEFINITION_BY_KIND, DOCTRINE_KINDS, build_publication_doctrine_records
-from .options import normalize_string, parse_boolean_option, parse_options, resolve_mutation_apply
+from .options import normalize_string, parse_options, resolve_mutation_apply
 from .publishing import utc_now_iso
 from .tenancy import tenant_id_from_options
-
-SECTION_TEXT_OPTIONS = {
-    "editorial-mission-file": "editorialMission",
-    "editorial-policy-file": "editorialPolicy",
-    "assignment-guidance-file": "assignmentGuidance",
-    "kill-criteria-file": "killCriteria",
-}
-
 
 def _read_text_file(path: str, label: str) -> str:
     try:
@@ -79,45 +71,35 @@ def sections_doctrine_set(flags: list[str]) -> None:
     print(f"sections\tdoctrine\tset\tsaved\t{definition['slug']}")
 
 
-def sections_update(flags: list[str]) -> None:
-    """papyrus knowledge sections update --id <section id> [--editorial-mission-file F] [--editorial-policy-file F] [--assignment-guidance-file F] [--kill-criteria-file F] [--enabled true|false] [--dry-run]"""
-    options = parse_options(flags)
-    apply = resolve_mutation_apply(options, "knowledge sections update")
-    section_id = normalize_string(options.get("id"))
-    if not section_id:
-        raise ValueError("--id is required.")
+#: The text fields of a newsroom section an editor changes, with the label an answer uses. Mission and policy can never be empty; guidance and kill criteria are cleared by empty text.
+SECTION_TEXT_FIELDS = ("editorialMission", "editorialPolicy", "assignmentGuidance", "killCriteria")
+SECTION_REQUIRED_TEXT = ("editorialMission", "editorialPolicy")
+
+
+def plan_section_update(current: dict[str, Any], text: dict[str, str | None], enabled: bool | None) -> dict[str, Any]:
+    """What an update changes in a section row: the fields whose new value differs, as ``{field: value}``. ``text`` maps a text field to the new text (stripped; empty clears
+    guidance and kill criteria). Raises ValueError for empty mission or policy, or when nothing at all was asked for."""
     wanted: dict[str, Any] = {}
-    for option, field in SECTION_TEXT_OPTIONS.items():
-        path = normalize_string(options.get(option))
-        if path:
-            text = _read_text_file(path, f"--{option}").strip()
-            if not text and field in ("editorialMission", "editorialPolicy"):
-                raise ValueError(f"{path} has no text; {field} cannot be empty.")
-            wanted[field] = text or None
-    if options.get("enabled") is not None:
-        wanted["enabled"] = parse_boolean_option(options.get("enabled"), default=True, label="--enabled")
+    for field, raw in text.items():
+        if raw is None:
+            continue
+        value = raw.strip()
+        if not value and field in SECTION_REQUIRED_TEXT:
+            raise ValueError(f"{field} cannot be empty.")
+        wanted[field] = value or None
+    if enabled is not None:
+        wanted["enabled"] = enabled
     if not wanted:
-        raise ValueError("Nothing to update: pass at least one of " + ", ".join(f"--{name}" for name in SECTION_TEXT_OPTIONS) + ", --enabled.")
-    client, _ = create_authoring_client(tenant_id_from_options(options))
-    current = client.get_record("NewsroomSection", section_id)
-    if current is None:
-        raise ValueError(f"No newsroom section with id {section_id}.")
-    changes = {field: value for field, value in wanted.items() if current.get(field) != value}
-    if not changes:
-        print(f"sections\tupdate\tunchanged\t{section_id}")
-        return
-    mode = "write" if apply else "dry run"
-    for field, value in changes.items():
-        before, after = current.get(field), value
-        shown = f"{before} -> {after}" if isinstance(after, bool) else f"{len(before or '')} -> {len(after or '')} chars"
-        print(f"sections\tupdate\t{section_id}\t{field}\t{shown}\t{mode}")
-    if not apply:
-        return
-    payload = {"id": section_id, **changes, "updatedAt": utc_now_iso()}
+        raise ValueError("Nothing to update: give at least one of editorialMission, editorialPolicy, assignmentGuidance, killCriteria or enabled.")
+    return {field: value for field, value in wanted.items() if current.get(field) != value}
+
+
+def section_update_payload(section_id: str, changes: dict[str, Any], now: str) -> dict[str, Any]:
+    """The row patch a section update writes: the changes, ``enabledStatus`` kept in step with ``enabled``, and the time."""
+    payload = {"id": section_id, **changes, "updatedAt": now}
     if "enabled" in changes:
         payload["enabledStatus"] = "enabled" if changes["enabled"] else "disabled"
-    client.update_record("NewsroomSection", payload)
-    print(f"sections\tupdate\tsaved\t{section_id}")
+    return payload
 
 
 def doctrine_update(argv: list[str]) -> None:

@@ -12,6 +12,8 @@ from papyrus_content.graphql_authoring import PapyrusGraphQLAuthoringClient
 from papyrus_content.newsroom_context_pack import build_context_pack
 from papyrus_content.section_concepts import build_editor_concept_node, concept_slug
 
+from section_concepts_adapter import sections_concepts
+
 from newsroom_context_pack_steps import ENDPOINT, SECTION_ID, TENANT, build_newsroom, layer, moment, give_core_concepts
 
 FIXTURE = "scripts/fixtures/editor-concept-vectors.json"
@@ -38,10 +40,9 @@ def run_command(context, flags):
         context.store.records["SemanticNode"][made["id"]] = made
         return {"ok": True, "lineageId": made["lineageId"], "displayName": made["displayName"]}
 
-    with mock.patch.object(section_concepts, "create_authoring_client", return_value=(context.store, None)), \
-            mock.patch("papyrus_content.signed_in_concepts.create_editor_concept", site_creates_the_concept), contextlib.redirect_stdout(out):
+    with mock.patch("papyrus_content.signed_in_concepts.create_editor_concept", site_creates_the_concept), contextlib.redirect_stdout(out):
         try:
-            section_concepts.sections_concepts(flags)
+            sections_concepts(context.store, flags)
         except ValueError as error:
             context.error = str(error)
     context.output = out.getvalue()

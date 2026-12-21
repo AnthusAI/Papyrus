@@ -5,8 +5,8 @@ alias, ``#hashtag`` or node key means, and makes the concept an editor invents b
 ``ensureEditorConcept`` writes in ``amplify/functions/category-action/reference-links.ts``; ``scripts/fixtures/editor-concept-vectors.json`` is read by
 both, so the two cannot drift.
 
-``papyrus knowledge sections list-concepts --section S`` lists; ``papyrus knowledge sections link-concept --section S --concept NAME [--note TEXT] [--create [--display-name TEXT]]`` and
-``papyrus knowledge sections unlink-concept --section S --concept NAME`` write unless ``--dry-run``. A concept made by ``--create`` is made by the site's ``createEditorConcept`` mutation
+``papyrus knowledge sections list-concepts``, ``link-concept`` and ``unlink-concept`` (handlers in ``mcp_knowledge.py``, on the command line and the hosted tools alike) call
+``list_section_concepts``, ``link_section_concept`` and ``unlink_section_concept`` here. A concept made by ``create`` is made by the site's ``createEditorConcept`` mutation
 (``signed_in_concepts.py``), so it works on a signed-in session with no AWS login, and it keeps the capitals the person typed.
 """
 
@@ -18,10 +18,8 @@ from typing import Any
 
 from .tenant_knowledge_keys import SEMANTIC_NODE_FEED_KEY, global_key, tenant_unique_id
 from .editorial_context import find_section
-from .graphql_authoring import create_authoring_client
-from .options import normalize_string, parse_options, resolve_mutation_apply
+from .options import normalize_string
 from .publishing import utc_now_iso
-from .tenancy import tenant_id_from_options
 
 CORE_CONCEPTS_FIELD = "coreConcepts"
 EDITOR_CONCEPT_KIND = "editor_concept"
@@ -131,7 +129,7 @@ def resolve_concept(client: Any, text: str, *, allow_rejected: bool = False) -> 
     return found[0] if found else None
 
 
-def _section_for(client: Any, value: str) -> dict[str, Any]:
+def section_for(client: Any, value: str) -> dict[str, Any]:
     section = find_section(client, value)
     if section is None:
         raise ValueError(f"No newsroom section matches {value!r}.")
@@ -142,111 +140,77 @@ def _save(client: Any, section: dict[str, Any], entries: list[dict[str, Any]], n
     client.update_record("NewsroomSection", {"id": section["id"], CORE_CONCEPTS_FIELD: json.dumps(entries, separators=(",", ":")), "updatedAt": now})
 
 
-def _list(client: Any, section: dict[str, Any]) -> None:
+def list_section_concepts(client: Any, section: dict[str, Any]) -> list[dict[str, Any]]:
+    """The section's core concepts in the order they were added: name, lineage id, note and ``state`` (``core``, ``rejected`` or ``no longer found``)."""
     entries = core_concepts(section)
     if not entries:
-        print(f"sections\tconcepts\t{section['id']}\tnone")
-        return
+        return []
     from .entity_labels.lookup import current_nodes
 
     nodes = current_nodes(client, [entry["conceptLineageId"] for entry in entries])
+    rows = []
     for entry in entries:
         node = nodes.get(entry["conceptLineageId"])
         state = "no longer found" if node is None else ("rejected" if node.get("status") == REJECTED else "core")
-        print("\t".join(["sections", "concepts", str(section["id"]), concept_label(node) if node else entry["conceptLineageId"], entry["conceptLineageId"], state, entry["note"] or ""]))
+        rows.append({"concept": concept_label(node) if node else entry["conceptLineageId"], "lineageId": entry["conceptLineageId"], "state": state, "note": entry["note"],
+                     "addedAt": entry["addedAt"]})
+    return rows
 
 
-def _add(client: Any, section: dict[str, Any], options: dict[str, Any], apply: bool) -> None:
-    text = normalize_string(options.get("concept"))
-    if not text or text is True:
-        raise ValueError("--concept is required.")
-    note = normalize_string(options.get("note")) if options.get("note") is not True else None
-    create = options.get("create") is True or str(options.get("create")).lower() in ("true", "yes", "1")
+def link_section_concept(client: Any, section: dict[str, Any], text: str, *, note: str | None = None, create: bool = False, display_name: str | None = None,
+                         apply: bool = True) -> dict[str, Any]:
+    """Add the concept ``text`` means to the section's core concepts (or change its note). ``create`` makes an editor concept when no concept has the name.
+    The answer says what changed: ``action`` is ``add``, ``create and add``, ``update note`` or ``unchanged``; nothing is written unless ``apply``."""
+    text = (text or "").strip()
+    if not text:
+        raise ValueError("A concept name is required.")
+    note = (note or "").strip() or None
     now = utc_now_iso()
     from .entity_labels.lookup import current_node
 
     node = resolve_concept(client, text)
     made = False
     if node is None:
-        invented = build_editor_concept_node(text, COMMAND_ACTOR, now, display_name_for(text, normalize_string(options.get("display-name")))) if concept_slug(text) else None
+        invented = build_editor_concept_node(text, COMMAND_ACTOR, now, display_name_for(text, normalize_string(display_name))) if concept_slug(text) else None
         existing = resolve_concept(client, text, allow_rejected=True) or (current_node(client, invented["lineageId"]) if invented else None)
         if existing is not None:
             raise ValueError(f"The concept {concept_label(existing)!r} was rejected, so a section cannot have it as a core concept.")
         if not create or invented is None:
-            raise ValueError(f"No concept is named {text!r}. Name an existing concept, or add --create to make it.")
+            raise ValueError(f"No concept is named {text!r}. Name an existing concept, or ask for it to be made (create).")
         node, made = invented, True
     lineage = str(node.get("lineageId") or node["id"])
     entries = core_concepts(section)
     held = next((entry for entry in entries if entry["conceptLineageId"] == lineage), None)
-    mode = "write" if apply else "dry run"
+    answer = {"section": section["id"], "concept": concept_label(node), "lineageId": lineage, "dryRun": not apply}
     if held is not None and (note is None or note == held["note"]):
-        print(f"sections\tconcepts\tunchanged\t{section['id']}\t{concept_label(node)}\t{lineage}")
-        return
-    action = "update note" if held is not None else ("create and add" if made else "add")
-    print(f"sections\tconcepts\t{action}\t{section['id']}\t{concept_label(node)}\t{lineage}\t{mode}")
+        return {**answer, "action": "unchanged", "dryRun": False}
+    answer["action"] = "update note" if held is not None else ("create and add" if made else "add")
     if not apply:
-        return
+        return answer
     if made:
-        # An editor's token cannot write the graph directly; the site's own mutation makes the concept (and records that it was made from the CLI).
+        # An editor's token cannot write the graph directly; the site's own mutation makes the concept.
         from .signed_in_concepts import create_editor_concept
 
-        create_editor_concept(client, text, normalize_string(options.get("display-name")))
+        create_editor_concept(client, text, normalize_string(display_name))
     if held is not None:
         held["note"] = note
     else:
         entries.append({"conceptLineageId": lineage, "note": note, "addedBy": COMMAND_ACTOR, "addedAt": now})
     _save(client, section, entries, now)
-    print(f"sections\tconcepts\tsaved\t{section['id']}\t{lineage}")
+    return answer
 
 
-def _remove(client: Any, section: dict[str, Any], options: dict[str, Any], apply: bool) -> None:
-    text = normalize_string(options.get("concept"))
-    if not text or text is True:
-        raise ValueError("--concept is required.")
+def unlink_section_concept(client: Any, section: dict[str, Any], text: str, *, apply: bool = True) -> dict[str, Any]:
+    """Remove a core concept (found by name, alias, hashtag, node key or lineage id) from the section."""
+    text = (text or "").strip()
+    if not text:
+        raise ValueError("A concept name is required.")
     entries = core_concepts(section)
     core_ids = {entry["conceptLineageId"] for entry in entries}
     node = resolve_concept(client, text, allow_rejected=True)
     lineage = str(node.get("lineageId") or node["id"]) if node else (text if text in core_ids else None)
     if lineage is None or lineage not in core_ids:
         raise ValueError(f"Section {section['id']} does not have the core concept {text!r}.")
-    print(f"sections\tconcepts\tremove\t{section['id']}\t{concept_label(node) if node else lineage}\t{lineage}\t{'write' if apply else 'dry run'}")
-    if not apply:
-        return
-    _save(client, section, [entry for entry in entries if entry["conceptLineageId"] != lineage], utc_now_iso())
-    print(f"sections\tconcepts\tsaved\t{section['id']}\t{lineage}")
-
-
-def sections_concepts(flags: list[str]) -> None:
-    """papyrus knowledge sections list-concepts --section S | link-concept --section S --concept NAME [--note TEXT] [--create] [--display-name TEXT] [--dry-run] | unlink-concept --section S --concept NAME [--dry-run]
-
-    ``NAME`` is a name, an alias, a ``#hashtag`` or a node key. An unknown name fails unless ``--create``, which makes an ``editor_concept``
-    concept as typing its hashtag in the console does, except that the name keeps the capitals typed (``--display-name`` gives other words with the same
-    letters, for a lower-case slug such as ``non-interference``)."""
-    if any(flag in ("--help", "-h") for flag in flags):
-        print((sections_concepts.__doc__ or "").strip())
-        return
-    verb = flags[0] if flags and not flags[0].startswith("--") else "list"
-    options = parse_options(flags[1:] if verb != "list" or (flags and not flags[0].startswith("--")) else flags)
-    if verb not in ("list", "add", "remove"):
-        raise ValueError("Usage: papyrus knowledge sections list-concepts | link-concept | unlink-concept --section S [--concept NAME] [--note TEXT] [--create] [--display-name TEXT] [--dry-run]")
-    apply = resolve_mutation_apply(options, f"sections concepts {verb}") if verb != "list" else False
-    value = normalize_string(options.get("section"))
-    if not value or value is True:
-        raise ValueError("--section is required.")
-    client, _ = create_authoring_client(tenant_id_from_options(options))
-    section = _section_for(client, value)
-    {"list": lambda: _list(client, section), "add": lambda: _add(client, section, options, apply), "remove": lambda: _remove(client, section, options, apply)}[verb]()
-
-
-# --- the papyrus knowledge sections commands (PPY-e509d3): one function for each of the three words ---
-def sections_list_concepts(argv: list[str]) -> None:
-    sections_concepts(["list", *argv])
-
-
-def sections_link_concept(argv: list[str]) -> None:
-    sections_concepts(["add", *argv])
-
-
-def sections_unlink_concept(argv: list[str]) -> None:
-    sections_concepts(["remove", *argv])
-# --- end the papyrus knowledge sections commands ---
+    if apply:
+        _save(client, section, [entry for entry in entries if entry["conceptLineageId"] != lineage], utc_now_iso())
+    return {"section": section["id"], "concept": concept_label(node) if node else lineage, "lineageId": lineage, "action": "remove", "dryRun": not apply}

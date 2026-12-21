@@ -16,7 +16,7 @@ Feature: ideas, editions, videos and readers run on the papyrus grammar, and the
       | editions_commands:editions_plan       | editions plan --date 2026-12-08 --dry-run                              | --date 2026-12-08 --dry-run            |
       | videoml.commands:videos_seed          | videos render-lead-stories --dry-run                                   | --dry-run                              |
       | proposals_commands:list_proposals_command | readers list-proposals --state draft --json                        | --state draft --json                   |
-      | section_editing:sections_update       | knowledge sections update --id news --dry-run                          | --id news --dry-run                    |
+      | newsroom_commands:newsroom_import_sections | knowledge sections import-from-file --config corpora/x.yml         | --config corpora/x.yml                 |
       | newsroom_commands:newsroom_prune_attachments | system content prune-attachments --dry-run                      | --dry-run                              |
       | publication:publication_init_command  | system site create-publication --key k --name N                        | --key k --name N                       |
       | rating_cli:raise_review_command       | stories raise-rating-review --day 2026-12-08 --dry-run                 | --day 2026-12-08 --dry-run             |
