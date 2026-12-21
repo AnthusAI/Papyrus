@@ -1,0 +1,20 @@
+{
+  "id": "PPY-5147e792-43ff-43f7-b59e-c6a02a9a823a",
+  "title": "Shipped: Papyrus 6.22.0 to 6.37.1 with #197, and ready to publish Stories",
+  "description": "",
+  "type": "task",
+  "status": "open",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-1286fa84-bf7c-4562-abb2-43f919c0a000",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-21T15:59:52.744499Z",
+  "updated_at": "2026-12-21T15:59:52.744532Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

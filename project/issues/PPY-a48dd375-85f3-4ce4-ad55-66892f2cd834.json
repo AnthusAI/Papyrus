@@ -1,0 +1,20 @@
+{
+  "id": "PPY-a48dd375-85f3-4ce4-ad55-66892f2cd834",
+  "title": "Threat Intelligence: Papyrus 6.22.0 to 6.37.1 in stages, with the citation standard",
+  "description": "",
+  "type": "task",
+  "status": "open",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-1286fa84-bf7c-4562-abb2-43f919c0a000",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-21T15:59:52.522439Z",
+  "updated_at": "2026-12-21T15:59:52.522481Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

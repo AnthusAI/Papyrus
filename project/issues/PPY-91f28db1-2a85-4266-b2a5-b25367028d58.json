@@ -1,0 +1,20 @@
+{
+  "id": "PPY-91f28db1-2a85-4266-b2a5-b25367028d58",
+  "title": "Threat Intelligence: final design tweaks (Ryan names them, LAN preview first)",
+  "description": "",
+  "type": "task",
+  "status": "open",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-1286fa84-bf7c-4562-abb2-43f919c0a000",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-21T15:59:52.962381Z",
+  "updated_at": "2026-12-21T15:59:52.962424Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}
