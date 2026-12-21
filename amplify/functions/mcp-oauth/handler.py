@@ -5,7 +5,7 @@ import time
 
 import boto3
 
-from grants import Grants, InvalidClient, InvalidGrant
+from grants import Grants, InvalidClient, InvalidGrant, NotPermitted, SignInRefused
 from staff_provider import StaffProvider, fetch_jwks
 from staff_upstream import CognitoDirectory, StaffUpstream
 from store import DynamoGrantStore
@@ -16,12 +16,12 @@ MAX_FIELD = 2048
 MAX_PRINCIPAL = 32768
 
 
-AUDIT_FIELDS = ("stage", "outcome", "grant", "kind", "expires")
+AUDIT_FIELDS = ("stage", "outcome", "grant", "kind", "expires", "reason")
 
 
 def audit_line(event: dict) -> None:
     """One JSON line per grant decision in the function log. Only the whitelisted fields are written: the stage, the outcome, the one-way
-    grant identifier the service computes, and for an issue the grant kind and expiry time. Never a token, code, verifier or credential."""
+    grant identifier the service computes, for an issue the grant kind and expiry time, and for a refusal a fixed reason label. Never a token, code, verifier or credential."""
     print(json.dumps({"event": "papyrus_mcp_grant", **{key: event[key] for key in AUDIT_FIELDS if key in event}}, sort_keys=True, separators=(",", ":")))
 
 
@@ -128,6 +128,10 @@ def handler(event, _context):
             return grants.pending_deny(event["handle"])
     except InvalidClient:
         return {"error": "invalid_client"}
+    except SignInRefused:
+        return {"error": "sign_in_refused"} if operation == "pending_approve" else {"error": "invalid_grant"}
+    except NotPermitted:
+        return {"error": "not_permitted"} if operation == "pending_approve" else {"error": "invalid_grant"}
     except InvalidGrant:
         return {"error": "invalid_request"} if operation in ("list", "disconnect") else {"error": "invalid_grant"}
     except ValueError as error:

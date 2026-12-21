@@ -21,7 +21,7 @@ export type PendingView = { client: string; client_name: string; redirect: strin
 export type McpOAuthResult = { principal: McpPrincipal | null } | { code: string } | { handle: string } | PendingView
   | { connections: McpConnection[]; next: string | null } | { disconnected: true } | { error: "not_found" } | { provider_state: string; nonce: string; code_challenge: string }
   | { access_token: string; refresh_token: string; token_type: "Bearer"; expires_in: number }
-  | { error: "invalid_grant" | "invalid_request" | "invalid_client" } | Record<string, never>;
+  | { error: "invalid_grant" | "invalid_request" | "invalid_client" | "sign_in_refused" | "not_permitted" } | Record<string, never>;
 export type McpOAuthConfig = { functionArn: string; origin: string };
 
 type Options = { readOutputs?: () => { custom?: { mcpOAuth?: McpOAuthConfig } } | null;
@@ -48,6 +48,7 @@ function isResult(operation: McpOAuthRequest["operation"], result: unknown): res
   if (!result || typeof result !== "object" || Array.isArray(result)) return false;
   const value = result as Record<string, unknown>;
   if (value.error === "invalid_grant" || value.error === "invalid_request" || value.error === "invalid_client") return true;
+  if (operation === "pending_approve" && (value.error === "sign_in_refused" || value.error === "not_permitted")) return true;
   if (operation === "disconnect") return value.disconnected === true || value.error === "not_found";
   if (operation === "list") return (value.next === null || typeof value.next === "string") && Array.isArray(value.connections)
     && value.connections.every((c: Record<string, unknown>) => !!c && typeof c.id === "string" && typeof c.client === "string" && Number.isSafeInteger(c.approved) && Number.isSafeInteger(c.expires)
