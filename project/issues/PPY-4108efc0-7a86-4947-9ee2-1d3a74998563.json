@@ -91,10 +91,22 @@
       "text": "Claude 2026-12-15: nothing worked. Remaining: move approval/schedule/send ledger off the plugin and delete its code (needs sends frozen), and the Left out view.",
       "created_at": "2026-12-15T19:06:53.551444Z",
       "comment_type": "default"
+    },
+    {
+      "id": "3f8a254f-5a0d-43ae-980a-cf094a2ddc28",
+      "author": "home",
+      "text": "Dec 21 handback: #2894 shipped in Papyrus 6.37.0 (#2897), live on MoM #620/Amplify 279. Four existing daily/weekly draft links were checked; these were legacy Delivery-backed drafts, not a live Story-backed working issue. This does not satisfy the broader Story-backed acceptance or Caducus cutover. Keep subscriber sends off; no settings changed.",
+      "created_at": "2026-12-21T15:45:26.092649Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "codex",
+        "model": "GPT-6-Luna",
+        "name": "dot"
+      }
     }
   ],
   "created_at": "2026-11-12T12:46:02.872481Z",
-  "updated_at": "2026-12-15T19:06:53.551786Z",
+  "updated_at": "2026-12-21T15:45:26.092894Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
