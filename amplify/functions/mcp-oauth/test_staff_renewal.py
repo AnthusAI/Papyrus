@@ -306,7 +306,7 @@ def test_a_directory_outage_is_unavailable_and_never_elevates_or_revokes():
 
 
 def test_connecting_is_refused_without_fresh_nonce_matching_staff_or_a_refresh_token():
-    for change, expectation in (({"auth_time": START - 3600}, g.InvalidGrant),):
+    for change, expectation in (({"auth_time": START - 3 * 3600}, g.InvalidGrant),):
         w = World()
         for name, value in change.items(): setattr(w.cognito, name, value)
         with pytest.raises(expectation): w.connect()

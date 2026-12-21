@@ -12,9 +12,22 @@
     "ci"
   ],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "edf98295-5c29-46c9-b7fe-cfdd59cf9f62",
+      "author": "home",
+      "text": "Dec 21 handback: #2879 updated AGENTS.md and docs/ci-local-gate.md for the dedicated M1 worker. Isolated review of recovery steps is not the required protected-repository rehearsal. A disposable PR on an appropriately protected sandbox and a recorded result remain necessary; no production PR or gate was bypassed for this check.",
+      "created_at": "2026-12-21T15:45:26.850084Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "codex",
+        "model": "GPT-6-Luna",
+        "name": "dot"
+      }
+    }
+  ],
   "created_at": "2026-12-12T06:59:37.217710Z",
-  "updated_at": "2026-12-12T07:13:05.869863Z",
+  "updated_at": "2026-12-21T15:45:26.850358Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

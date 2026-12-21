@@ -87,6 +87,8 @@ const page = (status: number, title: string, body: string, headers: Record<strin
 const restart = "<p>Return to your client and start the connection again.</p>";
 const unverifiedClientPage = () => page(400, "This app could not be verified", `<p>This site could not verify the app that asked to connect, so nothing was sent to it.</p>${restart}`);
 const expiredPage = () => page(400, "Authorization expired", `<p>This connection request has expired or does not belong to this browser.</p>${restart}`, { "Set-Cookie": clearCookie });
+const signInAgainPage = () => page(400, "Sign-in was not accepted", '<p>Your sign-in could not be used for this connection, usually because it was too old or was already used. Nothing was connected.</p><p><a href="/mcp/authorize?sign_in=staff">Sign in again</a></p>');
+const notPermittedPage = () => page(403, "This account cannot connect", `<p>This account is signed in, but it is not allowed to connect an app to this publication.</p><p>Ask a site administrator for access.</p>`, { "Set-Cookie": clearCookie });
 const unavailablePage = () => page(503, "Authorization unavailable", "<p>Try again later or contact the site administrator, then restart authorization from your client.</p>");
 const declinedPage = () => page(400, "Sign-in was not completed", '<p>Sign-in was cancelled or declined.</p><p><a href="/mcp/authorize">Try signing in again</a></p>');
 const errorPage = (status = 400) => page(status, "Sign-in could not be completed", '<p>Something went wrong while signing in.</p><p><a href="/mcp/authorize">Return to authorization</a></p>');
@@ -229,6 +231,8 @@ export function createOAuthHttp(options: Options) {
       if (!chosen && !(kind === "staff" && pending.identity?.kind === "staff")) return signInPage();
       try {
         const issued = await invoke({ operation: "pending_approve", handle, kind, ...(chosen ? { principal: chosen.principal, upstream_expiry: chosen.upstream_expiry } : {}) });
+        if (issued.error === "sign_in_refused") return signInAgainPage();
+        if (issued.error === "not_permitted") return notPermittedPage();
         if (issued.error) return expiredPage();
         if (typeof issued.code !== "string") return unavailablePage();
         return backToHost(pending, { code: issued.code });

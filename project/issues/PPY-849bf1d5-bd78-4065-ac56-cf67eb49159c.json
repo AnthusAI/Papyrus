@@ -88,10 +88,22 @@
       "text": "Claude 2026-12-15: nothing worked. Remaining: the candidate / Left out console view, which needs Ryan's LAN preview.",
       "created_at": "2026-12-15T19:06:53.326794Z",
       "comment_type": "default"
+    },
+    {
+      "id": "f0487082-7893-44c7-a9d4-8905dbcadec2",
+      "author": "home",
+      "text": "Dec 21 handback: #2894 deployed on MoM 6.37.0 verified legacy draft open links only. No actual Story-backed issue was available to verify candidate/Left out behavior. Do not count legacy Delivery links as that acceptance or enable sending to manufacture evidence.",
+      "created_at": "2026-12-21T15:45:26.246834Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "codex",
+        "model": "GPT-6-Luna",
+        "name": "dot"
+      }
     }
   ],
   "created_at": "2026-11-12T12:46:03.122275Z",
-  "updated_at": "2026-12-15T19:06:53.327125Z",
+  "updated_at": "2026-12-21T15:45:26.247131Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

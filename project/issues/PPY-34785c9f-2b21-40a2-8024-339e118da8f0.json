@@ -34,10 +34,22 @@
         "model": "claude-sonnet-5-5",
         "name": "board-verify"
       }
+    },
+    {
+      "id": "5c26e163-db8d-4727-a999-d1720f78b07f",
+      "author": "home",
+      "text": "Dec 21 handback: genuine per-Reference vote evidence was verified on MoM and closed PPY-c5e5e9. Separately, the production Section proof examined during coverage did not contain selector.neighbourAgreement; no accepted proof-threshold decision with a neighbour reason was observed. Keep this issue open. No proof regeneration/apply, model call or configuration write was made.",
+      "created_at": "2026-12-21T15:45:26.998496Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "codex",
+        "model": "GPT-6-Luna",
+        "name": "dot"
+      }
     }
   ],
   "created_at": "2026-12-13T11:42:14.161723Z",
-  "updated_at": "2026-12-15T19:20:58.742363Z",
+  "updated_at": "2026-12-21T15:45:26.998714Z",
   "closed_at": null,
   "agent": {
     "platform": "claude_code",

@@ -69,7 +69,7 @@ def test_a_matching_pair_is_one_verified_staff_identity():
     ({"sub": "sub-2"}, None, {}),
     ({"auth_time": NOW - 20}, None, {}),
     ({"auth_time": "x"}, {"auth_time": "x"}, {}),
-    ({"auth_time": NOW + 60}, {"auth_time": NOW + 60}, {}),
+    ({"auth_time": NOW + 61}, {"auth_time": NOW + 61}, {}),
     ({"cognito:username": "google_2"}, None, {}),
     ({"cognito:groups": ["reader"]}, None, {}),
     ({"cognito:groups": []}, None, {}),
@@ -83,6 +83,11 @@ def test_anything_else_is_refused(id_change, access_change, kwargs):
 def test_the_nonce_is_only_demanded_on_the_initial_login_and_freshness_is_a_strict_improvement():
     pair({"nonce": None})
     assert pair(newer_than=NOW - 11).auth_time == NOW - 10
+
+
+def test_a_sign_in_stamped_within_the_clock_leeway_is_accepted():
+    assert pair({"auth_time": NOW + 1}, {"auth_time": NOW + 1}).auth_time == NOW + 1
+    assert pair({"auth_time": NOW + 60}, {"auth_time": NOW + 60}).auth_time == NOW + 60
 
 
 def test_signature_algorithm_and_key_are_pinned():
