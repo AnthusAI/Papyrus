@@ -1,0 +1,20 @@
+{
+  "id": "PPY-003f52b8-23d8-4531-b833-2ba0d391b2e8",
+  "title": "Move site sign-in pools to Cognito managed login so connector sign-ins can force a fresh login",
+  "description": "From the 2026-12-21 'Authorization expired' fix (Papyrus v6.37.2, PRs #2903/#2904): connector staff sign-in refused reused Cognito sessions older than 5 min. Cognito's prompt=login only works with managed login branding; all nine site pools are ManagedLoginVersion 1 (classic hosted UI), so v6.37.2 sends prompt=login (no effect yet) and widens FRESH_AUTH_WINDOW from 300 s to 4200 s (one-hour Cognito session + ten-minute pending request). Moving the pools to managed login (infra change, per site) lets prompt=login force a fresh Google sign-in, after which the window can go back to minutes. The papyrus-mcp-staff client also has no logout URLs.",
+  "type": "task",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": null,
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-21T19:18:18.396313Z",
+  "updated_at": "2026-12-21T19:18:18.396620Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

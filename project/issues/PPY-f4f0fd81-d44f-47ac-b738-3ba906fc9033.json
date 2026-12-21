@@ -34,10 +34,22 @@
         "model": "gpt-6-luna",
         "name": "Papyrus closeout"
       }
+    },
+    {
+      "id": "5334c4f7-1186-453b-a9ec-344088fcf6a8",
+      "author": "home",
+      "text": "Dec 21 handback: fix #2878 shipped in Papyrus 6.36.3 via #2880 and reached MoM in #612 (Amplify 275). Actual first-publish acceptance not observed before handback. On the next already-approved first publish on MoM, compare the returned canonical URL and itemPaths with the live canonical HTML and Markdown after projection; record the receipt and both 200s. An update of an existing Story does not count. No test publication was made.",
+      "created_at": "2026-12-21T15:45:25.940578Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "codex",
+        "model": "GPT-6-Luna",
+        "name": "dot"
+      }
     }
   ],
   "created_at": "2026-12-14T15:32:06.032497Z",
-  "updated_at": "2026-12-16T21:15:36.999034Z",
+  "updated_at": "2026-12-21T15:45:25.940854Z",
   "closed_at": null,
   "agent": {
     "platform": "chatgpt",

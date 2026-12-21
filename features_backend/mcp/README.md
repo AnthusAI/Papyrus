@@ -21,6 +21,7 @@ Staff connections renew beyond the first sign-in token.
 - [A site opts in to a distinct MCP staff sign-in client](mcp-staff-client.feature)
 - [Verify the staff provider's tokens against one pool and client](mcp-staff-provider.feature)
 - [Renew a connected staff identity](mcp-staff-renewal.feature)
+- [Connecting an AI client as staff does not fail on a reused sign-in](mcp-staff-sign-in-freshness.feature)
 
 ## The tools an agent is given
 
