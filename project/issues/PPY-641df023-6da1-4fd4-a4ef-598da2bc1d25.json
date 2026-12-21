@@ -3,17 +3,30 @@
   "title": "Shipped: Stories addressed by slug, so drafts get no public preview (move to id addresses like TI and Anth.us)",
   "description": "Seen 2026-12-21 on 6.37.1, signed in as Ryan, on draft content-item-allenai-false-negative-filter-636d6a947b48cb2b: procedure show lists the whole checklist (first publication; next step direction), check-lenses runs (18 pass, 11 not applicable, 5 concerns: P2 no dek, A4 Markdown copy lacks summary/byline/date, A5 two uncited paragraphs, S6 structured data missing datePublished/dateModified/author/image, C4 no share picture and the site has no default one). But 'stories preview link' answers 'This site addresses Stories by slug, which has no stable address for a draft, so there is no public preview'. web/projection.json: urls.style directory, no urls.storyAddress, story types release/article/post. 73 published Stories would move to /<base>/<id>/<slug>/ with forwarding from every old address, the way Anth.us did (PPY-326f67) and TI is doing now (PPY-cb8788). Changes public addresses of a live site: needs Ryan's yes.",
   "type": "task",
-  "status": "open",
+  "status": "closed",
   "priority": 1,
   "assignee": null,
   "creator": null,
   "parent": "PPY-1286fa84-bf7c-4562-abb2-43f919c0a000",
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "92f606c7-6d1a-428c-be82-89f4b66e8124",
+      "author": "home",
+      "text": "Done 2026-12-21 on Ryan's yes. PR #203 merged to main 1:34 PM ET (merge 9a688c8), deploy run 50870741071 done about 1:55 PM ET; develop fast-forwarded, no PR open. projection.json urls.storyAddress id; no edge change needed (the viewer function is the backend's own). Data: backfill-public-id-claims wrote 475 (0 clashes); record-pre-switch-addresses wrote 73. Live: verify-addresses 73 checked, 0 failed, all 73 old addresses ok; sitemap lists id addresses (e.g. /decisions/018e27e5/skywork-reward-v2/). Note: Papyrus gives every published item under a section base an id address, so the 73 include catalog pages under /decisions/, /open-weights/, /shipped/; /wiki/ and other non-Story pages kept theirs. Draft preview: 'stories preview link' on the allenai draft returns /open-weights/73821828/; after 'system pages project --item ...-v2 --unpublished' (2 written, no Story edit) it answers 200 with noindex and the draft title. check-lenses runs. Hosted MCP connector answered signed in (sites list: admin; stories procedure show) the same day. Not checked live: Markdown twins by id.",
+      "created_at": "2026-12-21T19:02:42.428885Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-opus-5-5",
+        "name": "Papyrus lead"
+      }
+    }
+  ],
   "created_at": "2026-12-21T18:07:53.969710Z",
-  "updated_at": "2026-12-21T18:07:53.969798Z",
-  "closed_at": null,
+  "updated_at": "2026-12-21T19:02:43.554844Z",
+  "closed_at": "2026-12-21T19:02:43.554655Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {}
