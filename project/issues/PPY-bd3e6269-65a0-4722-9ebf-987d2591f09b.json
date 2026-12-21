@@ -1,0 +1,20 @@
+{
+  "id": "PPY-bd3e6269-65a0-4722-9ebf-987d2591f09b",
+  "title": "Distinctive Mark: 6.38.0 deploy failed on agent definitions naming removed stages; ruling copy-edit stalled",
+  "description": "2026-12-21: bump 6.22.0 to 6.38.0 (Distinctive-web #99, #100), Amplify d2xke8ygmrzqpp job 119 failed at apply-definitions: distinctive-ruling-copy-edit and distinctive-ruling-fact-check wake on/next copywriting and typesetting, removed by PPY-7165d2. Backend is on 6.38.0; the frontend step never ran, so the console is presumably still 6.22.0. Public site, /newsroom and connector answer. Separately, the copy edit has not woken since 12-12: six rulings drafted and fact-checked today stay at reporting; 18 Stories sit at removed stages (17 typesetting, 1 copywriting). Repair prepared, not merged: Distinctive-web draft PR #101 (fact check keeps reporting with no next; copy edit wakes on the Item change feed when an agent closes the fact_check step). Before release both stored automation records need update-automation; after it, system content migrate-board-stages (dry run: 18 to reporting). Behaviour changes: copy edit starts after the quiet window (default 30 min); Stories stay at reporting; a copy edit that would change a legal fact fails its run with the findings instead of raising a flag. Unproven until the next real ruling. Draft #85 needs the same rework. Lesson for bumps: run 'papyrus procedures validate-definitions' with the target version before merging a bump. Waits for Ryan's yes.",
+  "type": "bug",
+  "status": "open",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": null,
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-21T23:39:00.459454Z",
+  "updated_at": "2026-12-21T23:39:00.459597Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}
