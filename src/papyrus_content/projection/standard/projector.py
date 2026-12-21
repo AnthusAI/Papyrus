@@ -3054,9 +3054,15 @@ class StandardMarkusProjector(MarkusSiteProjector):
         or ``minimum``, only for a card in prominence rows) when it takes them by name. A hook without ``tier`` is called as it always was."""
         hook = self.hooks.card
         if hook is None:
-            if variant is not None:
-                raise ValueError(f"::include card={variant!r}: the site has no card hook")
-            return components.card(entry, date_format=self.standard.identity.date_format, locale=self.standard.identity.date_locale, tier=tier)
+            if variant is not None and variant not in components.CARD_VARIANTS:
+                raise ValueError(f"::include card={variant!r}: the site has no card hook and the built-in cards are {', '.join(components.CARD_VARIANTS)}")
+            html = components.card(
+                entry, date_format=self.standard.identity.date_format, locale=self.standard.identity.date_locale, tier=tier, variant=variant, index=index, count=count,
+            )
+            if variant is not None and tier is None and page is not None and not page.ledger.prominence_style:
+                page.ledger.prominence_style = True   # the card rules ride with the first built-in variant card of a page; a front draws its own (``_rows``)
+                html = style_html() + html
+            return html
         names = inspect.signature(hook).parameters
         keywords = {}
         if "variant" in names:

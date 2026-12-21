@@ -566,6 +566,26 @@ The default card of a `minimum` slot is a brief: `<article class="markus-card ma
 
 **A site with no ratings, `mode: "position"` or `prominence="none"` renders exactly as it did.** On a site whose Stories are rated, a listing or group include that asks for prominence is always drawn in the front, even when no Story is inside its dwell window: then every Story is a minimum card, so a three-star Story is never drawn larger than the stars allow (`features_backend/site/story-prominence-pages.feature`).  The page has no front markup, no tier, no layout rules, no script and the same digest, so no page is rewritten when the feature is released. The layout rules are not in `markus-components.css` or `papyrus-section-fronts.css` (that would change the stylesheet version every page links); they are `assets/papyrus-prominence.css` and `assets/papyrus-front.js`, carried in a `<style data-papyrus="prominence">` and a `<script data-papyrus="prominence">` element, once, by the pages that draw a front. A hook that calls `page.prominent` still gets the plan's rows (`Placement`: tier, row pattern, row, slot, columns, mirrored).
 
+#### Prominence tier cards (Ryan, 2026-12-21)
+
+A site gets the Machines on Machines home and index layout, in its own theme, from `home.md` alone: no `card` hook, no CSS. The include chooses the tier (five-star Stories in their dwell window lead, four-star ones are features, the rest are minimum; a five-star Story stays on the page longer and larger than a three-star one), and the standard front end draws it (`components.card`, `assets/papyrus-prominence.css`; scenarios in `features_backend/site/standard-tier-cards.feature`):
+
+```
+::include{kind="listing" type="article" count="1" card="lead" layout="bare" unique="true"}
+
+::include{kind="listing" type="post" count="12" bucket="none" card="cover" layout="bare" tag="div"}
+
+::include{kind="listing" type="article" sections="10" per="17" prominence="group" streamRows="4" card="large" heading="true" unique="true"}
+```
+
+| Tier | The card |
+| --- | --- |
+| lead | The largest headline and blurb, over a picture that loads eagerly (`loading="eager" fetchpriority="high"`; only the first lead of a block). |
+| feature | A large card with its picture beside its words on a panel (from 56rem; one column on a phone). |
+| minimum | A brief: a small square picture, the headline, the date and the blurb, like a newspaper's short items. |
+
+`card` names the built-in cards a site with no hook can use: `lead`, `large` (a group's card: the first is larger, a card alone sits beside its picture) and `small` for Stories; `post`, `cover`, `featured`, `brief` and `line` for posts, which have no blurb. In a prominence block the tier decides the size, and a post is drawn as a cover (lead), a featured card (feature) or a line (minimum). A Story with no picture draws no picture box, and a feature with no picture takes the whole panel. The rules use the theme's tokens (`--papyrus-radius-md`, `--papyrus-radius-xl`, `--papyrus-front-panel`, the fonts and colours the cards inherit), so each site's theme applies. The markup carries layout names only: no star value and no "accepted automatically" label reaches a public page. A site's `card` hook still takes over every card (it is called exactly as before, told its `tier` if it takes one), so a site keeps its own branding (halftone, stickers) in its hook and theme; an unknown `card` name with no hook is refused at projection and the error lists the built-in names.
+
 #### Moving a site that drew its own front
 
 A site that arranged the rows into a front in its own `page_finish` hook (Machines on Machines' `_newspaper_fronts`, MoM PR 488) keeps working on this release: core no longer emits `papyrus-row` rows, so the hook finds none to rearrange and leaves core's front as it is. To finish the move, on this release:
