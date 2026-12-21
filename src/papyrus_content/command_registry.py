@@ -241,6 +241,15 @@ REGISTRY: tuple[RegisteredCommand, ...] = (
     _command("knowledge", "sections-create", STAFF, "knowledge_section_create", {"id": {**STRING, "maxLength": 64}, "title": {**STRING, "maxLength": 200}, "editorialMission": {**STRING, "maxLength": 4000}, "editorialPolicy": {**STRING, "maxLength": 4000}},
              {"shortTitle": {**STRING, "maxLength": 80}, "type": {"type": "string", "enum": ["canonical", "floating"]}, "sortOrder": {"type": "integer", "minimum": 1, "maximum": 1000},
               "enabled": {"type": "boolean"}}, writes="writes"),
+    # A section's text may be cleared (guidance, kill criteria), so these take empty text; mission and policy are refused when empty by the handler. The *File names are the command line's own.
+    _command("knowledge", "sections-update", STAFF, "knowledge_section_update", {"id": STRING},
+             {"editorialMission": {"type": "string", "maxLength": 20000}, "editorialPolicy": {"type": "string", "maxLength": 20000}, "assignmentGuidance": {"type": "string", "maxLength": 20000},
+              "killCriteria": {"type": "string", "maxLength": 20000}, "enabled": {"type": "boolean"}, "dryRun": {"type": "boolean"}},
+             operator_extra={"editorialMissionFile": STRING, "editorialPolicyFile": STRING, "assignmentGuidanceFile": STRING, "killCriteriaFile": STRING}, writes="writes"),
+    _command("knowledge", "sections-list-concepts", STAFF, "knowledge_section_concepts_list", {"section": STRING}),
+    _command("knowledge", "sections-link-concept", STAFF, "knowledge_section_concept_link", {"section": STRING, "concept": STRING},
+             {"note": {**STRING, "maxLength": 1000}, "create": {"type": "boolean"}, "displayName": {**STRING, "maxLength": 200}, "dryRun": {"type": "boolean"}}, writes="writes"),
+    _command("knowledge", "sections-unlink-concept", STAFF, "knowledge_section_concept_unlink", {"section": STRING, "concept": STRING}, {"dryRun": {"type": "boolean"}}, writes="writes"),
     _command("knowledge", "relations-list", STAFF, "knowledge_relations_list", {},
              {"state": {"type": "string", "enum": ["proposed", "accepted", "rejected", "all"]}, "concept": STRING, **PAGE}, operator_extra={"all": {"type": "boolean"}}),
     # --- end references and knowledge ---

@@ -151,7 +151,8 @@ def test_declaration_must_be_exactly_true(monkeypatch):
 # --- references and knowledge (PPY-617c64, PPY-08bb30): the commands only the grammar reaches ---
 
 KNOWLEDGE_COMMANDS = {"knowledge proposals list", "knowledge proposals show", "knowledge proposals approve", "knowledge proposals reject", "knowledge related list",
-                      "knowledge concepts adopt", "knowledge sections list", "knowledge sections show", "knowledge sections create", "knowledge relations list"}
+                      "knowledge concepts adopt", "knowledge sections list", "knowledge sections show", "knowledge sections create", "knowledge relations list",
+                      "knowledge sections update", "knowledge sections list-concepts", "knowledge sections link-concept", "knowledge sections unlink-concept"}
 REFERENCE_WRITES = {"references create", "references clear-rating", "references set-section", "references concepts link", "references concepts unlink"}
 
 

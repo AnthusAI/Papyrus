@@ -61,3 +61,26 @@ Feature: Knowledge proposals, Concepts and sections on the papyrus grammar
     When the editor creates the section "trust" with a title, a mission and a policy
     Then the new section is hidden and takes the site's id prefix
     And creating a section that already exists is refused
+
+  Scenario: An MCP session turns a hidden section on
+    Given an editor signed in to a site with the section "security"
+    And the site has a hidden section "agents"
+    When the MCP session writes "knowledge sections update --id agents --enabled"
+    Then the MCP answer succeeds and the section "agents" is shown
+    And the section "agents" is hidden again when the MCP session writes "knowledge sections update --id agents --enabled=false"
+
+  Scenario: An MCP session changes a section's mission with inline text
+    Given an editor signed in to a site with the section "security"
+    When the MCP session writes "knowledge sections update --id security --editorial-mission 'Cover threat intelligence.' --dry-run"
+    Then the MCP answer succeeds and the section "security" keeps its mission
+    And the section "security" has the mission "Cover threat intelligence." when the MCP session writes "knowledge sections update --id security --editorial-mission 'Cover threat intelligence.'"
+
+  Scenario: An MCP session links a core concept to a section and lists it
+    Given an editor signed in to a site with the section "security"
+    When the MCP session writes "knowledge sections link-concept --section security --concept maker--lab --note 'The lab.'"
+    Then the MCP answer succeeds and the MCP session reads "knowledge sections list-concepts --section security" naming "Some Lab"
+    And the section "security" has no core concepts when the MCP session writes "knowledge sections unlink-concept --section security --concept maker--lab"
+
+  Scenario: The section commands are offered over MCP but a section seed file is not
+    Then the hosted tools offer "knowledge sections update, knowledge sections list-concepts, knowledge sections link-concept, knowledge sections unlink-concept"
+    And the hosted tools do not offer "knowledge sections import-from-file"

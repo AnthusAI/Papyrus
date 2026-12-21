@@ -126,25 +126,31 @@ VERBS: tuple[Verb, ...] = (
 
 # --- remaining editorial groups (PPY-e509d3): the section and doctrine editing that ran as the old ``sections`` group ---
 _SECTIONS_EDITING = "section_editing:"
-_SECTION_CONCEPTS = "section_concepts:"
-_CONCEPT_FLAGS = "--section S --concept NAME [--note TEXT] [--create] [--display-name TEXT] [--dry-run]"
 VERBS += (
     wrapped("knowledge", "import-from-file", "newsroom_commands:newsroom_import_sections", "Structure", "Create the sections a seed file lists that the site lacks.",
             "Usage: [--config FILE] [--tenant ID]. Reads the section seed file and adds each section the site lacks. A section that exists is never changed.",
             "--config corpora/newsroom-sections.yml", sub_noun="sections", lane=CLI_ANY, writes=True, options=_options(text="config tenant")),
-    wrapped("knowledge", "update", f"{_SECTIONS_EDITING}sections_update", "Structure", "Change a section's mission, policy, guidance or whether it shows.",
-            "Usage: --id SECTION [--editorial-mission-file F] [--editorial-policy-file F] [--assignment-guidance-file F] [--kill-criteria-file F] [--enabled true|false] [--dry-run]. "
-            "It writes unless --dry-run is given.", "--id security --editorial-policy-file policy.md --dry-run", sub_noun="sections", lane=CLI_ANY, writes=True,
-            options=_options(text="id editorial-mission-file editorial-policy-file assignment-guidance-file kill-criteria-file enabled tenant", switch="dry-run"), required=("id",)),
-    wrapped("knowledge", "list-concepts", f"{_SECTION_CONCEPTS}sections_list_concepts", "Structure", "List a section's core concepts.",
-            "Usage: --section S. The core concepts every agent working in that section knows. It reads only.", "--section security", sub_noun="sections", lane=CLI_ANY, writes=False, options=_options(text="section tenant"), required=("section",)),
-    wrapped("knowledge", "link-concept", f"{_SECTION_CONCEPTS}sections_link_concept", "Structure", "Add a core concept to a section.",
-            f"Usage: {_CONCEPT_FLAGS}. NAME is a name, an alias, a hashtag or a node key; an unknown name fails unless --create makes the concept. It writes unless --dry-run is given.",
-            "--section security --concept city-council --dry-run", sub_noun="sections", lane=CLI_ANY, writes=True,
-            options=_options(text="section concept note display-name tenant", switch="create dry-run"), required=("section", "concept")),
-    wrapped("knowledge", "unlink-concept", f"{_SECTION_CONCEPTS}sections_unlink_concept", "Structure", "Remove a core concept from a section.",
-            "Usage: --section S --concept NAME [--dry-run]. It writes unless --dry-run is given.", "--section security --concept city-council --dry-run", sub_noun="sections", lane=CLI_ANY, writes=True,
-            options=_options(text="section concept tenant", switch="dry-run"), required=("section", "concept")),
+    Verb("knowledge:sections-update", "knowledge", "update", "Structure", "Change a section's mission, policy, guidance or whether it shows.",
+         "Change a section by --id. Give any of --editorial-mission, --editorial-policy, --assignment-guidance and --kill-criteria (the text itself; an empty --assignment-guidance or --kill-criteria clears it, "
+         "mission and policy can never be empty) and --enabled (show the section) or --enabled=false (hide it). Only what you give changes, and text equal to what is stored is not a change. "
+         "--dry-run reports the changes and writes nothing. On the command line each text flag also has a -file form (--editorial-policy-file policy.md) that reads the text from a file on this machine; "
+         "the hosted tools take the text inline.",
+         ('papyrus knowledge sections update --id agents --enabled', 'papyrus knowledge sections update --id security --editorial-policy "Name sources." --dry-run',
+          "papyrus knowledge sections update --id security --editorial-policy-file policy.md"),
+         sub_noun="sections", required=("id",),
+         cli_flags={"editorialMissionFile": "editorial-mission-file", "editorialPolicyFile": "editorial-policy-file", "assignmentGuidanceFile": "assignment-guidance-file",
+                    "killCriteriaFile": "kill-criteria-file"},
+         local_inputs=("editorialMissionFile", "editorialPolicyFile", "assignmentGuidanceFile", "killCriteriaFile")),
+    Verb("knowledge:sections-list-concepts", "knowledge", "list-concepts", "Structure", "List a section's core concepts.",
+         "List the core concepts every agent working in a section knows, in the order they were added, with each one's note and whether it is still core.",
+         ("papyrus knowledge sections list-concepts --section security",), sub_noun="sections", required=("section",)),
+    Verb("knowledge:sections-link-concept", "knowledge", "link-concept", "Structure", "Add a core concept to a section.",
+         "Add a Concept to a section's core concepts, or change its note. --concept is a name, an alias, a hashtag or a node key; an unknown name fails unless --create makes an editor Concept "
+         "(--display-name gives other capitals for the same words). --dry-run says what would change and writes nothing.",
+         ("papyrus knowledge sections link-concept --section security --concept city-council --note 'The local council.'",), sub_noun="sections", required=("section", "concept")),
+    Verb("knowledge:sections-unlink-concept", "knowledge", "unlink-concept", "Structure", "Remove a core concept from a section.",
+         "Remove a Concept from a section's core concepts. --concept is a name, an alias, a hashtag or a node key. --dry-run says what would change and writes nothing.",
+         ("papyrus knowledge sections unlink-concept --section security --concept city-council --dry-run",), sub_noun="sections", required=("section", "concept")),
     wrapped("knowledge", "translate-labels", "section_labels:sections_labels", "Structure", "Translate section names and descriptions into other languages.",
             "Usage: (--language TAG [--language TAG ...] | --approved-file FILE [--reviewed-by TEXT]) [--descriptions-file FILE] [--section ID ...] [--dry-run] [--json]. Needs AWS "
             "credentials, so run it as papyrus --auth iam knowledge sections translate-labels. A clean label is current; a held one raises a review request.",

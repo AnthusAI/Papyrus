@@ -1,8 +1,6 @@
-"""Editing publication doctrine and newsroom sections from the CLI, the way the newsroom's workspaces do."""
+"""Editing publication doctrine from the CLI, the way the newsroom's workspace does (a section is edited by knowledge sections update: mcp_knowledge_test.py)."""
 import io
 from contextlib import redirect_stderr, redirect_stdout
-
-import pytest
 
 from papyrus import cli as papyrus_cli
 from papyrus_content import section_editing
@@ -68,45 +66,3 @@ def test_doctrine_with_unknown_kind_exits_2_without_a_traceback(tmp_path, monkey
 def test_doctrine_with_missing_file_exits_2(monkeypatch):
     code, _, err = run(["knowledge", "doctrine", "update", "--kind", "mission", "--file", "/no/such/file.md"], client_with_doctrine_and_section(), monkeypatch)
     assert code == 2 and "Traceback" not in err
-
-
-def test_update_changes_only_the_fields_given_and_reports_them(tmp_path, monkeypatch):
-    client = client_with_doctrine_and_section()
-    guidance = tmp_path / "g.md"
-    guidance.write_text("New guidance\n", encoding="utf-8")
-    code, out, _ = run(["knowledge", "sections", "update", "--id", "news", "--assignment-guidance-file", str(guidance), "--enabled", "false"], client, monkeypatch)
-    assert code == 0
-    row = client.tables["NewsroomSection"]["news"]
-    assert row["assignmentGuidance"] == "New guidance" and row["enabled"] is False and row["enabledStatus"] == "disabled"
-    assert row["editorialMission"] == "Old mission" and row["editorialPolicy"] == "Old policy"
-    assert "assignmentGuidance" in out and "enabled" in out and "editorialMission" not in out
-    assert row["updatedAt"]
-
-
-def test_update_that_changes_nothing_writes_nothing(tmp_path, monkeypatch):
-    client = client_with_doctrine_and_section()
-    same = tmp_path / "m.md"
-    same.write_text("Old mission", encoding="utf-8")
-    code, out, _ = run(["knowledge", "sections", "update", "--id", "news", "--editorial-mission-file", str(same)], client, monkeypatch)
-    assert code == 0 and "unchanged" in out
-    assert client.write_calls() == []
-
-
-def test_update_dry_run_writes_nothing(tmp_path, monkeypatch):
-    client = client_with_doctrine_and_section()
-    kill = tmp_path / "k.md"
-    kill.write_text("Kill it", encoding="utf-8")
-    code, out, _ = run(["knowledge", "sections", "update", "--id", "news", "--kill-criteria-file", str(kill), "--dry-run"], client, monkeypatch)
-    assert code == 0 and "killCriteria" in out and "dry run" in out
-    assert client.write_calls() == []
-
-
-@pytest.mark.parametrize("args", [
-    ["--id", "nope", "--enabled", "true"],
-    ["--id", "news"],
-    ["--id", "news", "--enabled", "maybe"],
-    ["--enabled", "true"],
-])
-def test_update_operator_errors_exit_2(args, monkeypatch):
-    code, _, err = run(["knowledge", "sections", "update", *args], client_with_doctrine_and_section(), monkeypatch)
-    assert code == 2 and "Traceback" not in err and err.strip()

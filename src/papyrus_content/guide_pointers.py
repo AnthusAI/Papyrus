@@ -48,6 +48,7 @@ GUIDE_COMMANDS: dict[str, tuple[str, ...]] = {
     "curate-knowledge": (
         "knowledge proposals list", "knowledge proposals show", "knowledge proposals approve", "knowledge proposals reject", "knowledge concepts search",
         "knowledge related list", "knowledge relations list", "knowledge sections list", "knowledge sections show", "knowledge sections create",
+        "knowledge sections update", "knowledge sections list-concepts", "knowledge sections link-concept", "knowledge sections unlink-concept",
     ),
 }
 
