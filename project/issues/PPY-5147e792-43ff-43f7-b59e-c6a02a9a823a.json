@@ -3,17 +3,30 @@
   "title": "Shipped: Papyrus 6.22.0 to 6.37.1 with #197, and ready to publish Stories",
   "description": "",
   "type": "task",
-  "status": "open",
+  "status": "closed",
   "priority": 1,
   "assignee": null,
   "creator": null,
   "parent": "PPY-1286fa84-bf7c-4562-abb2-43f919c0a000",
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "2c39659c-e270-48c8-b912-8e89281075b6",
+      "author": "home",
+      "text": "Done 2026-12-21. Papyrus 6.22.0 to 6.37.1 in one deploy (same evidence: no existing table gains an index after 6.22.0; ConceptMatchKey is new). PR #202 merged to main (includes #197's roundup types; #197 closed, its itemUrlStyle removal was already in #199), deploy run 50846197622 succeeded 11:50 AM ET; the new ConceptMatchKey table and both indexes ACTIVE. Live: shipped.anth.us 200 with papyrus-links.css; item pages (e.g. /decisions/accuknox-guard-1-1/) show the external-link icon on source and evidence links (4 each); the home page's outside links are share buttons and sponsor links to our own sites, left without the icon as on Anth.us. newsroom.shipped.anth.us/newsroom 200, papyrus-site.json 200, /api/mcp 401. develop fast-forwarded to main; no open PRs. Not yet done: a signed-in walk of a draft through the checklist (Ryan's CLI sign-in to the Shipped newsroom expired; the browser sign-in timed out unattended).",
+      "created_at": "2026-12-21T16:58:46.905051Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-opus-5-5",
+        "name": "Papyrus lead"
+      }
+    }
+  ],
   "created_at": "2026-12-21T15:59:52.744499Z",
-  "updated_at": "2026-12-21T15:59:52.744532Z",
-  "closed_at": null,
+  "updated_at": "2026-12-21T16:58:47.063200Z",
+  "closed_at": "2026-12-21T16:58:47.063170Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {}
