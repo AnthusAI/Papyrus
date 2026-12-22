@@ -18,6 +18,8 @@ from .automations import DEFAULT_RUN_LIMIT, ENABLED_NOTE, AutomationError, _json
 from .signed_in_lane import Refusal
 
 OVERVIEW_QUERY = "query AutomationOverview($automationId: String) { automationOverview(automationId: $automationId) }"
+#: The same operation for a list: each automation with its last run and no history (PPY-52a02a).
+SUMMARY_QUERY = 'query AutomationOverviewSummary($automationId: String) { automationOverview(automationId: $automationId, view: "summary") }'
 RUN_MUTATION = "mutation RunAutomation($automationId: String!, $input: AWSJSON) { runAutomation(automationId: $automationId, input: $input) }"
 
 
@@ -56,7 +58,7 @@ def run_command(command: str, options: dict[str, Any], *, as_json: bool, apply: 
             else:
                 print("\t".join(["automations", target, "started", f"requested by {result.get('requestedBy')}", str(result.get("key"))]), file=out)
             return 0
-        overview = lane.fetch(client, OVERVIEW_QUERY, "automationOverview", {"automationId": target},
+        overview = lane.fetch(client, SUMMARY_QUERY if command == "list" else OVERVIEW_QUERY, "automationOverview", {"automationId": target},
                               noun="Automations", forbidden=_forbidden("the automations list"))
         if overview.get("state") not in ("ready", "empty"):
             raise Refusal("Automations are unavailable for this site right now.")

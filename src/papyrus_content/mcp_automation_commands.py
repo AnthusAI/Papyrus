@@ -213,8 +213,21 @@ class StaffAutomationCommands:
             raise tools.Unavailable("Procedures are unavailable for this site right now.")
         return overview
 
-    def _procedure(self, principal, automation_id: str, limit: int | None = None) -> dict:
-        found = self._overview(principal, automation_id, limit).get("automations") or []
+    def _summary(self, principal, automation_id: str | None) -> list[dict]:
+        """Each procedure with its last run and no history: one batched read, whatever the number of procedures (PPY-52a02a)."""
+        from . import automations
+        from .automations_signed_in import SUMMARY_QUERY
+
+        if _on_iam_lane(principal):
+            summary = automations.automation_summary(self.client, automation_id=automation_id)
+        else:
+            summary = self._fetch(SUMMARY_QUERY, "automationOverview", {"automationId": automation_id}, "Procedures")
+        if summary.get("state") not in ("ready", "empty"):
+            raise _tools().Unavailable("Procedures are unavailable for this site right now.")
+        return summary.get("automations") or []
+
+    @staticmethod
+    def _only(found: list[dict], automation_id: str) -> dict:
         if not found:
             raise _tools().NotFound(f"Procedure {_tools()._shown(automation_id)} was not found.")
         return found[0]
@@ -227,11 +240,11 @@ class StaffAutomationCommands:
     def procedures_list(self, principal) -> dict:
         rows = [{"id": item["id"], "title": item.get("title"), "procedureKey": item.get("procedureKey"), "responsibility": item.get("responsibility"),
                  "trigger": (item.get("trigger") or {}).get("kind"), "enabled": item.get("enabled"), "lastRun": self._last_run(item)}
-                for item in self._overview(principal, None, 1).get("automations") or []]
+                for item in self._summary(principal, None)]
         return {"procedures": rows}
 
     def procedure_get(self, principal, *, id: str) -> dict:
-        item = self._procedure(principal, id, 1)
+        item = self._only(self._overview(principal, id, 1).get("automations") or [], id)
         return {"procedure": {**{key: value for key, value in item.items() if key not in ("runs", "outsideRuns", "outsideNotice", "lastRun")}, "lastRun": self._last_run(item)}}
 
     def procedure_runs(self, principal, *, id: str, limit: int | None = None) -> dict:
@@ -240,7 +253,7 @@ class StaffAutomationCommands:
         overview = self._overview(principal, id, limit)
         if overview.get("monitoring") not in (None, "ready"):
             raise _tools().Unavailable(f"The run history needs the monitoring table: {overview.get('monitoring')}.")
-        item = self._procedure(principal, id, limit)
+        item = self._only(overview.get("automations") or [], id)
         return {"runs": (item.get("runs") or [])[:limit or DEFAULT_RUN_LIMIT], "outsideRuns": item.get("outsideRuns") or [], "outsideNotice": item.get("outsideNotice")}
 
     def procedure_run_get(self, principal, *, run: str) -> dict:

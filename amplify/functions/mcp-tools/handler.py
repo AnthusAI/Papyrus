@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import time
 from contextlib import nullcontext
 import urllib.error
 import urllib.request
@@ -19,7 +20,7 @@ from papyrus_content.command_runner import Principal, StaffReads, ToolError, Too
 from papyrus_content.mcp_tools import UNIFIED_TOOLS, ReaderSteeringInvoke, call_tool, list_tools
 from papyrus_content.hosted_commands import hosted_commands
 from papyrus_content.navigation_commands import server_site_names, site_entry_for_server
-from papyrus_content.operator_errors import GraphQLRequestError
+from papyrus_content.operator_errors import GraphQLRequestError, GraphQLTimeoutError
 from papyrus_content.search_document.store import reader_from_environment
 from papyrus_content.staff_groups import claim_groups, id_token_claims, is_site_admin
 from papyrus_content.tenancy import is_shared_stack
@@ -36,8 +37,16 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
         return None
 
 
+#: What is kept of the function's own time limit to word an answer after the site did not give one (PPY-52a02a).
+ANSWER_SECONDS = 2.0
+TIMEOUT_MESSAGE = "The site did not answer in time. Repeat a read; before repeating a change, read the record again, because the change may have been made."
+
+
 class UserPoolClient(PapyrusGraphQLAuthoringClient):
-    """One user-pool request per operation, with no credential or retry fallback."""
+    """One user-pool request per operation, with no credential or retry fallback. ``deadline`` (a monotonic time) is when the call must stop waiting for the site: a
+    function that is still waiting when its own limit ends is cut off, and the caller gets a bare "Internal error" with nothing to act on."""
+
+    deadline: float | None = None
 
     def __init__(self, endpoint: str, token: str, tenant: str | None):
         if not endpoint or not token:
@@ -54,10 +63,17 @@ class UserPoolClient(PapyrusGraphQLAuthoringClient):
     def _send_graphql(self, query: str, variables: dict[str, Any] | None = None) -> dict[str, Any]:
         payload = json.dumps({"query": query, "variables": variables or {}}).encode()
         request = urllib.request.Request(self.endpoint, data=payload, headers=self._request_headers(payload), method="POST")
+        seconds = self.timeout_seconds if self.deadline is None else min(self.timeout_seconds, self.deadline - time.monotonic())
+        if seconds <= 0:
+            raise GraphQLTimeoutError(TIMEOUT_MESSAGE)
         try:
-            with urllib.request.build_opener(_NoRedirect()).open(request, timeout=self.timeout_seconds) as response:
+            with urllib.request.build_opener(_NoRedirect()).open(request, timeout=seconds) as response:
                 result = json.load(response)
-        except (urllib.error.URLError, ValueError, TimeoutError, OSError) as error:
+        except TimeoutError as error:
+            raise GraphQLTimeoutError(TIMEOUT_MESSAGE) from error
+        except (urllib.error.URLError, ValueError, OSError) as error:
+            if isinstance(getattr(error, "reason", None), TimeoutError):
+                raise GraphQLTimeoutError(TIMEOUT_MESSAGE) from error
             raise GraphQLRequestError("The site API request failed.") from error
         if result.get("errors"):
             messages = "; ".join(str(e.get("message") or "Site API error") for e in result["errors"])
@@ -90,6 +106,12 @@ def _stale_message(error: BaseException) -> str:
     """The expected and actual version and the command to read again, when the site's own refusal carries them; otherwise a message an agent can act on."""
     found = _STALE_DETAIL.search(str(error))
     return found.group(1) if found else _STALE_FALLBACK
+
+
+def answer_deadline(context: Any) -> float | None:
+    """When a call must stop waiting for the site so there is time left to say so; None where the host gives no limit (a test, a local run)."""
+    remaining = getattr(context, "get_remaining_time_in_millis", None)
+    return time.monotonic() + remaining() / 1000 - ANSWER_SECONDS if callable(remaining) else None
 
 
 def usage(error: BaseException) -> str:
@@ -131,7 +153,9 @@ def handler(event: dict, context: Any) -> dict:
                 single_publication = os.environ.get("PAPYRUS_SINGLE_PUBLICATION_BACKEND") == "true"
             else:   # a shared stack serves several publications and never declares one
                 tenant, single_publication = acting.tenant_id, False
-            staff = StaffReads(UserPoolClient(endpoint, raw["idToken"], tenant), single_publication=single_publication)
+            client = UserPoolClient(endpoint, raw["idToken"], tenant)
+            client.deadline = answer_deadline(context)
+            staff = StaffReads(client, single_publication=single_publication)
             staff.available_commands = hosted_commands(os.environ, tenant=tenant, single_publication=single_publication)
             # A shared stack's roles are the session's tenant claims (Cognito groups give nothing there); a dedicated stack keeps its groups.
             staff.groups = id_token_groups(raw["idToken"]) if acting is None else frozenset(acting.roles)
@@ -181,6 +205,9 @@ def handler(event: dict, context: Any) -> dict:
             return _failure("stale_revision", _stale_message(error), unified=unified, usage=usage(error), hints=getattr(error, "papyrus_hints", None))
         # Any other ValueError comes from code that does not promise its text is safe to show, so it is not echoed.
         return _failure("invalid_request", "The request could not be accepted. Run the command with --help." if unified else "The request could not be accepted. Check the tool's arguments against its input schema.", unified=unified, usage=usage(error), hints=getattr(error, "papyrus_hints", None))
+    except GraphQLTimeoutError as error:
+        _log_site_error(error)
+        return _failure("site_timeout", TIMEOUT_MESSAGE, unified=unified, usage=usage(error), hints=getattr(error, "papyrus_hints", None))
     except GraphQLRequestError as error:
         if "stale_revision" in str(error) or "stale_version" in str(error):
             return _failure("stale_revision", _stale_message(error), unified=unified, usage=usage(error), hints=getattr(error, "papyrus_hints", None))

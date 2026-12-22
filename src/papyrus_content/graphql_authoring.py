@@ -967,10 +967,14 @@ def _aliased_get_query(field: str, fields: str, count: int) -> str:
     return f"query BatchGet{field.removeprefix('get')}({variables}) {{\n  {selections}\n}}"
 
 
-def _aliased_index_query(field: str, partition_key: str, partition_type: str, fields: str, count: int, limit: int) -> str:
+#: What a list says about a procedure's last run. The stored body and the cost are read with one procedure's history, never for a list.
+NEWEST_RUN_FIELDS = "id tenantId runStatus outcome outcomeReason requestedAt startedAt finishedAt requestedBy"
+
+
+def _aliased_index_query(field: str, partition_key: str, partition_type: str, fields: str, count: int, limit: int, *, newest_first: bool = False) -> str:
     variables = ", ".join(f"$k{index}: {partition_type}!" for index in range(count))
     selections = "\n  ".join(
-        f"r{index}: {field}({partition_key}: $k{index}, limit: {int(limit)}) {{ items {{ {fields} }} nextToken }}" for index in range(count))
+        f"r{index}: {field}({partition_key}: $k{index}{', sortDirection: DESC' if newest_first else ''}, limit: {int(limit)}) {{ items {{ {fields} }} nextToken }}" for index in range(count))
     return f"query BatchIndex{field[0].upper() + field[1:]}({variables}) {{\n  {selections}\n}}"
 
 
@@ -1458,6 +1462,26 @@ class PapyrusGraphQLAuthoringClient:
             if len(runs) >= limit:
                 break
         return runs
+
+    def newest_procedure_runs(self, automation_ids: list[str]) -> dict[str, dict[str, Any]]:
+        """The newest run of each of many agents, 25 agents to one request and one row for each: what a list of procedures shows (PPY-52a02a). On a shared stack an agent's
+        partition can hold other tenants' runs, so an agent whose newest row is not this tenant's is read on its own."""
+        definition = INDEX_DEFINITIONS["procedureRunsByAutomation"]
+        newest: dict[str, dict[str, Any]] = {}
+        unique = [automation_id for automation_id in dict.fromkeys(automation_ids) if automation_id]
+        for offset in range(0, len(unique), ALIAS_BATCH_SIZE):
+            chunk = unique[offset:offset + ALIAS_BATCH_SIZE]
+            query = _aliased_index_query(definition["field"], definition["partitionKey"], "String", NEWEST_RUN_FIELDS, len(chunk), 1, newest_first=True)
+            result = self.graphql(query, {f"k{index}": value for index, value in enumerate(chunk)})
+            for index, automation_id in enumerate(chunk):
+                row = next((entry for entry in (result.get(f"r{index}") or {}).get("items") or [] if entry), None)
+                if row is None:
+                    continue
+                if not row_belongs_to_tenant("ProcedureRun", self.tenant_id, row):
+                    row = next(iter(self.agent_procedure_runs(automation_id, 1)), None)
+                if row:
+                    newest[automation_id] = row
+        return newest
 
     def get_record_unscoped(self, model_name: str, record_id: str) -> dict[str, Any] | None:
         definition = GET_DEFINITIONS[model_name]
