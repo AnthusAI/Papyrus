@@ -8,6 +8,7 @@ import { build } from "esbuild";
 import { chromium, type Page } from "playwright";
 import fs from "node:fs";
 import { fileURLToPath } from "node:url";
+import { computedPublicId } from "../lib/story-public-id";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const origin = "http://story-address.test";
@@ -57,6 +58,7 @@ const STUBS: Record<string, string> = {
 
 /** lib/local-preview-seed.ts: review-0 is a one-version Story; its public id is the hash of its lineage. */
 const SEED = { lineage: "preview-item-lineage-review-0", version: "preview-item-version-review-0", publicId: "f0789e32" };
+const PUBLISHED_ID = computedPublicId("preview-item-lineage-published-0");
 let bundle: Promise<string> | undefined;
 
 function browserBundle(): Promise<string> {
@@ -93,7 +95,7 @@ void start();
   return bundle;
 }
 
-async function setup(path: string, width = 1440, height = 1000) {
+async function setup(path: string, width = 1440, height = 1000, clipboard?: "allowed" | "refused") {
   const script = await browserBundle();
   const styles = await stylesheet();
   const browser = await chromium.launch({ args: ["--no-proxy-server"], executablePath: process.env.PAPYRUS_CHROMIUM_PATH || undefined });
@@ -103,6 +105,7 @@ async function setup(path: string, width = 1440, height = 1000) {
   page.on("pageerror", (error) => errors.push(error.message));
   // Low motion: the board's staggered card animation otherwise stacks cards above the phone drawer while it plays, which says nothing about stars.
   await page.addInitScript(() => window.localStorage.setItem("papyrus:reader-settings", JSON.stringify({ motion: "low" })));
+  if (clipboard) await page.addInitScript(`Object.defineProperty(navigator, "clipboard", { value: { writeText: async (text) => { ${clipboard === "refused" ? 'throw new Error("not allowed");' : "window.copied = text;"} } } });`);
   await page.route("**/*", async (route) => {
     const url = new URL(route.request().url());
     if (url.origin !== origin) return route.abort();
@@ -139,6 +142,51 @@ const scenarios: Record<string, () => Promise<void>> = {
       await note.waitFor();
       assert.match(await note.innerText(), /version 1 of 2.*newer version exists/i, "the version page says a newer version exists");
       assert.equal(await note.locator("[data-newsroom-article-current-version]").getAttribute("href"), `/newsroom/stories/${SEED.publicId}`, "and links to the current version");
+      assert.deepEqual(errors, []);
+    } finally { await browser.close(); }
+  },
+
+  /** An unpublished Story's page copies its preview address, says who can read it and shows the address; nothing is asked for until the button is pressed. */
+  async preview_link_copied() {
+    const { browser, page, errors } = await setup(`/newsroom/stories/${SEED.publicId}`, 1440, 1000, "allowed");
+    try {
+      const button = page.locator("[data-story-preview-link-copy]");
+      await button.waitFor();
+      assert.equal(await button.innerText(), "Copy preview link");
+      assert.equal(await page.locator("[data-story-preview-link-state]").count(), 0, "nothing is read before the button is pressed");
+      await button.click();
+      const state = page.locator('[data-story-preview-link-state="draft-preview"]');
+      await state.waitFor();
+      const address = `https://publication.example/articles/${SEED.publicId}/`;
+      assert.equal(await page.evaluate(() => (window as unknown as { copied: string }).copied), address, "the preview address is on the clipboard");
+      assert.equal(await page.locator("[data-story-preview-link-href]").getAttribute("href"), address);
+      assert.equal(await button.innerText(), "Preview link copied");
+      assert.match(await state.innerText(), /Anyone with this address can read the draft/);
+      assert.deepEqual(errors, []);
+    } finally { await browser.close(); }
+  },
+
+  /** Where the browser refuses the clipboard, the address is still on screen and the page says so instead of claiming it was copied. */
+  async preview_link_by_hand() {
+    const { browser, page, errors } = await setup(`/newsroom/stories/${SEED.publicId}`, 375, 812, "refused");
+    try {
+      const button = page.locator("[data-story-preview-link-copy]");
+      await button.click();
+      const state = page.locator('[data-story-preview-link-state="draft-preview"]');
+      await state.waitFor();
+      assert.equal(await button.innerText(), "Copy preview link", "it is not called copied");
+      assert.match(await state.innerText(), /did not allow copying; copy the address above/);
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), "the page does not scroll sideways on a phone");
+      assert.deepEqual(errors, []);
+    } finally { await browser.close(); }
+  },
+
+  /** A published Story has a live page, so there is no preview to copy. */
+  async preview_link_published() {
+    const { browser, page, errors } = await setup(`/newsroom/stories/${PUBLISHED_ID}`);
+    try {
+      await storyLink(page).waitFor();
+      assert.equal(await page.locator("[data-story-preview-link]").count(), 0);
       assert.deepEqual(errors, []);
     } finally { await browser.close(); }
   },

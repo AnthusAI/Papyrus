@@ -8,7 +8,11 @@ const run = (script, ...args) => promisify(execFile)(process.execPath, ["--impor
 
 Given("a Story with one version in the local preview", function () {});
 Given("a site whose claims and Stories are in a fake data API", function () {});
+Given("a site that answers the Stories operations", function () {});
 for (const when of [
+  "the editor presses \"Copy preview link\"",
+  "the editor presses \"Copy preview link\" where the browser refuses to copy",
+  "the editor opens the newsroom address of a published Story",
   "the editor opens its newsroom address",
   "a second version is saved and the editor opens the Story's newsroom address and then the link of version 1",
   "the editor opens the newsroom address of an id no Story holds",
@@ -16,6 +20,10 @@ for (const when of [
 
 // Each outcome runs the named scenario of scripts/test-story-address-ui.ts (a real browser over the local-preview data) or the resolver test.
 const outcomes = {
+  "the Story's preview address is copied and shown, with who can read it": ["scripts/test-story-address-ui.ts", "preview_link_copied"],
+  "the preview address is shown to copy by hand, and nothing says it was copied": ["scripts/test-story-address-ui.ts", "preview_link_by_hand"],
+  "there is no preview link to copy": ["scripts/test-story-address-ui.ts", "preview_link_published"],
+  "the newsroom asks the same operation as \"papyrus stories preview link\" and passes a refusal on in the site's words": ["scripts/test-story-preview-link.ts"],
   "the Story opens and its link to share is its newsroom address": ["scripts/test-story-address-ui.ts", "current_version"],
   "the address opens the second version, and version 1's page says a newer version exists and links to the current one": ["scripts/test-story-address-ui.ts", "newer_version"],
   "the page says no Story has that id and opens no editor": ["scripts/test-story-address-ui.ts", "unknown_id"],

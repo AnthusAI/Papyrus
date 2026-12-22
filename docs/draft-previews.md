@@ -31,6 +31,8 @@ papyrus stories preview link STORY
 
 prints the Story's preview address and a note; the same command runs over MCP. The state is `draft-preview` (the address is served now), `published` (the Story is live; the address is its page) or `unavailable` (previews are off, the site addresses Stories by slug, or the Story is spiked, retired or a kind with no page; no address is printed). `papyrus stories preview show STORY` draws the same draft inside the Papyrus app instead of on the site. After every saved revision the answer's hints name `stories preview link`. The guides `write-story` and `publish` and the `copywriting` skill say: preview, then schedule the publish ([Scheduled publishing](scheduled-publishing.md)); never publish to look.
 
+In the newsroom, an unpublished Story has a **Copy preview link** button, in its drawer on the Board and on its own page. It asks the site for the same answer as the command when it is pressed, copies the address, and shows it with the note on who can read it; a Story with no preview address says why instead. A published Story has no button, because its address is the live page.
+
 A save of a Story's text changes the preview within moments, because the page is rebuilt when the Item changes, never on a request. A Story that is already live shows its published version at its address: a newer unpublished version does not replace that address. Use the private editorial preview below.
 
 ## What the build does
@@ -41,7 +43,6 @@ Specs: `features_backend/site/draft-previews.feature`, `features_backend/guidanc
 
 ## Not built yet
 
-- The console Story drawer's "copy preview link" (the console already shows the Story; the link is one command away).
 - A signed-in-only policy for the static first-draft preview. Its address is served from the public projection, not the private editorial review route below.
 - Anth.us's legacy `state: draft` / `?drafts` feature (`web/cards.py`) can be replaced by this; it is left as it is until Anth.us is on a release that has this (PPY-5815c8).
 
