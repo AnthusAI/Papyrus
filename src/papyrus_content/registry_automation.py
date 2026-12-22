@@ -5,6 +5,7 @@ Every command here is reached by its words, on the papyrus and papyrus_write too
 """
 from __future__ import annotations
 
+from .agent_rungs import RUNGS
 from .command_registry import RegisteredCommand, STAFF, STRING
 from .images.operations import BY_NAME
 
@@ -71,6 +72,11 @@ def _procedures() -> tuple[RegisteredCommand, ...]:
         RegisteredCommand("procedures", "run", STAFF, "procedure_start", {"id": STRING}, {"input": {"type": "object"}}, writes="writes",
                           operator_extra={"dryRun": {"type": "boolean"}}),
         op("wake", "agents_wake"), op("redirect", "agents_redirect"), op("overdue-wake", "agents_wake_overdue"), op("pause", "agents_pause"), op("resume", "agents_resume"),
+        # The automation ladder (PPY-05512f): the same check, preview and write as the console's rung board. The definition folders are the command line's own local inputs.
+        RegisteredCommand("procedures", "adopt", STAFF, "procedure_adopt", {"id": STRING, "responsibility": STRING},
+                          {"movingFrom": STRING, "onInstructionOf": STRING, "quote": STRING, "agent": STRING, "dryRun": {"type": "boolean"}}, writes="writes"),
+        RegisteredCommand("procedures", "set-rung", STAFF, "procedure_set_rung", {"id": STRING, "rung": {"type": "string", "enum": list(RUNGS)}, "reason": STRING},
+                          {"scope": {**STRING, "repeatable": True}, "apply": {"type": "boolean"}}, writes="writes", operator_extra={"dir": STRING, "core": STRING}),
         op("runs-undo", "agents_undo"), op("runbook-show", "agents_runbook"), op("evidence-show", "agents_evidence"),
     )
 

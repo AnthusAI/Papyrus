@@ -41,7 +41,10 @@ class StaffStoryCommands:
             error = (result.get("errors") or [{}])[0]
             if error.get("code") in ("approval-required", "approval-rejected") and isinstance(result.get("details"), dict):
                 raise _tools().ApprovalRequired(error["code"], _remote(error.get("message"), "A person must approve this."), result["details"])
-            raise getattr(_tools(), _STORY_ERROR_CLASSES.get(error.get("code"), "InvalidArgument"))(_remote(error.get("message"), "The site refused the request."))
+            refused = getattr(_tools(), _STORY_ERROR_CLASSES.get(error.get("code"), "InvalidArgument"))(_remote(error.get("message"), "The site refused the request."))
+            if error.get("code") == "checklist-open":
+                refused.refusal = error["code"]   # what its hint is chosen by; the envelope's code stays the tool's own
+            raise refused
         return result
 
     # --- Write & Edit --------------------------------------------------------------------------------------------------------------------------

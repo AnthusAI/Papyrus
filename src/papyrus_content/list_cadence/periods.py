@@ -87,8 +87,8 @@ def carry_forward(announcements: Announcements, history: History, current_key: s
         announcement = announcements.get(delivery["announcementId"])
         if announcement is None or announcement.get("state") not in (records.PLANNED, records.RELEASED):
             continue
-        if announcement["releaseAt"] >= records.utc(scheduled_time):
-            continue
+        if max(announcement["releaseAt"], str(delivery.get("releaseAt") or "")) >= records.utc(scheduled_time):
+            continue   # its time has not come, or a person moved its email to a later one
         announcements.cancel_unsent(announcement, reason=CARRIED_FORWARD, by=by, now=now)
         cancelled.append(announcement["dedupeKey"])
     return tuple(cancelled)

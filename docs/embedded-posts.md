@@ -38,6 +38,17 @@ The card is drawn from a snapshot of the post stored with the Story.
 
 A deleted post, a protected account or an unreachable X stores nothing. The page shows a plain blockquote with the post's address and nothing from X, and the save carries the warning `tweet-unavailable` (it never blocks the save). Saving again tries again; so does `papyrus stories tweets refresh`.
 
+The warning is in the save's own answer (`warnings`, each with a `code` and a `message`) for `stories save-revision`, `stories save-revision-from-files` and `stories tweets refresh`, on the command line and the hosted tools.
+
+## A long post is cut short
+
+A post longer than 280 characters comes from X's public service with only its start. The answer carries a mark (`note_tweet`) that names the full text by an id and does not hold it, and no service that works without a key gives the rest. So Papyrus cannot save the whole of a long post. It never hides that:
+
+- The snapshot keeps the mark as `cutShort: true`, and the save warns `tweet-cut-short` with the address and the last words the card shows. Refreshing the post gives the same text and the same warning.
+- A snapshot saved before the mark was kept is judged by its text: as long as X lets an ordinary post be (270 to 290 characters as X counts them) and stopping in the middle of a sentence. An ordinary post that long with no closing punctuation gets the warning too; it is a warning, never a refusal.
+
+Take the embed out and link to the post in a sentence, or keep it only when the start stands on its own.
+
 ## Language
 
 The card's own words ("View on X") follow the page's language: built in for English, Spanish (`es`, so `es-419` too) and Chinese (`zh`, so `zh-Hans` too), and a site can set its own wording with the interface string `tweet.view_on_x`, which wins. The post's text stays in its original language and carries its `lang`. A translated gloss under the post is planned (a second slice) and is not built.
@@ -65,7 +76,7 @@ When a Reference was filed from the same post's address (the canonical `x.com` o
 | Address, card, fallback, chrome words | `src/papyrus_content/markus_renderer/tweet.py`, `content_markup.py` |
 | Snapshot, fetch, picture rehost | `src/papyrus_content/tweet_snapshot.py`, `tweet_rehost.py` |
 | Reference link | `src/papyrus_content/tweet_reference_links.py` |
-| Error and warning (`tweet-attrs`, `tweet-unavailable`) | `src/papyrus_content/markus_renderer/derive.py` |
+| Error and warnings (`tweet-attrs`, `tweet-unavailable`, `tweet-cut-short`) | `src/papyrus_content/markus_renderer/derive.py`, `tweet.py` (`snapshot_warning`) |
 | Fact-check source, `embeddedPosts` | `src/papyrus_content/story_citation_check.py` |
 | Refresh | `story_operations.py` (`refresh_tweets`), `grammar/stories.py` |
 | Specification | [embedded-posts.feature](../features_backend/stories/embedded-posts.feature) |

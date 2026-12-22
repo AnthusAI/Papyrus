@@ -46,6 +46,7 @@ class Run:
 class Help:
     path: tuple[str, ...]
     site: str | None = None
+    elsewhere: bool = False   # ``papyrus <group> --help --elsewhere``: the commands of the group this connection does not run, each with why
 
 
 @dataclass(frozen=True)
@@ -182,7 +183,12 @@ def _help_path(words: list[str], runnable: Callable[[Verb], bool]) -> tuple[str,
         return ()
     if words[0] in ("help", "guide"):
         return ()
-    group, sub, verb = _resolve(words, runnable, partial=True)
+    try:
+        group, sub, verb = _resolve(words, runnable, partial=True)
+    except CommandLineError as error:
+        if error.code != "unavailable":
+            raise
+        group, sub, verb = _resolve(words, _always, partial=True)   # a command the site does not offer still has help: render_help says why it is not offered, or refuses it
     if verb is not None:
         return verb.path
     return tuple(word for word in (group, sub) if word)
@@ -302,7 +308,7 @@ def parse_command(tokens: list[str], *, body: str | None = None, site: str | Non
     # --- end CLI front end ---
     if any(token in ("--help", "-h") for token in tokens[:tokens.index("--") if "--" in tokens else len(tokens)]):
         words = [token for token in tokens if not token.startswith("-")]
-        return Help(_help_path(words[:3], runnable), site)
+        return Help(_help_path(words[:3], runnable), site, elsewhere="--elsewhere" in tokens)
     # --- CLI front end (PPY-6326a5 slice): a top-level command, a verb with no group word (``today``) ---
     top = BY_PATH.get((tokens[0],))
     if top is not None:

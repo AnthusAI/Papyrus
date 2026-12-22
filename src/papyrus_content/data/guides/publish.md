@@ -36,7 +36,7 @@ Retiring also takes back what was announced about the Story (`withdrew` lines): 
 ### Schedule a Story to publish later
 **Lane:** editor. **Writes:** yes, immediately (no `--dry-run`). Needs the site's `publication.timeZone` (a site without it answers `scheduling-off`).
 
-Pin the Story's newest version to a time. At that time the site publishes exactly that version, once, by the normal publish path; the Story keeps its first publication date and the version records "scheduled by" you.
+Set the time the Story publishes. At that time the site publishes the Story's newest saved version, once, by the normal publish path; the Story keeps its first publication date and the version records "scheduled by" you.
 
 ```sh
 papyrus stories schedule LINEAGE --version-id <version-id> --at '2026-11-13 09:00'

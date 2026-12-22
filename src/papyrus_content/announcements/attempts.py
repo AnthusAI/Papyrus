@@ -379,7 +379,9 @@ class Attempts:
         if outcome == ATTEMPT_SENT and row.get("state") == SENT:
             from . import issue_story
 
-            issue_story.record_sent_stories(self.deliveries, row, now=now)   # what the issue carried is what its Announcement announces (the memory of what was sent)
+            sent = issue_story.record_sent_stories(self.deliveries, row, now=now)   # what the issue carried is what its Announcement announces (the memory of what was sent)
+            if sent:
+                issue_story.leave_the_next_issue(self.deliveries, row, sent, by=by, now=now)
             if issue_story.working_story_of(row) is not None:
                 issue_story.publish_sent(self.deliveries, row, by=by, now=now)
         return row
@@ -408,6 +410,10 @@ class Attempts:
         if code == RATE_LIMIT_CODE:
             return {**facts, "state": READY, "blockedReason": None, "waitingFor": RATE_LIMIT, "nextAttemptAt": utc(wait.until)}
         return {**facts, "state": FAILED, "blockedReason": None, "nextAttemptAt": None, "waitingFor": None}
+
+    def finish_sent(self, row: Mapping[str, Any], *, by: str, now: str | None = None) -> None:
+        """What follows a send, again: for a run that closed the attempt and stopped before the Stories it carried were recorded. Every step is safe to repeat."""
+        self._published(dict(row), ATTEMPT_SENT, by=by, now=now or now_iso())
 
     # --- manual mode ------------------------------------------------------------------------------------------------------------------------------
 

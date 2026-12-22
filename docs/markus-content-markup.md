@@ -1119,7 +1119,7 @@ An X post is written on a line of its own:
 |-----------|----------|---------|
 | `url` | yes | The address of the post, on `x.com` or `twitter.com`. Query parameters and anything after the post id are dropped. Any other attribute, or an address that is not an X post, is refused with `tweet-attrs`. |
 
-Saving the Story fetches the post once and stores a snapshot in the version's front matter under `tweets:` (keyed by post id), with the avatar and pictures rehosted into the site's own media. The page shows a static card (a `<blockquote>` styled by the site's theme) and makes no request to X except the reader's own click on "View on X". A post that cannot be fetched shows a plain blockquote with its address and the warning `tweet-unavailable`. `[@tweet-<id>]` cites the post for the fact check, and `papyrus stories tweets refresh` fetches it again. All of it is in [embedded posts](embedded-posts.md).
+Saving the Story fetches the post once and stores a snapshot in the version's front matter under `tweets:` (keyed by post id), with the avatar and pictures rehosted into the site's own media. The page shows a static card (a `<blockquote>` styled by the site's theme) and makes no request to X except the reader's own click on "View on X". A post that cannot be fetched shows a plain blockquote with its address and the warning `tweet-unavailable`. A post longer than 280 characters is saved with only its start, all that X's public service gives, and the save warns `tweet-cut-short`. `[@tweet-<id>]` cites the post for the fact check, and `papyrus stories tweets refresh` fetches it again. All of it is in [embedded posts](embedded-posts.md).
 
 ## Citations
 

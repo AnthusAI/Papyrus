@@ -104,9 +104,10 @@ def groups_by_job(context):
     assert "  stories " in text and "  guide " in text
 
 
-@then("it ends by pointing to the group help")
+@then("it ends by pointing to the group help and the first guide")
 def ends_with_next(context):
-    assert context.answer["result"]["text"].splitlines()[-1] == "Next: papyrus <group> --help"
+    lines = context.answer["result"]["text"].splitlines()
+    assert lines[lines.index("Next: papyrus <group> --help") + 1] == "New here: papyrus guide getting-started", lines[-4:]
 
 
 @then("the answer lists the Story commands under their workflow stages tagged read or write")

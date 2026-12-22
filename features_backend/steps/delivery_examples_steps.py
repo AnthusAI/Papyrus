@@ -175,6 +175,20 @@ def _announced_rewritten(context, who, text, scope, reason):
         delivery_examples.Examples(context.deliveries).record(row["id"], by=who, now=when)
 
 
+@step('the person "{who:Q}" says the last X post should have read "{text:Q}" and that it reaches the "{scope:Q}", because "{reason:Q}"')
+def should_have_read(context, who, text, scope, reason):
+    """A preferred version of a sent post, saved and scoped by a person (features_backend/announcements/walkthrough-announce-then-massage.feature)."""
+    import announcements_steps as base
+
+    row = base.x_row_fresh(context)
+    assert row["state"] == "sent", row["state"]
+    link = base.post.LINK.search(context.deliveries.text(row)).group(0)
+    saved = Versions(context.deliveries).save(row["id"], replaces=int(row["version"]), text=base.post.compose(text, link), by=who, preferred_only=True, now=context.now)
+    assert saved.status == "preferred", saved
+    delivery_examples.Examples(context.deliveries).record(row["id"], by=who, scope=scope, reason=reason, now=context.now)
+    context.example_ids = [*getattr(context, "example_ids", []), row["id"]]
+
+
 @step('an Article was announced on X, rewritten by the person "{who:Q}" as "{text:Q}" and sent, who said it reaches the "{scope:Q}"')
 def announced_rewritten(context, who, text, scope):
     _announced_rewritten(context, who, text, scope, None)

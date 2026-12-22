@@ -172,6 +172,8 @@ A picture behind a sign-in, on your computer or in a chat attachment is a file t
 - **In the Papyrus app**, in a host that draws it: an upload view takes the picture you drop or choose, asks who made it (or lets you say it is ours), sends it straight to the site's own storage and tells the agent the candidate's id. The agent opens it by running `files request`.
 - **In a host without Apps**, `files request` answers with one line, and you run it on the command line, where the file is: `papyrus images candidates create --story <story> --image-type <type> --file <path> --ours` (or `--credit "<who made it>"`). The upload view gives you this line itself when your host does not let the app reach the site's storage.
 
+Only pictures are taken this way so far. `files request --accept pdf` and `--accept text` are refused as not built yet (PPY-c08b0b). For a PDF or a transcript, attach it or paste it in the chat itself: the agent works from it there, and Papyrus does not store it.
+
 ## Troubleshooting
 
 **"This app could not be verified."** The site could not read the tool's metadata document, the document did not match, or the tool asked to return to an address the document does not list. Nothing was sent to the tool. Check the tool is on the table above, try again, and if it keeps happening tell an administrator which tool and version you used.

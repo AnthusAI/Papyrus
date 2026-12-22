@@ -31,7 +31,7 @@ from typing import Any, Iterator, Mapping, Protocol, Sequence
 from . import delivery_text
 from .delivery_text import content_hash  # noqa: F401  (re-exported: the one hash of the words and the picture that go out together)
 from .records import (
-    APPROVALS, ATTEMPT_SENT, AUTOMATIC, BEFORE_SEND_STATES, BLOCKED, CHECK_FAILED_CODE, DELIVERY_MODEL, DELIVERY_STATES, DRAFTED, DRY_RUN, FAILED, LIVE_STATES, MANUAL, MODES, NONE, READY, SENT, SOFT, STARTED, UNKNOWN, SUPERSEDED, SYSTEM,
+    APPROVALS, ATTEMPT_SENT, AUTOMATIC, BEFORE_SEND_STATES, BLOCKED, CHECK_FAILED_CODE, DELIVERY_MODEL, DELIVERY_STATES, DRAFTED, DRY_RUN, EMAIL, FAILED, LIVE_STATES, MANUAL, MODES, NONE, READY, SENT, SOFT, STARTED, UNKNOWN, SUPERSEDED, SYSTEM,
     BUDGET_CYCLE, WAITING_FOR, RecordError, account_key, delivery_id, history_with, json_list, now_iso, attempt_log, open_attempt_of, require_catalog_only, stored, utc, with_due,
 )
 
@@ -48,6 +48,8 @@ INDEX_BY_DUE = "deliveriesByDue"
 NOT_WAITING = "not waiting to be sent"
 BY_HAND = "a person posts it by hand and records the address"
 NOT_READY = "the words are not ready"
+#: How ``approvalPolicy`` begins when a person chose the review of this one Delivery (``change_approval``).
+CHOSEN_FOR_THIS = "set for this Delivery by"
 BEFORE_RELEASE = "waiting for its release time"
 NEEDS_APPROVAL = "waiting for approval"
 NEEDS_REVIEW = "waiting for review until the lock time"
@@ -441,20 +443,25 @@ class Deliveries:
         if approval == NONE and blocked_for_check and row.get("textKey"):
             # A person read the words the checks refused and lets them go: that answer is what moves a blocked draft on (``block_draft``).
             now = now or now_iso()
-            changes = {"state": READY, "blockedReason": None, "approval": approval, "approvalPolicy": f"set for this Delivery by {by}",
+            changes = {"state": READY, "blockedReason": None, "approval": approval, "approvalPolicy": f"{CHOSEN_FOR_THIS} {by}",
                        "approvedVersion": int(row["version"]), "approvedBy": by, "approvedAt": now}
             return self._change(row, changes, by=by, note=f"approved version {row['version']} over its failed checks, and unblocked", now=now)
         if row.get("state") not in BEFORE_SEND_STATES:
             raise RecordError(f"{row['id']} is {row.get('state')}; the review of a Delivery changes only before it goes.")
-        if approval == row.get("approval"):
-            return dict(row)
+        if approval == row.get("approval") and (approval != NONE or self.is_approved(row)):
+            return dict(row)   # ``none`` again, on an email whose words changed after a person let it go, is that person approving what it says now
         now = now or now_iso()
-        changes: dict[str, Any] = {"approval": approval, "approvalPolicy": f"set for this Delivery by {by}"}
+        changes: dict[str, Any] = {"approval": approval, "approvalPolicy": f"{CHOSEN_FOR_THIS} {by}"}
         if approval == NONE:
             changes.update(approvedVersion=int(row["version"]), approvedBy=by, approvedAt=now)
         elif row.get("approvedBy") == SYSTEM:
             changes.update(approvedVersion=None, approvedBy=None, approvedAt=None)
         return self._change(row, changes, by=by, note=f"review changed from {row.get('approval')} to {approval}", now=now)
+
+    @staticmethod
+    def released_by_person(row: Mapping[str, Any]) -> bool:
+        """Whether an email goes because a person let that version go, and not because the list's own policy approves every version: a later version then waits for a person again."""
+        return row.get("channel") == EMAIL and row.get("approval") == NONE and str(row.get("approvalPolicy") or "").startswith(CHOSEN_FOR_THIS)
 
     def is_approved(self, row: Mapping[str, Any]) -> bool:
         """Whether the version that goes out is approved: the locked one once the Delivery is locked, otherwise the newest. A later version than ``approvedVersion`` is not."""

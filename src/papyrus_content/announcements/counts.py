@@ -44,6 +44,16 @@ class RecordSource(Protocol):
     def records(self, event_id: str) -> Sequence[Mapping[str, Any]]: ...
 
 
+def totals_of(source: Any, event_ids: Sequence[str]) -> tuple[dict[str, int], str | None]:
+    """The counts and the cost of a Delivery's events. A source that adds them up itself (``remote_email.RemoteEmail``: the site's function does, so no reader's row leaves the site) is asked
+    for them; any other gives its rows."""
+    totals = getattr(source, "totals", None)
+    if totals is not None:
+        return totals(event_ids)
+    rows_by_event = [list(source.records(event_id)) for event_id in event_ids]
+    return tally(rows_by_event), total_cost(rows_by_event)
+
+
 def reader_rows(rows: Sequence[Mapping[str, Any]]) -> list[Mapping[str, Any]]:
     """The rows that are about a reader, not about the event as a whole."""
     return [row for row in rows if row.get("recipientKey") != EVENT_LEVEL_RECIPIENT]
@@ -131,8 +141,7 @@ class DeliveryCounts:
             if row["channel"] != EMAIL:
                 raise RecordError(f"{delivery} is a {row['channel']} Delivery; only an email Delivery has counts, because only email has a record for each reader.")
             events = [entry["eventId"] for entry in attempt_log(row)]
-            rows_by_event = [list(source.records(event_id)) for event_id in events]
-            counts, cost = tally(rows_by_event), total_cost(rows_by_event)
+            counts, cost = totals_of(source, events)
             unchanged = counts_of(row) == counts if row.get("counts") else not any(counts.values())   # no record yet and nothing to record is not a change
             if unchanged and cost == row.get("cost"):
                 return row

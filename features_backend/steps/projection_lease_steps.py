@@ -50,6 +50,25 @@ class FakeTime:
             self.on_sleep(len(self.sleeps))
 
 
+class AtomicTable:
+    """The lock table with each call atomic, as DynamoDB makes a conditional write. The in-memory stand-in reads the item, checks the condition and
+    writes in separate steps, so two threads can both pass the check of one conditional put; real DynamoDB never grants a lease twice."""
+
+    def __init__(self, table) -> None:
+        self._table, self._lock = table, threading.Lock()
+
+    def __getattr__(self, name):
+        method = getattr(self._table, name)
+        if not callable(method):
+            return method
+
+        def atomic(*args, **kwargs):
+            with self._lock:
+                return method(*args, **kwargs)
+
+        return atomic
+
+
 class ObservingSource(PublishedContentSource):
     """Records whether the lease exists in the table each time the projection reads the published items."""
 
@@ -191,6 +210,7 @@ def project_dropped(context, slug: str) -> None:
 def two_projections(context) -> None:
     intervals: list[tuple[float, float]] = []
     failures: list[Exception] = []
+    table = AtomicTable(context.locks)
 
     def run(name: str) -> None:
         class SlowSource(PublishedContentSource):
@@ -199,7 +219,7 @@ def two_projections(context) -> None:
                 return super().all_published_items()
 
         lease = ProjectionLease(
-            context.locks, BUCKET, table_name=TABLE, owner=name, wait_seconds=30,
+            table, BUCKET, table_name=TABLE, owner=name, wait_seconds=30,
             sleep=lambda seconds: time.sleep(0.02), jitter=lambda: 0.0,
         )
         projection = projection_context(context, lease=lease, source=SlowSource(context.site.client))

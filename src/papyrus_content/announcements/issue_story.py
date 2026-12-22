@@ -326,6 +326,44 @@ def sent_twins(client: Any, announcements: Any, list_id: str, current_key: str, 
     return found
 
 
+def leave_the_next_issue(deliveries: Deliveries, row: Mapping[str, Any], sent: Sequence[str], *, by: str, now: str | None = None) -> None:
+    """After an issue is sent: the Stories it carried leave the list's later issue. An issue nobody released is still open after its time, so the next one, already open, holds its Stories too;
+    when a person releases the late one, no reader gets a Story twice. The account's Deliveries are read newest first and the read stops at the one that was sent. A person's pinned entry
+    stays (``Assembly.fill``)."""
+    from .assembly import Assembly
+
+    for later in deliveries.for_account(EMAIL, str(row["accountId"])):
+        if later["id"] == row["id"]:
+            return
+        if list(later.get("audience") or ()) != list(row.get("audience") or ()) or later.get("state") not in (DRAFTED, READY):
+            continue
+        lineage = working_story_of(later)
+        assembly = Assembly(versions=deliveries.documents) if lineage else Assembly(deliveries)
+        if assembly.fill(lineage or later["id"], [], by=by, already_sent=sent, now=now).wrote and lineage:
+            sync(deliveries, deliveries.documents, later["id"], by=by, now=now)
+
+
+def already_sent(client: Any, announcements: Any, list_id: str, current_key: str, stories: Sequence[str]) -> list[str]:
+    """The Stories in ``stories`` that an earlier issue of this list sent: the issue's Announcement ``announces`` each Story it carried once it went (``record_sent_stories``), one indexed read
+    for each Story. Nothing is scanned."""
+    from .link_reads import BY_OBJECT, CURRENT, announcements_of_story
+    from .records import STORY_KIND
+
+    warm = getattr(client, "warm_index", None)
+    if warm is not None:
+        warm(BY_OBJECT, [f"{STORY_KIND}#{story}#{CURRENT}" for story in stories])
+    prefix = f"roundup:{list_id}:"
+    issues: dict[str, bool] = {}   # the Announcements asked about: one issue carries many Stories and is read once
+
+    def earlier(announcement_id: str) -> bool:
+        if announcement_id not in issues:
+            row = announcements.get(announcement_id) or {}
+            issues[announcement_id] = str(row.get("dedupeKey") or "").startswith(prefix) and row["dedupeKey"] != current_key and row.get("state") != "cancelled"
+        return issues[announcement_id]
+
+    return [story for story in stories if any(earlier(str(link.get("subjectId"))) for link in announcements_of_story(client, story))]
+
+
 def adopt(deliveries: Deliveries, documents: StoryVersions, row: Mapping[str, Any], lineage: str, *, by: str, now: str) -> bool:
     """A list was switched to the Story while its period's issue already had a Delivery with words: the Story starts as that issue. Its subject is the Story's title and its blocks keep their
     owners and pins; the entries it holds and the removals people made come with it, so nothing a person wrote or removed is lost. Done once: a Story that holds words is left as it is. Returns

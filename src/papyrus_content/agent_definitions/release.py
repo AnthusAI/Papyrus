@@ -15,7 +15,7 @@ person would set. A definition that is gone from Git is retired on its record: t
 schedule (``registered_schedules``), and its registered copy and version stay as its history. A definition that comes back clears the mark.
 
 What this module never does: write the agent policy document (it does not import it), so a deploy cannot set a rung, a pause or a budget and a new agent
-arrives at the rung ``off``; adopt an automation onto a responsibility (adoption is an admin who is a person, ``papyrus procedures adopt``); or switch an
+arrives at the rung ``off``; adopt an automation onto a responsibility (adoption is an admin's, ``papyrus procedures adopt``); or switch an
 automation on. Where adopting and applying meet, applying registers the definition on the record and adopting names the responsibility the record fills;
 ``register`` refuses a record adopted as another responsibility than the definition's own.
 """

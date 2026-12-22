@@ -10,7 +10,7 @@ from papyrus_content.markus_renderer.content_markup import prepare_page, read_ci
 from papyrus_content.markus_renderer.derive import derive_body
 from papyrus_content.markus_renderer.build import render_fragment_text
 from papyrus_content.markus_renderer.tweet import TweetRendering, normalize_tweet_url, parse_tweet, post_id_of
-from papyrus_content.tweet_snapshot import FetchFailed, embedded_posts, ensure_tweet_snapshots, post_text, syndication_token
+from papyrus_content.tweet_snapshot import FetchFailed, embedded_post_warnings, embedded_posts, ensure_tweet_snapshots, post_text, syndication_token
 
 SYNDICATION = {
     "text": "Hello &amp; welcome https://t.co/abc https://t.co/pic", "lang": "en", "created_at": "2026-03-21T20:50:14.000Z",
@@ -185,8 +185,40 @@ class Save(unittest.TestCase):
         self.assertEqual(post, {"postId": "123456", "url": "https://x.com/NASA/status/123456", "snapshot": True})
 
 
-if __name__ == "__main__":
-    unittest.main()
+LONG_START = ("Most teams that try agents stop at a demo. The work after it is what decides whether anybody uses the thing: who owns it, who reads its mistakes, who pays "
+              "when it is wrong. We spent a year on that part, and wrote down what held up and what did not. With AINORO, AI teams can")
+
+
+class CutShort(unittest.TestCase):
+    """X's public service answers a long post with its start and a ``note_tweet`` that names the full text without carrying it."""
+
+    def saved(self, **answer):
+        return ensure_tweet_snapshots("title: T\n", BODY, fetch=lambda post_id: {**SYNDICATION, "display_text_range": None, **answer}, fetch_picture=fake_picture, rehost=lambda *_: None).front_matter_yaml
+
+    def test_a_marked_long_post_keeps_the_mark_and_warns_with_where_it_stops(self):
+        front = self.saved(text=LONG_START, note_tweet={"id": "Tm90ZVR3ZWV0OjE="})
+        self.assertTrue(tweet_snapshots_of(front)["123456"]["cutShort"])
+        (warning,) = embedded_post_warnings(front, BODY)
+        self.assertEqual(warning["code"], "tweet-cut-short")
+        self.assertIn('With AINORO, AI teams can"', warning["message"])
+        self.assertEqual([found.code for found in derive_body(front, BODY).warnings], ["tweet-cut-short"])
+
+    def test_a_marked_post_that_happens_to_stop_at_a_full_stop_still_warns(self):
+        self.assertEqual([row["code"] for row in embedded_post_warnings(self.saved(text="The start. ", note_tweet={"id": "x"}), BODY)], ["tweet-cut-short"])
+
+    def test_a_snapshot_saved_before_the_mark_is_judged_by_its_text(self):
+        self.assertEqual(len(LONG_START), 274)
+        front = self.saved(text=LONG_START)
+        self.assertNotIn("cutShort", tweet_snapshots_of(front)["123456"])
+        self.assertEqual([row["code"] for row in embedded_post_warnings(front, BODY)], ["tweet-cut-short"])
+
+    def test_whole_posts_do_not_warn(self):
+        for text in ("Short and unfinished", LONG_START[:-1] + ".", LONG_START[:-4] + " #AI", LONG_START[:-13] + "nasa.gov/x", LONG_START + " and more" * 9):
+            self.assertEqual(embedded_post_warnings(self.saved(text=text), BODY), [], text[-30:])
+
+    def test_a_chinese_character_counts_as_two(self):
+        self.assertEqual([row["code"] for row in embedded_post_warnings(self.saved(text="\u6587" * 140), BODY)], ["tweet-cut-short"])
+        self.assertEqual(embedded_post_warnings(self.saved(text="\u6587" * 100), BODY), [])
 
 
 class Refresh(unittest.TestCase):
@@ -209,3 +241,17 @@ class Refresh(unittest.TestCase):
                 operations._refresh_tweets(object(), {"lineageId": "s", "post": "999"}, caller, None)
         finally:
             operations._citation_version, publishing.with_tweet_snapshots, story_reporting.save_story_version = original
+
+    def test_refreshing_a_long_post_says_it_is_still_cut_short(self):
+        from papyrus_content import publishing, story_operations as operations
+        from unittest import mock
+
+        front = ensure_tweet_snapshots("title: T\n", BODY, fetch=lambda post_id: {**SYNDICATION, "note_tweet": {"id": "x"}}, fetch_picture=fake_picture, rehost=None).front_matter_yaml
+        row = {"id": "s-v1", "lineageId": "s", "bodyMarkus": BODY, "metadata": {"frontMatterYaml": front}}
+        with mock.patch.object(operations, "_citation_version", lambda *_: row), mock.patch.object(publishing, "with_tweet_snapshots", lambda *_, **__: front):
+            answer = operations._refresh_tweets(object(), {"lineageId": "s"}, operations.Caller(actor="agent", person=None, lane="x"), None)
+        self.assertEqual((answer["changed"], [row["code"] for row in answer["warnings"]]), (False, ["tweet-cut-short"]))
+
+
+if __name__ == "__main__":
+    unittest.main()

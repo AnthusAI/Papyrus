@@ -1578,8 +1578,11 @@ def agent_save_story_draft_action(arguments: dict, identity: dict, *, client=Non
         check = check_saved_version_best_effort(record["id"])
     except Exception:
         check = {"itemId": record["id"], "notChecked": "Editorial check unavailable; run a check on this saved version."}
+    from papyrus_content.tweet_snapshot import saved_post_warnings
+
+    warnings = saved_post_warnings(record)
     scheduled_note = schedule_save_note(client, record)   # a scheduled Story hears now, not at the time, that this version would not publish
-    return {"ok": True, "item": {"id": record["id"], "lineageId": lineage, "versionNumber": record["versionNumber"]}, "editorialCheck": check,
+    return {"ok": True, "item": {"id": record["id"], "lineageId": lineage, "versionNumber": record["versionNumber"]}, "editorialCheck": check, **({"warnings": warnings} if warnings else {}),
             **({"outline": outlined} if outlined is not None else {}), **({"scheduleNote": scheduled_note} if scheduled_note else {})}
 
 

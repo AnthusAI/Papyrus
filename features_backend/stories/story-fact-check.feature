@@ -197,6 +197,7 @@ Feature: Every citation is checked before a Story publishes
     And the checker records the answers
     Then the checklist item "fact_check" is "done"
     And the checklist item "fact_check" was changed by the agent "Claude Code"
+    And the worklist was read with papyrus and the answers were recorded with papyrus_write
     When the Story is published by an editor
     Then publishing succeeded
 

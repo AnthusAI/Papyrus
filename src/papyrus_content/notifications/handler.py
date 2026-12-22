@@ -4,14 +4,15 @@
 * ``email``      the site's email queue: one queued delivery, or one fan-out page of a public kind, per message; also a direct call for one test copy of an issue (``trial_send.py``)
 * ``x``         the site's x queue: one queued announcement post per message (``x_sender.py``); only where the site is wired for X
 * ``broadcast``  direct (synchronous) invocations by the shared procedure runner: submit, read or withdraw one X announcement through this site's Caducus wiring
-                 (``announcements/remote_broadcaster.py``); only where the site is wired for X
-* ``flush``      every minute: groups whose window ended
+                 (``announcements/remote_broadcaster.py``; only where the site is wired for X), or hand over and read one email Delivery's attempt (``email_handover.py``)
+* ``flush``      every minute: groups whose window ended, and each email Delivery whose Caducus record changed is settled (``email_handover.settle_marked``)
 * ``ses_events`` EventBridge, SES events of the site's configuration set for mail this site sent
 * ``pause``      EventBridge, the bounce and complaint alarms: turns sending off (only on a site without the newsletter)
 """
 
 from __future__ import annotations
 
+import json
 from typing import Any, Mapping
 
 from . import public
@@ -43,7 +44,16 @@ def router(event: Mapping[str, Any], context: Any = None) -> dict[str, Any]:
 def email_with(rt: Runtime, event: Mapping[str, Any]) -> dict[str, Any]:
     from caducus.notify.handlers.email_sender import handle_batch
 
-    return handle_batch(rt.store, rt.email, event, fan_out=rt.router.fan_out_page)
+    def fan_out(body: Mapping[str, Any]) -> int:
+        covered = rt.router.fan_out_page(body)
+        rt.pages.handled(body)
+        return covered
+
+    answer = handle_batch(rt.store, rt.email, event, fan_out=fan_out)
+    # Before the batch is answered: a failure here returns the messages, and handling one again mails nobody twice.
+    for event_id in sorted({str(body.get("fanout") or body.get("eventId") or "") for body in (json.loads(record["body"]) for record in event["Records"])}):
+        rt.marks.change(event_id)
+    return answer
 
 
 def email(event: Mapping[str, Any], context: Any = None) -> dict[str, Any]:
@@ -95,12 +105,30 @@ def x(event: Mapping[str, Any], context: Any = None) -> dict[str, Any]:
     return x_with(runtime(), event)
 
 
-def broadcast_with(rt: Runtime, event: Mapping[str, Any]) -> dict[str, Any]:
+def site_deliveries() -> Any:
+    """The site's own Delivery records, read and written with this function's role (the operator lane)."""
+    from papyrus_content.announcements.deliveries import Deliveries
+    from papyrus_content.graphql_authoring import create_authoring_client
+
+    return Deliveries(create_authoring_client()[0])
+
+
+def broadcast_with(rt: Runtime, event: Mapping[str, Any], deliveries: Any = site_deliveries) -> dict[str, Any]:
     """One Broadcaster call for the runner. A refusal is an answer (``ok`` false, with its kind), so the runner raises the same error the in-process Broadcaster would."""
     from papyrus_content.announcements.caducus_errors import error_code
     from papyrus_content.announcements.records import RecordError
     from papyrus_content.announcements.remote_broadcaster import view_payload
+    from papyrus_content.announcements.remote_email import OPERATIONS as EMAIL_OPERATIONS
 
+    if event.get("operation") in EMAIL_OPERATIONS:
+        from .email_handover import operate
+
+        try:
+            return operate(rt, deliveries, event)
+        except KeyError as missing:
+            return {"ok": False, "error": "record", "message": f"The request is missing {missing.args[0]}."}
+        except RecordError as error:
+            return {"ok": False, "error": error_code(error), "message": str(error)}
     if rt.broadcaster is None:
         return {"ok": False, "error": "record", "message": "This site is not wired for X (X_QUEUE_URL is not set), so nothing can be posted."}
     operation = event.get("operation")
@@ -140,14 +168,21 @@ def broadcast(event: Mapping[str, Any], context: Any = None) -> dict[str, Any]:
     return broadcast_with(runtime(), event)
 
 
+def flush_with(rt: Runtime, deliveries: Any = site_deliveries, *, now: str | None = None) -> dict[str, int]:
+    from .email_handover import settle_marked
+
+    sent = rt.router.tick()   # first, so a settling that fails holds back no group
+    return {"sent": sent, "settled": settle_marked(rt, deliveries, now=now)}
+
+
 def flush(event: Any = None, context: Any = None) -> dict[str, int]:
     from .runtime import runtime
 
-    return {"sent": runtime().router.tick()}
+    return flush_with(runtime())
 
 
 def ses_events_with(rt: Runtime, event: Mapping[str, Any]) -> str:
-    return apply_ses_event(rt.store, rt.log, rt.settings, event, rt.audience)
+    return apply_ses_event(rt.store, rt.log, rt.settings, event, rt.audience, rt.marks)
 
 
 def ses_events(event: Mapping[str, Any], context: Any = None) -> Mapping[str, Any]:

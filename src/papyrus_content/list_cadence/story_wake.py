@@ -126,7 +126,7 @@ class Services:
     #: The deliver step for X: ``now -> the Deliveries sent`` (``announcements.x_delivery.send_due`` over the site's Broadcaster). None where the site has no X part. It raises
     #: ``ChannelNotAvailable`` when the site is set to On and has no Caducus ``x`` channel wired.
     send_x: Callable[[str | None], list[dict[str, Any]]] | None = None
-    #: The deliver step for email: ``now -> the Deliveries handed to Caducus`` (``announcements.email_delivery.send_due_email``). None where the site has no email queue.
+    #: The deliver step for email: ``now -> the Deliveries handed to Caducus`` (``announcements.email_delivery.send_due_email``). None in a run with no deliver step.
     send_email: Callable[[str | None], list[dict[str, Any]]] | None = None
     #: The invariant check of one Announcement (``announcements.invariants.check``): ``announcement id -> the report``. Run for each Announcement a wake is about, before anything is sent.
     invariants: Callable[[str], Any] | None = None
@@ -232,9 +232,10 @@ def site_delivery_timers(environ: Mapping[str, str], client: Any) -> Any:
 
 
 def deliver_steps(client: Any, environ: Mapping[str, str], deliveries: Any, announcements: Announcements, *, lists: Callable[[], Mapping[str, Any]],
-                  functions: Any = None, fetch_page: Any = None, fetch_image: Any = None, fetch_sitemap: Any = None, story_loader: Any = None) -> tuple[Callable[[str | None], list[dict[str, Any]]], Callable[[str | None], list[dict[str, Any]]]]:
+                  functions: Any = None, fetch_page: Any = None, fetch_image: Any = None, fetch_sitemap: Any = None, story_loader: Any = None, invoke: Any = None) -> tuple[Callable[[str | None], list[dict[str, Any]]], Callable[[str | None], list[dict[str, Any]]]]:
     """The deliver steps of a real run, X then email, over ``deliveries`` (which hold the site's timers): ``now -> the Deliveries handed over``. The announce agent runs them after it
-    decides, and the engine's ``deliver_due`` run when a Delivery's time comes. ``lists`` reads the lists' settings, which only the email channel needs."""
+    decides, and the engine's ``deliver_due`` run when a Delivery's time comes. ``lists`` reads the lists' settings, which only the email channel needs; ``invoke`` calls the site's
+    broadcast function (a spec passes its own)."""
     from papyrus_content.announcements.handlers import Functions
     from papyrus_content.announcements.spend import ledger_from_environment
     from papyrus_content.announcements.x_delivery import send_due
@@ -242,6 +243,8 @@ def deliver_steps(client: Any, environ: Mapping[str, str], deliveries: Any, anno
     from papyrus_content.announcements.email_channel import CaducusEmail
     from papyrus_content.announcements.email_delivery import send_due_email
     from papyrus_content.announcements.records import EMAIL
+    from papyrus_content.announcements.remote_broadcaster import ENVIRONMENT
+    from papyrus_content.announcements.remote_email import site_email
     from .quiet_hours import latest_quiet_end
     from papyrus_content.notifications.runtime import build_runtime
 
@@ -250,12 +253,14 @@ def deliver_steps(client: Any, environ: Mapping[str, str], deliveries: Any, anno
     # The site's Broadcaster is the one its config provides (the notifications function's X queue); a site without one has None, and a site set to On without it refuses to run.
     wired = build_runtime(environ) if environ.get("EMAIL_QUEUE_URL") else None
     broadcaster = wired.broadcaster if wired is not None else remote_broadcaster(environ)
-    # Email goes to Caducus through the router and delivery log of the site's own notifications function; a site without its email queue has no email channel.
-    email = None
-    if wired is not None:
+    # Email goes to Caducus through the site's own notifications functions: over their router and delivery log where this process holds the site's wiring, else through the site's broadcast
+    # function (``remote_email``), asked only when an email Delivery is due. A site that sends no email this way has no email channel, and its Deliveries wait.
+    def email() -> Any:
+        if wired is None:
+            return site_email((environ.get(ENVIRONMENT) or "").strip() or None, lists, alert_facts, invoke)
         base = f"/{wired.settings.base_path}" if wired.settings.base_path else ""
         facts_of = message_facts(lists, wired.settings.from_name, wired.settings.site_origin.rstrip("/") + base + "/", alert_facts)   # an issue of a roundup list is read as an issue
-        email = CaducusEmail(wired.router, wired.log, wired.settings.site_id, facts_of, lists=lists())
+        return CaducusEmail(wired.router, wired.log, wired.settings.site_id, facts_of, lists=lists(), fanned_out=wired.pages.finished)
     send_args = {"site_origin": (environ.get("SITE_ORIGIN") or "").strip(),
                  "addresses": story_address.from_environment(environ),
                  "fetch_page": fetch_page, "fetch_image": fetch_image, "fetch_sitemap": fetch_sitemap}

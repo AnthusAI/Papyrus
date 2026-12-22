@@ -19,7 +19,8 @@ def test_layer_1_lists_groups_under_job_headings_in_order():
     assert positions == sorted(positions)
     assert re.search(r"Daily & Discovery\n  today .*\n  references .*\n  reviews", text)
     assert "  help " in text and "  guide " in text
-    assert text.splitlines()[-1] == "Next: papyrus <group> --help"
+    assert text.splitlines()[-3:] == ["Next: papyrus <group> --help", "New here: papyrus guide getting-started", "Skills: papyrus skills list"]
+    assert render_help((), everything, surface="cli").splitlines()[-1] == "Next: papyrus <group> --help"
 
 
 def test_layer_2_lists_verbs_under_stage_headings_with_read_and_write_tags():

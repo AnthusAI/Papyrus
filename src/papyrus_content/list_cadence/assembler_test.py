@@ -221,3 +221,83 @@ def test_at_the_rung_draft_it_writes_the_draft_issue_and_leaves_its_release_to_a
     (done,) = site.run(rung="draft")
     row = issue(site)
     assert done.added == ["tide-tables"] and row["approval"] == records.HARD and row["state"] == "ready"
+
+
+# --- an issue that never went, and one that went late ---------------------------------------------------------------------------------------------------
+
+NEXT_KEY = "roundup:weekly:2026-W49"
+
+
+def _send(site, key, at):
+    from papyrus_content.announcements.attempts import Attempts
+
+    row = next(row for row in site.deliveries.for_announcement(records.announcement_id(key)))
+    site.deliveries.approve(row, version=int(row["version"]), by="ryan", now=at)
+    attempts = Attempts(site.deliveries)
+    _, entry = attempts.open(row["id"], by="deliver", now=at)
+    return attempts.close(row["id"], entry["number"], "sent", by="deliver", now=at)
+
+
+def _slots(site, key):
+    row = next(row for row in site.deliveries.for_announcement(records.announcement_id(key)))
+    return [slot["story"] for slot in Assembly(site.deliveries).slots(row["id"])]
+
+
+def _with_records(*names):
+    site = Site(qualified=[story(name) for name in names])
+    for name in names:
+        site.backend.add_story(name, stars=4)
+    return site
+
+
+def test_an_unreleased_issue_stays_open_until_the_next_send_time_and_is_then_cancelled():
+    site = _with_records("tide-tables")
+    site.run()
+    (done,) = site.run(now="2026-11-24T09:00:00Z")   # the day after its time: the next issue is open and holds its Stories, and a person may still release the late one
+    assert done.issue == NEXT_KEY and not done.cancelled and issue(site)["state"] == "ready"
+    (done,) = site.run(now="2026-11-30T09:00:00Z")   # the next issue's time
+    assert done.cancelled == [KEY] and site.announcements.by_dedupe_key(KEY)["state"] == "cancelled"
+    assert "cancelled roundup:weekly:2026-W48" in assembler.summary_of([done]) and assembler.declaration([done]) == {}
+    assert any(KEY in str(entry) for entry in assembler.run_writes([done]))
+
+
+def test_an_unreleased_issue_a_person_moved_to_a_later_time_is_not_cancelled():
+    site = _with_records("tide-tables")
+    site.run()
+    site.deliveries.move_release(issue(site), "2026-12-02T09:00:00Z", by="ryan", now=NOW)
+    (done,) = site.run(now="2026-11-30T09:00:00Z")
+    assert not done.cancelled and issue(site)["state"] == "ready"
+
+
+def test_a_story_a_late_issue_sent_leaves_the_next_one_which_waits_with_no_words():
+    site = _with_records("tide-tables")
+    site.run()
+    site.run(now="2026-11-24T09:00:00Z")
+    assert _slots(site, NEXT_KEY) == ["tide-tables"]
+    _send(site, KEY, "2026-11-24T10:00:00Z")
+    row = next(row for row in site.deliveries.for_announcement(records.announcement_id(NEXT_KEY)))
+    assert _slots(site, NEXT_KEY) == [] and row["state"] == "drafted" and site.deliveries.releasable(row, "2026-12-01T09:00:00Z") == (False, "the words are not ready")
+    site.qualified.append(story("old-maps"))
+    site.backend.add_story("old-maps", stars=4)
+    site.services.already_sent = lambda list_id, key, lineages: issue_story.already_sent(site.backend, site.announcements, list_id, key, lineages)
+    (done,) = site.run(now="2026-11-25T09:00:00Z")
+    row = next(row for row in site.deliveries.for_announcement(records.announcement_id(NEXT_KEY)))
+    assert done.added == ["old-maps"] and done.left_out == {"tide-tables": "already sent in an earlier issue"} and row["state"] == "ready"
+
+
+def test_an_entry_a_person_pinned_in_the_next_issue_stays_when_the_late_one_is_sent():
+    site = _with_records("tide-tables")
+    site.run()
+    site.run(now="2026-11-24T09:00:00Z")
+    row = next(row for row in site.deliveries.for_announcement(records.announcement_id(NEXT_KEY)))
+    Assembly(site.deliveries).pin(row["id"], "tide-tables", replaces=1, by="ada", now=NOW)
+    _send(site, KEY, "2026-11-24T10:00:00Z")
+    assert _slots(site, NEXT_KEY) == ["tide-tables"]
+
+
+def test_the_next_issue_does_not_start_while_an_approved_one_is_about_to_go():
+    site = _with_records("tide-tables")
+    site.run()
+    site.deliveries.approve(issue(site), version=1, by="ryan", now=NOW)
+    (done,) = site.run(now="2026-11-23T09:00:00Z")   # the list's tick, at the moment the approved issue goes
+    assert done.code == "earlier_issue_going" and site.announcements.by_dedupe_key(NEXT_KEY) is None and issue(site)["state"] == "ready"

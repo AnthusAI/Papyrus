@@ -2141,6 +2141,8 @@ export type AnnouncementsWhereResult = {
       words: string;
       /** The Lucide icon of the state. */
       mark: string;
+      /** The Delivery's own words, when the list was asked for them; null for one that has none yet. */
+      text?: string | null;
       /** The review in words and a mark: words, mark and approval (none, soft or hard). Null for a Delivery that will not go. */
       approval?: Record<string, unknown> | null;
       releaseAt?: string | null;
@@ -2187,6 +2189,8 @@ export type AnnouncementsRecentInput = {
   limit?: number;
   /** The next value of the last page: shows the Announcements released before that time. */
   before?: string;
+  /** Add each Delivery's words: the words that went for one that was sent or is locked to go, the newest draft for any other. Each one is a file read, so ask for a short page. */
+  text?: boolean;
 };
 
 export type AnnouncementsRecentResult = {
@@ -2220,6 +2224,8 @@ export type AnnouncementsRecentResult = {
       words: string;
       /** The Lucide icon of the state. */
       mark: string;
+      /** The Delivery's own words, when the list was asked for them; null for one that has none yet. */
+      text?: string | null;
       /** The review in words and a mark: words, mark and approval (none, soft or hard). Null for a Delivery that will not go. */
       approval?: Record<string, unknown> | null;
       releaseAt?: string | null;
@@ -2272,6 +2278,8 @@ export type AnnouncementsRecentResult = {
     words: string;
     /** The Lucide icon of the state. */
     mark: string;
+    /** The Delivery's own words, when the list was asked for them; null for one that has none yet. */
+    text?: string | null;
     /** The review in words and a mark: words, mark and approval (none, soft or hard). Null for a Delivery that will not go. */
     approval?: Record<string, unknown> | null;
     releaseAt?: string | null;

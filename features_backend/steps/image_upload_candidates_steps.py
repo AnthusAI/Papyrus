@@ -459,6 +459,20 @@ def one_and_one(context, lineage):
     assert world.status == 0 and len(pictures) == 1 and len(world.backend.file_rows()) == 1 and len(_candidates(world)) == 1, (world.status, pictures)
 
 
+@then("that candidate is ours with no credit, and keeps who added it and who said so")
+def ours_now(context):
+    [candidate] = _candidates(_world(context))
+    provenance = candidate["provenance"]
+    assert provenance["ours"] is True and not provenance["credit"], provenance
+    assert provenance["addedBy"] == "cli" and provenance["ownerSaidBy"] == "cli" and provenance["ownerSaidThrough"] == "cli" and provenance["ownerSaidAt"], provenance
+
+
+@then('the candidate records the credit "{credit}" and that it is not ours')
+def credited_again(context, credit):
+    [candidate] = _candidates(_world(context))
+    assert (candidate["provenance"]["credit"], candidate["provenance"]["ours"]) == (credit, False), candidate["provenance"]
+
+
 @when('an agent brings "{name}" in on the hosted tools and runs "images candidates show" for it')
 def agent_brings_in(context, name):
     world = _hosted(context)

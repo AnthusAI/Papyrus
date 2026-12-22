@@ -85,6 +85,7 @@ class Composed:
     row_changes: Mapping[str, Any] = field(default_factory=dict)
     entry_extra: Mapping[str, Any] = field(default_factory=dict)
     force: bool = False                       # a save that is a version even when nothing about the words changed (choosing a candidate)
+    may_be_empty: bool = False                # a refill that took the last Story out of an issue: the version has no words, and the Delivery is a draft that cannot go until it has some
     posts: Sequence[Mapping[str, Any]] | None = None   # a thread: each post's kind and picture (``thread.structure_of``), recorded on the version beside its words
 
 
@@ -204,7 +205,9 @@ class Versions:
             made = compose(row, head, head_text or "", number)
             made = replace(made, entry_extra={**{name: head[name] for name in CARRIED if head and name in head}, **made.entry_extra})   # what an assembly keeps beside the words rides along every save
             text = made.text if made.text is not None else dt.join_blocks(made.texts)
-            if not text.strip():
+            if not text.strip() and made.may_be_empty and head is None:
+                return Saved(row, None, UNCHANGED, "Nothing changed: the draft has no words yet.")
+            if not text.strip() and not made.may_be_empty:
                 raise RecordError("A version has words: a Delivery's words are not saved empty.")
             structure = list(made.posts) if made.posts is not None else None
             if structure is None and head and head.get(thread.POSTS):
@@ -223,7 +226,9 @@ class Versions:
                                        "checks": [dict(check) for check in [*checks, *(_kept_plan(row, checks) if not structure else [])]] or None, **dict(made.row_changes)}
             if mode == PREFERRED:
                 changes["preferredVersion"] = number
-            elif row.get("approval") == NONE:   # fully automatic: the policy approves the new version at once, as it does a Story's next version
+            elif not text.strip():
+                changes.update(state=DRAFTED, approvedVersion=None, approvedBy=None, approvedAt=None)
+            elif row.get("approval") == NONE and not self.deliveries.released_by_person(row):   # fully automatic: the policy approves the new version at once, as it does a Story's next version
                 changes.update(approvedVersion=number, approvedBy=SYSTEM, approvedAt=now)
             try:
                 written = self.deliveries._change(row, changes, by=by, note=f"{note}: version {number}" + (" (preferred, an attempt is open)" if mode == PREFERRED else ""), now=now)

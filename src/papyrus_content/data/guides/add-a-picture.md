@@ -6,7 +6,7 @@ The stored bytes decide, not what you say about them. The type is read from the 
 
 ## From a file on this machine (command line)
 
-One command does the upload address, the upload and the candidate. `--dark-file` is the same picture for dark mode. `--ours` says the picture is ours; for anyone else's, give `--credit` (and `--licence` and `--source-url` when you have them) instead:
+One command does the upload address, the upload and the candidate. `--dark-file` is the same picture for dark mode. `--ours` says the picture is ours (bring the same file in again to correct whose it is: what you say last counts); for anyone else's, give `--credit` (and `--licence` and `--source-url` when you have them) instead:
 
 ```
 papyrus images candidates create --story story-1 --image-type cover-illustration --file cover.png --dark-file cover.dark.png --ours

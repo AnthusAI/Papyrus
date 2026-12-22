@@ -1,6 +1,6 @@
 Feature: Adopting an automation onto a standing responsibility
   An automation that ran before the agent policy existed starts no run once the runner enforces the policy, until a person adopts it:
-  names the one responsibility it fills. Adoption is data on the Automation record. It is set by an admin who is a person and is never
+  names the one responsibility it fills. Adoption is data on the Automation record. It is set by an admin, or an agent in an admin's session, and is never
   inferred from the procedure or the trigger. It sets no rung: the rung stays a separate admin action in the agent policy, so adopting
   never starts a run and never lifts a pause.
 
