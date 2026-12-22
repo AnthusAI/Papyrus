@@ -1,8 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Ban, ChevronDown, ChevronUp, CircleCheck, CircleHelp, ListChecks, MessageSquarePlus, RotateCcw, SkipForward, X, type LucideIcon } from "lucide-react";
-import { IssueCard, IssueIdFormatProvider } from "@kanbus/ui";
+import { Ban, ChevronDown, ChevronUp, Circle, CircleCheck, CircleHelp, ListChecks, MessageSquarePlus, RotateCcw, SkipForward, X, type LucideIcon } from "lucide-react";
 import { addStoryChecklistNote, loadStoryChecklistSteps, saveStoryChecklistStep } from "./story-checklist-client";
 import {
   MANUAL_STEP_KEYS,
@@ -15,7 +14,6 @@ import {
   projectStoryStepIssues,
   stepActorText,
   stepChangeProblem,
-  storyStepBoardConfig,
   summarizeStoryChecklist,
   type StoryClaim,
   type StoryStepNote,
@@ -30,14 +28,16 @@ const CHOICES: { state: Exclude<Choice, "note">; label: string; icon: LucideIcon
   { state: "not_applicable", label: "Not applicable", icon: Ban },
 ];
 const FACT_CHECK_STEP_KEY = "fact_check";
-const STEP_CONFIG = storyStepBoardConfig();
-const stepIdText = (issue: { id: string }) => (issue as { step?: StoryStepRecord }).step?.stepKey ?? issue.id;
+const STATE_ICONS: Record<StoryStepState, LucideIcon> = { open: Circle, done: CircleCheck, skipped: SkipForward, not_applicable: Ban };
+/** A ticked box is a step that counts toward the progress: done, or not applicable. A skipped step was not done, so its box stays empty and its details say why. */
+const isTicked = (state: StoryStepState) => state === "done" || state === "not_applicable";
 
 /**
- * The Story's editorial checklist, shown in its panel as Kanbus sub-tasks: Kanbus's own cards (`type: "sub-task"`, `parent` the Story's card) in its list view, each with its
- * state as a word and an icon, who changed it and when, and the reason or findings. Under every step are the buttons a person can use: mark it done (a review step needs
- * a short note of what it found), skip it or mark it not applicable (each needs a reason), or reopen it. The steps are read by the Story when the panel opens, never for a
- * card. The commands an agent runs live in the CLI and the agent's context, not here.
+ * The Story's editorial checklist, as a plain list: a check box and the step's name, crossed out once ticked, and nothing else until a step is opened (PPY-7ff959).
+ * The box marks a step done or opens it again; a review step's box opens its details, because its done needs a short note of what it found. A step's details hold its
+ * state as a word and an icon, who changed it and when, the reason or findings, the notes, and the buttons to skip it, mark it not applicable (each needs a reason),
+ * reopen it or add a note. The steps are read by the Story when the panel opens, never for a card. The commands an agent runs live in the CLI and the agent's context,
+ * not here.
  */
 export function StoryChecklistPanel({ lineageId, storyIssueId, claims = [], onChanged }: { lineageId: string; storyIssueId: string; claims?: readonly StoryClaim[]; onChanged?: () => void }) {
   const [steps, setSteps] = useState<StoryStepRecord[] | null>(null);
@@ -45,13 +45,21 @@ export function StoryChecklistPanel({ lineageId, storyIssueId, claims = [], onCh
   const [editing, setEditing] = useState<{ stepKey: string; choice: Choice } | null>(null);
   const [text, setText] = useState("");
   const [expandedNotes, setExpandedNotes] = useState<Set<string>>(new Set());
+  const [openSteps, setOpenSteps] = useState<Set<string>>(new Set());
   const [savingKey, setSavingKey] = useState<string | null>(null);
   const [problem, setProblem] = useState<{ stepKey: string; message: string } | null>(null);
   const load = useCallback(() => loadStoryChecklistSteps(lineageId).then(setSteps, reason => setError(reason instanceof Error ? reason.message : "Could not load the checklist.")), [lineageId]);
-  useEffect(() => { setSteps(null); setError(null); setEditing(null); void load(); }, [load]);
+  useEffect(() => { setSteps(null); setError(null); setEditing(null); setOpenSteps(new Set()); void load(); }, [load]);
   const subTasks = useMemo(() => projectStoryStepIssues(storyIssueId, steps ?? []), [steps, storyIssueId]);
   const progress = useMemo(() => steps?.length ? checklistProgressText(summarizeStoryChecklist(steps, [], 0)) : null, [steps]);
   const choose = (stepKey: string, choice: Choice | null) => { setEditing(choice ? { stepKey, choice } : null); setText(""); setProblem(null); };
+  const openStep = (stepKey: string) => setOpenSteps(current => new Set(current).add(stepKey));
+  const toggleStep = (stepKey: string) => setOpenSteps(current => { const next = new Set(current); if (!next.delete(stepKey)) next.add(stepKey); return next; });
+  const tick = (step: StoryStepRecord) => {
+    if (isTicked(step.state)) void save(step, "open", {});
+    else if (MANUAL_STEP_KEYS.includes(step.stepKey)) { openStep(step.stepKey); choose(step.stepKey, "done"); }
+    else void save(step, "done", {});
+  };
   const save = async (step: StoryStepRecord, state: StoryStepState, input: { reason?: string; note?: string }) => {
     const found = stepChangeProblem(step.stepKey, state, input);
     if (found) { setProblem({ stepKey: step.stepKey, message: found }); return; }
@@ -62,6 +70,7 @@ export function StoryChecklistPanel({ lineageId, storyIssueId, claims = [], onCh
       await load();
       onChanged?.();
     } catch (reason) {
+      openStep(step.stepKey);
       setProblem({ stepKey: step.stepKey, message: reason instanceof Error ? reason.message : "The change could not be saved." });
     } finally { setSavingKey(null); }
   };
@@ -84,14 +93,26 @@ export function StoryChecklistPanel({ lineageId, storyIssueId, claims = [], onCh
     {error ? <p role="alert" className="story-checklist-note">{error}</p> : null}
     {!error && steps === null ? <p className="story-checklist-note" aria-busy="true">Loading the checklist.</p> : null}
     {steps && !steps.length ? <p className="story-checklist-note">This Story has no checklist yet. It gets one the next time it changes.</p> : null}
-    {subTasks.length ? <IssueIdFormatProvider formatIssueId={stepIdText}>
-      <ol className="story-checklist-steps">
+    {subTasks.length ? <ol className="story-checklist-steps">
         {subTasks.map(issue => {
           const step = issue.step;
           const busy = savingKey === step.stepKey;
           const open = editing?.stepKey === step.stepKey ? editing.choice : null;
-          return <li key={issue.id} className="story-checklist-step" data-step-key={step.stepKey}>
-            <IssueCard issue={issue} priorityName={STORY_STEP_STATE_PRESENTATION[step.state].label} config={STEP_CONFIG} motion={{ mode: "static" }} />
+          const shown = openSteps.has(step.stepKey);
+          const detailsId = `story-step-details-${step.stepKey}`;
+          const StateIcon = STATE_ICONS[step.state];
+          const Chevron = shown ? ChevronUp : ChevronDown;
+          return <li key={issue.id} className="story-checklist-step" data-step-key={step.stepKey} data-step-state={step.state}>
+            <div className="story-checklist-row">
+              <input type="checkbox" className="story-checklist-box" data-step-box aria-label={issue.title} checked={isTicked(step.state)} disabled={busy} onChange={() => tick(step)} />
+              <button type="button" className="story-checklist-name" data-step-toggle aria-expanded={shown} aria-controls={detailsId} onClick={() => toggleStep(step.stepKey)}>
+                <span className="story-checklist-title">{issue.title}</span><Chevron aria-hidden size={14} />
+              </button>
+            </div>
+            {shown ? <div className="story-checklist-details" id={detailsId} data-step-details>
+            <p className="story-checklist-state"><StateIcon aria-hidden size={14} />{STORY_STEP_STATE_PRESENTATION[step.state].label}</p>
+            {issue.assignee || issue.updated_at ? <p className="story-checklist-meta">{[issue.assignee, formatStepTime(issue.updated_at)].filter(Boolean).join(" · ")}</p> : null}
+            {issue.excerpt ? <p className="story-checklist-finding">{issue.excerpt}</p> : null}
             <div className="story-checklist-actions" data-story-step-actions={step.stepKey}>
               {open === null ? <div className="story-checklist-buttons">
                 {step.state === "open"
@@ -111,10 +132,10 @@ export function StoryChecklistPanel({ lineageId, storyIssueId, claims = [], onCh
             </div>
             {step.stepKey === FACT_CHECK_STEP_KEY && claims.length ? <StoryClaimList claims={claims} /> : null}
             {step.notes.length ? <StepNotes notes={step.notes} expanded={expandedNotes.has(step.stepKey)} onToggle={() => setExpandedNotes(current => { const next = new Set(current); if (!next.delete(step.stepKey)) next.add(step.stepKey); return next; })} /> : null}
+            </div> : null}
           </li>;
         })}
-      </ol>
-    </IssueIdFormatProvider> : null}
+      </ol> : null}
   </section>;
 }
 

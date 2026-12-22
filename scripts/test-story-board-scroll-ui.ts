@@ -165,7 +165,8 @@ const scenarios: Record<string, () => Promise<void>> = {
       try {
         const panel = page.locator(".kb-issue-detail");
         await panel.locator("[data-newsroom-article-view=preview]").waitFor();
-        await panel.locator("[data-story-checklist] .issue-card").first().waitFor();
+        await panel.locator("[data-story-checklist] [data-step-key]").first().waitFor();
+        for (const step of await panel.locator("[data-step-toggle]").all()) await step.click();   // the folded details must fit too
         for (const view of ["preview", "edit", "trail", "references"]) {
           await panel.locator(`[data-newsroom-article-view=${view}]`).click();
           await page.waitForTimeout(300);
