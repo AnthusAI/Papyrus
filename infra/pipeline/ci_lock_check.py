@@ -11,6 +11,8 @@ As a script it runs inside the virtualenv under test and prints JSON:  python ci
 from __future__ import annotations
 
 import json
+import os
+import re
 import sys
 import tomllib
 from importlib import metadata
@@ -22,7 +24,11 @@ CI_EXTRAS = ("newsroom", "markus", "priming")
 CI_GROUPS = frozenset({"main", "dev", "cyclotron"})
 NODE_PROJECTS = (".", "infra/amplify-app-shell")
 SYNC_PYTHON = 'poetry install --sync --no-root --no-interaction --extras "newsroom markus priming" --with cyclotron'
+#: The package itself, as CI's install has it, from the main checkout: the shared virtualenv's editable install must not point at a worktree that goes away.
+SYNC_PACKAGE = "poetry install --only-root --no-interaction"
 SYNC_NODE = "npm ci"
+#: 22.12.0 fails scripts/test-kanbus-themes.mts and scripts/test-backend-synth.mjs; 22.24.0 passes the whole suite (fresh Mac, 2026-12-22). CI installs the newest 22.
+MINIMUM_NODE = (22, 24, 0)
 
 
 class Mismatch(NamedTuple):
@@ -79,6 +85,46 @@ def python_mismatches(lock_text: str, installed: dict[str, str]) -> list[Mismatc
     return sorted(found, key=lambda m: m.package.lower())
 
 
+def package_mismatches(pyproject_text: str, installed: dict[str, str]) -> list[Mismatch]:
+    """The project itself must be installed: without its metadata the CLI calls itself version 0.0.0+source, and a CLI spec fails."""
+    project = tomllib.loads(pyproject_text)["project"]
+    return [] if canonical(project["name"]) in installed else [Mismatch("python", ".", project["name"], "", project["version"])]
+
+
+def node_version_problem(version: str) -> str | None:
+    """What is wrong with this `node --version`, if anything."""
+    need = ".".join(map(str, MINIMUM_NODE))
+    numbers = re.match(r"v?(\d+)\.(\d+)\.(\d+)", version.strip())
+    if not numbers:
+        return f"node is not on the PATH (or does not say its version); the suite needs {need} or newer"
+    if tuple(map(int, numbers.groups())) < MINIMUM_NODE:
+        return f"node {numbers.group(0).lstrip('v')} is too old for the suite: it needs {need} or newer (nvm install {MINIMUM_NODE[0]})"
+    return None
+
+
+def broken_scripts(virtualenv: Path) -> list[Path]:
+    """Console scripts whose interpreter is gone ("bad interpreter"): until 2026-12-22 --sync installed through a link in a temporary directory."""
+    broken = []
+    for script in sorted((virtualenv / "bin").iterdir()):
+        if script.is_symlink() or not script.is_file():
+            continue
+        with script.open("rb") as file:
+            first = file.readline(4096)
+        interpreter = first[2:].split() if first.startswith(b"#!") else []
+        if interpreter and not Path(os.fsdecode(interpreter[0])).exists():
+            broken.append(script)
+    return broken
+
+
+def repair_scripts(virtualenv: Path) -> list[Path]:
+    """Point those scripts at the virtualenv's own Python."""
+    repaired = broken_scripts(virtualenv)
+    for script in repaired:
+        rest = script.read_bytes().split(b"\n", 1)[1]
+        script.write_bytes(b"#!" + os.fsencode(virtualenv / "bin" / "python") + b"\n" + rest)  # keeps the file's mode
+    return repaired
+
+
 def node_mismatches_in(lock_path: Path, modules: Path, project: str) -> list[Mismatch]:
     if not lock_path.is_file():
         return []
@@ -100,7 +146,7 @@ def node_mismatches_in(lock_path: Path, modules: Path, project: str) -> list[Mis
 def sync_commands(mismatches: list[Mismatch]) -> list[str]:
     commands = []
     if any(m.ecosystem == "python" for m in mismatches):
-        commands.append(SYNC_PYTHON)
+        commands += [SYNC_PYTHON, SYNC_PACKAGE]
     for project in NODE_PROJECTS:
         if any(m.ecosystem == "node" and m.project == project for m in mismatches):
             commands.append(SYNC_NODE if project == "." else f"(cd {project} && {SYNC_NODE})")
@@ -117,4 +163,6 @@ def describe(mismatches: list[Mismatch]) -> str:
 
 if __name__ == "__main__":
     kind, lock = sys.argv[1], Path(sys.argv[2])
-    print(json.dumps([m._asdict() for m in python_mismatches(lock.read_text(encoding="utf-8"), installed_python())]))
+    have = installed_python()
+    found = python_mismatches(lock.read_text(encoding="utf-8"), have) + package_mismatches(lock.with_name("pyproject.toml").read_text(encoding="utf-8"), have)
+    print(json.dumps([m._asdict() for m in found]))
