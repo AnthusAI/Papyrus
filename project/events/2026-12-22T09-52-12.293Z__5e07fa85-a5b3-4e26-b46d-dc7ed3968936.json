@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "5e07fa85-a5b3-4e26-b46d-dc7ed3968936",
+  "issue_id": "PPY-f4bc4034-60bb-4004-81b0-58d1f76a59fe",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-22T09:52:12.293Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "The newsroom has no button to approve a newsletter issue",
+    "description": "Found 2026-12-22: the issue's page in the console edits the words only. Approving is 'announcements release <issue>' on the CLI or the connector. An editor needs, on the page: who will get it and how many, when it goes, a test copy to myself, Approve, and Hold. The command's help is also wrong: it says release sends ahead of its time, but it approves and the issue goes at its time. Visible change: Ryan previews it first.",
+    "issue_type": "bug",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": null,
+    "labels": []
+  }
+}
