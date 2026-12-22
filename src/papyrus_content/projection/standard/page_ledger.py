@@ -18,6 +18,8 @@ class PageLedger:
     paged_lists_used: bool = False   # a paged references list was placed: the page also loads the script that loads more
     prominence_style: bool = False   # prominence rows were placed: the page carries their layout rules once (prominence_blocks.style_html)
 
+    front_layout: bool = False       # the front layout was used: the page carries its rules once (front_layout.style_html)
+
     def claim(self, key: str) -> bool:
         """Record ``key`` and return True when it was free; return False when an earlier component on the page already holds it."""
         if key in self.seen:

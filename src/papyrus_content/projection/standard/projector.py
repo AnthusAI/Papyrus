@@ -64,7 +64,7 @@ import inspect
 from . import spimes
 from ...markus_renderer.external_links import mark_outside_links, site_hosts
 from ..history_paths import DIRECTORY as HISTORY_DIRECTORY, history_directory, is_history_payload
-from . import alexa_pages, blocks, card_images, components, draft_index, forum_pages, home_page_blocks, home_page_components, home_page_lists, includes, knowledge_blocks, newsletter_pages, notifications_pages, page_twin
+from . import alexa_pages, blocks, card_images, components, draft_index, forum_pages, front_layout, home_page_blocks, home_page_components, home_page_lists, includes, knowledge_blocks, newsletter_pages, notifications_pages, page_twin
 from .config import STANDARD_KEYS, CollectionConfig, CustomPage, SectionConfig, StandardSettings, standard_settings_from_mapping
 from .entries import SUMMARY_FIELDS, StandardEntry, apply_floor, build_entries, entry_for_summary, entry_title, first_text, is_id_addressed, newest_first, order_of, sorted_by
 from .environment import SiteEnvironment, resolve_environment
@@ -1150,6 +1150,11 @@ class StandardMarkusProjector(MarkusSiteProjector):
         if includes.is_group(attributes):
             return self._group_markup(attributes, chosen, page)
         placed = chosen if isinstance(chosen, Placed) else Placed(entries=tuple(chosen))
+        if front_layout.is_front(attributes):
+            if not placed.entries:
+                return ""
+            rows = self._rows(placed.lead, placed.feature, placed.stream, page, attributes, includes.prominence_kind(attributes), placed.stream_rows)
+            return f'{self._layout_rules(page)}<div class="{front_layout.LAYOUT_CLASS}">{rows}</div>'
         if not placed.plain:
             # prominence: the standard rows (a lead, features, the stream).
             return self._rows(placed.lead, placed.feature, placed.stream, page, attributes, includes.prominence_kind(attributes) or "listing", placed.stream_rows)
@@ -1176,27 +1181,32 @@ class StandardMarkusProjector(MarkusSiteProjector):
         return bool(includes.prominence_kind(attributes)) and self.standard.listings.prominence.signals and bool(self._story_stars)
 
     def _group_markup(self, attributes: dict, groups, page) -> str:
-        """One element per group of a ``sections="N"`` listing: its header (optional), its cards best first, and ``data-count`` / the lead class so a layout can fill its row."""
+        """One element per group of a ``sections="N"`` listing (``layout="front"``: drawn in the front layout, ``front_layout.py``): its header (optional), its cards best first, and ``data-count`` / the lead class so a layout can fill its row."""
         tag = attributes.get("tag", "section")
-        parts = []
+        front = front_layout.is_front(attributes)
+        parts = [self._layout_rules(page)] if front and groups else []
         for index, group in enumerate(groups):
             count = len(group.entries)
             label, href = self._group_label(group.topic)
-            classes = " ".join(name for name in ("papyrus-group", attributes.get("class", ""), LEAD_CLASS) if name)
-            head = ""
-            if attributes.get("heading") == "true":
+            classes = " ".join(name for name in (front_layout.LAYOUT_CLASS if front else "", "papyrus-group", attributes.get("class", ""), LEAD_CLASS) if name)
+            head = onward = ""
+            if front:
+                head = front_layout.group_head_html(label, href) if attributes.get("heading") == "true" else ""
+                onward = front_layout.group_more_html(attributes.get("more", "").replace("{section}", label), href)
+            elif attributes.get("heading") == "true":
                 more = attributes.get("more", "").replace("{section}", label)
                 link = f'<a class="papyrus-group-more" href="{components.esc(href)}">{components.esc(more)}</a>' if more and href else ""
                 head = f'<header class="papyrus-group-head"><h2 class="papyrus-group-title">{components.esc(label)}</h2>{link}</header>'
+            anchor = f' id="section-{components.esc(group.topic)}"' if front else ""   # a table of contents can link to it
             featured = {id(entry) for entry in (*group.lead, *group.feature)}
-            if featured or self._rated_prominence(attributes):
+            if front or featured or self._rated_prominence(attributes):
                 stream = tuple(entry for entry in group.entries if id(entry) not in featured)
                 cards = self._rows(group.lead, group.feature, stream, page, attributes, includes.prominence_kind(attributes) or "group", _stream_cap(attributes))
             else:
                 cards = "".join(self._card(entry, page, attributes.get("card"), position, count) for position, entry in enumerate(group.entries))
             parts.append(
-                f'<{tag} class="{components.esc(classes)}" data-section="{components.esc(group.topic)}" data-label="{components.esc(label)}" '
-                f'data-index="{index}" data-count="{count}">{head}{cards}</{tag}>'
+                f'<{tag}{anchor} class="{components.esc(classes)}" data-section="{components.esc(group.topic)}" data-label="{components.esc(label)}" '
+                f'data-index="{index}" data-count="{count}">{head}{cards}{onward}</{tag}>'
             )
         return "".join(parts)
 
@@ -1211,12 +1221,39 @@ class StandardMarkusProjector(MarkusSiteProjector):
             stream = tuple(stream) if cap is None else tuple(stream)[:cap]
         plan = build_rows(lead, feature, stream, stream_rows=stream_rows, max_columns=settings.max_columns)
         variant = attributes.get("card") if attributes else None
-        html = front_html(plan, lambda entry, tier, index, count: self._card(entry, page, variant, index, count, tier), block=block)
+        html = front_html(plan, lambda entry, tier, index, count: self._card(entry, page, variant, index, count, tier, front_layout.CARD if front_layout.is_front(attributes) else None), block=block)
         if page is None or not page.ledger.prominence_style:
             if page is not None:
                 page.ledger.prominence_style = True
             html = style_html() + html
         return html
+
+    def _layout_rules(self, page) -> str:
+        """The rules of the front layout, after the prominence rules they build on, once on a page."""
+        if page is not None and page.ledger.front_layout:
+            return ""
+        before = "" if page is not None and page.ledger.prominence_style else style_html()
+        if page is not None:
+            page.ledger.front_layout = page.ledger.prominence_style = True
+        return before + front_layout.style_html()
+
+    def _top(self, attributes: dict, page: StandardPage, source: str) -> str:
+        """The head of an index page (``front_layout.top_html``): the lead, the site's side blocks and the posts panel, each left out when it has nothing."""
+        entries = list(page.entries)
+        found = [list(self._listing_chosen(listing, entries, page.ledger).entries) for listing in front_layout.top_listings(attributes)]
+        rules = self._layout_rules(page)
+        lead = "".join(self._card(entry, page, "lead", 0, 1, layout=front_layout.lead_card(attributes)) for entry in found[0])
+        posts = "".join(self._card(entry, page, "cover", index, len(found[1]), layout=front_layout.CARD) for index, entry in enumerate(found[1])) if len(found) > 1 else ""
+        side = self._top_side(attributes, page, source)
+        html = front_layout.top_html(attributes, lead, side, posts, len(found[1]) if len(found) > 1 else 0)
+        return rules + html if html else ""
+
+    def _top_side(self, attributes: dict, page: StandardPage, source: str) -> str:
+        """The markup of a top's side blocks, drawn by the site's ``block`` hook."""
+        names = front_layout.side_names(attributes)
+        if names and self.hooks.block is None:
+            raise ValueError(f"{source}: ::include top side={attributes['side']!r}: the site has no block hook")
+        return "".join(self.hooks.block(name, {key: attributes[key] for key in ("section",) if key in attributes}, page) or "" for name in names)
 
     def _featured_in(self, ranked, kind: str) -> Placed:
         """The featured Stories of a block of ``ranked`` Stories (no limit), for the generated pages. Plain when nothing is featured."""
@@ -2139,6 +2176,10 @@ class StandardMarkusProjector(MarkusSiteProjector):
         kind = includes.check(attributes, self.standard, source)
         if kind == "listing":
             return "\n".join(entry_line(entry, self.environment.origin) for entry in includes.listing_entries(attributes, list(page.entries), self.standard, self._story_stars, self._as_of, ledger))
+        if kind == "top":
+            lead, *posts = [self._include_markdown(listing, page, source, ledger) for listing in front_layout.top_listings(attributes)]
+            side = page_twin.markup_markdown(self._top_side(attributes, page, source), self._twin_url)
+            return "\n\n".join(part for part in (lead, side, *posts) if part)
         if kind == "showcase":
             wall = self.standard.showcase
             sites = showcase_sites(page.summaries, wall) if wall is not None else []
@@ -3049,20 +3090,35 @@ class StandardMarkusProjector(MarkusSiteProjector):
         pager = components.pager(view.page, view.pages, view.url_for_page) if view.pages > 1 else ""
         return f'<div class="markus-document"><h1>{components.esc(heading)}</h1>{blocks}{pager}</div>'
 
-    def _card(self, entry: StandardEntry, page: StandardPage, variant: str | None = None, index: int = 0, count: int | None = None, tier: str | None = None) -> str:
+    def _card(self, entry: StandardEntry, page: StandardPage, variant: str | None = None, index: int = 0, count: int | None = None, tier: str | None = None, layout: front_layout.CardLayout | None = None) -> str:
         """The site's ``card`` hook, given ``variant``, ``index`` (the card's place in its list), ``count`` (how many cards the list holds) and ``tier`` (``lead``, ``feature``
-        or ``minimum``, only for a card in prominence rows) when it takes them by name. A hook without ``tier`` is called as it always was."""
-        hook = self.hooks.card
-        if hook is None:
-            if variant is not None and variant not in components.CARD_VARIANTS:
-                raise ValueError(f"::include card={variant!r}: the site has no card hook and the built-in cards are {', '.join(components.CARD_VARIANTS)}")
-            html = components.card(
-                entry, date_format=self.standard.identity.date_format, locale=self.standard.identity.date_locale, tier=tier, variant=variant, index=index, count=count,
-            )
-            if variant is not None and tier is None and page is not None and not page.ledger.prominence_style:
-                page.ledger.prominence_style = True   # the card rules ride with the first built-in variant card of a page; a front draws its own (``_rows``)
-                html = style_html() + html
+        or ``minimum``, only for a card in prominence rows) when it takes them by name. A hook without ``tier`` is called as it always was, and one that returns ``None`` keeps the standard card. ``layout``
+        is given for a card in the front layout: its heading level, and whether it carries the kicker."""
+        html = self._hook_card(entry, page, variant, index, count, tier) if self.hooks.card is not None else None
+        if html is not None:
             return html
+        if variant is not None and variant not in components.CARD_VARIANTS:
+            raise ValueError(f"::include card={variant!r}: the site has no card hook and the built-in cards are {', '.join(components.CARD_VARIANTS)}")
+        drawing = (self.hooks.card_picture(entry, page) or "") if self.hooks.card_picture is not None and not entry.image else ""
+        html = components.card(
+            entry, date_format=self.standard.identity.date_format, locale=self.standard.identity.date_locale, tier=tier, variant=variant, index=index, count=count,
+            drawing=drawing, kicker=self._kicker(entry, page) if layout is not None and layout.kicker else "",
+            **({"authors": False, "heading_level": layout.heading_level, "post_shapes": front_layout.POST_TIER_SHAPES} if layout is not None else {}),
+        )
+        if drawing and page is not None and not page.ledger.front_layout:
+            return self._layout_rules(page) + html   # a drawing is framed by the layout's rules wherever a standard card shows it
+        if variant is not None and tier is None and page is not None and not page.ledger.prominence_style:
+            page.ledger.prominence_style = True   # the card rules ride with the first built-in variant card of a page; a front draws its own (``_rows``)
+            html = style_html() + html
+        return html
+
+    def _kicker(self, entry: StandardEntry, page: StandardPage) -> str:
+        if self.hooks.card_kicker is not None:
+            return self.hooks.card_kicker(entry, page) or ""
+        return self._group_label(entry.topic)[0] if entry.topic else ""
+
+    def _hook_card(self, entry: StandardEntry, page: StandardPage, variant: str | None, index: int, count: int | None, tier: str | None) -> str | None:
+        hook = self.hooks.card
         names = inspect.signature(hook).parameters
         keywords = {}
         if "variant" in names:
@@ -3125,6 +3181,8 @@ class StandardMarkusProjector(MarkusSiteProjector):
         kind = includes.check(attributes, self.standard, source)
         if kind == "listing":
             return self._listing_markup(attributes, self._listing_chosen(attributes, list(page.entries), page.ledger), page)
+        if kind == "top":
+            return self._top(attributes, page, source)
         if kind == "showcase":
             wall = self.standard.showcase
             if wall is None:

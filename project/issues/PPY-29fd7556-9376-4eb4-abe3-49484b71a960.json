@@ -1,0 +1,25 @@
+{
+  "id": "PPY-29fd7556-9376-4eb4-abe3-49484b71a960",
+  "title": "Newsroom Stories board: scrolling down is interrupted and resets, so lower Stories cannot be reached",
+  "description": "Reported by Ryan 2026-12-21 on the Machines on Machines newsroom. Scrolling down the kanban board to reach the Stories toward the bottom does not hold: something interferes and resets the scroll position. Expected: the board keeps its scroll position while data loads, refreshes or pages in, and every Story in a column can be reached. Done means the cause is recorded here, it is fixed, and a browser test scrolls a long column through a refresh and checks the position holds.",
+  "type": "bug",
+  "status": "in_progress",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-fee541a7-e6df-4799-ba19-f85a697dd8d2",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-22T05:49:48.627765Z",
+  "updated_at": "2026-12-22T05:50:01.679911Z",
+  "closed_at": null,
+  "agent": {
+    "platform": "claude-code",
+    "model": "claude-opus-5-6",
+    "name": "mom-newsroom"
+  },
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}
