@@ -2862,21 +2862,21 @@ export type ReferencesSectionAssignResult = {
   section?: string | null;
 };
 
-/** Show a weekly issue that is a Story: its entries and who owns each, what was left out and why, what a person removed, and whether it is approved. */
+/** Show a newsletter issue: its entries and who owns each, what was left out and why, what a person removed, and whether it is approved. */
 export type AnnouncementsIssueShowInput = {
-  /** The issue Story's lineage id. */
+  /** The issue: the issue Story's lineage id, or the Delivery's id when the list keeps its issue in the Delivery (announcements issues list gives it). */
   issue: string;
 };
 
 export type AnnouncementsIssueShowResult = {
-  /** The issue Story's lineage id. */
+  /** The issue: the issue Story's lineage id, or the Delivery's id when the list keeps its issue in the Delivery (announcements issues list gives it). */
   issue: string;
   /** The issue's once-only key, roundup:<list>:<period>. */
   key?: string | null;
   title?: string;
   /** The Story's newest version: the one a change names as replaces. */
   version: number;
-  status: "draft" | "approved";
+  status: "draft" | "approved" | "sent";
   approvedBy?: string | null;
   /** When the issue goes (UTC). */
   sendsAt?: string | null;
@@ -2899,7 +2899,7 @@ export type AnnouncementsIssueShowResult = {
   leftOut: ({
     story: string;
     title: string;
-    kind: "excluded" | "below_floor" | "retired" | "duplicate" | "other";
+    kind: "excluded" | "below_floor" | "retired" | "duplicate" | "already_sent" | "other";
     /** Why, in words. */
     reason: string;
     /** Who removed it, for a removal. */
@@ -2913,9 +2913,9 @@ export type AnnouncementsIssueShowResult = {
 
 /** Take an entry out of the issue, saying why in one line. The inserter never adds it back to this issue; it is listed as left out, with who, when and why. */
 export type AnnouncementsIssueRemoveInput = {
-  /** The issue Story's lineage id. */
+  /** The issue: the issue Story's lineage id, or the Delivery's id when the list keeps its issue in the Delivery (announcements issues list gives it). */
   issue: string;
-  /** The Story version you read (show gives it). */
+  /** The version you read (show gives it). */
   replaces: number;
   /** The entry's Story. */
   story: string;
@@ -2924,14 +2924,14 @@ export type AnnouncementsIssueRemoveInput = {
 };
 
 export type AnnouncementsIssueRemoveResult = {
-  /** The issue Story's lineage id. */
+  /** The issue: the issue Story's lineage id, or the Delivery's id when the list keeps its issue in the Delivery (announcements issues list gives it). */
   issue: string;
   /** The issue's once-only key, roundup:<list>:<period>. */
   key?: string | null;
   title?: string;
   /** The Story's newest version: the one a change names as replaces. */
   version: number;
-  status: "draft" | "approved";
+  status: "draft" | "approved" | "sent";
   approvedBy?: string | null;
   /** When the issue goes (UTC). */
   sendsAt?: string | null;
@@ -2954,7 +2954,7 @@ export type AnnouncementsIssueRemoveResult = {
   leftOut: ({
     story: string;
     title: string;
-    kind: "excluded" | "below_floor" | "retired" | "duplicate" | "other";
+    kind: "excluded" | "below_floor" | "retired" | "duplicate" | "already_sent" | "other";
     /** Why, in words. */
     reason: string;
     /** Who removed it, for a removal. */
@@ -2968,23 +2968,23 @@ export type AnnouncementsIssueRemoveResult = {
 
 /** Bring back an entry a person removed. A new record says it was restored; the removal stays in the history. */
 export type AnnouncementsIssueRestoreInput = {
-  /** The issue Story's lineage id. */
+  /** The issue: the issue Story's lineage id, or the Delivery's id when the list keeps its issue in the Delivery (announcements issues list gives it). */
   issue: string;
-  /** The Story version you read (show gives it). */
+  /** The version you read (show gives it). */
   replaces: number;
   /** The Story a person removed. */
   story: string;
 };
 
 export type AnnouncementsIssueRestoreResult = {
-  /** The issue Story's lineage id. */
+  /** The issue: the issue Story's lineage id, or the Delivery's id when the list keeps its issue in the Delivery (announcements issues list gives it). */
   issue: string;
   /** The issue's once-only key, roundup:<list>:<period>. */
   key?: string | null;
   title?: string;
   /** The Story's newest version: the one a change names as replaces. */
   version: number;
-  status: "draft" | "approved";
+  status: "draft" | "approved" | "sent";
   approvedBy?: string | null;
   /** When the issue goes (UTC). */
   sendsAt?: string | null;
@@ -3007,7 +3007,7 @@ export type AnnouncementsIssueRestoreResult = {
   leftOut: ({
     story: string;
     title: string;
-    kind: "excluded" | "below_floor" | "retired" | "duplicate" | "other";
+    kind: "excluded" | "below_floor" | "retired" | "duplicate" | "already_sent" | "other";
     /** Why, in words. */
     reason: string;
     /** Who removed it, for a removal. */
@@ -3021,9 +3021,9 @@ export type AnnouncementsIssueRestoreResult = {
 
 /** Rewrite an entry's words. The entry is then a person's and pinned: the inserter never changes, moves or removes it for ordinary reasons. */
 export type AnnouncementsIssueRewriteInput = {
-  /** The issue Story's lineage id. */
+  /** The issue: the issue Story's lineage id, or the Delivery's id when the list keeps its issue in the Delivery (announcements issues list gives it). */
   issue: string;
-  /** The Story version you read (show gives it). */
+  /** The version you read (show gives it). */
   replaces: number;
   /** The entry's Story. */
   story: string;
@@ -3032,14 +3032,14 @@ export type AnnouncementsIssueRewriteInput = {
 };
 
 export type AnnouncementsIssueRewriteResult = {
-  /** The issue Story's lineage id. */
+  /** The issue: the issue Story's lineage id, or the Delivery's id when the list keeps its issue in the Delivery (announcements issues list gives it). */
   issue: string;
   /** The issue's once-only key, roundup:<list>:<period>. */
   key?: string | null;
   title?: string;
   /** The Story's newest version: the one a change names as replaces. */
   version: number;
-  status: "draft" | "approved";
+  status: "draft" | "approved" | "sent";
   approvedBy?: string | null;
   /** When the issue goes (UTC). */
   sendsAt?: string | null;
@@ -3062,7 +3062,7 @@ export type AnnouncementsIssueRewriteResult = {
   leftOut: ({
     story: string;
     title: string;
-    kind: "excluded" | "below_floor" | "retired" | "duplicate" | "other";
+    kind: "excluded" | "below_floor" | "retired" | "duplicate" | "already_sent" | "other";
     /** Why, in words. */
     reason: string;
     /** Who removed it, for a removal. */
@@ -3081,14 +3081,14 @@ export type AnnouncementsIssueApproveInput = {
 };
 
 export type AnnouncementsIssueApproveResult = {
-  /** The issue Story's lineage id. */
+  /** The issue: the issue Story's lineage id, or the Delivery's id when the list keeps its issue in the Delivery (announcements issues list gives it). */
   issue: string;
   /** The issue's once-only key, roundup:<list>:<period>. */
   key?: string | null;
   title?: string;
   /** The Story's newest version: the one a change names as replaces. */
   version: number;
-  status: "draft" | "approved";
+  status: "draft" | "approved" | "sent";
   approvedBy?: string | null;
   /** When the issue goes (UTC). */
   sendsAt?: string | null;
@@ -3111,7 +3111,7 @@ export type AnnouncementsIssueApproveResult = {
   leftOut: ({
     story: string;
     title: string;
-    kind: "excluded" | "below_floor" | "retired" | "duplicate" | "other";
+    kind: "excluded" | "below_floor" | "retired" | "duplicate" | "already_sent" | "other";
     /** Why, in words. */
     reason: string;
     /** Who removed it, for a removal. */

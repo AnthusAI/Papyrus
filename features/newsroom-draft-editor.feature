@@ -68,6 +68,37 @@ Feature: The newsroom's draft editor shows a Delivery's draft the way its channe
     Then the preview should show the email subject "This week on Machines"
     And the preview should show the email preview line "Two Stories this week: the harbor safety review and the lighthouse keepers' archive."
 
+  Scenario: A newsletter issue says which Stories it left out, and why
+    Given I open the email draft in the draft editor at 1440 by 1000
+    Then the issue should list 5 Stories as left out
+    And the issue should say "The harbor pilot who retired twice" was left out as "Removed by a person" because "We ran one like it last week", with a mark
+    And the issue should say "Harbor safety, a second look" was left out as "A duplicate of a Story in the issue" because "A duplicate of The harbor safety review", with a mark
+    And the issue should say "A tide gauge learns to forecast" was left out as "Already sent in an earlier issue", with a mark
+    And the issue should say "The quiet buoy" was left out as "Under the three-star floor", with a mark
+    And only "The harbor pilot who retired twice" should offer to be restored
+
+  Scenario: An editor restores a Story a person removed
+    Given I open the email draft in the draft editor at 1440 by 1000
+    When I restore "The harbor pilot who retired twice" to the issue
+    Then the issue should list 4 Stories as left out
+    And the words should contain "The harbor pilot who retired twice"
+    And the draft editor should say it is "Version 2" drafted by "Edited by Preview editor"
+
+  Scenario: Nothing is restored over words an editor has not saved
+    Given I open the email draft in the draft editor at 1440 by 1000
+    When I replace the words with "My own issue, not saved yet."
+    Then no left out Story should offer to be restored
+    And the left out list should say "Save or discard your changes to restore a Story."
+
+  Scenario: A draft that is not a newsletter issue has no left out list
+    Given I open the X draft in the draft editor at 1440 by 1000
+    Then there should be no left out list
+
+  Scenario: The left out list fits a phone
+    Given I open the email draft in the draft editor at 390 by 800
+    Then the draft editor should not scroll sideways
+    And the issue should list 5 Stories as left out
+
   Scenario: An editor opens the draft from the Announcements list
     Given I open the announcements page at 1440 by 1000
     When I choose "Open the draft" on the overdue X line

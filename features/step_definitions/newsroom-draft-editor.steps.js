@@ -117,3 +117,42 @@ When("I choose {string} on the overdue X line", async function (label) {
   await wait(this, `${EDITOR} [data-draft-text]`);
   await wait(this, "[data-draft-preview] [data-preview-kind]");
 });
+
+const LEFT_OUT = "[data-delivery-left-out]";
+const leftOutRow = (world, title) => page(world).locator(`${LEFT_OUT} [data-issue-left-out]`).filter({ hasText: title });
+Then("the issue should list {int} Stories as left out", async function (count) {
+  await page(this).waitForFunction(([selector, wanted]) => document.querySelectorAll(`${selector} [data-issue-left-out]`).length === wanted, [LEFT_OUT, count], { timeout: 10_000 });
+  assert.ok((await page(this).locator(`${LEFT_OUT} h2`).innerText()).includes(`Left out (${count})`));
+});
+Then("the issue should say {string} was left out as {string} because {string}, with a mark", async function (title, kind, reason) {
+  const row = leftOutRow(this, title).first();
+  const words = await row.innerText();
+  assert.ok(words.includes(kind) && words.includes(reason), words);
+  assert.ok((await row.locator(".issue__mark svg").count()) === 1, "the kind has a mark");
+});
+Then("the issue should say {string} was left out as {string}, with a mark", async function (title, kind) {
+  const row = leftOutRow(this, title).first();
+  const words = await row.innerText();
+  assert.equal(words.split(kind).length, 2, `the reason is said once: ${words}`);
+  assert.ok((await row.locator(".issue__mark svg").count()) === 1, "the kind has a mark");
+});
+Then("only {string} should offer to be restored", async function (title) {
+  assert.equal(await page(this).locator(LEFT_OUT).getByRole("button", { name: "Restore" }).count(), 1);
+  assert.equal(await leftOutRow(this, title).getByRole("button", { name: "Restore" }).count(), 1);
+});
+When("I restore {string} to the issue", async function (title) {
+  await leftOutRow(this, title).getByRole("button", { name: "Restore" }).click();
+});
+Then("the words should contain {string}", async function (words) {
+  await page(this).waitForFunction((wanted) => document.querySelector("[data-draft-text]")?.value.includes(wanted), words, { timeout: 10_000 });
+});
+Then("no left out Story should offer to be restored", async function () {
+  await page(this).waitForFunction((selector) => document.querySelectorAll(`${selector} [data-issue-left-out] button`).length === 0, LEFT_OUT, { timeout: 10_000 });
+});
+Then("the left out list should say {string}", async function (words) {
+  assert.ok((await page(this).locator(LEFT_OUT).innerText()).includes(words));
+});
+Then("there should be no left out list", async function () {
+  await wait(this, "[data-draft-versions]");
+  assert.equal(await page(this).locator(LEFT_OUT).count(), 0);
+});
