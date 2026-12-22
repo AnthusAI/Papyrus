@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "8b892271-96f3-4da7-b4cf-ae3654355e93",
+  "issue_id": "PPY-52a02a44-d394-415e-8238-e4f1e9ea5bc6",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-22T17:48:08.944Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "procedures list builds every procedure's whole run history, and times out",
+    "description": "Reported from a content editing session on Distinctive Mark, 2026-12-22 about 12:40 PM Eastern: papyrus procedures list on the hosted connector answered a bare 'Internal error' twice and 'Bad Gateway' once, then worked. Cause, from the logs: automationOverview hit its 25 second limit three times in that window. To print one line for each procedure it reads ten runs and up to ten other runs of each, with their stored bodies, slots and stories, one procedure after another. Ryan, 2026-12-22: make it faster rather than extend the timeout. Fix: a list reads the records and one row for each procedure (its newest run) in one batched request; show asks for the same; runs list reads its history once, not twice. And a failure answers in the documented form. Done when repeated list calls, cold, warm and in parallel, all succeed quickly on Distinctive Mark, and a forced failure answers {ok:false, error:{...}}.",
+    "issue_type": "bug",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": "PPY-074e8cce-bdb1-4305-8c69-865aea59941c",
+    "labels": []
+  }
+}
