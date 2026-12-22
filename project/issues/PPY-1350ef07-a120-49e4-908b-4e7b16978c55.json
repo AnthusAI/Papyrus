@@ -3,7 +3,7 @@
   "title": "Publishing a Story deletes its forwarding page at the old slug address",
   "description": "Evidence (Anth.us, 2026-12-14): 110 one-time forwarding pages were written at old addresses articles/<slug>/index.html after the id switch (PPY-326f67). Publishing v21 of 'Same Engine, Different Cars' (id 8bed0bd4) deleted articles/pi-oh-my-pi-and-pi-durable/index.html; once the CloudFront cache expired, https://anth.us/articles/pi-oh-my-pi-and-pi-durable/ answered 404. An agent rewrote it with a scratchpad script (a workaround). Cause: the deploy re-render after the switch runs project_item_pages, which writes the id pages but leaves each Story's stored state (_papyrus/items/*) naming its old slug pages; project() then deletes previous_state.page_keys minus the new page keys, which includes the forwarding page. Anth.us: 129 of 135 stored states still name slug pages; MoM: about 2250 of 2308, so MoM publishes delete its 686 stubs too. Related: PPY-461dbb (no redirect mechanism; stubs are one-time objects outside Papyrus). Fix: item-pages pass makes state name only the pages the Story renders now (old keys go to formerPageKeys, sibling version states folded in); publish then leaves the former addresses alone. Open design point: a whole-site reconcile still deletes stubs as orphan pages (PPY-461dbb 12-13 transition rule).",
   "type": "bug",
-  "status": "open",
+  "status": "closed",
   "priority": 1,
   "assignee": null,
   "creator": null,
@@ -17,11 +17,23 @@
       "text": "Ryan 12-14: \"rebuilds should just skip forwarding pages.\" Decision: the whole-site reconcile (and the deploy render) skips any orphan carrying the S3 object metadata papyrus-inputs=forwarding-page; Papyrus still never generates forwarding pages (PPY-461dbb). Branch fix/reconcile-skips-forwarding-pages, stacked on #2790.",
       "created_at": "2026-12-15T01:23:13.462497Z",
       "comment_type": "default"
+    },
+    {
+      "id": "6870afc5-9e75-419f-be5a-e632d22b79c0",
+      "author": "home",
+      "text": "Fixed in 6.31.0 (#2790 publishing keeps objects at former addresses, #2792 a whole-site rebuild skips forwarding pages) and repaired 2026-12-22: 60 of MoM's forwarding pages deleted before that fix were written back in the same format, none overwritten, and all 60 answer 200 with the right target, among them the 7 addresses posted on X. Ryan, 2026-12-22: 'The plan was to leave redirect files in the S3 buckets for the old links.' TI checked too: all 18 real old addresses answer 200.",
+      "created_at": "2026-12-22T09:27:24.864770Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-opus-5-6",
+        "name": "Papyrus lead"
+      }
     }
   ],
   "created_at": "2026-12-14T23:23:10.626837Z",
-  "updated_at": "2026-12-15T01:23:13.464844Z",
-  "closed_at": null,
+  "updated_at": "2026-12-22T09:27:25.890463Z",
+  "closed_at": "2026-12-22T09:27:25.890291Z",
   "agent": {
     "platform": "claude-code",
     "model": "claude-opus-5-5",

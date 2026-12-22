@@ -10,9 +10,22 @@
   "parent": "PPY-8b3eb539-a731-4097-ae06-0ce4fb6b12d6",
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "6f1a14d5-0e3b-4a23-b971-1f93abf87dd2",
+      "author": "home",
+      "text": "WAITING on Ryan's look, 2026-12-22: the Copy preview link button is built and tested on wip/copy-preview-link (45f19392d), on unpublished Stories, in the drawer and on the Story page. Recommended: approve.",
+      "created_at": "2026-12-22T09:27:26.380365Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-opus-5-6",
+        "name": "Papyrus lead"
+      }
+    }
+  ],
   "created_at": "2026-12-14T21:08:39.513519Z",
-  "updated_at": "2026-12-14T21:08:39.513554Z",
+  "updated_at": "2026-12-22T09:27:26.380678Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

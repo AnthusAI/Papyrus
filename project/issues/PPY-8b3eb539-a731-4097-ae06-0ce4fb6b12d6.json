@@ -22,10 +22,22 @@
         "model": "claude-sonnet-5-5",
         "name": "board-sweep"
       }
+    },
+    {
+      "id": "f8593e88-9f97-427b-84cc-687302e8074c",
+      "author": "home",
+      "text": "WAITING on Ryan, 2026-12-22. The addresses are live on every site and old links work (60 dead MoM ones restored today, PPY-1350ef). Three small answers close this epic: the Copy preview link button (PPY-2ce9d5, built, needs a look), Anth.us draft previews (PPY-5815c8), and access logs for the 404 watch (PPY-9994bf). Recommended: yes to all three.",
+      "created_at": "2026-12-22T09:27:27.022986Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-opus-5-6",
+        "name": "Papyrus lead"
+      }
     }
   ],
   "created_at": "2026-12-09T15:24:33.398985Z",
-  "updated_at": "2026-12-15T01:19:14.305168Z",
+  "updated_at": "2026-12-22T09:27:27.024396Z",
   "closed_at": null,
   "agent": {
     "platform": "claude-code",

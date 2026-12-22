@@ -33,10 +33,22 @@
       "text": "Checked 2026-12-11, left open. p.apyr.us (Papyrus-web, main) already covers announcements: content/announcements.md, announcement-rules.md, announcements-and-deliveries.md and x-threads.md explain what qualifies, the owner's own X account, review, budget, spacing, pause and hand-written threads. Missing: (1) scheduled publishing itself (choosing a Story's publish time, suggested times, the schedule view by day, week and month) has no page; (2) no screenshots from MoM's newsroom; (3) those four pages still use the old command names (start-thread, show-thread, save-thread, preview-delivery, list-scheduled, list-blocked, show-budget, ...): rename to threads create, threads show, threads save-revision, deliveries preview, scheduled list, blocked list, budget show. Papyrus-web PR #83 (open, docs/x-thread-agent-handoff) edits x-threads.md, so do the rename after it merges or inside it. Screenshots need a signed-in newsroom capture with account names hidden.",
       "created_at": "2026-12-11T20:57:14.332261Z",
       "comment_type": "default"
+    },
+    {
+      "id": "6ca29207-e02d-4542-8e7f-c4389199a14a",
+      "author": "home",
+      "text": "WAITING on Ryan's look, 2026-12-22: the scheduling page is rewritten for the current behaviour in Papyrus-web draft PR #94. Merging it publishes the page on p.apyr.us. Recommended: approve.",
+      "created_at": "2026-12-22T09:27:27.692780Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-opus-5-6",
+        "name": "Papyrus lead"
+      }
     }
   ],
   "created_at": "2026-11-12T18:41:39.705946Z",
-  "updated_at": "2026-12-11T20:57:14.332625Z",
+  "updated_at": "2026-12-22T09:27:27.693548Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
