@@ -295,7 +295,7 @@ def test_a_showcase_include_depends_on_the_showcase_items_only():
 @pytest.mark.parametrize(
     "line, message",
     [
-        ('::include{kind="nope"}', "needs kind to be one of listing, showcase, form, block"),
+        ('::include{kind="nope"}', "needs kind to be one of listing, top, showcase, form, block"),
         ("::include{tags=\"x\"}", "needs kind to be one of"),
         ('::include{kind="listing" bogus="x"}', "::include listing has unknown attributes: bogus"),
         ('::include{kind="listing" id="x" depends="posts"}', "unknown attributes: depends, id"),
