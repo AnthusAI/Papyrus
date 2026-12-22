@@ -74,6 +74,7 @@ Agents research and write from the publication's policy and one context pack, an
 - [A Reference linked to a Story shows on its Related findings rail](story-reference-links.feature)
 - [Saving a Story version with the pictures its text uses, signed in](story-version-images.feature)
 - [Saving a new version keeps its images](story-version-media.feature)
+- [Moving a Story on the board keeps everything the Story carries](story-move-keeps-its-record.feature)
 
 ## Checks before anyone relies on the text
 

@@ -32,6 +32,26 @@ def item_path(section: str | None, slug: str, url_style: str) -> str:
     return f"{base}/{slug}.html"
 
 
+class UnreadableMetadata(ValueError):
+    """A row holds metadata that is not a JSON object, so changing one key of it would erase the rest."""
+
+
+def metadata_to_change(row: Mapping[str, Any]) -> dict[str, Any]:
+    """A copy of the row's metadata, for a writer that changes one key and stores the whole again. A row with none gives an empty one; a row whose metadata is there and cannot be
+    read is refused, never taken for empty: that is how a Story lost its front matter (PPY-3147e8). ``parse_object`` is for readers, which may show a bad value as nothing."""
+    value = row.get("metadata")
+    if value is None or value == "":
+        return {}
+    if isinstance(value, str):
+        try:
+            value = json.loads(value)
+        except ValueError:
+            value = None
+    if not isinstance(value, dict):
+        raise UnreadableMetadata(f"unreadable_metadata: The metadata of {row.get('id')} is not a JSON object, so nothing was changed.")
+    return dict(value)
+
+
 def parse_object(value: Any) -> dict[str, Any]:
     if isinstance(value, dict):
         return value

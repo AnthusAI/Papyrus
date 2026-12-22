@@ -93,7 +93,9 @@ class FakeDynamo:
                 sets = re.search(r"SET (.*?)(?: REMOVE |$)", expression)
                 for assignment in (sets.group(1).split(", ") if sets else []):
                     name, value = assignment.split(" = ")
-                    row[names[name]] = values[value]
+                    field, stored = names[name], values[value]
+                    # AppSync answers a JSON field as JSON text of what is stored: a map as its text, and text written there by mistake as text inside text.
+                    row[field] = json.dumps(stored, default=float) if field in ("bodyIr", "metadata", "layout", "editorial") else stored
                 removes = re.search(r"REMOVE (.*)$", expression)
                 for name in (removes.group(1).split(", ") if removes else []):
                     row.pop(names[name], None)
@@ -219,6 +221,36 @@ def test_move_stage_is_conditional_and_refuses_lifecycle_stages():
     assert "#updated = :expected" in world.dynamo.requests[-1][0]["Update"]["ConditionExpression"]
     assert error_code(world.run("move_stage", **quote, stage="reporting")) == "stale_version"   # the revision the first move changed
     assert world.current["stage"] == "held"
+
+
+def test_moving_a_story_keeps_everything_its_version_carries():
+    """A move wrote the metadata as text where the row holds a map; the checklist, refreshed right after, could not read it, took it for empty and saved the empty one over it:
+    the front matter (sources, cover, authorship), the citation check and the outline were gone (PPY-3147e8)."""
+    world = World()
+    row = world.client.tables["Item"][world.current["id"]]
+    kept = {**json.loads(row.get("metadata") or "{}"), "citationCheck": {"by": "agent"}, "outline": {"versionNumber": 1}}
+    row["metadata"] = json.dumps(kept)
+    assert kept["frontMatterYaml"]
+    world.run("move_stage", **world.quote(), stage="held", reason="Waiting on the source")
+    after = json.loads(world.current["metadata"])
+    assert isinstance(after, dict) and {key: after.get(key) for key in kept} == kept and after["stageMoves"][-1]["to"] == "held"
+    world.run("spike", **world.quote(), reason="Not enough sources")
+    assert json.loads(world.current["metadata"])["frontMatterYaml"] == kept["frontMatterYaml"]
+
+
+def test_metadata_that_cannot_be_read_is_refused_never_replaced():
+    from .item_front_matter import UnreadableMetadata, metadata_to_change
+    from .story_checklist import sync_quietly
+
+    assert metadata_to_change({"id": "s-1"}) == {} and metadata_to_change({"id": "s-1", "metadata": '{"a": 1}'}) == {"a": 1}
+    for unreadable in (json.dumps(json.dumps({"frontMatterYaml": "title: T"})), "not json", "[1]"):
+        with pytest.raises(UnreadableMetadata, match="nothing was changed"):
+            metadata_to_change({"id": "s-1", "metadata": unreadable})
+    world = World()
+    row = world.client.tables["Item"][world.current["id"]]
+    row["metadata"] = stored = json.dumps(row["metadata"])   # the text inside text a move used to leave
+    sync_quietly(world.client, LINEAGE)
+    assert world.client.tables["Item"][row["id"]]["metadata"] == stored, "the checklist refresh leaves it for a repair"
 
 
 def test_spike_refuses_a_published_story():
