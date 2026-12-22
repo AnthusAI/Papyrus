@@ -330,7 +330,7 @@ papyrus procedures run --id distinctive.ttab --input '{"proceeding":"97752244","
 papyrus procedures create-automation --id distinctive.ttab --title "Analyze new TTAB rulings" \
   --monitor ttab --publication distinctive --procedure distinctive.ttab.ruling-analysis \
   --input '{"proceeding":"{sourceIdPrefix}","opinion_url":"{documentUrl}"}' [--dry-run]
-papyrus procedures adopt --id distinctive.ttab --responsibility KEY [--dry-run] [--json]
+papyrus procedures adopt --id distinctive.ttab --responsibility KEY [--dry-run]
 papyrus procedures update-automation --id distinctive.ttab [--enabled false] [--title T] [--input JSON] \
   [--timeout-seconds N] [--max-concurrent N] [--dry-run]
 ```
@@ -346,7 +346,7 @@ on either lane.
 ## Adopting an automation
 
 An automation carries an optional `responsibility`: the one standing responsibility of the agent catalog it fills (`rate`, `translate`,
-`announce` and so on). It is set only by `papyrus procedures adopt`, by an admin who is a person, and is never inferred from the
+`announce` and so on). It is set only by `papyrus procedures adopt`, by an admin or an agent in an admin's session, on the command line or the hosted tools, and is never inferred from the
 procedure or the trigger. Adopting writes nothing else: it never sets a rung and never starts or stops a run.
 
 ```bash
@@ -416,7 +416,7 @@ the folder `papyrus-site-agents` at the checkout root (a site without it has the
 * **Never the policy.** Applying does not touch the agent policy document, so a deploy cannot set a rung, lift a pause or change a budget; a new agent
   arrives at `off`, and the policy says so until an admin sets a rung.
 * **Applying and adopting divide the work.** Applying registers the definition and never names the responsibility the record fills: adopting is an
-  authorization by an admin who is a person (`papyrus procedures adopt`) and stays so. Until it is done the runner records `not_adopted`; after it, and
+  authorization by the site's admin, or an agent in an admin's session (`papyrus procedures adopt`) and stays so. Until it is done the runner records `not_adopted`; after it, and
   until a rung is set, `rung_off`. Either way nothing starts.
 * **Safe to run again.** A part-way failure is healed by the next run. `--dry-run` reads the site and says what would change; `--check` does the same and
   exits 2 on any difference from Git.

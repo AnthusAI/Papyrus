@@ -67,9 +67,9 @@ class UserPoolClient(PapyrusGraphQLAuthoringClient):
         return result["data"]
 
 
-def _failure(code: str, message: str, *, unified: bool = False, usage: str = "") -> dict:
+def _failure(code: str, message: str, *, unified: bool = False, usage: str = "", hints: list | None = None) -> dict:
     if unified:
-        envelope = {"ok": False, "error": {"code": code, "message": message, "usage": usage}}
+        envelope = {"ok": False, "error": {"code": code, "message": message, "usage": usage}, **({"hints": hints} if hints else {})}
         return {"isError": True, "content": [{"type": "text", "text": json.dumps(envelope)}], "structuredContent": envelope}
     return {"isError": True, "content": [{"type": "text", "text": message}],
             "structuredContent": {"code": code, "message": message}}
@@ -168,24 +168,24 @@ def handler(event: dict, context: Any) -> dict:
             return {"isError": True, "content": [{"type": "text", "text": json.dumps(result, default=str)}], "structuredContent": result, **extra}
         return {"content": [{"type": "text", "text": json.dumps(result, default=str)}], "structuredContent": result, **extra}
     except ToolForbidden as error:
-        return _failure("forbidden", str(error), unified=unified, usage=usage(error))
+        return _failure("forbidden", str(error), unified=unified, usage=usage(error), hints=getattr(error, "papyrus_hints", None))
     except TenantContextRefusal:
         return _failure("forbidden", "This session acts for no publication on this site.", unified=unified)
     except PermissionError as error:
-        return _failure("forbidden", "This identity cannot use that tool.", unified=unified, usage=usage(error))
+        return _failure("forbidden", "This identity cannot use that tool.", unified=unified, usage=usage(error), hints=getattr(error, "papyrus_hints", None))
     except ToolError as error:
         # The message was written in mcp_tools for an agent to read (it names the field or the record), never taken from a library or the site API.
-        return _failure(error.code, error.message, unified=unified, usage=usage(error))
+        return _failure(error.code, error.message, unified=unified, usage=usage(error), hints=getattr(error, "papyrus_hints", None))
     except ValueError as error:
         if "stale_revision" in str(error) or "stale_version" in str(error):
-            return _failure("stale_revision", _stale_message(error), unified=unified, usage=usage(error))
+            return _failure("stale_revision", _stale_message(error), unified=unified, usage=usage(error), hints=getattr(error, "papyrus_hints", None))
         # Any other ValueError comes from code that does not promise its text is safe to show, so it is not echoed.
-        return _failure("invalid_request", "The request could not be accepted. Run the command with --help." if unified else "The request could not be accepted. Check the tool's arguments against its input schema.", unified=unified, usage=usage(error))
+        return _failure("invalid_request", "The request could not be accepted. Run the command with --help." if unified else "The request could not be accepted. Check the tool's arguments against its input schema.", unified=unified, usage=usage(error), hints=getattr(error, "papyrus_hints", None))
     except GraphQLRequestError as error:
         if "stale_revision" in str(error) or "stale_version" in str(error):
-            return _failure("stale_revision", _stale_message(error), unified=unified, usage=usage(error))
+            return _failure("stale_revision", _stale_message(error), unified=unified, usage=usage(error), hints=getattr(error, "papyrus_hints", None))
         _log_site_error(error)
-        return _failure("site_error", "The site could not complete the request.", unified=unified, usage=usage(error))
+        return _failure("site_error", "The site could not complete the request.", unified=unified, usage=usage(error), hints=getattr(error, "papyrus_hints", None))
     except Exception as error:
         _log_site_error(error)
-        return _failure("site_error", "The site could not complete the request.", unified=unified, usage=usage(error))
+        return _failure("site_error", "The site could not complete the request.", unified=unified, usage=usage(error), hints=getattr(error, "papyrus_hints", None))
