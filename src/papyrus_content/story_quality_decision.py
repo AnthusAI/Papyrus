@@ -11,7 +11,6 @@ a Story of that type is met, so nothing here grows with the number of types a si
 """
 from __future__ import annotations
 
-import asyncio
 import json
 import os
 import tempfile
@@ -23,6 +22,7 @@ from typing import Any, Callable, Mapping, Sequence
 from .agent_definitions.definition import core_definition
 from .ids import safe_id
 from .rating_agent import RESPONSIBILITY, ModelFailed, NoSuggestion
+from .run_async import run_to_end
 from .story_quality_cyclotron import STARS_BY_LABEL, decision_model, guidance_context, proof_uri, quality_plan, section_of, story_item
 from .story_quality_proof import track_record
 
@@ -120,7 +120,7 @@ class QualityDecider:
             raise NoSuggestion(TAUGHT_FROM_RATING, f"The {story_type} cyclotron was taught from a rating of this Story that has since been cleared: run `papyrus stories quality teach --type {story_type}` "
                                                   "so it forgets it.")
         try:
-            decision = asyncio.run(state.cyclotron.decide(state.model.prepare(story_item(row, section, deciding=True))))
+            decision = run_to_end(state.cyclotron.decide(state.model.prepare(story_item(row, section, deciding=True))))
         except (RuntimeError, ValueError, OSError) as error:
             raise ModelFailed("model_failed") from error
         result = decision.results[state.classifier]
