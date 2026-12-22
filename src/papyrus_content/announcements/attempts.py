@@ -379,7 +379,9 @@ class Attempts:
         if outcome == ATTEMPT_SENT and row.get("state") == SENT:
             from . import issue_story
 
-            issue_story.record_sent_stories(self.deliveries, row, now=now)   # what the issue carried is what its Announcement announces (the memory of what was sent)
+            sent = issue_story.record_sent_stories(self.deliveries, row, now=now)   # what the issue carried is what its Announcement announces (the memory of what was sent)
+            if sent:
+                issue_story.leave_the_next_issue(self.deliveries, row, sent, by=by, now=now)
             if issue_story.working_story_of(row) is not None:
                 issue_story.publish_sent(self.deliveries, row, by=by, now=now)
         return row

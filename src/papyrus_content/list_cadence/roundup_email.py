@@ -4,7 +4,8 @@ An issue's words are the Delivery's blocks. The assembler writes one block for e
 may write a lead block before them or rewrite one. This module reads those words back as an issue and gives the one shape every surface uses: the send (``roundup_facts``,
 the facts of the one event Caducus gets, which the site's themed renderer turns into the email), the preview (``papyrus announcements deliveries preview``) and the console.
 
-* The **subject** is made from the list's name, the site's name and the issue's date in the list's own time zone: ``The weekly from Machines on Machines, December 14``.
+* The **subject** is made from the list's name, the site's name and the issue's date in the list's own time zone: ``The weekly from Machines on Machines, December 14``. An issue that is a
+  Story takes the Story's title once a person has changed it.
 * The **intro** is a person's: a block before the first entry that is not an entry. With none the intro says how many Stories the issue holds and the period they cover, taken from
   the list's cadence (``from the past week``); nothing about the Stories is claimed, so nothing is out of date when a person reorders them.
 * Each **entry** is the Story's title linked to its own page (``story_public_path``: with id addresses the link is the Story's id address), then the words after the link.
@@ -71,6 +72,7 @@ class Entry:
 class Roundup:
     intro: str          # a person's lead, or "" when there is none
     entries: tuple[Entry, ...]
+    title: str = ""     # the issue Story's title (its ``# `` line): a person's subject once they change it from the one it was made with
 
     @property
     def stories(self) -> int:
@@ -84,6 +86,9 @@ def _unescape(value: str) -> str:
 def parse(words: str) -> Roundup:
     """The issue the Delivery's words are. A block that opens with a link is a Story's entry; one before the first entry is the lead; any other is a person's note."""
     blocks = [block.strip() for block in re.split(r"\n\s*\n", words.strip()) if block.strip()]
+    title = ""
+    if blocks and blocks[0].startswith("# ") and "\n" not in blocks[0]:   # the words of an issue Story open with its title (``issue_story.render``), which is a subject and not an intro
+        title = _unescape(blocks.pop(0)[2:].strip())
     lead: list[str] = []
     entries: list[Entry] = []
     for block in blocks:
@@ -99,9 +104,9 @@ def parse(words: str) -> Roundup:
             entries.append(Entry("", "", block))
         else:
             lead.append(block)
-    if not entries and not lead:
+    if not entries and not lead and not title:
         raise RoundupError("An issue has words: the Delivery has none yet.")
-    return Roundup(" ".join(lead), tuple(entries))
+    return Roundup(" ".join(lead), tuple(entries), title)
 
 
 def _local(moment: str, entry: Mapping[str, Any]) -> datetime:
@@ -113,6 +118,13 @@ def subject_of(entry: Mapping[str, Any], site_name: str, release_at: str) -> str
     """``<list name> from <site>, <Month> <day>``: the date is the issue's release day in the list's own time zone."""
     day = _local(release_at, entry)
     return f"{' '.join(str(entry['name']).split())} from {' '.join(site_name.split())}, {day.strftime('%B')} {day.day}"
+
+
+def _own_subject(issue: Roundup, entry: Mapping[str, Any], row: Mapping[str, Any]) -> str:
+    """The subject a person wrote: the issue Story's title, unless it is still the one the Story was made with (``story_issue.issue_title``), which names the period and is no subject."""
+    from .story_issue import issue_title
+
+    return "" if issue.title == issue_title(entry, str(row["releaseAt"])) else issue.title
 
 
 def intro_of(roundup: Roundup, entry: Mapping[str, Any]) -> str:
@@ -147,7 +159,7 @@ def roundup_facts(row: Mapping[str, Any], words: str, lists: Mapping[str, Mappin
     entry = lists[list_id]
     issue = parse(words)
     intro = intro_of(issue, entry)
-    return {"title": subject_of(entry, site_name, str(row["releaseAt"])), "summary": intro, "url": site_url,
+    return {"title": _own_subject(issue, entry, row) or subject_of(entry, site_name, str(row["releaseAt"])), "summary": intro, "url": site_url,
             "roundup": {"list": list_id, "listName": str(entry["name"]), "intro": intro, "entries": [item.as_dict() for item in issue.entries]}}
 
 

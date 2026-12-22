@@ -109,6 +109,16 @@ Fixing a post that went out, and taking back what can be taken back.
 - [A signed-in editor records a hand-made post through the write door](announcements-record-manual-signed-in.feature)
 - [Retiring a Story takes back what was announced about it](announcement-retire-withdraws.feature)
 
+## Five walkthroughs, from the timer to the line on Today
+
+Read one of these first: each follows one use case end to end over the same records, and only the list's settings differ.
+
+- [The weekly Distinctive Mark email, an issue Story on the board all week](walkthrough-weekly-distinctive.feature)
+- [The weekly Machines on Machines newsletter, which only goes when a person approves it](walkthrough-weekly-mom.feature)
+- [The daily Machines on Machines summary, a day at a time](walkthrough-daily-mom.feature)
+- [A message for every new item, sent when the item goes live](walkthrough-every-item.feature)
+- [Announced right away, then massaged, and the next one is better for it](walkthrough-announce-then-massage.feature)
+
 ## Email lists, alerts and newsletters
 
 The same records carry email: alerts, cadences, roundups and assembled issues.

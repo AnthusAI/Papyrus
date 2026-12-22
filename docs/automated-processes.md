@@ -73,11 +73,13 @@ The inventory has two parts. The **agents** are generated: every agent definitio
 - **May write.**
   - The run record, which at observe lists the slots it would add, with each Story it left out and why
   - The coming issue's Announcement and its empty email draft, once for each list and period (the once-only key roundup:<list>:<period>), from the rung draft up
+  - The cancelling of an earlier issue of the list that nobody released before the list's next send time came, with the reason; its Stories are in the coming issue
   - One new version of the coming issue's Delivery for each run, naming the version it replaced, from the rung draft up and only while the Delivery can be edited
 - **Must never.**
   - Change or remove a slot a person rewrote, swapped in or pinned, or add back a Story an editor removed
   - Put a Story rated under three stars in an issue
   - Write a link into a blurb that is neither the Story's own page nor in the Story
+  - Cancel an issue that a person moved to a later time, or that is approved and about to go
   - Approve, lock, release or send an issue; the lock time and the approval are a person's and the policy's
   - Overwrite a version a person saved after the run read the Delivery; a save that finds a newer version is dropped and says so
 - **Seen and reversed.** In the Announcements list and on the issue's own editor, where each slot shows who owns it, whether it is pinned and which Stories were removed; the run record names each Story it added, left out or took out. An editor drops, rewrites, swaps, reorders or pins any slot, and each is the next version of the Delivery, so the version before it is kept.
