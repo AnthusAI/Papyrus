@@ -3,17 +3,30 @@
   "title": "images generate works over MCP: an agent with only the connector can make a picture",
   "description": "Ryan, 2026-12-22: 'Problem: the image generation tools have to run from the CLI? They aren't supported in the MCP?' Standing rule (2026-12-11): everything works through the MCP App, with no code folder and no coding agent.\n\nToday every step but one is hosted: images prompt preview, style resolve, uploads create, candidates create/list/show/select/discard, apply and unapply. images generate is withheld (staff_visuals.HOSTED_UNAVAILABLE_COMMANDS) because the tools function holds no provider key and stops at 25 seconds, and a picture takes longer.\n\nDirection: images generate over the connector checks everything it checks now (models approved, spend approved, ceilings, prompt lint), records the round with its candidates as running, hands the making to the site's background runner, which already holds the publication's key and has the time, and answers at once with the round id. The command's own help already says the pictures arrive later; images candidates list ROUND says when they are ready. A round that dies is marked failed with a reason, never left running. The same request id never pays twice. The runner has a tool for this already (papyrus_generate_story_picture). No longer timeout on the tools function, and no provider key in it.\n\nAcceptance: with only the connector, an agent generates a cover candidate, sees it, and applies it to a draft; a refusal (no model, spend not approved, ceiling) is the documented error; cost is recorded on the candidate and the site's budget; Gherkin through call_unified_tool. figures render is the same kind of gap: PPY-dc23fa.",
   "type": "story",
-  "status": "open",
+  "status": "closed",
   "priority": 1,
   "assignee": null,
   "creator": null,
   "parent": "PPY-83bba153-8156-4750-a80b-c1422a709877",
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "7ca0fb8b-9181-4573-b9a5-271b0ad171dd",
+      "author": "home",
+      "text": "Closed 2026-12-22, live in 6.44.0 (#2943). Proven on Machines on Machines through the connector only: images generate answered at once with a round, the site's runner made the picture in 28 s, candidates list and show gave it ready with a preview, cost 0.042976 USD recorded on the picture and in the day's total, and the same request id gave the same round back with no second charge. Not put on a Story; apply was already live. Ryan set 5 USD a day on Machines on Machines and Distinctive Mark. Seen: a read about 50 s after the picture was done still said running, and the next one was right.",
+      "created_at": "2026-12-22T23:43:54.106811Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-opus-5-6",
+        "name": "Papyrus lead"
+      }
+    }
+  ],
   "created_at": "2026-12-22T21:15:19.088757Z",
-  "updated_at": "2026-12-22T21:15:19.089038Z",
-  "closed_at": null,
+  "updated_at": "2026-12-22T23:43:54.574605Z",
+  "closed_at": "2026-12-22T23:43:54.574415Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {}
