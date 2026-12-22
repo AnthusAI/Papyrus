@@ -70,7 +70,7 @@ Notes the table cannot hold:
   showing that version after a newer one is saved, and says so with a link to the current one.
 - **No slug and no item id.** The link never carries the slug or the lineage id (which embeds the first title), so editing either breaks
   nothing. A Story created before claims existed has a link once `papyrus system content backfill-public-id-claims` has run on the site.
-- **The old forms** (`BASE/articles/<version id>` and the board's `?open=contentItem:<lineage id>`) are no longer printed by anything.
+- **The old forms** (`BASE/articles/<version id>` and the board's `?open=contentItem:<lineage id>`) are no longer printed by anything. The board's own form is what the address bar holds while a Story is open on the board, and it can be shared: it opens that Story's panel whatever its age or stage, and says so when no such Story exists.
   They still open, because review requests and messages sent before 2026-12-11 carry them; removing them is Ryan's call (no alias, no redirect).
 - **Concept: use `?node=`.** `BASE/concepts/<id>` is what the page writes to the address bar while you click around, but a fresh load of it
   shows the concept index (the server reads that segment as a topic category). Only `?node=` opens the concept page on a first load.

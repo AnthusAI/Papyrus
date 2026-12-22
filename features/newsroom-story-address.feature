@@ -41,3 +41,17 @@ Feature: An editor opens a Story by its id, and the link always shows the curren
   Scenario: The address is read through the claim, by language and version, with no scan
     Given a site whose claims and Stories are in a fake data API
     Then the claim names the Story, a language picks its translation, a version number picks that version, and an unknown id or version is a plain not-found
+
+  Scenario: A link to a Story on the board opens it, however old it is
+    Given a board whose Published column holds more Stories than it loads at first
+    When the editor follows the board link of a Story further down than the loaded ones
+    Then the Story's panel opens over the board, without reading the column down to it, and closing it leaves the plain board
+
+  Scenario: A board link to a Story that is not there says so
+    Given a board whose Published column holds more Stories than it loads at first
+    When the editor follows a board link that names no Story
+    Then the board says the Story is not there instead of showing nothing
+
+  Scenario: The board reads the one Story a link names by its lineage
+    Given a site whose claims and Stories are in a fake data API
+    Then its current version is one small read, and a translation, a page or an unknown id is no Story of the board

@@ -9,7 +9,7 @@
  *   `versionState ne superseded` filter hides them only after DynamoDB has read them (about 4.7 rows read per story shown in Published on
  *   Machines on Machines). The fallback for a site whose backend has no head stage index, or whose index is not filled yet.
  */
-import { boardStoryFilter, storyItemTypeFilter, type ContentItemVersionRecord } from "./content-item-lifecycle";
+import { boardStoryFilter, isStoryItemType, storyItemTypeFilter, type ContentItemVersionRecord } from "./content-item-lifecycle";
 import { SCHEDULE_ROW_FIELDS } from "./story-schedule";
 import { collectFilteredPage, type FilteredPage } from "./story-stage-paging";
 import { isTranslationRow } from "./story-localizations";
@@ -109,6 +109,23 @@ export async function readStoryStageChangesSince(
     nextToken = page.nextToken;
   } while (nextToken);
   return changed;
+}
+
+/** The current row of one Story, for a board link to a Story no loaded column holds: the lineage index newest first, so one small read. Null when it is no Story of the board. */
+export async function readStoryByLineage(fetch: StageQueryFetch, lineageId: string): Promise<ContentItemVersionRecord | null> {
+  const page = await fetch({
+    field: "listItemsByLineageAndVersion",
+    query: `
+  query BoardStoryByLineage($lineageId: ID!, $limit: Int) {
+    listItemsByLineageAndVersion(lineageId: $lineageId, sortDirection: DESC, limit: $limit) {
+      items { ${STAGE_ROW_FIELDS} }
+      nextToken
+    }
+  }
+`,
+    variables: { lineageId, limit: 5 },
+  });
+  return page.items.find(row => row.versionState !== "superseded" && isStoryItemType(row.type) && !isTranslationRow(row)) ?? null;
 }
 
 /** Whether a GraphQL error says the backend has no head stage index (a site whose data deploy predates it): the board then reads the stage index. */

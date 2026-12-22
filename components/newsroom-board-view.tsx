@@ -27,6 +27,7 @@ import { getContentItemName, getContentItemStageDefinitions, SITE_BRAND } from "
 import { getNewsroomNavHref } from "../lib/newsroom-nav";
 import { loadNewsroomAssignmentPage, saveNewsroomAssignmentDesk } from "./news-desk-taxonomy-client";
 import { usePagedContentItemVersions } from "./use-paged-content-item-versions";
+import { useLinkedStory } from "./use-linked-story";
 import { useOptionalNewsDeskClient } from "./news-desk-client-provider";
 import { NewsDeskAccessGate } from "./newsroom-access-gate";
 import { isLocalPreviewEnabled } from "../lib/local-preview";
@@ -50,6 +51,7 @@ import { readLocalReaderSettings, subscribeReaderSettingsChanges } from "./reade
 
 /** A board with a story or assignment open lives at `?open=<id>`, distinct from the standalone page for that record. */
 const SELECTED_ISSUE_PARAMETER = "open";
+const CONTENT_ITEM_ISSUE_PREFIX = "contentItem:";
 const UNSAVED_STORY_CHANGES_CONFIRMATION = "This story has unsaved changes. Close it and discard them?";
 const STATIC_MOTION = { mode: "static" } as const;
 
@@ -142,7 +144,7 @@ export function NewsroomBoardView({ subject, deskId }: { subject: NewsroomBoardS
       if (generation.current === request) setSupportingRecordsError(reason instanceof Error ? reason.message : "Could not load newsroom records.");
     }).finally(() => { if (generation.current === request) setSupportingRecordsLoading(false); });
     // One timer for the whole board, paused while the tab is hidden; the user's own actions refresh through refreshBoardNowRef.
-    const refresher = startBoardRefresh({ refresh: () => Promise.all([refreshSupportingRecordsRef.current(), subject === "assignment" ? undefined : pagedRefreshRef.current(), subject === "assignment" ? undefined : refreshLocalizationsRef.current()]) });
+    const refresher = startBoardRefresh({ refresh: () => Promise.all([refreshSupportingRecordsRef.current(), subject === "assignment" ? undefined : pagedRefreshRef.current(), subject === "assignment" ? undefined : refreshLocalizationsRef.current(), refreshLinkedStoryRef.current()]) });
     refreshBoardNowRef.current = refresher.refreshNow;
     return () => { generation.current = request + 1; refresher.stop(); refreshBoardNowRef.current = () => undefined; };
   }, [allowed, subject]);
@@ -158,11 +160,19 @@ export function NewsroomBoardView({ subject, deskId }: { subject: NewsroomBoardS
     const versionsOnDesk = pagedContentItems.versions.filter(version => deskId && deskContainsContentItem(version, deskId));
     return [...projectContentItemBoard({ contentItemVersions: versionsOnDesk, assignments: assignments.filter(assignment => deskId && deskContainsAssignment(assignment, deskId)) }), ...deskAssignmentIssues];
   }, [assignmentBoardIssues, assignments, deskAssignmentIssues, deskId, pagedContentItems.versions, subject]);
-  const shownLanguageGroups = useMemo(() => issues.flatMap(shown => shown.kind === "contentItem" && shown.languageGroupKey ? [shown.languageGroupKey] : []), [issues]);
+  // A link may name a Story no loaded column holds (an older one, or one in a closed column): read that one Story and open it all the same.
+  const columnsLoading = supportingRecordsLoading || (showsContentItems && pagedContentItems.loading);
+  const linkedLineageId = allowed && showsContentItems && !columnsLoading && selected?.startsWith(CONTENT_ITEM_ISSUE_PREFIX) && !issues.some(item => item.id === selected)
+    ? selected.slice(CONTENT_ITEM_ISSUE_PREFIX.length) : null;
+  const linkedStory = useLinkedStory(linkedLineageId);
+  const refreshLinkedStoryRef = useRef(linkedStory.refresh);
+  refreshLinkedStoryRef.current = linkedStory.refresh;
+  const linkedIssue = useMemo(() => linkedStory.version ? projectContentItemBoard({ contentItemVersions: [linkedStory.version], assignments })[0] : undefined, [assignments, linkedStory.version]);
+  const shownLanguageGroups = useMemo(() => [...issues, ...(linkedIssue ? [linkedIssue] : [])].flatMap(shown => shown.kind === "contentItem" && shown.languageGroupKey ? [shown.languageGroupKey] : []), [issues, linkedIssue]);
   const storyLocalizations = useStoryLocalizations(shownLanguageGroups, allowed && showsContentItems);
   const refreshLocalizationsRef = useRef(storyLocalizations.refresh);
   refreshLocalizationsRef.current = storyLocalizations.refresh;
-  const loading = supportingRecordsLoading || (showsContentItems && pagedContentItems.loading);
+  const loading = columnsLoading;
   const error = supportingRecordsError ?? (showsContentItems ? pagedContentItems.error : null);
   const config = useMemo(() => subject === "contentItem" ? contentItemBoardConfig(issues) : subject === "desk" ? deskBoardConfig(issues) : assignmentBoardConfig(issues), [issues, subject]);
   const loadMoreWhenColumnIsNearItsEnd = (columnKey: string) => {
@@ -181,7 +191,7 @@ export function NewsroomBoardView({ subject, deskId }: { subject: NewsroomBoardS
     setAssignments(current => current.map(candidate => candidate.id === record.id ? moved : candidate));
     setAssignmentBoardIssues(current => current.map(candidate => candidate.nativeId === record.id ? { ...candidate } : candidate));
   };
-  const issue = issues.find(item => item.id === selected);
+  const issue = issues.find(item => item.id === selected) ?? linkedIssue;
   // Kanbus scrolls the board to its far end when a panel opens, which hides the first columns when the columns do not all fit. Keep the open card in view instead, and the
   // first column where it is when nothing needs to move.
   useEffect(() => {
@@ -205,6 +215,7 @@ export function NewsroomBoardView({ subject, deskId }: { subject: NewsroomBoardS
     <IssueIdFormatProvider formatIssueId={formatNativeIssueId}>
     <div className="organizer-native-board">
       {error && <NewsroomOpsStatusBanner tone="error">{error}</NewsroomOpsStatusBanner>}
+      {linkedStory.problem && <div data-board-link-problem><NewsroomOpsStatusBanner tone="error">{linkedStory.problem}</NewsroomOpsStatusBanner></div>}
       {subject === "desk" && <IssueTypeFilter config={config} value={typeFilter} onChange={setTypeFilter} name="Record type" className="organizer-board-type-filter" />}
       <div className="organizer-board-body" data-detail-open={Boolean(issue)} ref={boardBodyRef}>
         {loading && !issues.length ? <NewsroomBoardSkeleton /> : <IssueCollection issues={issues} config={config} query={boardQuery} view={view} onColumnNearEnd={loadMoreWhenColumnIsNearItsEnd}

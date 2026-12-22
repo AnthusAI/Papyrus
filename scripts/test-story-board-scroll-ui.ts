@@ -60,6 +60,7 @@ export const loadNewsroomContentItemStagePage = async (stage, nextToken) => {
   await new Promise((resolve) => setTimeout(resolve, 60));
   return { versions: all.slice(from, to), nextToken: to < all.length ? String(to) : null };
 };
+export const loadNewsroomStoryByLineage = async (lineageId) => createLocalPreviewContentItemVersions().find((version) => version.lineageId === lineageId) ?? null;
 export const loadNewsroomContentItemsChangedSince = async () => [];
 export const loadStoryChecklistSteps = async (lineageId) => createLocalPreviewStoryChecklist(lineageId);
 export const addStoryChecklistNote = async (lineageId, stepKey, text) => { window.fixtureSaves.push({ lineageId, stepKey, note: text }); addLocalPreviewStoryStepNote(lineageId, stepKey, text); };
@@ -83,7 +84,7 @@ function browserBundle(): Promise<string> {
     banner: { js: 'window.process = { env: { NODE_ENV: "development", NEXT_PUBLIC_PAPYRUS_LOCAL_PREVIEW: "1" } };' },
     plugins: [{ name: "fixture-boundaries", setup(builder) {
       builder.onResolve({ filter: /^next\/navigation$/ }, () => ({ path: "navigation", namespace: "fixture" }));
-      builder.onResolve({ filter: /news-desk-taxonomy-client$/ }, (args) => /newsroom-board-view|use-paged-content-item-versions|use-newsroom-desk-sections/.test(args.importer) ? { path: "board-client", namespace: "fixture" } : undefined);
+      builder.onResolve({ filter: /news-desk-taxonomy-client$/ }, (args) => /newsroom-board-view|use-linked-story|use-paged-content-item-versions|use-newsroom-desk-sections/.test(args.importer) ? { path: "board-client", namespace: "fixture" } : undefined);
       builder.onResolve({ filter: /story-checklist-client$/ }, () => ({ path: "board-client", namespace: "fixture" }));
       builder.onResolve({ filter: new RegExp(`/(${Object.keys(STUBS).join("|")})$`) }, (args) => ({ path: args.path.split("/").pop()!, namespace: "fixture-stub" }));
       builder.onLoad({ filter: /.*/, namespace: "fixture" }, ({ path }) => ({ contents: path === "navigation" ? NAVIGATION : BOARD_CLIENT, loader: "js", resolveDir: root }));
@@ -156,6 +157,36 @@ const scenarios: Record<string, () => Promise<void>> = {
         return { top: element.scrollTop, overflow: getComputedStyle(element).overflowY };
       });
       assert.deepEqual(top, { top: 600, overflow: "auto" });
+    } finally { await browser.close(); }
+  },
+  /** A link to a Story further down than the loaded page opens its panel; the column is not read to its end for it, and closing the panel leaves the plain board. */
+  async link_opens_a_story_not_loaded() {
+    const old = lineageOf(PUBLISHED_COUNT - 5);
+    for (const width of [375, 1440]) {
+      const { browser, page, errors } = await setup(`${board}?open=${encodeURIComponent(`contentItem:${old}`)}`, width);
+      try {
+        const panel = page.locator(".kb-issue-detail");
+        await panel.locator("[data-newsroom-article-headline]").first().waitFor();
+        assert.match(await panel.innerText(), new RegExp(`Published Story ${PUBLISHED_COUNT - 4} `));
+        assert.equal(await page.locator(`.issue-card[data-issue-id="contentItem:${old}"]`).count(), 0, "its column was not read down to it");
+        assert.equal(await page.locator("[data-board-link-problem]").count(), 0);
+        await panel.locator(".kb-detail-close").click();
+        await panel.waitFor({ state: "detached" });
+        assert.equal(new URL(page.url()).search, "");
+        assert.deepEqual(errors, []);
+      } finally { await browser.close(); }
+    }
+  },
+  /** A link that names no Story says so above the board instead of showing the bare board. */
+  async link_to_no_story_says_so() {
+    const { browser, page, errors } = await setup(`${board}?open=${encodeURIComponent("contentItem:no-such-story")}`);
+    try {
+      const problem = page.locator("[data-board-link-problem]");
+      await problem.waitFor();
+      assert.match(await problem.innerText(), /not on the board/);
+      assert.ok(await page.locator(".issue-card").count() > 0, "the board is still there");
+      assert.equal(await page.locator(".kb-issue-detail").count(), 0);
+      assert.deepEqual(errors, []);
     } finally { await browser.close(); }
   },
   /** Each piece of text in the open Story's panel in turn becomes a long web address: the panel is never wider than its frame, and controls keep whole words. */
