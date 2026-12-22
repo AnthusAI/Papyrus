@@ -10,9 +10,22 @@
   "parent": "PPY-8b3eb539-a731-4097-ae06-0ce4fb6b12d6",
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "c57bd792-0b91-4d36-ba46-4914603cd26f",
+      "author": "home",
+      "text": "Live on Machines on Machines, Distinctive Mark, Anth.us and Shipped since the afternoon of 2026-12-22 in Papyrus 6.43.1 (#2936, release #2940); Threat Intelligence is deploying. Browser tests cover a Story outside the loaded page at phone and desktop widths, and a link to no Story. Ryan to confirm on a real board.",
+      "created_at": "2026-12-22T21:18:52.803550Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-opus-5-6",
+        "name": "Papyrus lead"
+      }
+    }
+  ],
   "created_at": "2026-12-22T17:34:35.085686Z",
-  "updated_at": "2026-12-22T17:34:35.085744Z",
+  "updated_at": "2026-12-22T21:18:52.803835Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

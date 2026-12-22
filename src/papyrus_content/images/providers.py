@@ -74,13 +74,16 @@ class FakeProvider:
         return ProviderImage(tiny_png(), "image/png", 1, 1, input_tokens=40, output_tokens=1000, provider_ref=f"fake-{len(self.requests)}")
 
 
+#: How long one request to a provider may take; a runner starts no picture with less than this (and its recording margin) left of its own time.
+PROVIDER_TIMEOUT_SECONDS = 300
+
 Post = Callable[[str, dict, dict], tuple[int, dict, dict]]
 
 
 def _urllib_post(url: str, headers: dict, body: dict) -> tuple[int, dict, dict]:
     request = urllib.request.Request(url, data=json.dumps(body).encode(), headers={**headers, "Content-Type": "application/json"}, method="POST")
     try:
-        with urllib.request.urlopen(request, timeout=300) as response:
+        with urllib.request.urlopen(request, timeout=PROVIDER_TIMEOUT_SECONDS) as response:
             return response.status, dict(response.headers), json.loads(response.read())
     except urllib.error.HTTPError as error:
         try:

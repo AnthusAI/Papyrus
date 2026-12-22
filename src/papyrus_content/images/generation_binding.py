@@ -34,10 +34,11 @@ def _default_providers() -> dict[str, ImageProvider]:
 
 
 def signed_in_generation_handlers(client_factory: Callable[[], Any] | None = None, providers: Callable[[], dict[str, ImageProvider]] | None = None,
-                                  store_factory: Callable[[Any], Any] | None = None) -> dict[str, Handler]:
+                                  store_factory: Callable[[Any], Any] | None = None, rounds: Any = None) -> dict[str, Handler]:
+    """``rounds`` is where a recorded round goes to be made (``round_wake.WakeRoundQueue``): the hosted tools hold no provider key, so they hand the round to the site's background runner."""
     def build(client: Any) -> Generation:
         store = store_factory(client) if store_factory else ItemCandidateStore(client)
-        return Generation(client, store, (providers or _default_providers)())
+        return Generation(client, store, {} if rounds is not None else (providers or _default_providers)(), rounds=rounds)
 
     def wrap(method: str) -> Handler:
         def handler(arguments: dict, caller: Caller) -> Outcome:

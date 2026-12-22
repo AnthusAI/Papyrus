@@ -16,7 +16,8 @@ Feature: Help says why a command is not offered here and what to run instead
       | command                          | code                | reason                                       | instead                          |
       | figures render                   | needs_local_machine | a browser on a person's machine              | papyrus figures check            |
       | stories save-revision-from-files | needs_local_machine | a browser on a person's machine              | papyrus stories save-revision    |
-      | images generate                  | command_line_only   | calls a model with the publication's own key | papyrus images uploads create    |
+      | guidelines checks run            | command_line_only   | calls a model with the publication's own key | papyrus guidelines versions check |
+      | images generate                  | feature_off         | background runner                            | none                             |
       | figures publish-design-system    | command_line_only   | runs on the Papyrus command line only        | none                             |
       | knowledge runs undo              | command_line_only   | AWS credentials                              | none                             |
       | references approve               | feature_off         | not switched on for this site                | none                             |

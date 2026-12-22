@@ -67,7 +67,8 @@ def served_anywhere() -> frozenset[str]:
     from .hosted_commands import hosted_commands
     from .staff_system import SYSTEM_READ_COMMANDS
 
-    switches = {"PAPYRUS_MCP_STORY_PUBLISH_REQUEST_ENABLED": "true", "PAPYRUS_MCP_STORY_DRAFT_ENABLED": "true", "PAPYRUS_MCP_REFERENCE_SINGLE_TENANT": "true"}
+    switches = {"PAPYRUS_MCP_STORY_PUBLISH_REQUEST_ENABLED": "true", "PAPYRUS_MCP_STORY_DRAFT_ENABLED": "true", "PAPYRUS_MCP_REFERENCE_SINGLE_TENANT": "true",
+                "PAPYRUS_IMAGE_ROUNDS_ENABLED": "true", "PAPYRUS_AGENT_PUBLICATION_ID": "site", "PAPYRUS_GRAPHQL_ENDPOINT": "https://site", "PAPYRUS_IMAGE_KEY_PARAMETERS": '{"openai": "/key"}'}
     return hosted_commands(switches, tenant=None, single_publication=True, shared_stack=False) | SYSTEM_READ_COMMANDS
 
 

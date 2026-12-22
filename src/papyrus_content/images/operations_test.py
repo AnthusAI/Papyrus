@@ -107,7 +107,8 @@ def test_a_person_only_operation_lists_human_required():
 
 def test_the_generate_operation_has_the_lane_option():
     assert BY_NAME["image_generate"].input["properties"]["speed"]["enum"] == ["auto", "standard", "batch"]
-    assert BY_NAME["image_prompt_preview"].input is BY_NAME["image_generate"].input
+    generate, preview = BY_NAME["image_generate"].input["properties"], BY_NAME["image_prompt_preview"].input["properties"]
+    assert set(generate) - set(preview) == {"requestId"} and all(generate[name] == preview[name] for name in preview)   # only generate takes a request id
 
 
 def test_cli_fields_point_at_real_input_properties():
