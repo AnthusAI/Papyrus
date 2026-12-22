@@ -223,6 +223,11 @@ class FakeAuthoringClient(MemoryRunBodies):
         rows = self.list_by_index("procedureRunsByAutomation", automation_id)
         return sorted(rows, key=lambda row: str(row.get("requestedAt") or ""), reverse=True)[:limit]
 
+    def newest_procedure_runs(self, automation_ids: list[str]) -> dict[str, dict[str, Any]]:
+        self.calls.append(("newest_procedure_runs", "ProcedureRun", list(automation_ids)))
+        rows = [row for row in self._table("ProcedureRun").values() if row.get("automationId") in automation_ids]
+        return {row["automationId"]: copy.deepcopy(row) for row in sorted(rows, key=lambda row: str(row.get("requestedAt") or ""))}
+
     def recent_procedure_runs(self, procedure_key: str, limit: int = 25) -> list[dict[str, Any]]:
         self.calls.append(("recent_procedure_runs", "ProcedureRun", procedure_key))
         rows = [row for row in self._table("ProcedureRun").values() if row.get("procedureKey") == procedure_key]

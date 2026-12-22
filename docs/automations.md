@@ -591,6 +591,9 @@ through `automationOverview` and acts through `runAutomation`, both served by th
 
 ### Who may read and who may write
 
+* **A list** (`papyrus procedures list`, `automationOverview` with `view: "summary"`) is the records and the newest run of each, in one batched read by the run index: no
+  history, no stored body and no monitoring table. The last run is the last one that has a run record, so a start the router could not make is on `runs list` and Today, not here.
+  A history (`show`, `runs list` and the console's page) reads its runs and their stored bodies side by side (PPY-52a02a).
 * **Read** (`automationOverview`): editors and admins in the browser, and an operator's IAM role in the site's own
   account, so an agent can read without a browser sign-in. AppSync lets an IAM caller through only when the caller's
   IAM policy allows `appsync:GraphQL` on `Query/fields/automationOverview` of the site's API; the function then admits it
