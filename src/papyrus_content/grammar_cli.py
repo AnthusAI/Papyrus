@@ -364,9 +364,13 @@ def _run_verb(parsed: Run, args: list[str], tokens: list[str], *, enforce_root_g
             from .hints import Facts, select
 
             failure.hints = select(Facts(verb.words, parsed.arguments, result=error.finding, error=error.code, surface="cli", is_agent=principal.is_agent))
+        else:
+            failure.hints = _refusal_hints(error, verb, parsed.arguments, principal)
         raise failure from None
     except GraphQLRequestError as error:
-        raise _failure("site_error", (str(error).splitlines() or ["The site could not complete the request."])[0], verb, exit_code=1) from None
+        failure = _failure("site_error", (str(error).splitlines() or ["The site could not complete the request."])[0], verb, exit_code=1)
+        failure.hints = _refusal_hints(error, verb, parsed.arguments, principal)
+        raise failure from None
     from .hints import Facts, select
 
     try:
@@ -375,6 +379,12 @@ def _run_verb(parsed: Run, args: list[str], tokens: list[str], *, enforce_root_g
         hints = []
     _print_result(verb, result, parsed.arguments, as_json, out, hints)
     return 1 if isinstance(result, dict) and result.get("ok") is False else 0   # a check that found problems (figures check, figures render) exits 1
+
+
+def _refusal_hints(error: BaseException, verb: Verb, arguments: dict, principal) -> list[dict]:
+    from .hints import Facts, for_refusal
+
+    return for_refusal(error, Facts(verb.words, arguments, surface="cli", is_agent=principal.is_agent))
 
 
 def _write_outputs(verb: Verb, result: Any, outputs: dict[str, str]) -> Any:

@@ -956,7 +956,7 @@ def attention_command(command: str, options: dict[str, Any], *, as_json: bool, a
 
 
 def run_command(command: str, flags: list[str]) -> None:
-    """`papyrus procedures list|show|runs|run|create|update|adopt|attention|acknowledge`.
+    """`papyrus procedures list|show|runs|run|create|update|attention|acknowledge`.
 
     Signed in with `papyrus login`, list|show|runs|run ask the site's `automationOverview` and `runAutomation` (see
     `automations_signed_in`). Otherwise the reads use the selected GraphQL lane and the monitoring table and the Lambda
@@ -977,10 +977,6 @@ def run_command(command: str, flags: list[str]) -> None:
     if command in {"attention", "acknowledge"}:
         attention_command(command, options, as_json=as_json,
                           apply=resolve_mutation_apply(options, "automations acknowledge") if command == "acknowledge" else None)
-        return
-    if command == "adopt":
-        from .automation_adoption import run_command as adopt_command
-        adopt_command(options, as_json=as_json, apply=resolve_mutation_apply(options, "automations adopt"))
         return
     if command in {"create", "update"}:
         apply = resolve_mutation_apply(options, f"automations {command}")
@@ -1076,10 +1072,6 @@ def create_command(argv: list[str]) -> None:
 
 def update_command(argv: list[str]) -> None:
     run_command("update", argv)
-
-
-def adopt_command(argv: list[str]) -> None:
-    run_command("adopt", argv)
 
 
 def list_attention_command(argv: list[str]) -> None:

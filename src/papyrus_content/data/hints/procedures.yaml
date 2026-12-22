@@ -1,0 +1,31 @@
+# The automation ladder (phase 1b of epic PPY-439a1a): adopting an agent sets no rung, and setting one is a dry run until --apply.
+# Fields: hints/select.py, docs/agent-guidance.md.
+
+- id: procedures.adopt.set-rung
+  after: procedures adopt
+  when: adopted_agent_named
+  kind: required
+  command: "papyrus procedures set-rung --id {agent}"
+  needs: {"--rung": "how far the agent may go: observe watches only", "--reason": "why"}
+  why: "Adopting sets no rung. While the rung is off, the runner starts nothing."
+
+- id: procedures.adopt.find-agent
+  after: procedures adopt
+  when: adopted_agent_unnamed
+  kind: required
+  command: "papyrus procedures runbook show"
+  why: "Adopting sets no rung, so nothing starts yet. This lists the agents: find this one's id and set its rung."
+
+- id: procedures.set-rung.apply
+  after: procedures set-rung
+  when: rung_previewed
+  kind: recommended
+  command: "papyrus procedures set-rung --id {agent} --rung {rung} --reason {reason} --apply"
+  why: "This was a dry run: nothing was saved. The same line with --apply saves it."
+
+- id: procedures.set-rung.runbook
+  after: procedures set-rung
+  when: rung_saved
+  kind: related
+  command: "papyrus procedures runbook show {agent}"
+  why: "The runbook says what the agent does alone at rung {rung} and what it asks a person."

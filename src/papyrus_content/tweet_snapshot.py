@@ -8,7 +8,8 @@ nothing: the next save tries again and the page shows a plain blockquote with th
 
 The endpoint is X's public syndication service (``cdn.syndication.twimg.com/tweet-result``), the one X's own embed widget reads. oEmbed answers
 with third-party HTML that loads X's script, so it cannot draw a static card; it is not used. Neither needs a key. A deleted or protected post answers
-with a tombstone, which is a failed fetch.
+with a tombstone, which is a failed fetch. A long post answers with only its start and a ``note_tweet`` that names the full text by id and does not carry
+it, and no keyless service has it: the snapshot keeps the mark (``cutShort``) and every save says the post is cut short (``tweet.snapshot_warning``).
 """
 
 from __future__ import annotations
@@ -27,7 +28,7 @@ from typing import Any, Callable, Mapping
 import yaml
 
 from .markus_renderer.content_markup import _TWEET_DIRECTIVE_RE, _mask_code, parse_attrs, tweet_snapshots_of
-from .markus_renderer.tweet import FRONT_MATTER_KEY, TweetRequest, parse_tweet
+from .markus_renderer.tweet import FRONT_MATTER_KEY, TweetRequest, parse_tweet, snapshot_warning
 
 SYNDICATION_ENDPOINT = "https://cdn.syndication.twimg.com/tweet-result"
 FETCH_TIMEOUT_SECONDS = 20
@@ -123,6 +124,7 @@ def snapshot_from_syndication(request: TweetRequest, data: Mapping[str, Any], *,
         "author": {"name": str(user.get("name") or handle), "handle": handle},
         "text": post_text(data),
         "lang": str(data.get("lang") or "") or None,
+        **({"cutShort": True} if data.get("note_tweet") else {}),   # X's mark of a long post: ``text`` is only its start
         "createdAt": str(data.get("created_at") or "") or None,
         "media": [],
     }
@@ -177,6 +179,20 @@ def embedded_posts(body_markus: str) -> list[TweetRequest]:
             continue
         found.setdefault(request.post_id, request)
     return list(found.values())
+
+
+def embedded_post_warnings(front_matter_yaml: str | None, body_markus: str) -> list[dict[str, str]]:
+    """What a save says in its answer about the Story's embedded posts: one ``{"code", "message"}`` for each whose card is missing or cut short."""
+    snapshots = tweet_snapshots_of(front_matter_yaml or "")
+    found = (snapshot_warning(request, snapshots.get(request.post_id)) for request in embedded_posts(body_markus))
+    return [{"code": warning[0], "message": warning[1]} for warning in found if warning]
+
+
+def saved_post_warnings(row: Mapping[str, Any]) -> list[dict[str, str]]:
+    """``embedded_post_warnings`` of a saved Story version's row."""
+    from .item_front_matter import parse_object
+
+    return embedded_post_warnings(parse_object(row.get("metadata")).get("frontMatterYaml"), row.get("bodyMarkus") or "")
 
 
 def _front_matter_with_block(front_matter_yaml: str | None, snapshots: Mapping[str, Any]) -> str | None:

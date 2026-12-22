@@ -2,7 +2,7 @@
 ``apply`` applies the definitions to a site as its deploy does (slice D2, PPY-df3e74, ``release.py``); ``schedules`` makes the site's schedule group
 agree with the applied definitions (slice C1, PPY-2a53cd, ``schedules.py``).
 
-``evidence`` shows what a person sees before raising a rung (slice E6, PPY-994ff6, ``agent_evidence.py``; the rating agent's agreement, slice L4, ``rating_agreement.py``). ``set-rung`` sets an agent's rung in the site's policy document (slice H3, PPY-e6f31e, ``agent_policy/set_rung.py``). ``set-budget`` sets the site's AI budget
+``evidence`` shows what a person sees before raising a rung (slice E6, PPY-994ff6, ``agent_evidence.py``; the rating agent's agreement, slice L4, ``rating_agreement.py``). ``procedures set-rung`` is a registered command (``mcp_automation_commands.procedure_set_rung``). ``set-budget`` sets the site's AI budget
 and releases the paid wakes that waited for it (slice G2, PPY-9376f8, ``spend_stop.py``). ``pause``, ``resume``, ``pauses``, ``wake`` and ``redirect`` are rows of the one
 operation table (group ``agents``; ``agent_poke_in.py``), run by the table's adapter so the newsroom and the command line share their names and answers.
 Later slices add the other ``papyrus agents`` commands (redirect, undo, runbook, explain) to this group.
@@ -16,7 +16,6 @@ from pathlib import Path
 from typing import TextIO
 
 from papyrus_content.actor_identity import actor_kind
-from papyrus_content.agent_rungs import RUNGS
 from papyrus_content.images.cli import ERROR_EXIT_CODE
 from papyrus_content.images.handlers import error_envelope
 
@@ -67,17 +66,6 @@ SCHEDULES_USAGE = ("Usage: papyrus procedures sync-schedules --brand BRAND [--dr
                    "  differs. Run it as the operator (PAPYRUS_GRAPHQL_AUTH=iam); running it again with nothing changed writes nothing.")
 
 
-SET_RUNG_USAGE = ("Usage: papyrus --site SITE procedures set-rung --id AGENT --rung RUNG --reason TEXT [--scope DIMENSION=VALUE ...] [--apply]\n"
-                  "  Set how far one agent may go on this site: write its rung into the agent policy document as a new version that records who, when and why.\n"
-                  "  Admin only, a person or an agent in an admin's session: sign in with `papyrus login` as an admin. A dry run unless --apply: it prints the agent's policy entry before and after and\n"
-                  "  the version it would be, and writes nothing. --apply saves it; the old version stays in the history. Raising and lowering are the same command.\n"
-                  f"  RUNG is one of: {', '.join(RUNGS)}. AGENT is the id of an agent definition (`papyrus procedures validate-definitions --dir DIR` lists them). It is refused when the rung is above\n"
-                  "  the highest rung the definition's operations need, when it is publish_auto while a hard floor forbids it, and when the reason is missing.\n"
-                  "  --scope narrows the change to the override for one scope (list, channel, kind, storyType or section), for example --scope channel=linkedin; repeat it to name more than one.\n"
-                  "  --dir and --core name the definition folders as `papyrus procedures apply-definitions` does (default ./papyrus-site-agents when it exists, then the core definitions).\n"
-                  "  The policy body is written to tenants/<tenant>/site/agents/ in the site's media bucket, which the signed-in role must be allowed to write.")
-
-
 SET_BUDGET_USAGE = ("Usage: papyrus --site SITE procedures set-budget --amount USD --period day|week|month --reason TEXT [--apply]\n"
                     "  Set the site's AI budget: what paid agent work may spend in each cycle (a day, a week from Monday, or a month, in UTC). At the budget a paid wake\n"
                     "  does not run: its run record waits for the next cycle and one flag a cycle tells the admins; free checks, reading, editing and serving continue.\n"
@@ -93,13 +81,13 @@ SET_BUDGET_USAGE = ("Usage: papyrus --site SITE procedures set-budget --amount U
 def route_tree() -> dict:
     from papyrus_content.images import cli as images_cli
 
-    return {"validate": {}, "apply": {}, "schedules": {}, "listeners": {}, "set-rung": {}, "set-budget": {}, **images_cli.route_tree(GROUP)}
+    return {"validate": {}, "apply": {}, "schedules": {}, "listeners": {}, "set-budget": {}, **images_cli.route_tree(GROUP)}
 
 
 def usage_for(words: list[str]) -> str | None:
     from papyrus_content.images import cli as images_cli
 
-    return {"validate": VALIDATE_USAGE, "apply": APPLY_USAGE, "schedules": SCHEDULES_USAGE, "listeners": LISTENERS_USAGE, "set-rung": SET_RUNG_USAGE,
+    return {"validate": VALIDATE_USAGE, "apply": APPLY_USAGE, "schedules": SCHEDULES_USAGE, "listeners": LISTENERS_USAGE,
             "set-budget": SET_BUDGET_USAGE}.get(" ".join(words)) or images_cli.usage_for(words, GROUP)
 
 
@@ -375,74 +363,6 @@ def _lists_for_site(client, site_store_for=None) -> dict:
     return list_schedule.wanted(ListSettingsStore((site_store_for or _site_store_for)(client)).read(tenant_id, rewriting=True).document)
 
 
-def set_rung_command(argv: list[str], stdout: TextIO | None = None, client_factory=None, policy_factory=None, caller_factory=None) -> int:
-    out = stdout or sys.stdout
-    if argv in (["--help"], ["-h"]):
-        out.write(SET_RUNG_USAGE + "\n")
-        return 0
-
-    def finish(envelope: dict, code: int) -> int:
-        out.write(json.dumps(envelope, indent=2) + "\n")
-        return code
-
-    def refuse(message: str, code: str = "invalid_input", **details) -> int:
-        return finish(error_envelope("agents_set_rung", code, message, details=details), ERROR_EXIT_CODE)
-
-    values: dict[str, str] = {}
-    scope: dict[str, str] = {}
-    apply = False
-    rest = list(argv)
-    while rest:
-        word = rest.pop(0)
-        if word == "--apply":
-            apply = True
-        elif word == "--scope" and rest:
-            dimension, _, value = rest.pop(0).partition("=")
-            if not value:
-                return refuse("--scope takes DIMENSION=VALUE, for example --scope channel=linkedin.", path="--scope")
-            scope[dimension] = value
-        elif word in ("--id", "--rung", "--reason", "--dir", "--core") and rest:
-            values[word] = rest.pop(0)
-        else:
-            return refuse(f"{word} is not a flag of agents set-rung, or has no value.", path=word)
-    for flag in ("--id", "--rung", "--reason"):
-        if not values.get(flag, "").strip():
-            return refuse(f"Give {flag}.", path=flag)
-    from papyrus_content.agent_policy import PolicyError, set_rung
-    from papyrus_content.images.handlers import Caller
-    from papyrus_content.images.profile_handlers import identify_with_operator as identify
-
-    try:
-        site_folder = Path(values["--dir"]) if "--dir" in values else Path(release.SITE_FOLDER)
-        if "--dir" in values and not site_folder.is_dir():
-            return refuse(f"The folder of definitions {site_folder} is not there.", path="--dir")
-        core = Path(values["--core"]) if "--core" in values else definition.CORE_DIRECTORY
-        definitions = release.load(site_folder if site_folder.is_dir() else None, core)
-        client = (client_factory or _client)()
-        kind = actor_kind()
-        caller = (caller_factory or identify)(client, Caller(kind=kind))
-        from papyrus_content.user_auth_mode import iam_requested
-
-        if caller.kind == "agent" and iam_requested():   # the operator's credentials write the policy directly, so an agent holding them is an admin by them
-            from dataclasses import replace
-
-            caller = replace(caller, is_admin=True, subject=caller.subject or "operator credentials")
-        tenant_id = getattr(client, "tenant_id", None)
-        if not tenant_id:
-            return refuse("The site's tenant is not known: pass --site, or sign in to the site, so the policy of one site is changed.", path="--site")
-        policy = (policy_factory or _policy_store_for_site)(client)
-        act = set_rung.apply if apply else set_rung.plan
-        change = act(policy, tenant_id, caller, definitions, values["--id"], values["--rung"], reason=values["--reason"], scope=scope or None)
-    except release.ReleaseError as error:
-        return refuse(str(error))
-    except PolicyError as error:
-        return refuse(error.message, error.code)
-    except ValueError as error:
-        return refuse(str(error))
-    warnings = [] if change.changed else [f"{change.responsibility} is already as asked; nothing was written."]
-    return finish({"ok": True, "op": "agents_set_rung", "result": {"action": "apply" if apply else "dry-run", **change.as_dict()}, "warnings": warnings}, 0)
-
-
 def set_budget_command(argv: list[str], stdout: TextIO | None = None, client_factory=None, policy_factory=None, caller_factory=None,
                        sender_factory=None) -> int:
     out = stdout or sys.stdout
@@ -568,8 +488,6 @@ def command(argv: list[str], stdout: TextIO | None = None) -> int:
         return images_cli.command(argv, group=GROUP, stdout=stdout, previews=PREVIEWS)
     if argv[:1] == ["set-budget"]:
         return set_budget_command(argv[1:], stdout)
-    if argv[:1] == ["set-rung"]:
-        return set_rung_command(argv[1:], stdout)
     if argv[:1] == ["validate"]:
         return validate_command(argv[1:], stdout)
     if argv[:1] == ["apply"]:
@@ -579,5 +497,5 @@ def command(argv: list[str], stdout: TextIO | None = None) -> int:
     if argv[:1] == ["listeners"]:
         return listeners_command(argv[1:], stdout)
     out = stdout or sys.stdout
-    out.write(json.dumps(error_envelope("agents", "unknown_operation", f"{' '.join(argv) or '(nothing)'} is not an agents command; try: validate, apply, schedules, listeners, set-rung, set-budget, pause, resume, pauses, wake, redirect, wake-overdue.", details={"command": " ".join(argv)}), indent=2) + "\n")
+    out.write(json.dumps(error_envelope("agents", "unknown_operation", f"{' '.join(argv) or '(nothing)'} is not an agents command; try: validate, apply, schedules, listeners, set-budget, pause, resume, pauses, wake, redirect, wake-overdue.", details={"command": " ".join(argv)}), indent=2) + "\n")
     return ERROR_EXIT_CODE

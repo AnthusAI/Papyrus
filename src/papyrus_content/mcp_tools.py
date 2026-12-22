@@ -189,7 +189,11 @@ def call_unified_tool(principal: Principal, name: str, arguments: dict, *, staff
             names = sorted(staff.site_names)
             raise CommandLineError("unknown_site", f"This server serves {names[0]} only; omit --site." if names else "This server serves one site; omit --site.", "papyrus help")
         if isinstance(parsed, Help):
-            return {"ok": True, "result": {"text": render_help(parsed.path, lambda verb: _listed(verb, staff))}}
+            from .help_context import withheld_for
+
+            listed, withheld, named = (lambda verb: _listed(verb, staff)), withheld_for(staff), BY_PATH.get(parsed.path)
+            context = {"context": [withheld(named).as_dict()]} if named is not None and not listed(named) else {}
+            return {"ok": True, "result": {"text": render_help(parsed.path, listed, withheld=withheld, elsewhere=parsed.elsewhere), **context}}
         if isinstance(parsed, Guide):
             listed = lambda verb: _listed(verb, staff)
             return {"ok": True, "result": {"topics": guide_topics(listed)} if parsed.topic is None else guide_topic(parsed.topic, listed)}
@@ -221,8 +225,11 @@ def call_unified_tool(principal: Principal, name: str, arguments: dict, *, staff
                       Facts(verb.words, parsed.arguments, result=error.finding, error=error.code, surface="mcp", runnable=lambda found: _runnable(found, staff),
                             is_agent=principal.is_agent, staff=staff))
     except Exception as error:
+        from .hints import Facts, for_refusal
+
         try:
             error.papyrus_usage = usage_line(verb)
+            error.papyrus_hints = for_refusal(error, Facts(verb.words, parsed.arguments, surface="mcp", runnable=lambda found: _runnable(found, staff), is_agent=principal.is_agent, staff=staff))
         except AttributeError:
             pass
         raise

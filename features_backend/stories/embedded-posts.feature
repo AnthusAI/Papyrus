@@ -54,6 +54,45 @@ Feature: An X post written into a Story is shown as a card the page serves itsel
     Then the page holds a plain blockquote that links to "https://x.com/NASA/status/123456"
     And the page shows nothing else from the post
 
+  Scenario: A long post that X gives only the start of is said to be cut short
+    X's public service answers a post longer than 280 characters with its start and a mark, and no public service gives the rest. The save keeps the mark and says in
+    words where the card stops, so nobody publishes a broken quote without knowing.
+    Given X gives only the start of the post, marked as a long post, ending "With AINORO, AI teams can"
+    When the Story is saved for the first time
+    Then the save carries the warning "tweet-cut-short" and is not refused
+    And the warning says the card stops at "With AINORO, AI teams can"
+
+  Scenario: A snapshot saved before the mark was kept is judged by its own text
+    Given a saved snapshot of 274 characters with no mark that stops in the middle of a sentence
+    When the Story is saved again with the same text
+    Then the save carries the warning "tweet-cut-short" and is not refused
+
+  Scenario Outline: A whole post raises no warning
+    Given X gives the whole post "<text>"
+    When the Story is saved for the first time
+    Then the save carries no warning about the post
+
+    Examples:
+      | text                                   |
+      | Short and unfinished                   |
+      | It works. Read more at nasa.gov/launch |
+
+  Scenario: The answer of a save on the hosted tools says the post is cut short
+    Given X gives only the start of the post, marked as a long post, ending "With AINORO, AI teams can"
+    When an agent saves a Story that embeds the post with "stories save-revision" on the hosted tools
+    Then the version is saved and the answer's warnings hold "tweet-cut-short"
+
+  Scenario: The command line's save from files says it too
+    Given X gives only the start of the post, marked as a long post, ending "With AINORO, AI teams can"
+    When an agent saves a Story that embeds the post with "stories save-revision-from-files" on the command line
+    Then the save is done and prints a warning "tweet-cut-short"
+
+  Scenario: Refreshing a long post says it is still cut short
+    Given X gives only the start of the post, marked as a long post, ending "With AINORO, AI teams can"
+    And the Story has been saved with its snapshot
+    When the editor refreshes the post's embeds
+    Then the refresh answer's warnings hold "tweet-cut-short"
+
   Scenario Outline: Only the words around the post are translated
     Given the Story has been saved with its snapshot
     When the page is drawn in "<language>"

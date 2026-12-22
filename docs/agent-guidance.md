@@ -84,6 +84,18 @@ No hint text is written in a command's handler.
 
 `data/hints/pictures.yaml` lists what guidance exists for each kind of picture and the command that reads it, and holds the hints that lead an agent there before it draws: `figures rules show` and `figures check` name `--with-design-system` when the site stores a design system the call did not ask for, and say plainly when the site stores none (never invent a brand; use `--neutral-default`); `guidelines context show --story` names the visual style for the Story and the figure rules; `images uploads create` for a picture that is not an SVG, and `images candidates create` with an image type, name `images style resolve` for that Story, use and type; on a site that stores no image guidelines, `images candidates create` says so instead (no command), from `imageStyleVersion`, one indexed read of the image guidelines' lineage. The commands' answers carry the fact (`designSystemVersion`, null when the site stores none); the words are the hints'.
 
+## Hints on the automation ladder and on a refused Story write
+
+`data/hints/procedures.yaml`: after `procedures adopt` a `required` hint names `procedures set-rung` with the agent's id, because adopting sets no rung and nothing starts while it is off (with no registered definition it names `procedures runbook show`, which lists the agents). After a dry run of `set-rung` the hint is the same line with `--apply`; with a `--scope` there is none, because the line would lose the scope. After an applied change it names the agent's runbook.
+
+Two refusals carry a `required` hint for the command to run first: `stale_revision` on a Story write names `stories show`, and a publish held by an open step names `stories procedure show`. The refusal keeps its code, message and usage. The hosted function and the command line build them the same way (`hints.for_refusal`).
+
+## Why a command is not offered
+
+Over MCP, `papyrus <group> <command> --help` for a command this connection does not run gives the command's reference, the same words as on the command line, then a block "On this connection" with the reason and, where there is one, the nearest command that runs here. In the answer the same facts are `context`: `[{"code", "text", "instead"}]`. The codes are a closed list: `admin_only`, `command_line_only`, `needs_local_machine`, `feature_off`, `tenant_backend`. A group's help ends with a count of what it leaves out, and `papyrus <group> --help --elsewhere` lists those commands with the reason for each. Running one is still refused as `unavailable`.
+
+The code is `src/papyrus_content/help_context.py`. It uses only what the request already holds (the command, what the server offers, the caller's role, the kind of backend) and reads nothing from the site. A new withheld command needs an entry there only when it has an alternative (`INSTEAD`) or calls a model. The command line's help has no such block.
+
 ## Skill hints
 
 A skill names the moments it covers in its own front matter, so no command has a skill written into it:

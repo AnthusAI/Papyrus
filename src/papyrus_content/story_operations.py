@@ -1020,7 +1020,7 @@ def _refresh_tweets(client: Any, arguments: dict, caller: Caller, services: Serv
     from .markus_renderer.tweet import post_id_of
     from .publishing import PublishError, with_tweet_snapshots
     from .story_reporting import save_story_version
-    from .tweet_snapshot import embedded_posts
+    from .tweet_snapshot import embedded_post_warnings, embedded_posts
 
     lineage = arguments["lineageId"]
     row = _citation_version(client, lineage, None)
@@ -1034,14 +1034,16 @@ def _refresh_tweets(client: Any, arguments: dict, caller: Caller, services: Serv
         if wanted not in {post.post_id for post in posts}:
             raise Refused("unknown-post", f"This Story does not embed the post {wanted}. It embeds: {', '.join(post.post_id for post in posts)}.")
     refreshed = with_tweet_snapshots(front_matter, body, None, refresh={wanted} if wanted else {"*"})
+    warnings = embedded_post_warnings(refreshed, body)
+    said = {"warnings": warnings} if warnings else {}
     if refreshed == front_matter:
-        return {"changed": False, "lineageId": lineage, "versionId": row["id"], "posts": [post.post_id for post in posts],
+        return {**said, "changed": False, "lineageId": lineage, "versionId": row["id"], "posts": [post.post_id for post in posts],
                 "note": "Nothing changed: the posts could not be fetched again, or they read the same."}
     try:
         saved = save_story_version(client, lineage, front_matter_yaml=refreshed, body_markus=body, actor=caller.actor, change_reason="refreshed the embedded X posts")
     except (ValueError, PublishError) as error:
         raise Refused("story-not-saved", str(error)) from error
-    return {"changed": True, "lineageId": lineage, "versionId": saved["id"], "versionNumber": saved.get("versionNumber"), "posts": [wanted] if wanted else [post.post_id for post in posts]}
+    return {**said, "changed": True, "lineageId": lineage, "versionId": saved["id"], "versionNumber": saved.get("versionNumber"), "posts": [wanted] if wanted else [post.post_id for post in posts]}
 
 
 def _apply_research_packet(client: Any, arguments: dict, caller: Caller, services: Services) -> dict:

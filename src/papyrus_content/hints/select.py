@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import shlex
 import string
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, Callable, Mapping
 
@@ -230,6 +230,20 @@ def select(facts: Facts, table: tuple[Entry, ...] | None = None, conditions: Map
             pass
     found.sort(key=lambda hint: KINDS.index(hint["kind"]))
     return found[:MAX_HINTS]
+
+
+def for_refusal(error: BaseException, facts: Facts) -> list[dict]:
+    """The hints a refusal carries: the entries whose ``error`` is the refusal's own code (``ToolError.refusal`` where the site names one the envelope does not), or
+    ``stale_revision`` for a conditional write that lost, however the site worded it. Empty when nothing applies."""
+    code = getattr(error, "refusal", None) or getattr(error, "code", None)
+    if code is None and ("stale_revision" in str(error) or "stale_version" in str(error)):
+        code = "stale_revision"
+    if not isinstance(code, str):
+        return []
+    try:
+        return select(replace(facts, error=code))
+    except Exception:   # noqa: BLE001 - a hint is advice; the refusal stands without it
+        return []
 
 
 def attach(envelope: dict, facts: Facts, **options: Any) -> dict:

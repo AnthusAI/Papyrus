@@ -20,3 +20,12 @@ Guide: `papyrus guide getting-started`
 - [An approval-required refusal says who decides and how to see the answer](approval-required-hints.feature)
 - [Reading the story leads says what to read next](ideas-lead-hints.feature)
 - [Reading a topic says what to do about it](topic-hints.feature)
+
+## Not yet placed in the reading order
+
+Added by scripts/generate_feature_chapters.py. Move each entry into the group it belongs to, and say in your own words what it specifies.
+
+<!-- generated:chapter-features -->
+- [The automation ladder and a refused Story write say what to do next](ladder-and-refusal-hints.feature)
+- [Help says why a command is not offered here and what to run instead](help-says-why-withheld.feature)
+<!-- /generated:chapter-features -->

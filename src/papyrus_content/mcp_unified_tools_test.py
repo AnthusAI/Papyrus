@@ -241,9 +241,10 @@ def test_system_group_is_hidden_from_an_editors_help():
 
 def test_operator_verbs_are_cli_only():
     staff = Recorder()
-    for command in ("system pages rerender --all", "system site copy --help"):
-        answer = run(staff, "papyrus_write", command=command)
-        assert answer["ok"] is False and answer["error"]["code"] == "unavailable", command
+    answer = run(staff, "papyrus_write", command="system pages rerender --all")
+    assert answer["ok"] is False and answer["error"]["code"] == "unavailable"
+    shown = run(staff, "papyrus", command="system site copy --help")["result"]   # its help says why it is not offered here (help_context.py)
+    assert shown["context"][0]["code"] == "command_line_only"
     assert staff.calls == []
 
 
