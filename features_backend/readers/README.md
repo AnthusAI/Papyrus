@@ -50,7 +50,6 @@ The site's notifications function and the weekly roundup send under the site's i
 - [Notifications send as the site, through the newsletter's identity](notifications-site-identity.feature)
 - [Newsletter emails carry the site's branding](newsletter-email-branding.feature)
 - [The weekly roundup is mailed only after an admin approves it](newsletter-roundup.feature)
-- [The issue is a living Story](newsletter-living-issue.feature)
 - [The roundup inserter chooses what goes in](newsletter-roundup-inserter.feature)
 - [Links in a newsletter slot](newsletter-slot-links.feature)
 
