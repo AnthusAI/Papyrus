@@ -11,7 +11,7 @@ from .images.generation import Generation
 from .images.handlers import Caller
 from .images.profile_fakes import FakeBackend
 from .command_runner import InvalidArgument, NotFound, Principal, StaffReads, StaleRevision, ToolError, ToolForbidden
-from .staff_visuals import HOSTED_UNAVAILABLE_COMMANDS, VISUAL_COMMANDS, raise_refusal, split_list, target_of
+from .staff_visuals import HOSTED_UNAVAILABLE_COMMANDS, IMAGE_ROUND_COMMANDS, VISUAL_COMMANDS, raise_refusal, split_list, target_of
 
 AGENT = Principal("staff", "an-agent", is_agent=True)
 PERSON = Principal("staff", "Ada", is_agent=False)
@@ -168,9 +168,10 @@ def test_select_records_the_pick_and_refuses_a_closed_candidate():
     assert stock.value.code == "source_not_allowed"
 
 
-def test_generate_and_local_figure_verbs_are_not_hosted_and_apply_is():
+def test_generate_is_hosted_only_through_the_runner_and_local_figure_verbs_are_not_hosted_and_apply_is():
+    assert IMAGE_ROUND_COMMANDS == {"images generate"} and not IMAGE_ROUND_COMMANDS & HOSTED_UNAVAILABLE_COMMANDS
     assert "images apply" not in HOSTED_UNAVAILABLE_COMMANDS and "images unapply" not in HOSTED_UNAVAILABLE_COMMANDS
-    assert {"images generate", "images pictures create", "figures render", "figures variants create", "guidelines files check", "guidelines files export",
+    assert {"images pictures create", "figures render", "figures variants create", "guidelines files check", "guidelines files export",
             "guidelines checks run", "guidelines rewrites suggest"} <= HOSTED_UNAVAILABLE_COMMANDS
     for words in ("images generate", "figures check", "guidelines show"):
         assert BY_PATH[tuple(words.split())].words in VISUAL_COMMANDS

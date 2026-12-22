@@ -24,7 +24,7 @@ def _command(command: str, handler: str, required: dict | None = None, optional:
 COMMANDS: tuple[RegisteredCommand, ...] = (
     _command("capabilities-show", "image_show_capabilities"),
     _command("prompt-preview", "image_preview_prompt", GENERATE_REQUIRED, GENERATE),
-    _command("generate", "image_generate", GENERATE_REQUIRED, GENERATE, writes="writes"),
+    _command("generate", "image_generate", GENERATE_REQUIRED, {**GENERATE, "requestId": STRING}, writes="writes"),
     _command("candidates-list", "image_list_candidates", {"roundId": STRING}),
     _command("candidates-show", "image_show_candidate", {"candidateId": STRING}),
     _command("candidates-select", "image_select", {"candidateId": STRING, "reason": STRING}, writes="writes"),

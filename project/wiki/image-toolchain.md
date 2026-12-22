@@ -906,3 +906,7 @@ Each PR merges to develop with its Gherkin specs. Deploys follow the batch rule:
 4. Threat Intelligence and Shipped each get a short profile (two or three image types) and a few example pictures in step 3, alongside Machines on Machines.
 
 Nothing is open in this design now. Implementers raise new questions on the Kanbus story they are building.
+
+## Addendum 2026-12-22: `images generate` over the connector (PPY-8ea845)
+
+The hosted tools function holds no provider key and stops at 25 seconds, so it only plans: `Generation.generate` does every refusal, records the round and its candidates as `running`, and (when a `RoundQueue` is bound) sends one wake on the site's wake queue; the procedure runner sees `imageRound` in the wake (`procedure_runner.run_wake`) and calls `Generation.make_round`, the one piece of code that makes a picture, which the command line also calls inline. The provider is chosen from the round's approved model entry and its key parameter looked up by provider name (`round_wake.PROVIDERS`, `PAPYRUS_IMAGE_KEY_PARAMETERS`); adding Gemini (PPY-c7a616) is one entry and an adapter. See `docs/image-style-profiles.md` and `docs/mcp.md`.

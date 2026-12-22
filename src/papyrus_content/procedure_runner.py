@@ -694,6 +694,10 @@ def run_wake(event, context):
     from .graphql_authoring import PapyrusGraphQLAuthoringClient
 
     request = agent_wakes.request_from_event(event)   # a message that is not a well-formed wake raises, and nothing is recorded
+    if isinstance(request.get("imageRound"), dict):   # a recorded round of pictures to make (images/round_wake.py): no procedure, no run record, the round is the record
+        from .images import round_wake
+
+        return round_wake.run_wake(request, event, context)
     table_name = os.environ.get("TRIGGER_TABLE_NAME")
     table = boto3.resource("dynamodb").Table(table_name) if table_name else None
     trigger = request.get("trigger") if isinstance(request.get("trigger"), dict) else None

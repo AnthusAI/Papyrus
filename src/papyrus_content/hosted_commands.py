@@ -11,7 +11,8 @@ from typing import Mapping
 from .command_registry import STAFF_COMMAND_WORDS, verb_words
 from .tenancy import is_shared_stack
 from .staff_system import SYSTEM_READ_COMMANDS, configured_system_commands
-from .staff_visuals import HOSTED_UNAVAILABLE_COMMANDS, VISUAL_COMMANDS
+from .images import round_wake
+from .staff_visuals import HOSTED_UNAVAILABLE_COMMANDS, IMAGE_ROUND_COMMANDS, VISUAL_COMMANDS
 
 #: The Reference reads a tenant backend offers (with the commands below, only where it declares one publication).
 REFERENCE_READS = verb_words("references show", "references search", "references list")
@@ -49,7 +50,7 @@ READ_TEXT = verb_words("references text show")
 
 #: Every set this module names, for the test that each word is a grammar verb.
 ALL_SETS = (REFERENCE_READS, REFERENCE_DECISIONS, TENANT_UNKEYED, KNOWLEDGE_COMMANDS, REFERENCE_WRITES, COMMAND_LINE_ONLY, DISCOVERY_COMMANDS, TENANT_DOCUMENT_SEARCH,
-            STORY_LINKS, TENANT_NEVER, STORY_DRAFTS, STORY_PUBLISH_REQUESTS, READ_TEXT, HOSTED_UNAVAILABLE_COMMANDS, VISUAL_COMMANDS,
+            STORY_LINKS, TENANT_NEVER, STORY_DRAFTS, STORY_PUBLISH_REQUESTS, READ_TEXT, HOSTED_UNAVAILABLE_COMMANDS, IMAGE_ROUND_COMMANDS, VISUAL_COMMANDS,
             SYSTEM_READ_COMMANDS)
 
 
@@ -88,6 +89,8 @@ def hosted_commands(environ: Mapping[str, str], *, tenant: str | None, single_pu
     if not owns_unkeyed_rows:
         available -= STORY_LINKS
     available -= HOSTED_UNAVAILABLE_COMMANDS
+    if round_wake.wiring_problem(environ):
+        available -= IMAGE_ROUND_COMMANDS   # a site that cannot hand a round to its background runner makes no pictures here
     if tenant and not single_publication:
         available -= VISUAL_COMMANDS   # guideline and candidate rows need a one-publication backend
     available -= SYSTEM_READ_COMMANDS - configured_system_commands(environ)

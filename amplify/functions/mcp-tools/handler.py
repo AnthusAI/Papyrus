@@ -22,6 +22,8 @@ from papyrus_content.hosted_commands import hosted_commands
 from papyrus_content.navigation_commands import server_site_names, site_entry_for_server
 from papyrus_content.operator_errors import GraphQLRequestError, GraphQLTimeoutError
 from papyrus_content.search_document.store import reader_from_environment
+from papyrus_content.images.round_wake import queue_from_environment
+from papyrus_content.staff_visuals import IMAGE_ROUND_COMMANDS
 from papyrus_content.staff_groups import claim_groups, id_token_claims, is_site_admin
 from papyrus_content.tenancy import is_shared_stack
 from papyrus_content.tenant_context import TenantContext, TenantContextRefusal, acting_for, build_tenant_context
@@ -159,6 +161,8 @@ def handler(event: dict, context: Any) -> dict:
                 client.deadline = deadline
             staff = StaffReads(client, single_publication=single_publication)
             staff.available_commands = hosted_commands(os.environ, tenant=tenant, single_publication=single_publication)
+            if IMAGE_ROUND_COMMANDS <= staff.available_commands:   # `images generate`: the round is recorded here and made by the site's background runner (images/round_wake.py)
+                staff.image_rounds = queue_from_environment(os.environ)
             # A shared stack's roles are the session's tenant claims (Cognito groups give nothing there); a dedicated stack keeps its groups.
             staff.groups = id_token_groups(raw["idToken"]) if acting is None else frozenset(acting.roles)
             with scope(acting):
