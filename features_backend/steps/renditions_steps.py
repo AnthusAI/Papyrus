@@ -128,6 +128,36 @@ def project_without_renditions(context) -> None:
         context.error = f"{type(error).__name__}: {error}"
 
 
+def _media_store_in_environment(context, objects: dict[str, bytes]) -> None:
+    media = DirectoryRenditionStore(context.work.root / "media-store")
+    for source, data in objects.items():
+        media.put(f"media/{source}", data, cache_control="no-store")
+    patcher = mock.patch("papyrus_content.projection.projector.media_store_from_environment", lambda environ=None: media)
+    patcher.start()
+    context.add_cleanup(patcher.stop)
+
+
+@given("the original pictures are stored at their media keys")
+def originals_stored(context) -> None:
+    _media_store_in_environment(context, context.media)
+
+
+@given("the media store is reachable but holds no pictures")
+def media_store_empty(context) -> None:
+    _media_store_in_environment(context, {})
+
+
+@then("the projection raised no error")
+def projection_raised_nothing(context) -> None:
+    assert context.error is None, context.error
+
+
+@then('the pictured site store holds the description of "{source}"')
+def site_store_holds_description_of(context, source: str) -> None:
+    settings = settings_from_mapping(context.image_settings)
+    assert context.store.get(meta_key(settings.pipeline, source)) is not None, f"no description of {source}"
+
+
 def full_build_directory(context) -> Path:
     out_directory = context.work.root / "full-build"
     if not out_directory.exists():

@@ -275,6 +275,27 @@ def test_an_agent_creates_a_person_over_the_connector_through_the_sites_operatio
     assert not [name for name, _ in site.calls if name == "createEditorConcept"]   # no editor Concept was made for a person
 
 
+def test_a_kind_alone_sends_no_empty_arguments_the_operation_would_refuse(site):
+    """``--kind`` with no aliases or description failed with "aliases is a non-empty text": the operation refuses an empty text, so an argument not given is left out."""
+    from papyrus_content.story_operations import OPERATIONS, _validate
+
+    answers = []
+    original = site.graphql
+
+    def graphql(query, variables=None):
+        if "storyCommand" in query:
+            answers.append(json.loads(variables["input"]))
+            return {"storyCommand": json.dumps({"ok": True, "concept": {"nodeKey": "person--ada", "name": "Ada", "kind": "person", "aliases": [], "description": None}, "created": True, "ambiguous": []})}
+        return original(query, variables)
+
+    site.graphql = graphql
+    run(site, AGENT, "knowledge concepts create", {"name": "Ada", "kind": "person"})
+    sent = answers[0]["arguments"]
+    assert all(isinstance(value, str) and value.strip() for value in sent.values()), sent
+    assert "aliases" not in sent and "description" not in sent
+    _validate(OPERATIONS["concept_create"], sent)   # the site's own check accepts what the connector sent
+
+
 def test_the_sites_operation_creates_any_kind_with_the_operator_checks():
     from papyrus_content.story_operations import Caller, Refused, Services, _concept_create
 

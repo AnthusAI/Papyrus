@@ -20,6 +20,13 @@ def not_still_to_do(context, key):
     assert _states(context).get(key) not in STILL_TO_DO, context.output
 
 
+@then('the next-steps output lists "{key}" only as published before the step existed')
+def only_historic(context, key):
+    """The step reads as the records show it, and the one line that lists it as open says it is not required of the published record."""
+    lines = [row.split("\t") for row in context.output.splitlines() if row.split("\t")[:2] == ["open", key]]
+    assert lines and all(line[-1] == "published before this step existed" for line in lines), context.output
+
+
 @then('the checklist library refuses the step "{key}" marked done saying "{text}"')
 def library_refuses(context, key, text):
     """The site's refusal is longer than the 500 characters the command line shows, so the whole message is read where it is written."""

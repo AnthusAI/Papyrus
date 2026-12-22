@@ -323,12 +323,12 @@ def story_facts(client, lineage: str, read_check_run: Callable[[str], dict[str, 
         assignments.append({"id": assignment["id"], "hasDirection": bool(str(direction or "").strip()), "hasResearchPacket": has_packet})
     illustration = None
     try:
-        from .story_illustration import default_policy, inputs_for_item
+        from .story_illustration import inputs_for_item, type_only_inputs
 
         if read_cover and not (skip_early_cover and (current.get("stage") or "idea") in EARLY_STAGES):
             illustration = inputs_for_item(client, current, _metadata_of(current))
         else:
-            illustration = {"unread": True, "type": current.get("type"), "frontMatter": {}, "body": "", "mediaPaths": [], "policy": default_policy()}
+            illustration = type_only_inputs(current)
     except Exception:  # noqa: BLE001 - the step then reads unknown instead of the Story failing to load
         illustration = None
     rating = None

@@ -107,6 +107,9 @@ class StaffStoryCommands:
             moved = self.story_move_stage(principal, lineageId=lineageId, expectedCurrentVersionId=current["id"], expectedRevision=current["revision"], stage="reporting",
                                           reason=f"Research assignment {made['assignmentId']} created")
             result["movedToReporting"] = bool(moved.get("changed", True))
+        from .story_checklist import sync_quietly
+
+        sync_quietly(self.client, lineageId)   # the command line's reminder does this; the Assignment is the evidence that closes the direction step
         return result
 
     def story_localize(self, principal, *, lineageId, language) -> dict:

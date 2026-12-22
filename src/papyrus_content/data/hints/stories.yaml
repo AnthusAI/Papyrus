@@ -60,7 +60,7 @@
   when: publish_step_open
   kind: recommended
   command: "papyrus stories publish {story} --version-id {version}"
-  why: "Every step is closed: a signed-in editor, or an agent in that session, publishes this version with one command."
+  why: "Every required step is closed: a signed-in editor, or an agent in that session, publishes this version with one command."
 
 - id: stories.next.set-stage
   after: [stories procedure show, stories save-revision, stories save-revision-from-files, stories set-stage, stories steps complete, stories create, stories update]

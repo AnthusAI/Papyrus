@@ -32,6 +32,11 @@ Feature: A Story's next step is a hint with the exact command
       | publish | stories.next.publish         | recommended | papyrus stories publish story-1 --version-id story-1-v1                   |
       | publish | stories.next.set-stage       | related     | papyrus stories set-stage story-1 --version-id story-1-v1 --revision      |
 
+  Scenario: The publish hint says every step is closed only when no other required step is open
+    Given a Story whose open steps are "illustration,publish"
+    When the answer to "stories procedure show" for the Story is built
+    Then no hint "stories.next.publish" is offered
+
   Scenario: A write that changes the Story answers with the same hints and no suggest list
     Given a Story whose open steps are "draft"
     When the answer to "stories save-revision" for the Story is built
