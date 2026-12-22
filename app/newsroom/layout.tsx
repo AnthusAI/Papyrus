@@ -5,9 +5,7 @@ import { loadStoryFixtureJson } from "../../lib/local-preview-feed-fixture";
 import { storyFixtureScript } from "../../lib/local-preview-story-fixture";
 
 export default function NewsroomLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  const storyFixture = loadStoryFixtureJson();
-  return <>
-    {storyFixture ? <script dangerouslySetInnerHTML={{ __html: storyFixtureScript(storyFixture) }} /> : null}
-    <NewsroomClientShell>{children}</NewsroomClientShell>
-  </>;
+  const shell = <NewsroomClientShell>{children}</NewsroomClientShell>;
+  const storyFixture = loadStoryFixtureJson();   // null except in the local preview
+  return storyFixture ? <><script dangerouslySetInnerHTML={{ __html: storyFixtureScript(storyFixture) }} />{shell}</> : shell;
 }
