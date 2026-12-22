@@ -70,6 +70,7 @@ import { EditorialFindingsPanel } from "./editorial-findings-panel";
 import { StarRating, SuggestedStars } from "./star-rating";
 import { StoryAnnouncementsCard } from "./announcement-lines";
 import { StoryXThread } from "./story-x-thread";
+import { StoryPreviewLink } from "./story-preview-link";
 import { StorySchedulePanel } from "./story-schedule-panel";
 import { useScheduleZone } from "../lib/schedule-zone";
 import { scheduleFromEntries, scheduleFromResult, type StorySchedule } from "../lib/story-schedule";
@@ -980,6 +981,7 @@ export function NewsroomArticleEditor({ articleId, demo, embedded = false, stars
                   {linkCopied ? "Copied" : "Copy link"}
                 </button>
               </p> : null}
+              {!isNew && !isOlderVersion && !everPublished && lineageId ? <StoryPreviewLink key={lineageId} lineageId={lineageId} unsaved={dirty} /> : null}
               {revisionPreviewBase && editor.status === "draft" && everPublished && editor.versionNumber && !dirty ? (
                 <p><a href={`${revisionPreviewBase}/${editor.versionNumber}`} target="_blank" rel="noopener noreferrer">Preview this revision on the publication</a></p>
               ) : null}
