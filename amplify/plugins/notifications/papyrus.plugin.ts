@@ -53,6 +53,18 @@ export const X_TIMEOUT_SECONDS = 900;
 export const X_MAX_RECEIVE_COUNT = 3;
 /** The site API fields the X function calls with its own role: read a Delivery and write its attempt log after a post (PPY-8037b8). */
 export const X_SETTLE_FIELDS = ["Query/fields/getDelivery", "Mutation/fields/updateDelivery"] as const;
+/** The site API fields the broadcast function reads with its own role before it hands an email over: the site's own record of the Delivery and any correction of it (PPY-de0b7a). */
+export const EMAIL_HAND_OVER_FIELDS = ["Query/fields/getDelivery", "Query/fields/listDeliveriesByAnnouncementAndCreatedAt"] as const;
+/**
+ * The site API fields the flush function calls with its own role to close an email Delivery (`notifications/email_handover.py`): the Delivery and its words, the Announcement it belongs to,
+ * the link to each Story that went, and the list's next issue, which those Stories leave.
+ */
+export const EMAIL_SETTLE_FIELDS = [
+  "Query/fields/getDelivery", "Query/fields/getAnnouncementDecision", "Query/fields/getSemanticRelation", "Query/fields/listDeliveriesByAccountKeyAndCreatedAt",
+  "Query/fields/listItemsByLineageAndVersion", "Query/fields/listModelAttachmentsByOwnerRoleAndSortKey",
+  "Mutation/fields/updateDelivery", "Mutation/fields/updateAnnouncementDecision", "Mutation/fields/createSemanticRelation", "Mutation/fields/updateSemanticRelation",
+  "Mutation/fields/createModelAttachmentDownload", "Mutation/fields/createModelAttachmentUpload", "Mutation/fields/completeModelAttachmentUpload",
+] as const;
 
 export const notificationsManifest: PluginManifest = {
   name: "notifications",
@@ -308,14 +320,14 @@ export const notificationsPlugin: PapyrusPlugin<NotificationsConfig, { notificat
       reservedConcurrentExecutions: 1,
       description: `Sends the ${config.siteId} notifications whose grouping window ended`,
     });
-    // The announce agent runs in the shared procedure runner, which holds none of this site's wiring: it hands each X post to this function (submit, read, withdraw).
+    // The announce agent runs in the shared procedure runner, which holds none of this site's wiring: it hands each X post to this function (submit, read, withdraw), and each email.
     const broadcast = new LambdaFunction(stack, "BroadcastFunction", {
       ...common,
       functionName: notificationsBroadcastName(config.siteId),
       handler: HANDLERS.broadcast,
       timeout: Duration.seconds(60),
       memorySize: 512,
-      description: `Submits, reads or withdraws ${config.siteId} X announcements for the procedure runner`,
+      description: `Submits, reads or withdraws ${config.siteId} X announcements and hands over email issues for the procedure runner`,
     });
     for (const [name, value] of Object.entries(xWiringEnvironment)) broadcast.addEnvironment(name, value);
     new Rule(stack, "FlushSchedule", {
@@ -381,6 +393,7 @@ export const notificationsPlugin: PapyrusPlugin<NotificationsConfig, { notificat
       }),
     );
     xQueue.grantSendMessages(broadcast);
+    emailQueue.grantSendMessages(broadcast); // an approved email Delivery's event is fanned out through Caducus's router, as an X post's is
     xQueue.grantSendMessages(router);
     emailQueue.grantSendMessages(router);
     emailQueue.grantSendMessages(flush);
@@ -400,6 +413,18 @@ export const notificationsPlugin: PapyrusPlugin<NotificationsConfig, { notificat
         resources: X_SETTLE_FIELDS.map((field) => `arn:${stack.partition}:appsync:${stack.region}:${stack.account}:apis/${context.graphqlApiId}/types/${field}`),
       }),
     );
+    for (const [fn, fields] of [[broadcast, EMAIL_HAND_OVER_FIELDS], [flush, EMAIL_SETTLE_FIELDS]] as const) {
+      fn.addToRolePolicy(
+        new PolicyStatement({
+          effect: Effect.ALLOW,
+          actions: ["appsync:GraphQL"],
+          resources: fields.map((field) => `arn:${stack.partition}:appsync:${stack.region}:${stack.account}:apis/${context.graphqlApiId}/types/${field}`),
+        }),
+      );
+    }
+    // The flush function reads and writes the site's records as the site's tenant, as the functions with the spend ledger do (`wireSpendLedger` names it for those).
+    const tenant = process.env.PAPYRUS_TENANT_ID?.trim();
+    if (tenant) flush.addEnvironment("PAPYRUS_TENANT_ID", tenant);
     email.addToRolePolicy(
       new PolicyStatement({
         effect: Effect.ALLOW,

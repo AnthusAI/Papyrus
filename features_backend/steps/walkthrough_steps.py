@@ -2,11 +2,13 @@
 
 One newsroom with one clock. The clock moves on and everything due in between happens in order, through the functions the site runs: the list's schedule entry wakes the assembler
 (``assembler.assemble_issue``), a Story going live wakes the assembler and the announce agent (``story_wake.announce_story``), and a Delivery's follow-up timer wakes the engine's
-``deliver_due`` run. The records are the real Announcement, Delivery, Story and relation code over the in-memory backend; readers, consent, suppression, fan-out and the themed
+``deliver_due`` run. An email goes the way it goes on a site (``list_cadence.story_wake.deliver_steps``): the run asks the site's broadcast function, which checks its own record and hands the
+attempt to Caducus, and the site's flush function closes the send from Caducus's record each minute. The records are the real Announcement, Delivery, Story and relation code over the in-memory backend; readers, consent, suppression, fan-out and the themed
 email are the real Caducus and notifications code. Fakes stand only at the provider's edge: the mailer records what it is given, and the public page of a sent issue is recorded
 and not projected. What differs between the walkthroughs is the lists table and the rung, which is the point."""
 from __future__ import annotations
 
+import json
 import sys
 from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
@@ -24,22 +26,23 @@ from papyrus_content.agent_gate.run_context import to_environment  # noqa: E402
 from papyrus_content.agent_policy.resolve import PolicyState  # noqa: E402
 from papyrus_content.announcements import corrections, issue_story, records  # noqa: E402
 from papyrus_content.announcements.assembly import Assembly  # noqa: E402
-from papyrus_content.announcements.attempts import AccountWorker  # noqa: E402
 from papyrus_content.announcements.decisions import Announcements  # noqa: E402
 from papyrus_content.announcements.deliver_due import DeliverServices, deliver_due_run  # noqa: E402
 from papyrus_content.announcements.deliveries import Deliveries  # noqa: E402
 from papyrus_content.announcements.eligibility import load_story  # noqa: E402
-from papyrus_content.announcements.email_channel import CaducusEmail  # noqa: E402
 from papyrus_content.announcements.email_delivery import send_due_email  # noqa: E402
 from papyrus_content.announcements.fakes import StoryRecordsBackend, story_documents  # noqa: E402
 from papyrus_content.announcements.records_fakes import MemoryDeliveryFiles  # noqa: E402
+from papyrus_content.announcements.remote_broadcaster import function_name_for  # noqa: E402
+from papyrus_content.announcements.remote_email import site_email  # noqa: E402
 from papyrus_content.list_cadence import assembler, story_wake  # noqa: E402
 from papyrus_content.list_cadence.alert_text import alert_drafter, alert_facts  # noqa: E402
 from papyrus_content.list_cadence.period import next_period_start  # noqa: E402
 from papyrus_content.list_cadence.quiet_hours import latest_quiet_end  # noqa: E402
-from papyrus_content.list_cadence.roundup_email import message_facts  # noqa: E402
 from papyrus_content.list_cadence.settings import PERIODIC, validate_document  # noqa: E402
 from papyrus_content.list_cadence.store import ListState  # noqa: E402
+from papyrus_content.notifications import email_handover  # noqa: E402
+from papyrus_content.notifications.handler import broadcast_with, flush_with  # noqa: E402
 from papyrus_content.notifications.notifications_test import Site  # noqa: E402
 from papyrus_content.story_address import from_environment  # noqa: E402
 
@@ -88,6 +91,16 @@ class _TodayClient:
         return []
 
 
+@contextmanager
+def frozen(moment: datetime):
+    """The hour the site's function reads from its own clock."""
+    original, email_handover.now_iso = email_handover.now_iso, lambda: _words(moment)
+    try:
+        yield
+    finally:
+        email_handover.now_iso = original
+
+
 class Newsroom:
     def __init__(self, name: str, moment: str, lists: dict, rung: str):
         self.name, self.now, self.rung = name, _utc(moment), rung
@@ -98,8 +111,6 @@ class Newsroom:
         self.deliveries = Deliveries(self.backend, MemoryDeliveryFiles(self.backend), timers=self.timers, documents=story_documents(self.backend))
         self.announcements = Announcements(self.backend, self.deliveries)
         self.site = Site(name, readers=0, lists=tuple({"id": list_id, "name": entry["name"], "description": "", "rule": {}, "approval": "admin"} for list_id, entry in self.lists.items()))
-        facts = message_facts(lambda: self.lists, self.site.settings.from_name, f"{self.origin}/", alert_facts)
-        self.channel = CaducusEmail(self.site.runtime.router, self.site.runtime.log, name, facts, clock=self.site.clock, lists=self.lists)
         self.runs, self.history, self.published, self.mailer_down = [], [], [], False
         self.set_clock(self.now)
 
@@ -164,13 +175,22 @@ class Newsroom:
     def sends_due(self, now):
         return send_due_email(self.deliveries, self.channel, now, quiet_until=lambda row, at: latest_quiet_end(self.lists, row.get("audience") or (), at))
 
+    def channel(self):
+        """The runner's email channel: the site's broadcast function behind the JSON a Lambda call carries, over the site's own Delivery records."""
+        channel = site_email(function_name_for(self.name), lambda: self.lists, alert_facts, self.broadcast_function)
+        channel.clock = self.site.clock
+        return channel
+
+    def broadcast_function(self, name: str, payload: dict) -> dict:
+        assert name == function_name_for(self.name), name
+        with frozen(self.now):
+            return json.loads(json.dumps(broadcast_with(self.site.runtime, json.loads(json.dumps(payload)), lambda: self.deliveries)))
+
     def caducus_works(self) -> None:
-        """Caducus's queue runs, and each Delivery it was working on is closed from its records."""
+        """The site's email function works through its queue, and its flush function, which runs each minute, settles each Delivery whose record at Caducus changed."""
         self.site.play_queue()
         with self._pages_recorded():
-            for row in self.backend.rows("Delivery"):
-                if row["state"] == records.SENDING:
-                    AccountWorker(self.deliveries, self.channel, records.EMAIL, row["accountId"]).settle(row["id"], by="worker", now=_words(self.now))
+            flush_with(self.site.runtime, lambda: self.deliveries, now=_words(self.now))
 
     @contextmanager
     def _pages_recorded(self):

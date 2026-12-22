@@ -18,7 +18,7 @@ from .settings import spacing_minutes
 BY = "deliver"
 
 
-def send_due_email(deliveries: Deliveries, email: CaducusEmail | None, now: str | None = None, *, settings: Callable[[], Mapping[str, Any]] | None = None,
+def send_due_email(deliveries: Deliveries, email: CaducusEmail | Callable[[], CaducusEmail | None] | None, now: str | None = None, *, settings: Callable[[], Mapping[str, Any]] | None = None,
                    posts: LastPosts | None = None, quiet_until: Callable[[Mapping[str, Any], datetime], datetime | None] | None = None) -> list[dict[str, Any]]:
     """Send the email Deliveries that are due, each through the worker of its own account. Returns each Delivery as written; empty where the site has no email channel.
 
@@ -34,6 +34,12 @@ def send_due_email(deliveries: Deliveries, email: CaducusEmail | None, now: str 
         return []
     now = now or now_iso()
     due = sorted((row for row in deliveries.due(now) if row["channel"] == EMAIL), key=lambda row: (str(row.get("dueAt") or ""), str(row.get("releaseAt") or ""), str(row["id"])))
+    if due and callable(email):
+        email = email()   # the runner asks the site for its email channel only when an email Delivery is due, so a site that has none is asked nothing on every other wake
+    if email is None or not due:
+        return []
+    takes = getattr(email, "takes", lambda row: True)
+    due = [row for row in due if takes(row)]
     document = settings() if settings is not None and due else {}
     sent = []
     moment = datetime.fromisoformat(utc(now).replace("Z", "+00:00"))
@@ -50,12 +56,12 @@ def send_due_email(deliveries: Deliveries, email: CaducusEmail | None, now: str 
         except NotReleasable:
             continue
         if written is not None:
-            _release_announcement(deliveries, written, now)
+            release_announcement(deliveries, written, now)
             sent.append(written)
     return sent
 
 
-def _release_announcement(deliveries: Deliveries, row: Mapping[str, Any], now: str) -> None:
+def release_announcement(deliveries: Deliveries, row: Mapping[str, Any], now: str) -> None:
     """The Announcement of a Delivery that is on its way is released: Today lists the sends of the released Announcements (``sends.sends_of_day``), and nothing else marks it."""
     from .decisions import Announcements
     from .deliveries import Conflict
@@ -65,6 +71,6 @@ def _release_announcement(deliveries: Deliveries, row: Mapping[str, Any], now: s
     announcement = announcements.get(row["announcementId"])
     if announcement is not None and announcement.get("state") == PLANNED:
         try:
-            announcements.release(announcement, now, by=BY)
+            announcements.went(announcement, now, by=BY)
         except Conflict:
             pass   # another runner released it between the read and the write

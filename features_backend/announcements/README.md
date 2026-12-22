@@ -173,4 +173,5 @@ Added by scripts/generate_feature_chapters.py. Move each entry into the group it
 - [Switching a weekly list to an issue Story is checked first, over the command line and the MCP tools](list-switch-check.feature)
 - [A weekly issue that is a Story is read and steered through the operation table](issue-story-operations.feature)
 - [An editor or an agent lists newsletter issues and mails a test copy to the signed-in account](newsletter-issue-commands.feature)
+- [An approved issue is handed to the site once, and closed from what Caducus says happened](newsletter-send-path.feature)
 <!-- /generated:chapter-features -->

@@ -411,6 +411,10 @@ class Attempts:
             return {**facts, "state": READY, "blockedReason": None, "waitingFor": RATE_LIMIT, "nextAttemptAt": utc(wait.until)}
         return {**facts, "state": FAILED, "blockedReason": None, "nextAttemptAt": None, "waitingFor": None}
 
+    def finish_sent(self, row: Mapping[str, Any], *, by: str, now: str | None = None) -> None:
+        """What follows a send, again: for a run that closed the attempt and stopped before the Stories it carried were recorded. Every step is safe to repeat."""
+        self._published(dict(row), ATTEMPT_SENT, by=by, now=now or now_iso())
+
     # --- manual mode ------------------------------------------------------------------------------------------------------------------------------
 
     def record_manual(self, delivery: str, url: str, *, by: str, now: str | None = None) -> dict[str, Any]:

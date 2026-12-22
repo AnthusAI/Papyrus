@@ -33,6 +33,7 @@ from .legacy_links import LegacyLinks
 from .public import audience_settings
 from .renderer import ThemedRenderer
 from .sending import SiteEmailChannel, SiteMailer
+from .email_handover import FanOutPages, Marks
 from .settings import Settings
 
 #: Where ``notification-kinds.json`` (the plugin's own kinds) ships inside the bundle.
@@ -65,6 +66,9 @@ class Runtime:
     log: DeliveryLog
     audience: PublicAudience
     keys: AudienceKeys
+    #: The pages of each Delivery's audience and the attempts whose record changed since they were settled (``email_handover.py``).
+    pages: FanOutPages
+    marks: Marks
     #: Old newsletter links, only while the migration's alias period runs (``legacy_links.py``; deleted after).
     legacy: LegacyLinks | None = None
     #: An address's recipient key in this site's table (the migration tool names its rows by it).
@@ -94,11 +98,14 @@ def assemble(
     unsuppress: Callable[[str], None] | None = None,
     legacy_token_key: bytes | None = None,
     x: XWiring | None = None,
+    once_mailer: Mailer | None = None,
 ) -> Runtime:
-    """``key_secret`` is the site's recipient-key secret (the SSM SecureString the directory also reads)."""
+    """``key_secret`` is the site's recipient-key secret (the SSM SecureString the directory also reads). ``once_mailer`` mails public messages: it asks the provider once and never repeats
+    a request by itself (``mailer`` when none is given)."""
     kinds = load_registry(CONFIG_DIRECTORY)
     catalog = load_host_catalog(CONFIG_DIRECTORY)
     log = DeliveryLog(store, clock, retention_days)
+    pages = FanOutPages(queues, store, log.expires_at)
     readers = AudienceDirectory(SiteAccounts(x.connection, directory) if x is not None else directory)
     # The audience raises its confirmation through the router, and the router fans public kinds out over the audience.
     audience_keys = AudienceKeys.from_secret(key_secret)
@@ -117,7 +124,7 @@ def assemble(
         log=log,
         directory=readers,
         audience=audience,
-        fanout_queues=queues,
+        fanout_queues=pages,
         dispatcher=Dispatcher(store, log, queues, kinds, clock),
         incidents=IncidentTracker(store, clock),
         catalog=catalog,
@@ -128,7 +135,7 @@ def assemble(
         store,
         log,
         readers,
-        SiteMailer(mailer, settings.site_id, settings.configuration_set),
+        SiteMailer(mailer, settings.site_id, settings.configuration_set, once=once_mailer),
         postal_address=postal_address,
         pacer=pacer,
         renderer=ThemedRenderer(settings),
@@ -141,6 +148,7 @@ def assemble(
     return Runtime(
         x=x_channel, broadcaster=broadcaster,
         settings=settings, store=store, router=router, catalog=catalog, email=email, log=log, audience=audience, keys=audience_keys,
+        pages=pages, marks=Marks(store, clock, log.expires_at),
         recipient_key=audience_keys.recipient,
         legacy=LegacyLinks(legacy_token_key, audience, lambda: clock().timestamp()) if legacy_token_key else None,
     )
@@ -154,11 +162,15 @@ def require_native_image_support(announcement_settings: Mapping[str, object], x_
 
 def build_runtime(environment: Mapping[str, str] = os.environ) -> Runtime:
     import boto3
+    from botocore.config import Config
 
     settings = Settings.from_environment(environment)
     ssm = boto3.client("ssm")
     sesv2 = boto3.client("sesv2")
-    mailer = SesMailer(sesv2, formataddr((settings.from_name, settings.from_address)), settings.configuration_set)
+    sender = formataddr((settings.from_name, settings.from_address))
+    mailer = SesMailer(sesv2, sender, settings.configuration_set)
+    # A public message is asked for once: botocore repeats a request it got no answer to, and SES may have accepted the first one. Caducus waits out a throttle itself.
+    once_mailer = SesMailer(boto3.client("sesv2", config=Config(retries={"total_max_attempts": 1})), sender, settings.configuration_set)
     key_secret = ssm.get_parameter(Name=environment["RECIPIENT_KEY_PARAMETER"], WithDecryption=True)["Parameter"]["Value"]
 
     legacy_token_key = None
@@ -180,6 +192,7 @@ def build_runtime(environment: Mapping[str, str] = os.environ) -> Runtime:
         queues=SqsQueues(boto3.client("sqs"), {"email": environment["EMAIL_QUEUE_URL"], **({"x": environment["X_QUEUE_URL"]} if environment.get("X_QUEUE_URL") else {})}),
         directory=SsmDirectory(ssm, environment["OPERATORS_PARAMETER"], environment["RECIPIENT_KEY_PARAMETER"]),
         mailer=mailer,
+        once_mailer=once_mailer,
         retention_days=int(environment.get("RETENTION_DAYS", "90")),
         pacer=Pacer(mailer.max_send_rate),
         postal_address=PostalAddress(settings.site_id, ssm).resolve,
