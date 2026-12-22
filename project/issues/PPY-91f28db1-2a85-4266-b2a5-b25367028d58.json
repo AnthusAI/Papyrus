@@ -3,17 +3,30 @@
   "title": "Threat Intelligence: final design tweaks (Ryan names them, LAN preview first)",
   "description": "",
   "type": "task",
-  "status": "open",
+  "status": "closed",
   "priority": 1,
   "assignee": null,
   "creator": null,
   "parent": "PPY-1286fa84-bf7c-4562-abb2-43f919c0a000",
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "14487205-f3c5-4d54-a2bd-4b36d694aa21",
+      "author": "home",
+      "text": "Done 2026-12-21, tweaks named and approved by Ryan. Header row moved to the footer, hero and network animation at the top edge, nothing over the animation at any width, no bullets on section headings, Article label, core dwell windows (21/7 days): Threat-Intelligence #180, release #181, live 2:49 PM ET. #184 (core tier cards on the home page, release #185) went live about 6:39 PM and was reverted by #186, release #187, live 6:58 PM ET (run 50928357655): its preview servers were never rebuilt, so the approved screenshots showed the existing illustrated cards, and the core cards dropped the illustrations, labels and spacing. TI keeps its own card hook on the core prominence tiers. Checked live.",
+      "created_at": "2026-12-22T00:00:11.298151Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-opus-5-6",
+        "name": "Papyrus lead"
+      }
+    }
+  ],
   "created_at": "2026-12-21T15:59:52.962381Z",
-  "updated_at": "2026-12-21T15:59:52.962424Z",
-  "closed_at": null,
+  "updated_at": "2026-12-22T00:00:11.434092Z",
+  "closed_at": "2026-12-22T00:00:11.434048Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {}

@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "dc043591-f6cd-4e92-a18a-a3c1574ac81b",
+  "issue_id": "PPY-ad04eeff-ac04-4158-9a78-80b7dfc3646b",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-22T00:00:10.958Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "References list prints organization authors as people (UK Parliament becomes 'Parliament, U.')",
+    "description": "Seen live 2026-12-21 on Papyrus 6.38.0, https://threat-intelligence.anth.us/articles/7fa9a82c/ (draft preview, The Drawbridge Dilemma): organization authors are split into surname and initials: 'Parliament, U.', 'Office, U. S. G. A.', 'Agency, C. R.', 'Security, C. C. for C.', 'Group, P.', 'Intelligence, R.'. Real people (Ptacek, T. H., & Newsham, T. N.) are right. Find whether the stored citation marks these as persons or the formatter splits literal names; organization names must print whole. Affects every site's References list.",
+    "issue_type": "bug",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": null,
+    "labels": []
+  }
+}
