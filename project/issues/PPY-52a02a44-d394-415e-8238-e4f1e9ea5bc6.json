@@ -22,10 +22,22 @@
         "model": "claude-opus-5-6",
         "name": "Papyrus lead"
       }
+    },
+    {
+      "id": "7453ae4a-041d-41e8-a24d-0b0732eaae22",
+      "author": "home",
+      "text": "2026-12-22, live check on Distinctive Mark's connector on 6.43.1: procedures list answered three times in parallel with a history read; server time 0.7 s warm and 1.9 s plus 0.7 s start cold. The documented error for a slow site is covered by mcp-unified-automation.feature. Still open: one procedure's full history took 15 s on the server. Cause: ten download links in one mutation run in turn. Fixed in a draft PR (about half the time from this Mac); close after it is live and measured.",
+      "created_at": "2026-12-22T21:18:50.625029Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-opus-5-6",
+        "name": "Papyrus lead"
+      }
     }
   ],
   "created_at": "2026-12-22T17:48:08.944478Z",
-  "updated_at": "2026-12-22T18:05:57.777184Z",
+  "updated_at": "2026-12-22T21:18:50.625493Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
