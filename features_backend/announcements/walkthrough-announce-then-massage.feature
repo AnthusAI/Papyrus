@@ -1,8 +1,8 @@
 Feature: Walkthrough: announced right away, then massaged, and the next one is better for it
   A Story goes live and is announced at once with nobody asked. A person who does not like how it read writes how it should have read: nothing is sent again, and once they say how far
   their words reach, the drafter has them beside it the next time it writes and says so. A post that was wrong, and not merely dull, is corrected, which is another thing: the old post
-  comes down and the corrected one goes up. What the drafter learned from a person can be turned off. An agent that turns such examples into guideline files by itself is not built
-  (PPY-a7174b), so nothing here claims it. X and the model are stand-ins; nothing is posted.
+  comes down and the corrected one goes up. What the drafter learned from a person can be turned off. An agent that turns such examples into guideline files by itself is not built,
+  so nothing here claims it. X and the model are stand-ins; nothing is posted.
 
   Background:
     Given a site whose quality floor is 3 stars

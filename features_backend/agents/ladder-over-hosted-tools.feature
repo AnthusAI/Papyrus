@@ -1,5 +1,5 @@
 Feature: An admin moves an agent up the automation ladder from the hosted tools
-  A site's admin who works only through the MCP App adopts an agent and sets its rung there, with no command line (PPY-05512f). An agent in the admin's sign-in does it for them:
+  A site's admin who works only through the MCP App adopts an agent and sets its rung there, with no command line. An agent in the admin's sign-in does it for them:
   the sign-in decides, not who is typing. The rules are the command line's own: adopting sets no rung, setting a rung is a dry run unless --apply, every change is a new version of
   the agent policy with who, when and why, and the site's agent-policy function checks the caller's own token again before it saves. The agents are the ones the site's deploy
   registered. After each step the answer names the next one, so nobody thinks an adopted agent is running when its rung is still off.
