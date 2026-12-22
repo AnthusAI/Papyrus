@@ -50,5 +50,21 @@ def send_due_email(deliveries: Deliveries, email: CaducusEmail | None, now: str 
         except NotReleasable:
             continue
         if written is not None:
+            _release_announcement(deliveries, written, now)
             sent.append(written)
     return sent
+
+
+def _release_announcement(deliveries: Deliveries, row: Mapping[str, Any], now: str) -> None:
+    """The Announcement of a Delivery that is on its way is released: Today lists the sends of the released Announcements (``sends.sends_of_day``), and nothing else marks it."""
+    from .decisions import Announcements
+    from .deliveries import Conflict
+    from .records import PLANNED
+
+    announcements = Announcements(deliveries.client, deliveries)
+    announcement = announcements.get(row["announcementId"])
+    if announcement is not None and announcement.get("state") == PLANNED:
+        try:
+            announcements.release(announcement, now, by=BY)
+        except Conflict:
+            pass   # another runner released it between the read and the write
