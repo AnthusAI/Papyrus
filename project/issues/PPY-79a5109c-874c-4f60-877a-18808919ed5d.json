@@ -1,0 +1,20 @@
+{
+  "id": "PPY-79a5109c-874c-4f60-877a-18808919ed5d",
+  "title": "Illustration step blocks publishing for Story types that need no cover",
+  "description": "Shipped, 6.38.0, 2026-12-21, release Story content-item-allenai-false-negative-filter-636d6a947b48cb2b: story_illustration.py:170 answers not_applicable ('this site does not require a cover for release Stories') and refuses closing the step as done, yet procedure show lists illustration 'unknown', required, and blockedBy illustration. Every release Story hits this. Way out today: steps complete --step illustration --state skipped --reason. Fix: the step reads not_applicable and does not block. Also seen: storing an image did not close it, though the docs say it does.",
+  "type": "bug",
+  "status": "open",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-1286fa84-bf7c-4562-abb2-43f919c0a000",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-22T00:53:36.523361Z",
+  "updated_at": "2026-12-22T00:53:36.523388Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}
