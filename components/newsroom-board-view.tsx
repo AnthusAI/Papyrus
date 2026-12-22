@@ -230,7 +230,7 @@ export function NewsroomBoardView({ subject, deskId }: { subject: NewsroomBoardS
         {issue && <IssueDetailPanel issue={issue} onClose={() => setSelected(null)} fields={[]}>
           {issue.kind === "contentItem"
             ? <>
-              <NewsroomArticleEditor key={issue.id} articleId={issue.versionId ?? ""} demo={isLocalPreviewEnabled()} embedded starsController={storyStars} onScheduleChanged={() => refreshBoardNowRef.current()} onUnsavedChangesChange={rememberWhetherOpenStoryHasUnsavedChanges} />
+              <NewsroomArticleEditor key={issue.id} articleId={issue.versionId ?? ""} demo={isLocalPreviewEnabled()} embedded unpublished={issue.nativeStatus !== "published"} starsController={storyStars} onScheduleChanged={() => refreshBoardNowRef.current()} onUnsavedChangesChange={rememberWhetherOpenStoryHasUnsavedChanges} />
               <StoryChecklistPanel key={`checklist-${issue.id}`} lineageId={issue.nativeId} storyIssueId={issue.id} claims={issue.claims} onChanged={() => refreshBoardNowRef.current()} />
               <StoryLocalizationsPanel key={`localizations-${issue.id}`} issue={issue} localizations={storyLocalizations} stageLabel={stage => contentItemStageLabel(stage, getContentItemStageDefinitions())} />
               <Link className="organizer-header-button" href={getNewsroomNavHref(issue.href)}>Open full page</Link>
