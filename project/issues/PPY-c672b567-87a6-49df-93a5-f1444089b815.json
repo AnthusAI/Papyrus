@@ -3,7 +3,7 @@
   "title": "Newsroom Story detail pane scrolls sideways",
   "description": "Reported by Ryan 2026-12-21. The Story detail pane lets its contents scroll horizontally. It must never do so: content has to wrap or shrink to the pane, and only a genuinely wide element (a table or code block) may scroll inside its own box. Fix the elements that overflow, not only the symptom by clipping, so nothing is cut off. Done means a browser test checks the pane at desktop pane widths and phone width with long, unbroken content. Related: PPY-7ccfce (the same panel's controls run past the edge at phone width).",
   "type": "bug",
-  "status": "in_progress",
+  "status": "closed",
   "priority": 1,
   "assignee": null,
   "creator": null,
@@ -29,11 +29,18 @@
         "model": "claude-opus-5-6",
         "name": "Papyrus lead"
       }
+    },
+    {
+      "id": "75701b37-82ae-40b6-82d4-cae43276f2b6",
+      "author": "ryan",
+      "text": "Released in Papyrus 6.41.0 (#2927) and live on Machines on Machines since 2026-12-22 (Machines-on-Machines #632). The full suite passed on the merged code, and the live newsroom's published CSS and JavaScript contain the new checklist and preview styles. Not checked in a signed-in session on the live site.",
+      "created_at": "2026-12-22T09:36:22.944455Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-22T05:49:48.920877Z",
-  "updated_at": "2026-12-22T08:48:11.553783Z",
-  "closed_at": null,
+  "updated_at": "2026-12-22T09:36:23.108640Z",
+  "closed_at": "2026-12-22T09:36:23.108605Z",
   "agent": {
     "platform": "claude-code",
     "model": "claude-opus-5-6",
