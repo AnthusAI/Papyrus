@@ -17,10 +17,22 @@
       "text": "Cause: scrolling re-rendered the board with a new query object, so Kanbus played its card animation, which sets columns to overflow:visible and drops the scroll position. Fixed on branch fix/PPY-29fd75-board-scroll-and-pane-width, https://github.com/AnthusAI/Papyrus/pull/2920 (open, not merged). Verified on real Machines on Machines Stories in the local preview: 9 resets before, 0 after, end of Published reached. Test: scripts/test-story-board-scroll-ui.ts.",
       "created_at": "2026-12-22T06:18:08.850518Z",
       "comment_type": "default"
+    },
+    {
+      "id": "db73c5ab-daf2-48b0-83a8-9f71e28e63be",
+      "author": "home",
+      "text": "Owned by the session 'Papyrus newsroom CMS improvements' (it confirmed 2026-12-22, about 4 AM ET, that it will take this to closed after its release #2927 is verified). Not part of the M1 session's work.",
+      "created_at": "2026-12-22T08:48:11.400075Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-opus-5-6",
+        "name": "Papyrus lead"
+      }
     }
   ],
   "created_at": "2026-12-22T05:49:48.627765Z",
-  "updated_at": "2026-12-22T06:18:08.851498Z",
+  "updated_at": "2026-12-22T08:48:11.400379Z",
   "closed_at": null,
   "agent": {
     "platform": "claude-code",
