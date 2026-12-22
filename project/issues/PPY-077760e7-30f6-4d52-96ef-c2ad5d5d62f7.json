@@ -7,14 +7,14 @@
   "priority": 1,
   "assignee": null,
   "creator": null,
-  "parent": "PPY-a3fceb9c-2a88-4875-8e66-42d33025422f",
+  "parent": "PPY-074e8cce-bdb1-4305-8c69-865aea59941c",
   "labels": [
     "always-on-agents"
   ],
   "dependencies": [],
   "comments": [],
   "created_at": "2026-11-16T22:42:24.364476Z",
-  "updated_at": "2026-11-16T22:42:24.364516Z",
+  "updated_at": "2026-12-22T17:43:50.721776Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
