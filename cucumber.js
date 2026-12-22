@@ -15,7 +15,7 @@ const defaultProfile = {
   publishQuiet: true,
 };
 
-module.exports = {
+const profiles = {
   default: defaultProfile,
   mcpOAuth: {
     paths: ["features/mcp/oauth.feature"],
@@ -425,3 +425,9 @@ module.exports = {
     format: ["summary"],
   },
 };
+
+const LIMITS = "features/support/limits.js";
+// Each focused profile loads only its own steps, so it is given the step limit here, first: a step file that sets its own limit still wins.
+module.exports = Object.fromEntries(Object.entries(profiles).map(([name, profile]) => [
+  name, name === "default" ? profile : { ...profile, require: [LIMITS, ...profile.require] },
+]));
