@@ -129,6 +129,7 @@
     "test:story-stars": "tsx scripts/test-story-stars-api.ts && tsx scripts/test-story-stars-ui.ts && cucumber-js --profile storyStars && poetry run behave features_backend/stories/story-stars.feature && poetry run pytest -q src/papyrus_content/item_stars_test.py",
     "test:auto-accepted-list": "tsx scripts/test-auto-accepted-list.ts && tsx scripts/test-auto-accepted-list-ui.ts && cucumber-js --profile autoAcceptedList",
     "test:messages-page": "tsx --test scripts/test-conversation-feed.ts && tsx scripts/test-messages-page.ts && cucumber-js --profile messagesPage",
+    "test:story-board-scroll": "tsx scripts/test-story-board-scroll-ui.ts",
     "test:board-refresh": "tsx --test scripts/test-board-refresh.ts && cucumber-js --profile boardRefresh",
     "test:board-localizations": "tsx --test scripts/test-story-localizations.ts && cucumber-js --profile boardLocalizations && poetry run behave features_backend/stories/story-list-language-groups.feature",
     "test:board-head-index": "tsx --test scripts/test-board-head-index.ts && cucumber-js --profile boardHeadIndex",

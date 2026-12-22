@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { normalizeReviewRow } from "./review-requests";
+import { STORY_FIXTURE_SCHEMA } from "./local-preview-story-fixture";
 import type { CategorySteeringDashboard, ReferenceAttachmentRecord, ReferenceRecord, SemanticRelationRecord } from "./category-repository";
 
 /**
@@ -43,6 +44,18 @@ export function loadNotificationCenterFixture(env: NodeJS.ProcessEnv = process.e
     const parsed = JSON.parse(fs.readFileSync(path.resolve(process.cwd(), configured), "utf8"));
     if (parsed?.schema !== "papyrus-notification-center-fixture/1" || !Array.isArray(parsed.requests)) return null;
     return { requests: parsed.requests.map(normalizeReviewRow) };
+  } catch {
+    return null;
+  }
+}
+
+/** Local preview only: the text of the file `PAPYRUS_STORY_FIXTURE` names (lib/local-preview-story-fixture.ts), or null for the invented Stories. */
+export function loadStoryFixtureJson(env: NodeJS.ProcessEnv = process.env): string | null {
+  const configured = env.PAPYRUS_STORY_FIXTURE?.trim();
+  if (!configured || env.NEXT_PUBLIC_PAPYRUS_LOCAL_PREVIEW !== "1") return null;
+  try {
+    const parsed = JSON.parse(fs.readFileSync(path.resolve(process.cwd(), configured), "utf8"));
+    return parsed?.schema === STORY_FIXTURE_SCHEMA && Array.isArray(parsed.stories) ? JSON.stringify(parsed) : null;
   } catch {
     return null;
   }

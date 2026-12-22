@@ -112,14 +112,19 @@ const board = "/newsroom/articles";
 const card = (page: Page, lineage: string) => page.locator(`.issue-card[data-issue-id="contentItem:${lineage}"]`);
 const progress = (page: Page, lineage: string) => card(page, lineage).locator("[data-story-checklist-progress]");
 const panel = (page: Page) => page.locator("[data-story-checklist]");
-const step = (page: Page, key: string) => panel(page).locator(`.issue-card[data-issue-id$="-${key}"]`);
+const step = (page: Page, key: string) => panel(page).locator(`[data-step-key="${key}"]`);
 const actions = (page: Page, key: string) => panel(page).locator(`[data-story-step-actions="${key}"]`);
 const saves = (page: Page) => page.evaluate(() => (window as unknown as { fixtureSaves: unknown[] }).fixtureSaves);
 async function openStory(page: Page, lineage: string) {
   await card(page, lineage).locator("h3").click();
   await panel(page).waitFor();
-  await panel(page).locator(".issue-card").first().waitFor();
+  await panel(page).locator("[data-step-key]").first().waitFor();
 }
+/** The steps' details are folded away: open them all, for the scenarios about what the details hold. */
+async function openEveryStep(page: Page) {
+  for (const toggle of await panel(page).locator("[data-step-toggle]").all()) await toggle.click();
+}
+const box = (page: Page, key: string) => step(page, key).locator("[data-step-box]");
 async function shot(page: Page, name: string) {
   if (shots) { fs.mkdirSync(shots, { recursive: true }); await page.screenshot({ path: `${shots}/${name}.png` }); }
 }
@@ -166,26 +171,78 @@ const scenarios: Record<string, () => Promise<void>> = {
     }
   },
 
-  /** The panel lists the steps as Kanbus's own sub-task cards: type sub-task, the state as a word and an icon, the actor in plain words, the reason or findings, and no raw command. */
-  async panel_sub_tasks() {
+  /** By default: one check box and one name for each step, the ticked ones crossed out, and nothing else (PPY-7ff959). */
+  async simple_list() {
+    for (const [mode, width] of [["light", 1440], ["dark", 1440], ["light", 375]] as const) {
+      const { browser, page, errors } = await setup(board, width, 1000, mode);
+      try {
+        await openStory(page, COPYWRITING.lineage);
+        const rows = await panel(page).locator("[data-step-key]").evaluateAll(nodes => nodes.map(node => {
+          const input = node.querySelector<HTMLInputElement>("input[type=checkbox]")!, title = node.querySelector<HTMLElement>(".story-checklist-title")!;
+          return { state: node.getAttribute("data-step-state"), text: (node as HTMLElement).innerText.trim(), title: title.innerText.trim(), ticked: input.checked, boxFirst: input.getBoundingClientRect().right <= title.getBoundingClientRect().left, crossed: getComputedStyle(title).textDecorationLine === "line-through" };
+        }));
+        assert.equal(rows.length, 16, "every live step of the template");
+        for (const row of rows) {
+          assert.equal(row.text, row.title, "a row shows the step's name and nothing else");
+          assert.equal(row.boxFirst, true, `${row.title}: the box is to the left of the name`);
+          assert.equal(row.ticked, row.state === "done" || row.state === "not_applicable", `${row.title}: ticked when ${row.state}`);
+          assert.equal(row.crossed, row.ticked, `${row.title}: crossed out only when ticked`);
+        }
+        assert.equal(new Set(rows.map(row => row.ticked)).size, 2, "this Story has both ticked and unticked steps");
+        assert.equal(await panel(page).locator("[data-step-details], [data-step-action], [data-step-note]").count(), 0, "every step's details are folded away");
+        await panel(page).scrollIntoViewIfNeeded();
+        await shot(page, `simple-${mode}-${width}-v6`);
+        await step(page, "outline").locator("[data-step-toggle]").click();
+        assert.equal(await panel(page).locator("[data-step-details]").count(), 1, "a name opens its own details only");
+        await step(page, "outline").locator("[data-step-toggle]").click();
+        assert.equal(await panel(page).locator("[data-step-details]").count(), 0, "and folds them again");
+        assert.deepEqual(errors, []);
+      } finally { await browser.close(); }
+    }
+  },
+
+  /** The box does the work: it marks a step done, reopens a ticked one, and for a review step opens the note its done needs, saving nothing until that is written. */
+  async boxes() {
+    const { browser, page, errors } = await setup(board);
+    try {
+      await openStory(page, COPYWRITING.lineage);
+      await box(page, "publish").click();
+      await step(page, "publish").and(page.locator('[data-step-state="done"]')).waitFor();
+      assert.equal(await box(page, "publish").isChecked(), true);
+      await box(page, "publish").click();
+      await step(page, "publish").and(page.locator('[data-step-state="open"]')).waitFor();
+      assert.equal(await box(page, "publish").isChecked(), false);
+      assert.equal(await panel(page).locator("[data-step-details]").count(), 0, "a plain tick opens nothing");
+      await box(page, "review_search").click();
+      await actions(page, "review_search").locator("textarea").waitFor();
+      assert.equal(await box(page, "review_search").isChecked(), false, "not ticked until the note is saved");
+      assert.deepEqual((await saves(page)).map(save => (save as { state: string }).state), ["done", "open"]);
+      await actions(page, "review_search").locator("textarea").fill("Reads well in results.");
+      await actions(page, "review_search").locator('[data-step-action="save"]').click();
+      await step(page, "review_search").and(page.locator('[data-step-state="done"]')).waitFor();
+      assert.equal(await box(page, "review_search").isChecked(), true);
+      assert.deepEqual(errors, []);
+    } finally { await browser.close(); }
+  },
+
+  /** An opened step's details: the state as a word and an icon, the actor in plain words, the reason or findings, and no raw command. */
+  async step_details() {
     for (const mode of ["light", "dark"] as const) {
       const { browser, page, errors } = await setup(board, 1440, 1000, mode);
       try {
         await openStory(page, COPYWRITING.lineage);
-        const cards = panel(page).locator(".issue-card");
-        assert.equal(await cards.count(), 16, "every live step of the template");
-        assert.equal(await cards.evaluateAll(nodes => nodes.every(node => node.getAttribute("data-type") === "sub-task")), true, "Kanbus sub-task cards");
-        assert.equal(await step(page, "outline").getAttribute("data-priority"), "Skipped");
-        assert.match(await step(page, "outline").innerText(), /Reason: The editor wrote the draft straight from the reporting notes\./);
+        const started = Date.now();
+        await openEveryStep(page);
+        assert.ok(Date.now() - started < 8_000, `opening every step took ${Date.now() - started}ms: nested grids once froze the page here`);
+        assert.match(await step(page, "outline").innerText(), /Skipped[\s\S]*Reason: The editor wrote the draft straight from the reporting notes\./);
         assert.match(await step(page, "review_people").innerText(), /Findings: Reads clearly/);
-        assert.equal(await step(page, "review_search").getAttribute("data-priority"), "Open");
         assert.match(await step(page, "research").innerText(), /Automatically, from the research packet/, "an automatic completion says where the proof came from");
         assert.doesNotMatch(await panel(page).innerText(), /papyrus stories steps complete|Next:|\bevidence\b/, "no raw command and no jargon in the panel");
-        assert.equal(await cards.evaluateAll(nodes => nodes.every(node => /\b(Open|Done|Skipped|Not applicable)\b/i.test((node as HTMLElement).innerText))), true, "every state is a word as well as an icon");
-        const icons = await cards.evaluateAll(nodes => nodes.map(node => getComputedStyle(node.querySelector(".issue-accent-priority")!, "::before").maskImage));
-        assert.ok(icons.every(image => image.startsWith("url(")), "every state has a Lucide icon");
-        assert.equal(new Set(icons).size, 3, "three states on this Story, three icons");
-        await shot(page, `panel-${mode}-1440-v5`);
+        const states = panel(page).locator(".story-checklist-state");
+        assert.equal(await states.count(), 16);
+        assert.equal(await states.evaluateAll(nodes => nodes.every(node => /^(Open|Done|Skipped|Not applicable)$/.test((node as HTMLElement).innerText.trim()) && node.querySelector("svg"))), true, "every state is a word and an icon");
+        await step(page, "outline").scrollIntoViewIfNeeded();
+        await shot(page, `details-${mode}-1440-v6`);
         assert.deepEqual(errors, []);
       } finally { await browser.close(); }
     }
@@ -196,7 +253,7 @@ const scenarios: Record<string, () => Promise<void>> = {
     for (const mode of ["light", "dark"] as const) {
       const { browser, page, errors } = await setup(board, 1440, 1000, mode);
       try {
-        await openStory(page, COPYWRITING.lineage);
+        await openStory(page, COPYWRITING.lineage); await openEveryStep(page);
         const kinds = (key: string) => actions(page, key).locator("[data-step-action]").evaluateAll(nodes => nodes.map(node => node.getAttribute("data-step-action")));
         assert.equal(await panel(page).locator("[data-story-step-actions]").count(), 16, "buttons under every step, none of them chosen first");
         for (const key of ["review_reader_agents", "review_search", "review_social", "publish"]) assert.deepEqual(await kinds(key), ["done", "skipped", "not_applicable", "note"], `${key}: an open step offers done, skip, not applicable and a note`);
@@ -212,7 +269,7 @@ const scenarios: Record<string, () => Promise<void>> = {
         await shot(page, `buttons-${mode}-1440-v5`);
         await actions(page, "review_search").locator("textarea").fill("Title and description read well in results.");
         await actions(page, "review_search").locator('[data-step-action="save"]').click();
-        await step(page, "review_search").locator('.issue-accent-priority:has-text("Done")').waitFor();
+        await step(page, "review_search").and(page.locator('[data-step-state="done"]')).waitFor();
         assert.deepEqual(await saves(page), [{ lineageId: COPYWRITING.lineage, stepKey: "review_search", state: "done", note: "Title and description read well in results." }]);
         assert.match(await step(page, "review_search").innerText(), /Findings: Title and description read well/);
         assert.match(await step(page, "review_search").innerText(), /Preview editor/, "a person's change shows their name");
@@ -223,15 +280,15 @@ const scenarios: Record<string, () => Promise<void>> = {
         assert.match(await actions(page, "review_social").locator("[data-step-problem]").innerText(), /say why/i);
         await actions(page, "review_social").locator("textarea").fill("No image on this Story.");
         await actions(page, "review_social").locator('[data-step-action="save"]').click();
-        await step(page, "review_social").locator('.issue-accent-priority:has-text("Skipped")').waitFor();
+        await step(page, "review_social").and(page.locator('[data-step-state="skipped"]')).waitFor();
         assert.match(await panel(page).locator(".story-checklist-progress").innerText(), /^8\/16 · 2 skipped$/, "the panel's progress follows");
         // Not applicable also needs a reason; a done step is reopened by a person.
         await actions(page, "review_reader_agents").locator('[data-step-action="not_applicable"]').click();
         await actions(page, "review_reader_agents").locator("textarea").fill("Agents do not read this page.");
         await actions(page, "review_reader_agents").locator('[data-step-action="save"]').click();
-        await step(page, "review_reader_agents").locator('.issue-accent-priority:has-text("Not applicable")').waitFor();
+        await step(page, "review_reader_agents").and(page.locator('[data-step-state="not_applicable"]')).waitFor();
         await actions(page, "review_search").locator('[data-step-action="open"]').click();
-        await step(page, "review_search").locator('.issue-accent-priority:has-text("Open")').waitFor();
+        await step(page, "review_search").and(page.locator('[data-step-state="open"]')).waitFor();
         assert.deepEqual((await saves(page)).map(save => (save as { state: string }).state), ["done", "skipped", "not_applicable", "open"]);
         assert.deepEqual(errors, []);
       } finally { await browser.close(); }
@@ -243,9 +300,9 @@ const scenarios: Record<string, () => Promise<void>> = {
     for (const mode of ["light", "dark"] as const) {
       const { browser, page, errors } = await setup(board, 1440, 1000, mode);
       try {
-        await openStory(page, COPYWRITING.lineage);
-        const noteTexts = (key: string) => step(page, key).locator("xpath=..").locator("[data-step-note] .story-checklist-note-text").allInnerTexts();
-        const crowded = step(page, "review_people").locator("xpath=..");
+        await openStory(page, COPYWRITING.lineage); await openEveryStep(page);
+        const noteTexts = (key: string) => step(page, key).locator("[data-step-note] .story-checklist-note-text").allInnerTexts();
+        const crowded = step(page, "review_people");
         assert.equal(await crowded.locator("[data-step-note]").count(), 3, "more than three notes: the newest three show");
         assert.match((await noteTexts("review_people")).at(-1) ?? "", /Checked the footer/, "the newest is last");
         const toggle = crowded.locator("[data-step-notes-toggle]");
@@ -266,16 +323,16 @@ const scenarios: Record<string, () => Promise<void>> = {
         assert.match(await actions(page, "review_social").locator("[data-step-problem]").innerText(), /write the note/i, "an empty note is refused");
         await actions(page, "review_social").locator("textarea").fill("Ask the photo desk for a card image.\nNo rush.");
         await actions(page, "review_social").locator('[data-step-action="save"]').click();
-        await step(page, "review_social").locator("xpath=..").locator("[data-step-note]").first().waitFor();
+        await step(page, "review_social").locator("[data-step-note]").first().waitFor();
         assert.deepEqual(await saves(page), [{ lineageId: COPYWRITING.lineage, stepKey: "review_social", note: "Ask the photo desk for a card image.\nNo rush." }]);
-        assert.equal(await step(page, "review_social").getAttribute("data-priority"), "Open", "a note leaves the state as it was");
+        assert.equal(await step(page, "review_social").getAttribute("data-step-state"), "open", "a note leaves the state as it was");
         assert.deepEqual((await noteTexts("review_social")), ["Ask the photo desk for a card image.\nNo rush."]);
-        assert.match(await step(page, "review_social").locator("xpath=..").locator("[data-step-note]").innerText(), /Preview editor/, "a person's note shows their name");
+        assert.match(await step(page, "review_social").locator("[data-step-note]").innerText(), /Preview editor/, "a person's note shows their name");
         await actions(page, "outline").locator('[data-step-action="note"]').click();
         await actions(page, "outline").locator("textarea").fill("Second thought on the skip.");
         await actions(page, "outline").locator('[data-step-action="save"]').click();
-        await step(page, "outline").locator("xpath=..").locator("[data-step-note]").nth(1).waitFor();
-        assert.equal(await step(page, "outline").getAttribute("data-priority"), "Skipped");
+        await step(page, "outline").locator("[data-step-note]").nth(1).waitFor();
+        assert.equal(await step(page, "outline").getAttribute("data-step-state"), "skipped");
         assert.deepEqual(await noteTexts("outline"), ["Skipped on purpose: this Story came from a single Reference.", "Second thought on the skip."], "notes accumulate, newest last");
         assert.deepEqual(errors, []);
       } finally { await browser.close(); }
@@ -286,11 +343,11 @@ const scenarios: Record<string, () => Promise<void>> = {
   async published_panel() {
     const { browser, page, errors } = await setup(board);
     try {
-      await openStory(page, PUBLISHED.lineage);
+      await openStory(page, PUBLISHED.lineage); await openEveryStep(page);
       assert.equal(await progress(page, PUBLISHED.lineage).innerText(), "15/16 · 1 skipped");
-      assert.equal(await step(page, "review_social").getAttribute("data-priority"), "Not applicable");
+      assert.equal(await step(page, "review_social").getAttribute("data-step-state"), "not_applicable");
       assert.match(await step(page, "review_social").innerText(), /Reason: This Story has no image to preview\./);
-      assert.equal(await panel(page).locator('.issue-card[data-priority="Open"]').count(), 0);
+      assert.equal(await panel(page).locator('[data-step-state="open"]').count(), 0);
       assert.deepEqual(errors, []);
     } finally { await browser.close(); }
   },
@@ -323,7 +380,7 @@ const scenarios: Record<string, () => Promise<void>> = {
         await progress(page, COPYWRITING.lineage).scrollIntoViewIfNeeded();
         await shot(page, `card-${mode}-375-v5`);
         assert.equal(await noSideScroll(page), true, "board: nothing scrolls sideways");
-        await openStory(page, COPYWRITING.lineage);
+        await openStory(page, COPYWRITING.lineage); await openEveryStep(page);
         await page.locator(".kb-issue-detail [data-newsroom-article-stars]").waitFor();
         const detail = page.locator(".kb-issue-detail");
         const order = await page.evaluate(`(function(){var d=document.querySelector('.kb-issue-detail');var top=function(selector){return d.querySelector(selector).getBoundingClientRect().top+d.scrollTop;};return {title:top('h2'),editor:top('[data-newsroom-article-stars]'),list:top('[data-story-checklist]')};})()`) as { title: number; editor: number; list: number };
@@ -335,7 +392,7 @@ const scenarios: Record<string, () => Promise<void>> = {
         await shot(page, `panel-${mode}-375-v5`);
         const clipped = await page.evaluate(`(function(){var out=[];var els=document.querySelectorAll('[data-story-checklist], [data-story-checklist] *');for(var i=0;i<els.length;i++){var r=els[i].getBoundingClientRect();if(r.width>0&&(r.right>window.innerWidth+1||r.left<-1)){out.push(els[i].tagName+'.'+els[i].className);}}return out.slice(0,5);})()`) as string[];
         assert.deepEqual(clipped, [], "phone: nothing in the checklist runs past the screen's edge (the editor's own toggle and header controls are a separate follow-up)");
-        const crowded = step(page, "review_people").locator("xpath=..");
+        const crowded = step(page, "review_people");
         await crowded.locator("[data-step-notes-toggle]").click();
         await crowded.scrollIntoViewIfNeeded();
         await shot(page, `notes-open-${mode}-375-v5`);

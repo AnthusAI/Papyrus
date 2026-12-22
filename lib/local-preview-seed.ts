@@ -9,6 +9,7 @@ import { EMPTY_STORY_REPORTING_TRAIL, type ReferenceStory, type StoryReportingTr
 import { contentItemHeadStageKey, contentItemStageKeys, type ContentItemVersionRecord } from "./content-item-lifecycle";
 import { getContentItemStageDefinitions } from "./site-brand";
 import { noteProblem, stepChangeProblem, summarizeStoryChecklist, type StoryStepNote, type StoryStepRecord } from "./story-checklist";
+import { localPreviewStoryFixture } from "./local-preview-story-fixture";
 import { LOCAL_PREVIEW_TENANTS, getLocalPreviewTenantId } from "./local-preview-tenant";
 import { resolveWallTime, wallTimeOf, type ScheduleFields } from "./story-schedule";
 import type { PublishedStoryRow } from "./story-schedule-query";
@@ -140,6 +141,8 @@ const previewChecklistChanges = new Map<string, StoryStepRecord[]>();
 function previewChecklistOf(lineageId: string): StoryStepRecord[] {
   const changed = previewChecklistChanges.get(lineageId);
   if (changed) return changed;
+  const fixtureStory = localPreviewStoryFixture()?.stories.find(story => story.lineageId === lineageId);
+  if (fixtureStory) return previewChecklistFor(fixtureStory.stage, 1, lineageId);
   const match = /^preview-item-lineage-(.+)-(\d+)$/.exec(lineageId.split("--")[0]);   // a sample localization (`{original}--{language}`) has its original's checklist
   return match ? previewChecklistFor(match[1], Number(match[2]), lineageId) : [];
 }
@@ -293,10 +296,25 @@ function createLocalPreviewLocalizationVersions(): ContentItemVersionRecord[] {
 
 /** The localizations of one sample Story's language group, as the language-group index returns them (lib/story-localizations.ts). */
 export function createLocalPreviewLocalizationRows(languageGroupId: string): ContentItemVersionRecord[] {
+  const fixtureStory = localPreviewStoryFixture()?.stories.find(story => story.lineageId === languageGroupId);
+  if (fixtureStory) return (fixtureStory.translations ?? []).map(translation => ({
+    id: `${translation.lineageId}-v${translation.versionNumber}`, lineageId: translation.lineageId, versionNumber: translation.versionNumber, stage: translation.stage,
+    headStageKey: contentItemHeadStageKey({ stage: translation.stage, versionState: "current" }), type: fixtureStory.type, status: translation.status, title: fixtureStory.title,
+    headline: fixtureStory.title, slug: translation.lineageId, section: fixtureStory.section, updatedAt: translation.updatedAt, versionCreatedBy: "AI", versionState: "current",
+    language: translation.language, languageGroupId, syncState: "current", metadata: {},
+  }));
   return createLocalPreviewLocalizationVersions().filter(version => version.languageGroupId === languageGroupId);
 }
 
 export function createLocalPreviewContentItemVersions(): ContentItemVersionRecord[] {
+  const fixture = localPreviewStoryFixture();
+  if (fixture) return fixture.stories.map(story => ({
+    id: story.id, lineageId: story.lineageId, versionNumber: Number(/-v(\d+)$/.exec(story.id)?.[1] ?? 1),
+    stage: story.stage, headStageKey: contentItemHeadStageKey({ stage: story.stage, versionState: "current" }), type: story.type,
+    language: story.language ?? "en", languageGroupId: story.lineageId, status: story.status, title: story.title, headline: story.headline ?? story.title,
+    slug: story.slug, section: story.section, updatedAt: story.updatedAt, versionCreatedBy: "AI", starRating: story.starRating ?? null,
+    metadata: { checklist: summarizeStoryChecklist(previewChecklistOf(story.lineageId), PREVIEW_CHECKLIST_TEMPLATE.filter(entry => entry.required).map(entry => entry.key), PREVIEW_CHECKLIST_TEMPLATE_VERSION) },
+  }));
   return [...createLocalPreviewOriginalVersions(), ...createLocalPreviewLocalizationVersions()];
 }
 
@@ -443,14 +461,19 @@ export function createLocalPreviewEditableArticle(id: string): EditableArticle |
   const version = createLocalPreviewContentItemVersions().find(candidate => candidate.id === id);
   if (!version) return null;
   const headline = version.headline || version.title || version.slug;
+  const fixture = localPreviewStoryFixture();
+  const written = fixture?.articles.find(article => article.id === id);
+  const dek = fixture?.stories.find(story => story.id === id)?.dek;
   return {
     id: version.id,
     lineageId: version.lineageId,
     type: version.type,
     section: version.section ?? null,
     slug: version.slug,
-    frontMatterYaml: `title: ${headline}\nsection: ${version.section ?? ""}`,
-    bodyMarkus: `# ${headline}\n\nThe local preview shows this story's record. Its full body text is loaded from the live backend.`,
+    frontMatterYaml: written?.frontMatter ?? (fixture
+      ? `title: ${JSON.stringify(headline)}\nsection: ${version.section ?? ""}${dek ? `\ndek: ${JSON.stringify(dek)}` : ""}`
+      : `title: ${headline}\nsection: ${version.section ?? ""}`),
+    bodyMarkus: written?.bodyMarkus ?? `# ${headline}\n\nThe local preview shows this story's record. Its full body text is loaded from the live backend.`,
     contentHash: null,
     status: version.status === "published" ? "published" : "draft",
     versionNumber: version.versionNumber,
@@ -563,7 +586,12 @@ function previewResearchAssignments(): TrailAssignment[] {
 
 export function createLocalPreviewReportingTrail(lineageId: string): StoryReportingTrail {
   const saved = previewSavedVersions.get(lineageId) ?? [];
-  const references = lineageId === PREVIEW_BASED_ON.storyLineageId ? [previewBasedOnReference()] : [];
+  const fixtureReferences = localPreviewStoryFixture()?.articles.find(article => article.lineageId === lineageId)?.links?.references ?? [];
+  const references = lineageId === PREVIEW_BASED_ON.storyLineageId ? [previewBasedOnReference()] : fixtureReferences.flatMap((reference): TrailReference[] =>
+    reference.role === "based_on" || reference.role === "consulted" || reference.role === "cited" ? [{
+      relationId: `preview-${reference.referenceLineageId}`, predicate: "uses_evidence", referenceId: reference.referenceLineageId, referenceLineageId: reference.referenceLineageId,
+      title: reference.title, sourceUri: null, siteName: null, previewImageUrl: null, role: reference.role, note: null, citationKey: reference.citationKey, addedBy: null, addedAt: null,
+    }] : []);
   const assignments = [...(previewAssignments.get(lineageId) ?? []), ...(lineageId === PREVIEW_BASED_ON.storyLineageId ? previewResearchAssignments() : [])];
   const basedOn = lineageId === PREVIEW_BASED_ON.storyLineageId;
   return { ...EMPTY_STORY_REPORTING_TRAIL, versions: saved, references, assignments, threads: basedOn ? [previewStoryThread()] : [], agentNotes: basedOn ? previewAgentNotes() : [] };
