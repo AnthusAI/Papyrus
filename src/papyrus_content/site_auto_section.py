@@ -22,6 +22,7 @@ first, and stop at the stored watermark; only a first pass (or ``--all``) reads 
 """
 from __future__ import annotations
 
+import asyncio
 import json
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
@@ -33,7 +34,6 @@ from .catalog import _record
 from .ids import knowledge_corpus_id, safe_id
 from .reference_neighbours import evidence_sentence, neighbour_gate
 from .reference_vote import CYCLOTRON
-from .run_async import run_to_end
 
 AUTO_SECTION_ACTOR = "auto:cyclotron"
 STATE_PAYLOAD_KIND = "cyclotron-auto-section"
@@ -303,7 +303,7 @@ def auto_section_phase(client, site, plan, *, references: Sequence[Mapping[str, 
                 break
             try:
                 context = [evidence_sentence(evidence, titles)] if evidence and evidence.get("available") else []
-                decision = run_to_end(site.cyclotron.decide(site.model.prepare(reference_item(reference, context_lines=context))))
+                decision = asyncio.run(site.cyclotron.decide(site.model.prepare(reference_item(reference, context_lines=context))))
             except ValueError as error:
                 result.warnings.append(f"{reference['lineageId']}: {error}")
                 continue

@@ -262,8 +262,10 @@ def step_run(context):
 def step_run_in_a_loop(context):
     import asyncio
 
+    from papyrus_newsroom.off_the_loop import off_the_loop
+
     async def procedure_run():   # Tactus runs a procedure in an event loop and calls its tools as ordinary functions on that thread
-        step_run(context)
+        off_the_loop(step_run, context)
 
     asyncio.run(procedure_run())
 
