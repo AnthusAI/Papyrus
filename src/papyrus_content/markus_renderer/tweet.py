@@ -109,6 +109,38 @@ def snapshot_is_usable(snapshot: Any) -> bool:
     return isinstance(snapshot, Mapping) and bool(str(snapshot.get("text") or "").strip()) and isinstance(snapshot.get("author"), Mapping)
 
 
+#: X's limit for an ordinary post, as X counts it (a Chinese, Japanese or Korean character is two). A longer post comes from the public service cut at about this length.
+POST_LIMIT = 280
+
+
+def _counted_length(text: str) -> int:
+    return sum(1 if ord(character) <= 0x10FF or 0x2000 <= ord(character) <= 0x2037 else 2 for character in text)
+
+
+def snapshot_cut_short(snapshot: Mapping[str, Any]) -> bool:
+    """Whether the snapshot holds only the start of a long post. ``cutShort`` is X's own mark, kept when the snapshot was taken. A snapshot from before the mark was kept (or
+    an answer without it) is judged by its text: as long as X lets an ordinary post be, and stopping in the middle of a sentence."""
+    if snapshot.get("cutShort"):
+        return True
+    text = str(snapshot.get("text") or "").rstrip()
+    last_word = text.split()[-1] if text else ""
+    if not last_word or last_word[0] in "#@$" or "/" in last_word:   # an ordinary post often ends with a hashtag, a name or a link
+        return False
+    return abs(_counted_length(text) - POST_LIMIT) <= 10 and (text[-1].isalnum() or text[-1] in ",;:-\u2013\u2014(\u2026")
+
+
+def snapshot_warning(request: TweetRequest, snapshot: Any) -> tuple[str, str] | None:
+    """``(code, message)`` for an embedded post whose card is missing or shows a broken quote; ``None`` when the snapshot is whole. Never refuses the save."""
+    if not snapshot_is_usable(snapshot):
+        return ("tweet-unavailable", f"The X post {request.canonical_url} has no snapshot, so the page shows a plain link. Save again to fetch it, or run `papyrus stories tweets refresh`; "
+                "a deleted or protected post cannot be fetched.")
+    if snapshot_cut_short(snapshot):
+        ending = " ".join(str(snapshot["text"]).split())[-60:]
+        return ("tweet-cut-short", f"The X post {request.canonical_url} is cut short: X's public service gives only the start of a long post, so the card stops at \"...{ending}\". "
+                "Fetching it again gives the same text. Take the embed out and link to the post, or keep it only if the start stands on its own.")
+    return None
+
+
 def render_plain(request: TweetRequest) -> str:
     """A post with no snapshot (the fetch failed, or it was deleted or is protected): a plain blockquote with the address and nothing from X."""
     address = _q(request.canonical_url)

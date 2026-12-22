@@ -19,7 +19,7 @@ from .content_markup import ContentMarkupError, TweetMarkupError, VideoMarkupErr
 from .images import ImagePipeline, ImagePipelineError, assert_safe_asset_src
 from .security import assert_supported_markus_version
 from .video import PROVIDERS, VideoRendering
-from .tweet import snapshot_is_usable as tweet_snapshot_usable
+from .tweet import snapshot_warning as tweet_snapshot_warning
 
 BODY_IR_SCHEMA_VERSION = 1
 MAX_BODY_IR_BYTES = 300_000
@@ -246,13 +246,9 @@ def derive_body(front_matter_yaml: str | None, body_markus: str, features: BodyF
         for equation, reason in equation_problems(document)
     )
     warnings += tuple(
-        BodyError(
-            "tweet-unavailable",
-            f"The X post {request.canonical_url} has no snapshot, so the page shows a plain link. Save again to fetch it, or run `papyrus stories tweets refresh`; "
-            "a deleted or protected post cannot be fetched.",
-        )
+        BodyError(*warning)
         for request in prepared.tweets.values()
-        if not tweet_snapshot_usable(prepared.tweet_snapshots.get(request.post_id))
+        if (warning := tweet_snapshot_warning(request, prepared.tweet_snapshots.get(request.post_id)))
     )
     warnings += tuple(
         BodyError(

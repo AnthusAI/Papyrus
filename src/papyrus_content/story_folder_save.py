@@ -141,6 +141,10 @@ def save_from_folder(staff, principal, lineage: str, *, expected: str, body: str
         from .story_triggers import deliver_from_environment
 
         deliver_from_environment(client, lineage)
+    if "::tweet{" in body:   # an embedded X post with no card, or cut short: the snapshot is in the version the site saved
+        from .tweet_snapshot import saved_post_warnings
+
+        warnings += [f"{warning['code']}: {warning['message']}" for warning in saved_post_warnings(current_story_version(client, lineage))]
     from .editorial_commands import check_saved_version_best_effort
     from .story_next_commands import follow_up
 

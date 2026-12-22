@@ -114,6 +114,7 @@ def saved_first_time(context):
 def saved_again(context):
     again = _save(context, front_matter=context.saved_front)
     assert again == context.saved_front, "a save of the same text changed the front matter"
+    context.derived = derive_body(again, context.body)
 
 
 @when("a later version of the Story is saved with a new title")
@@ -228,6 +229,46 @@ def card_link_reads(context, words):
 @then('the post\'s text still reads "{text}"')
 def post_text_reads(context, text):
     assert html.escape(text) in context.page, context.page
+
+
+# A post X gives only the start of -------------------------------------------------------------------------------------------------------------
+
+LONG_START = ("Most teams that try agents stop at a demo. The work after it is what decides whether anybody uses the thing: who owns it, who reads its mistakes, who pays "
+              "when it is wrong. We spent a year on that part, and wrote down what held up and what did not. ")
+
+
+@given('X gives only the start of the post, marked as a long post, ending "{ending}"')
+def x_gives_the_start(context, ending):
+    context.x_answer = {**SYNDICATION, "text": LONG_START + ending, "display_text_range": None, "note_tweet": {"id": "Tm90ZVR3ZWV0OjE="}}
+
+
+@given("a saved snapshot of 274 characters with no mark that stops in the middle of a sentence")
+def old_snapshot(context):
+    text = LONG_START + "With AINORO, AI teams can"
+    assert len(text) == 274, len(text)
+    context.x_answer = {**SYNDICATION, "text": text, "display_text_range": None}
+    context.first_front = context.saved_front = _save(context)
+    assert "cutShort" not in context.saved_front
+
+
+@given('X gives the whole post "{text}"')
+def x_gives_the_whole(context, text):
+    context.x_answer = {**SYNDICATION, "text": text, "display_text_range": None}
+
+
+@then('the warning says the card stops at "{words}"')
+def warning_says_where(context, words):
+    assert f'stops at "...' in context.derived.warnings[0].message and f'{words}"' in context.derived.warnings[0].message, context.derived.warnings
+
+
+@then("the save carries no warning about the post")
+def no_post_warning(context):
+    assert context.derived.ok and not context.derived.warnings, context.derived.warnings
+
+
+@then('the refresh answer\'s warnings hold "{code}"')
+def refresh_warnings(context, code):
+    assert [warning["code"] for warning in context.answer["warnings"]] == [code], context.answer
 
 
 # The fact check ------------------------------------------------------------------------------------------------------------------------------

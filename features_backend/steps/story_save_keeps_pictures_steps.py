@@ -287,3 +287,23 @@ def agent_recorded_like_plain(context):
     assert illustrated["provenance"] == plain["provenance"] and illustrated["provenance"]["actorKind"] == "agent"
     media = client.list_by_index("mediaAssetsByItemAndSortKey", illustrated["id"])
     assert len(media) == 3 and all(row.get("provenance", {}).get("actorKind") == "agent" for row in media)
+
+
+# The save of a Story that embeds an X post (features_backend/stories/embedded-posts.feature): the same site, saved through the function's own code.
+
+@when('an agent saves a Story that embeds the post with "stories save-revision" on the hosted tools')
+def hosted_save_with_post(context):
+    context.execute_steps(f'''
+        Given a Story whose current version has a cover "{COVER}" with dark twin "{COVER_DARK}" and an inline figure
+        And I am signed in as an editor of the site
+    ''')
+    with mock.patch("papyrus_content.tweet_snapshot.fetch_syndication", lambda post_id: context.x_answer), \
+            mock.patch("papyrus_content.tweet_snapshot.fetch_image", lambda address: (b"\x89PNG", "image/png")):
+        context.ran = _run_hosted(context, _save_line(_site_for(context), "budget"), f"{CHANGED_BODY}\n{context.body}\n")
+    assert context.ran.status == 0, context.ran.text
+
+
+@then('the version is saved and the answer\'s warnings hold "{code}"')
+def answer_warnings(context, code):
+    answer = json.loads(context.ran.out)
+    assert answer["item"]["versionNumber"] == 2 and [warning["code"] for warning in answer["warnings"]] == [code], answer
