@@ -326,3 +326,13 @@ Feature: A Story and the Announcements list show each Delivery in words and mark
     Then the line for "x" "handle-1" shows no cost
     And the line for "x" "handle-1" lists 0 attempts
     And the line for "x" "handle-1" lists the checks passed "Fits X, Follows the writing guidelines"
+
+  Scenario: The list gives the words of each Delivery only when asked for them
+    Given the decision "story-published:slow-water" of kind "story_published" is made for the Story "slow-water" with these Deliveries
+      | channel | account  | approval | text        |
+      | x       | handle-1 | none     | First words |
+    When the Announcements list is read through the door
+    Then no line of the list has its words
+    When the Announcements list is read through the door with the words
+    Then the line for "x" "handle-1" has the words "First words"
+    And the question wrote nothing

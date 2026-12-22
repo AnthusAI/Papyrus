@@ -234,7 +234,7 @@ def _working_issues(client: Any, rows: list[dict[str, Any]]) -> dict[str, str]:
                                for item in found.get(lineage, []))}
 
 
-def recent(client: Any, now: str, *, limit: int, before: str | None = None) -> dict[str, Any]:
+def recent(client: Any, now: str, *, limit: int, before: str | None = None, with_text: bool = False) -> dict[str, Any]:
     """The Announcements list: a page of Announcements newest first, and every Delivery that is overdue.
 
     ``limit`` is the size of a page, not a cap on what exists. A page ends where the release time changes, so Announcements released at the same moment (a roundup for
@@ -242,7 +242,9 @@ def recent(client: Any, now: str, *, limit: int, before: str | None = None) -> d
     None on the last page. ``overdue`` is read from the sparse due index, so it holds only what is due and untouched, however old the Announcement.
 
     The page's Deliveries, relations and Story titles are read in batched requests (``index_many``, ``get_many``: 25 keys to one request), so a page costs a handful of
-    requests whatever its size; one request per Announcement made a full page outlast the function's time and the console's list failed (Machines on Machines, 2026-12-12)."""
+    requests whatever its size; one request per Announcement made a full page outlast the function's time and the console's list failed (Machines on Machines, 2026-12-12).
+
+    ``with_text`` adds each Delivery's words (``Deliveries.sent_text``: what went, or is locked to go, else the newest draft). Words are files, one read each, so the console's list does not ask."""
     deliveries = Deliveries(client)
     rows: list[dict[str, Any]] = []
     more = False
@@ -261,6 +263,10 @@ def recent(client: Any, now: str, *, limit: int, before: str | None = None) -> d
     for line in [*overdue, *(line for entry in page for line in entry["deliveries"])]:
         if line["id"] in working:
             line["workingIssueLineage"] = working[line["id"]]
+    if with_text:
+        words = {row["id"]: deliveries.sent_text(row) for row in {row["id"]: row for row in [*due, *(row for group in live.values() for row in group)]}.values()}
+        for line in [*overdue, *(line for entry in page for line in entry["deliveries"])]:
+            line["text"] = words[line["id"]]
     return {"announcements": page, "overdue": overdue, "next": page[-1]["releaseAt"] if more else None}
 
 
