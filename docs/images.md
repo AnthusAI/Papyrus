@@ -910,7 +910,7 @@ Make pictures from a brief in the publication's style. The pictures arrive later
 - MCP tool: `image_generate`
 - Effect: spend
 - Agent may call: from `draft`
-- Note: Spends only when the site's image generation is configured and approved.
+- Note: Spends only when the site's image generation is configured and approved. Every refusal (no model, spending not approved, a ceiling, the style's rules) is answered before anything is made. Over the connector the round is recorded with its pictures running and made by the site's background runner; read it with image_round_get until done. A round that cannot be made ends failed with a reason, never running.
 
 Input:
 
@@ -928,6 +928,7 @@ Input:
 | `acceptFallback` | string | no | Id of a fallback offered in a capability_unsupported error, to use instead. |
 | `references` | array | no | Example ids of the chosen image type to send as style references. Nothing else is accepted. |
 | `speed` | string | no | Which lane: auto picks by who is asking (a person standard, an agent batch at half price). One of: `auto`, `standard`, `batch`. |
+| `requestId` | string | no | Your own id for this request. Asking again with the same id gives the first round back and makes and charges nothing more; use a new id to make new pictures. |
 
 Result:
 
@@ -966,10 +967,10 @@ Example result:
     {
       "id": "candidate-1",
       "position": 0,
-      "status": "queued",
+      "status": "running",
       "imageType": "cover-illustration",
       "origin": "generated",
-      "lane": "batch"
+      "lane": "standard"
     }
   ],
   "estimate": {

@@ -1,6 +1,6 @@
 # Make a cover image
 
-Make pictures for a Story from a brief, look at them, pick one and put it on the Story. Generating runs on the command line, because it uses the image provider's key. Reading rounds, recording a pick and applying a picture work on the hosted tools too: apply runs on the site, so the person needs only their sign-in.
+Make pictures for a Story from a brief, look at them, pick one and put it on the Story. Every step works over the connector with only the person's sign-in. Generating answers at once with the round id and its pictures running: on the hosted tools the site's background runner makes them (it holds the publication's key and has the time), at a command line your own machine does, and either way the round ends with every picture ready or failed with a reason, never left running. Applying runs on the site too.
 
 Check the site can make pictures, then preview what would be asked and what it would cost. Nothing is made or spent by these two:
 
@@ -9,10 +9,10 @@ papyrus images capabilities show
 papyrus images prompt preview --story story-1 --use cover --brief "A locked filing cabinet with one drawer ajar"
 ```
 
-Generate the round, read it until every picture is done, and look at one:
+Generate the round, then read it until `done` is true (a picture that could not be made says why and costs nothing unless it says it may have been charged), and look at one. Every refusal (no approved model, spending not approved, a ceiling, the style's rules) comes back at once, before anything is made. `--request-id` is your own id: asking again with the same id gives the first round back and charges nothing more:
 
 ```
-papyrus images generate --story story-1 --use cover --brief "A locked filing cabinet with one drawer ajar"  # (command line only)
+papyrus images generate --story story-1 --use cover --brief "A locked filing cabinet with one drawer ajar"
 papyrus images candidates list round-1
 papyrus images candidates show candidate-1
 ```

@@ -842,7 +842,7 @@ Cover art and the publication's visual style.
 | --- | --- | --- | --- |
 | `papyrus images capabilities show` | Say which image models this site can use. | editorial | MCP and CLI |
 | `papyrus images prompt preview --use cover|inline|social --brief VALUE [--story VALUE] [--reference VALUE] [--section VALUE] [--image-type VALUE] [--count N] [--spread variations|types] [--image-types VALUE] [--model VALUE] [--accept-fallback VALUE] [--references VALUE] [--speed auto|standard|batch]` | Show what would be asked of the image model, and what it would cost. | editorial | MCP and CLI |
-| `papyrus images generate --use cover|inline|social --brief VALUE [--story VALUE] [--reference VALUE] [--section VALUE] [--image-type VALUE] [--count N] [--spread variations|types] [--image-types VALUE] [--model VALUE] [--accept-fallback VALUE] [--references VALUE] [--speed auto|standard|batch]` | Make pictures from a brief in the publication's style. | editorial | CLI only |
+| `papyrus images generate --use cover|inline|social --brief VALUE [--story VALUE] [--reference VALUE] [--section VALUE] [--image-type VALUE] [--count N] [--spread variations|types] [--image-types VALUE] [--model VALUE] [--accept-fallback VALUE] [--references VALUE] [--speed auto|standard|batch] [--request-id VALUE]` | Make pictures from a brief in the publication's style. | editorial | CLI only |
 | `papyrus images candidates list <round-id>` | List the pictures of a round and say whether they are done. | editorial | MCP and CLI |
 | `papyrus images candidates show <candidate-id>` | Read one picture's record with a preview address. | editorial | MCP and CLI |
 | `papyrus images candidates select <candidate-id> --reason VALUE` | Record a picture as the pick of its round. | editorial | MCP and CLI |

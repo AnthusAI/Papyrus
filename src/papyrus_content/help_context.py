@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from typing import Any, Callable
 
 from . import hosted_commands as hosted
+from .staff_visuals import IMAGE_ROUND_COMMANDS
 from .command_registry import OPERATOR_WRITE, SYSTEM_READ, Verb, verb_words
 
 CODES = ("admin_only", "command_line_only", "needs_local_machine", "feature_off", "tenant_backend")
@@ -16,14 +17,14 @@ CODES = ("admin_only", "command_line_only", "needs_local_machine", "feature_off"
 #: The nearest thing the hosted tools run, for a command they never do. Checked at import, as every set of command words is.
 INSTEAD = {
     "figures render": "figures check", "figures directive show": "figures check",
-    "images generate": "images uploads create", "images pictures create": "images uploads create",
+    "images pictures create": "images uploads create",
     "guidelines files diff": "guidelines versions diff", "guidelines files save-revision": "guidelines save-revision", "guidelines files export": "guidelines show",
     "guidelines files check": "guidelines drafts check", "guidelines checks run": "guidelines versions check",
     "stories save-revision-from-files": "stories save-revision",
 }
 verb_words(*INSTEAD, *INSTEAD.values())
 #: Commands the hosted tools never run because they call a model or spend with the provider's key, not because they read the caller's files.
-CALLS_A_MODEL = verb_words("images generate", "guidelines checks run", "guidelines rewrites suggest")
+CALLS_A_MODEL = verb_words("guidelines checks run", "guidelines rewrites suggest")
 
 
 @dataclass(frozen=True)
@@ -58,6 +59,8 @@ def withheld_for(staff: Any) -> Callable[[Verb], Withheld]:
             return Withheld("needs_local_machine", "It needs files or a browser on a person's machine: it runs on the Papyrus command line there.", instead)
         if verb.lane == SYSTEM_READ and words in offered:
             return Withheld("admin_only", "It is for the site's admin group, and this sign-in is not in it: ask an admin.", instead)
+        if words in IMAGE_ROUND_COMMANDS and not several:
+            return Withheld("feature_off", "This site's tools cannot hand pictures to its background runner yet (the wake queue, the runner's key names or the switch are not set up here): a person who runs the site can turn it on.", instead)
         if words in hosted.TENANT_NEVER or (several and words not in hosted.DISCOVERY_COMMANDS | hosted.STORY_DRAFTS and verb.lane != SYSTEM_READ):
             return Withheld("tenant_backend", "This backend can serve several publications, and the records it touches do not say which one they belong to.", instead)
         return Withheld("feature_off", "It is not switched on for this site: a person who runs the site can turn it on.", instead)

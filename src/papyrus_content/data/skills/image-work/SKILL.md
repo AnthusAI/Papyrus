@@ -29,6 +29,8 @@ and the publication's default is used and said so. Write a brief about what the 
 profile gives a `profile_missing` warning, not an error: say so, and do not make up style rules. You may save profile changes with `papyrus guidelines save-revision --kind image`, but binding constraints
 belong to an admin, a person or an agent in the admin's session.
 
+`papyrus images generate` works the same over the connector as at a command line. It does every refusal first (no approved model, spending not approved, a spending ceiling, the style's rules, an approved model whose provider has no key on this site) and answers at once with the round id and its pictures `running`; the pictures are made in the background. Read the round with `papyrus images candidates list ROUND` until `done` is true: each picture is `ready` or `failed` with a reason, and a round is never left running. Give `--request-id` so that a retry after a lost answer gives the first round back instead of paying twice.
+
 The guidance on when to use stock, when to generate, how to choose, and how review works is written in a later build step. Until then, read the
 reference below, and treat a picture you apply without a person as a suggestion: it is not approved.
 
@@ -60,7 +62,7 @@ Each command gives the same input and the same JSON result on the command line a
 | `papyrus images examples delete` | Remove an example picture from the profile, as a new version. | from `prepare` | `not_found`, `stale_version` |
 | `papyrus images capabilities show` | Say which image models this site can use and whether spending is approved. | from `observe` | only the common ones |
 | `papyrus images prompt preview` | Show exactly what would be asked of the image model, and what it would cost, without making anything. | from `observe` | `capability_unsupported`, `constraint_conflict`, `generation_not_configured`, `image_type_required`, `image_type_unknown`, `not_found`, `set_needs_person`, `source_not_allowed` |
-| `papyrus images generate` (command line only) | Make pictures from a brief in the publication's style. The pictures arrive later. | from `draft` | `capability_unsupported`, `constraint_conflict`, `generation_not_configured`, `image_type_required`, `image_type_unknown`, `not_found`, `provider_busy`, `set_needs_person`, `source_not_allowed`, `spend_ceiling_exceeded` |
+| `papyrus images generate` | Make pictures from a brief in the publication's style. The pictures arrive later. | from `draft` | `capability_unsupported`, `constraint_conflict`, `generation_not_configured`, `image_type_required`, `image_type_unknown`, `not_found`, `provider_busy`, `set_needs_person`, `source_not_allowed`, `spend_ceiling_exceeded` |
 | `papyrus images candidates create --figure PATH` | Record a figure drawn with the publication's figure system as a picture to preview, review and apply. It draws and generates nothing. | from `draft` | `checks_failed`, `image_type_unknown`, `not_found`, `source_not_allowed` |
 | `papyrus images uploads create` | Ask for an upload address for one picture of a Story or Reference. Put the bytes there, then add the candidate. Nothing is stored yet. | from `draft` | `image_type_unknown`, `not_found`, `source_not_allowed` |
 | `papyrus images candidates create` | Bring a picture in as a candidate for a Story or Reference, with its dark twin and its credit. Put the bytes to an upload address first. | from `draft` | `image_type_unknown`, `not_found` |

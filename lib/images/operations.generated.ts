@@ -519,6 +519,8 @@ export type ImageGenerateInput = {
   references?: string[];
   /** Which lane: auto picks by who is asking (a person standard, an agent batch at half price). */
   speed?: "auto" | "standard" | "batch";
+  /** Your own id for this request. Asking again with the same id gives the first round back and makes and charges nothing more; use a new id to make new pictures. */
+  requestId?: string;
 };
 
 export type ImageGenerateResult = {
