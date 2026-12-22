@@ -192,6 +192,19 @@ const scenarios: Record<string, () => Promise<void>> = {
       } finally { await browser.close(); }
     }
   },
+  /** The preview is set for reading (PPY-85699f): the body at the 18px published articles use, the headline and deck above it in size. */
+  async preview_is_at_reading_size() {
+    for (const width of [375, 1440]) {
+      const { browser, page } = await setup(`${board}?open=${encodeURIComponent(`contentItem:${lineageOf(0)}`)}`, width);
+      try {
+        const size = (selector: string) => page.locator(`[data-newsroom-article-preview] ${selector}`).first().evaluate((element) => parseFloat(getComputedStyle(element).fontSize));
+        await page.locator("[data-newsroom-article-preview] [data-markus-preview] p").first().waitFor();
+        const body = await size("[data-markus-preview] p");
+        assert.ok(body >= 18, `${width}px: the body is ${body}px`);
+        assert.ok(await size("[data-newsroom-article-headline]") > body * 1.5, `${width}px: the headline stands above the body`);
+      } finally { await browser.close(); }
+    }
+  },
 };
 
 void (async () => {

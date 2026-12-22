@@ -289,10 +289,19 @@ body:has(.newsroom-organizer)>[data-staging-banner]{flex-shrink:0}
 .organizer-board-body .kb-issue-detail [data-markus-preview] a,.organizer-board-body .kb-issue-detail .wiki-link{display:inline;min-height:0;padding:0}
 .newsroom-article-front-matter-fields{display:grid;gap:10px;max-width:640px}
 .newsroom-article-front-matter-fields label{display:grid;gap:4px;font-size:13px;font-weight:600}
-.newsroom-article-summary{border-bottom:1px solid var(--org-line);margin-bottom:12px;padding-bottom:10px}
-.newsroom-article-headline{margin:0 0 6px;font-size:24px;font-weight:700;line-height:1.2}
-.newsroom-article-subtitle{margin:0 0 4px;font-size:18px;font-weight:600;line-height:1.3}
-.newsroom-article-blurb{margin:0;font-size:14px;line-height:1.45}
+/* The preview is for reading a Story as a reader would, so it is set at reading size, not at the console's 14px; its parts are sized from its body text (PPY-85699f). */
+[data-newsroom-article-preview]{font-size:18px;line-height:1.6}
+[data-newsroom-article-preview] [data-markus-preview] :is(h1,h2,h3,h4,h5,h6){line-height:1.25}
+[data-newsroom-article-preview] [data-markus-preview] h1{font-size:1.6em}
+[data-newsroom-article-preview] [data-markus-preview] h2{font-size:1.4em}
+[data-newsroom-article-preview] [data-markus-preview] h3{font-size:1.2em}
+[data-newsroom-article-preview] [data-markus-preview] :is(h4,h5,h6){font-size:1em}
+[data-newsroom-article-preview] [data-markus-preview] [data-markus-preview-directive=pull-quote]{font-size:1.2em;line-height:1.45}
+[data-newsroom-article-preview] [data-markus-preview] :is(figcaption,table,pre,[data-markus-preview-bibliography],[data-markus-preview-image],[data-markus-preview-video],[data-markus-preview-directive=pull-quote] footer){font-size:15px;line-height:1.5}
+.newsroom-article-summary{border-bottom:1px solid var(--org-line);margin-bottom:16px;padding-bottom:14px}
+.newsroom-article-headline{margin:0 0 8px;font-size:30px;font-weight:700;line-height:1.15}
+.newsroom-article-subtitle{margin:0 0 8px;font-size:20px;font-weight:600;line-height:1.35}
+.newsroom-article-blurb{margin:0;font-size:17px;line-height:1.5}
 .organizer-search{display:flex;align-items:center;gap:6px;border-bottom:1px solid var(--org-ink);padding:2px 0;min-width:140px;max-width:240px}
 .organizer-search input{font:inherit;font-size:13px;border:0;background:transparent;color:var(--org-ink);outline:0;width:100%;padding:2px 0}
 .organizer-search input:focus-visible{text-decoration:underline;text-underline-offset:4px}

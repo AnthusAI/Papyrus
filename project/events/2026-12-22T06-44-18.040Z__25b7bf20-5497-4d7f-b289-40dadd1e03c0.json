@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "25b7bf20-5497-4d7f-b289-40dadd1e03c0",
+  "issue_id": "PPY-85699fb5-c1ae-4e96-9219-5a3acb490c4c",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-22T06:44:18.040Z",
+  "actor_id": "ryan",
+  "payload": {
+    "title": "Newsroom: the Story preview's text is too small to read as a preview",
+    "description": "Asked for by Ryan 2026-12-21. In a Story's detail view the Preview tab's text is too small to read the article as a reader would. Done means the preview's body, headline, deck, blurb, headings, captions, lists, tables and references are at reading size in the board's panel and on the full page, the panel still never scrolls sideways, and a test holds the size.",
+    "issue_type": "bug",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-fee541a7-e6df-4799-ba19-f85a697dd8d2",
+    "labels": []
+  }
+}
