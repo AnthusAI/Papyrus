@@ -86,15 +86,30 @@ def read_policy(client) -> dict[str, Any]:
     }
 
 
+def type_only_inputs(item: dict[str, Any], *, policy: dict[str, Any] | None = None) -> dict[str, Any]:
+    """The inputs of a Story whose pictures were not read: its type and the site's policy only. The evidence then answers ``not_applicable`` for a type the
+    site needs no cover for (that needs no picture), and ``unknown`` ("not read", never missing) for one it does."""
+    return {"unread": True, "type": item.get("type"), "frontMatter": {}, "body": "", "mediaPaths": [], "mediaAlts": {}, "policy": policy if policy is not None else default_policy()}
+
+
 def inputs_for_item(client, item: dict[str, Any], metadata: dict[str, Any], policy: dict[str, Any] | None = None) -> dict[str, Any]:
-    """What the evidence reads, from one Story version: its type, front matter, body, stored media paths and the site's policy. Two index/record reads."""
+    """What the evidence reads, from one Story version: its type, front matter, body, stored media paths and the site's policy. Two index/record reads.
+
+    A Story type the site needs no cover for is judged from its type alone and reads no media (a role that cannot read media, such as the hosted connector's,
+    must still be told ``not_applicable``). A media read that fails leaves the pictures unread: ``unknown``, never a failure to answer."""
     from .projection.stored import parse_front_matter
 
+    policy = policy if policy is not None else read_policy(client)
+    if not is_required({"type": item.get("type"), "policy": policy}):
+        return type_only_inputs(item, policy=policy)
     try:
         front_matter = parse_front_matter(metadata.get("frontMatterYaml"))
     except Exception:  # noqa: BLE001 - unreadable front matter proves nothing
         front_matter = {}
-    media = client.list_by_index("mediaAssetsByItemAndSortKey", item["id"])
+    try:
+        media = client.list_by_index("mediaAssetsByItemAndSortKey", item["id"])
+    except Exception:  # noqa: BLE001 - an unread cover is never a missing one
+        return type_only_inputs(item, policy=policy)
     paths: list[str] = []
     alts: dict[str, dict[str, str]] = {}
     for row in media:
@@ -110,7 +125,7 @@ def inputs_for_item(client, item: dict[str, Any], metadata: dict[str, Any], poli
             alts[path] = {"alt": str(row.get("alt") or ""), "brief": str(value.get("brief") or "")}
     return {
         "type": item.get("type"), "frontMatter": front_matter, "body": item.get("bodyMarkus") or "", "mediaPaths": paths, "mediaAlts": alts,
-        "policy": policy if policy is not None else read_policy(client),
+        "policy": policy,
     }
 
 

@@ -508,6 +508,10 @@ def mark_story_outline(client, record: dict[str, Any], *, actor: str, now: str |
     marker = {"versionId": record["id"], "versionNumber": int(record.get("versionNumber") or 1), "at": now, "by": actor}
     metadata[OUTLINE_KEY] = marker
     client.update_record("Item", {"id": record["id"], "metadata": to_aws_json(metadata)})
+    from .story_checklist import sync_quietly
+
+    # The save that wrote the version ran before the marker existed, so the checklist could not yet see the outline: bring it up to date now, so the step closes with the save.
+    sync_quietly(client, record.get("lineageId") or stored.get("lineageId"), story={**stored, "metadata": to_aws_json(metadata)})   # the row just written: the lineage index may not hold it yet
     return marker
 
 

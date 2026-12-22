@@ -43,6 +43,8 @@ from ..renditions import (
     RenditionSettings,
     RenditionStore,
     StoredRenditionImageBuilder,
+    make_missing_renditions,
+    media_store_from_environment,
     images_from_projection,
 )
 from .model import ItemSummary, ProjectedItem, SiteIndex
@@ -310,6 +312,8 @@ class MarkusSiteProjector:
                 # ``figure.dark.png`` next to ``figure.png`` pairs automatically.
                 sources.extend(dark_sibling_candidates(request.src))
         catalog.prefetch(sources)
+        if make_missing_renditions(catalog, self._settings.images, self._renditions, sources, media_store_from_environment()):
+            catalog.prefetch(sources)
         return StoredRenditionImageBuilder(pipeline, catalog, url_root=self._image_url_root())
 
     def _tweet_rendering(self) -> TweetRendering:

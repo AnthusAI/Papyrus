@@ -49,6 +49,32 @@ def _strip_cli_flags(args: list[str]) -> tuple[list[str], bool, str | None]:
     return kept, as_json, body
 
 
+def _take_front_matter_file(tokens: list[str]) -> tuple[list[str], str | None]:
+    """The line without ``--front-matter-file PATH`` (read before any ``--``) and the path. The command line reads the file and gives its text as ``--front-matter``:
+    the file ``stories export-files`` writes is the file a save takes back."""
+    kept: list[str] = []
+    path = None
+    index = 0
+    while index < len(tokens):
+        token = tokens[index]
+        if token == "--":
+            kept.extend(tokens[index:])
+            break
+        if token == "--front-matter-file" or token.startswith("--front-matter-file="):
+            if token == "--front-matter-file":
+                if index + 1 >= len(tokens):
+                    raise CommandLineError("invalid_argument", "--front-matter-file needs a path.", "papyrus help")
+                path, index = tokens[index + 1], index + 1
+            else:
+                path = token.split("=", 1)[1]
+            if not path:
+                raise CommandLineError("invalid_argument", "--front-matter-file needs a path.", "papyrus help")
+        else:
+            kept.append(token)
+        index += 1
+    return kept, path
+
+
 def claims(args: list[str]) -> bool:
     """True when the grammar owns this line: no words, help, --help, -h, guide or a group."""
     try:
@@ -401,6 +427,14 @@ def run(args: list[str], *, enforce_root_guard: Callable[[list[str]], None] | No
             status = answer_help(legacy)
             return 0 if status is None else status
         body = _read_body(body_path, sys.stdin) if body_path is not None else None
+        if not wrapped:
+            tokens, front_matter_path = _take_front_matter_file(tokens)
+            if front_matter_path is not None:
+                try:
+                    with open(front_matter_path, encoding="utf-8") as handle:
+                        tokens = [*tokens, "--front-matter", handle.read()]
+                except (OSError, UnicodeDecodeError):
+                    raise CommandLineError("invalid_argument", f"Could not read the front matter from {front_matter_path}.", "papyrus help") from None
         parsed = parse_command(tokens, body=body, site=os.environ.get("PAPYRUS_SITE") or None, runnable=cli_runnable, cli=True)
         if isinstance(parsed, Help):
             text = _top_help() if not parsed.path else render_help(parsed.path, cli_runnable, surface="cli")

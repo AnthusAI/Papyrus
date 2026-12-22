@@ -34,6 +34,7 @@ when_then('an agent signed in as an editor creates the Concept "Post-quantum cry
           "the site made an accepted Concept with its other names and its description, with the words recorded as the agent's", "an_agent_editor_session_creates_a_concept",
           ("creating it again finds the same Concept and makes no second one",))
 when_then("an agent signed in as an editor creates a person Concept over the connector", "the site's operation made it with the operator command's checks, and no editor Concept was made for it", "an_agent_creates_a_person or sites_operation_creates_any_kind")
+when_then("an agent signed in as an editor creates a person Concept giving only its name and kind", "the site was sent no empty argument and its own check accepts what was sent", "a_kind_alone_sends_no_empty_arguments")
 when_then("an agent signed in as an editor creates a Concept whose alias another Concept holds", "the creation is refused in words and nothing is written", "cannot_take_an_alias")
 when_then("a reader and a session with no rights try to create a Concept", "both are refused and the site was sent nothing", "a_reader_and_a_session_with_no_rights")
 when_then("an agent signed in as an editor sets one Concept to have a page and another to have none",
