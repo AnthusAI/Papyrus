@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "43096b71-4112-408d-9c43-1b67c04f1722",
+  "issue_id": "PPY-17e832b6-9f35-462c-8a05-68ed963fdaf9",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-22T13:56:41.227Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "scripts/test-cost-tags.ts sometimes fails in a full suite run",
+    "description": "2026-12-22 on the M1: one full ci-local run of the released 6.42.1 code (tree c49ea1199) failed only in ts-test, on scripts/test-cost-tags.ts, after 37 s. The same tree had passed the whole suite at 7:29 AM, and the file alone passed 3 of 3 afterwards (23 to 25 s each). Cause unknown: the group's detailed log was deleted with the run's temp folder before it was read. The test starts site synths in child processes and the 1-minute load peaked at 105, so contention is a guess, not a finding. Next: when it fails again, read the group's log (~/.papyrus/ci-logs keeps them for worker runs) before rerunning.",
+    "issue_type": "bug",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-a4512846-c416-4d91-afca-9b373cf23d6e",
+    "labels": []
+  }
+}
