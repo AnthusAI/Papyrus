@@ -103,9 +103,38 @@ def picture_line_added(context):
 
 
 def run_hosted(context, line, body=None):
-    """A `papyrus stories citations ...` command through the grammar, as an editor on the hosted tools would run it: its answer in `context.output`."""
+    """A `papyrus stories citations ...` command: its answer in `context.output`. For the agent on the hosted tools it goes through ``call_unified_tool``, on the tool the command
+    belongs to and offered as the site offers it (``hosted_commands``); for anybody else through the command line's grammar."""
+    if getattr(context, "hosted_agent", False):
+        return _run_hosted_tool(context, line, body)
     ran = run_stories(site_of(context), line, body=body)
     context.succeeded, context.error, context.output, context.errors = ran.status == 0, None if ran.status == 0 else ran.text, ran.out if ran.status == 0 else ran.text, ran.err
+
+
+def _run_hosted_tool(context, line, body):
+    from features_backend.fixtures.tool_session import call_tool
+    from papyrus_content.command_registry import BY_PATH
+    from papyrus_content.command_runner import Principal, ToolError
+    from papyrus_content.hosted_commands import hosted_commands
+    from stories_bridge import StaffOverFake
+
+    staff = StaffOverFake(site_of(context))
+    staff.site_names = frozenset({"site.test"})
+    staff.available_commands = hosted_commands({"PAPYRUS_MCP_STORY_DRAFT_ENABLED": "true"}, tenant=None, single_publication=False, shared_stack=False)
+    tool = "papyrus_write" if BY_PATH[tuple(line.split()[:3])].access == "write" else "papyrus"
+    context.hosted_tools = [*getattr(context, "hosted_tools", []), tool]
+    try:
+        answer = call_tool(Principal("staff", "editor-sub", is_agent=True), tool, {"command": line, **({"body": body} if body is not None else {})}, staff=staff)
+    except (ToolError, ValueError) as error:
+        answer = {"ok": False, "error": {"message": str(error)}}
+    context.hosted_answer = answer
+    context.succeeded, context.error = answer["ok"], None if answer["ok"] else answer["error"]["message"]
+    context.output = context.errors = json.dumps(answer["result"], default=str) if answer["ok"] else context.error
+
+
+@then("the worklist was read with papyrus and the answers were recorded with papyrus_write")
+def which_tools(context):
+    assert context.hosted_tools == ["papyrus", "papyrus_write"], context.hosted_tools
 
 
 @given('the checker is an agent on the hosted tools named "{name}"')
@@ -113,6 +142,7 @@ def agent_on_hosted_tools(context, name):
     from stories_bridge import SiteOverFake
 
     context.site = SiteOverFake(client_of(context), lane="mcp-session", actor=name, person=None)
+    context.hosted_agent = True
 
 
 @then('the answer lists a finding "{text}" for "{scope}"')
