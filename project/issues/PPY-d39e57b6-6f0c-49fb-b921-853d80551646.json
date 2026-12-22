@@ -1,0 +1,20 @@
+{
+  "id": "PPY-d39e57b6-6f0c-49fb-b921-853d80551646",
+  "title": "A board link to an older or published Story opens the bare board",
+  "description": "Ryan, 2026-12-22: 'Ideally we do need a way to link to a specific story on the board, which has not worked for a long time.' Cause: the board opens ?open=contentItem:<lineage> only when a loaded column holds the Story; a column loads 25 at first and a closed column none, so any other link showed the plain board and said nothing. Fix: read that one Story by its lineage and open its panel; say so when it does not exist. Specs: features/newsroom-story-address.feature.",
+  "type": "bug",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-8b3eb539-a731-4097-ae06-0ce4fb6b12d6",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-22T17:34:35.085686Z",
+  "updated_at": "2026-12-22T17:34:35.085744Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}
