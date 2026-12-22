@@ -3,7 +3,7 @@
   "title": "Board stages: add Review, drop stages the checklist already covers",
   "description": "Ryan 2026-12-13: 'We do need a review state on our board. We should eliminate some useless states that now are represented by checklist items, like copy writing and illustration.' Also asked whether spiked is the same as skip: yes in effect — spiked is the one decline state (with a reason); a coverage 'skip' (PPY-0e6049) is a spike whose reason names the Story that already covers it, not a new state.\n\nToday CONTENT_ITEM_STAGES = idea, assignment, reporting, copywriting, illustration, typesetting, published, held, spiked (+ retired, not a column). Checklist steps carry a stage: coverage/choose (idea), direction (assignment), research/outline (reporting), draft/fact_check/copy_edit/editor_review/four review lenses/concepts/related_content (copywriting), illustration/rated (illustration), typesetting (typesetting), publish.\n\nProposed (awaiting Ryan on typesetting): idea -> assignment -> reporting (until the draft exists) -> review (every post-draft check and a person's review; the checklist says what is left) -> published; held and spiked unchanged; copywriting, illustration and typesetting removed as stages, their steps re-homed to review. Shared engine logic (Python + lib/content-item-lifecycle.ts), board UI, CLI/MCP set-stage, stage bots and triggers keyed on stages, existing Stories migrated (copywriting/illustration/typesetting -> review), docs and Gherkin. Old stage names are a hard break (no aliases).",
   "type": "epic",
-  "status": "in_progress",
+  "status": "closed",
   "priority": 1,
   "assignee": null,
   "creator": null,
@@ -57,11 +57,23 @@
         "model": "claude-sonnet-5-5",
         "name": "board-sweep"
       }
+    },
+    {
+      "id": "8c12edc8-b403-4c77-9d8e-ef22c1c157c2",
+      "author": "home",
+      "text": "Last point done 2026-12-21: Distinctive Mark moved to the new stages. #101 rewired the ruling fact check and copy edit to run while a Story is in reporting, deploy run 50931749185 live 7:21 PM ET, and migrate-board-stages moved the 18 Stories at removed stages to reporting (a repeat dry run finds 0). All five sites run 6.40.0 with idea, reporting, review, published, held, spiked.",
+      "created_at": "2026-12-22T08:35:24.970991Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-opus-5-6",
+        "name": "Papyrus lead"
+      }
     }
   ],
   "created_at": "2026-12-13T12:38:28.028223Z",
-  "updated_at": "2026-12-15T01:19:31.564237Z",
-  "closed_at": null,
+  "updated_at": "2026-12-22T08:35:25.120216Z",
+  "closed_at": "2026-12-22T08:35:25.120184Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {
