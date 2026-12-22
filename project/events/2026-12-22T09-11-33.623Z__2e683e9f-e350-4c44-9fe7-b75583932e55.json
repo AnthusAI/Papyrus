@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "2e683e9f-e350-4c44-9fe7-b75583932e55",
+  "issue_id": "PPY-f316022b-7751-4c33-812d-0687a0d72a92",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-22T09:11:33.623Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Drafts still sit at the removed typesetting stage after migrate-board-stages",
+    "description": "Found 2026-12-22: 36 or 37 ruling drafts on Distinctive Mark and 1 Story on Shipped show stage typesetting in stories list, but migrate-board-stages (6.40.0) reports 0 to move. Find why the migration does not count them, and move them to reporting.",
+    "issue_type": "bug",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": null,
+    "labels": []
+  }
+}

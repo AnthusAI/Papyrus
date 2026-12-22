@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "event_id": "730331c3-180f-4041-b679-f92a949c9dc8",
+  "issue_id": "PPY-de0b7afe-12a9-44bf-8e66-ef891f4db6fe",
+  "event_type": "field_updated",
+  "occurred_at": "2026-12-22T09:19:50.892Z",
+  "actor_id": "home",
+  "payload": {
+    "changes": {
+      "priority": {
+        "from": 2,
+        "to": 1
+      }
+    }
+  }
+}

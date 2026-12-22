@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "edb8db0a-eba5-4fe0-994a-24147c00c70f",
+  "issue_id": "PPY-528b1c19-b792-4d36-a1b1-9801b4c58e51",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-22T09:13:03.031Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "The CI worker exits on an unreadable GitHub answer, and loses results it cannot post",
+    "description": "From the comment on PR #2929 (2026-12-22). 1) An empty or non-JSON answer from gh with exit code 0 raises JSONDecodeError and the worker exits (tested there). 2) If the connection is down when a finished run posts its results, they are lost and the suite runs again later (from reading the code). Fix: treat an unreadable answer like a failed call and poll again; keep a finished run's report and post it when the connection is back. The M1's old worker was found dead on 2026-12-22 after GitHub was unreachable at about 3:38 AM ET.",
+    "issue_type": "bug",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-a4512846-c416-4d91-afca-9b373cf23d6e",
+    "labels": []
+  }
+}

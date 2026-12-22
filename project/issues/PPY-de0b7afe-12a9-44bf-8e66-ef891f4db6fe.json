@@ -4,7 +4,7 @@
   "description": "Ryan, 2026-12-12: 'Set it up.' Builds on 2026-11-12 (MoM newsletter Mondays at 4 AM Eastern, sent through Caducus).\n\nGoal: two lists on MoM, each switched on through settings. weekly: Monday 04:00 America/New_York. daily: 07:00 America/New_York. Both: rule types article and post, minStars 3, requireReviewedSource true, workingDocument delivery, template roundup, agent assembler, rung prepare, emptyPeriod nothing. Nothing reaches subscribers until a person approves the first issue.\n\nFinding (2026-12-12): MoM's origin/main already has the notifications plugin with one list (stories), a deployed notifications stack, SES identity mail.machines-on-machines.anth.us (DKIM success, set papyrus-machines-on-machines), DMARC record, postal-address parameter, and live /notifications/ pages. No lists document, no newsletter rung, no weekly or daily list for readers.\n\nSteps: (1) MoM PR AnthusAI/Machines-on-Machines#532 declares the weekly and daily roundup lists for readers (config only). (2) Release Papyrus PR #2619 (announcements lists show|check|update|delete) and bump MoM. (3) lists check for both lists (read-only), plus a dry run of set-rung for the newsletter responsibility at prepare; Ryan sees both before anything is applied. (4) An admin who is a person updates the two lists and sets the rung; the next MoM deploy (or sync-schedules) creates the schedules. (5) Ryan approves the first issue. Open: a Subscribe link in MoM's footer or menu is a layout change for his design review.",
   "type": "task",
   "status": "in_progress",
-  "priority": 2,
+  "priority": 1,
   "assignee": null,
   "creator": null,
   "parent": "PPY-79c915eb-2aff-4c77-9d00-042848ad6fa3",
@@ -71,10 +71,34 @@
         "model": "claude-opus-5-5",
         "name": "Papyrus lead"
       }
+    },
+    {
+      "id": "e499f5d9-97ad-421f-887b-586c3f484b84",
+      "author": "home",
+      "text": "Found 2026-12-22: an approved issue cannot be sent today. The procedure runner has no way to hand an email over (no EMAIL_QUEUE_URL; X goes through the site's broadcast function, email has no equivalent), and nothing settles a send. All six MoM issues are drafts and nothing was sent. The missing step is being built on wip/email-send-path and will not be released without Ryan's word. Also: after the next release, the assembler cancels the four overdue drafts (Dec 16, 17, 18 and the Dec 21 weekly) and carries their Stories forward, as PPY-b71153 specified.",
+      "created_at": "2026-12-22T09:19:21.523576Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-opus-5-6",
+        "name": "Papyrus lead"
+      }
+    },
+    {
+      "id": "df28f701-699e-4439-a27a-63b44014c93a",
+      "author": "home",
+      "text": "Ryan, 2026-12-22, about the missing send step: 'I say to release that as soon as you can get it to work. I have been trying to get the newsletter testing started for over a week now.' So wip/email-send-path ships in tonight's release and is the first priority. A real issue still goes out only when Ryan approves it in the newsroom.",
+      "created_at": "2026-12-22T09:19:50.723547Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-opus-5-6",
+        "name": "Papyrus lead"
+      }
     }
   ],
   "created_at": "2026-12-12T13:30:36.618008Z",
-  "updated_at": "2026-12-16T05:44:49.326120Z",
+  "updated_at": "2026-12-22T09:19:50.892086Z",
   "closed_at": null,
   "agent": {
     "platform": "claude_code",
