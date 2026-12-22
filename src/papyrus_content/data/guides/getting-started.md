@@ -10,7 +10,7 @@ papyrus stories --help
 papyrus stories show --help
 ```
 
-Pass the line as `command`, or the words as `argv`. Markdown for a Story goes in `body`, never in the command line. `--site` is optional on a server that serves one site and is refused when it names another.
+Pass the line as `command`, or the words as `argv`. Wherever a command takes a Story `<id>`, you can pass a link to the Story as it was handed to you, or its eight-character public id, instead of the lineage id: `papyrus stories show https://site.example/articles/0b7f8be0/` and `papyrus stories show 0b7f8be0` both open it. Do not strip the link down first. Markdown for a Story goes in `body`, never in the command line. `--site` is optional on a server that serves one site and is refused when it names another.
 
 To see which site you are on and what needs a person today, run these. With more than one signed-in site on the command line, name the site on every command with `--site <id or domain>`; nothing remembers a current site.
 

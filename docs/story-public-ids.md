@@ -76,6 +76,29 @@ The feature page, with the link command and the `?drafts` option on index pages 
 
 Code: `projection/source.py` (`draft_item`), `projection/engine.py` (`_sync_draft_page`, `remove_draft_pages`), `projection/standard/projector.py` (`draft_item_pages`), `projection/standard/draft_marking.py`; spec `features_backend/site/draft-previews.feature`.
 
+## Opening a Story by its address or public id
+
+Ryan, 2026-12-22 (PPY-1db4fe9c): an agent was shown `https://<site>/articles/0b7f8be0/` and could not find the Story, because the id in an address is the public id and the commands took only the lineage id. Every command that takes a Story `<id>`, on the command line and over the hosted tools, reads and writes alike, now takes any of these instead:
+
+- the bare public id (`0b7f8be0`);
+- a public page address, with or without host, slug, language prefix, query, fragment, `index.html` or Markdown twin and trailing slash; a language address (`/es-419/articulos/0b7f8be0/el-sonido/`) opens that translation, and a language the Story has no edition in is refused (never swapped for the original);
+- the pre-switch slug-only address of a published Story (`/articles/the-sound/`), found by the slug index and the Story's published row; two published Stories with the slug are refused naming both public ids;
+- a newsroom console address (`/stories/0b7f8be0`, with a language, or `/versions/N`; the version fills `--version` where the command has one).
+
+**One reader.** `src/papyrus_content/story_reference.py` (`resolve_story_arguments`), called from `command_runner._dispatch`, the one place a command's arguments reach its handler for the CLI and the hosted tools alike. The arguments it reads are named by `story_argument_names`: `lineageId` in the `stories` group, `story`, `storyLineageId`, and `--to` of `stories related link` and `unlink`. A new command gets the forms by naming its Story argument one of those; a test lists every command's Story arguments. `references` commands take Reference ids and are not read this way. Operator commands that wrap a CLI function (`papyrus system ...`, `assignments claim` and the like) parse their own flags and take lineage ids as before.
+
+**Keyed lookups only.** An exact lineage id (or a slug, or any word that is not one of these forms) passes through unchanged with no read. A public id is one `get` of its `PublicIdClaim` row (the id carries the tenant on a tenant's client, and a row stamped for another tenant is ignored, so a tenant resolves only its own claims); a language is one query of the language group's partition; a slug address is one query of the slug index plus a read of each hit's published row. Nothing is scanned.
+
+**Host check.** An address naming a host that is not this site's (its public host and its `newsroom.` twin; on the command line the site signed in to, on a hosted server its own host) is refused, and on the command line the message names the signed-in site the host belongs to. An address with no host is taken as this site's.
+
+**Writes** still quote `--version-id` and `--revision`; the address replaces only the Story id. The answer carries `resolvedFrom` (the argument as given, its form, the lineage id and the public id), and the CLI prints a `resolved` line.
+
+**Showing the mapping.** `stories show`, `stories list` and `stories search` return `publicId`, `publicPath` and `publicUrl` beside the lineage id (a `public` row in the CLI text; two more columns on list and search rows). The address is built from the site's URL settings (the checkout's `web/projection.json`, `PAPYRUS_SITE_STATIC_DIR`, or the copy bundled into the hosted tools) and `site.productionUrl`; where they are not available `publicUrl` is null and the id is still given. A translation shows the shared public id and no address (its type segment is the language's own). A list or search row computes the id from the language group, so a pinned `metadata.publicId` shows exactly in `stories show` and, in search, once the search document is rebuilt. `stories search` given one public id or one address answers with that Story without reading the search document.
+
+**A Story with no claim.** Every published Story has a `PublicIdClaim` row (publishing creates it), and since 2026-12-11 so does every Story made after creation claims; a draft made before that, or a Story from before claims existed, has none until an operator runs `papyrus --auth iam system content backfill-public-id-claims` (reads every Story once; `--dry-run` first). The lookup does not run it: its not-found answer names the command and says to report the gap. A slug-only address of a published Story still resolves with no claim.
+
+Specs: `features_backend/stories/story-by-address.feature`; tests `src/papyrus_content/story_reference_test.py`.
+
 ## One claim per id
 
 No two Stories may hold one public id. A Story claims its id **when it is created**, not when it is published (Ryan, 2026-12-11), so a draft has a stable newsroom link (`/newsroom/stories/<id>/`) and preview address from its first day. Creation and publishing keep uniqueness true with a **claim row**, not a scan of the published Stories:
