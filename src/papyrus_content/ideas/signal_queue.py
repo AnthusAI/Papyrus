@@ -26,7 +26,7 @@ from __future__ import annotations
 
 import json
 import re
-from collections.abc import Callable, Iterator, Mapping
+from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
@@ -35,7 +35,7 @@ from ..knowledge_snapshot.keys import concept_hashtag
 from .context_packs import ConceptInfo, Pack, PackLookups, build_packs, rank_packs, suppress_repeats
 from .item_signals import QueueEntry, ordered_queue, score_items
 from .monitor_stories import MonitoredItem
-from .signal_inputs import SignalInputs, load_signal_inputs
+from .signal_inputs import SignalInputs, SignalsCutShort, index_rows, load_signal_inputs
 
 SUMMARY_PREDICATE = re.compile(r"^reference_summary_(\d+)_tokens$")
 SUMMARY_MESSAGE_KINDS = (None, "", "reference_summary")
@@ -111,6 +111,45 @@ class ReferenceSummaries(Mapping):
         return ""
 
 
+class StoredRows:
+    """The rows ``WholeSummaries`` read in batches, behind the three reads ``ReferenceSummaries`` makes, so one place decides what a summary is."""
+
+    def __init__(self, relations: Mapping[str, list], messages: Mapping[str, dict], attachments: Mapping[str, list]) -> None:
+        self.relations, self.messages, self.attachments = relations, messages, attachments
+
+    def list_semantic_relations_by_object_state(self, key: str) -> list[dict[str, Any]]:
+        return self.relations.get(key) or []
+
+    def get_record(self, model: str, record_id: str) -> dict[str, Any] | None:
+        return self.messages.get(record_id)
+
+    def list_reference_attachments_by_lineage(self, lineage_id: str) -> list[dict[str, Any]]:
+        return self.attachments.get(lineage_id) or []
+
+
+class WholeSummaries(ReferenceSummaries):
+    """The same summaries for the story leads file, a pack's References at a time: 25 to a request, several requests at once. A big pack holds hundreds of References
+    or more, and one by one they can take longer than the router may run. Raises ``SignalsCutShort`` when the time is out, and any failed read."""
+
+    def __init__(self, *arguments: Any, out_of_time: Callable[[], bool] = lambda: False) -> None:
+        super().__init__(*arguments)
+        self.out_of_time = out_of_time
+
+    def read_many(self, lineage_ids: Iterable[str]) -> None:
+        wanted = [lineage for lineage in dict.fromkeys(lineage_ids) if lineage not in self.found]
+        if not wanted:
+            return
+        if self.out_of_time():
+            raise SignalsCutShort("the time ran out while the summaries of the References were read")
+        relations = index_rows(self.client, "semanticRelationsByObjectState", [f"reference#{lineage}#current" for lineage in wanted])
+        message_ids = [str(row["subjectId"]) for rows in relations.values() for row in rows
+                       if row.get("subjectKind") == "message" and row.get("subjectId") and SUMMARY_PREDICATE.match(str(row.get("relationTypeKey") or row.get("predicate") or ""))]
+        messages = self.client.get_records_by_id("Message", message_ids) if message_ids else {}
+        attachments = index_rows(self.client, "referenceAttachmentsByReferenceLineageAndSortKey", wanted)
+        reader = ReferenceSummaries(StoredRows(relations, messages, attachments), self.attachment_summary, self.titles)
+        self.found.update((lineage, reader.read(lineage)) for lineage in wanted)
+
+
 def attachment_metadata(attachment: Mapping[str, Any]) -> dict[str, Any]:
     raw = attachment.get("metadata")
     if isinstance(raw, str):
@@ -143,14 +182,16 @@ def concept_catalogue(client: Any) -> tuple[dict[str, ConceptInfo], dict[str, di
 
 
 def load_pack_lookups(client: Any, context: Mapping[str, Any], *, attachment_summary: AttachmentSummary | None = None,
-                      vector_provider: Any = None, titles: Mapping[str, str] | None = None) -> tuple[PackLookups, dict[str, dict[str, Any]]]:
+                      vector_provider: Any = None, titles: Mapping[str, str] | None = None, whole: bool = False,
+                      out_of_time: Callable[[], bool] = lambda: False) -> tuple[PackLookups, dict[str, dict[str, Any]]]:
     """(the lookups the pack builders are given, the concept nodes by hashtag). ``context`` is ``ideas.context.load_context``'s result.
     ``vector_provider`` (``get_vector`` / ``query_by_vector``) is what the cluster signal reads; None skips that signal."""
     concepts, concept_nodes = concept_catalogue(client)
+    summaries = WholeSummaries(client, attachment_summary, titles, out_of_time=out_of_time) if whole else ReferenceSummaries(client, attachment_summary, titles)
     lookups = PackLookups(
-        concepts=concepts, summaries=ReferenceSummaries(client, attachment_summary, titles), mission=str(context.get("mission") or ""),
+        concepts=concepts, summaries=summaries, mission=str(context.get("mission") or ""),
         policy=str(context.get("policy") or ""), allowed_sections=tuple(str(section["title"]) for section in context.get("sections") or ()),
-        vector_provider=vector_provider,
+        vector_provider=vector_provider, whole=whole,
     )
     return lookups, concept_nodes
 
@@ -184,11 +225,13 @@ class SignalRun:
 def prepare_signal_run(
     client: Any, *, site: str, context: Mapping[str, Any], now: datetime, signals: tuple[str, ...] | None, single_items: bool, gate: Any = None,
     attachment_summary: AttachmentSummary | None = None, vector_provider: Any = None, out_of_time: Callable[[], bool] = lambda: False,
+    whole: bool = False, story_rows: list[dict[str, Any]] | None = None,
 ) -> SignalRun:
-    """The one read pass and the packs of ``site``. ``signals`` is the closed set the publication asked for (None: every signal that has data)."""
-    inputs = load_signal_inputs(client, site=site, now=now, out_of_time=out_of_time)
+    """The one read pass and the packs of ``site``. ``signals`` is the closed set the publication asked for (None: every signal that has data).
+    ``whole`` reads all of the publication, its vector index included, or raises (``load_signal_inputs``)."""
+    inputs = load_signal_inputs(client, site=site, now=now, out_of_time=out_of_time, whole=whole, story_rows=story_rows)
     lookups, concept_nodes = load_pack_lookups(client, context, attachment_summary=attachment_summary, vector_provider=vector_provider,
-                                               titles={row.lineage_id: row.title for row in inputs.accepted})
+                                               titles={row.lineage_id: row.title for row in inputs.accepted}, whole=whole, out_of_time=out_of_time)
     built = [pack for pack in build_packs(inputs, lookups, now=now) if signals is None or pack.signal_type in signals]
     suppression = suppress_repeats(rank_packs(built), inputs.ideas)
     return SignalRun(

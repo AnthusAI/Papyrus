@@ -34,7 +34,7 @@ import sys
 import tempfile
 import time
 from pathlib import Path
-from typing import Callable
+from typing import Callable, Mapping
 
 import ci_queue
 import ci_run_guard
@@ -52,6 +52,7 @@ TAKEN_OVER = "the lease was taken over"
 DECIDED = "the commit already has its results"
 CLOSED = "the pull request was merged or closed"
 NEWER_PUSH = "a newer push superseded this run"
+MODEL_KEYS = frozenset({"OPENAI_API_KEY", "ANTHROPIC_API_KEY"})
 
 
 def suite_command(cores: int, which: Callable[[str], str | None] = shutil.which, *, priority: str = "background") -> tuple[list[str], dict[str, str]]:
@@ -61,6 +62,11 @@ def suite_command(cores: int, which: Callable[[str], str | None] = shutil.which,
     if priority == "background" and which("taskpolicy"):
         prefix += ["taskpolicy", "-b"]
     return prefix, {"CI_LOCAL_SCALE_TO_CORES": str(cores)}
+
+
+def suite_environment(environ: Mapping[str, str]) -> dict[str, str]:
+    """The worker's environment without the model keys: the suite calls no model, and a key in the terminal that started the worker changes what the tests see."""
+    return {name: value for name, value in environ.items() if name not in MODEL_KEYS}
 
 
 def earlier_success(github, repo: str, tree: str, pr: PullRequest, names: dict[str, str] = ci_queue.GATE_NAMES) -> dict | None:
@@ -119,7 +125,7 @@ class SuiteRunner:
             with open(scratch / "ci-local.log", "w", encoding="utf-8") as log:
                 process = subprocess.Popen(
                     [*prefix, sys.executable, "scripts/ci-local", "--scale-to-cores", "--report", str(report_path), "--base", pr.base_sha],
-                    cwd=scratch / "tree", env={**os.environ, **env, "TMPDIR": str(scratch / "t")}, stdout=log, stderr=subprocess.STDOUT, start_new_session=True,
+                    cwd=scratch / "tree", env={**suite_environment(os.environ), **env, "TMPDIR": str(scratch / "t")}, stdout=log, stderr=subprocess.STDOUT, start_new_session=True,
                 )
             tree = ci_run_guard.ProcessTree(process.pid)
             watchdog = ci_run_guard.Watchdog(time.monotonic(), self.stall_seconds, self.maximum_seconds)

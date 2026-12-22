@@ -1,0 +1,20 @@
+{
+  "id": "PPY-34499102-232e-405d-96b8-bb9183a1fc0a",
+  "title": "A scheduled newsletter run finds no Stories, and does not say why",
+  "description": "Found 2026-12-22 on MoM. The 7:00 AM scheduled run of the daily answered 'no items reached the list's bar' although Stories in its window qualified. Its EventBridge entry (agent-list-daily, last written 2026-12-14) carries siteOrigin and no siteUrls, so no Story has a page address and qualified_stories drops each one silently. A run woken by a Story event carries siteUrls and works. The deploy step (sync-schedules) reads SITE_URLS_JSON, which nothing sets in the build.\n\nEffect: a day with no new publish or rating makes no issue, and earlier unreleased issues are not cancelled.\n\nFix, in PR #2933 (caecb587f): the deploy step reads the urls of the checkout's projection.json, and the assembler fails with the reason when it was given no addresses.\n\nDone when: after MoM's next deploy both agent-list entries carry siteUrls, and the next 7:00 AM run makes or fills the coming issue.",
+  "type": "bug",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-79c915eb-2aff-4c77-9d00-042848ad6fa3",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-22T12:16:09.315107Z",
+  "updated_at": "2026-12-22T12:16:09.315234Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

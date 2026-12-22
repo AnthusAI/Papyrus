@@ -36,10 +36,22 @@
         "model": "claude-sonnet-5-5",
         "name": "board-sweep"
       }
+    },
+    {
+      "id": "5ce70c0d-a2f6-44f0-a39a-c07c713e4bfc",
+      "author": "home",
+      "text": "WAITING, 2026-12-22. The send path is live (6.42.0). Each open child names what is left: PPY-4108ef and PPY-f4b164, the first real MoM issue (Ryan's approval, PPY-de0b7a); PPY-849bf1, Ryan; PPY-6bcae9, whether a DMARC report has reached Ryan's mailbox; PPY-5a1607, a person watching Google Analytics during a sign-up; PPY-a85725, shared or separate sending account (recommended: shared) and who owns the seed inboxes (recommended: Ryan).",
+      "created_at": "2026-12-22T11:47:53.961525Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-opus-5-6",
+        "name": "Papyrus lead"
+      }
     }
   ],
   "created_at": "2026-11-12T12:44:57.478234Z",
-  "updated_at": "2026-12-15T01:18:58.635042Z",
+  "updated_at": "2026-12-22T11:47:53.961814Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

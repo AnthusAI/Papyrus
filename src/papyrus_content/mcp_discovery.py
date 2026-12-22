@@ -102,7 +102,7 @@ class StaffDiscovery:
                                    time_zone=list_time_zone(self.client, since, hosted=self.groups is not None))
 
     def ideas_leads_list(self, principal, *, limit=20, nextToken=None) -> dict:
-        """The story leads of the last plan that found any (``ideas/lead_file.py``): one object read, never the publication."""
+        """The story leads of the last run that found any (``ideas/lead_file.py``): one object read, never the publication."""
         from .command_runner import InvalidArgument
 
         stored = self._leads_file(principal)
@@ -115,8 +115,8 @@ class StaffDiscovery:
         more = start + len(page) < len(leads)
         return {"planId": stored["planId"] if stored else None, "producedAt": stored["producedAt"] if stored else None, "count": len(leads),
                 "leads": [self._lead_row(lead) for lead in page], "nextToken": str(start + len(page)) if more else None,
-                "note": "The story leads the router's last plan found, as they were when they last changed, written once to the site's storage; counts describe that plan's read. Nothing is drafted by reading them."
-                if stored else "No plan has written story leads for this site yet; the router writes them when its daily plan reads the publication."}
+                "note": "The story leads the router's daily run found, as they were when they last changed, written once to the site's storage; counts describe that run's read. Nothing is drafted by reading them."
+                if stored else "No run has written story leads for this site yet. The router writes them once a day; a day it could not is an open flag (papyrus reviews list)."}
 
     def ideas_leads_show(self, principal, *, id) -> dict:
         from .command_runner import NotFound
@@ -124,7 +124,7 @@ class StaffDiscovery:
         stored = self._leads_file(principal)
         found = next((lead for lead in (stored["leads"] if stored else []) if lead["leadId"] == id), None)
         if found is None:
-            raise NotFound(f"Story lead {' '.join(str(id).split())[:80]!r} was not found in the last plan's story leads.")
+            raise NotFound(f"Story lead {' '.join(str(id).split())[:80]!r} was not found in the last run's story leads.")
         return {"planId": stored["planId"], "producedAt": stored["producedAt"], "lead": found}
 
     @staticmethod

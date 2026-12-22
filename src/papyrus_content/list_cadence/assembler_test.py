@@ -166,6 +166,13 @@ def test_qualified_stories_reads_newest_first_and_stops_at_a_row_not_updated_sin
     assert found[0].url == f"{ORIGIN}/new" and found[0].paragraph == "Words here." and found[0].qualified_at == "2026-11-17T08:00:00Z"
 
 
+def test_a_run_that_was_not_given_the_sites_addresses_fails_and_never_reads_as_a_day_with_no_stories():
+    facts = reader({"new": ("", "2026-11-17T08:00:00Z")})
+    facts["new"].path, facts["new"].no_path = "", assembler.NO_SETTINGS
+    with pytest.raises(assembler.AssemblerError, match="No Story can be linked"):
+        list(assembler.qualified_stories(iter(rows(("new", "2026-11-17T08:00:00Z"))), None, candidate_of=lambda name: story(name).candidate, facts_of=facts.__getitem__, origin=ORIGIN))
+
+
 def test_a_story_with_no_recorded_time_is_left_out_and_a_translation_is_never_a_new_story():
     facts = reader({"undated": ("", ""), "dated": ("", "2026-11-17T08:00:00Z")})
     translation = Candidate(StoryRef("dated", "dated-v1", 1), None, "article", [], 4, translation=True)

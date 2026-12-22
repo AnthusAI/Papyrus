@@ -94,7 +94,7 @@ from .monitoring_huggingface import hf_accepts, validate_rule
 from .monitoring_vectors import watermark_sort_key
 from .reference_suggest_once import queue_sender, queue_unchecked
 from .newsroom_hold import MONITOR_HOLD_NOTE, hold_refusal_message
-from .monitoring_stories import REAL_EXPLORER, lambda_judgment_key, lambda_openai_key, lambda_story_transport, plan_publication as plan_publication_stories, run_publication as draft_publication_stories, validate_monitor_stories
+from .monitoring_stories import REAL_EXPLORER, lambda_judgment_key, lambda_openai_key, lambda_story_transport, plan_publication as plan_publication_stories, run_publication as draft_publication_stories, validate_monitor_stories, write_story_leads
 
 CONTRACT_VERSION = "cyclotron-decision/v1"   # Cyclotron's neutral contract: bindings, callers and reviewers
 LEGACY_CONTRACT_VERSION = "cyclotron-publication/v1"   # a combined job posted before the switch still answers in it
@@ -128,8 +128,10 @@ REPORT_SCHEMA = "cyclotron-classifier-report/v1"
 #: DynamoDB refuses an item over 400 KB. A stored report is cut down (the model's features and weights first, then the oldest days) to fit under this.
 REPORT_ROW_LIMIT_BYTES = 300_000
 AUTO_ACCEPT_LOCK_PREFIX = "LOCK#auto-accept#"            # the same for an auto-accept run that names one
+STORY_LEADS_LOCK_PREFIX = "LOCK#story-leads#"            # the same for the story leads task
 RESEARCH_ASSIGNMENTS_LOCK_PREFIX = "LOCK#research-assignments#"   # the same for the editors' research assignments task
-FAN_OUT_TASKS = {"monitor-stories": MONITOR_STORIES_LOCK_PREFIX, "auto-accept": AUTO_ACCEPT_LOCK_PREFIX, "research-assignments": RESEARCH_ASSIGNMENTS_LOCK_PREFIX}   # tasks that run once per publication, each in its own invocation
+FAN_OUT_TASKS = {"monitor-stories": MONITOR_STORIES_LOCK_PREFIX, "auto-accept": AUTO_ACCEPT_LOCK_PREFIX, "research-assignments": RESEARCH_ASSIGNMENTS_LOCK_PREFIX,
+                 "story-leads": STORY_LEADS_LOCK_PREFIX}   # tasks that run once per publication, each in its own invocation
 LEASE_SECONDS = 660                    # longer than the 600 s Lambda timeout
 JOB_POINTER_PREFIX = "JOB#"            # pk=MONITOR#<id> sk=JOB#<jobId>: which route holds that Cyclotron job (a Decision Ready doorbell reads it)
 REDECIDE_PREFIX = "REDECIDE#"           # pk=MONITOR#<id> sk=REDECIDE#<pub>#<runId>#<bindingRevision>#<sourceId>#<rev>: a decision sent again under the current run (Router.redecide)
@@ -1560,7 +1562,9 @@ class Router:
                  previewer: Callable[..., Any] | None = None, story_transport: Callable | None = None,
                  story_drafter: Callable[..., dict] = draft_publication_stories, embedding_key: str | None = None,
                  suggest_queue: tuple[Any, str] | None = None, predict=None, story_queue: tuple[Any, str] | None = None,
-                 story_planner: Callable[..., dict] = plan_publication_stories, monitor_stories_spend: Any = None, cluster_context: Any = None):
+                 story_planner: Callable[..., dict] = plan_publication_stories, monitor_stories_spend: Any = None, cluster_context: Any = None,
+                 start_story_leads: Callable[[str], None] | None = None):
+        self.start_story_leads = start_story_leads   # starts the story leads task of one publication in an invocation of its own; None: a run by hand or a test starts none
         self.cluster_context = cluster_context   # topic_context_text.ClusterContext: each publication's cluster context for an item; None sends no context field
         self.monitor_stories_spend = monitor_stories_spend   # the spend brake and ledger of the monitor-stories task (monitor_stories_spend.py); None: no paid work starts
         self.story_queue = story_queue   # (SQS client, queue URL) of the story queue (ideas/story_plan.py); None: the daily task drafts in this process, as it did before the queue
@@ -3305,6 +3309,18 @@ class Router:
             else:
                 queue.append(publication)
         passes = 0
+        leads_started: set = set()
+
+        def start_leads(publication: dict) -> None:
+            """Once for each publication of the daily run, whatever its plan does (waits, is at its budget, fails): the leads cost nothing and are the day's. A follow-up starts none."""
+            if self.start_story_leads is None or plan_id is not None or publication["publicationId"] in leads_started:
+                return
+            leads_started.add(publication["publicationId"])
+            try:
+                self.start_story_leads(publication["publicationId"])
+            except Exception as error:  # noqa: BLE001 - never fails the plan; the day has no leads, and the flag says so
+                self.report_story_leads(publication, {"publicationId": publication["publicationId"], "status": "failed", "reason": f"the task could not be started: {short(error)}"})
+
         while queue:
             again = []
             for index, publication in enumerate(queue):
@@ -3327,8 +3343,10 @@ class Router:
                     stop, site = self.paid_work_stop(publication)
                 except Exception as error:  # noqa: BLE001 - never fails the run (the brake reads the ledger and the policy, and may raise the budget flag)
                     results[pid] = {"publicationId": pid, "status": "failed", "reason": short(error), **empty}
+                    start_leads(publication)
                     continue
                 if stop is not None:
+                    start_leads(publication)
                     results[pid] = {"publicationId": pid, **empty, **stop.as_line()}
                     continue
                 try:
@@ -3347,11 +3365,13 @@ class Router:
                         # The plan: read once, queue each step; a worker drafts one step per invocation (ideas/story_plan.py).
                         sqs, queue_url = self.story_queue
                         result = self.story_planner(self.client(publication), publication, store=self.store, monitor_id=self.monitor_id, sqs=sqs, queue_url=queue_url,
-                                                    write_out_of_time=lambda: self.time_left() < PLAN_RESERVE_SECONDS, continue_plan=plan_id, **options)
+                                                    write_out_of_time=lambda: self.time_left() < PLAN_RESERVE_SECONDS, continue_plan=plan_id,
+                                                    start_leads=lambda publication=publication: start_leads(publication), **options)
                     else:
                         result = self.story_drafter(self.client(publication), publication, **options)
                 except Exception as error:  # noqa: BLE001 - never fails the run
                     result = {"publicationId": pid, "status": "failed", "reason": short(error), **empty}
+                start_leads(publication)   # when the plan failed before it did, or the drafting ran in this process
                 self.count_spending(publication, site, result)
                 earlier = results.get(pid)
                 if earlier:   # a later pass: the totals add up, the candidates are those the run started with, the rest is the latest pass's
@@ -3370,6 +3390,28 @@ class Router:
         for result in results.values():
             print(json.dumps({"monitorStories": result["status"], "monitorId": self.monitor_id, **result}))
         return results
+
+    def story_leads(self, publication_id: str | None = None) -> dict:
+        """The day's story leads of each publication, read whole and written to its storage bucket (``monitoring_stories.write_story_leads``). Live mode only. It starts no
+        paid work, so no spend brake is asked. A publication whose leads were not written is a failed run: the receipt says so, and one flag tells the editors."""
+        results: dict = {}
+        if self.config["mode"] != "live":
+            return results
+        for publication in self.publications.values():
+            pid = publication["publicationId"]
+            if publication_id is None or pid == publication_id:
+                results[pid] = write_story_leads(self.client(publication), publication, now=datetime.fromtimestamp(self.now, timezone.utc),
+                                                 out_of_time=lambda: self.time_left() < MIN_REMAINING_SECONDS)
+                self.report_story_leads(publication, results[pid])
+        return results
+
+    def report_story_leads(self, publication: dict, result: dict) -> None:
+        """Raises or closes the publication's story leads flag and prints the one log line of the run."""
+        from .ideas.review import settle_leads_flag
+
+        if result["status"] != "disabled":
+            result["flag"] = settle_leads_flag(self.client(publication), result, day=_iso(self.now)[:10])
+        print(json.dumps({"storyLeads": result["status"], "monitorId": self.monitor_id, **result}))
 
     def paid_work_stop(self, publication: dict):
         """The spend brake's answer for one publication's monitor stories: (None, the site's policy) when its paid work may start, else (why not, None)."""
@@ -3714,7 +3756,7 @@ def run_router(store, monitor_id: str = "hn", *, now: float | None = None, owner
                publication_id: str | None = None, fan_out: Callable[[str], None] | None = None,
                suggest_queue: tuple[Any, str] | None = None, write: bool = False, predict=None, story_queue: tuple[Any, str] | None = None,
                story_planner: Callable[..., dict] = plan_publication_stories, monitor_stories_spend: Any = None,
-               job_id: str | None = None, plan_id: str | None = None) -> dict:
+               job_id: str | None = None, plan_id: str | None = None, start_story_leads: Callable[[str], None] | None = None) -> dict:
     now = time.time() if now is None else now
     owner, run_id = owner or uuid.uuid4().hex, run_id or uuid.uuid4().hex
     raw = store.get_router_config(monitor_id)
@@ -3728,7 +3770,7 @@ def run_router(store, monitor_id: str = "hn", *, now: float | None = None, owner
     if task in FAN_OUT_TASKS and publication_id is None and fan_out is not None:
         # No publication named: this run only starts one run per publication that has the task on, each in its own invocation
         # (the whole time budget and its own lock). It takes no lock and does nothing itself.
-        if task == "monitor-stories":
+        if task in ("monitor-stories", "story-leads"):
             started = [p["publicationId"] for p in config["publications"] if (p.get("monitorStories") or {}).get("enabled", True)]
         elif task == "research-assignments":
             started = [p["publicationId"] for p in config["publications"] if (p.get("researchAssignments") or {}).get("enabled")]
@@ -3736,7 +3778,7 @@ def run_router(store, monitor_id: str = "hn", *, now: float | None = None, owner
             started = [p["publicationId"] for p in config["publications"] if (p.get("autoAccept") or {}).get("enabled", True)]
         for pid in started:
             fan_out(pid)
-        print(json.dumps({{"monitor-stories": "monitorStories", "research-assignments": "researchAssignments"}.get(task, "autoAccept"): "fanned-out", "monitorId": monitor_id, "publications": started}))
+        print(json.dumps({{"monitor-stories": "monitorStories", "research-assignments": "researchAssignments", "story-leads": "storyLeads"}.get(task, "autoAccept"): "fanned-out", "monitorId": monitor_id, "publications": started}))
         return {"monitorId": monitor_id, "runId": run_id, "status": "fanned-out", "publications": started}
     lock_sk = CYCLOTRON_STATUS_LOCK_SK if task == "cyclotron-status" else ROUTER_LOCK_SK
     if task == "doorbell":
@@ -3763,7 +3805,7 @@ def run_router(store, monitor_id: str = "hn", *, now: float | None = None, owner
         # locked per publication so the runs of one monitor's publications (each up to the Lambda's 10 minutes) neither wait for each other nor hold up
         # the monitor's route pass.
         if task not in FAN_OUT_TASKS:
-            return {"monitorId": monitor_id, "runId": run_id, "status": "error", "reason": "publicationId is only for the monitor-stories, auto-accept and research-assignments tasks"}
+            return {"monitorId": monitor_id, "runId": run_id, "status": "error", "reason": "publicationId is only for the monitor-stories, story-leads, auto-accept and research-assignments tasks"}
         if publication_id not in {p["publicationId"] for p in config["publications"]}:
             return {"monitorId": monitor_id, "runId": run_id, "status": "error", "reason": f"unknown publicationId {publication_id!r} for monitor {monitor_id}"}
         lock_sk = f"{FAN_OUT_TASKS[task]}{publication_id}"
@@ -3794,18 +3836,22 @@ def run_router(store, monitor_id: str = "hn", *, now: float | None = None, owner
                         start_procedure=start_procedure, cognito=cognito, rung_job_ids=rung_job_ids, enricher=enricher,
                         max_decisions=max_decisions, hold_override=hold_override, previewer=previewer,
                         story_transport=story_transport, story_drafter=story_drafter, embedding_key=embedding_key, suggest_queue=suggest_queue, predict=predict, story_queue=story_queue, story_planner=story_planner,
-                        monitor_stories_spend=monitor_stories_spend)
+                        monitor_stories_spend=monitor_stories_spend, start_story_leads=start_story_leads)
         outcome = (router.selected_references(source_ids) if task == "email-references" else
-                   {"status": "skipped"} if task in ("feedback", "auto-accept", "monitor-stories", "research-assignments", "suggest-unchecked") else router.collect() if task == "collect" else router.sweep())
-        feedback = {"status": "skipped"} if task in ("route", "collect", "email-references", "auto-accept", "monitor-stories", "research-assignments", "suggest-unchecked") else router.feedback()
+                   {"status": "skipped"} if task in ("feedback", "auto-accept", "monitor-stories", "story-leads", "research-assignments", "suggest-unchecked") else router.collect() if task == "collect" else router.sweep())
+        feedback = {"status": "skipped"} if task in ("route", "collect", "email-references", "auto-accept", "monitor-stories", "story-leads", "research-assignments", "suggest-unchecked") else router.feedback()
         auto_accepted = router.auto_accept(publication_id) if task == "auto-accept" else {}   # its own task: the hourly schedule fans it out, one invocation per publication
         monitor_stories = router.monitor_stories(publication_id, plan_id) if task == "monitor-stories" else {}
+        story_leads = router.story_leads(publication_id) if task == "story-leads" else {}
+        if story_leads:   # this task is nothing but its leads, so the run is what they are: a day without them is a failed run in the receipt and on the Monitoring page
+            failed = [{"publicationId": pid, "message": f"story leads not written: {line['reason']}"} for pid, line in story_leads.items() if line["status"] == "failed"]
+            outcome = {"status": "failed" if failed else "complete", "errors": failed}
         suggest_unchecked = router.suggest_unchecked(publication_id, write) if task == "suggest-unchecked" else {}
         research_assignments = router.research_assignments(publication_id) if task == "research-assignments" else {}
         paused_until = router.settle_lab_backoff()
         result = {"monitorId": monitor_id, "runId": run_id, "mode": config["mode"], "startedAt": _iso(now),
                   "status": outcome["status"], "stoppedBy": outcome.get("stoppedBy"), "counts": router.counts,
-                  "feedback": feedback, "autoAccept": auto_accepted, "monitorStories": monitor_stories, "suggestUnchecked": suggest_unchecked, "researchAssignments": research_assignments, "errors": outcome.get("errors", []),
+                  "feedback": feedback, "autoAccept": auto_accepted, "monitorStories": monitor_stories, **({"storyLeads": story_leads} if story_leads else {}), "suggestUnchecked": suggest_unchecked, "researchAssignments": research_assignments, "errors": outcome.get("errors", []),
                   "waitingForClassifier": outcome.get("waitingForClassifier", []), "posted": router.posted}
         if task == "research-assignments" and not any(row.get(key) for row in research_assignments.values() for key in ("ran", "failed", "expired", "leftOpen")) \
                 and not any(row.get("status") == "failed" for row in research_assignments.values()):
@@ -3816,7 +3862,7 @@ def run_router(store, monitor_id: str = "hn", *, now: float | None = None, owner
             "pk": pk(monitor_id), "sk": f"ROUTERUN#{result['startedAt']}#{run_id}", "runId": run_id,
             "startedAt": result["startedAt"], "mode": config["mode"], "status": result["status"],
             "stoppedBy": result["stoppedBy"], "counts": router.counts, "feedback": feedback, "autoAccept": decimalize(auto_accepted),
-            "monitorStories": decimalize(monitor_stories), "researchAssignments": decimalize(research_assignments),
+            "monitorStories": decimalize(monitor_stories), **({"storyLeads": decimalize(story_leads)} if story_leads else {}), "researchAssignments": decimalize(research_assignments),
             "errors": result["errors"], "waitingForClassifier": result["waitingForClassifier"], "posted": router.posted,
             **({"labBackoffUntil": _iso(paused_until)} if paused_until else {}), "ttl": int(now + RECEIPT_TTL_SECONDS)})
         return result
@@ -4020,9 +4066,9 @@ def invoke_self(context, payload: dict) -> None:
 
 @request_meter.metered_handler("router")
 def handler(event, context):
-    """EventBridge Scheduler entry point. `{"task": "route"|"collect"|"backfill-job-pointers"|"feedback"|"monitor-stories"|"auto-accept"|"research-assignments"|"cyclotron-status"|"suggest-unchecked"}` limits the pass (operator debugging).
+    """EventBridge Scheduler entry point. `{"task": "route"|"collect"|"backfill-job-pointers"|"feedback"|"monitor-stories"|"story-leads"|"auto-accept"|"research-assignments"|"cyclotron-status"|"suggest-unchecked"}` limits the pass (operator debugging).
     `{"task": "collect", "allMonitors": true}` starts one collect per live Cyclotron monitor that has a job due (the safety-net schedule).
-    `{"task": "monitor-stories"|"auto-accept"|"research-assignments", "monitorId": "hn", "publicationId": "anth-us"}` runs only that publication, with the whole time budget and its own lock;
+    `{"task": "monitor-stories"|"story-leads"|"auto-accept"|"research-assignments", "monitorId": "hn", "publicationId": "anth-us"}` runs only that publication, with the whole time budget and its own lock;
     without a publicationId the task only fans out one such invocation per publication."""
     import boto3  # provided by the Lambda runtime
 
@@ -4085,10 +4131,11 @@ def handler(event, context):
                         publication_id=event.get("publicationId"), plan_id=event.get("planId"),
                         suggest_queue=suggest_queue_from_environment(), story_queue=story_queue_from_environment() if event.get("task") == "monitor-stories" else None,
                         write=event.get("write") is True, monitor_stories_spend=monitor_stories_spend_for(store, event),
+                        start_story_leads=lambda pid: invoke_self(context, {"task": "story-leads", "monitorId": str(event.get("monitorId") or "hn"), "publicationId": pid}),
                         fan_out=lambda pid: invoke_self(context, {**event, "publicationId": pid}))   # only false lifts the hold, and only for this invocation
     print(json.dumps({k: v for k, v in result.items() if k != "errors"} | {"errors": result.get("errors", [])[:3]}))
     follow_ups = plan_follow_ups(result, str(event.get("monitorId") or "hn"))
     for payload in follow_ups:
         invoke_self(context, payload)
         print(json.dumps({"monitorStories": "continuing", "monitorId": payload["monitorId"], "publicationId": payload["publicationId"], "planId": payload["planId"]}))
-    return {k: result.get(k) for k in ("runId", "status", "reopened", "mode", "stoppedBy", "counts", "feedback", "autoAccept", "monitorStories", "suggestUnchecked", "researchAssignments", "waitingForClassifier", "posted", "reason", "publications")}
+    return {k: result.get(k) for k in ("runId", "status", "reopened", "mode", "stoppedBy", "counts", "feedback", "autoAccept", "monitorStories", "storyLeads", "suggestUnchecked", "researchAssignments", "waitingForClassifier", "posted", "reason", "publications")}

@@ -3,7 +3,7 @@
   "title": "Five end-to-end walkthrough specs",
   "description": "One narrative feature file per use case, run against the real records with fakes only at the provider edge: the weekly Distinctive Mark email; the weekly Machines on Machines newsletter (hard review, reviewed sources); the daily Machines on Machines summary; the every-new-item subscription; and 'announced right away, then massaged' (the learning loop). Each follows the walkthrough in the architecture document, from the timer or change to the Today line, including nobody acting, a correction and a duplicate trigger.\n\n**Acceptance criteria**\n- All five pass using the same records and agent standard, with only list and policy data differing.\n- Each includes the nobody-acts path.\n- Every behaviour change ships with narrative Gherkin specs (below).\n\n**Gherkin features needed**\n- walkthrough-weekly-distinctive.feature; walkthrough-weekly-mom.feature; walkthrough-daily-mom.feature; walkthrough-every-item.feature; walkthrough-announce-then-massage.feature.\n\n**Infrastructure as code touched:** None.\n\n**Part of:** Newsletters and subscriptions: weekly, daily and every new item. Slice code N9 in `docs/design/always-on-agents-architecture.md` (section 12).\n**Standing rules:** no fallbacks, no workarounds, no interim systems, no arbitrary caps; no text in DynamoDB; indexes over scans; no AppSync subscriptions; nothing created by hand in AWS; no real email addresses in specs or fixtures; status shown as words and marks, never colour alone.",
   "type": "task",
-  "status": "open",
+  "status": "closed",
   "priority": 2,
   "assignee": null,
   "creator": null,
@@ -52,11 +52,23 @@
         "model": "claude-opus-5-6",
         "name": "Papyrus lead"
       }
+    },
+    {
+      "id": "65f03da5-25df-4a4c-ba5b-730bd6994c9e",
+      "author": "home",
+      "text": "Done 2026-12-22: the five walkthrough specs merged in #2930, passed in the full suite and were released in 6.42.0.",
+      "created_at": "2026-12-22T11:47:30.393908Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-opus-5-6",
+        "name": "Papyrus lead"
+      }
     }
   ],
   "created_at": "2026-11-16T22:43:18.854807Z",
-  "updated_at": "2026-12-22T09:19:20.762130Z",
-  "closed_at": null,
+  "updated_at": "2026-12-22T11:47:30.880044Z",
+  "closed_at": "2026-12-22T11:47:30.880007Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {

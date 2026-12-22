@@ -17,7 +17,7 @@ _STORE = "--store items (the default) files the ideas as Stories at the idea sta
 
 VERBS = (
     Verb("ideas:leads-list", "ideas", "list", "Generate", "List the story leads the newsroom's signals found today.",
-         f"List the story leads the router's last plan found (conversation, acceptance, resurfaced, hub and cluster signals): each with its signal, anchor, the window found and its corrected significance, "
+         f"List the story leads the router's daily run found (conversation, acceptance, resurfaced, hub and cluster signals): each with its signal, anchor, the window found and its corrected significance, "
          f"the accepted References it holds and whether an idea already covers its anchor. It reads one stored file: no model is called and nothing is written or filed. {PAGE_HELP}",
          ("papyrus ideas leads list", "papyrus ideas leads list --limit 5"), sub_noun="leads"),
     Verb("ideas:leads-show", "ideas", "show", "Generate", "Show one story lead with its References.",

@@ -51,8 +51,10 @@ from dataclasses import dataclass, replace
 from datetime import datetime
 from typing import Any
 
+from .. import request_meter
 from ..tenant_knowledge_keys import global_key
 from ..priming_export import scrubbed
+from ..graphql_authoring import ALIAS_BATCH_SIZE
 from ..reference_stars import latest_stars
 from ..reference_vote import ACTION_FOR_STATUS, is_person_vote
 from ..knowledge_snapshot.parallel import DEFAULT_WORKERS, map_with_clients
@@ -78,6 +80,10 @@ query ListMessagesByThreadAndCreatedAt($threadId: ID!, $limit: Int, $nextToken: 
   }}
 }}
 """
+
+
+class SignalsCutShort(RuntimeError):
+    """The time ran out before the whole publication was read, for a caller that asked for all of it."""
 
 
 @dataclass(frozen=True)
@@ -289,6 +295,16 @@ def objects_of(reader: Any, row: dict[str, Any]) -> list[dict[str, Any]]:
     return list(reader.list_semantic_relations_by_object_state(f"{REFERENCE_ANCHOR_PREFIX}{lineage}#current")) if lineage else []
 
 
+def index_rows(client: Any, index: str, keys: list[str], *, client_factory: Callable[[], Any] | None = None, workers: int = DEFAULT_WORKERS) -> dict[str, list[dict[str, Any]]]:
+    """The rows of each partition ``key`` of ``index``: what one query a key reads, 25 keys to a request and ``workers`` requests at once."""
+    batches = [keys[start:start + ALIAS_BATCH_SIZE] for start in range(0, len(keys), ALIAS_BATCH_SIZE)]
+    found: dict[str, list[dict[str, Any]]] = {}
+    for answer in map_with_clients(batches, lambda reader, batch: reader.index_many(index, batch), client=client,
+                                   client_factory=client_factory or (lambda: independent_copy(client)), workers=workers):
+        found.update(answer)
+    return found
+
+
 def story_record(entry: dict[str, Any], targets: str = "[]", evidence: str = "{}") -> StoryRecord:
     return StoryRecord(str(entry["id"]), entry["title"], entry.get("summary") or "", entry.get("section"), entry["state"], entry.get("date"), targets, evidence)
 
@@ -311,38 +327,47 @@ def predicted_probability(row: dict[str, Any]) -> float | None:
     return float(value) if isinstance(value, (int, float)) else None
 
 
-def human_tagged_lineages(client: Any) -> set[str]:
+def human_tagged_lineages(client: Any, *, required: bool = False) -> set[str]:
     """The lineage ids of the References an editor tagged with a concept (a current ``related_to`` link to a concept, provenance human, made or decided by a
     person). A tag, including a concept an editor invented by typing its hashtag, is a human signal: the Reference counts as one a person worked on, so its
-    concept links are read like a vote's. One paginated read of the site's link rows; an unreadable feed means no tags."""
+    concept links are read like a vote's. One paginated read of the site's link rows, a page in memory at a time (Machines on Machines has 71,000 of them, more
+    than the router's memory should hold at once); an unreadable feed means no tags, unless it is ``required``."""
     from .. import suggestion_calibration
 
-    try:
-        rows = client.list_by_index(suggestion_calibration.FEED_INDEX, global_key(suggestion_calibration.REFERENCE_LINK_FEED_KEY))
-    except Exception:  # noqa: BLE001
-        return set()
+    feed = suggestion_calibration.FEED_INDEX, global_key(suggestion_calibration.REFERENCE_LINK_FEED_KEY)
     tagged: set[str] = set()
-    for row in rows:
-        metadata = suggestion_calibration._metadata(row)
-        if (row.get("relationState") == "current" and row.get("objectKind") == "semanticNode" and row.get("subjectKind") == REFERENCE_KIND
-                and metadata.get("provenance") == "human" and row.get("subjectLineageId")):
-            tagged.add(str(row["subjectLineageId"]))
+    try:
+        for row in client.iterate_newest_first(*feed, page_size=100) if hasattr(client, "iterate_newest_first") else client.list_by_index(*feed):
+            if (row.get("relationState") == "current" and row.get("objectKind") == "semanticNode" and row.get("subjectKind") == REFERENCE_KIND
+                    and row.get("subjectLineageId") and suggestion_calibration._metadata(row).get("provenance") == "human"):
+                tagged.add(str(row["subjectLineageId"]))
+    except Exception:  # noqa: BLE001
+        if required:
+            raise
+        return set()
     return tagged
 
 
 def load_signal_inputs(
     client: Any, *, site: str, now: datetime, workers: int = DEFAULT_WORKERS, client_factory: Callable[[], Any] | None = None,
-    out_of_time: Callable[[], bool] = lambda: False,
+    out_of_time: Callable[[], bool] = lambda: False, whole: bool = False, story_rows: list[dict[str, Any]] | None = None,
 ) -> SignalInputs:
     """One read pass for the publication ``site``: Messages, human votes, concept links, pending verdicts, published Items and ideas.
 
     Relations are read for every Reference a person voted on or a thread is anchored on. A pending Reference's verdict is the prediction on its
     row, so a large backlog needs no read for it; its relations (concept links, edges) are read highest prediction first, a chunk at a time, while
-    ``out_of_time`` allows: a site with thousands of pending References spends its time share on the most likely ones, not on all of them."""
+    ``out_of_time`` allows: a site with thousands of pending References spends its time share on the most likely ones, not on all of them.
+
+    ``whole`` is for the story leads file, which must hold what the whole publication shows: the relations of every pending Reference are read, 25 References to a request
+    (``client.index_many``; on Machines on Machines 1,200 requests in the place of 30,000), and when ``out_of_time`` comes first ``SignalsCutShort`` is raised, never a
+    partial answer. The plan does not ask for it: a plan that read more of the backlog in its share of the time would offer other packs, and so file other ideas.
+    ``story_rows`` are the site's story rows when the caller has read them already."""
     references = sorted(collect_references(client, [corpus_id_for_key(site)], list(ACTION_FOR_STATUS), None), key=lambda entry: str(entry["id"]))
+    if whole:
+        request_meter.add_units(len(references))
     messages, anchored = load_messages(client)
     is_pending = lambda row: str(row.get("curationStatus") or "pending") == "pending"  # noqa: E731
-    tagged = human_tagged_lineages(client)
+    tagged = human_tagged_lineages(client, required=whole)
     core = [row for row in references if is_person_vote(row) or latest_stars(row) is not None or str(row.get("lineageId") or row["id"]) in anchored | tagged]
     core_ids = {row["id"] for row in core}
     backlog = sorted((row for row in references if is_pending(row) and row["id"] not in core_ids),
@@ -350,14 +375,21 @@ def load_signal_inputs(
     factory = client_factory or (lambda: independent_copy(client))
 
     def read_both(rows: list[dict[str, Any]]) -> tuple[list, list]:
+        if whole:
+            keys = [f"{REFERENCE_ANCHOR_PREFIX}{row['lineageId']}#current" if row.get("lineageId") else "" for row in rows]
+            both = [index_rows(client, index, [key for key in keys if key], client_factory=factory, workers=workers)
+                    for index in ("semanticRelationsBySubjectState", "semanticRelationsByObjectState")]
+            return tuple([found.get(key) or [] for key in keys] for found in both)
         return (map_with_clients(rows, lambda reader, row: relations_of(reader, row), client=client, client_factory=factory, workers=workers),
                 map_with_clients(rows, lambda reader, row: objects_of(reader, row), client=client, client_factory=factory, workers=workers))
 
     needed = list(core)
     read, incoming = read_both(core)
-    chunk = max(1, workers) * 4
+    chunk = max(1, workers) * (ALIAS_BATCH_SIZE if whole else 4)
     for start in range(0, len(backlog), chunk):
         if out_of_time():
+            if whole:
+                raise SignalsCutShort(f"the time ran out with the links of {len(backlog) - start} of {len(backlog)} pending References unread")
             break
         rows = backlog[start:start + chunk]
         more_read, more_incoming = read_both(rows)
@@ -425,7 +457,7 @@ def load_signal_inputs(
         )
         for row in references for rating in [latest_stars(row)] if rating is not None
     ]
-    stories = [story_entry(row) for row in list_stories(client) if row.get("versionState") == "current" and row.get("status") == "published"]
+    stories = [story_entry(row) for row in (list_stories(client) if story_rows is None else story_rows) if row.get("versionState") == "current" and row.get("status") == "published"]
     ideas = [
         story_record({"id": row["id"], "title": row["title"], "summary": row["summary"], "state": row["state"], "date": (row.get("createdAt") or "")[:10] or None}, row["targets"], row.get("evidence") or "{}")
         for row in idea_rows(client)
