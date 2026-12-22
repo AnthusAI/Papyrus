@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from .body_features import CITATIONS_OFF, IMAGES_OFF, BodyFeatures, current_body_features
-from .citations import CitationCollector, CitationError, CitationRendering
+from .citations import CitationCollector, CitationError, CitationRendering, kindless_names
 from .equations import equation_problems
 from .content_markup import ContentMarkupError, TweetMarkupError, VideoMarkupError, approval_credit_problems, prepare_page, read_citation_entries
 from .images import ImagePipeline, ImagePipelineError, assert_safe_asset_src
@@ -253,6 +253,15 @@ def derive_body(front_matter_yaml: str | None, body_markus: str, features: BodyF
         )
         for request in prepared.tweets.values()
         if not tweet_snapshot_usable(prepared.tweet_snapshots.get(request.post_id))
+    )
+    warnings += tuple(
+        BodyError(
+            "citation-name-kind",
+            f"The source [@{key}] lists {', '.join(repr(name) for name in names)} as a plain string, which prints as written. Write a person as "
+            "{family: Zechner, given: Mario} (printed \"Zechner, M.\") and an organization as {literal: UK Parliament}.",
+        )
+        for key in first_cited_keys
+        if (names := kindless_names(entries[key]))
     )
     return BodyDerivation(ok=True, body_ir=envelope, errors=(), warnings=warnings)
 

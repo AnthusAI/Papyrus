@@ -169,3 +169,43 @@ def references_list(context, count, start):
 @then('the page holds the bracketed number {number:d} linking to "{target}"')
 def page_numbered(context, number, target):
     assert f'<span class="citation"><a href="{target}">{number}</a></span>' in context.page, context.page
+
+
+# --- the kind of an author (PPY-ad04ee) ---------------------------------------------------------------------------------------------
+
+@given('the front matter cites "{key}" with the authors {authors}')
+def front_cites_authors(context, key, authors):
+    convert_state(context)["front"][key] = {"type": "report", "title": f"About {key}", "author": json.loads(authors), "URL": f"https://example.org/{key}", "issued": {"date-parts": [[2025]]}}
+
+
+def _entries(context) -> list[str]:
+    return re.findall(r'<li id="citation-\d+">(.*?)</li>', context.page, re.S)
+
+
+@then('the References entry {number:d} starts with "{text}"')
+def entry_starts_with(context, number, text):
+    entry = _entries(context)[number - 1]
+    assert entry.startswith(text), entry
+
+
+@then('the References entry {number:d} does not contain "{text}"')
+def entry_lacks(context, number, text):
+    entry = _entries(context)[number - 1]
+    assert text not in entry, entry
+
+
+@when("the body is derived with its front matter")
+def derived_with_front(context):
+    front = yaml.safe_dump({"title": "T", "citations": convert_state(context)["front"]}, sort_keys=False)
+    context.derivation = derive_body(front, world(context).body)
+
+
+@then('the save warns that "{name}" is a plain string with no kind')
+def warns_plain_string(context, name):
+    assert context.derivation.ok, [error.message for error in context.derivation.errors]
+    assert any(warning.code == "citation-name-kind" and repr(name) in warning.message for warning in context.derivation.warnings), context.derivation.warnings
+
+
+@then("the save has no warning about a name's kind")
+def no_name_kind_warning(context):
+    assert not any(warning.code == "citation-name-kind" for warning in context.derivation.warnings), context.derivation.warnings

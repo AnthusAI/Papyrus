@@ -92,10 +92,10 @@ class CitationError(RuntimeError):
 #: with. Copied verbatim; see ``csl/README.md`` for provenance and license.
 APA_STYLE_PATH = Path(__file__).with_name("csl") / "apa.csl"
 
-#: CSL name variables. A *list* of names (CSL name objects or "Given Family"
-#: strings) is formatted as live does. A bare *string* is deliberately NOT
-#: dropped the way live's citation-js drops it: it is split into people and
-#: each is printed as written (a CSL literal name), see ``_split_people``.
+#: CSL name variables. A name carries its kind in its shape: ``{family, given}`` is a person (inverted, initialled: "Zechner, M."),
+#: ``{literal}`` is a name printed whole (an organization). A *string* has no kind, so it is never taken apart: as the whole value it
+#: is split into names on `` and ``, `` & `` and ``;`` (``_split_people``), and as a list item it is one name; each is printed as
+#: written. Guessing "Given Family" from the words turned "UK Parliament" into "Parliament, U." (PPY-ad04ee).
 _NAME_VARIABLES = ("author", "editor")
 
 _PEOPLE_SEPARATOR = re.compile(r"\s+and\s+|\s+&\s+|;", re.IGNORECASE)
@@ -115,10 +115,21 @@ def _csl_names(value: Any) -> list[Mapping[str, Any]] | None:
     names: list[Mapping[str, Any]] = []
     for name in value:
         if isinstance(name, str):
-            given, _, family = name.strip().rpartition(" ")
-            name = {"given": given, "family": family} if given else {"family": family}
+            if not name.strip():
+                continue
+            name = {"literal": name.strip()}   # a string carries no kind: printed whole, never split into given and family
         names.append(name)
     return names
+
+
+def kindless_names(entry: Mapping[str, Any]) -> list[str]:
+    """The names in ``entry`` written as plain strings in a list, which print as written because a string does not say whether it names a person or an organization."""
+    found: list[str] = []
+    for variable in _NAME_VARIABLES:
+        value = entry.get(variable)
+        if isinstance(value, list):
+            found.extend(name.strip() for name in value if isinstance(name, str) and name.strip())
+    return found
 
 
 # citeproc-js ("title" text-case) splits on these, then capitalises each piece.
