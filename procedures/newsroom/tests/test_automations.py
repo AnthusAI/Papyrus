@@ -693,14 +693,21 @@ def test_a_schedule_automations_runs_are_read_by_its_automation_id():
     assert "run run-1 has no stored body" in history["runs"][0]["error"], "a run without its stored body says so in the run view"
 
 
-def test_the_download_slots_of_many_attachments_are_one_aliased_request():
+def test_the_download_slots_of_many_attachments_are_asked_for_side_by_side():
+    import threading
+
     from papyrus_content.graphql_authoring import PapyrusGraphQLAuthoringClient
 
     client = PapyrusGraphQLAuthoringClient.__new__(PapyrusGraphQLAuthoringClient)
-    sent = []
-    client.graphql = lambda query, variables=None: (sent.append((query, variables)), {"r0": {"downloadUrl": "u0", "requiredHeaders": "{}"}, "r1": {"downloadUrl": "u1"}})[1]
+    together, asked = threading.Barrier(2, timeout=5), []
+
+    def slot(attachment_id):
+        asked.append(attachment_id)
+        together.wait()   # breaks unless both are in flight at once: the fields of one mutation run in turn on the server (PPY-52a02a)
+        return {"downloadUrl": f"u-{attachment_id}"}
+
+    client.create_model_attachment_download = slot
     slots = client.create_model_attachment_downloads(["a-1", "a-2", "a-1"])
-    assert list(slots) == ["a-1", "a-2"] and slots["a-1"]["requiredHeaders"] == {} and slots["a-2"]["downloadUrl"] == "u1"
-    assert len(sent) == 1 and sent[0][1] == {"k0": "a-1", "k1": "a-2"}
-    assert "r0: createModelAttachmentDownload(attachmentId: $k0)" in sent[0][0] and "r1: createModelAttachmentDownload(attachmentId: $k1)" in sent[0][0]
-    assert sent[0][0].count("{") == sent[0][0].count("}")   # a well-formed document
+    assert list(slots) == ["a-1", "a-2"] and slots["a-2"]["downloadUrl"] == "u-a-2"
+    assert sorted(asked) == ["a-1", "a-2"], "each attachment once"
+    assert client.create_model_attachment_downloads([]) == {}
