@@ -457,7 +457,7 @@ OPERATIONS: tuple[Operation, ...] = (
                   "darkTwin": False, "checks": [{"name": "format", "passed": True}, {"name": "decodes", "passed": True}, {"name": "size", "passed": True}]})),
         notes="Completes the upload and judges the stored bytes, not what the caller said: the type is read from the first bytes (PNG, JPEG, GIF, WebP, AVIF or SVG), the picture must decode and be "
               "within the size and pixel limits, and a dark twin must have the light picture's shape. A file that fails is deleted and nothing is recorded; the same picture brought in twice is one file and "
-              "one candidate. The candidate records who added it, through what (cli or mcp), which agent, when, the SHA-256, the source address, the credit and licence, and whether it is ours. "
+              "one candidate, and what is said the second time about whose it is (ours, credit, licence, source) replaces what was said the first. The candidate records who added it, through what (cli or mcp), which agent, when, the SHA-256, the source address, the credit and licence, and whether it is ours. "
               "On the command line only, --file and --dark-file take the pictures from this machine and do the upload address, the PUT and this call in one command; --figure PATH records a drawn figure "
               "(image_figure_add) instead. With url (and darkUrl) the server fetches the address itself, in the image function, through the one safe fetch (https only, public addresses only, every redirect "
               "checked, the size limit, no SVG, the type read from the bytes), and the candidate has origin url with the address as its source; it always needs a credit. --dry-run says what would be fetched "
@@ -1216,6 +1216,7 @@ _ATTENTION = record({"kind": choice("overdue", "outcome_unknown", "check_failed"
 DELIVERY_LINE = record({
     "id": text("The Delivery's id."), "announcementId": text(), "channel": text(), "accountId": text(), "generation": whole(), "state": text("The Delivery's state."),
     "words": text("The state in words, such as Sent or Blocked: check failed."), "mark": text("The Lucide icon of the state."),
+    "text": {"type": ["string", "null"], "description": "The Delivery's own words, when the list was asked for them; null for one that has none yet."},
     "approval": {"type": ["object", "null"], "description": "The review in words and a mark: words, mark and approval (none, soft or hard). Null for a Delivery that will not go."},
     "releaseAt": {"type": ["string", "null"]}, "lockAt": {"type": ["string", "null"]}, "dueAt": {"type": ["string", "null"], "description": "The earliest time it is still waiting for."},
     "waitingFor": {"type": ["string", "null"]}, "nextAttemptAt": {"type": ["string", "null"]}, "blockedReason": {"type": ["string", "null"]},
@@ -1256,12 +1257,14 @@ LIST_OPERATIONS: tuple[Operation, ...] = (
     Operation(
         "announcements_recent", ("history", "list"), "The Announcements list: Announcements newest first, one line for each live Delivery, and every Delivery that is overdue.", "read",
         obj({"limit": whole("The size of a page; 25 when left out. A page never splits Announcements released at the same moment."),
-             "before": text("The next value of the last page: shows the Announcements released before that time.")}),
+             "before": text("The next value of the last page: shows the Announcements released before that time."),
+             "text": flag("Add each Delivery's words: the words that went for one that was sent or is locked to go, the newest draft for any other. Each one is a file read, so ask for a short page.")}),
         record({"announcements": many(ANNOUNCEMENT_ENTRY), "overdue": many(DELIVERY_LINE, "Every Delivery that is due and has no attempt, read from the sparse due index."),
                 "next": {"type": ["string", "null"], "description": "Pass as before for the next page; null on the last page."}}, ("announcements", "overdue", "next")), (),
         (Example({}, {"announcements": [_EX_ENTRY], "overdue": [_EX_LINE], "next": None}),), group="announcements",
         notes="Newest release first from the planned-by-release-time index, one partition for each state; overdue from the due index. Each line says what it waits for, in words and a mark: "
-              "Overdue for a due Delivery with no attempt, Outcome unknown for an attempt left open until Caducus settles it. Nothing is subscribed to.",
+              "Overdue for a due Delivery with no attempt, Outcome unknown for an attempt left open until Caducus settles it. Each line also has the account, the time and outcome of every attempt with the channel's own words, the checks its "
+              "words passed, the cost and the post's address; with text, the words themselves. Nothing is subscribed to.",
     ),
     Operation(
         "announcements_explain", ("explain",), "Why a Story was or was not announced, for each channel, naming the rule; or what a Delivery's draft read. Reads the rules; writes nothing.", "read",

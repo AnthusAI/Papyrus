@@ -64,6 +64,7 @@ Each Delivery has a release time. A person, or an agent acting for them, moves i
 papyrus announcements scheduled list --limit 10
 papyrus announcements schedule delivery-9 --at "2026-12-14 09:00" --zone America/New_York
 papyrus announcements history list --limit 10
+papyrus announcements history list --limit 5 --text
 ```
 
 Each Announcement in `history list` and `stories list` has its stored `state` (planned, released, cancelled, withdrawn) and an honest `status`: `blocked`, with the reason, when every live Delivery is blocked, so an Announcement a blocked draft holds back no longer reads `planned` for days.
