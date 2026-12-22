@@ -82,6 +82,11 @@ Feature: An X post written into a Story is shown as a card the page serves itsel
     When an agent saves a Story that embeds the post with "stories save-revision" on the hosted tools
     Then the version is saved and the answer's warnings hold "tweet-cut-short"
 
+  Scenario: The command line's save from files says it too
+    Given X gives only the start of the post, marked as a long post, ending "With AINORO, AI teams can"
+    When an agent saves a Story that embeds the post with "stories save-revision-from-files" on the command line
+    Then the save is done and prints a warning "tweet-cut-short"
+
   Scenario: Refreshing a long post says it is still cut short
     Given X gives only the start of the post, marked as a long post, ending "With AINORO, AI teams can"
     And the Story has been saved with its snapshot

@@ -307,3 +307,22 @@ def hosted_save_with_post(context):
 def answer_warnings(context, code):
     answer = json.loads(context.ran.out)
     assert answer["item"]["versionNumber"] == 2 and [warning["code"] for warning in answer["warnings"]] == [code], answer
+
+
+@when('an agent saves a Story that embeds the post with "stories save-revision-from-files" on the command line')
+def files_save_with_post(context):
+    context.execute_steps(f'''
+        Given a Story whose current version has a cover "{COVER}" with dark twin "{COVER_DARK}" and an inline figure
+        And I am signed in as an editor of the site
+    ''')
+    site = _site_for(context)
+    line = f"stories save-revision-from-files budget --version-id {_current(site.client, 'budget')['id']} --reason {shlex.quote(REASON)}"
+    with mock.patch("papyrus_content.tweet_snapshot.fetch_syndication", lambda post_id: context.x_answer), \
+            mock.patch("papyrus_content.tweet_snapshot.fetch_image", lambda address: (b"\x89PNG", "image/png")), \
+            mock.patch("papyrus_content.editorial_commands.check_saved_version_best_effort", lambda item_id: {"itemId": item_id, "findings": []}):
+        context.ran = _run_cli(context, line, body=f"{CHANGED_BODY}\n{context.body}\n")
+
+
+@then('the save is done and prints a warning "{code}"')
+def prints_warning(context, code):
+    assert context.ran.status == 0 and f"\twarning\t{code}: " in context.ran.out, context.ran.text
