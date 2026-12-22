@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import contextlib
+from concurrent.futures import ThreadPoolExecutor
 import json
 import os
 import re
@@ -971,6 +972,9 @@ def _aliased_get_query(field: str, fields: str, count: int) -> str:
 NEWEST_RUN_FIELDS = "id tenantId runStatus outcome outcomeReason requestedAt startedAt finishedAt requestedBy"
 
 
+DOWNLOAD_SLOTS_AT_ONCE = 8
+
+
 def _aliased_index_query(field: str, partition_key: str, partition_type: str, fields: str, count: int, limit: int, *, newest_first: bool = False) -> str:
     variables = ", ".join(f"$k{index}: {partition_type}!" for index in range(count))
     selections = "\n  ".join(
@@ -1921,17 +1925,13 @@ class PapyrusGraphQLAuthoringClient:
         return _download_slot(result.get("createModelAttachmentDownload") or {})
 
     def create_model_attachment_downloads(self, attachment_ids: list[str]) -> dict[str, dict[str, Any]]:
-        """``create_model_attachment_download`` for many attachments (``{id: slot}``), 25 to one request: the same field, aliased, so ten downloads are one round trip."""
+        """``create_model_attachment_download`` for many attachments (``{id: slot}``), asked for side by side. It is a mutation, and the fields of one mutation run one after another on
+        the server, so ten aliased in one request took as long as ten requests in turn: 4 to 5 seconds of a run history (PPY-52a02a)."""
         ids = [attachment_id for attachment_id in dict.fromkeys(attachment_ids) if attachment_id]
-        slots: dict[str, dict[str, Any]] = {}
-        for offset in range(0, len(ids), ALIAS_BATCH_SIZE):
-            chunk = ids[offset:offset + ALIAS_BATCH_SIZE]
-            variables = ", ".join(f"$k{index}: ID!" for index in range(len(chunk)))
-            fields = "\n".join(f"  r{index}: createModelAttachmentDownload(attachmentId: $k{index}) {{ {DOWNLOAD_SLOT_FIELDS} }}" for index in range(len(chunk)))
-            result = self.graphql(f"mutation BatchCreateModelAttachmentDownload({variables}) {{\n{fields}\n}}", {f"k{index}": value for index, value in enumerate(chunk)})
-            for index, attachment_id in enumerate(chunk):
-                slots[attachment_id] = _download_slot(result.get(f"r{index}") or {})
-        return slots
+        if not ids:
+            return {}
+        with ThreadPoolExecutor(max_workers=min(DOWNLOAD_SLOTS_AT_ONCE, len(ids))) as pool:   # each thread keeps its own connection
+            return dict(zip(ids, pool.map(self.create_model_attachment_download, ids)))
 
 
 def _download_slot(slot: dict[str, Any]) -> dict[str, Any]:
