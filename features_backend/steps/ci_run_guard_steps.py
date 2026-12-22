@@ -1,11 +1,13 @@
 """Runs that stall, run too long or leave things behind: the real runner on a small repository whose scripts/ci-local misbehaves (infra/pipeline/ci_run_guard.py)."""
 import json
+import os
 import signal
 import subprocess
 import sys
 import tempfile
 import time
 from pathlib import Path
+from unittest import mock
 
 from behave import given, when, then
 
@@ -34,8 +36,9 @@ def git(folder, *args):
     subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid", "-C", str(folder), *args], check=True, capture_output=True)
 
 
-def suite(context, ending, stall=2.0, maximum=60.0):
-    """A repository whose pull request 1 has a scripts/ci-local that ends this way, and a worker that watches it closely."""
+def suite(context, ending, stall=120.0, maximum=300.0):
+    """A repository whose pull request 1 has a scripts/ci-local that ends this way, and a worker that watches it closely.
+    The limits leave a busy machine time to start the script: a limit of 2 seconds ended runs that had not begun."""
     fresh(context)
     context.sha[1] = context.repo.add_pr(1, "2026-12-12T08:00:00Z")
     context.sha[2] = context.repo.add_pr(2, "2026-12-12T09:00:00Z")
@@ -52,7 +55,7 @@ def suite(context, ending, stall=2.0, maximum=60.0):
     git(context.checkout, "commit", "--quiet", "-m", "a suite")
     git(context.checkout, "update-ref", "refs/pull/1/merge", "HEAD")
     git(context.checkout, "remote", "add", "origin", str(context.checkout))
-    context.suite_runner = ci_worker.SuiteRunner(REPO, context.checkout, 0.1, look_seconds=0.2, stall_seconds=stall, maximum_seconds=maximum,
+    context.suite_runner = ci_worker.SuiteRunner(REPO, context.checkout, 0.1, priority="dedicated", look_seconds=0.2, stall_seconds=stall, maximum_seconds=maximum,
                                                  base=context.scratch_base, logs=context.logs)
     context.worker = make_worker(context, runner=context.suite_runner)
 
@@ -72,17 +75,29 @@ def assert_nothing_left(context):
 
 @given('a pull request whose suite hangs in the group ts-test, with a child process in a process group of its own')
 def hanging(context):
-    suite(context, HANG)
+    suite(context, HANG, stall=20.0)
 
 
 @given('a pull request whose suite writes output without end')
 def endless(context):
-    suite(context, BUSY, stall=60.0, maximum=2.0)
+    suite(context, BUSY, maximum=20.0)
 
 
 @given('a pull request whose suite passes and leaves a process and temp files behind')
 def untidy(context):
     suite(context, PASS)
+
+
+@given('a pull request whose suite passes only when it finds no model key')
+def keyless(context):
+    suite(context, "sys.exit(3) if 'OPENAI_API_KEY' in os.environ else None\n" + PASS)
+
+
+@given("the worker's own environment has a model key")
+def key_in_the_terminal(context):
+    held = mock.patch.dict(os.environ, {"OPENAI_API_KEY": "not-a-key"})
+    held.start()
+    context.add_cleanup(held.stop)
 
 
 def failure_says(context, words):
@@ -158,7 +173,7 @@ def idle_timers(context):
 
 @given('a worker that was killed in the middle of a run on this machine')
 def killed_worker(context):
-    suite(context, HANG)
+    suite(context, HANG, stall=20.0)
     program = (
         "import sys; sys.path.insert(0, sys.argv[1]); import ci_worker, ci_queue; from pathlib import Path\n"
         "p = Path(sys.argv[2]); r = ci_worker.SuiteRunner('owner/repo', p / 'checkout', 0.1, base=p / 'scratch', logs=p / 'logs')\n"
