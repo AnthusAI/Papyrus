@@ -1,0 +1,20 @@
+{
+  "id": "PPY-598f659a-3f4e-47a9-a112-10ad34b33bfa",
+  "title": "Guides leave out command-line sections over MCP",
+  "description": "Remainder of phase 2 of PPY-439a1a. Guides mark sections that apply to one surface (<!-- surface: cli --> ... <!-- /surface -->). Over MCP, papyrus guide NAME leaves out command-line sections and ends with one line saying how many were left out. First use: the shell and AWS parts of getting-started. The guide check fails on an unclosed or unknown marker. Fill the missing guide pointers for stories and announcements.",
+  "type": "task",
+  "status": "open",
+  "priority": 3,
+  "assignee": null,
+  "creator": null,
+  "parent": null,
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-22T09:12:03.960882Z",
+  "updated_at": "2026-12-22T09:12:03.960984Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

@@ -1,7 +1,10 @@
 """The queue worker and the lease, with GitHub, the clock and the suite replaced by fakes (infra/pipeline/ci_worker.py, ci_lease.py)."""
 import itertools
+import os
 import re
+import subprocess
 import sys
+import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -11,6 +14,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "infra" / "pipeline"))
 import ci_lease  # noqa: E402
 import ci_queue  # noqa: E402
+import ci_run_guard  # noqa: E402
 import ci_worker  # noqa: E402
 
 REPO = "owner/repo"
@@ -51,6 +55,8 @@ class FakeRepo:
     def get(self, path):
         if path == "git/ref/heads/develop":
             return {"object": {"sha": "d" * 40}}
+        if path == "git/matching-refs/ci-lease/pr-":
+            return [{"ref": f"refs/{ref}", "object": {"sha": sha}} for ref, sha in self.refs.items() if ref.startswith("ci-lease/pr-")]
         if path.startswith("git/ref/refs/") or path.startswith("git/ref/ci-lease"):
             ref = path.removeprefix("git/ref/")
             if ref not in self.refs:
@@ -65,7 +71,7 @@ class FakeRepo:
         m = re.fullmatch(r"pulls/(\d+)", path)
         if m:
             n = int(m.group(1))
-            return {"head": self.prs[n]["head"], "mergeable": self.mergeable.get(n, True), "merge_commit_sha": f"{n:x}".rjust(40, "m")}
+            return {"state": self.prs[n].get("state", "open"), "head": self.prs[n]["head"], "mergeable": self.mergeable.get(n, True), "merge_commit_sha": f"{n:x}".rjust(40, "m")}
         if path.startswith("commits?sha="):
             return []
         if path.startswith("pulls?state=closed"):
@@ -74,7 +80,7 @@ class FakeRepo:
 
     def get_all(self, path):
         if path.startswith("pulls?state=open"):
-            return list(self.prs.values())
+            return [pr for pr in self.prs.values() if pr.get("state", "open") == "open"]
         m = re.fullmatch(r"pulls/(\d+)/commits", path)
         if m:
             return [{"sha": s} for s in self.pr_commits[int(m.group(1))]]
@@ -101,6 +107,9 @@ class FakeRepo:
             if self.refs[ref] not in self.commits[fields["sha"]]["parents"]:
                 raise ci_queue.Conflict("not a fast-forward")
             self.refs[ref] = fields["sha"]
+            return {}
+        if method == "DELETE":
+            del self.refs[path.removeprefix("git/refs/")]
             return {}
         raise AssertionError((method, path))
 
@@ -150,14 +159,142 @@ def three_prs(context):
         context.sha[n] = context.repo.add_pr(n, updated)
 
 
-@given('two workers on two machines polling the same queue')
-def two_workers(context):
+def two_workers(context, *numbers):
     fresh(context)
-    context.sha[1] = context.repo.add_pr(1, "2026-12-12T08:00:00Z")
-    context.second_result = []
-    context.worker_b = make_worker(context, runner=FakeRunner())
+    for n in numbers:
+        context.sha[n] = context.repo.add_pr(n, f"2026-12-12T0{n}:00:00Z")
+    context.second_result, context.said = [], []
+
+    def see(pr, tick):
+        context.said += [(pr.number, n, status_of(context, context.sha[n], "ts").get("description", "")) for n in numbers]
+
+    context.worker_b = make_worker(context, runner=FakeRunner(during=see), holder="b")
     context.runner = FakeRunner(during=lambda pr, tick: context.second_result.append(context.worker_b.poll_once()) or None)
-    context.worker_a = make_worker(context)
+    context.worker_a = make_worker(context, holder="a")
+
+
+@given('two workers on two machines and two pull requests waiting for a run')
+def two_workers_two_prs(context):
+    two_workers(context, 1, 2)
+
+
+@given('two workers on two machines and one pull request waiting for a run')
+def two_workers_one_pr(context):
+    two_workers(context, 1)
+
+
+@then('each has run another pull request and both pull requests have their results')
+def each_ran_one(context):
+    assert context.worker_a.runner.ran == [1] and context.worker_b.runner.ran == [2], (context.worker_a.runner.ran, context.worker_b.runner.ran)
+    for n in (1, 2):
+        assert {status_of(context, context.sha[n], check)["state"] for check in ci_queue.CHECKS} == {"success"}, n
+
+
+@then('during the runs neither pull request is called queued')
+def both_running(context):
+    assert [(during, n) for during, n, _ in context.said] == [(2, 1), (2, 2)], context.said
+    assert all(text.startswith("running now") for _, _, text in context.said), context.said
+
+
+@then('the second runs nothing and says that the pull request is being tested elsewhere')
+def second_finds_nothing(context):
+    assert context.second_result == ["idle: nothing is waiting; being tested elsewhere: #1"], context.second_result
+    assert context.worker_b.runner.ran == [] and context.worker_a.runner.ran == [1]
+
+
+@given('two workers on two machines that both read the lease of one pull request as free')
+def racing(context):
+    fresh(context)
+    for n in (1, 2):
+        context.sha[n] = context.repo.add_pr(n, f"2026-12-12T0{n}:00:00Z")
+    context.worker_a, context.worker_b = make_worker(context, holder="a"), make_worker(context, runner=FakeRunner(), holder="b")
+    context.taken = {}
+    # Worker a is about to write its lease of #1, having read it as free, when worker b does the whole of it first and is still running.
+    real_send = context.repo.send
+
+    def send(method, path, **fields):
+        if path == "git/refs" and "b" not in context.taken:
+            context.taken["b"] = None
+            context.taken["b"] = context.worker_b.lease.acquire(1, context.sha[1])
+        return real_send(method, path, **fields)
+
+    context.repo.send = send
+
+
+@when('both try to take it')
+def both_take(context):
+    context.result = context.worker_a.poll_once()
+
+
+@then('exactly one gets it and the other goes on to the next pull request')
+def one_wins(context):
+    assert context.taken["b"] is True
+    assert context.worker_a.runner.ran == [2] and context.result.startswith("ran #2"), (context.worker_a.runner.ran, context.result)
+    lease = context.worker_b.lease.book.read(1)
+    assert lease.live and lease.holder == "b", lease
+
+
+@given('a worker that read the queue just before another worker finished the first pull request in it')
+def finished_a_moment_ago(context):
+    fresh(context)
+    for n in (1, 2):
+        context.sha[n] = context.repo.add_pr(n, f"2026-12-12T0{n}:00:00Z")
+    context.worker_a = make_worker(context, holder="a")
+    board = ci_queue.read_board(context.repo, REPO, book=context.worker_a.lease.book)
+    context.worker_a._mark = lambda: board  # what it read
+    for check in ci_queue.CHECKS:
+        context.repo.statuses.setdefault(context.sha[1], {})[check] = {"context": check, "state": "failure", "description": "theirs"}
+
+
+@when('it takes the first pull request')
+def takes_first(context):
+    context.result = context.worker_a.poll_once()
+
+
+@then('it runs nothing for it, leaves its result alone and tests the next one')
+def leaves_it(context):
+    assert context.worker_a.runner.ran == [2], context.worker_a.runner.ran
+    assert {s["description"] for s in context.repo.statuses[context.sha[1]].values()} == {"theirs"}
+    assert not context.worker_a.lease.book.read(1).held
+
+
+@given('a worker running on this machine')
+def machine_taken(context):
+    context.lock_folder = tempfile.TemporaryDirectory()
+    context.add_cleanup(context.lock_folder.cleanup)
+    context.lock_path = Path(context.lock_folder.name) / "ci-worker.lock"
+    context.first_lock = ci_run_guard.MachineLock(context.lock_path)
+    assert context.first_lock.acquire()
+
+
+@when('another worker is started on it')
+def another_on_machine(context):
+    context.second_lock = ci_run_guard.MachineLock(context.lock_path)
+    context.second_started = context.second_lock.acquire()
+
+
+@then('the second is refused, and it can start once the first has ended')
+def second_refused(context):
+    assert context.second_started is False and context.second_lock.holder() == str(os.getpid())
+    context.first_lock.release()
+    assert context.second_lock.acquire()
+    context.second_lock.release()
+
+
+@given('a released lease of a pull request that has been merged and one of a pull request still open')
+def leases_to_tidy(context):
+    fresh(context)
+    for n in (1, 2):
+        context.sha[n] = context.repo.add_pr(n, f"2026-12-12T0{n}:00:00Z")
+        lease = ci_lease.Lease(context.repo, holder="old", now=context.clock)
+        assert lease.acquire(n, context.sha[n])
+        lease.release()
+    context.repo.prs[1]["state"] = "closed"
+
+
+@then('only the lease of the merged pull request is deleted')
+def tidied(context):
+    assert set(context.repo.refs) == {"ci-lease/pr-2"}, context.repo.refs
 
 
 @given('a run was started on one machine that then stopped without finishing')
@@ -165,7 +302,7 @@ def abandoned_run(context):
     fresh(context)
     context.sha[1] = context.repo.add_pr(1, "2026-12-12T08:00:00Z")
     ghost = ci_lease.Lease(context.repo, holder="ghost", now=context.clock)
-    assert ghost.acquire(context.sha[1])  # then never refreshed or released
+    assert ghost.acquire(1, context.sha[1])  # then never refreshed or released
     context.worker_b = make_worker(context)
 
 
@@ -177,7 +314,7 @@ def run_in_progress(context):
 
     def during(pr, tick):
         context.clock.t += ci_lease.TIME_TO_LIVE_SECONDS + 1  # the machine stalls past the time to live
-        context.takeover["taken"] = ci_lease.Lease(context.repo, holder="other", now=context.clock).acquire(pr.head_sha)
+        context.takeover["taken"] = ci_lease.Lease(context.repo, holder="other", now=context.clock).acquire(pr.number, pr.head_sha)
         context.clock.t += ci_lease.HEARTBEAT_SECONDS  # the next heartbeat is due
         return tick()
 
@@ -191,10 +328,11 @@ def run_for_base(context, base):
     context.sha[1] = context.repo.add_pr(1, "2026-12-12T08:00:00Z", base=base)
 
     def during(pr, tick):
-        context.new_head = context.repo.push(1)
+        context.happens()
         context.clock.t += 1
         return tick()
 
+    context.happens = lambda: context.repo.push(1)
     context.runner = FakeRunner(during=during)
 
 
@@ -276,24 +414,92 @@ def oldest_ran(context):
         assert s["state"] == "pending" and words in s["description"], (n, s)
 
 
-@then('the second reports that another machine holds the lease and runs nothing')
-def second_waits(context):
-    assert len(context.second_result) == 1 and context.second_result[0].startswith("waiting: another machine"), context.second_result
-    assert context.worker_b.runner.ran == []
-
-
-@then('it waits at first and after the lease expires it runs the queue with no state copied')
+@then('it leaves the pull request alone at first and after the lease expires it runs it with no state copied')
 def waits_then_runs(context):
-    assert context.before.startswith("waiting: another machine"), context.before
+    assert context.before == "idle: nothing is waiting; being tested elsewhere: #1", context.before
     assert context.after.startswith("ran #1"), context.after
     assert context.worker_b.runner is context.runner and context.runner.ran == [1]
 
 
-@then('the first machine stops its run at the next heartbeat')
+@then('the first machine stops its run at the next heartbeat and leaves the statuses to the other')
 def first_stops(context):
     assert context.takeover["taken"] is True
     assert context.result.startswith("stopped #1") and "lease was taken over" in context.result, context.result
-    assert status_of(context, context.sha[1], "ts")["state"] == "pending"
+    said = status_of(context, context.sha[1], "ts")
+    assert said["state"] == "pending" and said["description"].startswith("running now"), said
+
+
+@given('a machine whose last heartbeat reached GitHub but whose answer was lost')
+def lost_answer(context):
+    fresh(context)
+    context.lease = ci_lease.Lease(context.repo, holder="a", now=context.clock)
+    assert context.lease.acquire(1, "1" * 40)
+    before = context.lease.sha
+    assert context.lease.refresh("1" * 40)
+    context.lease.sha = before  # it never heard that the ref moved on
+
+
+@when('the next heartbeat is due')
+def next_heartbeat(context):
+    context.clock.t += ci_lease.HEARTBEAT_SECONDS
+    context.renewed = [context.lease.refresh("1" * 40), context.lease.refresh("1" * 40)]
+
+
+@then('it still holds the lease')
+def still_holds(context):
+    lease = context.lease.book.read(1)
+    assert context.renewed == [True, True] and lease.holder == "a" and lease.beat == context.clock.t, (context.renewed, lease)
+
+
+@when('the pull request is merged during the run')
+def merged_mid_run(context):
+    context.happens = lambda: context.repo.prs[1].update(state="closed")
+    context.worker = make_worker(context)
+    context.result = context.worker.poll_once()
+
+
+@then('the run is stopped, no result is posted and the commit says it was not tested')
+def merged_stops(context):
+    assert context.result.startswith("stopped #1") and "merged or closed" in context.result, context.result
+    said = status_of(context, context.sha[1], "ts")
+    assert said["state"] == "pending" and said["description"].startswith("not tested"), said
+    assert not context.worker.lease.book.read(1).held
+
+
+@when('an admin posts final ts and python for the commit during the run')
+def admin_posts(context):
+    def post():
+        for check in ci_queue.CHECKS:
+            context.repo.statuses[context.sha[1]][check] = {"context": check, "state": "success", "description": "by hand"}
+    context.happens = post
+    context.worker = make_worker(context)
+    context.result = context.worker.poll_once()
+
+
+@then('the run is stopped and those results stay as they are')
+def decided_stops(context):
+    assert context.result.startswith("stopped #1") and "already has its results" in context.result, context.result
+    assert {s["description"] for s in context.repo.statuses[context.sha[1]].values()} == {"by hand"}
+
+
+@when('GitHub does not answer for a while during the run')
+def github_silent(context):
+    real_get, real_send = context.repo.get, context.repo.send
+
+    def silent(*args, **kwargs):
+        raise subprocess.CalledProcessError(1, "gh", "", "no network")
+
+    def during(pr, tick):
+        context.repo.get = context.repo.send = silent
+        context.clock.t += ci_lease.HEARTBEAT_SECONDS
+        first = tick()
+        context.repo.get, context.repo.send = real_get, real_send
+        context.clock.t += 5
+        return first or tick()
+
+    context.runner = FakeRunner(during=during)
+    context.worker = make_worker(context)
+    context.result = context.worker.poll_once()
 
 
 @then('it runs niced and at background priority and sizes the suite to the cores')
@@ -403,3 +609,23 @@ def dedicated_is_still_niced(context):
     prefix, env = context.dedicated
     assert prefix == ["nice", "-n", "19"], prefix
     assert env == {"CI_LOCAL_SCALE_TO_CORES": "10"}, env
+
+
+@when('the worker is told to stop during the run')
+def told_to_stop(context):
+    def stop():
+        raise SystemExit(143)  # what the worker's SIGTERM handler raises
+    context.happens = stop
+    context.worker = make_worker(context)
+    try:
+        context.worker.poll_once()
+        context.stopped = False
+    except SystemExit:
+        context.stopped = True
+
+
+@then('the lease is released and the pull request is first in the queue again')
+def given_back(context):
+    assert context.stopped and not context.worker.lease.book.read(1).held
+    assert [pr.number for pr in ci_queue.queue(context.repo, REPO)] == [1]
+    assert status_of(context, context.sha[1], "ts")["description"] == "queued again: the worker was stopped"

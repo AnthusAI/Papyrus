@@ -3,16 +3,29 @@
   "title": "The local CI worker can hang for hours on a stalled test run",
   "description": "M1, 2026-12-21 2:23 PM to 2026-12-22 about 3:05 AM ET: ci_worker.py (pid 10101) sat on one ci-local run (pid 12550, base 93b1278d) whose children were all at 0% CPU, and tested nothing else for over 12 hours. The worker has no stall check, and its heartbeat kept the lease alive. Stopped by hand on Ryan's word; the worker moved on by itself. Fix: end a run whose process tree makes no progress (no CPU and no new output for a set time), post the failure with that reason, keep its log, and take the next pull request. Also clean the run's temp folders: leftovers of past runs helped fill the disk on 12-22. Ryan 12-22: tests stay local, not on GitHub.",
   "type": "bug",
-  "status": "open",
+  "status": "in_progress",
   "priority": 1,
   "assignee": null,
   "creator": null,
   "parent": "PPY-a4512846-c416-4d91-afca-9b373cf23d6e",
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "694efed3-aae7-48a2-a4e3-84fd5041cd90",
+      "author": "ryan",
+      "text": "Branch feature/PPY-d7531a-ci-worker-parallel, pull request https://github.com/AnthusAI/Papyrus/pull/2929 into develop, open and not merged. Verified: the gate's Gherkin specs (two workers on different pull requests, a race for one, an expired lease, a stalled run, a run over the limit, a pull request merged mid-run) and the Python tests of the pipeline and docs. Not verified: the full suite, a live worker on two machines, --sync on a real shared virtualenv. Switching over running workers: the steps are in the pull request.",
+      "created_at": "2026-12-22T09:02:09.391798Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude-code",
+        "model": "claude-opus-5-6",
+        "name": "ci-worker-parallel"
+      }
+    }
+  ],
   "created_at": "2026-12-22T08:05:47.819873Z",
-  "updated_at": "2026-12-22T08:51:26.077295Z",
+  "updated_at": "2026-12-22T09:02:09.392078Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

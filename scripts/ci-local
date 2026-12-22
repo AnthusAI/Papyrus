@@ -10,7 +10,8 @@ Usage:  scripts/ci-local                      every group
 
 Before any group runs, the installed Python packages are compared with poetry.lock (every package in the groups and extras CI installs) and
 node_modules with package-lock.json (top-level packages); on any mismatch ci-local lists each package with its installed and locked version,
-prints the sync command and exits without running a group. --doctor makes the same comparison. The result goes into the --report file.
+prints the sync command and exits without running a group. It also stops when Node is too old for the suite or a console script of the virtualenv
+has lost its interpreter. --doctor makes the same checks. The result goes into the --report file.
 
 Each group is one workflow job (or one shard set of it): its steps run in order and stop at the first failure, as a job's do. The
 shards of a job run here as one run over the whole set (the shards together are the whole set). All groups start together; the
@@ -315,16 +316,31 @@ def lock_mismatches(node_root: Path) -> list[ci_lock_check.Mismatch]:
     return found
 
 
+def machine_problems() -> list[str]:
+    """What is wrong with this machine apart from package versions: the Node version, and console scripts that cannot start."""
+    node = subprocess.run(["bash", "-c", "node --version"], capture_output=True, text=True).stdout
+    problems = [ci_lock_check.node_version_problem(node)]
+    if VENV.joinpath("bin").is_dir():
+        broken = ci_lock_check.broken_scripts(VENV)
+        if broken:
+            problems.append(f"console scripts of the shared virtualenv have no interpreter ({', '.join(path.name for path in broken)}); repair with:  scripts/ci-local --sync")
+    return [problem for problem in problems if problem]
+
+
 def sync_installs(environment: dict[str, str]) -> None:
-    """The documented sync: poetry install --sync with CI's extras into the shared virtualenv, then npm ci where node is out of step."""
-    # Poetry 2 ignores VIRTUAL_ENV and keeps one virtualenv per project path, so run in a worktree it would build a new one and leave the shared one
-    # out of step (it did, 2026-12-12). Give it a virtualenvs directory whose entry for THIS checkout's path is a link to the shared virtualenv.
+    """The documented sync: poetry install --sync with CI's extras into the shared virtualenv, the package itself, then npm ci where node is out of step."""
+    # Poetry installs into VIRTUAL_ENV only when conda's base environment is not active and its virtualenvs folder has no envs.toml that names another one;
+    # otherwise it uses one virtualenv per project path and leaves the shared one out of step (2026-12-12). So take conda out of the environment and give it an
+    # empty folder. The path it installs through must be the virtualenv's own: it goes into the first line of every console script.
+    env = {name: value for name, value in environment.items() if not name.startswith("CONDA_")}
     with tempfile.TemporaryDirectory(prefix="ci-local-venvs-") as venvs:
-        tag = base64.urlsafe_b64encode(hashlib.sha256(str(REPO.resolve()).encode()).digest())[:8].decode()
-        (Path(venvs) / f"papyrus-newsroom-{tag}-py3.12").symlink_to(VENV)
-        env = {**environment, "VIRTUAL_ENV": str(VENV), "POETRY_VIRTUALENVS_PATH": venvs}
-        print(f"ci-local --sync: {ci_lock_check.SYNC_PYTHON}", flush=True)
-        subprocess.run(ci_lock_check.SYNC_PYTHON, shell=True, cwd=REPO, env=env, check=True)
+        env.update({"VIRTUAL_ENV": str(VENV), "POETRY_VIRTUALENVS_PATH": venvs})
+        for command, folder in ((ci_lock_check.SYNC_PYTHON, REPO), (ci_lock_check.SYNC_PACKAGE, MAIN_CHECKOUT)):
+            print(f"ci-local --sync: {command}  (in {folder})", flush=True)
+            subprocess.run(command, shell=True, cwd=folder, env=env, check=True)
+    repaired = ci_lock_check.repair_scripts(VENV)
+    if repaired:
+        print(f"ci-local --sync: gave {len(repaired)} console scripts their interpreter back: {', '.join(path.name for path in repaired)}", flush=True)
     for project in ci_lock_check.NODE_PROJECTS:
         if any(m.project == project for m in ci_lock_check.node_mismatches_in(REPO / project / "package-lock.json", REPO / project / "node_modules", project)):
             print(f"ci-local --sync: npm ci in {project}", flush=True)
@@ -359,13 +375,13 @@ def main() -> int:
     options = parser.parse_args()
 
     if options.doctor:
-        missing = []
+        missing = machine_problems()
         if not VENV.joinpath("bin", "python").exists():
             missing.append(f"the shared virtualenv is missing: {VENV}")
         for relative in ("node_modules", "infra/amplify-app-shell/node_modules"):
             if not (MAIN_CHECKOUT / relative).is_dir():
                 missing.append(f"{relative} is missing in the main checkout ({MAIN_CHECKOUT}); run npm ci there once")
-        if not missing:
+        if VENV.joinpath("bin", "python").exists() and (MAIN_CHECKOUT / "node_modules").is_dir():
             local = REPO / "node_modules"
             drift = lock_mismatches(REPO if local.is_dir() else MAIN_CHECKOUT)
             if drift:
@@ -395,8 +411,9 @@ def main() -> int:
     if options.sync or options.sync_only:
         sync_installs(environment)
     drift = lock_mismatches(REPO)
-    if drift:
-        print("ci-local: " + ci_lock_check.describe(drift), file=sys.stderr)
+    problems = machine_problems() + ([ci_lock_check.describe(drift)] if drift else [])
+    if problems:
+        print("ci-local: " + "\nci-local: ".join(problems), file=sys.stderr)
         return 2
     if options.sync_only:
         print("ci-local: the installs match the lock files")

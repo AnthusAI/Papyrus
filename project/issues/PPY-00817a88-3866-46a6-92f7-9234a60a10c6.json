@@ -40,10 +40,22 @@
       "text": "lead8: not started. Its blockers are still open: PPY-3b928d (the daily summary list) and PPY-769d1b (every-item lists: quiet hours and spacing); two of the five walkthroughs (daily MoM, every-item) cannot run until those exist, and the learning-loop walkthrough needs the learner (PPY-a7174b, held, see its comment). O1 to O3 of the learning loop (capture, preferred version, examples to the drafter) are built, so walkthrough-announce-then-massage can be written once the learner exists.",
       "created_at": "2026-11-19T11:47:28.816872Z",
       "comment_type": "default"
+    },
+    {
+      "id": "aef9be6f-0334-4e3d-8768-3ec1f85b4772",
+      "author": "home",
+      "text": "Finished 2026-12-22 on wip/newsletter-specs (2a5cb2488), ships in the next release: five walkthrough files, 29 scenarios, each with nobody acting, a correction and a duplicate wake. They exposed two faults fixed in the same commit: overdue unreleased issues were never cancelled on a live site, and Today never listed an email send. The specs close each send in the harness, so they do not prove a live send; see PPY-de0b7a.",
+      "created_at": "2026-12-22T09:19:20.761878Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-opus-5-6",
+        "name": "Papyrus lead"
+      }
     }
   ],
   "created_at": "2026-11-16T22:43:18.854807Z",
-  "updated_at": "2026-11-19T11:47:28.817130Z",
+  "updated_at": "2026-12-22T09:19:20.762130Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

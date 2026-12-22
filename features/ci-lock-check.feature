@@ -15,7 +15,7 @@ Feature: A local test run only counts when the installed packages match the lock
 
   Scenario: --sync brings the installs in step first
     When scripts/ci-local --sync runs
-    Then it runs poetry install --sync with the CI extras, then npm ci where node_modules is out of step, and compares again before any group
+    Then it runs poetry install --sync with the CI extras, installs the package itself from the main checkout, then npm ci where node_modules is out of step, and compares again before any group
 
   Scenario: The report records the lock check
     When scripts/ci-local --report writes its file
@@ -32,4 +32,19 @@ Feature: A local test run only counts when the installed packages match the lock
 
   Scenario: --sync reaches the shared virtualenv from any worktree
     When scripts/ci-local --sync or --sync-only runs in a worktree
-    Then poetry is given a virtualenvs directory whose entry for that worktree links to the shared virtualenv, so poetry 2 installs into it and not into a new one
+    Then poetry installs into the shared virtualenv by its own path, also when conda's base environment is active, and not into a new one
+
+  Scenario: Console scripts keep an interpreter that exists
+    Given a virtualenv whose pytest was installed through a temporary link that is gone, so it fails with "bad interpreter"
+    When scripts/ci-local --doctor runs
+    Then it names the script, and after scripts/ci-local --sync every console script starts with the virtualenv's own Python
+
+  Scenario: The package itself is installed, as in CI
+    Given a virtualenv without papyrus-newsroom, in which the CLI calls itself version 0.0.0+source
+    When scripts/ci-local runs, or scripts/ci-local --doctor
+    Then the missing package is listed with the sync command that installs it
+
+  Scenario: A Node that is too old for the suite stops the run
+    Given Node 22.12.0, with which two test files fail that pass with 22.24.0
+    When scripts/ci-local runs, or scripts/ci-local --doctor
+    Then no group runs and the message names the installed version and the version the suite needs
