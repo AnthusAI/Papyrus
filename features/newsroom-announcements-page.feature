@@ -44,6 +44,7 @@ Feature: The newsroom has an Announcements page that lists every announcement an
     And that line should show its cost "Cost $0.20" with an icon
     And that line should list the checks it passed "Fits X"
     And that line should list the checks it passed "Every claim is in the Story"
+    And that line should say "Announced on X by @handle_demo" with the time and a link to the post
 
   Scenario: The page leads to the announcement settings, outside the list
     Given I open the Announcements page at 1440 by 1000
