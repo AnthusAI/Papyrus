@@ -128,3 +128,29 @@ export function waitingWords(line: DeliveryLine, when: (iso: string) => string):
   }
   return "";
 }
+
+/** The X account ids the site knows by name, each with its handle without the @. Only the connected account has one; any other line keeps its account id. */
+export type AccountHandles = Readonly<Record<string, string>>;
+
+/** The handles for these lines: one read of the connected account, and none at all when no line is an X line. A site that cannot answer shows the account ids, as before. */
+export async function readAccountHandles(door: AnnouncementsDoor, lines: Pick<DeliveryLine, "channel">[]): Promise<AccountHandles> {
+  if (!lines.some((line) => line.channel === "x")) return {};
+  try {
+    const status = await readDoor(door, "announcements_account_status", {});
+    return status.accountId && status.accountHandle ? { [status.accountId]: status.accountHandle.replace(/^@/, "") } : {};
+  } catch {
+    return {};
+  }
+}
+
+/** The account as a person knows it: @handle for an X account the site has a name for, otherwise its id. */
+export function accountName(line: Pick<DeliveryLine, "channel" | "accountId">, handles: AccountHandles = {}): string {
+  const handle = line.channel === "x" ? handles[line.accountId] : undefined;
+  return handle ? `@${handle}` : line.accountId;
+}
+
+/** "Announced on X by @handle, 13 Nov 09:01 UTC" for a Delivery that went out; null for any other. */
+export function announcedWords(line: DeliveryLine, handles: AccountHandles, when: (value: string) => string): string | null {
+  const sent = line.state === "sent" ? (line.attemptLog ?? (line.lastAttempt ? [line.lastAttempt] : [])).findLast((attempt) => attempt.outcome === "sent" && attempt.at) : undefined;
+  return sent?.at ? `Announced ${line.channel === "x" ? "on X" : `by ${channelName(line.channel).toLowerCase()}`} ${line.channel === "x" ? "by" : "from"} ${accountName(line, handles)}, ${when(sent.at)}` : null;
+}
