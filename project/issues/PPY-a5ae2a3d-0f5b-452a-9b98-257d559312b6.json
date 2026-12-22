@@ -1,0 +1,20 @@
+{
+  "id": "PPY-a5ae2a3d-0f5b-452a-9b98-257d559312b6",
+  "title": "A published article keeps its draft page when an earlier version embedded an X post",
+  "description": "MoM, 2026-12-22, content-item-an-ai-can-now-send-its-experiments-to-a-robot-lab-ceff2da7c7dba6d1 (/articles/0b7f8be0/): v14 published 12:37 AM ET, page still v13's draft preview with noindex and the old cover; both translations too. Cause: projection/standard/spimes.py _snapshot_blocks draws earlier versions for the public history without TweetRendering, so Markus refuses ::tweet (v3 to v6 had one) and the whole build fails. Not caused by 6.38.2. Fix: branch fix/history-embedded-posts, released with PR #2918. Then: MoM to that version, rebuild the Story and its two translations, check live. Related: stories page status answered 'running, not a failure' for 40 minutes while every build failed (publish-job rows were state failed with the error); it must report the failure and its reason. Also: after a version update the site-wide __item-pages__ rebuild holds the one projection lease for about 2 hours, so publishes wait behind it.",
+  "type": "bug",
+  "status": "open",
+  "priority": 0,
+  "assignee": null,
+  "creator": null,
+  "parent": null,
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-22T06:30:07.615554Z",
+  "updated_at": "2026-12-22T06:30:07.616042Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}
