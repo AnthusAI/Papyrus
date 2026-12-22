@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "eaea96f2-44b2-450b-94fe-c957f9f83137",
+  "issue_id": "PPY-1db4fe9c-3870-4a20-b0b8-5b03cae7b35f",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-22T05:31:03.870Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Open a Story by its web address or public id on the CLI and MCP connector",
+    "description": "Ryan 2026-12-22: gave a content editor agent https://machines-on-machines.anth.us/articles/0b7f8be0/ and it could not locate the article, because the id in the URL is not the story id. Confirmed: stories show with 0b7f8be0 or the full URL answers not_found. The public id is a hash of the lineage id (PPY-461dbb), and the PublicIdClaim row maps it back; the console uses that, the CLI and connector do not. Fix: every command that takes a Story id also takes a public id, a public address or a console address, by keyed lookup; show, list and search print the public id and address.",
+    "issue_type": "bug",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": null,
+    "labels": []
+  }
+}
