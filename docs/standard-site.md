@@ -586,6 +586,46 @@ A site gets the Machines on Machines home and index layout, in its own theme, fr
 
 `card` names the built-in cards a site with no hook can use: `lead`, `large` (a group's card: the first is larger, a card alone sits beside its picture) and `small` for Stories; `post`, `cover`, `featured`, `brief` and `line` for posts, which have no blurb. In a prominence block the tier decides the size, and a post is drawn as a cover (lead), a featured card (feature) or a line (minimum). A Story with no picture draws no picture box, and a feature with no picture takes the whole panel. The rules use the theme's tokens (`--papyrus-radius-md`, `--papyrus-radius-xl`, `--papyrus-front-panel`, the fonts and colours the cards inherit), so each site's theme applies. The markup carries layout names only: no star value and no "accepted automatically" label reaches a public page. A site's `card` hook still takes over every card (it is called exactly as before, told its `tier` if it takes one), so a site keeps its own branding (halftone, stickers) in its hook and theme; an unknown `card` name with no hook is refused at projection and the error lists the built-in names.
 
+#### The front layout (Ryan, 2026-12-21)
+
+The tier cards above are the cards of the Machines on Machines index pages. The front layout is the page around them, factored out of that site's own code, so any site gets the whole composition from its page files and its theme (`front_layout.py`, `assets/papyrus-front-layout.css`; scenarios in `features_backend/site/standard-front-layout.feature`). A home page is two includes:
+
+```
+::include{kind="top" type="article" fallback="post" heading="Top articles" more="/articles/" moreLabel="All articles" side="about" posts="post" postsMore="/posts/" depends="*"}
+
+::include{kind="listing" type="article" sections="10" per="17" prominence="group" briefs="15" card="large" layout="front" heading="true" more="More {section}" unique="true"}
+```
+
+**The top** (`kind="top"`) is the head of the page:
+
+| Part | What it is | Attributes |
+| --- | --- | --- |
+| Lead | The best Story in the ranking, on two thirds of the width: a large picture loaded at once, a label, the largest headline, the date and the blurb. It always shows, whatever the Story's age and rating; a dwell window decides what a section features, never whether the page has a lead. | `type` (required), `fallback`, `section`, `by`, `tags`, `notTags`, `bucket`; `heading`, `more`, `moreLabel` for the line over it |
+| Side column | The site's own blocks beside the lead, top to bottom, by the names its `block` hook draws. The last one takes the height the lead leaves, so the column ends level with it. | `side="about,links"`, and `depends` for what the blocks read |
+| Latest posts | A panel under both: small 16:9 pictures beside headlines, newest first, in whole rows (three on a phone, four, six, eight). | `posts` (the type), `postsCount` (8), `postsHeading`, `postsMore`, `postsMoreLabel` |
+
+The top claims its Stories in the page ledger, so a later listing with `unique="true"` does not repeat them. A part with nothing to show is not drawn: with no side block the lead takes the width with its picture beside its words, and with no posts there is no panel. `data-shape` names what is left (`lead-side`, `lead`, `side`).
+
+**The sections** (`layout="front"` on a listing with `prominence`) are drawn as newspaper fronts under large headings: the section's name linked to its page, the lead and features beside the briefs, then the `more` link. Sections come in the order of their best recent Story. A front listing always draws the front, so a section whose Stories are all old, and every section of a site that has rated nothing, is a grid of briefs with pictures. Nothing leaves a hole: a front with no briefs takes the width, one or two briefs share it and draw larger pictures, and one or two briefs beside a tall lead grow to fill the column. Each group has the id `section-<name>`, for a table of contents in the side column. Without `sections="N"` the listing is one front with no heading, for a section's own page.
+
+`by="field:<name>"` reads a Story's section from a front matter field, for a site that stores its editorial Stories in one section and names the beat each is about in a field. It applies to `sections="N"` and to `section="<value>"`.
+
+The other index pages use the same includes: point `urls.types.<type>.index.source` or `urls.sections.<name>.index.source` at a page file.
+
+**A site's own picture, label and date.** A Story's stored cover is the card's picture. For a Story with none, the `card_picture(entry, page)` hook returns the site's own drawing (inline SVG, say), framed like a stored picture and hidden from assistive technology. `card_kicker(entry, page)` returns the label over the lead (the section's label without the hook). The date follows `site.dateFormat`. A `card` hook that returns `None` leaves that entry to the standard card, so a site can draw one kind of entry itself.
+
+**Theming.** Set these on `:root` or any ancestor of the content; every one has a default from the site's tokens:
+
+| Property | What it sets |
+| --- | --- |
+| `--papyrus-layout-gap`, `--papyrus-layout-section-gap` | The space between columns, and above each section |
+| `--papyrus-layout-heading-font`, `-heading-size`, `-heading-weight`, `--papyrus-layout-panel-heading-size` | Section headings (the font also draws the top's headline) and the posts panel's heading |
+| `--papyrus-layout-top-size`, `-lead-size`, `-feature-size`, `-brief-size` | The headline of the top, and of each tier in a section |
+| `--papyrus-layout-picture-ratio`, `-picture-radius`, `--papyrus-layout-brief-picture`, `-brief-ratio` | The shape of pictures, and the width and shape of a brief's |
+| `--papyrus-layout-quiet`, `--papyrus-layout-kicker`, `--papyrus-front-panel` | The colour of dates, of the label, and of the panels |
+
+The rules ride in one `<style data-papyrus="front-layout">` element on the pages that use the layout, after the prominence rules. A page that does not use it carries nothing and renders byte for byte as before. The markup names layouts only: no star value, dwell or review label.
+
 #### Moving a site that drew its own front
 
 A site that arranged the rows into a front in its own `page_finish` hook (Machines on Machines' `_newspaper_fronts`, MoM PR 488) keeps working on this release: core no longer emits `papyrus-row` rows, so the hook finds none to rearrange and leaves core's front as it is. To finish the move, on this release:

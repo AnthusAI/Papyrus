@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "9f8df75a-542b-4897-aab4-1b4937a5f463",
+  "issue_id": "PPY-8fbcf853-eb3c-4c5a-bffc-e9d031ccd67e",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-22T02:27:59.192Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Store surnames for 27 in-list author entries on Anth.us and MoM, then update both sites to 6.38.2",
+    "description": "From PPY-ad04ee. Papyrus 6.38.1+ prints plain-string authors as written, so people stored as strings inside a list would change from 'Gundlach, H.' to 'Hans Gundlach'. Counted 2026-12-21: Anth.us 17 entries in 11 published articles, MoM 10 entries in 1 (Astrophysicist Finds a Dwarf Planet Candidate). Convert those to {family, given}; readers should see no change. Bare strings are not affected. Saves new versions of 12 live articles, so it waits for Ryan's yes; both sites stay on 6.38.0 until then. Distinctive Mark has none and can update any time.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": null,
+    "labels": []
+  }
+}
