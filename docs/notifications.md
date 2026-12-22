@@ -52,6 +52,21 @@ A publish tells this function nothing (PPY-e3bb2b). The best-effort call that us
 
 The router has no story task (PPY-58d962). An every-item alert is the email Delivery of the Story's Announcement (`story-published:<lineage>`): its first attempt hands the router one `story.published` event, `delivery:<deliveryId>:a1`, naming the Delivery's `audience` lists (`announcements/email_channel.py`), with the title, link and summary read back from the alert's Markus words (`list_cadence/alert_text.alert_facts`). Caducus dedupes on the event id in the site's table, so a retry of an attempt mails nobody twice. The event fans out page by page over the `byList` index through the email queue; a reader on several of the lists gets one message, and the Delivery's counts are the tally of Caducus's own rows (`announcements/counts.py`).
 
+### How an approved issue goes out and is closed (PPY-de0b7a)
+
+Specified in [newsletter-send-path.feature](../features_backend/announcements/newsletter-send-path.feature).
+
+1. **Its time comes.** The Delivery's timer (or a person's approval after its time) wakes the shared runner, which opens attempt N: one conditional write, so of two runners one opens it.
+2. **The site hands it over.** The runner asks the site's `-broadcast-` function (`announcements/remote_email.py`; an X post goes the same way). The function reads the site's own record and refuses, with nothing sent, unless that attempt is open, the version that goes is the approved one (by a person under `hard` review or where a person let this Delivery go), its release time has come, no correction replaced it, and the event names exactly the Delivery's lists (`notifications/email_handover.py`). A site whose function does not exist or is older has no email channel: no attempt is opened and the Delivery waits.
+3. **Caducus mails it.** The event id is `delivery:<deliveryId>:a<N>` and Caducus accepts it once, makes one message for each reader, checks suppression and the reader's lists again and claims the message before it asks SES.
+4. **The flush function closes it.** Every hand-over, audience page, mailed message and SES event marks the attempt; each minute the marked attempts are settled. Settling only reads Caducus and never hands anything over. It closes the attempt when every page and every reader's turn has come, writes the counts, links the Stories that went, takes them out of the list's next issue and releases the Announcement, which is what Today lists.
+
+What a send can look like when something breaks: **Outcome unknown** when the hand-over had no answer and Caducus has no record (nothing sends it again by itself); **Failed** when no reader was mailed, including an empty list (`no confirmed reader was on the list for this issue`) and paused sending. A message SES gave no clear answer for counts as failed and is not mailed again, because it may have gone.
+
+A periodic issue goes to the readers who were on the list when its period began, one week before a weekly issue's time and one day before a daily one's: someone who confirms today first gets the issue after the next one starts.
+
+Limit: the flush function may not publish a page, so on a site with this plugin a list whose `workingDocument` is `story` is sent and recorded, but its archive page is not published and the function reports the refusal every minute. Keep such a list on `delivery` until that is built.
+
 ## Readers: Caducus public audiences
 
 The kind `story.published` (`src/papyrus_content/notifications/data/notification-kinds.json`) is class `public`: its audience is the readers who subscribed to the matching lists and confirmed. Readers, lists, consent evidence, suppression, tokens and abuse limits are Caducus's (`caducus.notify.audience`, [docs/public-audiences.md in AnthusAI/Caducus](https://github.com/AnthusAI/Caducus/blob/develop/docs/public-audiences.md)); the plugin builds the audience from the site's settings (`public.py`, `links.py`) and hands each reader action to `caducus.notify.handlers.public.dispatch`. The operators parameter no longer receives new stories.
