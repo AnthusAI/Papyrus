@@ -3,11 +3,11 @@
   "title": "Runner is the current coding machine: portable worker, low priority, measured wall clock",
   "description": "Ryan, 2026-12-12: \"Whichever machine we are using for coding at the time is the one that we use for CI.\" No dedicated machine, no service account, no separate token. The worker runs as the normal user on the current coding machine (today BlackbookM1: Apple M1 Max, 10 cores via `sysctl hw.ncpu`, 32 GB) with that user's existing `gh` login (statuses write and pull request read already come with it). It must work on any machine the same way when Ryan changes machines: a documented one-command start (`scripts/ci-worker`, launchd agent in the user's session optional), nothing machine-specific in the repo, nothing stored on the machine that another machine would need. The machine needs what `scripts/ci-local` already needs (shared Poetry venv with CI's extras, node_modules clone, Playwright Chromium); the worker checks that at start and says what is missing. Measure the full suite on BlackbookM1 three times, once idle and twice with typical interactive agent load, record the wall clocks and peak load as a comment next to hosted median 18 min and p90 45 min.\n\n## Acceptance criteria\n- The worker starts with one command on a machine that has only the repo, the shared venv and a `gh` login; nothing else is configured.\n- No credential, hostname or path is added to the repo or to a status.\n- Starting the worker on a second machine while the first is stopped continues the same queue (see PPY-61aec4).\n- Idle and loaded wall clocks and peak load are recorded.\n\n## Gherkin\nFeature: Any coding machine can be the runner\n  Scenario: The worker starts on the current machine\n    Given a machine with the repository, the shared virtual environment and a gh login\n    When the worker is started\n    Then it reports its core count and begins polling\n  Scenario: The worker names what is missing\n    Given a machine without the shared virtual environment\n    When the worker is started\n    Then it stops and names what to install\n  Scenario: Nothing machine-specific is published\n    When a status is posted\n    Then it has no hostname, path or email",
   "type": "task",
-  "status": "in_progress",
+  "status": "blocked",
   "priority": 2,
   "assignee": null,
   "creator": null,
-  "parent": "PPY-ee027be2-3371-45c9-87df-99dfd5b50122",
+  "parent": "PPY-a4512846-c416-4d91-afca-9b373cf23d6e",
   "labels": [
     "ci"
   ],
@@ -55,11 +55,28 @@
         "model": "GPT-6-Luna",
         "name": "dot"
       }
+    },
+    {
+      "id": "9a0dc9d1-01be-4a27-a2e2-4b358c67c49f",
+      "author": "home",
+      "text": "WAITING on Ryan, checked 2026-12-22. Done: the portable worker (#2585), dedicated mode (#2879), loaded measurements (15 to 26 minutes on this Mac; a direct run on Ryan's M3 for #2924). Left: one timing on an idle Mac, and handing the queue to a second Mac. This Mac is never idle while agents work, and the second Mac needs someone at it. Recommended answer: waive the idle timing; the session 'Papyrus newsroom CMS improvements' has proposed running both Macs, which would prove the handover.",
+      "created_at": "2026-12-22T08:51:08.773188Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-opus-5-6",
+        "name": "Papyrus lead"
+      }
     }
   ],
   "created_at": "2026-12-12T06:59:35.755063Z",
-  "updated_at": "2026-12-21T15:45:26.700862Z",
+  "updated_at": "2026-12-22T08:51:25.903592Z",
   "closed_at": null,
+  "agent": {
+    "platform": "claude_code",
+    "model": "claude-opus-5-6",
+    "name": "Papyrus lead"
+  },
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {

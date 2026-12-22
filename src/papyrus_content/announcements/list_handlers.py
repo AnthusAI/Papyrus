@@ -40,7 +40,7 @@ def recent(client: Any, arguments: dict, caller: Caller, policy: AgentPolicyStor
     from .lines import recent as read_recent
 
     limit = int(arguments.get("limit") or DEFAULT_PAGE)
-    return Outcome(read_recent(client, clock(), limit=limit, before=arguments.get("before") or None), _publication(client))
+    return Outcome(read_recent(client, clock(), limit=limit, before=arguments.get("before") or None, with_text=bool(arguments.get("text"))), _publication(client))
 
 
 def scheduled(client: Any, arguments: dict, caller: Caller, policy: AgentPolicyStore | None, clock: Callable[[], str], functions: Any) -> Outcome:

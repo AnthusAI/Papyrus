@@ -14,7 +14,9 @@ every Story that qualified by the time it starts, not the one that woke it.
 3. With none qualified and no issue yet, nothing is made. Otherwise the issue is made once (an Announcement and an email draft with no words, at the rung's approval) and ``Assembly.fill``
    adds what is new: best rated first, each with its blurb (the Story's title as a link to its own page, its dek, its first paragraph; a template, not a model). A person's slots, a
    removed Story, a Story already in a slot, a Story under the floor, a link that is not the Story's own and a blurb that repeats the last issue's sentences are all left out and said.
-4. A draft that now has words is ready. Nothing is approved, locked or sent here: the approval is the rung's and the lock time is the list's.
+4. An earlier issue of the list that nobody released before its next send time came is cancelled with the reason and its Stories are in this one (``periods.carry_forward``); a Story an
+   earlier issue sent (one approved late, while this one was already open) leaves this one, unless a person pinned it.
+5. A draft that now has words is ready. Nothing is approved, locked or sent here: the approval is the rung's and the lock time is the list's.
 
 Below the rung ``draft`` nothing is written: the run says what it would add. A list whose working document is an issue Story (PPY-2c29e5) is filled the same way over the Story's versions (``issue_story.StoryVersions``); its Delivery is rendered from the Story.
 The site's pause and rung are the agent policy, checked by the runner before any of this starts; a paused agent starts no run.
@@ -40,9 +42,9 @@ from papyrus_content.run_outcomes import OUTCOME_KEY, REASON_KEY
 
 from .alert_text import first_paragraph
 from .announce import APPROVAL_OF_RUNG, BELOW_DRAFT, NO_ITEMS, ROUNDUP, Candidate, effective_rung, email_plan, local_period, qualifies, settings_of
-from .period import next_period_start
+from .period import next_period_start, period_start
 from .read_ahead import WORKERS, ReadAhead, in_batches
-from .periods import read_history, window_start
+from .periods import carry_forward, read_history, window_start
 from papyrus_content.newsletter.slot_links import picture_address
 from .roundup_picture import PICTURE_STARS, picture_of
 from .settings import PERIODIC
@@ -57,6 +59,7 @@ PICTURE_WORKERS = 16   # the requests for a chunk's cover renditions at once (ea
 INDEX, PUBLISHED = "itemsByHeadStageForRating", "published"   # the published head rows, newest first (rating_agent.py reads the same partition)
 #: Why a list was not filled, in the words a person reads, and the run record's reason codes.
 APPROVED_WAITS = "the issue is approved for its time and unchanged, so the inserter waits until it returns to draft"
+EARLIER_GOING = "the issue before it is going out now, so the next one starts at the next wake"
 NO_TIME = "its page has no recorded time of going live or of being rated, so nobody can say it qualified after the last issue"
 NOT_DRAFT = "the issue has gone past the point where it can be filled"
 NO_ISSUE_CODE, NOTHING_NEW_CODE, FILLED_CODE = "no_items_reached_bar", "nothing_new", "filled"
@@ -103,6 +106,8 @@ class Services:
     retired: Callable[[Sequence[str]], Collection[str]] = lambda lineages: ()
     #: ``(list, this issue's key, {Story: Reference group}) -> {Story: a twin an earlier issue of the list sent}`` (``issue_story.sent_twins``).
     sent_twins: Callable[[str, str, Mapping[str, str]], Mapping[str, str]] = lambda list_id, key, groups: {}
+    #: ``(list, this issue's key, Stories) -> those an earlier issue of the list sent`` (``issue_story.already_sent``): asked only for a list that has sent an issue.
+    already_sent: Callable[[str, str, Sequence[str]], Collection[str]] = lambda list_id, key, lineages: ()
 
 
 @dataclass
@@ -119,6 +124,7 @@ class ListRun:
     version: int | None = None
     note: str = ""
     code: str | None = None         # why nothing was written, as a reason code
+    cancelled: list[str] | None = None   # the once-only keys of earlier issues that never went and were cancelled; their Stories are in this one
     entries: list[dict[str, Any]] | None = None   # the issue's slots as they stand after the run (``assemble_now`` asks for them)
 
     def as_dict(self) -> dict[str, Any]:
@@ -181,21 +187,32 @@ def assemble(services: Services, *, policy_rung: Callable[[str], str], now: str,
             done.append(ListRun(list_id, issue=key, would_add=[story.lineage for story in qualified], note=BELOW_DRAFT, code="rung_below_draft"))
             continue
         announcement = services.announcements.by_dedupe_key(key)
+        going = _earlier_issue_going(services.announcements.deliveries, history, moment)
+        if going and entry.get("workingDocument") == "story":
+            qualified = []   # the period's Story is made now and is empty until the issue before it has gone
+        elif going and announcement is None:
+            done.append(ListRun(list_id, issue=key, note=EARLIER_GOING, code="earlier_issue_going"))
+            continue
         if announcement is None:
             if not qualified and entry.get("workingDocument") != "story":
                 done.append(ListRun(list_id, issue=key, note=NO_ITEMS, code=NO_ISSUE_CODE))
                 continue
             announcement = _make_issue(services, entry, key, list_id, rung, send_at, by=by, now=now)
+        # An issue nobody released stays open until the list's next send time has come, so a person can still approve it late; then it is cancelled and its Stories are this issue's.
+        cancelled = list(carry_forward(services.announcements, history, key, _utc(period_start(entry, next_period_start(entry, moment))), by=by, now=now))
         if entry.get("workingDocument") == "story":
-            done.append(_fill_story(services, entry, key, list_id, announcement, qualified, by=by, now=now, earlier=_has_earlier_issue(history)))
+            done.append(_fill_story(services, entry, key, list_id, announcement, qualified, by=by, now=now, earlier=_has_earlier_issue(history), sent_before=bool(history.last_sent_at)))
+            done[-1].cancelled = cancelled
             continue
         delivery = _issue_delivery(services.announcements, announcement, services.account_id)
         held = [slot["story"] for slot in assembly.slots(delivery["id"])]
         picks = [pick_of(story) for story in sorted(qualified, key=lambda story: (-story.candidate.stars, story.qualified_at, story.lineage))]
         groups = services.groups([*held, *(pick.story for pick in picks)])
         filled = assembly.fill(delivery["id"], picks, by=by, stars=services.stars(held) if held else {}, last_issue=_last_issue(assembly, services, list_id, delivery["id"]), now=now,
-                               groups=groups, retired=services.retired(held) if held else (), sent_twins=_sent_twins(services, list_id, key, picks, groups, earlier=_has_earlier_issue(history)))
+                               groups=groups, retired=services.retired(held) if held else (), sent_twins=_sent_twins(services, list_id, key, picks, groups, earlier=_has_earlier_issue(history)),
+                               already_sent=_already_sent(services, list_id, key, held, picks) if history.last_sent_at else ())
         done.append(_result(services, list_id, key, delivery, filled, by=by, now=now))
+        done[-1].cancelled = cancelled
         if detail:
             done[-1].entries = issue_entries(assembly, services.announcements.deliveries, delivery["id"])
     return done
@@ -208,6 +225,13 @@ def issue_entries(assembly: Assembly, deliveries: Any, delivery_id: str) -> list
     row = assembly.versions.row(delivery_id)
     titles = {entry.url: entry.title for entry in parse(assembly.versions.text(row) or "").entries if entry.url} if assembly.versions.text(row) else {}
     return [{"story": slot["story"], "title": titles.get(slot["url"], ""), "url": slot["url"], "owner": slot["owner"], "pinned": slot["pinned"]} for slot in assembly.slots(delivery_id)]
+
+
+def _earlier_issue_going(deliveries: Any, history: Any, moment: datetime) -> bool:
+    """Whether the issue before this one is about to go by itself: its time has come, and a person approved it or its review lets it go. The list's tick and that issue's own timer come at the
+    same moment, so the run may be first; its Stories are on their way, and the next issue does not take them."""
+    now = _utc(moment)
+    return any(row.get("state") == records.READY and deliveries.releasable({**row, "nextAttemptAt": None}, now)[0] for row in history.unsent)
 
 
 def _has_earlier_issue(history: Any) -> bool:
@@ -223,7 +247,14 @@ def _sent_twins(services: Services, list_id: str, key: str, picks: Sequence[Pick
     return services.sent_twins(list_id, key, {pick.story: groups[pick.story] for pick in picks if pick.story in groups})
 
 
-def _fill_story(services: Services, entry: Mapping[str, Any], key: str, list_id: str, announcement: Mapping[str, Any], qualified: Sequence[Qualified], *, by: str, now: str, earlier: bool = True) -> ListRun:
+def _already_sent(services: Services, list_id: str, key: str, held: Sequence[str], picks: Sequence[Pick]) -> Collection[str]:
+    """The Stories in this issue, or about to be, that an earlier issue of the list sent. An issue approved after its time goes while the next one, which had carried its Stories, is already
+    open: those Stories leave the next one, so no reader gets a Story twice."""
+    return services.already_sent(list_id, key, list(dict.fromkeys([*held, *(pick.story for pick in picks)])))
+
+
+def _fill_story(services: Services, entry: Mapping[str, Any], key: str, list_id: str, announcement: Mapping[str, Any], qualified: Sequence[Qualified], *, by: str, now: str, earlier: bool = True,
+                sent_before: bool = False) -> ListRun:
     """Fill the period's issue Story: the same fill as a Delivery's (``Assembly``), over the Story's versions. First the Delivery is brought to the Story as it stands (an edit after an
     approval takes the approval back, so the issue is a draft again); an issue that is approved and unchanged is left alone until it returns to draft."""
     deliveries = services.announcements.deliveries
@@ -245,7 +276,8 @@ def _fill_story(services: Services, entry: Mapping[str, Any], key: str, list_id:
         picks = []
     groups = services.groups([*held, *(pick.story for pick in picks)])
     filled = assembly.fill(lineage, picks, by=by, stars=services.stars(held) if held else {}, last_issue=_last_issue(assembly, services, list_id, delivery["id"]), now=now,
-                           groups=groups, retired=services.retired(held) if held else (), sent_twins=_sent_twins(services, list_id, key, picks, groups, earlier=earlier))
+                           groups=groups, retired=services.retired(held) if held else (), sent_twins=_sent_twins(services, list_id, key, picks, groups, earlier=earlier),
+                           already_sent=_already_sent(services, list_id, key, held, picks) if sent_before else ())
     if filled.saved is not None and filled.saved.status == DROPPED:
         return ListRun(list_id, issue=key, delivery=delivery["id"], note=filled.saved.reason or "", code="dropped")
     delivery = issue_story.sync(deliveries, documents, delivery["id"], by=by, now=now, lineage=lineage)
@@ -265,7 +297,7 @@ def _result(services: Services, list_id: str, key: str, delivery: Mapping[str, A
     saved = filled.saved
     if saved is not None and saved.status == DROPPED:
         return ListRun(list_id, issue=key, delivery=delivery["id"], note=saved.reason or "", code="dropped")
-    if filled.wrote and saved.row.get("state") == records.DRAFTED:
+    if filled.wrote and saved.row.get("state") == records.DRAFTED and (services.announcements.deliveries.text(saved.row) or "").strip():
         services.announcements.deliveries.mark_ready(saved.row, by=by, now=now)   # the draft has its first words: ready at the approval it was made with
     version = int(saved.row["version"]) if filled.wrote else None
     code = FILLED_CODE if filled.wrote else NOTHING_NEW_CODE
@@ -277,6 +309,8 @@ def summary_of(done: Sequence[ListRun]) -> str:
         return "No list has an issue to assemble."
     parts = []
     for item in done:
+        if item.cancelled:
+            parts.append(f"{item.list_id}: cancelled {', '.join(item.cancelled)}, which never went, and carried its Stories forward")
         if item.would_add is not None:
             parts.append(f"{item.list_id}: {item.note} ({len(item.would_add)} Stories would be added)")
         elif item.added or item.removed:
@@ -288,7 +322,7 @@ def summary_of(done: Sequence[ListRun]) -> str:
 
 def declaration(done: Sequence[ListRun]) -> dict[str, str]:
     """What the run's output tells the runner: nothing when it wrote a version, and otherwise ``nothing`` with the reason."""
-    if any(item.code == FILLED_CODE for item in done):
+    if any(item.code == FILLED_CODE or item.cancelled for item in done):
         return {}
     codes = [item.code for item in done if item.code]
     return {OUTCOME_KEY: "nothing", REASON_KEY: codes[0] if len(set(codes)) == 1 else NOTHING_NEW_CODE}
@@ -297,7 +331,9 @@ def declaration(done: Sequence[ListRun]) -> dict[str, str]:
 def run_writes(done: Sequence[ListRun]) -> list[dict[str, Any]]:
     """For the run record (``agent_run_writes.py``): each version the run saved. A version is not removed, an editor saves the next one over it."""
     return [writes.not_reversible(item.delivery, "announcements_draft", f"Saved version {item.version} of the issue {item.issue}; the version before it is kept, and an editor's next version replaces it.")
-            for item in done if item.version]
+            for item in done if item.version] + [
+                writes.not_reversible(key, "announcements_draft", f"Cancelled the earlier issue {key}, which never went, so its Stories carry forward; no operation un-cancels an Announcement.")
+                for item in done for key in item.cancelled or ()]
 
 
 # --- the Stories that qualified: the real reader -----------------------------------------------------------------------------------------------------
@@ -404,7 +440,8 @@ def services_for(client: Any, environ: Mapping[str, str], *, settings: Any, tena
     return Services(state=lambda: settings.read(tenant), announcements=Announcements(client, deliveries), qualified=qualified,
                     stars=lambda lineages: {lineage: int(facts_of(lineage).stars) for lineage in held(lineages)}, account_id=tenant, edit_settings=edit_settings or Functions(client).read,
                     groups=groups_of, retired=lambda lineages: [lineage for lineage in held(lineages) if facts_of(lineage).retired],
-                    sent_twins=lambda list_id, key, groups: issue_story.sent_twins(ahead, Announcements(client, deliveries), list_id, key, groups))
+                    sent_twins=lambda list_id, key, groups: issue_story.sent_twins(ahead, Announcements(client, deliveries), list_id, key, groups),
+                    already_sent=lambda list_id, key, lineages: issue_story.already_sent(ahead, Announcements(client, deliveries), list_id, key, lineages))
 
 
 def worth_reading(rows: Iterable[Mapping[str, Any]], since: str | None, tenant: str | None) -> Iterator[Mapping[str, Any]]:

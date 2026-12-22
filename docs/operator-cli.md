@@ -617,12 +617,13 @@ Procedures, their runs and agents.
 | `papyrus procedures overdue wake <id> --record Delivery|ReviewRequest --reason VALUE` | Wake now one Overdue record. | editorial | MCP and CLI |
 | `papyrus procedures pause [<agent>] --reason VALUE` | Pause one agent, or every agent on the site. | editorial | MCP and CLI |
 | `papyrus procedures resume [<agent>] --reason VALUE` | Resume one agent, or the site. | editorial | MCP and CLI |
+| `papyrus procedures adopt --id VALUE --responsibility VALUE [--from VALUE] [--on-instruction-of VALUE] [--quote VALUE] [--agent VALUE] [--dry-run]` | Name the standing responsibility a procedure fills. | editorial | MCP and CLI |
+| `papyrus procedures set-rung --id VALUE --rung off|observe|propose|draft|prepare|publish_soft|publish_auto --reason VALUE [--scope VALUE] [--apply]` | Set how far one agent may go on this site. | editorial | MCP and CLI |
 | `papyrus procedures runs undo <run> --reason VALUE` | Undo what one run wrote. | editorial | MCP and CLI |
 | `papyrus procedures validate-definitions --dir VALUE [--core VALUE]` | Check a folder of agent definition files offline. | cli | CLI only |
 | `papyrus procedures apply-definitions [--dir VALUE] [--core VALUE] [--root VALUE] [--site-registry VALUE] [--dry-run] [--check]` | Apply the agent definitions to the site, as its deploy does. | operator | CLI only |
 | `papyrus procedures sync-schedules --brand VALUE [--dry-run] [--check]` | Make the site's schedule group agree with the applied definitions. | operator | CLI only |
 | `papyrus procedures write-listeners [--dir VALUE] [--core VALUE] [--root VALUE] [--dry-run] [--check]` | Write the site's listener index from the agent definitions. | operator | CLI only |
-| `papyrus procedures set-rung --id VALUE --rung VALUE --reason VALUE [--dir VALUE] [--core VALUE] [--apply] [--scope VALUE]` | Set how far one agent may go on this site. | cli | CLI only |
 | `papyrus procedures set-budget --reason VALUE [--period VALUE] [--agent VALUE] [--apply] [--amount N] [--per-run N]` | Set the site's AI budget, or one agent's budget for a run. | cli | CLI only |
 | `papyrus procedures seed-required [--site-registry VALUE] [--root VALUE] [--dry-run] [--check] [--json]` | Register the procedures every site needs. | operator | CLI only |
 | `papyrus procedures register --file VALUE --key VALUE [--root VALUE] [--title VALUE] [--description VALUE] [--dry-run] [--json]` | Register a Tactus procedure file on the site. | operator | CLI only |
@@ -633,7 +634,6 @@ Procedures, their runs and agents.
 | `papyrus procedures check-reference-action-contract` | Check the Reference action contract. | operator | CLI only |
 | `papyrus procedures create-automation [--id VALUE] [--title VALUE] [--description VALUE] [--procedure VALUE] [--enabled VALUE] [--input VALUE] [--kind VALUE] [--monitor VALUE] [--publication VALUE] [--config VALUE] [--on-stage VALUE] [--next-stage VALUE] [--timeout-seconds VALUE] [--max-concurrent VALUE] [--max-hops VALUE] [--dry-run] [--json]` | Create an automation record. | operator | CLI only |
 | `papyrus procedures update-automation --id VALUE [--title VALUE] [--description VALUE] [--procedure VALUE] [--enabled VALUE] [--input VALUE] [--kind VALUE] [--monitor VALUE] [--publication VALUE] [--config VALUE] [--on-stage VALUE] [--next-stage VALUE] [--timeout-seconds VALUE] [--max-concurrent VALUE] [--max-hops VALUE] [--dry-run] [--json]` | Change an automation record. | operator | CLI only |
-| `papyrus procedures adopt --id VALUE --responsibility VALUE [--from VALUE] [--on-instruction-of VALUE] [--quote VALUE] [--agent VALUE] [--dry-run] [--json]` | Name the standing responsibility an automation fills. | cli | CLI only |
 | `papyrus procedures list-attention [--json]` | List the runs that need a person. | cli | CLI only |
 | `papyrus procedures acknowledge-run --run VALUE [--dry-run] [--json]` | Take one run off the attention list. | cli | CLI only |
 | `papyrus procedures skip-trigger --monitor VALUE --source VALUE --reason VALUE [--procedure VALUE] [--dry-run] [--json]` | Close a monitor's waiting item so it is never started. | cli | CLI only |
@@ -769,7 +769,7 @@ Social announcements.
 | Command | What it does | Lane | Where |
 | --- | --- | --- | --- |
 | `papyrus announcements scheduled list [--limit N] [--before VALUE] [--after VALUE]` | List the Deliveries waiting for a time, soonest first. | editorial | MCP and CLI |
-| `papyrus announcements history list [--limit N] [--before VALUE]` | List the Announcements, newest first, and what is overdue. | editorial | MCP and CLI |
+| `papyrus announcements history list [--limit N] [--before VALUE] [--text]` | List the Announcements, newest first, and what is overdue. | editorial | MCP and CLI |
 | `papyrus announcements preview <story>` | Build the exact post a Story would get, sending nothing. | editorial | MCP and CLI |
 | `papyrus announcements deliveries preview <delivery> [--version N] [--text VALUE] [--language VALUE] [--email-settings VALUE]` | Show a Delivery's words as its channel will show them. | editorial | MCP and CLI |
 | `papyrus announcements stories list <story>` | Where a Story was announced. | editorial | MCP and CLI |

@@ -249,11 +249,17 @@ A roundup issue is written as the words of its Delivery (the draft editor and th
 
 Built (`newsletter/slot_links.py`, PPY-cb3cc9; not yet called by a save path): any link in a slot's blurb must be the slot's own Story page or appear in that Story (its text or its listed links), compared without scheme, `www.` or a trailing slash. `link_problems` returns one plain sentence per link that is neither, so a save can be refused naming it. Spec: `features_backend/readers/newsletter-slot-links.feature`.
 
-### The living issue (rules built, not yet wired)
+### Retiring this plugin's issue, approval, schedule and send code (PPY-4108ef)
 
-Status: the pure rules are Built (`newsletter/living_issue.py`, `features_backend/readers/newsletter-living-issue.feature`, PPY-4108ef); persistence, the Story body, the panel, the scheduler and the move of sending to Caducus are not. Today's issues still use the lifecycle below.
+The living issue, one document that fills through the week and that people steer, is built on the Announcement and Delivery records ([notifications](notifications.md)), and the copy of its rules that was here is gone. The rest of this section is what a site on this plugin still sends with: `issues.py`, `issue_records.py`, `scheduler.py`, `ledger.py`, `plugin_email.py`, `compose.py`, `send.py`, `worker.py`, `roundup.py`, `selection.py`, the issue routes of `handler.py` and `panel.py`, `amplify/plugins/newsletter/sending.ts` and the console's Newsletter panel. It is deleted, and nothing is kept beside it, once this is true, in order:
 
-The issue is one document with blocks that have one owner each. **Machine:** the entries in each section slot (a Story id with who added it, when and why). **Human:** subject, preheader, intro, outro, section headings, an entry's copy override and its order pin. Every write is a new version with its actor and the blocks it touched, made conditional on the version it started from: writers of different blocks both land; a second writer of the same block is told and sees the newer text (`Conflict`). A person editing a machine entry pins it. An agent may not write a field a person has touched (`NeedsSuggestion`: it posts in the Story's conversation). A person removes an entry with a required reason, which writes an exclusion the inserter honours until a person restores it (a new record; nothing is deleted). The floor outranks pins: an entry under the floor is removed even if pinned, recorded as `below floor`, and comes back with the person's copy if it is rated up again. An admin approves one version by its fingerprint; the inserter is paused while approved; any later edit or below-floor removal returns the issue to draft with the note "edited after approval; approve again"; an issue with no entries cannot be approved; at fire time `ready_to_send` re-checks the fingerprint.
+1. The notifications path has mailed a real issue on a site that never had this plugin (Machines on Machines).
+2. On each site that has this plugin: no issue is scheduled or sending, its weekly draft schedule is off, and `announcements/issue_conversion.py check` finds a Delivery for every sent `ISSUE#` row.
+3. The site has the notifications plugin beside this one, with the same list ids, and `migration_cli plan`, `run` and `verify` are clean; signup and preferences then go to the notifications pages.
+4. The site's lists document has its weekly list (a person has seen the console's draft editor for it) and one issue has gone out through it.
+5. The site's config drops this plugin, and its old newsletter page addresses lead to the notifications pages.
+
+The code goes in the first release after the last such site has done step 5: a site cannot take that release before.
 
 ### Issue lifecycle
 

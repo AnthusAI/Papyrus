@@ -24,7 +24,7 @@ def on_instruction_of(caller: Any, *, person: str = "", quote: str = "", agent: 
     if not caller.is_admin or not caller.subject:
         raise PolicyError("not_authorized", "The signed-in session is not an admin's, so nothing can be changed here.")
     who = (agent or "").strip() or "an agent"
-    return replace(caller, kind="person", subject=f"{caller.subject} via cli ({who})"), _record(person, quote, agent, caller.subject)
+    return replace(caller, kind="person", subject=f"{caller.subject} via {caller.through or 'cli'} ({who})"), _record(person, quote, agent, caller.subject)
 
 
 def on_instruction_with_operator_credentials(caller: Any, *, person: str = "", quote: str = "", agent: str = "") -> tuple[Any, str]:

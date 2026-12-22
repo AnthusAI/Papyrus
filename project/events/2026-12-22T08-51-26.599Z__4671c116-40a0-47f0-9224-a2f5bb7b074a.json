@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "4671c116-40a0-47f0-9224-a2f5bb7b074a",
+  "issue_id": "PPY-4600f437-f04b-4eab-932e-bd9000125818",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-22T08:51:26.599Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Spike: attach custom operations from our own nested stack, before the 500-resource limit",
+    "description": "From PPY-837780, option 2, recommended before 2027-01-15. FunctionDirectiveStack held 341 (MoM), 373 (Shipped), 367 (Distinctive), 335 (Anth.us) and 335 (TI) deployed resources on 2026-12-22; the guard fails at 450, forecast for late January to February 2027. Question to answer: does Amplify let a CDK NestedStack of ours attach AppSync data sources and resolvers to backend.data.resources.graphqlApi for fields declared in the schema, in place of the resolver Amplify generates? Prove it by synth on a throwaway backend definition, moving one custom operation, and report the resource counts before and after, what typing and auth we keep, and the migration order for live sites. No live deploy.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": null,
+    "labels": []
+  }
+}

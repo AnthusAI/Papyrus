@@ -3,7 +3,7 @@
   "title": "Topic cluster reach ignores outlier members; topic labels name the theme",
   "description": "As an editor, I want a pending Reference to be placed in a topic cluster only when it is really near that cluster, and each cluster's label to name its theme, so the cluster context given to the Cyclotron is selective and readable.\n\n## Problem (measured live on Machines on Machines, run topics-900d00a4e6f8dbc8, 25 topics, 1,615 accepted References, 2026-12-13)\n1. topics context placed 10,304 pending References and only 19 fell outside every cluster. A cluster's reach (extent) was the cosine of its LEAST similar accepted member to its centre, so one outlier member stretched the reach over almost everything.\n2. Some labels name one document (\"AI-powered sister-driving game demo\", \"Muse agent sends Matt Robb's address\") instead of the theme: the label prompt asked for a \"short, specific\" label from only 4 documents.\n\n## Design\n1. Keep Ryan's principle: reach comes from the cluster's own accepted members, no threshold set by hand. Replace the min with the lower Tukey fence of the members' similarity-to-centre distribution (Q1 - 1.5 IQR, the standard outlier rule, no tunable), clipped to the observed min so it never reaches further than the old extent. Shared engine function in topic_context.py; stored context version bumps so old contexts are recomputed.\n2. Label prompt (topic-label-2): keywords plus several representative documents, ask for the theme the documents share, never one event, person or product. Cost stays tiny: one call per topic.\n\n## Done\nGherkin + pytest for both; PR to develop.",
   "type": "story",
-  "status": "open",
+  "status": "closed",
   "priority": 1,
   "assignee": null,
   "creator": null,
@@ -17,11 +17,23 @@
       "text": "Measured against the stored run topics-900d00a4e6f8dbc8 (read-only, production vectors): old rule 19 of 10,304 pending outside every cluster (matches the stored context); lower Tukey fence 133 of 10,304 outside. Per-cluster reach moved on 15 of 25 clusters, most on #14 'Muse agent...' 0.2549 to 0.4909, #21 0.3832 to 0.5848, #15 0.3404 to 0.4602, #0 0.1762 to 0.2667; the other 10 had no outlier below the fence. Reach is still loose because summary-vector cosines to a cluster centre are low (0.27 to 0.58): a separate follow-up.",
       "created_at": "2026-12-13T10:42:48.044529Z",
       "comment_type": "default"
+    },
+    {
+      "id": "965e84ad-6145-499b-8f2f-266776149c7b",
+      "author": "home",
+      "text": "Shipped in 6.25.0: cluster reach uses the lower Tukey fence, and the label prompt topic-label-2 names the theme. Measured on the stored run (pending outside every cluster 19 to 133 of 10,304). Both are in the released code at 6.40.0, with Gherkin and pytest.",
+      "created_at": "2026-12-22T08:48:10.478971Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-opus-5-6",
+        "name": "Papyrus lead"
+      }
     }
   ],
   "created_at": "2026-12-13T10:39:03.351780Z",
-  "updated_at": "2026-12-13T10:42:48.044770Z",
-  "closed_at": null,
+  "updated_at": "2026-12-22T08:48:10.629441Z",
+  "closed_at": "2026-12-22T08:48:10.629412Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {}

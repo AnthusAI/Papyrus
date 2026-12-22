@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "36f5105f-46c1-476f-b464-c296195ecfed",
+  "issue_id": "PPY-aab6508c-3963-4e89-97fb-9a741e0a2b2e",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-22T09:11:33.113Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Recorded run cost leaves out earlier model requests of a turn",
+    "description": "Found 2026-12-22 on Distinctive Mark: one ruling analysis recorded 303 output tokens for a draft of about 3,200 characters, so costUsd seems to count only the last model request of a multi-turn agent run. Recorded per ruling 0.0133 USD; estimated real cost up to about 0.10. Budgets, Today's cost and the automation limits read this number. Find where usage is summed for Tactus agent turns and count every request.",
+    "issue_type": "bug",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": null,
+    "labels": []
+  }
+}

@@ -38,7 +38,9 @@ VERBS: tuple[Verb, ...] = (
        ("papyrus announcements scheduled list", "papyrus announcements scheduled list --limit 10 --before 2026-12-14T00:00:00Z")),
     _v("history list", "Discover", "List the Announcements, newest first, and what is overdue.",
        "The Announcements list: Announcements newest first, one line for each live Delivery, and every Delivery that is overdue. A page never splits Announcements released at the same "
-       "moment; --before takes the next value of the last page.", ("papyrus announcements history list --limit 10",)),
+       "moment; --before takes the next value of the last page. Each line has the account, every attempt with its time and the channel's answer, the checks its words passed, the cost and the "
+       "post's address. --text adds the words themselves (what went, or the newest draft); each is a file read, so use it with a short --limit.",
+       ("papyrus announcements history list --limit 10", "papyrus announcements history list --limit 5 --text")),
     _v("preview", "Discover", "Build the exact post a Story would get, sending nothing.",
        "Build the post a Story would get (text, link with its UTM tags, length and every check) without sending or recording anything. It makes one model call, on the site's own function (its public address, URL settings and model key), from the command line and the hosted tools alike.",
        ("papyrus announcements preview story-1",), positionals=(S,)),

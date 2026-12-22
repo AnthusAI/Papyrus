@@ -129,6 +129,20 @@ def cli_story(context, stage):
     context.client = FakeAuthoringClient({"Item": [row_of(lens)]})
 
 
+@given('the Story\'s rows belong to the publication "{tenant}"')
+def story_of_a_publication(context, tenant):
+    row = {**row_of(state(context)), "tenantId": tenant, "languageGroupId": f"{tenant}#{LINEAGE}", "language": "en"}
+    context.client = FakeAuthoringClient({"Item": [row]})
+
+
+@then('the finding "{check}" names the address built from the Story\'s own id')
+def finding_names_own_address(context, check):
+    from papyrus_content.story_public_id import computed_public_id
+
+    found = next(each for each in context.findings if each["check"] == check)
+    assert f"/articles/{computed_public_id(LINEAGE)}/" in found["message"], found
+
+
 def run_checks(context, lens_name=None):
     lens = state(context)
     story = evidence.story_from_row(row_of(lens))

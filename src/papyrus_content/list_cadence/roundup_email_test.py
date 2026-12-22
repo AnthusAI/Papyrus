@@ -109,3 +109,12 @@ def test_a_story_with_no_picture_is_text_only_and_the_plain_text_is_the_same_wit
 def test_only_the_first_story_is_the_lead_even_when_it_has_no_picture():
     html = _mail("[Plain](https://m.example/c/) No cover.\n\n[Second](https://m.example/b/) Dek.\n" + PICTURE).html
     assert 'width="168"' in html and 'width="536"' not in html
+
+
+def test_an_issue_storys_title_is_the_subject_once_a_person_changed_it_and_never_the_intro():
+    entry = {"name": "The weekly", "cadence": "weekly", "template": "roundup", "timeZone": "America/New_York"}
+    row = {"audience": ["weekly"], "releaseAt": "2026-12-14T09:00:00Z"}
+    made = roundup_email.roundup_facts(row, "# The weekly: 2026-W51\n\n[A story](https://a.example/s) Its words.", {"weekly": entry}, "Machines", "https://a.example/")
+    assert (made["title"], made["summary"]) == ("The weekly from Machines, December 14", "1 story from the past week.")
+    named = roundup_email.roundup_facts(row, "# What broke this week\n\n[A story](https://a.example/s) Its words.", {"weekly": entry}, "Machines", "https://a.example/")
+    assert (named["title"], named["summary"]) == ("What broke this week", "1 story from the past week.")

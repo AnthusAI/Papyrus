@@ -297,7 +297,7 @@ class PictureUploads:
         round_id = candidate_id.replace("candidate-", "round-", 1)
         earlier = self.store.get_candidate(candidate_id)
         if earlier is not None and earlier["status"] not in CLOSED:
-            return Outcome(self._result(earlier, checks), publication)
+            return Outcome(self._result(self._with_owner_said_now(earlier, arguments, caller, ours=ours), checks), publication)
         self._commit(light)
         if dark:
             self._commit(dark)
@@ -312,6 +312,19 @@ class PictureUploads:
                          "darkByteSize": dark.slot.byte_size, "darkSha256": dark.slot.sha256} if dark else {})}
         self.store.save_candidate(candidate)
         return Outcome(self._result(candidate, checks), publication)
+
+    def _with_owner_said_now(self, candidate: dict, arguments: dict, caller: Caller, *, ours: bool) -> dict:
+        """The same picture brought in again is the same candidate, and what is said now about whose it is replaces what was said before (PPY-6cc171): --ours on a file brought in earlier with a
+        credit is not dropped, and neither is a credit on one that was called ours. The candidate's next version keeps who added it and records who said this, and when."""
+        if candidate["origin"] != "upload":
+            return candidate   # a figure is ours, and a picture from an address is not: neither can be said otherwise
+        before = candidate.get("provenance") or {}
+        said = {"ours": ours, **{name: arguments.get(name) for name in ("credit", "licence", "sourceUrl")}}
+        if all((before.get(name) or None) == (value or None) for name, value in said.items()):
+            return candidate
+        changed = {**candidate, "provenance": {**before, **said, "ownerSaidBy": caller.subject, "ownerSaidByKind": caller.kind, "ownerSaidThrough": caller.through, "ownerSaidAt": self.now()}}
+        self.store.save_candidate(changed)
+        return changed
 
     @staticmethod
     def _candidate_id(target: dict, light: Stored, dark: Stored | None, kind: str = "upload") -> str:

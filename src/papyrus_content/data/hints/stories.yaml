@@ -88,3 +88,21 @@
   kind: related
   command: "papyrus reviews show {request}"
   why: "Read the request later to see whether a person has answered it."
+
+- id: stories.stale.read-again
+  after: [stories save-revision, stories save-revision-from-files, stories update, stories set-rating, stories clear-rating, stories schedule, stories request-publish, stories publish, stories unpublish, stories set-stage, stories spike, stories retire, stories delete]
+  "on": refusal
+  error: stale_revision
+  when: refused_story_named
+  kind: required
+  command: "papyrus stories show {story}"
+  why: "The Story changed since you read it. Read it again and quote the version-id and revision it shows."
+
+- id: stories.publish.open-steps
+  after: stories publish
+  "on": refusal
+  error: checklist-open
+  when: refused_story_named
+  kind: required
+  command: "papyrus stories procedure show {story}"
+  why: "Required steps are still open, so nothing was published. This lists each one and the command that does it."

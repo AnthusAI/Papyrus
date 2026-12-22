@@ -47,6 +47,19 @@ This page is the inventory behind epic PPY-2069d6. Each operation has one home:
 | Stuck projection lease | `aws dynamodb` | Break-glass, with a server command later |
 | Whole-site and cross-account copies | `system site copy`, `system content copy-backend` | Break-glass: they bypass the API across accounts |
 
+## Editor work
+
+What an editor or an editor's agent does should need `papyrus login` and nothing else, on the command line and on the hosted tools (epic PPY-83bba1).
+
+| Operation | Today | Home |
+|---|---|---|
+| See what is paused | `papyrus procedures pauses list` | Existing CLI and hosted tools, sign-in only |
+| Merge a duplicate Concept, change a Concept's kind | `papyrus knowledge concepts merge`, `change-kind` | Existing CLI and hosted tools, sign-in only |
+| Raise or withdraw a review request, mark steering applied, set who is told, handle reader submissions | `papyrus reviews raise`, `withdraw`, `mark-applied`, `set-recipients`, `list-submissions`, `mark-submission-handled`, AWS credentials | Editorial lane with a server check (PPY-1f0e1e) |
+| Create or change an automation | `papyrus procedures create-automation`, `update-automation`, AWS credentials | Editorial lane with a server check (PPY-1f0e1e) |
+| Label a Reference, save one as a draft article, merge identifiers that name one work | `papyrus references add-label`, `remove-label`, `promote-to-article`, `merge-duplicate-identifiers`, AWS credentials | Editorial lane with a server check (PPY-1f0e1e) |
+| Send steering and corpus files to the site | `aws s3 cp` and `aws s3 sync` | New CLI over the upload slots (PPY-cdd930) |
+
 ## Pictures
 
 Picture work runs on a person's sign-in, for operators too (Ryan, 2026-12-11; PPY-7ddedb). The site's image door admits the editors group through a sign-in token and records the client the person came through (command line, MCP or the newsroom); AWS credentials carry neither, so there is no AWS way to put a picture on a Story.
@@ -55,6 +68,12 @@ Picture work runs on a person's sign-in, for operators too (Ryan, 2026-12-11; PP
 |---|---|---|
 | Bring a picture in, choose it, put it on a Story or take it off; the visual style and its examples | `papyrus images ...` | Existing CLI, sign-in only |
 | Save a Story with a folder of pictures | `papyrus stories save-revision-from-files --images DIR` | Existing CLI, sign-in only |
+
+| Save a translated figure and its dark picture | `papyrus figures variants save-revision` writes the bucket with the person's identity-pool credentials; not on the hosted tools | New server API: the upload slots and the server's save (PPY-5ec66a) |
+| Keep our own copy of a Reference's thumbnail | `papyrus references enrich-images`, AWS credentials | New server API: the site's one safe fetch (PPY-d1e3bf) |
+| Make a picture's missing sizes again | `papyrus system pages create-renditions`, AWS credentials | New server API: the site asks, on `stories page refresh` (PPY-f0befb) |
+| Add an example picture to the visual style from a chat host | `papyrus images pictures create` takes a file on the machine; not on the hosted tools | New server API: an upload or an address (PPY-bcdb0a) |
+| Insert image in the newsroom | The browser writes `media/*` with the editor's identity-pool credentials | The upload slots, then the groups lose that write (PPY-0c2afc) |
 
 Every `images` command and `stories save-revision-from-files` refuses the IAM lane before it reaches the site. `papyrus --auth iam images apply ...` (or the same with `PAPYRUS_GRAPHQL_AUTH=iam`) answers:
 

@@ -285,6 +285,72 @@ class StaffAutomationCommands:
             raise tools.Unavailable("Run now is unavailable: the site could not start the run.")
         return result
 
+    def _admin_caller(self, principal):
+        """The caller of a change only the site's admin makes, a person or an agent in that admin's session: an admin by the verified token, or on the AWS lane by the credentials."""
+        from dataclasses import replace
+
+        caller = self._caller(principal)
+        return replace(caller, is_admin=True, subject="operator credentials") if _on_iam_lane(principal) else caller
+
+    def procedure_adopt(self, principal, *, id: str, responsibility: str, movingFrom: str | None = None, onInstructionOf: str | None = None, quote: str | None = None,
+                        agent: str | None = None, dryRun: bool = False) -> dict:
+        from .automation_adoption import adopt
+        from .automations import AutomationError
+        from .story_provenance import agent_name_of, current_provenance
+
+        try:
+            return adopt(self.client, self._admin_caller(principal), id, responsibility, apply=not dryRun, on_instruction_of=onInstructionOf or "", quote=quote or "",
+                         agent=agent or agent_name_of(current_provenance()) or "", moving_from=movingFrom or "")
+        except AutomationError as error:
+            raise _tools().InvalidArgument(str(error)) from None
+
+    def _agent_definitions(self) -> list:
+        """The agents a rung is checked against: on the command line the definition files (``--dir`` and ``--core``, as ``apply-definitions`` reads them), on the hosted tools the
+        copies the site's deploy registered, which are what the site runs."""
+        if self.through != "cli":
+            from .agent_policy.console_rungs import registered_definitions
+            from .graphql_authoring import AUTOMATION_FIELDS
+
+            return registered_definitions(self.client.list_tenant_rows("Automation", AUTOMATION_FIELDS))
+        from pathlib import Path
+
+        from .agent_definitions import definition, release
+
+        given = self.local_inputs.get("dir")
+        folder = Path(given or release.SITE_FOLDER)
+        if given and not folder.is_dir():
+            raise _tools().InvalidArgument(f"The folder of definitions {folder} is not there.", field="dir")
+        try:
+            return release.load(folder if folder.is_dir() else None, Path(self.local_inputs.get("core") or definition.CORE_DIRECTORY))
+        except release.ReleaseError as error:
+            raise _tools().InvalidArgument(str(error)) from None
+
+    def procedure_set_rung(self, principal, *, id: str, rung: str, reason: str, scope: list[str] | None = None, apply: bool = False) -> dict:
+        """Preview a rung, or with ``apply`` save it. Signed in, the site's agent-policy function makes the change and checks the caller's own token again."""
+        from .agent_definitions import cli as definitions_cli
+        from .agent_policy import PolicyError, set_rung
+
+        tools = _tools()
+        named: dict[str, str] = {}
+        for item in scope or ():
+            dimension, _, value = item.partition("=")
+            if not dimension or not value:
+                raise tools.InvalidArgument("--scope takes DIMENSION=VALUE, for example --scope channel=linkedin.", field="scope")
+            named[dimension] = value
+        tenant_id = getattr(self.client, "tenant_id", None)
+        if not tenant_id:
+            raise tools.InvalidArgument("The site's tenant is not known, so the policy of one site cannot be named. On the command line, pass --site or sign in to the site.")
+        try:
+            policy = definitions_cli._policy_store_for_site(self.client)
+        except ValueError as error:   # the command line does not know the site's bucket: the message says how to sign in
+            raise tools.InvalidArgument(str(error)) from None
+        try:
+            change = (set_rung.apply if apply else set_rung.plan)(policy, tenant_id, self._admin_caller(principal), self._agent_definitions(),
+                                                                  id, rung, reason=reason, scope=named or None)
+        except PolicyError as error:
+            raise _refusal(error.code, error.message) from None
+        return {"action": "apply" if apply else "dry-run", **change.as_dict(), **({} if change.changed else {"note": f"{change.responsibility} is already as asked; nothing was written."})}
+
     # --- monitors ------------------------------------------------------------------------------------------------------------------------------
 
     _MONITOR_LISTS = {"runs": "runs", "router-runs": "routerRuns", "items": "items", "email-submissions": "emailSubmissions", "classifier-status": "cyclotronStatus"}

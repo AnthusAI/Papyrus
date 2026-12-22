@@ -18,7 +18,7 @@ Feature: Agents use one command grammar through two tools
     Given an editor connected to a site with MCP
     When the editor runs "help" on papyrus
     Then the answer lists the groups under newsroom job headings
-    And it ends by pointing to the group help
+    And it ends by pointing to the group help and the first guide
 
   Scenario: A group's help lists its commands by workflow stage with read and write tags
     Given an editor connected to a site with MCP

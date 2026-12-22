@@ -174,6 +174,26 @@ def list_through_door(context):
     ask(context, "announcements_recent", {})
 
 
+@when("the Announcements list is read through the door with the words")
+def list_with_words(context):
+    from unittest import mock
+
+    with mock.patch("papyrus_content.announcements.deliveries.AttachmentFiles", lambda client: context.files):
+        ask(context, "announcements_recent", {"text": True})
+
+
+@then("no line of the list has its words")
+def no_words(context):
+    lines = [line for entry in context.result["announcements"] for line in entry["deliveries"]]
+    assert lines and all("text" not in line for line in lines), lines
+
+
+@then('the line for "{channel:L}" "{account:L}" has the words "{words:L}"')
+def line_words(context, channel, account, words):
+    [found] = [line for entry in context.result["announcements"] for line in entry["deliveries"] if (line["channel"], line["accountId"]) == (channel, account)]
+    assert found["text"] == words, found
+
+
 @when("the Announcements list is read through the door in pages of {size:d}")
 def list_pages(context, size):
     context.pages = []

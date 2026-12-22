@@ -109,6 +109,16 @@ Fixing a post that went out, and taking back what can be taken back.
 - [A signed-in editor records a hand-made post through the write door](announcements-record-manual-signed-in.feature)
 - [Retiring a Story takes back what was announced about it](announcement-retire-withdraws.feature)
 
+## Five walkthroughs, from the timer to the line on Today
+
+Read one of these first: each follows one use case end to end over the same records, and only the list's settings differ.
+
+- [The weekly Distinctive Mark email, an issue Story on the board all week](walkthrough-weekly-distinctive.feature)
+- [The weekly Machines on Machines newsletter, which only goes when a person approves it](walkthrough-weekly-mom.feature)
+- [The daily Machines on Machines summary, a day at a time](walkthrough-daily-mom.feature)
+- [A message for every new item, sent when the item goes live](walkthrough-every-item.feature)
+- [Announced right away, then massaged, and the next one is better for it](walkthrough-announce-then-massage.feature)
+
 ## Email lists, alerts and newsletters
 
 The same records carry email: alerts, cadences, roundups and assembled issues.
@@ -163,4 +173,5 @@ Added by scripts/generate_feature_chapters.py. Move each entry into the group it
 - [Switching a weekly list to an issue Story is checked first, over the command line and the MCP tools](list-switch-check.feature)
 - [A weekly issue that is a Story is read and steered through the operation table](issue-story-operations.feature)
 - [An editor or an agent lists newsletter issues and mails a test copy to the signed-in account](newsletter-issue-commands.feature)
+- [An approved issue is handed to the site once, and closed from what Caducus says happened](newsletter-send-path.feature)
 <!-- /generated:chapter-features -->
