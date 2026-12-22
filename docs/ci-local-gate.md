@@ -1,6 +1,6 @@
 # The local CI gate: how it works, how to run it, what to do when it breaks
 
-Merges to `develop` and `main` need two commit statuses on the pull request's head commit, `ts` and `python`. They are computed on our own hardware by whichever machine is in use for coding (Ryan, 2026-12-12), because the hosted queue took up to 45 minutes. Epic PPY-ee027b. The hosted `tests.yml` is `workflow_dispatch` only, must not be re-enabled, and reports `ts (hosted)` and `python (hosted)`, which no rule requires.
+Merges to `develop` and `main` need two commit statuses on the pull request's head commit, `ts` and `python`. They are computed on our own hardware by the machines in use for coding (Ryan, 2026-12-12), several at once when several run a worker, because the hosted queue took up to 45 minutes. Epic PPY-ee027b. The hosted `tests.yml` is `workflow_dispatch` only, must not be re-enabled, and reports `ts (hosted)` and `python (hosted)`, which no rule requires.
 
 ## Who posts what
 
@@ -17,11 +17,11 @@ A status is `success` only when every group of its check ran and passed (`infra/
 ## See the queue
 
 ```
-scripts/ci-queue status            # open pull requests waiting for a run, in the order they run
+scripts/ci-queue status            # what each machine is running, then the pull requests that wait, in the order they run
 scripts/ci-queue enqueue <pr>      # an agent's way to join: marks it pending with its position; it never starts a suite
 ```
 
-The queue is the open, non-draft pull requests of this repository whose head commit has no final `ts` and `python` yet; pull requests into `main` go first, then the longest waiting. It lives on GitHub, not on any machine. A waiting pull request shows `ts` and `python` as pending with its position, never as skipped (a skipped required check passes). Pull requests from forks never join.
+The queue is the open, non-draft pull requests of this repository whose head commit has no final `ts` and `python` yet; pull requests into `main` go first, then the longest waiting. It lives on GitHub, not on any machine. A waiting pull request shows `ts` and `python` as pending with its position among those that wait, and one being tested says `running now` and since when; never as skipped (a skipped required check passes). `status` lists each run with its age, the worker's random id and its last heartbeat. Pull requests from forks never join.
 
 ## Start the worker on the current machine
 
@@ -32,7 +32,9 @@ scripts/ci-worker                  # polls every 60 s; --once polls once; --inte
 caffeinate -i scripts/ci-worker    # optional: stops idle sleep while it runs (it does not stop a closed lid on battery)
 ```
 
-It refuses to start when `scripts/ci-local --doctor` finds installed packages that differ from the lock files; fix that with `scripts/ci-local --sync` when no other session is mid-run. One poll marks the queue, takes the lease, reuses a success for an identical code tree or runs `scripts/ci-local --report` on GitHub's test merge commit in a throwaway worktree at background priority (`nice`, `taskpolicy -b`), posts the two statuses and releases the lease. Stop it with Ctrl-C; nothing about the queue or the run is kept on the machine, so starting it on another machine continues the queue.
+It refuses to start when another worker runs on the same machine (`~/.papyrus/ci-worker.lock`; one machine runs one suite at a time), and when `scripts/ci-local --doctor` finds installed packages that differ from the lock files, console scripts without an interpreter, or a Node older than 22.24.0; fix the first two with `scripts/ci-local --sync` when no other session is mid-run, and Node with `nvm install 22`. One poll marks the queue, takes the lease of the first waiting pull request that nobody else is testing, reuses a success for an identical code tree or runs `scripts/ci-local --report` on GitHub's test merge commit in a throwaway worktree at background priority (`nice`, `taskpolicy -b`), posts the two statuses and releases the lease. Stop it with Ctrl-C or SIGTERM: it ends its run, cleans up, releases its lease and queues the pull request again. Nothing about the queue is kept on the machine, so a worker started on another machine continues it.
+
+To test on several machines at once, start one worker on each. Nothing else is configured: each takes the first pull request that the others are not testing.
 
 ### Prefer dedicated mode on the M1 when it is reserved for CI
 
@@ -43,7 +45,7 @@ caffeinate -i scripts/ci-worker --once --repo AnthusAI/Papyrus --priority dedica
 caffeinate -i scripts/ci-worker --repo AnthusAI/Papyrus --priority dedicated
 ```
 
-Use one of these commands, not both. Dedicated mode keeps `nice -n 19` but omits macOS `taskpolicy -b`; the shared-machine default remains `--priority background`. The queue, lease, test groups and status rules are identical. Check `scripts/ci-queue status` and the current worker and lease before starting; do not overlap full suites.
+Use one of these commands, not both. Dedicated mode keeps `nice -n 19` but omits macOS `taskpolicy -b`; the shared-machine default remains `--priority background`. The queue, leases, test groups and status rules are identical. A second worker on the machine is refused; do not run a full `scripts/ci-local` by hand beside a worker either.
 
 If exactly one run must survive a terminal disconnect, use a supervised long-lived terminal or a one-shot launchd plist with `RunAtLoad=true` and `KeepAlive=false`. Set the working directory to the checkout, supply the toolchain PATH and log paths, and pass the worker command above. Do not use `launchctl submit` for a one-shot worker: its job can relaunch after `--once` exits. Check the worker log for the selected mode and result, confirm the lease while the suite runs, and confirm the exact PR head’s statuses afterward.
 
@@ -57,19 +59,27 @@ cfn-lint --version   # match .github/workflows/tests.yml (currently 1.57.1)
 
 Carry that resulting PATH into the launchd job. If the executable is missing or its version is wrong, correct the launcher before starting the suite. Also check that `gh`, `git`, `python3`, `node` and `npm` resolve in that same environment; the shared Python virtualenv and Node package binaries are set up separately by the suite.
 
-Only one machine runs at a time. The lease is the ref `refs/ci-lease/run` on GitHub (`infra/pipeline/ci_lease.py`): the holder refreshes it every minute and any other worker treats a lease older than five minutes as expired.
+Each run holds a lease on its pull request: the ref `refs/ci-lease/pr-<n>` on GitHub (`infra/pipeline/ci_lease.py`). The holder refreshes it every minute and any other worker treats a lease older than five minutes as expired. Updates are fast-forward only, so of two workers that reach for the same pull request one gets it and the other goes on to the next. Workers delete the lease of a pull request once it is closed.
+
+### A run that stalls or takes too long
+
+A worker ends its run when the processes of the suite used almost no CPU (under 1% of one core) and wrote no output for 10 minutes (`--stall-minutes`), or after 90 minutes in all (`--max-minutes`); recent suites took 18 to 30 minutes, and time in which the Mac sleeps does not count. It ends the processes it saw the suite start, posts `ts` and `python` as failure with the reason and the groups that had not finished, releases the lease and takes the next pull request. That failure is final like any other: push a commit to run again.
+
+The worktree and every temp file of a run are in one folder, `/tmp/ci-worker-*`, deleted when the run ends; the logs of the newest 20 runs are kept in `~/.papyrus/ci-logs`. A worker that starts also ends the suite and deletes the folder of a worker that was killed. A test process that leaves its process group and loses its parent within a few seconds of starting is not found; look for one with `ps` when a machine stays busy after a run.
 
 ## What happens when the machine sleeps or goes away
 
-- **Sleeps with a run in progress.** The worker and the suite are suspended and the lease stops being refreshed. Pull requests keep showing `running now` or their queue position and stay unmerged. When the machine wakes: if no other worker took the lease, the next heartbeat succeeds and the run goes on (a suite that spans a sleep may fail on timeouts; a failure is real and final for that commit, see below). If another machine took over after five minutes, this one finds its lease taken at the next heartbeat, stops its run, posts the pull request pending again and goes back to polling.
-- **Closed or shut down.** Same as sleep for five minutes, then the lease expires and a worker started on any other machine takes the queue. Nothing waits on this machine to come back.
+- **Sleeps with a run in progress.** The worker and the suite are suspended and the lease stops being refreshed. Pull requests keep showing `running now` or their queue position and stay unmerged. When the machine wakes: if no other worker took the lease, the next heartbeat succeeds and the run goes on (a suite that spans a sleep may fail on timeouts; a failure is real and final for that commit, see below). If another machine took the pull request over after five minutes, this one finds its lease taken at the next heartbeat, stops its run, leaves the statuses to the other machine and goes back to polling.
+- **Closed or shut down.** Same as sleep for five minutes, then the lease expires and any other worker takes that pull request. The rest of the queue never waited: other workers go on with it meanwhile.
 - **A newer push to a pull request during its run** stops the run and queues it again, except on a pull request into `main`: board-only pushes to `develop` land every few minutes, and the release run finishes, then the next poll reuses the same code tree (the board is not part of it).
+- **A pull request merged or closed during its run, or a commit that got its final `ts` and `python` some other way**, stops the run within half a minute. Results already posted stay as they are.
+- **GitHub does not answer.** The run goes on, and a poll that failed is tried again at the next one.
 - **A run that cannot start** (no merge commit, a failed checkout) posts `failure` with the reason; it is never skipped. A pull request with a conflict stays pending until GitHub can compute its merge commit.
 - A `failure` is final for that commit. To run again, push a new commit (`git commit --allow-empty -m "chore: rerun the gate"`); the worker reuses only a `success`.
 
 ## A status is missing, or the gate is down
 
-1. `scripts/ci-queue status`. If the pull request is listed, it is waiting; check that a worker is running somewhere (a `held` lease commit newer than five minutes is a live worker: `gh api repos/AnthusAI/Papyrus/git/ref/ci-lease/run`).
+1. `scripts/ci-queue status`. It lists the live runs first (a worker between two runs is not listed), then the queue. If the pull request waits and nothing is running for more than a few minutes, no worker is running anywhere.
 2. No worker? Start one (above) on any machine with the repository, `gh` logged in and a passing `scripts/ci-local --doctor`.
 3. The pull request is not listed and has no status: it is a draft (mark it ready), from a fork (below), or its head already has a final result for one check; read the descriptions on the commit.
 4. Do not copy a status from another commit and do not re-enable `tests.yml`.
@@ -93,7 +103,7 @@ Papyrus is public, so a pull request can come from a fork. No fork code runs on 
 
 ## Where things are
 
-`scripts/ci-local` (the suite and its `--report`), `scripts/ci-status`, `scripts/ci-queue`, `scripts/ci-worker`, `scripts/ci-shadow-compare` and their code in `infra/pipeline/ci_*.py`; the stories are `features_backend/platform/*local*`, `one-suite-runs-at-a-time-on-the-coding-machine.feature`, `pull-requests-wait-pending-for-a-run.feature` and `release-and-deploy-rely-on-the-local-gate.feature`.
+`scripts/ci-local` (the suite and its `--report`), `scripts/ci-status`, `scripts/ci-queue`, `scripts/ci-worker`, `scripts/ci-shadow-compare` and their code in `infra/pipeline/ci_*.py` (`ci_run_guard.py` ends and cleans up runs); the stories are `features_backend/platform/*local*`, `each-machine-tests-another-pull-request.feature`, `a-stalled-run-does-not-block-the-queue.feature`, `pull-requests-wait-pending-for-a-run.feature` and `release-and-deploy-rely-on-the-local-gate.feature`.
 
 ### Fixture subprocess deadlines
 

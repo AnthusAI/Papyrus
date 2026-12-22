@@ -1,0 +1,20 @@
+{
+  "id": "PPY-65837d3c-49a3-4dbf-a0d9-eb3ae99037c5",
+  "title": "Flaky: concurrent grant rotation test fails because moto copies its table while another thread writes",
+  "description": "test_concurrent_rotation_at_one_version_has_one_winner (amplify/functions/mcp-oauth) failed the full suite for #2929 on 2026-12-22 with 'dictionary changed size during iteration'. moto's transact_write_items is not safe across threads; DynamoDB applies each transaction as a whole. The test now applies them one at a time while the callers still race. With a 1 microsecond thread switch interval: 43 of 43 runs failed before, 0 of 55 after. Fixed in #2929; close when it merges.",
+  "type": "bug",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": null,
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-22T09:24:30.420807Z",
+  "updated_at": "2026-12-22T09:24:30.421178Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}
