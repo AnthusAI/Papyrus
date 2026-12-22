@@ -104,6 +104,31 @@ def settle_curation_flag(client: Any, run: dict[str, Any], site: str, *, open_fl
         return {"status": "not_raised", "error": f"{type(error).__name__}: {error}"[:300]}
 
 
+LEADS_SUBJECT_PREFIX = "story-leads:"
+
+
+def settle_leads_flag(client: Any, result: dict[str, Any], *, day: str) -> dict[str, Any]:
+    """The one flag of a publication's story leads task (``monitoring_stories.write_story_leads``). A day that wrote no file raises it (mode ``flag``, so it is in the
+    Notification Center and under Needs attention on Today), unless one is open already; the next day that finishes acknowledges it. Never raises: the answer says what
+    happened, and the run receipt says ``failed`` either way."""
+    subject = f"{LEADS_SUBJECT_PREFIX}{result['publicationId']}"
+    try:
+        opened = list(review_requests.list_reviews(client, state="open", raised_by=RAISED_BY, mode="flag", subject_id=subject))
+        if result["status"] != "failed":
+            for request in opened:
+                review_requests.answer_review(client, request["id"], decision="acknowledge", by=RAISED_BY, feedback=f"The story leads were read in full on {day}.")
+            return {"status": "acknowledged" if opened else "not_needed", "requestIds": [request["id"] for request in opened]}
+        if opened:
+            return {"status": "already_open", "requestId": opened[0]["id"]}
+        request = review_requests.raise_review(
+            client, subject={"type": "batch", "id": subject}, mode="flag", raised_by=RAISED_BY, reason=f"The story leads of {day} were not written: {result['reason']}",
+            ask="`papyrus ideas leads list` still shows the last leads that were written, if there are any. The router tries again tomorrow, and this flag closes when it "
+                "succeeds. The failed run is in Administration, Monitoring, Recent runs.")
+        return {"status": "raised", "requestId": request["id"]}
+    except Exception as error:  # noqa: BLE001 - the receipt still says the run failed
+        return {"status": "not_raised", "error": f"{type(error).__name__}: {error}"[:300]}
+
+
 def curation_flag_text(run: dict[str, Any], skipped: list[dict[str, Any]]) -> tuple[str, str]:
     """(the reason, the ask) of the curation flag: what the run could not connect, and what would help most. Says "ideas", never a stage word.
 

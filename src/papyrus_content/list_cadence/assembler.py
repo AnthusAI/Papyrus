@@ -39,6 +39,7 @@ from papyrus_content.announcements.delivery_versions import DROPPED
 from papyrus_content.announcements.records import EMAIL, RecordError
 from papyrus_content.newsletter.confirmation import markus_text
 from papyrus_content.run_outcomes import OUTCOME_KEY, REASON_KEY
+from papyrus_content.story_address import NO_SETTINGS
 
 from .alert_text import first_paragraph
 from .announce import APPROVAL_OF_RUNG, BELOW_DRAFT, NO_ITEMS, ROUNDUP, Candidate, effective_rung, email_plan, local_period, qualifies, settings_of
@@ -352,6 +353,8 @@ def qualified_stories(rows: Iterable[Mapping[str, Any]], since: str | None, *, c
         if candidate is None or candidate.translation:
             continue
         facts = facts_of(lineage)
+        if not facts.path and getattr(facts, "no_path", "") == NO_SETTINGS:
+            raise AssemblerError(f"No Story can be linked, so no issue was made: {NO_SETTINGS}.")   # said, never read as a day with no Stories
         if not facts.path:
             continue   # a Story with no page under the site's URL settings has nothing to link to (StoryFacts.no_path says why)
         times = [at for at in (records.utc(facts.rated_at), records.utc(facts.first_published_at)) if at]

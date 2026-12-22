@@ -54,6 +54,7 @@ import json
 import logging
 import math
 import statistics
+from array import array
 from collections import defaultdict
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
@@ -61,6 +62,7 @@ from datetime import date, datetime, timedelta
 from statistics import NormalDist
 from typing import Any
 
+from ..knowledge_snapshot.parallel import DEFAULT_WORKERS, map_with_clients
 from ..knowledge_snapshot.trends import TrendConfig, binomial_upper_tail, exceeds_report, scan_window, significance_z
 from . import synthesis
 from .editor_signals import NEUTRAL, EditorInterest, best_key, interest_from_inputs, order_key
@@ -111,6 +113,7 @@ class PackLookups:
     policy: str = ""
     allowed_sections: tuple[str, ...] = ()
     vector_provider: Any = None
+    whole: bool = False   # for the story leads file: the vector index and the summaries (``signal_queue.WholeSummaries``) are read many at a time, and a failed read is an error, not a missing signal
 
 
 @dataclass(frozen=True)
@@ -422,6 +425,8 @@ def finish_pack(context: Context, kind: str, anchor: str, window: Mapping[str, A
                 accepted: Sequence[HumanVote | AcceptedReference], messages: Sequence[tuple[SignalMessage, str]], pending: Sequence[PendingReference],
                 suggested: Sequence[tuple[str, str, float]] = ()) -> Pack:
     handles = {row["_id"]: row["handle"] for row in concepts}
+    if context.lookups.whole:
+        context.lookups.summaries.read_many(row.lineage_id for row in (*accepted, *pending))
     references = [reference_row(context, f"R{position}", vote, None, handles) for position, vote in enumerate(accepted, start=1)]
     handle_of = {vote.lineage_id: f"R{position}" for position, vote in enumerate(accepted, start=1)}
     references += [reference_row(context, f"P{position}", None, row, handles) for position, row in enumerate(pending, start=1)]
@@ -740,6 +745,7 @@ class VectorGraph:
     mutual: Mapping[tuple[str, str], float]
     older: Mapping[str, tuple[tuple[str, float], ...]]
     k: int
+    nearest: Mapping[str, tuple[str, ...]] = field(default_factory=dict)   # each recent Reference's closest recent ones, as the index ranked them
 
 
 def dot(first: Sequence[float], second: Sequence[float]) -> float:
@@ -762,37 +768,44 @@ def match_similarity(match: Mapping[str, Any]) -> float | None:
     return 1.0 - float(match["distance"]) if match.get("distance") is not None else None
 
 
-def load_vector_graph(provider: Any, recent: Sequence[str], older: set[str]) -> VectorGraph | None:
+def load_vector_graph(provider: Any, recent: Sequence[str], older: set[str], *, workers: int = 1) -> VectorGraph | None:
     """The mutual-kNN graph of the recent References that have a stored ``reference_summary`` vector. k = ceil(sqrt(n)) of those. Each is queried with
     an accepted-only filter at the API's largest ``topK``; neighbours among the recent set make the kNN lists, neighbours among older accepted
-    References are kept as their earlier arrivals. No embedding call is made (``get_vector`` reads the stored vector)."""
+    References are kept as their earlier arrivals. No embedding call is made (``get_vector`` reads the stored vector). ``workers`` read at once; the graph is the same."""
     from papyrus_knowledge_query.vector_index import reference_summary_vector_key
 
-    vectors = {}
-    for lineage in recent:
-        stored = provider.get_vector(reference_summary_vector_key(lineage))
-        if stored:
-            vectors[lineage] = unit(stored)
+    def read_all(items: Sequence[Any], read: Any) -> list[Any]:
+        return map_with_clients(items, read, client=provider, client_factory=lambda: provider, workers=workers)
+
+    def stored_vector(index: Any, lineage: str) -> Sequence[float] | None:
+        stored = index.get_vector(reference_summary_vector_key(lineage))
+        if not stored:
+            return None
+        return array("d", unit(stored)) if workers > 1 else unit(stored)   # thousands of vectors held at once: 8 bytes a number, not 32
+
+    vectors = {lineage: vector for lineage, vector in zip(recent, read_all(recent, stored_vector)) if vector}
     if len(vectors) < 2:
         return None
     k = math.ceil(math.sqrt(len(vectors)))
     metadata_filter = {"$and": [{"vectorKind": {"$eq": REFERENCE_SUMMARY_VECTOR_KIND}}, {"curationStatus": {"$eq": ACCEPTED}}]}
-    nearest: dict[str, dict[str, float]] = {}
-    older_found: dict[str, tuple[tuple[str, float], ...]] = {}
-    for lineage, vector in vectors.items():
+
+    def neighbours_of(index: Any, entry: tuple[str, list[float]]) -> tuple[dict[str, float], tuple[tuple[str, float], ...]]:
+        lineage, vector = entry
         best: dict[str, float] = {}
-        for match in provider.query_by_vector(vector, S3_VECTORS_MAXIMUM_TOP_K, metadata_filter):
+        for match in index.query_by_vector(list(vector), S3_VECTORS_MAXIMUM_TOP_K, metadata_filter):
             other, similarity = match_lineage(match), match_similarity(match)
             if other and other != lineage and similarity is not None and similarity > best.get(other, -2.0):
                 best[other] = similarity
         ranked = sorted(best.items(), key=lambda row: (-row[1], row[0]))
-        nearest[lineage] = {other: similarity for other, similarity in ranked if other in vectors}
-        nearest[lineage] = dict(list(nearest[lineage].items())[:k])
-        older_found[lineage] = tuple([row for row in ranked if row[0] in older][:k])
+        return dict([row for row in ranked if row[0] in vectors][:k]), tuple([row for row in ranked if row[0] in older][:k])
+
+    found = dict(zip(vectors, read_all(list(vectors.items()), neighbours_of)))
+    nearest = {lineage: near for lineage, (near, _) in found.items()}
+    older_found = {lineage: earlier for lineage, (_, earlier) in found.items()}
     mutual = {
         (first, second): similarity for first, row in nearest.items() for second, similarity in row.items() if first < second and first in nearest.get(second, {})
     }
-    return VectorGraph(vectors, mutual, older_found, k)
+    return VectorGraph(vectors, mutual, older_found, k, {lineage: tuple(near) for lineage, near in nearest.items()})
 
 
 def pair_sample(vectors: Mapping[str, list[float]]) -> list[float]:
@@ -827,12 +840,17 @@ def similarity_p_value(similarity: float, background_mean: float, background_spr
     return min(1.0, 0.5 * math.erfc((similarity - background_mean) / (background_spread / math.sqrt(pairs)) / math.sqrt(2)))
 
 
-def typical_neighbour_pairs(mutual: Mapping[tuple[str, str], float], vectors: Mapping[str, list[float]]) -> dict[tuple[str, str], float]:
+def typical_neighbour_pairs(mutual: Mapping[tuple[str, str], float], vectors: Mapping[str, list[float]],
+                            candidates: Mapping[str, Sequence[str]] | None = None) -> dict[tuple[str, str], float]:
     """The mutual-kNN pairs at least as similar as the site's typical nearest neighbour (the median, over the recent References, of each one's
     similarity to its single nearest neighbour). Mutual kNN alone chains unrelated References into one component; a per-pair significance test
     over all pairs leaves a small site with none. The cut is the site's own: a pair joins when its members are as close as a typical Reference is
-    to its closest one, so a real topic joins into one component and loose pairs do not. Components are then ranked by surprise, not gated."""
-    nearest = [max((dot(vector, other) for name, other in vectors.items() if name != lineage), default=None) for lineage, vector in vectors.items()]
+    to its closest one, so a real topic joins into one component and loose pairs do not. Components are then ranked by surprise, not gated.
+
+    Comparing every recent Reference with every other grows with the square of their number (2,600 of them are minutes of the router's processor). ``candidates`` names, for
+    each, the neighbours the vector index already found: the closest is looked for among those, and among all only for a Reference that has none."""
+    others = lambda lineage: (candidates or {}).get(lineage) or [name for name in vectors if name != lineage]  # noqa: E731
+    nearest = [max((dot(vector, vectors[name]) for name in others(lineage)), default=None) for lineage, vector in vectors.items()]
     nearest = sorted(value for value in nearest if value is not None)
     if not nearest:
         return {}
@@ -885,8 +903,10 @@ def cluster_packs(context: Context) -> list[Pack]:
     recent_lineages = [reference.lineage_id for reference in recent]
     older = set(context.accepted_references) - set(recent_lineages)
     try:
-        graph = load_vector_graph(provider, recent_lineages, older)
+        graph = load_vector_graph(provider, recent_lineages, older, workers=DEFAULT_WORKERS if context.lookups.whole else 1)
     except Exception as error:  # noqa: BLE001 - a vector failure costs the cluster signal, not the run
+        if context.lookups.whole:
+            raise
         logger.warning("cluster signal skipped: reading the vector index failed (%s: %s)", type(error).__name__, str(error)[:160])
         return []
     if graph is None:
@@ -902,7 +922,7 @@ def cluster_packs(context: Context) -> list[Pack]:
     older_pairs = {(member, other): similarity for member, row in graph.older.items() for other, similarity in row}
     kept_older = distinctive_pairs(older_pairs, mean_background, spread, context.config.significance)
     graph = replace(
-        graph, mutual=typical_neighbour_pairs(graph.mutual, graph.vectors),
+        graph, mutual=typical_neighbour_pairs(graph.mutual, graph.vectors, graph.nearest if context.lookups.whole else None),
         older={member: tuple((other, similarity) for other, similarity in row if (member, other) in kept_older) for member, row in graph.older.items()},
     )
     groups = components_of(recent_lineages, [*confirmed, *graph.mutual])

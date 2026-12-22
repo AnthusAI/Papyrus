@@ -49,6 +49,7 @@ BUDGETS: dict[str, tuple[int, int]] = {
     "lambda:router:feedback": (300, 2),
     "lambda:router:auto-accept": (300, 1),     # batched: about one request per 25 References examined, plus the index pages
     "lambda:router:monitor-stories": (600, 20),
+    "lambda:router:story-leads": (600, 1),     # batched: a unit is one Reference examined (load_signal_inputs, whole)
     "lambda:router": (300, 8),
     "lambda:monitor-collector": (300, 8),
     "lambda:procedure-runner": (300, 8),

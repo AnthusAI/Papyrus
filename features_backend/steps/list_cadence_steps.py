@@ -11,6 +11,7 @@ import json
 import os
 import re
 import sys
+import tempfile
 from datetime import datetime
 from pathlib import Path
 
@@ -287,6 +288,23 @@ def still_stars(context, list_id, stars):
 @given("the schedules are reconciled")
 def when_reconciled(context):
     reconcile(context)
+
+
+@given("the site's checkout says in its projection.json that a Story's address is its id")
+def checkout_addresses(context):
+    folder = tempfile.TemporaryDirectory()
+    context.add_cleanup(folder.cleanup)
+    (Path(folder.name) / "projection.json").write_text(json.dumps({"urls": {"storyAddress": "id"}}), encoding="utf-8")
+    held = mock.patch.dict(os.environ, {"PAPYRUS_SITE_STATIC_DIR": folder.name})
+    held.start()
+    context.add_cleanup(held.stop)
+
+
+@then('the wake of the list "{list_id}" carries those addresses')
+def wake_addresses(context, list_id):
+    assert context.deploy_ok, context.deploy_output
+    request = json.loads(list_entry_of(context, list_id)["Target"]["Input"])["request"]
+    assert request.get("siteUrls") == {"storyAddress": "id"}, request
 
 
 def list_entry_of(context, list_id):

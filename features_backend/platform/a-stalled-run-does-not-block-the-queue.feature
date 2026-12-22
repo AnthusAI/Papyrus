@@ -35,3 +35,9 @@ Feature: A stalled run ends and the queue goes on
     When a worker starts on this machine
     Then no process of the run is left, its temp folder and worktree are gone
     And a folder that no worker marked is left alone
+
+  Scenario: A model key in the worker's terminal does not reach the suite
+    Given a pull request whose suite passes only when it finds no model key
+    And the worker's own environment has a model key
+    When the worker polls once
+    Then ts and python are success
