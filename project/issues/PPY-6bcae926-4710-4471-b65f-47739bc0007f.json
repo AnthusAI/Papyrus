@@ -43,10 +43,22 @@
         "model": "claude-opus-5-6",
         "name": "Papyrus lead"
       }
+    },
+    {
+      "id": "165137ab-9185-4e3b-a0a4-58f56ef4ae21",
+      "author": "home",
+      "text": "Ryan, 2026-12-22: DMARC reports did reach his mailbox, but the newest is weeks old. Checked: both records have been live and unchanged since November 20 and name the right mailbox. Next: read one report, and see whether one arrives after today's newsletter send.",
+      "created_at": "2026-12-22T17:43:39.025045Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-opus-5-6",
+        "name": "Papyrus lead"
+      }
     }
   ],
   "created_at": "2026-11-12T13:02:07.491996Z",
-  "updated_at": "2026-12-22T09:19:20.970594Z",
+  "updated_at": "2026-12-22T17:43:39.025375Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { applyChangedVersions, type VersionBucket } from "../lib/board-refresh";
 import { contentItemHeadStageKey, type ContentItemVersionRecord } from "../lib/content-item-lifecycle";
-import { readStoryStageChangesSince, readStoryStagePage, type StageQueryFetch } from "../lib/story-stage-query";
+import { readStoryStageChangesSince, readStoryByLineage, readStoryStagePage, type StageQueryFetch } from "../lib/story-stage-query";
 import { readWithStoryStageIndex, resetHeadStageIndexMissing, storyStageIndexMode } from "../lib/story-stage-mode";
 
 type Row = ContentItemVersionRecord;
@@ -142,4 +142,15 @@ test("any other error is not mistaken for a missing index", async () => {
   const flagged = { storyHeadStageIndex: true };
   await assert.rejects(readWithStoryStageIndex(async () => { throw new Error("Not Authorized to access listItemsByHeadStageAndUpdatedAt on type Query"); }, flagged));
   assert.equal(storyStageIndexMode(flagged), "head");
+});
+
+test("a board link reads the one Story it names, in one small request", async () => {
+  const requests: Record<string, unknown>[] = [];
+  const answer = (rows: Row[]): StageQueryFetch => async ({ field, variables }) => { requests.push({ field, ...variables }); return { items: rows, nextToken: "more" }; };
+  const found = await readStoryByLineage(answer([version("story-a", 3, "published", "current", minute(3)), version("story-a", 2, "published", "superseded", minute(2))]), "story-a");
+  assert.equal(found?.id, "story-a-v3");
+  assert.deepEqual(requests, [{ field: "listItemsByLineageAndVersion", lineageId: "story-a", limit: 5 }], "one read, by the lineage index, whatever the Story's stage or age");
+  assert.equal(await readStoryByLineage(answer([]), "gone"), null);
+  assert.equal(await readStoryByLineage(answer([version("about", 1, "published", "current", minute(1), "page")]), "about"), null, "a page is no Story of the board");
+  assert.equal(await readStoryByLineage(answer([{ ...version("story-a--es", 1, "published", "current", minute(1)), languageGroupId: "story-a" } as Row]), "story-a--es"), null, "a translation has no card of its own");
 });

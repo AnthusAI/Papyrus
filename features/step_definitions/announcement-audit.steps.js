@@ -28,3 +28,18 @@ Then("that line should list the checks it passed {string}", async function (chec
   assert.ok((await passed.innerText()).includes(checks), await passed.innerText());
   assert.equal(await passed.locator("svg").count(), 1);
 });
+
+async function announcedBy(line, words) {
+  const announced = line.locator("[data-delivery-announced]").filter({ hasText: words }).first();
+  await announced.waitFor();
+  assert.match(await announced.innerText(), /, \d{1,2} \w{3} \d{2}:\d{2} UTC/);
+  assert.match(await announced.getByRole("link", { name: "View the post" }).getAttribute("href"), /^https:\/\/x\.com\//);
+  assert.equal(await announced.locator("svg").count(), 2, "the line's icon and the outside link's, each with words");
+}
+Then("that line should say {string} with the time and a link to the post", async function (words) { await announcedBy(this.auditLine, words); });
+Then("the drawer should say {string} with the time and a link to the post", async function (words) { await announcedBy(this.page.locator("[data-story-announcements]"), words); });
+Then("no X line in the drawer should show the account's number", async function () {
+  const accounts = await this.page.locator("[data-story-announcements] [data-delivery-line^='x#'] .ann-line__account").allInnerTexts();
+  assert.ok(accounts.length > 0);
+  for (const account of accounts) assert.match(account, /^@/);
+});

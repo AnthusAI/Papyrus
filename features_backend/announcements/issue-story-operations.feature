@@ -1,4 +1,5 @@
-Feature: A weekly issue that is a Story is read and steered through the operation table
+Feature: A newsletter issue is read and steered through the operation table
+  An issue is a Story on the board or, for a list that keeps its issue in the Delivery, the Delivery itself; the same operations take either, by its id.
   The issue Story's operations are rows of the one operation table, so the console, the command line and the MCP tools are the same call: show the issue (its entries and who owns each, what
   was left out and why, what a person removed, whether it is approved), remove an entry (a one-line reason is required), restore one a person removed, rewrite an entry's words (which pins it)
   and approve the issue. A person does all of them. An agent that has only the MCP tools may read, remove, restore and rewrite an entry a person has not pinned, and may never approve:
@@ -63,3 +64,46 @@ Feature: A weekly issue that is a Story is read and steered through the operatio
     Then the operation table has "announcements_issue_show" for agents from the observe rung
     And the operation table has "announcements_issue_remove", "announcements_issue_restore" and "announcements_issue_rewrite" for agents from the draft rung
     And the operation table has "announcements_issue_approve" for a person only
+
+  Scenario: An issue that is a Delivery is read the same way, with what it left out and why
+    Given a weekly list whose working document is the "delivery"
+    And these Stories qualify for the list
+      | story       | stars |
+      | tide-tables | 4     |
+      | slow-water  | 4     |
+      | tides-again | 4     |
+    And "tide-tables" and "tides-again" are based on the same source
+    And the newsroom knows those Stories by their titles
+    And the assembler runs
+    When an editor removes "slow-water" from the issue saying "off topic this week"
+    Then the issue shows the entries "tide-tables"
+    And the issue lists "slow-water" as left out because "off topic this week", removed by "ellie"
+    And the left out Story "tides-again" is titled "Tides again", of the kind "duplicate", because "a duplicate of Tide tables, which is in the issue"
+
+  Scenario: A Story restored to an issue that is a Delivery comes back with the words it had
+    Given a weekly list whose working document is the "delivery"
+    And these Stories qualify for the list
+      | story       | stars |
+      | tide-tables | 4     |
+      | slow-water  | 4     |
+    And the assembler runs
+    And an editor removes "slow-water" from the issue saying "off topic this week"
+    When an editor restores "slow-water" to the issue
+    Then the issue shows the entries "tide-tables" and "slow-water"
+    And the entry "slow-water" is a person's and pinned
+    And the entry "slow-water" reads "About slow-water."
+
+  Scenario: The entries of an issue that is locked for its send do not change
+    Given a weekly list whose working document is the "delivery"
+    And these Stories qualify for the list
+      | story       | stars |
+      | tide-tables | 4     |
+    And the assembler runs
+    And the issue is locked for its send
+    When an editor removes "tide-tables" from the issue saying "off topic this week"
+    Then the door refused with "constraint_conflict" saying "locked for sending"
+
+  Scenario: An email that is not an issue has nothing to show
+    Given a Delivery that never held a Story in a slot
+    When an editor reads that Delivery as an issue
+    Then the door refused with "not_found" saying "is not an issue of a newsletter"

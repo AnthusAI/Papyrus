@@ -131,10 +131,22 @@
         "model": "claude-opus-5-6",
         "name": "Papyrus lead"
       }
+    },
+    {
+      "id": "9cff192c-439c-444c-847c-809057811938",
+      "author": "home",
+      "text": "2026-12-22, 10:52 AM Eastern: the first real newsletter went out. Ryan approved the December 22 daily in chat; the Delivery reads sent, 1 sent, 1 delivered, 0 failed, 0 bounced, to the one confirmed reader. The daily half is done. WAITING on Ryan for the weekly: approve the December 28 issue, which then goes Monday at 4:00 AM Eastern. Recommended: yes, after a look at it that weekend. Close when it reads sent and delivered.",
+      "created_at": "2026-12-22T15:53:45.419283Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-opus-5-6",
+        "name": "Papyrus lead"
+      }
     }
   ],
   "created_at": "2026-12-12T13:30:36.618008Z",
-  "updated_at": "2026-12-22T12:16:09.471509Z",
+  "updated_at": "2026-12-22T15:53:45.419551Z",
   "closed_at": null,
   "agent": {
     "platform": "claude_code",

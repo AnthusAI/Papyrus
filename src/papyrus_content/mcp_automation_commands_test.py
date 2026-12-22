@@ -187,13 +187,22 @@ def test_procedures_list_and_run_use_the_site_api_signed_in_and_the_direct_path_
 
     monkeypatch.setenv("PAPYRUS_GRAPHQL_AUTH", "iam")
     direct = []
-    monkeypatch.setattr(automations, "automation_overview", lambda client, **options: direct.append(options) or {"state": "ready", "monitoring": "ready", "automations": [AUTOMATION]})
+    monkeypatch.setattr(automations, "automation_summary", lambda client, **options: direct.append(options) or {"state": "ready", "automations": [AUTOMATION]})
     monkeypatch.setattr(automations, "monitoring_reader_from_environment", lambda: "reader")
     iam = Client()
     assert as_tool(IAM_OPERATOR, "procedures_list", {}, staff(iam))["procedures"][0]["id"] == "daily-digest"
-    assert direct == [{"reader": "reader", "limit": 1, "automation_id": None}] and iam.calls == []
+    assert direct == [{"automation_id": None}] and iam.calls == []
     # a hosted tool is never on the operator's lane, whatever the environment says
     assert as_tool(AGENT, "procedures_list", {}, staff(overview_client()))["procedures"]
+
+
+def test_a_list_asks_for_the_summary_and_a_history_is_asked_for_once():
+    client = overview_client()
+    as_tool(AGENT, "procedures_list", {}, staff(client))
+    assert len(client.calls) == 1 and 'view: "summary"' in client.calls[0][0], "a list never asks for the histories (PPY-52a02a)"
+    client = overview_client()
+    as_tool(AGENT, "procedures_runs-list", {"id": "daily-digest"}, staff(client))
+    assert len(client.calls) == 1, "one history is one request to the site"
 
 
 def test_show_run_lists_writes_and_says_why_when_it_cannot(monkeypatch):

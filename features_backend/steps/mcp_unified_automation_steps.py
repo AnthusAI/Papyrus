@@ -32,10 +32,11 @@ def patch(context, owner, name, value):
 
 def answer_by_field(context, answers):
     """Make the site API answer each field of its GraphQL as these JSON values, and remember what was asked."""
-    context.asked = []
+    context.asked, context.asked_queries = [], []
 
     def fetch(self, query, field, variables, noun):
         context.asked.append((field, variables))
+        context.asked_queries.append(query)
         return answers[field]
 
     patch(context, StaffReads, "_fetch", fetch)
@@ -196,3 +197,44 @@ def draft_post_answer(context, story):
 def lists_preview(context):
     call(context, "papyrus", command="announcements --help")
     assert "Build the exact post a Story would get" in context.answer["result"]["text"], context.answer
+
+
+@then("the site was asked once, for the summary")
+def asked_for_the_summary(context):
+    assert len(context.asked) == 1, context.asked
+    from papyrus_content.automations_signed_in import SUMMARY_QUERY
+
+    assert context.asked_queries == [SUMMARY_QUERY]
+
+
+@given("the site takes longer to answer than the connector may wait")
+def slow_site(context):
+    context.waited = []
+
+    class Slow:
+        def open(self, request, timeout):
+            context.waited.append(timeout)
+            raise TimeoutError("timed out")
+
+    patch(context, context.handler.urllib.request, "build_opener", lambda *handlers: Slow())
+
+
+@when('the editor runs "{command}" on papyrus with {seconds:d} seconds left')
+def runs_with_seconds_left(context, command, seconds):
+    class Limit:
+        def get_remaining_time_in_millis(self):
+            return seconds * 1000
+
+    context.result = context.handler.handler({"operation": "call", "principal": EDITOR, "name": "papyrus", "arguments": connection_arguments({"command": command})}, Limit())
+    context.answer = context.result["structuredContent"]
+
+
+@then("the answer is a documented error that says the site did not answer in time")
+def documented_timeout(context):
+    refused = error(context)
+    assert refused["code"] and "did not answer in time" in refused["message"] and "usage" in refused, refused
+
+
+@then("the connector stopped waiting before its own limit")
+def stopped_in_time(context):
+    assert context.waited and all(0 < waited <= 1 for waited in context.waited), context.waited

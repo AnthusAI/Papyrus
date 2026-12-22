@@ -265,20 +265,36 @@ class Assembly:
         return self._edit(delivery_id, replaces=replaces, by=by, note=f"removed {story}", change=change, now=now)
 
     def restore(self, delivery_id: str, story: str, *, replaces: int, by: str, now: str | None = None) -> Saved:
-        """An editor brings back a Story a person removed. A new record says it was restored (the removal stays in the history); the entry comes back with the words it had, as the editor's and pinned."""
+        """An editor brings back a Story a person removed. A new record says it was restored (the removal stays in the history); the entry comes back with the words it had, as the editor's and
+        pinned. An issue Story's record holds those words; a Delivery's log holds none, so they are read from its newest earlier version that had the entry."""
+        earlier = "" if getattr(self.versions, "keeps_words", False) else self._words_before(delivery_id, story)
+
         def change(texts, flags, stories, removed):
             record = next((record for record in reversed(removed) if record["story"] == story), None)
             if record is None or record["kind"] != EXCLUDED:
                 raise AssemblyRefused(f"{story} was not removed by a person, so there is nothing to restore: the inserter's own rules decide it.")
             if block_of(texts, record["url"]) is not None:
                 raise AssemblyRefused(f"{story} is already in this issue.")
-            texts.append(record.get("text") or f"[{story}]({record['url']})")
+            texts.append(record.get("text") or earlier or f"[{story}]({record['url']})")
             flags.append(dt.HUMAN_FLAGS)
             stories[record["url"]] = story
             removed.append({"story": story, "url": record["url"], "kind": RESTORED, "by": by, "at": now or now_iso(), "reason": "restored"})
             return texts, flags
 
         return self._edit(delivery_id, replaces=replaces, by=by, note=f"restored {story}", change=change, now=now)
+
+    def _words_before(self, delivery_id: str, story: str) -> str:
+        """The entry's words in the newest version of the Delivery that had it, or "" when none did."""
+        row = self.versions.row(delivery_id)
+        for entry in reversed(dt.versions_of(row)):
+            url = next((address for address, name in slots_of(entry).items() if name == story), None)
+            if url is None:
+                continue
+            blocks = dt.split_blocks(self.deliveries.text_of(row, entry) or "")
+            index = block_of(blocks, url)
+            if index is not None:
+                return blocks[index]
+        return ""
 
     def _cover_of(self, delivery_id: str, story: str) -> str:
         """The address of the cover picture the Story's slot holds now (the picture line the assembler put last in its block), or "" when it has none: an edit may keep it, never add another."""

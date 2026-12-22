@@ -115,10 +115,34 @@
         "model": "claude-opus-5-6",
         "name": "Papyrus lead"
       }
+    },
+    {
+      "id": "c0f26db5-e0f7-4a7a-b712-f871db099f95",
+      "author": "home",
+      "text": "WAITING on a natural event, 2026-12-22: the first real issue mailed from MoM. It follows Ryan's approval in PPY-de0b7a (recommended: yes). When to check: right after that approval; the issue reads sent once, with one attempt, and its Stories are not offered to the next daily (December 23, 7:00 AM Eastern).",
+      "created_at": "2026-12-22T13:39:25.317895Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-opus-5-6",
+        "name": "Papyrus lead"
+      }
+    },
+    {
+      "id": "2f7ff4b7-cb26-4a40-92cf-e03f58182e39",
+      "author": "home",
+      "text": "2026-12-22: the first real issue was mailed from MoM (PPY-de0b7a): sent once, delivered. Still WAITING: after December 23, 7:00 AM Eastern, check that its Stories are not offered to the next daily. Then the old plugin code can go only after Shipped and Distinctive Mark move their sends, in the order written in docs/newsletter.md.",
+      "created_at": "2026-12-22T15:53:45.586413Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-opus-5-6",
+        "name": "Papyrus lead"
+      }
     }
   ],
   "created_at": "2026-11-12T12:46:02.872481Z",
-  "updated_at": "2026-12-22T09:19:20.576431Z",
+  "updated_at": "2026-12-22T15:53:45.586652Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

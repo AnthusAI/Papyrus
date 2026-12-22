@@ -48,10 +48,34 @@
         "model": "claude-opus-5-6",
         "name": "Papyrus lead"
       }
+    },
+    {
+      "id": "cba4b493-589e-460b-bbe6-7a18e59fb792",
+      "author": "home",
+      "text": "WAITING on Ryan, 2026-12-22. The epic closes with its open children, and an agent can finish none of them without him. Recommended answers: approve the first MoM issue (PPY-de0b7a, for PPY-4108ef and PPY-f4b164): yes. Left out view (PPY-849bf1): approve. Sending account for PPY-a85725: shared for now, seed inboxes owned by Ryan; its drills are then an agent's work. DMARC (PPY-6bcae9): look in the mailbox for a first report, then close. Analytics (PPY-5a1607): watch Google Analytics during one sign-up, and keep the list id in kind.",
+      "created_at": "2026-12-22T13:39:25.478147Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-opus-5-6",
+        "name": "Papyrus lead"
+      }
+    },
+    {
+      "id": "46baf2d7-44cc-463b-8128-af36b8d9073d",
+      "author": "home",
+      "text": "2026-12-22, after the first daily was delivered: the six open children stay here because each is needed for the MoM launch; none can move or close. PPY-849bf1: Ryan's look at the Left out view. PPY-4108ef: the December 23, 7:00 AM check, then moving Shipped and Distinctive Mark. PPY-f4b164: the December 28 weekly. PPY-6bcae9: a first DMARC report. PPY-5a1607: Google Analytics during one sign-up. PPY-a85725: Ryan's answer on the sending account, then the drills.",
+      "created_at": "2026-12-22T15:55:14.453424Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-opus-5-6",
+        "name": "Papyrus lead"
+      }
     }
   ],
   "created_at": "2026-11-12T12:44:57.478234Z",
-  "updated_at": "2026-12-22T11:47:53.961814Z",
+  "updated_at": "2026-12-22T15:55:14.453646Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

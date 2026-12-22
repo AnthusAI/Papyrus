@@ -11,6 +11,7 @@ import { announcementsDoor } from "../lib/announcements-door-client";
 import { announcementsWriteDoor, type AnnouncementsWriteDoor } from "../lib/announcements-write-door-client";
 import { formatWhen } from "../lib/announcements-model";
 import { createDemoDraftStore } from "../lib/delivery-editor-demo";
+import { createIssueDoor } from "../lib/issue-story-door-client";
 import {
   deliveryParts, deliveryTitle, loadDelivery, loadVersionText, ownerMark, ownerWords, previewWords, saveWords,
   type Loaded, type Previewed,
@@ -26,6 +27,7 @@ import { useOptionalNewsDeskClient } from "./news-desk-client-provider";
 import { articlesAccessBlocked } from "./newsroom-articles-view";
 import { NewsroomOpsShell } from "./newsroom-ops-shell";
 import { ThreadEditor } from "./delivery-thread-editor";
+import { DeliveryLeftOut } from "./delivery-left-out";
 import { VersionsPanel } from "./delivery-versions-panel";
 
 const PREVIEW_DELAY_MS = 250;
@@ -126,6 +128,7 @@ export function DeliveryDraftEditor({ deliveryId, demo }: { deliveryId: string; 
   const store = useMemo(() => (previewMode ? createDemoDraftStore() : null), [previewMode]);
   const door: AnnouncementsDoor = store ? store.read : announcementsDoor;
   const writeDoor: AnnouncementsWriteDoor = store ? store.write : announcementsWriteDoor;
+  const issueDoor = useMemo(() => (store ? store.issue(deliveryId) : createIssueDoor(deliveryId)), [store, deliveryId]);
   useEffect(() => {
     if (!store) return undefined;
     window.__papyrusDemoDeliveries = { saveAs: store.saveAs, saveThreadAs: (delivery, by) => store.saveThreadAs(delivery, by), lock: store.lock };
@@ -272,6 +275,7 @@ export function DeliveryDraftEditor({ deliveryId, demo }: { deliveryId: string; 
           </section>
           <PreviewPanel state={preview} channel={channel} />
         </div>
+        {channel === "email" ? <DeliveryLeftOut deliveryId={deliveryId} version={loaded.version} door={issueDoor} dirty={dirty} onRestored={() => void open()} /> : null}
         <VersionsPanel loaded={loaded} onUse={(version) => void openVersion(version)} />
         </>)}
       </div>

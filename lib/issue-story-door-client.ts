@@ -33,10 +33,10 @@ const write = (op: string, input: unknown) => callImageOperation(op as never, in
 
 function answerOf(envelope: ImageEnvelope<AnnouncementsIssueShowResult>): DoorAnswer {
   if (envelope.ok) return { ok: true, view: envelope.result as IssueView };
-  return { ok: false, message: envelope.error.message };
+  return { ok: false, message: envelope.error.message, code: envelope.error.code };
 }
 
-/** The panel's door for one issue Story, over the site. */
+/** The panel's door for one issue, over the site: an issue Story's id, or the Delivery's id of an issue whose words are its Delivery's own. */
 export function createIssueDoor(issue: string): IssueDoor {
   let version = 0;
   const remember = (answer: DoorAnswer) => { if (answer.ok) version = answer.view.version; return answer; };

@@ -4,6 +4,7 @@ import {
   DEMO_ILLUSTRATIONS, DEMO_LOCK_LEAD_MINUTES, DEMO_SENT_THREAD_DELIVERY, DEMO_SPACING_MINUTES, DEMO_THREAD_DELIVERY, DEMO_THREAD_LINK, demoThreadPosts, instantOf, isoSeconds, refusals, spacingConflicts,
   threadPreview, threadWords, type DemoPost,
 } from "./delivery-thread-demo";
+import type { DoorAnswer, IssueDoor, LeftOut } from "./issue-story";
 import { LINK, X_LIMIT, xWeight } from "./x-weight";
 
 export { DEMO_SENT_THREAD_DELIVERY, DEMO_THREAD_DELIVERY, xWeight };
@@ -61,7 +62,17 @@ function preview(id: string, channel: string, text: string, version: number, sav
   };
 }
 
+const LEFT_OUT: LeftOut[] = [
+  { story: "harbor-pilot", title: "The harbor pilot who retired twice", kind: "excluded", reason: "We ran one like it last week", by: "ellie", at: "2026-12-21T19:05:00Z" },
+  { story: "harbor-review-again", title: "Harbor safety, a second look", kind: "duplicate", reason: "a duplicate of The harbor safety review, which is in the issue" },
+  { story: "tide-gauge", title: "A tide gauge learns to forecast", kind: "already_sent", reason: "already sent in an earlier issue" },
+  { story: "quiet-buoy", title: "The quiet buoy", kind: "below_floor", reason: "under the three-star floor" },
+  { story: "old-pier", title: "What the old pier was for", kind: "retired", reason: "the Story was retired" },
+];
+
 export type DemoDraftStore = {
+  /** The issue of the seeded email Delivery: what it left out, and a Restore that writes the entry back as the next version. Any other Delivery is no issue. */
+  issue(delivery: string): Pick<IssueDoor, "read" | "restore">;
   read: AnnouncementsDoor;
   write: AnnouncementsWriteDoor;
   /** Another editor saves the next version: what a stale save is refused for. The demo's stand-in for a second person at work. */
@@ -241,8 +252,28 @@ export function createDemoDraftStore(now: () => number = Date.now): DemoDraftSto
     return { ok: true as const, op, ...base, result: { id: input.delivery, status: "saved", version: saved.number, replaces: head.number, blocks: [{ owner: "human", pinned: true }] } };
   }) as unknown as AnnouncementsWriteDoor;
 
+  const leftOut = LEFT_OUT.map((item) => ({ ...item }));
+  const issue = (delivery: string): Pick<IssueDoor, "read" | "restore"> => {
+    const answer = (): DoorAnswer => {
+      if (delivery !== DEMO_EMAIL_DELIVERY) return { ok: false, code: "not_found", message: `${delivery} is not an issue of a newsletter: no Story was ever put in it.` };
+      const locked = Boolean(meta.get(delivery)?.lockedVersion);
+      return { ok: true, view: { title: "weekly", version: headOf(delivery)?.number ?? 0, status: "draft", inserter: locked ? "paused" : "running", entries: [], leftOut: leftOut.map((item) => ({ ...item })) } };
+    };
+    return {
+      read: async () => answer(),
+      restore: async (story) => {
+        const at = leftOut.findIndex((item) => item.story === story && item.kind === "excluded");
+        const head = headOf(delivery);
+        if (at < 0 || !head) return { ok: false, message: "Only a Story a person removed can be restored." };
+        const [found] = leftOut.splice(at, 1);
+        save(delivery, "Preview editor", "human", head.number, `${head.text}\n\n[${found.title}](https://machines.example/${found.story}) He came back for one more winter.`);
+        return answer();
+      },
+    };
+  };
+
   return {
-    read, write,
+    issue, read, write,
     saveAs: (delivery, by, text) => save(delivery, by, "human", (deliveries.get(delivery) ?? []).length, text).number,
     saveThreadAs: (delivery, by, posts) => {
       const current = (threadOf(delivery) ?? []).map((post) => ({ ...post }));
