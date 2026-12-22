@@ -159,4 +159,5 @@ Added by scripts/generate_feature_chapters.py. Move each entry into the group it
 <!-- generated:chapter-features -->
 - [Every link that leaves the site ends with the same external-link icon](external-link-icon.feature)
 - [A site gets prominence tier cards from its home.md includes alone](standard-tier-cards.feature)
+- [An article whose earlier version embedded an X post still publishes](story-history-embedded-post.feature)
 <!-- /generated:chapter-features -->

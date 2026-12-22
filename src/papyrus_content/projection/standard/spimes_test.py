@@ -94,3 +94,14 @@ def test_a_time_zone_that_is_not_an_iana_name_fails_the_site_settings():
 
     with pytest.raises(ValueError, match="site.timeZone"):
         standard_settings_from_mapping({"site": {"name": "Site", "timeZone": "Mars/Olympus"}})
+
+
+POST = "https://x.com/example/status/1234567890123456789"
+
+
+def test_an_embedded_post_in_an_earlier_version_is_its_address():
+    """The post's snapshot is private front matter, so the history names the post and never fails the page on it."""
+    earlier = SpimeVersion(None, "Before", f'The lead.\n\n::tweet{{url="{POST}"}}\n\nThe rest.')
+    shown = sides(earlier, SpimeVersion(None, "After", "The lead.\n\nThe rest."))
+    assert f'<a href="{POST}">{POST}</a>' in shown["before"]
+    assert "::tweet" not in shown["before"] and POST not in shown["after"]

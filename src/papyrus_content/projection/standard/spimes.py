@@ -14,6 +14,7 @@ from lxml import etree, html
 from ...markus_renderer.build import render_fragment_text
 from ...markus_renderer.citations import CitationRendering
 from ...markus_renderer.images import ImagePipeline, ImageRequest
+from ...markus_renderer.tweet import TweetRendering
 from ...markus_renderer.video import REGISTRY, VideoRendering
 from ...story_images import body_image_sources
 from ...url_paths import encoded_path
@@ -128,7 +129,8 @@ def _snapshot_blocks(version: SpimeVersion, convert: Callable, unavailable: str,
     images = HistoricalImages(version, unavailable, image_text)
     def render_part(source):
         return render_fragment_text(source, convert=convert, images=images.pipeline, image_builder=images,
-                                    citations=CitationRendering(strict=False), videos=VideoRendering(tuple(REGISTRY), skip_invalid=True))
+                                    citations=CitationRendering(strict=False), videos=VideoRendering(tuple(REGISTRY), skip_invalid=True),
+                                    tweets=TweetRendering())   # an embedded post is its address here: its snapshot is private front matter
     body = version.body_markus
     if blocks.uses_blocks(body):
         body = blocks.render(body, "historical story", render_part, lambda _attributes: "", implicit_band=True)
