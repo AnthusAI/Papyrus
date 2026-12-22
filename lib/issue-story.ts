@@ -12,17 +12,19 @@ export type LeftOut = { story: string; title: string; kind: LeftOutKind; reason:
 export type IssueView = {
   title: string;
   version: number;
-  /** `draft`: the inserter runs and anyone may edit. `approved`: an admin approved this version for its time; the inserter waits. */
-  status: "draft" | "approved";
+  /** `draft`: the inserter runs and anyone may edit. `approved`: an admin approved this version for its time; the inserter waits. `sent`: it went (an issue that is a Delivery). */
+  status: "draft" | "approved" | "sent";
   approvedBy?: string | null;
   sendsAt?: string | null;
+  /** `paused` while the issue's words do not change: it is approved, locked or gone. */
+  inserter?: "running" | "paused";
   entries: IssueEntry[];
   leftOut: LeftOut[];
   /** Why the issue last returned to draft, in words. */
   note?: string | null;
 };
 
-export type DoorAnswer = { ok: true; view: IssueView } | { ok: false; message: string };
+export type DoorAnswer = { ok: true; view: IssueView } | { ok: false; message: string; code?: string };
 
 /** What the panel asks. A person's actions are each one new Story version naming the version they read; the same operations are the MCP/CLI ones. */
 export interface IssueDoor {

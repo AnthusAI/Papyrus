@@ -67,6 +67,7 @@ import { createLocalPreviewContentItemVersions, createLocalPreviewPublishedStori
 import { SCHEDULE_PAGE_STATES } from ${JSON.stringify(root + "lib/story-schedule-query")};
 export const CONTENT_ITEM_COLUMN_PAGE_LIMIT = 25;
 export const loadNewsroomContentItemStagePage = async (stage) => ({ versions: createLocalPreviewContentItemVersions().filter((version) => version.stage === stage), nextToken: null });
+export const loadNewsroomStoryByLineage = async (lineageId) => createLocalPreviewContentItemVersions().find((version) => version.lineageId === lineageId) ?? null;
 export const loadNewsroomContentItemsChangedSince = async (stage, since) => createLocalPreviewContentItemVersions().filter((version) => version.stage === stage && String(version.updatedAt ?? '') >= since);
 export const loadNewsroomScheduledStories = async (from, to) => { window.fixtureRanges.push({ from, to }); return createLocalPreviewScheduledVersions(from, to, SCHEDULE_PAGE_STATES); };
 export const loadNewsroomPublishedStories = async (from, to) => { window.fixturePublishedRanges.push({ from, to }); return createLocalPreviewPublishedStories(from, to); };
@@ -90,7 +91,7 @@ function browserBundle(): Promise<string> {
     plugins: [{ name: "fixture-boundaries", setup(builder) {
       builder.onResolve({ filter: /^next\/navigation$/ }, () => ({ path: "navigation", namespace: "fixture" }));
       builder.onResolve({ filter: /^next\/dynamic$/ }, () => ({ path: "dynamic", namespace: "fixture" }));
-      builder.onResolve({ filter: /news-desk-taxonomy-client$/ }, (args) => /newsroom-board-view|use-paged-content-item-versions|use-newsroom-desk-sections|newsroom-schedule-page/.test(args.importer) ? { path: "board-client", namespace: "fixture" } : undefined);
+      builder.onResolve({ filter: /news-desk-taxonomy-client$/ }, (args) => /newsroom-board-view|use-linked-story|use-paged-content-item-versions|use-newsroom-desk-sections|newsroom-schedule-page/.test(args.importer) ? { path: "board-client", namespace: "fixture" } : undefined);
       builder.onResolve({ filter: new RegExp(`/(${Object.keys(STUBS).join("|")})$`) }, (args) => ({ path: args.path.split("/").pop()!, namespace: "fixture-stub" }));
       builder.onLoad({ filter: /.*/, namespace: "fixture" }, ({ path }) => ({ contents: path === "navigation" ? NAVIGATION : path === "dynamic" ? DYNAMIC : BOARD_CLIENT, loader: "jsx", resolveDir: root }));
       builder.onLoad({ filter: /.*/, namespace: "fixture-stub" }, ({ path }) => ({ contents: STUBS[path], loader: "jsx", resolveDir: root }));

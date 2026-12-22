@@ -2,8 +2,16 @@
 import "./issue-story-panel.css";
 
 import { useCallback, useEffect, useState } from "react";
-import { Bot, CircleCheck, Hourglass, PencilLine, Undo2, TriangleAlert, UserPen, X } from "lucide-react";
-import { KIND_WORDS, type DoorAnswer, type IssueDoor, type IssueEntry, type IssueView, type LeftOut } from "../lib/issue-story";
+import { Archive, Bot, CircleCheck, Copy, Filter, Hourglass, PencilLine, Send, Shapes, StarOff, Undo2, TriangleAlert, UserPen, UserX, X } from "lucide-react";
+import { formatWhen } from "../lib/announcements-model";
+import { KIND_WORDS, type DoorAnswer, type IssueDoor, type IssueEntry, type IssueView, type LeftOut, type LeftOutKind } from "../lib/issue-story";
+
+const KIND_ICONS: Record<LeftOutKind, typeof X> = { excluded: UserX, below_floor: StarOff, duplicate: Copy, already_sent: Send, retired: Archive, wrong_type: Shapes, other: Filter };
+/** The kinds whose words are the whole reason: a second line would only repeat them. */
+const SAID_BY_KIND = new Set<LeftOutKind>(["below_floor", "already_sent", "retired"]);
+const sentence = (words: string) => words.charAt(0).toUpperCase() + words.slice(1);
+/** A time from the site as the newsroom writes times; the demo's own words ("just now") stand as they are. */
+const when = (at: string) => (/^\d{4}-\d\d-\d\dT/.test(at) ? formatWhen(at) : at);
 
 /**
  * The panel beside the Story body of a weekly issue (PPY-2c29e5, PPY-4108ef, PPY-849bf1): what the issue holds and who owns each entry, what was left out and why, and the actions an
@@ -42,9 +50,7 @@ export function IssueStoryPanel({ door, isAdmin, demoControls }: { door: IssueDo
       </section>
       <section className="issue__card" aria-labelledby="issue-out" data-issue-section="left-out">
         <header><h3 id="issue-out">Left out ({view.leftOut.length})</h3><span>Each with the reason. Restore brings back a Story a person removed.</span></header>
-        {view.leftOut.length ? (
-          <ul className="issue__list">{view.leftOut.map((item) => <LeftOutRow key={item.story} item={item} door={door} take={take} />)}</ul>
-        ) : <p className="issue__why">Nothing was left out.</p>}
+        <LeftOutList items={view.leftOut} door={door} take={take} />
       </section>
       <div className="issue__actions">
         {isAdmin ? (
@@ -99,12 +105,19 @@ function EntryRow({ entry, door, take }: { entry: IssueEntry; door: IssueDoor; t
   );
 }
 
-function LeftOutRow({ item, door, take }: { item: LeftOut; door: IssueDoor; take: (answer: DoorAnswer) => void }) {
+/** The Stories an issue does not hold, each with its reason and, for one a person removed, who did it and a Restore. Shared by the issue Story's panel and the draft editor of an issue that is a Delivery. */
+export function LeftOutList({ items, door, take, canChange = true }: { items: LeftOut[]; door: Pick<IssueDoor, "restore">; take: (answer: DoorAnswer) => void; canChange?: boolean }) {
+  if (!items.length) return <p className="issue__why" data-issue-left-out-empty>Nothing was left out.</p>;
+  return <ul className="issue__list">{items.map((item) => <LeftOutRow key={item.story} item={item} door={door} take={take} canChange={canChange} />)}</ul>;
+}
+
+function LeftOutRow({ item, door, take, canChange }: { item: LeftOut; door: Pick<IssueDoor, "restore">; take: (answer: DoorAnswer) => void; canChange: boolean }) {
+  const KindIcon = KIND_ICONS[item.kind];
   return (
     <li className="issue__row" data-issue-left-out={item.story} data-left-out-kind={item.kind}>
-      <p className="issue__row-head"><span>{item.title}</span><span className="issue__mark">{KIND_WORDS[item.kind]}</span></p>
-      <p className="issue__why">{item.reason}{item.by ? `. Removed by ${item.by}, ${item.at}.` : "."}</p>
-      {item.kind === "excluded" ? (
+      <p className="issue__row-head"><span>{item.title}</span><span className="issue__mark"><KindIcon aria-hidden="true" size={14} /> {KIND_WORDS[item.kind]}</span></p>
+      {SAID_BY_KIND.has(item.kind) ? null : <p className="issue__why">{sentence(item.reason)}{item.kind === "excluded" && item.by ? `. Removed by ${item.by}${item.at ? `, ${when(item.at)}` : ""}.` : "."}</p>}
+      {item.kind === "excluded" && canChange ? (
         <div className="issue__actions">
           <button type="button" className="issue__btn" onClick={() => void door.restore(item.story).then(take)}><Undo2 aria-hidden="true" size={15} /> Restore</button>
         </div>

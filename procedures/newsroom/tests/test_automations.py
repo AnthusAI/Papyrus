@@ -459,7 +459,7 @@ def cli(monkeypatch, capsys):
 
 def test_list_shows_one_line_per_automation(cli):
     out = cli("list")
-    assert out.strip().split("\t") == ["automations", "distinctive.ttab", "monitor", fx.PROCEDURE, "enabled", "started"]
+    assert out.strip().split("\t") == ["automations", "distinctive.ttab", "monitor", fx.PROCEDURE, "enabled", "no runs"]   # the last run is the last run record that names the automation; these runs predate the name
 
 
 def test_show_prints_the_record_the_link_and_the_enabled_caveat(cli):

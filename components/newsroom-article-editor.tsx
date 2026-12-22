@@ -70,6 +70,7 @@ import { EditorialFindingsPanel } from "./editorial-findings-panel";
 import { StarRating, SuggestedStars } from "./star-rating";
 import { StoryAnnouncementsCard } from "./announcement-lines";
 import { StoryXThread } from "./story-x-thread";
+import { StoryPreviewLink } from "./story-preview-link";
 import { StorySchedulePanel } from "./story-schedule-panel";
 import { useScheduleZone } from "../lib/schedule-zone";
 import { scheduleFromEntries, scheduleFromResult, type StorySchedule } from "../lib/story-schedule";
@@ -134,10 +135,12 @@ function failureMessage(error: unknown): string {
 
 const NO_DESK_VALUE = "__no-desk__";
 
-export function NewsroomArticleEditor({ articleId, demo, embedded = false, starsController, onScheduleChanged, onUnsavedChangesChange, currentVersionHref, revisionPreviewBase, after }: {
+export function NewsroomArticleEditor({ articleId, demo, embedded = false, unpublished = false, starsController, onScheduleChanged, onUnsavedChangesChange, currentVersionHref, revisionPreviewBase, after }: {
   articleId: string;
   demo: boolean;
   embedded?: boolean;
+  /** The caller knows the Story is not published, so its preview link has its place kept while the Story loads. */
+  unpublished?: boolean;
   /** On a version page (`/newsroom/stories/<id>/versions/<n>/`): the Story's current-version address, linked when a newer version exists. */
   currentVersionHref?: string;
   revisionPreviewBase?: string;
@@ -672,6 +675,7 @@ export function NewsroomArticleEditor({ articleId, demo, embedded = false, stars
           <div className="rounded-md bg-muted" data-skeleton-headline />
           <div className="grid gap-6">
             <div className="rounded-md bg-muted" data-skeleton-fields />
+            {!isNew && unpublished ? <div className="w-40 rounded-md bg-muted" data-skeleton-preview-link /> : null}
             <div className="h-10 w-72 max-w-full rounded-md bg-muted" data-skeleton-tabs />
             <div className="rounded-xl bg-muted" data-skeleton-preview />
           </div>
@@ -980,6 +984,7 @@ export function NewsroomArticleEditor({ articleId, demo, embedded = false, stars
                   {linkCopied ? "Copied" : "Copy link"}
                 </button>
               </p> : null}
+              {!isNew && !isOlderVersion && !everPublished && lineageId ? <StoryPreviewLink key={lineageId} lineageId={lineageId} unsaved={dirty} /> : null}
               {revisionPreviewBase && editor.status === "draft" && everPublished && editor.versionNumber && !dirty ? (
                 <p><a href={`${revisionPreviewBase}/${editor.versionNumber}`} target="_blank" rel="noopener noreferrer">Preview this revision on the publication</a></p>
               ) : null}

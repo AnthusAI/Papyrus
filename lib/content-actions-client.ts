@@ -130,6 +130,8 @@ export type StoryLanguageRow = {
   upToDate: boolean;
 };
 export type ListStoryLanguagesResult = { ok: true; lineageId: string; published: boolean; languages: StoryLanguageRow[] };
+/** The address a Story is shared at before it is published, as the Stories operation table's `preview_link` answers it. `url` is null when there is none, and `note` says why. */
+export type StoryPreviewLinkResult = { ok: true; lineageId: string; state: "draft-preview" | "published" | "unavailable"; url: string | null; note: string };
 export type LocalizeStoryResult = { ok: true; lineageId: string; language: string; request: { id: string; state: string; sourceVersionId: string; sourceVersionNumber: number; automation: string } };
 
 export class ContentActionFailure extends Error {
@@ -221,6 +223,10 @@ export function createContentActionsClient(transport: ContentActionsTransport) {
     async listStoryLanguages(lineageId: string): Promise<ListStoryLanguagesResult> {
       return parseActionResponse(await transport.mutations.storyCommand({ input: JSON.stringify({ operation: "list_localizations", arguments: { lineageId } }) }, USER_POOL));
     },
+    /** Where to send a person to read a Story before it is published, or why there is no address: the operation `papyrus stories preview link` runs. Reads only. */
+    async storyPreviewLink(lineageId: string): Promise<StoryPreviewLinkResult> {
+      return parseActionResponse(await transport.mutations.storyCommand({ input: JSON.stringify({ operation: "preview_link", arguments: { lineageId } }) }, USER_POOL));
+    },
     /** Asks for a translation into one language: the operation `papyrus stories localizations create` runs. It writes the request; the site's runner translates, and nothing is published. */
     async localizeStory(lineageId: string, language: string): Promise<LocalizeStoryResult> {
       return parseActionResponse(await transport.mutations.storyCommand({ input: JSON.stringify({ operation: "localize", arguments: { lineageId, language } }) }, USER_POOL));
@@ -246,6 +252,7 @@ function contentActionsClient() {
 
 export const deriveMarkus = (input: DeriveMarkusInput) => contentActionsClient().deriveMarkus(input);
 export const listStoryLanguages = (lineageId: string) => contentActionsClient().listStoryLanguages(lineageId);
+export const storyPreviewLink = (lineageId: string) => contentActionsClient().storyPreviewLink(lineageId);
 export const localizeStory = (lineageId: string, language: string) => contentActionsClient().localizeStory(lineageId, language);
 export const saveItemDraft = (input: SaveItemDraftInput) => contentActionsClient().saveItemDraft(input);
 export const publishItem = (id: string, approvedRequestId?: string) => contentActionsClient().publishItem(id, approvedRequestId);

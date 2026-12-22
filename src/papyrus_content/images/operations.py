@@ -1834,10 +1834,11 @@ AGENT_OPERATIONS: tuple[Operation, ...] = (
 _ISSUE_ENTRY = record({"story": text("The Story's lineage id."), "title": text(), "url": text("The Story's own page."), "blurb": text("The entry's words."), "owner": choice("machine", "human"),
                        "pinned": flag("True when a person wrote or pinned it: the inserter never changes it."), "block": whole("Its place in the Story body, counting from 1.")},
                       ("story", "title", "url", "blurb", "owner", "pinned", "block"))
-_ISSUE_LEFT_OUT = record({"story": text(), "title": text(), "kind": choice("excluded", "below_floor", "retired", "duplicate", "other"), "reason": text("Why, in words."),
+_ISSUE_LEFT_OUT = record({"story": text(), "title": text(), "kind": choice("excluded", "below_floor", "retired", "duplicate", "already_sent", "other"), "reason": text("Why, in words."),
                           "by": text("Who removed it, for a removal."), "at": text("When, for a removal.")}, ("story", "title", "kind", "reason"))
-_ISSUE_RESULT = record({"issue": text("The issue Story's lineage id."), "key": {"type": ["string", "null"], "description": "The issue's once-only key, roundup:<list>:<period>."}, "title": text(),
-                        "version": whole("The Story's newest version: the one a change names as replaces."), "status": choice("draft", "approved"),
+_ISSUE = "The issue: the issue Story's lineage id, or the Delivery's id when the list keeps its issue in the Delivery (announcements issues list gives it)."
+_ISSUE_RESULT = record({"issue": text(_ISSUE), "key": {"type": ["string", "null"], "description": "The issue's once-only key, roundup:<list>:<period>."}, "title": text(),
+                        "version": whole("The Story's newest version: the one a change names as replaces."), "status": choice("draft", "approved", "sent"),
                         "approvedBy": {"type": ["string", "null"]}, "sendsAt": {"type": ["string", "null"], "description": "When the issue goes (UTC)."},
                         "inserter": choice("running", "paused"), "entries": many(_ISSUE_ENTRY), "leftOut": many(_ISSUE_LEFT_OUT, "Each Story not in the issue, with the reason."),
                         "note": {"type": ["string", "null"], "description": "Why the issue last returned to draft."}},
@@ -1846,13 +1847,13 @@ _ISSUE_EXAMPLE = {"issue": "content-item-roundup-weekly-2026-w48", "key": "round
                   "sendsAt": "2026-11-23T09:00:00Z", "inserter": "running",
                   "entries": [{"story": "tide-tables", "title": "Tide tables", "url": "https://machines.example/tide-tables", "blurb": "[Tide tables](https://machines.example/tide-tables) The tables are out.",
                                "owner": "machine", "pinned": False, "block": 1}],
-                  "leftOut": [{"story": "slow-water", "title": "slow-water", "kind": "excluded", "reason": "off topic this week", "by": "ellie", "at": "2026-11-18T10:00:00Z"}], "note": None}
-_ISSUE_ID = {"issue": text("The issue Story's lineage id."), "replaces": whole("The Story version you read (show gives it).")}
+                  "leftOut": [{"story": "slow-water", "title": "Slow water", "kind": "excluded", "reason": "off topic this week", "by": "ellie", "at": "2026-11-18T10:00:00Z"}], "note": None}
+_ISSUE_ID = {"issue": text(_ISSUE), "replaces": whole("The version you read (show gives it).")}
 
 ISSUE_OPERATIONS = (
     Operation(
-        "announcements_issue_show", ("issues", "show"), "Show a weekly issue that is a Story: its entries and who owns each, what was left out and why, what a person removed, and whether it is approved.", "read",
-        obj({"issue": text("The issue Story's lineage id.")}, ("issue",)), _ISSUE_RESULT, ("not_found",), (Example({"issue": "content-item-roundup-weekly-2026-w48"}, _ISSUE_EXAMPLE),),
+        "announcements_issue_show", ("issues", "show"), "Show a newsletter issue: its entries and who owns each, what was left out and why, what a person removed, and whether it is approved.", "read",
+        obj({"issue": text(_ISSUE)}, ("issue",)), _ISSUE_RESULT, ("not_found",), (Example({"issue": "content-item-roundup-weekly-2026-w48"}, _ISSUE_EXAMPLE),),
         group="announcements", positional=("issue",),
         notes="Read this to know the version to name when you change the issue: a change names the version it replaces. An issue is approved for one Story version; an edit after it returns the issue to draft.",
     ),

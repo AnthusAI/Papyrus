@@ -8,6 +8,19 @@ Feature: Agents run the site's automation and distribution through the papyrus g
     When the editor runs "procedures list" on papyrus
     Then the answer lists the procedure "daily-digest" with its last run "completed"
 
+  Scenario: A list of procedures reads one row for each, never their histories
+    Given an editor connected to a site with MCP
+    And the site's automation overview holds the procedure "daily-digest" whose last run completed
+    When the editor runs "procedures list" on papyrus
+    Then the site was asked once, for the summary
+
+  Scenario: A site that does not answer in time is a documented error, not a cut-off call
+    Given an editor connected to a site with MCP
+    And the site takes longer to answer than the connector may wait
+    When the editor runs "procedures list" on papyrus with 3 seconds left
+    Then the answer is a documented error that says the site did not answer in time
+    And the connector stopped waiting before its own limit
+
   Scenario: An agent starts a procedure run with inputs on the write tool
     Given an editor connected to a site with MCP
     And the site starts runs of the procedure "daily-digest"

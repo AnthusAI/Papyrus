@@ -16,7 +16,8 @@ const editors = ["editor", "admin"];
 export const automationViewSchemaDefinitions = {
   automationOverview: a
     .query()
-    .arguments({ automationId: a.string() })
+    /** `view: "summary"` is each automation with its last run, for a list; `"history"` (unset) adds the recent runs with their stored bodies. */
+    .arguments({ automationId: a.string(), view: a.string() })
     .returns(a.json())
     .authorization((allow) => [allow.groups(editors)])
     .handler(functionHandler("automationView", automationView)),

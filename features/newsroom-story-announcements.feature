@@ -42,6 +42,11 @@ Feature: A Story shows where it was announced
     And that line should list the checks it passed "Fits X"
     And that line should list the checks it passed "Every claim is in the Story"
 
+  Scenario: A Story announced on X says so by the account's name, with the time and the post
+    Given I open the Story "lighthouse keepers" in the drawer at 1440 by 1000
+    Then the drawer should say "Announced on X by @handle_demo" with the time and a link to the post
+    And no X line in the drawer should show the account's number
+
   Scenario: The drawer's lines use icons with words, flat fills and no borders, and fit a phone
     Given I open the Story "lighthouse keepers" in the drawer at 375 by 812
     Then every state in the drawer should be an icon together with words
