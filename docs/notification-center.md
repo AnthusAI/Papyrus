@@ -62,6 +62,7 @@ The model is `lib/needs-me-ranking.ts` (scoring, order, threshold, snapshot, cou
 shell), `components/needs-me-detail.tsx` (one body per type) and `components/needs-me-shared.tsx`; `components/notification-center.tsx` loads the sources and routes each decision to its action. Review-request
 wording and the idea-batch model stay in `lib/notification-feed.ts` and `lib/review-requests.ts`. Preview with real data: `scripts/export-notification-center-fixture.py` (read-only, IAM, strips people) beside
 `scripts/export-reference-feed-fixture.py`, then `PAPYRUS_FEED_FIXTURE=... PAPYRUS_NOTIFICATION_FIXTURE=... npm run dev:preview`; `scripts/capture-notification-center-shots.mjs` takes the screenshots.
+The Stories board takes real Stories the same way: `PAPYRUS_STORY_FIXTURE=.local-preview/<file>.json` (`lib/local-preview-story-fixture.ts` has the shape; keep the file in the gitignored `.local-preview/`, it holds drafts).
 The sections below describe the review-request rules, which still hold; the table of sections is the earlier layout.
 
 ## The principle (Ryan, 2026-10-23)

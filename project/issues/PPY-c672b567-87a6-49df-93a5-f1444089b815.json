@@ -10,9 +10,17 @@
   "parent": "PPY-fee541a7-e6df-4799-ba19-f85a697dd8d2",
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "55686334-f3d6-4e27-865c-1042a548f8fd",
+      "author": "ryan",
+      "text": "Cause: almost no text in the panel could break a long unbroken string, so one address or id widened it. Fixed on branch fix/PPY-29fd75-board-scroll-and-pane-width, https://github.com/AnthusAI/Papyrus/pull/2920 (open, not merged). The real Stories loaded did not overflow before the fix; reproduced by putting a long address in each piece of text. After: none overflow at 375, 1024 and 1440px. Not checked on the signed-in live site.",
+      "created_at": "2026-12-22T06:18:09.389463Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-22T05:49:48.920877Z",
-  "updated_at": "2026-12-22T05:50:02.298062Z",
+  "updated_at": "2026-12-22T06:18:09.389876Z",
   "closed_at": null,
   "agent": {
     "platform": "claude-code",
