@@ -1,0 +1,20 @@
+{
+  "id": "PPY-d7531a72-40fc-4692-bf79-e2521a49778f",
+  "title": "The local CI worker can hang for hours on a stalled test run",
+  "description": "M1, 2026-12-21 2:23 PM to 2026-12-22 about 3:05 AM ET: ci_worker.py (pid 10101) sat on one ci-local run (pid 12550, base 93b1278d) whose children were all at 0% CPU, and tested nothing else for over 12 hours. The worker has no stall check, and its heartbeat kept the lease alive. Stopped by hand on Ryan's word; the worker moved on by itself. Fix: end a run whose process tree makes no progress (no CPU and no new output for a set time), post the failure with that reason, keep its log, and take the next pull request. Also clean the run's temp folders: leftovers of past runs helped fill the disk on 12-22. Ryan 12-22: tests stay local, not on GitHub.",
+  "type": "bug",
+  "status": "open",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": null,
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-22T08:05:47.819873Z",
+  "updated_at": "2026-12-22T08:05:47.819994Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}
