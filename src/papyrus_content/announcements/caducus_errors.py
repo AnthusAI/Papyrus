@@ -5,12 +5,15 @@ from typing import Any, Mapping
 
 from .records import RecordError
 
-SUBMIT_REFUSED, RECORD = "submit_refused", "record"
+SUBMIT_REFUSED, HANDOFF_BLOCKED, RECORD = "submit_refused", "handoff_blocked", "record"
 
 
 def error_code(error: Exception) -> str:
+    from .attempts import HandoffBlocked
     from .caducus_x import SubmitRefused
 
+    if isinstance(error, HandoffBlocked):
+        return HANDOFF_BLOCKED
     return SUBMIT_REFUSED if isinstance(error, SubmitRefused) else RECORD
 
 
@@ -20,4 +23,8 @@ def refusal(answer: Mapping[str, Any]) -> Exception:
         from .caducus_x import SubmitRefused
 
         return SubmitRefused(message)
+    if answer.get("error") == HANDOFF_BLOCKED:   # the site refused before anything was handed to Caducus: a definite answer, not an unknown one
+        from .attempts import HandoffBlocked
+
+        return HandoffBlocked(message)
     return RecordError(message)

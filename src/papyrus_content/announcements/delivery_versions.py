@@ -228,7 +228,7 @@ class Versions:
                 changes["preferredVersion"] = number
             elif not text.strip():
                 changes.update(state=DRAFTED, approvedVersion=None, approvedBy=None, approvedAt=None)
-            elif row.get("approval") == NONE:   # fully automatic: the policy approves the new version at once, as it does a Story's next version
+            elif row.get("approval") == NONE and not self.deliveries.released_by_person(row):   # fully automatic: the policy approves the new version at once, as it does a Story's next version
                 changes.update(approvedVersion=number, approvedBy=SYSTEM, approvedAt=now)
             try:
                 written = self.deliveries._change(row, changes, by=by, note=f"{note}: version {number}" + (" (preferred, an attempt is open)" if mode == PREFERRED else ""), now=now)

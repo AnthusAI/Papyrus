@@ -176,6 +176,13 @@ class Announcements:
             raise RecordError(f"{row['id']} is planned for {row['releaseAt']}, not yet.")
         return self._change(row, {"state": RELEASED}, by=by, note="released", now=utc(now), expect_state=PLANNED)
 
+    def went(self, row: Mapping[str, Any], now: str, *, by: str) -> dict[str, Any]:
+        """A Delivery of this Announcement is on its way, so it is released, whatever time it was planned for: a person may have moved the Delivery earlier. Its release time is then the send."""
+        if row.get("state") != PLANNED:
+            return dict(row)
+        early = {"releaseAt": utc(now)} if utc(now) < row["releaseAt"] else {}
+        return self._change(row, {"state": RELEASED, **early}, by=by, note="released", now=utc(now), expect_state=PLANNED)
+
     def release_due(self, now: str, *, by: str = "schedule") -> list[dict[str, Any]]:
         """Release every planned Announcement whose time has come: one index query for the due ones, one write for each. A release time in the past releases now."""
         released = []

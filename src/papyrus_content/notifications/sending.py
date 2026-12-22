@@ -15,7 +15,7 @@ from __future__ import annotations
 import logging
 from typing import Any, Callable, Mapping, Optional
 
-from botocore.exceptions import ClientError
+from botocore.exceptions import ClientError, ConnectTimeoutError, EndpointConnectionError, HTTPClientError
 from caducus.notify.channels.base import Outcome
 from caducus.notify.channels.email import EmailChannel, Mailer
 from caducus.notify.delivery_log import DeliveryLog
@@ -37,24 +37,60 @@ class SendingPaused(Exception):
     """The site's configuration set has sending turned off."""
 
 
+class OutcomeUnknown(Exception):
+    """The provider was asked to mail a message and gave no clear answer: it may have gone."""
+
+
+#: The delivery log's reason for a message nobody can say went or did not. It counts as failed and is never mailed again by itself.
+UNKNOWN_REASON = "no answer from the mail provider, so it may have gone; it is not mailed again"
+#: The request never reached the provider, so nothing went.
+NEVER_ASKED = (ConnectTimeoutError, EndpointConnectionError)
+
+
 def pause_reason(configuration_set: str) -> str:
     return f"sending is paused for configuration set {configuration_set or 'default'}"
 
 
 class SiteMailer(Mailer):
-    def __init__(self, inner: Mailer, site_id: str, configuration_set: str = ""):
+    def __init__(self, inner: Mailer, site_id: str, configuration_set: str = "", once: Mailer | None = None):
+        """``once`` mails public messages (the ones with unsubscribe headers): a mailer that asks the provider once and never repeats a request by itself."""
         self._inner = inner
+        self._once = once or inner
         self._site_id = site_id
         self._set = configuration_set
 
     def send(self, *, to_address, subject, text, html, tags, headers=None):  # type: ignore[no-untyped-def]
+        public = bool(headers)
         try:
-            return self._inner.send(
+            return (self._once if public else self._inner).send(
                 to_address=to_address, subject=subject, text=text, html=html, tags={**tags, "site": self._site_id}, headers=headers
             )
         except ClientError as error:
             if error.response.get("Error", {}).get("Code") == PAUSED_CODE:
                 raise SendingPaused(pause_reason(self._set)) from error
+            if public and int(error.response.get("ResponseMetadata", {}).get("HTTPStatusCode") or 0) >= 500:
+                raise OutcomeUnknown(UNKNOWN_REASON) from error
+            raise
+        except HTTPClientError as error:
+            if public and not isinstance(error, NEVER_ASKED):
+                raise OutcomeUnknown(UNKNOWN_REASON) from error
+            raise
+
+    def max_send_rate(self) -> float:
+        return self._inner.max_send_rate()
+
+
+class _UnknownIsFinal(Mailer):
+    """Records a message whose outcome is unknown as failed before the error travels on: Caducus gives the delivery back to its queue on an error, and this one must not be mailed again."""
+
+    def __init__(self, inner: Mailer, record: Callable[[str], Any]):
+        self._inner, self._record = inner, record
+
+    def send(self, **message: Any) -> str:
+        try:
+            return self._inner.send(**message)
+        except OutcomeUnknown as error:
+            self._record(str(error))
             raise
 
     def max_send_rate(self) -> float:
@@ -63,7 +99,8 @@ class SiteMailer(Mailer):
 
 class SiteEmailChannel(EmailChannel):
     def __init__(self, store: Store, log: DeliveryLog, directory: Any, mailer: Mailer, *, postal_address: Callable[[], Optional[str]], **kwargs: Any):
-        super().__init__(store, log, directory, mailer, **kwargs)
+        super().__init__(store, log, directory, _UnknownIsFinal(mailer, lambda reason: self._fail(self._current, reason)), **kwargs)
+        self._current: Mapping[str, Any] = {}
         self._store_, self._log_, self._postal = store, log, postal_address
 
     def _fail(self, delivery: Mapping[str, Any], reason: str) -> Outcome:
@@ -72,6 +109,7 @@ class SiteEmailChannel(EmailChannel):
         return Outcome("failed", reason=reason)
 
     def send(self, delivery: Mapping[str, Any]) -> Outcome:
+        self._current = delivery
         if delivery.get("class") == PUBLIC_CLASS:
             address = (self._postal() or "").strip()
             if not address:
@@ -81,9 +119,16 @@ class SiteEmailChannel(EmailChannel):
             outcome = super().send(delivery)
         except SendingPaused as error:
             return self._fail(delivery, str(error))
+        except OutcomeUnknown as error:
+            return Outcome("failed", reason=str(error))   # recorded where it happened (``_UnknownIsFinal``)
         finally:
             if hasattr(self._renderer, "postal_address"):
                 self._renderer.postal_address = None  # type: ignore[attr-defined]
+        if outcome.status == "duplicate" and delivery.get("class") == PUBLIC_CLASS:
+            # Claimed by an earlier run of this function, which handles one message at a time. If that run recorded no answer it stopped between asking SES and writing it down.
+            now = self._log_.get(delivery["eventId"], delivery["deliveryId"])
+            if now is not None and now["status"] == "queued":
+                return self._fail(delivery, UNKNOWN_REASON)
         if outcome.provider_message_id:
             self._store_.put(
                 {
@@ -104,7 +149,7 @@ def _tag(mail: Mapping[str, Any], name: str) -> str:
 
 
 def apply_ses_event(
-    store: Store, log: DeliveryLog, settings: Settings, envelope: Mapping[str, Any], audience: Any = None
+    store: Store, log: DeliveryLog, settings: Settings, envelope: Mapping[str, Any], audience: Any = None, marks: Any = None
 ) -> str:
     """Apply one EventBridge SES event to the delivery log, and a permanent bounce or a complaint to the reader.
 
@@ -133,6 +178,8 @@ def apply_ses_event(
     if row is None:
         return "unknown_message"
     delivery = log.advance(row["eventId"], row["deliveryId"], status, reason=reason)
+    if marks is not None:
+        marks.change(row["eventId"])   # the Delivery's counts follow at the next minute
     if audience is not None and status in ("bounced", "complained"):
         audience.provider_event(delivery["recipientKey"], status)  # suppresses readers; ignores operators
     return status

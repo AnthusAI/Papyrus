@@ -7,6 +7,8 @@ import { schemaWithPlugins } from "../amplify/data/schema";
 import { resolveNotificationsConfig, type NotificationsConfig } from "../amplify/plugins/notifications/config";
 import {
   CADUCUS_REQUIREMENT,
+  EMAIL_HAND_OVER_FIELDS,
+  EMAIL_SETTLE_FIELDS,
   HANDLERS,
   notificationsXName,
   NOTIFICATIONS_REQUIREMENTS,
@@ -348,7 +350,16 @@ assert.match(policies, /configuration-set\/papyrus-example/);
 assert.match(policies, /parameter\/papyrus\/example\/notifications\/operators/);
 assert.match(policies, /types\/Query\/fields\/getPublishedItem/);
 // The one write to the site's API: the X function closes a Delivery's attempt after a post (PPY-8037b8). It never writes content.
-assert.deepEqual([...new Set(policies.match(/types\/Mutation\/fields\/\w+/g) ?? [])], ["types/Mutation/fields/updateDelivery"]);
+// The flush function closes an email Delivery (PPY-de0b7a): its attempt and counts, the link to each Story that went, and the next issue's words. Neither writes a Story.
+assert.deepEqual([...new Set(policies.match(/types\/Mutation\/fields\/\w+/g) ?? [])].sort(), EMAIL_SETTLE_FIELDS.filter((field) => field.startsWith("Mutation/")).map((field) => `types/${field}`).sort());
+assert.doesNotMatch(policies, /fields\/(create|update|delete)(Item|PublishedItem)"/);
+const policyOf = (functionId: string) => JSON.stringify(Object.entries(template.findResources("AWS::IAM::Policy")).filter(([id]) => id.startsWith(functionId)).map(([, entry]) => entry));
+for (const field of EMAIL_SETTLE_FIELDS) assert.ok(policyOf("FlushFunction").includes(`types/${field}"`), `the flush function may call ${field}`);
+for (const field of EMAIL_HAND_OVER_FIELDS) assert.ok(policyOf("BroadcastFunction").includes(`types/${field}"`), `the broadcast function may call ${field}`);
+assert.ok(!policyOf("BroadcastFunction").includes("types/Mutation/"), "the broadcast function checks the site's records and writes none");
+assert.ok(!policyOf("BroadcastFunction").includes("ses:Send") && !policyOf("FlushFunction").includes("ses:Send"), "only the email function mails");
+assert.match(policyOf("BroadcastFunction"), /"sqs:SendMessage"[^}]*?"Resource":\{"Fn::GetAtt":\["EmailQueue/, "the broadcast function queues an approved email on the site's existing email queue");
+template.hasResourceProperties("AWS::Lambda::Function", { FunctionName: "papyrus-notifications-flush-example", ReservedConcurrentExecutions: 1, Environment: { Variables: Match.objectLike({ PAPYRUS_TENANT_ID: "example-tenant" }) } });
 assert.match(policies, /types\/Query\/fields\/getDelivery/);
 assert.ok(!/"ses:\*"|"sqs:\*"|"dynamodb:\*"/.test(policies));
 
