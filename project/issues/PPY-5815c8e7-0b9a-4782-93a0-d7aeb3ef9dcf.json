@@ -10,9 +10,22 @@
   "parent": "PPY-8b3eb539-a731-4097-ae06-0ce4fb6b12d6",
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "76f0ee2f-fd70-4e47-97b5-0644243feb52",
+      "author": "home",
+      "text": "WAITING on Ryan, 2026-12-22: his word to give Anth.us drafts previews. Anth.us already runs id addresses. Recommended: yes.",
+      "created_at": "2026-12-22T09:27:26.673806Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-opus-5-6",
+        "name": "Papyrus lead"
+      }
+    }
+  ],
   "created_at": "2026-12-14T21:08:39.700868Z",
-  "updated_at": "2026-12-14T21:08:39.700899Z",
+  "updated_at": "2026-12-22T09:27:26.674098Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
