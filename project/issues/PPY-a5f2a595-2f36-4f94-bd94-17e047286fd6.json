@@ -1,0 +1,20 @@
+{
+  "id": "PPY-a5f2a595-2f36-4f94-bd94-17e047286fd6",
+  "title": "Review checks named a page address no page has on sites that share tables",
+  "description": "Found live 2026-12-22 on MoM: check-lenses on 528f8543 named /articles/9758fcba/ (404) in A1, S5, S6 and C1 and passed. summary_from_row hashed the tenant-prefixed language group unless its caller passed the tenant; home page, reader steering and knowledge exports called it the same way. Fix committed on fix/lens-address-and-wip (e95bf238d), with a unit test and a scenario; ships in the next release. Close after check-lenses on MoM names /articles/528f8543/.",
+  "type": "bug",
+  "status": "open",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": null,
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-22T09:11:31.785809Z",
+  "updated_at": "2026-12-22T09:11:31.786140Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

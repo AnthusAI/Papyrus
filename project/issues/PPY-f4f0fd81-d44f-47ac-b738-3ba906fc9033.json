@@ -3,7 +3,7 @@
   "title": "stories publish reports an id address the page is not built at",
   "description": "On MoM (an id-address site) on 2026-12-14, `papyrus stories publish content-item-social-security-pulled-a-kill-switch-on-the-states-d4a343a95d68a06c --version-id ...-v11` (a Post's first publish) answered url https://machines-on-machines.anth.us/posts/61b8c0c4/social-security-kill-switch/ and itemPaths posts/61b8c0c4/index.html and posts/61b8c0c4/index.md. Those addresses answer 404 to this day. The page was built at /posts/c01f757f/social-security-kill-switch/ (200), the same id the newsroom console link uses (/newsroom/stories/c01f757f), and the posts listing links there. So the publish result names an id that no page uses, and an agent that waits on it waits forever.\n\nExpected: the publish result's url and itemPaths use the Story's public id (URL 1, PPY-158a0d: 8 hex from the language group lineage), the one the projection writes.\n\nScenario: The publish answer names the address the page is built at\n  Given an id-address site and a Story never published before\n  When the Story is published\n  Then the url and itemPaths in the answer are the address the projection writes, and that address answers 200 once the build finishes",
   "type": "bug",
-  "status": "in_progress",
+  "status": "closed",
   "priority": 1,
   "assignee": null,
   "creator": null,
@@ -46,11 +46,23 @@
         "model": "GPT-6-Luna",
         "name": "dot"
       }
+    },
+    {
+      "id": "d7e7d3ce-44a3-4bb7-8574-18045badb5a2",
+      "author": "home",
+      "text": "Done, 2026-12-22. First real first-publish on MoM since the fix: content-item-an-ai-can-now-send-its-experiments-to-a-robot-lab-ceff2da7c7dba6d1, published version 1, 12:37 AM ET. The deployed function's own code, run read-only on the live rows, answers https://machines-on-machines.anth.us/articles/0b7f8be0/ai-robot-lab-experiments-ainoro/ with articles/0b7f8be0/index.html and index.md; the finished publish job 69cc8c81 stored the same three; page and Markdown answer 200 and name that canonical address. The original command's printed answer was not captured, so it was recomputed. The same mistake in the review checks is its own bug, PPY-a5f2a5.",
+      "created_at": "2026-12-22T09:11:31.974418Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-opus-5-6",
+        "name": "Papyrus lead"
+      }
     }
   ],
   "created_at": "2026-12-14T15:32:06.032497Z",
-  "updated_at": "2026-12-21T15:45:25.940854Z",
-  "closed_at": null,
+  "updated_at": "2026-12-22T09:11:32.149446Z",
+  "closed_at": "2026-12-22T09:11:32.149398Z",
   "agent": {
     "platform": "chatgpt",
     "model": "assistant",

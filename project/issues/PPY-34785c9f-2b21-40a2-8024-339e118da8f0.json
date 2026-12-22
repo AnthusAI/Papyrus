@@ -3,7 +3,7 @@
   "title": "Section decisions use editor-filed neighbours as evidence and as the gate",
   "description": "Ryan approved 2026-12-13 from the backtest PPY-f41e27 (10 nearest editor-filed References, similarity-weighted majority Section: 84.6% leave-one-out; 96% when the share is at least 70%; 100% unanimous; about 50% below 70%).\n\nDesign (docs/reference-auto-section.md, 'Neighbour evidence'): one shared module src/papyrus_content/reference_neighbours.py. For a Reference with a summary vector, one S3 Vectors query (the 100 nearest accepted References in its corpus, the most one query returns), then point reads of the candidates' rows, nearest first, until 10 have a Section a PERSON set (actor kind human, or none recorded; never cyclotron/agent/rule, so the selector never learns from itself). Returns each neighbour's Section and similarity and the similarity-weighted share per Section. No vector, or fewer than 10 editor-filed neighbours: 'not available' with the code and reason, never an empty result. Callers outside the site function ask through a new referenceNeighbours mutation of the site's data API, answered by content-actions (which already holds the index and grants), so no runner or CLI IAM change.\n\nSelector: the neighbour sentence ('8 of the 10 closest editor-filed References are in Security, 2 in Music.') is added to the Reference text of each Section decision. A Section is set automatically only when the selector's choice clears its learned threshold AND equals the neighbours' majority with a share of at least 70% (SECTION_AGREEMENT_SHARE, the measured cut). Otherwise left for an editor with the reason (run reason neighbours_disagree); a machine tag the neighbours no longer support is cleared. Where evidence is unavailable the current behaviour stands and the Section's reason records the neighbour check was not available. The Section proof reports selector.neighbourAgreement (overall, at/above and below the cut, unanimous, not-available by reason).\n\nNo numbers beyond the measured k=10 and 70%; documented with the backtest as their source.",
   "type": "story",
-  "status": "in_progress",
+  "status": "blocked",
   "priority": 2,
   "assignee": null,
   "creator": null,
@@ -46,10 +46,22 @@
         "model": "GPT-6-Luna",
         "name": "dot"
       }
+    },
+    {
+      "id": "4cae3fc6-9f12-495c-8b05-25f6f823fc19",
+      "author": "home",
+      "text": "WAITING on Ryan, 2026-12-22. New proof sections-20261222 stored for MoM: neighbours agree with editors 85.9% overall (439 of 511) and 97.4% at or above the 70% cut (303 of 311); cost about 0.26 USD. The live lookup works. No real decision can happen because the section agent has been off since 2026-12-13 (980 accepted References have no Section). Side effect: the learned confidence threshold is now 0.97, was 0.91; the previous proof is kept at Papyrus-worktrees/_briefs/section-proof on the M1. The one thing left: Ryan's word to switch the section agent on; then accept a Reference and read 'Neighbour check:' in curationSectionReason. Recommended answer: yes, switch it on.",
+      "created_at": "2026-12-22T09:11:32.324116Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-opus-5-6",
+        "name": "Papyrus lead"
+      }
     }
   ],
   "created_at": "2026-12-13T11:42:14.161723Z",
-  "updated_at": "2026-12-21T15:45:26.998714Z",
+  "updated_at": "2026-12-22T09:11:32.497239Z",
   "closed_at": null,
   "agent": {
     "platform": "claude_code",
