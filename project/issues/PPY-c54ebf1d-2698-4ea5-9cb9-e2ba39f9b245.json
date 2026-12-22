@@ -3,7 +3,7 @@
   "title": "Steer learned items: edit, remove, add with measured promote",
   "description": "M4. Edit, remove and add learned items. Show the measured result before an editor promotes. Label editor-written items as the editor's own.",
   "type": "story",
-  "status": "blocked",
+  "status": "backlog",
   "priority": 2,
   "assignee": null,
   "creator": null,
@@ -68,7 +68,7 @@
     }
   ],
   "created_at": "2026-10-22T00:56:33.262285Z",
-  "updated_at": "2026-12-22T17:43:37.174665Z",
+  "updated_at": "2026-12-22T17:44:16.242879Z",
   "closed_at": null,
   "agent": {
     "platform": "claude_code",
