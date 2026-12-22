@@ -1152,16 +1152,16 @@ key, not a schema translation. It is also the interchange format Papyrus's
 newsroom reference machinery already speaks.
 
 Keys are author-chosen and must be unique within the page. `author` and
-`editor` take either:
+`editor` say the kind of each name by its shape:
 
-- a **list** whose items are `"Given Family"` strings, CSL name objects
-  (`{family, given}`), or `{literal: "OpenAI"}`, formatted as APA names
-  (`Gundlach, H., Lynch, J.`), exactly as the live site does; or
-- a **string**, which is split into people on ` and `, ` & ` and `;` (never on
-  commas, so `Smith, J.` is one person) and each is printed as written, as a
-  literal name (`Dan Milmo, Ryan Porter`). This deliberately diverges from the
-  live site, whose citation-js silently drops a string author. Literal names are
-  not inverted or initialised; write a list of names if you want APA inversion.
+- `{family: Ptacek, given: "Thomas H."}` is a **person**, formatted as an APA name (`Ptacek, T. H.`);
+- `{literal: "UK Parliament"}` is a name printed **whole**, for an organization (`UK Parliament`), whatever commas, "of the" or initials it holds;
+- a **string** has no kind, so it is never taken apart. In a list each string is one name printed as written (`"Mario Zechner"` prints `Mario Zechner`, not
+  `Zechner, M.`, and `"UK Parliament"` is never turned into `Parliament, U.`). As the whole value it is split into names on ` and `, ` & ` and `;` (never on commas, so
+  `Smith, J.` is one name) and each is printed as written. A save that cites a source with a string name in a list warns (`citation-name-kind`) so the author can
+  write the person or the organization in its own shape.
+
+The live site's citation-js guessed "Given Family" from the words of a string, which printed organizations as people (PPY-ad04ee); Papyrus does not guess.
 
 ### Reference a citation in prose
 
