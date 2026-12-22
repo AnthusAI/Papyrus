@@ -277,6 +277,19 @@ Feature: Illustration is a checklist step and a publish gate
     Then publishing was refused saying "Reviewed for readers"
     And publishing was refused saying "papyrus stories steps complete"
 
+  Scenario: The hosted procedure view reads not applicable for a type that needs no cover, though it cannot read the media
+    Given the hosted tools, whose role cannot read a Story's media
+    And a "release" Story whose checklist item for illustration was made open before its type was chosen
+    When the hosted procedure view of the Story is read
+    Then the illustration step reads not applicable and is not among the open steps
+    And a Story type that needs no cover is judged from its type and reads no media
+
+  Scenario: The hosted procedure view keeps a cover that is needed open
+    Given the hosted tools, whose role cannot read a Story's media
+    And a "article" Story whose checklist item for illustration was made open before its type was chosen
+    When the hosted procedure view of the Story is read
+    Then the illustration step reads open and is among the open steps
+
   Scenario: A site can require a cover for another Story type
     Given a Story at the "review" stage
     And the site requires a cover for "post" Stories
@@ -289,7 +302,7 @@ Feature: Illustration is a checklist step and a publish gate
     And the Story's checklist exists
     When I run "stories procedure show" with "story-1"
     Then the checklist has no item for "illustration"
-    And the next-steps output does not list "illustration" as still to do
+    And the next-steps output lists "illustration" only as published before the step existed
 
   Scenario: The backfill leaves a published Story without an Illustration item
     Given a Story at the "published" stage

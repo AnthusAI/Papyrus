@@ -28,6 +28,19 @@ Feature: Image renditions made once at media upload
     When I project the pictured article before any renditions exist
     Then the projection reports an error naming "images/wide.jpg" and the renditions command
 
+  Scenario: A page drawn before the upload's renditions arrive makes them from the stored original
+    Given a pictured article and its images are published
+    And the original pictures are stored at their media keys
+    When I project the pictured article before any renditions exist
+    Then the projection raised no error
+    And the pictured site store holds the description of "images/wide.jpg"
+
+  Scenario: A picture with no stored original still fails loudly
+    Given a pictured article and its images are published
+    And the media store is reachable but holds no pictures
+    When I project the pictured article before any renditions exist
+    Then the projection reports an error naming "images/wide.jpg" and the renditions command
+
   Scenario: Renditions follow the legacy pipeline too
     Given a pictured article and its images are published with the legacy image pipeline
     When the images are uploaded and renditions are made

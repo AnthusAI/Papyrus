@@ -228,5 +228,11 @@ Feature: One definition of the Story procedure
     When the text "Draft" is saved as a new version with save-revision-from-files
     Then the procedure step "draft" reads "done" for the Story
 
+  Scenario: Marking a saved version as the outline closes the outline step with the save
+    Given a Story at the "reporting" stage
+    And the Story's checklist exists
+    When the text "Outline" is saved and marked as the outline, and nothing else is run
+    Then the checklist item "outline" is "done"
+
   Scenario: The documentation table lists every step
     Then every step key appears in the table of docs/story-procedure.md

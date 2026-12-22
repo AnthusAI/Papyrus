@@ -294,6 +294,21 @@ def test_body_file_and_stdin_fill_the_body(monkeypatch, tmp_path):
     assert status == 2 and "Could not read the body" in err
 
 
+def test_front_matter_file_fills_the_front_matter(monkeypatch, tmp_path):
+    with_verb(monkeypatch, dataclasses.replace(BY_PATH[("stories", "save-revision")], noun="sites", sub_noun="", verb="save", examples=("papyrus sites save s1",)))
+    monkeypatch.setattr(command_runner.StaffReads, "available_commands", command_runner.StaffReads.available_commands | {"sites save"})
+    seen = []
+    monkeypatch.setattr(command_runner.StaffReads, "story_save_revision", lambda self, principal, **arguments: seen.append(arguments) or {"saved": True})
+    front = tmp_path / "front.yaml"
+    front.write_text("---\ntitle: A title\n---\n", encoding="utf-8")
+    base = ["sites", "save", "s1", "--version-id", "v", "--reason", "why", "--body", "text"]
+    assert run(*base, "--front-matter-file", str(front), client=Client())[0] == 0
+    assert run(*base, f"--front-matter-file={front}", client=Client())[0] == 0
+    assert [call["frontMatter"] for call in seen] == ["---\ntitle: A title\n---\n"] * 2
+    status, _, err = run(*base, "--front-matter-file", str(tmp_path / "missing.yaml"), client=Client())
+    assert status == 2 and "Could not read the front matter" in err
+
+
 @pytest.mark.parametrize("route", sorted(GRAMMAR_CLI_ROUTES))
 def test_cli_and_mcp_call_the_same_handler_with_the_same_arguments(monkeypatch, tmp_path, route):
     import shlex

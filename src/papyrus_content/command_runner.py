@@ -725,6 +725,17 @@ class StaffReads(
     #: include it. Any other step is done by a person or on the Papyrus command line.
     _STEP_COMMANDS = {"coverage": "stories coverage", "draft": "stories save-revision", "rated": "stories set-rating", "publish": "stories publish"}
 
+    def _illustration_inputs(self, current: dict) -> dict:
+        """What the Illustration step reads, as the command line reads it (``newsroom_process.story_facts``): the type, the site's policy and, for a type that
+        needs a cover, the Story's media. Whatever cannot be read leaves the pictures unread (``unknown``); a type needing no cover still reads ``not_applicable``."""
+        from .newsroom_process import _metadata_of
+        from .story_illustration import inputs_for_item, type_only_inputs
+
+        try:
+            return inputs_for_item(self.client, current, _metadata_of(current))
+        except Exception:   # noqa: BLE001 - never guess: the type alone is judged
+            return type_only_inputs(current)
+
     def story_procedure_show(self, principal: Principal, *, lineageId: str, verbose: bool = False) -> dict:
         from .item_stars import item_stars
         from .newsroom_process import _metadata_of, assess
@@ -740,7 +751,8 @@ class StaffReads(
         facts = {"lineage": lineageId, "stage": current.get("stage") or "idea", "versionId": current["id"],
                  "versionNumber": int(current.get("versionNumber") or 1), "body": current.get("bodyMarkus") or "",
                  "metadata": _metadata_of(current), "assignments": [], "assignmentsUnknown": True,
-                 "checkRun": None, "checkRunError": True, "rating": rating}
+                 "checkRun": None, "checkRunError": True, "rating": rating,
+                 "illustration": self._illustration_inputs(current)}   # without it the step reads unknown, and a Story type needing no cover would block publishing
         from .newsroom_process import procedure_of
 
         try:   # the site's own procedure decides which steps exist; a document that cannot be read is never guessed

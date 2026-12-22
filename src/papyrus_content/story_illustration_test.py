@@ -174,3 +174,32 @@ def test_a_cover_that_was_not_read_is_unknown_never_missing():
     state, text = cover_evidence({**inputs(), "unread": True})
     assert state == UNKNOWN and "not read" in text
     assert cover_evidence(inputs())[0] == NOT_DONE   # a cover that was read and is not there stays missing
+
+
+class _Client:
+    def __init__(self, media=None, fail=False):
+        self.media, self.fail, self.reads = media or [], fail, 0
+
+    def list_by_index(self, name, key):
+        self.reads += name == "mediaAssetsByItemAndSortKey"
+        if self.fail:
+            raise PermissionError(name)
+        return self.media
+
+    def get_record(self, *_):
+        raise PermissionError("no settings")
+
+
+def test_a_type_that_needs_no_cover_is_judged_from_its_type_and_reads_no_media():
+    from papyrus_content.story_illustration import inputs_for_item
+
+    client = _Client(fail=True)
+    gathered = inputs_for_item(client, {"id": "v1", "type": "release"}, {})
+    assert cover_evidence(gathered)[0] == NOT_APPLICABLE and client.reads == 0
+
+
+def test_media_that_cannot_be_read_leaves_a_required_cover_unknown_never_missing():
+    from papyrus_content.story_illustration import inputs_for_item
+
+    gathered = inputs_for_item(_Client(fail=True), {"id": "v1", "type": "article"}, {})
+    assert cover_evidence(gathered)[0] == UNKNOWN

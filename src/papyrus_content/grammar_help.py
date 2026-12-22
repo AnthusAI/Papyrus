@@ -79,6 +79,8 @@ def _describe(verb: Verb, name: str, rule: dict, required: bool, surface: str = 
     else:
         kind = {"object": "a JSON object"}.get(rule["type"], "text")
     suffix = (" (or --body-file PATH; - reads standard input)" if surface == "cli" else " (or the tool's body field)") if name == verb.body else ""
+    if name == "frontMatter" and surface == "cli":
+        suffix = " (or --front-matter-file PATH: the YAML in a file, as stories export-files writes it)"
     return f"{kind}{suffix}, {'required' if required else 'optional'}"
 
 

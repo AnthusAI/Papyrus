@@ -129,6 +129,10 @@ def rated_step_open(facts: Facts) -> dict | None:
 
 
 def publish_step_open(facts: Facts) -> dict | None:
+    """Publishing is the next step only when it is the one required step left: the hint says every step is closed, so a Story with another required step open is not offered it."""
+    story = _story(facts)
+    if story and any(row["key"] != "publish" and not row.get("optional") for row in story.get("open") or ()):
+        return None
     return _open(facts, "publish")
 
 

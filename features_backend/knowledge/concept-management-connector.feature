@@ -16,6 +16,10 @@ Feature: An agent working for an editor makes a Concept, gives it a page and see
     When an agent signed in as an editor creates a person Concept over the connector
     Then the site's operation made it with the operator command's checks, and no editor Concept was made for it
 
+  Scenario: A Concept of another kind needs no aliases or description
+    When an agent signed in as an editor creates a person Concept giving only its name and kind
+    Then the site was sent no empty argument and its own check accepts what was sent
+
   Scenario: A Concept cannot take a name another Concept holds
     When an agent signed in as an editor creates a Concept whose alias another Concept holds
     Then the creation is refused in words and nothing is written

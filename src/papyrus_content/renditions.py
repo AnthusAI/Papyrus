@@ -19,7 +19,7 @@ import json
 import mimetypes
 import shutil
 import tempfile
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, fields, replace
 from pathlib import Path, PurePosixPath
@@ -419,6 +419,40 @@ def picture_href(record: dict, source: str, pipeline: ImagePipeline) -> str | No
     return chosen["href"]
 
 
+MEDIA_BUCKET_ENV = "PAPYRUS_MEDIA_BUCKET_NAME"
+
+
+def make_missing_renditions(catalog: "RenditionCatalog", settings: RenditionSettings, store: RenditionStore, sources: Iterable[str], media: RenditionStore | None) -> list[str]:
+    """Make the renditions of each of ``sources`` that has none yet, from its object at ``media/<srcPath>``, and return the sources made.
+
+    They are made when a picture is uploaded, by the renditions function, which answers the storage event some seconds after the save. A page drawn in those seconds (a draft's
+    preview is drawn when the Story is saved) would otherwise fail on the missing ``meta.json`` and never be drawn again: nothing re-draws it when the renditions arrive, and a
+    picture saved again with the same content raises no event at all. So the render makes what it lacks itself, from the original, with the same settings and the same ``meta.json``-last
+    order. A source with no object (a dark twin that was never uploaded, or a picture that was never stored) is left alone and reads as missing."""
+    if media is None:
+        return []
+    made: list[str] = []
+    for source in catalog.missing(sources):
+        try:
+            data = media.get(media_key_for_source(source))
+        except Exception:  # noqa: BLE001 - a bucket this function cannot read leaves the picture missing, which the page says in its own words
+            continue
+        if data is None:
+            continue
+        make_renditions(settings, store, source, data)
+        catalog.forget(source)
+        made.append(source)
+    return made
+
+
+def media_store_from_environment(environ: "Mapping[str, str] | None" = None) -> RenditionStore | None:
+    """The bucket holding ``media/`` originals, when the function that renders names it (``PAPYRUS_MEDIA_BUCKET_NAME``); None elsewhere."""
+    import os
+
+    bucket = ((os.environ if environ is None else environ).get(MEDIA_BUCKET_ENV) or "").strip()
+    return S3RenditionStore(bucket) if bucket else None
+
+
 class RenditionCatalog:
     """The ``meta.json`` records of one site store, read by page renders."""
 
@@ -445,6 +479,14 @@ class RenditionCatalog:
         with ThreadPoolExecutor(max_workers=min(workers, len(pending))) as executor:
             for source, record in zip(pending, executor.map(self._load, pending)):
                 self._records[source] = record
+
+    def missing(self, sources: Iterable[str]) -> list[str]:
+        """The stored sources among ``sources`` (read by ``prefetch``) that have no ``meta.json`` in the site store."""
+        return sorted({source for source in sources if self._is_stored_source(source) and self._records.get(source, "unread") is None})
+
+    def forget(self, source: str) -> None:
+        """Read ``source``'s record again the next time it is asked for (after its renditions were made)."""
+        self._records.pop(source, None)
 
     def all_records(self, *, workers: int = 8) -> list[dict]:
         """Every record in the store, by source path: the images a site has, without a list kept in the repository."""

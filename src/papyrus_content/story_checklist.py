@@ -487,10 +487,10 @@ def reopen_after_save(client, record: dict[str, Any], versions: list[dict[str, A
         return []
 
 
-def sync_quietly(client, lineage: str, *, facts=None, assessment=None, write_summary: bool = True, read_cover: bool = True) -> dict[str, Any] | None:
+def sync_quietly(client, lineage: str, *, facts=None, assessment=None, write_summary: bool = True, read_cover: bool = True, story: dict[str, Any] | None = None) -> dict[str, Any] | None:
     """``sync_checklist`` for a write that has already happened: a failure prints one line to stderr and never changes the write's result."""
     try:
-        return sync_checklist(client, lineage, facts=facts, assessment=assessment, write_summary=write_summary, read_cover=read_cover)
+        return sync_checklist(client, lineage, facts=facts, assessment=assessment, write_summary=write_summary, read_cover=read_cover, story=story)
     except Exception as error:  # noqa: BLE001 - the checklist follows the write; the write stands
         print(f"checklist\tnot updated\t{type(error).__name__}: {str(error)[:160]}", file=sys.stderr)
         return None

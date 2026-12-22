@@ -829,6 +829,15 @@ def save_outline(context, text):
         checklist.sync_checklist(client_of(context), LINEAGE, now=AT)
 
 
+@when('the text "{text}" is saved and marked as the outline, and nothing else is run')
+def save_outline_without_sync(context, text):
+    from papyrus_content.story_reporting import mark_story_outline
+
+    with evidence_patches(context):
+        save_text(context, text, "outline")
+        mark_story_outline(client_of(context), latest_story_version(client_of(context), LINEAGE), actor="AI")
+
+
 @then("the full view wrote no records")
 def full_view_wrote_nothing(context):
     assert context.view_wrote == 0

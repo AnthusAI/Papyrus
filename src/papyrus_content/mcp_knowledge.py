@@ -351,7 +351,9 @@ class StaffKnowledge:
         from .story_operations import call_story_operation
 
         who = self._knowledge_actor(principal, actor)
-        answer = call_story_operation(self.client, "concept_create", {"name": name, "kind": kind, "aliases": aliases or "", "description": description or "", "distinctFrom": distinct_from or "", "actorKind": who.actor, "actorName": who.name or ""})
+        given = {"aliases": aliases, "description": description, "distinctFrom": distinct_from, "actorKind": who.actor, "actorName": who.name}
+        # An argument the operation does not need is left out: it refuses an empty text ("aliases is a non-empty text"), so sending "" for a Concept with no other names failed every call.
+        answer = call_story_operation(self.client, "concept_create", {"name": name, "kind": kind, **{key: value for key, value in given.items() if isinstance(value, str) and value.strip()}})
         if answer.get("ok") is False:
             error = (answer.get("errors") or [{}])[0]
             raise InvalidArgument(str(error.get("message") or "The site refused to create the Concept."))

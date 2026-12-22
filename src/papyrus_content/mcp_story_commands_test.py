@@ -388,8 +388,13 @@ def test_assign_research_leaves_a_story_past_the_idea_stage_where_it_is(monkeypa
     site = Site()
     monkeypatch.setattr(story_commands, "assign_research", lambda client, lineage, direction, **kwargs:
                         {"assignmentId": "assignment-1", "assignmentTypeKey": "research.multi", "queueKey": "q", "status": "open", "story": {"stage": "reporting"}})
+    synced = []
+    from . import story_checklist
+
+    monkeypatch.setattr(story_checklist, "sync_quietly", lambda client, lineage, **kwargs: synced.append(lineage))
     answer = staff(site).story_assign_research(EDITOR, lineageId="story-1", direction="Find the rulings")
     assert answer["movedToReporting"] is False and not site.requests
+    assert synced == ["story-1"]   # the Assignment is the evidence that closes the direction step: the checklist catches up with the command, as after the command line's
 
 
 def test_check_lenses_is_a_read_on_the_hosted_tools_with_no_network_fetch(monkeypatch, tmp_path):
