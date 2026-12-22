@@ -3,7 +3,7 @@
   "title": "Overdue Deliveries after a wake that ran: hard-review holds and Deliveries written with no timer (MoM X 12-10, Shipped email Oct-Nov)",
   "description": "Found 2026-12-14. Today lists 7 MoM X Deliveries (due 12-10T23:17Z..12-11T10:30Z) and 3 Shipped email Deliveries (10-23, 10-30, 11-06) as 'Overdue ... and nothing ran'. Evidence. MoM: the timers were created (CloudTrail CreateSchedule by the procedure runner role at 22:22Z..23:07Z 12-10, moved by the image service), and the runner Lambda log shows each wake ran: wake key deliver|<delivery>|<due>|due, runStatus completed, outcome asked, outcomeReason waiting_for_person, one flag raised each (attempt-...). They are hard review with no approval (Ryan set hard on them through ChatGPT Dot, 'Website only'); delivery_lock documents that a hard Delivery at its lock time stays due and raises one flag, so it is Overdue while it waits for a person. 'nothing ran' is therefore wrong for these. Also 52ad104c...: its 12-10T19:52:13Z wake was a duplicate and the 12-11T10:30:00Z wake ran, asked. Shipped: Deliveries written by the issue conversion (PPY-1e75aa) before follow-up timers existed; Shipped's schedule group was created 12-03; no timer or wake ever existed; nothing calls overdue.recover on a schedule (docs/automations.md: hygiene agent is PPY-50445c). Next: PPY-50445c is the real fix for a due record with no wake; overdue wording could say 'waiting for a person' for an unapproved hard Delivery whose lock time passed (row-only test). Not built here: stays open.",
   "type": "task",
-  "status": "open",
+  "status": "closed",
   "priority": 2,
   "assignee": null,
   "creator": null,
@@ -12,10 +12,23 @@
     "always-on-agents"
   ],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "55637306-47fc-4a68-848a-6fc2d0673862",
+      "author": "home",
+      "text": "Done 2026-12-22: Today on MoM now says 'waiting for a person's approval' for the held Deliveries, with the command to approve each. What is left (old records with no timer) belongs to the hygiene sweep, PPY-50445c.",
+      "created_at": "2026-12-22T11:47:31.260626Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-opus-5-6",
+        "name": "Papyrus lead"
+      }
+    }
+  ],
   "created_at": "2026-12-14T11:47:04.166926Z",
-  "updated_at": "2026-12-14T11:47:04.166969Z",
-  "closed_at": null,
+  "updated_at": "2026-12-22T11:47:31.591187Z",
+  "closed_at": "2026-12-22T11:47:31.591150Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {}

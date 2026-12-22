@@ -3,7 +3,7 @@
   "title": "Embedded X posts are cut off mid-sentence when the post is long",
   "description": "MoM, 2026-12: the saved snapshot of https://x.com/ainoro_labs/status/2132884223724044458 holds 277 characters and ends 'With AINORO, AI teams can', so a copy edit removed the embed (v7, 2026-12-21). Save the full text of a long post, or refuse a truncated snapshot at save.",
   "type": "bug",
-  "status": "open",
+  "status": "closed",
   "priority": 2,
   "assignee": null,
   "creator": null,
@@ -22,11 +22,23 @@
         "model": "claude-opus-5-6",
         "name": "Papyrus lead"
       }
+    },
+    {
+      "id": "9c1c8fe3-ab0f-490f-9cb1-72fdfb8af7e3",
+      "author": "home",
+      "text": "Done 2026-12-22: released in 6.42.0. A save warns tweet-cut-short and quotes where the card stops; X never sends the full text of a long post, so the card itself cannot be completed. Proven by the tests, not by a live save.",
+      "created_at": "2026-12-22T11:47:28.817791Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-opus-5-6",
+        "name": "Papyrus lead"
+      }
     }
   ],
   "created_at": "2026-12-22T06:30:08.751936Z",
-  "updated_at": "2026-12-22T09:12:04.504841Z",
-  "closed_at": null,
+  "updated_at": "2026-12-22T11:47:29.629046Z",
+  "closed_at": "2026-12-22T11:47:29.628228Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {}

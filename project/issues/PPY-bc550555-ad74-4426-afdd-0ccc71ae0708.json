@@ -43,10 +43,22 @@
         "model": "claude-sonnet-5-5",
         "name": "board-sweep"
       }
+    },
+    {
+      "id": "769374b6-7f37-4add-a5e9-9bef8cbfe073",
+      "author": "home",
+      "text": "WAITING on Ryan, 2026-12-22. Everything for slice 1 is released. Left: name one Story that should carry an X post, to verify a live embed (PPY-f7dc0a). Recommended: the next Story that quotes a post anyway. Check PPY-30c092 at that save: X refused the embed service from the M1, and whether AWS is refused too is unknown. The translated gloss (PPY-558c0b) is later work and starts after one live embed exists.",
+      "created_at": "2026-12-22T11:47:31.980793Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-opus-5-6",
+        "name": "Papyrus lead"
+      }
     }
   ],
   "created_at": "2026-12-14T18:08:44.453548Z",
-  "updated_at": "2026-12-15T01:19:10.578196Z",
+  "updated_at": "2026-12-22T11:47:31.981111Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
