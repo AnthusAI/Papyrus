@@ -15,6 +15,7 @@ import json
 import time
 from typing import Any
 
+from papyrus_newsroom.off_the_loop import off_the_loop
 from papyrus_newsroom.tactus_runtime import execute_tactus_harnessed as _execute_tactus_harnessed
 
 
@@ -166,7 +167,7 @@ def papyrus_rate_items(story: str = "", change: str = "", what: str = "", stage:
 
     from papyrus_content.rating_agent import rate_items
 
-    return rate_items(wake={"story": story, "change": change, "what": what, "stage": stage, "subjectKind": subject_kind, "subjectId": subject_id})
+    return off_the_loop(rate_items, wake={"story": story, "change": change, "what": what, "stage": stage, "subjectKind": subject_kind, "subjectId": subject_id})
 
 
 def papyrus_assign_section(change: str = "", what: str = "", subject_kind: str = "", subject_id: str = "") -> dict:
@@ -176,7 +177,7 @@ def papyrus_assign_section(change: str = "", what: str = "", subject_kind: str =
 
     from papyrus_content.section_on_accept import assign_section
 
-    return assign_section(wake={"change": change, "what": what, "subjectKind": subject_kind, "subjectId": subject_id})
+    return off_the_loop(assign_section, wake={"change": change, "what": what, "subjectKind": subject_kind, "subjectId": subject_id})
 
 
 def papyrus_review_deadline(review_request_id: str, due_at: str) -> dict:

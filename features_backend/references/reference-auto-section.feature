@@ -19,6 +19,13 @@ Feature: An accepted Reference gets its Section automatically when the site cycl
     Then "video-a" is in the section "machines-on-machines#security"
     And the section of "video-a" was set by the machine, naming the selector decision, the model version and the learned threshold
 
+  Scenario: The Section agent decides inside its own procedure run, as it does from the command line
+    Given an approved Section proof whose held-out selector decisions agree with editors when the selector is sure
+    And an accepted video "video-a" titled "Clearly a security exploit walkthrough" with no section
+    When the automatic Section pass runs inside an agent's procedure run
+    Then "video-a" is in the section "machines-on-machines#security"
+    And the section of "video-a" was set by the machine, naming the selector decision, the model version and the learned threshold
+
   Scenario: A Reference the selector is unsure about keeps no Section
     Given an approved Section proof whose held-out selector decisions agree with editors when the selector is sure
     And an accepted Reference "video-b" titled "A music performance by a robot" with no section
