@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "6d104080-ca6c-44e3-8033-9ec2e5213f7a",
+  "issue_id": "PPY-7ff959c9-4ad4-4f9e-88b9-863be03fde9b",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-22T06:46:24.769Z",
+  "actor_id": "ryan",
+  "payload": {
+    "title": "Newsroom: the Story checklist is a simple list of check boxes, with each step's details folded away",
+    "description": "Asked for by Ryan 2026-12-21. By default the checklist shows only the name of each step, in a list, with a literal check box to its left, ticked or not, and the ticked ones crossed out. Each step's details (state, who and when, reason or findings, notes, claims, buttons) are collapsed and hidden until the step is opened. Done means the panel and the full Story page show that, the box works, everything the old cards offered is still reachable, and scripts/test-story-checklist-ui.ts holds it.",
+    "issue_type": "story",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-fee541a7-e6df-4799-ba19-f85a697dd8d2",
+    "labels": []
+  }
+}

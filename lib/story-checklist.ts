@@ -1,4 +1,4 @@
-import type { KanbanConfig, KanbanIssue } from "@kanbus/ui";
+import type { KanbanIssue } from "@kanbus/ui";
 
 /** The editorial checklist of one Story (docs/story-procedure.md, "The checklist"). Mirrors src/papyrus_content/story_checklist.py. */
 export const STORY_STEP_STATES = ["open", "done", "skipped", "not_applicable"] as const;
@@ -199,7 +199,7 @@ function ownerLine(step: StoryStepRecord): string {
 
 /**
  * Each stored step as a Kanbus sub-task of the Story's card: type `sub-task`, parent the Story's issue id, status the step state, the actor as assignee, the reason or
- * findings as the excerpt, and a priority that names the state, so Kanbus's own cards say Open, Done, Skipped or Not applicable.
+ * findings as the excerpt, and a priority that names the state.
  */
 export function projectStoryStepIssues(storyIssueId: string, steps: readonly StoryStepRecord[]): (KanbanIssue & { step: StoryStepRecord })[] {
   return [...steps].sort((a, b) => a.stepOrder - b.stepOrder).map(step => ({
@@ -216,16 +216,6 @@ export function skipVersionText(step: Pick<StoryStepRecord, "state" | "storyVers
   if (step.state !== "skipped" || step.storyVersion == null) return "Reason: ";
   const kind = step.changeKind ? CHANGE_KIND_WORDS[step.changeKind] : undefined;
   return `Skipped on v${step.storyVersion}${kind ? ` (${kind})` : ""}: `;
-}
-
-/** The Kanbus config for a Story's sub-tasks: one status per state, and a priority per state so each card names its state. */
-export function storyStepBoardConfig(): KanbanConfig {
-  const statuses = STORY_STEP_STATES.map(state => ({ key: state, name: STORY_STEP_STATE_PRESENTATION[state].label, category: "native" }));
-  return {
-    hierarchy: [], types: [STORY_STEP_ISSUE_TYPE], statuses, categories: [{ name: "native" }],
-    priorities: Object.fromEntries(STORY_STEP_STATES.map(state => [STORY_STEP_STATE_PRESENTATION[state].priority, { name: STORY_STEP_STATE_PRESENTATION[state].label }])),
-    type_colors: {}, workflows: { [STORY_STEP_ISSUE_TYPE]: Object.fromEntries(STORY_STEP_STATES.map(state => [state, []])) },
-  };
 }
 
 /** The counts of a list of steps: what the backend keeps on the Story, and what the preview fixtures carry. */

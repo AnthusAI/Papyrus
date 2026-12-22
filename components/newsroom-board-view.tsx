@@ -170,6 +170,10 @@ export function NewsroomBoardView({ subject, deskId }: { subject: NewsroomBoardS
   };
   const deskTitle = deskSections.find(section => section.id === deskId)?.title ?? deskId ?? "Desk";
   const pageTitle = subject === "contentItem" ? getContentItemName().plural : subject === "desk" ? deskTitle : "Assignments";
+  // One object until the filter changes: Kanbus filters the cards again for a new query, and plays its move animation for a new list of cards. Scrolling
+  // renders this view (card slots mount), so a query made on each render ran that animation while the editor scrolled (PPY-29fd75).
+  const shownType = subject === "desk" ? issueTypeFromFilter(typeFilter) : boardType;
+  const boardQuery = useMemo(() => ({ type: shownType }), [shownType]);
   const deskOptions = useMemo(() => newsroomDeskOptions(deskSections), [deskSections]);
   const changeAssignmentDesk = async (record: AssignmentRecord, deskId: string | null) => {
     await saveNewsroomAssignmentDesk(record.id, deskId);
@@ -203,7 +207,7 @@ export function NewsroomBoardView({ subject, deskId }: { subject: NewsroomBoardS
       {error && <NewsroomOpsStatusBanner tone="error">{error}</NewsroomOpsStatusBanner>}
       {subject === "desk" && <IssueTypeFilter config={config} value={typeFilter} onChange={setTypeFilter} name="Record type" className="organizer-board-type-filter" />}
       <div className="organizer-board-body" data-detail-open={Boolean(issue)} ref={boardBodyRef}>
-        {loading && !issues.length ? <NewsroomBoardSkeleton /> : <IssueCollection issues={issues} config={config} query={{ type: subject === "desk" ? issueTypeFromFilter(typeFilter) : boardType }} view={view} onColumnNearEnd={loadMoreWhenColumnIsNearItsEnd}
+        {loading && !issues.length ? <NewsroomBoardSkeleton /> : <IssueCollection issues={issues} config={config} query={boardQuery} view={view} onColumnNearEnd={loadMoreWhenColumnIsNearItsEnd}
           motion={lowMotion ? STATIC_MOTION : undefined}
           collapsedColumns={columnState.collapsedColumns} onToggleCollapse={columnState.toggleColumn} initialScroll="start"
           selectedIssueId={selected} detailOpen={Boolean(issue)} onSelectIssue={item => setSelected(item.id)} ariaLabel={pageTitle}

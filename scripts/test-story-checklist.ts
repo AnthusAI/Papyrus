@@ -16,7 +16,6 @@ import {
   VISIBLE_STEP_NOTES,
   storyChecklistSummary,
   storyStepsFromItems,
-  storyStepBoardConfig,
   summarizeStoryChecklist,
   type StoryStepRecord,
 } from "../lib/story-checklist";
@@ -59,8 +58,7 @@ test("steps are Kanbus sub-tasks of the Story card, in template order, with thei
     ["sub-task", "contentItem:s1", "open", "Write the draft"],
   ]);
   assert.equal(issues[0].assignee, "AI (agent)");
-  assert.deepEqual(issues.map(issue => issue.priority), [2, 1], "a priority names the state, so Kanbus's own card says Done or Open");
-  assert.deepEqual(storyStepBoardConfig().statuses.map(status => status.name), ["Open", "Done", "Skipped", "Not applicable"]);
+  assert.deepEqual(issues.map(issue => issue.priority), [2, 1], "a priority names the state");
 });
 
 test("who and when read in plain words", () => {
