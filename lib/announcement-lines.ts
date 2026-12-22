@@ -151,6 +151,6 @@ export function accountName(line: Pick<DeliveryLine, "channel" | "accountId">, h
 
 /** "Announced on X by @handle, 13 Nov 09:01 UTC" for a Delivery that went out; null for any other. */
 export function announcedWords(line: DeliveryLine, handles: AccountHandles, when: (value: string) => string): string | null {
-  const sent = line.state === "sent" ? (line.attemptLog ?? (line.lastAttempt ? [line.lastAttempt] : [])).findLast((attempt) => attempt.outcome === "sent" && attempt.at) : undefined;
+  const sent = line.state === "sent" ? (line.attemptLog ?? (line.lastAttempt ? [line.lastAttempt] : [])).filter((attempt) => attempt.outcome === "sent" && attempt.at).at(-1) : undefined;
   return sent?.at ? `Announced ${line.channel === "x" ? "on X" : `by ${channelName(line.channel).toLowerCase()}`} ${line.channel === "x" ? "by" : "from"} ${accountName(line, handles)}, ${when(sent.at)}` : null;
 }
