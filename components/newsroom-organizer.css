@@ -68,12 +68,26 @@ body:has(.newsroom-organizer)>[data-staging-banner]{flex-shrink:0}
 .organizer-board-body{position:relative;display:grid;grid-template-columns:minmax(0,1fr);flex:1;min-width:0;min-height:0;gap:16px}
 .organizer-board-body[data-detail-open=true]{grid-template-columns:minmax(0,1fr) clamp(320px,34vw,1000px)}
 .organizer-board-body>.kb-issue-collection{height:100%;min-height:0;overflow:auto}
+/* Kanbus lets cards travel outside their columns while it animates a move, by making the columns `overflow:visible`. A column that stops being a scroller
+   loses its place, so a page of cards arriving sent the editor back to the top (PPY-29fd75). The columns keep scrolling, and a moving card is cut at its column. */
+.organizer-native-board .is-flipping .kb-column-scroll{overflow:hidden auto !important}
 /* With a Story open the board has less room, so its columns shrink to fit instead of overflowing: Kanbus scrolls an overflowing board to its far end when a panel opens, which clipped the first columns. */
 .organizer-board-body[data-detail-open=true] .kb-grid{--kb-column-width:180px}
 .organizer-board-body[data-detail-open=true] .kb-column:not(.kb-column-collapsed){min-width:0}
 /* The detail view is a solid surface from its first frame: the theme's panel token (opaque), with the card token as a fallback if
    a theme has not defined it yet, and never any opacity animation, so the board never shows through it while it loads. */
-.organizer-board-body>.kb-issue-detail{overflow:auto;min-height:0;position:relative;z-index:2;opacity:1;background-color:var(--kb-theme-panel,var(--card,Canvas));isolation:isolate}
+.organizer-board-body>.kb-issue-detail{overflow:hidden auto;min-height:0;position:relative;z-index:2;opacity:1;background-color:var(--kb-theme-panel,var(--card,Canvas));isolation:isolate}
+/* The detail view scrolls down and never sideways (PPY-c672b5): a long unbroken word (a web address, a record id) breaks instead of widening the panel, every part may
+   shrink to the panel's width, and pictures and controls stop at it. A control keeps its words whole and its row wraps. `overflow:hidden auto` above is only the
+   backstop: it must have nothing to hide. */
+.organizer-board-body>.kb-issue-detail{overflow-wrap:anywhere}
+.organizer-board-body>.kb-issue-detail :is(div,section,header,form,fieldset,ul,ol,li,p,h2,h3,h4,label,span,details,figure,table){min-width:0;max-width:100%}
+.organizer-board-body>.kb-issue-detail :is(img,video,iframe,svg,select,input,textarea){max-width:100%}
+.organizer-board-body>.kb-issue-detail :is(a,button,[data-slot=badge]){max-width:100%;white-space:normal}
+.organizer-board-body>.kb-issue-detail button{overflow-wrap:break-word}
+.organizer-board-body>.kb-issue-detail .kb-detail-close{flex:none}
+.organizer-board-body>.kb-issue-detail .newsroom-article-view-toggle{flex-wrap:wrap}
+@container (max-width:319px){.organizer-board-body>.kb-issue-detail .newsroom-article-view-toggle .organizer-header-button{padding-inline:6px}}
 /* One stable shape while an article loads and after: the preview card (and its skeleton) reserve the same height, so the page below it does not move. */
 .newsroom-embedded-article :is([data-newsroom-article-preview],[data-skeleton-preview]){min-height:min(28rem,55dvh)}
 /* The loading skeleton is the loaded editor's size block for block: the toolbar wraps onto more rows as the panel narrows (a container query,
@@ -100,7 +114,7 @@ body:has(.newsroom-organizer)>[data-staging-banner]{flex-shrink:0}
  .organizer-bottom-nav :is(a,button){display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;min-height:54px;width:100%;font:400 10px var(--kb-theme-ui-font);padding:6px 0;text-decoration:none;border-radius:8px}
  .organizer-bottom-nav a[aria-current=page]{background:var(--muted);font-weight:600}
  .organizer-board-body[data-detail-open=true]{grid-template-columns:minmax(0,1fr)}
- .organizer-board-body>.kb-issue-detail{position:absolute;inset:0;z-index:2;overflow:auto}
+ .organizer-board-body>.kb-issue-detail{position:absolute;inset:0;z-index:2;overflow:hidden auto}
 }
 @media(prefers-reduced-motion:reduce){.newsroom-organizer,.newsroom-organizer *,.organizer-menu,.organizer-menu *,.organizer-account-popup,.organizer-account-popup *{scroll-behavior:auto;animation:none!important;transition:none!important}}
 .newsroom-organizer :is(button,input,select,textarea,[role=button],[role=tab],[role=combobox],[role=option],[role=menuitem],a[class]),.organizer-menu :is(button,a),.organizer-account-popup :is(button,a){border-radius:0 !important}
