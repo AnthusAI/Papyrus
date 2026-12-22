@@ -733,16 +733,20 @@ def newest_run_entry(run: dict[str, Any] | None) -> dict[str, Any] | None:
             "startedAt": run.get("startedAt") or run.get("requestedAt"), "finishedAt": run.get("finishedAt"), "requestedBy": run.get("requestedBy")}
 
 
+def automation_rows(client, automation_id: str | None) -> list[dict[str, Any]]:
+    """The site's automation records (about ten), or the one asked for by its id."""
+    if automation_id:
+        row = client.get_record("Automation", automation_id)
+        return [row] if row else []
+    return client.list_records("Automation")
+
+
 def automation_summary(client, *, automation_id: str | None = None, now: str | None = None) -> dict[str, Any]:
     """Every automation (or one) with its last run and no history, for a list: the records and one batched read of each one's newest run.
 
     A list used to build every automation's whole history (ten runs and ten others each, with their stored bodies) to show one word of it, and ran past the function's 25
     seconds on Distinctive Mark (PPY-52a02a)."""
-    if automation_id:
-        row = client.get_record("Automation", automation_id)
-        rows = [row] if row else []
-    else:
-        rows = client.list_records("Automation")
+    rows = automation_rows(client, automation_id)
     newest = client.newest_procedure_runs([str(row.get("id")) for row in rows])
     automations = [{**read_record(row), "lastRun": newest_run_entry(newest.get(str(row.get("id"))))}
                    for row in sorted(rows, key=lambda item: str(item.get("title") or item.get("id")))]
@@ -752,11 +756,7 @@ def automation_summary(client, *, automation_id: str | None = None, now: str | N
 def automation_overview(client, *, reader: MonitoringReader | None, limit: int = DEFAULT_RUN_LIMIT, automation_id: str | None = None,
                         site_endpoint: str | None = None, now: str | None = None) -> dict[str, Any]:
     """Every automation (or one) with its history. Read only."""
-    if automation_id:
-        row = client.get_record("Automation", automation_id)
-        rows = [row] if row else []
-    else:
-        rows = client.list_records("Automation")
+    rows = automation_rows(client, automation_id)
 
     def with_history(row: dict[str, Any]) -> dict[str, Any]:
         record = read_record(row)
