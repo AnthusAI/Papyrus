@@ -3,7 +3,7 @@
   "title": "Shadow mode and cutover plan",
   "description": "Before anything required changes: the worker runs against every open PR and posts `ts (local, shadow)` and `python (local, shadow)` (non-required names) while hosted CI still gates. Compare on at least 20 PRs, including one deliberately failing, one board-only, one into main. Report push-to-result wall clock against hosted queue plus run. Then the cutover PR (PPY-213725). Rollback is reverting it.\n\n## Acceptance criteria\n- Shadow and hosted agree on every compared PR; disagreements explained and fixed first.\n- Push-to-green time reported next to hosted (median 18, p90 45 min).\n- Cutover is one PR; reverting it restores hosted gating, no ruleset edit.\n\n## Gherkin\nFeature: Shadow mode proves the gate before it is required\n  Scenario: Shadow and hosted agree\n    Given twenty pull requests checked by both\n    When their results are compared\n    Then every pair agrees\n  Scenario: A failing pull request fails the shadow check\n    Given a pull request with a deliberately failing test\n    When the worker runs it\n    Then the shadow python status is failure naming the group",
   "type": "task",
-  "status": "open",
+  "status": "closed",
   "priority": 2,
   "assignee": null,
   "creator": null,
@@ -12,10 +12,23 @@
     "ci"
   ],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "8c750de4-d961-426b-9060-a59021dbb0dd",
+      "author": "home",
+      "text": "Dropped as overtaken: the cutover this plan was for happened with PPY-213725 (closed 2026-12-17) and the local gate has been the required one since. Whether the 20-PR comparison was ever completed is not recorded.",
+      "created_at": "2026-12-22T08:48:09.241784Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-opus-5-6",
+        "name": "Papyrus lead"
+      }
+    }
+  ],
   "created_at": "2026-12-12T06:59:36.801784Z",
-  "updated_at": "2026-12-12T07:03:50.984494Z",
-  "closed_at": null,
+  "updated_at": "2026-12-22T08:48:09.389887Z",
+  "closed_at": "2026-12-22T08:48:09.389854Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {}
