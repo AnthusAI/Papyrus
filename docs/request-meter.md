@@ -35,7 +35,7 @@ Going over the budget **warns once and the process continues**:
 
 ## Batched reads
 
-`client.get_many(model, ids)` and `client.index_many(index, keys, limit=100)` send 25 reads per request as GraphQL aliases (the size `runAliasedIndexReads` uses in `components/news-desk-taxonomy-client.ts`). They return what the per-id and per-key reads return, finish any partition that has a second page, and apply the tenant rule. `get_records_by_id` uses `get_many` for every model that has a get query; it no longer reads the whole table above 100 ids. `batched_reads.py` has the helpers for References (`current_relations_of_many`, `attachments_of_many`, `references_by_id`). Used by: auto-accept (voted and waiting References' Cyclotron verdicts, rule-monitor detection) and the router's prediction requests (the Reference and its relations, 100 requests ahead).
+`client.get_many(model, ids)` and `client.index_many(index, keys, limit=100)` send 25 reads per request as GraphQL aliases (the size `runAliasedIndexReads` uses in `components/news-desk-taxonomy-client.ts`). They return what the per-id and per-key reads return, finish any partition that has a second page, and apply the tenant rule. `get_records_by_id` uses `get_many` for every model that has a get query; it no longer reads the whole table above 100 ids. `batched_reads.py` has the helpers for References (`current_relations_of_many`, `attachments_of_many`, `references_by_id`). Used by: the story leads task (`load_signal_inputs(whole=True)`), auto-accept (voted and waiting References' Cyclotron verdicts, rule-monitor detection) and the router's prediction requests (the Reference and its relations, 100 requests ahead).
 
 ## Confirming that one aliased request is one request
 

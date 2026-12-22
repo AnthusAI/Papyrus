@@ -218,25 +218,69 @@ def merge_vector_passes(first: dict[str, Any], second: dict[str, Any]) -> dict[s
     return merged
 
 
-def publish_leads_file(signal_run: Any, policy: dict[str, Any], publication_id: str, plan_id: str, now: datetime, *, complete: bool, s3: Any = None) -> str:
-    """Write the plan's packs to the site's storage bucket (``ideas/lead_file.py``) so ``papyrus ideas leads list`` can read them: ``written``, ``unchanged``, or why not
-    (``skipped: ...``, ``failed: ...``). It never stops the plan, and the line says what happened."""
-    from .ideas import lead_file
+class TimedVectorIndex:
+    """A vector index provider that stops the story leads task when its time is out: a site with thousands of recent accepted References spends most of the build here."""
 
-    bucket = policy.get("storageBucketName")
-    if not bucket:
-        return "skipped: no storageBucketName in the publication's monitorStories"
-    if not complete:
-        return "skipped: the time ran out while the signals were read, so the packs are not the whole day's"
+    def __init__(self, provider: Any, out_of_time: Callable[[], bool]) -> None:
+        self.provider, self.out_of_time = provider, out_of_time
+
+    def _in_time(self) -> Any:
+        from .ideas.signal_inputs import SignalsCutShort
+
+        if self.out_of_time():
+            raise SignalsCutShort("the time ran out while the vector index was read")
+        return self.provider
+
+    def get_vector(self, key: str) -> Any:
+        return self._in_time().get_vector(key)
+
+    def query_by_vector(self, *arguments: Any) -> Any:
+        return self._in_time().query_by_vector(*arguments)
+
+
+def write_story_leads(client: Any, publication: dict[str, Any], *, now: datetime, out_of_time: Callable[[], bool], s3: Any = None) -> dict[str, Any]:
+    """The router's ``story-leads`` task for one publication: finds the day's story leads and writes them to the site's storage bucket (``ideas/lead_file.py``), where
+    ``papyrus ideas leads list`` reads them. Its own invocation with the whole time budget, because the plan gives its signals a share of its own time and stops there,
+    which is right for a plan (it drafts from what it has) and useless for this file (it must hold what the whole publication shows). It calls no model and files nothing.
+
+    Never raises: the line's ``status`` is ``complete`` (``leadsFile``: ``written`` or ``unchanged``), ``disabled`` (the publication turned its leads off) or ``failed``
+    with the ``reason``. A build the time stopped is a failure, and nothing is written."""
+    from .ideas import lead_file
+    from .ideas.context import current_story_rows, load_context
+    from .ideas.signal_queue import prepare_signal_run
+    from .monitoring_vectors import vector_provider_for
+
+    publication_id = publication["publicationId"]
+    started, timings = time.monotonic(), {}
+    line: dict[str, Any] = {"publicationId": publication_id, "timings": timings}
     try:
+        policy = validate_monitor_stories(publication_id, publication.get("monitorStories"))
+        if not (policy["enabled"] and policy["contextPacks"]["enabled"]):
+            return {**line, "status": "disabled"}
+        bucket = policy["storageBucketName"]
+        if not bucket:
+            raise ValueError("no storageBucketName in the publication's monitorStories")
+        story_rows = current_story_rows(client)
+        context = load_context(client, now=now, story_rows=story_rows)
+        timings["contextSeconds"] = round(time.monotonic() - started, 1)
+        signals = policy["contextPacks"]["signals"]
+        clusters = bool(policy["vectorIndexArn"]) and (signals is None or "cluster" in signals)   # a site with no index has no cluster signal
+        provider = vector_provider_for(policy) if clusters else None
+        if clusters and provider is None:
+            raise RuntimeError("the vector index of the publication's monitorStories cannot be opened")
+        run = prepare_signal_run(client, site=publication["corpusKey"], context=context, now=now, signals=tuple(signals) if signals else None, single_items=False,
+                                 vector_provider=TimedVectorIndex(provider, out_of_time) if clusters else None, out_of_time=out_of_time, whole=True, story_rows=story_rows)
+        timings["totalSeconds"] = round(time.monotonic() - started, 1)
         if s3 is None:
             import boto3
 
             s3 = boto3.client("s3")
-        entries = lead_file.lead_entries(signal_run.packs, signal_run.held_back, signal_run.inputs.ideas)
-        return lead_file.publish(s3, bucket, lead_file.document(entries, site=publication_id, plan_id=plan_id, produced_at=now))
-    except Exception as error:  # noqa: BLE001 - recorded on the plan's log line; the plan goes on
-        return f"failed: {type(error).__name__}: {str(error)[:300]}"
+        entries = lead_file.lead_entries(run.packs, run.held_back, run.inputs.ideas)
+        document = lead_file.document(entries, site=publication_id, plan_id=f"story-leads-run-{now.strftime('%Y%m%dT%H%M%SZ')}", produced_at=now)
+        return {**line, "status": "complete", "leads": len(entries), "leadsFile": lead_file.publish(s3, bucket, document)}
+    except Exception as error:  # noqa: BLE001 - the router shows it as a failed run and raises the flag
+        timings["totalSeconds"] = round(time.monotonic() - started, 1)
+        return {**line, "status": "failed", "reason": f"{type(error).__name__}: {str(error)[:300]}"}
 
 
 def plan_publication(client: Any, publication: dict[str, Any], *, store: Any, monitor_id: str, sqs: Any, queue_url: str, now: datetime, out_of_time: Callable[[], bool],
@@ -244,11 +288,14 @@ def plan_publication(client: Any, publication: dict[str, Any], *, store: Any, mo
                      read_watermark: Callable[[], str | None] = lambda: None, write_watermark: Callable[[str], None] = lambda value: None,
                      vector_out_of_time: Callable[[], bool] | None = None, signal_out_of_time: Callable[[], bool] | None = None,
                      on_summary_written: Callable[[list[dict[str, Any]]], None] | None = None, transport: Callable | None = None, fetch: Any = None,
-                     retry_memory: Any = None, write_out_of_time: Callable[[], bool] | None = None, continue_plan: str | None = None) -> dict[str, Any]:
+                     retry_memory: Any = None, write_out_of_time: Callable[[], bool] | None = None, continue_plan: str | None = None,
+                     start_leads: Callable[[], None] = lambda: None) -> dict[str, Any]:
     """The daily PLAN of one publication (``ideas/story_plan.py``): brings the vector index up to date with what changed, reads the publication once (the signals,
     the packs, the candidates), stores each step of the ordered queue with what its draft needs and sends it to the story queue. It drafts nothing, asks no model and
     files nothing; the log line says how many steps it queued. A plan from an earlier day that has not finished is left alone (status ``waiting``), and the vector
     pass still runs. ``transport``, ``fetch``, ``explorer`` and ``retry_memory`` are accepted so the router can call either kind of drafter alike; the steps use their own.
+    ``start_leads`` is called once the vector pass is done, whatever the plan does next: it starts the story leads task (``write_story_leads``), which reads the index the pass
+    just brought up to date.
     ``spending`` holds the plan's one paid run, its vector pass (``monitor_stories_index``); each step counts its own drafting.
 
     A plan one invocation cannot write in full CONTINUES (PPY-a8e87b, ``ideas/story_plan.py``): the line says ``continuePlan`` with its id when the time stopped it after it
@@ -283,6 +330,7 @@ def plan_publication(client: Any, publication: dict[str, Any], *, store: Any, mo
     started = time.monotonic()
     vectors = vector_pass((vector_out_of_time or out_of_time) if drafting else out_of_time)
     timings: dict[str, float] = {"vectorsSeconds": round(time.monotonic() - started, 1)}
+    start_leads()
     suggestions_waiting = bool(vectors["suggestionsQueued"]) and bool(policy["suggestions"]["enabled"]) and not vectors.get("indexSkippedReason")
     base = {**EMPTY_LINE, **vector_summary(vectors), "publicationId": publication_id, "costUsd": vectors["costUsd"], "stoppedBy": vectors["stoppedBy"], "timings": timings,
             "spending": [index_spend(f"{plan_id if resume is None else monitor_stories.run_id_for(publication_id, now)}#index", vectors).as_dict()]}   # a follow-up's vector pass is its own paid run
@@ -312,7 +360,6 @@ def plan_publication(client: Any, publication: dict[str, Any], *, store: Any, mo
             client, site=publication["corpusKey"], context=context, now=now, signals=tuple(signals) if signals else None, single_items=policy["singleItem"], gate=gate,
             vector_provider=vector_provider_for(policy), out_of_time=signal_out_of_time or out_of_time)
     timings["signalsSeconds"] = round(time.monotonic() - mark, 1)
-    packs_file = publish_leads_file(signal_run, policy, publication_id, plan_id, now, complete=not (signal_out_of_time or out_of_time)()) if signal_run is not None else None
     mark = time.monotonic()
     planner = story_plan.QueuePlanner(store, monitor_id, publication_id, plan_id, sqs=sqs, queue_url=queue_url, now=now.timestamp(), suggestions_waiting=suggestions_waiting,
                                      out_of_time=out_of_time, write_out_of_time=write_out_of_time, resume=resume)
@@ -333,7 +380,7 @@ def plan_publication(client: Any, publication: dict[str, Any], *, store: Any, mo
     return {
         **base, "status": "stopped" if stopped_by else "planned", "stoppedBy": stopped_by, "planned": planned,
         "candidates": inputs["candidates"], "notAccepted": inputs["notAccepted"], "notMonitored": inputs["notMonitored"], "handledByAutomation": inputs.get("handledByAutomation", 0),
-        "packs": len(packs), "packsSkippedNoNewEvidence": run.get("packsSkippedNoNewEvidence", 0), "timings": timings, **({"leadsFile": packs_file} if packs_file else {}), **({"curationFlag": finished.get("curationFlag")} if finished else {}),
+        "packs": len(packs), "packsSkippedNoNewEvidence": run.get("packsSkippedNoNewEvidence", 0), "timings": timings, **({"curationFlag": finished.get("curationFlag")} if finished else {}),
         **({"continuePlan": plan_id} if planned.get("stoppedBy") == "time" and (planned["steps"] or (resume is None and planned.get("unplanned"))) else {}),   # steps were written, or the plan was stored for the first time with steps unplanned: the handler starts the follow-up; a follow-up that wrote nothing asks for none
     }
 

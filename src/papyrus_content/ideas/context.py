@@ -71,6 +71,17 @@ def list_stories(client: Any) -> list[dict[str, Any]]:
     return rows_for_tenant("Item", getattr(client, "tenant_id", None), items)
 
 
+def current_story_rows(client: Any) -> list[dict[str, Any]]:
+    """The current version of every story, from the version-state index: the rows ``list_stories`` reads out of the whole Item table and its callers keep."""
+    rows: list[dict[str, Any]] = []
+    token = None
+    while True:
+        page, token = client.index_page_newest_first("itemsByVersionStateForList", "current", limit=100, next_token=token)
+        rows.extend(page)
+        if not token:
+            return rows_for_tenant("Item", getattr(client, "tenant_id", None), rows)
+
+
 def story_entry(row: dict[str, Any]) -> dict[str, Any]:
     published = row.get("status") == "published"
     moment = row.get("publishedAt") if published else row.get("updatedAt")
@@ -93,8 +104,9 @@ def sections_for(client: Any, stories: list[dict[str, Any]]) -> list[dict[str, s
     return [{"id": name, "title": name} for name in names]
 
 
-def load_context(client: Any, *, now: datetime, story_days: int | None = None) -> dict[str, Any]:
-    rows = [row for row in list_stories(client) if row.get("versionState") == "current" and is_story_item_type(row.get("type"))]
+def load_context(client: Any, *, now: datetime, story_days: int | None = None, story_rows: list[dict[str, Any]] | None = None) -> dict[str, Any]:
+    """``story_rows`` are the site's story rows when the caller has read them already (``current_story_rows``)."""
+    rows = [row for row in (list_stories(client) if story_rows is None else story_rows) if row.get("versionState") == "current" and is_story_item_type(row.get("type"))]
     all_stories = [story_entry(row) for row in rows]
     cutoff = None if story_days is None else now - timedelta(days=story_days)
     stories = [
