@@ -356,12 +356,12 @@ def door_write_handlers(client: Any, files: Any = None, timers: Any = None, envi
     handlers["announcements_retry"] = lambda arguments, caller: retry_delivery(client, arguments, caller, None, files, timers)
     # The assembler's run for one list, on demand: it reads the Stories and writes the draft issue with this function's own role, on this function's SITE_ORIGIN and SITE_URLS_JSON.
     handlers["announcements_lists_assemble"] = lambda arguments, caller: lists_assemble(client, arguments, caller, None, files, timers, environ, lists, settings)
-    # An issue that is a Story (PPY-2c29e5): the same operations as a person's and an agent's, over the function's own client; its write is the one atomic write of the Story's next version.
+    # A newsletter issue, an issue Story or a Delivery (PPY-2c29e5, PPY-849bf1): the same operations as a person's and an agent's, over the function's own client; its write is the one atomic write of the Story's next version.
     from . import issue_ops, issue_story_door
 
     issue = issue_ops.handlers(lambda built: issue_persist or issue_story_door.through_graphql(built), files)   # one write path: the site's ``issueStorySave`` mutation (``issue_persist`` is a spec's in-memory stand-in for it)
     for name in ("announcements_issue_remove", "announcements_issue_restore", "announcements_issue_rewrite", "announcements_issue_approve"):
-        handlers[name] = (lambda function: lambda arguments, caller: function(client, arguments, caller, None, files))(issue[name])
+        handlers[name] = (lambda function: lambda arguments, caller: function(client, arguments, caller, None, files, timers_=timers))(issue[name])
     for name in DOOR_EDIT_OPERATIONS:
         function = partial(EDIT_HANDLERS[name], settings=settings) if name == "announcements_schedule" else EDIT_HANDLERS[name]   # the post spacing a schedule reads is the site's settings
         if name == "announcements_thread_start":

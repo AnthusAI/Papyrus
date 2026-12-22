@@ -13,11 +13,10 @@ for entry in (REPO_ROOT / "src", REPO_ROOT, Path(__file__).resolve().parent):
     if str(entry) not in sys.path:
         sys.path.insert(0, str(entry))
 
-from list_working_document_steps import KEY  # noqa: E402
+from list_working_document_steps import KEY, LOCK, _delivery  # noqa: E402
 from papyrus_content.announcements import edit_handlers, issue_story, list_handlers, review_handlers  # noqa: E402
 from papyrus_content.announcements import issue_ops  # noqa: E402
 from papyrus_content.announcements.fakes import memory_story_persist  # noqa: E402
-from papyrus_content.announcements.records_fakes import MemoryDeliveryFiles  # noqa: E402
 from papyrus_content.image_service import handle  # noqa: E402
 from papyrus_content.images import operations  # noqa: E402
 
@@ -26,8 +25,9 @@ ADMIN = {"claims": {"name": "ryan"}, "groups": ["admin"], "username": "ryan"}
 MCP_AGENT = {"claims": {"name": "ellie"}, "groups": ["editor"], "username": "ellie"}
 
 
-def _lineage():
-    return issue_story.issue_lineage(KEY)
+def _issue(context):
+    """What the operations name: the issue Story, or the Delivery of a list that keeps its issue there."""
+    return issue_story.issue_lineage(KEY) if context.wd_kind == "story" else _delivery(context)["id"]
 
 
 def _call(context, field, op, payload, identity=EDITOR, agent=False):
@@ -35,23 +35,23 @@ def _call(context, field, op, payload, identity=EDITOR, agent=False):
         module._publication = lambda client: "publication"   # the publication's key is read from the site's own record, which these specs do not build
     arguments = {"op": op, "input": json.dumps(payload), **({"requestId": "request-1"} if field == "announcementsWrite" else {}), **({"actorKind": "agent"} if agent else {})}
     context.envelope = handle({"fieldName": field, "identity": identity, "arguments": arguments}, client_factory=lambda: context.backend, files_factory=lambda client: None,
-                              delivery_files_factory=lambda client: MemoryDeliveryFiles(context.backend), issue_persist=memory_story_persist(context.backend))
+                              delivery_files_factory=lambda client: context.deliveries.files, issue_persist=memory_story_persist(context.backend))
     if context.envelope.get("ok"):
         context.issue = context.envelope["result"]
 
 
 def _head(context):
-    return int(context.deliveries.documents.row(_lineage())["version"])
+    return int(context.deliveries.documents.row(_issue(context))["version"])
 
 
 def _show(context, **kwargs):
-    _call(context, "announcementsRead", "announcements_issue_show", {"issue": _lineage()}, **kwargs)
+    _call(context, "announcementsRead", "announcements_issue_show", {"issue": _issue(context)}, **kwargs)
     assert context.envelope["ok"], context.envelope
 
 
 def _write(context, op, payload, identity=EDITOR, agent=False, version=None):
     _show(context)
-    _call(context, "announcementsWrite", op, {"issue": _lineage(), "replaces": version if version is not None else context.issue["version"], **payload}, identity, agent)
+    _call(context, "announcementsWrite", op, {"issue": _issue(context), "replaces": version if version is not None else context.issue["version"], **payload}, identity, agent)
 
 
 @when("an editor reads the issue through the read door")
@@ -98,12 +98,12 @@ def agent_rewrite(context, story, words):
 
 @when("an MCP agent approves the issue")
 def agent_approve(context):
-    _call(context, "announcementsWrite", "announcements_issue_approve", {"issue": _lineage()}, MCP_AGENT, True)
+    _call(context, "announcementsWrite", "announcements_issue_approve", {"issue": _issue(context)}, MCP_AGENT, True)
 
 
 @when("an admin approves the issue")
 def admin_approves(context):
-    _call(context, "announcementsWrite", "announcements_issue_approve", {"issue": _lineage()}, ADMIN)
+    _call(context, "announcementsWrite", "announcements_issue_approve", {"issue": _issue(context)}, ADMIN)
     assert context.envelope["ok"], context.envelope
     _show(context)
 
@@ -181,3 +181,37 @@ def table_agents(context, a, b, c):
 @then('the operation table has "{name}" for a person only')
 def table_person(context, name):
     assert not operations.BY_NAME[name].agent_allowed
+
+
+@given("the newsroom knows those Stories by their titles")
+def titles(context):
+    for story in context.wd_qualified:
+        context.backend.add_story(story.lineage, stars=4, title=story.title.capitalize())
+
+
+@then('the left out Story "{story}" is titled "{title}", of the kind "{kind}", because "{reason}"')
+def left_out_titled(context, story, title, kind, reason):
+    _show(context)
+    item = next(item for item in context.issue["leftOut"] if item["story"] == story)
+    assert (item["title"], item["kind"], item["reason"]) == (title, kind, reason), item
+
+
+@given("the issue is locked for its send")
+def locked(context):
+    row = _delivery(context)
+    context.deliveries._change(context.deliveries.approve(row, version=int(row["version"]), by="ryan", now=LOCK), {"lockedAt": LOCK, "lockedVersion": 1}, by="deliver", note="locked", now=LOCK)
+
+
+@given("a Delivery that never held a Story in a slot")
+def not_an_issue(context):
+    from papyrus_content.announcements.deliveries import Plan
+
+    made = context.announcements.announce(dedupe_key="story-published:slow-water", kind="story_published", stories=[], stories_optional=True, created_by="announce", trigger="change",
+                                          release_at="2026-11-17T09:00:00Z", now="2026-11-17T09:00:00Z",
+                                          plans=[Plan(channel="email", account_id="site-one", approval="hard", approval_policy="spec", text="Slow water rises.", audience=("stories",), drafted_by="announce")])
+    context.plain_delivery = made.deliveries[0]["id"]
+
+
+@when("an editor reads that Delivery as an issue")
+def reads_plain(context):
+    _call(context, "announcementsRead", "announcements_issue_show", {"issue": context.plain_delivery})
