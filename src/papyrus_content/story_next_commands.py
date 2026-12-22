@@ -42,7 +42,7 @@ def hint_facts(lineage_id: str, current: dict[str, Any], steps: list[dict[str, A
     """The facts the next-step hints read: the Story, its version-id and revision, the board stage after this one, and each live step still open."""
     from .command_runner import _revision
 
-    open_steps = [{"key": row["key"], "manual": bool(row.get("manual")), "optional": bool(row.get("optional")), "personReview": row["key"] in PERSON_REVIEW_STEPS}
+    open_steps = [{"key": row["key"], "manual": bool(row.get("manual")), "personReview": row["key"] in PERSON_REVIEW_STEPS, **({"optional": True} if row.get("optional") else {})}
                   for row in steps if row.get("status", "live") == "live" and row["state"] not in CLOSED_STATES]
     if next_stage == REVIEW_STAGE and any(row.get("stage") == DEVELOPMENT_STAGE and not row.get("optional") and row.get("status", "live") == "live"
                                           and row["state"] not in CLOSED_STATES for row in steps):
