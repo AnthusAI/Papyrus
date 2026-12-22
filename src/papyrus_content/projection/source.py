@@ -63,6 +63,7 @@ def split_output_path(output_path: str, *, nested: bool = False) -> tuple[str | 
 
 
 def summary_from_row(row: dict, *, item_id: str | None = None, tenant_id: str | None = None) -> ItemSummary:
+    """The summary a page is placed and drawn from. The row names its own tenant, so a caller that passes none still gets the Story's real public id."""
     metadata = _metadata_of(row)
     output_path = item_output_path(row)
     section, slug = split_output_path(output_path, nested=bool(row.get("nestedSlug")))
@@ -82,7 +83,7 @@ def summary_from_row(row: dict, *, item_id: str | None = None, tenant_id: str | 
         published_at=row.get("publishedAt"),
         lineage_id=row.get("itemLineageId") or row.get("lineageId") or None,
         language=row.get("language") or None,
-        language_group_id=bare_group_id(row.get("languageGroupId"), tenant_id),
+        language_group_id=bare_group_id(row.get("languageGroupId"), tenant_id or row.get("tenantId")),
         translation_kind=("authored" if metadata.get("authoredEdition", {}).get("kind") == "independent" else localization.get("translation") or None),
         public_id_override=str(metadata["publicId"]) if metadata.get("publicId") else None,
         version_published_at=row.get("versionPublishedAt") or None,

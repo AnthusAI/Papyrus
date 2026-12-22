@@ -602,6 +602,17 @@ Feature: papyrus stories check-lenses reports what code can check about a Story 
     And the finding "A13" is a "pass"
     And the hosted answer blocks no lens step
 
+  # Machines on Machines, 2026-12-22: the checks named /articles/9758fcba/, which no page has. The stored language group carries the publication's name.
+  Scenario: The hosted tool names the address the page is built at on a site that shares its backend's tables
+    Given the deploy bundled the site's projection.json into the hosted function, addressing its Stories by id under "articles"
+    And a Story at the "review" stage with this body
+      """
+      Words.
+      """
+    And the Story's rows belong to the publication "north"
+    When the hosted tool checks the Story's lenses
+    Then the finding "S5" names the address built from the Story's own id
+
   Scenario: With no settings anywhere the checks say so and name only advice that works
     Given the deploy bundled no settings for the site
     And a Story at the "copywriting" stage with this body
