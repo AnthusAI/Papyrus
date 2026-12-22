@@ -242,6 +242,15 @@ Feature: A list carries its cadence, time, time zone and rule as data
     And the schedules are reconciled
     Then the schedule group holds the one-shot entry "due-story-17" and no entry for the list "weekly"
 
+  Scenario: The deploy gives a list's wake the addresses of the site's pages
+    An assembler that is not told them can link no Story. On 2026-12-22 the scheduled daily found nothing for that reason, and did not say so.
+
+    Given the weekly list "weekly" is sent on "monday" at "04:00" in "America/New_York"
+    And the schedules are reconciled
+    And the site's checkout says in its projection.json that a Story's address is its id
+    When the schedules are reconciled
+    Then the wake of the list "weekly" carries those addresses
+
   Scenario: Reconciling again with nothing changed writes nothing
     Given the weekly list "weekly" is sent on "monday" at "04:00" in "America/New_York"
     And the schedules are reconciled

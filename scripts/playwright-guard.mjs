@@ -18,7 +18,7 @@
 import { createRequire } from "node:module";
 import { after } from "node:test";
 
-const CLOSE_GRACE_MS = 5000;
+const CLOSE_GRACE_MS = 30_000;   // a loaded machine took over 5 s to close a browser whose tests had all passed
 const FILE_DEADLINE_MS = Number(process.env.PAPYRUS_TEST_FILE_DEADLINE_MS) || 10 * 60 * 1000;
 const { chromium } = createRequire(import.meta.url)("playwright");
 const open = new Set();

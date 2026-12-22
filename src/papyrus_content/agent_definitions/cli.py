@@ -186,6 +186,14 @@ def _aws_clients():
     return boto3.client("sqs"), boto3.client("scheduler")
 
 
+def _story_urls(environ) -> dict | None:
+    """The site's URL settings for the wake of each schedule: those the function was handed, or, in the deploy's build, the ``urls`` of the checkout's own projection.json. Without them a
+    scheduled run cannot name a Story's page."""
+    from papyrus_content.story_types import site_urls
+
+    return public_origin.urls_from_environment(environ) or site_urls(environ) or None
+
+
 def schedules_command(argv: list[str], stdout: TextIO | None = None, client_factory=None, aws_factory=None, reader_factory=None, site_store_factory=None) -> int:
     out = stdout or sys.stdout
     if argv in (["--help"], ["-h"]):
@@ -224,7 +232,7 @@ def schedules_command(argv: list[str], stdout: TextIO | None = None, client_fact
         sqs, scheduler = (aws_factory or _aws_clients)()
         result = schedules.reconcile_site(sqs, scheduler, rows, site, reader=(reader_factory or monitoring_reader_from_environment)(),
                                           endpoint=os.environ.get("PAPYRUS_GRAPHQL_ENDPOINT") or None, apply=not (dry_run or check), lists=lists,
-                                          site_origin=public_origin.from_environment(os.environ), site_urls=public_origin.urls_from_environment(os.environ))
+                                          site_origin=public_origin.from_environment(os.environ), site_urls=_story_urls(os.environ))
     except (schedules.ScheduleError, schedules.CronError, ValueError) as error:
         return refuse(str(error))
     action = "check" if check else "dry-run" if dry_run else "apply"

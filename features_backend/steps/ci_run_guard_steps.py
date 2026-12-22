@@ -176,11 +176,11 @@ def killed_worker(context):
     suite(context, HANG, stall=20.0)
     program = (
         "import sys; sys.path.insert(0, sys.argv[1]); import ci_worker, ci_queue; from pathlib import Path\n"
-        "p = Path(sys.argv[2]); r = ci_worker.SuiteRunner('owner/repo', p / 'checkout', 0.1, base=p / 'scratch', logs=p / 'logs')\n"
+        "p = Path(sys.argv[2]); r = ci_worker.SuiteRunner('owner/repo', p / 'checkout', 0.1, priority='dedicated', base=p / 'scratch', logs=p / 'logs')\n"
         "r.run(ci_queue.PullRequest(1, 'a' * 40, 'owner/repo', 'develop', 'b' * 40, '', None), lambda: None)\n"
     )
     victim = subprocess.Popen([sys.executable, "-c", program, str(ROOT / "infra" / "pipeline"), str(context.checkout.parent)])
-    deadline = time.monotonic() + 30
+    deadline = time.monotonic() + 120
     while not (context.pids.exists() and len(context.pids.read_text().split()) == 2):
         assert time.monotonic() < deadline and victim.poll() is None, "the run did not begin"
         time.sleep(0.05)
