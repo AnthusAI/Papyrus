@@ -254,15 +254,22 @@ def _dispatch(principal: Principal, command: Any, arguments: dict, *, staff: Any
     _identity(principal)
     if command.audience != STAFF or principal.kind != "staff":
         raise ToolForbidden("Command is unavailable to this identity.")
-    _validate(command.schema_for(principal.is_operator), arguments)
+    schema = command.schema_for(principal.is_operator)
+    _validate(schema, arguments)
     operation = getattr(staff, command.handler, None)
     if words not in getattr(staff, "available_commands", ()) or not callable(operation):
         raise RuntimeError("Site operation is unavailable.")
+    # The one place a command's Story arguments are read: a public id, a public or console address or a pre-switch slug address becomes the lineage id the handlers take (PPY-1db4fe9c).
+    from .story_reference import resolve_story_arguments
+
+    arguments, resolved = resolve_story_arguments(staff, words, schema["properties"], arguments)
     # a command that runs a row of the operation table is handed the row's name and the arguments
-    return operation(principal, command.operation, arguments) if command.operation else operation(principal, **arguments)
+    result = operation(principal, command.operation, arguments) if command.operation else operation(principal, **arguments)
+    return {**result, "resolvedFrom": resolved} if resolved and isinstance(result, dict) else result
 
 
 from .story_reporting import working_rows
+from .story_public_mapping import PublicAddresses   # the public id and address beside the lineage id (PPY-1db4fe9c)
 from .mcp_story_writes import StaffStoryWrites
 from .navigation_commands import StaffNavigation   # CLI front end (PPY-6326a5 slice): sites list and today
 from .mcp_reference_curation import StaffReferenceCuration, reference_progress   # references and knowledge (PPY-617c64, PPY-08bb30)
@@ -518,13 +525,13 @@ class StaffReads(
             rows = [row for row in self._story_versions(lineageId) if int(row.get("versionNumber") or 0) == version]
             if not rows:
                 raise NotFound(f"Version {version} of Story {_shown(lineageId)} was not found.")
-            return {"story": _story_fields(rows[0])}
+            return {"story": {**_story_fields(rows[0]), **PublicAddresses().fields(rows[0])}}
         current = working_rows(self._story_versions(lineageId))
         if not current:
             raise NotFound(f"Story {_shown(lineageId)} was not found.")
         if len(current) != 1:
             raise ValueError("Story has no unambiguous current version.")
-        card = {**_story_fields(current[0]), **self._story_links(lineageId)}
+        card = {**_story_fields(current[0]), **PublicAddresses().fields(current[0]), **self._story_links(lineageId)}   # the lineage id, the public id and the address a reader sees
         result = {"story": card, "signals": self._story_signals(current[0], bucket), **self._story_schedule(lineageId)}
         if principal.is_operator:   # the newsroom's own notes, messages and claims, which an editorial principal never carries
             from .story_commands import operator_story_show

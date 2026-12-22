@@ -10,6 +10,8 @@ import time
 from typing import Any
 
 from .staff_groups import STAFF_GROUPS, claim_groups
+from .story_public_mapping import with_public_mapping
+from .story_reporting import working_rows
 from .tenancy import is_shared_stack
 
 PRIMARY_LANGUAGE_TTL_SECONDS = 600.0
@@ -42,16 +44,50 @@ class StaffDiscovery:
 
         self._require_staff(principal)
         type = checked_type_argument(type)
-        return story_list_page(self.client, stage=stage, status=status, type=type, since=since, limit=limit, next_token=nextToken,
+        page = story_list_page(self.client, stage=stage, status=status, type=type, since=since, limit=limit, next_token=nextToken,
                                time_zone=list_time_zone(self.client, since, hosted=self.groups is not None), include_translations=bool(includeTranslations))
+        return {**page, "stories": with_public_mapping(page["stories"])}   # the public id and address beside each lineage id
 
     def story_search(self, principal, *, query, stage=None, status=None, type=None, section=None, minStars=None, since=None, includeArchived=False,
                      language=None, sort="quality", limit=20, nextToken=None) -> dict:
         from .command_runner import checked_type_argument
 
         type = checked_type_argument(type)
-        return self._discover(principal, "stories", query, dict(stage=stage, status=status, type=type, section=section, minStars=minStars, since=since,
+        found = self._story_named_by_address(principal, query)
+        if found is not None:   # the words are a Story's public id or address: that Story (PPY-1db4fe9c)
+            return found
+        page = self._discover(principal, "stories", query, dict(stage=stage, status=status, type=type, section=section, minStars=minStars, since=since,
                                                               includeArchived=includeArchived, language=language), sort, limit, nextToken)
+        return {**page, "stories": with_public_mapping(page["stories"])}   # the public id and address beside each lineage id
+
+    def _story_named_by_address(self, principal, query) -> dict | None:
+        """``stories search`` given one public id or one address (a public page, a pre-switch slug page or a console address) answers with that Story, read by key: the
+        search document is not read, so it works on a site that has none. ``None`` when the words are not one of those forms."""
+        from .command_runner import NotFound
+        from .story_reference import PUBLIC_ID, parse_story_reference, resolve_story_arguments
+
+        words = " ".join(str(query or "").split())
+        reference = None if not words or " " in words else parse_story_reference(words)
+        if reference is None:
+            return None
+        self._require_staff(principal)
+        try:
+            arguments, resolved = resolve_story_arguments(self, "stories search", {"story": {}}, {"story": words})
+        except NotFound:
+            if reference.kind == PUBLIC_ID:   # eight hex characters no Story has are an ordinary search word
+                return None
+            raise
+        lineage = arguments["story"]
+        rows = working_rows(self._story_versions(lineage))
+        if not rows:
+            raise NotFound(f"Story {lineage!r}, named by {words!r}, was not found.")
+        from .item_stars import item_stars
+        from .search_document import query as search_query
+
+        row = rows[0]
+        story = search_query.story_row({**row, "starRating": item_stars(row), "dek": row.get("deck")}, 1.0, ["address"])
+        story = {name: value for name, value in story.items() if name != "score"}
+        return {"stories": with_public_mapping([story]), "total": 1, "nextToken": None, "sort": "address", "resolvedFrom": resolved}
 
     def reference_list(self, principal, *, status=None, since=None, sort=None, limit=20, nextToken=None, backend=None) -> dict:
         from .story_reference_list import list_time_zone, reference_list_page

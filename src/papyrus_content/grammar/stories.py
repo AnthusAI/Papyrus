@@ -15,8 +15,9 @@ READ_BEFORE_WRITING = "Read the Story with stories show first: it prints the ver
 VERBS: tuple[Verb, ...] = (
     Verb("stories:show", "stories", "show", "Discover", "Read a Story's current version, or one saved version.",
          "Read the current version of a Story: its editorial metadata, linked References and Concepts, rating signals and schedule. --version N reads the text of saved version N instead. "
-         "--bucket day, week or none sets the rolling window the signals are counted in. The version-id and revision it prints are what the write commands must quote.",
-         ("papyrus stories show story-1", "papyrus stories show story-1 --version 3", "papyrus stories show story-1 --bucket week"), positionals=(ID,), view="story"),
+         "--bucket day, week or none sets the rolling window the signals are counted in. The version-id and revision it prints are what the write commands must quote. "
+         "<id> is the lineage id, the Story's eight-character public id, or a link to it (public page with or without its slug, language prefix or query, a pre-switch slug-only address, or a newsroom console address with an optional language and /versions/N); it prints the public id and public address beside the lineage id.",
+         ("papyrus stories show story-1", "papyrus stories show 0b7f8be0", "papyrus stories show https://site.example/articles/0b7f8be0/", "papyrus stories show story-1 --version 3", "papyrus stories show story-1 --bucket week"), positionals=(ID,), view="story"),
     Verb("stories:preview-show", "stories", "show", "Discover", "Draw a saved version of a Story in the site's layout.",
          "Draw one saved version of a Story as its article, the way the site draws its public page: the site's own page build run on the saved text, so a draft that is not published can be read as a reader will see it. "
          "--version N draws saved version N; without it the Story's current draft is drawn. The result holds the article's markup, the site's stylesheet addresses, the title, the dek, the version number and the revision. "
@@ -325,14 +326,22 @@ def _save_from_files_lines(result: dict, arguments: dict) -> list[str]:
             *(f"stories\tsave-revision-from-files\twarning\t{warning}" for warning in result.get("warnings") or []), *_follow_up_lines(result)]
 
 
+def _public_row(command: str, story: dict) -> list[str]:
+    """The Story's public id and public address beside its lineage id; a site whose URL settings are not known here still prints the id."""
+    if not story.get("publicId"):
+        return []
+    return ["\t".join(["stories", command, "public", str(story["publicId"]), str(story.get("publicUrl") or story.get("publicPath") or "(address not known here: the site's URL settings are not available)")])]
+
+
 def _show_lines(result: dict, arguments: dict) -> list[str]:
     story = result["story"]
     lineage = story.get("lineageId") or arguments.get("lineageId", "")
     title = story.get("headline") or story.get("title") or ""
+    public = _public_row("show", story)
     if arguments.get("version") is not None:
-        return ["\t".join(["stories", "show", lineage, _cell(title), f"version {story.get('versionNumber')}", f"id {story.get('id')}"]), "", story.get("bodyMarkus") or ""]
+        return ["\t".join(["stories", "show", lineage, _cell(title), f"version {story.get('versionNumber')}", f"id {story.get('id')}"]), *public, "", story.get("bodyMarkus") or ""]
     lines = ["\t".join(["stories", "show", lineage, _cell(title), f"stage {story.get('stage')}", f"status {story.get('status')}", f"stars {story.get('starRating') or 0}",
-                        f"version-id {story.get('id')}", f"revision {story.get('revision')}"])]
+                        f"version-id {story.get('id')}", f"revision {story.get('revision')}"]), *public]
     signal = result.get("signals")
     if signal:
         lines.append("\t".join(["stories", "show", "signals", f"type {signal['type']}", f"section {signal['section']}", f"bucket {signal['bucket']}", f"stars {signal['stars']}",
