@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "c72d2497-bd6a-4d75-8811-167bf7d70fdc",
+  "issue_id": "PPY-fbef3ff1-8b97-4670-a713-0d73b9d1d089",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-22T06:30:08.751Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Embedded X posts are cut off mid-sentence when the post is long",
+    "description": "MoM, 2026-12: the saved snapshot of https://x.com/ainoro_labs/status/2132884223724044458 holds 277 characters and ends 'With AINORO, AI teams can', so a copy edit removed the embed (v7, 2026-12-21). Save the full text of a long post, or refuse a truncated snapshot at save.",
+    "issue_type": "bug",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": null,
+    "labels": []
+  }
+}
