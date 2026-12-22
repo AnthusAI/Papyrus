@@ -154,7 +154,9 @@ def handler(event: dict, context: Any) -> dict:
             else:   # a shared stack serves several publications and never declares one
                 tenant, single_publication = acting.tenant_id, False
             client = UserPoolClient(endpoint, raw["idToken"], tenant)
-            client.deadline = answer_deadline(context)
+            deadline = answer_deadline(context)
+            if deadline is not None:
+                client.deadline = deadline
             staff = StaffReads(client, single_publication=single_publication)
             staff.available_commands = hosted_commands(os.environ, tenant=tenant, single_publication=single_publication)
             # A shared stack's roles are the session's tenant claims (Cognito groups give nothing there); a dedicated stack keeps its groups.
