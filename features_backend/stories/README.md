@@ -165,4 +165,5 @@ Added by scripts/generate_feature_chapters.py. Move each entry into the group it
 - [Related content is measured from the Story's links, never marked](story-related-content.feature)
 - [A text edit reopens the steps that reviewed the old text](story-text-edit-reopens-reviews.feature)
 - [A citation prints an organization author whole and a person author inverted](story-citation-author-kinds.feature)
+- [A Story is opened by its web address or public id](story-by-address.feature)
 <!-- /generated:chapter-features -->

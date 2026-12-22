@@ -91,15 +91,13 @@ PAPYRUS_DESCRIPTION = (
     "Pass `command` (shell-quoted) or `argv`; Markdown goes in `body`. "
     "Use papyrus_write for [write] commands. Groups: {groups}. "
     "Start with `help`, `<group> --help`, `<group> <verb> --help` (flags, examples); `guide --list` lists workflow recipes and `skills list` the skills you can load. "
-    "For writes, quote the `--version-id` and `--revision` returned by `show`. Wherever a command takes a Story `<id>`, pass a link to the Story as given to you "
-    "(a public page or newsroom address) or its eight-character public id; the lineage id is not needed. This server serves one site (`--site` optional). "
+    "For writes, quote the `--version-id` and `--revision` returned by `show`. This server serves one site (`--site` optional). "
     "Errors return `{{ok:false, error:{{code, message, usage}}}}`; `usage` is the line that fixes the call.")
 
 PAPYRUS_WRITE_DESCRIPTION = (
     "Papyrus newsroom, write side: the papyrus grammar for [write] commands only (for example {examples}). "
     "Read first with papyrus: `show` returns the `--version-id` and `--revision` every write must quote, and a stale one is refused with `stale_revision`. "
     "Declare who is doing the work before any call, reads included: run `papyrus guide provenance`. "
-    "A Story `<id>` may be a link to the Story or its eight-character public id, passed as given. "
     "Pass `command` or `argv`; put Story Markdown in `body`, never in the command line. Run `<group> <verb> --help` on papyrus for flags. "
     "Errors return `{{ok:false, error:{{code, message, usage}}}}`.")
 

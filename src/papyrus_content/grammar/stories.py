@@ -5,7 +5,7 @@ from ..command_registry import (
 from ._wrapped import wrapped
 from .knowledge import _options, _choice
 
-GROUP = Group("stories", "Editorial & Visuals", "Stories: read, write, check, link, rate, schedule and publish. Wherever a command takes a Story <id>, a link to the Story (public page or newsroom address) or its eight-character public id works too.",
+GROUP = Group("stories", "Editorial & Visuals", "Stories: read, write, check, link, rate, schedule and publish.",
               ("Discover", "Write & Edit", "Checklist & Links", "Publish & Lifecycle", "Maintain"), cli_migrated=True, sub_nouns={"tweets": "The X posts a Story embeds.", "citations": "A Story's citation check: its worklist and its record.", "versions": "A Story's saved versions.", "preview": "A Story's draft in the site's layout.", "localizations": "A Story's translations.", "evidence": "The evidence linked to a Story.", "procedure": "Where a Story stands in its procedure and what is next.", "steps": "A Story's checklist steps.", "references": "The References a Story cites.", "concepts": "The Concepts a Story is tagged with.", "related": "The Stories a Story goes with.", "history": "A Story's public history.", "page": "A Story's published page.", "notes": "Notes on a Story.", "links": "Suggested links for a Story.", "scheduled": "Stories with a scheduled publish time.", "times": "Suggested publish times.", "rating": "A Story's star rating, suggested and confirmed.", "quality": "What a good Story is on this site, for each Story type, and how well the star suggestion agrees with its people."})
 
 VER_FLAGS = {"expectedCurrentVersionId": "version-id"}
@@ -17,7 +17,7 @@ VERBS: tuple[Verb, ...] = (
          "Read the current version of a Story: its editorial metadata, linked References and Concepts, rating signals and schedule. --version N reads the text of saved version N instead. "
          "--bucket day, week or none sets the rolling window the signals are counted in. The version-id and revision it prints are what the write commands must quote. "
          "<id> is the lineage id, the Story's eight-character public id, or a link to it (public page with or without its slug, language prefix or query, a pre-switch slug-only address, or a newsroom console address with an optional language and /versions/N); it prints the public id and public address beside the lineage id.",
-         ("papyrus stories show https://site.example/articles/0b7f8be0/", "papyrus stories show 0b7f8be0", "papyrus stories show story-1", "papyrus stories show story-1 --version 3", "papyrus stories show story-1 --bucket week"), positionals=(ID,), view="story"),
+         ("papyrus stories show story-1", "papyrus stories show 0b7f8be0", "papyrus stories show https://site.example/articles/0b7f8be0/", "papyrus stories show story-1 --version 3", "papyrus stories show story-1 --bucket week"), positionals=(ID,), view="story"),
     Verb("stories:preview-show", "stories", "show", "Discover", "Draw a saved version of a Story in the site's layout.",
          "Draw one saved version of a Story as its article, the way the site draws its public page: the site's own page build run on the saved text, so a draft that is not published can be read as a reader will see it. "
          "--version N draws saved version N; without it the Story's current draft is drawn. The result holds the article's markup, the site's stylesheet addresses, the title, the dek, the version number and the revision. "
