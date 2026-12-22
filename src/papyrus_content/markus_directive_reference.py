@@ -46,7 +46,7 @@ def expected_words() -> dict[str, set[str]]:
     """For each directive (``marker + name``), the attributes and enumerated values its section must name in code spans."""
     from .markus_renderer import content_markup, images, video
     from .markus_renderer.wiki_directives import papyrus_registry
-    from .projection.standard import blocks, home_page_blocks, includes, knowledge_blocks
+    from .projection.standard import blocks, front_layout, home_page_blocks, includes, knowledge_blocks
 
     words: dict[str, set[str]] = {}
     for name, spec in papyrus_registry()._specs.items():
@@ -63,7 +63,7 @@ def expected_words() -> dict[str, set[str]]:
     words["::button"] = set(blocks.ATTRIBUTES["button"]) | set(blocks.BUTTON_SIZES) | set(blocks.BUTTON_VARIANTS)
     words["::island"] = {"name", "height", "summary"}
     knowledge = set(knowledge_blocks.BLOCKS) | {attribute for attributes in knowledge_blocks.BLOCKS.values() for attribute in attributes}
-    words["::include"] = (set(includes.KINDS) | {"spime", "story-updated"} | set(includes.LISTING_ATTRIBUTES) | home_page_blocks.ATTRIBUTES
+    words["::include"] = (set(includes.KINDS) | {"spime", "story-updated"} | set(includes.LISTING_ATTRIBUTES) | front_layout.TOP_ATTRIBUTES | home_page_blocks.ATTRIBUTES
                         | home_page_blocks.THREADS_ATTRIBUTES | {"mode", "expanded"} | knowledge | {"name", "depends"})
     return words
 

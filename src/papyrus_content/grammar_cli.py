@@ -238,6 +238,15 @@ def _staff(client, verb: Verb):
     return staff
 
 
+def _signed_in_hosts(choice) -> frozenset[str]:
+    """The hosts of the site this run works on (its public host and its newsroom host); none when no site was chosen (a test's client)."""
+    if choice is None:
+        return frozenset()
+    from .cli_user_auth import site_aliases
+
+    return frozenset(origin.split("://", 1)[-1] for origin in site_aliases(choice.config.publication))
+
+
 def _signed_in_admin(client) -> bool:
     """True when the signed-in session's token names the ``admin`` group. It describes what to expect and grants nothing: the site checks the real token on every request."""
     from .images.handlers import Caller
@@ -342,6 +351,7 @@ def _run_verb(parsed: Run, args: list[str], tokens: list[str], *, enforce_root_g
     try:
         with editing_as(actor), request_meter.run(f"cli:{verb.words}", units=request_meter.cli_units(tokens), emit="stderr"):
             staff = _staff(client, verb)
+            staff.site_hosts = _signed_in_hosts(choice)   # which host's addresses are this site's, for a Story given by its web address
             staff.local_inputs = {name: parsed.arguments.pop(name) for name in verb.local_inputs if name in parsed.arguments}
             outputs = {name: staff.local_inputs.pop(name) for name in verb.local_outputs if name in staff.local_inputs}
             result = run_command(principal, verb, parsed.arguments, staff=staff)
@@ -406,6 +416,8 @@ def _print_result(verb: Verb, result: dict, arguments: dict, as_json: bool, out:
         return
     render = TEXT_RENDERERS.get(verb.words)
     lines = [json.dumps(result, indent=2, ensure_ascii=False, default=str)] if render is None else list(render(result, arguments))
+    if render is not None and isinstance(result, dict):   # a Story given by its address or public id: say which lineage it was
+        lines = [*(f"resolved\t{found['given']}\t{found['form']}\tlineage {found['lineageId']}\tpublic id {found['publicId']}" for found in result.get("resolvedFrom") or []), *lines]
     for line in [*lines, *text_lines(hints or [])]:
         print(line, file=out)
 
