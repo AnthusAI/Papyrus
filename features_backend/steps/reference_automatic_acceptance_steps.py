@@ -273,6 +273,12 @@ def step_log(context, publication, status, votes, bar, candidates, accepted):
     assert line["autoAccept"] == status and (line["startBar"], line["floorBar"], line["halfLifeVotes"]) == (0.98, 0.85, 75.0), line
 
 
+@then("the log line counts {votes:d} backlog votes")
+def step_backlog_votes(context, votes):
+    line = world(context).result
+    assert line["backlogVotes"] == votes, line
+
+
 @then("the log line has no learned delay")
 def step_no_delay(context):
     line = line_for(context, "anth-us")
