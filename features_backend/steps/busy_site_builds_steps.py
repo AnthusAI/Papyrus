@@ -47,6 +47,20 @@ def built(context) -> None:
     assert case.projected == ["story-1"] and case.jobs.queued_items() == set(), case.projected
 
 
+@when("its build finds the site busy making that same Story")
+def busy_with_it(context) -> None:
+    case = context.busy_case
+    jobs = handler.publish_jobs_from_environment()   # with the clock the function reads
+    jobs.take("story-1")
+    jobs.start("story-1", case.scheduled[0]["jobId"])
+    context.retry_answer = handler.handler({"projectionTask": case.scheduled[0]}, None)
+
+
+@then("the task ends without a failure and the Story is not built twice")
+def covered(context) -> None:
+    assert context.retry_answer["ok"] is True and context.busy_case.jobs.queued_items() == set(), context.retry_answer
+
+
 @when('a "{item_type}" record is saved')
 def record_saved(context, item_type: str) -> None:
     from papyrus_content.projection.draft_trigger import draft_preview_task
