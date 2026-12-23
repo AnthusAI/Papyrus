@@ -49,6 +49,7 @@ class UserPoolClient(PapyrusGraphQLAuthoringClient):
     function that is still waiting when its own limit ends is cut off, and the caller gets a bare "Internal error" with nothing to act on."""
 
     deadline: float | None = None
+    person_session = True   # holds a person's own token: Delivery writes go through the announcements write door (PPY-fd1430)
 
     def __init__(self, endpoint: str, token: str, tenant: str | None):
         if not endpoint or not token:

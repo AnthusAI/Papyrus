@@ -310,8 +310,9 @@ def signed_in_handlers(client_factory: Callable[[], Any] | None = None, policy_f
 #: so the door checks who is asking and the image service function writes with its own role.
 DOOR_WRITE_OPERATIONS = ("announcements_delivery_review_set", "announcements_release", "announcements_draft", "announcements_candidate_choose", "announcements_pinned_change", "announcements_unlock", "announcements_thread_start", "announcements_thread_save", "announcements_schedule",
                          "announcements_withdraw", "announcements_retry", "announcements_record_manual", "announcements_correct", "announcements_lists_assemble",
-                         "announcements_issue_remove", "announcements_issue_restore", "announcements_issue_rewrite", "announcements_issue_approve")
+                         "announcements_resume_deliveries", "announcements_issue_remove", "announcements_issue_restore", "announcements_issue_rewrite", "announcements_issue_approve")
 WRITE_DOOR = "announcementsWrite"
+PERSON_SESSION = "person-session"   # ``door`` value: the caller's client holds a person's own token, whatever lane the host runs in
 WRITE_DOOR_MUTATION = ("mutation AnnouncementsWrite($op: String!, $input: AWSJSON, $requestId: ID!, $actorKind: String) "
                        "{ announcementsWrite(op: $op, input: $input, requestId: $requestId, actorKind: $actorKind) }")
 
@@ -319,6 +320,8 @@ WRITE_DOOR_MUTATION = ("mutation AnnouncementsWrite($op: String!, $input: AWSJSO
 def uses_write_door(name: str, client_factory: Callable[[], Any] | None, door: bool | None) -> bool:
     """Whether a person's call of ``name`` goes through the write door instead of writing with their own credential. A lane that opens the person's client itself (no ``client_factory``) does;
     a spec that hands in a fake client does not; the unified command and tool hand in the person's session client and pass ``door=True``. Never on the AWS lane (``--auth iam``), which writes with its own role."""
+    if door == PERSON_SESSION:   # the client carries a person's own token (the hosted tools): the function's AWS lane setting says nothing about who signed this call
+        return name in DOOR_WRITE_OPERATIONS
     return name in DOOR_WRITE_OPERATIONS and (client_factory is None if door is None else door) and signed_in_lane()
 
 
@@ -338,6 +341,23 @@ def retry_delivery(client: Any, arguments: dict, caller: Caller, policy: AgentPo
     return Outcome({"id": written["id"], "state": written["state"]}, _publication(client))
 
 
+def resume_deliveries(client: Any, arguments: dict, caller: Caller, policy: Any = None, files: Any = None, timers: Any = None) -> Outcome:
+    """A person's resume or bigger budget lifted the guard: each Delivery named that is still blocked on a pause or the budget goes back to ready and due now (``x_runner.resume_one``).
+    The door's own form of the release step, because a person's token may not write a Delivery; it names Deliveries the person's side read, and re-checks each one here."""
+    from .deliveries import Deliveries
+    from .x_runner import GUARD_CODES, resume_one
+    from .records import BLOCKED
+
+    deliveries = Deliveries(client, files, timers)
+    now = arguments.get("now")
+    resumed = []
+    for delivery_id in arguments.get("deliveries") or []:
+        row = deliveries.get(delivery_id)
+        if row is not None and row.get("state") == BLOCKED and row.get("blockedReason") in GUARD_CODES:
+            resumed.append(resume_one(deliveries, row, by=caller.subject or "an editor", now=now))
+    return Outcome({"resumed": resumed}, _publication(client))
+
+
 def door_write_handlers(client: Any, files: Any = None, timers: Any = None, environ: Mapping[str, str] | None = None, settings: Callable[[Any], dict] | None = None,
                         account: Callable[[Any], str | None] | None = None, issue_persist: Callable[..., None] | None = None,
                         lists: Callable[[Any], tuple[str, Any]] | None = None) -> dict[str, Handler]:
@@ -354,6 +374,7 @@ def door_write_handlers(client: Any, files: Any = None, timers: Any = None, envi
     # A correction's words are checked here, where the function's own model key and ``SITE_ORIGIN`` are (``environ``); the old post is not deleted (the door holds no X channel): the deliver side does it before it sends the new one.
     handlers["announcements_correct"] = lambda arguments, caller: correct(client, arguments, caller, None, files, environ=environ)
     handlers["announcements_retry"] = lambda arguments, caller: retry_delivery(client, arguments, caller, None, files, timers)
+    handlers["announcements_resume_deliveries"] = lambda arguments, caller: resume_deliveries(client, arguments, caller, None, files, timers)
     # The assembler's run for one list, on demand: it reads the Stories and writes the draft issue with this function's own role, on this function's SITE_ORIGIN and SITE_URLS_JSON.
     handlers["announcements_lists_assemble"] = lambda arguments, caller: lists_assemble(client, arguments, caller, None, files, timers, environ, lists, settings)
     # A newsletter issue, an issue Story or a Delivery (PPY-2c29e5, PPY-849bf1): the same operations as a person's and an agent's, over the function's own client; its write is the one atomic write of the Story's next version.

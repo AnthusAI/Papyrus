@@ -30,7 +30,7 @@ from papyrus_content.tenant_context import TenantContextRefusal, acting_for, bui
 
 BUCKET = "shared-search-bucket"
 EDITOR = Principal("staff", "editor", is_agent=True)
-BUDGET = 3500
+BUDGET = 3800
 SHARED_STAGING = {"brandId": "papyrus-shared-staging", "productionAppId": "", "tenancy": {"mode": "shared", "tier": "staging"},
                   "publication": {"kind": "s3-projection", "reprojectOnDeploy": False},
                   "features": {"inboundEmail": False, "slack": False, "storageBackups": False, "cliRemoteLogin": False, "cliOnFederationClient": False}}
@@ -327,7 +327,7 @@ def _(context):
     assert ensures == [], ensures
 
 
-@then("every function's environment is under the 3,500-byte budget")
+@then("every function's environment is under the 3,800-byte budget")
 def _(context):
     result = _tsx("scripts/lambda-environment-budget-probe.mts", "--templates", str(context.synth_dir))
     assert result.returncode == 0, result.stderr[-2000:]

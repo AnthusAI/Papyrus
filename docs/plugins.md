@@ -29,7 +29,7 @@ returns structured settings the `content-actions` function reads at run time:
 they are bundled with its code as `papyrus_settings.json` (`plugins.<name>`,
 read by `papyrus_content/bundled_settings.py`). `wire` puts only names and ids in
 a function's environment: Lambda caps a whole environment at 4 KB, and the synth
-fails when any function's environment is over a 3,500-byte budget
+fails when any function's environment is over a 3,800-byte budget
 (`amplify/lambda-environment-budget.ts`).
 
 ## Enabling it

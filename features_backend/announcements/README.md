@@ -174,4 +174,5 @@ Added by scripts/generate_feature_chapters.py. Move each entry into the group it
 - [A weekly issue that is a Story is read and steered through the operation table](issue-story-operations.feature)
 - [An editor or an agent lists newsletter issues and mails a test copy to the signed-in account](newsletter-issue-commands.feature)
 - [An approved issue is handed to the site once, and closed from what Caducus says happened](newsletter-send-path.feature)
+- [The hosted tools write a person's Delivery decisions through the write door](announcements-write-door-hosted-tools.feature)
 <!-- /generated:chapter-features -->

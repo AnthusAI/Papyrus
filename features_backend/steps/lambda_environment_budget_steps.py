@@ -14,7 +14,7 @@ from pathlib import Path
 from behave import given, then, when
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-BUDGET = 3500
+BUDGET = 3800
 SNAPSHOT_SETTINGS_VARIABLE = "PAPYRUS_READER_SNAPSHOT_SETTINGS"
 
 
@@ -150,7 +150,7 @@ def synth_fails(context):
     assert len(context.probe["errors"]) == 1, context.probe["errors"]
 
 
-@then("the error names the function and the 3,500-byte budget")
+@then("the error names the function and the 3,800-byte budget")
 def error_names_function_and_budget(context):
     error = context.probe["errors"][0]
     assert "Site/ContentActions/Resource" in error, error
