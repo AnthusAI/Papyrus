@@ -9,6 +9,7 @@ from pathlib import Path
 
 import yaml
 
+from features_backend.steps.private_ratings import attach as attach_ratings
 from papyrus_content.env import PAPYRUS_ROOT
 from papyrus_content.projection.engine import ProjectionContext, project_all
 from papyrus_content.projection.source import PublishedContentSource
@@ -78,7 +79,7 @@ def fixture_settings(name: str) -> dict:
 class ProjectedSite:
     """A fixture published into a fake CMS and projected by the standard front end into a local directory."""
 
-    def __init__(self, name: str | None = None, *, settings: dict | None = None, environ: dict | None = None, extra_files=None, content: Path | None = None, seed: dict[str, bytes] | None = None, plugins: tuple[str, ...] = (), clock=None) -> None:
+    def __init__(self, name: str | None = None, *, settings: dict | None = None, environ: dict | None = None, extra_files=None, content: Path | None = None, seed: dict[str, bytes] | None = None, plugins: tuple[str, ...] = (), clock=None, ratings: dict[str, int | None] | None = None) -> None:
         self.work = Path(tempfile.mkdtemp(prefix="standard-frontend-"))
         self.settings = settings if settings is not None else fixture_settings(name)
         self.content_root = content or (FIXTURES / name / "content")
@@ -88,6 +89,9 @@ class ProjectedSite:
         self.projector = StandardMarkusProjector.from_static_directory(self.static, environ=self.environ, plugins=plugins)
         if clock is not None:   # the UTC day rolling buckets count back from (Stories and References), fixed before the first projection
             self.projector.clock = clock
+        #: The editors' private ratings of the References in ``references.json``, by public key: what the lock table's state holds in production (the file carries none).
+        #: A Reference the dict does not name is unrated.
+        self.ratings: dict[str, int | None] = attach_ratings(self.projector, lambda key: self.writer.get(key), ratings)
         self.ids = publish_tree(self.client, self.content_root)
         self.out = self.work / "out"
         for key, body in (seed or {}).items():

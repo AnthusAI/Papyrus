@@ -3,7 +3,7 @@
   "title": "Moving a Story to another stage erases its front matter: sources, cover and authorship",
   "description": "Ryan, 2026-12-22: 'It's pretty common for agents to screw up the content of a story and to leave it broken, so that the preview in the newsroom UI says Fix the errors to see a preview.' The agents did not do it. A stage move over the CLI or MCP (stories move-stage, spike) writes the version's metadata straight to DynamoDB as text, where the row holds a map. The checklist refresh that follows cannot read it, takes it for empty and saves the empty one: front matter (citations, cover, authorship), citation check and outline are gone, and the body's [@key] markers point at nothing. In the code since 2026-12-08 (#2209). The tests missed it because their database stand-in stored updates as given. Damaged now: 5 Threat Intelligence Stories in review, 9 spiked and 1 published on Machines on Machines; each previous version is whole. Fix: write the map; a change to metadata refuses a row it cannot read instead of replacing it. Then restore the 15 from their previous versions, on Ryan's word. Saves already refuse text that does not render.",
   "type": "bug",
-  "status": "open",
+  "status": "closed",
   "priority": 0,
   "assignee": null,
   "creator": null,
@@ -46,11 +46,23 @@
         "model": "claude-opus-5-6",
         "name": "Papyrus lead"
       }
+    },
+    {
+      "id": "99807cd0-9dd9-4a10-80ea-38ac9fed8d82",
+      "author": "home",
+      "text": "2026-12-22: on Ryan's yes, the sixteenth Story (HashiCorp's cofounder) has its front matter back and moved from the removed Illustration stage to Reporting. Its cover file is still in storage (hashicorp-terraform-outage-cover.png) and needs attaching again. Nothing else is left here: fixed in 6.44.1 and 6.44.2, live on all five sites, damaged Stories restored where a true copy existed.",
+      "created_at": "2026-12-23T03:03:06.838915Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-opus-5-6",
+        "name": "Papyrus lead"
+      }
     }
   ],
   "created_at": "2026-12-22T23:28:16.125263Z",
-  "updated_at": "2026-12-23T02:50:29.388406Z",
-  "closed_at": null,
+  "updated_at": "2026-12-23T03:03:07.034601Z",
+  "closed_at": "2026-12-23T03:03:07.034379Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {}

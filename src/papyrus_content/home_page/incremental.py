@@ -8,7 +8,7 @@ requests depends on how many rows changed and not on how many there are.
 What carries over from one run to the next:
 
 * the previous ``references.json``, which holds every public record as it was last built;
-* a private state, one ``Standing`` per public record: an editor's stars, the live confidence the shared order reads (a record an editor accepted
+* a private state, one ``Standing`` per public record: an editor's stars (to rank by, and the rating the pages size by), the live confidence the shared order reads (a record an editor accepted
   does not publish it), the arrival time, the Reference version and the section. It cannot sit beside the pages, because the bucket is public and
   the stars must never be, so it lives in the projection lock table (``state_store.py``).
 
@@ -34,7 +34,8 @@ from .export import PUBLIC_REFERENCE_FIELDS, PublicEntry, Standing, entry_for_ro
 #: Bumped whenever the shape of a stored record or a Standing changes, or what makes a Reference public, so state written by an older build is replaced and never read.
 #: The fingerprint holds it, so a bump makes the next run refuse the stored state and read the whole corpus once (``task.py``). 2: a pending Reference with no
 #: prediction is no longer public; an incremental run only re-reads the ids it is given, so the 170-odd already published would otherwise stay.
-STATE_FORMAT = 3   # 3: an unrated, unpredicted Reference a person chose ranks as three stars (export.ranking_stars)
+#: 4: stars are no longer a public field (the file is written without them, and a Standing keeps the rating), so the file in the bucket is written again.
+STATE_FORMAT = 4   # 3: an unrated, unpredicted Reference a person chose ranks as three stars (export.ranking_stars)
 CREATED_FIELD = "createdAt"
 
 
@@ -68,6 +69,7 @@ def fingerprint_of(settings: Any, corpus_id: str) -> str:
         "format": STATE_FORMAT,
         "corpus": corpus_id,
         "fields": list(settings.references.fields),
+        "rated": settings.references.rated,
         "threshold": settings.references.recommended_threshold,
         "summary": settings.references.summary_characters,
         "public": list(PUBLIC_REFERENCE_FIELDS),

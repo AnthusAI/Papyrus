@@ -16,6 +16,7 @@ from .projector import MarkusSiteProjector, SiteProjector
 from ..bundled_settings import bundled_settings
 from ..renditions import S3RenditionStore
 from .source import PublishedContentSource
+from ..home_page.runtime import ratings_reader_from_environment
 from .story_stars import star_store_from_environment
 from .writers import (
     DEFAULT_HTML_S_MAXAGE_SECONDS,
@@ -63,8 +64,18 @@ def projection_configured(environ: Mapping[str, str] | None = None) -> bool:
 
 
 def load_projector(environ: Mapping[str, str] | None = None, *, renditions: Any = None) -> SiteProjector:
-    """The site projector of the environment. ``renditions`` (a rendition store) replaces the site bucket's, for a local projection; such a projector is not kept."""
+    """The site projector of the environment. ``renditions`` (a rendition store) replaces the site bucket's, for a local projection; such a projector is not kept.
+
+    A projector that sizes References by stars is given the way to read the editors' private ratings of this environment's backend (``home_page/ratings.py``)."""
     environment = os.environ if environ is None else environ
+    projector = _projector_of(environment, renditions)
+    attach = getattr(projector, "attach_reference_ratings", None)
+    if attach is not None:
+        attach(ratings_reader_from_environment(environment))
+    return projector
+
+
+def _projector_of(environment: Mapping[str, str], renditions: Any) -> SiteProjector:
     module_name = (environment.get(SITE_PROJECTOR_ENV) or "").strip()
     static_directory = (environment.get(SITE_STATIC_DIRECTORY_ENV) or "").strip()
     plugins = plugin_names_from_environment(environment)

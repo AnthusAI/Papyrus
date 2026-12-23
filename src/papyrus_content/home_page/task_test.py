@@ -7,6 +7,7 @@ import pytest
 
 from features_backend.steps.home_page_snapshot_steps import NOW, FixtureClient
 from papyrus_content.home_page.commands import home_page_snapshot, require_standard_site
+from papyrus_content.home_page.state_store import MemoryStateStore
 from papyrus_content.home_page.task import ProjectorRefused, home_page_settings_of, reader_pages_of, run_home_page_snapshot
 from papyrus_content.projection.engine import ProjectionContext, UnsafeRewrite, project_stale_listings
 from papyrus_content.projection.projector import MarkusSiteProjector
@@ -147,23 +148,43 @@ def test_the_cli_refuses_to_write_without_the_sites_settings(tmp_path):
     assert not (tmp_path / "out").exists()
 
 
+def rate(client, title, stars):
+    for row in client.rows():
+        if row["title"] == title:
+            row.update({"starRating": stars, "starRatedAt": "2026-10-31T09:00:00.000Z", "starRatedBy": "editor-who-rated@example.test"})
+
+
 def test_a_rating_that_only_reorders_the_page_rewrites_the_file_and_the_pages_that_read_it(site):
-    """No public field changes, only the rank: the snapshot bytes change, so the digest of every page that places a references include changes."""
+    """No public field but the rank changes, the count itself never does: the snapshot bytes change, so the digest of every page that places a references include changes."""
     client = FixtureClient()
     run(site, client)
     before = json.loads(site.writer.get("_data/home-page/references.json"))
-    for row in client.rows():
-        if row["title"] == "Accepted one":
-            row.update({"starRating": 5, "starRatedAt": "2026-10-31T09:00:00.000Z", "starRatedBy": "editor-who-rated@example.test"})
+    rate(client, "Accepted one", 5)
     site.writer.operations.clear()
     report = run(site, client)
     after = json.loads(site.writer.get("_data/home-page/references.json"))
-    strip = lambda document: [{key: value for key, value in record.items() if key not in ("rank", "stars")} for record in document["references"]]  # noqa: E731
-    assert strip(after) == strip(before), "no public field other than the count changed"
-    assert [record["stars"] for record in after["references"] if record["title"] == "Accepted one"] == [5], "the accepted Reference now shows its count"
+    strip = lambda document: [{key: value for key, value in record.items() if key != "rank"} for record in document["references"]]  # noqa: E731
+    assert strip(after) == strip(before), "no public field other than the rank changed"
+    assert all("stars" not in record for record in after["references"]) and "stars" not in after["fields"], "the count is not in the file"
     assert [record["rank"] for record in after["references"]] != [record["rank"] for record in before["references"]]
     assert report["written"] == ["_data/home-page/references.json"]
     assert "ranked/index.html" in report["rewritten"], report
     assert set(report["rewritten"]) <= set(site.projector.home_page_reader_keys())
     assert "front/index.html" in report["rewritten"]
     assert all(b"starRating" not in content and b"starRatedBy" not in content and b"editor-who-rated" not in content for content in site.tree.values()), "no published file mentions who rated"
+
+
+def test_a_rating_that_moves_no_rank_still_rebuilds_the_pages_that_show_the_reference(site):
+    """Nothing in the public file changes, so nothing is written to it; the state's rating moved, so the pages that draw by it are looked at again."""
+    client, store = FixtureClient(), MemoryStateStore()
+    run(site, client, state_store=store)
+    before = json.loads(site.writer.get("_data/home-page/references.json"))
+    rate(client, "Accepted eight", 4)   # already first: the rank does not move
+    site.writer.operations.clear()
+    report = run(site, client, state_store=store)
+    assert json.loads(site.writer.get("_data/home-page/references.json")) == {**before, "generatedAt": json.loads(site.writer.get("_data/home-page/references.json"))["generatedAt"]}
+    assert report["written"] == [], "the file's bytes did not change"
+    assert report["rewritten"], "but the pages that show the Reference were drawn again"
+    assert any(rating == 4 for rating in (standing.rating for standing in store.state.entries.values()))
+    again = run(site, client, state_store=store)
+    assert again["rewritten"] == [] and again["pagesRewritten"] == 0, "nothing moved since: nothing is drawn again"

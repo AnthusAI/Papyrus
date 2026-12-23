@@ -116,6 +116,9 @@ class Run:
     def command_env(self) -> dict[str, str]:
         env = dict(self.environment)
         env.setdefault("PAPYRUS_GRAPHQL_AUTH", "iam")
+        function = (self.environment.get("KNOWLEDGE_CONTENT_ACTIONS_FUNCTION") or "").strip()
+        if function:   # the editors' private ratings, which the pages are sized by, are kept under this name (projection/story_stars.py)
+            env.setdefault("PAPYRUS_CONTENT_ACTIONS_FUNCTION", function)
         env["PAPYRUS_ALLOW_CROSS_ROOT"] = "1"
         env["PAPYRUS_PROJECTION_LEASE_PURPOSE"] = "cloud-run projection"
         env["KNOWLEDGE_RUN_ID"] = self.config.run_id

@@ -10,7 +10,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
-from .export import ALWAYS_PUBLISHED_FIELDS, PUBLIC_REFERENCE_FIELDS, REQUIRED_PUBLISHED_FIELDS
+from .export import ALWAYS_PUBLISHED_FIELDS, PUBLIC_REFERENCE_FIELDS, RATING_FIELD, REQUIRED_PUBLISHED_FIELDS
 
 LAYOUTS = ("latest", "sections")
 THREAD_AUTHOR_POLICIES = ("handle", "none", "anonymous")
@@ -35,6 +35,9 @@ class PagingSettings:
 class ReferencesSettings:
     corpus: str | None = None
     fields: tuple[str, ...] = PUBLIC_REFERENCE_FIELDS
+    #: The pages size and order the References by an editor's stars (``"all"`` and a list that names ``stars`` both ask for it). The stars are not a public field:
+    #: they are read from the private state when the pages are built (``ratings.py``), never from ``references.json``.
+    rated: bool = True
     default_count: int = 6
     recommended_threshold: float = 0.5
     summary_characters: int = DEFAULT_SUMMARY_CHARACTERS
@@ -105,18 +108,21 @@ def _flag(value: Any, where: str) -> bool:
     return value
 
 
-def _fields(value: Any) -> tuple[str, ...]:
+def _fields(value: Any) -> tuple[tuple[str, ...], bool]:
+    """``(the public fields to write, whether the pages size and order by stars)``; ``stars`` is a valid name that asks for the second and publishes nothing."""
     if value == "all":
-        return PUBLIC_REFERENCE_FIELDS
+        return PUBLIC_REFERENCE_FIELDS, True
     if not isinstance(value, list) or not all(isinstance(name, str) for name in value):
         raise ValueError('homePage.references.fields must be "all" or a list of field names')
+    rated = RATING_FIELD in value
+    value = [name for name in value if name != RATING_FIELD]
     unknown = sorted(set(value) - set(PUBLIC_REFERENCE_FIELDS))
     if unknown:
         raise ValueError(f"homePage.references.fields names fields that are not public: {', '.join(unknown)}")
     missing = [name for name in REQUIRED_PUBLISHED_FIELDS if name not in value]
     if missing:
         raise ValueError(f"homePage.references.fields must include {', '.join(missing)}")
-    return tuple(name for name in PUBLIC_REFERENCE_FIELDS if name in value or name in ALWAYS_PUBLISHED_FIELDS)
+    return tuple(name for name in PUBLIC_REFERENCE_FIELDS if name in value or name in ALWAYS_PUBLISHED_FIELDS), rated
 
 
 def _paging(value: Any) -> PagingSettings | None:
@@ -188,6 +194,7 @@ def home_page_settings_from_mapping(raw: Any) -> HomePageSettings:
     interval = freshness_raw.get("intervalHours", defaults.freshness.interval_hours)
     if interval is not None and (isinstance(interval, bool) or not isinstance(interval, (int, float)) or interval <= 0):
         raise ValueError("homePage.freshness.intervalHours must be a positive number or null")
+    fields, rated = _fields(references_raw.get("fields", "all"))
     return HomePageSettings(
         layout=layout,
         per_section=_whole_number(raw.get("perSection", defaults.per_section), "homePage.perSection", 1),
@@ -195,7 +202,8 @@ def home_page_settings_from_mapping(raw: Any) -> HomePageSettings:
         home_sections=_section_names(raw.get("homeSections")),
         references=ReferencesSettings(
             corpus=corpus.strip() if corpus else None,
-            fields=_fields(references_raw.get("fields", "all")),
+            fields=fields,
+            rated=rated,
             default_count=_whole_number(references_raw.get("defaultCount", defaults.references.default_count), "homePage.references.defaultCount", 1),
             recommended_threshold=float(threshold),
             paging=_paging(references_raw.get("paging")),
