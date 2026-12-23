@@ -835,7 +835,7 @@ def run_queued_build(client, task: dict, lambda_context=None) -> dict:
     """An ``item``, ``item-pages`` or ``drain`` task: take the lease (waiting a few seconds at most), build, build what else is queued, let go.
 
     A build that finds the site busy leaves its story queued for whoever holds the lease and fails, so Lambda retries it once later; a retry
-    whose job a drain already finished does nothing."""
+    whose job a drain already finished does nothing, and one that finds the site busy again with its story still queued leaves it there."""
     kind = task.get("task")
     jobs = publish_jobs_from_environment()
     item_id = {"item-pages": ITEM_PAGES_JOB, DEPLOY_RENDER_TASK: DEPLOY_RENDER_JOB}.get(kind) or task.get("itemId")
@@ -884,9 +884,17 @@ def run_queued_build(client, task: dict, lambda_context=None) -> dict:
             built += drain_queue(client, context, jobs, deadline, done=done, longest=longest)
     except ProjectionLeaseHeld:
         if jobs is not None and item_id:
+            job = jobs.status(item_id) or {}
+            # Turned away before, and still queued: a job is touched only when its build met a busy site (or was paused between two parts).
+            waited = job.get("state") == QUEUED and float(job.get("updatedAt") or 0) > float(job.get("requestedAt") or 0) and item_id in jobs.queued_items()
             jobs.enqueue(item_id)   # whoever holds the lease builds it before letting go; this task's retry is the backstop
-            if job_id:
-                jobs.touch(item_id, job_id)
+            if job.get("state") not in (QUEUED, RUNNING):
+                job, _joined = jobs.request(item_id, None)   # a record of the wait, so the freshness alarm sees a build that is never picked up
+            jobs.touch(item_id, job_id or job["jobId"])
+            if waited:
+                # It was queued before this wait ended with the site still busy, so the holder finds it when it looks at the queue on letting go. Failing
+                # again would only leave a dead letter for a build that is going to happen (PPY-ad356a).
+                return {"ok": True, "queued": True}
         if kind == "drain":
             if checkpoint is None or queued_item_pages_checkpoint(jobs) != checkpoint:
                 return {"ok": True, "busy": True}
