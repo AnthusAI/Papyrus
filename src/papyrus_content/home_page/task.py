@@ -15,6 +15,7 @@ from typing import Any
 from ..ids import knowledge_corpus_id
 from ..publication import PUBLICATION_KEY_ENVIRONMENT
 from .export import collect_entries, ranked_records
+from .ratings import ratings_of
 from .incremental import StateRefused, StoredState, apply_changes, fingerprint_of, sha_of, usable_state
 from .settings import HomePageSettings
 from .state_store import DirtyBatch
@@ -121,7 +122,35 @@ def _thread_files(settings: HomePageSettings, client: Any, projector: Any, recor
     return files, len(threads)
 
 
-def run_home_page_snapshot(
+def run_home_page_snapshot(context: Any, client: Any, settings: HomePageSettings | None, **options: Any) -> dict[str, Any]:
+    """See ``_run_home_page_snapshot``. The ratings the run hands the projector are the run's own: they never outlive it, however it ends."""
+    try:
+        return _run_home_page_snapshot(context, client, settings, **options)
+    finally:
+        _use_ratings(getattr(context, "projector", None), None)
+
+
+def _use_ratings(projector: Any, ratings: Any) -> None:
+    use = getattr(projector, "use_reference_ratings", None)
+    if use is not None:
+        use(ratings)
+
+
+def _keys_of(body: bytes | None) -> list[str]:
+    """The keys of the records of a stored ``references.json``; none when there is no readable file."""
+    try:
+        return [str(record["key"]) for record in json.loads(body)["references"]] if body is not None else []
+    except (ValueError, KeyError, TypeError):
+        return []
+
+
+def _ratings_moved(stored: StoredState | None, ratings: dict[str, Any]) -> bool:
+    """True when the ratings of the private state this run goes on from differ from the ones just read: the pages that size and order by them must be looked at again
+    though the file did not change a byte (a rating that moves no ``rank`` changes nothing in it). No state to compare with counts as moved."""
+    return stored is None or ratings_of(stored.entries) != ratings
+
+
+def _run_home_page_snapshot(
     context: Any,
     client: Any,
     settings: HomePageSettings | None,
@@ -152,7 +181,7 @@ def run_home_page_snapshot(
     incremental = state_store is not None and dirty is not None and not dirty.full
     with context.leased() if incremental else contextlib.nullcontext():
         previous_body = context.writer.get(key) if incremental else None
-        stored = state_store.load() if incremental else None
+        stored = state_store.load() if state_store is not None else None   # a full run reads it too: it tells whether a rating moved
         fingerprint = fingerprint_of(settings, corpus_id)
         changes = None
         refused = None
@@ -172,6 +201,7 @@ def run_home_page_snapshot(
             gathered = collect_entries(client, corpus_id, settings, client_factory=client_factory, workers=workers)
             records, entries, mode = ranked_records(gathered), {entry.key: entry.standing for entry in gathered}, "full"
             read_threads = settings.threads.enabled
+        ratings = ratings_of(entries)
         document = build_snapshot(records, stamp, corpus=corpus_id, fields=settings.references.fields)
         body = snapshot_bytes(document)
         thread_files, thread_count = _thread_files(settings, client, context.projector, records, stamp) if read_threads else ({}, 0)
@@ -187,6 +217,9 @@ def run_home_page_snapshot(
             # the guard: abort before anything is written. It renders what it checks, so the chunk files of paged lists (a render each, and as many as the
             # list is long) are left out: they are rendered only when their own digest is stale, below.
             list_keys = getattr(context.projector, "reference_list_keys", None)
+            # The check only learns which pages would be rendered and throws what it renders away, so it reads the file in the bucket with the ratings this run
+            # knows, and no rating for a Reference that run dropped.
+            _use_ratings(context.projector, {**dict.fromkeys(_keys_of(context.writer.get(key)), None), **ratings})
             check_rewrite_selection(context, readers - (list_keys() if list_keys is not None else frozenset()))
         with context.leased():
             current = previous_body if incremental else context.writer.get(key)
@@ -194,14 +227,15 @@ def run_home_page_snapshot(
             report["unchanged"] = [name for name in (key, *thread_files) if name not in pending]
             stale = _stale_thread_files(context, settings, thread_files) if read_threads else []
             stale_pages = _stale_thread_pages(context, stale)
+            moved = readers is not None and settings.references.rated and _ratings_moved(stored, ratings)   # a rating can move a page without moving a byte of the file
             if dry_run:
-                if pending or stale:
+                if pending or stale or moved:
                     report["wouldWrite"] = sorted(pending)
                     report["wouldDelete"] = [*stale, *stale_pages]
                     if readers is not None:
                         report["wouldRewrite"] = sorted(readers)
                 return report
-            if not pending and not stale:
+            if not pending and not stale and not moved:
                 _remember(state_store, fingerprint, entries, current, stored)
                 return report
             for name, content in pending.items():
@@ -213,6 +247,7 @@ def run_home_page_snapshot(
                 report["deleted"].append(name)
             if readers is not None:
                 readers = reader_pages_of(context.projector)
+            _use_ratings(context.projector, ratings)   # the pages are drawn from the ratings of the file just written, not from the state as it was loaded
             projected = _project_listings(context, readers)
             report["rewritten"] = list(projected.written)
             report["pagesRewritten"] = len(projected.written)

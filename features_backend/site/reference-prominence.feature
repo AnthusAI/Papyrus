@@ -14,6 +14,9 @@ Feature: A list of References draws the ones editors rated highly larger, for as
 
   The References r1 to r8 were accepted 0 to 7 days before the projection day; r9 30 days and r10 40 days before it.
 
+  The ratings are the editors' private ones: the public file carries no star count, and the projection puts each accepted Reference's rating back on the
+  record it reads, from the private state, before it draws the page.
+
   Scenario: A five-star Reference inside its window leads and four-star ones are features; the rest are briefs in ranked order
     Given a Reference site rated "r3" 5, "r2" 4, "r6" 4 and "r9" 5
     When the Reference site is projected
@@ -22,6 +25,12 @@ Feature: A list of References draws the ones editors rated highly larger, for as
     And the side column of the Reference page "front/index.html" lists "r1", "r4", "r5", "r7", "r8", "r9" and "r10" in that order
     And no Reference is shown twice on the Reference page "front/index.html"
     And the Reference page "front/index.html" carries the layout rules once
+
+  Scenario: The public file carries no star and a five-star Reference still leads
+    Given a Reference site rated "r3" 5 and "r2" 4
+    When the Reference site is projected
+    Then the public file of the Reference site carries no star count
+    And the Reference page "front/index.html" shows "r3" as lead and "r2" as feature
 
   Scenario: A rating outside its window is a brief in its ranked place
     Given a Reference site rated "r9" 5 and "r8" 4 with listings.prominence

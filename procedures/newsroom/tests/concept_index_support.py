@@ -11,6 +11,7 @@ import tempfile
 from datetime import date, timedelta
 from pathlib import Path
 
+from features_backend.steps.private_ratings import attach as attach_ratings
 from papyrus_content.projection.engine import ProjectionContext, project_all
 from papyrus_content.projection.source import PublishedContentSource
 from papyrus_content.projection.standard.projector import StandardMarkusProjector
@@ -88,6 +89,7 @@ class ConceptSite:
         self.versions: dict[str, int] = {}
         self.stars = {slug: stars for slug, _type, _age, stars in STORIES} if rated else {}
         self.references: list[dict] = []
+        self.reference_ratings: dict[str, int | None] = {}
         self.context: ProjectionContext | None = None
         self.client.tables.setdefault("SemanticNode", {})[f"node-{CONCEPT}"] = self._node(CONCEPT)
 
@@ -163,6 +165,9 @@ class ConceptSite:
             "objectStateKey": f"semanticNode#semantic-node-editor_concept--{concept}#current" if object_kind == "semanticNode" else f"reference#R-{concept}#current"}
 
     def set_snapshot(self, records: list[dict]) -> None:
+        """Write the public file; a record's ``stars`` goes to the private ratings instead (the file carries none)."""
+        self.reference_ratings.update({record["key"]: record["stars"] for record in records if "stars" in record})
+        records = [{name: value for name, value in record.items() if name != "stars"} for record in records]
         self.references = records
         target = self.work / "site" / SNAPSHOT_KEY
         target.parent.mkdir(parents=True, exist_ok=True)
@@ -217,6 +222,7 @@ class ConceptSite:
             self.client.tables.setdefault("EditorialCheckSettings", {})["settings"] = {"id": "settings", "settings": json.dumps({"languages": LANGUAGES})}
         projector = StandardMarkusProjector.from_static_directory(static, environ={})
         projector.clock = lambda: AS_OF
+        attach_ratings(projector, lambda key: self.store.get(key), self.reference_ratings)
         source = PublishedContentSource(self.client)
         source.star_store = MemoryStarStore()
         source.star_store.record({lineage_of(slug): stars or 0 for slug, stars in self.stars.items()})

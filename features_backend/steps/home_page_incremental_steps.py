@@ -198,10 +198,10 @@ def no_rater_published(context) -> None:
     assert all(b"starRating" not in content and b"starRatedBy" not in content and b"starRatedAt" not in content for content in context.site.tree.values())
 
 
-@then("the published record of that Reference shows {stars:d} stars")
-def record_shows_stars(context, stars: int) -> None:
+@then("the published record of that Reference carries no star count")
+def record_has_no_stars(context) -> None:
     record = next(record for record in helpers.document(context.site)["references"] if record["title"] == "Reference number 1")
-    assert record["stars"] == stars, record
+    assert "stars" not in record, record
 
 
 @when("only the stars of that Reference change and the run reads it again")
@@ -214,6 +214,36 @@ def only_stars_change(context) -> None:
 def state_holds_stars(context, stars: int) -> None:
     key = next(record["key"] for record in helpers.document(context.site)["references"] if record["title"] == "Reference number 1")
     assert context.store.state.entries[key].stars == stars
+    assert context.store.state.entries[key].rating == stars
+
+
+@given("the stored file is the one written before the star count left it")
+def stored_file_is_the_old_one(context) -> None:
+    from papyrus_content.home_page.incremental import STATE_FORMAT
+
+    document = json.loads(context.site.writer.get(REFERENCES_KEY))
+    document["fields"] = ["stars", *document["fields"]]
+    for record in document["references"]:
+        record["stars"] = None
+    context.site.writer.put(REFERENCES_KEY, (json.dumps(document, separators=(",", ":")) + "\n").encode("utf-8"))
+    state = context.store.state
+    import dataclasses
+
+    context.store.state = dataclasses.replace(state, fingerprint="written-by-format-%d" % (STATE_FORMAT - 1), snapshot_sha=helpers.sha_of(context.site.writer.get(REFERENCES_KEY)))
+    context.old_file = context.site.writer.get(REFERENCES_KEY)
+
+
+@then("the run was a full read because the settings or the build of the fields changed")
+def full_because_build(context) -> None:
+    assert context.report["mode"] == "full" and "settings or the build of the fields changed" in context.report["fullBecause"], context.report
+
+
+@then("the file was written again and no record of it carries a star count")
+def written_without_stars(context) -> None:
+    assert REFERENCES_KEY in context.report["written"], context.report
+    assert context.site.writer.get(REFERENCES_KEY) != context.old_file
+    document = json.loads(context.site.writer.get(REFERENCES_KEY))
+    assert "stars" not in document["fields"] and all("stars" not in record for record in document["references"])
 
 
 @then("no thread was read")

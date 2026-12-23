@@ -1,7 +1,7 @@
 @backend @home-page-references-min-stars
 Feature: A references include can leave out References an editor rated below a minimum, before the count, the ledger and paging
   A site can keep the References an editor rated two stars or lower out of a list (a videos page, a section's videos, a Worth Watching panel) with
-  minStars="3". The snapshot already carries the stars of an accepted Reference, so nothing is read from the backend. Like section and notMedium it narrows
+  minStars="3". The projection reads the stars of an accepted Reference from the private state (the public snapshot carries none), so nothing is read from the backend. Like section and notMedium it narrows
   the candidates before the count, the page ledger and the paging, so an excluded Reference takes no slot on the page and no place on a later page, no chunk
   file of a paged list is empty, a list with fewer eligible References than its count stays shorter, and the Markdown twin lists what the page lists. A
   Reference nobody rated passes, and a Reference rated at the minimum or above passes in the order it already had. The filter changes only the list that

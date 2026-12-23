@@ -6,8 +6,7 @@ Feature: One changed Reference costs a fixed number of requests, not the size of
 
   What it keeps is the previous public file and a private state: for each public Reference an editor's stars, the confidence the page order reads, its
   arrival time, its Reference version and its section. The state also holds the stars of pending References, which only order the page and are not shown,
-  so it lives in the projection lock table and never in the public bucket (an accepted Reference's stars are published on its record; who rated it and
-  when are never). When the state is missing, was built for other settings, or is not the one that goes with the file in the bucket, the run reads the whole
+  so it lives in the projection lock table and never in the public bucket (no star count is ever in a public file, and neither is who rated it or when). When the state is missing, was built for other settings, or is not the one that goes with the file in the bucket, the run reads the whole
   corpus once and starts a new state; that is also how a site starts, once.
 
   The page a run produces is the page a full read would produce: the same records, the same ranks, the same file.
@@ -76,21 +75,31 @@ Feature: One changed Reference costs a fixed number of requests, not the size of
     Then the snapshot file holds exactly what a full read of the same corpus would write
     And the ranks are the ranks a full read would give
 
-  Scenario: An accepted Reference's stars are published, who rated stays out of every public file, and the private state keeps the count for the order
+  Scenario: An accepted Reference's stars stay out of every public file, and the private state keeps the count for the order and the pages
     Given a corpus of 90 References whose snapshot was built by a full read
     When an editor accepts one Reference with 5 stars and the run reads it again
-    Then the published record of that Reference shows 5 stars
+    Then the published record of that Reference carries no star count
     And no published file mentions who rated or when
     And the private state holds 5 stars for that Reference
 
-  Scenario: A change to nothing but the stars reaches the page in the incremental run
+  Scenario: A change to nothing but the stars reaches the private state in the incremental run
     The star count is a field the trigger watches, so a rating that changes nothing else on an accepted Reference still lists that Reference and the next run
-    reads it again: the file is written with the new count, through the same four requests as any other change.
+    reads it again: the private state is saved with the new count, through the same four requests as any other change.
     Given a corpus of 90 References whose snapshot was built by a full read
     When an editor accepts one Reference with 5 stars and the run reads it again
     And only the stars of that Reference change and the run reads it again
-    Then the published record of that Reference shows 2 stars
+    Then the private state holds 2 stars for that Reference
+    And the published record of that Reference carries no star count
     And the run made exactly 4 requests: one section list, the Reference, its decision and its preview
+
+  Scenario: The first run after the star count left the public file writes the file without it, though no Reference changed
+    The stored file still carries `stars` and the stored state still holds the counts. The state was built for an earlier format, so the run reads the corpus
+    once and the file it writes differs from the stored one.
+    Given a corpus of 90 References whose snapshot was built by a full read
+    And the stored file is the one written before the star count left it
+    When a run starts with nothing listed
+    Then the run was a full read because the settings or the build of the fields changed
+    And the file was written again and no record of it carries a star count
 
   Scenario: Threads are read again only when a Message changed or an older Reference entered the page
     A Reference that was created after the file was last built cannot have a thread yet, so a run that only adds such References does not read the

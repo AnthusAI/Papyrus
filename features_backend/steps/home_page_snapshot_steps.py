@@ -19,6 +19,7 @@ for entry in (REPO_ROOT / "src", REPO_ROOT):
 
 from papyrus_content.home_page.commands import home_page_snapshot  # noqa: E402
 from papyrus_content.home_page.export import EXCLUDED_REFERENCE_FIELDS, PUBLIC_REFERENCE_FIELDS  # noqa: E402
+from papyrus_content.home_page.state_store import MemoryStateStore  # noqa: E402
 from papyrus_content.home_page.task import home_page_settings_of, run_home_page_snapshot  # noqa: E402
 from papyrus_content.projection.engine import ProjectionContext, reconcile  # noqa: E402
 from procedures.newsroom.tests.reader_privacy import scan_files  # noqa: E402
@@ -95,7 +96,10 @@ def start_site(context, **options) -> None:
 
 
 def run_snapshot(context) -> dict:
-    report = run_home_page_snapshot(context.site.context, context.client, home_page_settings_of(context.site.projector), now=NOW)
+    """The task, with the private state it keeps in the lock table (``context.state_store``) so that a run knows the ratings the last one saw."""
+    if getattr(context, "state_store", None) is None:
+        context.state_store = MemoryStateStore()
+    report = run_home_page_snapshot(context.site.context, context.client, home_page_settings_of(context.site.projector), now=NOW, state_store=context.state_store)
     context.reports.append(report)
     context.report = report
     return report
@@ -115,6 +119,12 @@ def titled(context, title: str) -> dict:
     found = [record for record in document(context)["references"] if record["title"] == title]
     assert len(found) == 1, f"{title!r} appears {len(found)} times in {[r['title'] for r in document(context)['references']]}"
     return found[0]
+
+
+def private_rating(context, title: str):
+    """The rating the private state holds for the public Reference titled ``title`` (None: unrated or pending)."""
+    record = titled(context, title)
+    return context.state_store.state.entries[record["key"]].rating
 
 
 @given("a site whose projection.json has a homePage setting for a corpus of accepted, pending, rejected and archived References")
