@@ -22,10 +22,22 @@
         "model": "claude-opus-5-6",
         "name": "Papyrus lead"
       }
+    },
+    {
+      "id": "8e89fb79-3e61-4fd1-aa66-822d8d26a872",
+      "author": "home",
+      "text": "2026-12-22: fixed in #2957 (full suite green) and released through #2958; the sites are being updated. Close when https://machines-on-machines.anth.us/_data/home-page/references.json no longer names stars and the pages that size References are unchanged.",
+      "created_at": "2026-12-23T04:01:32.573518Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-opus-5-6",
+        "name": "Papyrus lead"
+      }
     }
   ],
   "created_at": "2026-12-10T18:47:06.077320Z",
-  "updated_at": "2026-12-23T02:34:54.240704Z",
+  "updated_at": "2026-12-23T04:01:32.573888Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
