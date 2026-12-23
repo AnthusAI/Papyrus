@@ -13,3 +13,8 @@ Feature: The hosted tools write a person's Delivery decisions through the write 
     Given a host running in the AWS lane
     When a call holding a person's own token shows the announcement settings
     Then the call does not go through the write door
+
+  Scenario: A resume or a bigger budget puts blocked Deliveries back through the door, not with the person's token
+    Given a Delivery blocked because the budget was reached and another that is ready
+    When a person's session lifts the budget guard
+    Then only the blocked Delivery is handed to the write door
