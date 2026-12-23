@@ -10,7 +10,8 @@ when and the note (``curationStatus``, ``curationStatusUpdatedBy``, ``curationSt
 * ``curationNeighbours``: the JSON of the neighbourhood when a person accepted or rejected (``reference_neighbours.vote_neighbour_numbers`` plus the Cyclotron's
   confidence at that moment), written by the site function as it records the vote, or ``available: false`` with the reason. a vote that is not a person's accept or reject clears it;
 * ``curationDelegation``: the JSON ``{delegationId, relayedBy, instruction}`` of a delegated vote, or ``{onInstructionOf, instruction, relayedBy}`` of a vote whose agent
-  recorded who asked for it (``references approve|reject|set-rating --on-instruction-of --quote``).
+  recorded who asked for it (``references approve|reject|set-rating --on-instruction-of --quote``), or ``{signedInAs, signedInLabel, relayedBy}`` of a vote an
+  agent cast in a person's own signed-in session (the hosted tools under that person's sign-in).
 
 A Reference keeps only its latest vote; the history of earlier votes lives in the Cyclotron's feedback. A Reference no
 one has voted on has no ``curationActorKind``. Readers use ``latest_vote``; writers spread ``vote_fields`` into their update.
@@ -22,8 +23,11 @@ and "ChatGPT" say nothing about who decided):
 
 * ``person``: ``curationActorKind`` is ``human`` (a signed-in person's own vote, including a vote an agent relayed under a delegation that
   person approved: the writer records those as ``human`` with ``curationDelegation``), or it is ``agent`` and ``curationDelegation`` records a
-  named person's instruction (a ``delegationId`` the person granted, or ``onInstructionOf`` with the ``instruction`` or ``quote``).
-* ``machine``: an ``agent`` with no recorded instruction, ``cyclotron``, ``rule`` or ``catalog``; a Reference no one voted on; or an old row
+  named person's instruction (a ``delegationId`` the person granted, or ``onInstructionOf`` with the ``instruction`` or ``quote``), or the agent
+  cast it in a person's own signed-in session. An agent working under a person's sign-in decides for that person (Ryan, 2026-12-23: those votes are
+  valid votes). The site records that session as ``signedInAs``; a vote recorded before it did is recognised by the label the site itself writes for
+  such a vote, ``<person> via signed-in`` or ``<person> via signed-in (<agent>)`` (``SIGNED_IN_AGENT_LABEL``), and never by any other name.
+* ``machine``: an ``agent`` with no recorded instruction and no person's session, ``cyclotron``, ``rule`` or ``catalog``; a Reference no one voted on; or an old row
   whose label is one of the system's own machine actors (``auto:cyclotron``, ``auto:rule``, ``auto:linked``, the monitoring worker).
 * ``unclassified``: an accepted or rejected Reference with no recorded actor kind and no machine actor label, or a kind this module does not
   know. Its decider is genuinely unknown, so it is left out of every count and reported as ``unclassified`` so it is never hidden.
@@ -32,6 +36,7 @@ and "ChatGPT" say nothing about who decided):
 from __future__ import annotations
 
 import json
+import re
 from typing import Any, Iterable, Mapping
 
 from .ids import hash_short, safe_id
@@ -49,6 +54,7 @@ WORKER_ACTOR = "papyrus-monitoring-worker"   # the intake's own curation actor
 MACHINE_ACTOR_LABELS = (AUTO_ACTOR, RULE_ACTOR, LINKED_ACTOR, WORKER_ACTOR)   # labels our own code writes: they identify a machine exactly, they are not free text
 PERSON, MACHINE, UNCLASSIFIED = "person", "machine", "unclassified"
 VOTE_STATUSES = ("accepted", "rejected")
+SIGNED_IN_AGENT_LABEL = re.compile(r"^(?P<person>\S.*?) via signed-in(?: \((?P<agent>[^()]*)\))?$")   # the site's own note for a vote cast in a person's signed-in session (category-action withViaNote)
 
 ACTION_FOR_STATUS = {"accepted": "accept", "rejected": "reject", "archived": "archive", "pending": "reopen"}
 
@@ -112,14 +118,23 @@ def latest_vote(reference: Mapping[str, Any] | None) -> dict[str, Any] | None:
 
 
 def _delegation_names_person(delegation: Mapping[str, Any] | None) -> bool:
-    """A recorded instruction from a named person: a delegation they granted, or ``onInstructionOf`` with the instruction or their quote."""
+    """A recorded instruction from a named person: a delegation they granted, ``onInstructionOf`` with the instruction or their quote, or the person whose signed-in session it was cast in."""
     if not delegation:
         return False
-    if str(delegation.get("delegationId") or "").strip():
+    if str(delegation.get("delegationId") or "").strip() or str(delegation.get("signedInAs") or "").strip():
         return True
     instruction = delegation.get("instruction")
     said = (instruction if isinstance(instruction, str) else "") or str(delegation.get("quote") or "")
     return bool(str(delegation.get("onInstructionOf") or "").strip() and said.strip())
+
+
+def _person_whose_session_the_label_names(reference: Mapping[str, Any]) -> str:
+    match = SIGNED_IN_AGENT_LABEL.match(str(reference.get("curationStatusUpdatedBy") or "").strip())
+    return match.group("person").strip() if match else ""
+
+
+def _agent_voted_for_a_person(reference: Mapping[str, Any]) -> bool:
+    return _delegation_names_person(_delegation_of(reference.get("curationDelegation"))) or bool(_person_whose_session_the_label_names(reference))
 
 
 def vote_standing(reference: Mapping[str, Any] | None) -> str:
@@ -130,7 +145,7 @@ def vote_standing(reference: Mapping[str, Any] | None) -> str:
     if kind == HUMAN:
         return PERSON
     if kind == AGENT:
-        return PERSON if _delegation_names_person(_delegation_of(reference.get("curationDelegation"))) else MACHINE
+        return PERSON if _agent_voted_for_a_person(reference) else MACHINE
     if kind in ACTOR_KINDS:
         return MACHINE
     if kind:
@@ -173,9 +188,12 @@ def acceptance_of(reference: Mapping[str, Any] | None) -> dict[str, Any] | None:
 
 
 def person_of_vote(reference: Mapping[str, Any]) -> str:
-    """Who the person is, for a vote ``is_person_vote`` accepted: the person a delegated agent acted for, else the recorded label."""
+    """Who the person is, for a vote ``is_person_vote`` accepted: the person a delegated agent acted for or whose session it worked in, else the recorded label."""
     delegation = _delegation_of(reference.get("curationDelegation")) or {}
-    named = str(delegation.get("onInstructionOf") or "").strip() if str(reference.get("curationActorKind") or "") == AGENT else ""
+    if str(reference.get("curationActorKind") or "") != AGENT:
+        return str(reference.get("curationStatusUpdatedBy") or "").strip()
+    named = (str(delegation.get("onInstructionOf") or "").strip() or str(delegation.get("signedInLabel") or "").strip()
+             or str(delegation.get("signedInAs") or "").strip() or _person_whose_session_the_label_names(reference))
     return named or str(reference.get("curationStatusUpdatedBy") or "").strip()
 
 

@@ -12,7 +12,7 @@ import { putJsonModelPayload, putTextModelPayload, readJsonModelPayload } from "
 import { actingFor, buildEventTenantContext, currentTenantContext } from "../shared/tenant-context";
 import { newsroomSummaryPayloadId, tenantScopedClient } from "../shared/tenant-scoped-client";
 import { curationActorKind, referenceStarFields, referenceVoteFields, validatedCurationSectionId } from "../shared/reference-curation-metadata";
-import { instructionNamesAPerson, isPersonsVote, recordedInstructionFromArguments, type DelegatedInstruction } from "../../../lib/reference-vote-standing";
+import { instructionNamesAPerson, isPersonsVote, recordedInstructionFromArguments, type DelegatedInstruction, type SignedInSession } from "../../../lib/reference-vote-standing";
 import {
   delegationExpiry,
   delegationRefusalMessage,
@@ -328,7 +328,7 @@ async function reviewReferenceCuration(
   const decisionRelationId = normalizeOptionalString(event.arguments.decisionRelationId);
   const voteActorKind = delegation ? "human" : agentCondition ? "agent" : curationActorKind(event.identity);
   // A person's accept or reject records the neighbourhood it was cast in, computed once, now; a lookup that cannot answer records why and never holds the vote.
-  const recordedInstruction = delegation ?? recordedInstructionFromArguments(event.arguments);
+  const recordedInstruction = delegation ?? recordedInstructionFromArguments(event.arguments) ?? (agentCondition ? agentsSignedInSession(event, person) : null);
   const castForAPerson = isPersonsVote({ curationActorKind: voteActorKind, curationDelegation: recordedInstruction });
   const neighbours = votesRecordNeighbours(action, castForAPerson ? "human" : voteActorKind)
     ? await voteNeighbourRecord({
@@ -457,6 +457,18 @@ function requireReferenceInBackendScope(reference: { tenantId?: unknown }) {
 
 function curationCaller(event: { identity?: unknown }): CurationCaller {
   return classifyCurationCaller(event.identity, curationClientsFromEnvironment());
+}
+
+/**
+ * The person whose own signed-in session an agent's decision came through. An agent working under a person's sign-in decides for that person
+ * (Ryan, 2026-12-23), so its vote counts as theirs wherever whose vote it is matters (`reference-vote-standing.ts`, `reference_vote.py`).
+ * Only a verified session subject names the person: an IAM caller has none.
+ */
+function agentsSignedInSession(event: { identity?: unknown; arguments?: unknown }, personLabel: string): SignedInSession | null {
+  const signedInAs = signedInSessionSub(event);
+  if (!signedInAs) return null;
+  const agentLabel = normalizeOptionalString((event.arguments as { agentLabel?: string | null } | undefined)?.agentLabel);
+  return { signedInAs, signedInLabel: personLabel, relayedBy: agentLabel };
 }
 
 /**
