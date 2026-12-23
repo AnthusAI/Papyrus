@@ -374,3 +374,24 @@ def tagged_publishes_title(context, title: str) -> None:
     published = published_sections(context)
     assert published["Reference number 9"] == title, published["Reference number 9"]
     assert published["Reference number 12"] is None
+
+
+@when("a page is drawn before the next run")
+def drawn_before_the_next_run(context) -> None:
+    from papyrus_content.home_page.ratings import ReferenceRatingsUnavailable
+
+    def another_build():
+        raise ReferenceRatingsUnavailable("the state was written by another build")
+
+    projector = context.site.projector
+    projector.attach_reference_ratings(another_build)
+    context.add_cleanup(projector.attach_reference_ratings, None)
+    context.references_drawn = projector._home_page
+    context.references_drawn.reset()
+
+
+@then("the References of the file have the ratings the file carries")
+def ratings_of_the_file(context) -> None:
+    stored = json.loads(context.site.writer.get("_data/home-page/references.json"))
+    drawn = context.references_drawn.references()["references"]
+    assert "stars" in stored["fields"] and drawn == stored["references"] and all("stars" in record for record in drawn)

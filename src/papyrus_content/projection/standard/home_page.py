@@ -16,6 +16,7 @@ import json
 from collections.abc import Callable
 from pathlib import Path
 
+from ...home_page.export import RATING_FIELD
 from ...home_page.ratings import Ratings, RatingsReader, with_ratings
 from ...home_page.snapshot import HOME_PAGE_DATA_DIRECTORY, REFERENCES_FILE, THREADS_DIRECTORY, THREADS_FILE, thread_file
 
@@ -85,7 +86,9 @@ class HomePageSource:
                     raise ValueError(f"{file_key} is not valid JSON: {error}") from error
                 if not isinstance(document, dict) or not isinstance(document.get(list_name), list):
                     raise ValueError(f"{file_key} must be a JSON object with a {list_name} list")
-                if self._rated and list_name == "references":
+                # A file whose ``fields`` name the rating was written before it became private and carries the ratings itself: the pages are drawn from it until the
+                # next snapshot writes the file without them, so a deploy never leaves a site unable to publish.
+                if self._rated and list_name == "references" and (self._ratings is not None or RATING_FIELD not in (document.get("fields") or ())):
                     with_ratings(document, self._ratings_now(), file_key)
             self._memo[file_key] = (raw, document)
         return self._memo[file_key]

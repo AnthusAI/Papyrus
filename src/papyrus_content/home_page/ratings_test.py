@@ -67,3 +67,21 @@ def test_a_file_that_still_carries_a_count_is_read_with_the_private_rating():
     held = document(record("a", stars=1))
     with_ratings(held, {"a": 4}, WHERE)
     assert held["references"][0]["stars"] == 4
+
+
+def test_right_after_the_deploy_the_file_of_the_old_format_is_read_as_it_is_and_the_new_one_needs_the_private_state():
+    from papyrus_content.projection.standard.home_page import HomePageSource
+
+    def unavailable():
+        raise ReferenceRatingsUnavailable("the state was written by another build")
+
+    def source_of(held: dict) -> HomePageSource:
+        source = HomePageSource(rated=True)
+        source.attach_store(lambda _key: json.dumps(held).encode())
+        source.attach_ratings(unavailable)
+        return source
+
+    before = {**document(record("a", stars=5)), "fields": ["key", "status", "stars"]}
+    assert source_of(before).references()["references"][0]["stars"] == 5
+    with pytest.raises(ReferenceRatingsUnavailable):
+        source_of({**document(record("a")), "fields": ["key", "status"]}).references()

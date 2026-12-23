@@ -101,6 +101,13 @@ Feature: One changed Reference costs a fixed number of requests, not the size of
     Then the run was a full read because the settings or the build of the fields changed
     And the file was written again and no record of it carries a star count
 
+  Scenario: Between a deploy and that first run, pages are drawn from the ratings the old file still carries
+    The private state of the earlier format is not read, so without this every publish would stop until the first run ended.
+    Given a corpus of 90 References whose snapshot was built by a full read
+    And the stored file is the one written before the star count left it
+    When a page is drawn before the next run
+    Then the References of the file have the ratings the file carries
+
   Scenario: Threads are read again only when a Message changed or an older Reference entered the page
     A Reference that was created after the file was last built cannot have a thread yet, so a run that only adds such References does not read the
     threads. A Message change, or an older Reference entering or leaving the page, may change a thread, so those runs read them.

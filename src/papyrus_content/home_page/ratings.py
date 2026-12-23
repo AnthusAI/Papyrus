@@ -6,7 +6,8 @@ on the records it holds in memory, by key (``with_ratings``), so the sizes, the 
 are what they were when the file held them.
 
 There is no stand-in. A site that lists ``stars`` and cannot find its ratings, or finds ratings that do not hold a record of the file, stops with
-``ReferenceRatingsUnavailable``: drawing every Reference as unrated would write wrong pages.
+``ReferenceRatingsUnavailable``: drawing every Reference as unrated would write wrong pages. A file written before the count left it still names ``stars``
+in its ``fields``; it holds the ratings itself and is read as it is (``projection/standard/home_page.py``) until the next snapshot replaces it.
 """
 
 from __future__ import annotations
