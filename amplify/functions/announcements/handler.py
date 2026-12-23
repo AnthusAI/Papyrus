@@ -69,5 +69,9 @@ def handler(event: dict[str, Any], context: Any = None) -> dict[str, Any]:
         from papyrus_content.announcements.x_news_read import x_news_read
 
         return x_news_read(event, _accounts)
+    if event.get("task") == "x-post-read":
+        from papyrus_content.announcements.x_post_read import x_post_read
+
+        return x_post_read(event, _accounts, _settings, _ledger)
     return handle_event(event, _accounts, _settings, _ledger, account_id=_account(context), run_store=_run_store,
                         reference_lookup=_reference if os.environ.get("OPPORTUNITY_REFERENCE_TABLE") else None)

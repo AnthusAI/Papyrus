@@ -10,6 +10,9 @@ The endpoint is X's public syndication service (``cdn.syndication.twimg.com/twee
 with third-party HTML that loads X's script, so it cannot draw a static card; it is not used. Neither needs a key. A deleted or protected post answers
 with a tombstone, which is a failed fetch. A long post answers with only its start and a ``note_tweet`` that names the full text by id and does not carry
 it, and no keyless service has it: the snapshot keeps the mark (``cutShort``) and every save says the post is cut short (``tweet.snapshot_warning``).
+
+A site with a connected X account has a second, paid way to a post (``tweet_connected_account.py``), used only when the keyless service refuses or gives the
+start of a long post. A post the keyless service calls gone is not paid for.
 """
 
 from __future__ import annotations
@@ -46,6 +49,10 @@ class FetchFailed(Exception):
     """The post could not be read: deleted, protected, unreachable or answered with something unreadable."""
 
 
+class PostGone(FetchFailed):
+    """X says there is no such public post, so no other way of asking would find it."""
+
+
 def syndication_token(post_id: str) -> str:
     """The token X's own embed sends with the request: the id scaled, written in base 36, without zeros or the point."""
     number = (int(post_id) / 1e15) * math.pi
@@ -70,12 +77,38 @@ def fetch_syndication(post_id: str) -> dict:
         with urllib.request.urlopen(request, timeout=FETCH_TIMEOUT_SECONDS) as response:
             data = json.load(response)
     except urllib.error.HTTPError as error:
-        raise FetchFailed(f"X answered {error.code} for the post") from None
+        raise (PostGone if error.code == 404 else FetchFailed)(f"X answered {error.code} for the post") from None
     except (urllib.error.URLError, TimeoutError, OSError, ValueError) as error:
         raise FetchFailed(f"the post could not be read ({type(error).__name__})") from None
     if not isinstance(data, dict) or data.get("__typename") == "TweetTombstone" or "tombstone" in data or not data.get("text"):
-        raise FetchFailed("the post is deleted, protected or not available")
+        raise PostGone("the post is deleted, protected or not available")
     return data
+
+
+def keyless_first(keyless: Fetcher, connected_account: Fetcher | None) -> Fetcher:
+    """Ask the free service, and the site's connected X account only for what the free one does not give: a refusal, or the rest of a long post."""
+    if connected_account is None:
+        return keyless
+
+    def fetch(post_id: str) -> dict:
+        start_of_long_post = None
+        try:
+            data = keyless(post_id)
+            if not data.get("note_tweet"):
+                return data
+            start_of_long_post = data
+        except PostGone:
+            raise
+        except FetchFailed as error:
+            keyless_refusal = str(error)
+        try:
+            return connected_account(post_id)
+        except FetchFailed as error:
+            if start_of_long_post is not None:
+                return start_of_long_post
+            raise FetchFailed(f"{keyless_refusal}, and {error}") from None
+
+    return fetch
 
 
 def fetch_image(address: str) -> tuple[bytes, str]:

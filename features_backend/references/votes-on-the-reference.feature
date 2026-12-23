@@ -47,6 +47,7 @@ Feature: A vote is recorded on the Reference, not in a Message
       | Maya                         | human     | {"delegationId": "curation-delegation-1", "relayedBy": "Claude"} | person   |
       | Claude                       | agent     | {"onInstructionOf": "user:sub-1", "instruction": "Accept it."}   | person   |
       | Claude                       | agent     | {"onInstructionOf": "user:sub-1"}                                | machine  |
+      | Claude                       | agent     | {"instruction": "Accept it."}                                    | machine  |
       | ChatGPT                      | agent     | none                                                             | machine  |
       | Ryan via TI-c46828 E2E agent | agent     | none                                                             | machine  |
       | auto:cyclotron               | cyclotron | none                                                             | machine  |

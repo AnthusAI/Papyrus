@@ -12,6 +12,7 @@ import { putJsonModelPayload, putTextModelPayload, readJsonModelPayload } from "
 import { actingFor, buildEventTenantContext, currentTenantContext } from "../shared/tenant-context";
 import { newsroomSummaryPayloadId, tenantScopedClient } from "../shared/tenant-scoped-client";
 import { curationActorKind, referenceStarFields, referenceVoteFields, validatedCurationSectionId } from "../shared/reference-curation-metadata";
+import { instructionNamesAPerson, isPersonsVote, recordedInstructionFromArguments, type DelegatedInstruction } from "../../../lib/reference-vote-standing";
 import {
   delegationExpiry,
   delegationRefusalMessage,
@@ -282,7 +283,7 @@ async function reviewSteeringProposal(event: Parameters<ReviewHandler>[0]) {
 
 async function reviewReferenceCuration(
   event: Parameters<ReferenceCurationHandler>[0],
-  delegation: { delegationId: string; relayedBy: string; instruction: string } | null = null,
+  delegation: DelegatedInstruction | null = null,
   agentCondition: AgentReferenceCondition | null = null,
   options: { keepSection?: boolean } = {},
 ) {
@@ -327,7 +328,9 @@ async function reviewReferenceCuration(
   const decisionRelationId = normalizeOptionalString(event.arguments.decisionRelationId);
   const voteActorKind = delegation ? "human" : agentCondition ? "agent" : curationActorKind(event.identity);
   // A person's accept or reject records the neighbourhood it was cast in, computed once, now; a lookup that cannot answer records why and never holds the vote.
-  const neighbours = votesRecordNeighbours(action, voteActorKind)
+  const recordedInstruction = delegation ?? recordedInstructionFromArguments(event.arguments);
+  const castForAPerson = isPersonsVote({ curationActorKind: voteActorKind, curationDelegation: recordedInstruction });
+  const neighbours = votesRecordNeighbours(action, castForAPerson ? "human" : voteActorKind)
     ? await voteNeighbourRecord({
         lineageId: String(reference.lineageId ?? referenceId),
         corpusId: normalizeOptionalString(reference.corpusId),
@@ -356,7 +359,7 @@ async function reviewReferenceCuration(
         reasonCode,
         sectionId,
         shareable: event.arguments.shareable ?? null,
-        delegation,
+        delegation: recordedInstruction,
         decisionRelationId,
         neighbours,
       }), options.keepSection === true),
@@ -732,7 +735,7 @@ async function setReferenceStars(event: Parameters<ReferenceStarsHandler>[0]) {
     // Rating a Reference is also accepting it, by the same person and session, through the ordinary accept path.
     acceptOnRating: (referenceId, stars, keepSection) => reviewReferenceCuration({
       ...event,
-      arguments: { referenceId, action: "accept", note: starsAcceptNote(stars), actorSub: event.arguments.actorSub, actorLabel: event.arguments.actorLabel },
+      arguments: { referenceId, action: "accept", note: starsAcceptNote(stars), actorSub: event.arguments.actorSub, actorLabel: event.arguments.actorLabel, ...instructionArguments(event.arguments) },
     } as unknown as Parameters<ReferenceCurationHandler>[0], null, null, { keepSection }),
   });
 }
@@ -842,15 +845,21 @@ async function requireSectionDecision(client: DataClient, relationId: string, re
   }
 }
 
+/** What a rating hands to the acceptance it makes: who asked for it, their words and the agent that carried them. */
+function instructionArguments(given: { onInstructionOf?: string | null; quote?: string | null; agentLabel?: string | null }) {
+  return { onInstructionOf: given.onInstructionOf, quote: given.quote, agentLabel: given.agentLabel };
+}
+
 function starsAcceptNote(stars: number): string {
   return `Accepted by rating it ${stars} of 5 stars.`;
 }
 
-/** Acceptances no person made: the router's (`auto:cyclotron`, `auto:rule`, `auto:linked`) and an agent's or import's. A person's rating confirms these. */
+/** Acceptances no person made or asked for: the router's (`auto:cyclotron`, `auto:rule`, `auto:linked`) and an agent's own or an import's. A person's rating confirms these. */
 function acceptedWithoutAPerson(reference: Record<string, unknown>): boolean {
   const actor = normalizeOptionalString(reference.curationStatusUpdatedBy as string | null | undefined) ?? "";
   const kind = normalizeOptionalString(reference.curationActorKind as string | null | undefined) ?? "";
-  return actor.startsWith("auto:") || ["cyclotron", "rule", "catalog", "agent"].includes(kind);
+  if (kind === "agent") return !isPersonsVote(reference);
+  return actor.startsWith("auto:") || ["cyclotron", "rule", "catalog"].includes(kind);
 }
 
 /** A rejection a person made. An agent's star never overrides it (Ryan, 2026-12-09); a person's star still does. */
@@ -865,7 +874,8 @@ function rejectedByAPerson(reference: Record<string, unknown>, status: string): 
  * accepts it, as in the newsroom (Ryan, 2026-12-06), through the same guarded decision: the accept is the transaction's own conditional write on the
  * revision the star just wrote, so a version created or a decision made in between refuses it as stale rather than overwriting it. An agent's session is
  * never "a person" (`ratedByAPerson` is false there), so a star on an acceptance the router or another agent made leaves it as it was, and a
- * rejection a person made stays rejected (Ryan, 2026-12-09: a person's rejection wins over an agent's star).
+ * rejection a person made stays rejected (Ryan, 2026-12-09: a person's rejection wins over an agent's star). A star an agent sets on a named person's
+ * recorded instruction is that person's star: it confirms or reverses what the person's own star would.
  */
 async function agentSetReferenceStars(event: Parameters<AgentReferenceStarsHandler>[0]) {
   requireAgentReferenceDecisions(event);
@@ -900,10 +910,15 @@ async function agentSetReferenceStars(event: Parameters<AgentReferenceStarsHandl
   );
   await requireDecisionOnCurrentVersion(client, lineageId, referenceId);
   const status = normalizeOptionalString(reference.curationStatus) ?? "pending";
-  if (stars !== null && status !== "accepted" && !rejectedByAPerson(reference, status)) {
+  const instruction = instructionArguments(event.arguments);
+  const starForAPerson = instructionNamesAPerson(recordedInstructionFromArguments(instruction));
+  const decidesTheStatus = status === "accepted"
+    ? starForAPerson && acceptedWithoutAPerson(reference)
+    : starForAPerson || !rejectedByAPerson(reference, status);
+  if (stars !== null && decidesTheStatus) {
     const accepted = await reviewReferenceCuration(
-      { ...event, arguments: { referenceId, action: "accept", note: starsAcceptNote(stars) } } as unknown as Parameters<ReferenceCurationHandler>[0],
-      null, { lineageId, expectedRevision: now }, { keepSection: false },
+      { ...event, arguments: { referenceId, action: "accept", note: starsAcceptNote(stars), ...instruction } } as unknown as Parameters<ReferenceCurationHandler>[0],
+      null, { lineageId, expectedRevision: now }, { keepSection: status === "accepted" },
     );
     return { ok: true, referenceId, stars, status: accepted.status };
   }

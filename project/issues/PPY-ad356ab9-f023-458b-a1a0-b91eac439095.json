@@ -53,10 +53,34 @@
         "model": "claude-opus-5-6",
         "name": "Papyrus lead"
       }
+    },
+    {
+      "id": "66469f52-1bba-4481-a1aa-a5fbd820864a",
+      "author": "home",
+      "text": "2026-12-23: the follow-up (#2960) is live on all five sites in 6.44.5. After the first fix, Threat Intelligence still gave up four builds between 10:58 and 11:01 PM: the holder was already building the pass, or a newer request had replaced it; both are now covered. One more dead letter on Machines on Machines at about 2:00 AM is a home-page-snapshot asked for by hand during the page pass: that task waits 120 s and has no queue of its own. Check the counts after a day: Machines on Machines 3,399, Threat Intelligence 132, Anth.us 57, Shipped 21, Distinctive Mark 0.",
+      "created_at": "2026-12-23T07:17:43.098222Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-opus-5-6",
+        "name": "Papyrus lead"
+      }
+    },
+    {
+      "id": "39fcc595-d891-4564-818e-aaab95b507a1",
+      "author": "home",
+      "text": "2026-12-23, 7:12 AM Eastern: no new dead letters on any of the five sites since the last known one, my own hand-made request at about 2:00 AM (read from the queue's arrivals, not only its size, because old messages expire). Counts: Machines on Machines 3,388 (11 expired), Threat Intelligence 132, Anth.us 57, Shipped 21, Distinctive Mark 0. The 3:00 AM monitor run and the morning page pass are included. That is about five hours; close after a full quiet day: check arrivals again after December 24, 3:00 AM Eastern.",
+      "created_at": "2026-12-23T12:20:56.654791Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-opus-5-6",
+        "name": "Papyrus lead"
+      }
     }
   ],
   "created_at": "2026-12-10T22:28:55.805979Z",
-  "updated_at": "2026-12-23T03:03:06.635050Z",
+  "updated_at": "2026-12-23T12:20:56.655001Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

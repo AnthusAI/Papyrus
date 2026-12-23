@@ -1,3 +1,5 @@
+import type { DelegatedInstruction, RecordedInstruction } from "../../../lib/reference-vote-standing"
+
 /**
  * The details of a vote, kept on the Reference itself (Messages come only from people).
  * When the relevance cyclotron decided the reference, the vote records which decision
@@ -10,7 +12,7 @@ export type ReferenceVoteInput = {
   sectionId?: string | null
   decisionRelationId?: string | null
   shareable?: boolean | null
-  delegation?: { delegationId: string; relayedBy: string; instruction: string } | null
+  delegation?: DelegatedInstruction | RecordedInstruction | null
   /** The neighbourhood when a person accepted or rejected (reference-vote-neighbours/v1); stored as JSON. Any other vote carries none, which clears the last vote's. */
   neighbours?: Record<string, unknown> | null
 }

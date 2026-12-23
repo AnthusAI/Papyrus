@@ -101,7 +101,17 @@ def rerated(context, story, stars):
 @step("the assembler refills the issue")
 def refill(context):
     last = assembly.last_issue_of(context.deliveries, context.account, besides=context.issue_id)
-    context.filled = attempt(context, lambda: assembly_of(context).fill(context.issue_id, context.picks, by="assembler", stars=context.ratings, last_issue=last, now=context.now))
+    context.filled = attempt(context, lambda: assembly_of(context).fill(context.issue_id, context.picks, by="assembler", stars=context.ratings, last_issue=last, now=context.now,
+                                                                         fits=getattr(context, "fits", None)))
+
+
+@step("the issue's email has room for exactly the first {count:d} of these Stories")
+def email_room(context, count):
+    from papyrus_content.list_cadence import issue_size
+
+    entry = {"name": "The weekly", "cadence": "weekly"}
+    limit = issue_size.html_bytes([pick.blurb for pick in context.picks[:count]], entry)
+    context.fits = issue_size.fits_for({**entry, "maxEmailBytes": limit})
 
 
 @step('the person "{who}" drops "{story}" from the issue saying "{reason}"')

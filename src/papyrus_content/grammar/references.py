@@ -5,6 +5,9 @@ from ._text import tolerant
 from ..command_registry import CLI_ANY, OPERATOR_WRITE, Group, Positional, Verb, ID, REV_FLAGS, STALE
 from ._wrapped import wrapped
 
+INSTRUCTION_HELP = ("When a person asked for this, --on-instruction-of names them and --quote gives their words: with both, the decision counts as that person's, so it teaches the Cyclotron. "
+                    "Both are optional; without them an agent's decision on the hosted tools is its own and teaches nothing.")
+
 GROUP = Group("references", "Daily & Discovery", "Sources the newsroom has collected, to accept or reject.", ("Discover", "Curate", "Links", "Intake", "Text & metadata", "Classify & prove", "Maintain"), cli_migrated=True, sub_nouns={"text": "A Reference's captured text.", "concepts": "The Concepts a Reference is tagged with.", "related": "The References a Reference is linked to."})
 
 VERBS: tuple[Verb, ...] = (
@@ -23,16 +26,18 @@ VERBS: tuple[Verb, ...] = (
          ('papyrus references create https://example.org/report --title "City budget report" --rationale "Primary source for the budget story" --stars 4 --section security',),
          positionals=(Positional("url", "url"),)),
     Verb("references:approve", "references", "approve", "Curate", "Accept a Reference into the newsroom's sources.",
-         f"Accept the Reference. {STALE} --note records why.",
-         ('papyrus references approve ref-123 --version-id v-9 --revision 2026-12-07T10:00:00Z --note "Primary source"',), positionals=(ID,), flags=REV_FLAGS, fixed={"decision": "accept"}),
+         f"Accept the Reference. {STALE} --note records why. {INSTRUCTION_HELP}",
+         ('papyrus references approve ref-123 --version-id v-9 --revision 2026-12-07T10:00:00Z --note "Primary source"',
+          'papyrus references approve ref-123 --version-id v-9 --revision 2026-12-07T10:00:00Z --note "Primary source" --on-instruction-of "Ada Editor" --quote "Accept the obvious ones"'), positionals=(ID,), flags=REV_FLAGS, fixed={"decision": "accept"}),
     Verb("references:reject", "references", "reject", "Curate", "Reject a Reference, with a reason.",
          f"Reject the Reference. {STALE} --note is the reason and is required; --reason-code files it under one of the standard reasons (its allowed values are in the usage line). "
-         "A person's rejection wins over an agent's star: a star from an agent on the hosted tools is saved but leaves the Reference rejected, while a person's own star accepts it again (rating a Reference approves it).",
+         "A person's rejection wins over an agent's star: a star from an agent on the hosted tools is saved but leaves the Reference rejected, while a person's own star accepts it again (rating a Reference approves it). "
+         f"{INSTRUCTION_HELP}",
          ('papyrus references reject ref-123 --version-id v-9 --revision 2026-12-07T10:00:00Z --note "Off topic" --reason-code out_of_scope',), positionals=(ID,), flags=REV_FLAGS,
          fixed={"decision": "reject"}, required=("note",)),
     Verb("references:set-rating", "references", "set-rating", "Curate", "Rate a Reference from 1 to 5 stars.",
          f"Set a Reference's star rating. Rating a Reference approves it: a star on a pending, rejected or archived Reference accepts it as the person who rated, a star on an acceptance the router or an agent made confirms it as that person's and keeps its section, and a person's own acceptance is left as it was. "
-         f"A star from an agent on the hosted tools accepts a pending or archived Reference or one a machine rejected, leaves any acceptance as it was, and never overrides a rejection a person made: the rating is saved and the Reference stays rejected. {STALE}",
+         f"A star from an agent on the hosted tools accepts a pending or archived Reference or one a machine rejected, leaves any acceptance as it was, and never overrides a rejection a person made: the rating is saved and the Reference stays rejected. {INSTRUCTION_HELP} {STALE}",
          ("papyrus references set-rating ref-123 --version-id v-9 --revision 2026-12-07T10:00:00Z --stars 4",), positionals=(ID,), flags=REV_FLAGS),
     Verb("references:clear-rating", "references", "clear-rating", "Curate", "Remove a Reference's star rating.",
          f"Clear a Reference's star rating, leaving it unrated. Its approval is not changed. {STALE}",

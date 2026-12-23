@@ -21,6 +21,7 @@ STARS = {"type": "integer", "minimum": 1, "maximum": 5}
 LINEAGE = {"lineageId": STRING}
 VERSION = {**LINEAGE, "expectedCurrentVersionId": STRING}
 REVISION = {**VERSION, "expectedRevision": STRING}
+INSTRUCTION = {"onInstructionOf": STRING, "quote": STRING}   # whose instruction an agent followed, and their words: optional records
 PAGE = {"limit": LIMIT, "nextToken": STRING}
 # --- ranked discovery (PPY-388a28) ---
 from .content_item_lifecycle import CONTENT_ITEM_STAGES, RETIRED_STAGE  # noqa: E402
@@ -133,10 +134,10 @@ REGISTRY: tuple[RegisteredCommand, ...] = (
     _command("assignments", "show", STAFF, "assignment_get", {"id": STRING}, cli_flag_aliases={"id": "assignment"}),
     _command("stories", "save-revision", STAFF, "story_save_revision", {**VERSION, "body": STRING, "reason": STRING}, {"frontMatter": {"type": "string"}, "outline": {"type": "boolean"}, "rewrite": {"type": "boolean"}, "guidance": GUIDANCE}, writes="writes"),
     _command("references", "approve", STAFF, "reference_approve", {**REVISION, "decision": {"type": "string", "enum": ["accept", "reject"]}},
-             {"note": STRING, "reasonCode": {"type": "string", "enum": sorted(REFERENCE_REJECTION_REASON_CODES)}}, writes="writes"),
+             {"note": STRING, "reasonCode": {"type": "string", "enum": sorted(REFERENCE_REJECTION_REASON_CODES)}, **INSTRUCTION}, writes="writes"),
     _command("references", "reject", STAFF, "reference_reject", {**REVISION, "decision": {"type": "string", "enum": ["accept", "reject"]}},
-             {"note": STRING, "reasonCode": {"type": "string", "enum": sorted(REFERENCE_REJECTION_REASON_CODES)}}, writes="writes"),
-    _command("references", "set-rating", STAFF, "reference_set_rating", {**REVISION, "stars": STARS}, writes="writes"),
+             {"note": STRING, "reasonCode": {"type": "string", "enum": sorted(REFERENCE_REJECTION_REASON_CODES)}, **INSTRUCTION}, writes="writes"),
+    _command("references", "set-rating", STAFF, "reference_set_rating", {**REVISION, "stars": STARS}, INSTRUCTION, writes="writes"),
     _command("stories", "set-rating", STAFF, "story_set_rating", {**REVISION, "stars": STARS}, {"dryRun": {"type": "boolean"}, "agentLabel": STRING},
              writes="writes"),
     # PPY-50ce3b: the subject is optional here and required of anyone who is not an operator, except for publish approvals (the handler says so); kind narrows by what raised the review.

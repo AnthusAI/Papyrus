@@ -99,6 +99,15 @@ async function main() {
   // A later non-delegated vote replaces the delegated one: the Reference keeps only its latest vote.
   assert.equal(delegatedCurationsByReference([votedReference("delegated-ref", "agent", { curationDelegation: null })]).size, 0);
 
+  const instructed = votedReference("instructed-ref", "agent", {
+    curationDelegation: JSON.stringify({ onInstructionOf: "Ada Editor", instruction: "Accept the obvious ones.", relayedBy: "Claude" }),
+  });
+  const shown = delegatedCurationsByReference([instructed]).get("instructed-ref");
+  assert.deepEqual([shown?.agent, shown?.person, shown?.instruction, shown?.countsAsTrainingLabel], ["Claude", "Ada Editor", "Accept the obvious ones.", true]);
+  assert.equal(referencesWithHumanLatestCuration([instructed]).size, 1, "a vote on a named person's recorded instruction is that person's");
+  const nameOnly = votedReference("name-only-ref", "agent", { curationDelegation: JSON.stringify({ onInstructionOf: "Ada Editor", instruction: null }) });
+  assert.equal(referencesWithHumanLatestCuration([nameOnly]).size, 0, "a name with no words is not enough");
+
   // Agree does what the suggestion implies; overrule the opposite.
   const includeDecision = currentRelevanceDecisions([relation({})]).get("reference-a")!;
   const excludeDecision = currentRelevanceDecisions([relation({ label: "exclude" })]).get("reference-a")!;

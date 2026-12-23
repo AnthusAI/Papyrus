@@ -9,7 +9,8 @@ when and the note (``curationStatus``, ``curationStatusUpdatedBy``, ``curationSt
 * ``curationReasonCode``, ``curationSectionId``, ``curationShareable``, ``curationDecisionRelationId``;
 * ``curationNeighbours``: the JSON of the neighbourhood when a person accepted or rejected (``reference_neighbours.vote_neighbour_numbers`` plus the Cyclotron's
   confidence at that moment), written by the site function as it records the vote, or ``available: false`` with the reason. a vote that is not a person's accept or reject clears it;
-* ``curationDelegation``: the JSON ``{delegationId, relayedBy, instruction}`` of a delegated vote.
+* ``curationDelegation``: the JSON ``{delegationId, relayedBy, instruction}`` of a delegated vote, or ``{onInstructionOf, instruction, relayedBy}`` of a vote whose agent
+  recorded who asked for it (``references approve|reject|set-rating --on-instruction-of --quote``).
 
 A Reference keeps only its latest vote; the history of earlier votes lives in the Cyclotron's feedback. A Reference no
 one has voted on has no ``curationActorKind``. Readers use ``latest_vote``; writers spread ``vote_fields`` into their update.
