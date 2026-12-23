@@ -12,7 +12,7 @@ import { putJsonModelPayload, putTextModelPayload, readJsonModelPayload } from "
 import { actingFor, buildEventTenantContext, currentTenantContext } from "../shared/tenant-context";
 import { newsroomSummaryPayloadId, tenantScopedClient } from "../shared/tenant-scoped-client";
 import { curationActorKind, referenceStarFields, referenceVoteFields, validatedCurationSectionId } from "../shared/reference-curation-metadata";
-import { instructionNamesAPerson, isPersonsVote, recordedInstructionFromArguments, type DelegatedInstruction } from "../../../lib/reference-vote-standing";
+import { instructionNamesAPerson, isOnAPersonsInstruction, isPersonsVote, recordedInstructionFromArguments, type DelegatedInstruction } from "../../../lib/reference-vote-standing";
 import {
   delegationExpiry,
   delegationRefusalMessage,
@@ -329,7 +329,7 @@ async function reviewReferenceCuration(
   const voteActorKind = delegation ? "human" : agentCondition ? "agent" : curationActorKind(event.identity);
   // A person's accept or reject records the neighbourhood it was cast in, computed once, now; a lookup that cannot answer records why and never holds the vote.
   const recordedInstruction = delegation ?? recordedInstructionFromArguments(event.arguments);
-  const castForAPerson = isPersonsVote({ curationActorKind: voteActorKind, curationDelegation: recordedInstruction });
+  const castForAPerson = isOnAPersonsInstruction({ curationActorKind: voteActorKind, curationDelegation: recordedInstruction });
   const neighbours = votesRecordNeighbours(action, castForAPerson ? "human" : voteActorKind)
     ? await voteNeighbourRecord({
         lineageId: String(reference.lineageId ?? referenceId),
@@ -858,7 +858,7 @@ function starsAcceptNote(stars: number): string {
 function acceptedWithoutAPerson(reference: Record<string, unknown>): boolean {
   const actor = normalizeOptionalString(reference.curationStatusUpdatedBy as string | null | undefined) ?? "";
   const kind = normalizeOptionalString(reference.curationActorKind as string | null | undefined) ?? "";
-  if (kind === "agent") return !isPersonsVote(reference);
+  if (kind === "agent") return !isOnAPersonsInstruction(reference);
   return actor.startsWith("auto:") || ["cyclotron", "rule", "catalog"].includes(kind);
 }
 

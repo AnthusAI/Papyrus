@@ -30,7 +30,7 @@ from typing import Any
 from . import run_bodies
 from .graphql_authoring import create_authoring_client
 from .monitoring_router import WORKER_ACTOR
-from .reference_vote import MACHINE, PERSON, UNCLASSIFIED, vote_standing
+from .reference_vote import MACHINE, PERSON, UNCLASSIFIED, is_agent_vote, vote_standing
 from .options import normalize_string, parse_options
 from .reference_curation_store import TEXT_SORT_KEY, AttachmentStore, read_card
 
@@ -39,7 +39,7 @@ DRAFT_ACCEPT = "distinctive-draft-accept"
 SOURCE_CORPUS = "corpus"
 SOURCE_TTAB = "ttab-automation"
 TTAB_MONITOR = "ttab"
-EDITOR, AUTOMATION = "editor", "automation"
+EDITOR, AUTOMATION, AGENT_LABELER = "editor", "automation", "agent"
 CURATION_LABELS = {"accepted": "include", "rejected": "exclude"}
 STAGE_LABELS = {"published": "include", "held": "exclude", "spiked": "exclude"}
 MACHINE_PREFIXES = ("automation:", "agent:", "system:", "worker:", "papyrus-monitoring", "behave-")
@@ -129,9 +129,10 @@ def reference_row(client, reference: Mapping[str, Any], read_extracted: BodyRead
     provenance = {"source": SOURCE_CORPUS, "state": status or "pending"}
     if label is not None:
         labels[RELEVANCE] = {"label": label, "explanation": scrubbed(reference.get("curationStatusReason")) if human else ""}
-        provenance.update(labeledBy=EDITOR if human else AUTOMATION,
+        by_agent = is_agent_vote(reference)   # a label that counts, and the record says an agent made it, so a reader can sample people's own first
+        provenance.update(labeledBy=AGENT_LABELER if by_agent else EDITOR if human else AUTOMATION,
                           labeledAt=iso_day(reference.get("curationStatusUpdatedAt") or reference.get("updatedAt")),
-                          modelMade=standing == MACHINE)
+                          modelMade=standing == MACHINE or by_agent)
     else:
         provenance.update(labeledBy="", labeledAt="", modelMade=standing == MACHINE)
     occurred = iso_day(reference.get("sourcePublishedAt") or reference.get("importedAt") or reference.get("createdAt"))

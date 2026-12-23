@@ -273,6 +273,12 @@ def step_log(context, publication, status, votes, bar, candidates, accepted):
     assert line["autoAccept"] == status and (line["startBar"], line["floorBar"], line["halfLifeVotes"]) == (0.98, 0.85, 75.0), line
 
 
+@then("the log line counts {votes:d} agent votes not timed")
+def step_agent_not_timed(context, votes):
+    line = world(context).result
+    assert line["agentVotesNotTimed"] == votes, line
+
+
 @then("the log line has no learned delay")
 def step_no_delay(context):
     line = line_for(context, "anth-us")

@@ -22,7 +22,8 @@ test("the selected reference reads only its indexed predictions; its vote is alr
 
 test("a Reference with no recorded vote does not invent a human label", () => {
   assert.equal(referencesWithHumanLatestCuration([reference({ curationActorKind: null })]).size, 0);
-  assert.equal(referencesWithHumanLatestCuration([reference({ curationActorKind: "agent" })]).size, 0, "an agent vote is never relabeled human");
+  assert.equal(referencesWithHumanLatestCuration([reference({ curationActorKind: "agent", curationStatusUpdatedBy: "auto:rule" })]).size, 0, "our own code's label is never relabeled human");
+  assert.equal(referencesWithHumanLatestCuration([reference({ curationActorKind: "agent", curationStatusUpdatedBy: "Claude" })]).size, 1, "an agent's vote counts as a label");
   assert.equal(referencesWithHumanLatestCuration([reference()]).has("reference-a"), true);
 });
 

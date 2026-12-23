@@ -11,7 +11,8 @@ Editors Accept or Reject. This pass accepts a pending Reference on its own when 
   per site only ``startBar``, ``floorBar`` and ``halfLifeVotes`` are configured.
 * **Nobody voted in the time editors normally take, learned per publication.** The delay is the ``q``-quantile (a policy setting, default 0.9)
   of the time from the moment a Reference first became visible in the curation queue (``queue_arrival``) to a human vote, over the publication's human
-  votes; a candidate has waited when ``now - queue_arrival`` reaches it. Not from ``createdAt``: a backlog curated late would stretch the wait to days.
+  votes; a candidate has waited when ``now - queue_arrival`` reaches it. Not from ``createdAt``: a backlog curated late would stretch the wait to days. For the same reason only a person's own votes set the wait (an agent labelling a backlog in one
+  sitting would stretch it to weeks: Threat Intelligence's 1,758 labels of Dec 22 made it 48.9 days); the agent's votes still count for the bar (``agentVotesNotTimed``).
   Without any vote there is no learned wait: it is zero. A Reference with no recorded queue arrival is counted (``withoutQueueArrival`` for a pending one,
   ``votesWithoutQueueArrival`` for a vote), never measured from ``createdAt``, and is not a candidate.
 
@@ -294,10 +295,13 @@ def run_auto_accept(client: Any, publication: Mapping[str, Any], policy: Mapping
     voted, unclassified = tally_votes(row for status in ("accepted", "rejected") for row in current_references(client, corpus_id, status))
     result["unclassifiedVotes"] = unclassified   # accepted or rejected with no recorded actor kind: left out of the votes, and shown, never hidden
     latencies: list[float] = []
+    result["agentVotesNotTimed"] = 0
     for row in voted:
         arrival, voted_at = queue_arrival(row), parse_time(str(row.get("curationStatusUpdatedAt") or ""))
         if arrival is None:
             result["votesWithoutQueueArrival"] += 1   # shown, never measured from createdAt
+        elif row.get("curationActorKind") != "human":
+            result["agentVotesNotTimed"] += 1   # an agent labelling a backlog in one sitting is not how long editors take; its vote still counts for the bar
         elif voted_at is not None and (voted_at - arrival).total_seconds() > 0:
             latencies.append((voted_at - arrival).total_seconds())
     learned_delay = quantile(latencies, policy["latencyQuantile"])   # None without any editor vote: then there is no wait, so a site with no curation still accepts
