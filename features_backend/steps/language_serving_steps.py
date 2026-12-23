@@ -20,6 +20,7 @@ for entry in (REPO_ROOT / "src", REPO_ROOT, REPO_ROOT / "procedures" / "newsroom
     if str(entry) not in sys.path:
         sys.path.insert(0, str(entry))
 
+from features_backend.steps.private_ratings import attach as attach_ratings  # noqa: E402
 from papyrus_content.item_language import localization_lineage_id  # noqa: E402
 from papyrus_content.page_refresh.paths import paths_for_page_keys  # noqa: E402
 from papyrus_content.projection.engine import ProjectionContext, project, project_all  # noqa: E402
@@ -103,6 +104,7 @@ class LanguageSite:
             (static / "strings" / f"{tag}.json").write_text(json.dumps(strings, ensure_ascii=False), encoding="utf-8")
         self.client.tables.setdefault("EditorialCheckSettings", {})["settings"] = {"id": "settings", "settings": json.dumps({"languages": self.languages})}
         projector = StandardMarkusProjector.from_static_directory(static, environ={})
+        attach_ratings(projector, lambda key: self.store.get(key))
         self.context = ProjectionContext(source=PublishedContentSource(self.client), projector=projector, writer=self.store)
 
     def deploy(self) -> None:

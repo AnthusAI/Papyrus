@@ -656,7 +656,7 @@ References get the Stories' rule (epic PPY-fb6150, successor of PPY-3c4b68): ran
 
 **A hook.** `page.prominent_references(references, block="group", *, lead=None, feature=None, briefs=None)` takes Reference keys, source addresses (the link a stock tile carries, so a hook that redraws stock tiles can name them) or snapshot records, in the block's ranked order, and returns `Placement` records (as `page.prominent` does for Stories), whose `entry` is the Reference's public snapshot record; one the snapshot does not hold is left out and one named twice is placed once. Stock tiles are unchanged (no new attribute), so a site that does not use prominence is byte for byte what it was. When something is featured, `briefs` (else the block kind's `briefs`) caps the minimum References that follow; with nothing featured every Reference comes back as `minimum`. A page whose include asks for prominence, or whose hooks see the site, carries the in-window References it shows (key and tier) in its digest, so the day a window ends redraws it.
 
-**Privacy.** The front adds layout names only: no star value and no window is in its markup. (A Reference card shows its stars by the 2026-11-04 decision in `home-page-reference-stars.feature`, and `references.json` publishes `stars`; prominence adds nothing to that.)
+**Privacy.** The front adds layout names only: no star value and no window is in its markup. (No Reference card prints its stars, `home-page-reference-stars.feature`, and `references.json` carries none: prominence reads the private rating the projection puts back on each record in memory.)
 
 ### Images and citations
 

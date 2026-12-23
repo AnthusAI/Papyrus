@@ -5,6 +5,7 @@ from __future__ import annotations
 import copy
 import json
 
+from papyrus_content.home_page.export import PUBLIC_REFERENCE_FIELDS
 from procedures.newsroom.tests.standard_frontend_support import FIXTURES, ProjectedSite
 
 SITE_DIRECTORY = FIXTURES / "home-page"
@@ -46,8 +47,10 @@ def snapshot_bytes(document: dict) -> bytes:
     return (json.dumps(document, ensure_ascii=False, separators=(",", ":")) + "\n").encode("utf-8")
 
 
-def settings(*, page_size: int = 12, paging: bool = True, hooks: str | None = None) -> dict:
+def settings(*, page_size: int = 12, paging: bool = True, hooks: str | None = None, rated: bool = False) -> dict:
     found = copy.deepcopy(json.loads((SITE_DIRECTORY / "projection.json").read_text(encoding="utf-8")))
+    if not rated:
+        found["homePage"]["references"]["fields"] = [name for name in PUBLIC_REFERENCE_FIELDS if name != "rank"]   # a site that does not list stars: its lists keep the rolling windows
     found["pages"] = [{"id": "wire", "path": "wire", "title": "The wire", "description": "Long Reference lists.", "dependsOn": [], "source": "pages/wire.md"}]
     if paging:
         found["homePage"]["references"]["paging"] = {"pageSize": page_size}
@@ -57,8 +60,15 @@ def settings(*, page_size: int = 12, paging: bool = True, hooks: str | None = No
 
 
 def project(document: dict, *, first: int = 6, page_size: int = 12, paging: bool = True, extra_files: dict | None = None, hooks: str | None = None, clock=None) -> ProjectedSite:
+    """A record that carries ``stars`` (the shape the pages read) is written to the public file without them and its count goes to the site's private ratings; a document with
+    none is a site that does not size its lists by stars."""
     files = {"pages/wire.md": (PAGE % {"first": first}).encode("utf-8"), **(extra_files or {})}
-    return ProjectedSite(settings=settings(page_size=page_size, paging=paging, hooks=hooks), content=SITE_DIRECTORY / "content", extra_files=files, seed={SNAPSHOT_KEY: snapshot_bytes(document)}, clock=clock)
+    ratings = {found["key"]: found["stars"] for found in document["references"] if "stars" in found}
+    public = {**document, "references": [{name: value for name, value in found.items() if name != "stars"} for found in document["references"]]}
+    return ProjectedSite(
+        settings=settings(page_size=page_size, paging=paging, hooks=hooks, rated=bool(ratings)), content=SITE_DIRECTORY / "content", extra_files=files,
+        seed={SNAPSHOT_KEY: snapshot_bytes(public)}, clock=clock, ratings=ratings,
+    )
 
 
 def list_files(site: ProjectedSite) -> dict[str, bytes]:

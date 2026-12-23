@@ -20,6 +20,7 @@ from papyrus_content.home_page.export import (
     is_chosen,
     stored_prediction,
     clip_summary,
+    collect_entries,
     collect_references,
     public_key,
     public_reference,
@@ -141,7 +142,12 @@ def rate(client, title, stars):
     row.update({"starRating": stars, "starRatedAt": "2026-10-31T09:00:00.000Z", "starRatedBy": "editor-who-rated@example.test"})
 
 
-def test_every_record_carries_a_rank_and_only_an_accepted_one_carries_its_stars():
+def ratings_by_title(client, settings=None) -> dict:
+    """The private rating of each public Reference, as the state keeps it (the public records carry none)."""
+    return {entry.record["title"]: entry.standing.rating for entry in collect_entries(client, client.corpus_id, settings or HomePageSettings())}
+
+
+def test_every_record_carries_a_rank_and_no_record_carries_stars_the_state_keeps_them():
     client = FixtureClient()
     for title, stars in (("Accepted one", 5), ("Accepted eight", 2), ("Pending mid", 4)):
         rate(client, title, stars)
@@ -149,14 +155,14 @@ def test_every_record_carries_a_rank_and_only_an_accepted_one_carries_its_stars(
     assert sorted(record["rank"] for record in records) == list(range(1, len(records) + 1))
     by_title = {record["title"]: record["rank"] for record in records}
     assert by_title["Accepted one"] < by_title["Pending mid"] < by_title["Accepted two"] < by_title["Accepted eight"], "5 stars, 4 stars, unrated and a 2 star Reference the Cyclotron is sure of"
-    stars_of = {record["title"]: record["stars"] for record in records}
-    assert stars_of["Accepted one"] == 5 and stars_of["Accepted eight"] == 2, "an accepted Reference shows the count an editor gave it"
+    stars_of = ratings_by_title(client)
+    assert stars_of["Accepted one"] == 5 and stars_of["Accepted eight"] == 2, "an accepted Reference keeps the count an editor gave it in the private state"
     assert stars_of["Pending mid"] is None, "a pending Reference is rated too, but a list of recommended ones shows its confidence instead"
     assert stars_of["Accepted two"] is None, "nobody rated it, so there is nothing to show"
     text = json.dumps(records)
     for private in ("starRating", "starRatedAt", "starRatedBy", "editor-who-rated@example.test"):
-        assert private not in text, "the count is published as stars; who rated it and when are not published"
-    assert sorted({name for record in records for name in record if "star" in name.lower()}) == ["stars"]
+        assert private not in text, "neither the count nor who rated it and when is published"
+    assert sorted({name for record in records for name in record if "star" in name.lower()}) == [], "the public record has no star count"
 
 
 def test_unrated_records_are_ranked_by_confidence_then_newest_arrival_then_key():
@@ -175,28 +181,28 @@ def test_a_fields_list_that_leaves_out_what_the_order_reads_does_not_change_the_
     assert list(narrow[0]) == ["key", "status", "title", "rank"], "rank is in every record whatever the list says"
 
 
-def test_a_rating_that_moves_nothing_changes_only_the_stars_of_its_own_record():
+def test_a_rating_that_moves_nothing_changes_nothing_public_only_the_private_rating():
     client = FixtureClient()
     before = collect_references(client, client.corpus_id, HomePageSettings())
     rate(client, "Accepted eight", 4)   # already first
     after = collect_references(client, client.corpus_id, HomePageSettings())
-    assert [{**record, "stars": None} for record in after] == [{**record, "stars": None} for record in before]
-    assert {record["title"]: record["stars"] for record in after if record["stars"]} == {"Accepted eight": 4}
+    assert after == before
+    assert {title: stars for title, stars in ratings_by_title(client).items() if stars} == {"Accepted eight": 4}
 
 
 def test_a_pending_reference_never_publishes_its_stars_even_when_it_is_rated():
     client = FixtureClient()
     rate(client, "Pending high", 5)
     records = {record["title"]: record for record in collect_references(client, client.corpus_id, HomePageSettings())}
-    assert records["Pending high"]["stars"] is None and records["Pending high"]["confidence"] is not None
+    assert ratings_by_title(client)["Pending high"] is None and records["Pending high"]["confidence"] is not None
+    assert "stars" not in records["Pending high"]
 
 
 def test_stars_are_a_count_from_one_to_five_and_anything_else_is_nothing():
     client = FixtureClient()
     for bad in (0, 6, 2.5, "4", True):
         rate(client, "Accepted one", bad)
-        records = {record["title"]: record for record in collect_references(client, client.corpus_id, HomePageSettings())}
-        assert records["Accepted one"]["stars"] is None, bad
+        assert ratings_by_title(client)["Accepted one"] is None, bad
 
 
 def test_the_recommended_threshold_is_the_setting():

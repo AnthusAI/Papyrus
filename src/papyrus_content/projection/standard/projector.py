@@ -248,7 +248,7 @@ class StandardMarkusProjector(MarkusSiteProjector):
         self._knowledge = KnowledgeSource()
         self._knowledge_lookup = KnowledgeLookup(self._knowledge)
         self._knowledge_items: object = None
-        self._home_page = HomePageSource()
+        self._home_page = HomePageSource(rated=standard.home_page is not None and standard.home_page.references.rated)
         self._paged_cache: tuple[object, dict] = (None, {})
         if "convert_text" not in kwargs:
             self._convert_text = self._convert_with_wiki_directives
@@ -713,6 +713,14 @@ class StandardMarkusProjector(MarkusSiteProjector):
     def use_knowledge_directory(self, directory) -> None:
         """Read the knowledge snapshot from a local directory (``index.json``, ``clusters.json``, ``entities/``) instead of the store."""
         self._knowledge.use_directory(directory)
+
+    def attach_reference_ratings(self, reader) -> None:
+        """Read the editors' private ratings of the References with ``reader`` (``home_page/ratings.py``); a site that does not size by stars never calls it."""
+        self._home_page.attach_ratings(reader)
+
+    def use_reference_ratings(self, ratings) -> None:
+        """Use ``ratings`` (``{public key: stars}``) instead of the reader's until called with None: the snapshot task passes the ones it has just built."""
+        self._home_page.use_ratings(ratings)
 
     def use_home_page_directory(self, directory) -> None:
         """Read the home-page snapshot (``references.json``) from a local directory instead of the store."""
