@@ -82,10 +82,22 @@
         "model": "claude-opus-5-6",
         "name": "Papyrus lead"
       }
+    },
+    {
+      "id": "da5b4986-6117-497a-a2b9-3c5663989902",
+      "author": "home",
+      "text": "2026-12-22, 8:07 PM Eastern: the event loop fault is fixed and live (6.44.1). The first run after it reached the decision model and was refused: 402, the TypeSafe organization has no API credits left. Switched off again so it does not fail on every accepted Reference. WAITING on Ryan: add TypeSafe credits (or auto-reload). Then switch it on, wake it for reference-knowledge-corpus-ai-ml-research-url-ref-63f637e61f580ec4, read 'Neighbour check:' and close. The monitors decide relevance with the same model, so their next run (3:00 AM) is at risk too.",
+      "created_at": "2026-12-23T01:13:44.771351Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-opus-5-6",
+        "name": "Papyrus lead"
+      }
     }
   ],
   "created_at": "2026-12-13T11:42:14.161723Z",
-  "updated_at": "2026-12-22T23:19:46.265939Z",
+  "updated_at": "2026-12-23T01:13:44.771610Z",
   "closed_at": null,
   "agent": {
     "platform": "claude_code",
