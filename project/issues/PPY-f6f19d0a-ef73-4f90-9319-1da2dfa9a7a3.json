@@ -3,7 +3,7 @@
   "title": "Checklist step: Check existing coverage, before the pitch",
   "description": "New Story checklist step early (before research/pitch is committed), every site: run the coverage lookup, read the overlapping Stories, record findings: what the new evidence adds, and a recommendation update / follow-up / new story. A lookup that failed is recorded not checked. Keep separate from the trend scan. Update the reporting skill and agent guide so agents run it before pitching.",
   "type": "story",
-  "status": "open",
+  "status": "closed",
   "priority": 1,
   "assignee": null,
   "creator": null,
@@ -24,12 +24,27 @@
       "text": "Merged to develop 2026-12-13 as #2704 (pitch-stage only, never a publish gate; free-text leads embedded for the topic check). Ships in 6.25.",
       "created_at": "2026-12-13T12:33:44.135376Z",
       "comment_type": "default"
+    },
+    {
+      "id": "f67d722e-5ecc-4933-9d74-5e64fd86eed8",
+      "author": "home",
+      "text": "Closed 2026-12-22 as finished (backlog cleanup Ryan approved; checked against the released code, 6.44.2). The Check existing coverage step is first on every Story checklist, needs a findings note or a reason to skip, gates leaving the idea stage, and the reporting skill and guides tell agents to run it. Released in 6.25.0. Evidence: PR #2704 merged (v6.25.0). src/papyrus_content/story_checklist.py:882 require_coverage_recorded; features_backend/stories/coverage-check-step.feature (10 scenarios: first item on every checklist, findings note required, skip needs a reason, gate on leaving idea stage, guides tell agents to run it before pitching).",
+      "created_at": "2026-12-23T02:21:48.086517Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-opus-5-6",
+        "name": "Papyrus lead"
+      }
     }
   ],
   "created_at": "2026-12-13T10:49:16.843760Z",
-  "updated_at": "2026-12-13T12:33:44.135633Z",
-  "closed_at": null,
+  "updated_at": "2026-12-23T02:21:48.221606Z",
+  "closed_at": "2026-12-23T02:21:48.221582Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
-  "custom": {}
+  "custom": {
+    "project_label": "PPY",
+    "source": "shared"
+  }
 }

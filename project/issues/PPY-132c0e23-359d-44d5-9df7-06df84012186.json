@@ -3,7 +3,7 @@
   "title": "set-rating returns stale_revision on Stories whose version index spans several pages",
   "description": "Ryan 12-14: set-rating returns stale_revision on stories with many versions. On the science-audit story (24 versions, Machines on Machines) every connector rating write fails with 'stale_revision: The record changed since you read it', even with the revision read a second earlier, with or without --agent. The dry run passes and the same call works on a 9-version story. Root cause: agentSetItemStars (amplify/functions/category-action/handler.ts) read the lineage's versions with one page (limit 200) and refused when a nextToken came back; DynamoDB ends a page at 1 MB so long-bodied Stories always got one. Same fault class as PPY-6af9d5 (fixed in the Python reads only). Fix: read every page through one helper for setItemStars and agentSetItemStars, and the SemanticNode lineage read; no page cap.",
   "type": "bug",
-  "status": "open",
+  "status": "closed",
   "priority": 1,
   "assignee": null,
   "creator": null,
@@ -15,11 +15,27 @@
       "type": "relates-to"
     }
   ],
-  "comments": [],
+  "comments": [
+    {
+      "id": "87aa18ca-6373-46ed-9b09-78cf91c5c9a1",
+      "author": "home",
+      "text": "Closed 2026-12-22 as finished (backlog cleanup Ryan approved; checked against the released code, 6.44.2). Rating writes now read every page of a Story's version history, so long Stories no longer return stale_revision. Released since 6.29.0. Evidence: Commit e5791fd3b (v6.29.0 line). amplify/functions/category-action/handler.ts:951 everyStoryVersion follows every page of the version index with a repeated-token guard and is used at :985 and :1027 by both rating writes; steps story_rating_long_history_steps.py added.",
+      "created_at": "2026-12-23T02:21:45.890983Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-opus-5-6",
+        "name": "Papyrus lead"
+      }
+    }
+  ],
   "created_at": "2026-12-15T01:49:29.102451Z",
-  "updated_at": "2026-12-15T01:49:34.625853Z",
-  "closed_at": null,
+  "updated_at": "2026-12-23T02:21:46.026715Z",
+  "closed_at": "2026-12-23T02:21:46.026693Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
-  "custom": {}
+  "custom": {
+    "project_label": "PPY",
+    "source": "shared"
+  }
 }

@@ -3,7 +3,7 @@
   "title": "Phase 2: complete the newsroom CMS (publish step, Markdown importer, article editing in the Shadcn newsroom app, rebuild-on-publish)",
   "description": "",
   "type": "task",
-  "status": "open",
+  "status": "closed",
   "priority": 1,
   "assignee": null,
   "creator": null,
@@ -59,12 +59,27 @@
       "text": "Amplify connect test DONE 2026-10-06: connecting a repo to a repo-less Amplify app via the console works (see the new infra sub-task for caveats: console flipped platform WEB_COMPUTE->WEB; console created a new service role). Scratch app d6b1dbr1ddpl1, its role and the scratch repo AnthusAI/amplify-connect-test deleted and verified.",
       "created_at": "2026-10-06T12:17:48.031051Z",
       "comment_type": "default"
+    },
+    {
+      "id": "8bf4dd1f-b1e6-4083-bde2-7a122b493a72",
+      "author": "home",
+      "text": "Closed 2026-12-22 as finished (backlog cleanup Ryan approved; checked against the released code, 6.44.2). The four things in the title (publish step, Markdown importer, article editing in the newsroom app, rebuild-on-publish) were each delivered by a closed child with a merged PR, and all 23 children are closed. Evidence: All 23 child tasks closed, each with a merged PR on main: generic publish step PPY-b3a10e (PR #108), Markus importer PPY-22a3b4 (PR #115; `papyrus system content import-markus` at docs/operator-cli.md:1071), articles list and Markus editor PPY-8ef4ca (PR #124), rebuild-on-publish PPY-fbb1fb (PR #125). The title's four outcomes (publish step, Markdown importer, article editing in the newsroom app, rebuild-on-publish) are each one of those children.",
+      "created_at": "2026-12-23T02:21:45.065551Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-opus-5-6",
+        "name": "Papyrus lead"
+      }
     }
   ],
   "created_at": "2026-10-05T13:18:51.958631Z",
-  "updated_at": "2026-10-06T12:17:48.031085Z",
-  "closed_at": null,
+  "updated_at": "2026-12-23T02:21:45.204815Z",
+  "closed_at": "2026-12-23T02:21:45.204790Z",
   "right_now_summary": "Most CMS work is merged; live S3 publishing, Amplify, and production checks still need proof.",
   "right_now_updated_at": "2026-10-06T13:13:43.298608Z",
-  "custom": {}
+  "custom": {
+    "project_label": "PPY",
+    "source": "shared"
+  }
 }
