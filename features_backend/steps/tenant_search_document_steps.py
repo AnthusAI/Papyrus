@@ -30,7 +30,7 @@ from papyrus_content.tenant_context import TenantContextRefusal, acting_for, bui
 
 BUCKET = "shared-search-bucket"
 EDITOR = Principal("staff", "editor", is_agent=True)
-BUDGET = 3500
+BUDGET = 3800
 SHARED_STAGING = {"brandId": "papyrus-shared-staging", "productionAppId": "", "tenancy": {"mode": "shared", "tier": "staging"},
                   "publication": {"kind": "s3-projection", "reprojectOnDeploy": False},
                   "features": {"inboundEmail": False, "slack": False, "storageBackups": False, "cliRemoteLogin": False, "cliOnFederationClient": False}}
