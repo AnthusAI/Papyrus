@@ -1,0 +1,25 @@
+{
+  "id": "PPY-6e1a9555-2770-40dd-b516-e26f08e02a88",
+  "title": "Turn the Cyclotron daily retraining check back on once the speed fix is proven",
+  "description": "Ryan said yes on 2026-12-23 to pause. The EventBridge rule cyclotron-console-RetrainingCheckSchedule-wDJKJ1hvq3zw (cyclotron-production, rate 15 minutes) is DISABLED since 2026-12-23 about 20:00Z. Re-enable it with 'aws events enable-rule' after Cyclotron PR 231 (parallel scoring, merged) is deployed and one supervised retrain finishes well inside the 4-hour limit, and after Ryan has seen the topic-model results. Also: web-distinctive router decisions changed hold -> direct on 2026-12-23 (backup in the thread scratchpad); Distinctive has no Cyclotron yet.",
+  "type": "task",
+  "status": "open",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": null,
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-23T19:59:47.276436Z",
+  "updated_at": "2026-12-23T19:59:52.849233Z",
+  "closed_at": null,
+  "agent": {
+    "platform": "claude_code",
+    "model": "claude-sonnet-5-5",
+    "name": "Thread Claude"
+  },
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}
