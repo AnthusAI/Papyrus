@@ -1,0 +1,20 @@
+{
+  "id": "PPY-ecd5f8e5-6e1d-44b6-a5ec-26e66c830d36",
+  "title": "Tavily search plan ran out during the 3 AM monitor run; Perplexity took over",
+  "description": "Found 2026-12-23. From 3:20 AM Eastern Tavily answered 432 (plan_exhausted) for web-p-apyr-us, web-threat-intelligence and web-anth-us. The fallback to Perplexity worked and those runs completed, so no search was lost, but every web search now uses the fallback until the Tavily plan renews or is raised.\n\nNeeds Ryan: raise the Tavily plan, or stay on Perplexity until it renews. Check the plan's renewal date and the Perplexity cost first.\n\nDone when: Tavily answers again, or the site monitors name Perplexity as their provider on purpose.",
+  "type": "bug",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": null,
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-23T12:20:57.189473Z",
+  "updated_at": "2026-12-23T12:20:57.189498Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}
