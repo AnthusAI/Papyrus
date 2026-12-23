@@ -10,9 +10,22 @@
   "parent": null,
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "88fd6903-c8cb-4feb-a046-b486668cb975",
+      "author": "home",
+      "text": "2026-12-22: the section and concept-link commands are live over MCP (23429c564). Left before closing: the audit for other CLI-only editor writes. One is known: rebuilding concept pages (PPY-fd9fcb).",
+      "created_at": "2026-12-23T02:34:54.387052Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-opus-5-6",
+        "name": "Papyrus lead"
+      }
+    }
+  ],
   "created_at": "2026-12-21T20:31:04.614357Z",
-  "updated_at": "2026-12-21T20:31:04.614619Z",
+  "updated_at": "2026-12-23T02:34:54.387270Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
