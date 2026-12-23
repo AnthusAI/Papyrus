@@ -3,7 +3,7 @@
   "title": "Runner is the current coding machine: portable worker, low priority, measured wall clock",
   "description": "Ryan, 2026-12-12: \"Whichever machine we are using for coding at the time is the one that we use for CI.\" No dedicated machine, no service account, no separate token. The worker runs as the normal user on the current coding machine (today BlackbookM1: Apple M1 Max, 10 cores via `sysctl hw.ncpu`, 32 GB) with that user's existing `gh` login (statuses write and pull request read already come with it). It must work on any machine the same way when Ryan changes machines: a documented one-command start (`scripts/ci-worker`, launchd agent in the user's session optional), nothing machine-specific in the repo, nothing stored on the machine that another machine would need. The machine needs what `scripts/ci-local` already needs (shared Poetry venv with CI's extras, node_modules clone, Playwright Chromium); the worker checks that at start and says what is missing. Measure the full suite on BlackbookM1 three times, once idle and twice with typical interactive agent load, record the wall clocks and peak load as a comment next to hosted median 18 min and p90 45 min.\n\n## Acceptance criteria\n- The worker starts with one command on a machine that has only the repo, the shared venv and a `gh` login; nothing else is configured.\n- No credential, hostname or path is added to the repo or to a status.\n- Starting the worker on a second machine while the first is stopped continues the same queue (see PPY-61aec4).\n- Idle and loaded wall clocks and peak load are recorded.\n\n## Gherkin\nFeature: Any coding machine can be the runner\n  Scenario: The worker starts on the current machine\n    Given a machine with the repository, the shared virtual environment and a gh login\n    When the worker is started\n    Then it reports its core count and begins polling\n  Scenario: The worker names what is missing\n    Given a machine without the shared virtual environment\n    When the worker is started\n    Then it stops and names what to install\n  Scenario: Nothing machine-specific is published\n    When a status is posted\n    Then it has no hostname, path or email",
   "type": "task",
-  "status": "blocked",
+  "status": "closed",
   "priority": 2,
   "assignee": null,
   "creator": null,
@@ -91,11 +91,23 @@
         "model": "claude-opus-5-6",
         "name": "Papyrus lead"
       }
+    },
+    {
+      "id": "cb48057b-2fd9-4040-8ed3-f89addf119d3",
+      "author": "home",
+      "text": "Closed 2026-12-22. The last point is proven: Ryan started scripts/ci-worker on a second Mac (12 cores) with only the repository, its own virtual environment and his gh login. It took #2943 from the queue, went on alone after the worker on the M1 was stopped, and then ran #2944 in full with every ts and python group passing (longest group about 17 minutes in its first full run). Its first run failed one step on Cucumber's 5 second default under load; #2944 gives every focused profile 60 seconds. Setup note: when the main checkout is an old one, point CI_LOCAL_MAIN_CHECKOUT at the runner's own worktree and CI_LOCAL_VENV at its own virtual environment. Idle and loaded times are above.",
+      "created_at": "2026-12-22T23:11:53.650590Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-opus-5-6",
+        "name": "Papyrus lead"
+      }
     }
   ],
   "created_at": "2026-12-12T06:59:35.755063Z",
-  "updated_at": "2026-12-22T13:56:41.438210Z",
-  "closed_at": null,
+  "updated_at": "2026-12-22T23:11:53.824879Z",
+  "closed_at": "2026-12-22T23:11:53.824674Z",
   "agent": {
     "platform": "claude_code",
     "model": "claude-opus-5-6",

@@ -70,10 +70,22 @@
         "model": "claude-opus-5-6",
         "name": "Papyrus lead"
       }
+    },
+    {
+      "id": "1c2569ff-48fb-4d7c-9e2c-73a7f462789d",
+      "author": "home",
+      "text": "2026-12-22: the section agent was switched on at 12:36 PM Eastern and failed on every accepted Reference until 5:04 PM, 190 runs, at no cost and with no writes. Cause: a procedure runs inside an event loop and the decision starts its own. Switched off again. Fixed in #2947 with a scenario that uses the real engine inside a loop. After it is live: switch it on, watch the first run, and read 'Neighbour check:' on one Reference, then close. The References accepted meanwhile have no Section from it, like the 980 before.",
+      "created_at": "2026-12-22T23:19:46.265483Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-opus-5-6",
+        "name": "Papyrus lead"
+      }
     }
   ],
   "created_at": "2026-12-13T11:42:14.161723Z",
-  "updated_at": "2026-12-22T17:43:37.921354Z",
+  "updated_at": "2026-12-22T23:19:46.265939Z",
   "closed_at": null,
   "agent": {
     "platform": "claude_code",
