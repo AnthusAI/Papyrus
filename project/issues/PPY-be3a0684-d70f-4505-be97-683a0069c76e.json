@@ -3,7 +3,7 @@
   "title": "save-revision on a just-created Story returns stale_revision until another write makes v2",
   "description": "## What happened\n2026-12-11, Machines on Machines. An editor's agent created a Story over the newsroom MCP connector and then called `stories save-revision` on it with the version id and revision it had just read. The save was refused with `stale_revision` (\"The Story changed since you read it\"), even after reading the Story again. It went through only after a `stories update` made a v2; from then on save-revision worked.\n\n## Want\nA Story created a moment ago accepts a save-revision with the version id and revision that `stories show` (or the create's own answer) reported. If something does write to a new Story right after create (a checklist seed, a summary refresh), the create answer and `stories show` report the revision after that write.\n\n## Reproduce\n1. Over the MCP connector, create a Story (Post or article).\n2. Read it with `stories show <lineage>` and take the version id and revision.\n3. `stories save-revision <lineage> --body-file body.md` with that version id and revision. Expected: v2 is saved. Observed: `stale_revision`.\n\n## Done when\nA scenario: create a Story over the hosted tools, read it, save a revision with what was read, and get v2.",
   "type": "bug",
-  "status": "open",
+  "status": "closed",
   "priority": 2,
   "assignee": null,
   "creator": null,
@@ -13,11 +13,27 @@
     "mcp"
   ],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "aac8b512-a743-4cf9-bcca-6d700528184c",
+      "author": "home",
+      "text": "Closed 2026-12-22 as duplicate (backlog cleanup Ryan approved; checked against the released code, 6.44.2). This is the same bug as PPY-75ba65 (first save-revision of a new Story refused as stale), fixed in ddebcaf3a with a feature covering it. Evidence: Same fault as PPY-75ba65: agent_save_story_draft_action refused a Story with only its first draft row as stale (content-actions/handler.py:1548-1549, fixed in ddebcaf3a on 2026-12-12 with features_backend/stories/story-first-save-from-empty.feature). Its 'done when' scenario (create, read, save-revision gets v2) is that feature's first scenario. Seen live on 2026-12-22: a test Story made over the connector on Machines on Machines took its first save-revision and became v2.",
+      "created_at": "2026-12-23T02:25:17.079692Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-opus-5-6",
+        "name": "Papyrus lead"
+      }
+    }
+  ],
   "created_at": "2026-12-11T21:55:31.798262Z",
-  "updated_at": "2026-12-11T21:55:31.798868Z",
-  "closed_at": null,
+  "updated_at": "2026-12-23T02:25:17.217958Z",
+  "closed_at": "2026-12-23T02:25:17.217931Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
-  "custom": {}
+  "custom": {
+    "project_label": "PPY",
+    "source": "shared"
+  }
 }
