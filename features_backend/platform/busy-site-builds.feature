@@ -1,7 +1,7 @@
 Feature: A page build that waits its turn is not a failure
   One build runs at a time on a site. On 2026-12-22 Threat Intelligence sent "a projection task failed for good" alarms all afternoon: 120 builds
   had found the site busy twice and were given up, though every one was queued and built minutes later. Most had no reason to run at all: each
-  uploaded picture's record counted as a Story and asked for a draft preview (PPY-ad356a).
+  uploaded picture's record counted as a Story and asked for a draft preview.
 
   Scenario: A build that finds the site busy twice stays queued and raises no alarm
     Given a Story was published while another build held the site
