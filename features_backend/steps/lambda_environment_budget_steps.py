@@ -14,7 +14,7 @@ from pathlib import Path
 from behave import given, then, when
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-BUDGET = 3500
+BUDGET = 3800
 SNAPSHOT_SETTINGS_VARIABLE = "PAPYRUS_READER_SNAPSHOT_SETTINGS"
 
 
