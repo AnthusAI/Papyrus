@@ -885,10 +885,20 @@ def run_queued_build(client, task: dict, lambda_context=None) -> dict:
     except ProjectionLeaseHeld:
         if jobs is not None and item_id:
             job = jobs.status(item_id) or {}
-            # Turned away before, and still queued: a job is touched only when its build met a busy site (or was paused between two parts).
-            waited = job.get("state") == QUEUED and float(job.get("updatedAt") or 0) > float(job.get("requestedAt") or 0) and item_id in jobs.queued_items()
+            state = None if job.get("stale") else job.get("state")
+            if job_id and (state in (RUNNING, DONE) or (state == QUEUED and job.get("jobId") != job_id)):
+                # Someone else builds this one, or has: the holder's drain started this very job after it was asked for, or a newer request replaced it. Both read
+                # what this task would have read, or newer, so there is nothing left to retry (PPY-ad356a).
+                if state == QUEUED:
+                    jobs.enqueue(item_id)
+                return {"ok": True, "queued": state == QUEUED, "coveredBy": job.get("jobId")}
+            # Turned away before, and still queued: a job is touched only when its build met a busy site (or was paused between two parts). One queued while a build
+            # of it runs is built again after that build.
+            waited = item_id in jobs.queued_items() and (
+                state == RUNNING or (state == QUEUED and float(job.get("updatedAt") or 0) > float(job.get("requestedAt") or 0))
+            )
             jobs.enqueue(item_id)   # whoever holds the lease builds it before letting go; this task's retry is the backstop
-            if job.get("state") not in (QUEUED, RUNNING):
+            if state not in (QUEUED, RUNNING):
                 job, _joined = jobs.request(item_id, None)   # a record of the wait, so the freshness alarm sees a build that is never picked up
             jobs.touch(item_id, job_id or job["jobId"])
             if waited:

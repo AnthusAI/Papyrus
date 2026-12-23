@@ -347,6 +347,32 @@ class AsynchronousPublishTest(LockTableCase):
         handler.handler({"projectionTask": {"task": "drain"}}, None)   # what the holder asks for on letting go
         self.assertEqual((self.projected, self.jobs_status()["state"], self.jobs.queued_items()), (["story-1"], DONE, set()))
 
+    def test_a_build_the_holder_is_already_making_or_a_newer_request_replaced_is_not_a_failure(self) -> None:
+        jobs = handler.publish_jobs_from_environment()   # with the clock the function reads, so a build that runs is not taken for an abandoned one
+        self.publish()
+        task = {"projectionTask": self.scheduled[0]}
+        job_id = self.scheduled[0]["jobId"]
+        self.lease.held_by_other = True
+        jobs.take("story-1")
+        jobs.start("story-1", job_id)   # the holder's drain is building it now
+        self.assertEqual(handler.handler(task, None), {"ok": True, "queued": False, "coveredBy": job_id})
+        self.assertEqual(jobs.queued_items(), set())   # and it is not built a second time
+        jobs.finish("story-1", job_id, ok=False, outcome={"error": "x"})
+        newer, _joined = jobs.request("story-1", None)
+        self.assertNotEqual(newer["jobId"], job_id)
+        self.assertEqual(handler.handler(task, None), {"ok": True, "queued": True, "coveredBy": newer["jobId"]})
+        self.assertEqual(jobs.queued_items(), {"story-1"})
+
+    def test_a_change_made_while_its_story_is_being_built_is_built_after_that_and_is_not_a_failure(self) -> None:
+        jobs = handler.publish_jobs_from_environment()
+        jobs.start("story-1", None)
+        self.lease.held_by_other = True
+        task = {"projectionTask": {"task": "item", "itemId": "story-1"}}   # no job id: it cannot tell whether the running build saw its change
+        with self.assertRaises(handler.ProjectionTaskFailed):
+            handler.handler(task, None)
+        self.assertEqual(handler.handler(task, None), {"ok": True, "queued": True})
+        self.assertEqual(jobs.queued_items(), {"story-1"})
+
     def test_a_build_nobody_asked_for_by_job_gets_a_record_while_it_waits(self) -> None:
         self.lease.held_by_other = True
         task = {"projectionTask": {"task": "item", "itemId": "story-1"}}   # a draft preview's build: no job id

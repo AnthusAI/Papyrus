@@ -9,6 +9,11 @@ Feature: A page build that waits its turn is not a failure
     Then the retry is not a failure and the Story is still queued
     And the Story's pages are built once the site is free
 
+  Scenario: A build the site is already making is not a failure
+    Given a Story was published while another build held the site
+    When its build finds the site busy making that same Story
+    Then the task ends without a failure and the Story is not built twice
+
   Scenario Outline: A picture's record asks for no draft preview
     When a "<type>" record is saved
     Then no draft preview is asked for
