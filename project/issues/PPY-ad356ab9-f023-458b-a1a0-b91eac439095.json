@@ -29,10 +29,22 @@
         "model": "gpt-6-luna",
         "name": "Papyrus overnight release"
       }
+    },
+    {
+      "id": "7d79cfb3-dc6b-4cd5-9bcb-616cc2444045",
+      "author": "home",
+      "text": "2026-12-22: Ryan forwarded this alarm for Threat Intelligence. Its 120 dead letters all say the site was busy. Its waiting list was empty at 9:00 PM Eastern and every build of the last day was done except five Stories with erased front matter (PPY-3147e8), so no page was left stale. Cause of the crowding: each uploaded picture's record counted as a Story and asked for a draft preview (78 of 171 builds that day; 86 of 148 on Machines on Machines). #2954 stops that, and a retry that finds the site busy with its story still queued no longer fails for good. In test. The old dead letters stay until Ryan decides: Machines on Machines 3,353, Threat Intelligence 120, Anth.us 57, Shipped 21.",
+      "created_at": "2026-12-23T02:13:33.231199Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-opus-5-6",
+        "name": "Papyrus lead"
+      }
     }
   ],
   "created_at": "2026-12-10T22:28:55.805979Z",
-  "updated_at": "2026-12-17T14:35:44.564931Z",
+  "updated_at": "2026-12-23T02:13:33.231755Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

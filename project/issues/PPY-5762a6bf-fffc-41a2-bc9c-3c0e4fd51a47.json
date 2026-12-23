@@ -3,18 +3,34 @@
   "title": "Editors on shared-client sites (Anthus) cannot apply a picture: images apply and the console refuse every sign-in",
   "description": "Observed 2026-12-14 on anth-us (newsroom.anth.us): papyrus images apply and the newsroom console both fail with 'forbidden: This sign-in is not one that may put a picture on a Story.' Story content-item-same-engine-different-cars-...-01bcad747f4f0745 v21, candidate candidate-upload-1831ae9e486f.\n\nRoot cause: the Anthus image-service Lambda has CURATION_WEB_CLIENT_ID (...019v) and CURATION_MCP_CLIENT_ID but no CURATION_CLI_CLIENT_ID; the CLI and console both sign in with the 019v client. classify_caller (src/papyrus_content/curation_caller.py) returns unseparated-session for every user-pool token; image_service.APPLY_THROUGH only mapped cli/mcp/newsroom sessions, so _apply_operation refused. The apply door (#2482) never worked on a shared-client site. The lanes only separate who may approve a publish; apply never publishes.\n\nFix: APPLY_THROUGH maps unseparated-session to 'signed-in'; verified_declaration treats a missing declaration on unseparated-session as the person (console declares none; CLI always declares). Tests: src/papyrus_content/images/apply_test.py (4 fail before, pass after) and image-apply-signed-in.feature. Stacks on #2791.",
   "type": "bug",
-  "status": "open",
+  "status": "closed",
   "priority": 1,
   "assignee": null,
   "creator": null,
   "parent": "PPY-326f675d-d439-4169-a287-a8235e626525",
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "b61f0574-12de-4f86-837c-f84457ff8e2b",
+      "author": "home",
+      "text": "Closed 2026-12-22 as finished (backlog cleanup Ryan approved; checked against the released code, 6.44.2). Fixed: a sign-in on a site where web, CLI and console share one client is now accepted for applying a picture (commit ee958567b, with tests). A live check on Anth.us after its next deploy would confirm. Evidence: Commit ee958567b 'an editor's session on a site with one shared sign-in client may apply a picture'; image_service.py:163 APPLY_THROUGH now maps unseparated-session to 'signed-in'; tests: src/papyrus_content/images/apply_test.py:121 (shared-client environment) and features_backend/stories/image-apply-signed-in.feature. Live on Anth.us: picture applies on 2026-12-15 passed the sign-in check and were stopped only by a citation error in the Story text.",
+      "created_at": "2026-12-23T02:34:52.778286Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-opus-5-6",
+        "name": "Papyrus lead"
+      }
+    }
+  ],
   "created_at": "2026-12-15T00:02:28.145792Z",
-  "updated_at": "2026-12-15T00:02:28.145855Z",
-  "closed_at": null,
+  "updated_at": "2026-12-23T02:34:52.922728Z",
+  "closed_at": "2026-12-23T02:34:52.922562Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
-  "custom": {}
+  "custom": {
+    "project_label": "PPY",
+    "source": "shared"
+  }
 }

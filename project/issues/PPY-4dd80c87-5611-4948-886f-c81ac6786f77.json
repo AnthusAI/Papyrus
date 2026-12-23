@@ -3,18 +3,34 @@
   "title": "stories localize --story X --automation ID on the operator lane gets no answer from runAutomation",
   "description": "Seen 2026-11-30 on Machines on Machines, 5.155.0: `papyrus --auth iam stories localize --story item-gaming-cinderbelt-test-bot-and-human-playtesting --language es-419 --automation newsroom.machines-on-machines.anth.us.story-localize` printed 'the automation ... did not start: no answer' twice. `papyrus --auth iam automations run --id <same> --input {...}` started it at once, and `stories localize --all --language es-419 --automation <same>` queued 19.\n\nCause (story_commands.py, single-story --automation branch): it always calls the signed-in GraphQL mutation `runAutomation` through `client.graphql`; on the operator lane that answer is empty. `automations run` on the operator lane calls `run_now` instead (automations.py).\n\nFix: the single-story path starts the run the same way per lane as `automations run` (one shared start function, no second path).\n\n```gherkin\nFeature: Starting one translation through the site's automation\n  Scenario: An operator starts one translation\n    Given an operator signed in with AWS credentials\n    When they run stories localize for one Story with --automation\n    Then the automation starts the run\n    And the command prints the run key\n\n  Scenario: An editor starts one translation\n    Given an editor signed in with papyrus login\n    When they run stories localize for one Story with --automation\n    Then the automation starts the run through runAutomation\n```",
   "type": "bug",
-  "status": "open",
+  "status": "closed",
   "priority": 2,
   "assignee": null,
   "creator": null,
   "parent": "PPY-25115792-da24-43d7-993a-ffec69adff32",
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "ef191e79-9ad2-4600-acc6-816ce0e06031",
+      "author": "home",
+      "text": "Closed 2026-12-22 as obsolete (backlog cleanup Ryan approved; checked against the released code, 6.44.2). The single-Story --automation path that called runAutomation no longer exists; a single translation is now requested with 'stories localizations create', and --all --automation queues records. Closing as obsolete. Evidence: origin/main src/papyrus_content/story_commands.py:663-664 refuses --story with --all; no runAutomation reference remains in story_commands.py or localize/; a single Story is now 'stories localizations create <id> --language', which writes a request (grammar/stories.py:76-79).",
+      "created_at": "2026-12-23T02:34:53.057165Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-opus-5-6",
+        "name": "Papyrus lead"
+      }
+    }
+  ],
   "created_at": "2026-11-30T04:33:29.100104Z",
-  "updated_at": "2026-11-30T04:33:29.100198Z",
-  "closed_at": null,
+  "updated_at": "2026-12-23T02:34:53.193676Z",
+  "closed_at": "2026-12-23T02:34:53.193654Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
-  "custom": {}
+  "custom": {
+    "project_label": "PPY",
+    "source": "shared"
+  }
 }

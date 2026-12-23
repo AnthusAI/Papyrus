@@ -3,23 +3,39 @@
   "title": "A deploy render that finds the site's lease held is queued, never reported done; the IAM operator projection reads story history",
   "description": "Found on the 2026-12-14 Machines on Machines deploy (navy text change never went live). Why: (1) run_deploy_render_task caught ProjectionLeaseHeld, logged {deployRender: {ok: true, skipped}} and answered ok, so CloudFormation recorded the new render fingerprint and a redeploy of the same commit would not render; the deploy went green with no static files or v= hash written. A skipped render counted as done. Fix: the render is queued as the __deploy-render__ job in the build queue the item-pages pass uses (task deploy-render-shell scheduled as backstop); a drain builds it first (before stories and the item-pages pass), the log and the custom resource answer say queued. Raising the lease wait was rejected: no workaround. (2) papyrus --auth iam system pages project --all failed on sites with story history: GraphQLRequestError A verified editor is required, from spime_source._events calling the storyActivityPage field, which only accepted a signed-in editor, while the Lambda reads the story-activity table directly. Fix: the field also accepts the account's own IAM principals (is_operator_of_this_account), with an optional tenantId for shared stacks; every other principal is still refused. Specs: features_backend/platform/deploy-render-queued.feature, features_backend/stories/spime-event-pages.feature.",
   "type": "bug",
-  "status": "open",
+  "status": "closed",
   "priority": 1,
   "assignee": null,
   "creator": null,
   "parent": null,
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "67ff99fe-6bb3-4dba-97f5-35924ea74313",
+      "author": "home",
+      "text": "Closed 2026-12-22 as finished (backlog cleanup Ryan approved; checked against the released code, 6.44.2). Fixed in b92e66d4e: a deploy render that finds the lease held is queued, not recorded as done, and the IAM projection reads story history. Evidence: Commit b92e66d4e (2026-12-14): the render is queued as the __deploy-render__ job instead of reported done; specs features_backend/platform/deploy-render-queued.feature and procedures/newsroom/tests/test_deploy_render_queued.py; and storyActivityPage accepts the operator's IAM principal (spime-event-pages.feature).",
+      "created_at": "2026-12-23T02:34:53.896137Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-opus-5-6",
+        "name": "Papyrus lead"
+      }
+    }
+  ],
   "created_at": "2026-12-15T04:12:16.623710Z",
-  "updated_at": "2026-12-15T04:12:26.826720Z",
-  "closed_at": null,
-  "right_now_summary": null,
-  "right_now_updated_at": null,
-  "custom": {},
+  "updated_at": "2026-12-23T02:34:54.042519Z",
+  "closed_at": "2026-12-23T02:34:54.042493Z",
   "agent": {
     "platform": "claude_code",
     "model": "Claude Sonnet 5.5",
     "name": "Claude"
+  },
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {
+    "project_label": "PPY",
+    "source": "shared"
   }
 }

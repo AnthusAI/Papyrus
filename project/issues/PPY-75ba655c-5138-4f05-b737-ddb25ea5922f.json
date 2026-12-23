@@ -3,18 +3,34 @@
   "title": "save-revision refuses the first save of a new Story as stale_revision",
   "description": "A Story made with no text has one version, v1, with versionState draft. agent_save_story_draft_action (amplify/functions/content-actions/handler.py) required versionState current, so stories save-revision always failed with stale_revision on every new Story, on every site (present in v6.8.0 through develop). The transaction already accepts draft; the precheck did not. The error also said 'Refresh the card'; agent errors now give the expected and actual version and the command to read again. Gherkin: features_backend/stories/story-first-save-from-empty.feature.",
   "type": "bug",
-  "status": "open",
+  "status": "closed",
   "priority": 0,
   "assignee": null,
   "creator": null,
   "parent": null,
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "f88996eb-3f56-44d1-aa86-ff6bbf2bc3bb",
+      "author": "home",
+      "text": "Closed 2026-12-22 as finished (backlog cleanup Ryan approved; checked against the released code, 6.44.2). The first save-revision of a new Story is no longer refused as stale, fixed in 6.15.0 with a spec for both the first save and a really stale save. Evidence: Commit ddebcaf3a (v6.15.0). amplify/functions/content-actions/handler.py:1549 now accepts versionState current or draft in agent_save_story_draft_action; features_backend/stories/story-first-save-from-empty.feature has the first-save scenario and the genuinely-stale scenario.",
+      "created_at": "2026-12-23T02:21:45.615313Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-opus-5-6",
+        "name": "Papyrus lead"
+      }
+    }
+  ],
   "created_at": "2026-12-12T07:30:44.751755Z",
-  "updated_at": "2026-12-12T07:30:44.752271Z",
-  "closed_at": null,
+  "updated_at": "2026-12-23T02:21:45.751791Z",
+  "closed_at": "2026-12-23T02:21:45.751765Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
-  "custom": {}
+  "custom": {
+    "project_label": "PPY",
+    "source": "shared"
+  }
 }

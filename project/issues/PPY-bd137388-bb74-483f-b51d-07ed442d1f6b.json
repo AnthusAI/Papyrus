@@ -3,17 +3,30 @@
   "title": "The fact_check step cannot be completed over the hosted MCP tools: check-facts is command-line only",
   "description": "Reported 2026-12-12 from a content session using the Anth.us MCP App (story content-item-same-engine-different-cars-a-field-guide-to-ai-coding-agents-01bcad747f4f0745, v5). `stories check-facts` answers {\"code\":\"unavailable\",\"message\":\"papyrus stories check-facts is not available on this site.\"} on both the read and write tools, is not listed by `stories --help`, and its flags take local files (--worklist-file, --record answers.yaml) that an MCP client cannot pass. `steps complete --step fact_check` refuses an agent ('no citation check is recorded for this version') and `stories publish` blocks and names check-facts, so only a person skipping the step gets past the gate.\n\nFix (PR feat/citation-check-hosted): two verbs from one operation, on the command line and the hosted tools. `stories citations worklist <id> [--version N]` returns the citation worklist as structured data (a read); `stories citations record <id>` takes the filled-in answers as its body (JSON or YAML, like a story's text) and records the check through the same `check_and_record`, so code still proves each quoted line is in the source and only a check with no finding closes the step, by the caller by name. The local-file path is removed, not wrapped: `check-facts` is gone and its `--worklist-file`/`--record`/`sourceTextFile` forms with it (a site that refuses programs is now read from `sourceText` in that source's answers). Every hint, guide, skill and refusal names the new verbs.",
   "type": "bug",
-  "status": "open",
+  "status": "closed",
   "priority": 1,
   "assignee": null,
   "creator": null,
   "parent": null,
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "9e07dcdb-ea85-49fe-9d87-fc4fd9d7ecb9",
+      "author": "home",
+      "text": "Closed 2026-12-22 as finished (backlog cleanup Ryan approved; checked against the released code, 6.44.2). The fact-check step can now be completed over the hosted tools with `stories citations worklist` and `stories citations record`, released in 6.17.0. The command-line-only check-facts form was removed. Evidence: Commit 61870b2f3 (v6.17.0). docs/operator-cli.md:493-494 lists `papyrus stories citations worklist` and `stories citations record` as MCP and CLI; check-facts and its local-file flags are gone from src and docs; features_backend/stories/story-fact-check.feature updated in the same commit.",
+      "created_at": "2026-12-23T02:21:45.346627Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-opus-5-6",
+        "name": "Papyrus lead"
+      }
+    }
+  ],
   "created_at": "2026-12-12T13:26:42.800225Z",
-  "updated_at": "2026-12-12T13:26:42.800635Z",
-  "closed_at": null,
+  "updated_at": "2026-12-23T02:21:45.480890Z",
+  "closed_at": "2026-12-23T02:21:45.480869Z",
   "agent": {
     "platform": "claude_code",
     "model": "claude-sonnet-5-5",
@@ -21,5 +34,8 @@
   },
   "right_now_summary": null,
   "right_now_updated_at": null,
-  "custom": {}
+  "custom": {
+    "project_label": "PPY",
+    "source": "shared"
+  }
 }

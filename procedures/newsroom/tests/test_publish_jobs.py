@@ -336,6 +336,25 @@ class AsynchronousPublishTest(LockTableCase):
         self.assertEqual(self.projected, [])
         self.assertEqual(self.jobs_status()["state"], QUEUED)
 
+    def test_a_retry_that_finds_the_site_still_busy_leaves_the_story_queued_and_is_not_a_failure(self) -> None:
+        self.publish()
+        self.lease.held_by_other = True
+        with self.assertRaises(handler.ProjectionTaskFailed):
+            handler.handler({"projectionTask": self.scheduled[0]}, None)
+        self.assertEqual(handler.handler({"projectionTask": self.scheduled[0]}, None), {"ok": True, "queued": True})   # no dead letter
+        self.assertEqual(self.jobs.queued_items(), {"story-1"})
+        self.lease.held_by_other = False
+        handler.handler({"projectionTask": {"task": "drain"}}, None)   # what the holder asks for on letting go
+        self.assertEqual((self.projected, self.jobs_status()["state"], self.jobs.queued_items()), (["story-1"], DONE, set()))
+
+    def test_a_build_nobody_asked_for_by_job_gets_a_record_while_it_waits(self) -> None:
+        self.lease.held_by_other = True
+        task = {"projectionTask": {"task": "item", "itemId": "story-1"}}   # a draft preview's build: no job id
+        with self.assertRaises(handler.ProjectionTaskFailed):
+            handler.handler(task, None)
+        self.assertEqual(self.jobs_status()["state"], QUEUED)   # the freshness alarm reads this record
+        self.assertEqual(handler.handler(task, None), {"ok": True, "queued": True})
+
     def test_the_lease_holder_builds_what_was_queued_and_the_queued_build_retry_then_does_nothing(self) -> None:
         published_story(self.client, "story-2")
         self.publish("story-1")

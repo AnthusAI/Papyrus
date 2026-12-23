@@ -3,7 +3,7 @@
   "title": "knowledge-query Lambda fails: No module named 'tiktoken'",
   "description": "amplify/functions/knowledge-query/requirements.txt is intentionally empty (old note says it falls back to regex token counting), but src/papyrus_knowledge_query/tokens.py now requires tiktoken and fails without it (no fallbacks rule). The semantic corpus query fails on MoM. Ship tiktoken (and its encoding data, offline in Lambda) with the function.",
   "type": "bug",
-  "status": "open",
+  "status": "closed",
   "priority": 1,
   "assignee": null,
   "creator": null,
@@ -17,12 +17,27 @@
       "text": "Fix: requirements.txt now pins tiktoken (package, checkout and Docker bundles install it); the o200k_base encoding is vendored in src/papyrus_knowledge_query/tiktoken_cache and the function sets TIKTOKEN_CACHE_DIR to it, so nothing downloads at cold start. Tests: src/papyrus_knowledge_query/bundle_test.py and features_backend/knowledge/knowledge-query-bundle-tiktoken.feature. Live after each site's backend deploy.",
       "created_at": "2026-12-13T10:51:46.562374Z",
       "comment_type": "default"
+    },
+    {
+      "id": "97a9ed45-e69c-4619-86c1-6b605368588e",
+      "author": "home",
+      "text": "Closed 2026-12-22 as finished (backlog cleanup Ryan approved; checked against the released code, 6.44.2). The knowledge-query function now ships tiktoken and its encoding, so the semantic corpus query no longer fails on a missing module. Released in 6.15.0 and reached each site with its backend deploy. Evidence: Commit e441fb221 (v6.15.0). amplify/functions/knowledge-query/requirements.txt:1 pins tiktoken; amplify/functions/knowledge-query/resource.ts:21,63 sets TIKTOKEN_CACHE_DIR; encoding vendored at src/papyrus_knowledge_query/tiktoken_cache; src/papyrus_knowledge_query/bundle_test.py and features_backend/knowledge/knowledge-query-bundle-tiktoken.feature fail if any is missing.",
+      "created_at": "2026-12-23T02:21:46.160864Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-opus-5-6",
+        "name": "Papyrus lead"
+      }
     }
   ],
   "created_at": "2026-12-13T10:49:16.458615Z",
-  "updated_at": "2026-12-13T10:51:46.562629Z",
-  "closed_at": null,
+  "updated_at": "2026-12-23T02:21:46.296818Z",
+  "closed_at": "2026-12-23T02:21:46.296798Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
-  "custom": {}
+  "custom": {
+    "project_label": "PPY",
+    "source": "shared"
+  }
 }

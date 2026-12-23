@@ -3,7 +3,7 @@
   "title": "Section decisions use editor-filed neighbours as evidence and as the gate",
   "description": "Ryan approved 2026-12-13 from the backtest PPY-f41e27 (10 nearest editor-filed References, similarity-weighted majority Section: 84.6% leave-one-out; 96% when the share is at least 70%; 100% unanimous; about 50% below 70%).\n\nDesign (docs/reference-auto-section.md, 'Neighbour evidence'): one shared module src/papyrus_content/reference_neighbours.py. For a Reference with a summary vector, one S3 Vectors query (the 100 nearest accepted References in its corpus, the most one query returns), then point reads of the candidates' rows, nearest first, until 10 have a Section a PERSON set (actor kind human, or none recorded; never cyclotron/agent/rule, so the selector never learns from itself). Returns each neighbour's Section and similarity and the similarity-weighted share per Section. No vector, or fewer than 10 editor-filed neighbours: 'not available' with the code and reason, never an empty result. Callers outside the site function ask through a new referenceNeighbours mutation of the site's data API, answered by content-actions (which already holds the index and grants), so no runner or CLI IAM change.\n\nSelector: the neighbour sentence ('8 of the 10 closest editor-filed References are in Security, 2 in Music.') is added to the Reference text of each Section decision. A Section is set automatically only when the selector's choice clears its learned threshold AND equals the neighbours' majority with a share of at least 70% (SECTION_AGREEMENT_SHARE, the measured cut). Otherwise left for an editor with the reason (run reason neighbours_disagree); a machine tag the neighbours no longer support is cleared. Where evidence is unavailable the current behaviour stands and the Section's reason records the neighbour check was not available. The Section proof reports selector.neighbourAgreement (overall, at/above and below the cut, unanimous, not-available by reason).\n\nNo numbers beyond the measured k=10 and 70%; documented with the backtest as their source.",
   "type": "story",
-  "status": "blocked",
+  "status": "closed",
   "priority": 2,
   "assignee": null,
   "creator": null,
@@ -94,11 +94,23 @@
         "model": "claude-opus-5-6",
         "name": "Papyrus lead"
       }
+    },
+    {
+      "id": "215b79e4-c95c-4980-a84e-dcbdb0ead7c0",
+      "author": "home",
+      "text": "2026-12-22: done and live on Machines on Machines. After the TypeSafe refill, ten runs for References accepted today all completed: two Sections set (each at 100% against the learned 97% bar, with the neighbour check agreeing: 'All 10 of the closest...' and '8 of the 10 closest...'), four held back because the neighbours disagreed, four below the bar. No errors. Fix released in 6.44.1 (#2948); the automation is enabled. References accepted while it was failing this afternoon keep no Section unless it is woken for them; a person can set one as before.",
+      "created_at": "2026-12-23T02:14:55.364018Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-opus-5-6",
+        "name": "Papyrus lead"
+      }
     }
   ],
   "created_at": "2026-12-13T11:42:14.161723Z",
-  "updated_at": "2026-12-23T01:13:44.771610Z",
-  "closed_at": null,
+  "updated_at": "2026-12-23T02:14:55.703766Z",
+  "closed_at": "2026-12-23T02:14:55.703717Z",
   "agent": {
     "platform": "claude_code",
     "model": "claude-opus-5-5",

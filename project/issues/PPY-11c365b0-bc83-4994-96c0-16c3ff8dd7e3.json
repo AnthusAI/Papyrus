@@ -3,7 +3,7 @@
   "title": "Pilobol.us P3-09: move domains to the new apps, retire old apps/stack/empty backend/PAT, docs and procedures",
   "description": "## Goal\nFinish the cutover: move the domains to the new apps, retire the old apps, old stack, old empty backend and the PAT secret, and update docs and procedures so the desk publishes through the CMS.\n\n## Context (FACT, 2026-10-06)\n- Old CMS app d11eu9hbs2mipk (stack amplify-app-shell-pilobol-us, domain newsroom.pilobol.us), old reader d1od6t7lzbwanr (domains pilobol.us and www, hand-made, env var NAME ELEVENLABS_API_KEY, never print its value). Old backend: nested Amplify stacks amplify-d11eu9hbs2mipk-main-branch-... (empty; Cognito domain prefix papyrus-pilobol-us). Secret amplify/github-app-token (PAT) has no other user (only one app-shell stack exists; re-check).\n- Hosted zone Z09961547QX1VHIXOBD7 is in this account. Brief downtime is accepted (pre-production). DNS does not change at the registrar; the Amplify domain associations move. The Auritus origin stays pilobol.us.\n- Narration: article text is unchanged (importer verbatim), origin unchanged, so the 11 narrations keep working; spot check one.\n\n## Exact steps\n1. Ryan (or on his yes): delete the domain associations from the old apps (aws amplify delete-domain-association), then delete the old CMS stack amplify-app-shell-pilobol-us and the old backend stacks (empty) and the old apps. If the new backend used a temporary Cognito prefix, nothing else to do (or switch to papyrus-pilobol-us with one backend deploy).\n2. Update infra/site.json with domains (newsroom.pilobol.us, staging.pilobol.us, pilobol.us) and the OAuth redirect URLs; Ryan yes to the stack update; wait for certificates. Add www as a second subdomain on the reader if the template supports it (otherwise note it).\n3. Verify: https://pilobol.us and www serve the site, one article page in a browser with the narration player working, https://newsroom.pilobol.us/newsroom loads, https://staging.pilobol.us gates anonymous users, robots.txt on production allows.\n4. Cleanup (Ryan yes): delete secret amplify/github-app-token (recovery window); decide the ELEVENLABS_API_KEY var (goes with the old reader app).\n5. Docs: rewrite Pilobol.us AGENTS.md (deployment via Amplify GitHub App; build via reader/build.py; publishing = human Publish in /newsroom; automation stays board-only), README, skills text that tells agents to commit under web/content; Papyrus PR: delete publications/pilobol_us and publications/pilobolus, the brand import in repo-root papyrus.config.ts, PILOBOL_US_THEME_PACK_TOKENS; replace bootstrap.md with a pointer to docs/migrations/pilobol-us.md; update docs/site-hosting.md and standard-site 3.3. Update /Users/home/Projects/Pilobolus/site.yml (local file).\n\n## Acceptance checks\nDomains answer from the new apps; old apps and stacks gone; Papyrus CI green after the core cleanup; grep shows no Pilobol.us brand logic in src or lib outside tests and docs.\n\n## Rollback\nGit history and the tag pre-cms-cutover; the old resources are gone by design.\n\n## Risks\nCertificate validation wait; a domain cannot be on two apps (delete first).\n\n## Needs Ryan\nStep 1 deletions, step 2 yes, step 4 secret deletion.\n\n## Common rules (Phase 3 Pilobol.us, simplified plan v2)\n- Plan: docs/migrations/pilobol-us.md (PR AnthusAI/Papyrus#128). Ryan 2026-10-06: Pilobol.us is PRE-PRODUCTION, Git history is the rollback, HARD CUTOVER: no soak, no Git freeze, no dual Git/CMS build path, no parity gate, brief downtime is fine. New Amplify apps are created from the template; the old apps and the old EMPTY backend are retired at the end.\n- Read AGENTS.local.md first. AWS_PROFILE=legacy, us-east-1 (SSO is Ryan's). Never print env var or secret VALUES (names only). Never run ampx pipeline-deploy locally. Creating, changing or deleting AWS resources needs Ryan's explicit yes in chat for that step; deleting data or stacks is done by Ryan (or on his explicit yes).\n- Never build in /Users/home/Projects/Pilobol.us (its build rewrites content): use a fresh clone or a worktree.\n- Papyrus repo: worktree of origin/develop under /Users/home/Projects/Papyrus-worktrees/, feature/PPY-<id>-<slug>, PR into develop, never merge to main, never git stash, trailer Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>, PR body ends with the Claude Code generated-with line. Pilobol.us repo: feature branch + PR, never push to its main. In /Users/home/Projects/Papyrus only run kbs.\n- Keep article text verbatim (the importer already does; narration hashes depend on it). The Auritus embed is origin-locked to the site key's origin; the production origin stays pilobol.us, so nothing changes there (narration will not play on temporary amplifyapp.com URLs: expected).\n- Update this ticket with branch, PR link and command output when done.",
   "type": "sub-task",
-  "status": "open",
+  "status": "closed",
   "priority": 1,
   "assignee": null,
   "creator": null,
@@ -106,12 +106,27 @@
       "text": "Verified by Ryan 2026-10-10: Google sign-in at https://newsroom.pilobol.us/ works in a private window (root-mounted newsroom, Pilobolus Google client). The earlier \"Invalid login token. Couldn't verify signed token\" in his normal browser was stale sign-in data from earlier setups on that origin; fix = clear site data for newsroom.pilobol.us. Remaining: Preview on a draft (staging).",
       "created_at": "2026-10-10T17:04:04.862950Z",
       "comment_type": "default"
+    },
+    {
+      "id": "dd9839fa-efdb-4d28-aa71-103f2872e4b9",
+      "author": "home",
+      "text": "Closed 2026-12-22 on Ryan's yes. The October move is over: Threat Intelligence, Anth.us, Pilobol.us and p.apyr.us each have their CMS app and backend in the new Papyrus account and are served through their own edge (checked 2026-12-22: apps, stacks and all three public sites answering). This step was not checked line by line. Whether the old app and backend were shut down is not known; PPY-c7b06c keeps that.",
+      "created_at": "2026-12-23T02:50:22.073211Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-opus-5-6",
+        "name": "Papyrus lead"
+      }
     }
   ],
   "created_at": "2026-10-06T12:39:27.341425Z",
-  "updated_at": "2026-10-10T17:04:04.862998Z",
-  "closed_at": null,
+  "updated_at": "2026-12-23T02:50:22.453985Z",
+  "closed_at": "2026-12-23T02:50:22.453946Z",
   "right_now_summary": "Google sign-in works; the team is fixing staging preview access for draft articles.",
   "right_now_updated_at": "2026-10-10T17:04:07.084364Z",
-  "custom": {}
+  "custom": {
+    "project_label": "PPY",
+    "source": "shared"
+  }
 }

@@ -3,7 +3,7 @@
   "title": "Link Kanbus editorial work to canonical Stories",
   "description": "As an editor, I want the remaining production board behavior to use canonical CMS contracts.\n\nFeature: Link Kanbus editorial work to canonical Stories\n  Scenario: Observable acceptance\n    Given editorial work and a canonical Story in the same authorized publication\n    When an editor links the work to that Story\n    Then the stable relationship survives reload and the UI can navigate it without linking across unauthorized publications\n\nPlanning only. No new implementation, deployment, paid call or permission is authorized by this record.",
   "type": "story",
-  "status": "open",
+  "status": "closed",
   "priority": 2,
   "assignee": null,
   "creator": null,
@@ -17,7 +17,6 @@
       "text": "2026-10-16 reconciliation: Status describes remaining acceptance, not implementation authorization.",
       "created_at": "2026-10-16T20:46:43.150335Z",
       "comment_type": "default",
-      "data": {},
       "agent": {
         "platform": "codex",
         "model": "gpt-6.1-sol",
@@ -32,17 +31,24 @@
       "author": "unknown",
       "text": "2026-10-17: Likely superseded by PPY-ad3da5 (one content item, one lifecycle). Once work and the content item are the same record, there is nothing separate to link. Revisit when that milestone lands.",
       "created_at": "2026-10-17T12:40:30.692847Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "9a0c6697-dd7d-402a-97e8-3063fd6a851d",
+      "author": "home",
+      "text": "Closed 2026-12-22 on Ryan's yes. Stories now carry their own work: stage, checklist and assignments live on the Story itself (one content item, one lifecycle, PPY-ad3da5, closed), so Kanbus cards are no longer linked to them.",
+      "created_at": "2026-12-23T02:50:28.886162Z",
       "comment_type": "default",
-      "data": {},
-      "agent": null
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-opus-5-6",
+        "name": "Papyrus lead"
+      }
     }
   ],
   "created_at": "2026-10-16T20:46:43.090467Z",
-  "updated_at": "2026-10-17T12:40:30.692987Z",
-  "closed_at": null,
-  "right_now_summary": null,
-  "right_now_updated_at": null,
-  "custom": {},
+  "updated_at": "2026-12-23T02:50:29.045439Z",
+  "closed_at": "2026-12-23T02:50:29.045410Z",
   "agent": {
     "platform": "codex",
     "model": "gpt-6.1-sol",
@@ -50,6 +56,12 @@
     "settings": {
       "reasoning_effort": "medium"
     }
+  },
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {
+    "project_label": "PPY",
+    "source": "shared"
   },
   "agent_assignment": null
 }
