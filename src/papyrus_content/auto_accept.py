@@ -11,8 +11,7 @@ Editors Accept or Reject. This pass accepts a pending Reference on its own when 
   per site only ``startBar``, ``floorBar`` and ``halfLifeVotes`` are configured.
 * **Nobody voted in the time editors normally take, learned per publication.** The delay is the ``q``-quantile (a policy setting, default 0.9)
   of the time from the moment a Reference first became visible in the curation queue (``queue_arrival``) to a human vote, over the publication's human
-  votes; a candidate has waited when ``now - queue_arrival`` reaches it. Not from ``createdAt``: a backlog curated late would stretch the wait to days. For the same reason only votes on References that arrived after ``since`` teach the wait: a vote on an item already
-  waiting when the scale went live is a backlog pass (counted as ``backlogVotes``), not an editor's response time.
+  votes; a candidate has waited when ``now - queue_arrival`` reaches it. Not from ``createdAt``: a backlog curated late would stretch the wait to days.
   Without any vote there is no learned wait: it is zero. A Reference with no recorded queue arrival is counted (``withoutQueueArrival`` for a pending one,
   ``votesWithoutQueueArrival`` for a vote), never measured from ``createdAt``, and is not a candidate.
 
@@ -295,14 +294,10 @@ def run_auto_accept(client: Any, publication: Mapping[str, Any], policy: Mapping
     voted, unclassified = tally_votes(row for status in ("accepted", "rejected") for row in current_references(client, corpus_id, status))
     result["unclassifiedVotes"] = unclassified   # accepted or rejected with no recorded actor kind: left out of the votes, and shown, never hidden
     latencies: list[float] = []
-    since_at = parse_time(since)
-    result["backlogVotes"] = 0
     for row in voted:
         arrival, voted_at = queue_arrival(row), parse_time(str(row.get("curationStatusUpdatedAt") or ""))
         if arrival is None:
             result["votesWithoutQueueArrival"] += 1   # shown, never measured from createdAt
-        elif since_at is not None and arrival < since_at:
-            result["backlogVotes"] += 1   # a vote on an item that was already waiting when the scale went live is a backlog pass, not an editor's response time
         elif voted_at is not None and (voted_at - arrival).total_seconds() > 0:
             latencies.append((voted_at - arrival).total_seconds())
     learned_delay = quantile(latencies, policy["latencyQuantile"])   # None without any editor vote: then there is no wait, so a site with no curation still accepts

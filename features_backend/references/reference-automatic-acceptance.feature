@@ -103,13 +103,6 @@ Feature: A confident prediction nobody voted on is accepted automatically, on a 
     Then the Reference is accepted by "auto:cyclotron"
     And the log line has a learned delay of 2 days from 40 samples
 
-  Scenario: Votes on a backlog that was already waiting when the scale went live do not stretch the wait
-    Given the sliding scale first ran on "anth-us" 10 days ago
-    And the editors accepted 40 References the Cyclotron was 90% sure were relevant, each within 2 days of reaching the queue, though created 20 days before
-    When the operator dry-runs the automatic acceptance for "anth-us"
-    Then the log line has no learned delay
-    And the log line counts 40 backlog votes
-
   Scenario: A Reference that reached the queue more recently than the editors' usual time stays pending however old it is
     Given the editors accepted 40 References the Cyclotron was 90% sure were relevant, each within 2 days of reaching the queue, though created 20 days before
     And a pending Reference created 20 days ago that reached the curation queue 1 days ago, which the Cyclotron judged relevant with 95% confidence
