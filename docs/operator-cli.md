@@ -352,9 +352,9 @@ Sources the newsroom has collected, to accept or reject.
 | `papyrus references show <id>` | Read one Reference with its version-id and revision. | editorial | MCP and CLI |
 | `papyrus references text show <id> [--offset N] [--length N]` | Read a slice of a Reference's captured text. | editorial | MCP and CLI |
 | `papyrus references create <url> --title VALUE --rationale VALUE [--stars N] [--section VALUE]` | Add a source by its address; it is approved at once. | editorial | MCP and CLI |
-| `papyrus references approve <id> --version-id VALUE --revision VALUE [--note VALUE] [--reason-code duplicate|low_quality|other|out_of_scope|policy_exclusion|provenance|unavailable]` | Accept a Reference into the newsroom's sources. | editorial | MCP and CLI |
-| `papyrus references reject <id> --version-id VALUE --revision VALUE --note VALUE [--reason-code duplicate|low_quality|other|out_of_scope|policy_exclusion|provenance|unavailable]` | Reject a Reference, with a reason. | editorial | MCP and CLI |
-| `papyrus references set-rating <id> --version-id VALUE --revision VALUE --stars N` | Rate a Reference from 1 to 5 stars. | editorial | MCP and CLI |
+| `papyrus references approve <id> --version-id VALUE --revision VALUE [--note VALUE] [--reason-code duplicate|low_quality|other|out_of_scope|policy_exclusion|provenance|unavailable] [--on-instruction-of VALUE] [--quote VALUE]` | Accept a Reference into the newsroom's sources. | editorial | MCP and CLI |
+| `papyrus references reject <id> --version-id VALUE --revision VALUE --note VALUE [--reason-code duplicate|low_quality|other|out_of_scope|policy_exclusion|provenance|unavailable] [--on-instruction-of VALUE] [--quote VALUE]` | Reject a Reference, with a reason. | editorial | MCP and CLI |
+| `papyrus references set-rating <id> --version-id VALUE --revision VALUE --stars N [--on-instruction-of VALUE] [--quote VALUE]` | Rate a Reference from 1 to 5 stars. | editorial | MCP and CLI |
 | `papyrus references clear-rating <id> --version-id VALUE --revision VALUE` | Remove a Reference's star rating. | editorial | MCP and CLI |
 | `papyrus references set-section <id> --version-id VALUE --revision VALUE [--section VALUE] [--clear]` | Set or clear an accepted Reference's section. | editorial | MCP and CLI |
 | `papyrus references concepts link <id> --concept VALUE [--note VALUE] [--reinstate]` | Tag a Reference with an accepted Concept. | editorial | MCP and CLI |

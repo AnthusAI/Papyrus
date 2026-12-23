@@ -23,7 +23,7 @@ papyrus references clear-rating ref-123 --version-id v-9 --revision 2026-12-07T1
 
 Rating a Reference accepts it, in the same write, as the person who rated: a star on a pending, rejected or archived Reference accepts it; a star on an acceptance the router or an agent made confirms it as that person's and keeps its section; a person's own acceptance is left as it was. `clear-rating` leaves the status alone.
 
-An agent's star on the hosted tools is an agent decision. It accepts a pending or archived Reference, or one a machine rejected, and leaves any acceptance as it was. It never overrides a rejection a person made: the rating is saved and the Reference stays rejected. A person's own star accepts it again.
+An agent's star on the hosted tools is an agent decision. It accepts a pending or archived Reference, or one a machine rejected, and leaves any acceptance as it was. It never overrides a rejection a person made: the rating is saved and the Reference stays rejected. A person's own star accepts it again. So does an agent's star that records who asked for it (`--on-instruction-of NAME --quote WORDS`, both optional): it is that person's star, and the acceptance it makes counts as theirs.
 
 ## An unattended agent suggests, a signed-in editor decides
 

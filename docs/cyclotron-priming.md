@@ -597,7 +597,7 @@ Reference itself (`curationActorKind`, `curationReasonCode`, `curationSectionId`
 `curationStatusReason`). The Newsroom's curation Lambda records
 `curationActorKind: "human"` only when AppSync supplied a user-pool subject claim
 for the caller; request arguments cannot claim it, and IAM-signed service callers
-and agents record `agent`. The Cyclotron's own accept or reject records `cyclotron`,
+and agents record `agent` (with the person's name and words in `curationDelegation` when one asked for it, which makes the vote that person's). The Cyclotron's own accept or reject records `cyclotron`,
 a monitor rule `rule`, and a catalog registration `catalog`. A Reference keeps only
 its latest vote; the history of earlier votes lives in the Cyclotron's feedback.
 A Reference with no recorded actor kind never teaches. The helpers are in

@@ -288,16 +288,26 @@ from .skills import StaffSkillCommands   # PPY-41bb26: skills list and show
 from .file_requests import StaffFileRequests   # PPY-c08b0b: files request
 
 
-DIRECT_REVIEW_REFERENCE_MUTATION = """mutation ReviewReference($referenceId: ID!, $action: String!, $note: String, $reasonCode: String, $agentLabel: String) {
-  reviewReferenceCuration(referenceId: $referenceId, action: $action, note: $note, reasonCode: $reasonCode, agentLabel: $agentLabel) {
-    ok action referenceId status reasonCode
-  }
-}"""
-DIRECT_REFERENCE_STARS_MUTATION = """mutation SetReferenceStars($referenceId: ID!, $stars: Int, $agentLabel: String) {
-  setReferenceStars(referenceId: $referenceId, stars: $stars, agentLabel: $agentLabel) {
-    ok referenceId stars status
-  }
-}"""
+DECISION_ANSWER = "ok action referenceId status reasonCode"
+STARS_ANSWER = "ok referenceId stars status"
+DIRECT_DECISION_ARGUMENTS = {"referenceId": "ID!", "action": "String!", "note": "String", "reasonCode": "String", "agentLabel": "String"}
+AGENT_DECISION_ARGUMENTS = {"referenceId": "ID!", "lineageId": "ID!", "expectedRevision": "String!", "action": "String!", "note": "String", "reasonCode": "String"}
+DIRECT_STARS_ARGUMENTS = {"referenceId": "ID!", "stars": "Int", "agentLabel": "String"}
+AGENT_STARS_ARGUMENTS = {"referenceId": "ID!", "lineageId": "ID!", "stars": "Int!", "expectedRevision": "String!"}
+
+
+def instruction_record(principal: Any, on_instruction_of: str | None, quote: str | None) -> dict[str, str | None]:
+    """Who asked for a Reference decision, their words and the agent that carried them; empty when neither was given."""
+    given = {name: text.strip() for name, text in (("onInstructionOf", on_instruction_of or ""), ("quote", quote or "")) if text.strip()}
+    return {**given, "agentLabel": signed_in_agent_label(principal)} if given else {}
+
+
+def reference_mutation(operation: str, field: str, argument_types: dict[str, str], answer: str, instruction: dict[str, str | None]) -> str:
+    """The mutation text. The instruction's arguments are declared only when there is one, so a site that does not have them yet still takes every other decision."""
+    types = {**argument_types, **{name: "String" for name in instruction}}
+    declared = ", ".join(f"${name}: {graphql_type}" for name, graphql_type in types.items())
+    passed = ", ".join(f"{name}: ${name}" for name in types)
+    return f"mutation {operation}({declared}) {{\n  {field}({passed}) {{ {answer} }}\n}}"
 
 
 def caller_from_principal(principal: Any) -> Caller:
@@ -427,7 +437,8 @@ class StaffReads(
         return {"id": section_id, "title": (found or {}).get("title") or (found or {}).get("shortTitle")}
 
     def _decide_reference(self, principal: Principal, *, lineageId: str, expectedCurrentVersionId: str,
-                         expectedRevision: str, decision: str, note: str | None = None, reasonCode: str | None = None) -> dict:
+                         expectedRevision: str, decision: str, note: str | None = None, reasonCode: str | None = None,
+                         onInstructionOf: str | None = None, quote: str | None = None) -> dict:
         self._reference_scope()
         if decision == "reject" and not (note or "").strip():
             raise InvalidArgument("Invalid argument: note. A rejection needs a reason.", field="note")
@@ -436,20 +447,20 @@ class StaffReads(
         current = self._reference_get(principal, lineageId=lineageId)["reference"]
         if current["id"] != expectedCurrentVersionId or current["updatedAt"] != expectedRevision:
             raise StaleRevision("The Reference changed. Refresh the card and try again.")
+        instruction = instruction_record(principal, onInstructionOf, quote)
         if self.decides_as_signed_in_person:
-            direct = self.client.graphql(DIRECT_REVIEW_REFERENCE_MUTATION, {"referenceId": expectedCurrentVersionId, "action": decision, "note": note,
-                                                                           "reasonCode": reasonCode, "agentLabel": signed_in_agent_label(principal)})
+            direct = self.client.graphql(
+                reference_mutation("ReviewReference", "reviewReferenceCuration", DIRECT_DECISION_ARGUMENTS, DECISION_ANSWER, instruction),
+                {"referenceId": expectedCurrentVersionId, "action": decision, "note": note, "reasonCode": reasonCode,
+                 "agentLabel": signed_in_agent_label(principal), **instruction})
             answer = direct.get("reviewReferenceCuration")
             if not isinstance(answer, dict) or not answer.get("ok"):
                 raise RuntimeError("The site did not confirm the Reference decision.")
             return {"decision": answer, **self._reference_get(principal, lineageId=lineageId)}
-        mutation = """mutation AgentReviewReference($referenceId: ID!, $lineageId: ID!, $expectedRevision: String!, $action: String!, $note: String, $reasonCode: String) {
-          agentReviewReferenceCuration(referenceId: $referenceId, lineageId: $lineageId, expectedRevision: $expectedRevision, action: $action, note: $note, reasonCode: $reasonCode) {
-            ok action referenceId status reasonCode
-          }
-        }"""
-        result = self.client.graphql(mutation, {"referenceId": expectedCurrentVersionId, "lineageId": lineageId,
-            "expectedRevision": expectedRevision, "action": decision, "note": note, "reasonCode": reasonCode})
+        result = self.client.graphql(
+            reference_mutation("AgentReviewReference", "agentReviewReferenceCuration", AGENT_DECISION_ARGUMENTS, DECISION_ANSWER, instruction),
+            {"referenceId": expectedCurrentVersionId, "lineageId": lineageId, "expectedRevision": expectedRevision, "action": decision, "note": note,
+             "reasonCode": reasonCode, **instruction})
         answer = result.get("agentReviewReferenceCuration")
         if not isinstance(answer, dict) or not answer.get("ok"):
             raise RuntimeError("The site did not confirm the Reference decision.")
@@ -462,27 +473,26 @@ class StaffReads(
         return self._decide_reference(principal, **arguments)
 
     def reference_set_rating(self, principal: Principal, *, lineageId: str, expectedCurrentVersionId: str,
-                       expectedRevision: str, stars: int) -> dict:
+                       expectedRevision: str, stars: int, onInstructionOf: str | None = None, quote: str | None = None) -> dict:
         self._reference_scope()
         current = self._reference_get(principal, lineageId=lineageId)["reference"]
         if current["id"] != expectedCurrentVersionId or current["updatedAt"] != expectedRevision:
             raise StaleRevision("The Reference changed. Refresh the card and try again.")
+        instruction = instruction_record(principal, onInstructionOf, quote)
         if self.decides_as_signed_in_person:
-            return self._direct_stars(principal, lineageId, expectedCurrentVersionId, stars)
-        mutation = """mutation AgentReferenceStars($referenceId: ID!, $lineageId: ID!, $stars: Int!, $expectedRevision: String!) {
-          agentSetReferenceStars(referenceId: $referenceId, lineageId: $lineageId, stars: $stars, expectedRevision: $expectedRevision) {
-            ok referenceId stars status
-          }
-        }"""
-        result = self.client.graphql(mutation, {"referenceId": expectedCurrentVersionId, "lineageId": lineageId,
-                                                "stars": stars, "expectedRevision": expectedRevision})
+            return self._direct_stars(principal, lineageId, expectedCurrentVersionId, stars, instruction)
+        result = self.client.graphql(
+            reference_mutation("AgentReferenceStars", "agentSetReferenceStars", AGENT_STARS_ARGUMENTS, STARS_ANSWER, instruction),
+            {"referenceId": expectedCurrentVersionId, "lineageId": lineageId, "stars": stars, "expectedRevision": expectedRevision, **instruction})
         if not (result.get("agentSetReferenceStars") or {}).get("ok"):
             raise RuntimeError("The site did not confirm the Reference rating.")
         return {"rating": result["agentSetReferenceStars"], **self._reference_get(principal, lineageId=lineageId)}
 
-    def _direct_stars(self, principal: Principal, lineage_id: str, reference_id: str, stars: int | None) -> dict:
+    def _direct_stars(self, principal: Principal, lineage_id: str, reference_id: str, stars: int | None, instruction: dict[str, str | None] | None = None) -> dict:
         """Rate (1 to 5) or clear (``None``) as the signed-in person, through the editors' own ``setReferenceStars``."""
-        result = self.client.graphql(DIRECT_REFERENCE_STARS_MUTATION, {"referenceId": reference_id, "stars": stars, "agentLabel": signed_in_agent_label(principal)})
+        result = self.client.graphql(
+            reference_mutation("SetReferenceStars", "setReferenceStars", DIRECT_STARS_ARGUMENTS, STARS_ANSWER, instruction or {}),
+            {"referenceId": reference_id, "stars": stars, "agentLabel": signed_in_agent_label(principal), **(instruction or {})})
         if not (result.get("setReferenceStars") or {}).get("ok"):
             raise RuntimeError("The site did not confirm the Reference rating.")
         return {"rating": result["setReferenceStars"], **self._reference_get(principal, lineageId=lineage_id)}

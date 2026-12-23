@@ -375,6 +375,8 @@ const schema = a.schema({
       actorSub: a.string(),
       actorLabel: a.string(),
       agentLabel: a.string(),
+      onInstructionOf: a.string(),
+      quote: a.string(),
       note: a.string(),
       reasonCode: a.string(),
       decisionRelationId: a.id(),
@@ -397,6 +399,9 @@ const schema = a.schema({
       action: a.string().required(),
       note: a.string(),
       reasonCode: a.string(),
+      agentLabel: a.string(),
+      onInstructionOf: a.string(),
+      quote: a.string(),
     })
     .returns(a.ref("ReferenceCurationActionResult"))
     .authorization((allow) => [allow.groups(categoryWriteGroups)])
@@ -551,6 +556,8 @@ const schema = a.schema({
       actorSub: a.string(),
       actorLabel: a.string(),
       agentLabel: a.string(),
+      onInstructionOf: a.string(),
+      quote: a.string(),
     })
     .returns(a.ref("ReferenceStarsActionResult"))
     .authorization((allow) => [
@@ -564,6 +571,7 @@ const schema = a.schema({
       referenceId: a.id().required(), lineageId: a.id().required(), expectedRevision: a.string().required(),
       // 1 to 5 sets the rating; `clear: true` (with no stars) removes it (papyrus references clear-rating).
       stars: a.integer(), clear: a.boolean(),
+      agentLabel: a.string(), onInstructionOf: a.string(), quote: a.string(),
     })
     .returns(a.ref("ReferenceStarsActionResult"))
     .authorization((allow) => [allow.groups(categoryWriteGroups)])

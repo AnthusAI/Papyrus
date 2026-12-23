@@ -126,8 +126,8 @@ export function CountsAsTrainingLabelNote({ referenceLineageId }: { referenceLin
 }
 
 /**
- * Shown on a record an agent decided for a person under a delegation. The
- * backend stamps it human, so it counts as that person's training label.
+ * Shown on a record an agent decided for a person, under a delegation or on
+ * their recorded instruction. It counts as that person's training label.
  */
 export function DelegatedCurationNote({ delegated, referenceLineageId }: { delegated: DelegatedCuration; referenceLineageId: string }) {
   return (
@@ -136,7 +136,7 @@ export function DelegatedCurationNote({ delegated, referenceLineageId }: { deleg
         Decided by {delegated.agent} on behalf of {delegated.person ?? "a person"}
       </p>
       {delegated.instruction ? <blockquote className="italic">&ldquo;{delegated.instruction}&rdquo;</blockquote> : null}
-      <p className="text-xs">Delegation {delegated.delegationShortId || "id not recorded"}.</p>
+      {delegated.delegationShortId ? <p className="text-xs">Delegation {delegated.delegationShortId}.</p> : null}
       <p className="text-xs font-semibold" data-reference-training-label={referenceLineageId}>
         {delegated.countsAsTrainingLabel
           ? `Recorded as ${delegated.person ?? "the person"}'s own decision.`
