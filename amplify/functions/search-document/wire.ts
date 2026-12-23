@@ -50,7 +50,7 @@ export const SEARCH_DOCUMENT_API_FIELDS = ["Query/fields/getReferenceAttachment"
 /** Where a Reference's captured text lives (ModelAttachment bodies, src/papyrus_content/model_attachments.py). */
 export const MODEL_ATTACHMENT_PREFIX = "newsroom/payloads/";
 /** Item types that are not Stories (src/papyrus_content/content_item_lifecycle.py SYSTEM_ITEM_TYPES): never start the function. */
-export const SYSTEM_ITEM_TYPES = ["wiki_page", "doctrine", "page", "sub-task"];
+export const SYSTEM_ITEM_TYPES = ["wiki_page", "doctrine", "page", "sub-task", "image-round", "image-candidate", "image-request", "image-spend", "image-file"];
 const STREAM_READ_ACTIONS = ["dynamodb:DescribeStream", "dynamodb:GetRecords", "dynamodb:GetShardIterator", "dynamodb:ListStreams"];
 const SITE_ID_LENGTH = 40;
 

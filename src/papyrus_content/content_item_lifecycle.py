@@ -46,7 +46,8 @@ LEGACY_CONTENT_ITEM_STAGE_REPLACEMENTS = {
 UNTYPED_ITEM_TYPE = "untyped"
 #: The Item types that are not Stories: the fixed system set, the same list as SYSTEM_ITEM_TYPES in lib/content-item-lifecycle.ts (change both).
 #: Every other type is a Story type, so a site's own new type needs no engine change.
-SYSTEM_ITEM_TYPES = ("wiki_page", "doctrine", "page", "sub-task")
+#: The ``image-*`` types are the picture tools' records (images/candidate_store.py): counted as Stories, each uploaded picture asked for a draft preview.
+SYSTEM_ITEM_TYPES = ("wiki_page", "doctrine", "page", "sub-task", "image-round", "image-candidate", "image-request", "image-spend", "image-file")
 
 
 def is_story_item_type(item_type: str | None) -> bool:
