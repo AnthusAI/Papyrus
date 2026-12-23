@@ -74,7 +74,7 @@ async function main() {
   assert.match(stopReasonSentence("daily decision cap"), /daily limit/);
   assert.match(stopReasonSentence("odd"), /stopped early: odd/);
 
-  // Only a latest vote made by a person counts as a training label.
+  // A latest vote made by a person or an agent counts as a training label; a machine's never does.
   const humanLabels = referencesWithHumanLatestCuration([
     votedReference("human-ref", "human"),
     votedReference("agent-ref", "agent"),
@@ -82,7 +82,8 @@ async function main() {
     votedReference("rule-ref", "rule"),
     votedReference("unvoted-ref"),
   ]);
-  assert.deepEqual([...humanLabels], ["human-ref"]);
+  assert.deepEqual([...humanLabels], ["human-ref", "agent-ref"]);
+  assert.equal(referencesWithHumanLatestCuration([votedReference("worker-ref", "agent", { curationStatusUpdatedBy: "auto:rule" })]).size, 0, "our own code's label is a machine's whatever kind it carries");
 
   // A delegated vote names the agent, the person, the quoted instruction and a short delegation id.
   const delegatedReference = votedReference("delegated-ref", "human", {
@@ -108,7 +109,7 @@ async function main() {
   const nested = votedReference("nested-ref", "agent", { curationDelegation: JSON.stringify(instructed.curationDelegation) });
   assert.equal(delegatedCurationsByReference([nested]).get("nested-ref")?.countsAsTrainingLabel, true, "an instruction saved as text inside text still counts");
   const nameOnly = votedReference("name-only-ref", "agent", { curationDelegation: JSON.stringify({ onInstructionOf: "Ada Editor", instruction: null }) });
-  assert.equal(referencesWithHumanLatestCuration([nameOnly]).size, 0, "a name with no words is not enough");
+  assert.equal(referencesWithHumanLatestCuration([nameOnly]).size, 1, "an agent's vote counts with or without the instruction");
 
   // Agree does what the suggestion implies; overrule the opposite.
   const includeDecision = currentRelevanceDecisions([relation({})]).get("reference-a")!;
