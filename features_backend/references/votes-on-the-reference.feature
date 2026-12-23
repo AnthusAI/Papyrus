@@ -105,3 +105,13 @@ Feature: A vote is recorded on the Reference, not in a Message
     When the vote backfill runs for real
     Then the person's accept and the agent's reject are recorded on their References
     And the Reference never voted on is left alone
+
+  Scenario: A person's instruction is recorded on an agent's earlier votes without changing them, and can be undone
+    Given 3 saved agent votes made through a person's sign-in with no recorded instruction
+    When the instruction is recorded as a dry run
+    Then the dry run plans 3 votes and writes nothing
+    When the instruction is recorded for real
+    Then all 3 votes count as that person's, and their status, reason and author are unchanged
+    When the saved list is undone
+    Then all 3 votes are agent votes again with no recorded instruction
+

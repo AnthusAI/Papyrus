@@ -4,6 +4,7 @@ import sys
 
 from behave import given, then, when
 
+from papyrus_content import reference_instruction_backfill as instruction_backfill
 from papyrus_content import reference_vote_backfill as backfill
 from papyrus_content.reference_exports import build_reference_scope_training_export
 from papyrus_content.reference_vote import latest_vote, tally_votes, vote_fields, vote_standing
@@ -12,6 +13,7 @@ from papyrus_newsroom.reference_actions import review_reference_curation
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src" / "papyrus_content"))
 from reference_vote_backfill_test import FakeClient, message, reference as old_reference  # noqa: E402
+from reference_instruction_backfill_test import FakeClient as ReferenceClient  # noqa: E402
 
 SECTION = {"id": "section-research", "enabled": True, "enabledStatus": "enabled"}
 LABELS = ("include", "exclude")
@@ -203,3 +205,51 @@ def tally(context):
 @then("the tally has {people:d} person votes and {unclassified:d} unclassified")
 def tally_is(context, people, unclassified):
     assert (len(context.people), context.unclassified) == (people, unclassified), (context.people, context.unclassified)
+
+
+QUOTE = "I just allowed Claude to make a bunch of decisions about whether they were appropriate based on our guidelines"
+
+
+@given("3 saved agent votes made through a person's sign-in with no recorded instruction")
+def saved_agent_votes(context):
+    context.saved = [{"id": f"r{n}-v1", "lineageId": f"r{n}", "versionState": "current", "curationStatus": "rejected",
+                      "curationStatusUpdatedBy": "person@example.org via signed-in", "curationStatusUpdatedAt": "2026-12-22T10:00:00Z",
+                      "curationStatusReason": f"Reason {n}.", **vote_fields("agent")} for n in range(3)]
+    context.client = ReferenceClient(context.saved)
+
+
+@when("the instruction is recorded as a dry run")
+def instruction_dry(context):
+    context.instruction = instruction_backfill.delegation("Ryan", QUOTE, "Claude Code")
+    context.result = instruction_backfill.run(context.client, context.saved, apply=False, instruction=context.instruction)
+
+
+@then("the dry run plans 3 votes and writes nothing")
+def dry_plans_three(context):
+    assert context.result["planned"] == 3 and context.result["written"] == 0 and context.client.updates == []
+
+
+@when("the instruction is recorded for real")
+def instruction_real(context):
+    context.result = instruction_backfill.run(context.client, context.saved, apply=True, instruction=context.instruction)
+
+
+@then("all 3 votes count as that person's, and their status, reason and author are unchanged")
+def counted_unchanged(context):
+    assert context.result["written"] == 3
+    for before in context.saved:
+        after = context.client.references[before["id"]]
+        assert vote_standing(after) == "person" and latest_vote(after)["actorKind"] == "agent"
+        assert all(after[field] == before[field] for field in instruction_backfill.GUARDED)
+
+
+@when("the saved list is undone")
+def undone(context):
+    context.result = instruction_backfill.run(context.client, context.saved, apply=True, undo=True)
+
+
+@then("all 3 votes are agent votes again with no recorded instruction")
+def back_to_agent(context):
+    for before in context.saved:
+        after = context.client.references[before["id"]]
+        assert vote_standing(after) == "machine" and after.get("curationDelegation") in (None, "")

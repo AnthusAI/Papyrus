@@ -245,6 +245,8 @@ _SPECS = {
                                         help="Fill in the publication date of every current Reference of a corpus that has none, from its page. Name the corpus with --corpus-id. Writes unless --dry-run."),
     "backfill-reviewed-feed-key": _Spec({"dry-run": _SWITCH}),
     "backfill-vote-details": _Spec({"human-authors": _TEXT, "dry-run": _SWITCH}),
+    "record-instruction": _Spec({"from": _TEXT, "on-instruction-of": _TEXT, "quote": _TEXT, "relayed-by": _TEXT, "undo": _SWITCH, "dry-run": _SWITCH}, ("from",),
+                                help="Record a person's instruction on votes an agent already cast, from a saved list, leaving status, reason and author alone. Name the list with --from, the person with --on-instruction-of and their words with --quote. --undo restores the saved delegations; --dry-run counts and writes nothing."),
     "backfill-word-index": _Spec(_CORPUS_BACKFILL | {"word-table": _TEXT, "outputs": _TEXT}, help="Rebuild the word index of each Reference. Name --site, --corpus-key or --all-corpora. Previews unless --write."),
 }
 
@@ -342,6 +344,7 @@ VERBS += _rows((
     ("backfill-publication-dates", "Maintain", "reference_curation:references_backfill_publication_dates", "Fill in each Reference's publication date.", False, True),
     ("backfill-reviewed-feed-key", "Maintain", _COMMANDS + "references_backfill_reviewed_feed_key", "Fill in the reviewed feed key of each Reference.", False, True),
     ("backfill-vote-details", "Maintain", "reference_vote_backfill:references_backfill_vote_details", "Copy each Reference's vote details to its record.", False, True),
+    ("record-instruction", "Maintain", "reference_instruction_backfill:references_record_instruction", "Record a person's instruction on votes an agent cast.", False, True),
     ("backfill-word-index", "Maintain", _COMMANDS + "references_backfill_word_index", "Rebuild the word index of each Reference.", False, True),
 ))
 # --- end references operator commands ---
