@@ -327,7 +327,7 @@ def _(context):
     assert ensures == [], ensures
 
 
-@then("every function's environment is under the 3,500-byte budget")
+@then("every function's environment is under the 3,800-byte budget")
 def _(context):
     result = _tsx("scripts/lambda-environment-budget-probe.mts", "--templates", str(context.synth_dir))
     assert result.returncode == 0, result.stderr[-2000:]
