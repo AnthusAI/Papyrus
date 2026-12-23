@@ -10,9 +10,22 @@
   "parent": null,
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "43bc29ac-6fdc-4112-b18d-65db4ef58e1c",
+      "author": "home",
+      "text": "Ryan, 2026-12-23: stay on Perplexity for now. Next step: compare the cost of a larger Tavily plan with the Perplexity cost, then decide.",
+      "created_at": "2026-12-23T15:11:05.458897Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-opus-5-6",
+        "name": "Papyrus lead"
+      }
+    }
+  ],
   "created_at": "2026-12-23T12:20:57.189473Z",
-  "updated_at": "2026-12-23T12:20:57.189498Z",
+  "updated_at": "2026-12-23T15:11:05.459100Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
