@@ -35,3 +35,11 @@ def test_a_session_client_with_door_true_sends_each_door_operation_to_the_door(m
     for name in set(made) & set(DOOR_WRITE_OPERATIONS):
         made[name]({"delivery": "d-1"}, Caller(kind="person", subject="ellie"))
     assert set(sent) == set(made) & set(DOOR_WRITE_OPERATIONS) and sent
+
+
+def test_a_person_session_uses_the_door_even_where_the_host_runs_in_the_aws_lane(monkeypatch):
+    """The hosted tools run with PAPYRUS_GRAPHQL_AUTH=iam for their own reads, yet their client holds the person's token, which may not write a Delivery (PPY-fd1430)."""
+    monkeypatch.setenv("PAPYRUS_GRAPHQL_AUTH", "iam")
+    assert uses_write_door("announcements_release", lambda: object(), review_handlers.PERSON_SESSION)
+    assert uses_write_door("announcements_delivery_review_set", lambda: object(), review_handlers.PERSON_SESSION)
+    assert not uses_write_door("announcements_settings_show", lambda: object(), review_handlers.PERSON_SESSION)

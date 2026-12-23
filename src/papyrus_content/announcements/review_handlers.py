@@ -312,6 +312,7 @@ DOOR_WRITE_OPERATIONS = ("announcements_delivery_review_set", "announcements_rel
                          "announcements_withdraw", "announcements_retry", "announcements_record_manual", "announcements_correct", "announcements_lists_assemble",
                          "announcements_issue_remove", "announcements_issue_restore", "announcements_issue_rewrite", "announcements_issue_approve")
 WRITE_DOOR = "announcementsWrite"
+PERSON_SESSION = "person-session"   # ``door`` value: the caller's client holds a person's own token, whatever lane the host runs in
 WRITE_DOOR_MUTATION = ("mutation AnnouncementsWrite($op: String!, $input: AWSJSON, $requestId: ID!, $actorKind: String) "
                        "{ announcementsWrite(op: $op, input: $input, requestId: $requestId, actorKind: $actorKind) }")
 
@@ -319,6 +320,8 @@ WRITE_DOOR_MUTATION = ("mutation AnnouncementsWrite($op: String!, $input: AWSJSO
 def uses_write_door(name: str, client_factory: Callable[[], Any] | None, door: bool | None) -> bool:
     """Whether a person's call of ``name`` goes through the write door instead of writing with their own credential. A lane that opens the person's client itself (no ``client_factory``) does;
     a spec that hands in a fake client does not; the unified command and tool hand in the person's session client and pass ``door=True``. Never on the AWS lane (``--auth iam``), which writes with its own role."""
+    if door == PERSON_SESSION:   # the client carries a person's own token (the hosted tools): the function's AWS lane setting says nothing about who signed this call
+        return name in DOOR_WRITE_OPERATIONS
     return name in DOOR_WRITE_OPERATIONS and (client_factory is None if door is None else door) and signed_in_lane()
 
 
