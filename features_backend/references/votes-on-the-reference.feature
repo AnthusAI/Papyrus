@@ -22,7 +22,7 @@ Feature: A vote is recorded on the Reference, not in a Message
     When a person's accept without a reason is recorded on it
     Then the Reference's latest vote is an accept with no reason code
 
-  Scenario Outline: The Cyclotron learns only from a person's vote
+  Scenario Outline: The Cyclotron learns from a person's vote and from an agent's, never from a machine's
     Given a Reference with an accepted status and a latest vote by "<actor>"
     When its Cyclotron label is read from the vote
     Then the label is "<label>"
@@ -30,7 +30,7 @@ Feature: A vote is recorded on the Reference, not in a Message
     Examples:
       | actor     | label   |
       | human     | include |
-      | agent     | none    |
+      | agent     | include |
       | cyclotron | none    |
       | rule      | none    |
       | catalog   | none    |
@@ -46,10 +46,11 @@ Feature: A vote is recorded on the Reference, not in a Message
       | Ryan via TI-c46828 E2E agent | human     | none                                                             | person   |
       | Maya                         | human     | {"delegationId": "curation-delegation-1", "relayedBy": "Claude"} | person   |
       | Claude                       | agent     | {"onInstructionOf": "user:sub-1", "instruction": "Accept it."}   | person   |
-      | Claude                       | agent     | {"onInstructionOf": "user:sub-1"}                                | machine  |
-      | Claude                       | agent     | {"instruction": "Accept it."}                                    | machine  |
-      | ChatGPT                      | agent     | none                                                             | machine  |
-      | Ryan via TI-c46828 E2E agent | agent     | none                                                             | machine  |
+      | Claude                       | agent     | {"onInstructionOf": "user:sub-1"}                                | person   |
+      | Claude                       | agent     | {"instruction": "Accept it."}                                    | person   |
+      | ChatGPT                      | agent     | none                                                             | person   |
+      | Ryan via TI-c46828 E2E agent | agent     | none                                                             | person   |
+      | papyrus-monitoring-worker    | agent     | none                                                             | machine  |
       | auto:cyclotron               | cyclotron | none                                                             | machine  |
       | auto:rule                    | rule      | none                                                             | machine  |
       | biblicus-import              | catalog   | none                                                             | machine  |

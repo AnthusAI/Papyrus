@@ -5,7 +5,7 @@ Messages come only from people, so a vote (an accept, reject, archive or reopen)
 when and the note (``curationStatus``, ``curationStatusUpdatedBy``, ``curationStatusUpdatedAt``,
 ``curationStatusReason``). The rest of a vote's details sit beside them:
 
-* ``curationActorKind``: ``human``, ``agent``, ``cyclotron``, ``rule`` or ``catalog``. Only ``human`` ever trains the Cyclotron.
+* ``curationActorKind``: ``human``, ``agent``, ``cyclotron``, ``rule`` or ``catalog``. ``human`` and ``agent`` votes train the Cyclotron; ``cyclotron``, ``rule`` and ``catalog`` never do.
 * ``curationReasonCode``, ``curationSectionId``, ``curationShareable``, ``curationDecisionRelationId``;
 * ``curationNeighbours``: the JSON of the neighbourhood when a person accepted or rejected (``reference_neighbours.vote_neighbour_numbers`` plus the Cyclotron's
   confidence at that moment), written by the site function as it records the vote, or ``available: false`` with the reason. a vote that is not a person's accept or reject clears it;
@@ -21,9 +21,10 @@ comes from the recorded actor kind, never from the display label in ``curationSt
 and "ChatGPT" say nothing about who decided):
 
 * ``person``: ``curationActorKind`` is ``human`` (a signed-in person's own vote, including a vote an agent relayed under a delegation that
-  person approved: the writer records those as ``human`` with ``curationDelegation``), or it is ``agent`` and ``curationDelegation`` records a
-  named person's instruction (a ``delegationId`` the person granted, or ``onInstructionOf`` with the ``instruction`` or ``quote``).
-* ``machine``: an ``agent`` with no recorded instruction, ``cyclotron``, ``rule`` or ``catalog``; a Reference no one voted on; or an old row
+  person approved: the writer records those as ``human`` with ``curationDelegation``), or it is ``agent``. An agent's accept or reject counts as a label
+  whether or not a named person's instruction is recorded (Ryan, 2026-12-23: Papyrus is agent-first; rejecting an agent's label for being an agent's is
+  contrary to it). The record keeps the actor kind truthful (``agent``), so a reader can sample people's labels first: ``is_agent_vote`` says which.
+* ``machine``: ``cyclotron``, ``rule`` or ``catalog``; a Reference no one voted on; or an old row
   whose label is one of the system's own machine actors (``auto:cyclotron``, ``auto:rule``, ``auto:linked``, the monitoring worker).
 * ``unclassified``: an accepted or rejected Reference with no recorded actor kind and no machine actor label, or a kind this module does not
   know. Its decider is genuinely unknown, so it is left out of every count and reported as ``unclassified`` so it is never hidden.
@@ -130,7 +131,9 @@ def vote_standing(reference: Mapping[str, Any] | None) -> str:
     if kind == HUMAN:
         return PERSON
     if kind == AGENT:
-        return PERSON if _delegation_names_person(_delegation_of(reference.get("curationDelegation"))) else MACHINE
+        if str(reference.get("curationStatusUpdatedBy") or "").strip() in MACHINE_ACTOR_LABELS:
+            return MACHINE   # our own code's labels (the monitoring worker, auto-accept, linked acceptance) are the system's output, whatever kind was recorded with them
+        return PERSON   # an agent acts for the people it works for (Ryan 2026-12-23): its accept or reject is a label, with or without a recorded instruction
     if kind in ACTOR_KINDS:
         return MACHINE
     if kind:
@@ -143,7 +146,13 @@ def vote_standing(reference: Mapping[str, Any] | None) -> str:
 
 
 def is_person_vote(reference: Mapping[str, Any] | None) -> bool:
+    """Whether the latest vote is a label that counts: a person's, or an agent's. The name is older than the rule; ``is_agent_vote`` tells the two apart."""
     return vote_standing(reference) == PERSON
+
+
+def is_agent_vote(reference: Mapping[str, Any] | None) -> bool:
+    """Whether a counted vote was cast by an agent (with or without a named person's instruction): the kind a reader samples after people's own."""
+    return is_person_vote(reference) and str((reference or {}).get("curationActorKind") or "").strip() == AGENT
 
 
 AUTOMATIC_KINDS = (CYCLOTRON, RULE)
@@ -165,9 +174,11 @@ def acceptance_of(reference: Mapping[str, Any] | None) -> dict[str, Any] | None:
     standing = vote_standing(reference)
     if kind in AUTOMATIC_KINDS or (not kind and label in AUTOMATIC_LABELS):
         answer.update(decider="automatic", automaticBy=kind or AUTOMATIC_LABELS[label or ""])
+    elif kind == AGENT and not _delegation_names_person(_delegation_of(reference.get("curationDelegation"))):
+        answer.update(decider=AGENT)   # an agent's own vote: a label that counts, and the record says an agent cast it
     elif standing == PERSON:
         answer.update(decider="person", viaAgent=kind == AGENT, onInstructionOf=person_of_vote(reference) if kind == AGENT else None)
-    elif kind in (AGENT, CATALOG):
+    elif kind == CATALOG:
         answer.update(decider=kind)
     return answer
 

@@ -154,13 +154,13 @@ Feature: A confident prediction nobody voted on is accepted automatically, on a 
     When the operator dry-runs the automatic acceptance for "anth-us"
     Then the log line counts 2 votes and 0 unclassified
 
-  Scenario: An agent's own vote and a Cyclotron, rule or catalog acceptance never count
+  Scenario: An agent's own vote counts, and a Cyclotron, rule or catalog acceptance never does
     Given 2 References the Cyclotron was 90% sure were relevant were accepted by "ChatGPT" with the recorded actor kind "agent"
     And 2 References the Cyclotron was 90% sure were relevant were accepted by "auto:cyclotron" with the recorded actor kind "cyclotron"
     And 2 References the Cyclotron was 90% sure were relevant were accepted by "auto:rule" with the recorded actor kind "rule"
     And 2 References the Cyclotron was 90% sure were relevant were accepted by "biblicus-import" with the recorded actor kind "catalog"
     When the operator dry-runs the automatic acceptance for "anth-us"
-    Then the log line counts 0 votes and 0 unclassified
+    Then the log line counts 2 votes and 0 unclassified
 
   Scenario: A vote with no recorded actor kind is left out and counted as unclassified, never guessed from its name
     Given 4 References the Cyclotron was 90% sure were relevant were accepted by "Ryan via TI-c46828 E2E agent" with no recorded actor kind

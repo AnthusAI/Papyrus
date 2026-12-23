@@ -151,13 +151,13 @@ def test_dry_run_lists_pending_references_without_a_model_call(tmp_path):
     assert sorted(result.pending) == ["reference-a", "reference-bb"] and model.calls == 0
 
 
-def test_only_an_explicit_human_section_choice_teaches_the_selector(tmp_path):
+def test_only_an_explicit_person_or_agent_section_choice_teaches_the_selector(tmp_path):
     steering = prepared(tmp_path)
-    human_item, agent_item = references()
-    client = SweepClient({"Reference": [human_item, agent_item]})
+    human_item, machine_item = references()
+    client = SweepClient({"Reference": [human_item, machine_item]})
     sweep(steering, client, tmp_path)
     curate_into_section(client, human_item, section_id="security", actor_kind="human")
-    curate_into_section(client, agent_item, section_id="cloud", actor_kind="agent")
+    curate_into_section(client, machine_item, section_id="cloud", actor_kind="cyclotron")
     result = sweep(steering, client, tmp_path)
     labels, _ = taught(steering)
     assert result.reviews == 1
