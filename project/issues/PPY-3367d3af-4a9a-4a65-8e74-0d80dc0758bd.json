@@ -3,7 +3,7 @@
   "title": "Phase 3: migrate Pilobol.us, Anth.us and Threat Intelligence (de-fork) to the standard pattern",
   "description": "",
   "type": "task",
-  "status": "open",
+  "status": "closed",
   "priority": 1,
   "assignee": null,
   "creator": null,
@@ -24,12 +24,27 @@
       "text": "PLAN v2 (2026-10-06, supersedes the earlier execution-order comment): Ryan: Pilobol.us is PRE-PRODUCTION, hard cutover, new apps from the template, no soak/dual path/parity gate. Doc + PR #128 rewritten (not merged). Old CMS backend is empty, so new apps beat adopting the PAT-connected CFN-owned app.\n\nORDER (est agent-days): start together P3-00 PPY-54b7e3 guest-read export-published 1.5; P3-01 PPY-4287e7 one-time byte-diff script 0.25; P3-02 PPY-7835f2 template for new repo-less apps (optional domains, stackName, boto3; with PPY-a91e9c) 1.5. Then P3-03 PPY-af5c03 repo scaffold 2.5 > P3-04 PPY-97f03c create new CMS+reader apps, GitHub App connect, first build, gates 1.5 > P3-05 PPY-d9194c import 21 items + byte diff 0.5 > P3-06 PPY-bd249d reader builds from CMS export, delete Git path 1.5 > in parallel P3-07 PPY-d0c5ad staging 1.5 and P3-08 PPY-8b0f91 rebuild-on-publish proof 1 > P3-09 PPY-11c365 move domains, delete old apps/stack/empty backend/PAT, docs 1.5.\nTotal 13.25; critical path 10.5 (P3-02,03,04,05,06,07,09).\nCLOSED as unnecessary: PPY-0a84e5 (proof rehearsal), PPY-eb1b18 (prod CMS move), PPY-b17cbe (spec move), PPY-4a3c07 (merged into P3-09).\nRYAN (4 moments): M1 SSO + yes to new stack deploy; M2 one console sitting: install Amplify GitHub App, connect both new apps, set secrets, browser check, first admin; M3 yes to JWT mint/import apply/env/merges, staging sign-in probes, Publish click; M4 yes to deleting old domains/apps/stack/backend/PAT and the domain stack update. No open decisions. Auritus origin stays pilobol.us; text verbatim.\n",
       "created_at": "2026-10-06T12:56:09.458051Z",
       "comment_type": "default"
+    },
+    {
+      "id": "d4085327-1d9f-43d9-a57a-ceabd1accbf3",
+      "author": "home",
+      "text": "Closed 2026-12-22 on Ryan's yes. The October move is over: Threat Intelligence, Anth.us, Pilobol.us and p.apyr.us each have their CMS app and backend in the new Papyrus account and are served through their own edge (checked 2026-12-22: apps, stacks and all three public sites answering). This step was not checked line by line. Its other steps are closed; what is left is PPY-c7b06c.",
+      "created_at": "2026-12-23T02:50:24.568402Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-opus-5-6",
+        "name": "Papyrus lead"
+      }
     }
   ],
   "created_at": "2026-10-05T13:18:55.602938Z",
-  "updated_at": "2026-10-06T12:56:09.458084Z",
-  "closed_at": null,
+  "updated_at": "2026-12-23T02:50:24.851575Z",
+  "closed_at": "2026-12-23T02:50:24.851548Z",
   "right_now_summary": "New CMS and reader apps build successfully, while staging checks and final merges remain.",
   "right_now_updated_at": "2026-10-10T17:04:16.089770Z",
-  "custom": {}
+  "custom": {
+    "project_label": "PPY",
+    "source": "shared"
+  }
 }

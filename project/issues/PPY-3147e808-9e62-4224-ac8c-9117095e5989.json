@@ -34,10 +34,22 @@
         "model": "claude-opus-5-6",
         "name": "Papyrus lead"
       }
+    },
+    {
+      "id": "21e6f7df-854d-421e-8120-84fdc4770416",
+      "author": "home",
+      "text": "2026-12-22: on Ryan's yes, nine Stories have their settings back: the five Threat Intelligence Stories in review, the published 'Microsoft Warns That AI Is Veering Off Course', and three spiked ones (the 3,551 papers, the Star of David search, the 'AI tells'). Only missing keys were added, on the condition that the Story was unchanged and the key absent; text, address, stage and stars are as they were. The Threat Intelligence drafts build again (before: 'Unknown citation key'). Six spiked Stories were left alone: their last version was rewritten with 5 to 16 new sources, no copy of its front matter survives, and the older one would be wrong. A sixteenth Story, 'HashiCorp's cofounder calls the company's silence...' (v7, on the removed stage 'illustration', so not on the board), lost its front matter the same way; not touched, Ryan asked.",
+      "created_at": "2026-12-23T02:50:29.388118Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-opus-5-6",
+        "name": "Papyrus lead"
+      }
     }
   ],
   "created_at": "2026-12-22T23:28:16.125263Z",
-  "updated_at": "2026-12-23T02:14:55.862711Z",
+  "updated_at": "2026-12-23T02:50:29.388406Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
