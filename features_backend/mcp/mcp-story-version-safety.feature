@@ -25,3 +25,10 @@ Feature: An agent saves Story drafts without overwriting anyone's work
     Given a Story has a single current version
     When the site's draft operation checks the current version in its transaction
     Then the transaction checks the tenant and revision and refuses an existing new ID
+
+  Scenario: Text the site refuses is an error, never a save that looks as if it worked
+    Given an editor connected to a site with MCP
+    And the site refuses the text because its page would not render, with two problems
+    When the agent saves that text on papyrus_write
+    Then the tool call is an error that says nothing was saved
+    And it names both problems and the line of each
