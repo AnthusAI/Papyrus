@@ -16,6 +16,8 @@ from __future__ import annotations
 import json
 from typing import Any
 
+from .item_front_matter import metadata_to_change
+
 KEY = "related_content"
 SUGGESTIONS_KEY = "relatedSuggestions"
 AUTO_LINK_FIELD = "autoLinkReferenceScore"
@@ -114,7 +116,7 @@ def refresh(client, lineage: str, story: dict[str, Any], *, now: str) -> dict[st
 
     suggestions = compute_suggestions(client, lineage, story, now=now)
     suggestions["autoLinked"] = auto_link_references(client, lineage, story, suggestions, now=now)
-    metadata = _metadata(story)
+    metadata = metadata_to_change(story)
     metadata[SUGGESTIONS_KEY] = suggestions
     client.update_record("Item", {"id": story["id"], "metadata": to_aws_json(metadata)})
     story["metadata"] = to_aws_json(metadata)

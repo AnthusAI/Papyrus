@@ -263,6 +263,10 @@ def _stale_if_condition_failed(error: Exception) -> None:
         raise Refused(STALE_VERSION, "The Story changed since you read it. Read it again and retry with the new version-id and revision.") from error
 
 
+#: The Item fields that are JSON objects, stored as maps.
+JSON_ITEM_FIELDS = frozenset({"bodyIr", "metadata", "editorial", "layout"})
+
+
 def conditional_update_current(services: Services, row: dict, fields: dict) -> None:
     """Change fields of a current version row only while it is still current and still has the ``updatedAt`` the caller read (one conditional DynamoDB write, as
     ``persist_agent_story_version`` does for a new version). A field whose value is None is removed."""
@@ -276,7 +280,8 @@ def conditional_update_current(services: Services, row: dict, fields: dict) -> N
         if value is None:
             removes.append(f"#f{index}")
         else:
-            values[f":f{index}"] = value
+            # The row holds a JSON field as a map. Its JSON text, stored as it is, reads back as text inside text (AppSync writes the map itself; this write does not go through it).
+            values[f":f{index}"] = json.loads(value) if key in JSON_ITEM_FIELDS and isinstance(value, str) else value
             sets.append(f"#f{index} = :f{index}")
     tenant = "attribute_not_exists(#tenant)"
     if services.tenant_id:

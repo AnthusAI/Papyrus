@@ -35,6 +35,7 @@ import re
 from datetime import datetime, timezone
 from typing import Any
 
+from .item_front_matter import metadata_to_change
 from .policy_location import policy_location
 from . import wake_keys
 from .automation_gate import STAGE_ROW_PREFIX, decide, limits_of
@@ -91,7 +92,7 @@ def chain_of(row: dict[str, Any]) -> dict[str, Any]:
 def _write_metadata(client, row: dict[str, Any], **changes: Any) -> None:
     from .record_helpers import to_aws_json
 
-    client.update_record("Item", {"id": row["id"], "metadata": to_aws_json({**story_metadata(row), **changes})})
+    client.update_record("Item", {"id": row["id"], "metadata": to_aws_json({**metadata_to_change(row), **changes})})
 
 
 def stage_automations(client, stage: str) -> list[dict[str, Any]]:

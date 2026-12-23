@@ -28,6 +28,7 @@ from pathlib import Path
 from typing import Any, Callable, Mapping
 
 from .fact_check import UNSPACED_SCRIPT, SourceText, fold, letters_and_digits_with_single_spaces, quote_pieces
+from .item_front_matter import metadata_to_change
 from .story_citation_components import is_component_key, scan_body
 
 CITATION_CHECK_METADATA_KEY = "citationCheck"
@@ -695,7 +696,7 @@ def check_and_record(client, lineage: str, version: Mapping[str, Any], answers: 
     if not (outcome.passed and apply):
         return outcome, None
     stored = client.get_record("Item", version["id"]) or version
-    stored_metadata = story_version_facts(stored)[0]
+    stored_metadata = metadata_to_change(stored)
     stored_metadata[CITATION_CHECK_METADATA_KEY] = outcome.record
     client.update_record("Item", {"id": version["id"], "metadata": to_aws_json(stored_metadata)})
     if current_story_version(client, lineage)["id"] != version["id"]:

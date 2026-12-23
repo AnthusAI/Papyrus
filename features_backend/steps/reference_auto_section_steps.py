@@ -258,6 +258,18 @@ def step_run(context):
     context.auto_section_result = run(_client(context), context.auto_section_steering, _root(context), model=context.auto_section_model)
 
 
+@when("the automatic Section pass runs inside an agent's procedure run")
+def step_run_in_a_loop(context):
+    import asyncio
+
+    from papyrus_newsroom.off_the_loop import off_the_loop
+
+    async def procedure_run():   # Tactus runs a procedure in an event loop and calls its tools as ordinary functions on that thread
+        off_the_loop(step_run, context)
+
+    asyncio.run(procedure_run())
+
+
 @when("the automatic Section pass runs again over every accepted Reference")
 def step_run_again(context):
     context.auto_section_writes_before = len(_client(context).section_writes)

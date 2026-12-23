@@ -31,6 +31,7 @@ import json
 import sys
 from typing import Any
 
+from .item_front_matter import metadata_to_change
 from .newsroom_process import (
     DONE,
     LIVE,
@@ -269,7 +270,7 @@ def refresh_summary(client, lineage: str, rows: list[dict[str, Any]], *, now: st
 
     summary = summary_of(rows, procedure or procedure_of(client))
     latest = latest or latest_story_version(client, lineage)
-    metadata = _metadata_of(latest)
+    metadata = metadata_to_change(latest)
     claims = None
     if any(row.get("stepKey") == FACT_CHECK_KEY for row in rows):
         from .story_citation_check import claim_statuses

@@ -18,7 +18,7 @@ import hashlib
 import json
 from typing import Any
 
-from ..item_front_matter import DEK_KEYS
+from ..item_front_matter import DEK_KEYS, metadata_to_change
 from ..item_language import localization_lineage_id, translation_original
 from ..publishing import utc_now_iso
 from ..record_helpers import compact_dict, to_aws_json
@@ -510,7 +510,7 @@ def report_back(client, request: LocalizeRequest, advice: list[dict[str, Any]]) 
     if not advice:
         return
     row = client.get_record("Item", request.source.version_id)
-    metadata = _metadata(row)
+    metadata = metadata_to_change(row)
     metadata.setdefault(ADVICE_KEY, {})[request.language] = {"runKey": request.run_key, "at": utc_now_iso(), "phrases": advice}
     client.update_record("Item", {"id": row["id"], "metadata": to_aws_json(metadata), **({"updatedAt": row["updatedAt"]} if row.get("updatedAt") else {})})
 
