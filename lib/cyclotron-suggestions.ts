@@ -150,8 +150,8 @@ function parseMetadata(value: unknown): Record<string, unknown> {
 }
 
 /**
- * Reference lineage ids whose latest vote was made by a signed-in person, or by an agent
- * on a named person's recorded instruction. An agent's own, Cyclotron and rule votes never appear
+ * Reference lineage ids whose latest vote was made by a signed-in person, or by an agent (with or without a named person's instruction, Ryan 2026-12-23).
+ * The Cyclotron's, rule and catalog votes, and our own code's labels, never appear
  * here, and neither does a reference a person decided before a later non-human change.
  */
 export function referencesWithHumanLatestCuration(references: readonly ReferenceRecord[]): Set<string> {
