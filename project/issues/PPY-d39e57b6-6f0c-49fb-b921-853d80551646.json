@@ -3,7 +3,7 @@
   "title": "A board link to an older or published Story opens the bare board",
   "description": "Ryan, 2026-12-22: 'Ideally we do need a way to link to a specific story on the board, which has not worked for a long time.' Cause: the board opens ?open=contentItem:<lineage> only when a loaded column holds the Story; a column loads 25 at first and a closed column none, so any other link showed the plain board and said nothing. Fix: read that one Story by its lineage and open its panel; say so when it does not exist. Specs: features/newsroom-story-address.feature.",
   "type": "bug",
-  "status": "open",
+  "status": "closed",
   "priority": 2,
   "assignee": null,
   "creator": null,
@@ -22,11 +22,23 @@
         "model": "claude-opus-5-6",
         "name": "Papyrus lead"
       }
+    },
+    {
+      "id": "45736d01-a673-4f2d-8dd8-28bfedf96be0",
+      "author": "unknown",
+      "text": "Closing 2026-12-23: merged in #2936, released in 6.43.1 (#2940), live on MoM, Distinctive Mark, Anth.us, Shipped and Threat Intelligence; browser tests cover a Story outside the loaded page at phone and desktop widths and a link to no Story.",
+      "created_at": "2026-12-23T23:56:48.011533Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-sonnet-5-5",
+        "name": "board-reconcile-2026-12-23"
+      }
     }
   ],
   "created_at": "2026-12-22T17:34:35.085686Z",
-  "updated_at": "2026-12-22T21:18:52.803835Z",
-  "closed_at": null,
+  "updated_at": "2026-12-23T23:56:48.460963Z",
+  "closed_at": "2026-12-23T23:56:48.460720Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {}

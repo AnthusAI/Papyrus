@@ -10,9 +10,22 @@
   "parent": null,
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "3656a690-a2ab-4f3c-8e35-c7d891de3aae",
+      "author": "unknown",
+      "text": "Board check 2026-12-23: PRs 2966 (instruction recorded on Reference votes), 2970 (agent labels count) and 2973 merged to develop and in release v6.46.0. Close when 6.46.0 is live on the sites.",
+      "created_at": "2026-12-23T23:56:45.913964Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-sonnet-5-5",
+        "name": "board-reconcile-2026-12-23"
+      }
+    }
+  ],
   "created_at": "2026-12-23T17:28:24.902916Z",
-  "updated_at": "2026-12-23T17:40:10.731398Z",
+  "updated_at": "2026-12-23T23:56:45.923775Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

@@ -163,10 +163,22 @@
         "model": "claude-opus-5-6",
         "name": "Papyrus lead"
       }
+    },
+    {
+      "id": "46a167e8-dfec-4fc9-9879-74ec83572a3f",
+      "author": "unknown",
+      "text": "2026-12-23, Ryan (by voice, other chat, 17:21Z): no scheduled newsletter emails on any site until the email technology is built, reviewed and tested; manual sends for development and review first, scheduling after. Earlier notes here that wait for the Dec 28 weekly or the Dec 24 daily are out of date: nothing is approved or scheduled to send. Items are not restructured yet; Ryan is being asked whether the start-sending part moves out.",
+      "created_at": "2026-12-23T23:56:44.216051Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-sonnet-5-5",
+        "name": "board-reconcile-2026-12-23"
+      }
     }
   ],
   "created_at": "2026-11-12T12:46:02.872481Z",
-  "updated_at": "2026-12-23T15:11:05.316776Z",
+  "updated_at": "2026-12-23T23:56:44.225926Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

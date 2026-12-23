@@ -10,9 +10,22 @@
   "parent": "PPY-79c915eb-2aff-4c77-9d00-042848ad6fa3",
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "019e2a37-b190-42c7-b86c-e6b7f98bc7db",
+      "author": "unknown",
+      "text": "Board check 2026-12-23: fix is PR 2964, still open (release session); stays open until it merges.",
+      "created_at": "2026-12-23T23:56:47.596217Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-sonnet-5-5",
+        "name": "board-reconcile-2026-12-23"
+      }
+    }
+  ],
   "created_at": "2026-12-23T12:20:56.996450Z",
-  "updated_at": "2026-12-23T12:20:56.996473Z",
+  "updated_at": "2026-12-23T23:56:47.606121Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
