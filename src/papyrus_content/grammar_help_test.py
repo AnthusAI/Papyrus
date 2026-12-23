@@ -37,7 +37,7 @@ def test_layer_2_lists_verbs_under_stage_headings_with_read_and_write_tags():
 
 def test_layer_3_prints_usage_arguments_examples_and_the_tool_to_use():
     text = render_help(("references", "reject"), everything)
-    assert text.splitlines()[0] == "papyrus references reject <id> --version-id VALUE --revision VALUE --note VALUE [--reason-code duplicate|low_quality|other|out_of_scope|policy_exclusion|provenance|unavailable]"
+    assert text.splitlines()[0] == "papyrus references reject <id> --version-id VALUE --revision VALUE --note VALUE [--reason-code duplicate|low_quality|other|out_of_scope|policy_exclusion|provenance|unavailable] [--on-instruction-of VALUE] [--quote VALUE]"
     assert text.splitlines()[1] == "[write] Run with papyrus_write. Lane: editorial."
     assert "  --note  text, required" in text and "  <id>  text, required; also --id" in text
     assert "Examples:\n  papyrus references reject ref-123" in text

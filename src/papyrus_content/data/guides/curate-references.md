@@ -25,6 +25,12 @@ papyrus references set-rating ref-123 --version-id v-9 --revision 2026-12-07T10:
 papyrus references clear-rating ref-123 --version-id v-9 --revision 2026-12-07T10:00:00Z
 ```
 
+A decision an agent makes on the hosted tools is the agent's own, and the Cyclotron learns nothing from it. When a person asked for it, say who and give their words, and it counts as that person's, so its reason teaches the Cyclotron. Both flags are optional; quote what the person really said, and leave them off a decision nobody asked for:
+
+```
+papyrus references reject ref-123 --version-id v-9 --revision 2026-12-07T10:00:00Z --note "Off topic" --reason-code out_of_scope --on-instruction-of "Ada Editor" --quote "Reject the obvious ones and say why"
+```
+
 A rejection needs a `--note`. A rating approves the Reference: a star on a pending, rejected or archived Reference accepts it as the person who rated, a star on an acceptance the router or an agent made confirms it as theirs and keeps its section, and a person's own acceptance is left as it was; `clear-rating` never changes the status. A person's rejection wins over an agent's star: a star from an agent on the hosted tools is saved but leaves a Reference a person rejected rejected. `papyrus guide ratings` has every rating rule, Stories included. After a decision the Reference has a new version, so run `show` again before the next write.
 
 File an accepted Reference in a section, and tag it with a Concept that already exists:

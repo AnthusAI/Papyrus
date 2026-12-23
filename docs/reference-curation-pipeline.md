@@ -39,7 +39,7 @@ A vote (accept, reject, archive, reopen) used to write a `reference_curation` Me
 Messages come only from people, so the Reference holds it: `curationStatus`, `curationStatusUpdatedBy`,
 `curationStatusUpdatedAt` and `curationStatusReason` (the note), plus the details of the vote in
 `curationActorKind` (`human`, `agent`, `cyclotron`, `rule` or `catalog`), `curationReasonCode`, `curationSectionId`,
-`curationShareable`, `curationDelegation` (JSON: `delegationId`, `relayedBy`, `instruction`) and
+`curationShareable`, `curationDelegation` (JSON: `delegationId`, `relayedBy`, `instruction`, or `onInstructionOf`, `instruction`, `relayedBy` when an agent recorded who asked) and
 `curationDecisionRelationId`. The Section has its own provenance beside it (`curationSectionUpdatedBy`, `curationSectionUpdatedAt`,
 `curationSectionActorKind`, and for the machine's Section `curationSectionReason` and `curationSectionDecisionRelationId`): an accept that names a Section,
 `setReferenceSection` and the automatic Section all record who set it ([automatic Section](reference-auto-section.md)). The writers are the curation Lambda (`reviewReferenceCuration`, `recordDelegatedCuration`),

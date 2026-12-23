@@ -1,5 +1,6 @@
 import type { ReferenceRecord } from "./category-repository";
 import type { RelevanceCuration, RelevanceDecisionView } from "./relevance-decisions";
+import { isPersonsVote } from "./reference-vote-standing";
 import { safeId } from "./relevance-status";
 
 export const SHADOW_AGREEMENT_SCHEMA = "cyclotron-shadow-agreement/v1";
@@ -149,12 +150,12 @@ function parseMetadata(value: unknown): Record<string, unknown> {
 }
 
 /**
- * Reference lineage ids whose latest vote was made by a signed-in person
- * (`curationActorKind` is `human`). Agent, Cyclotron and rule votes never appear
+ * Reference lineage ids whose latest vote was made by a signed-in person, or by an agent
+ * on a named person's recorded instruction. An agent's own, Cyclotron and rule votes never appear
  * here, and neither does a reference a person decided before a later non-human change.
  */
 export function referencesWithHumanLatestCuration(references: readonly ReferenceRecord[]): Set<string> {
-  return new Set(references.filter((reference) => reference.curationActorKind === "human").map((reference) => reference.lineageId ?? reference.id));
+  return new Set(references.filter(isPersonsVote).map((reference) => reference.lineageId ?? reference.id));
 }
 
 export type SuggestionChoice = "agree" | "overrule";
@@ -204,14 +205,14 @@ export function suggestionConfidenceWords(decision: RelevanceDecisionView): stri
   return decision.confidence === null ? "confidence unknown" : `${Math.round(decision.confidence * 100)}% sure`;
 }
 
-/** A curation recorded by an agent using a delegation a person granted. */
+/** A curation recorded by an agent for a person: under a delegation they granted, or on their recorded instruction. */
 export type DelegatedCuration = {
   agent: string;
   person: string | null;
   instruction: string;
   delegationId: string;
   delegationShortId: string;
-  /** What the backend does: a delegated curation is stamped human, so the person's label trains the cyclotron. */
+  /** Whether the vote counts as the person's, so it trains the Cyclotron. */
   countsAsTrainingLabel: boolean;
 };
 
@@ -234,11 +235,11 @@ export function delegatedCurationsByReference(references: readonly ReferenceReco
     const delegationId = typeof delegation.delegationId === "string" ? delegation.delegationId : "";
     delegated.set(reference.lineageId ?? reference.id, {
       agent: typeof delegation.relayedBy === "string" && delegation.relayedBy ? delegation.relayedBy : "an agent",
-      person: reference.curationStatusUpdatedBy?.trim() || null,
+      person: (typeof delegation.onInstructionOf === "string" && delegation.onInstructionOf.trim()) || reference.curationStatusUpdatedBy?.trim() || null,
       instruction: typeof delegation.instruction === "string" ? delegation.instruction : "",
       delegationId,
       delegationShortId: delegationShortId(delegationId),
-      countsAsTrainingLabel: reference.curationActorKind === "human",
+      countsAsTrainingLabel: isPersonsVote(reference),
     });
   }
   return delegated;
