@@ -42,6 +42,7 @@ from papyrus_content.run_outcomes import OUTCOME_KEY, REASON_KEY
 from papyrus_content.story_address import NO_SETTINGS
 
 from .alert_text import first_paragraph
+from . import issue_size
 from .announce import APPROVAL_OF_RUNG, BELOW_DRAFT, NO_ITEMS, ROUNDUP, Candidate, effective_rung, email_plan, local_period, qualifies, settings_of
 from .period import next_period_start, period_start
 from .read_ahead import WORKERS, ReadAhead, in_batches
@@ -211,7 +212,7 @@ def assemble(services: Services, *, policy_rung: Callable[[str], str], now: str,
         groups = services.groups([*held, *(pick.story for pick in picks)])
         filled = assembly.fill(delivery["id"], picks, by=by, stars=services.stars(held) if held else {}, last_issue=_last_issue(assembly, services, list_id, delivery["id"]), now=now,
                                groups=groups, retired=services.retired(held) if held else (), sent_twins=_sent_twins(services, list_id, key, picks, groups, earlier=_has_earlier_issue(history)),
-                               already_sent=_already_sent(services, list_id, key, held, picks) if history.last_sent_at else ())
+                               already_sent=_already_sent(services, list_id, key, held, picks) if history.last_sent_at else (), fits=issue_size.fits_for(entry))
         done.append(_result(services, list_id, key, delivery, filled, by=by, now=now))
         done[-1].cancelled = cancelled
         if detail:
@@ -278,7 +279,7 @@ def _fill_story(services: Services, entry: Mapping[str, Any], key: str, list_id:
     groups = services.groups([*held, *(pick.story for pick in picks)])
     filled = assembly.fill(lineage, picks, by=by, stars=services.stars(held) if held else {}, last_issue=_last_issue(assembly, services, list_id, delivery["id"]), now=now,
                            groups=groups, retired=services.retired(held) if held else (), sent_twins=_sent_twins(services, list_id, key, picks, groups, earlier=earlier),
-                           already_sent=_already_sent(services, list_id, key, held, picks) if sent_before else ())
+                           already_sent=_already_sent(services, list_id, key, held, picks) if sent_before else (), fits=issue_size.fits_for(entry))
     if filled.saved is not None and filled.saved.status == DROPPED:
         return ListRun(list_id, issue=key, delivery=delivery["id"], note=filled.saved.reason or "", code="dropped")
     delivery = issue_story.sync(deliveries, documents, delivery["id"], by=by, now=now, lineage=lineage)
