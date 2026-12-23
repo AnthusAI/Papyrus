@@ -18,11 +18,11 @@ export function recordedInstructionFromArguments(
   return onInstructionOf || instruction ? { onInstructionOf, instruction, relayedBy: writtenText(given.agentLabel) } : null
 }
 
-function storedDelegation(value: unknown): Record<string, unknown> {
+/** The recorded delegation. Papyrus 6.45.0 saved an agent's as JSON text inside JSON text, so both forms are read. */
+export function storedDelegation(value: unknown): Record<string, unknown> {
   if (typeof value !== "string") return value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {}
   try {
-    const parsed: unknown = JSON.parse(value)
-    return typeof parsed === "string" ? {} : storedDelegation(parsed)
+    return storedDelegation(JSON.parse(value))
   } catch {
     return {}
   }

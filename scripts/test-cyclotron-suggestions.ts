@@ -106,6 +106,8 @@ async function main() {
   const shown = delegatedCurationsByReference([instructed]).get("instructed-ref");
   assert.deepEqual([shown?.agent, shown?.person, shown?.instruction, shown?.countsAsTrainingLabel], ["Claude", "Ada Editor", "Accept the obvious ones.", true]);
   assert.equal(referencesWithHumanLatestCuration([instructed]).size, 1, "a vote on a named person's recorded instruction is that person's");
+  const nested = votedReference("nested-ref", "agent", { curationDelegation: JSON.stringify(instructed.curationDelegation) });
+  assert.equal(delegatedCurationsByReference([nested]).get("nested-ref")?.countsAsTrainingLabel, true, "an instruction saved as text inside text still counts");
   const nameOnly = votedReference("name-only-ref", "agent", { curationDelegation: JSON.stringify({ onInstructionOf: "Ada Editor", instruction: null }) });
   assert.equal(referencesWithHumanLatestCuration([nameOnly]).size, 1, "an agent's vote counts with or without the instruction");
 

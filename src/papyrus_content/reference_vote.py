@@ -72,7 +72,8 @@ def vote_fields(actor_kind: str, *, reason_code: str | None = None, section_id: 
 
 
 def _delegation_of(value: Any) -> dict[str, Any] | None:
-    if isinstance(value, str) and value.strip():
+    """The stored JSON object. Papyrus 6.45.0 saved an agent's delegation as JSON text inside JSON text, so both forms are read."""
+    while isinstance(value, str) and value.strip():
         try:
             value = json.loads(value)
         except json.JSONDecodeError:

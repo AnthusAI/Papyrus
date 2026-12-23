@@ -175,6 +175,13 @@ def voted_with_delegation(context, label, kind, delegation):
                          **vote_fields(kind, delegation=None if delegation == "none" else json.loads(delegation))}
 
 
+@given('an accepted Reference voted by an agent, with an instruction from "{person}" that was saved as text inside text')
+def voted_with_instruction_saved_as_nested_text(context, person):
+    vote = vote_fields("agent", delegation={"onInstructionOf": person, "instruction": "Accept it."})
+    vote["curationDelegation"] = json.dumps(vote["curationDelegation"])
+    context.reference = {"id": "r-v1", "lineageId": "r", "versionState": "current", "curationStatus": "accepted", "curationStatusUpdatedBy": "Claude", **vote}
+
+
 @given('an accepted Reference voted by "{label}" with no recorded actor kind')
 def voted_with_no_kind(context, label):
     context.reference = {"id": "r-v1", "lineageId": "r", "versionState": "current", "curationStatus": "accepted", "curationStatusUpdatedBy": label}

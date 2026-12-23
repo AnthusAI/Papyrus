@@ -55,6 +55,11 @@ Feature: A vote is recorded on the Reference, not in a Message
       | auto:rule                    | rule      | none                                                             | machine  |
       | biblicus-import              | catalog   | none                                                             | machine  |
 
+  Scenario: An instruction saved as JSON text inside JSON text still names its person
+    Given an accepted Reference voted by an agent, with an instruction from "Ada" that was saved as text inside text
+    When the vote is classified
+    Then the vote is a "person" vote
+
   Scenario Outline: An old vote with no recorded actor kind is a machine's only when it carries the system's own machine label
     Given a <status> Reference voted by "<label>" with no recorded actor kind
     When the vote is classified
