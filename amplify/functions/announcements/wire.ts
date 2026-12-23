@@ -42,6 +42,11 @@ export function wireAnnouncements(backend: any, siteId: string, dedicatedInbox =
     lambda.addEnvironment("OPPORTUNITY_REFERENCE_TABLE", references.tableName);
     lambda.addToRolePolicy(new PolicyStatement({ effect: Effect.ALLOW, actions: ["dynamodb:GetItem"], resources: [references.tableArn] }));
   }
+  if (dedicatedInbox && backend.contentActions) {
+    const storySaver = backend.contentActions.resources.lambda as LambdaFunction;
+    storySaver.addEnvironment("X_POST_READER", lambda.functionName);
+    storySaver.addToRolePolicy(new PolicyStatement({ effect: Effect.ALLOW, actions: ["lambda:InvokeFunction"], resources: [lambda.functionArn] }));
+  }
   wireSpendLedger(lambda, undefined, true); // the page's budget reads what the account spent from the ledger, through this function
   lambda.addToRolePolicy(
     new PolicyStatement({

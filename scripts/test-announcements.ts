@@ -7,7 +7,7 @@ import { workingIssueHref } from "../lib/announcement-lines";
 import { opportunityProblemText } from "../lib/opportunity-search-view";
 import { readFileSync } from "node:fs";
 import { Kind, parse, type OperationDefinitionNode, type FieldNode } from "graphql";
-import { App, Stack } from "aws-cdk-lib";
+import { App, type CfnElement, Stack } from "aws-cdk-lib";
 import { Template } from "aws-cdk-lib/assertions";
 import { AttributeType, Table } from "aws-cdk-lib/aws-dynamodb";
 import { Architecture, Code, Function, Runtime } from "aws-cdk-lib/aws-lambda";
@@ -89,6 +89,24 @@ assert.equal(variables.X_TOKEN_URL, "https://api.x.com/2/oauth2/token");
 const policy = JSON.stringify(template.findResources("AWS::IAM::Policy"));
 assert.ok(policy.includes("ssm:PutParameter") && policy.includes(`parameter${announcementsParameterPrefix("mom")}/*`), "parameters are limited to the site's announcements path");
 assert.equal(/"Fn::GetAtt":\["I"/.test(policy), false, "no other table");
+
+// A dedicated site's Story saves may ask this function for one embedded X post; the function that saves gets its name and the right to call it, and no part of the connection.
+const embedStack = new Stack(new App(), "Embeds", { env: { account: "123456789012", region: "us-east-1" } });
+const embedFunction = (id: string) => new Function(embedStack, id, { runtime: Runtime.PYTHON_3_12, handler: "handler.handler", code: Code.fromInline("x") });
+const embedTable = (id: string) => new Table(embedStack, id, { partitionKey: { name: "id", type: AttributeType.STRING } });
+const embedAnnouncements = embedFunction("EmbedAnnouncements");
+const storySaver = embedFunction("StorySaver");
+wireAnnouncements({
+  announcements: { resources: { lambda: embedAnnouncements } }, contentActions: { resources: { lambda: storySaver } },
+  data: { resources: { tables: { AnnouncementSettings: embedTable("ES"), XConnection: embedTable("EC") } } },
+}, "mom", true);
+const embedTemplate = Template.fromStack(embedStack);
+const embedAnnouncementsId = embedStack.getLogicalId(embedAnnouncements.node.defaultChild as CfnElement);
+embedTemplate.hasResourceProperties("AWS::Lambda::Function", { Environment: { Variables: { X_POST_READER: { Ref: embedAnnouncementsId } } } });
+const storySaverPolicy = JSON.stringify(Object.values(embedTemplate.findResources("AWS::IAM::Policy")).filter((policy) => JSON.stringify(policy).includes("StorySaverServiceRole")));
+assert.match(storySaverPolicy, /lambda:InvokeFunction/);
+assert.doesNotMatch(storySaverPolicy, /ssm:|dynamodb:/, "a Story save never reaches the connection's token or tables");
+assert.equal(policy.includes("lambda:InvokeFunction"), false, "a site without a tenant of its own gives no such right");
 
 const opportunitiesStack = new Stack(new App(), "Opportunities", { env: { account: "123456789012", region: "us-east-1" } });
 const opportunitiesHandler = new Function(opportunitiesStack, "Newsroom", { runtime: Runtime.PYTHON_3_12, handler: "handler.handler", code: Code.fromInline("x") });

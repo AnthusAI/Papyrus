@@ -54,6 +54,8 @@ DEFAULT_SETTINGS: dict[str, Any] = {
     # Post spacing, in minutes, by channel account (``<channel>#<account id>``, as ``records.account_key`` writes it). Empty: no account has spacing, so nothing is held.
     "spacing": {},
     "opportunities": {"enabled": False, "budget": None, "postPrice": None, "userPrice": None},
+    # What a billing cycle may spend reading X posts that Stories embed, apart from the budget above, and what one read costs (docs.x.com pricing, 2026-12-23).
+    "embeddedPosts": {"budget": "1.00", "postPrice": "0.005", "userPrice": "0.010"},
 }
 
 
@@ -164,7 +166,10 @@ def validate(proposed: dict[str, Any], connection_status: str) -> dict[str, Any]
     spacing = _spacing(proposed.get("spacing"))
     from .opportunity_search import validated_settings
 
+    from .x_post_read import allowance
+
     opportunities = validated_settings(proposed.get("opportunities"))
+    embedded_posts = allowance({"embeddedPosts": proposed.get("embeddedPosts", DEFAULT_SETTINGS["embeddedPosts"])})
     budget = proposed.get("budget")
     if budget is not None and (isinstance(budget, bool) or not isinstance(budget, (int, float)) or budget < 0):
         raise _fail("budget_invalid", "The budget is an amount of money, zero or more, per X billing cycle.")
@@ -210,6 +215,7 @@ def validate(proposed: dict[str, Any], connection_status: str) -> dict[str, Any]
         edit_windows.KEY: windows,
         "spacing": spacing,
         "opportunities": opportunities,
+        "embeddedPosts": embedded_posts,
     }
 
 
