@@ -143,3 +143,73 @@ Feature: An X post written into a Story is shown as a card the page serves itsel
     Given the Story has been saved with its snapshot
     When the editor refreshes the post "999"
     Then the refresh is refused with "unknown-post"
+
+  Rule: A site with a connected X account can read what X's public service does not give
+    X's public service can refuse a post, and it gives only the start of a long one. A site that has connected its own X account may read the post through X's paid service
+    instead. This is optional: a site with no connected account embeds posts exactly as before. X charges the site once for each read, never for a reader's visit, and a site
+    has an allowance for it that is separate from what it may spend on announcing its Stories.
+
+    Scenario: A post the public service refuses is read through the site's own account
+      Given X's public service refuses the post
+      And the site has a connected X account
+      When an editor saves the Story on the site
+      Then the saved card holds the text "Hello & welcome nasa.gov/x" by "NASA" and the picture "A rocket"
+      And the save carries no warning about the post
+      And the site's account read the post 1 time and reserved $0.015
+
+    Scenario: The saved card is not paid for again
+      Given X's public service refuses the post
+      And the site has a connected X account
+      When an editor saves the Story on the site
+      And an editor saves the Story on the site again
+      Then the site's account read the post 1 time and reserved $0.015
+
+    Scenario: A post the public service gives is free
+      Given the site has a connected X account
+      When an editor saves the Story on the site
+      Then the saved card holds the text "Hello & welcome nasa.gov/x" by "NASA" and the picture "A rocket"
+      And the site's account read nothing
+
+    Scenario: A post that is gone is not paid for
+      Given X's public service says the post is gone
+      And the site has a connected X account
+      When an editor saves the Story on the site
+      Then the save carries the warning "tweet-unavailable" and is not refused
+      And the site's account read nothing
+
+    Scenario: A long post is kept whole
+      Given X gives only the start of the post, marked as a long post, ending "With AINORO, AI teams can"
+      And the site has a connected X account that reads the whole post "With AINORO, AI teams can run a lab from anywhere."
+      When an editor saves the Story on the site
+      Then the saved card holds the text "With AINORO, AI teams can run a lab from anywhere." by "NASA" and the picture "A rocket"
+      And the save carries no warning about the post
+
+    Scenario: A long post is still cut short when the site's account cannot read it
+      Given X gives only the start of the post, marked as a long post, ending "With AINORO, AI teams can"
+      And the site has a connected X account
+      And the site's allowance for embedded posts is used up
+      When an editor saves the Story on the site
+      Then the save carries the warning "tweet-cut-short" and is not refused
+
+    Scenario: A site with no connected account is unchanged
+      Given X's public service refuses the post
+      And the site has no connected X account
+      When an editor saves the Story on the site
+      Then the save carries the warning "tweet-unavailable" and is not refused
+      And the site's account read nothing
+
+    Scenario: The allowance stops the reads and the save goes on
+      Given X's public service refuses the post
+      And the site has a connected X account
+      And the site's allowance for embedded posts is used up
+      When an editor saves the Story on the site
+      Then the save carries the warning "tweet-unavailable" and is not refused
+      And the site's account read nothing
+
+    Scenario: A protected post is never shown, even when the site's account may read it
+      Given X's public service refuses the post
+      And the site has a connected X account
+      And NASA has made its posts protected
+      When an editor saves the Story on the site
+      Then the save carries the warning "tweet-unavailable" and is not refused
+      And the saved front matter holds no snapshot

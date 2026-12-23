@@ -34,6 +34,16 @@ The card is drawn from a snapshot of the post stored with the Story.
 5. A later version keeps the earlier version's snapshot: a save does not fetch a post again, and the card does not change under a published Story. Taking a post out of the text drops its snapshot from the next version.
 6. To fetch again on purpose, see Refresh below.
 
+## Through the site's own X account (optional)
+
+X's public service can refuse a post, and it gives only the start of a long one. A site that has connected an X account ([announcements](announcements.md)) also has X's paid service, and a save uses it for exactly those two cases. Nothing has to be turned on, and a site with no connected account embeds posts as described above.
+
+- **When it is used.** The free service is asked first. Its answer is used as it is, unless it refuses or marks the post as long. A post it calls deleted or protected is not asked for again.
+- **What it costs.** X charges the site for each read, not for a page view: $0.005 for the post and up to $0.010 for its author (X's price list, 2026-12-23). A saved snapshot is kept by later versions, so a post is paid for once unless someone refreshes it.
+- **The allowance.** The settings document's `embeddedPosts` holds the most a billing cycle may spend on these reads (`budget`, $1.00 unless the site changes it) and the two prices. It is apart from the announcement budget and the opportunity search budget. The most a read can cost is reserved before X is asked and is not given back when the read fails. When the allowance is used up, X is not asked, and the save goes on with its usual warning.
+- **What stays private.** The announcements function makes the request, and the account's token never leaves it. A post from a protected account, or one withheld in any country, is refused even when the connected account may read it.
+- **Where it runs.** On the saves a dedicated site's backend makes (the console, the hosted tools and a signed-in command line's refresh). A save made on a person's own machine has only the free service; `papyrus stories tweets refresh` then fetches the post on the site.
+
 ## When a post cannot be fetched
 
 A deleted post, a protected account or an unreachable X stores nothing. The page shows a plain blockquote with the post's address and nothing from X, and the save carries the warning `tweet-unavailable` (it never blocks the save). Saving again tries again; so does `papyrus stories tweets refresh`.
@@ -42,7 +52,7 @@ The warning is in the save's own answer (`warnings`, each with a `code` and a `m
 
 ## A long post is cut short
 
-A post longer than 280 characters comes from X's public service with only its start. The answer carries a mark (`note_tweet`) that names the full text by an id and does not hold it, and no service that works without a key gives the rest. So Papyrus cannot save the whole of a long post. It never hides that:
+A post longer than 280 characters comes from X's public service with only its start. The answer carries a mark (`note_tweet`) that names the full text by an id and does not hold it, and no service that works without a key gives the rest. A site with a connected X account gets the whole post (above). Without one Papyrus cannot save the whole of a long post, and it never hides that:
 
 - The snapshot keeps the mark as `cutShort: true`, and the save warns `tweet-cut-short` with the address and the last words the card shows. Refreshing the post gives the same text and the same warning.
 - A snapshot saved before the mark was kept is judged by its text: as long as X lets an ordinary post be (270 to 290 characters as X counts them) and stopping in the middle of a sentence. An ordinary post that long with no closing punctuation gets the warning too; it is a warning, never a refusal.
@@ -75,6 +85,7 @@ When a Reference was filed from the same post's address (the canonical `x.com` o
 | --- | --- |
 | Address, card, fallback, chrome words | `src/papyrus_content/markus_renderer/tweet.py`, `content_markup.py` |
 | Snapshot, fetch, picture rehost | `src/papyrus_content/tweet_snapshot.py`, `tweet_rehost.py` |
+| Read through the site's X account | `src/papyrus_content/tweet_connected_account.py` (asks), `announcements/x_post_read.py` (reads, in the announcements function) |
 | Reference link | `src/papyrus_content/tweet_reference_links.py` |
 | Error and warnings (`tweet-attrs`, `tweet-unavailable`, `tweet-cut-short`) | `src/papyrus_content/markus_renderer/derive.py`, `tweet.py` (`snapshot_warning`) |
 | Fact-check source, `embeddedPosts` | `src/papyrus_content/story_citation_check.py` |

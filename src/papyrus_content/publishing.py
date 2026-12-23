@@ -173,9 +173,11 @@ def with_tweet_snapshots(front_matter_yaml: str | None, body_markus: str, previo
     if "::tweet{" not in (body_markus or "") and "tweets:" not in (front_matter_yaml or ""):
         return front_matter_yaml
     from .tweet_rehost import site_rehoster
-    from .tweet_snapshot import ensure_tweet_snapshots
+    from . import tweet_snapshot
+    from .tweet_connected_account import connected_account_fetcher
 
-    result = ensure_tweet_snapshots(front_matter_yaml, body_markus, previous_front_matter_yaml=previous_front_matter_yaml, refresh=refresh, rehost=site_rehoster())
+    result = tweet_snapshot.ensure_tweet_snapshots(front_matter_yaml, body_markus, previous_front_matter_yaml=previous_front_matter_yaml, refresh=refresh, rehost=site_rehoster(),
+                                                   fetch=tweet_snapshot.keyless_first(tweet_snapshot.fetch_syndication, connected_account_fetcher()))
     for post_id, message in result.warnings:
         LOGGER.warning("tweet-snapshot (%s): %s", post_id, message)
     return result.front_matter_yaml
