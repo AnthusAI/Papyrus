@@ -1,6 +1,6 @@
 import type { ReferenceRecord } from "./category-repository";
 import type { RelevanceCuration, RelevanceDecisionView } from "./relevance-decisions";
-import { isPersonsVote } from "./reference-vote-standing";
+import { isPersonsVote, storedDelegation } from "./reference-vote-standing";
 import { safeId } from "./relevance-status";
 
 export const SHADOW_AGREEMENT_SCHEMA = "cyclotron-shadow-agreement/v1";
@@ -150,8 +150,8 @@ function parseMetadata(value: unknown): Record<string, unknown> {
 }
 
 /**
- * Reference lineage ids whose latest vote was made by a signed-in person, or by an agent
- * on a named person's recorded instruction. An agent's own, Cyclotron and rule votes never appear
+ * Reference lineage ids whose latest vote was made by a signed-in person, or by an agent (with or without a named person's instruction, Ryan 2026-12-23).
+ * The Cyclotron's, rule and catalog votes, and our own code's labels, never appear
  * here, and neither does a reference a person decided before a later non-human change.
  */
 export function referencesWithHumanLatestCuration(references: readonly ReferenceRecord[]): Set<string> {
@@ -230,7 +230,7 @@ export function delegationShortId(delegationId: string): string {
 export function delegatedCurationsByReference(references: readonly ReferenceRecord[]): Map<string, DelegatedCuration> {
   const delegated = new Map<string, DelegatedCuration>();
   for (const reference of references) {
-    const delegation = parseMetadata(reference.curationDelegation);
+    const delegation = storedDelegation(reference.curationDelegation);
     if (!Object.keys(delegation).length) continue;
     const delegationId = typeof delegation.delegationId === "string" ? delegation.delegationId : "";
     delegated.set(reference.lineageId ?? reference.id, {

@@ -18,11 +18,11 @@ export function recordedInstructionFromArguments(
   return onInstructionOf || instruction ? { onInstructionOf, instruction, relayedBy: writtenText(given.agentLabel) } : null
 }
 
-function storedDelegation(value: unknown): Record<string, unknown> {
+/** The recorded delegation. Papyrus 6.45.0 saved an agent's as JSON text inside JSON text, so both forms are read. */
+export function storedDelegation(value: unknown): Record<string, unknown> {
   if (typeof value !== "string") return value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {}
   try {
-    const parsed: unknown = JSON.parse(value)
-    return typeof parsed === "string" ? {} : storedDelegation(parsed)
+    return storedDelegation(JSON.parse(value))
   } catch {
     return {}
   }
@@ -35,7 +35,16 @@ export function instructionNamesAPerson(delegation: unknown): boolean {
   return Boolean(writtenText(recorded.onInstructionOf) && (writtenText(recorded.instruction) || writtenText(recorded.quote)))
 }
 
-/** A person's own vote, or an agent's on a named person's recorded instruction. */
-export function isPersonsVote(vote: { curationActorKind?: unknown; curationDelegation?: unknown }): boolean {
+/** Labels our own code writes: they name a machine exactly, whatever actor kind was recorded with them. Matches `MACHINE_ACTOR_LABELS` in `reference_vote.py`. */
+const MACHINE_ACTOR_LABELS = ["auto:cyclotron", "auto:rule", "auto:linked", "papyrus-monitoring-worker"]
+
+/** A vote that counts as a label for the Cyclotron: a person's own, or an agent's, with or without a named person's instruction (Ryan, 2026-12-23). */
+export function isPersonsVote(vote: { curationActorKind?: unknown; curationStatusUpdatedBy?: unknown }): boolean {
+  if (vote.curationActorKind === "human") return true
+  return vote.curationActorKind === "agent" && !MACHINE_ACTOR_LABELS.includes(String(vote.curationStatusUpdatedBy ?? "").trim())
+}
+
+/** An agent's vote that carries a named person's recorded instruction; the older, narrower reading of "a person's vote". */
+export function isOnAPersonsInstruction(vote: { curationActorKind?: unknown; curationDelegation?: unknown }): boolean {
   return vote.curationActorKind === "human" || (vote.curationActorKind === "agent" && instructionNamesAPerson(vote.curationDelegation))
 }

@@ -311,7 +311,10 @@ def signed_in_handlers(client_factory: Callable[[], Any] | None = None, environ:
                 return through_read_door(name, arguments, caller, client)
             if uses_write_door(name, client_factory, door):   # a Delivery is the pipeline's record: a person's retry is written by the announcements write door
                 return through_write_door(name, arguments, caller, client)
-            return function(client, arguments, caller, build_services(client, environ, model=drafts, llm=llm, judge=judge, guidelines_text=guidelines_text, files=files, functions=functions, now=now))
+            services = build_services(client, environ, model=drafts, llm=llm, judge=judge, guidelines_text=guidelines_text, files=files, functions=functions, now=now)
+            if uses_write_door("announcements_resume_deliveries", client_factory, door):   # putting Deliveries back after a pause or a bigger budget writes them: through the door
+                services.resume_through = lambda ids, by, at: through_write_door("announcements_resume_deliveries", {"deliveries": ids, "now": at}, caller, client).result["resumed"]
+            return function(client, arguments, caller, services)
         return handler
 
     return {name: wrap(name, function, drafts) for name, (function, drafts) in ANNOUNCEMENT_HANDLERS.items()}

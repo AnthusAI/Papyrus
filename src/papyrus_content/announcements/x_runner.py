@@ -236,7 +236,7 @@ def _oldest_release_first(row: dict[str, Any]) -> tuple[str, str, str]:
     return (str(row.get("releaseAt") or last), str(row.get("dueAt") or last), str(row.get("id") or last))
 
 
-def resume_blocked(deliveries: Deliveries, control: SpendControl, *, by: str, now: str | None = None) -> list[dict[str, Any]]:
+def resume_blocked(deliveries: Deliveries, control: SpendControl, *, by: str, now: str | None = None, through: Any = None) -> list[dict[str, Any]]:
     """Put back every X Delivery a pause or the budget stopped, now that the guard has lifted: it is ready again and due now, and its next try is the next attempt.
 
     The account's own Deliveries are read newest first, one page at a time (the account index; nothing lists a table). Resuming clears the pause, and with it the time the pause began, so
@@ -245,9 +245,13 @@ def resume_blocked(deliveries: Deliveries, control: SpendControl, *, by: str, no
     settings = control.lift_budget_pause()
     if settings["mode"] == OFF or not settings["accountId"] or settings["paused"]:
         return []
-    resumed = []
-    for row in deliveries.for_account(CHANNEL, settings["accountId"]):
-        if row.get("state") == BLOCKED and row.get("blockedReason") in GUARD_CODES:
-            back = deliveries.resume(row, by=by, now=now)
-            resumed.append(deliveries.wait_until(back, now, RELEASE, by=by, now=now))
-    return resumed
+    blocked = [row for row in deliveries.for_account(CHANNEL, settings["accountId"]) if row.get("state") == BLOCKED and row.get("blockedReason") in GUARD_CODES]
+    if through is not None:   # a person's own token may not write a Delivery: the announcements write door does it with the function's role (PPY-fd1430)
+        return through([row["id"] for row in blocked], by, now) if blocked else []
+    return [resume_one(deliveries, row, by=by, now=now) for row in blocked]
+
+
+def resume_one(deliveries: Deliveries, row: dict[str, Any], *, by: str, now: str) -> dict[str, Any]:
+    """One blocked Delivery back to ready and due now."""
+    back = deliveries.resume(row, by=by, now=now)
+    return deliveries.wait_until(back, now, RELEASE, by=by, now=now)

@@ -888,16 +888,23 @@ def test_feedback_is_still_sent_while_decisions_are_held(table):
 
 
 @pytest.mark.parametrize("record", [
-    ref("accepted", "Ryan via TI-c46828 E2E agent", kind="agent"), ref("accepted", "ChatGPT", kind="agent"),
     ref("accepted", "auto:cyclotron", kind="cyclotron"), ref("accepted", "auto:rule", kind="rule"),
     ref("accepted", "biblicus-import", kind="catalog"), ref("accepted", "papyrus-monitoring-worker", kind=None),
     ref("accepted", "auto:linked", kind=None)])
-def test_feedback_skips_votes_a_person_did_not_cast(table, record):
+def test_feedback_skips_votes_a_machine_cast(table, record):
     store, cyclotron = delivered_table(table)
     result = feedback_run(table, store, cyclotron, {"reference-anth-us-101": record})
     assert result["feedback"]["sent"] == 0 and result["feedback"]["failed"] == 0 and result["feedback"]["unclassified"] == 0   # a machine's vote: never a candidate
     assert not [c for c in cyclotron.posts() if c[2]["operation"] == "feedback"]
     assert not [k for k in table.items if k[1].startswith("FB#")]
+
+
+@pytest.mark.parametrize("label", ["Ryan via TI-c46828 E2E agent", "ChatGPT"])
+def test_feedback_sends_an_agents_vote_as_a_label(table, label):
+    store, cyclotron = delivered_table(table)
+    result = feedback_run(table, store, cyclotron, {"reference-anth-us-101": ref("accepted", label, kind="agent")})
+    assert result["feedback"]["sent"] >= 1 and result["feedback"]["unclassified"] == 0   # Ryan, 2026-12-23: an agent's label counts
+    assert [c for c in cyclotron.posts() if c[2]["operation"] == "feedback"]
 
 
 @pytest.mark.parametrize("label", ["Ryan via TI-c46828 E2E agent", "Papyrus content CLI", "ryan@example.com", "ChatGPT"])
@@ -2634,9 +2641,9 @@ def test_feedback_is_sent_for_ui_editor_actors_with_a_non_pii_subject(table):
 
 def test_feedback_skips_machine_and_missing_actors(table):
     store, cyclotron = delivered_table(table)
-    references = {"reference-anth-us-101": ref("accepted", "ai", kind="agent"),
+    references = {"reference-anth-us-101": ref("accepted", "auto:rule", kind="agent"),
                   "reference-p-apyr-us-101": ref("accepted", "papyrus-monitoring-worker", kind=None),
-                  "reference-threat-intelligence-101": ref("accepted", "Papyrus newsroom", kind="agent")}
+                  "reference-threat-intelligence-101": ref("accepted", "papyrus-monitoring-worker", kind="agent")}
     result = feedback_run(table, store, cyclotron, references)
     assert result["feedback"]["sent"] == 0 and result["feedback"]["skipped"] == 0   # machines' acceptances are not votes: never candidates
     assert not [c for c in cyclotron.posts() if c[2]["operation"] == "feedback"]

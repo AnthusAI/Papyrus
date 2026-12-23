@@ -13,7 +13,11 @@ import type { IConstruct } from "constructs";
  * `papyrus_environment.json` into their environment at start). The environment keeps names and ids.
  */
 export const LAMBDA_ENVIRONMENT_LIMIT_BYTES = 4096;
-export const LAMBDA_ENVIRONMENT_BUDGET_BYTES = 3500;
+/**
+ * The synth estimate that function may reach. Measured 2026-12-23: Shipped's content-actions estimated about 3,600 bytes at synth (Papyrus 6.45.0) and measures 2,972 deployed
+ * (3,080 with the one variable 6.45.0 adds), so the estimate runs about 17 percent high; 3,800 estimated is about 3,250 deployed, 20 percent under Lambda's 4,096.
+ */
+export const LAMBDA_ENVIRONMENT_BUDGET_BYTES = 3800;
 
 /**
  * What a value CloudFormation resolves at deploy is taken to weigh, set from the deployed Papyrus sites (December 2026): an ARN is

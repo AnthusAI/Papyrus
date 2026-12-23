@@ -26,6 +26,16 @@ export function nextReferenceVersionId(lineageId: string, versionNumber: number)
   return `${lineageId}-v${versionNumber + 1}`;
 }
 
+/**
+ * The Reference's `a.json()` fields that a decision writes. The data client stores one as an attribute map; a direct write must too, because
+ * AppSync encodes the stored value when it is read, and a stored text comes back as JSON text inside JSON text, which readers cannot use.
+ */
+const JSON_DOCUMENT_FIELDS = new Set(["curationDelegation"]);
+
+function storedForm(field: string, value: unknown): unknown {
+  return JSON_DOCUMENT_FIELDS.has(field) && typeof value === "string" ? JSON.parse(value) : value;
+}
+
 export function marshalValue(value: unknown): AttributeValue {
   if (value === null || value === undefined) return { NULL: true };
   if (typeof value === "string") return { S: value };
@@ -53,7 +63,7 @@ export function guardedReferenceDecisionTransaction(decision: GuardedReferenceDe
   Object.entries(decision.fields).filter(([key, value]) => key !== "id" && value !== undefined).forEach(([key, value], index) => {
     names[`#f${index}`] = key;
     if (value === null) removes.push(`#f${index}`);
-    else { values[`:f${index}`] = marshalValue(value); sets.push(`#f${index} = :f${index}`); }
+    else { values[`:f${index}`] = marshalValue(storedForm(key, value)); sets.push(`#f${index} = :f${index}`); }
   });
   if (sets.length === 0) throw new Error("A Reference decision writes at least one field.");
   const expression = `SET ${sets.join(", ")}${removes.length ? ` REMOVE ${removes.join(", ")}` : ""}`;

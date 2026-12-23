@@ -279,6 +279,7 @@ def seeded_door_state() -> dict:
         "announcements_release": [{"delivery": ids["release"]}],
         "announcements_delivery_review_set": [{"delivery": ids["review"], "approval": "none"}],
         "announcements_retry": [{"delivery": ids["retry"]}],
+        "announcements_resume_deliveries": [{"deliveries": [], "now": "2026-12-23T22:00:00Z"}],
         "announcements_draft": [{"delivery": ids["draft"], "replaces": 1, "text": "New first words.\n\nSecond words."}],
         "announcements_candidate_choose": [{"delivery": ids["candidate"], "candidate": candidate["id"], "replaces": 1}],
         "announcements_pinned_change": [{"delivery": ids["pinned"], "replaces": 2, "block": 1, "text": "Changed again."}],

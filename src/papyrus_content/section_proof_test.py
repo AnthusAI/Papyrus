@@ -24,7 +24,7 @@ def build_client(security_titles, cloud_titles, *, agent_placed=0, unplaced=0):
         placements.append((f"clo-{index}", "cloud", "human"))
     for index in range(agent_placed):
         rows.append(reference(f"bot-{index}", f"cloud agent pick {index}", "pending"))
-        placements.append((f"bot-{index}", "cloud", "agent"))
+        placements.append((f"bot-{index}", "cloud", "cyclotron"))
     for index in range(unplaced):
         rows.append(reference(f"nop-{index}", f"security without a section {index}", "pending"))
         placements.append((f"nop-{index}", None, "human"))

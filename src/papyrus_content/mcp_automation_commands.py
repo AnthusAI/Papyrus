@@ -100,9 +100,10 @@ class StaffAutomationCommands:
             return self.client
 
         merged: dict = {}
+        door = review_handlers.PERSON_SESSION if getattr(self.client, "person_session", False) else True
         for module in (agent_poke_in_handlers, handlers, list_handlers, list_settings_handlers, edit_handlers, review_handlers, handoff_handlers, rating_handlers):
             # The person's session client may not write Delivery records (PPY-e7a232): the announcements modules send those writes through the write door, as the plain command line does.
-            merged.update(module.signed_in_handlers(factory, **({"door": True} if module in (handlers, edit_handlers, review_handlers) else {})))
+            merged.update(module.signed_in_handlers(factory, **({"door": door} if module in (handlers, edit_handlers, review_handlers) else {})))
         return merged
 
     # --- newsletter issues (PPY-e490d0) --------------------------------------------------------------------------------------------------------

@@ -89,7 +89,7 @@ async function main() {
       const nextExists = table("Reference").has(check.ConditionCheck.Key.id.S);
       if (!decided || nextExists) throw Object.assign(new Error("Transaction cancelled"), { name: "TransactionCanceledException" });
       const [setPart, removePart] = String(update.Update.UpdateExpression).slice(4).split(" REMOVE ");
-      for (const assignment of setPart.split(", ")) { const [name, value] = assignment.split(" = "); row![names[name]] = values[value]; }
+      for (const assignment of setPart.split(", ")) { const [name, value] = assignment.split(" = "); row![names[name]] = names[name] === "curationDelegation" ? JSON.stringify(values[value]) : values[value]; }   // AppSync encodes a stored a.json() value when it is read
       for (const name of removePart ? removePart.split(", ") : []) delete row![names[name]];
       creatorAfterWrite?.();
     }

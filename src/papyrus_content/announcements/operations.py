@@ -35,6 +35,7 @@ class Services:
     x: "XServices"
     control: SpendControl
     deliveries: Deliveries
+    resume_through: Any = None   # how a person's session puts blocked Deliveries back: through the write door (their token may not write a Delivery)
 
 
 def current(services: Services) -> dict[str, Any]:
@@ -43,7 +44,7 @@ def current(services: Services) -> dict[str, Any]:
 
 def _release(services: Services, by: str) -> list[dict[str, Any]]:
     """Put back the X Deliveries a pause or the budget held, once the guard has lifted. It writes only the Deliveries' own state: the worker that sends them is the deliver side's."""
-    return resume_blocked(services.deliveries, services.control, by=by)
+    return resume_blocked(services.deliveries, services.control, by=by, through=services.resume_through)
 
 
 def edited_rules(current: list[dict[str, Any]], changes: Mapping[str, Any]) -> list[dict[str, Any]]:

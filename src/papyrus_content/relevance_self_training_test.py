@@ -69,15 +69,26 @@ def two_pending_references():
             reference("reference-bb", "A vendor launch announcement", "pending")]
 
 
-def test_only_a_human_curation_teaches_the_cyclotron(tmp_path):
+def test_only_a_person_or_an_agent_curation_teaches_the_cyclotron_not_a_machine(tmp_path):
     context = prepared_context(tmp_path)
     first, second = two_pending_references()
     client = SweepClient({"Reference": [first, second]})
     sweep(context, Model(), client, tmp_path)
-    curate(client, first, status="accepted", actor_kind="service")
+    curate(client, first, status="accepted", actor_kind="cyclotron")
     curate(client, second, status="rejected", actor_kind="human", reason="out_of_scope")
     sweep(context, Model(), client, tmp_path)
     assert labels_in_store(context) == {"reference-bb": "exclude"}
+
+
+def test_an_agent_s_curation_teaches_the_cyclotron_like_a_person_s(tmp_path):
+    context = prepared_context(tmp_path)
+    first, second = two_pending_references()
+    client = SweepClient({"Reference": [first, second]})
+    sweep(context, Model(), client, tmp_path)
+    curate(client, first, status="accepted", actor_kind="service")   # recorded as an agent, with no named person's instruction
+    curate(client, second, status="rejected", actor_kind="human", reason="out_of_scope")
+    sweep(context, Model(), client, tmp_path)
+    assert labels_in_store(context) == {"reference-a": "include", "reference-bb": "exclude"}
 
 
 def test_a_curation_with_no_recorded_actor_never_teaches(tmp_path):
@@ -90,13 +101,13 @@ def test_a_curation_with_no_recorded_actor_never_teaches(tmp_path):
     assert labels_in_store(context) == {}
 
 
-def test_a_human_review_of_a_reference_nobody_decided_primes_the_cyclotron_and_an_agent_one_does_not(tmp_path):
+def test_a_human_review_of_a_reference_nobody_decided_primes_the_cyclotron_and_a_machine_one_does_not(tmp_path):
     context = prepared_context(tmp_path)
     human_reviewed = reference("reference-human", "A human accepted security paper", "pending")
     agent_reviewed = reference("reference-agent", "An agent accepted security paper", "pending")
     client = SweepClient({"Reference": [human_reviewed, agent_reviewed]})
     curate(client, human_reviewed, status="accepted", actor_kind="human", note="Core topic.")
-    curate(client, agent_reviewed, status="accepted", actor_kind="service")
+    curate(client, agent_reviewed, status="accepted", actor_kind="cyclotron")
     result = sweep(context, Model(), client, tmp_path)
     assert result.primed_from_human_reviews == 1
     again = sweep(context, Model(), client, tmp_path)
@@ -146,13 +157,13 @@ def test_withdrawing_a_review_of_an_undecided_reference_retracts_its_priming_exa
     assert sweep(context, Model(), client, tmp_path).retired_labels == 0
 
 
-def test_live_agreement_counts_only_human_reviews_that_came_after_the_suggestion(tmp_path):
+def test_live_agreement_counts_only_reviews_by_people_or_agents_that_came_after_the_suggestion(tmp_path):
     context = prepared_context(tmp_path)
     first, second = two_pending_references()
     client = SweepClient({"Reference": [first, second]})
     sweep(context, Model(), client, tmp_path)
     curate(client, first, status="accepted", actor_kind="human", at="2999-01-01T00:00:00Z")
-    curate(client, second, status="accepted", actor_kind="service", at="2999-01-01T00:00:00Z")
+    curate(client, second, status="accepted", actor_kind="cyclotron", at="2999-01-01T00:00:00Z")
     result = sweep(context, Model(), client, tmp_path)
     assert result.live_agreement["comparisons"] == 1
     assert result.live_agreement["agreement"] == 1.0

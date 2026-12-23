@@ -1163,7 +1163,7 @@ The environment contract with the Python side:
 | `PAPYRUS_SITE_PROJECTOR=site_projector` | `projector` is set |
 | `PAPYRUS_SITE_STATIC_DIR=/var/task/site_static` | `staticDir` is set |
 
-`cache.livePrefixes` is not an environment variable: it is a list of any length, so the backend writes it into the content-actions bundle as `papyrus_settings.json` (`publication.livePrefixes`), beside each plugin's run-time settings (`plugins.<name>`). Lambda caps a function's whole environment at 4 KB, so structured settings never go there, and the synth fails when any function's environment is over a 3,500-byte budget (`amplify/lambda-environment-budget.ts`).
+`cache.livePrefixes` is not an environment variable: it is a list of any length, so the backend writes it into the content-actions bundle as `papyrus_settings.json` (`publication.livePrefixes`), beside each plugin's run-time settings (`plugins.<name>`). Lambda caps a function's whole environment at 4 KB, so structured settings never go there, and the synth fails when any function's environment is over a 3,800-byte budget (`amplify/lambda-environment-budget.ts`).
 
 Existing sites are unaffected: with `publication` unset no stack, resource, environment variable, policy statement, memory change or bundled file is added.
 

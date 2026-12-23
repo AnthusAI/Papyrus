@@ -8,7 +8,7 @@ Feature: A site finds out at synth, not at deploy, that a function's environment
   as papyrus_settings.json (each plugin's run-time settings under plugins, the publication's live page prefixes under
   publication), and the environment keeps short names and ids: the private sources are named by model, since the handler reads
   each record's table from its stream. Every synth then measures every function's environment and fails when one is over a
-  3,500-byte budget, naming the function and each variable with its size, largest first. Values CloudFormation fills in at deploy
+  3,800-byte budget, naming the function and each variable with its size, largest first. Values CloudFormation fills in at deploy
   (generated names, ARNs, URLs) are counted at an estimate for their kind that leans high.
 
   Scenario: A site with the reader-steering plugin and live page prefixes keeps both out of every environment
@@ -37,7 +37,7 @@ Feature: A site finds out at synth, not at deploy, that a function's environment
     Given a function whose environment holds a 4,000-byte settings blob, a table ARN and a one-letter flag
     When its stack is synthesized with the environment budget check
     Then the synth fails before anything is deployed
-    And the error names the function and the 3,500-byte budget
+    And the error names the function and the 3,800-byte budget
     And the error lists the blob, then the ARN marked as estimated, then the flag, each with its size
 
   Scenario: Variables an Amplify property override sets count toward the budget

@@ -46,4 +46,4 @@ Feature: A shared stack keeps one search document per tenant
     Then the search document consumer reads the Item stream and knows the bucket and the tenancy mode "shared"
     And the word index's consumer hands Reference batches to the consumer by its deployed name
     And content-actions gains no search document setting and no post-deploy build
-    And every function's environment is under the 3,500-byte budget
+    And every function's environment is under the 3,800-byte budget
