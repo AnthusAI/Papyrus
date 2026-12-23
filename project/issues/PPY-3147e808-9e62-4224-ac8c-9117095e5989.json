@@ -22,10 +22,22 @@
         "model": "claude-opus-5-6",
         "name": "Papyrus lead"
       }
+    },
+    {
+      "id": "eff99786-1b25-400f-b18c-15d9ca20f276",
+      "author": "home",
+      "text": "2026-12-22: the refused-save fix (#2951) is released in 6.44.2 and deployed to all five sites. Left: Ryan's yes to copy the lost front matter back into the 15 Stories.",
+      "created_at": "2026-12-23T02:14:55.862410Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-opus-5-6",
+        "name": "Papyrus lead"
+      }
     }
   ],
   "created_at": "2026-12-22T23:28:16.125263Z",
-  "updated_at": "2026-12-23T01:13:44.325604Z",
+  "updated_at": "2026-12-23T02:14:55.862711Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
