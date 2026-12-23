@@ -47,7 +47,7 @@ LIST_ID = re.compile(r"^[a-z][a-z0-9-]{0,39}$")
 AGENT_ID = re.compile(r"^[a-z][a-z0-9_-]{0,63}$")
 CLOCK = re.compile(r"^([01]\d|2[0-3]):([0-5]\d)$")
 TEMPLATE = re.compile(r"^[a-z][a-z0-9_-]{0,63}$")
-LIST_FIELDS = {"name", "cadence", "sendAt", "timeZone", "rule", "workingDocument", "template", "agent", "rung", "emptyPeriod", "issueType", "quietHours"}
+LIST_FIELDS = {"name", "cadence", "sendAt", "timeZone", "rule", "workingDocument", "template", "agent", "rung", "emptyPeriod", "issueType", "quietHours", "maxEmailBytes"}
 RULE_FIELDS = {"sections", "types", "tags", "minStars"}
 
 EMPTY_DOCUMENT: dict[str, Any] = {"schemaVersion": SCHEMA_VERSION, "lists": {}}
@@ -196,6 +196,11 @@ def validate_list(list_id: str, entry: Any) -> dict[str, Any]:
         stored["issueType"] = issue_type
     elif issue_type is not None:
         raise _invalid(f"{where}.issueType is for a list whose working document is story; a delivery list has no issue Story.")
+    if entry.get("maxEmailBytes") is not None:
+        size = entry["maxEmailBytes"]
+        if not isinstance(size, int) or isinstance(size, bool) or not 10_000 <= size <= 102_000:
+            raise _invalid(f"{where}.maxEmailBytes is the size, in bytes of HTML, at which an issue stops filling: a whole number from 10000 to 102000 (Gmail clips at 102 KB). Leave it out for 100000.")
+        stored["maxEmailBytes"] = size
     template = entry.get("template")
     if not isinstance(template, str) or not TEMPLATE.match(template):
         raise _invalid(f"{where}.template names the template the Delivery is drafted from (lowercase letters, digits, hyphens and underscores).")

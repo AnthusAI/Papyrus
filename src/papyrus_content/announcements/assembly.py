@@ -28,7 +28,7 @@ Nothing here decides when to run: the assembler agent (``list_cadence/assembler.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Any, Collection, Mapping, Sequence
+from typing import Any, Callable, Collection, Mapping, Sequence
 
 from papyrus_content.newsletter import slot_links
 
@@ -45,6 +45,7 @@ EXCLUDED, BELOW_FLOOR, RETIRED, ALREADY_SENT, RESTORED = "excluded", "below_floo
 DUPLICATE_OF = "a duplicate of {story}, which is in the issue"
 DUPLICATE_SENT = "a duplicate of {story}, which an earlier issue sent"
 SENT_BEFORE = "already sent in an earlier issue"
+TOO_BIG = "the issue's email is full"   # left out because adding it would pass the list's size limit (list_cadence.issue_size); the issue's landing page still lists it
 ALREADY_IN, REMOVED_BY_PERSON, UNDER_FLOOR, BAD_LINK, REPEATS_LAST = "already in the issue", "a person removed it from this issue", "under the three-star floor", "its link is not allowed", "repeats the last issue"
 
 
@@ -150,7 +151,7 @@ class Assembly:
 
     def fill(self, delivery_id: str, picks: Sequence[Pick], *, by: str, stars: Mapping[str, int] | None = None, last_issue: str | None = None, now: str | None = None,
              groups: Mapping[str, str] | None = None, retired: Collection[str] = (), sent_twins: Mapping[str, str] | None = None,
-             already_sent: Collection[str] = ()) -> Filled:
+             already_sent: Collection[str] = (), fits: Callable[[Sequence[str]], bool] | None = None) -> Filled:
         """Add the picks that are new and allowed, and take out the slots whose Story fell under the floor. One version, or none when nothing changed. A refill that finds the Delivery
         has moved on (a person saved, it locked) is dropped and says so: the person's version is newer.
 
@@ -159,7 +160,10 @@ class Assembly:
         ``retired`` names the Stories in slots that were retired: their page is down, so each leaves the issue, even when pinned, recorded as ``retired`` (not an exclusion by a person).
         ``already_sent`` names the Stories an earlier issue of the list sent: each is left out, and one the machine put in a slot leaves it (a person's pinned slot stays, it is their choice).
         ``groups`` is ``{Story: its same-story group}`` for the picks and the Stories in slots: at most one entry per group, the first eligible wins (a Story already in a slot, or an earlier
-        pick of this fill), and the later one is left out as a duplicate of it, said (PPY-849bf1)."""
+        pick of this fill), and the later one is left out as a duplicate of it, said (PPY-849bf1).
+
+        ``fits`` says whether an issue made of these blocks is within the list's size limit. Picks come best rated first; the first that would pass the limit is left out as ``TOO_BIG``, and so
+        is every later one that would be added (a smaller, worse Story never takes the place of a better one that did not fit). Slots already in the issue always stay: a person's pinned slot is theirs."""
         answer = Filled()
         row = self.versions.row(delivery_id)
         replaces = int(row["version"])
@@ -188,6 +192,7 @@ class Assembly:
                     del stories[url]
                     answer.removed.append(story)
             held_groups = {groups[story]: story for story in stories.values() if groups and story in groups}
+            full = False
             for pick in picks:
                 if pick.story in already_sent and block_of(texts, pick.url) is None and not excluded(removed, pick.story) and pick.stars >= QUALITY_FLOOR_STARS:
                     answer.left_out[pick.story] = SENT_BEFORE
@@ -209,6 +214,9 @@ class Assembly:
                     answer.left_out[pick.story] = BAD_LINK
                 elif repeats_last_issue(pick.blurb, last_issue):
                     answer.left_out[pick.story] = REPEATS_LAST
+                elif fits is not None and (full or not fits([*texts, pick.blurb.strip()])):
+                    full = True
+                    answer.left_out[pick.story] = TOO_BIG
                 else:
                     texts.append(pick.blurb.strip())
                     kept.append(dt.MACHINE_FLAGS)
