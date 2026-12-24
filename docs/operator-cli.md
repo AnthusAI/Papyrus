@@ -622,7 +622,7 @@ Procedures, their runs and agents.
 | `papyrus procedures runs undo <run> --reason VALUE` | Undo what one run wrote. | editorial | MCP and CLI |
 | `papyrus procedures validate-definitions --dir VALUE [--core VALUE]` | Check a folder of agent definition files offline. | cli | CLI only |
 | `papyrus procedures apply-definitions [--dir VALUE] [--core VALUE] [--root VALUE] [--site-registry VALUE] [--dry-run] [--check]` | Apply the agent definitions to the site, as its deploy does. | operator | CLI only |
-| `papyrus procedures sync-schedules --brand VALUE [--dry-run] [--check]` | Make the site's schedule group agree with the applied definitions. | operator | CLI only |
+| `papyrus procedures sync-schedules --brand VALUE [--entry VALUE] [--dry-run] [--check]` | Make the site's schedule group agree with the applied definitions. | operator | CLI only |
 | `papyrus procedures write-listeners [--dir VALUE] [--core VALUE] [--root VALUE] [--dry-run] [--check]` | Write the site's listener index from the agent definitions. | operator | CLI only |
 | `papyrus procedures set-budget --reason VALUE [--period VALUE] [--agent VALUE] [--apply] [--amount N] [--per-run N]` | Set the site's AI budget, or one agent's budget for a run. | cli | CLI only |
 | `papyrus procedures seed-required [--site-registry VALUE] [--root VALUE] [--dry-run] [--check] [--json]` | Register the procedures every site needs. | operator | CLI only |
