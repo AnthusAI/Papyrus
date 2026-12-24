@@ -80,6 +80,7 @@ class FreshnessCheckHandlerTest(unittest.TestCase):
         _result, line = self.run_check()
         self.assertGreaterEqual(line["UnbuiltPublishMinutes"], 119.9)
         self.assertEqual(line["UnbuiltStories"], 1)
+        self.assertGreaterEqual(line["ItemPagesPassMinutes"], 119.9)
         self.assertTrue(6.9 <= line["UnbuiltStoryMinutes"] <= 7.5, line["UnbuiltStoryMinutes"])
 
 

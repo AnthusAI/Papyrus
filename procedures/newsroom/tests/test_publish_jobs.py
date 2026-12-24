@@ -612,6 +612,21 @@ class AsynchronousPublishTest(LockTableCase):
         self.assertEqual(self.jobs_status("__item-pages__")["state"], QUEUED)
         self.assertEqual(self.scheduled[-1], {"task": "drain"})
 
+    def test_handing_on_never_loops_an_empty_queue_asks_for_nothing_and_a_drain_that_finds_nothing_asks_for_nothing(self) -> None:
+        asked_before = len(self.scheduled)
+        with mock.patch.object(handler, "_run_projection_task", return_value={"ok": True}):
+            handler.run_projection_task({"task": "home-page-snapshot"}, None)
+        handler.after_release(self.jobs)
+        handler.handler({"projectionTask": {"task": "drain"}}, None)
+        self.assertEqual(len(self.scheduled), asked_before)
+
+    def test_a_drain_that_builds_what_was_queued_asks_for_nothing_after(self) -> None:
+        self.publish()
+        asked_before = len(self.scheduled)
+        handler.handler({"projectionTask": self.scheduled[0]}, None)
+        handler.handler({"projectionTask": {"task": "drain"}}, None)
+        self.assertEqual(len(self.scheduled), asked_before)
+
     def test_each_story_build_logs_when_it_was_asked_for_and_when_its_pages_were_written(self) -> None:
         self.publish()
         printed: list[str] = []

@@ -99,7 +99,7 @@ def step_metric(context, minutes, count):
     line = context.metric
     directive = line["_aws"]["CloudWatchMetrics"][0]
     assert directive["Namespace"] == "Papyrus/Projection" and directive["Dimensions"] == [["FunctionName"]]
-    assert {metric["Name"] for metric in directive["Metrics"]} == {"UnbuiltPublishMinutes", "UnbuiltPublishes", "UnbuiltStoryMinutes", "UnbuiltStories"}
+    assert {metric["Name"] for metric in directive["Metrics"]} == {"UnbuiltPublishMinutes", "UnbuiltPublishes", "UnbuiltStoryMinutes", "UnbuiltStories", "ItemPagesPassMinutes"}
     assert line["FunctionName"] == FUNCTION
     assert line["UnbuiltPublishMinutes"] == minutes and line["UnbuiltPublishes"] == count, line
 
