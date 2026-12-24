@@ -34,6 +34,7 @@ from .options import normalize_string, parse_options, resolve_mutation_apply
 from .publication_dates import normalize_html_date, publication_date_resolution_record
 from .reference_capture import SHORT_BODY_CHARACTERS, Capture, capture_source
 from .reference_capture_state import normalize_capture_state
+from .reference_medium import MEDIUM_VIDEO, medium_of
 from .reference_outbound_links import links_document, summarize_links
 from .reference_titles import needs_title, record_page_title
 from .reference_curation_store import (
@@ -524,15 +525,17 @@ def arrival_day(row: dict[str, Any]) -> str:
 
 
 def select_references(client: Any, *, corpus_id: str, status: str = "pending", only_uncaptured: bool = False,
-                      arrived_on: str | None = None) -> list[dict[str, Any]]:
+                      arrived_on: str | None = None, leave_out_videos: bool = False) -> list[dict[str, Any]]:
     """Current References of the corpus with the given curation status ("all" for every status), oldest first.
-    ``only_uncaptured`` keeps those whose stored ``captureState`` is empty (no text held); ``arrived_on`` keeps one arrival day."""
+    ``only_uncaptured`` keeps those whose stored ``captureState`` is empty (no text held); ``arrived_on`` keeps one arrival day.
+    ``leave_out_videos`` drops the videos ``papyrus references capture-transcripts`` reads, which a page capture would only read as a web page."""
     rows = [row for row in client.list_records("Reference")
             if row.get("corpusId") == corpus_id and row.get("versionState") in (None, "current")
             and (status == "all" or (row.get("curationStatus") or "pending") == status)
             and str(row.get("sourceUri") or "").lower().startswith(("http://", "https://"))
             and (not only_uncaptured or normalize_capture_state(row.get("captureState")) == "none")
-            and (not arrived_on or arrival_day(row) == arrived_on)]
+            and (not arrived_on or arrival_day(row) == arrived_on)
+            and not (leave_out_videos and medium_of(row.get("sourceUri")) == MEDIUM_VIDEO)]
     return sorted(rows, key=lambda row: (str(row.get("createdAt") or row.get("importedAt") or ""), str(row.get("id"))))
 
 
@@ -541,14 +544,18 @@ def curate_corpus(client: Any, *, corpus_id: str, status: str = "pending", limit
                   only_uncaptured: bool = False, arrived_on: str | None = None,
                   progress: Callable[[dict[str, Any]], None] | None = None) -> dict[str, Any]:
     """Curate every selected Reference that still needs it. A second run over an unchanged corpus does nothing."""
-    references = select_references(client, corpus_id=corpus_id, status=status, only_uncaptured=only_uncaptured, arrived_on=arrived_on)
+    leave_out_videos = "capture" in stages and stages != ALL_STAGES
+    references = select_references(client, corpus_id=corpus_id, status=status, only_uncaptured=only_uncaptured, arrived_on=arrived_on,
+                                   leave_out_videos=leave_out_videos)
+    videos_left_out = len(select_references(client, corpus_id=corpus_id, status=status, only_uncaptured=only_uncaptured, arrived_on=arrived_on)) - len(references) \
+        if leave_out_videos else 0
     cards = {}
     for row in client.list_records("ReferenceAttachment"):
         if row.get("role") == "curation":
             cards[row.get("referenceId")] = row
     services = services or (None if dry_run else default_services(client, stages=stages))
     counts = {"considered": len(references), "curated": 0, "alreadyCurated": 0, "inProgress": 0, "planned": 0, "ready": 0, "degraded": 0,
-              "captureFailed": 0, "limited": 0, "shortBodies": 0}
+              "captureFailed": 0, "limited": 0, "shortBodies": 0, "videosLeftOut": videos_left_out}
     items = []
     attempted = 0
     for reference in references:
@@ -593,7 +600,7 @@ def references_curate(flags: list[str]) -> None:
     [--start-grobid] [--grobid-url URL] [--stages capture,summary,grobid] [--only-uncaptured] [--arrived-on YYYY-MM-DD] [--json]
 
     ``--stages capture`` reads the page or PDF and stores its text and nothing else: no model call and no GROBID request, whatever keys are set.
-    ``--only-uncaptured`` keeps the References whose stored captureState is empty; ``--arrived-on`` keeps one UTC arrival day. The dry run names the stages it
+    ``--only-uncaptured`` keeps the References whose stored captureState is empty; a run without the summary stage leaves out videos (``capture-transcripts`` reads those) and counts them as ``videosLeftOut``; ``--arrived-on`` keeps one UTC arrival day. The dry run names the stages it
     would run and how many References it would take.
 
     Capture, summarize and (for papers) GROBID-extract the Reference rows of one corpus that have not been curated yet, so an editor

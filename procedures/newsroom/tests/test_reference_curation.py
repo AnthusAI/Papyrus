@@ -598,6 +598,16 @@ def test_the_backfill_can_take_only_references_with_an_empty_capture_state_on_on
     assert len(curation.select_references(client, corpus_id="knowledge-corpus-site", status="pending", only_uncaptured=True)) == 2
 
 
+def test_a_capture_only_run_leaves_out_videos_and_counts_them_but_a_full_run_does_not():
+    refs = [reference("a"), reference("b", sourceUri="https://www.youtube.com/watch?v=aaaaaaaaaaa"), reference("c", sourceUri="https://news.example.org/c.pdf")]
+    client = MemoryClient(refs)
+    capture = curation.curate_corpus(client, corpus_id="knowledge-corpus-site", dry_run=True, stages=curation.CAPTURE_ONLY, only_uncaptured=True)
+    assert capture["counts"]["considered"] == 2 and capture["counts"]["videosLeftOut"] == 1
+    assert {item["referenceId"] for item in capture["items"]} == {"a-v1", "c-v1"}
+    full = curation.curate_corpus(client, corpus_id="knowledge-corpus-site", dry_run=True)
+    assert full["counts"]["considered"] == 3 and full["counts"]["videosLeftOut"] == 0
+
+
 def test_the_capture_only_dry_run_names_the_stages_and_how_many_it_would_take(capsys):
     client = corpus_client()
     with mock.patch("papyrus_content.graphql_authoring.create_authoring_client", return_value=(client, {})):

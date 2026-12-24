@@ -695,7 +695,7 @@ The p.apyr.us documentation should gain a short "Create a Story from a Reference
 `papyrus references curate --stages capture` (and `references curate-recent --stages capture`) reads each page or PDF and stores its text and nothing else: the
 summary and GROBID stages are not planned, and the run is given no summarizer and no GROBID address, so no key in the environment can start them. The dry run
 prints the stages it would run and how many References it would take. `--only-uncaptured` keeps References whose stored `captureState` is empty, `--arrived-on
-YYYY-MM-DD` keeps one UTC arrival day, and `--limit` (`--max-count` on curate-recent) caps the batch. `curate-recent --stages capture` starts no Assignment and
+YYYY-MM-DD` keeps one UTC arrival day, videos are left out (`capture-transcripts` reads them; the dry run counts them as `videosLeftOut`), and `--limit` (`--max-count` on curate-recent) caps the batch. `curate-recent --stages capture` starts no Assignment and
 makes no model call to choose References. A later full run adds the summary without capturing again.
 
 Capturing writes the curation card, `Reference.captureState`, `contentNeededKey` and, when the page declares one, the title and publication date. It writes no
