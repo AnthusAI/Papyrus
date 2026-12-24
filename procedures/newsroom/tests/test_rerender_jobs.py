@@ -39,6 +39,15 @@ REFUSED_FOR_TOO_MANY_PATHS = {"ok": False, "operation": "site_rerender_pages", "
                                                "guard": {"cap": 50, "refused": "over_cap", "refusal": {"code": "over_cap", "message": "That is 60 paths and one call may purge 50."}}}}
 
 
+PAGES_REBUILT_BUT_PURGE_REFUSED = {"ok": False, "operation": "site_rerender_pages", "dryRun": False,
+                                   "rendered": {"ok": True, "written": [], "count": 0, "unchanged": 301, "errors": []},
+                                   "invalidation": {"ok": False, "status": "refused", "paths": [], "count": 435, "error": "435 paths is over the cap of 25 paths per call. Nothing was written or invalidated.",
+                                                    "guard": {"cap": 25, "refused": "over_path_cap", "refusal": {"code": "over_path_cap", "message": "435 paths is over the cap of 25 paths per call."}}}}
+PAGES_UNCHANGED_WITH_PURGING_OFF = {"ok": True, "operation": "site_rerender_pages", "dryRun": False,
+                                    "rendered": {"ok": True, "written": [], "count": 0, "unchanged": 301, "errors": []},
+                                    "invalidation": {"ok": True, "status": "purging-off", "paths": [], "count": 0, "note": "readers see the new page within 300 seconds"}}
+
+
 class FakeService:
     def __init__(self, outcome: dict) -> None:
         self.outcome, self.calls, self.published_checks, self.unpublished = outcome, [], [], False
@@ -112,6 +121,32 @@ class ServerJobTest(LockTableCase):
         status = self.ask(operation="site_rerender_pages", jobStatus=True, jobKey=answer["jobKey"])["job"]
         self.assertEqual(status["state"], FAILED)
         self.assertIn("one call may purge 50", status["error"])
+
+    def test_a_good_render_whose_purge_is_refused_ends_the_job_done_with_a_warning_and_is_not_retried(self) -> None:
+        self.service.outcome = PAGES_REBUILT_BUT_PURGE_REFUSED
+        answer = self.ask(**request(**{"async": True, "confirm": True}))
+        handler.handler({"projectionTask": self.scheduled[0]}, None)
+        status = self.ask(operation="site_rerender_pages", jobStatus=True, jobKey=answer["jobKey"])["job"]
+        self.assertEqual(status["state"], DONE)
+        self.assertIn("rebuilt, but the purge was refused", status["warning"])
+        self.assertNotIn("error", status)
+
+    def test_301_unchanged_pages_with_purging_off_end_the_job_done_and_say_when_readers_see_it(self) -> None:
+        self.service.outcome = PAGES_UNCHANGED_WITH_PURGING_OFF
+        answer = self.ask(**request(**{"async": True, "confirm": True}))
+        handler.handler({"projectionTask": self.scheduled[0]}, None)
+        status = self.ask(operation="site_rerender_pages", jobStatus=True, jobKey=answer["jobKey"])["job"]
+        self.assertEqual(status["state"], DONE)
+        self.assertIn("300 seconds", status["note"])
+
+    def test_a_failure_with_no_error_anywhere_says_what_the_result_held(self) -> None:
+        self.service.outcome = {"ok": False, "operation": "site_rerender_pages", "dryRun": False, "rendered": {"ok": False, "count": 3, "errors": []}, "invalidation": {"ok": True, "status": "invalidated"}}
+        answer = self.ask(**request(**{"async": True, "confirm": True}))
+        with self.assertRaises(Exception):
+            handler.handler({"projectionTask": self.scheduled[0]}, None)
+        status = self.ask(operation="site_rerender_pages", jobStatus=True, jobKey=answer["jobKey"])["job"]
+        self.assertEqual(status["state"], FAILED)
+        self.assertIn("render ok=False, 3 pages written", status["error"])
 
     def test_without_async_a_story_rerender_still_runs_inside_the_call(self) -> None:
         answer = self.ask(**request())

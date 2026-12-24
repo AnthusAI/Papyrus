@@ -30,6 +30,7 @@ from papyrus_content.projection.runtime import (
     DEAD_LETTER_QUEUE_ENV,
     EDGE_DISTRIBUTION_ENV,
     context_from_environment,
+    invalidation_enabled,
     targeted_invalidation,
     projection_configured,
     public_item_url,
@@ -408,6 +409,7 @@ def schedule_unpurged_invalidation(keys: list[str]) -> None:
 
 
 PAGE_REFRESH_RERENDER_TASK = "page-refresh-rerender"
+EDGE_PURGING_OFF_REASON = "the pages are rebuilt; this site's edge is not purged (publication.cache.invalidation is off), so readers see the new page when its edge cache time ends, within 300 seconds"
 
 
 def refresh_service(client, who: str = "content-actions", lease_wait: float | None = None) -> RefreshService:
@@ -419,6 +421,7 @@ def refresh_service(client, who: str = "content-actions", lease_wait: float | No
         context=lambda: waiting_for_lease(projection_context(client), lease_wait, ahead_of_drain=True),
         budget=budget_from_environment(os.environ),
         public_url=(os.environ.get("PAPYRUS_SITE_PUBLIC_URL") or "").strip() or None,
+        purging_off_reason=None if invalidation_enabled(os.environ) else EDGE_PURGING_OFF_REASON,
     )
 
 
@@ -438,9 +441,31 @@ def rerender_job_outcome(result: dict) -> dict:
     }
     if rendered.get("itemPages"):
         outcome["rendered"]["itemPages"] = rendered["itemPages"]   # the whole-site re-render goes on in the item-pages pass; the status follows it
-    if not result.get("ok"):
-        outcome["error"] = "; ".join(outcome["rendered"]["errors"]) or str((invalidation.get("error") or "the re-render did not finish"))
+    if invalidation.get("status") == "purging-off":
+        outcome["note"] = str(invalidation.get("note"))
+    if rerender_pages_were_written(result) and invalidation.get("status") == "refused":
+        outcome["warning"] = f"the pages were rebuilt, but the purge was refused: {invalidation.get('error')}"
+    if not rerender_succeeded(result):
+        outcome["error"] = "; ".join(outcome["rendered"]["errors"]) or str(invalidation.get("error") or describe_unexplained_rerender_failure(result))
     return outcome
+
+
+def rerender_pages_were_written(result: dict) -> bool:
+    rendered = result.get("rendered") or {}
+    return bool(rendered.get("ok")) and not rendered.get("dryRun")
+
+
+def rerender_succeeded(result: dict) -> bool:
+    return rerender_pages_were_written(result) and (result.get("invalidation") or {}).get("status") != "failed" and bool(result.get("ok") or (result.get("invalidation") or {}).get("status") == "refused")
+
+
+def describe_unexplained_rerender_failure(result: dict) -> str:
+    rendered = result.get("rendered") or {}
+    invalidation = result.get("invalidation") or {}
+    return (
+        f"the re-render ended without success and gave no error: render ok={rendered.get('ok')}, "
+        f"{rendered.get('count', 0)} pages written; purge status={invalidation.get('status')}, ok={invalidation.get('ok')}"
+    )
 
 
 def rerender_status_action(inputs: dict) -> dict:
@@ -1074,6 +1099,7 @@ def run_page_refresh_rerender_task(client, task: dict, lambda_context=None) -> d
             return {"ok": True, "alreadyBuilt": True, "jobId": job_id}
         jobs.start(key, job_id)
     whole_site = task["scope"] == "all"
+    task_started_at = time.monotonic()
     try:
         # The whole site is never one invocation: a site of three thousand pages outlasts the 15 minutes a function may run, and the retry then finds the
         # lease held. The listing pages are written here (quick); every item page goes through the item-pages pass, which stops at its own deadline and goes on in the next part.
@@ -1084,12 +1110,14 @@ def run_page_refresh_rerender_task(client, task: dict, lambda_context=None) -> d
         if tracked:
             jobs.finish(key, job_id, ok=False, outcome={"error": f"{type(error).__name__}: {error}"[:1000]})
         raise
+    print(json.dumps({"papyrus_rerender_task": {"jobKey": key, "scope": task["scope"], "ok": rerender_succeeded(result), "seconds": round(time.monotonic() - task_started_at, 1), "pagesWritten": (result.get("rendered") or {}).get("count"), "purgeStatus": (result.get("invalidation") or {}).get("status")}}))
     if tracked:
-        jobs.finish(key, job_id, ok=bool(result["ok"]), outcome=rerender_job_outcome(result))
-    if not result["ok"] and (result.get("invalidation") or {}).get("guard", {}).get("refusal"):
+        jobs.finish(key, job_id, ok=rerender_succeeded(result), outcome=rerender_job_outcome(result))
+    if rerender_succeeded(result):
+        return result
+    if (result.get("invalidation") or {}).get("guard", {}).get("refusal"):
         return result   # the guard's verdict (too many paths), now on the job: asking again would only repeat it, so the task is not retried
-    if not result["ok"]:
-        raise ProjectionTaskFailed(json.dumps({"rendered": result.get("rendered"), "invalidation": {field: result["invalidation"].get(field) for field in ("status", "error")}}))
+    raise ProjectionTaskFailed(json.dumps({"rendered": result.get("rendered"), "invalidation": {field: result["invalidation"].get(field) for field in ("status", "error")}}))
     return result
 
 

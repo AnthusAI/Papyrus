@@ -71,6 +71,7 @@ class RefreshService:
     emit_metric: bool = True   # a Lambda logs the path-count metric line; a command line must not print it
     budget: Budget = field(default_factory=Budget)
     public_url: str | None = None
+    purging_off_reason: str | None = None
     fetch: Callable[[str], tuple[int, dict[str, str], bytes]] = _fetch
     _context: Any = field(default=None, init=False, repr=False)
 
@@ -190,9 +191,7 @@ class RefreshService:
         report = run_rerender(context, scope, item_id, only=planned if prefixes else None)
         written = [key for key in report.written if not key.startswith(STATE_PREFIX)]
         rendered = {"ok": report.ok, "written": written, "count": len(written), "unchanged": len(report.unchanged), "deleted": list(report.deleted), "errors": list(report.errors)}
-        # An editor's explicit re-render purges every page it rendered, including pages whose stored bytes were already current: the edge may
-        # still hold an older copy, and these paths were counted and approved by the guard above. Only a publish skips unchanged pages (PPY-3acc8d).
-        pages = [key for key in dict.fromkeys([*written, *report.unchanged, *report.deleted]) if key.endswith(PAGE_SUFFIXES)]
+        pages = [key for key in dict.fromkeys([*written, *report.deleted]) if key.endswith(PAGE_SUFFIXES)]
         result = self._finish("site_rerender_pages", target, paths_for_page_keys(pages, url_style_of(projector), named_addresses(projector)) if invalidate else [], dry_run=False, invalidate=invalidate, confirm=True, force_paths=force_paths)
         result["rendered"] = rendered
         result["ok"] = bool(rendered["ok"] and result["invalidation"]["ok"])
@@ -348,6 +347,7 @@ class RefreshService:
 
     def _guard(self, paths: list[str], *, dry_run: bool, confirm: bool, force_paths: int | None, requested: bool = True) -> dict[str, Any]:
         """Decide before anything is written: dry run (asked for, or the default above 5 paths without ``confirm``), or a refusal."""
+        requested = requested and not self.purging_off_reason
         count = len(paths)
         cap = force_paths if force_paths else self.budget.path_cap
         refusal = None
@@ -381,6 +381,8 @@ class RefreshService:
             return {**base, "ok": True, "status": "not-requested"}
         if guard["dry"]:
             return {**base, "ok": True, "status": "dry-run"}
+        if self.purging_off_reason:
+            return {**base, "ok": True, "status": "purging-off", "note": self.purging_off_reason}
         if guard["refusal"]:
             return {**base, "ok": False, "status": "refused", "error": guard["refusal"]["message"]}
         if not paths:
