@@ -808,6 +808,13 @@ ANNOUNCEMENT_OPERATIONS: tuple[Operation, ...] = (
         agent_rung=PERSON_ONLY,
     ),
     Operation(
+        "announcements_resume_deliveries", ("resume-deliveries",), "Put the named X Deliveries that wait on a pause or the budget back to ready, as the site's own role: what `resume` and `settings set --budget` do after they lift the guard.", "write",
+        obj({"deliveries": many(text(), "The ids of the Deliveries the caller read as blocked on a pause or the budget."), "now": text("The time they are due again, as an ISO timestamp.")}, ("deliveries",)),
+        record({"resumed": many({"type": "object"})}, ("resumed",)), ("constraint_conflict",),
+        (Example({"deliveries": [], "now": "2026-12-23T22:00:00Z"}, {"resumed": []}),), group="announcements", command_line=NOT_ON_THE_COMMAND_LINE, agent_rung=PERSON_ONLY,
+        notes="The announcements write door's step behind `resume` and a bigger budget, because a person's own token may not write a Delivery. A Delivery that is no longer blocked on a pause or the budget is left as it is.",
+    ),
+    Operation(
         "announcements_settings_show", ("settings", "show"), "Show the site's announcement settings: mode, the rules (numbered, each with its Story types, sections, bar and when it took effect), account, budget, prices and the pause.", "read",
         obj({}), record({"settings": SETTINGS, "connection": {"type": "object", "description": "The X connection's status: connection, handle, accountId and refresh health. Never a secret."}}, ("settings", "connection")), (),
         (Example({}, {"settings": _EX_SETTINGS, "connection": {"connection": "connected", "handle": "@mom_test", "accountId": "mom"}}),), group="announcements",
