@@ -13,6 +13,7 @@ import yaml
 
 from papyrus_content import monitoring_router as mr
 from papyrus_content.monitoring_cloud import DynamoStore, run_collection
+from papyrus_content.monitoring_router import validate_router_publications
 from papyrus_content.monitoring_router import (
     CyclotronClient, RouterStore, build_decide_request, request_id, run_router, validate_request,
     validate_router_config)
@@ -3581,15 +3582,28 @@ def test_nothing_is_sent_while_the_shared_switch_is_off(table):
     assert cyclotron.set_policy_bodies == []
 
 
-def test_the_router_config_can_turn_sending_on_without_the_environment_switch(table):
+def test_a_sites_own_routing_entry_switch_sends_only_that_sites_policy(table):
     store, cyclotron = setup_router(table)
+    for publication_id in PUBS:
+        cyclotron.set_policy_answers[publication_id] = (200, {"revision": 1, "status": "saved"})
     config = validate_router_config(table.get_item({"pk": "MONITOR#hn", "sk": "CONFIG#router"})["Item"])
-    assert config["sendPolicyToCyclotron"] is False
+    assert all("sendPolicyToCyclotron" not in publication for publication in config["publications"])
     client = CyclotronClient(config, sign=lambda m, u, b: {}, http=cyclotron.http, sleep=lambda s: None, clock=lambda: 0)
-    assert mr.run_policy_send(store, config, client, monitor_id="hn", now=1, read_policy_text=lambda p: POLICY_SENT_BY_TEST) == {"status": "disabled"}
-    config["sendPolicyToCyclotron"] = True
-    result = mr.run_policy_send(store, config, client, monitor_id="hn", now=1, read_policy_text=lambda p: POLICY_SENT_BY_TEST)
-    assert result["status"] == "complete"
+    read = lambda publication: POLICY_SENT_BY_TEST
+    assert mr.run_policy_send(store, config, client, monitor_id="hn", now=1, read_policy_text=read, switched_on=lambda: False) == {"status": "disabled"}
+    config["publications"][0]["sendPolicyToCyclotron"] = True
+    result = mr.run_policy_send(store, config, client, monitor_id="hn", now=1, read_policy_text=read, switched_on=lambda: False)
+    states = {pub: outcome["state"] for pub, outcome in result["publications"].items()}
+    assert states[config["publications"][0]["publicationId"]] == "sent" and list(states.values()).count("disabled") == len(PUBS) - 1
+
+
+def test_the_routing_entry_switch_survives_validation_and_must_be_true_or_false():
+    entry = {"publicationId": "example-site", "site": "example.test", "appsyncEndpoint": "https://abc.appsync-api.us-east-1.amazonaws.com/graphql"}
+    assert validate_router_publications({"publications": [{**entry, "sendPolicyToCyclotron": True}]})[0]["sendPolicyToCyclotron"] is True
+    assert validate_router_publications({"publications": [{**entry, "sendPolicyToCyclotron": False}]})[0]["sendPolicyToCyclotron"] is False
+    assert "sendPolicyToCyclotron" not in validate_router_publications({"publications": [entry]})[0]
+    with pytest.raises(ValueError, match="sendPolicyToCyclotron must be true or false"):
+        validate_router_publications({"publications": [{**entry, "sendPolicyToCyclotron": "yes"}]})
 
 
 def test_a_lab_without_the_operation_is_not_available_yet_and_leaves_no_record_or_failure(table):
