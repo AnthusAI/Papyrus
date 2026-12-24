@@ -133,6 +133,8 @@ class ListRun:
     code: str | None = None         # why nothing was written, as a reason code
     cancelled: list[str] | None = None   # the once-only keys of earlier issues that never went and were cancelled; their Stories are in this one
     entries: list[dict[str, Any]] | None = None   # the issue's slots as they stand after the run (``assemble_now`` asks for them)
+    would_trim: list[str] | None = None           # a dry run: the Stories a refill would take out because the issue is over its size limit
+    would_keep: list[str] | None = None           # a dry run: the Stories the issue would hold afterwards
 
     def as_dict(self) -> dict[str, Any]:
         return {("list" if name == "list_id" else name): value for name, value in self.__dict__.items() if value not in (None, "", [], {})}
@@ -173,9 +175,9 @@ def _make_issue(services: Services, entry: Mapping[str, Any], key: str, list_id:
     return outcome.announcement
 
 
-def assemble(services: Services, *, policy_rung: Callable[[str], str], now: str, by: str = AGENT, only: str | None = None, detail: bool = False) -> list[ListRun]:
+def assemble(services: Services, *, policy_rung: Callable[[str], str], now: str, by: str = AGENT, only: str | None = None, detail: bool = False, dry_run: bool = False) -> list[ListRun]:
     """One wake: fill the coming issue of each list. Nothing here reads which Story woke the run. ``only`` makes it one list (``assemble_now``), and ``detail`` has each run say the
-    entries the issue holds when it ends."""
+    entries the issue holds when it ends. With ``dry_run`` nothing is written: the run says what the issue would keep and leave out, and an issue that does not exist yet is not made."""
     assembly = Assembly(services.announcements.deliveries)
     moment = datetime.fromisoformat(records.utc(now).replace("Z", "+00:00"))
     done: list[ListRun] = []
@@ -194,6 +196,9 @@ def assemble(services: Services, *, policy_rung: Callable[[str], str], now: str,
             done.append(ListRun(list_id, issue=key, would_add=[story.lineage for story in qualified], note=BELOW_DRAFT, code="rung_below_draft"))
             continue
         announcement = services.announcements.by_dedupe_key(key)
+        if dry_run and announcement is None:
+            done.append(ListRun(list_id, issue=key, would_add=[story.lineage for story in qualified], note="Dry run: the period has no issue yet, so nothing is compared.", code="dry_run"))
+            continue
         going = _earlier_issue_going(services.announcements.deliveries, history, moment)
         if going and entry.get("workingDocument") == "story":
             qualified = []   # the period's Story is made now and is empty until the issue before it has gone
@@ -206,7 +211,7 @@ def assemble(services: Services, *, policy_rung: Callable[[str], str], now: str,
                 continue
             announcement = _make_issue(services, entry, key, list_id, rung, send_at, by=by, now=now)
         # An issue nobody released stays open until the list's next send time has come, so a person can still approve it late; then it is cancelled and its Stories are this issue's.
-        cancelled = list(carry_forward(services.announcements, history, key, _utc(period_start(entry, next_period_start(entry, moment))), by=by, now=now))
+        cancelled = [] if dry_run else list(carry_forward(services.announcements, history, key, _utc(period_start(entry, next_period_start(entry, moment))), by=by, now=now))
         if entry.get("workingDocument") == "story":
             done.append(_fill_story(services, entry, key, list_id, announcement, qualified, by=by, now=now, earlier=_has_earlier_issue(history), sent_before=bool(history.last_sent_at)))
             done[-1].cancelled = cancelled
@@ -215,12 +220,13 @@ def assemble(services: Services, *, policy_rung: Callable[[str], str], now: str,
         held = [slot["story"] for slot in assembly.slots(delivery["id"])]
         picks = [pick_of(story) for story in sorted(qualified, key=lambda story: (-story.candidate.stars, story.qualified_at, story.lineage))]
         groups = services.groups([*held, *(pick.story for pick in picks)])
-        page_url = _landing_page_url(services, entry, key, delivery, now)
+        page_url = None if dry_run else _landing_page_url(services, entry, key, delivery, now)
         fits, closing = _size_and_closing(entry, page_url)
         filled = assembly.fill(delivery["id"], picks, by=by, stars=services.stars(held) if held else {}, last_issue=_last_issue(assembly, services, list_id, delivery["id"]), now=now,
                                groups=groups, retired=services.retired(held) if held else (), sent_twins=_sent_twins(services, list_id, key, picks, groups, earlier=_has_earlier_issue(history)),
-                               already_sent=_already_sent(services, list_id, key, held, picks) if history.last_sent_at else (), fits=fits, closing=closing)
-        done.append(_result(services, list_id, key, delivery, filled, by=by, now=now))
+                               already_sent=_already_sent(services, list_id, key, held, picks) if history.last_sent_at else (), fits=fits, closing=closing,
+                               trim=not services.announcements.deliveries.is_approved(delivery), dry_run=dry_run)
+        done.append(_dry_result(list_id, key, delivery, filled) if dry_run else _result(services, list_id, key, delivery, filled, by=by, now=now))
         done[-1].cancelled = cancelled
         if page_url is not None:
             _write_landing_page(services, entry, key, assembly, delivery["id"], filled, qualified, now)
@@ -331,6 +337,14 @@ def _last_issue(assembly: Assembly, services: Services, list_id: str, besides: s
     return last_issue_of(services.announcements.deliveries, services.account_id, besides=besides, list_id=list_id)
 
 
+def _dry_result(list_id: str, key: str, delivery: Mapping[str, Any], filled: Filled) -> ListRun:
+    """What a dry run says: nothing was written; the Stories the issue would keep, add and take out for size, and the ones it would leave out."""
+    note = "Dry run: nothing was written."
+    if filled.too_big_for_people:
+        note += " The issue is still over its size limit with only the slots a person wrote or pinned, so those need a person's edit."
+    return ListRun(list_id, issue=key, delivery=delivery["id"], added=filled.added, left_out=filled.left_out, removed=filled.removed, would_trim=filled.trimmed, would_keep=filled.kept, note=note, code="dry_run")
+
+
 def _result(services: Services, list_id: str, key: str, delivery: Mapping[str, Any], filled: Filled, *, by: str, now: str) -> ListRun:
     saved = filled.saved
     if saved is not None and saved.status == DROPPED:
@@ -339,7 +353,8 @@ def _result(services: Services, list_id: str, key: str, delivery: Mapping[str, A
         services.announcements.deliveries.mark_ready(saved.row, by=by, now=now)   # the draft has its first words: ready at the approval it was made with
     version = int(saved.row["version"]) if filled.wrote else None
     code = FILLED_CODE if filled.wrote else NOTHING_NEW_CODE
-    return ListRun(list_id, issue=key, delivery=delivery["id"], added=filled.added, left_out=filled.left_out, removed=filled.removed, version=version, code=code)
+    note = "The issue is over its size limit with only the slots a person wrote or pinned: those need a person's edit." if filled.too_big_for_people else ""
+    return ListRun(list_id, issue=key, delivery=delivery["id"], added=filled.added, left_out=filled.left_out, removed=filled.removed, version=version, code=code, note=note)
 
 
 def summary_of(done: Sequence[ListRun]) -> str:
@@ -513,7 +528,7 @@ def worth_reading(rows: Iterable[Mapping[str, Any]], since: str | None, tenant: 
 ON_DEMAND_RUNG = "draft"
 
 
-def assemble_now(services: Services, list_id: str, *, now: str | None = None, by: str = AGENT) -> ListRun:
+def assemble_now(services: Services, list_id: str, *, now: str | None = None, by: str = AGENT, dry_run: bool = False) -> ListRun:
     """The assembler's run for one list, when a person asks for it (``papyrus announcements lists assemble LIST``): the same fill as a wake, at the rung draft, so the coming issue's
     Announcement and its draft email Delivery are made or refilled and nothing is approved or sent. The run says the issue's entries, the Stories left out and why, and the Delivery."""
     lists = services.state().document["lists"]
@@ -521,7 +536,7 @@ def assemble_now(services: Services, list_id: str, *, now: str | None = None, by
         raise AssemblerError(f"{list_id} is not a list of this site.")
     if lists[list_id]["cadence"] not in PERIODIC:
         raise AssemblerError(f"{list_id} is an every-item list: it has no issue to assemble, its messages are written when a Story goes live.")
-    (done,) = assemble(services, policy_rung=lambda _list: ON_DEMAND_RUNG, now=now or records.now_iso(), by=by, only=list_id, detail=True)
+    (done,) = assemble(services, policy_rung=lambda _list: ON_DEMAND_RUNG, now=now or records.now_iso(), by=by, only=list_id, detail=True, dry_run=dry_run)
     return done
 
 

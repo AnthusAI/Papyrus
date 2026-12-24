@@ -2444,16 +2444,22 @@ export type AnnouncementsListsSwitchCheckResult = {
   inserter?: Record<string, unknown> | null;
 };
 
-/** Make or refill the coming issue of one list now, instead of waiting for a Story to go live: the assembler's own run for that list, at the rung draft. It writes the issue's Announcement and a draft email Delivery and says what it made. Nothing is approved or sent. */
+/** Make or refill the coming issue of one list now, instead of waiting for a Story to go live: the assembler's own run for that list, at the rung draft. It writes the issue's Announcement and a draft email Delivery and says what it made. A draft that is over its size limit is rebuilt to fit: the machine's own unpinned Stories leave it, worst ranked first, and are listed as left out for size; a Story a person wrote or pinned stays, and an issue a person approved is not touched. --dry-run says what it would do and writes nothing. Nothing is approved or sent. */
 export type AnnouncementsListsAssembleInput = {
   /** The list's id: lowercase letters, digits and hyphens, starting with a letter (at most 40 characters). */
   list: string;
+  /** Check only: say what the issue would keep, take out for size and leave out, and write nothing. */
+  dryRun?: boolean;
 };
 
 export type AnnouncementsListsAssembleResult = {
   list: string;
   /** The coming issue's once-only key, for example roundup:weekly:2026-W51. */
   issue?: string;
+  /** A dry run: the Stories a refill would take out of the issue because it is over its size limit. */
+  wouldTrim?: string[];
+  /** A dry run: the Stories the issue would hold afterwards. */
+  wouldKeep?: string[];
   /** The draft email Delivery's id; to approve it, `announcements release` it. */
   delivery?: string;
   /** The issue's entries now, in order: story, title, url, owner (machine or person) and pinned. */
