@@ -722,6 +722,12 @@ def project_removals(context: ProjectionContext, item_ids: Collection[str]) -> P
     return report
 
 
+def _fresh_site_index(context: ProjectionContext) -> SiteIndex:
+    """The site index read again, never from what a drain remembered (a source that remembers nothing reads every time anyway)."""
+    fresh = getattr(context.source, "fresh_site_index", None)
+    return fresh() if fresh is not None else context.source.site_index()
+
+
 def _converge(
     context: ProjectionContext, report: ProjectionReport, site_used: SiteIndex, item_id: str, state: ItemState | None
 ) -> None:
@@ -733,7 +739,7 @@ def _converge(
     """
     projector = context.projector
     for _round in range(context.maximum_rounds - 1):
-        fresh = context.source.site_index()
+        fresh = _fresh_site_index(context)
         if site_signature(fresh) == site_signature(site_used):
             return
         report.rounds += 1
@@ -763,7 +769,7 @@ def _converge(
             _write_listing_pages(context, report, projector.listing_pages(fresh, dirty), inputs)
         _delete_pages(context, report, removed - _item_keys(context, fresh))
         site_used = fresh
-    final = context.source.site_index()
+    final = _fresh_site_index(context)
     if site_signature(final) != site_signature(site_used):
         report.errors.append("published items kept changing during projection; retry")
 

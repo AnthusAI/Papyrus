@@ -803,6 +803,18 @@ def oldest_request_first(jobs, waiting: list[str]) -> list[str]:
     return sorted(waiting, key=lambda item_id: (drain_order(item_id)[0], asked.get(item_id, 0.0), item_id))
 
 
+def hand_listing_to(fresh, jobs, item_id: str, listing_memo) -> None:
+    """Give a build the listing the last build in this drain read, so the list of published items is read once per drain and not once per build. Only a Story's
+    own build takes it, and only if that read began after the Story's job was asked for (``PublishedContentSource._listing_rows``): its row is in it."""
+    source = getattr(fresh, "source", None)
+    if source is None or not hasattr(source, "listing_memo") or listing_memo is None or item_id in (ITEM_PAGES_JOB, DEPLOY_RENDER_JOB):
+        return
+    requested_at = (jobs.requested_at([item_id]) or {}).get(item_id)
+    if requested_at is None:
+        return
+    source.listing_memo, source.listing_needed_since = listing_memo, requested_at
+
+
 def drain_queue(client, context, jobs, deadline: float, *, done: set[str], longest: float = 0.0) -> list[str]:
     """While this invocation holds the lease, build what is queued (publishes that found the site busy), until the deadline. Returns what it built.
 
@@ -812,6 +824,7 @@ def drain_queue(client, context, jobs, deadline: float, *, done: set[str], longe
     if jobs is None:
         return []
     built: list[str] = []
+    listing_memo = None
     while time.monotonic() < deadline:
         waiting = sorted(jobs.queued_items() - done, key=drain_order)
         waiting = oldest_request_first(jobs, waiting)
@@ -827,6 +840,7 @@ def drain_queue(client, context, jobs, deadline: float, *, done: set[str], longe
         done.add(item_id)
         fresh = projection_context(client)
         fresh.lease = context.lease   # the hold this invocation already has (nested holds share it)
+        hand_listing_to(fresh, jobs, item_id, listing_memo)
         started = time.monotonic()
         try:
             if item_id == ITEM_PAGES_JOB:
@@ -846,6 +860,7 @@ def drain_queue(client, context, jobs, deadline: float, *, done: set[str], longe
             if retry["task"] == "item":
                 retry["itemId"] = item_id
             schedule_projection_task(retry, f"drain: {error}")
+        listing_memo = getattr(getattr(fresh, "source", None), "listing_memo", None)
         try:
             if context.lease is not None:
                 context.lease.yield_to_interactive()   # a person's page refresh takes its turn between two builds
