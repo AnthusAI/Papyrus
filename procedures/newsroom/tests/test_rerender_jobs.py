@@ -126,6 +126,18 @@ class ServerJobTest(LockTableCase):
         self.assertEqual(second["job"]["jobId"], first["job"]["jobId"])
         self.assertEqual(len(self.scheduled), 1)
 
+    def test_a_request_while_the_same_one_is_running_gets_a_job_of_its_own_and_the_older_render_cannot_report_for_it(self) -> None:
+        first = self.ask(**request(**{"async": True, "confirm": True}))
+        jobs = handler.publish_jobs_from_environment()
+        jobs.start(first["jobKey"], first["job"]["jobId"])   # the first render is under way and has already read the Story as it was
+        second = self.ask(**request(**{"async": True, "confirm": True}))
+        self.assertFalse(second["job"]["joined"])
+        self.assertNotEqual(second["job"]["jobId"], first["job"]["jobId"])
+        self.assertEqual(len(self.scheduled), 2)   # a second task reads the Story again
+        self.assertFalse(jobs.finish(first["jobKey"], first["job"]["jobId"], ok=True, outcome={}))   # the older render ends without marking the newer request done
+        status = self.ask(operation="site_rerender_pages", jobStatus=True, jobKey=first["jobKey"])["job"]
+        self.assertEqual((status["state"], status["jobId"]), (QUEUED, second["job"]["jobId"]))
+
     def test_a_different_request_has_its_own_job(self) -> None:
         first = self.ask(**request(**{"async": True}))
         other = self.ask(**request(**{"async": True, "invalidate": True}))
