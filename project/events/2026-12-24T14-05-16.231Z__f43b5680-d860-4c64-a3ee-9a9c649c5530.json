@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "f43b5680-d860-4c64-a3ee-9a9c649c5530",
+  "issue_id": "PPY-5e1d47",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-24T14:05:16.231Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "New Stories appear promptly on the site",
+    "description": "New Stories took up to 86 minutes to appear on Machines on Machines (item-pages queued 21.6 minutes with nothing running on 6.51.0). Fixed by PR 3002 (new Stories build ahead of the item-pages pass, oldest first; released in 6.51.0) and PR 3028 (late-Story alarm, per-Story wait log, every lease holder hands on the queue; released in 6.53.0). Recorded 2026-12-24 on the coordinator's word because both PRs name PPY-5e1d47 and no record existed. In progress until the live numbers after 6.53.0 are sent.",
+    "issue_type": "epic",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": null,
+    "labels": [],
+    "agent": {
+      "platform": "claude_code",
+      "model": "claude-sonnet-5-5",
+      "name": "board-reconcile-2026-12-24"
+    }
+  }
+}
