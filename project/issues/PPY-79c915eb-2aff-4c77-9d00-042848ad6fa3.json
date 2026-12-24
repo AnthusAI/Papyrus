@@ -91,10 +91,22 @@
         "model": "claude-sonnet-5-5",
         "name": "board-reconcile-2026-12-23"
       }
+    },
+    {
+      "id": "9eed87b6-7d72-4ab2-912e-463824327837",
+      "author": "unknown",
+      "text": "2026-12-23: stays open until PPY-29311c (PR 2964) and PPY-0c1aac are done; all other children are closed or moved to PPY-56d9c1 (backlog). Close then.",
+      "created_at": "2026-12-24T00:00:26.458052Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-sonnet-5-5",
+        "name": "board-reconcile-2026-12-23"
+      }
     }
   ],
   "created_at": "2026-11-16T22:42:25.880031Z",
-  "updated_at": "2026-12-23T23:56:42.975704Z",
+  "updated_at": "2026-12-24T00:00:26.467830Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
