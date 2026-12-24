@@ -763,6 +763,7 @@ export function defineSiteBackend(papyrusSite: PapyrusSite, options: DefineSiteB
           sharedTier: sharedTier !== undefined,
           environment: process.env,
         });
+        contentActionsLambda.addEnvironment("PAPYRUS_RENDER_VERSION", fingerprint);
         addReprojectOnDeploy(backend.createStack("reproject-on-deploy"), contentActionsLambda, reprojectDeployToken(process.env, fingerprint), { after: [s3ProjectionPublication.redirectFunction] });
       }
     }
@@ -1024,6 +1025,12 @@ export function defineSiteBackend(papyrusSite: PapyrusSite, options: DefineSiteB
 
   // `papyrus topics model --dry-run` (PPY-5e07e7) reads the metadata of Reference summary vectors by key, in batches, from the tools function: the index and GetVectors on it, no data and no query.
   const imageKeyParameter = `/amplify/shared/${amplifyAppId || "papyrus"}/OPENAI_API_KEY`;
+  // A save of a Story with an embedded X post translates the post (`tweet_translation.py`), so every function that saves a Story reads the site's model key from the one shared parameter.
+  contentActionsLambda.addEnvironment("PAPYRUS_OPENAI_KEY_PARAMETER", imageKeyParameter);
+  contentActionsLambda.addToRolePolicy(new PolicyStatement({
+    actions: ["ssm:GetParameter"],
+    resources: [`arn:aws:ssm:${knowledgeVectorsStack.region}:${knowledgeVectorsStack.account}:parameter${imageKeyParameter}`],
+  }));
   if (mcpTools) {
     mcpTools.fn.addEnvironment("PAPYRUS_S3_VECTOR_INDEX_ARN", knowledgeVectorIndex.attrIndexArn);
     mcpTools.fn.addToRolePolicy(new PolicyStatement({ actions: ["s3vectors:GetVectors"], resources: [knowledgeVectorIndex.attrIndexArn] }));

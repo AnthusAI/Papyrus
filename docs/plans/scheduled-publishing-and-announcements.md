@@ -9,7 +9,7 @@ Ryan, 2026-11-12, condensed:
 1. We write faster than we want to publish. Publish at chosen times so work is spread out.
 2. Scheduling only pays off once something announces what went live. Build an automated announcement system that posts on X (Twitter) as soon as something new qualifies.
 3. A configuration area where a site owner connects accounts and API keys and decides what is announced (only 5 stars? 4 stars too? accepted research?). MoM starts with 5 stars only; then we look at the rate (about zero today) and adjust.
-4. Use X only for announcements for now (research use may come later).
+4. Announce on X and on LinkedIn (the company page); Bluesky, Mastodon, Threads and Facebook are out of scope (Ryan, 2026-12-24).  Research use may come later.
 5. Depends on the published-date work (PPY-156614, especially PPY-271940).
 6. On a newsroom item: see and change its scheduled time, beside what exists (published or not, publish now).
 7. A schedule view by day, week or month, built on an off-the-shelf React calendar. No home-made calendar logic.

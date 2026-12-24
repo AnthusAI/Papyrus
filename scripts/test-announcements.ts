@@ -17,7 +17,7 @@ import { wireSpendLedger } from "../amplify/functions/announcements/spend-ledger
 import { announcementsParameterPrefix, wireAnnouncements, X_ENDPOINTS } from "../amplify/functions/announcements/wire";
 import { announcementOperationDocument, announcementsApi, type AnnouncementOperation } from "../lib/announcements-client";
 import {
-  callbackUrl, connectionWords, hasMediaPermission, effectiveFromWords, failureText, formatDate, formatMoney, modeBlockers, newRule, pauseHistoryWords, pauseText, ruleWords, setupSteps, toggled, STAR_CHOICES, QUALITY_FLOOR_STARS,
+  callbackUrl, linkedInCallbackUrl, linkedInConnectionWords, linkedInSetupSteps, connectionWords, hasMediaPermission, effectiveFromWords, failureText, formatDate, formatMoney, modeBlockers, newRule, pauseHistoryWords, pauseText, ruleWords, setupSteps, toggled, STAR_CHOICES, QUALITY_FLOOR_STARS,
   type AnnouncementSettings, type XStatus,
 } from "../lib/announcements-model";
 import { createFixtureApi } from "../lib/announcements-fixture";
@@ -127,6 +127,14 @@ assert.match(opportunitiesPolicies, /"ForAllValues:StringEquals":\{"dynamodb:Lea
 // The page's words.
 assert.equal(callbackUrl("https://mom.example/", "/newsroom"), "https://mom.example/newsroom/settings/announcements/x/callback");
 assert.equal(callbackUrl("https://news.example", ""), "https://news.example/settings/announcements/x/callback");
+
+// LinkedIn: the address registered at LinkedIn is served by the newsroom page at exactly this path, and the setup guide shows that same string to copy.
+assert.equal(linkedInCallbackUrl("https://newsroom.machines-on-machines.anth.us/", "/newsroom"), "https://newsroom.machines-on-machines.anth.us/newsroom/settings/announcements/linkedin/callback");
+assert.equal(linkedInCallbackUrl("https://news.example", ""), "https://news.example/settings/announcements/linkedin/callback");
+assert.ok(readFileSync("app/newsroom/settings/announcements/linkedin/callback/page.tsx", "utf8").includes("LinkedInCallback"), "the page at the registered LinkedIn redirect address exists");
+assert.equal(linkedInSetupSteps("https://x.example/cb").filter((step) => step.copy === "https://x.example/cb").length, 1, "the guide shows the redirect address once, to copy");
+assert.equal(linkedInConnectionWords({ connection: "connected", authorType: "organization", authorId: "123", refreshesItself: false, accessDaysLeft: 40 } as never), "Connected: posting as Company Page 123; sign in again within 40 days");
+assert.equal(linkedInConnectionWords({ connection: "not_connected" } as never), "Not connected");
 assert.deepEqual([...STAR_CHOICES], [3, 4, 5]);
 assert.equal(QUALITY_FLOOR_STARS, 3);
 assert.equal(setupSteps("https://x/cb").length, 6);
@@ -186,6 +194,9 @@ const pageCalls: [AnnouncementOperation, Record<string, unknown>][] = [
   ["announcementsSaveSettings", { settings: { mode: "off" } }], ["announcementsPause", { paused: true }],
   ["announcementsXSaveApp", { clientId: "client-123", clientSecret: "s3cret-value" }], ["announcementsXBegin", { redirectUri: "https://mom.example/cb" }],
   ["announcementsXComplete", { code: "c", state: "s", redirectUri: "https://mom.example/cb" }], ["announcementsXDisconnect", {}],
+  ["announcementsLinkedInStatus", {}], ["announcementsLinkedInSaveApp", { clientId: "client-123", clientSecret: "s3cret-value" }],
+  ["announcementsLinkedInSetAuthor", { authorType: "organization", authorId: "123456" }], ["announcementsLinkedInBegin", { redirectUri: "https://mom.example/li" }],
+  ["announcementsLinkedInComplete", { code: "c", state: "s", redirectUri: "https://mom.example/li" }], ["announcementsLinkedInDisconnect", {}],
 ];
 const COMMAND_LINE_ONLY: readonly string[] = ["announcementsXSpend"]; // the budget's spend reads, asked by `papyrus announcements` through the function, never by the page
 assert.deepEqual(pageCalls.map(([name]) => name).sort(), [...ANNOUNCEMENT_QUERY_OPERATIONS, ...ANNOUNCEMENT_MUTATION_OPERATIONS].filter((name) => !COMMAND_LINE_ONLY.includes(name) && name !== "opportunitiesRunHistory").sort(), "every legacy operation but the command line's is a page call");

@@ -388,6 +388,12 @@ const profiles = {
     tags: "",
     format: ["summary"],
   },
+  announcementsLinkedIn: {
+    paths: ["features/newsroom-announcements-linkedin.feature"],
+    require: ["features/support/**/*.js", "features/step_definitions/newsroom-announcements.steps.js", "features/step_definitions/newsroom-announcements-linkedin.steps.js"],
+    tags: "",
+    format: ["summary"],
+  },
   announcementsPage: {
     paths: ["features/newsroom-announcements.feature"],
     require: ["features/support/**/*.js", "features/step_definitions/newsroom-announcements.steps.js"],

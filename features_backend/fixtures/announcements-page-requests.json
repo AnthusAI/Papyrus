@@ -214,5 +214,149 @@
       ],
       "defaultAuthStrategy": "ALLOW"
     }
+  },
+  {
+    "typeName": "Query",
+    "fieldName": "announcementsLinkedInStatus",
+    "arguments": {
+      "input": "{}"
+    },
+    "source": null,
+    "request": {
+      "headers": {},
+      "domainName": null
+    },
+    "prev": null,
+    "identity": {
+      "sub": "sub-ryan",
+      "username": "ryan",
+      "claims": {
+        "email": "ryan@example.test"
+      },
+      "groups": [
+        "admin"
+      ],
+      "defaultAuthStrategy": "ALLOW"
+    }
+  },
+  {
+    "typeName": "Mutation",
+    "fieldName": "announcementsLinkedInSaveApp",
+    "arguments": {
+      "input": "{\"clientId\":\"client-123\",\"clientSecret\":\"s3cret-value\"}"
+    },
+    "source": null,
+    "request": {
+      "headers": {},
+      "domainName": null
+    },
+    "prev": null,
+    "identity": {
+      "sub": "sub-ryan",
+      "username": "ryan",
+      "claims": {
+        "email": "ryan@example.test"
+      },
+      "groups": [
+        "admin"
+      ],
+      "defaultAuthStrategy": "ALLOW"
+    }
+  },
+  {
+    "typeName": "Mutation",
+    "fieldName": "announcementsLinkedInSetAuthor",
+    "arguments": {
+      "input": "{\"authorType\":\"organization\",\"authorId\":\"123456\"}"
+    },
+    "source": null,
+    "request": {
+      "headers": {},
+      "domainName": null
+    },
+    "prev": null,
+    "identity": {
+      "sub": "sub-ryan",
+      "username": "ryan",
+      "claims": {
+        "email": "ryan@example.test"
+      },
+      "groups": [
+        "admin"
+      ],
+      "defaultAuthStrategy": "ALLOW"
+    }
+  },
+  {
+    "typeName": "Mutation",
+    "fieldName": "announcementsLinkedInBegin",
+    "arguments": {
+      "input": "{\"redirectUri\":\"https://mom.example/li\"}"
+    },
+    "source": null,
+    "request": {
+      "headers": {},
+      "domainName": null
+    },
+    "prev": null,
+    "identity": {
+      "sub": "sub-ryan",
+      "username": "ryan",
+      "claims": {
+        "email": "ryan@example.test"
+      },
+      "groups": [
+        "admin"
+      ],
+      "defaultAuthStrategy": "ALLOW"
+    }
+  },
+  {
+    "typeName": "Mutation",
+    "fieldName": "announcementsLinkedInComplete",
+    "arguments": {
+      "input": "{\"code\":\"c\",\"state\":\"s\",\"redirectUri\":\"https://mom.example/li\"}"
+    },
+    "source": null,
+    "request": {
+      "headers": {},
+      "domainName": null
+    },
+    "prev": null,
+    "identity": {
+      "sub": "sub-ryan",
+      "username": "ryan",
+      "claims": {
+        "email": "ryan@example.test"
+      },
+      "groups": [
+        "admin"
+      ],
+      "defaultAuthStrategy": "ALLOW"
+    }
+  },
+  {
+    "typeName": "Mutation",
+    "fieldName": "announcementsLinkedInDisconnect",
+    "arguments": {
+      "input": "{}"
+    },
+    "source": null,
+    "request": {
+      "headers": {},
+      "domainName": null
+    },
+    "prev": null,
+    "identity": {
+      "sub": "sub-ryan",
+      "username": "ryan",
+      "claims": {
+        "email": "ryan@example.test"
+      },
+      "groups": [
+        "admin"
+      ],
+      "defaultAuthStrategy": "ALLOW"
+    }
   }
 ]

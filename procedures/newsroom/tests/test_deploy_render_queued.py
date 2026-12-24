@@ -100,6 +100,29 @@ class DeployRenderQueuedTest(base.AsynchronousPublishTest):
         self.assertEqual(self.projected, ["story-2", "__item-pages__"])
         self.assertEqual(handler.drain_order(handler.DEPLOY_RENDER_JOB) < handler.drain_order("story-2") < handler.drain_order(handler.ITEM_PAGES_JOB), True)
 
+    def test_a_drain_running_older_code_leaves_the_deploys_render_queued_and_the_new_code_runs_it(self) -> None:
+        self.lease.held_by_other = True
+        with mock.patch.dict(handler.os.environ, {"PAPYRUS_RENDER_VERSION": "fp-new"}):
+            self.deploy()
+        self.lease.held_by_other = False
+        with mock.patch.dict(handler.os.environ, {"PAPYRUS_RENDER_VERSION": "fp-old"}):
+            handler.handler({"projectionTask": {"task": "drain"}}, None)
+        self.assertEqual(self.shell_runs, 0)
+        self.assertEqual(self.jobs.status(handler.DEPLOY_RENDER_JOB)["state"], QUEUED)
+        self.assertIn(handler.DEPLOY_RENDER_JOB, self.jobs.queued_items())
+        with mock.patch.dict(handler.os.environ, {"PAPYRUS_RENDER_VERSION": "fp-new"}):
+            handler.handler({"projectionTask": {"task": "drain"}}, None)
+        self.assertEqual(self.shell_runs, 1)
+        self.assertEqual(self.jobs.status(handler.DEPLOY_RENDER_JOB)["state"], DONE)
+
+    def test_a_second_deploy_replaces_the_code_version_the_queued_render_needs(self) -> None:
+        self.lease.held_by_other = True
+        for version in ("fp-1", "fp-2"):
+            with mock.patch.dict(handler.os.environ, {"PAPYRUS_RENDER_VERSION": version}):
+                self.deploy()
+        self.assertEqual(self.jobs.status(handler.DEPLOY_RENDER_JOB)["requiresCode"], "fp-2")
+        self.assertEqual([task["task"] for task in self.scheduled], ["deploy-render-shell", "drain"])
+
     def test_a_second_deploy_joins_the_queued_render(self) -> None:
         self.lease.held_by_other = True
         first, second = self.deploy(), self.deploy()

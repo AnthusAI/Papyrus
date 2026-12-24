@@ -13,8 +13,16 @@ export const X_ENDPOINTS = {
   X_API_BASE: "https://api.x.com",
 };
 
+/** LinkedIn's endpoints (learn.microsoft.com/linkedin, 2026-12-24). */
+export const LINKEDIN_ENDPOINTS = {
+  LINKEDIN_AUTHORIZE_URL: "https://www.linkedin.com/oauth/v2/authorization",
+  LINKEDIN_TOKEN_URL: "https://www.linkedin.com/oauth/v2/accessToken",
+  LINKEDIN_USERINFO_URL: "https://api.linkedin.com/v2/userinfo",
+};
+
 /** Everything under this prefix is the function's: the client secret, and each account's refresh and access tokens. Nothing else. */
 export const announcementsParameterPrefix = (siteId: string) => `/papyrus/${siteId}/announcements/x`;
+export const linkedInParameterPrefix = (siteId: string) => `/papyrus/${siteId}/announcements/linkedin`;
 
 /**
  * Environment and least-privilege IAM for the announcements function: read and write on its two model tables, and
@@ -34,6 +42,7 @@ export function wireAnnouncements(backend: any, siteId: string, dedicatedInbox =
   lambda.addEnvironment("X_CONNECTION_TABLE", connection.tableName);
   lambda.addEnvironment("X_REFRESH_LEASE_SECONDS", String(ANNOUNCEMENTS_TIMEOUT_SECONDS));
   for (const [name, value] of Object.entries(X_ENDPOINTS)) lambda.addEnvironment(name, value);
+  for (const [name, value] of Object.entries(LINKEDIN_ENDPOINTS)) lambda.addEnvironment(name, value);
   if (dedicatedInbox && tables.Reference) {
     const editorDoor = backend.imageService.resources.lambda as LambdaFunction;
     editorDoor.addEnvironment("OPPORTUNITIES_HANDLER", lambda.functionName);
@@ -52,7 +61,7 @@ export function wireAnnouncements(backend: any, siteId: string, dedicatedInbox =
     new PolicyStatement({
       effect: Effect.ALLOW,
       actions: ["ssm:GetParameter", "ssm:PutParameter", "ssm:DeleteParameter"],
-      resources: [`arn:aws:ssm:${stack.region}:${stack.account}:parameter${announcementsParameterPrefix(siteId)}/*`],
+      resources: [announcementsParameterPrefix(siteId), linkedInParameterPrefix(siteId)].map((prefix) => `arn:aws:ssm:${stack.region}:${stack.account}:parameter${prefix}/*`),
     }),
   );
 }
