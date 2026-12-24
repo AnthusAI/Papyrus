@@ -3,7 +3,7 @@
   "title": "Unapproved newsletter drafts older than the last sent issue are never cancelled",
   "description": "Found 2026-12-23 on Machines on Machines. The daily drafts of December 16, 17 and 18 still read draft after the December 23, 7:00 AM run, though a later issue was sent on December 22.\n\nCause: read_history in src/papyrus_content/list_cadence/periods.py reads newest first and returns at the first sent issue, so carry_forward never sees unsent issues behind it.\n\nEffect: the drafts stay in the list for good, and a person could approve one by mistake; their Stories were already mailed on December 22.\n\nDone when: a scenario shows that after an issue is sent, every earlier unapproved issue of that list whose time has passed is cancelled with its reason, and a run on Machines on Machines cancels these three.",
   "type": "bug",
-  "status": "open",
+  "status": "closed",
   "priority": 3,
   "assignee": null,
   "creator": null,
@@ -37,8 +37,8 @@
     }
   ],
   "created_at": "2026-12-23T12:20:56.996450Z",
-  "updated_at": "2026-12-24T06:34:59.020282Z",
-  "closed_at": null,
+  "updated_at": "2026-12-24T06:35:14.639610Z",
+  "closed_at": "2026-12-24T06:35:14.639351Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {}
