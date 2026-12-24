@@ -1,0 +1,5 @@
+{
+  "parametersRead": ["notifications/recipient-key"],
+  "parametersReadAndWritePrefixes": ["announcements/linkedin/"],
+  "tablesNamed": ["notifications-table", "connection-table"]
+}

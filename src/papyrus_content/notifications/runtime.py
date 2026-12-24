@@ -17,7 +17,7 @@ from caducus.notify.catalog import Catalog, load_host_catalog
 from caducus.notify.channels.email import EmailChannel, Mailer, Pacer, SesMailer
 from caducus.notify.channels.x import Guard, Http, PriceTable, TokenProvider, UrllibHttp, XChannel
 from caducus.notify.delivery_log import DeliveryLog
-from caducus.notify.directory import Directory, SsmDirectory
+from caducus.notify.directory import Directory
 from caducus.notify.grouping import Dispatcher
 from caducus.notify.incidents import IncidentTracker
 from caducus.notify.kinds import load_registry
@@ -29,6 +29,7 @@ from caducus.notify.triage import TriageSettings
 from papyrus_content.announcements.caducus_linkedin import CaducusLinkedInBroadcaster, LinkedInDirectory, LinkedInGuard, LinkedInTokens
 from papyrus_content.announcements.caducus_x import RECENT_POSTS_READ, CaducusBroadcaster, SettingsPrices, SiteAccounts
 from papyrus_content.newsletter.postal import PostalAddress
+from papyrus_content.notifications.lazy_directory import LazyOperatorDirectory
 
 from .legacy_links import LegacyLinks
 from .public import audience_settings
@@ -222,7 +223,7 @@ def build_runtime(environment: Mapping[str, str] = os.environ) -> Runtime:
         store=DynamoStore(boto3.resource("dynamodb").Table(environment["TABLE_NAME"])),
         queues=SqsQueues(boto3.client("sqs"), {"email": environment["EMAIL_QUEUE_URL"], **({"x": environment["X_QUEUE_URL"]} if environment.get("X_QUEUE_URL") else {}),
                                                               **({"linkedin": environment["LINKEDIN_QUEUE_URL"]} if environment.get("LINKEDIN_QUEUE_URL") else {})}),
-        directory=SsmDirectory(ssm, environment["OPERATORS_PARAMETER"], environment["RECIPIENT_KEY_PARAMETER"]),
+        directory=LazyOperatorDirectory(ssm, environment["OPERATORS_PARAMETER"], key_secret),
         mailer=mailer,
         once_mailer=once_mailer,
         retention_days=int(environment.get("RETENTION_DAYS", "90")),
