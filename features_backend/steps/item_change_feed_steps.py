@@ -61,7 +61,8 @@ def deliver(context, *records):
     site = item_change_feed.Site(publication_id=context.site_id, appsync_endpoint=ENDPOINT, tenant_id=TENANT, site_bucket=BUCKET)
     reads = context.index_reads = getattr(context, "index_reads", [])
     context.answer = item_change_feed.handle(batch, decode=decode_image, listeners=lambda: (reads.append(1), context.index.document())[1],
-                                             send=agent_wakes.wake_sender(sqs), site=site)
+                                             send=agent_wakes.wake_sender(sqs), site=site,
+                                             enabled=lambda agent: agent not in getattr(context, "disabled_agents", set()))
     return context.answer
 
 
@@ -70,6 +71,11 @@ def open_site(context, site):
     context.site_id, context.queue = site, FakeQueue()
     context.ran, context.run_records, context.agent_rows = [], {}, []
     _open_index(context)
+
+
+@given('the agent "{agent}" is disabled')
+def agent_disabled(context, agent):
+    context.disabled_agents = {*getattr(context, "disabled_agents", set()), agent}
 
 
 @given("these agents listen")

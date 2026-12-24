@@ -144,6 +144,30 @@ def _step_changes(new: Mapping[str, Any]) -> list[Change]:
                    {"step": key, "state": new.get("status"), "actorKind": entry.get("actorKind") or kind})]
 
 
+def standing_stage_change(story: Mapping[str, Any]) -> Change | None:
+    """The stage entry a Story's record stands in now, as the feed would have made it when the Story entered that stage in place: the same key, so a wake sent for it
+    is one with the wake the feed sent, if it did."""
+    lineage, row_id, stage = story.get("lineageId") or story.get("id"), story.get("id"), story.get("stage")
+    if not lineage or not row_id or not stage:
+        return None
+    move = _last_move(story)
+    recorded = move is not None and move.get("to") == stage
+    kind, label = _actor_of_label(move.get("by")) if recorded else (ACTOR_PERSON, None)
+    shared = {"type": story.get("type"), "section": story.get("section"), "language": story.get("language")}
+    return Change(STAGE_ENTERED, row_id, lineage, row_id, f"{STAGE_ENTERED}.{stage}", kind, label, (move or {}).get("at") if recorded else story.get("updatedAt"),
+                  {**shared, "stage": stage, "from": None, "actorKind": kind})
+
+
+def standing_step_change(step: Mapping[str, Any]) -> Change | None:
+    """The state change a checklist step stands in now (``story_checklist.read_steps`` gives the step), as the feed made it when the step got that state."""
+    lineage, row_id, key = step.get("storyLineageId"), step.get("itemId"), step.get("stepKey")
+    if not lineage or not row_id or not key or not step.get("state"):
+        return None
+    kind = ACTOR_AGENT if step.get("actorKind") == "agent" else ACTOR_PERSON
+    return Change(STEP_CHANGED, row_id, lineage, row_id, STEP_CHANGED, kind, step.get("actorLabel") or step.get("actorSub"), step.get("changedAt"),
+                  {"step": key, "state": step["state"], "actorKind": step.get("actorKind") or kind})
+
+
 def changes_of(old: Mapping[str, Any] | None, new: Mapping[str, Any] | None, event_name: str) -> list[Change]:
     """The normalized changes one stream record makes, possibly none. A removed record is never a change."""
     if new is None or event_name not in ("INSERT", "MODIFY"):
@@ -230,10 +254,14 @@ def wakes_for(change: Change, index: Mapping[str, Any] | None, site: Site) -> li
 
 def handle(records: list[Mapping[str, Any]], *, decode: Callable[[Any], Any], listeners: Callable[[], Mapping[str, Any]], send: Callable[[dict], Any],
            site: Site, normalize: Callable[[Mapping[str, Any], Mapping[str, Any] | None, Mapping[str, Any] | None], list[Change]] | None = None,
-           wakes: Callable[[Change, Mapping[str, Any] | None, Site], list[dict[str, Any]]] | None = None, feed: str = "item", gate: Any = None, record_activity: Callable | None = None) -> dict[str, Any]:
+           wakes: Callable[[Change, Mapping[str, Any] | None, Site], list[dict[str, Any]]] | None = None, feed: str = "item", gate: Any = None, record_activity: Callable | None = None,
+           enabled: Callable[[str], bool] | None = None) -> dict[str, Any]:
     """Process one stream batch in order. The index is read once, and only if some record is a change. A record whose wakes cannot all be sent reports itself
     (and Lambda retries from it: every key is the same on the retry, so what was already sent starts nothing again). The other tables' feeds (``change_feeds.py``)
     pass their own ``normalize`` (a record and its decoded images to the changes it makes) and ``wakes``; the loop, the tenant guard and the retry are this one.
+
+    ``enabled`` says whether an agent's Automation record is enabled: a disabled agent gets no wake at all, so it writes no run records of "nothing to do: disabled" for every change
+    (``agent_enabled.AutomationEnabledReader``). The runner still refuses a disabled agent, so a stale answer or an unreadable record costs one skipped run record and nothing more.
 
     ``gate`` (``wake_gate.WakeGate``) stands between the changes and the queue: a person's change to a Story clears the loop count, and each wake is sent, made to wait
     for quiet (a paid step) or stopped (the loop limit). With no gate every wake is sent at once, as before."""
@@ -256,7 +284,8 @@ def handle(records: list[Mapping[str, Any]], *, decode: Callable[[Any], Any], li
                 for change in found:
                     if change.kind == KIND and change.actor_kind == ACTOR_PERSON:
                         gate.person_acted(subject=change.lineage, version=change.version)
-            requests = [request for change in found for request in (wakes or wakes_for)(change, index, site)]
+            requests = [request for change in found for request in (wakes or wakes_for)(change, index, site)
+                        if enabled is None or enabled(request["trigger"]["automationId"])]
             for request in requests:
                 if gate is None:
                     send(request)

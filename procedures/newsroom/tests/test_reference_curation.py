@@ -553,6 +553,98 @@ def test_the_cli_command_is_registered_and_dry_run_prints_counts(capsys):
     assert BY_PATH[("references", "curate")].cli_function == "reference_curation:references_curate"
 
 
+def test_a_capture_only_run_stores_the_text_and_never_calls_the_model_or_grobid_whatever_services_exist():
+    ref = reference()
+    client = MemoryClient([ref])
+    svc = services(client, pages={ARTICLE_URL: page(article_html())}, summarizer=Summarizer())
+    svc.grobid_url = "http://grobid.invalid"
+    result = curation.curate_reference(client, ref, services=svc, stages=curation.CAPTURE_ONLY)
+    card = client.card(ref["id"])
+    assert result["outcome"] == "curated" and card["capture"]["status"] == "completed"
+    assert svc.summarizer.calls == [] and (card.get("summary") or {}).get("status") != "completed" and card["grobid"] == {"status": "not_run"}
+    assert ref.get("captureState") in ("full", "thin")
+
+
+def test_a_full_run_after_a_capture_only_run_adds_the_summary_without_capturing_again():
+    ref = reference()
+    client = MemoryClient([ref])
+    svc = services(client, pages={ARTICLE_URL: page(article_html())}, summarizer=Summarizer())
+    curation.curate_reference(client, ref, services=svc, stages=curation.CAPTURE_ONLY)
+    assert curation.curate_reference(client, ref, services=svc, stages=curation.CAPTURE_ONLY)["outcome"] == "already_curated"
+    again = curation.curate_reference(client, ref, services=svc)
+    assert again["planned"]["capture"] is False and again["planned"]["summary"] is True and len(svc.summarizer.calls) == 1
+
+
+def test_stages_are_parsed_and_an_unknown_one_is_refused():
+    assert curation.parse_stages(None) == curation.ALL_STAGES
+    assert curation.parse_stages("capture") == curation.CAPTURE_ONLY
+    with pytest.raises(ValueError, match="--stages takes"):
+        curation.parse_stages("capture,translate")
+
+
+def test_default_services_for_a_capture_only_run_hold_no_summarizer_and_no_grobid_even_with_keys_set(monkeypatch):
+    monkeypatch.setenv("OPENAI_API_KEY", "sk-test")
+    monkeypatch.setenv("BIBLICUS_GROBID_URL", "http://grobid.invalid")
+    services_for_capture = curation.default_services(MemoryClient(), stages=curation.CAPTURE_ONLY)
+    assert services_for_capture.summarizer is None and services_for_capture.grobid_url is None
+
+
+def test_the_backfill_can_take_only_references_with_an_empty_capture_state_on_one_arrival_day():
+    refs = [reference("a", feedArrivalAt="2026-11-06T10:00:00Z"), reference("b", feedArrivalAt="2026-11-07T10:00:00Z"),
+            reference("c", feedArrivalAt="2026-11-06T11:00:00Z", captureState="full"), reference("d", feedArrivalAt="2026-11-06T12:00:00Z", captureState="thin")]
+    client = MemoryClient(refs)
+    taken = curation.select_references(client, corpus_id="knowledge-corpus-site", status="pending", only_uncaptured=True, arrived_on="2026-11-06")
+    assert [row["id"] for row in taken] == [refs[0]["id"]]
+    assert len(curation.select_references(client, corpus_id="knowledge-corpus-site", status="pending", only_uncaptured=True)) == 2
+
+
+def test_a_capture_only_run_leaves_out_videos_and_counts_them_but_a_full_run_does_not():
+    refs = [reference("a"), reference("b", sourceUri="https://www.youtube.com/watch?v=aaaaaaaaaaa"), reference("c", sourceUri="https://news.example.org/c.pdf")]
+    client = MemoryClient(refs)
+    capture = curation.curate_corpus(client, corpus_id="knowledge-corpus-site", dry_run=True, stages=curation.CAPTURE_ONLY, only_uncaptured=True)
+    assert capture["counts"]["considered"] == 2 and capture["counts"]["videosLeftOut"] == 1
+    assert {item["referenceId"] for item in capture["items"]} == {"a-v1", "c-v1"}
+    full = curation.curate_corpus(client, corpus_id="knowledge-corpus-site", dry_run=True)
+    assert full["counts"]["considered"] == 3 and full["counts"]["videosLeftOut"] == 0
+
+
+def test_the_capture_only_dry_run_names_the_stages_and_how_many_it_would_take(capsys):
+    client = corpus_client()
+    with mock.patch("papyrus_content.graphql_authoring.create_authoring_client", return_value=(client, {})):
+        curation.references_curate(["--corpus", "site", "--stages", "capture", "--only-uncaptured", "--dry-run"])
+    assert "stages=capture" in capsys.readouterr().out
+    result = curation.curate_corpus(client, corpus_id="knowledge-corpus-site", dry_run=True, stages=curation.CAPTURE_ONLY, only_uncaptured=True)
+    assert result["stages"] == ["capture"] and result["counts"]["planned"] == 2
+    assert result["items"][0]["planned"] == {"capture": True, "summary": False, "grobid": False}
+
+
+def test_machine_text_is_stored_without_an_assessment_label_and_counts_as_full_text():
+    client, svc, ref, _ = curated({ARTICLE_URL: page(article_html())})
+    result = apply_editor_correction(client, ref, editor="", text="The spoken words.", note="read from a transcript", now=NOW + timedelta(minutes=5),
+                                     store=svc.store, machine_origin="youtube-transcript", run_by="someone@example.org")
+    card = client.card(ref["id"])
+    edit = card["edits"][-1]
+    assert (edit["provenance"], edit["origin"], edit["runBy"], edit["editedBy"]) == ("captured by machine", "youtube-transcript", "someone@example.org", "youtube-transcript")
+    assert card["labels"] == [] and result["label"] is None
+    assert card["current"]["textVia"] == "youtube-transcript" and ref["captureState"] == "full"
+
+
+@pytest.mark.parametrize("extra", [{"assessment": "incomplete"}, {"grobid": {"title": "x"}}, {"capture_reason": "unavailable"}])
+def test_machine_text_is_refused_with_a_verdict_or_other_fields(extra):
+    client, svc, ref, _ = curated({ARTICLE_URL: page(article_html())})
+    with pytest.raises(CurationError):
+        apply_editor_correction(client, ref, editor="", text="Words.", store=svc.store, machine_origin="youtube-transcript", **extra)
+    with pytest.raises(CurationError):
+        apply_editor_correction(client, ref, editor="", text="Words.", store=svc.store, machine_origin="someone")
+
+
+def test_the_appsync_action_takes_machine_origin_text_alone_and_records_who_ran_it():
+    client, svc, ref, _ = curated({ARTICLE_URL: page(article_html())})
+    correct_reference_capture(client, {"referenceId": ref["id"], "text": "Words spoken.", "origin": "youtube-transcript"}, {"username": "ed-1"}, store=svc.store)
+    edit = client.card(ref["id"])["edits"][-1]
+    assert edit["runBy"] == "ed-1" and client.card(ref["id"])["labels"] == []
+
+
 def test_grobid_url_resolution_is_explicit_and_a_missing_service_is_none():
     assert resolve_grobid_url({}) is None
     assert resolve_grobid_url({"BIBLICUS_GROBID_URL": "http://g:8070"}) == "http://g:8070"

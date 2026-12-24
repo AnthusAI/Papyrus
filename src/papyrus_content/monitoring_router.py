@@ -81,6 +81,8 @@ from .email_submission_authorization import (
     publication_ids_for_editor,
 )
 from .policy_location import policy_location
+from .cyclotron_policy import (FAILED, PolicyOperationNotAvailable, answer_says_operation_is_unknown, policy_row_sort_key, policy_text_from_context,
+                               send_policy_for_publication, sending_is_switched_on)
 from . import agent_wakes, request_meter, wake_keys
 from .reference_vote import WORKER_ACTOR, is_person_vote, person_of_vote, tally_votes
 from .auto_accept import SinceRow, StatusRow, accept_by_rule, run_auto_accept, validate_auto_accept
@@ -348,6 +350,16 @@ def feedback_partition(monitor_id: str) -> str:
 RETIRED_ROUTER_FIELDS = ("ceilings", "maxItemsPerRun", "feedback")   # limits and the feedback switch the router no longer has; stored copies are ignored
 
 
+def policy_sending_state(publication_id: str, entry: dict) -> dict:
+    """The site's own `sendPolicyToCyclotron` switch on its routing entry: true sends this site's written policy to its classifier, false stops."""
+    value = entry.get("sendPolicyToCyclotron")
+    if value is None:
+        return {}
+    if not isinstance(value, bool):
+        raise ValueError(f"router publication {publication_id} sendPolicyToCyclotron must be true or false")
+    return {"sendPolicyToCyclotron": value}
+
+
 def site_routing_state(publication_id: str, entry: dict) -> dict:
     """A site's own switches on its routing entry (PPY-596f35): ``paused`` (the site receives nothing from this monitor until it resumes) and ``mode`` (``dry-run`` or ``live``: a site in
     dry-run is validated and receives nothing). Both are the site's to set; the monitor's own ``mode`` and ``enabled`` stay an admin's."""
@@ -544,7 +556,8 @@ def validate_router_publications(raw: dict) -> list[dict]:
             "monitorStories": validate_monitor_stories(publication_id, entry.get("monitorStories")),
             "researchAssignments": validate_research_assignments(publication_id, entry.get("researchAssignments")),
             "openaiKeyParameter": entry.get("openaiKeyParameter"),
-            **site_routing_state(publication_id, entry)})
+            **site_routing_state(publication_id, entry),
+            **policy_sending_state(publication_id, entry)})
     if not publications:
         raise ValueError("router needs at least one publication")
     return publications
@@ -3734,6 +3747,62 @@ def read_lab(cyclotron: CyclotronClient, pid: str, operation: str) -> tuple[int 
         return None, {"reason": type(error).__name__}
 
 
+def send_policy_through(cyclotron: CyclotronClient, publication_id: str):
+    def send(body: dict) -> dict:
+        status, payload = cyclotron._call("POST", f"/machine/bindings/{quote(publication_id)}/operations", body)
+        if answer_says_operation_is_unknown(status, payload):
+            raise PolicyOperationNotAvailable()
+        if not 200 <= status < 300:
+            raise RuntimeError(body_excerpt(status, payload))
+        return payload
+    return send
+
+
+def read_policy_text_from_site(publication: dict) -> str:
+    from .editorial_context import resolve_editorial_context
+    endpoint = publication["appsyncEndpoint"]
+    pack = resolve_editorial_context(make_appsync_client(endpoint, publication.get("tenantId")), endpoint=endpoint,
+                                     publication_key=publication["corpusKey"], optional_publication_doctrine=True)
+    return policy_text_from_context(pack)
+
+
+def run_policy_send(store, config: dict, cyclotron: CyclotronClient, *, monitor_id: str, now: float,
+                    read_policy_text: Callable[[dict], str] = read_policy_text_from_site,
+                    switched_on: Callable[[], bool] | None = None,
+                    time_left: Callable[[], float] = lambda: 1e9) -> dict:
+    """The `cyclotron-status` task's second job: hand each publication's current policy to the lab once per change.
+    Off unless the shared switch is on, quiet while the lab lacks the operation, and a failure here never touches the policy edit
+    or the status reads: the row keeps the failure and the next run tries again."""
+    shared_switch_on = switched_on() if switched_on is not None else sending_is_switched_on()
+    if not shared_switch_on and not any(publication.get("sendPolicyToCyclotron") is True for publication in config["publications"]):
+        return {"status": "disabled"}
+    if config["mode"] != "live" or config["decisions"] != "cyclotron":
+        return {"status": "skipped", "reason": "not a live Cyclotron monitor"}
+    outcomes: dict = {}
+    for publication in config["publications"]:
+        publication_id = publication["publicationId"]
+        if not shared_switch_on and publication.get("sendPolicyToCyclotron") is not True:
+            outcomes[publication_id] = {"state": "disabled"}
+            continue
+        if time_left() < MIN_REMAINING_SECONDS:
+            outcomes[publication_id] = {"state": "skipped", "reason": "time budget"}
+            continue
+        try:
+            policy_text = read_policy_text(publication)
+        except Exception as error:
+            outcomes[publication_id] = {"state": FAILED, "reason": f"policy unreadable: {type(error).__name__}"}
+            continue
+        row_key = policy_row_sort_key(publication_id)
+        stored_row = store.get_any(monitor_id, row_key)
+        outcome, new_row = send_policy_for_publication(
+            publication=publication, policy_text=policy_text, stored_row=stored_row, send=send_policy_through(cyclotron, publication_id),
+            contract_version=CONTRACT_VERSION, sent_at=_iso(now))
+        outcomes[publication_id] = outcome
+        if new_row is not None:
+            store.put_any(monitor_id, {**new_row, "pk": pk(monitor_id), "sk": row_key})
+    return {"status": "complete", "publications": outcomes}
+
+
 def run_cyclotron_status(store, config: dict, cyclotron: CyclotronClient, *, monitor_id: str, now: float,
                          time_left: Callable[[], float] = lambda: 1e9) -> dict:
     """The `cyclotron-status` task: read the Cyclotron's `status` snapshot and its `report` for each configured publication and keep them, one row per
@@ -3895,7 +3964,8 @@ def run_router(store, monitor_id: str = "hn", *, now: float | None = None, owner
             # Its own task: no Router, no sweep, no feedback, no receipt, no lab-wide pause; the newsroom home page reads what it writes.
             done = (run_cyclotron_status(store, config, cyclotron, monitor_id=monitor_id, now=now, time_left=time_left) if cyclotron
                     else {"status": "skipped", "reason": "not a live Cyclotron monitor", "publications": {}, "reports": {}})
-            return {"monitorId": monitor_id, "runId": run_id, **done}
+            policy = run_policy_send(store, config, cyclotron, monitor_id=monitor_id, now=now, time_left=time_left) if cyclotron else {"status": "disabled"}
+            return {"monitorId": monitor_id, "runId": run_id, **done, **({"policy": policy} if policy["status"] != "disabled" else {})}
         router = Router(store, config, monitor_id=monitor_id, now=now, run_id=run_id, cyclotron=cyclotron,
                         appsync=appsync, deliver=deliver, context_receipt=context_receipt, time_left=time_left,
                         start_procedure=start_procedure, cognito=cognito, rung_job_ids=rung_job_ids, enricher=enricher,

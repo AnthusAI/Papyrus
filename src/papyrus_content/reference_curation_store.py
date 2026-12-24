@@ -35,6 +35,8 @@ GROBID_TEI_SORT_KEY = "curation-grobid-tei"
 LINKS_SORT_KEY = "curation-links"
 METADATA_SORT_KEY = "metadata"
 EDITOR_PROVENANCE = "edited by editor"
+MACHINE_PROVENANCE = "captured by machine"
+MACHINE_ORIGINS = ("youtube-transcript",)
 ASSESSMENTS = ("complete", "incomplete", "incorrect")
 GROBID_FIELD_NAMES = ("title", "authors", "abstract", "doi", "keywords", "sections", "references")
 LEASE_SECONDS = 30 * 60
@@ -253,6 +255,8 @@ def apply_editor_correction(
     text_source: dict[str, Any] | None = None,
     paper: dict[str, Any] | None = None,
     capture_reason: str | None = None,
+    machine_origin: str | None = None,
+    run_by: str | None = None,
 ) -> dict[str, Any]:
     """Store an editor's correction as a new version, keep the original, and record the label it gives.
 
@@ -263,9 +267,17 @@ def apply_editor_correction(
     body. ``text_source`` says where ``text`` came from when it was not typed (an uploaded PDF: ``via`` and the attachment id); it is
     kept on the edit and as ``current.textVia``. ``capture_reason`` (``no_transcript``, ``unavailable`` or ``unsupported_platform``, a video only, never with ``text``) records that a person
     or the transcript worker tried and nothing can be captured automatically; it goes on the card's capture as ``textReason`` and takes the Reference
-    out of the transcript worker's list (``sync_capture_state``). ``paper`` is the paper detection for that text and replaces the card's. The summary of replaced text is marked ``stale`` and is rewritten by the next ``papyrus references curate`` run.
+    out of the transcript worker's list (``sync_capture_state``). ``machine_origin`` (one of ``MACHINE_ORIGINS``) says the text is a machine's capture
+    that nobody judged: it is stored as the Reference's text with the provenance "captured by machine", it needs and records no assessment (so it is
+    never a training label), and ``run_by`` names the person whose command stored it. ``paper`` is the paper detection for that text and replaces the card's. The summary of replaced text is marked ``stale`` and is rewritten by the next ``papyrus references curate`` run.
     """
     editor = (editor or "").strip()
+    if machine_origin is not None:
+        if machine_origin not in MACHINE_ORIGINS:
+            raise CurationError(f"origin must be one of {', '.join(MACHINE_ORIGINS)}.")
+        if assessment is not None or text is None or grobid is not None or capture_reason is not None:
+            raise CurationError("Machine-captured text is sent alone, as text, with no assessment.")
+        editor = editor or machine_origin
     if not editor:
         raise CurationError("A correction needs the editor who made it.")
     if text is None and grobid is None and assessment is None and capture_reason is None:
@@ -284,7 +296,7 @@ def apply_editor_correction(
         raise CurationError(f"assessment must be one of {', '.join(ASSESSMENTS)}.")
     if text is not None and (not isinstance(text, str) or not text.strip()):
         raise CurationError("Corrected text must not be empty.")
-    if text is not None and assessment is None:
+    if text is not None and assessment is None and machine_origin is None:
         raise CurationError("Replacing the text needs an assessment of the original capture (complete, incomplete or incorrect).")
     fields = _validated_grobid_fields(grobid) if grobid is not None else None
     now = now or utc_now()
@@ -301,11 +313,15 @@ def apply_editor_correction(
     if text is not None:
         sort_key = edit_sort_key(number, "text")
         store.write(reference, sort_key, f"{sort_key}.md", "text/markdown", text, now)
-        made.append({"n": number, "kind": "text", "sortKey": sort_key, "editedBy": editor, "editedAt": stamp, "provenance": EDITOR_PROVENANCE,
+        made.append({"n": number, "kind": "text", "sortKey": sort_key, "editedBy": editor, "editedAt": stamp,
+                     "provenance": MACHINE_PROVENANCE if machine_origin else EDITOR_PROVENANCE,
                      "basedOn": card["current"].get("textSortKey"), "originalSortKey": TEXT_SORT_KEY if original_text_sha else None,
-                     "sha256": sha256_text(text), "note": note, **(text_source or {})})
+                     "sha256": sha256_text(text), "note": note, **({"origin": machine_origin, "runBy": run_by} if machine_origin else {}),
+                     **(text_source or {})})
         card["current"]["textSortKey"] = sort_key
-        if text_source and text_source.get("via"):
+        if machine_origin:
+            card["current"]["textVia"] = machine_origin
+        elif text_source and text_source.get("via"):
             card["current"]["textVia"] = text_source["via"]
         else:
             card["current"].pop("textVia", None)
@@ -367,12 +383,12 @@ def correct_reference_capture(client: Any, arguments: dict[str, Any], identity: 
                               now: Callable[[], datetime] = utc_now, store: AttachmentStore | None = None) -> dict[str, Any]:
     """The AppSync action ``correctReferenceCapture`` (content-actions Lambda): validated request in, stored correction out.
 
-    ``arguments`` holds ``referenceId`` and any of ``text``, ``grobid`` (object), ``assessment``, ``note``, or ``pdfAttachmentId`` (the
+    ``arguments`` holds ``referenceId`` and any of ``text``, ``grobid`` (object), ``assessment``, ``note``, ``origin`` (machine-captured text, with no assessment), or ``pdfAttachmentId`` (the
     id of a PDF the editor uploaded to this Reference; its text replaces the capture's, instead of ``text``) or ``captureReason``
     (``no_transcript``, ``unavailable`` or ``unsupported_platform``: the transcript worker found nothing to capture on this video). The editor recorded is the
     signed-in caller (never a field of the request).
     """
-    if set(arguments) - {"referenceId", "text", "grobid", "assessment", "note", "pdfAttachmentId", "captureReason", "thumbnail", "pageTitle"}:
+    if set(arguments) - {"referenceId", "text", "grobid", "assessment", "note", "pdfAttachmentId", "captureReason", "thumbnail", "pageTitle", "origin"}:
         raise CurationError("Unsupported correction fields; the editor is taken from the signed-in session.")
     reference_id = arguments.get("referenceId")
     if not isinstance(reference_id, str) or not _REFERENCE_ID.match(reference_id):
@@ -414,7 +430,11 @@ def correct_reference_capture(client: Any, arguments: dict[str, Any], identity: 
 
         # GROBID itself runs in `papyrus references curate`, which decides by `paper.isPaper`; this Lambda has no GROBID.
         paper = detect_paper(str(reference.get("sourceUri") or ""), None, text=text)
-    result = apply_editor_correction(client, reference, editor=editor, text=text, grobid=arguments.get("grobid"),
+    machine_origin = arguments.get("origin")
+    if machine_origin is not None and arguments.get("pdfAttachmentId") is not None:
+        raise CurationError("Machine-captured text is sent as text, not as an uploaded PDF.")
+    result = apply_editor_correction(client, reference, editor="" if machine_origin else editor, text=text, grobid=arguments.get("grobid"),
                                      assessment=arguments.get("assessment"), note=note, now=now(), store=store,
-                                     text_source=text_source, paper=paper, capture_reason=arguments.get("captureReason"))
+                                     text_source=text_source, paper=paper, capture_reason=arguments.get("captureReason"),
+                                     machine_origin=machine_origin, run_by=editor if machine_origin else None)
     return {"ok": True, **result}
