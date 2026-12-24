@@ -63,6 +63,18 @@
       "comment_type": "default"
     },
     {
+      "id": "8c87841c-d8ad-471c-a641-1c1da7242f7a",
+      "author": "unknown",
+      "text": "Closing 2026-12-23: merged in #2530 (d5e24c2c9), released in v6.16.0; the preview-signal decision and MoM layout were reviewed by Ryan on 2026-12-11, and the draft preview now runs on every site (see PPY-8b3eb5).",
+      "created_at": "2026-12-23T23:59:00.631613Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-sonnet-5-5",
+        "name": "board-reconcile-2026-12-23"
+      }
+    },
+    {
       "id": "889837c9-93c1-4526-b471-32b0ebe29957",
       "author": "home",
       "text": "Done. The preview is live (MoM on Papyrus 6.37.1). #2905 (on develop and main) makes the copywriting, copy-edit cycle and improvement skills run 'papyrus stories preview show' after every saved version. Per Ryan 12-21, the step is client-neutral: agents run in many MCP clients, so clients without app views get text plus the console link or 'stories preview link'. Marketing page: https://p.apyr.us/draft-preview-in-chat.html. The side-panel placement stays pending in its own issue.",
