@@ -24,10 +24,17 @@
       }
     },
     {
-      "id": "86f13364-0751-4489-894e-54eca9bd20b7",
+      "id": "e38c38de-bc7b-4b4e-8d09-8a6810493f86",
+      "author": "claude",
+      "text": "2026-12-24: fix merged (PR 2964, in 6.49.0). Close once a run on MoM cancels the Dec 16-18 daily drafts.",
+      "created_at": "2026-12-24T05:14:46.000000Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "d31585a5-1c37-46f6-9b32-4276aaadd51c",
       "author": "unknown",
       "text": "Board check 2026-12-24: PR 2964 merged 2026-12-24 04:55Z and is in release v6.49.0, live on all five sites. Checked read-only on Machines on Machines afterwards: the daily drafts of December 16, 17 and 18 are no longer listed as overdue, so the run cancelled them. The December 21 weekly and December 23 daily drafts remain because no later issue of their own list was sent; they wait for a person (newsletter hold).",
-      "created_at": "2026-12-24T06:34:59.008395Z",
+      "created_at": "2026-12-24T07:29:07.362026Z",
       "comment_type": "default",
       "agent": {
         "platform": "claude_code",
@@ -37,8 +44,8 @@
     }
   ],
   "created_at": "2026-12-23T12:20:56.996450Z",
-  "updated_at": "2026-12-24T06:35:14.639610Z",
-  "closed_at": "2026-12-24T06:35:14.639351Z",
+  "updated_at": "2026-12-24T07:29:07.856106Z",
+  "closed_at": "2026-12-24T07:29:07.855813Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {}

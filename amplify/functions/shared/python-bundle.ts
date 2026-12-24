@@ -274,6 +274,17 @@ export function bundleFromCheckout(outputDir: string, options: PythonBundleOptio
  * under the root does, including files other processes write there while a template is being synthesized (`.amplify/generated`, built
  * output, editor files), and a template that moved under a synth that changed nothing fails the cost tag waves' "changes only the stacks the plan counted" check.
  */
+/**
+ * The asset hash of a checkout-mode bundle. A bundle with `checkoutExtras` (search-document installs PyYAML into it) used to take CDK's default, a fingerprint of the whole
+ * checkout root, so any file another process wrote there while a test synthesized (pytest and its caches, a linter, a build) gave two synths of the same checkout two asset
+ * names, and the cost tag waves' "changes only the stacks the plan counted" check failed on whichever nested stack held it (PPY-5e3a1b). Its inputs are the same as any
+ * checkout bundle's, plus the requirements its extras install.
+ */
+export function checkoutAssetHash(options: Pick<PythonBundleOptions, "functionDir" | "modules" | "requirements" | "checkoutExtras">): string {
+  const base = checkoutBundleInputsHash(options);
+  return options.checkoutExtras ? `${base}:extras:${(options.requirements ?? []).join(",")}`.replace(/[^a-zA-Z0-9._:=,-]/g, "_") : base;
+}
+
 export function checkoutBundleInputsHash(options: Pick<PythonBundleOptions, "functionDir" | "modules">): string {
   const hash = createHash("sha256");
   const inputs = [
@@ -341,9 +352,7 @@ export function pythonLambdaCode(options: PythonBundleOptions, dockerCommand: st
         }
       : hasSiteFiles
         ? { assetHashType: AssetHashType.OUTPUT }
-        : options.checkoutExtras
-          ? {}
-          : { assetHashType: AssetHashType.CUSTOM, assetHash: checkoutBundleInputsHash(options) }),
+        : { assetHashType: AssetHashType.CUSTOM, assetHash: checkoutAssetHash(options) }),
     bundling: {
       image: Runtime.PYTHON_3_12.bundlingImage ?? DockerImage.fromRegistry("public.ecr.aws/sam/build-python3.12"),
       local: {

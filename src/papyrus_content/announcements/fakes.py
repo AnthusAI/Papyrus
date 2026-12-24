@@ -267,6 +267,32 @@ class FakeFunctions:
         self.saved_app = (client_id.strip(), client_secret.strip())
         return dict(self.connected)
 
+    @property
+    def linkedin_world(self):
+        if not hasattr(self, "_linkedin_world"):
+            from .linkedin_fakes import LinkedInWorld
+
+            self._linkedin_world = LinkedInWorld()
+        return self._linkedin_world
+
+    def linkedin_status(self) -> dict:
+        return self.linkedin_world.accounts.status()
+
+    def linkedin_save_app(self, client_id: str, client_secret: str) -> dict:
+        return self.linkedin_world.accounts.save_app(client_id, client_secret, "spec")
+
+    def linkedin_set_author(self, author_type: str, author_id: str | None) -> dict:
+        return self.linkedin_world.accounts.set_author(author_type, author_id, "spec")
+
+    def linkedin_begin(self, redirect_uri: str) -> dict:
+        return self.linkedin_world.accounts.begin(redirect_uri)
+
+    def linkedin_complete(self, code: str, state: str, redirect_uri: str) -> dict:
+        return self.linkedin_world.accounts.complete(code, state, redirect_uri, "spec")
+
+    def linkedin_disconnect(self) -> dict:
+        return self.linkedin_world.accounts.disconnect("spec")
+
 
 def memory_story_persist(backend: "StoryRecordsBackend"):
     """The atomic write of an issue Story's next version over the in-memory records: the version is created and the expected one superseded, or the write is refused as stale when the

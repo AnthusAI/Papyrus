@@ -41,10 +41,10 @@ from .drafting import Draft, DraftRefused, Llm, RuleLane, draft_announcement
 from .eligibility import StoryFacts, verdict
 from .learned_examples import Read
 from .previous_said import Said
-from .channel_announce import (INPUTS, MissingUrlSettings, Prepared, after_announce, checks_with_inputs, finish, inputs_of, links_elsewhere,
+from .channel_announce import (MissingUrlSettings, Prepared, after_announce, checks_with_inputs, finish, inputs_of, links_elsewhere,
                                recorded_inputs)
 from .intake import NO_DELIVERY, Held, floor_refusal
-from .post import tagged_link
+from .post_shape import X_SHAPE, PostShape
 from .recovery_window import LEFT_ALONE_WORDS, within_recovery_window
 from .records import BLOCKED, DRAFTED, READY, RELEASE, now_iso
 from .review_policy import choose
@@ -84,6 +84,8 @@ class XServices:
     activity: Callable[[str], int] | None = None
     #: ``story -> the account's previous sent Delivery about the same Story or concepts`` (``previous_said.read_previous``), or None when there is none. The draft is told it and may not repeat its hook or sentences.
     said: Callable[[StoryFacts], Said | None] | None = None
+    #: What this channel measures a post by and tags its links with (``post_shape``). X unless a channel built on this part says otherwise.
+    shape: PostShape = X_SHAPE
 
 
 def settings_view(services: XServices) -> dict[str, Any]:
@@ -109,7 +111,7 @@ def _draft(services: XServices, story: StoryFacts, link: str, guidelines: str, l
         raise RuntimeError("Drafting needs a model: the X part of the announce agent was built without one.")
     try:
         draft = draft_announcement(story, link, guidelines=guidelines, llm=services.llm, judge=services.judge, rule_lane=services.rule_lane, model=services.model, learned=learned.prompt,
-                                   hashtags=services.hashtags(story.lineage_id) if services.hashtags else None, activity=services.activity, previous=previous)
+                                   hashtags=services.hashtags(story.lineage_id) if services.hashtags else None, activity=services.activity, previous=previous, shape=services.shape)
     except DraftRefused as refused:
         return None, [str(refused)]
     return draft, ([] if draft.passed else draft.failures)
@@ -119,33 +121,33 @@ def prepare(services: XServices, story: StoryFacts, policy: PolicyState) -> Prep
     """Decide whether X gets a Delivery for this Story now, and if so build it (the one model call is here). Writes nothing."""
     settings = settings_view(services)
     if settings["mode"] == OFF:
-        return Prepared(held=Held("off", "Announcements are off for this publication, so nothing is announced on X.", CHANNEL))
+        return Prepared(held=Held("off", f"Announcements are off for this publication, so nothing is announced on {services.shape.display_name}.", services.shape.channel))
     matched = verdict(story, settings)
     if not matched.eligible:
-        return Prepared(held=Held(matched.reason, matched.words, CHANNEL))
+        return Prepared(held=Held(matched.reason, matched.words, services.shape.channel))
     floor = floor_refusal(story)
     if floor:
-        return Prepared(held=Held(floor.code, floor.reason, CHANNEL))
+        return Prepared(held=Held(floor.code, floor.reason, services.shape.channel))
     if not settings["accountId"]:
-        return Prepared(held=Held(NO_ACCOUNT, "No X account is connected to this site, so there is no account to post from.", CHANNEL))
-    choice = choose(policy, channel=CHANNEL, kind=STORY_PUBLISHED, doubts=story.doubts)
+        return Prepared(held=Held(NO_ACCOUNT, f"No {services.shape.display_name} account is connected to this site, so there is no account to post from.", services.shape.channel))
+    choice = choose(policy, channel=services.shape.channel, kind=STORY_PUBLISHED, doubts=story.doubts)
     if not choice.prepares:
-        return Prepared(held=Held(NO_DELIVERY, str(choice.reason), CHANNEL))
+        return Prepared(held=Held(NO_DELIVERY, str(choice.reason), services.shape.channel))
     if not story.path:
         if story.no_path.startswith(NO_SETTINGS):
             # The deploy gave this run no URL settings, and the page is not in the sitemap either: a missing setting, not a Story that has no page. Say so as a failed run
             # (Today shows it) instead of holding the post quietly; a run that has the settings names even a page that is not live yet.
-            raise MissingUrlSettings(f"X qualified for the Story but its address cannot be named: {story.no_path}")
-        return Prepared(held=Held(NO_ADDRESS, f"Nothing was drafted for X: {story.no_path}. It is drafted when the Story wakes the announce agent again with its address known.", CHANNEL))
+            raise MissingUrlSettings(f"{services.shape.display_name} qualified for the Story but its address cannot be named: {story.no_path}")
+        return Prepared(held=Held(NO_ADDRESS, f"Nothing was drafted for {services.shape.display_name}: {story.no_path}. It is drafted when the Story wakes the announce agent again with its address known.", services.shape.channel))
     origin = services.site_origin().rstrip("/")
-    link = tagged_link(origin + story.path)
+    link = services.shape.tagged_link(origin + story.path)
     guidelines = services.guidelines_for(story)
     learned = _read(services)
     previous = _previous(services, story)
     draft, problems = _draft(services, story, link, guidelines, learned, previous)
     checks = checks_with_inputs(draft, inputs_of(story, guidelines, services.model, layers=_layers(services, story), learned=learned, matched=matched, previous=previous, origin=origin))
     text = draft.post if draft is not None and draft.text else ""
-    plan = Plan(channel=CHANNEL, account_id=str(settings["accountId"]), approval=str(choice.approval), approval_policy=choice.policy, text=text, drafted_by="machine", checks=checks,
+    plan = Plan(channel=services.shape.channel, account_id=str(settings["accountId"]), approval=str(choice.approval), approval_policy=choice.policy, text=text, drafted_by="machine", checks=checks,
                 state=READY if not problems else DRAFTED)
     return Prepared(plan=plan, problems=problems or None, dry_run=settings["mode"] == DRY_RUN)
 
@@ -160,7 +162,7 @@ def revisit(services: XServices, deliveries: Deliveries, row: Mapping[str, Any],
     if not story.path:
         return dict(row), "unchanged: " + story.no_path
     origin = services.site_origin().rstrip("/")
-    link = tagged_link(origin + story.path)
+    link = services.shape.tagged_link(origin + story.path)
     guidelines = services.guidelines_for(story)
     learned = _read(services)
     previous = _previous(services, story)
@@ -180,7 +182,7 @@ def revisit(services: XServices, deliveries: Deliveries, row: Mapping[str, Any],
     if problems:
         # Drafted again, and still failing: the new problems and the inputs are recorded so this is not tried again until they change. The Announcement's one flag stands.
         return deliveries._change(row, {"checks": checks}, by=by, note="drafted again after its inputs changed; the checks still fail: " + "; ".join(problems), now=now), "still blocked"
-    plan = Plan(channel=CHANNEL, account_id=row["accountId"], approval=row["approval"], approval_policy=row["approvalPolicy"], text=draft.post, drafted_by="machine", checks=checks)
+    plan = Plan(channel=services.shape.channel, account_id=row["accountId"], approval=row["approval"], approval_policy=row["approvalPolicy"], text=draft.post, drafted_by="machine", checks=checks)
     if row.get("textKey"):
         saved = Versions(deliveries).redraft(row["id"], replaces=int(row["version"]), text=draft.post, by=by, checks=checks, now=now)
         if saved.dropped:
@@ -255,7 +257,7 @@ class XAnnouncer:
 
         key = story_published_key(lineage)
         if self.announcements.by_dedupe_key(key) is not None:
-            rows = [row for row in self.deliveries.for_announcement(announcement_id(key)) if row["channel"] == CHANNEL]
+            rows = [row for row in self.deliveries.for_announcement(announcement_id(key)) if row["channel"] == self.services.shape.channel]
             if rows:
                 return Considered(lineage, existing=max(rows, key=lambda row: int(row["generation"])))
         return Considered(lineage, prepared=prepare(self.services, self.services.story(lineage), self.policy))
@@ -265,13 +267,12 @@ class XAnnouncer:
         automatic posts are not asked: writing the thread was the decision to announce. Whether anything goes is the mode, the pause, the budget and the link guard, as for every post. Its link is
         first made the address the site's sitemap lists for the Story (PPY-45c3ed)."""
         canonical, rebuilt = (self._link_readers(lineage) if lineage else (None, None))
-        return story_thread.release(self.deliveries, row, choice=choose(self.policy, channel=CHANNEL, kind=STORY_PUBLISHED), text=self.deliveries.text(row) or "", by=self.by, now=now,
+        return story_thread.release(self.deliveries, row, choice=choose(self.policy, channel=self.services.shape.channel, kind=STORY_PUBLISHED), text=self.deliveries.text(row) or "", by=self.by, now=now,
                                     canonical_link=canonical, rebuilt_link=rebuilt)
 
     def _link_readers(self, lineage: str) -> tuple[Callable[[], str | None] | None, str | None]:
         """How to read the Story's canonical link from the live sitemap, and the link rebuilt from the site's settings. (None, None) where the site's address or the Story's page is not known."""
         from . import public_paths
-        from .post import tagged_link
 
         story = self.services.story(lineage)
         origin = (self.services.site_origin() or "").rstrip("/")
@@ -282,46 +283,47 @@ class XAnnouncer:
 
         def canonical() -> str | None:
             path = public_paths.canonical_published_path(origin, slug, rebuilt_path, public_id=str(getattr(story, "public_id", "") or ""))
-            return tagged_link(origin + path) if path else None
+            return self.services.shape.tagged_link(origin + path) if path else None
 
-        return canonical, (tagged_link(origin + rebuilt_path) if rebuilt_path else None)
+        return canonical, (self.services.shape.tagged_link(origin + rebuilt_path) if rebuilt_path else None)
 
     def finished(self, considered: Considered, outcome: Outcome | None, *, now: str | None = None) -> tuple[list[str], bool]:
         """After the Announcement was written: block and flag a draft that failed, finish a dry run, or look again at what exists. Returns what was done, in words, and whether
         anything was written."""
         said: list[str] = []
         worked = False
+        channel = self.services.shape.channel
         prepared = considered.prepared
         if prepared is not None and prepared.writes and outcome is not None:
             row = after_announce(self.deliveries, prepared, outcome, by=self.by, now=now)
             if row is not None:
                 worked = True
-                said.append(f"x: {row['state']}" + (f" ({row['blockedReason']})" if row.get("blockedReason") else ""))
+                said.append(f"{channel}: {row['state']}" + (f" ({row['blockedReason']})" if row.get("blockedReason") else ""))
         elif prepared is not None and prepared.held is not None:
-            said.append(f"x: not announced ({prepared.held.code}): {prepared.held.reason}")
+            said.append(f"{channel}: not announced ({prepared.held.code}): {prepared.held.reason}")
         if considered.existing is not None:
             existing = considered.existing
             if story_thread.is_hand_written(existing):
                 # The Story's X announcement is the thread a person wrote before it published: it is released now, whatever the Story's rating, and nothing is drafted for X.
                 released, why = self.release_thread(existing, now=now, lineage=considered.lineage)
                 if why:
-                    said.append("x: " + why)
+                    said.append(f"{channel}: " + why)
                 elif released.get("state") != existing.get("state"):
                     worked = True
-                    said.append(f"x: the thread a person wrote is {released['state']}")
+                    said.append(f"{channel}: the thread a person wrote is {released['state']}")
                 existing = released
             row = finish(self.deliveries, existing, settings_view(self.services), by=self.by, now=now)
             if blocked_drafts.blocked_for_check(row):
                 row, did = revisit(self.services, self.deliveries, row, self.services.story(considered.lineage), by=self.by, now=now)
                 worked = worked or did in ("redrafted", "still blocked")
-                said.append(f"x: blocked draft, {did}")
+                said.append(f"{channel}: blocked draft, {did}")
             elif blocked_drafts.blocked_for_link(row) and not within_recovery_window(row.get("createdAt"), now):
-                said.append(f"x: blocked link check, {LEFT_ALONE_WORDS}")
+                said.append(f"{channel}: blocked link check, {LEFT_ALONE_WORDS}")
             elif blocked_drafts.blocked_for_link(row):
                 row, did = recheck_link(self.services, self.deliveries, row, self.services.story(considered.lineage), by=self.by, now=now)
                 worked = worked or did == "checked again"
-                said.append(f"x: blocked link check, {did}")
+                said.append(f"{channel}: blocked link check, {did}")
             elif row.get("state") != existing.get("state"):
                 worked = True
-                said.append(f"x: {row['state']}")
+                said.append(f"{channel}: {row['state']}")
         return said, worked

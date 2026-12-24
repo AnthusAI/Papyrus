@@ -1,0 +1,20 @@
+{
+  "id": "PPY-003764bf-1294-413f-b409-43f2b8144d81",
+  "title": "Review newsletter issues through manual test copies until Ryan approves their makeup",
+  "description": "Ryan, 2026-12-24: newsletters stay on hold until they work, which needs manual test sends and review. Send a [Test] copy of a Machines on Machines issue to the signed-in account only (announcements deliveries test-send), read Ryan's feedback, change the assembly, repeat. No list send, no schedule. Done when Ryan says an issue is put together right.",
+  "type": "story",
+  "status": "open",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-79c915eb-2aff-4c77-9d00-042848ad6fa3",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-24T05:14:46.000000Z",
+  "updated_at": "2026-12-24T05:14:46.000000Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

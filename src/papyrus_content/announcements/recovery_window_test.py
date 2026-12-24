@@ -32,3 +32,15 @@ def test_a_link_blocked_post_older_than_the_window_is_not_checked_again_by_a_wak
 
     assert finished("2026-12-15T05:00:00Z") == [f"x: blocked link check, {LEFT_ALONE_WORDS}"] and rechecks == []
     assert finished("2026-12-24T01:00:00Z") == ["x: blocked link check, checked again"] and rechecks == [1]
+
+
+def test_a_draft_blocked_by_a_check_is_still_revisited_whatever_its_age(monkeypatch):
+    revisits = []
+    monkeypatch.setattr("papyrus_content.announcements.x_announce.revisit", lambda *args, **kwargs: revisits.append(1) or ({"id": "d", "state": "blocked"}, "redrafted"))
+    monkeypatch.setattr("papyrus_content.announcements.x_announce.finish", lambda deliveries, row, settings, **kwargs: row)
+    monkeypatch.setattr("papyrus_content.announcements.x_announce.settings_view", lambda services: {})
+    monkeypatch.setattr(blocked_drafts, "blocked_for_check", lambda row: True)
+    services = XServices(settings=lambda: {}, connection=lambda: {}, story=lambda lineage: None, site_origin=lambda: "https://news.example", guidelines_for=lambda story: "")
+    announcer = XAnnouncer(services, type("Announcements", (), {"deliveries": None})(), None)
+    considered = type("Considered", (), {"prepared": None, "existing": {"id": "d", "state": "blocked", "createdAt": "2026-12-01T05:00:00Z"}, "lineage": "story"})()
+    assert announcer.finished(considered, None, now="2026-12-24T06:00:00Z")[0] == ["x: blocked draft, redrafted"] and revisits == [1]
