@@ -6,7 +6,7 @@ import re
 
 from behave import given, then, when
 
-from papyrus_content.announcements import drafting, hashtags
+from papyrus_content.announcements import drafting, hashtags, post
 from papyrus_content.announcements.eligibility import StoryFacts
 TAGGED_WITH = "tagged_with"
 
@@ -225,7 +225,7 @@ def _stopped(context, reason):
 @then('explaining the Delivery written from that draft says "{counted}" and "{chosen}"')
 def _explained(context, counted, chosen):
     from papyrus_content.announcements.explain import explain_delivery
-    from papyrus_content.announcements.x_announce import INPUTS
+    from papyrus_content.announcements.channel_announce import INPUTS
 
     inputs = {"name": INPUTS, "passed": True, "storyVersion": 1, "guidelines": "", "model": "stand-in", "guidelineLayers": [], "examples": []}
     answer = explain_delivery({"id": "delivery-1", "checks": json.dumps([*context.draft.checks, inputs])}, [])
@@ -328,5 +328,5 @@ def _prompt_built(context):
 
 @then("the weight limit given to the model leaves room for a 24-character hashtag")
 def _limit_leaves_room(context):
-    limit = drafting.DRAFT_WEIGHT - drafting.weighted_length(" #" + "x" * 24) - drafting.COUNTING_MARGIN
+    limit = drafting.DRAFT_WEIGHT - post.weighted_length(" #" + "x" * 24) - drafting.COUNTING_MARGIN
     assert f"at most {limit} on X" in context.system, context.system

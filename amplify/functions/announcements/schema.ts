@@ -146,6 +146,11 @@ export const announcementsSchemaDefinitions = {
       connectedBy: a.string(),
       lastRefreshAt: a.string(),
       lastRefreshError: a.string(),
+      authorType: a.string(),
+      authorId: a.string(),
+      authorChosenBy: a.string(),
+      accessExpiresAt: a.string(),
+      refreshExpiresAt: a.string(),
       leaseHolder: a.string(),
       leaseUntil: a.float(),
     })
@@ -155,6 +160,7 @@ export const announcementsSchemaDefinitions = {
   announcementsXStatus: query(),
   announcementsXUsage: query(),
   announcementsXSpend: query(),
+  announcementsLinkedInStatus: query(),
   opportunitiesRunHistory: query(),
   announcementsSaveSettings: mutation(),
   announcementsPause: mutation(),
@@ -162,6 +168,11 @@ export const announcementsSchemaDefinitions = {
   announcementsXBegin: mutation(),
   announcementsXComplete: mutation(),
   announcementsXDisconnect: mutation(),
+  announcementsLinkedInSaveApp: mutation(),
+  announcementsLinkedInSetAuthor: mutation(),
+  announcementsLinkedInBegin: mutation(),
+  announcementsLinkedInComplete: mutation(),
+  announcementsLinkedInDisconnect: mutation(),
   opportunitiesXSearch: a.mutation().arguments({ input: a.json() }).returns(a.json())
     .authorization((allow) => [allow.groups(editors)]).handler(functionHandler("announcements", announcements)),
 };
