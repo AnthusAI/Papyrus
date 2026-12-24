@@ -3,17 +3,30 @@
   "title": "Retired list fields are migrated, not re-saved",
   "description": "Not built. Lists are written only by the agent-policy function (the deploy Lambda can read site documents, not write them). Plan: a request kind in agent_policy/function.py that applies list_cadence.settings.without_retired, sent by the deploy; same idempotent rule, no marker. Until then lists show/check name the retired fields and one lists update rewrites them (editor/admin, agents allowed).",
   "type": "task",
-  "status": "open",
+  "status": "closed",
   "priority": 2,
   "assignee": null,
   "creator": null,
   "parent": "PPY-fb809ae7-26de-41d5-976c-c2cd72245b18",
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "155e7132-4e04-4fb3-8038-c59cbc5ed32f",
+      "author": "unknown",
+      "text": "Board check 2026-12-24: built and released. The deploy asks the agent-policy function to take retired list fields out of the stored lists (list_cadence.store.remove_retired_fields, handle_deploy_migration, wired in amplify/site-backend.ts; commit 8cf33c4a0 of 2026-12-14, first in v6.29.0-next.2, in every release since). Read-only check: lists show on Machines on Machines (version 3) and Shipped name no retired field; Anthus and Threat Intelligence could not be read from here (no signed-in tenant).",
+      "created_at": "2026-12-24T06:39:09.825224Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-sonnet-5-5",
+        "name": "board-reconcile-2026-12-23"
+      }
+    }
+  ],
   "created_at": "2026-12-14T22:12:45.058876Z",
-  "updated_at": "2026-12-14T22:12:45.058906Z",
-  "closed_at": null,
+  "updated_at": "2026-12-24T06:39:11.143151Z",
+  "closed_at": "2026-12-24T06:39:11.142809Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {}
