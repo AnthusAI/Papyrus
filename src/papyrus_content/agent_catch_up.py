@@ -23,7 +23,7 @@ ERROR_EXIT_CODE = 2
 USAGE = ("Usage: papyrus procedures catch-up --agent AGENT --subject STORY --monitor MONITOR --publication PUBLICATION [--send]\n"
          "  Send the agent the wakes the Item change feed would have sent for the Story as it stands now: its stage, and each checklist step's state, for the changes the agent\n"
          "  listens for. The key of each wake is the feed's own, so one the agent already ran for is reported and not sent again. A dry run unless --send; an agent that is\n"
-         "  switched off is refused. --monitor and --publication name the router publication that holds the site's settings. Run it as the operator (PAPYRUS_GRAPHQL_AUTH=iam).")
+         "  switched off is refused. --subject is a Story's link, public id, lineage id or slug. --monitor and --publication name the router publication that holds the site's settings and its tenant. Run it as the operator (PAPYRUS_GRAPHQL_AUTH=iam).")
 
 
 class CatchUpError(Exception):
@@ -68,6 +68,12 @@ def catch_up(*, client: Any, story: Mapping[str, Any], steps: list[Mapping[str, 
     return {"agent": agent, "wakes": answers}
 
 
+def _client_of_tenant(tenant_id: str):
+    from .graphql_authoring import create_authoring_client
+
+    return create_authoring_client(tenant_id)[0]
+
+
 def catch_up_command(argv: list[str], stdout: TextIO | None = None, client_factory=None, reader_factory=None, site_store_factory=None, sender_factory=None) -> int:
     from .images.handlers import error_envelope
 
@@ -98,27 +104,30 @@ def catch_up_command(argv: list[str], stdout: TextIO | None = None, client_facto
     if missing:
         return refuse(f"Give {', '.join(missing)}.", path=missing[0])
     try:
-        from .agent_definitions.cli import _client, _site_store_for
+        from .agent_definitions.cli import _site_store_for
         from .agent_listeners import ListenerIndex
         from .agent_wakes import wake_sender
         from .automations import monitoring_reader_from_environment
         from .story_checklist import read_steps
         from .story_links import resolve_story
+        from .story_reference import parse_story_reference, resolve_story_reference
 
-        client = (client_factory or _client)()
-        tenant_id = getattr(client, "tenant_id", None)
-        if not tenant_id:
-            raise CatchUpError("constraint_conflict", "The site has no tenant, so no change feed reads a listener index and there is nothing to catch up on.")
         reader = (reader_factory or monitoring_reader_from_environment)()
         router = reader.router_config(values["--monitor"]) if reader is not None else None
         publication = next((entry for entry in (router or {}).get("publications") or [] if entry.get("publicationId") == values["--publication"]), None)
         if publication is None:
             raise CatchUpError("not_found", f"The router publication {values['--monitor']}/{values['--publication']} is not there, so the site's settings are not known.")
+        tenant_id = policy_location(publication).get("tenantId")
+        if not tenant_id:
+            raise CatchUpError("constraint_conflict", "The router publication names no tenant, so no change feed reads a listener index and there is nothing to catch up on.")
+        client = (client_factory or _client_of_tenant)(tenant_id)
         endpoint = str(getattr(client, "endpoint", "") or "")
         if endpoint and publication.get("appsyncEndpoint") != endpoint:
             raise CatchUpError("constraint_conflict", "That router publication belongs to another site.")
-        story = resolve_story(client, values["--subject"])
-        site = feed.Site(publication_id=publication["publicationId"], appsync_endpoint=publication["appsyncEndpoint"], tenant_id=policy_location(publication).get("tenantId"),
+        reference = parse_story_reference(values["--subject"])
+        subject = resolve_story_reference(client, reference).lineage_id if reference is not None else values["--subject"]
+        story = resolve_story(client, subject)
+        site = feed.Site(publication_id=publication["publicationId"], appsync_endpoint=publication["appsyncEndpoint"], tenant_id=tenant_id,
                          site_bucket=policy_location(publication).get("siteBucket"), openai_key_parameter=publication.get("openaiKeyParameter"))
         index = ListenerIndex((site_store_factory or _site_store_for)(client), tenant_id).document()
         steps = read_steps(client, story.get("lineageId") or story["id"])

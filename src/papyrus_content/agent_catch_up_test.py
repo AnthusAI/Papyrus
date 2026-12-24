@@ -58,3 +58,46 @@ def test_a_switched_off_agent_is_refused_and_nothing_is_sent():
     else:
         raise AssertionError("a switched-off agent must be refused")
     assert sent == []
+
+
+class RouterReader:
+    def __init__(self, tenant="tenant-1"):
+        self.publication = {"publicationId": "site", "appsyncEndpoint": "https://example.test/graphql", "tenantId": tenant, "siteBucket": "bucket", "openaiKeyParameter": "/key"}
+
+    def router_config(self, monitor):
+        return {"publications": [self.publication]}
+
+
+class CommandClient(SiteClient):
+    endpoint = "https://example.test/graphql"
+
+    def list_by_index(self, index, key, **options):
+        if index == "itemsByLineageAndVersion" and key == "story-1":
+            return [{**STORY, "versionNumber": 3, "versionState": "current"}]
+        return self.runs
+
+
+def test_the_command_takes_the_tenant_from_the_router_publication_and_a_public_id(monkeypatch):
+    import io
+    import json
+
+    from papyrus_content import story_reference
+
+    tenants, asked = [], []
+    monkeypatch.setattr(story_reference, "resolve_story_reference", lambda client, reference: asked.append(reference.public_id) or story_reference.ResolvedStory("story-1", reference.public_id, reference.given, reference.kind))
+    monkeypatch.setattr("papyrus_content.story_checklist.read_steps", lambda client, lineage: [FACT_CHECK_DONE_BY_AGENT])
+
+    class Store:
+        def current_version(self, tenant, kind):
+            return 1
+
+        def read_current(self, tenant, kind):
+            return INDEX
+
+    out = io.StringIO()
+    code = catching_up.catch_up_command(["--agent", "copy-edit", "--subject", "5c62aece", "--monitor", "m", "--publication", "site"], out,
+                                        client_factory=lambda tenant: tenants.append(tenant) or CommandClient(), reader_factory=lambda: RouterReader(),
+                                        site_store_factory=lambda client: Store())
+    answer = json.loads(out.getvalue())
+    assert code == 0 and tenants == ["tenant-1"] and asked == ["5c62aece"]
+    assert answer["result"]["wakes"][0]["sent"] is False
