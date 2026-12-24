@@ -48,3 +48,17 @@ def test_the_aws_lane_and_a_spec_client_do_not_use_the_door(monkeypatch):
 def test_the_door_serves_the_draft_post_with_the_functions_own_environment():
     served = list_handlers.with_client(Client({}), environ={"SITE_ORIGIN": "https://news.example"})
     assert "announcements_dry_run" in served
+
+
+def test_the_hosted_tools_on_the_aws_lane_still_use_the_door_for_a_persons_own_session(monkeypatch):
+    monkeypatch.setenv("PAPYRUS_GRAPHQL_AUTH", "iam")
+    assert review_handlers.uses_read_door("announcements_dry_run", lambda: None, review_handlers.PERSON_SESSION)
+    assert not review_handlers.uses_read_door("announcements_pause", lambda: None, review_handlers.PERSON_SESSION)
+
+
+def test_the_hosted_tools_preview_asks_the_read_door_even_though_the_function_runs_on_the_aws_lane(monkeypatch):
+    monkeypatch.setenv("PAPYRUS_GRAPHQL_AUTH", "iam")
+    client = Client({"ok": True, "result": {"lineageId": "s", "post": "text https://news.example/a/1/s/", "sent": False}, "publication": "pub"})
+    answer = handlers.signed_in_handlers(lambda: client, door=review_handlers.PERSON_SESSION)["announcements_dry_run"]({"story": "s"}, Caller(kind="agent", subject="a"))
+    assert answer.result["post"].endswith("/a/1/s/")
+    assert client.calls and client.calls[0][1]["op"] == "announcements_dry_run"
