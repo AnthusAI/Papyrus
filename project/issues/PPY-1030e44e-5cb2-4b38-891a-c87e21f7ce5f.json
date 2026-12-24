@@ -1,0 +1,20 @@
+{
+  "id": "PPY-1030e44e-5cb2-4b38-891a-c87e21f7ce5f",
+  "title": "LinkedIn commands and MCP tools from the one operation registry; docs updated",
+  "description": "Register in images/operations.py and the grammar; update docs/plans/scheduled-publishing-and-announcements.md (no longer X only), docs/announcements.md.",
+  "type": "task",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-48030ea7-e64f-4447-921c-727316814182",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-24T05:16:39.760353Z",
+  "updated_at": "2026-12-24T05:16:39.760885Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}
