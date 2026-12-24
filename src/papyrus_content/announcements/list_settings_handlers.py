@@ -77,7 +77,9 @@ def landing_page_section_refusal(client: Any, entry: Any) -> ListSettingsError |
         return None
     from papyrus_content.reference_section import sections_of
 
-    known = sorted(str(row.get("id")) for row in sections_of(client) if row.get("id"))
+    rows = [row for row in sections_of(client) if row.get("id")]
+    # A section's id carries the site ("machines-on-machines#issues") but a list names it by its slug ("issues"), the form a Story's section takes.
+    known = sorted({str(row["id"]).rpartition("#")[2] for row in rows} | {str(row.get("slug")) for row in rows if row.get("slug")})
     if section in known:
         return None
     return ListSettingsError("invalid_input", f"archiveSection {section!r} is not a section of this site (it has: {', '.join(known) or 'none'}). Make the section first, or name one of these.")
