@@ -670,3 +670,43 @@ def test_a_publish_purge_on_an_id_site_names_the_current_slug_address():
     assert client.paths == ["/articles/0a1b2c3d/*"]
     for path in ("/articles/0a1b2c3d/my-title/", "/articles/0a1b2c3d/my-title/index.html", "/articles/0a1b2c3d/my-title/index.md", "/articles/0a1b2c3d/"):
         assert path.startswith(client.paths[0][:-1])
+
+
+def test_where_purging_is_off_a_rerender_skips_the_purge_and_its_cap_and_says_why(site):
+    _built, context = site
+    cloudfront = FakeCloudFront()
+    service = RefreshService(distribution_id="EDIST", context=lambda: context, cloudfront=cloudfront, sleep=lambda _s: None, purging_off_reason="purging is off here")
+    result = service.rerender("all", confirm=True, force_paths=1)
+    assert result["ok"] and result["rendered"]["ok"]
+    assert result["invalidation"]["status"] == "purging-off" and result["invalidation"]["note"] == "purging is off here"
+    assert "refusal" not in result["invalidation"]["guard"] and cloudfront.calls == []
+
+
+def test_a_rerender_purges_only_the_pages_it_wrote_not_the_unchanged_ones(site, monkeypatch):
+    from types import SimpleNamespace
+
+    from papyrus_content.page_refresh import service as service_module
+
+    _built, context = site
+    cloudfront = FakeCloudFront()
+    unchanged_pages = [f"articles/page-{number}/index.html" for number in range(301)]
+    monkeypatch.setattr(service_module, "run_rerender", lambda *_arguments, **_keywords: SimpleNamespace(ok=True, written=[], unchanged=unchanged_pages, deleted=[], errors=[]))
+    result = service_for(context, cloudfront).rerender("indexes", confirm=True)
+    assert result["ok"] and result["rendered"]["unchanged"] == 301
+    assert result["invalidation"]["status"] == "nothing-to-invalidate" and cloudfront.calls == []
+
+
+def test_a_story_rerender_also_purges_that_storys_own_unchanged_pages_but_not_other_unchanged_pages(site, monkeypatch):
+    from types import SimpleNamespace
+
+    from papyrus_content.page_refresh import service as service_module
+
+    _built, context = site
+    cloudfront = FakeCloudFront()
+    story_pages = ["articles/a2/index.html"]
+    other_unchanged_pages = [f"articles/page-{number}/index.html" for number in range(300)] + ["articles/index.html"]
+    monkeypatch.setattr(service_module, "run_rerender", lambda *_arguments, **_keywords: SimpleNamespace(ok=True, written=[], unchanged=[*story_pages, *other_unchanged_pages], deleted=[], errors=[]))
+    result = service_for(context, cloudfront).rerender("story", lineage="file:articles/a2.md", confirm=True)
+    assert result["ok"]
+    assert "/articles/a2/" in result["invalidation"]["paths"] and "/articles/a2/index.html" in result["invalidation"]["paths"]
+    assert not any("page-" in path or path == "/articles/index.html" for path in result["invalidation"]["paths"])
