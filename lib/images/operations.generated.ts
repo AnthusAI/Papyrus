@@ -2671,7 +2671,7 @@ export type AnnouncementsLearnedRulesLearnResult = {
   version: number;
 };
 
-/** Accept a proposed rule: from now on the drafter for its channel reads it. */
+/** Accept a proposed rule: it is written into the writing guidelines as a new version, so from the next draft the drafter for its channel reads it. */
 export type AnnouncementsLearnedRulesAcceptInput = {
   /** The learned rule's id, as `learned show` lists it. */
   rule: string;

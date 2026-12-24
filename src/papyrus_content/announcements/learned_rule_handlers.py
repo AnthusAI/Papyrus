@@ -9,7 +9,9 @@ from typing import Any, Callable
 
 from papyrus_content.images.handlers import Caller, Handler, ImageOperationError, Outcome
 
-from .learned_rules import LEARNED_RULE_DECISIONS, ACCEPTED, LearnedRuleError, LearnedRulesStore, Rules
+from papyrus_content.guidelines.document import GuidelineError
+
+from .learned_rules import ACCEPTED, LEARNED_RULE_DECISIONS, PROPOSED, RETIRED, LearnedRuleError, LearnedRulesStore, Rules
 
 CODES = {"not_found": "not_found", "constraint_conflict": "constraint_conflict", "stale_version": "stale_version", "invalid_input": "invalid_input"}
 
@@ -92,12 +94,34 @@ def learned_rules_learn(client: Any, arguments: dict, caller: Caller, store: Lea
 
 
 def _decision(state: str) -> Callable[..., Outcome]:
-    def decide(client: Any, arguments: dict, caller: Caller, store: LearnedRulesStore) -> Outcome:
+    """Accepting writes the rule into the writing guidelines first and retiring takes it out first, then the rule's state moves with the guideline version that was saved: a failed
+    save leaves the rule as it was, and a failed state change leaves a file that the same accept or retire again finds already written."""
+    def decide(client: Any, arguments: dict, caller: Caller, store: LearnedRulesStore, *, guidelines: Any = None) -> Outcome:
+        from . import learned_rule_guidelines
+
+        tenant, identifier = _tenant(client), arguments["rule"]
+        version = None
         try:
-            rules = store.decide(_tenant(client), caller.subject, arguments["rule"], state, reason=arguments["reason"])
+            if state in (ACCEPTED, RETIRED):
+                rule = store.read(tenant).rules.get(identifier)
+                if rule is None:
+                    raise LearnedRuleError("not_found", f"There is no learned rule {identifier}.")
+                needed = PROPOSED if state == ACCEPTED else ACCEPTED
+                if rule["state"] != needed:
+                    raise LearnedRuleError("constraint_conflict", f"{identifier} is {rule['state']}; only a {needed} rule is {state}.")
+                if guidelines is None:
+                    from papyrus_content.guidelines.store import GuidelineStore
+
+                    guidelines = GuidelineStore(client)
+                change = learned_rule_guidelines.put if state == ACCEPTED else learned_rule_guidelines.remove
+                saved = change(guidelines, rule, actor=caller.subject, reason=f"{'Accepted' if state == ACCEPTED else 'Retired'} the learned rule {identifier}: {arguments['reason']}")
+                version = int(saved["reference"]["versionNumber"])
+            rules = store.decide(tenant, caller.subject, identifier, state, reason=arguments["reason"], guideline_version=version)
         except LearnedRuleError as error:
             raise refused(error) from error
-        return Outcome(shown(rules, rule=arguments["rule"]), _publication(client))
+        except GuidelineError as error:
+            raise ImageOperationError(CODES.get(error.code, "constraint_conflict"), error.message) from error
+        return Outcome(shown(rules, rule=identifier), _publication(client))
     return decide
 
 

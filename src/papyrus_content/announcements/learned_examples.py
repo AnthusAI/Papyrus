@@ -36,23 +36,13 @@ class Read:
 
     examples: list[Example] = field(default_factory=list)
     dropped: int = 0
-    rules: list[dict[str, Any]] = field(default_factory=list)   # the accepted learned rules for this channel and kind (``learned_rules.active``); a proposed, rejected or retired one is never here
 
     @property
     def ids(self) -> list[str]:
         return [example.delivery for example in self.examples]
 
     @property
-    def rule_ids(self) -> list[str]:
-        return [rule["id"] for rule in self.rules]
-
-    @property
     def prompt(self) -> str:
-        from .learned_rules import prompt as rules_prompt
-
-        return "\n\n".join(part for part in (self._examples_prompt(), rules_prompt(self.rules)) if part)
-
-    def _examples_prompt(self) -> str:
         if not self.examples:
             return ""
         lines = [HEADING]

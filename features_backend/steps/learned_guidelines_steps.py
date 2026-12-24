@@ -14,9 +14,12 @@ for entry in (REPO_ROOT / "src", REPO_ROOT):
         sys.path.insert(0, str(entry))
 
 from papyrus_content.agent_policy.function_test import Bucket, Catalogue  # noqa: E402
-from papyrus_content.announcements import learned_rules, rule_learner  # noqa: E402
+from papyrus_content.announcements import learned_rule_guidelines, learned_rules, rule_learner  # noqa: E402
 from papyrus_content.announcements.learned_examples import Example  # noqa: E402
 from papyrus_content.announcements.learned_rules import LearnedRuleError, LearnedRulesStore  # noqa: E402
+from papyrus_content.guidelines import GuidelineStore, resolve_guidelines  # noqa: E402
+from papyrus_content.guidelines.fakes import FakeBackend, FakeFiles  # noqa: E402
+from papyrus_content.guidelines.guidelines_test import SITE  # noqa: E402
 from papyrus_content.site_store import SiteStore  # noqa: E402
 
 TENANT = "alpha"
@@ -41,6 +44,13 @@ def _(context):
     ticks = iter(f"2026-12-24T09:{minute:02d}:00Z" for minute in range(60))
     context.learned_store = LearnedRulesStore(SiteStore(Bucket(), "bucket", Catalogue()), now=lambda: next(ticks))
     context.refusal = None
+    backend = FakeBackend()
+    context.writing_guidelines = GuidelineStore(backend, FakeFiles(backend))
+    context.writing_guidelines.save("writing", SITE, expected_current_version_id="none", actor="Ada", reason="First", now="2026-11-10T10:00:00Z")
+
+
+def drafter_reads(context, channel):
+    return [rule["body"] for rule in resolve_guidelines(context.writing_guidelines, "writing", None, channel=channel)["document"].get("guidelineFiles") or []]
 
 
 @given('a rule is proposed for X with the evidence "{first}" and "{second}"')
@@ -57,7 +67,10 @@ def _(context, severity):
 @when("an admin accepts the rule")
 @given("an admin accepts the rule")
 def _(context):
-    context.learned_store.decide(TENANT, "ryan", the_rule(context), learned_rules.ACCEPTED, reason="Matches how we write")
+    identifier = the_rule(context)
+    rule = context.learned_store.read(TENANT).rules[identifier]
+    saved = learned_rule_guidelines.put(context.writing_guidelines, rule, actor="ryan", reason="Accepted a learned rule")
+    context.learned_store.decide(TENANT, "ryan", identifier, learned_rules.ACCEPTED, reason="Matches how we write", guideline_version=saved["reference"]["versionNumber"])
 
 
 @given("an admin rejects the rule")
@@ -67,7 +80,10 @@ def _(context):
 
 @when("an admin retires the rule")
 def _(context):
-    context.learned_store.decide(TENANT, "ryan", the_rule(context), learned_rules.RETIRED, reason="No longer wanted")
+    identifier = the_rule(context)
+    rule = context.learned_store.read(TENANT).rules[identifier]
+    saved = learned_rule_guidelines.remove(context.writing_guidelines, rule, actor="ryan", reason="Retired a learned rule")
+    context.learned_store.decide(TENANT, "ryan", identifier, learned_rules.RETIRED, reason="No longer wanted", guideline_version=saved["reference"]["versionNumber"])
 
 
 @when("the same rule is proposed again with the evidence {evidence}")
@@ -89,17 +105,17 @@ def _(context, count, deliveries):
 
 @then("a draft for X reads no learned rules")
 def _(context):
-    assert learned_rules.active(context.learned_store.read(TENANT), channel="x", kind="story_published") == []
+    assert drafter_reads(context, "x") == []
 
 
 @then("a draft for X reads that rule")
 def _(context):
-    assert [rule["guidance"] for rule in learned_rules.active(context.learned_store.read(TENANT), channel="x", kind="story_published")] == [WORDS]
+    assert drafter_reads(context, "x") == [WORDS]
 
 
 @then("a draft for LinkedIn reads no learned rules")
 def _(context):
-    assert learned_rules.active(context.learned_store.read(TENANT), channel="linkedin", kind="story_published") == []
+    assert drafter_reads(context, "linkedin") == []
 
 
 @then("the proposal is refused because no new Delivery shows it")
@@ -176,3 +192,8 @@ def _(context, count):
 
 def the_rule_state(context, state):
     return context.learned_store.read(TENANT).in_state(state)[0]
+
+
+@then("the writing guidelines have {count:d} versions")
+def _(context, count):
+    assert [entry["versionNumber"] for entry in context.writing_guidelines.history("writing")][0] == count

@@ -27,23 +27,15 @@ def identifier(rules: learned_rules.Rules) -> str:
     return next(iter(rules.rules))
 
 
-def test_a_proposed_rule_carries_its_evidence_and_has_no_effect_on_a_draft():
+def test_a_proposed_rule_carries_its_evidence_and_only_moves_by_an_admin_decision():
     rules = store()
     state = propose(rules)
-    assert [rule["state"] for rule in state.rules.values()] == [PROPOSED]
-    assert learned_rules.active(state, channel="x", kind="story_published") == []
-    assert learned_rules.prompt(learned_rules.active(state, channel="x", kind="story_published")) == ""
-
-
-def test_an_accepted_rule_reaches_only_the_drafts_it_names_and_a_retired_one_stops_at_once():
-    rules = store()
-    state = propose(rules)
-    state = rules.decide(TENANT, "admin", identifier(state), ACCEPTED, reason="Matches how we write")
-    assert [rule["guidance"] for rule in learned_rules.active(state, channel="x", kind="story_published")] == ["Open with what changed, not with the company's name."]
-    assert learned_rules.active(state, channel="linkedin", kind="story_published") == []
-    assert "Open with what changed" in learned_rules.prompt(learned_rules.active(state, channel="x", kind="story_published"))
-    state = rules.decide(TENANT, "admin", identifier(state), RETIRED, reason="No longer wanted")
-    assert learned_rules.active(state, channel="x", kind="story_published") == []
+    [only] = state.rules.values()
+    assert only["state"] == PROPOSED and only["evidence"] == ["delivery-1", "delivery-2"] and only["history"][0]["by"] == "learner"
+    state = rules.decide(TENANT, "admin", identifier(state), ACCEPTED, reason="Matches how we write", guideline_version=2)
+    assert state.in_state(ACCEPTED)[0]["history"][-1] == {"state": ACCEPTED, "by": "admin", "at": state.in_state(ACCEPTED)[0]["history"][-1]["at"], "note": "Matches how we write", "guidelineVersion": 2}
+    state = rules.decide(TENANT, "admin", identifier(state), RETIRED, reason="No longer wanted", guideline_version=3)
+    assert [entry["state"] for entry in state.in_state(RETIRED)[0]["history"]] == [PROPOSED, ACCEPTED, RETIRED]
 
 
 def test_a_rejected_rule_is_not_proposed_again_unless_a_new_delivery_shows_it():

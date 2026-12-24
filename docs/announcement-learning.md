@@ -68,13 +68,18 @@ floor, which are code no rule reaches), the Deliveries that show it and any that
 | State | Effect on the drafter | Moves on by |
 | --- | --- | --- |
 | proposed | None | An admin accepts or rejects it. |
-| accepted | The drafter for its channel and kind reads it, after the examples. | An admin retires it, at any time. |
+| accepted | It is a rule file in the writing guidelines (`learned-<id>/GUIDELINE.md`, scope `channel/<name>`), so the drafter for its channel reads it with the other rules. | An admin retires it, at any time. |
 | rejected | None. Remembered: the same words (the rule id is a hash of channel, kind and words) are not proposed again unless a Delivery not seen before shows them. | A proposal with new evidence returns it to proposed. |
-| retired | None, from the next draft. Drafts already made keep their text. | Nothing. |
+| retired | None: the next guideline version no longer holds the file. Drafts already made keep their text. | Nothing. |
 
 `announcements learned show|propose|accept|reject|retire` are on the one operation table, so the command line and the hosted tools match. Showing is open to any agent, proposing to any agent
-or person, and accepting, rejecting and retiring to an admin (a person, or an agent in that admin's session; an unattended run is told `human_required`). Each draft records the ids of the rules
-it read in its `inputs` line (`rules`), so a blocked draft is drafted again when a rule is accepted or retired.
+or person, and accepting, rejecting and retiring to an admin (a person, or an agent in that admin's session; an unattended run is told `human_required`).
+
+**One source.** Accepting a rule saves a new version of the writing guidelines with one more rule file (`learned_rule_guidelines.put`), and retiring saves another without it; the rule's history
+records the guideline version of each. The drafter reads the guidelines and nothing else, so a rule never counts twice, a draft's `inputs` line already names the guideline version it read, and
+undoing an accept is restoring the version before it (slice O5). A rule file is `guidance` or `warn` with no `avoid` or `pattern`, so it is words for the writer and never a check. The rule's
+channel is the file's scope; its kind cannot be said in a guideline's scope, so a rule applies to every kind of announcement on its channel (`*` is the whole publication). Accepting needs
+writing guidelines to exist, and the write is the admin's own, as `guidelines save-revision` is.
 
 ## The learner proposes rules (slice O4, PPY-a7174b)
 

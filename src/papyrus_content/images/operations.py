@@ -1479,11 +1479,12 @@ LEARNED_RULE_OPERATIONS_TABLE: tuple[Operation, ...] = (
               "Nothing it proposes has any effect until an admin accepts it.",
     ),
     Operation(
-        "announcements_learned_rules_accept", ("learned", "accept"), "Accept a proposed rule: from now on the drafter for its channel reads it.", "write",
+        "announcements_learned_rules_accept", ("learned", "accept"), "Accept a proposed rule: it is written into the writing guidelines as a new version, so from the next draft the drafter for its channel reads it.", "write",
         obj({"rule": _RULE_ID, "reason": REASON}, ("rule", "reason")), _LEARNED_RULES_RESULT, ("not_found", "constraint_conflict", "human_required"),
         (Example({"rule": "rule-0123456789abcdef0123", "reason": "Matches how we write."}, {"version": 4, "rules": [{**_LEARNED_RULE_EXAMPLE, "state": "accepted"}], "accepted": 1}),),
         group="announcements", positional=("rule",), agent_rung=PERSON_ONLY,
-        notes="An admin only, a person or an agent in that admin's session; an unattended run is told human_required. Only a proposed rule is accepted.",
+        notes="An admin only, a person or an agent in that admin's session; an unattended run is told human_required. Only a proposed rule is accepted. It saves a new version of the writing guidelines with the rule as a rule file "
+              "(the publication needs writing guidelines first) and records that version in the rule's history; the drafter reads the guidelines and nothing else.",
     ),
     Operation(
         "announcements_learned_rules_reject", ("learned", "reject"), "Reject a proposed rule. It is remembered, so the same words are not proposed again unless new Deliveries show them.", "write",
@@ -1497,7 +1498,7 @@ LEARNED_RULE_OPERATIONS_TABLE: tuple[Operation, ...] = (
         obj({"rule": _RULE_ID, "reason": REASON}, ("rule", "reason")), _LEARNED_RULES_RESULT, ("not_found", "constraint_conflict", "human_required"),
         (Example({"rule": "rule-0123456789abcdef0123", "reason": "No longer wanted."}, {"version": 5, "rules": [{**_LEARNED_RULE_EXAMPLE, "state": "retired"}], "accepted": 0}),),
         group="announcements", positional=("rule",), agent_rung=PERSON_ONLY,
-        notes="An admin only, a person or an agent in that admin's session. Drafts already made keep their text; what the rule changed is not undone.",
+        notes="An admin only, a person or an agent in that admin's session. It saves a new version of the writing guidelines without the rule's file. Drafts already made keep their text; what the rule changed is not undone.",
     ),
 )
 

@@ -1,8 +1,8 @@
 """What the announce drafter learned that applies to more than one Delivery, as rules an admin decides on (PPY-a7174b, slice O4; docs/announcement-learning.md).
 
 A rule is a small record of its own, kept in one site document (``learned_rules``, every version kept like the lists), so it needs no change to the deployed proposals function. It is
-proposed with the Deliveries that show it and any that argue against it, and it has no effect on any draft until an admin accepts it. An accepted rule can be retired at any time and a
-rejected one is remembered: the same words are not proposed again unless new Deliveries show them. A rule is only ever extra guidance in the drafter's prompt, as ``guidance`` or ``warn``:
+proposed with the Deliveries that show it and any that argue against it, and it has no effect on any draft until an admin accepts it, which writes it into the writing guidelines (``learned_rule_guidelines``): the drafter reads the guidelines and nothing else, so a rule never counts twice. An accepted rule can be retired at any time and a
+rejected one is remembered: the same words are not proposed again unless new Deliveries show them. A rule is only ever a guideline file of severity ``guidance`` or ``warn`` (prose for the writer, no detector):
 it is never a check that refuses a post, and the floors and the checks every draft passes are code that no rule reaches, so a learned rule can never loosen one.
 """
 from __future__ import annotations
@@ -19,7 +19,6 @@ PROPOSED, ACCEPTED, REJECTED, RETIRED = "proposed", "accepted", "rejected", "ret
 STATES = (PROPOSED, ACCEPTED, REJECTED, RETIRED)
 SEVERITIES = ("guidance", "warn")
 MAXIMUM_GUIDANCE_CHARACTERS = 600
-HEADING = "Rules an admin accepted after reading what people changed in earlier posts. Follow them where they apply, and never let one override the Story's facts or the checks:"
 
 
 class LearnedRuleError(ValueError):
@@ -107,7 +106,7 @@ class LearnedRulesStore:
 
         return self._change(tenant_id, by, f"proposed {identifier}: {reason}", edit)
 
-    def decide(self, tenant_id: str, by: str, identifier: str, state: str, *, reason: str) -> Rules:
+    def decide(self, tenant_id: str, by: str, identifier: str, state: str, *, reason: str, guideline_version: int | None = None) -> Rules:
         """An admin accepts or rejects a proposed rule, or retires an accepted one. Nothing else moves a rule."""
         if not isinstance(reason, str) or not reason.strip():
             raise LearnedRuleError("invalid_input", "A change to a learned rule needs a reason.")
@@ -122,20 +121,9 @@ class LearnedRulesStore:
             if rule["state"] != allowed[state]:
                 raise LearnedRuleError("constraint_conflict", f"{identifier} is {rule['state']}; only a {allowed[state]} rule is {state}.")
             rule["state"] = state
-            rule["history"].append(self._entry(state, by, reason))
+            rule["history"].append({**self._entry(state, by, reason), **({"guidelineVersion": guideline_version} if guideline_version is not None else {})})
 
         return self._change(tenant_id, by, f"{state} {identifier}: {reason}", edit)
-
-
-def active(rules: Rules, *, channel: str, kind: str) -> list[dict[str, Any]]:
-    """The rules a draft for this channel and kind reads: accepted ones only, the oldest accepted first. A proposed, rejected or retired rule is never read."""
-    chosen = [rule for rule in rules.in_state(ACCEPTED) if rule["channel"] in (channel, "*") and rule["kind"] in (kind, "*")]
-    return sorted(chosen, key=lambda rule: next(entry["at"] for entry in reversed(rule["history"]) if entry["state"] == ACCEPTED))
-
-
-def prompt(rules: Iterable[Mapping[str, Any]]) -> str:
-    lines = [f"{number}. ({rule['severity']}) {rule['guidance']}" for number, rule in enumerate(rules, 1)]
-    return "" if not lines else HEADING + "\n" + "\n".join(lines)
 
 
 LEARNED_RULE_PROPOSE = "announcements_learned_rules_propose"
@@ -161,9 +149,9 @@ class RemoteLearnedRulesStore(LearnedRulesStore):
         return self._by_request(tenant_id, {"op": LEARNED_RULE_PROPOSE, "channel": channel, "kind": kind, "guidance": guidance, "severity": severity, "reason": reason,
                                             "evidence": list(evidence), "against": list(against)})
 
-    def decide(self, tenant_id, by, identifier, state, *, reason):
+    def decide(self, tenant_id, by, identifier, state, *, reason, guideline_version=None):
         operation = next(name for name, decided in LEARNED_RULE_DECISIONS.items() if decided == state)
-        return self._by_request(tenant_id, {"op": operation, "rule": identifier, "reason": reason})
+        return self._by_request(tenant_id, {"op": operation, "rule": identifier, "reason": reason, **({"guidelineVersion": guideline_version} if guideline_version is not None else {})})
 
 
 def apply_request(store: LearnedRulesStore, tenant_id: str, by: str, request: Mapping[str, Any]) -> Rules:
@@ -173,17 +161,7 @@ def apply_request(store: LearnedRulesStore, tenant_id: str, by: str, request: Ma
         return store.propose(tenant_id, by, channel=request.get("channel"), kind=request.get("kind"), guidance=request.get("guidance"), severity=request.get("severity"),
                              reason=request.get("reason"), evidence=request.get("evidence") or [], against=request.get("against") or [])
     if operation in LEARNED_RULE_DECISIONS:
-        return store.decide(tenant_id, by, str(request.get("rule") or ""), LEARNED_RULE_DECISIONS[operation], reason=request.get("reason"))
+        return store.decide(tenant_id, by, str(request.get("rule") or ""), LEARNED_RULE_DECISIONS[operation], reason=request.get("reason"),
+                              guideline_version=request.get("guidelineVersion"))
     raise LearnedRuleError("invalid_input", f"A change to the learned rules is one of: {', '.join(LEARNED_RULE_OPERATIONS)}.")
 
-
-def accepted_for_site(client: Any, *, channel: str, kind: str) -> list[dict[str, Any]]:
-    """The accepted rules a draft for this channel and kind reads, from the site's own store. A site with no tenant known or no document has none. A read that fails is not hidden: the draft fails and says why,
-    so a draft is never written under rules it did not read."""
-    from papyrus_content.agent_definitions.cli import _site_store_for
-    from papyrus_content.announcements.records import now_iso
-
-    tenant = getattr(client, "tenant_id", None)
-    if not tenant:
-        return []
-    return active(LearnedRulesStore(_site_store_for(client), now=now_iso).read(str(tenant)), channel=channel, kind=kind)
