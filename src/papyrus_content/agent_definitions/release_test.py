@@ -120,9 +120,12 @@ class StoreSite(Site):
     tenant_id = "alpha"
 
 
-def listeners_run(argv, core, tmp_path, store):
+def listeners_run(argv, core, tmp_path, store, site=None):
     out = io.StringIO()
-    code = cli.listeners_command([*argv, "--core", str(core), "--root", str(tmp_path)], out, client_factory=lambda: StoreSite(), site_store_factory=lambda client: store)
+    if site is None:
+        site = StoreSite()
+        run([], site, core, tmp_path)
+    code = cli.listeners_command([*argv, "--core", str(core), "--root", str(tmp_path)], out, client_factory=lambda: site, site_store_factory=lambda client: store)
     return code, json.loads(out.getvalue())
 
 
@@ -281,3 +284,30 @@ def test_wakes_that_name_a_stage_need_the_automation_they_are_checked_against():
     assert [problem.line for problem in definition.validate_definition("bot-one", data)] == ["automation"]
     data.update(automation="bot.one", wakes={"monitor": {"id": "TTAB"}})
     assert [problem.line for problem in definition.validate_definition("bot-one", data)] == ["wakes.monitor"]
+
+
+def test_the_listener_index_names_the_automation_a_definition_is_registered_onto(core, tmp_path, monkeypatch):
+    from papyrus_content.site_store import SiteStore
+    from papyrus_content.site_store_test import FakeS3, FakeTable
+
+    monkeypatch.setenv("PAPYRUS_GRAPHQL_AUTH", "iam")
+    site = StoreSite()
+    site.rows["site.rating"] = {"id": "site.rating", "title": "Rating", "enabled": True, "trigger": {"kind": "event", "config": {}}, "procedureKey": "story.rate", "responsibility": "rate"}
+    run([], site, core, tmp_path)
+    assert site.rows["site.rating"]["definitionId"] == "rate" and "rate" not in site.rows
+    store = SiteStore(FakeS3(), "bucket", FakeTable(), now=lambda: "2026-11-18T00:00:00Z")
+    code, body = listeners_run([], core, tmp_path, store, site)
+    assert code == 0
+    agents = {entry["agent"] for entries in store.read_current("alpha", "listeners")["changes"].values() for entry in entries}
+    assert "site.rating" in agents and "rate" not in agents
+
+
+def test_the_listener_index_is_refused_while_a_definition_is_registered_nowhere(core, tmp_path, monkeypatch):
+    from papyrus_content.site_store import SiteStore
+    from papyrus_content.site_store_test import FakeS3, FakeTable
+
+    monkeypatch.setenv("PAPYRUS_GRAPHQL_AUTH", "iam")
+    store = SiteStore(FakeS3(), "bucket", FakeTable(), now=lambda: "2026-11-18T00:00:00Z")
+    out = io.StringIO()
+    code = cli.listeners_command(["--core", str(core), "--root", str(tmp_path)], out, client_factory=lambda: StoreSite(), site_store_factory=lambda client: store)
+    assert code == 2 and "Apply the definitions first" in json.loads(out.getvalue())["error"]["message"] and store.current_version("alpha", "listeners") == 0

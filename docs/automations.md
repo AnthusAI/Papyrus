@@ -670,3 +670,10 @@ Distinctive's record (`distinctive.ttab`) exists already. Releasing this change 
    Without `UpdateItem` the router could never move a row from `starting` to `started` (a latent gap, harmless: the
    runner moves the row on); with the grant it does, and counts of rows work the same either way.
 5. Check with `papyrus procedures show --id distinctive.ttab` and `papyrus procedures runs list --id distinctive.ttab`.
+
+## The listener index names the registered automation
+
+A wake carries the id of the agent's Automation record, and the runner and the policy gate read that record by it. `papyrus procedures write-listeners` therefore lists each definition under the
+id of the automation it is registered onto (the one that carries its `definitionId`), which is the definition's own id unless the definition landed on an automation adopted before the
+definitions existed. It is refused until `apply-definitions` has registered every definition. `papyrus procedures apply-definitions --dry-run` shows each definition beside its automation id,
+so a pair that differs is visible there.

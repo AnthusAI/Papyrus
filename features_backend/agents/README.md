@@ -153,4 +153,5 @@ Added by scripts/generate_feature_chapters.py. Move each entry into the group it
 - [The runner closes the runs that passed their time, whoever started them](run-sweep.feature)
 - [An admin moves an agent up the automation ladder from the hosted tools](ladder-over-hosted-tools.feature)
 - [A Story whose announce run failed is announced again while it is still news, and a machine never sends an old post](announce-recovery.feature)
+- [The listener index names the automation a definition is registered onto](listener-index-names-the-automation.feature)
 <!-- /generated:chapter-features -->

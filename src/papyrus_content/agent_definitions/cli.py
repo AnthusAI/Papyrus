@@ -300,7 +300,11 @@ def listeners_command(argv: list[str], stdout: TextIO | None = None, client_fact
             # An untenanted site (Shipped, Pilobol.us) has no change feed reading an index: the feed needs PAPYRUS_TENANT_ID to find who listens.
             return finish({"ok": True, "op": "agents_listeners", "result": {"action": "skipped", "index": None},
                            "warnings": [UNTENANTED_LISTENERS]}, 0)
-        result = listeners.publish((site_store_factory or _site_store_for)(client), tenant_id, definitions, actor=release.ACTOR, apply=not (dry_run or check))
+        from papyrus_content.graphql_authoring import AUTOMATION_FIELDS
+
+        automation_ids = release.registered_automation_ids(client.list_tenant_rows("Automation", AUTOMATION_FIELDS), definitions)
+        result = listeners.publish((site_store_factory or _site_store_for)(client), tenant_id, definitions, actor=release.ACTOR, apply=not (dry_run or check),
+                                   automation_ids=automation_ids)
     except release.ReleaseError as error:
         return refuse(str(error))
     except ValueError as error:
