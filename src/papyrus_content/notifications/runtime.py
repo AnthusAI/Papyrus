@@ -15,7 +15,6 @@ from typing import Callable, Mapping
 from caducus.notify.audience import AudienceDirectory, AudienceKeys, DnsDomainChecker, DomainChecker, PublicAudience
 from caducus.notify.catalog import Catalog, load_host_catalog
 from caducus.notify.channels.email import EmailChannel, Mailer, Pacer, SesMailer
-from caducus.notify.channels.linkedin import LinkedInChannel
 from caducus.notify.channels.x import Guard, Http, PriceTable, TokenProvider, UrllibHttp, XChannel
 from caducus.notify.delivery_log import DeliveryLog
 from caducus.notify.directory import Directory, SsmDirectory
@@ -96,7 +95,7 @@ class Runtime:
     x: XChannel | None = None
     broadcaster: CaducusBroadcaster | None = None
     #: Caducus's ``linkedin`` channel and the broadcaster over it, only where the site is wired for LinkedIn (``LinkedInWiring``).
-    linkedin: LinkedInChannel | None = None
+    linkedin: "LinkedInChannel | None" = None
     linkedin_broadcaster: CaducusLinkedInBroadcaster | None = None
 
 
@@ -173,6 +172,8 @@ def assemble(
         broadcaster = CaducusBroadcaster(router, log, x_channel, settings.site_id, clock)
     linkedin_channel = linkedin_broadcaster = None
     if linkedin is not None:
+        from caducus.notify.channels.linkedin import LinkedInChannel   # only a site wired for LinkedIn needs the release that has it
+
         linkedin_channel = LinkedInChannel(store, log, readers, tokens=linkedin.tokens, guard=linkedin.guard, clock=clock, http=linkedin.http, api_version=linkedin.api_version, base_url=linkedin.base_url)
         linkedin_broadcaster = CaducusLinkedInBroadcaster(router, log, linkedin_channel, settings.site_id, clock)
     return Runtime(
