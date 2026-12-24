@@ -28,10 +28,22 @@
       "text": "Audit 2026-11-19: removed stale blocked-by PPY-8a374e (closed; Item change feed merged in PR #1686/#1693) and PPY-51ea61 (closed; policy document merged in PR #1623). Still blocked by PPY-a200ec: its maxConcurrent / in-flight / deferred-sweep deletion needs the live deploy path.",
       "created_at": "2026-11-19T11:07:25.538094Z",
       "comment_type": "default"
+    },
+    {
+      "id": "12355be8-2f46-439c-b77a-2c47e147d8f6",
+      "author": "unknown",
+      "text": "Step A (PR 3066): records that cannot be read now start nothing, one flag, retried until readable. Open question for step D: a trigger that no Automation record governs still starts as before, and Distinctive's TTAB analysis may depend on that. Decide in D whether such a trigger needs a record (or an agent definition) first; check Distinctive's procedures list before refusing it.",
+      "created_at": "2026-12-24T17:17:19.200235Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-sonnet-5-5",
+        "name": "board-reconcile-2026-12-24"
+      }
     }
   ],
   "created_at": "2026-11-16T22:43:02.945337Z",
-  "updated_at": "2026-11-19T11:07:25.538311Z",
+  "updated_at": "2026-12-24T17:17:19.214200Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
