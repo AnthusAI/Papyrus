@@ -59,6 +59,7 @@ def test_the_answer_and_the_dry_run_name_the_address_the_copy_goes_to():
     sent = run(mailer)
     dry = run(mailer, dryRun=True)
     assert sent["body"]["to"] == "ellie@example.test" and dry["body"]["to"] == "ellie@example.test"
+    assert sent["body"]["messageId"] == "message-1" and "messageId" not in dry["body"]
 
 
 @pytest.mark.parametrize("identity,address", [

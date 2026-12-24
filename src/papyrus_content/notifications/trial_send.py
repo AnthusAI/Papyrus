@@ -105,9 +105,10 @@ def trial_send(settings: Settings, mailer: Any, postal: Callable[[], str | None]
     except (roundup_email.RoundupError, ValueError) as error:
         return refusal(422, "render_failed", str(error))
     subject = SUBJECT_PREFIX + rendered.subject
+    message_id = None
     if not wanted.get("dryRun"):
-        mailer.send(to_address=recipient, subject=subject, text=rendered.text, html=rendered.html, tags=dict(TEST_TAGS), headers=None)
-    return reply(200, ok=True, sent=not wanted.get("dryRun"), dryRun=bool(wanted.get("dryRun")), subject=subject, entries=len(issue.entries), to=recipient)
+        message_id = mailer.send(to_address=recipient, subject=subject, text=rendered.text, html=rendered.html, tags=dict(TEST_TAGS), headers=None)
+    return reply(200, ok=True, sent=not wanted.get("dryRun"), dryRun=bool(wanted.get("dryRun")), subject=subject, entries=len(issue.entries), to=recipient, **({"messageId": message_id} if message_id else {}))
 
 
 def _site_url(settings: Settings) -> str:

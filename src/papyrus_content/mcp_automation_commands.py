@@ -184,6 +184,8 @@ class StaffAutomationCommands:
         done = {"delivery": delivery, "sent": None if dryRun else "test", "to": recipient_address, "approved": False, "scheduled": False, "readersReached": 0}
         if isinstance(answer, dict) and answer.get("subject"):
             done["subject"] = answer["subject"]
+        if isinstance(answer, dict) and answer.get("messageId"):
+            done["messageId"] = answer["messageId"]
         return {**done, "dryRun": True, "note": "Dry run: the copy was checked and rendered, and nothing was sent."} if dryRun else done
 
     # --- procedures ----------------------------------------------------------------------------------------------------------------------------
