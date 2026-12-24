@@ -88,6 +88,20 @@ Feature: A newsletter is assembled: slots fill as Stories qualify, editors curat
     And the issue holds the slots "deep-time" in that order
     And the slot of "deep-time" is the human's and pinned
 
+  Scenario: A Story a person moved is never trimmed, while one they left in place can be
+    Given these Stories qualify
+      | story       | title       | stars | blurb                                                      |
+      | tide-tables | Tide tables | 5     | [{title}]({url}) The tables are out, and they are long.    |
+      | slow-water  | Slow water  | 4     | [{title}]({url}) Water, slowly, and in some detail.        |
+      | deep-time   | Deep time   | 3     | [{title}]({url}) Rocks, over a very long time.             |
+    And the assembler refills the issue
+    And the person "Ellie" puts the slots in the order "deep-time, slow-water, tide-tables"
+    And the issue's email has room for exactly the first 1 of these Stories
+    When the assembler refills the issue
+    Then the refill trimmed "slow-water"
+    And the refill says the people's own slots are too big
+    And the issue holds the slots "deep-time, tide-tables" in that order
+
   Scenario: An issue a person approved is not trimmed
     Given these Stories qualify
       | story       | title       | stars | blurb                                                      |
@@ -210,7 +224,7 @@ Feature: A newsletter is assembled: slots fill as Stories qualify, editors curat
     And the slot of "deep-time" is the human's and pinned
     And the issue remembers that "tide-tables" was removed by "ellie" because "The deep-time piece is better" as excluded
 
-  Scenario: An editor reorders the slots and each block keeps its owner
+  Scenario: An editor reorders the slots and each block that moved becomes theirs
     Given these Stories qualify
       | story       | title       | stars | blurb                                   |
       | tide-tables | Tide tables | 4     | [{title}]({url}) The tables are out.    |
@@ -218,7 +232,8 @@ Feature: A newsletter is assembled: slots fill as Stories qualify, editors curat
     And the assembler refills the issue
     When the person "ellie" puts the slots in the order "slow-water, tide-tables"
     Then the issue holds the slots "slow-water, tide-tables" in that order
-    And the slot of "slow-water" is the machine's and unpinned
+    And the slot of "slow-water" is the human's and unpinned
+    And the slot of "tide-tables" is the human's and unpinned
 
   Scenario: Reordering must name every Story once
     Given these Stories qualify

@@ -388,7 +388,7 @@ class Assembly:
         return self._edit(delivery_id, replaces=replaces, by=by, note=f"swapped {out} for {pick.story}", change=change, now=now)
 
     def reorder(self, delivery_id: str, order: Sequence[str], *, replaces: int, by: str, now: str | None = None) -> Saved:
-        """An editor puts the slots in a new order (every slot named once). The words stand, so each block keeps its own owner and pin; the other blocks keep their places."""
+        """An editor puts the slots in a new order (every slot named once). The words stand and each block keeps its pin. A block a person moved becomes the person's (a choice a refill must not undo); the blocks that keep their places keep their owner."""
         def change(texts, flags, stories, removed):
             places = [(story, *self._need(texts, stories, story)) for story in order]
             named = [story for story, _, _ in places]
@@ -396,9 +396,10 @@ class Assembly:
             if len(set(named)) != len(named) or sorted(index for _, _, index in places) != held:
                 raise AssemblyRefused("Name every Story of the issue once to put them in a new order.")
             positions = sorted(index for _, _, index in places)
-            moved = [(texts[index], flags[index]) for _, _, index in places]
-            for position, (text, flag) in zip(positions, moved):
-                texts[position], flags[position] = text, flag
+            moved = [(texts[index], flags[index], index) for _, _, index in places]
+            for position, (text, flag, previous_position) in zip(positions, moved):
+                texts[position] = text
+                flags[position] = flag if position == previous_position else dt.Flags(dt.HUMAN, flag.pinned)
             return texts, flags
 
         return self._edit(delivery_id, replaces=replaces, by=by, note="reordered the slots", change=change, now=now)
