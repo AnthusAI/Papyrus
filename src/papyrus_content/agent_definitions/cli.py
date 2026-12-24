@@ -56,7 +56,7 @@ LISTENERS_WRITTEN_BY_THE_DEPLOY = ("A signed-in session reads the listener index
                                    "The deploy writes it as its own role (PAPYRUS_GRAPHQL_AUTH=iam papyrus procedures write-listeners); --dry-run and --check read it here.")
 
 
-SCHEDULES_USAGE = ("Usage: papyrus procedures sync-schedules --brand BRAND [--entry NAME] [--dry-run | --check]\n"
+SCHEDULES_USAGE = ("Usage: papyrus procedures sync-schedules --brand BRAND [--entry NAME [--as-if-enabled]] [--dry-run | --check]\n"
                    "  Make the site's EventBridge Scheduler group (papyrus-<site>-agent-schedules) agree with the agents' registered definitions, as the deploy does\n"
                    "  right after `papyrus procedures apply-definitions`. Each agent that names a schedule, is not retired and is switched on gets one entry named agent-<id>: the\n"
                    "  definition's cron expression in its time zone, with the site's wake queue as its only target. An entry that no agent names is deleted. A timer\n"
@@ -64,7 +64,8 @@ SCHEDULES_USAGE = ("Usage: papyrus procedures sync-schedules --brand BRAND [--en
                    "  --brand is the site's brand id (the name the wake queue is built from; --site names a signed-in site, so it is not used here). The agent must name its router publication\n"
                    "  (papyrus procedures update-automation <id> --monitor M --publication P). --dry-run reads and says what would change, and for each entry that would be\n"
                    "  updated, each field that would change from what to what; --check also exits 2 when anything differs. --entry NAME limits all of it to one entry (an entry's name\n"
-                   "  as the group holds it, such as agent-list-daily, or an agent's id): only that entry is created, updated or deleted, and a problem of another entry does not stop it.\n"
+                   "  as the group holds it, such as agent-list-daily, or an agent's id): only that entry is created, updated or deleted, and a problem of another entry does not stop it. --as-if-enabled (with --entry and --dry-run or --check) counts that agent as switched on, so the preview says what switching\n"
+                   "  it on would create, or what would refuse it. A write that would erase the site's public address or URL settings from a stored wake (this shell lacks the build's environment) is refused.\n"
                    "   Run it as the operator (PAPYRUS_GRAPHQL_AUTH=iam); running it again with nothing changed writes nothing.")
 
 
@@ -209,7 +210,7 @@ def schedules_command(argv: list[str], stdout: TextIO | None = None, client_fact
     def refuse(message: str, code: str = "invalid_input", **details) -> int:
         return finish(error_envelope("agents_schedules", code, message, details=details), ERROR_EXIT_CODE)
 
-    site, dry_run, check, entry, rest = None, False, False, None, list(argv)
+    site, dry_run, check, entry, as_if_enabled, rest = None, False, False, None, False, list(argv)
     while rest:
         word = rest.pop(0)
         if word == "--dry-run":
@@ -218,6 +219,8 @@ def schedules_command(argv: list[str], stdout: TextIO | None = None, client_fact
             check = True
         elif word in ("--brand", "--site") and rest:   # --brand is the word on the command line: --site there names a signed-in site (PPY-50ce3b)
             site = rest.pop(0)
+        elif word == "--as-if-enabled":
+            as_if_enabled = True
         elif word == "--entry" and rest:
             entry = rest.pop(0)
         else:
@@ -226,6 +229,8 @@ def schedules_command(argv: list[str], stdout: TextIO | None = None, client_fact
         return refuse("agents schedules takes --check or --dry-run, not both: both read only, --check also fails on a difference.")
     if not site:
         return refuse("Give --brand with the site's brand id.", path="--brand")
+    if as_if_enabled and not (entry and (dry_run or check)):
+        return refuse("--as-if-enabled previews one entry: give --entry NAME with --dry-run or --check.", path="--as-if-enabled")
     try:
         from papyrus_content.automations import monitoring_reader_from_environment
         from papyrus_content.graphql_authoring import AUTOMATION_FIELDS
@@ -237,7 +242,7 @@ def schedules_command(argv: list[str], stdout: TextIO | None = None, client_fact
         result = schedules.reconcile_site(sqs, scheduler, rows, site, reader=(reader_factory or monitoring_reader_from_environment)(),
                                           endpoint=os.environ.get("PAPYRUS_GRAPHQL_ENDPOINT") or None, apply=not (dry_run or check), lists=lists,
                                           site_origin=public_origin.from_environment(os.environ), site_urls=_story_urls(os.environ),
-                                          only_entry=(entry if entry.startswith(schedules.ENTRY_PREFIX) else schedules.entry_name(entry)) if entry else None)
+                                          only_entry=(entry if entry.startswith(schedules.ENTRY_PREFIX) else schedules.entry_name(entry)) if entry else None, as_if_enabled=as_if_enabled)
     except (schedules.ScheduleError, schedules.CronError, ValueError) as error:
         return refuse(str(error))
     action = "check" if check else "dry-run" if dry_run else "apply"

@@ -147,3 +147,14 @@ def test_a_list_tick_that_needs_the_public_address_does_not_stop_the_sync_of_ano
         with pytest.raises(schedules.ScheduleError, match="PAPYRUS_SITE_ORIGIN"):
             schedules.desired_entries([{"id": "assembler"}], names, **arguments)
         assert list(schedules.desired_entries([{"id": "assembler"}], names, only_entry="agent-assembler", **arguments)) == ["agent-assembler"]
+
+
+def test_a_write_that_would_erase_the_site_settings_from_a_stored_wake_is_refused_before_anything_is_written():
+    stored = _entry("cron(0 6 * * ? *)", {"wake": {"key": "k"}, "request": {"siteOrigin": "https://site.example", "siteUrls": {"storyAddress": "id"}}})
+    wanted = _entry("cron(0 7 * * ? *)", {"wake": {"key": "k"}, "request": {}}) | {"Name": "agent-rate"}
+    assert schedules.settings_a_write_would_erase(stored, wanted) == ["PAPYRUS_SITE_ORIGIN", "SITE_URLS_JSON or the site's projection.json"]
+    scheduler = _SchedulerWithEntries({"agent-rate": stored})
+    with pytest.raises(schedules.ScheduleError, match="Nothing was written.*PAPYRUS_SITE_ORIGIN"):
+        schedules.reconcile(scheduler, schedules.names_for("distinctive"), {"agent-rate": wanted}, apply=True)
+    assert scheduler.written == []
+    assert schedules.settings_a_write_would_erase(_entry("x", {"wake": {}}), wanted) == []

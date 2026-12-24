@@ -138,6 +138,20 @@ Feature: An agent runs on a clock that comes from its definition
     And the entry for "rate-daily" says "cron(0 6 * * ? *)" in the time zone "America/New_York"
     And the entry for "rate-weekly" is not in the schedule group
 
+  Scenario: A preview can say what switching an agent on would create
+    Given "rate-daily" is not switched on
+    And the definition of "rate-daily" says to run at "0 6 * * *" in "America/New_York"
+    When a person previews only the entry for "rate-daily" as if it were switched on
+    Then the preview says "rate-daily" would be created
+    And the schedule group holds exactly 0 entries
+
+  Scenario: A sync that would erase the site's public address from a stored wake is refused
+    Given the definition of "rate-daily" says to run at "0 6 * * *" in "America/New_York"
+    And the site deploys with its public address "https://distinctive.example"
+    When the definition of "rate-daily" is changed to run at "30 7 * * 1-5" in "Europe/London"
+    And the site deploys where its public address is not set
+    Then the deploy step stops with a message that says "PAPYRUS_SITE_ORIGIN" is not set here and writes nothing
+
   Scenario: A tick for a paused agent starts nothing and says why
     Given the definition of "rate-daily" says to run at "0 6 * * *" in "America/New_York"
     And the site deploys

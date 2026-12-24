@@ -333,6 +333,13 @@ for (const field of X_SETTLE_FIELDS) assert.ok(linkedInPolicy.includes(`types/${
 assert.ok(!linkedInPolicy.includes("SES") && !/ses:/.test(linkedInPolicy), "the LinkedIn function mails nothing");
 assert.ok(!linkedInPolicy.includes("SPEND#") && !linkedInPolicy.includes("AnnouncementSettings"), "no spend ledger and no announcement settings");
 assert.ok(!linkedInPolicy.includes("announcements/x/"), "not the X account's token parameters");
+const linkedInGrants = JSON.parse(readFileSync("amplify/plugins/notifications/linkedin-function-grants.json", "utf8")) as { parametersRead: string[]; parametersReadAndWritePrefixes: string[] };
+const linkedInParameterResources = [...new Set(linkedInPolicy.match(/parameter\/papyrus\/example\/[A-Za-z0-9/*_-]+/g) ?? [])].sort();
+assert.deepEqual(
+  linkedInParameterResources,
+  [...linkedInGrants.parametersRead.map((name) => `parameter/papyrus/example/${name}`), ...linkedInGrants.parametersReadAndWritePrefixes.map((prefix) => `parameter/papyrus/example/${prefix}*`)].sort(),
+  "the parameters the LinkedIn role grants are exactly the ones the grants file lists, which function_grants_test.py runs the real handler against",
+);
 
 // Queues: the email queue, the x queue and the dead letter queues, each dead letter queue watched by an alarm with no action.
 template.resourceCountIs("AWS::SQS::Queue", 7);
