@@ -30,6 +30,7 @@ from papyrus_content.projection.runtime import (
     DEAD_LETTER_QUEUE_ENV,
     EDGE_DISTRIBUTION_ENV,
     context_from_environment,
+    invalidation_enabled,
     targeted_invalidation,
     projection_configured,
     public_item_url,
@@ -291,7 +292,7 @@ def project_item_action(client, item_id: str, *, unpublished: bool, published_it
         message = f"{type(error).__name__}: {error}"
         schedule_projection_task(task, message)
         return {**liveness, "projected": False, "paths": [], "error": message}
-    response = {"projected": report.ok, "paths": [*report.written, *report.deleted], "itemPaths": list(report.item_paths), "invalidation": invalidation_outcome(context, report)}
+    response = {"projected": report.ok, "paths": [*report.written, *report.deleted], "itemPaths": list(report.item_paths), "invalidation": log_edge_purge(item_id, context, report, unpublished=unpublished)}
     if not unpublished:
         response["live"] = report.ok
         url = public_item_url(os.environ, report.item_paths, context.projector)
@@ -391,11 +392,30 @@ def schedule_item_pages(except_item_id: str | None) -> None:
     schedule_projection_task({"task": "item-pages", "exceptItemId": except_item_id}, "follow-up")
 
 
+def edge_purge_skip_reason(environment) -> str:
+    """Why this function runs no edge purge: the site's own setting, or a distribution it does not know."""
+    if (environment.get("PAPYRUS_EDGE_INVALIDATION") or "").strip().lower() == "off":
+        return ("purging is off by this site's own setting (publication.cache.invalidation is \"off\"): pages are not purged and are replaced at the edge "
+                "when their cache time ends")
+    if not (environment.get(EDGE_DISTRIBUTION_ENV) or "").strip():
+        return (f"{EDGE_DISTRIBUTION_ENV} is not set on this function, so it does not know the site's CloudFront distribution and purges nothing: a published, updated or "
+                "taken-down page stays at the edge until its cache time ends")
+    return "no edge purge ran for this build"
+
+
+def log_edge_purge(item_id: str, context, report, *, unpublished: bool = False) -> dict:
+    """One log line for the purge of one build, whatever it did (``ok``, ``skipped``, ``capped`` or ``failed``), so a page that is never purged is seen in the logs."""
+    outcome = invalidation_outcome(context, report)
+    print(json.dumps({"event": "papyrus_edge_purge", "itemId": item_id, "unpublished": unpublished, "status": outcome["status"], "paths": len(outcome.get("paths") or []),
+                      "unpurged": len(outcome.get("unpurgedKeys") or []), "skipped": len(outcome.get("skippedPaths") or []), **({"reason": outcome["reason"]} if outcome.get("reason") else {})}))
+    return outcome
+
+
 def invalidation_outcome(context, report) -> dict:
     """What the edge purge of this projection did, as its own outcome (PPY-2745c1): ``ok``, ``skipped`` (the site's setting or no distribution),
     ``failed`` (retried by the function) or ``capped`` (targeted mode over its cap; the rest is named, never `/*`)."""
     if context.invalidate is None:
-        return {"status": "skipped", "reason": "this site does not invalidate on publish (publication.cache.invalidation is off, or it has no CloudFront distribution)", "paths": []}
+        return {"status": "skipped", "reason": edge_purge_skip_reason(os.environ), "paths": []}
     if report.unpurged:
         return {"status": "failed", "reason": "the purge was refused or failed; the function retries it", "paths": [], "unpurgedKeys": list(report.unpurged)}
     if report.invalidation_capped:
@@ -408,6 +428,7 @@ def schedule_unpurged_invalidation(keys: list[str]) -> None:
 
 
 PAGE_REFRESH_RERENDER_TASK = "page-refresh-rerender"
+EDGE_PURGING_OFF_REASON = "the pages are rebuilt; this site's edge is not purged (publication.cache.invalidation is off), so readers see the new page when its edge cache time ends, within 300 seconds"
 
 
 def refresh_service(client, who: str = "content-actions", lease_wait: float | None = None) -> RefreshService:
@@ -419,6 +440,7 @@ def refresh_service(client, who: str = "content-actions", lease_wait: float | No
         context=lambda: waiting_for_lease(projection_context(client), lease_wait, ahead_of_drain=True),
         budget=budget_from_environment(os.environ),
         public_url=(os.environ.get("PAPYRUS_SITE_PUBLIC_URL") or "").strip() or None,
+        purging_off_reason=None if invalidation_enabled(os.environ) else EDGE_PURGING_OFF_REASON,
     )
 
 
@@ -438,9 +460,31 @@ def rerender_job_outcome(result: dict) -> dict:
     }
     if rendered.get("itemPages"):
         outcome["rendered"]["itemPages"] = rendered["itemPages"]   # the whole-site re-render goes on in the item-pages pass; the status follows it
-    if not result.get("ok"):
-        outcome["error"] = "; ".join(outcome["rendered"]["errors"]) or str((invalidation.get("error") or "the re-render did not finish"))
+    if invalidation.get("status") == "purging-off":
+        outcome["note"] = str(invalidation.get("note"))
+    if rerender_pages_were_written(result) and invalidation.get("status") == "refused":
+        outcome["warning"] = f"the pages were rebuilt, but the purge was refused: {invalidation.get('error')}"
+    if not rerender_succeeded(result):
+        outcome["error"] = "; ".join(outcome["rendered"]["errors"]) or str(invalidation.get("error") or describe_unexplained_rerender_failure(result))
     return outcome
+
+
+def rerender_pages_were_written(result: dict) -> bool:
+    rendered = result.get("rendered") or {}
+    return bool(rendered.get("ok")) and not rendered.get("dryRun")
+
+
+def rerender_succeeded(result: dict) -> bool:
+    return rerender_pages_were_written(result) and (result.get("invalidation") or {}).get("status") != "failed" and bool(result.get("ok") or (result.get("invalidation") or {}).get("status") == "refused")
+
+
+def describe_unexplained_rerender_failure(result: dict) -> str:
+    rendered = result.get("rendered") or {}
+    invalidation = result.get("invalidation") or {}
+    return (
+        f"the re-render ended without success and gave no error: render ok={rendered.get('ok')}, "
+        f"{rendered.get('count', 0)} pages written; purge status={invalidation.get('status')}, ok={invalidation.get('ok')}"
+    )
 
 
 def rerender_status_action(inputs: dict) -> dict:
@@ -495,14 +539,23 @@ def refresh_site_pages_action(arguments: dict, who: str = "content-actions") -> 
     client = authoring_client()
     service = refresh_service(client, who)
     if name == "site_rerender_pages" and (inputs["scope"] != "story" or background) and not inputs.get("dryRun"):
-        checked = run_page_refresh(name, {**inputs, "dryRun": True}, service)   # the guard first: nothing is scheduled that would be refused or is only a preview
-        guard = (checked.get("invalidation") or {}).get("guard") or {}
-        if checked.get("error") or not checked.get("ok"):
-            return checked
-        if guard.get("refusal"):
-            return {**checked, "ok": False, "dryRun": False, "error": guard["refusal"]}
-        if not inputs.get("confirm") and checked["invalidation"]["count"] > DRY_RUN_ABOVE:
-            return {**checked, "needsRun": True, "hint": "This was a dry run: more than 5 paths need a second, explicit call. Repeat the same request with --run (confirm: true) to do it."}
+        if inputs["scope"] == "story" and inputs.get("confirm") is True:
+            # The caller has already said yes to the paths, so nothing here needs the plan: working it out reads the whole site (about 40 seconds), longer than a caller waits. A draft is still refused
+            # at once, from one read by key; the cap is checked by the task, which ends the job failed with the refusal.
+            try:
+                service.require_published_story(inputs["storyLineageId"])
+            except RefreshError as error:
+                return {"ok": False, "operation": name, "error": {"code": error.code, "message": error.message}}
+            checked = {"ok": True, "rendered": {"count": None}, "invalidation": {"paths": [], "count": 0, "cost": {}}}
+        else:
+            checked = run_page_refresh(name, {**inputs, "dryRun": True}, service)   # the guard first: nothing is scheduled that would be refused or is only a preview
+            guard = (checked.get("invalidation") or {}).get("guard") or {}
+            if checked.get("error") or not checked.get("ok"):
+                return checked
+            if guard.get("refusal"):
+                return {**checked, "ok": False, "dryRun": False, "error": guard["refusal"]}
+            if not inputs.get("confirm") and checked["invalidation"]["count"] > DRY_RUN_ABOVE:
+                return {**checked, "needsRun": True, "hint": "This was a dry run: more than 5 paths need a second, explicit call. Repeat the same request with --run (confirm: true) to do it."}
         task = {"task": PAGE_REFRESH_RERENDER_TASK, "scope": inputs["scope"], "invalidate": inputs.get("invalidate", True), "forcePaths": inputs.get("forcePaths"), "who": who}
         if inputs.get("storyLineageId"):
             task["storyLineageId"] = inputs["storyLineageId"]
@@ -787,7 +840,7 @@ def build_item_job(client, context, jobs, item_id: str, job_id: str | None, *, u
     if report.follow_up_item_pages:
         schedule_item_pages(item_id)
     if jobs is not None and job_id:
-        outcome = {"paths": [*report.written, *report.deleted], "itemPaths": list(report.item_paths), "unchanged": len(report.unchanged), "invalidation": invalidation_outcome(context, report)}
+        outcome = {"paths": [*report.written, *report.deleted], "itemPaths": list(report.item_paths), "unchanged": len(report.unchanged), "invalidation": log_edge_purge(item_id, context, report, unpublished=unpublished)}
         url = public_item_url(os.environ, report.item_paths, context.projector)
         if url:
             outcome["url"] = url
@@ -796,7 +849,7 @@ def build_item_job(client, context, jobs, item_id: str, job_id: str | None, *, u
         jobs.finish(item_id, job_id, ok=report.ok, outcome=outcome)
         if requested_at is not None:
             written_at = time.time()
-            print(json.dumps({"event": "papyrus_story_pages_built", "itemId": item_id, "requestedAt": requested_at, "writtenAt": round(written_at, 3), "waitSeconds": round(max(0.0, written_at - float(requested_at)), 1), "ok": report.ok}))
+            print(json.dumps({"event": "papyrus_story_pages_built", "itemId": item_id, "requestedAt": requested_at, "writtenAt": round(written_at, 3), "waitSeconds": round(max(0.0, written_at - float(requested_at)), 1), "ok": report.ok, "edgePurge": outcome["invalidation"]["status"]}))
     return report
 
 
@@ -1065,6 +1118,7 @@ def run_page_refresh_rerender_task(client, task: dict, lambda_context=None) -> d
             return {"ok": True, "alreadyBuilt": True, "jobId": job_id}
         jobs.start(key, job_id)
     whole_site = task["scope"] == "all"
+    task_started_at = time.monotonic()
     try:
         # The whole site is never one invocation: a site of three thousand pages outlasts the 15 minutes a function may run, and the retry then finds the
         # lease held. The listing pages are written here (quick); every item page goes through the item-pages pass, which stops at its own deadline and goes on in the next part.
@@ -1075,10 +1129,14 @@ def run_page_refresh_rerender_task(client, task: dict, lambda_context=None) -> d
         if tracked:
             jobs.finish(key, job_id, ok=False, outcome={"error": f"{type(error).__name__}: {error}"[:1000]})
         raise
+    print(json.dumps({"papyrus_rerender_task": {"jobKey": key, "scope": task["scope"], "ok": rerender_succeeded(result), "seconds": round(time.monotonic() - task_started_at, 1), "pagesWritten": (result.get("rendered") or {}).get("count"), "purgeStatus": (result.get("invalidation") or {}).get("status")}}))
     if tracked:
-        jobs.finish(key, job_id, ok=bool(result["ok"]), outcome=rerender_job_outcome(result))
-    if not result["ok"]:
-        raise ProjectionTaskFailed(json.dumps({"rendered": result.get("rendered"), "invalidation": {field: result["invalidation"].get(field) for field in ("status", "error")}}))
+        jobs.finish(key, job_id, ok=rerender_succeeded(result), outcome=rerender_job_outcome(result))
+    if rerender_succeeded(result):
+        return result
+    if (result.get("invalidation") or {}).get("guard", {}).get("refusal"):
+        return result   # the guard's verdict (too many paths), now on the job: asking again would only repeat it, so the task is not retried
+    raise ProjectionTaskFailed(json.dumps({"rendered": result.get("rendered"), "invalidation": {field: result["invalidation"].get(field) for field in ("status", "error")}}))
     return result
 
 
@@ -1620,6 +1678,12 @@ def create_story_from_reference_action(arguments: dict, actor: str) -> dict:
     return {"ok": True, **result}
 
 
+def refuse_identity_pool_caller(identity: dict) -> None:
+    """An IAM call made with a signed-in account's own identity pool role is not an operator's: only an editor's session or an IAM role of the account may ask."""
+    if any(identity.get(key) for key in ("cognitoIdentityId", "cognitoIdentityPoolId", "cognitoIdentityAuthType")):
+        raise PermissionError("An editor, or an operator on one of the account's own IAM roles, is required.")
+
+
 def _require_agent_staff(identity: dict) -> None:
     from papyrus_content.staff_groups import has_editor_rights
     issuer = os.environ.get("PAPYRUS_USER_POOL_ISSUER")
@@ -1997,6 +2061,7 @@ def _handle_field(event):
         if field == "suggestReferenceLinks":
             return suggest_reference_links_action(arguments)
         if field == "referenceNeighbours":
+            refuse_identity_pool_caller(event.get("identity") or {})
             return reference_neighbours_action(arguments)
         if field == "refreshSitePages":
             return refresh_site_pages_action(arguments, actor)

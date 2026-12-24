@@ -373,13 +373,12 @@ def list_settings_store_for_site(client):
 
 
 def learned_rules_store_for_site(client):
-    """The site's learned rules: read from the site store, and on the signed-in lane every change sent to the site's agent-policy function, which writes with its own role."""
+    """The site's learned rules: read from the site store, and wherever the caller is a person (the command line signed in, the hosted tools) every change sent to the site's agent-policy function, which writes with its own role."""
     from papyrus_content.announcements.learned_rules import LearnedRulesStore, RemoteLearnedRulesStore
     from papyrus_content.announcements.records import now_iso
-    from papyrus_content.user_auth_mode import user_auth_requested
 
     site_store = _site_store_for(client)
-    if user_auth_requested():
+    if changes_go_through_policy_function(client):
         return RemoteLearnedRulesStore(site_store, _policy_function_sender(client), now=now_iso)
     return LearnedRulesStore(site_store, now=now_iso)
 

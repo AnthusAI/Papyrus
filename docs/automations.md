@@ -89,6 +89,11 @@ How a deferred item is retried:
   the item and the row moves to `starting`, then `started` (with `retriedAt`), and the runner takes it from there. If the
   automation is full, the rest keep waiting. If the automation was disabled meanwhile the row becomes `skipped`. If the
   record has gone, the item starts as before. A retry that fails to start is recorded `startFailed`.
+* **Records that cannot be read start nothing.** The router reads the site's Automation records up to three times, a short while apart. If none of the tries
+  reads them (a permission, a timeout, a failure while counting the runs in flight), the item is recorded `deferred` with the reason "the site's automations
+  could not be read", keeps its request, and the router raises one flag per site and monitor (`rr-router-automations-unreadable-<monitor>-<publication>-<day>`,
+  raised by `router:<monitor>`). The same retry that starts items waiting for room starts these, each once, as soon as the records can be read; the flag is
+  withdrawn then. A trigger no record governs is not this case: it starts as before. Spec: `features_backend/agents/automation-limits-and-run-now.feature`.
 * Every retry builds the item's wake key from the row (the automation, or the procedure when none governed it; the
   Reference id; a new Reference), the form the first start used, and ignores any key stored on the row. A row deferred
   before wake keys existed therefore starts like any other, and a retry is the same wake as the first attempt, so it
@@ -661,7 +666,7 @@ Distinctive's record (`distinctive.ttab`) exists already. Releasing this change 
    stack). It must come after step 1, or runs are recorded without their cost. It needs nothing else changed in the stack.
 4. **Deploy the router** (`papyrus-monitoring`): a new router zip, and the changed template with
    `RouterAutomationReadPolicy` (one read field) and `dynamodb:UpdateItem` on the table for the router role. This step waits
-   for the Distinctive session's OK. Until the router can read the record (the policy, or step 1), it behaves as before.
+   for the Distinctive session's OK. Until the router can read the records (the policy, or step 1), its starts wait and one flag says so.
    Without `UpdateItem` the router could never move a row from `starting` to `started` (a latent gap, harmless: the
    runner moves the row on); with the grant it does, and counts of rows work the same either way.
 5. Check with `papyrus procedures show --id distinctive.ttab` and `papyrus procedures runs list --id distinctive.ttab`.

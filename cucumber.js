@@ -249,6 +249,11 @@ const profiles = {
     require: ["features/support/**/*.js", "features/step_definitions/newsroom-announcements.steps.js", "features/step_definitions/announcement-audit.steps.js"],
     format: ["summary"],
   },
+  newsroomLearnedRules: {
+    paths: ["features/newsroom-learned-rules.feature"],
+    require: ["features/support/**/*.js", "features/step_definitions/newsroom-learned-rules.steps.js"],
+    format: ["summary"],
+  },
   newsroomDraftEditor: {
     paths: ["features/newsroom-draft-editor.feature"],
     require: ["features/support/**/*.js", "features/step_definitions/newsroom-announcements.steps.js", "features/step_definitions/newsroom-draft-editor.steps.js"],

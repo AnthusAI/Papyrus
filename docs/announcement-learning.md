@@ -104,10 +104,13 @@ number (`learned_overview.health_of`). A draft is under an example when its reco
 (from the accept's and the retire's `guidelineVersion` in the rule's history). A Delivery with no recorded inputs was written before drafts recorded what they read, and is under nothing.
 
 `announcements examples stop DELIVERY --reason ...` turns an example off (`Examples.stop`, a person's decision); `announcements learned retire RULE --reason ...` saves a guideline version without the
-rule. Both take effect at the next draft and are recorded with who and why. The page for these (a screen listing the same) is frontend work and is left to the Mac session; the commands and the
-hosted tools are the same operations it will call.
+rule. Both take effect at the next draft and are recorded with who and why. The page for these is **What the drafter learned** at `/newsroom/announcements/learned`, linked from the Announcements page. It lists what waits for a decision, the rules and examples the drafter reads
+now with their health, and what was switched off or rejected; every change asks why. Only an admin reads or changes it. The browser reaches the same operations through the announcements door of
+the image-service function (`learned_door.py`): the reads run there, and accept, reject and retire invoke the agent-policy function, the only writer of the rules document, with the signed-in
+identity. The commands of PR 3020 could not run on a deployed site before the door and its grants existed (`site-document-grants.json` holds the one list of bucket paths and AppSync fields that
+both functions' roles and the tests read). A retry after a failed rules change finishes the job and does not write a second guideline version.
 
-Specs: `learned-undo.feature`, `learned_rule_handlers_test.py`.
+Specs: `learned-undo.feature`, `learned_rule_handlers_test.py`, `learned_door_test.py`, `learned_rules_grants_test.py`, `newsroom-learned-rules.feature`.
 
 ## A later edit against a learned rule proposes narrowing it (slice O6, PPY-c1cbf1)
 

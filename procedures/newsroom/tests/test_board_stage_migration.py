@@ -61,6 +61,7 @@ def test_apply_moves_each_story_and_records_the_move_on_its_version():
     assert latest_story_version(client, open_one)["stage"] == "reporting" and latest_story_version(client, ready)["stage"] == "review"
     moves = json.loads(latest_story_version(client, ready)["metadata"])["stageMoves"]
     assert (moves[-1]["from"], moves[-1]["to"], moves[-1]["by"]) == ("typesetting", "review", migration.ACTOR)
+    assert moves[-1]["bulkMigration"] is True, "the Item change feed makes no stage entry of a bulk migration, so it wakes no agent"
     assert migration.plan_story_moves(client) == [], "run again: nothing is left to move"
 
 
