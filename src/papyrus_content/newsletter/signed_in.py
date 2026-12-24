@@ -35,6 +35,8 @@ def refusal_words(answer: Mapping[str, Any], what: str) -> tuple[str, str]:
         return "forbidden", f"{what} is for editors and admins."
     if code == "not_found":
         return "not_found", words or "No such issue."
+    if code == "sender_failed":
+        return "unavailable", words or f"{what} failed: the site's sending function crashed."
     if code in ("unavailable", "unknown_operation"):
         return "unavailable", words or f"{what} is unavailable: this site has neither the notifications nor the newsletter plugin."
     return "invalid", words or f"{what} was refused: {code}."

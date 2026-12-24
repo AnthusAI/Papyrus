@@ -41,6 +41,12 @@ def forwarded_identity(identity: Mapping[str, Any] | None) -> dict[str, Any]:
     }
 
 
+def sender_failure_answer(result: Any) -> dict[str, Any]:
+    """The sending function exists but crashed: say so, with the kind of error it raised, so a broken release is not mistaken for a site that has no sender."""
+    kind = result.get("errorType") if isinstance(result, dict) and isinstance(result.get("errorType"), str) else "an error"
+    return {"ok": False, "error": "sender_failed", "message": f"The site's sending function failed ({kind}) before it could answer. The sender is installed but broken: look at that function's logs, not at the site's plugins."}
+
+
 def handle(event: Mapping[str, Any], *, client: Any = None, environment: Mapping[str, str] = os.environ) -> Any:
     field = event.get("fieldName") or (event.get("info") or {}).get("fieldName")
     action = FIELD_ACTIONS.get(field) if isinstance(field, str) else None
@@ -56,7 +62,9 @@ def handle(event: Mapping[str, Any], *, client: Any = None, environment: Mapping
         FunctionName=environment["NEWSLETTER_FUNCTION_NAME"], InvocationType="RequestResponse", Payload=json.dumps(payload).encode("utf-8")
     )
     result = json.loads(response["Payload"].read() or b"{}")
-    if response.get("FunctionError") or not isinstance(result, dict):
+    if response.get("FunctionError"):
+        return sender_failure_answer(result)
+    if not isinstance(result, dict):
         return {"ok": False, "error": "unavailable"}
     body = result.get("body")
     return body if isinstance(body, dict) else {"ok": False, "error": "unavailable"}
