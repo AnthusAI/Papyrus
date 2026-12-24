@@ -366,6 +366,7 @@ def yielding_check(context, every: float = INTERACTIVE_CHECK_SECONDS):
 
 def story_waiting_check(jobs, every: float = STORY_WAITING_CHECK_SECONDS, guaranteed: float = PASS_GUARANTEED_SECONDS):
     """A function that says, at most once per ``every`` seconds, whether a Story (or a deploy's render) is queued behind the pass that is running: for the pass to stop at.
+    A deferred task (a snapshot or a page refresh that found the site busy) is not a Story: it is asked for again when the lease is let go, so it never stops the pass.
     Never within ``guaranteed`` seconds of the part's start: a site that publishes steadily still gives the pass that much of every part, and the part saves
     where it stopped, so the pass finishes however busy the site is."""
     started = last = time.monotonic()
@@ -375,7 +376,7 @@ def story_waiting_check(jobs, every: float = STORY_WAITING_CHECK_SECONDS, guaran
         if time.monotonic() - started < guaranteed or time.monotonic() - last < every:
             return False
         last = time.monotonic()
-        return bool(jobs.queued_items() - {ITEM_PAGES_JOB})
+        return any(not item.startswith(DEFERRED_TASK_PREFIX) for item in jobs.queued_items() - {ITEM_PAGES_JOB})
 
     return waiting
 
@@ -859,8 +860,10 @@ def build_item_pages_job(client, context, jobs, job_id: str | None, except_item_
     puts the job back in the queue to go on where it stopped, and lets go normally; whoever holds the lease next goes on with it."""
     request_meter.add_units(1)
     resume_after = None
+    pass_requested_at = None
     if jobs is not None:
-        resume_after = (jobs.status(ITEM_PAGES_JOB) or {}).get(RESUME_AFTER)
+        before_this_part = jobs.status(ITEM_PAGES_JOB) or {}
+        resume_after, pass_requested_at = before_this_part.get(RESUME_AFTER), before_this_part.get("requestedAt")
         jobs.take(ITEM_PAGES_JOB)
         job_id = jobs.start(ITEM_PAGES_JOB, job_id)
     interactive_interrupted = yielding_check(context)   # a part also ends for an interactive task waiting for the lease; the pass goes on in the next part
@@ -882,7 +885,9 @@ def build_item_pages_job(client, context, jobs, job_id: str | None, except_item_
         elif report.resume_after:   # out of time: the next part goes on after the last item rendered
             jobs.pause(ITEM_PAGES_JOB, job_id, report.resume_after)
             print(json.dumps({"event": "papyrus_item_pages_part", "resumeAfter": report.resume_after, "written": len(report.written)}))
-        elif not jobs.finish(ITEM_PAGES_JOB, job_id, ok=True, outcome=outcome, unless_rerun=True):
+        elif jobs.finish(ITEM_PAGES_JOB, job_id, ok=True, outcome=outcome, unless_rerun=True):
+            print(json.dumps({"event": "papyrus_item_pages_finished", "written": len(report.written), "requestedAt": pass_requested_at, "finishedAt": round(time.time(), 3)}))
+        else:
             # Asked for again while it ran (or replaced by a newer job, which then changes nothing here): run once more from the start.
             if jobs.pause(ITEM_PAGES_JOB, job_id, None):
                 print(json.dumps({"event": "papyrus_item_pages_rerun", "written": len(report.written)}))

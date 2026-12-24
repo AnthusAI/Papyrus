@@ -512,6 +512,32 @@ class AsynchronousPublishTest(LockTableCase):
         self.assertEqual(parts, [None, "story-5"])
         self.assertEqual(self.jobs_status("__item-pages__")["state"], DONE)
 
+    def test_a_deferred_task_waiting_in_the_queue_does_not_stop_a_part_of_the_pass(self) -> None:
+        clock = SimpleNamespace(now=0.0)
+        fake_time = SimpleNamespace(monotonic=lambda: clock.now, time=time.time, sleep=time.sleep)
+        parts_that_stopped: list[bool] = []
+
+        def pass_with_a_deferred_task_waiting(context, *, except_item_id=None, after=None, out_of_time=None, finish=True):
+            handler.publish_jobs_from_environment().defer_task({"task": "home-page-snapshot"})
+            clock.now += handler.PASS_GUARANTEED_SECONDS + 1
+            parts_that_stopped.append(out_of_time())
+            return ProjectionReport()
+
+        handler.schedule_item_pages(None)
+        with mock.patch.object(handler, "time", fake_time), mock.patch.object(handler, "project_item_pages", side_effect=pass_with_a_deferred_task_waiting):
+            handler.handler({"projectionTask": self.scheduled[0]}, self.invocation(900))
+        self.assertEqual(parts_that_stopped, [False])
+        self.assertEqual(self.jobs_status("__item-pages__")["state"], DONE)
+
+    def test_the_last_part_of_the_pass_logs_one_line_saying_the_pass_finished(self) -> None:
+        handler.schedule_item_pages(None)
+        with mock.patch.object(handler, "project_item_pages", side_effect=lambda *_arguments, **_keywords: ProjectionReport()), mock.patch("builtins.print") as printed:
+            handler.handler({"projectionTask": self.scheduled[0]}, self.invocation(900))
+        lines = [json.loads(call.args[0]) for call in printed.call_args_list if call.args and str(call.args[0]).startswith("{")]
+        finished = [line for line in lines if line.get("event") == "papyrus_item_pages_finished"]
+        self.assertEqual(len(finished), 1)
+        self.assertIsNotNone(finished[0]["requestedAt"])
+
     def test_a_pass_on_a_site_that_publishes_steadily_still_finishes_because_each_part_gets_its_guaranteed_time_and_saves_its_progress(self) -> None:
         clock = SimpleNamespace(now=0.0)
         fake_time = SimpleNamespace(monotonic=lambda: clock.now, time=time.time, sleep=time.sleep)
