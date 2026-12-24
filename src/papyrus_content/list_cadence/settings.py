@@ -213,7 +213,7 @@ def validate_list(list_id: str, entry: Any) -> dict[str, Any]:
     if entry.get("maxEmailBytes") is not None:
         size = entry["maxEmailBytes"]
         if not isinstance(size, int) or isinstance(size, bool) or not 10_000 <= size <= 102_000:
-            raise _invalid(f"{where}.maxEmailBytes is the size, in bytes of HTML, at which an issue stops filling: a whole number from 10000 to 102000 (Gmail clips at 102 KB). Leave it out for 100000.")
+            raise _invalid(f"{where}.maxEmailBytes is the size, in bytes of HTML, at which an issue stops filling: a whole number from 10000 to 102000 (Gmail clips at 102 KB). Leave it out for 92000, which leaves 10 KB of headroom under Gmail's cut-off.")
         stored["maxEmailBytes"] = size
     template = entry.get("template")
     if not isinstance(template, str) or not TEMPLATE.match(template):

@@ -333,7 +333,7 @@ Approval renders the Delivery's newest words (a body that does not render is ref
 
 ### A landing page for every issue (PPY-0c1aac)
 
-An email is clipped by Gmail past about 100 KB, so the assembler stops filling an issue where the size limit says (`maxEmailBytes`) and records the Stories it left out as "the issue's email is full".
+An email is clipped by Gmail past 102 KB, so the assembler stops filling an issue where the size limit says (`maxEmailBytes`, 92,000 bytes unless the list sets another, which leaves 10 KB of headroom for a site's own theme, name and links; the measure uses the longest site name, address and links, so the footer is never clipped) and records the Stories it left out as "the issue's email is full".
 A delivery list can give each issue a web page that holds the whole issue. Set both `issueType` (a Story type) and `archiveSection` (a section of the site) on the list: either both or neither,
 and the settings are refused when the section does not exist on the site. A list with neither has no page and no closing line.
 
