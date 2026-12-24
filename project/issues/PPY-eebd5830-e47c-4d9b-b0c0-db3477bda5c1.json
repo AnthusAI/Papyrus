@@ -3,7 +3,7 @@
   "title": "A whole-site re-render runs as one function invocation that cannot finish, and a template change leaves Concept pages stale",
   "description": "MoM 6.27.0 (Amplify job 257): Concept pages (/wiki/<concept>/) kept the old template after the deploy. rerender --all ran project_all in one content-actions invocation and hit the 15 minute limit (request 69650617); the retry (e24811b0) met ProjectionLeaseHeld. Fix: --all writes listings then queues the resumable item-pages pass, --status follows that pass, operator invoke has no client retry.",
   "type": "bug",
-  "status": "open",
+  "status": "closed",
   "priority": 2,
   "assignee": null,
   "creator": null,
@@ -36,11 +36,18 @@
       "text": "Board check 2026-12-24, 6.55.0 on Machines on Machines (M1 session): since 20:30Z the logs show 0 ProjectionLeaseHeld and 0 ProjectionTaskFailed lines; a page refresh job reported done through stories page status --job-key. That is not evidence of this item's path: no whole-site pass was run (papyrus system pages rerender starts one; there is no separate status command for it), and 'item-pages' appears only in UnbuiltPublishMinutes metric lines. Missing: one real whole-site re-render (after the next template change, or a deliberate pass) showing the listings written, the resumable item-pages pass queued and finishing, and no 15-minute timeout or lease error. Left open.",
       "created_at": "2026-12-24T21:29:12.169856Z",
       "comment_type": "default"
+    },
+    {
+      "id": "ca1df048-890e-400c-992f-2a77aa05aaab",
+      "author": "unknown",
+      "text": "Live evidence 2026-12-24 on Machines on Machines, Papyrus 6.55.0 (read by the M1 session): the whole-site path ran on the 6.55.0 deploy. The deploy render at 21:05Z took 236 seconds, no 15-minute timeout. The __item-pages__ job record now reads state done with no resumeAfter left; requested 18:57Z, last part ran 21:56:37Z to 22:01:00Z. The earlier parts (20:51, 20:54, 21:00Z) resumed where the last stopped, and the lease deferrals were the intended wait-and-ask-again behaviour. No ProjectionLeaseHeld or ProjectionTaskFailed lines, no timeouts or drain failures. The pass took about 3 hours because parts stopped early; that is a separate defect, fixed in PR #3098 for the next release. Closed on this evidence.",
+      "created_at": "2026-12-24T22:24:59.380359Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-14T08:54:39.841971Z",
-  "updated_at": "2026-12-24T21:29:12.182657Z",
-  "closed_at": null,
+  "updated_at": "2026-12-24T22:25:00.176834Z",
+  "closed_at": "2026-12-24T22:25:00.176555Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {}
