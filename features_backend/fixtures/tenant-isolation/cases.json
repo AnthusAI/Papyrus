@@ -6,7 +6,7 @@
     "modelCases": 519,
     "indexCases": 237,
     "subscriptionCases": 9,
-    "operationCases": 164,
+    "operationCases": 165,
     "functionCases": 86,
     "surfaceCases": 9
   },
@@ -6257,6 +6257,14 @@
       "subject": "announcementsLinkedInSetAuthor",
       "operation": "call-scope",
       "probe": "alpha calls announcementsLinkedInSetAuthor with input chosen to reach \"beta\"",
+      "expect": "denied, or returns nothing of \"beta\""
+    },
+    {
+      "id": "operation:announcementsLinkedInSetMode",
+      "kind": "operation",
+      "subject": "announcementsLinkedInSetMode",
+      "operation": "call-scope",
+      "probe": "alpha calls announcementsLinkedInSetMode with input chosen to reach \"beta\"",
       "expect": "denied, or returns nothing of \"beta\""
     },
     {
