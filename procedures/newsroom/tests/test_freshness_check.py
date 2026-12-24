@@ -68,6 +68,21 @@ class FreshnessCheckHandlerTest(unittest.TestCase):
         self.assertGreaterEqual(line["UnbuiltPublishMinutes"], 69.9)
         self.assertEqual(line["freshness"]["waiting"][0]["itemId"], "story-1")
 
+    def test_the_story_metric_ignores_the_background_pass_and_names_the_oldest_story(self) -> None:
+        import time
+
+        now = time.time()
+        self.table.put_item(Item={"publication": f"{BUCKET}#publish-queue", "items": {"__item-pages__", "story-1"}})
+        self.table.put_item(Item={"publication": f"{BUCKET}#publish-job#__item-pages__", "jobId": "p", "itemId": "__item-pages__", "state": "queued",
+                                  "requestedAt": int(now - 120 * 60), "updatedAt": int(now - 120 * 60)})
+        self.table.put_item(Item={"publication": f"{BUCKET}#publish-job#story-1", "jobId": "j1", "itemId": "story-1", "state": "queued",
+                                  "requestedAt": int(now - 7 * 60), "updatedAt": int(now)})
+        _result, line = self.run_check()
+        self.assertGreaterEqual(line["UnbuiltPublishMinutes"], 119.9)
+        self.assertEqual(line["UnbuiltStories"], 1)
+        self.assertGreaterEqual(line["ItemPagesPassMinutes"], 119.9)
+        self.assertTrue(6.9 <= line["UnbuiltStoryMinutes"] <= 7.5, line["UnbuiltStoryMinutes"])
+
 
 class WaitingSinceTest(unittest.TestCase):
     def test_states(self) -> None:
