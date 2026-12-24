@@ -105,11 +105,11 @@ def apply_moves(client, moves: list[dict[str, Any]]) -> dict[str, int]:
             if target == REVIEW_STAGE:
                 sync_checklist(client, move["lineage"])
             try:
-                move_story_stage(client, move["lineage"], target, actor=ACTOR, reason=REASON)
+                move_story_stage(client, move["lineage"], target, actor=ACTOR, reason=REASON, wakes_nobody=True)
             except ChecklistError:
                 target = DEVELOPMENT_STAGE
                 done["heldAtReporting"] += 1
-                move_story_stage(client, move["lineage"], target, actor=ACTOR, reason=REASON)
+                move_story_stage(client, move["lineage"], target, actor=ACTOR, reason=REASON, wakes_nobody=True)
             done["moved"] += 1
         except Exception as error:  # noqa: BLE001 - one Story that cannot move is reported, and the rest still move
             done["failed"] += 1

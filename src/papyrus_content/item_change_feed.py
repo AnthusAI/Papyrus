@@ -109,12 +109,15 @@ def _story_changes(old: Mapping[str, Any] | None, new: Mapping[str, Any], insert
     elif old is not None and new.get("stage") and (old.get("stage") or None) != new["stage"]:
         # Every agent's move goes through ``move_story_stage``, which records it on the version. A change of the stage field with no new record of the move is
         # a person's, made in the console board, so a move that left the record of the last move as it was has no agent behind it.
+        # A bulk migration of the board marks its moves ``bulkMigration``: they are no stage entry, so they wake nobody.
         move = _last_move(new)
         recorded = move is not None and move != _last_move(old) and move.get("to") == new["stage"]
         kind, label = _actor_of_label(move.get("by")) if recorded else (ACTOR_PERSON, None)
-        found.append(Change(STAGE_ENTERED, row_id, lineage, row_id, f"{STAGE_ENTERED}.{new['stage']}", kind, label,
-                            (move or {}).get("at") if recorded else new.get("updatedAt"),
-                            {**shared, "stage": new["stage"], "from": old.get("stage"), "actorKind": kind}))
+        bulk_migration = recorded and move.get("bulkMigration") is True
+        if not bulk_migration:
+            found.append(Change(STAGE_ENTERED, row_id, lineage, row_id, f"{STAGE_ENTERED}.{new['stage']}", kind, label,
+                                (move or {}).get("at") if recorded else new.get("updatedAt"),
+                                {**shared, "stage": new["stage"], "from": old.get("stage"), "actorKind": kind}))
     if not inserted and old is not None:
         before, after = item_stars(old), item_stars(new)
         if before != after:

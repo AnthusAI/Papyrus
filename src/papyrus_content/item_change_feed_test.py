@@ -48,6 +48,13 @@ def test_a_stale_record_of_an_earlier_move_is_not_the_writer_of_this_one():
     assert change.actor_kind == "person"
 
 
+def test_a_move_recorded_as_a_bulk_migration_is_no_stage_entry():
+    move = {"at": "t", "from": "idea", "to": "draft", "by": "board-stage-migration", "bulkMigration": True}
+    assert feed.changes_of(story(), story(stage="draft", metadata=json.dumps({"stageMoves": [move]})), "MODIFY") == []
+    ordinary = {**move, "bulkMigration": False}
+    assert [change.what for change in feed.changes_of(story(), story(stage="draft", metadata=json.dumps({"stageMoves": [ordinary]})), "MODIFY")] == ["stage_entered.draft"]
+
+
 @pytest.mark.parametrize("old,new", [(story(), story(versionState="superseded")), (story(stage="idea"), story(stage="idea", metadata='{"a": 1}'))])
 def test_other_updates_are_no_change(old, new):
     assert feed.changes_of(old, new, "MODIFY") == []
