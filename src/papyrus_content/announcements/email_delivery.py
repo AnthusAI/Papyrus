@@ -20,7 +20,7 @@ BY = "deliver"
 
 def send_due_email(deliveries: Deliveries, email: CaducusEmail | Callable[[], CaducusEmail | None] | None, now: str | None = None, *, settings: Callable[[], Mapping[str, Any]] | None = None,
                    posts: LastPosts | None = None, quiet_until: Callable[[Mapping[str, Any], datetime], datetime | None] | None = None,
-                   before_send: Callable[[Mapping[str, Any], str], bool] | None = None, retry_minutes: int = 5) -> list[dict[str, Any]]:
+                   before_send: Callable[[Mapping[str, Any], str], bool] | None = None, too_late: Callable[[Mapping[str, Any], str], bool] | None = None, retry_minutes: int = 5) -> list[dict[str, Any]]:
     """Send the email Deliveries that are due, each through the worker of its own account. Returns each Delivery as written; empty where the site has no email channel.
 
     They go in the order they became due and, among those due together (the messages a night's quiet hours held, released at one moment), in the order they were made, so held
@@ -33,7 +33,10 @@ def send_due_email(deliveries: Deliveries, email: CaducusEmail | Callable[[], Ca
     approval. Checked here, where the message goes, so nothing reaches a reader inside quiet hours whichever way it became ready.
 
     ``before_send(row, now)`` is the last check of an issue that points to a landing page (``list_cadence.issue_page.gate``): it measures the issue again, publishes the page and confirms the site lists
-    it at the address in the email. It answers False when that is not so yet, and the Delivery waits (``waitingFor: landing page``) and is tried again ``retry_minutes`` later."""
+    it at the address in the email. It answers False when that is not so yet, and the Delivery waits (``waitingFor: landing page``) and is tried again ``retry_minutes`` later.
+
+    ``too_late(row, now)`` (``list_cadence.late_issue.guard``) is asked after quiet hours and before anything else: it answers True when it blocked an issue that is far past its time, and the
+    Delivery is left for a person."""
     if email is None:
         return []
     now = now or now_iso()
@@ -52,6 +55,8 @@ def send_due_email(deliveries: Deliveries, email: CaducusEmail | Callable[[], Ca
         if end is not None:
             if row.get("waitingFor") != QUIET_HOURS or row.get("nextAttemptAt") != utc(end):
                 deliveries.wait_until(row, utc(end), QUIET_HOURS, by=BY, now=now)
+            continue
+        if too_late is not None and too_late(row, now):
             continue
         if before_send is not None and not before_send(row, now):
             later = utc((datetime.fromisoformat(utc(now).replace("Z", "+00:00")) + timedelta(minutes=retry_minutes)).isoformat())
