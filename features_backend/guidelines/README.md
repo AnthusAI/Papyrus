@@ -51,3 +51,13 @@ Sections and languages add to the publication's rules.
 
 - [Each site's JSON writing guidelines are converted to guideline files once](guidelines-cloud-conversion.feature)
 - [The bundled example mission and sections belong to no publication](neutral-example-seed.feature)
+
+## Not yet placed in the reading order
+
+Added by scripts/generate_feature_chapters.py. Move each entry into the group it belongs to, and say in your own words what it specifies.
+
+<!-- generated:chapter-features -->
+- [A learned rule has no effect until an admin accepts it](learned-guidelines.feature)
+- [What the drafter learned can be seen, judged and undone](learned-undo.feature)
+- [A later edit against a learned rule proposes narrowing it](learned-contradiction.feature)
+<!-- /generated:chapter-features -->

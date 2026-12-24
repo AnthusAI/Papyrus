@@ -37,6 +37,10 @@ ANNOUNCEMENT_REVIEW_SCOPES = ("channel", "kind", "list")
 ANNOUNCEMENT_LIST_OPERATIONS = ("announcements_lists_update", "announcements_lists_delete")
 
 
+#: The changes to the learned rules (``announcements.learned_rules``): an admin's, and never an editor's.
+LEARNED_RULE_OPERATIONS = ("announcements_learned_rules_propose", "announcements_learned_rules_propose_change", "announcements_learned_rules_accept", "announcements_learned_rules_reject", "announcements_learned_rules_retire")
+
+
 def refusal(code: str, message: str) -> dict[str, Any]:
     return {"ok": False, "error": code, "message": message}
 
@@ -75,6 +79,8 @@ def handle(event: dict[str, Any], store: AgentPolicyStore, environ: Mapping[str,
             return announcement_review(store, site_tenant_id, caller, request)
         if request.get("op") in ANNOUNCEMENT_LIST_OPERATIONS:
             return list_settings_change(store, site_tenant_id, caller, request)
+        if request.get("op") in LEARNED_RULE_OPERATIONS:
+            return learned_rules_change(store, site_tenant_id, caller, request)
         if request.get("op") in POKE_IN_OPERATIONS:
             return poke_in(store, site_tenant_id, caller, request, services)
         if request.get("op") in CONSOLE_RUNG_OPERATIONS:
@@ -163,6 +169,22 @@ def list_settings_change(store: AgentPolicyStore, site_tenant_id: str, caller: C
     except ListSettingsError as error:
         return refusal(error.code, error.message)
     return {"ok": True, "version": state.version, "document": state.document}
+
+
+def learned_rules_change(store: AgentPolicyStore, site_tenant_id: str, caller: Caller, request: Mapping[str, Any]) -> dict[str, Any]:
+    """Propose, accept, reject or retire a learned rule on the caller's own site, with the code the local store runs (``announcements.learned_rules.apply_request``). ``caller`` is an admin: the role check above has passed."""
+    from papyrus_content.announcements.learned_rules import LearnedRuleError, LearnedRulesStore, apply_request as apply_learned_rule_request
+    from papyrus_content.announcements.records import now_iso
+
+    tenant_id = validate_tenant_id(site_tenant_id)
+    given = request.get("tenantId")
+    if given not in (None, "") and given != tenant_id:
+        return refusal("not_authorized", "That tenant is not this site's.")
+    try:
+        rules = apply_learned_rule_request(LearnedRulesStore(store.site_store, now=now_iso), tenant_id, caller.subject, request)
+    except LearnedRuleError as error:
+        return refusal(error.code, error.message)
+    return {"ok": True, "version": rules.version, "rules": rules.rules}
 
 
 def handle_deploy_migration(event: Mapping[str, Any], store: AgentPolicyStore, site_tenant_id: str) -> dict[str, Any]:
