@@ -13,6 +13,7 @@ from typing import Any, Callable, Mapping
 SWITCH_ENVIRONMENT_VARIABLE = "PAPYRUS_SEND_POLICY_TO_CYCLOTRON"
 SWITCH_ON_VALUES = ("1", "true", "on", "yes")
 SET_POLICY_OPERATION = "setPolicy"
+MAXIMUM_POLICY_CHARACTERS = 200_000
 UNKNOWN_OPERATION_STATUS = 400
 UNKNOWN_OPERATION_DETAIL = "publication contract with a machine request id required"
 POLICY_ROW_PREFIX = "POLICY#"
@@ -70,6 +71,9 @@ def send_policy_for_publication(*, publication: Mapping[str, Any], policy_text: 
     fingerprint = policy_fingerprint(policy_text)
     if stored_row and stored_row.get("fingerprint") == fingerprint and stored_row.get("output") == output:
         return {"state": UNCHANGED}, None
+    if len(policy_text) > MAXIMUM_POLICY_CHARACTERS:
+        failure = f"policy is {len(policy_text)} characters; Cyclotron accepts at most {MAXIMUM_POLICY_CHARACTERS}, so it was not sent"
+        return {"state": FAILED, "reason": failure}, {**(stored_row or {}), "output": output, "lastFailure": failure, "lastFailureAt": sent_at}
     try:
         answer = send(set_policy_request_body(contract_version, output, policy_text))
     except PolicyOperationNotAvailable:
@@ -77,5 +81,5 @@ def send_policy_for_publication(*, publication: Mapping[str, Any], policy_text: 
     except Exception as error:
         failure = f"{type(error).__name__}: {error}"[:300]
         return {"state": FAILED, "reason": failure}, {**(stored_row or {}), "output": output, "lastFailure": failure, "lastFailureAt": sent_at}
-    row = {"output": output, "fingerprint": fingerprint, "sentAt": sent_at, "revision": answer.get("revision")}
-    return {"state": SENT, "revision": answer.get("revision")}, row
+    row = {"output": output, "fingerprint": fingerprint, "sentAt": sent_at, "revision": answer.get("revision"), "labStatus": answer.get("status")}
+    return {"state": SENT, "revision": answer.get("revision"), "labStatus": answer.get("status")}, row

@@ -417,6 +417,7 @@ def _validate_router_config(raw: dict) -> dict:
     return {"mode": mode, "enabled": raw.get("enabled", True) is not False,
             "holdDecisions": raw.get("holdDecisions") is True,
             "decisions": decisions, "feedback": True,   # always: editors' votes on Cyclotron-decided stories are sent in live mode
+            "sendPolicyToCyclotron": raw.get("sendPolicyToCyclotron") is True,
             "publications": publications, "cyclotron": validate_cyclotron_block(raw.get("cyclotron") or {}, mode), **post_since, **account_scope}
 
 
@@ -3692,12 +3693,12 @@ def read_policy_text_from_site(publication: dict) -> str:
 
 def run_policy_send(store, config: dict, cyclotron: CyclotronClient, *, monitor_id: str, now: float,
                     read_policy_text: Callable[[dict], str] = read_policy_text_from_site,
-                    switched_on: Callable[[], bool] = sending_is_switched_on,
+                    switched_on: Callable[[], bool] | None = None,
                     time_left: Callable[[], float] = lambda: 1e9) -> dict:
     """The `cyclotron-status` task's second job: hand each publication's current policy to the lab once per change.
     Off unless the shared switch is on, quiet while the lab lacks the operation, and a failure here never touches the policy edit
     or the status reads: the row keeps the failure and the next run tries again."""
-    if not switched_on():
+    if not (switched_on() if switched_on is not None else config.get("sendPolicyToCyclotron") is True or sending_is_switched_on()):
         return {"status": "disabled"}
     if config["mode"] != "live" or config["decisions"] != "cyclotron":
         return {"status": "skipped", "reason": "not a live Cyclotron monitor"}

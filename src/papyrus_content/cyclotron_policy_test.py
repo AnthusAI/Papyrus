@@ -34,7 +34,7 @@ def test_the_request_names_the_output_and_carries_the_text_with_a_request_id_tha
 
 def test_a_sent_policy_is_remembered_by_fingerprint_and_not_sent_again():
     outcome, row = send_with(lambda body: {"revision": 3})
-    assert outcome == {"state": SENT, "revision": 3} and row["fingerprint"] == policy_fingerprint(SYNTHETIC_POLICY)
+    assert outcome == {"state": SENT, "revision": 3, "labStatus": None} and row["fingerprint"] == policy_fingerprint(SYNTHETIC_POLICY)
     calls = []
     again, no_row = send_with(lambda body: calls.append(body), stored=row)
     assert again == {"state": UNCHANGED} and no_row is None and calls == []
@@ -56,3 +56,15 @@ def test_a_failure_keeps_the_earlier_fingerprint_so_the_next_run_tries_again():
 
 def test_an_empty_policy_is_never_sent():
     assert send_with(lambda body: 1 / 0, policy="") == ({"state": NO_POLICY}, None)
+
+
+def test_a_policy_over_the_limit_fails_with_a_clear_message_without_being_sent():
+    from papyrus_content.cyclotron_policy import MAXIMUM_POLICY_CHARACTERS
+    calls = []
+    outcome, row = send_with(lambda body: calls.append(body), policy="x" * (MAXIMUM_POLICY_CHARACTERS + 1))
+    assert calls == [] and outcome["state"] == FAILED and "at most 200000" in outcome["reason"] and row["lastFailure"] == outcome["reason"]
+
+
+def test_the_labs_saved_or_unchanged_status_is_kept_with_the_revision():
+    outcome, row = send_with(lambda body: {"status": "unchanged", "revision": 7})
+    assert outcome == {"state": SENT, "revision": 7, "labStatus": "unchanged"} and row["labStatus"] == "unchanged"

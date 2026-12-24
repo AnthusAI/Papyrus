@@ -3581,6 +3581,17 @@ def test_nothing_is_sent_while_the_shared_switch_is_off(table):
     assert cyclotron.set_policy_bodies == []
 
 
+def test_the_router_config_can_turn_sending_on_without_the_environment_switch(table):
+    store, cyclotron = setup_router(table)
+    config = validate_router_config(table.get_item({"pk": "MONITOR#hn", "sk": "CONFIG#router"})["Item"])
+    assert config["sendPolicyToCyclotron"] is False
+    client = CyclotronClient(config, sign=lambda m, u, b: {}, http=cyclotron.http, sleep=lambda s: None, clock=lambda: 0)
+    assert mr.run_policy_send(store, config, client, monitor_id="hn", now=1, read_policy_text=lambda p: POLICY_SENT_BY_TEST) == {"status": "disabled"}
+    config["sendPolicyToCyclotron"] = True
+    result = mr.run_policy_send(store, config, client, monitor_id="hn", now=1, read_policy_text=lambda p: POLICY_SENT_BY_TEST)
+    assert result["status"] == "complete"
+
+
 def test_a_lab_without_the_operation_is_not_available_yet_and_leaves_no_record_or_failure(table):
     store, cyclotron = setup_router(table)
     result = policy_run(table, store, cyclotron)
