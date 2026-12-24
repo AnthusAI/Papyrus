@@ -761,6 +761,13 @@ def run_home_page_snapshot_task(client, task: dict | None = None) -> dict:
     return {"ok": True, **report}
 
 
+def pass_paused_too_long(jobs, result: dict) -> bool:
+    """A pass stopped between two parts with nobody running its next part for ``PAUSED_PASS_SWEEP_MINUTES``: its drain met a busy site and went away, and the sweep runs
+    only every few minutes, so waiting the full ``SWEEP_AFTER_MINUTES`` would leave a long pass idle for most of its time."""
+    paused_for = next((entry["minutes"] for entry in result["waiting"] if entry["itemId"] == ITEM_PAGES_JOB and entry["state"] == QUEUED), None)
+    return paused_for is not None and paused_for >= PAUSED_PASS_SWEEP_MINUTES and bool((jobs.status(ITEM_PAGES_JOB) or {}).get(RESUME_AFTER))
+
+
 def run_freshness_check() -> dict:
     """The scheduled freshness check (PPY-2d24fe): how long the site's oldest unfinished build has waited, as the metric its alarm watches.
     Reads the lock table by key only. A failure raises, so the invocation is dead-lettered and the dead-letter alarm says so."""
@@ -769,11 +776,12 @@ def run_freshness_check() -> dict:
         return {"ok": True, "skipped": "no projection lock table"}
     result = freshness_check(jobs)
     print(freshness_metric_line(result))
-    if result["oldestMinutes"] >= SWEEP_AFTER_MINUTES:
+    if result["oldestMinutes"] >= SWEEP_AFTER_MINUTES or pass_paused_too_long(jobs, result):
         after_release(jobs)   # whatever is waiting this long lost its holder, or was deferred as the holder let go: ask for it again
     return {"ok": True, **result}
 
 
+PAUSED_PASS_SWEEP_MINUTES = 2.0
 SWEEP_AFTER_MINUTES = 10.0   # the freshness check asks again for work that has waited this long
 BUILD_TASKS = ("item", "item-pages", "drain", DEPLOY_RENDER_TASK)   # the tasks that queue themselves in the build queue when the site is busy
 

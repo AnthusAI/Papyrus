@@ -618,6 +618,21 @@ class AsynchronousPublishTest(LockTableCase):
         self.assertGreaterEqual(result["oldestMinutes"], 10)
         self.assertIn(task, [{key: value for key, value in asked.items() if key != "tenantId"} for asked in self.scheduled[asked_before:]])
 
+    def test_a_pass_paused_between_parts_is_asked_for_again_by_the_sweep_after_two_minutes_not_ten(self) -> None:
+        job, _joined = self.jobs.request("__item-pages__", None)
+        self.jobs.start("__item-pages__", job["jobId"])
+        self.jobs.pause("__item-pages__", job["jobId"], "story-5")
+        asked_before = len(self.scheduled)
+        real_check = handler.freshness_check
+        paused_at = self.jobs.clock()
+        with mock.patch.object(handler, "freshness_check", side_effect=lambda jobs: real_check(jobs, clock=lambda: paused_at + 30)):
+            handler.run_freshness_check()
+        self.assertEqual(len(self.scheduled), asked_before)
+        with mock.patch.object(handler, "freshness_check", side_effect=lambda jobs: real_check(jobs, clock=lambda: paused_at + 3 * 60)):
+            result = handler.run_freshness_check()
+        self.assertLess(result["oldestMinutes"], 10)
+        self.assertEqual(self.scheduled[asked_before:], [{"task": "drain"}])
+
     def test_a_build_task_that_still_raises_names_its_task_in_the_failure(self) -> None:
         with mock.patch.object(handler, "_run_projection_task", side_effect=self.busy_site()):
             with self.assertRaises(handler.ProjectionTaskFailed) as raised:
