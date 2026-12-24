@@ -72,7 +72,7 @@ def _entry(settings: Settings, wanted: Mapping[str, Any]) -> dict[str, Any] | No
     return {"name": name, "cadence": cadence, "timeZone": zone, "template": roundup_email.TEMPLATE}
 
 
-def trial_send(settings: Settings, mailer: Any, postal: Callable[[], str | None], event: Mapping[str, Any], *, renderer: ThemedRenderer | None = None) -> dict[str, Any]:
+def trial_send(settings: Settings, mailer: Any, postal: Callable[[], str | None], event: Mapping[str, Any], *, renderer: ThemedRenderer | None = None, remember: Callable[[str], None] | None = None) -> dict[str, Any]:
     """``{statusCode, body}`` for one test send. ``mailer`` is the site's ``SiteMailer``; ``postal`` reads the site's postal address. With ``dryRun`` everything is checked and rendered and nothing is mailed."""
     identity = event.get("identity") or {}
     if not has_editor_rights(identity.get("groups")):
@@ -105,9 +105,12 @@ def trial_send(settings: Settings, mailer: Any, postal: Callable[[], str | None]
     except (roundup_email.RoundupError, ValueError) as error:
         return refusal(422, "render_failed", str(error))
     subject = SUBJECT_PREFIX + rendered.subject
+    message_id = None
     if not wanted.get("dryRun"):
-        mailer.send(to_address=recipient, subject=subject, text=rendered.text, html=rendered.html, tags=dict(TEST_TAGS), headers=None)
-    return reply(200, ok=True, sent=not wanted.get("dryRun"), dryRun=bool(wanted.get("dryRun")), subject=subject, entries=len(issue.entries))
+        message_id = mailer.send(to_address=recipient, subject=subject, text=rendered.text, html=rendered.html, tags=dict(TEST_TAGS), headers=None)
+    if message_id and remember is not None:
+        remember(message_id)
+    return reply(200, ok=True, sent=not wanted.get("dryRun"), dryRun=bool(wanted.get("dryRun")), subject=subject, entries=len(issue.entries), to=recipient, **({"messageId": message_id} if message_id else {}))
 
 
 def _site_url(settings: Settings) -> str:
@@ -118,16 +121,19 @@ def _site_url(settings: Settings) -> str:
 def email_trial_send(event: Mapping[str, Any], environment: Mapping[str, str] | None = None) -> dict[str, Any]:
     """The email function's answer to a direct invocation from the AppSync operation (``handler.email``); builds only what a test copy needs."""
     import os
+    import time
     from email.utils import formataddr
 
     import boto3
     from caducus.notify.channels.email import SesMailer
+    from caducus.notify.store import DynamoStore
 
     from papyrus_content.newsletter.postal import PostalAddress
 
-    from .sending import SiteMailer
+    from .sending import SiteMailer, record_test_send
 
     environment = os.environ if environment is None else environment
     settings = Settings.from_environment(environment)
     mailer = SiteMailer(SesMailer(boto3.client("sesv2"), formataddr((settings.from_name, settings.from_address)), settings.configuration_set), settings.site_id, settings.configuration_set)
-    return trial_send(settings, mailer, PostalAddress(settings.site_id, boto3.client("ssm")).resolve, event)
+    store = DynamoStore(boto3.resource("dynamodb").Table(environment["TABLE_NAME"]))
+    return trial_send(settings, mailer, PostalAddress(settings.site_id, boto3.client("ssm")).resolve, event, remember=lambda message_id: record_test_send(store, message_id, time.time()))

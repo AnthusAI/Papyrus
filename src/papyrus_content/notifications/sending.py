@@ -28,6 +28,9 @@ LOGGER = logging.getLogger("papyrus.notifications.sending")
 PUBLIC_CLASS = "public"
 MESSAGE_PARTITION = "MSG#"
 MESSAGE_SORT = "DELIVERY"
+TEST_PARTITION = "TESTMSG#"
+TEST_SORT = "SEND"
+TEST_RETENTION_SECONDS = 30 * 24 * 3600
 #: The SES v2 ``SendEmail`` error for paused sending (botocore's sesv2 service model lists ``SendingPausedException``; the
 #: model documents it for the account, and whether it also covers a configuration set is confirmed on the first forced pause).
 PAUSED_CODE = "SendingPausedException"
@@ -156,6 +159,8 @@ def apply_ses_event(
     Returns what happened."""
     detail = envelope.get("detail") or {}
     mail = detail.get("mail") or {}
+    if _tag(mail, "site") == settings.site_id and _tag(mail, "kind") == "test":
+        return record_test_event(store, detail)
     if _tag(mail, "site") != settings.site_id or not _tag(mail, "delivery"):
         return "ignored"
     kind = detail.get("eventType")
@@ -183,3 +188,22 @@ def apply_ses_event(
     if audience is not None and status in ("bounced", "complained"):
         audience.provider_event(delivery["recipientKey"], status)  # suppresses readers; ignores operators
     return status
+
+
+def record_test_send(store: Store, message_id: str, now: float) -> None:
+    """Remember that a test copy was handed to the mail provider, so the events that follow can be kept against its message id."""
+    store.put({"pk": TEST_PARTITION + message_id, "sk": TEST_SORT, "sentAt": int(now), "events": [], "expiresAt": int(now) + TEST_RETENTION_SECONDS})
+
+
+def record_test_event(store: Store, detail: Mapping[str, Any]) -> str:
+    """Keep one SES event (Delivery, Bounce, Complaint, DeliveryDelay, Reject) against the test copy it is about. Only the type and the time are kept, never an address."""
+    kind = detail.get("eventType")
+    message_id = (detail.get("mail") or {}).get("messageId")
+    if kind not in ("Delivery", "Bounce", "Complaint", "DeliveryDelay", "Reject") or not isinstance(message_id, str):
+        return "ignored"
+    if store.get(TEST_PARTITION + message_id, TEST_SORT) is None:
+        return "unknown_test_message"
+    at = ((detail.get(kind[0].lower() + kind[1:]) or {}).get("timestamp")) or (detail.get("mail") or {}).get("timestamp") or ""
+    detail_text = (detail.get("bounce") or {}).get("bounceType") if kind == "Bounce" else None
+    store.update(TEST_PARTITION + message_id, TEST_SORT, lambda row: {**(row or {}), "events": [*((row or {}).get("events") or []), {"type": kind, "at": at, **({"detail": detail_text} if detail_text else {})}]})
+    return "test_" + kind.lower()

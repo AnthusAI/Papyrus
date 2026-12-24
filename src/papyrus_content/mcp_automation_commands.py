@@ -180,9 +180,12 @@ class StaffAutomationCommands:
             if dryRun:
                 raise tools.Unavailable("This site sends through the older newsletter plugin, which has no dry run: run the test send itself.") from None
             answer = self._newsletter(principal, NEWSLETTER_TEST_SEND_MUTATION, "newsletterTestSend", {"issueId": delivery}, "Test send")
-        done = {"delivery": delivery, "sent": None if dryRun else "test", "to": "the account you are signed in as", "approved": False, "scheduled": False, "readersReached": 0}
+        recipient_address = answer.get("to") if isinstance(answer, dict) and isinstance(answer.get("to"), str) else "the account you are signed in as"
+        done = {"delivery": delivery, "sent": None if dryRun else "test", "to": recipient_address, "approved": False, "scheduled": False, "readersReached": 0}
         if isinstance(answer, dict) and answer.get("subject"):
             done["subject"] = answer["subject"]
+        if isinstance(answer, dict) and answer.get("messageId"):
+            done["messageId"] = answer["messageId"]
         return {**done, "dryRun": True, "note": "Dry run: the copy was checked and rendered, and nothing was sent."} if dryRun else done
 
     # --- procedures ----------------------------------------------------------------------------------------------------------------------------

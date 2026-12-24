@@ -333,7 +333,14 @@ template.hasResourceProperties("AWS::Events::Rule", { ScheduleExpression: "rate(
 template.hasResourceProperties("AWS::Events::Rule", {
   EventPattern: {
     source: ["aws.ses"],
-    detail: { mail: { tags: { "ses:configuration-set": ["papyrus-example"], delivery: [{ exists: true }], site: ["example"] } } },
+    detail: {
+      mail: {
+        $or: [
+          { tags: { "ses:configuration-set": ["papyrus-example"], site: ["example"], delivery: [{ exists: true }] } },
+          { tags: { "ses:configuration-set": ["papyrus-example"], site: ["example"], kind: ["test"] } },
+        ],
+      },
+    },
   },
 });
 assert.ok(!JSON.stringify(template.toJSON()).match(/"(open|click|Open|Click)"/), "open and click events are never enabled");
