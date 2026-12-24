@@ -58,4 +58,4 @@ Feature: An editor or an agent lists roundup issues and mails a test copy to the
     Then the site was asked for the newsletter plugin's test send of the issue "delivery-9"
 
   Scenario: The three commands are on the command line and on the hosted tools
-    Then the commands "announcements issues list", "announcements issues show" and "announcements deliveries test-send" are registered, and the test send takes only the delivery and a dry run
+    Then the commands "announcements issues list", "announcements issues show" and "announcements deliveries test-send" are registered, and the test send takes the delivery, an optional address and a dry run

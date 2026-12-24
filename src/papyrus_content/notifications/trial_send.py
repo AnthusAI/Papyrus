@@ -16,7 +16,7 @@ from papyrus_content.list_cadence import roundup_email
 from papyrus_content.newsletter import addresses
 from papyrus_content.staff_groups import has_editor_rights
 
-from . import test_copies
+from . import trial_copies
 from .renderer import ThemedRenderer
 from .settings import Settings
 
@@ -143,7 +143,7 @@ def email_trial_send(event: Mapping[str, Any], environment: Mapping[str, str] | 
     settings = Settings.from_environment(environment)
     mailer = SiteMailer(SesMailer(boto3.client("sesv2"), formataddr((settings.from_name, settings.from_address)), settings.configuration_set), settings.site_id, settings.configuration_set)
     store = DynamoStore(boto3.resource("dynamodb").Table(environment["TABLE_NAME"]))
-    other = test_copies.handle(store, event, _input(event), int(time.time()))
+    other = trial_copies.handle(store, event, _input(event), int(time.time()))
     if other is not None:
         return other
-    return trial_send(settings, mailer, PostalAddress(settings.site_id, boto3.client("ssm")).resolve, event, remember=lambda message_id: record_test_send(store, message_id, time.time()), testers=lambda: test_copies.tester_addresses(store))
+    return trial_send(settings, mailer, PostalAddress(settings.site_id, boto3.client("ssm")).resolve, event, remember=lambda message_id: record_test_send(store, message_id, time.time()), testers=lambda: trial_copies.tester_addresses(store))
