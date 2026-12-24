@@ -322,9 +322,11 @@ def shorten_lease_wait(context, seconds: float) -> None:
         lease.wait_seconds = min(lease.wait_seconds, seconds)
 
 
-def waiting_for_lease(context, seconds: float | None):
+def waiting_for_lease(context, seconds: float | None, *, ahead_of_drain: bool = False):
     """The context with its lease wait set to ``seconds``. With None the caller is a person or an agent waiting on the answer: the lease takes
-    its place in line ahead of the drain (``ProjectionLease.interactive``) and waits ``INTERACTIVE_LEASE_WAIT_SECONDS``. For a background task that nobody waits for, pass its wait."""
+    its place in line ahead of the drain (``ProjectionLease.interactive``) and waits ``INTERACTIVE_LEASE_WAIT_SECONDS``. For a background task that nobody waits for, pass its wait.
+    ``ahead_of_drain`` keeps that place in line for a long wait too: a page refresh an editor or agent asked for may wait the whole invocation, yet the pass or drain
+    holding the lease must still let it in between two builds (a forced re-render of one Story once waited 855 seconds behind them)."""
     lease = getattr(context, "lease", None)
     if not isinstance(getattr(lease, "wait_seconds", None), (int, float)):
         return context
@@ -333,6 +335,8 @@ def waiting_for_lease(context, seconds: float | None):
         lease.wait_seconds = INTERACTIVE_LEASE_WAIT_SECONDS
     else:
         lease.wait_seconds = seconds
+        if ahead_of_drain:
+            lease.interactive = True
     return context
 
 
@@ -412,7 +416,7 @@ def refresh_service(client, who: str = "content-actions", lease_wait: float | No
     This function is the only place the operations purge: it enforces the per-call path cap and dry-run-first. A caller never needs ``cloudfront:CreateInvalidation`` itself."""
     return RefreshService(
         distribution_id=(os.environ.get(EDGE_DISTRIBUTION_ENV) or "").strip() or None,
-        context=lambda: waiting_for_lease(projection_context(client), lease_wait),
+        context=lambda: waiting_for_lease(projection_context(client), lease_wait, ahead_of_drain=True),
         budget=budget_from_environment(os.environ),
         public_url=(os.environ.get("PAPYRUS_SITE_PUBLIC_URL") or "").strip() or None,
     )
