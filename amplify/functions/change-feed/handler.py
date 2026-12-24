@@ -46,8 +46,9 @@ def listener_index(site) -> Any:
     return _INDEX
 
 
-def handler(event: dict[str, Any], context: Any = None, *, index=None, send=None, environment=None, thread_of=None, item_of=None, dynamo=None) -> dict[str, Any]:
+def handler(event: dict[str, Any], context: Any = None, *, index=None, send=None, environment=None, thread_of=None, item_of=None, dynamo=None, enabled=None) -> dict[str, Any]:
     from papyrus_content import change_feeds, item_change_feed
+    from papyrus_content.agent_enabled import AutomationEnabledReader
     from papyrus_content.agent_wakes import wake_sender
     from papyrus_content.localize.dispatch import decode_image
 
@@ -79,7 +80,7 @@ def handler(event: dict[str, Any], context: Any = None, *, index=None, send=None
         records = [record for record in records if record["eventSourceARN"] not in extras]
     result = change_feeds.handle(records, streams=streams, decode=decode_image,
                                  listeners=lambda: (index or listener_index(site)).document(), send=send or wake_sender(), site=site,
-                                 thread_of=threads)
+                                 thread_of=threads, enabled=enabled if enabled is not None else (AutomationEnabledReader(_client(site)) if records else None))
     print(json.dumps({"event": "papyrus_change_feed", "records": len(event.get("Records", [])), "wakesSent": result["wakesSent"], "failed": len(result["batchItemFailures"])}))
     failures = {entry["itemIdentifier"] for entry in result["batchItemFailures"]}
     if history_failure is not None:

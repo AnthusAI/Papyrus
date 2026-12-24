@@ -31,10 +31,11 @@ import type { AgentPiece } from "./stack";
  */
 
 export const ITEM_STREAM_VIEW = dynamodb.StreamViewType.NEW_AND_OLD_IMAGES;
-/** `getSiteDocument`: the listener index and the agent policy. The gate (PPY-67e3cd, PPY-4e7e8b) reads a Story's versions and keeps its loop count on the current one, and raises the hard gate once. */
+/** `getAutomation`: whether a listening agent is enabled, one read by id, so a disabled agent gets no wake. `getSiteDocument`: the listener index and the agent policy. The gate (PPY-67e3cd, PPY-4e7e8b) reads a Story's versions and keeps its loop count on the current one, and raises the hard gate once. */
 export const ITEM_FEED_API_FIELDS = [
   "Query/fields/getSiteDocument",
   "Query/fields/getSiteDocumentVersion",
+  "Query/fields/getAutomation",
   "Query/fields/listItemsByLineageAndVersion",
   "Query/fields/getItem",
   "Mutation/fields/updateItem",
