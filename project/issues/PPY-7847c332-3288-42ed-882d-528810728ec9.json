@@ -3,17 +3,30 @@
   "title": "Blocked posts: the canonical-URL check disagrees with the card URL",
   "description": "MoM Deliveries blocked since 12-09: 'the post URL is not the Story canonical published URL (https://.../posts/<slug>/)' while deliveries preview builds https://.../<section>/<slug>.html. Related to the slug-agnostic URL work (PPY-461dbb). Investigate which is canonical; do not release blocked posts until settled.",
   "type": "task",
-  "status": "open",
+  "status": "closed",
   "priority": 1,
   "assignee": null,
   "creator": null,
   "parent": "PPY-fb809ae7-26de-41d5-976c-c2cd72245b18",
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "4c6123ea-1274-4fa2-9c83-57bdb79aa4fa",
+      "author": "unknown",
+      "text": "Closing 2026-12-24 (board reconcile): settled: no blocked Delivery on Machines on Machines now carries the canonical-URL reason. The five blocked ones on 2026-12-24 are all 'check failed: facts' (claim not in the Story). The address side was fixed by #2781 (preview through the site's function), #2986 (thread relinked to the canonical address on publish) and #2861 (cover size). The canonical address on a site that serves types under their own segment is /articles/<id>/<slug>/.",
+      "created_at": "2026-12-24T05:16:32.548628Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-sonnet-5-5",
+        "name": "board-reconcile-2026-12-23"
+      }
+    }
+  ],
   "created_at": "2026-12-14T22:12:46.259624Z",
-  "updated_at": "2026-12-14T22:12:46.259660Z",
-  "closed_at": null,
+  "updated_at": "2026-12-24T05:16:33.021072Z",
+  "closed_at": "2026-12-24T05:16:33.020779Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {}
