@@ -16,6 +16,7 @@ everything requested worked.
 
 from __future__ import annotations
 
+import contextlib
 import datetime as dt
 import email.utils
 import time
@@ -101,8 +102,30 @@ class RefreshService:
         except RefreshError:   # a lane that cannot read the site cannot say, so the paths are read as they are written
             return False
 
-    def refresh_story(self, lineage: str, *, dry_run: bool = False, confirm: bool = False, force_paths: int | None = None) -> dict[str, Any]:
+    @contextlib.contextmanager
+    def _one_story(self, lineage: str):
+        """An operation on one Story: say at once, from one read by key, when it has no published version (a draft has no public page to refresh), then read the
+        site once for the whole operation instead of once for each step."""
         context = self._projection()
+        source = context.source
+        is_published = getattr(source, "is_published", None)
+        if is_published is not None and not is_published(lineage):
+            raise RefreshError("not_published", f"The Story {str(lineage).strip()!r} is not published. Only a published Story has pages to refresh; a draft or a revision has none until it is published.")
+        hold = getattr(source, "hold_site_index", None)
+        if hold is not None:
+            hold()
+        try:
+            yield context
+        finally:
+            release = getattr(source, "release_site_index", None)
+            if release is not None:
+                release()
+
+    def refresh_story(self, lineage: str, *, dry_run: bool = False, confirm: bool = False, force_paths: int | None = None) -> dict[str, Any]:
+        with self._one_story(lineage) as context:
+            return self._refresh_story(context, lineage, dry_run=dry_run, confirm=confirm, force_paths=force_paths)
+
+    def _refresh_story(self, context: Any, lineage: str, *, dry_run: bool, confirm: bool, force_paths: int | None) -> dict[str, Any]:
         site = context.source.site_index()
         summary = find_story(site, lineage)
         projector = context.projector
@@ -131,7 +154,12 @@ class RefreshService:
             prefixes = normalize_prefixes(under) if under else []
         except InvalidPagePath as error:
             raise RefreshError("invalid_input", str(error)) from error
-        context = self._projection()
+        if scope == "story":
+            with self._one_story(lineage) as context:
+                return self._rerender(context, scope, lineage, invalidate, dry_run, confirm, force_paths, prefixes)
+        return self._rerender(self._projection(), scope, lineage, invalidate, dry_run, confirm, force_paths, prefixes)
+
+    def _rerender(self, context: Any, scope: str, lineage: str | None, invalidate: bool, dry_run: bool, confirm: bool, force_paths: int | None, prefixes: list[str]) -> dict[str, Any]:
         context.invalidate = None   # this operation purges, below, with exact paths; the engine's own purge turns a big run into /*
         site = context.source.site_index()
         projector = context.projector
@@ -168,7 +196,10 @@ class RefreshService:
     def update_live(self, lineage: str, *, dry_run: bool = False, confirm: bool = False, force_paths: int | None = None, verify_seconds: int = 30) -> dict[str, Any]:
         """The whole editing loop for one Story: re-project its page and twin, purge exactly those pages and the index pages that list it (both URL
         forms), and check the public URL shows the published version (the source-version marker)."""
-        context = self._projection()
+        with self._one_story(lineage) as context:
+            return self._update_live(context, lineage, dry_run=dry_run, confirm=confirm, force_paths=force_paths, verify_seconds=verify_seconds)
+
+    def _update_live(self, context: Any, lineage: str, *, dry_run: bool, confirm: bool, force_paths: int | None, verify_seconds: int) -> dict[str, Any]:
         context.invalidate = None
         site = context.source.site_index()
         summary = find_story(site, lineage)
