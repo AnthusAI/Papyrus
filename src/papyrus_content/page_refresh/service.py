@@ -183,6 +183,8 @@ class RefreshService:
                 raise RefreshError("no_pages_match", f"No index page has a URL path starting with {', '.join(prefixes)}. This site has {len(every)} index page files; the first are: {', '.join('/' + key for key in every[:8])}.")
             target["under"] = prefixes
         planned_paths = paths_for_page_keys(planned, url_style_of(projector), named_addresses(projector)) if invalidate else []
+        purging_off = bool(self.purging_off_reason) and invalidate
+        invalidate = invalidate and not purging_off
         verdict = self._guard(planned_paths, dry_run=dry_run, confirm=confirm, force_paths=force_paths, requested=invalidate)
         if verdict["dry"] or verdict["refusal"]:
             result = self._finish("site_rerender_pages", target, planned_paths, dry_run=dry_run, invalidate=invalidate, confirm=confirm, force_paths=force_paths, verdict=verdict)
@@ -195,6 +197,8 @@ class RefreshService:
         pages = [key for key in dict.fromkeys([*requested_story_pages, *written, *report.deleted]) if key.endswith(PAGE_SUFFIXES)]
         result = self._finish("site_rerender_pages", target, paths_for_page_keys(pages, url_style_of(projector), named_addresses(projector)) if invalidate else [], dry_run=False, invalidate=invalidate, confirm=True, force_paths=force_paths)
         result["rendered"] = rendered
+        if purging_off:
+            result["invalidation"] = {**result["invalidation"], "status": "purging-off", "note": self.purging_off_reason}
         result["ok"] = bool(rendered["ok"] and result["invalidation"]["ok"])
         return result
 
@@ -348,7 +352,6 @@ class RefreshService:
 
     def _guard(self, paths: list[str], *, dry_run: bool, confirm: bool, force_paths: int | None, requested: bool = True) -> dict[str, Any]:
         """Decide before anything is written: dry run (asked for, or the default above 5 paths without ``confirm``), or a refusal."""
-        requested = requested and not self.purging_off_reason
         count = len(paths)
         cap = force_paths if force_paths else self.budget.path_cap
         refusal = None
@@ -382,8 +385,6 @@ class RefreshService:
             return {**base, "ok": True, "status": "not-requested"}
         if guard["dry"]:
             return {**base, "ok": True, "status": "dry-run"}
-        if self.purging_off_reason:
-            return {**base, "ok": True, "status": "purging-off", "note": self.purging_off_reason}
         if guard["refusal"]:
             return {**base, "ok": False, "status": "refused", "error": guard["refusal"]["message"]}
         if not paths:
