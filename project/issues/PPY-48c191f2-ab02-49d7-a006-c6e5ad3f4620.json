@@ -3,17 +3,30 @@
   "title": "blocked list: reasons that say only 'check failed' name no check",
   "description": "5 of 8 blocked Deliveries on MoM say 'check failed'; the attempt or check result that failed must be in the reason. Plan, not built.",
   "type": "task",
-  "status": "open",
+  "status": "closed",
   "priority": 2,
   "assignee": null,
   "creator": null,
   "parent": "PPY-fb809ae7-26de-41d5-976c-c2cd72245b18",
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "1e2a4cf5-5689-4314-ada3-5adb8e2e6c6a",
+      "author": "unknown",
+      "text": "Closing 2026-12-24 (board reconcile): done: a blocked Delivery's reason now names the check ('check failed: facts: This claim is not in the Story: ...'), seen on Machines on Machines 2026-12-24 in 'announcements blocked list'.",
+      "created_at": "2026-12-24T05:16:33.478522Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-sonnet-5-5",
+        "name": "board-reconcile-2026-12-23"
+      }
+    }
+  ],
   "created_at": "2026-12-14T22:12:46.050919Z",
-  "updated_at": "2026-12-14T22:12:46.050956Z",
-  "closed_at": null,
+  "updated_at": "2026-12-24T05:16:33.984249Z",
+  "closed_at": "2026-12-24T05:16:33.983977Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {}
