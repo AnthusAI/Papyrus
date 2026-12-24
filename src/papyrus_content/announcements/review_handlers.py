@@ -400,7 +400,9 @@ DOOR_READ_OPERATIONS = ("announcements_dry_run",)
 
 
 def uses_read_door(name: str, client_factory: Callable[[], Any] | None, door: bool | None) -> bool:
-    """Whether ``name`` is answered by the site's ``announcementsRead`` door (the same rule as ``uses_write_door``)."""
+    """Whether ``name`` is answered by the site's ``announcementsRead`` door (the same rule as ``uses_write_door``, so the hosted tools, whose function runs on the AWS lane but whose client holds a person's own token, use it too)."""
+    if door == PERSON_SESSION:
+        return name in DOOR_READ_OPERATIONS
     return name in DOOR_READ_OPERATIONS and (client_factory is None if door is None else door) and signed_in_lane()
 
 
