@@ -298,10 +298,18 @@ def step(context):
 
 @then('the audit events record only stage, outcome and an opaque grant identifier')
 def step(context):
-    assert [(e['stage'], e['outcome']) for e in context.events] == [('refresh', 'ok'), ('refresh', 'replay_revoked')]
-    assert all({'stage', 'outcome', 'grant'} <= set(e) <= {'stage', 'outcome', 'grant', 'kind', 'expires'} for e in context.events)
-    for secret in (*context.tokens.values(), context.person['accessToken'], context.person['idToken']):
-        assert str(secret) not in context.audit_text
+    recorded_stages_and_outcomes = [(e['stage'], e['outcome']) for e in context.events]
+    assert recorded_stages_and_outcomes == [('refresh', 'ok'), ('refresh', 'replay_revoked')], f"unexpected audit stages and outcomes: {recorded_stages_and_outcomes}"
+    unexpected_fields = [sorted(set(e) - {'stage', 'outcome', 'grant', 'kind', 'expires'}) for e in context.events if not {'stage', 'outcome', 'grant'} <= set(e) <= {'stage', 'outcome', 'grant', 'kind', 'expires'}]
+    assert not unexpected_fields, f"audit events have unexpected or missing fields: {unexpected_fields}"
+    secrets_by_field = {
+        'access_token': context.tokens['access_token'],
+        'refresh_token': context.tokens['refresh_token'],
+        'person accessToken': context.person['accessToken'],
+        'person idToken': context.person['idToken'],
+    }
+    leaked_fields = [field for field, secret in secrets_by_field.items() if secret in context.audit_text]
+    assert not leaked_fields, f"the audit events contain the value of: {', '.join(leaked_fields)}"
 
 
 # --- Pending authorization ---------------------------------------------------------------------------------------
