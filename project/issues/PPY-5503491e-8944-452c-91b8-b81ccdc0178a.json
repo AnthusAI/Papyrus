@@ -23,16 +23,29 @@
       "type": "relates-to"
     }
   ],
-  "comments": [],
+  "comments": [
+    {
+      "id": "df6c56da-9488-42ba-86e9-c259da3dc772",
+      "author": "unknown",
+      "text": "Check 2026-12-24 on Machines on Machines (read-only, through the connector): the rating agent runs about every minute and every run ends 'nothing, nothing_unrated'. The newest 100 published Stories (2026-11-06 to 2026-12-24; 91 published since 2026-11-23) all carry 3, 4 or 5 stars (32, 50, 18); none is unrated. procedures evidence show rate: rung propose since 2026-11-27, 0 decisions recorded, agreement 'no decisions yet'. Not shown by these reads: which of those stars came from the agent's suggestion and which from a person (the list shows only the effective rating; per-Story signals carry source and ratedBy, not read for each Story), and the X-draft-after-confirming-a-five-star-candidate step. So M3 is not closed: a Story-by-Story check of suggestion versus person rating, and one confirmed five-star candidate producing an X draft, are still to show.",
+      "created_at": "2026-12-24T05:10:38.322469Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-sonnet-5-5",
+        "name": "board-reconcile-2026-12-23"
+      }
+    }
+  ],
   "created_at": "2026-11-22T19:02:56.194438Z",
-  "updated_at": "2026-11-22T19:02:57.858936Z",
+  "updated_at": "2026-12-24T05:10:38.335031Z",
   "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {},
   "agent": {
     "platform": "claude-code",
     "model": "claude-opus-5-5",
     "name": "claude"
-  },
-  "right_now_summary": null,
-  "right_now_updated_at": null,
-  "custom": {}
+  }
 }
