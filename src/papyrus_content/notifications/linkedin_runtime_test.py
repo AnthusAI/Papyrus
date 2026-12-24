@@ -31,7 +31,7 @@ def prepare(mode: str) -> dict[str, str]:
     ssm.put_parameter(Name=KEY, Type="SecureString", Value="secret-for-the-test")
     boto3.resource("dynamodb").Table("x-connection").put_item(Item={"id": "linkedin", "status": "connected", "authorType": "organization", "authorId": AUTHOR_ID, "clientId": "app", "mode": mode})
     ssm.put_parameter(Name=f"/papyrus/alpha/announcements/linkedin/{AUTHOR_ID}/access-token", Type="SecureString", Value=json.dumps({"token": LINKEDIN_TOKEN, "expiresAt": time.time() + 3600}))
-    return {**environment(queue_url), "LINKEDIN_QUEUE_URL": linkedin_queue_url, "X_CONNECTION_TABLE": "x-connection", "X_REFRESH_LEASE_SECONDS": "28"}
+    return {**environment(queue_url), "LINKEDIN_QUEUE_URL": linkedin_queue_url, "LINKEDIN_CONNECTION_TABLE": "x-connection", "LINKEDIN_REFRESH_LEASE_SECONDS": "28"}
 
 
 def build(monkeypatch: pytest.MonkeyPatch, env: dict[str, str]):

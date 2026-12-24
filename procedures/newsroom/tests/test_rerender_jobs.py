@@ -429,6 +429,22 @@ class BackgroundTaskLeaseWaitTest(unittest.TestCase):
         self.assertEqual(widened.lease.wait_seconds, 700.0)
         self.assertEqual(handler.waiting_for_lease(Context(), None).wait_seconds, 120.0)   # no deadline (a test, a local run): the default wait
 
+    def test_a_page_refresh_that_waits_long_still_takes_its_place_ahead_of_the_drain(self) -> None:
+        class Lease:
+            wait_seconds = 120.0
+            interactive = False
+
+        class Context:
+            lease = Lease()
+
+        with mock.patch.object(handler, "projection_context", return_value=Context()):
+            service = handler.refresh_service(object(), lease_wait=855.0)
+            context = service.context()
+        self.assertEqual((context.lease.wait_seconds, context.lease.interactive), (855.0, True))
+        background = Context()
+        background.lease = Lease()
+        self.assertFalse(handler.waiting_for_lease(background, 700.0).lease.interactive)
+
     def test_the_task_asks_for_the_wait_the_invocation_has_left_less_the_drain_reserve(self) -> None:
         asked: list = []
         service = FakeService(WROTE)

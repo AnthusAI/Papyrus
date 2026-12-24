@@ -53,8 +53,17 @@ def role_of_the_linkedin_function(monkeypatch: pytest.MonkeyPatch):
     return install
 
 
+def variables_as_deployed(env: dict[str, str]) -> dict[str, str]:
+    """The environment the synthesized function has: the shared variables, and the LinkedIn function's own names from the grants file (a name this test knows no value for gets a stand-in)."""
+    from .runtime_test import environment as shared_environment
+
+    shared = {**shared_environment(env["EMAIL_QUEUE_URL"]), "LINKEDIN_QUEUE_URL": env["LINKEDIN_QUEUE_URL"], "X_QUEUE_URL": env["EMAIL_QUEUE_URL"]}
+    own = {name: env.get(name, f"stand-in-for-{name}") for name in GRANTS["environmentNamesBeyondTheRouters"]}
+    return {**shared, **own}
+
+
 def start_as_deployed(monkeypatch: pytest.MonkeyPatch, env: dict[str, str], install_role) -> None:
-    for name, value in env.items():
+    for name, value in variables_as_deployed(env).items():
         monkeypatch.setenv(name, value)
     install_role()
 
