@@ -12,8 +12,8 @@ Feature: An announcement is posted through Caducus's x channel and recorded, onc
     And the site announces Articles rated 5 stars, in Dry run
     And the site's X channel is the released Caducus, with X itself a fake server on localhost
 
-  Scenario: The site's own notification kinds register the announcement as a broadcast on X
-    Then the kind story.announce is a broadcast to the channel x in the site's own kinds
+  Scenario: The site's own notification kinds register the announcement as a broadcast on X and LinkedIn
+    Then the kind story.announce is a broadcast to the channels x and linkedin in the site's own kinds
 
   Scenario: Sending hands Caducus one event and the queue's consumer posts it
     Given the mode is On

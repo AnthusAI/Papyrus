@@ -25,7 +25,7 @@ Papyrus announces new Stories on LinkedIn as the site's company page. The channe
 
 ## Switching it on
 
-LinkedIn has its own mode, off until chosen: `papyrus announcements linkedin mode --mode dry_run` drafts and checks LinkedIn posts for the Stories the site's rules select (the same rules as X) and sends nothing; review them as Deliveries on the channel `linkedin`. `--mode on` is for when sending is wired and the owner says go. Running out of LinkedIn access pauses only LinkedIn, never X.
+LinkedIn has its own mode, off until chosen: `papyrus announcements linkedin mode --mode dry_run` drafts and checks LinkedIn posts for the Stories the site's rules select (the same rules as X) and sends nothing; review them as Deliveries on the channel `linkedin`. `--mode on` is refused while LinkedIn is not connected or the site has no LinkedIn sender installed (the notifications plugin's LinkedIn queue), and says which; once on, only Stories published from then on are announced, never the backlog, and each post goes out once through Caducus's `linkedin` channel as the company page. Running out of LinkedIn access pauses only LinkedIn, never X.
 
 ## Renewal
 

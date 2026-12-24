@@ -128,11 +128,11 @@ def _read_not_posted(context):
     assert len(posts) == 1 and len(reads) == 1, context.fake_x.requests
 
 
-@then("the kind story.announce is a broadcast to the channel x in the site's own kinds")
+@then("the kind story.announce is a broadcast to the channels x and linkedin in the site's own kinds")
 def _kind(context):
     context.caducus_kinds = load_registry(CONFIG_DIRECTORY)
     kind = context.caducus_kinds.get("story.announce")
-    assert kind is not None and kind.klass == "broadcast" and kind.channels == ("x",), kind
+    assert kind is not None and kind.klass == "broadcast" and kind.channels == ("x", "linkedin"), kind
 
 
 @then("the account key Caducus posts to is CHANNELACCT#x# followed by the connected account's id")

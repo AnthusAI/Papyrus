@@ -197,19 +197,17 @@ def linkedin_services(client: Any, environ: Mapping[str, str] | None = None, *, 
     hashtag counts, and the site's announcement rules decide which Stories qualify, the same as on X."""
     from dataclasses import replace
 
+    from .linkedin_settings import connection_of, settings_of
     from .post_shape import LINKEDIN_SHAPE
 
     functions = functions or Functions(client)
     base = x_services(client, environ, model=model, llm=llm, judge=judge, guidelines_text=guidelines_text, functions=functions, channel=LINKEDIN_SHAPE.channel)
 
     def settings() -> dict:
-        status = functions.linkedin_status()
-        return {**functions.read(), "mode": status.get("mode") or "off", "budget": None,
-                "pause": {"paused": bool(status.get("paused")), "reason": status.get("pauseReason"), "detail": status.get("pauseDetail"), "by": None, "at": None}}
+        return settings_of(functions.read(), functions.linkedin_status())
 
     def connection() -> dict:
-        status = functions.linkedin_status()
-        return {"connection": status.get("connection"), "accountId": status.get("authorUrn"), "handle": f"{status.get('authorType')} {status.get('authorId')}"}
+        return connection_of(functions.linkedin_status())
 
     return replace(base, settings=settings, connection=connection, shape=LINKEDIN_SHAPE, activity=None, hashtags=None)
 

@@ -66,6 +66,11 @@ def secret_name(site_id: str) -> str:
     return f"/papyrus/{site_id}/announcements/linkedin/client-secret"
 
 
+def sender_installed_name(site_id: str) -> str:
+    """The parameter the site's notifications plugin creates when it installs the LinkedIn sender, so ``set_mode`` can tell a site that has one from a site that does not."""
+    return f"/papyrus/{site_id}/announcements/linkedin/sender"
+
+
 def access_token_name(site_id: str, author_id: str) -> str:
     return f"/papyrus/{site_id}/announcements/linkedin/{author_id}/access-token"
 
@@ -163,7 +168,10 @@ class LinkedInAccounts:
         row = self.connection.get() or {}
         if mode != "off" and row.get("status") != CONNECTED:
             raise AnnouncementError("account_needed", "Connect LinkedIn before choosing Dry run or On.")
-        self.connection.save({"mode": mode, "modeChosenBy": by})
+        if mode == "on" and not self.parameters.get(sender_installed_name(self.site_id)):
+            raise AnnouncementError("sender_missing", "This site has no LinkedIn sender installed yet, so nothing could be posted and the posts would pile up. Use dry_run until the site's next release installs it.")
+        changed = (row.get("mode") or "off") != mode
+        self.connection.save({"mode": mode, "modeChosenBy": by, **({"modeSince": utc_iso(self.clock())} if changed else {})})
         return self.status()
 
     def _forget_tokens(self, row: dict[str, Any]) -> None:
@@ -328,6 +336,7 @@ class LinkedInAccounts:
             "warning": (f"LinkedIn access ends in {days_left} days; sign in to LinkedIn again before then."
                         if days_left is not None and not can_refresh and days_left <= WARN_WITHIN_DAYS else None),
             "mode": row.get("mode") or "off",
+            "modeSince": row.get("modeSince"),
             "paused": bool(row.get("pauseReason")),
             "pauseReason": row.get("pauseReason"),
             "pauseDetail": row.get("pauseDetail"),

@@ -51,6 +51,9 @@ class VerifiedShare:
     image: Mapping[str, Any] | None
     #: A thread: the description of each of its pictures, in the order of the thread, read from the published page and checked byte for byte (``verify_illustrations``).
     media: tuple[Mapping[str, Any], ...] = ()
+    #: The Story's own title and description, for a channel whose link card is built from them (LinkedIn does not read the page).
+    title: str = ""
+    description: str = ""
 
 
 def _origin(value: str) -> str:
@@ -176,8 +179,8 @@ def verify_delivery(client: Any, row: Mapping[str, Any], text: str, *, site_orig
                     fetch_page: Callable[[str, str, int], Resource] | None = None,
                     fetch_image: Callable[[str, str, int], Resource] | None = None,
                     fetch_sitemap: Callable[[str], str] | None = None,
-                    story_loader: Callable[..., StoryFacts] = load_story) -> VerifiedShare:
-    """Verify the locked X words, their Story's canonical page, and the page's share image."""
+                    story_loader: Callable[..., StoryFacts] = load_story, source: str = "x") -> VerifiedShare:
+    """Verify the locked words, their Story's canonical page, and the page's share image."""
     origin = _origin(site_origin)
     fetch_page = fetch_page or (lambda url, allowed, limit: fetch_same_origin(url, allowed, limit=limit))
     fetch_image = fetch_image or (lambda url, allowed, limit: fetch_same_origin(url, allowed, limit=limit))
@@ -196,7 +199,7 @@ def verify_delivery(client: Any, row: Mapping[str, Any], text: str, *, site_orig
     if not canonical_path:
         raise LinkGuardRejected("the Story's canonical published URL could not be resolved uniquely from the site's sitemap")
     canonical_url = origin + canonical_path
-    expected_post_url = tagged_link(canonical_url)
+    expected_post_url = tagged_link(canonical_url, source)
     found = LINK.findall(text or "")
     site_links = [url for url in found if _same_origin(url, origin)]
     if len(site_links) != 1:
@@ -206,7 +209,7 @@ def verify_delivery(client: Any, row: Mapping[str, Any], text: str, *, site_orig
     # still reaches the page (the edge routes by id), so it is accepted, and the page that is checked is the one at the Story's current address.
     submitted_path = urllib.parse.urlsplit(submitted_url).path
     same_story = (submitted_url != expected_post_url and bool(public_id) and same_story_address(submitted_path, canonical_path, public_id)
-                  and submitted_url == tagged_link(origin + submitted_path))
+                  and submitted_url == tagged_link(origin + submitted_path, source))
     if (submitted_url != expected_post_url and not same_story) or found[-1] != submitted_url:
         raise LinkGuardRejected(f"the post URL is not the Story's canonical published URL ({canonical_url})")
 
@@ -244,4 +247,4 @@ def verify_delivery(client: Any, row: Mapping[str, Any], text: str, *, site_orig
         "sha256": hashlib.sha256(image.body).hexdigest(),
         "contentType": content_type,
         "size": len(image.body),
-    } if image is not None else None, media=media)
+    } if image is not None else None, media=media, title=str(getattr(story, "title", "") or ""), description=str(getattr(story, "summary", "") or getattr(story, "dek", "") or ""))

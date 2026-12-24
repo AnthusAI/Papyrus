@@ -151,6 +151,7 @@ export const announcementsSchemaDefinitions = {
       authorChosenBy: a.string(),
       mode: a.string(),
       modeChosenBy: a.string(),
+      modeSince: a.string(),
       pauseReason: a.string(),
       pauseDetail: a.string(),
       pausedBy: a.string(),

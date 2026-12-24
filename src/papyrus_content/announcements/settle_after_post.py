@@ -25,12 +25,12 @@ def delivery_of_event(event_id: str) -> str | None:
     return delivery if delivery and number.isdigit() else None
 
 
-def settle_after_post(deliveries: Any, transport: Any, event_id: str, *, now: str | None = None) -> dict[str, Any] | None:
+def settle_after_post(deliveries: Any, transport: Any, event_id: str, *, now: str | None = None, channel: str = CHANNEL) -> dict[str, Any] | None:
     """Settle the X Delivery whose attempt ``event_id`` names. Returns the Delivery as written, or None when the event is not an X Delivery's attempt."""
     delivery = delivery_of_event(event_id)
     if delivery is None:
         return None
     row = deliveries.get(delivery)
-    if row is None or row.get("channel") != CHANNEL:
+    if row is None or row.get("channel") != channel:
         return None
-    return AccountWorker(deliveries, transport, CHANNEL, row["accountId"]).settle(delivery, by=SETTLED_BY, now=now)
+    return AccountWorker(deliveries, transport, channel, row["accountId"]).settle(delivery, by=SETTLED_BY, now=now)
