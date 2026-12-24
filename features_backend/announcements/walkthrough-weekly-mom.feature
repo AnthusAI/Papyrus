@@ -56,3 +56,12 @@ Feature: Walkthrough: the weekly Machines on Machines newsletter, which only goe
     Then the first email is superseded by the correction, and stays sent to its readers
     When "ryan" approves the issue "roundup:weekly:2026-W48"
     Then the last email says "the study had 40 agents, not 400"
+
+  Scenario: An issue nobody acted on that now sits behind a sent issue is cancelled, so it cannot be approved and resend its Stories
+    When the Story "agents-that-lie" goes live with 4 stars at "2026-11-17T15:00:00Z"
+    And the clock moves on to "2026-11-23T15:00:00Z"
+    And "ryan" approves the issue "roundup:weekly:2026-W49"
+    And the clock moves on to "2026-11-30T09:05:00Z"
+    Then the readers "ann, bo" were each mailed "The weekly from Machines News, November 30" and nothing else
+    When the Story "red-seal" goes live with 5 stars at "2026-11-30T13:00:00Z"
+    Then the issue "roundup:weekly:2026-W48" is cancelled because "not released before the next period; items carried forward"
