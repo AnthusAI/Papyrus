@@ -107,3 +107,20 @@ def test_a_story_working_document_names_the_type_of_the_issue_story():
     assert validate_list("weekly", {**entry, "issueType": "issue"})["issueType"] == "issue"
     with pytest.raises(ListSettingsError, match="issueType"):
         validate_list("weekly", {**entry, "workingDocument": "delivery", "issueType": "issue"})
+
+
+def test_a_delivery_list_names_the_type_and_section_of_its_landing_pages_together_or_not_at_all():
+    from papyrus_content.list_cadence.settings import ListSettingsError, validate_list
+    entry = {"name": "W", "cadence": "weekly", "sendAt": {"day": "monday", "time": "04:00"}, "timeZone": "America/New_York", "rule": {"minStars": 3}, "workingDocument": "delivery",
+             "template": "roundup", "agent": "announce"}
+    assert "issueType" not in validate_list("weekly", entry) and "archiveSection" not in validate_list("weekly", entry)
+    kept = validate_list("weekly", {**entry, "issueType": "issue", "archiveSection": "issues"})
+    assert (kept["issueType"], kept["archiveSection"]) == ("issue", "issues")
+    with pytest.raises(ListSettingsError, match="without archiveSection"):
+        validate_list("weekly", {**entry, "issueType": "issue"})
+    with pytest.raises(ListSettingsError, match="without issueType"):
+        validate_list("weekly", {**entry, "archiveSection": "issues"})
+    with pytest.raises(ListSettingsError, match="archiveSection"):
+        validate_list("weekly", {**entry, "issueType": "issue", "archiveSection": "Not A Section"})
+    with pytest.raises(ListSettingsError, match="archiveSection"):
+        validate_list("weekly", {**entry, "workingDocument": "story", "issueType": "issue", "archiveSection": "issues"})

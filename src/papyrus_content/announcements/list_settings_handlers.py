@@ -70,8 +70,24 @@ def check(state: ListState, list_id: str, entry: Mapping[str, Any] | None) -> di
             "entry": stored, **({"retired": state.retired} if state.retired else {})}
 
 
+def landing_page_section_refusal(client: Any, entry: Any) -> ListSettingsError | None:
+    """A delivery list's ``archiveSection`` must be a section of this site, said when the settings are saved and not when an issue is sent. None when the list names none or the section exists."""
+    section = entry.get("archiveSection") if isinstance(entry, dict) else None
+    if section is None:
+        return None
+    from papyrus_content.reference_section import sections_of
+
+    known = sorted(str(row.get("id")) for row in sections_of(client) if row.get("id"))
+    if section in known:
+        return None
+    return ListSettingsError("invalid_input", f"archiveSection {section!r} is not a section of this site (it has: {', '.join(known) or 'none'}). Make the section first, or name one of these.")
+
+
 def lists_check(client: Any, arguments: dict, caller: Caller, store: ListSettingsStore) -> Outcome:
     try:
+        missing = landing_page_section_refusal(client, arguments.get("entry"))
+        if missing is not None:
+            raise missing
         return Outcome(check(store.read(_tenant(client), rewriting=True), arguments["list"], arguments["entry"]), _publication(client))
     except ListSettingsError as error:
         raise refused(error) from error
@@ -80,6 +96,9 @@ def lists_check(client: Any, arguments: dict, caller: Caller, store: ListSetting
 def lists_update(client: Any, arguments: dict, caller: Caller, store: ListSettingsStore) -> Outcome:
     tenant = _tenant(client)
     try:
+        missing = landing_page_section_refusal(client, arguments.get("entry"))
+        if missing is not None:
+            raise missing
         before = store.read(tenant, rewriting=True)
         state = store.set_list(tenant, caller, arguments["list"], arguments["entry"], reason=arguments["reason"])
     except ListSettingsError as error:
