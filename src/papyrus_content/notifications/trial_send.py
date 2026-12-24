@@ -74,7 +74,7 @@ def _entry(settings: Settings, wanted: Mapping[str, Any]) -> dict[str, Any] | No
 
 
 def trial_send(settings: Settings, mailer: Any, postal: Callable[[], str | None], event: Mapping[str, Any], *, renderer: ThemedRenderer | None = None, remember: Callable[[str], None] | None = None, testers: Callable[[], list[str]] | None = None) -> dict[str, Any]:
-    """``{statusCode, body}`` for one test send. ``mailer`` is the site's ``SiteMailer``; ``postal`` reads the site's postal address. With ``dryRun`` everything is checked and rendered and nothing is mailed."""
+    """``{statusCode, body}`` for one test send. ``mailer`` is the site's ``SiteMailer``; ``postal`` reads the site's postal address. With ``dryRun`` everything is checked and rendered and nothing is mailed; with ``showEmail`` the answer also carries the exact HTML and text, and nothing is mailed."""
     identity = event.get("identity") or {}
     if not has_editor_rights(identity.get("groups")):
         return refusal(403, "forbidden", "A test send is for editors and admins.")
@@ -113,11 +113,14 @@ def trial_send(settings: Settings, mailer: Any, postal: Callable[[], str | None]
         return refusal(422, "render_failed", str(error))
     subject = SUBJECT_PREFIX + rendered.subject
     message_id = None
-    if not wanted.get("dryRun"):
+    shows_email = bool(wanted.get("showEmail"))
+    dry_run = bool(wanted.get("dryRun")) or shows_email
+    if not dry_run:
         message_id = mailer.send(to_address=recipient, subject=subject, text=rendered.text, html=rendered.html, tags=dict(TEST_TAGS), headers=None)
     if message_id and remember is not None:
         remember(message_id)
-    return reply(200, ok=True, sent=not wanted.get("dryRun"), dryRun=bool(wanted.get("dryRun")), subject=subject, entries=len(issue.entries), to=recipient, htmlBytes=len(rendered.html.encode("utf-8")), **({"messageId": message_id} if message_id else {}))
+    shown = {"html": rendered.html, "text": rendered.text} if shows_email else {}
+    return reply(200, ok=True, sent=not dry_run, dryRun=dry_run, subject=subject, entries=len(issue.entries), to=recipient, htmlBytes=len(rendered.html.encode("utf-8")), **({"messageId": message_id} if message_id else {}), **shown)
 
 
 def _site_url(settings: Settings) -> str:

@@ -32,6 +32,17 @@ Feature: An editor or an agent lists roundup issues and mails a test copy to the
     Then the site was asked to check the test of the issue "delivery-9" only
     And the answer says the test copy was only checked
 
+  Scenario: The exact email of an issue can be read without sending anything
+    When the signed-in account shows the email of the issue "delivery-9"
+    Then the site was asked for the email of the issue "delivery-9" and nothing was mailed
+    And the answer carries the email's subject, HTML and text and says nobody was reached
+
+  Scenario: A site too old to show the email only checks the issue, and the command says so
+    Given the site is an older version that ignores the request to show the email
+    When the signed-in account shows the email of the issue "delivery-9"
+    Then the site was asked for the email of the issue "delivery-9" and nothing was mailed
+    And the newsletter command is refused saying "update the site"
+
   Scenario: A missing postal address stops the test copy, in the site's words
     Given the site has no postal address set
     When the signed-in account mails a test copy of the issue "delivery-9"

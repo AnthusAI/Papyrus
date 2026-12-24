@@ -45,6 +45,7 @@ from .channel_announce import (MissingUrlSettings, Prepared, after_announce, che
                                recorded_inputs)
 from .intake import NO_DELIVERY, Held, floor_refusal
 from .post_shape import X_SHAPE, PostShape
+from .recovery_window import LEFT_ALONE_WORDS, within_recovery_window
 from .records import BLOCKED, DRAFTED, READY, RELEASE, now_iso
 from .review_policy import choose
 from .rules import DRY_RUN, OFF, ON, view
@@ -316,6 +317,8 @@ class XAnnouncer:
                 row, did = revisit(self.services, self.deliveries, row, self.services.story(considered.lineage), by=self.by, now=now)
                 worked = worked or did in ("redrafted", "still blocked")
                 said.append(f"{channel}: blocked draft, {did}")
+            elif blocked_drafts.blocked_for_link(row) and not within_recovery_window(row.get("createdAt"), now):
+                said.append(f"{channel}: blocked link check, {LEFT_ALONE_WORDS}")
             elif blocked_drafts.blocked_for_link(row):
                 row, did = recheck_link(self.services, self.deliveries, row, self.services.story(considered.lineage), by=self.by, now=now)
                 worked = worked or did == "checked again"

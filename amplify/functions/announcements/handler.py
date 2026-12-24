@@ -12,7 +12,7 @@ from typing import Any
 import boto3
 
 from papyrus_content.announcements.actions import handle_event
-from papyrus_content.announcements.linkedin_account import LinkedInAccounts, LinkedInEndpoints
+from papyrus_content.announcements.linkedin_account import ConnectionRowPauses, LinkedInAccounts, LinkedInEndpoints
 from papyrus_content.announcements.opportunity_runs import RunStore
 from papyrus_content.announcements.settings import AnnouncementSettings
 from papyrus_content.announcements.stores import DynamoConnection, DynamoSettings, SsmParameters
@@ -31,12 +31,13 @@ _accounts = XAccounts(
     pauses=_settings,
     lease_seconds=float(os.environ["X_REFRESH_LEASE_SECONDS"]),
 )
+_linkedin_connection = DynamoConnection(_dynamodb.Table(os.environ["X_CONNECTION_TABLE"]), time.time, connection_id="linkedin")
 _linkedin = LinkedInAccounts(
     site_id=os.environ["SITE_ID"],
     endpoints=LinkedInEndpoints(authorize_url=os.environ.get("LINKEDIN_AUTHORIZE_URL") or LinkedInEndpoints().authorize_url, token_url=os.environ.get("LINKEDIN_TOKEN_URL") or LinkedInEndpoints().token_url, userinfo_url=os.environ.get("LINKEDIN_USERINFO_URL") or LinkedInEndpoints().userinfo_url),
     parameters=SsmParameters(boto3.client("ssm")),
-    connection=DynamoConnection(_dynamodb.Table(os.environ["X_CONNECTION_TABLE"]), time.time, connection_id="linkedin"),
-    pauses=_settings,
+    connection=_linkedin_connection,
+    pauses=ConnectionRowPauses(_linkedin_connection),
     lease_seconds=float(os.environ["X_REFRESH_LEASE_SECONDS"]),
 )
 

@@ -10,7 +10,7 @@ from .linkedin_account import LinkedInAccounts
 from .x_account import AnnouncementError
 
 LINKEDIN_READS = {"announcementsLinkedInStatus"}
-LINKEDIN_CHANGES = {"announcementsLinkedInSaveApp", "announcementsLinkedInSetAuthor", "announcementsLinkedInBegin", "announcementsLinkedInComplete", "announcementsLinkedInDisconnect"}
+LINKEDIN_CHANGES = {"announcementsLinkedInSaveApp", "announcementsLinkedInSetAuthor", "announcementsLinkedInSetMode", "announcementsLinkedInBegin", "announcementsLinkedInComplete", "announcementsLinkedInDisconnect"}
 LINKEDIN_OPERATIONS = LINKEDIN_READS | LINKEDIN_CHANGES
 ADMIN = "admin"
 EDITING_GROUPS = {"admin", "editor", "operator"}
@@ -35,6 +35,7 @@ def _run(operation: str, payload: dict[str, Any], actor: str, accounts: LinkedIn
         "announcementsLinkedInStatus": lambda: {"status": accounts.status()},
         "announcementsLinkedInSaveApp": lambda: {"status": accounts.save_app(payload["clientId"], payload["clientSecret"], actor)},
         "announcementsLinkedInSetAuthor": lambda: {"status": accounts.set_author(payload["authorType"], payload.get("authorId"), actor)},
+        "announcementsLinkedInSetMode": lambda: {"status": accounts.set_mode(payload["mode"], actor)},
         "announcementsLinkedInBegin": lambda: accounts.begin(payload["redirectUri"]),
         "announcementsLinkedInComplete": lambda: {"status": accounts.complete(payload["code"], payload["state"], payload["redirectUri"], actor)},
         "announcementsLinkedInDisconnect": lambda: {"status": accounts.disconnect(actor)},

@@ -15,6 +15,7 @@ from typing import Callable, Mapping
 from caducus.notify.audience import AudienceDirectory, AudienceKeys, DnsDomainChecker, DomainChecker, PublicAudience
 from caducus.notify.catalog import Catalog, load_host_catalog
 from caducus.notify.channels.email import EmailChannel, Mailer, Pacer, SesMailer
+from caducus.notify.channels.linkedin import LinkedInChannel
 from caducus.notify.channels.x import Guard, Http, PriceTable, TokenProvider, UrllibHttp, XChannel
 from caducus.notify.delivery_log import DeliveryLog
 from caducus.notify.directory import Directory, SsmDirectory
@@ -26,6 +27,7 @@ from caducus.notify.routing import Router
 from caducus.notify.store import DynamoStore, Store
 from caducus.notify.triage import TriageSettings
 
+from papyrus_content.announcements.caducus_linkedin import CaducusLinkedInBroadcaster, LinkedInDirectory, LinkedInGuard, LinkedInTokens
 from papyrus_content.announcements.caducus_x import RECENT_POSTS_READ, CaducusBroadcaster, SettingsPrices, SiteAccounts
 from papyrus_content.newsletter.postal import PostalAddress
 
@@ -56,6 +58,23 @@ class XWiring:
     recent_count: int = RECENT_POSTS_READ
 
 
+#: The Linkedin-Version header Caducus sends (YYYYMM). LinkedIn retires a version after about a year, so this is bumped when Caducus's LinkedIn channel moves to a newer one.
+LINKEDIN_API_VERSION = "202601"
+LINKEDIN_API_BASE = "https://api.linkedin.com"
+
+
+@dataclass
+class LinkedInWiring:
+    """What Caducus's ``linkedin`` channel needs from the host: the connection's status (its one author), the token provider, the guard (mode and pause) and the transport."""
+
+    status: Callable[[], Mapping[str, Any]]
+    tokens: TokenProvider
+    guard: Guard
+    http: Http
+    api_version: str = LINKEDIN_API_VERSION
+    base_url: str = LINKEDIN_API_BASE
+
+
 @dataclass
 class Runtime:
     settings: Settings
@@ -76,6 +95,9 @@ class Runtime:
     #: Caducus's ``x`` channel and the broadcaster over it, only where the site is wired for X (``XWiring``); None otherwise, and an event for X is then refused as having no audience.
     x: XChannel | None = None
     broadcaster: CaducusBroadcaster | None = None
+    #: Caducus's ``linkedin`` channel and the broadcaster over it, only where the site is wired for LinkedIn (``LinkedInWiring``).
+    linkedin: LinkedInChannel | None = None
+    linkedin_broadcaster: CaducusLinkedInBroadcaster | None = None
 
 
 def utcnow() -> datetime:
@@ -98,6 +120,7 @@ def assemble(
     unsuppress: Callable[[str], None] | None = None,
     legacy_token_key: bytes | None = None,
     x: XWiring | None = None,
+    linkedin: LinkedInWiring | None = None,
     once_mailer: Mailer | None = None,
 ) -> Runtime:
     """``key_secret`` is the site's recipient-key secret (the SSM SecureString the directory also reads). ``once_mailer`` mails public messages: it asks the provider once and never repeats
@@ -106,7 +129,10 @@ def assemble(
     catalog = load_host_catalog(CONFIG_DIRECTORY)
     log = DeliveryLog(store, clock, retention_days)
     pages = FanOutPages(queues, store, log.expires_at)
-    readers = AudienceDirectory(SiteAccounts(x.connection, directory) if x is not None else directory)
+    accounts_directory = SiteAccounts(x.connection, directory) if x is not None else directory
+    if linkedin is not None:
+        accounts_directory = LinkedInDirectory(linkedin.status, accounts_directory)
+    readers = AudienceDirectory(accounts_directory)
     # The audience raises its confirmation through the router, and the router fans public kinds out over the audience.
     audience_keys = AudienceKeys.from_secret(key_secret)
     audience = PublicAudience(
@@ -145,8 +171,12 @@ def assemble(
     if x is not None:
         x_channel = XChannel(store, log, readers, tokens=x.tokens, prices=x.prices, guard=x.guard, clock=clock, http=x.http, recent_count=x.recent_count, base_url=x.base_url)
         broadcaster = CaducusBroadcaster(router, log, x_channel, settings.site_id, clock)
+    linkedin_channel = linkedin_broadcaster = None
+    if linkedin is not None:
+        linkedin_channel = LinkedInChannel(store, log, readers, tokens=linkedin.tokens, guard=linkedin.guard, clock=clock, http=linkedin.http, api_version=linkedin.api_version, base_url=linkedin.base_url)
+        linkedin_broadcaster = CaducusLinkedInBroadcaster(router, log, linkedin_channel, settings.site_id, clock)
     return Runtime(
-        x=x_channel, broadcaster=broadcaster,
+        x=x_channel, broadcaster=broadcaster, linkedin=linkedin_channel, linkedin_broadcaster=linkedin_broadcaster,
         settings=settings, store=store, router=router, catalog=catalog, email=email, log=log, audience=audience, keys=audience_keys,
         pages=pages, marks=Marks(store, clock, log.expires_at),
         recipient_key=audience_keys.recipient,
@@ -189,7 +219,8 @@ def build_runtime(environment: Mapping[str, str] = os.environ) -> Runtime:
     return assemble(
         settings,
         store=DynamoStore(boto3.resource("dynamodb").Table(environment["TABLE_NAME"])),
-        queues=SqsQueues(boto3.client("sqs"), {"email": environment["EMAIL_QUEUE_URL"], **({"x": environment["X_QUEUE_URL"]} if environment.get("X_QUEUE_URL") else {})}),
+        queues=SqsQueues(boto3.client("sqs"), {"email": environment["EMAIL_QUEUE_URL"], **({"x": environment["X_QUEUE_URL"]} if environment.get("X_QUEUE_URL") else {}),
+                                                              **({"linkedin": environment["LINKEDIN_QUEUE_URL"]} if environment.get("LINKEDIN_QUEUE_URL") else {})}),
         directory=SsmDirectory(ssm, environment["OPERATORS_PARAMETER"], environment["RECIPIENT_KEY_PARAMETER"]),
         mailer=mailer,
         once_mailer=once_mailer,
@@ -201,6 +232,7 @@ def build_runtime(environment: Mapping[str, str] = os.environ) -> Runtime:
         unsuppress=unsuppress,
         legacy_token_key=legacy_token_key,
         x=x_wiring(environment, ssm) if wired_for_x(environment) else None,
+        linkedin=linkedin_wiring(environment, ssm) if wired_for_linkedin(environment) else None,
     )
 
 
@@ -208,6 +240,26 @@ def wired_for_x(environment: Mapping[str, str]) -> bool:
     """Only a function provisioned with the announcements stores (``X_CONNECTION_TABLE``) builds the X channel; the router, email, flush and SES functions share the x queue name
     but have no grant for those stores, and building the channel there would fail every cold start (the signup route answered 502)."""
     return bool(environment.get("X_QUEUE_URL") and environment.get("X_CONNECTION_TABLE"))
+
+
+def wired_for_linkedin(environment: Mapping[str, str]) -> bool:
+    """Only a function provisioned with the announcements stores and the LinkedIn queue builds the LinkedIn channel, for the same reason as X's."""
+    return bool(environment.get("LINKEDIN_QUEUE_URL") and environment.get("X_CONNECTION_TABLE"))
+
+
+def linkedin_wiring(environment: Mapping[str, str], ssm: Any) -> LinkedInWiring:
+    """The site's LinkedIn connection and token provider, read from the ``announcements`` function's own table row (``linkedin``) and encrypted parameters."""
+    import time
+
+    import boto3
+
+    from papyrus_content.announcements.linkedin_account import ConnectionRowPauses, LinkedInAccounts, LinkedInEndpoints
+    from papyrus_content.announcements.stores import DynamoConnection, SsmParameters
+
+    connection = DynamoConnection(boto3.resource("dynamodb").Table(environment["X_CONNECTION_TABLE"]), time.time, connection_id="linkedin")
+    accounts = LinkedInAccounts(site_id=environment["SITE_ID"], endpoints=LinkedInEndpoints(), parameters=SsmParameters(ssm), connection=connection, pauses=ConnectionRowPauses(connection),
+                                lease_seconds=float(environment["X_REFRESH_LEASE_SECONDS"]))
+    return LinkedInWiring(status=accounts.status, tokens=LinkedInTokens(accounts), guard=LinkedInGuard(accounts.status), http=UrllibHttp(timeout=X_HTTP_TIMEOUT_SECONDS))
 
 
 def x_wiring(environment: Mapping[str, str], ssm: Any) -> XWiring:
@@ -243,6 +295,10 @@ def x_broadcaster(environment: Mapping[str, str] = os.environ) -> CaducusBroadca
     """The site's Broadcaster over Caducus's ``x`` channel, or None where the site's config does not provide one (no ``X_QUEUE_URL``): X is then not wired and a site set to On refuses to run
     (``announcements.x_delivery``)."""
     return build_runtime(environment).broadcaster if wired_for_x(environment) else None
+
+
+def linkedin_broadcaster(environment: Mapping[str, str] = os.environ) -> CaducusLinkedInBroadcaster | None:
+    return build_runtime(environment).linkedin_broadcaster if wired_for_linkedin(environment) else None
 
 
 _RUNTIME: Runtime | None = None

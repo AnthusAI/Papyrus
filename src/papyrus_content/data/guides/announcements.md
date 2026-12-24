@@ -127,6 +127,7 @@ An issue is one email Delivery; its id is the Delivery's id. These commands ask 
 papyrus announcements issues list --list-id weekly --status draft   # id, list, status, send time, counts and the console link of each issue
 papyrus announcements issues show DELIVERY                          # one issue: subject, status, who approved it, and its console link
 papyrus announcements deliveries preview DELIVERY --html issue.html # the message as it would be sent, written to a file
+papyrus announcements deliveries render DELIVERY                    # the exact subject, HTML and text of the issue's email, as it would go; nothing is mailed. Read it and render it at phone and tablet width before any test-send
 papyrus announcements deliveries test-send DELIVERY                 # one [Test] copy, to the account you are signed in as; the answer names the address and the message id
 papyrus announcements deliveries test-send DELIVERY --to ADDRESS    # to a listed tester instead
 papyrus announcements copies show MESSAGE_ID                        # what the mail provider reported for that copy: delivered, delayed, bounced, or not confirmed

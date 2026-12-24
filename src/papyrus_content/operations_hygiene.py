@@ -6,6 +6,8 @@ It reads, writes flags and re-sends wakes, and nothing else. It never retries a 
   one flag. A hard-review Delivery that ran and waits for a person is left alone (``overdue.awaits_a_person``): its wake ran and it raised its own flag.
 * **Dead letters**: a wake the queue gave up on after its limits (``amplify/agents/wake-queue.ts``) sits in the site's dead-letter queue; one flag for each queue for each day it holds any.
 * **A failed deploy**: the site's newest deploy job ended FAILED; one flag for that job, with the line of its log that says why. It is reported, never retried.
+* **Announce runs that failed** (``announce_recovery``): each Story whose announce run failed within the last 48 hours and has no Announcement gets its wake sent again, a few Stories a sweep;
+  the answer's ``recovered`` lists them. An older one is left for a person.
 * **Runs still ``unknown``**: counted and named; Today already lists them for settling, so no second flag.
 * **Spend against the budget** is the spend stop's (``spend_stop.py``), which already pauses and tells a person; it is not read twice here.
 
@@ -63,7 +65,8 @@ def unknown_runs(attention_runs: Sequence[Mapping[str, Any]]) -> list[dict[str, 
 
 
 def sweep(client: Any, *, now: datetime | None = None, recover: Callable[[datetime], list[dict[str, Any]]], dead_letters: Callable[[], Mapping[str, int]] | None,
-          newest_deploy: Callable[[], Mapping[str, Any] | None] | None, attention_runs: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
+          newest_deploy: Callable[[], Mapping[str, Any] | None] | None, attention_runs: Sequence[Mapping[str, Any]],
+          recover_announces: Callable[[datetime], list[dict[str, Any]]] | None = None) -> dict[str, Any]:
     """The daily sweep. ``recover(now)`` is ``overdue.recover`` over the site's timers and queue; ``dead_letters`` and ``newest_deploy`` are the readers, ``None`` when the site names
     no queue or deploy app to read (said in the answer, never skipped quietly)."""
     moment = now or datetime.now(timezone.utc)
@@ -80,8 +83,14 @@ def sweep(client: Any, *, now: datetime | None = None, recover: Callable[[dateti
             findings += make()
         except Exception as error:   # noqa: BLE001 - a reader that fails is a finding, with its reason
             could_not.append(f"{name} ({type(error).__name__}: {str(error)[:120]})")
+    recovered: list[dict[str, Any]] = []
+    if recover_announces is not None:
+        try:
+            recovered = recover_announces(moment)
+        except Exception as error:   # noqa: BLE001 - a recovery that fails is a finding, with its reason
+            could_not.append(f"announce recovery ({type(error).__name__}: {str(error)[:120]})")
     findings += unknown_runs(attention_runs)
-    return {"state": CLEAN if not findings and not could_not else NEEDS_A_PERSON, "summary": summary_of(findings, could_not), "findings": findings, "couldNotCheck": could_not,
+    return {"state": CLEAN if not findings and not could_not else NEEDS_A_PERSON, "summary": summary_of(findings, could_not), "findings": findings, "couldNotCheck": could_not, "recovered": recovered,
             "checkedAt": moment.strftime("%Y-%m-%dT%H:%M:%SZ")}
 
 
@@ -145,7 +154,8 @@ def run_sweep(environment: Mapping[str, str] | None = None, *, client: Any = Non
     that found something for a person asks; it never ends ``acted`` because its writes are flags and wakes only."""
     import os
 
-    from . import run_attention
+    from . import announce_recovery, run_attention
+    from .announcements.decisions import Announcements
     from .agent_wakes import dead_letter_queue_name, wake_sender
     from .announcements.deliveries import Deliveries
     from .graphql_authoring import create_authoring_client
@@ -163,7 +173,12 @@ def run_sweep(environment: Mapping[str, str] | None = None, *, client: Any = Non
     app, branch = (env.get(DEPLOY_APP_ENV) or "").strip(), (env.get(DEPLOY_BRANCH_ENV) or "").strip()
     if boto is None:
         import boto3 as boto
-    answer = sweep(client, now=moment, recover=recover, dead_letters=sqs_dead_letter_counts_by_name(boto.client("sqs"), [dead_letter_queue_name(publication)]) if publication else None,
-                   newest_deploy=amplify_newest_job(boto.client("amplify"), app, branch) if app and branch else None, attention_runs=run_attention.list_attention(client))
+    attention_runs = run_attention.list_attention(client)
+
+    def recover_announces(at: datetime) -> list[dict[str, Any]]:
+        return announce_recovery.recover(client, announcements=Announcements(client), attention_runs=attention_runs, send=send, now=at)
+
+    answer = sweep(client, now=moment, recover=recover, recover_announces=recover_announces, dead_letters=sqs_dead_letter_counts_by_name(boto.client("sqs"), [dead_letter_queue_name(publication)]) if publication else None,
+                   newest_deploy=amplify_newest_job(boto.client("amplify"), app, branch) if app and branch else None, attention_runs=attention_runs)
     return {"summary": answer["summary"], "result": answer, "run_outcome": "nothing" if answer["state"] == CLEAN else "asked",
             "run_outcome_reason": "clean" if answer["state"] == CLEAN else "needs_a_person"}

@@ -175,6 +175,11 @@ VERBS: tuple[Verb, ...] = (
        "unsubscribe headers and nothing is recorded as a send. It does not approve, schedule or release the issue and reaches no reader. It is the console's Test send, for editors and admins; "
        "the site's postal address must be set, the issue must have entries and your account must have a verified email address. The copy is rendered as a real issue is: the site's name, theme, footer and "
        "postal address. --dry-run checks and renders it and sends nothing. Preview first with deliveries preview.", ("papyrus announcements deliveries test-send delivery-9", "papyrus announcements deliveries test-send delivery-9 --dry-run"), positionals=(D,)),
+    _v("deliveries render", "Discover", "Show the exact HTML and text of an issue's email as it would go.",
+       "Return the subject, the HTML, the plain text and the size of the issue's email, rendered by the site as a real issue is (its name, theme, footer and postal address; the footer links are the "
+       "inactive ones of a test copy). Nothing is mailed, recorded, approved or scheduled. Look at it, and render the HTML at phone and tablet width, before any deliveries test-send. "
+       "For editors and admins, signed in with papyrus login. Unlike deliveries preview, it needs no email settings from you.",
+       ("papyrus announcements deliveries render delivery-9",), positionals=(D,)),
     _v("copies show", "Send & Correct", "Show what the mail provider reported for one test copy.",
        "Show what became of one test copy, by the message id that deliveries test-send answered with: delivered, delayed, bounced, complained, rejected, or not confirmed (the provider has said nothing yet), "
        "with each event and its time. Only copies sent after this was kept are known. It reads nothing about readers' mail.",
@@ -193,6 +198,9 @@ VERBS: tuple[Verb, ...] = (
     _v("linkedin author", "Control & Budget", "Choose who posts on LinkedIn: a company page or a member.",
        "Choose who posts on LinkedIn: --author-type organization with --author-id <the company page's numeric id> (the default), or --author-type person for the member who signs in. Changing it forgets the earlier connection.",
        ("papyrus announcements linkedin author --author-type organization --author-id 5515715",)),
+    _v("linkedin mode", "Control & Budget", "Choose whether Stories are announced on LinkedIn.",
+       "Choose --mode off (the default), as a dry run (builds and checks the posts, sends nothing; type the value with an underscore) or on. Dry run and On need LinkedIn connected. LinkedIn's mode is its own: X's mode does not turn it on.",
+       ("papyrus announcements linkedin mode --mode dry_run",)),
     _v("linkedin connect", "Control & Budget", "Start signing in to LinkedIn and print the address to open.",
        "Print the address to open, signed in to LinkedIn as the company page's admin (or as the member), the redirect address to register at LinkedIn and the state to bring back. Needs the app's keys and the author first.",
        ("papyrus announcements linkedin connect",)),

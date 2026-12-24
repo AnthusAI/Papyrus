@@ -876,6 +876,7 @@ Feature: Every way tenant A could reach tenant B is a generated case, and a gap 
       | announcementsLinkedInDisconnect      | denied, or returns nothing of "beta" |
       | announcementsLinkedInSaveApp         | denied, or returns nothing of "beta" |
       | announcementsLinkedInSetAuthor       | denied, or returns nothing of "beta" |
+      | announcementsLinkedInSetMode         | denied, or returns nothing of "beta" |
       | announcementsLinkedInStatus          | denied, or returns nothing of "beta" |
       | announcementsPause                   | denied, or returns nothing of "beta" |
       | announcementsRead                    | denied, or returns nothing of "beta" |

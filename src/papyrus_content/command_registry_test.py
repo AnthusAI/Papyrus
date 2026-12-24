@@ -901,6 +901,7 @@ DOMAIN_VERBS = {
     "wake": "start a waiting run now",
     "withdraw": "pull back a posted Announcement",
     "author": "chooses who posts on LinkedIn, a company page or a member: a choice that forgets the earlier connection, neither create nor update of a record",
+    "mode": "chooses whether LinkedIn announces: a switch on the connection, neither create nor update of a record",
     "connect": "starts signing in to LinkedIn and prints the address to open: it changes no record a person edits",
     "complete": "finishes signing in to LinkedIn with the code LinkedIn gave: the second step of signing in, neither create nor update",
     "disconnect": "forgets the LinkedIn tokens and pauses LinkedIn announcements: the opposite of connect",

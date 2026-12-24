@@ -96,3 +96,33 @@ def test_a_delivery_that_is_not_waiting_on_an_approval_still_says_nothing_ran():
     for row in ({**HARD_READY, "approval": "soft"}, {**HARD_READY, "approvedVersion": 1}, {**HARD_READY, "lockedAt": "2026-11-19T08:55:00Z"}, {**HARD_READY, "state": "blocked"}):
         entry = overdue.shown("Delivery", row)
         assert entry["awaitingPerson"] is False and entry["shown"].endswith("and nothing ran"), row
+
+
+NOW_FOR_AGE = datetime(2026, 12, 24, 6, 0, tzinfo=timezone.utc)
+
+
+def test_a_post_older_than_48_hours_that_no_person_released_is_left_for_a_person_whatever_its_moved_release_time():
+    post = {"id": "d", "channel": "x", "createdAt": "2026-12-09T05:55:17Z", "dueAt": "2026-12-24T01:19:00Z", "approvedBy": "system"}
+    assert overdue.left_for_a_person("Delivery", post, NOW_FOR_AGE)
+    assert not overdue.left_for_a_person("Delivery", {**post, "approvedBy": "ryan@anth.us"}, NOW_FOR_AGE)
+    assert not overdue.left_for_a_person("Delivery", {**post, "createdAt": "2026-12-23T12:00:00Z"}, NOW_FOR_AGE)
+
+
+def test_an_email_is_as_old_as_the_time_it_was_due_and_a_soft_review_is_never_left():
+    issue = {"id": "e", "channel": "email", "createdAt": "2026-12-23T00:00:00Z", "dueAt": "2026-12-16T12:00:00Z", "approvedBy": None}
+    assert overdue.left_for_a_person("Delivery", issue, NOW_FOR_AGE)
+    assert not overdue.left_for_a_person("Delivery", {**issue, "dueAt": "2026-12-24T01:00:00Z"}, NOW_FOR_AGE)
+    assert not overdue.left_for_a_person("ReviewRequest", issue, NOW_FOR_AGE)
+
+
+def test_recover_raises_the_flag_for_a_delivery_left_for_a_person_and_sends_no_wake(monkeypatch):
+    old = {"id": "announcement-1#x#a#g1", "channel": "x", "createdAt": "2026-12-09T05:55:17Z", "dueAt": "2026-12-24T01:19:00Z", "approvedBy": "system", "state": "ready", "approval": "soft"}
+    fresh = {**old, "id": "announcement-2#x#a#g1", "createdAt": "2026-12-24T00:00:00Z"}
+    monkeypatch.setattr(overdue, "overdue_deliveries", lambda client, now: [old, fresh])
+    monkeypatch.setattr(overdue, "overdue_review_deadlines", lambda client, now: [])
+    flags, sent = [], []
+    monkeypatch.setattr("papyrus_content.review_requests.raise_review", lambda client, **kwargs: flags.append(kwargs["subject"]["id"]))
+    client = type("Client", (), {"get_record": lambda self, model, record_id: None})()
+    found = overdue.recover(client, deliveries=None, wake_request=lambda row: {"wakeKey": f"timer|{row['id']}"}, send=sent.append, review_deadline_wake_request=None, now=NOW_FOR_AGE)
+    assert sent == [{"wakeKey": "timer|announcement-2#x#a#g1"}] and flags == [old["id"], fresh["id"]]
+    assert [entry.get("leftForAPerson") for entry in found] == [True, None]
