@@ -144,6 +144,30 @@ def _step_changes(new: Mapping[str, Any]) -> list[Change]:
                    {"step": key, "state": new.get("status"), "actorKind": entry.get("actorKind") or kind})]
 
 
+def standing_stage_change(story: Mapping[str, Any]) -> Change | None:
+    """The stage entry a Story's record stands in now, as the feed would have made it when the Story entered that stage in place: the same key, so a wake sent for it
+    is one with the wake the feed sent, if it did."""
+    lineage, row_id, stage = story.get("lineageId") or story.get("id"), story.get("id"), story.get("stage")
+    if not lineage or not row_id or not stage:
+        return None
+    move = _last_move(story)
+    recorded = move is not None and move.get("to") == stage
+    kind, label = _actor_of_label(move.get("by")) if recorded else (ACTOR_PERSON, None)
+    shared = {"type": story.get("type"), "section": story.get("section"), "language": story.get("language")}
+    return Change(STAGE_ENTERED, row_id, lineage, row_id, f"{STAGE_ENTERED}.{stage}", kind, label, (move or {}).get("at") if recorded else story.get("updatedAt"),
+                  {**shared, "stage": stage, "from": None, "actorKind": kind})
+
+
+def standing_step_change(step: Mapping[str, Any]) -> Change | None:
+    """The state change a checklist step stands in now (``story_checklist.read_steps`` gives the step), as the feed made it when the step got that state."""
+    lineage, row_id, key = step.get("storyLineageId"), step.get("itemId"), step.get("stepKey")
+    if not lineage or not row_id or not key or not step.get("state"):
+        return None
+    kind = ACTOR_AGENT if step.get("actorKind") == "agent" else ACTOR_PERSON
+    return Change(STEP_CHANGED, row_id, lineage, row_id, STEP_CHANGED, kind, step.get("actorLabel") or step.get("actorSub"), step.get("changedAt"),
+                  {"step": key, "state": step["state"], "actorKind": step.get("actorKind") or kind})
+
+
 def changes_of(old: Mapping[str, Any] | None, new: Mapping[str, Any] | None, event_name: str) -> list[Change]:
     """The normalized changes one stream record makes, possibly none. A removed record is never a change."""
     if new is None or event_name not in ("INSERT", "MODIFY"):
