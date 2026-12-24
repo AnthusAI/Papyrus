@@ -147,9 +147,14 @@ compileList.push("lib/staff-groups.ts");
 // model-attachment-upload/rules.ts takes the one picture size limit from lib/images/picture-limits.ts (PPY-99b0d1).
 compileList.push("lib/images/picture-limits.ts");
 const compiled = new Set(compileList.map((r) => r.replace(/\.ts$/, ".js")));
+const inlineJsonImports = (rel, source) =>
+  source.replace(/^import\s+(\w+)\s+from\s+["'](\.{1,2}\/[^"']+\.json)["'];?$/gm, (whole, name, spec) => {
+    const jsonFile = path.join(repo, path.posix.join(path.posix.dirname(rel), spec));
+    return `const ${name} = ${JSON.stringify(JSON.parse(fs.readFileSync(jsonFile, "utf8")))};`;
+  });
 const writeCompiled = (rel) => {
   const file = path.join(stage, rel);
-  let out = ts.transpileModule(fs.readFileSync(file, "utf8"), {
+  let out = ts.transpileModule(inlineJsonImports(rel, fs.readFileSync(file, "utf8")), {
     fileName: rel,
     compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022, verbatimModuleSyntax: false },
   }).outputText;

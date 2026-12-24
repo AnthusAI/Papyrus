@@ -9580,6 +9580,11 @@
     },
     {
       "code": "open-operation",
+      "subject": "updateNewsroomSummary",
+      "note": "callable by private (identity pool) callers, so the handler must scope by the caller's tenant itself"
+    },
+    {
+      "code": "open-operation",
       "subject": "updateReaderSettings",
       "note": "callable by private callers, so the handler must scope by the caller's tenant itself"
     },

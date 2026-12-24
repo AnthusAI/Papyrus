@@ -57,6 +57,7 @@ from .automation_gate import (
     NEW_REFERENCE as AUTOMATION_NEW_REFERENCE,
     START_AS_BEFORE,
     STATUS_DEFERRED,
+    unreadable_gate,
     Gate,
     decide,
     effective_timeout,
@@ -143,6 +144,8 @@ STALE_FINAL_REASON = "job pending longer than the allowed time; reconcile manual
 AWAITING = "awaiting"
 NEW_REFERENCE = AUTOMATION_NEW_REFERENCE   # what a monitor wake is about, in its wake key (one definition, in automation_gate)
 MIN_REMAINING_SECONDS = 120            # do not start another item with less time than this
+AUTOMATION_READ_ATTEMPTS = 3           # tries at reading the site's Automation records before an item waits for them
+AUTOMATION_READ_RETRY_SECONDS = 1.0    # the pause before the second try; the third waits twice as long
 PLAN_RESERVE_SECONDS = 30              # a monitor-stories plan writes no further step rows with less time than this: the head, the pointer and the queue messages need it
 # A link decision's `decidedBy` is a bare label: it records no actor kind, so for link decisions alone a person is recognised by the shape of the label.
 # A human curator is recorded as `user:<x>` (CLI), the editor's sign-in email, a Cognito username
@@ -1606,11 +1609,14 @@ class Router:
                        "refused": 0, "uncertain": 0, "undecided": 0, "awaiting": 0, "error": 0, "backedOff": 0, "deliveryFailed": 0, "skippedNotReady": 0,
                        "parked": 0, "backfilled": 0, "proceduresStarted": 0, "procedureStartFailed": 0,
                        "procedureNotTriggered": 0, "procedureSkipped": 0, "procedureDeferred": 0, "procedureRetried": 0, "procedureSettleRequested": 0,
+                       "procedureUnreadableFlagged": 0, "procedureUnreadableFlagFailed": 0,
                        "enriched": 0, "enrichmentWaiting": 0, "curationCopied": 0, "curationCopyFailed": 0, "shortBodies": 0,
                        "predicted": 0, "predictionFailed": 0, "predictionSkipped": 0, "predictionsWaiting": 0,
                        "referencesEnriched": 0, "enrichmentFailed": 0, "videosNeedLocalRun": 0}
         self._parks: dict = {}
         self._automation_rows: dict = {}
+        self.pause = time.sleep
+        self._unreadable_flags_cleared: set = set()
 
     # lab backoff ------------------------------------------------------------------------------------
 
@@ -2730,23 +2736,75 @@ class Router:
         self.store.put_any(self.monitor_id, record)
 
     def gate(self, publication: dict, trigger: dict) -> Gate:
-        """What the site's Automation record for this trigger decides. Any failure to read it starts as before."""
+        """What the site's Automation record for this trigger decides. A trigger no Automation record governs starts as before; records that cannot be
+        read, after a few short tries, start nothing: the item waits as a deferred one and one flag says so."""
+        publication_id = publication["publicationId"]
         try:
-            pid = publication["publicationId"]
-            if pid not in self._automation_rows:   # one read per publication per sweep, and only when a start is due
-                try:
-                    self._automation_rows[pid] = self.client(publication).list_records("Automation")
-                except Exception:
-                    self._automation_rows[pid] = None
-            automation = matching_automation(self._automation_rows[pid], monitor_id=self.monitor_id, publication_id=pid,
+            if publication_id not in self._automation_rows:   # one read per publication per sweep, and only when a start is due
+                self._automation_rows[publication_id] = self.read_automation_rows(publication)
+            rows = self._automation_rows[publication_id]
+            if isinstance(rows, BaseException):
+                return unreadable_gate(rows)
+            automation = matching_automation(rows, monitor_id=self.monitor_id, publication_id=publication_id,
                                              procedure_key=trigger["procedureKey"])
             if automation is None:
                 return START_AS_BEFORE
-            rows = self.store.query_prefix(self.monitor_id, trigger_prefix(pid, trigger["procedureKey"])) \
+            started_rows = self.store.query_prefix(self.monitor_id, trigger_prefix(publication_id, trigger["procedureKey"])) \
                 + self.store.query_prefix(self.monitor_id, manual_prefix(automation["id"]))
-            return decide(automation, rows, now=self.now)
+            return decide(automation, started_rows, now=self.now)
+        except Exception as error:
+            return unreadable_gate(error)
+
+    def read_automation_rows(self, publication: dict):
+        """The site's Automation records, tried AUTOMATION_READ_ATTEMPTS times a short while apart; the last error when none of the tries read them."""
+        last_error: BaseException | None = None
+        for attempt in range(AUTOMATION_READ_ATTEMPTS):
+            if attempt:
+                self.pause(AUTOMATION_READ_RETRY_SECONDS * attempt)
+            try:
+                return self.client(publication).list_records("Automation")
+            except Exception as error:
+                last_error = error
+        return last_error
+
+    def unreadable_flag_id(self, publication: dict) -> str:
+        day = _iso(self.now)[:10]
+        raw = f"rr-router-automations-unreadable-{self.monitor_id}-{publication['publicationId']}-{day}".lower()
+        return re.sub(r"[^a-z0-9._-]", "-", raw)[:128]
+
+    def flag_unreadable_automations(self, publication: dict, gate: Gate) -> None:
+        """One flag for a publication whose Automation records the router cannot read, however many items wait; raising it again is a no-op.
+        The flag may not be raisable while the site is down; the next sweep tries again."""
+        from . import review_requests
+
+        try:
+            review_requests.raise_review(
+                self.client(publication), subject={"type": "automation_run", "id": self.unreadable_subject_id(publication)},
+                mode="flag", raised_by=f"router:{self.monitor_id}", request_id=self.unreadable_flag_id(publication),
+                reason=f"The router for monitor {self.monitor_id} cannot read the site's automations for {publication['publicationId']}, so new items wait and nothing starts. {gate.reason}"[:1000],
+                ask="Check that the router may read the site's Automation records. The waiting items start by themselves once it can.")
+            self.counts["procedureUnreadableFlagged"] += 1
         except Exception:
-            return START_AS_BEFORE
+            self.counts["procedureUnreadableFlagFailed"] += 1
+
+    def clear_unreadable_flag(self, publication: dict) -> None:
+        """The records can be read again: the publication's open flags about it are withdrawn, once per sweep."""
+        publication_id = publication["publicationId"]
+        if publication_id in self._unreadable_flags_cleared:
+            return
+        self._unreadable_flags_cleared.add(publication_id)
+        from . import review_requests
+
+        try:
+            client = self.client(publication)
+            subject_id = self.unreadable_subject_id(publication)
+            for request in review_requests.list_reviews(client, state="open", raised_by=f"router:{self.monitor_id}", subject_id=subject_id):
+                review_requests.withdraw_review(client, request["id"], by=f"router:{self.monitor_id}", note="The site's automations can be read again.")
+        except Exception:
+            self._unreadable_flags_cleared.discard(publication_id)
+
+    def unreadable_subject_id(self, publication: dict) -> str:
+        return f"router-{self.monitor_id}-{publication['publicationId']}"
 
     def start_procedures(self, publication: dict, disc: dict, result: dict):
         """Fire-and-forget: each trigger starts at most once per source item, and never for a Reference that
@@ -2777,6 +2835,8 @@ class Router:
                     # Recorded, not started. A skipped item stays skipped. A deferred item (at its concurrency limit)
                     # keeps its resolved request on the row, and `retry_deferred` starts it on a later run.
                     reason = gate.reason if gate.action == "skip" else f"deferred: {gate.reason}"
+                    if gate.unreadable:
+                        self.flag_unreadable_automations(publication, gate)
                     if self.store.put_new(self.monitor_id, {**record, "status": gate.status, "reason": reason,
                                                             "automationId": gate.automation_id, "request": request}):
                         self.counts["procedureSkipped" if gate.action == "skip" else "procedureDeferred"] += 1
@@ -2838,7 +2898,12 @@ class Router:
                             return
                         gate = self.gate(publication, trigger)
                         if gate.action == "defer":
-                            break   # still full: the rest wait too
+                            if gate.unreadable:
+                                self.flag_unreadable_automations(publication, gate)
+                            break   # still full, or the records still cannot be read: the rest wait too
+                        self.clear_unreadable_flag(publication)
+                        if gate.automation_id and not row.get("automationId"):
+                            row = {**row, "automationId": gate.automation_id}   # the record the item waited for governs it now, and its wake key names that agent
                         key = row["sk"]
                         if gate.action == "skip":   # the automation was disabled while the item waited
                             self.store.put_any(self.monitor_id, {**row, "status": "skipped", "reason": gate.reason})

@@ -34,9 +34,16 @@ export function tokenClientId(claims: Record<string, unknown>): string | null {
   return aud && client && aud !== client ? null : aud || client || null
 }
 
+/** An IAM identity that came through the identity pool (a signed-in account's own role) rather than an operator's or worker's own role. */
+function hasCognitoIdentity(identity: object): boolean {
+  const candidate = identity as { cognitoIdentityId?: unknown; cognitoIdentityPoolId?: unknown; cognitoIdentityAuthType?: unknown }
+  return Boolean(candidate.cognitoIdentityId || candidate.cognitoIdentityPoolId || candidate.cognitoIdentityAuthType)
+}
+
 export function classifyCurationCaller(identity: unknown, clients: CurationClients): CurationCaller {
   if (!identity || typeof identity !== "object") return { lane: "invalid-identity" }
   const candidate = identity as { claims?: unknown; userArn?: unknown; accountId?: unknown }
+  if (!("claims" in candidate) && hasCognitoIdentity(identity)) return { lane: "invalid-identity" }
   if (!("claims" in candidate) && typeof candidate.userArn === "string" && candidate.userArn.trim() && typeof candidate.accountId === "string" && candidate.accountId.trim()) return { lane: "iam" }
   if (!candidate.claims || typeof candidate.claims !== "object" || Array.isArray(candidate.claims)) return { lane: "invalid-identity" }
   const claims = candidate.claims as Record<string, unknown>

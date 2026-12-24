@@ -16,7 +16,10 @@ export type EditorWriteOperation = "announcements_draft" | "announcements_thread
 export type AnnouncementsWriteDoor = <Name extends EditorWriteOperation>(op: Name, input: ImageOperations[Name]["input"]) => Promise<ImageEnvelope<ImageOperations[Name]["result"]>>;
 
 /** Everything the write door takes from the newsroom: the draft editor's saves and schedule, and Today's Stop (`announcements_withdraw`, which only stops what has not gone). */
-type WriteOperation = EditorWriteOperation | "announcements_withdraw";
+type WriteOperation = EditorWriteOperation | "announcements_withdraw" | LearnedRulesWriteOperation;
+
+/** What the learned rules page asks of the write door: an admin accepts, rejects or retires a learned rule, or turns an example off. */
+export type LearnedRulesWriteOperation = "announcements_learned_rules_accept" | "announcements_learned_rules_reject" | "announcements_learned_rules_retire" | "announcements_example_stop";
 type AnyWriteDoor = <Name extends WriteOperation>(op: Name, input: ImageOperations[Name]["input"]) => Promise<ImageEnvelope<ImageOperations[Name]["result"]>>;
 
 const writeDoor: AnyWriteDoor = (op, input) => callImageOperation(op, input, async ({ op: name, input: body }) => {
@@ -32,3 +35,6 @@ export const announcementsWriteDoor: AnnouncementsWriteDoor = (op, input) => wri
 
 /** Stops a Delivery that has not gone, as the signed-in person. Refused in words (never half done) when it already went. */
 export const stopDelivery = (delivery: string) => writeDoor("announcements_withdraw", { delivery });
+
+/** What the learned rules page sends: one of the four changes an admin makes to what the drafter learned. The door checks the admin and sends the rules document change to the site's agent-policy function. */
+export const learnedRulesWriteDoor = <Name extends LearnedRulesWriteOperation>(op: Name, input: ImageOperations[Name]["input"]) => writeDoor(op, input);

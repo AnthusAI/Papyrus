@@ -1,6 +1,6 @@
 "use client";
 
-import { Megaphone, Settings, TriangleAlert } from "lucide-react";
+import { Brain, Megaphone, Settings, TriangleAlert } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { callAnnouncements, type AnnouncementsApi } from "../lib/announcements-client";
 import { announcementsDoor } from "../lib/announcements-door-client";
@@ -61,6 +61,9 @@ export function NewsroomAnnouncementsPage({ demo }: { demo: boolean }) {
         {/* The settings (rules, budget and prices, the native cover, the X account) have their own page and their own reads: they are reachable here whatever the list below does. */}
         <p className="announcements__quiet" data-announcements-settings-link>
           <a href={getNewsroomNavHref(newsroomHref("administration", "announcements"), demo)}><Settings aria-hidden="true" size={14} /> Announcement settings: rules, review, budget and prices, the X account</a>
+        </p>
+        <p className="announcements__quiet" data-announcements-learned-link>
+          <a href={getNewsroomNavHref(newsroomHref("announcements", "learned"), demo)}><Brain aria-hidden="true" size={14} /> What the drafter learned from edits, and the switch for each rule</a>
         </p>
         <section className="announcements__card" data-announcements-section="list" aria-labelledby="ann-list">
           <header><h3 id="ann-list">Announcements</h3><span>One row for each channel.</span></header>

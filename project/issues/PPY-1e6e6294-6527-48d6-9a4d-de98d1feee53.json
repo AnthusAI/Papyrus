@@ -3,7 +3,7 @@
   "title": "Draft preview fails when a Story has an inline figure (renditions missing), with no editor way to rebuild",
   "description": "Shipped, 6.38.0, 2026-12-21: after save-revision-from-files reported the upload, the draft preview failed with 'Renditions for image assets/73821828/filter-agreement.png are missing', and the public preview kept the old build until the figure was removed. stories page refresh refuses unpublished Stories; system pages rerender is operator-only. Also from the same walkthrough: stories assign-research does not close direction though its help says so; save-revision --outline does not close outline; guide write-story shows --front-matter-file, which save-revision lacks; knowledge concepts create fails with 'aliases is a non-empty text' whenever --kind or --aliases is given; a procedure hint says 'Every step is closed' while steps block.",
   "type": "bug",
-  "status": "open",
+  "status": "closed",
   "priority": 1,
   "assignee": null,
   "creator": null,
@@ -22,11 +22,39 @@
         "model": "claude-opus-5-6",
         "name": "Papyrus lead"
       }
+    },
+    {
+      "id": "80e90b30-b5c1-4d41-a664-aea357b4fe26",
+      "author": "unknown",
+      "text": "Board check 2026-12-24: needs a command-line run (save-revision-from-files is command-line only on the hosted tools) on a throwaway TI or Shipped draft with one inline figure, then 'stories preview show'. Not run from the cloud. Left open; the editor command to rebuild a draft preview is still missing.",
+      "created_at": "2026-12-24T17:24:39.961133Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "691bc17f-943b-413b-93b2-c533b97aee17",
+      "author": "unknown",
+      "text": "Live check passed 2026-12-24 on Threat Intelligence (reported by the M1 session, throwaway draft, spiked and deleted, none left): a draft with one inline figure saved, the preview markup held the figure, the public draft link answered 200 with 4 figure references, and 404 after the delete. That covers the fix (6.38.2). Kept open for what this check does not cover: (1) still no editor command to rebuild a draft preview, which the title names; (2) the other defects from the same walkthrough: stories assign-research does not close direction; save-revision --outline does not close outline; guide write-story shows --front-matter-file which save-revision lacks; knowledge concepts create fails with 'aliases is a non-empty text' with --kind or --aliases; a procedure hint says 'Every step is closed' while steps block. No other board item tracks them.",
+      "created_at": "2026-12-24T17:55:39.710979Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "84fa6d3f-0cd1-4288-a647-8a97c4188bb8",
+      "author": "unknown",
+      "text": "Check of develop (b7f17d1a9) 2026-12-24 against the six leftovers. FIXED, all in 651ef569e (released in 6.38.0 to 6.38.2, PR #2915): (1) stories assign-research now closes the direction step (hosted); (2) save-revision --outline closes the outline step; (3) --front-matter-file is a real flag of the Story saves; (4) knowledge concepts create with --kind or --aliases no longer sends empty arguments (src/papyrus_content/mcp_knowledge.py:355, test in concept_connector_test.py:279); (5) the 'every step is closed' hint is offered only when publishing is the one required step left (features_backend/guidance/story-next-step-hints.feature). The preview itself now makes a missing rendition from the stored original (features_backend/site/renditions.feature). STILL OPEN: (6) there is still no editor command that rebuilds a draft preview on purpose; stories page refresh is documented as re-rendering a Story's page and the index pages and does not say it takes a draft, and the old refusal for unpublished Stories was not shown to be lifted. Left open for that one line.",
+      "created_at": "2026-12-24T17:56:30.657543Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "420a8f0e-0413-43d7-bb3b-4a3238456ca1",
+      "author": "unknown",
+      "text": "Closed 2026-12-24 by the coordinator's decision, not by a new command. No manual rebuild command was added: the editor asked for one because a draft preview stayed without its figure. Since 651ef569e (6.38.0 to 6.38.2) the preview builds a missing picture itself from the stored original, and the live check on Threat Intelligence on 2026-12-24 showed the figure in the preview and on the draft link. If a preview is ever found stuck again, that is a new item.",
+      "created_at": "2026-12-24T17:56:49.526823Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-22T00:53:36.719822Z",
-  "updated_at": "2026-12-22T02:27:59.646854Z",
-  "closed_at": null,
+  "updated_at": "2026-12-24T17:56:50.098380Z",
+  "closed_at": "2026-12-24T17:56:50.098073Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {}

@@ -71,6 +71,7 @@ class RefreshService:
     emit_metric: bool = True   # a Lambda logs the path-count metric line; a command line must not print it
     budget: Budget = field(default_factory=Budget)
     public_url: str | None = None
+    purging_off_reason: str | None = None
     fetch: Callable[[str], tuple[int, dict[str, str], bytes]] = _fetch
     _context: Any = field(default=None, init=False, repr=False)
 
@@ -102,15 +103,20 @@ class RefreshService:
         except RefreshError:   # a lane that cannot read the site cannot say, so the paths are read as they are written
             return False
 
+    def require_published_story(self, lineage: str) -> Any:
+        """One read by key: a Story with no published version has no public page to refresh. Returns the projection context; reads no listing."""
+        context = self._projection()
+        is_published = getattr(context.source, "is_published", None)
+        if is_published is not None and not is_published(lineage):
+            raise RefreshError("not_published", f"The Story {str(lineage).strip()!r} is not published. Only a published Story has pages to refresh; a draft or a revision has none until it is published.")
+        return context
+
     @contextlib.contextmanager
     def _one_story(self, lineage: str):
         """An operation on one Story: say at once, from one read by key, when it has no published version (a draft has no public page to refresh), then read the
         site once for the whole operation instead of once for each step."""
-        context = self._projection()
+        context = self.require_published_story(lineage)
         source = context.source
-        is_published = getattr(source, "is_published", None)
-        if is_published is not None and not is_published(lineage):
-            raise RefreshError("not_published", f"The Story {str(lineage).strip()!r} is not published. Only a published Story has pages to refresh; a draft or a revision has none until it is published.")
         hold = getattr(source, "hold_site_index", None)
         if hold is not None:
             hold()
@@ -177,6 +183,8 @@ class RefreshService:
                 raise RefreshError("no_pages_match", f"No index page has a URL path starting with {', '.join(prefixes)}. This site has {len(every)} index page files; the first are: {', '.join('/' + key for key in every[:8])}.")
             target["under"] = prefixes
         planned_paths = paths_for_page_keys(planned, url_style_of(projector), named_addresses(projector)) if invalidate else []
+        purging_off = bool(self.purging_off_reason) and invalidate
+        invalidate = invalidate and not purging_off
         verdict = self._guard(planned_paths, dry_run=dry_run, confirm=confirm, force_paths=force_paths, requested=invalidate)
         if verdict["dry"] or verdict["refusal"]:
             result = self._finish("site_rerender_pages", target, planned_paths, dry_run=dry_run, invalidate=invalidate, confirm=confirm, force_paths=force_paths, verdict=verdict)
@@ -185,11 +193,12 @@ class RefreshService:
         report = run_rerender(context, scope, item_id, only=planned if prefixes else None)
         written = [key for key in report.written if not key.startswith(STATE_PREFIX)]
         rendered = {"ok": report.ok, "written": written, "count": len(written), "unchanged": len(report.unchanged), "deleted": list(report.deleted), "errors": list(report.errors)}
-        # An editor's explicit re-render purges every page it rendered, including pages whose stored bytes were already current: the edge may
-        # still hold an older copy, and these paths were counted and approved by the guard above. Only a publish skips unchanged pages (PPY-3acc8d).
-        pages = [key for key in dict.fromkeys([*written, *report.unchanged, *report.deleted]) if key.endswith(PAGE_SUFFIXES)]
+        requested_story_pages = [key for key in projector.item_page_paths(summary) if key in set(report.unchanged)] if scope == "story" else []
+        pages = [key for key in dict.fromkeys([*requested_story_pages, *written, *report.deleted]) if key.endswith(PAGE_SUFFIXES)]
         result = self._finish("site_rerender_pages", target, paths_for_page_keys(pages, url_style_of(projector), named_addresses(projector)) if invalidate else [], dry_run=False, invalidate=invalidate, confirm=True, force_paths=force_paths)
         result["rendered"] = rendered
+        if purging_off:
+            result["invalidation"] = {**result["invalidation"], "status": "purging-off", "note": self.purging_off_reason}
         result["ok"] = bool(rendered["ok"] and result["invalidation"]["ok"])
         return result
 
