@@ -11,7 +11,7 @@ Feature: A Story whose announce run failed is announced again while it is still 
   Scenario: A failed run more than 48 hours old is left for a person
     Given the announce agent's run for a Story failed 49 hours ago and the Story has no Announcement
     When the hygiene sweep recovers failed announce runs
-    Then no wake is sent
+    Then no wake is sent again for the Story
 
   Scenario: Only a few Stories are woken in one sweep, newest first
     Given the announce agent's runs for 5 Stories failed in the last day

@@ -68,7 +68,7 @@ def woken_once(context):
     assert context.records.acknowledged == ["run-recent-0000000000"]
 
 
-@then("no wake is sent")
+@then("no wake is sent again for the Story")
 def nothing_sent(context):
     assert context.sent == []
 
