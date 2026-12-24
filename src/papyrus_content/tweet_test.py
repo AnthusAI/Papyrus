@@ -9,7 +9,7 @@ import yaml
 from papyrus_content.markus_renderer.content_markup import prepare_page, read_citation_entries, tweet_snapshots_of
 from papyrus_content.markus_renderer.derive import derive_body
 from papyrus_content.markus_renderer.build import render_fragment_text
-from papyrus_content.markus_renderer.tweet import TweetRendering, normalize_tweet_url, parse_tweet, post_id_of
+from papyrus_content.markus_renderer.tweet import TweetRendering, TweetRequest, normalize_tweet_url, parse_tweet, post_id_of, render_tweet
 from papyrus_content.tweet_snapshot import FetchFailed, embedded_post_warnings, embedded_posts, ensure_tweet_snapshots, post_text, syndication_token
 
 SYNDICATION = {
@@ -255,3 +255,19 @@ class Refresh(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_a_translated_card_shows_the_translation_first_and_the_original_in_a_closed_reveal():
+    from papyrus_content.tweet_translation import source_digest
+
+    snapshot = {"text": "你好，世界。今天发射成功。", "lang": "zh", "author": {"name": "A", "handle": "a"}, "createdAt": "2026-12-20T09:12:00Z", "media": []}
+    snapshot["translations"] = {"en": {"text": "Hello, world. Launched today.", "sourceDigest": source_digest(snapshot), "translatedBy": "AI"}}
+    request = TweetRequest("u", "1", "a")
+    html = render_tweet(request, snapshot, TweetRendering(language="en"), None)
+    assert '<div class="papyrus-tweet-text" lang="en"><p>Hello, world. Launched today.</p></div>' in html
+    assert "Translated by AI" in html and "<summary>Show original</summary>" in html and "<details open" not in html
+    assert '<div class="papyrus-tweet-original-text" lang="zh"><p>你好，世界。今天发射成功。</p></div>' in html and "Original (zh)" in html
+    spanish = render_tweet(request, snapshot, TweetRendering(language="es-419"), None)
+    assert "Traducido por IA" not in spanish and "papyrus-tweet-translated" not in spanish   # no entry for Spanish: the original only
+    own = render_tweet(request, snapshot, TweetRendering(language="zh-Hans"), None)
+    assert "papyrus-tweet-translated" not in own and "<details" not in own
