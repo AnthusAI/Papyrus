@@ -416,7 +416,7 @@ class StaffAutomationCommands:
     _MONITOR_LISTS = {"runs": "runs", "router-runs": "routerRuns", "items": "items", "email-submissions": "emailSubmissions", "classifier-status": "cyclotronStatus"}
 
     def _monitoring(self, principal, section: str, cursor: str | None, held: bool, scope: str) -> dict:
-        from .monitoring_view_cli import OVERVIEW_QUERY, PAGE_QUERY
+        from .monitoring_view_cli import FEEDS_SUMMARY_QUERY, PAGE_QUERY
         tools = _tools()
         if _on_iam_lane(principal):
             raise tools.Unavailable("Monitors read through your papyrus login session: run this without --auth iam.")
@@ -425,7 +425,7 @@ class StaffAutomationCommands:
         if cursor and section == "feeds":
             raise tools.InvalidArgument("Invalid argument: cursor. It continues a page of one list, not the feeds.", field="cursor")
         who = "the whole pipeline (--scope all) is for admins, and monitoring is for editors and admins" if scope == "all" else "monitoring is for editors and admins"
-        query, field, variables = ((OVERVIEW_QUERY, "monitoringOverview", {"scope": scope}) if section == "feeds" else
+        query, field, variables = ((FEEDS_SUMMARY_QUERY, "monitoringOverview", {"scope": scope, "summary": True}) if section == "feeds" else
                                    (PAGE_QUERY, "monitoringPage", {"list": self._MONITOR_LISTS[section], "cursor": cursor, "filter": "held" if held else None, "scope": scope}))
         try:
             return self._fetch(query, field, variables, "Monitoring")

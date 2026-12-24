@@ -3,7 +3,7 @@
   "title": "Start sending newsletters: scheduled and approved sends on every site",
   "description": "Ryan, 2026-12-23: start sending newsletters waits in the backlog until the newsletter technology is built, reviewed and tested; sends for development and review are manual meanwhile, and the hold on scheduled emails stays. Holds: MoM weekly and daily schedules (PPY-f4b164), deliverability readiness (PPY-a85725, PPY-6bcae9), analytics (PPY-5a1607), and moving Shipped and Distinctive Mark. Unfinished build work keeps its own items.",
   "type": "epic",
-  "status": "open",
+  "status": "in_progress",
   "priority": 2,
   "assignee": null,
   "creator": null,
@@ -22,10 +22,22 @@
         "model": "claude-sonnet-5-5",
         "name": "board-reconcile-2026-12-23"
       }
+    },
+    {
+      "id": "7c4cd7d5-a746-4433-bc32-031ae311eab6",
+      "author": "unknown",
+      "text": "Ryan, 2026-12-24 (another chat, relayed by the coordinator): \"Yes start regular emails, I don't see anything to fix. And update the board about that.\" He had reviewed the daily and weekly test emails. The hold on scheduled emails ends for Machines on Machines only: its regular daily and weekly sends start. Moved to in progress. Every other site stays on hold (Shipped and Distinctive Mark move in PPY-67d383, still backlog). Closes itself after the first daily and the first weekly have reached subscribers, as the newsletter thread does the send work.",
+      "created_at": "2026-12-24T15:01:31.597959Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-sonnet-5-5",
+        "name": "board-reconcile-2026-12-24"
+      }
     }
   ],
   "created_at": "2026-12-24T00:00:20.211645Z",
-  "updated_at": "2026-12-24T00:01:01.197728Z",
+  "updated_at": "2026-12-24T15:01:32.377240Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

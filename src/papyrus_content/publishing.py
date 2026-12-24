@@ -478,11 +478,12 @@ def claim_public_id_for_publish(client, item: dict, metadata: dict, previous_pub
 
 def publish_item(
     client, item_id: str, *, actor: str, now: str | None = None, approved_by: str | None = None,
-    publication_activity=None, correction: dict | None = None,
+    publication_activity=None, correction: dict | None = None, without_editorial_checklist: bool = False,
 ) -> PublishResult:
     """Publish an item. ``approved_by`` names the signed-in person whose action this is (the console editor); a site that requires
     approval (see ``publish_gate``) refuses every publish that has neither that nor an approved review request for this version.
-    The checklist of the lineage being published gates it, a translation's included (``story_checklist.require_checklist_closed``)."""
+    The checklist of the lineage being published gates it, a translation's included (``story_checklist.require_checklist_closed``).
+    ``without_editorial_checklist`` is for a page no editor writes, such as a newsletter issue's landing page that the assembler makes from Stories already public: it has no research or review to do."""
     now = now or utc_now_iso()
     item = _load_item(client, item_id)
     lineage_id = item.get("lineageId") or item_id
@@ -538,7 +539,7 @@ def publish_item(
         settle(client, item, person=approved_by)
     skipped_steps: list[dict[str, str]] = []
     try:
-        skipped_steps = require_checklist_closed(client, item) or []   # the checklist of this lineage (a Story's or a language's): every required step done, or skipped / not applicable with a reason
+        skipped_steps = [] if without_editorial_checklist else require_checklist_closed(client, item) or []   # the checklist of this lineage (a Story's or a language's): every required step done, or skipped / not applicable with a reason
     except ChecklistError as error:
         raise PublishError("checklist-open", str(error), details={"openSteps": error.open_steps}) from error
     ensure_publish_approval(client, item, approved_by=approved_by, actor=actor)

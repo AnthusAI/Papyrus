@@ -12,7 +12,7 @@ const editors = ["editor", "admin"];
 export const monitoringViewSchemaDefinitions = {
   monitoringOverview: a
     .query()
-    .arguments({ scope: a.string() })
+    .arguments({ scope: a.string(), summary: a.boolean() })
     .returns(a.json())
     .authorization((allow) => [allow.groups(editors)])
     .handler(functionHandler("monitoringView", monitoringView)),
