@@ -152,3 +152,24 @@ def test_the_deploy_step_names_the_site_when_the_function_refuses_or_fails():
 
     with pytest.raises(RetiredListFieldsFailed):
         ensure_retired_list_fields_removed(broken, tenant_id="t", site="mom")
+
+
+class SectionedClient(Client):
+    def __init__(self, sections):
+        self.sections = sections
+
+    def list_by_index(self, index, key, **_):
+        return [{"id": name} for name in self.sections] if key == "enabled" else []
+
+
+def test_a_landing_page_section_that_the_site_does_not_have_is_refused_when_the_settings_are_saved():
+    store = local_store()
+    entry = {**DAILY, "issueType": "issue", "archiveSection": "issues"}
+    with pytest.raises(ImageOperationError, match="not a section of this site"):
+        lists_update(SectionedClient(["news"]), {"list": "daily", "entry": entry, "reason": "pages"}, PERSON, store)
+    with pytest.raises(ImageOperationError, match="not a section of this site"):
+        lists_check(SectionedClient(["news"]), {"list": "daily", "entry": entry}, AGENT, store)
+    assert store.read("alpha").version == 0
+    saved = lists_update(SectionedClient(["news", "issues"]), {"list": "daily", "entry": entry, "reason": "pages"}, PERSON, store).result
+    assert saved["lists"]["daily"]["archiveSection"] == "issues" and saved["lists"]["daily"]["issueType"] == "issue"
+    assert lists_update(Client(), {"list": "daily", "entry": {**DAILY}, "reason": "no pages"}, PERSON, store).result["changed"] is True   # a list with no landing page never asks the site for sections

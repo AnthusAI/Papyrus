@@ -11,7 +11,7 @@
 * ``rule.minStars`` is three, four or five. Nothing under three stars goes out on any list (the site's quality floor), so a lower number is refused, and so is
   a list that names none: the floor is written down, not assumed.
 * ``workingDocument`` is ``story`` (an issue Story that is published to the archive; a weekly list only) or ``delivery`` (no archive page).
-* ``issueType`` is the Story type of the issue Story, required for a list whose working document is ``story`` and refused otherwise. An issue Story is the list's own message,
+* ``issueType`` is the Story type of the issue Story, required for a list whose working document is ``story``. A delivery list may also name it, together with ``archiveSection`` (both or neither): each of its issues then has a landing page Story of that type in that section. An issue Story is the list's own message,
   so no list ever announces one as a Story (``announce.qualifies``).
 * ``emptyPeriod`` is for a periodic list: ``nothing`` (the default: a period with no qualifying item and nothing a person wrote sends nothing and says so) or ``draft_only``
   (the period's draft is made for a person to fill, and goes only if a person adds words and the rung allows). An every-item list has no period, so it names none.
@@ -47,7 +47,8 @@ LIST_ID = re.compile(r"^[a-z][a-z0-9-]{0,39}$")
 AGENT_ID = re.compile(r"^[a-z][a-z0-9_-]{0,63}$")
 CLOCK = re.compile(r"^([01]\d|2[0-3]):([0-5]\d)$")
 TEMPLATE = re.compile(r"^[a-z][a-z0-9_-]{0,63}$")
-LIST_FIELDS = {"name", "cadence", "sendAt", "timeZone", "rule", "workingDocument", "template", "agent", "rung", "emptyPeriod", "issueType", "quietHours", "maxEmailBytes"}
+SECTION_KEY = re.compile(r"^[a-z][a-z0-9-]{0,63}$")
+LIST_FIELDS = {"name", "cadence", "sendAt", "timeZone", "rule", "workingDocument", "template", "agent", "rung", "emptyPeriod", "issueType", "archiveSection", "quietHours", "maxEmailBytes"}
 RULE_FIELDS = {"sections", "types", "tags", "minStars"}
 
 EMPTY_DOCUMENT: dict[str, Any] = {"schemaVersion": SCHEMA_VERSION, "lists": {}}
@@ -194,8 +195,21 @@ def validate_list(list_id: str, entry: Any) -> dict[str, Any]:
         if not isinstance(issue_type, str) or not STORY_TYPE.match(issue_type):
             raise _invalid(f"{where}.issueType names the Story type of the issue Story (a lowercase letter, then lowercase letters, digits and underscores, as every Story type is), because the working document is story.")
         stored["issueType"] = issue_type
-    elif issue_type is not None:
-        raise _invalid(f"{where}.issueType is for a list whose working document is story; a delivery list has no issue Story.")
+    else:
+        # A delivery list has no issue Story to work in, but it may have a landing page for each issue: a Story of ``issueType`` in the site section ``archiveSection``, made unpublished when the issue is
+        # assembled and published before the issue is sent. Both or neither: a list that names neither has no page and no closing line.
+        section = entry.get("archiveSection")
+        if (issue_type is None) != (section is None):
+            raise _invalid(f"{where} names {'issueType' if issue_type is not None else 'archiveSection'} without {'archiveSection' if issue_type is not None else 'issueType'}: a delivery list's landing page needs the Story type and the section it lives in, or neither.")
+        if issue_type is not None:
+            if not isinstance(issue_type, str) or not STORY_TYPE.match(issue_type):
+                raise _invalid(f"{where}.issueType names the Story type of each issue's landing page (a lowercase letter, then lowercase letters, digits and underscores, as every Story type is).")
+            if not isinstance(section, str) or not SECTION_KEY.match(section):
+                raise _invalid(f"{where}.archiveSection names the site section the landing pages live in (lowercase letters, digits and hyphens).")
+            stored["issueType"] = issue_type
+            stored["archiveSection"] = section
+    if working == "story" and entry.get("archiveSection") is not None:
+        raise _invalid(f"{where}.archiveSection is for a delivery list: an issue Story is published to its own archive.")
     if entry.get("maxEmailBytes") is not None:
         size = entry["maxEmailBytes"]
         if not isinstance(size, int) or isinstance(size, bool) or not 10_000 <= size <= 102_000:
