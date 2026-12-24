@@ -11,7 +11,7 @@ the facts of the one event Caducus gets, which the site's themed renderer turns 
 * Each **entry** is the Story's title linked to its own page (``story_public_path``: with id addresses the link is the Story's id address), then the words after the link.
   Entries keep the order of the blocks, which is best rated first as the assembler lays them, so the rating shows as position and no star count is written into the mail
   (the Delivery's words carry none, and no star label is public, Ryan 2026-12-10). A block that is not an entry after the first is a person's note and stays where it is.
-* A Story's **picture** is the last line of its block when the Story has four or more stars and a cover (``roundup_picture``); the first Story of the issue shows it across the card and any other beside its words.
+* A Story's **picture** is the last line of its block when the Story has four or more stars and a cover (``roundup_picture``); the first Story of the issue shows it across the card and any other floated to the right with its words wrapping around it.
 * A citation marker (``[@source-key]``) in the words is left out of the entry: it points into the Story's own references, which an issue does not carry.
 * The footer, the postal address and the reader's manage and unsubscribe links are the site's mail as for any message (``email_render.render_issue``).
 """
@@ -189,16 +189,28 @@ def _picture(found: Mapping[str, Any] | None) -> Picture | None:
 LEAD_WIDTH, THUMB_WIDTH, GAP = 536, 168, 20   # the email's card is 600 wide with 32 pixels each side; a smaller picture sits to the right of its words
 
 
-def _image(picture: Picture, url: str, width: int, *, gap: str = "") -> str:
+def _image(picture: Picture, url: str, width: int, *, gap: str = "", attributes: str = "") -> str:
     """The picture as an ``<img>`` that every mail client draws: ``width`` and ``height`` attributes, alt text, no background image, linked to the Story's page."""
     height = max(1, round(width * picture.height / picture.width))
-    return (f'<a href="{escape(url)}" style="text-decoration:none;"><img src="{escape(picture.src)}" alt="{escape(picture.alt)}" width="{width}" height="{height}" '
+    return (f'<a href="{escape(url)}" style="text-decoration:none;"><img src="{escape(picture.src)}" alt="{escape(picture.alt)}" width="{width}" height="{height}"{attributes} '
             f'style="display:block;border:0;outline:none;text-decoration:none;width:{width}px;max-width:100%;height:auto;{gap}" /></a>')
+
+
+FLOATED_PICTURE_CLASS = "em-thumb"
+FLOATED_PICTURE_STACKS_ON_PHONES = f"\n  .{FLOATED_PICTURE_CLASS} {{ float: none !important; display: block !important; width: 100% !important; max-width: 100% !important; height: auto !important; margin: 16px 0 0 0 !important; }}"
+FLOAT_GAP_ABOVE_TITLE = 28   # the title's own space above it, so the picture's top lines up with the title's first line
+
+
+def _floated_picture(picture: Picture, url: str) -> str:
+    """A small picture floated to the right so the words wrap around it and under it. ``align="right"`` and ``hspace`` are what Outlook's Word engine and old clients honour; the same
+    float and margins are in the style for the rest. The image comes before the words in the markup, which is what lets text flow beside it."""
+    link = _image(picture, url, THUMB_WIDTH, gap=f"float:right;margin:{FLOAT_GAP_ABOVE_TITLE}px 0 8px {GAP}px;", attributes=f' class="{FLOATED_PICTURE_CLASS}" align="right" hspace="{GAP // 2}"')
+    return link
 
 
 def _entry_html(entry: Entry, lead: bool, theme: EmailTheme, site_url: str) -> tuple[str, str]:
     """One entry as ``(html, plain text)``: the words are the same as without a picture. The first Story of the issue shows its picture across the card above its title; any other Story
-    shows it as a small picture to the right of its words (a table, so a mail client that ignores float and flex lays it out the same). A Story with no picture is its words only."""
+    floats it to the right with the words wrapping around and under it, inside a one-cell table: a table cell holds its floats, so the next Story never rides up beside a picture that is taller than a short text. A Story with no picture is its words only."""
     markus = markus_of("", Roundup("", (entry,))).strip()
     words, plain = render_body(markus, theme, site_url)
     if not entry.picture or not entry.url:
@@ -206,9 +218,8 @@ def _entry_html(entry: Entry, lead: bool, theme: EmailTheme, site_url: str) -> t
     if lead:
         return (f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:28px 0 0 0;"><tr><td style="padding:0;">'
                 f'{_image(entry.picture, entry.url, LEAD_WIDTH)}</td></tr></table>{words}'), plain
-    return (f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>'
-            f'<td valign="top" style="padding:0 {GAP}px 0 0;">{words}</td>'
-            f'<td valign="top" width="{THUMB_WIDTH}" style="width:{THUMB_WIDTH}px;padding:28px 0 0 0;">{_image(entry.picture, entry.url, THUMB_WIDTH)}</td></tr></table>'), plain
+    return (f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td valign="top" style="padding:0;">'
+            f'{_floated_picture(entry.picture, entry.url)}{words}</td></tr></table>'), plain
 
 
 def render(facts: Mapping[str, Any], *, theme: EmailTheme, site_name: str, site_url: str, manage_url: str, unsubscribe_url: str, postal_address: str | None) -> RenderedEmail:
@@ -219,6 +230,6 @@ def render(facts: Mapping[str, Any], *, theme: EmailTheme, site_name: str, site_
     parts = [render_body(intro, theme, site_url)] + [_entry_html(item, index == first, theme, site_url) for index, item in enumerate(issue.entries)]
     body = ("\n".join(html for html, _ in parts), "\n\n".join(plain for _, plain in parts if plain.strip()))
     return render_issue(
-        subject=str(facts["title"]), markus=markus_of(intro, issue), body=body, theme=theme, preheader=intro, site_url=site_url, list_name=name,
+        subject=str(facts["title"]), markus=markus_of(intro, issue), body=body, theme=theme, preheader=intro, site_url=site_url, list_name=name, narrow_screen_css=FLOATED_PICTURE_STACKS_ON_PHONES,
         footer=EmailFooter(site_name=site_name, site_url=site_url, reason=f"You get this because you subscribed to {name} from {site_name}.",
                            manage_url=manage_url, unsubscribe_url=unsubscribe_url, postal_address=postal_address))
