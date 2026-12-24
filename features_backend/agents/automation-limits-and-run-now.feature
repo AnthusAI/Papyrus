@@ -35,7 +35,7 @@ Feature: Automations are enforced, costed and can be run by hand
     Given the router fails to read the site's automation records twice and then reads them
     When the router sweeps
     Then both procedures start
-    And no flag was raised
+    And no flag about the automations was raised
 
   Scenario: The waiting items start once each when the records can be read again
     Given the router cannot read the site's automation records

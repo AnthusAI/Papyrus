@@ -80,7 +80,7 @@ def both_waiting_items_start(context):
     assert {row["status"] for row in trigger_rows(context.monitor_table)} == {"started"}
 
 
-@then("no flag was raised")
+@then("no flag about the automations was raised")
 def no_flag(context):
     assert context.site.reviews == {}
 
