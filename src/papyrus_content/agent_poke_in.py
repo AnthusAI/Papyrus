@@ -105,7 +105,7 @@ def sent_again(wake: Mapping[str, Any], *, marker: str, poke: str, by: str, reas
         raise PokeInError("constraint_conflict", f"{key} is not a change wake, so it is not sent again: a timer's tick or a person's run is never repeated.")
     owner, subject, version, what = parts
     trigger = dict(wake.get("trigger") or {})
-    verb = {RESUMED: "resumed", REDIRECTED: "redirected it"}.get(poke, "woke it now")
+    verb = {RESUMED: "resumed", REDIRECTED: "redirected it", "recover": "sent it again after its run failed"}.get(poke, "woke it now")
     why = f" ({reason.strip()})" if poke != REDIRECTED else ""
     summary = f"{by} {verb}{why}; this repeats: {trigger.get('summary') or key}"
     trigger.pop(STEERING, None)   # an earlier redirect's words never ride along on a later poke
