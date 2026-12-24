@@ -3,7 +3,7 @@
   "title": "M3: Every published Story gets a star suggestion that feeds announcements (MoM)",
   "description": "**Tasks:** PPY-924693 (suggest on publish and on Reference accept); PPY-89f253 (agreement report; drop its dependency on PPY-994ff6).\n\n**Exit test (on MoM), redefined 2026-12-24 (the earlier wording is in the comments):** a Story that publishes unrated, such as a scheduled publish, gets a star suggestion within the quiet window that joins the day's one review; a person or an agent acting for Ryan confirms or changes it; agent-set ratings count for announcements; confirming a five-star candidate produces an X draft with no other action; papyrus reports agreement by section. Closes epic PPY-24b2ac.",
   "type": "story",
-  "status": "open",
+  "status": "in_progress",
   "priority": 2,
   "assignee": null,
   "creator": null,
@@ -74,7 +74,7 @@
     }
   ],
   "created_at": "2026-11-22T19:02:56.194438Z",
-  "updated_at": "2026-12-24T15:27:26.372793Z",
+  "updated_at": "2026-12-24T15:27:41.157438Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
