@@ -121,6 +121,7 @@ class DeployRenderQueuedTest(base.AsynchronousPublishTest):
             with mock.patch.dict(handler.os.environ, {"PAPYRUS_RENDER_VERSION": version}):
                 self.deploy()
         self.assertEqual(self.jobs.status(handler.DEPLOY_RENDER_JOB)["requiresCode"], "fp-2")
+        self.assertEqual([task["task"] for task in self.scheduled], ["deploy-render-shell", "drain"])
 
     def test_a_second_deploy_joins_the_queued_render(self) -> None:
         self.lease.held_by_other = True

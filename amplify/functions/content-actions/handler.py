@@ -634,7 +634,11 @@ def queue_deploy_render(held: ProjectionLeaseHeld) -> dict:
         schedule_projection_task({"task": DEPLOY_RENDER_TASK}, "deploy render")
         return {"ok": True, "queued": reason}
     job, joined = jobs.request(DEPLOY_RENDER_JOB, None)   # a render already queued reads the site when it starts, so it covers this deploy too
-    jobs.require_code(DEPLOY_RENDER_JOB, running_render_version())   # joined or not: the newest deploy's code is the one that must run it
+    version = running_render_version()
+    moved_to_newer_code = joined and version is not None and job.get("requiresCode") != version
+    jobs.require_code(DEPLOY_RENDER_JOB, version)   # joined or not: the newest deploy's code is the one that must run it
+    if moved_to_newer_code:
+        schedule_projection_task({"task": "drain"}, "deploy render waits for the new code")   # the task of the earlier deploy may be running old code right now
     if not joined:
         schedule_projection_task({"task": DEPLOY_RENDER_TASK, "jobId": job["jobId"]}, "deploy render")
     return {"ok": True, "queued": reason, "jobId": job.get("jobId")}
