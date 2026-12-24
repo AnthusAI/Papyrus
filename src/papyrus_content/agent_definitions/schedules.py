@@ -153,13 +153,16 @@ def live_list_agents(rows: Iterable[dict[str, Any]], lists: Mapping[str, Mapping
 
 def desired_entries(rows: Iterable[dict[str, Any]], names: Names, *, publication_for: Callable[[dict], dict], queue_arn: str, role_arn: str,
                     endpoint: str | None = None, lists: Mapping[str, Mapping[str, Any]] | None = None,
-                    site_origin: str | None = None, site_urls: Mapping[str, Any] | None = None) -> dict[str, dict[str, Any]]:
+                    site_origin: str | None = None, site_urls: Mapping[str, Any] | None = None, only_entry: str | None = None) -> dict[str, dict[str, Any]]:
     """The entry each live agent needs, by entry name, and, from ``lists`` (``list_cadence.schedule.wanted``), the entry each periodic list needs. Raises one
-    ``ScheduleError`` naming every agent or list that cannot have one."""
+    ``ScheduleError`` naming every agent or list that cannot have one. With ``only_entry`` (an entry's name) only that entry is worked out, so a problem of another
+    entry, such as a list tick that needs the site's public address, does not stop it."""
     entries: dict[str, dict[str, Any]] = {}
     rows = list(rows)
-    wakes = [(agent, record, schedule, None) for agent, (record, schedule) in sorted(live_schedules(rows).items())]
-    list_agents, problems = live_list_agents(rows, lists or {})
+    live_agents = {agent: value for agent, value in live_schedules(rows).items() if only_entry in (None, entry_name(agent))}
+    wanted_lists = {list_id: value for list_id, value in (lists or {}).items() if only_entry in (None, entry_name(f"{LIST_ENTRY_PREFIX}{list_id}"))}
+    wakes = [(agent, record, schedule, None) for agent, (record, schedule) in sorted(live_agents.items())]
+    list_agents, problems = live_list_agents(rows, wanted_lists)
     wakes += [(f"the list {list_id} (agent {record['id']})", record, schedule, list_id) for list_id, (record, schedule) in sorted(list_agents.items())]
     for agent, record, schedule, list_id in wakes:
         config = record["trigger"]["config"]
@@ -230,24 +233,57 @@ def differs(current: dict[str, Any], wanted: dict[str, Any]) -> bool:
     return any(target.get(field) != wanted["Target"][field] for field in _COMPARED_TARGET)
 
 
-def reconcile(scheduler, names: Names, desired: dict[str, dict[str, Any]], *, apply: bool) -> dict[str, Any]:
-    """Make the group's agent entries the ``desired`` ones. Returns what was (or with ``apply`` False, would be) created, updated and deleted.
+def _changed_paths(path: str, current: Any, wanted: Any) -> list[dict[str, Any]]:
+    if isinstance(current, dict) and isinstance(wanted, dict):
+        return [change for key in sorted(set(current) | set(wanted)) for change in _changed_paths(f"{path}.{key}", current.get(key), wanted.get(key))]
+    return [] if current == wanted else [{"field": path, "from": current, "to": wanted}]
 
+
+def field_changes(current: dict[str, Any], wanted: dict[str, Any]) -> list[dict[str, Any]]:
+    """For each field of a stored entry that is not what is wanted, its dotted name, what it is now and what it would become. The message (``Target.Input``) is read as JSON, so
+    a changed wake shows the key inside it that changed, not the whole text."""
+    changes: list[dict[str, Any]] = []
+    for field in _COMPARED:
+        changes += _changed_paths(field, current.get(field), wanted[field])
+    target = current.get("Target") or {}
+    for field in _COMPARED_TARGET:
+        before, after = target.get(field), wanted["Target"][field]
+        if field == "Input":
+            try:
+                before, after = json.loads(before), json.loads(after)
+            except (TypeError, ValueError):
+                pass
+        changes += _changed_paths(f"Target.{field}", before, after)
+    return changes
+
+
+def reconcile(scheduler, names: Names, desired: dict[str, dict[str, Any]], *, apply: bool, only_entry: str | None = None) -> dict[str, Any]:
+    """Make the group's agent entries the ``desired`` ones. Returns what was (or with ``apply`` False, would be) created, updated and deleted, and for each updated entry
+    the fields that change (``changes``: name, then field, from, to).
+
+    With ``only_entry`` (an entry's name) only that entry is created, updated or deleted: ``desired`` holds it when a live agent names it, and the group holds it when it exists.
     A group that is not deployed yet holds nothing: that is fine when nothing is desired, and an error when something is, because the entry has nowhere to go."""
     present = existing_names(scheduler, names.group)
+    if only_entry:
+        desired = {name: entry for name, entry in desired.items() if name == only_entry}
+    if only_entry and present is not None:
+        if only_entry not in present and only_entry not in desired:
+            raise ScheduleError(f"There is no entry named {only_entry}: no live agent or list would have it, and the group {names.group} does not hold it.")
+        present = [name for name in present if name == only_entry]
     if present is None:
         if desired:
             raise ScheduleError(f"The schedule group {names.group} is not deployed yet, and {', '.join(sorted(desired))} need it. "
                                 "The group is in the site's agents stack, which the first deploy leaves out; deploy the site again and run this step once more.")
-        return {"group": names.group, "groupDeployed": False, "created": [], "updated": [], "deleted": [], "unchanged": []}
-    created, updated, deleted, unchanged = [], [], [], []
+        return {"group": names.group, "groupDeployed": False, "created": [], "updated": [], "deleted": [], "unchanged": [], "changes": {}}
+    created, updated, deleted, unchanged, changes = [], [], [], [], {}
     for name, entry in sorted(desired.items()):
         if name not in present:
             created.append(name)
             if apply:
                 scheduler.create_schedule(**entry)
-        elif differs(scheduler.get_schedule(Name=name, GroupName=names.group), entry):
+        elif differs(stored := scheduler.get_schedule(Name=name, GroupName=names.group), entry):
             updated.append(name)
+            changes[name] = field_changes(stored, entry)
             if apply:
                 scheduler.update_schedule(**entry)
         else:
@@ -257,7 +293,7 @@ def reconcile(scheduler, names: Names, desired: dict[str, dict[str, Any]], *, ap
             deleted.append(name)
             if apply:
                 scheduler.delete_schedule(Name=name, GroupName=names.group)
-    return {"group": names.group, "groupDeployed": True, "created": created, "updated": updated, "deleted": deleted, "unchanged": unchanged}
+    return {"group": names.group, "groupDeployed": True, "created": created, "updated": updated, "deleted": deleted, "unchanged": unchanged, "changes": changes}
 
 
 def queue_facts(sqs, names: Names) -> tuple[str, str]:
@@ -281,8 +317,10 @@ def router_publication(reader, config: dict) -> dict:
 
 
 def reconcile_site(sqs, scheduler, rows: Iterable[dict[str, Any]], site: str, *, reader, endpoint: str | None, apply: bool,
-                   lists: Mapping[str, Mapping[str, Any]] | None = None, site_origin: str | None = None, site_urls: Mapping[str, Any] | None = None) -> dict[str, Any]:
-    """Everything the deploy step does: find the site's queue, work out the entries from the records (and from the site's list settings, ``lists``), make the group agree."""
+                   lists: Mapping[str, Mapping[str, Any]] | None = None, site_origin: str | None = None, site_urls: Mapping[str, Any] | None = None,
+                   only_entry: str | None = None) -> dict[str, Any]:
+    """Everything the deploy step does: find the site's queue, work out the entries from the records (and from the site's list settings, ``lists``), make the group agree.
+    ``only_entry`` limits all of it to one entry of the group."""
     names = names_for(site)
     rows = list(rows)
     live = {**live_schedules(rows), **{f"list:{list_id}": value for list_id, value in (lists or {}).items()}}
@@ -290,5 +328,6 @@ def reconcile_site(sqs, scheduler, rows: Iterable[dict[str, Any]], site: str, *,
         raise ScheduleError("The schedules need the monitoring table (the router publication of each agent), which is not connected to this account.")
     queue_arn, role_arn = queue_facts(sqs, names) if live else ("", "")
     desired = desired_entries(rows, names, publication_for=lambda record: router_publication(reader, record["trigger"]["config"]),
-                              queue_arn=queue_arn, role_arn=role_arn, endpoint=endpoint, lists=lists, site_origin=site_origin, site_urls=site_urls)
-    return reconcile(scheduler, names, desired, apply=apply)
+                              queue_arn=queue_arn, role_arn=role_arn, endpoint=endpoint, lists=lists, site_origin=site_origin, site_urls=site_urls,
+                              only_entry=only_entry)
+    return reconcile(scheduler, names, desired, apply=apply, only_entry=only_entry)

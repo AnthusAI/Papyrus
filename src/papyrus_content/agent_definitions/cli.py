@@ -56,14 +56,16 @@ LISTENERS_WRITTEN_BY_THE_DEPLOY = ("A signed-in session reads the listener index
                                    "The deploy writes it as its own role (PAPYRUS_GRAPHQL_AUTH=iam papyrus procedures write-listeners); --dry-run and --check read it here.")
 
 
-SCHEDULES_USAGE = ("Usage: papyrus procedures sync-schedules --brand BRAND [--dry-run | --check]\n"
+SCHEDULES_USAGE = ("Usage: papyrus procedures sync-schedules --brand BRAND [--entry NAME] [--dry-run | --check]\n"
                    "  Make the site's EventBridge Scheduler group (papyrus-<site>-agent-schedules) agree with the agents' registered definitions, as the deploy does\n"
                    "  right after `papyrus procedures apply-definitions`. Each agent that names a schedule, is not retired and is switched on gets one entry named agent-<id>: the\n"
                    "  definition's cron expression in its time zone, with the site's wake queue as its only target. An entry that no agent names is deleted. A timer\n"
                    "  only raises a wake; the run that follows re-checks the policy and the pause. Entries whose names do not start agent- are never touched.\n"
                    "  --brand is the site's brand id (the name the wake queue is built from; --site names a signed-in site, so it is not used here). The agent must name its router publication\n"
-                   "  (papyrus procedures update-automation <id> --monitor M --publication P). --dry-run reads and says what would change; --check also exits 2 when anything\n"
-                   "  differs. Run it as the operator (PAPYRUS_GRAPHQL_AUTH=iam); running it again with nothing changed writes nothing.")
+                   "  (papyrus procedures update-automation <id> --monitor M --publication P). --dry-run reads and says what would change, and for each entry that would be\n"
+                   "  updated, each field that would change from what to what; --check also exits 2 when anything differs. --entry NAME limits all of it to one entry (an entry's name\n"
+                   "  as the group holds it, such as agent-list-daily, or an agent's id): only that entry is created, updated or deleted, and a problem of another entry does not stop it.\n"
+                   "   Run it as the operator (PAPYRUS_GRAPHQL_AUTH=iam); running it again with nothing changed writes nothing.")
 
 
 SET_BUDGET_USAGE = ("Usage: papyrus --site SITE procedures set-budget --amount USD --period day|week|month --reason TEXT [--apply]\n"
@@ -207,7 +209,7 @@ def schedules_command(argv: list[str], stdout: TextIO | None = None, client_fact
     def refuse(message: str, code: str = "invalid_input", **details) -> int:
         return finish(error_envelope("agents_schedules", code, message, details=details), ERROR_EXIT_CODE)
 
-    site, dry_run, check, rest = None, False, False, list(argv)
+    site, dry_run, check, entry, rest = None, False, False, None, list(argv)
     while rest:
         word = rest.pop(0)
         if word == "--dry-run":
@@ -216,6 +218,8 @@ def schedules_command(argv: list[str], stdout: TextIO | None = None, client_fact
             check = True
         elif word in ("--brand", "--site") and rest:   # --brand is the word on the command line: --site there names a signed-in site (PPY-50ce3b)
             site = rest.pop(0)
+        elif word == "--entry" and rest:
+            entry = rest.pop(0)
         else:
             return refuse(f"{word} is not a flag of procedures sync-schedules, or has no value.", path=word)
     if dry_run and check:
@@ -232,7 +236,8 @@ def schedules_command(argv: list[str], stdout: TextIO | None = None, client_fact
         sqs, scheduler = (aws_factory or _aws_clients)()
         result = schedules.reconcile_site(sqs, scheduler, rows, site, reader=(reader_factory or monitoring_reader_from_environment)(),
                                           endpoint=os.environ.get("PAPYRUS_GRAPHQL_ENDPOINT") or None, apply=not (dry_run or check), lists=lists,
-                                          site_origin=public_origin.from_environment(os.environ), site_urls=_story_urls(os.environ))
+                                          site_origin=public_origin.from_environment(os.environ), site_urls=_story_urls(os.environ),
+                                          only_entry=(entry if entry.startswith(schedules.ENTRY_PREFIX) else schedules.entry_name(entry)) if entry else None)
     except (schedules.ScheduleError, schedules.CronError, ValueError) as error:
         return refuse(str(error))
     action = "check" if check else "dry-run" if dry_run else "apply"
