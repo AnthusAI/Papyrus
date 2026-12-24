@@ -8,7 +8,7 @@ from ._wrapped import wrapped
 from ..command_registry import CLI_ANY, Group, Positional, Verb
 
 GROUP = Group("announcements", "Knowledge & Distribution", "Social announcements.",
-              ("Discover", "Edit Deliveries", "Send & Correct", "Control & Budget"), cli_migrated=True, guide="announcements", sub_nouns={"scheduled": "Deliveries waiting for a time.", "history": "Announcements already made.", "deliveries": "Deliveries of an Announcement.", "testers": "Who may be sent a test copy besides you.", "copies": "Test copies of newsletter issues.", "stories": "The Announcements of a Story.", "blocked": "Announcements that cannot go.", "hashtags": "Hashtags in use.", "versions": "The saved versions of an announcement.", "candidates": "The candidate posts of a draft.", "pins": "Pinned blocks of an announcement.", "threads": "X threads.", "examples": "Examples that teach the post style.", "posts": "Posts made by hand.", "budget": "The announcement budget.", "settings": "The announcement settings.", "lists": "The newsletter and subscription lists.", "issues": "Newsletter issues: the roundup emails of the site's lists.", "review": "The announcement review policy.", "connection": "The X account connection.", "opportunities": "Places on X to reply to, found for a Reference."})
+              ("Discover", "Edit Deliveries", "Send & Correct", "Control & Budget"), cli_migrated=True, guide="announcements", sub_nouns={"scheduled": "Deliveries waiting for a time.", "history": "Announcements already made.", "deliveries": "Deliveries of an Announcement.", "testers": "Who may be sent a test copy besides you.", "copies": "Test copies of newsletter issues.", "stories": "The Announcements of a Story.", "blocked": "Announcements that cannot go.", "hashtags": "Hashtags in use.", "versions": "The saved versions of an announcement.", "candidates": "The candidate posts of a draft.", "pins": "Pinned blocks of an announcement.", "threads": "X threads.", "examples": "Examples that teach the post style.", "posts": "Posts made by hand.", "budget": "The announcement budget.", "settings": "The announcement settings.", "lists": "The newsletter and subscription lists.", "issues": "Newsletter issues: the roundup emails of the site's lists.", "review": "The announcement review policy.", "connection": "The X account connection.", "linkedin": "The LinkedIn connection.", "opportunities": "Places on X to reply to, found for a Reference."})
 
 S = Positional("story", "story")
 D = Positional("delivery", "delivery")
@@ -192,6 +192,23 @@ VERBS: tuple[Verb, ...] = (
        ("papyrus announcements testers create reviewer@example.com",), positionals=(ADDRESS,)),
     _v("testers delete", "Send & Correct", "Stop allowing an address to be sent test copies (admins).",
        "Take one address off the site's tester list (admins only).", ("papyrus announcements testers delete reviewer@example.com",), positionals=(ADDRESS,)),
+    _v("linkedin show", "Control & Budget", "Show the LinkedIn connection and how long its access lasts.",
+       "Show who posts on LinkedIn (a company page or a member), whether it is connected, the permissions LinkedIn granted, the days of access left and the warning that comes ten days before they run out. Never a secret.",
+       ("papyrus announcements linkedin show",)),
+    _v("linkedin author", "Control & Budget", "Choose who posts on LinkedIn: a company page or a member.",
+       "Choose who posts on LinkedIn: --author-type organization with --author-id <the company page's numeric id> (the default), or --author-type person for the member who signs in. Changing it forgets the earlier connection.",
+       ("papyrus announcements linkedin author --author-type organization --author-id 5515715",)),
+    _v("linkedin connect", "Control & Budget", "Start signing in to LinkedIn and print the address to open.",
+       "Print the address to open, signed in to LinkedIn as the company page's admin (or as the member), the redirect address to register at LinkedIn and the state to bring back. Needs the app's keys and the author first.",
+       ("papyrus announcements linkedin connect",)),
+    _v("linkedin complete", "Control & Budget", "Finish signing in to LinkedIn with the code LinkedIn gave.",
+       "Finish signing in with --code (the code in the address LinkedIn sent you to), --state and --redirect-uri (both printed by linkedin connect). Checks the permission granted and stores the tokens.",
+       ("papyrus announcements linkedin complete --code CODE --state STATE --redirect-uri URL",)),
+    _v("linkedin disconnect", "Control & Budget", "Forget the LinkedIn tokens and pause LinkedIn announcements.",
+       "Forget the LinkedIn tokens and pause LinkedIn announcements. Sign in again with linkedin connect.", ("papyrus announcements linkedin disconnect",)),
+    wrapped("announcements", "save-linkedin-app-keys", "announcements.cli:save_linkedin_app_keys_command", "Control & Budget", "Save the LinkedIn app's client ID and secret.",
+            "Save the LinkedIn app's client ID and secret together (admins). At a terminal it asks for the ID and the hidden secret; otherwise the secret is read from PAPYRUS_LINKEDIN_CLIENT_SECRET or "
+            "standard input, never a flag.", lane=CLI_ANY, writes=True, note="", options={"client-id": TEXT, "dry-run": SWITCH, "input-file": TEXT}),
     wrapped("announcements", "save-x-app-keys", "announcements.cli:save_app_keys_command", "Control & Budget", "Save the X app's client ID and secret.",
             "Save the X app's client ID and secret together (admins). At a terminal it asks for the ID and the hidden secret; otherwise the secret is read from PAPYRUS_X_CLIENT_SECRET or "
             "standard input, never a flag.", lane=CLI_ANY, writes=True, note="", options={"client-id": TEXT, "dry-run": SWITCH, "input-file": TEXT}),

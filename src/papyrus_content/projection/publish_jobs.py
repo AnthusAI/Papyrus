@@ -25,14 +25,17 @@ A request that arrives while the pass is going sets ``rerun``, and the pass then
 
 from __future__ import annotations
 
+import hashlib
+import json
 import os
 import time
 import uuid
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from typing import Any
 
 JOB_INFIX = "#publish-job#"
 QUEUE_SUFFIX = "#publish-queue"
+DEFERRED_TASK_PREFIX = "__task__"   # a task that found the site busy waits in the build queue under this prefix and its own hash
 QUEUED, RUNNING, DONE, FAILED = "queued", "running", "done", "failed"
 STALE_SECONDS = 15 * 60
 RECORD_LIFETIME_SECONDS = 24 * 60 * 60
@@ -86,6 +89,15 @@ class PublishJobs:
         found = self.table.get_item(Key={"publication": self.queue_key}, ConsistentRead=True).get("Item") or {}
         return {str(item) for item in found.get("items") or ()}
 
+    def requested_at(self, item_ids: Iterable[str]) -> dict[str, float]:
+        """When each item's queued job was first asked for (one read by key each); an item with no record is left out."""
+        asked: dict[str, float] = {}
+        for item_id in item_ids:
+            job = self.status(item_id)
+            if job and job.get("requestedAt") is not None:
+                asked[item_id] = float(job["requestedAt"])
+        return asked
+
     # ------------------------------------------------------------------ writing
 
     def request(self, item_id: str, version: int | None, *, announce: Mapping[str, Any] | None = None, queue: bool = True) -> tuple[dict, bool]:
@@ -125,6 +137,42 @@ class PublishJobs:
             return job, False
         current = self.status(item_id)
         return (current or {"itemId": item_id, "state": QUEUED}), True
+
+    def defer_task(self, task: Mapping[str, Any]) -> str:
+        """Keep a task that found the site busy: a record in the build queue, found again by whoever lets go of the lease (or by the freshness sweep), which asks
+        for the task anew. The same task deferred twice is one record. Returns the record's key."""
+        item_id = DEFERRED_TASK_PREFIX + hashlib.sha1(json.dumps(_plain(task), sort_keys=True).encode("utf-8")).hexdigest()[:20]
+        self.request(item_id, None)
+        self.table.update_item(
+            Key={"publication": self.job_key(item_id)}, UpdateExpression="SET deferredTask = :task",
+            ExpressionAttributeValues={":task": json.dumps(_plain(task), sort_keys=True)},
+        )
+        return item_id
+
+    def take_deferred_tasks(self) -> list[dict]:
+        """Every deferred task, taken out of the queue and marked done: the caller asks for each again."""
+        tasks: list[dict] = []
+        for item_id in sorted(item for item in self.queued_items() if item.startswith(DEFERRED_TASK_PREFIX)):
+            record = self.status(item_id) or {}
+            self.take(item_id)
+            if record.get("deferredTask") and record.get("jobId"):
+                tasks.append(json.loads(record["deferredTask"]))
+                self.finish(item_id, record["jobId"], ok=True, outcome={"replayed": True})
+        return tasks
+
+    def require_code(self, item_id: str, code_version: str | None) -> None:
+        """Record on the queued job the code version that must run it: a drain running any other version leaves it in the queue. A newer deploy asking for
+        the same job replaces the version, so a version that differs from the drain's is always the drain's being older."""
+        if not code_version:
+            return
+        try:
+            self.table.update_item(
+                Key={"publication": self.job_key(item_id)}, UpdateExpression="SET requiresCode = :code",
+                ConditionExpression="attribute_exists(publication)", ExpressionAttributeValues={":code": code_version},
+            )
+        except Exception as error:  # noqa: BLE001
+            if not _is_condition_failure(error):
+                raise
 
     def request_pass(self, item_id: str) -> tuple[dict, bool]:
         """``(job, joined)`` for a whole-site pass done in parts (the item-pages follow-up): a pass that has not started is joined, as ``request`` does;

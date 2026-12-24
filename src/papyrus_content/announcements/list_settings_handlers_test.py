@@ -173,3 +173,15 @@ def test_a_landing_page_section_that_the_site_does_not_have_is_refused_when_the_
     saved = lists_update(SectionedClient(["news", "issues"]), {"list": "daily", "entry": entry, "reason": "pages"}, PERSON, store).result
     assert saved["lists"]["daily"]["archiveSection"] == "issues" and saved["lists"]["daily"]["issueType"] == "issue"
     assert lists_update(Client(), {"list": "daily", "entry": {**DAILY}, "reason": "no pages"}, PERSON, store).result["changed"] is True   # a list with no landing page never asks the site for sections
+
+
+def test_a_landing_page_section_is_named_by_its_slug_though_the_site_stores_its_id_with_the_site_in_front():
+    class RealIds(Client):
+        def list_by_index(self, index, key, **_):
+            return [{"id": "alpha#news", "slug": "news"}] if key == "enabled" else [{"id": "alpha#issues", "slug": "issues"}]
+
+    store = local_store()
+    entry = {**DAILY, "issueType": "issue", "archiveSection": "issues"}
+    assert lists_check(RealIds(), {"list": "daily", "entry": entry}, AGENT, store)
+    with pytest.raises(ImageOperationError, match="not a section of this site"):
+        lists_check(RealIds(), {"list": "daily", "entry": {**entry, "archiveSection": "alpha#issues"}}, AGENT, store)

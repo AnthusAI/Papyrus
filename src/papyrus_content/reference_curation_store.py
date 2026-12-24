@@ -213,6 +213,8 @@ def text_from_uploaded_pdf(reference: dict[str, Any], attachment_id: Any, store:
     try:
         text, facts = reference_capture.pdf_to_text(body)
     except Exception as error:  # pypdf raises several kinds for damaged or encrypted files
+        if type(error).__name__ == "DependencyError":
+            raise CurationError("That PDF uses an encryption this site cannot open yet, though it needs no password. Paste the text instead.") from error
         raise CurationError("That PDF could not be read. It may be damaged or password protected.") from error
     if not text.strip():
         raise CurationError("That PDF has no text we can read; it looks like a scan. Paste the text instead.")
