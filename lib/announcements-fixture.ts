@@ -62,9 +62,6 @@ export function createFixtureApi(initial?: { connected?: boolean }): Announcemen
       case "announcementsLinkedInSetAuthor":
         professional = { ...professional, authorType: input.authorType === "person" ? "person" : "organization", authorId: input.authorType === "person" ? null : String(input.authorId ?? "") };
         return { ok: true, status: professional };
-      case "announcementsLinkedInSetMode":
-        professional = { ...professional, mode: String(input.mode ?? "off") };
-        return { ok: true, status: professional };
       case "announcementsLinkedInBegin": return { ok: true, authorizeUrl: "#demo-linkedin-authorize", state: "demo" };
       case "announcementsLinkedInComplete":
         professional = { ...professional, connection: "connected", scopes: ["w_organization_social"], connectedAt: "2026-12-24T08:05:00Z", accessExpiresAt: "2027-02-22T08:05:00Z", accessDaysLeft: 60, refreshHealth: { healthy: true, error: null } };
