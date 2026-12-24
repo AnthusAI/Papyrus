@@ -1467,6 +1467,18 @@ LEARNED_RULE_OPERATIONS_TABLE: tuple[Operation, ...] = (
               "A rule an admin rejected is refused (constraint_conflict) unless a Delivery not seen before shows it.",
     ),
     Operation(
+        "announcements_learned_rules_learn", ("learned", "learn"), "Run the learner now: read what people changed in earlier posts, and propose the rules those edits teach, each tested against the posts people approved unchanged.", "write",
+        obj({"channel": choice("x"), "kind": text("The kind of announcement, default story_published.")}),
+        record({"proposed": many(text(), "The ids of the rules proposed."), "skipped": many({"type": "object"}, "Each candidate it did not propose, with why."),
+                "editsRead": whole("How many recorded edits it read.", minimum=0), "approvedPostsTested": whole("How many unchanged approved posts it tested the rules against.", minimum=0),
+                "version": whole("The learned rules' version after the run.", minimum=0)}, ("proposed", "skipped", "editsRead", "approvedPostsTested", "version")),
+        ("constraint_conflict", "invalid_input"),
+        (Example({"channel": "x"}, {"proposed": ["rule-0123456789abcdef0123"], "skipped": [], "editsRead": 3, "approvedPostsTested": 12, "version": 4}),),
+        group="announcements", agent_rung="prepare",
+        notes="It only proposes. One edit with no stated reason proposes nothing; a rule that more unchanged approved posts argue against than edits support is left out and said in `skipped`. "
+              "Nothing it proposes has any effect until an admin accepts it.",
+    ),
+    Operation(
         "announcements_learned_rules_accept", ("learned", "accept"), "Accept a proposed rule: from now on the drafter for its channel reads it.", "write",
         obj({"rule": _RULE_ID, "reason": REASON}, ("rule", "reason")), _LEARNED_RULES_RESULT, ("not_found", "constraint_conflict", "human_required"),
         (Example({"rule": "rule-0123456789abcdef0123", "reason": "Matches how we write."}, {"version": 4, "rules": [{**_LEARNED_RULE_EXAMPLE, "state": "accepted"}], "accepted": 1}),),

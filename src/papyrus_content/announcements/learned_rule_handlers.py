@@ -61,6 +61,36 @@ def learned_rules_propose(client: Any, arguments: dict, caller: Caller, store: L
     return Outcome(shown(rules), _publication(client))
 
 
+def learned_rules_learn(client: Any, arguments: dict, caller: Caller, store: LearnedRulesStore, *, llm: Any = None, deliveries: Any = None, account_id: str | None = None) -> Outcome:
+    """Run the learner now for one channel: read the examples people recorded and the posts they approved unchanged, and propose the rules they teach. It only proposes."""
+    from . import learned_examples, rule_learner
+    from .deliveries import Deliveries
+    from .post import LINK
+
+    channel, kind = arguments.get("channel", "x"), arguments.get("kind", "story_published")
+    if channel != "x":
+        raise ImageOperationError("invalid_input", f"The learner reads the account of {channel!r}: only x has Deliveries to learn from today.")
+    deliveries = deliveries or Deliveries(client)
+    if account_id is None:
+        from .handlers import Functions
+
+        account_id = str(Functions(client).read().get("accountId") or "")
+    if not account_id:
+        raise ImageOperationError("constraint_conflict", "The site has no X account connected, so there are no approved posts to test a rule against.")
+    if llm is None:
+        from .handlers import _lazy_model
+
+        llm = _lazy_model()[0]
+    words_of = lambda text: LINK.sub("", text).strip()   # noqa: E731
+    edits = learned_examples.load(deliveries, channel=channel, kind=kind, words_of=words_of).examples
+    approved = rule_learner.approved_unchanged(deliveries, channel=channel, account_id=account_id, words_of=words_of)
+    try:
+        learned = rule_learner.learn(store, _tenant(client), channel=channel, kind=kind, edits=edits, approved=approved, llm=llm, by=caller.subject)
+    except LearnedRuleError as error:
+        raise refused(error) from error
+    return Outcome({"proposed": learned.proposed, "skipped": learned.skipped, "editsRead": len(edits), "approvedPostsTested": len(approved), "version": store.read(_tenant(client)).version}, _publication(client))
+
+
 def _decision(state: str) -> Callable[..., Outcome]:
     def decide(client: Any, arguments: dict, caller: Caller, store: LearnedRulesStore) -> Outcome:
         try:
@@ -71,7 +101,7 @@ def _decision(state: str) -> Callable[..., Outcome]:
     return decide
 
 
-LEARNED_RULE_HANDLERS: dict[str, Callable[..., Outcome]] = {"announcements_learned_rules_show": learned_rules_show, "announcements_learned_rules_propose": learned_rules_propose,
+LEARNED_RULE_HANDLERS: dict[str, Callable[..., Outcome]] = {"announcements_learned_rules_show": learned_rules_show, "announcements_learned_rules_propose": learned_rules_propose, "announcements_learned_rules_learn": learned_rules_learn,
                                                             **{name: _decision(state) for name, state in LEARNED_RULE_DECISIONS.items()}}
 
 

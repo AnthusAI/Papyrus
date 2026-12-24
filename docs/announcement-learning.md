@@ -76,5 +76,16 @@ floor, which are code no rule reaches), the Deliveries that show it and any that
 or person, and accepting, rejecting and retiring to an admin (a person, or an agent in that admin's session; an unattended run is told `human_required`). Each draft records the ids of the rules
 it read in its `inputs` line (`rules`), so a blocked draft is drafted again when a rule is accepted or retired.
 
-Specs: `learned-guidelines.feature`, `learned_rules_test.py`, `learned_rule_handlers_test.py`. The learner that proposes rules from edits (a reason or a repeated change; one edit with none proposes
-nothing; checked against history) is the next slice.
+## The learner proposes rules (slice O4, PPY-a7174b)
+
+`announcements learned learn` (`rule_learner.learn`) reads the examples people recorded (`learned_examples.load`) and the account's newest sent posts that no person changed
+(`rule_learner.approved_unchanged`, read through the account index, at most 40), and asks the model for candidate rules. It only proposes:
+
+- **One edit with no stated reason proposes nothing**, and the model is not asked. A rule needs a repeated change (two or more edits that agree) or an edit a person explained.
+- **Evidence for and against.** Each candidate is tested against the approved posts: the model lists the ones the rule would have changed, and they are stored as `against` beside the edits that support it.
+- **A rule more approved posts argue against than edits support is not proposed**; the run says why in `skipped`.
+- A rule an admin rejected is proposed again only if an edit not seen before supports it (the store's rule).
+
+A run reads at most 20 edits and proposes at most 3 rules. Nothing it proposes has any effect until an admin accepts it. Specs: `learned-guidelines.feature`, `rule_learner_test.py`.
+
+Specs for the rules: `learned-guidelines.feature`, `learned_rules_test.py`, `learned_rule_handlers_test.py`.

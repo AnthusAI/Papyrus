@@ -160,6 +160,9 @@ VERBS: tuple[Verb, ...] = (
        "Propose a rule with --channel, --kind, --guidance, --reason and the Deliveries that show it (--evidence, their ids separated by commas; --against for any that argue against it). It starts as guidance or warn, never as a check that "
        "refuses a post, and has no effect until an admin accepts it. The same words for the same channel and kind are one rule; a rejected one is refused unless a new Delivery shows it.",
        ("papyrus announcements learned propose --channel x --kind story_published --guidance \"Open with what changed.\" --reason \"Two edits agree\" --evidence delivery-1,delivery-2",)),
+    _v("learned learn", "Control & Budget", "Run the learner now.",
+       "Read what people changed in earlier posts and propose the rules those edits teach, each tested against the posts people approved unchanged. It only proposes: one edit with no stated reason proposes nothing, "
+       "and nothing it proposes has any effect until an admin accepts it. Shows what it proposed and what it left out, with why.", ("papyrus announcements learned learn", "papyrus announcements learned learn --channel x --kind story_published")),
     _v("learned accept", "Control & Budget", "Accept a proposed rule.", "Accept a proposed rule, with a --reason: from the next draft the drafter for its channel reads it. An admin only, a person or an agent in that admin's session.",
        ("papyrus announcements learned accept rule-0123 --reason \"Matches how we write\"",), positionals=(RULE,)),
     _v("learned reject", "Control & Budget", "Reject a proposed rule.", "Reject a proposed rule, with a --reason. It is remembered: the same words are not proposed again unless a Delivery not seen before shows them. An admin only.",

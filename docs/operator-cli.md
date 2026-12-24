@@ -807,6 +807,7 @@ Social announcements.
 | `papyrus announcements lists delete <list> --reason VALUE` | Remove a list from the site's settings. | editorial | MCP and CLI |
 | `papyrus announcements learned show [--state proposed|accepted|rejected|retired] [--rule VALUE]` | Show the learned rules. | editorial | MCP and CLI |
 | `papyrus announcements learned propose --channel VALUE --kind VALUE --guidance VALUE --reason VALUE --evidence VALUE [--severity guidance|warn] [--against VALUE]` | Propose a rule for the drafter. | editorial | MCP and CLI |
+| `papyrus announcements learned learn [--channel x] [--kind VALUE]` | Run the learner now. | editorial | MCP and CLI |
 | `papyrus announcements learned accept <learned rule> --reason VALUE` | Accept a proposed rule. | editorial | MCP and CLI |
 | `papyrus announcements learned reject <learned rule> --reason VALUE` | Reject a proposed rule. | editorial | MCP and CLI |
 | `papyrus announcements learned retire <learned rule> --reason VALUE` | Retire an accepted rule. | editorial | MCP and CLI |

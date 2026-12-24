@@ -72,3 +72,23 @@ def test_on_the_signed_in_lane_only_an_admin_changes_the_rules_and_the_drafter_r
     read = Read()
     read.rules = accepted_for_site(Client(), channel="x", kind="story_published")
     assert "Open with what changed." in read.prompt and read.rule_ids == [identifier]
+
+
+def test_the_learner_operation_proposes_from_recorded_edits_and_says_what_it_left_out(monkeypatch):
+    from .learned_examples import Example
+    from .rule_learner import ApprovedPost
+
+    edits = [Example(delivery="delivery-1", scope="channel", before="A look at one.", after="One changed.", reason="Open with the verb"),
+             Example(delivery="delivery-2", scope="channel", before="A look at two.", after="Two changed.", reason=None)]
+    monkeypatch.setattr("papyrus_content.announcements.learned_examples.load", lambda deliveries, **kwargs: Read(examples=edits))
+    monkeypatch.setattr("papyrus_content.announcements.rule_learner.approved_unchanged", lambda deliveries, **kwargs: [ApprovedPost("sent-1", "Post one")])
+
+    def llm(system, user, schema):
+        return {"would_change": []} if schema["name"] == "learned_rule_test" else {"rules": [{"guidance": "Open with the verb.", "edits": [1, 2]}, {"guidance": "Be brief.", "edits": [7]}]}
+
+    store = LearnedRulesStore(SiteStore(Bucket(), "bucket", Catalogue()), now=clock())
+    answer = handlers.learned_rules_learn(Client(), {"channel": "x"}, ADMIN, store, llm=llm, deliveries=object(), account_id="mom").result
+    assert len(answer["proposed"]) == 1 and answer["editsRead"] == 2 and answer["approvedPostsTested"] == 1 and answer["skipped"][0]["why"] == "the rule names no edit it comes from"
+    assert [rule["state"] for rule in store.read("alpha").rules.values()] == ["proposed"] and store.read("alpha").in_state("accepted") == []
+    with pytest.raises(ImageOperationError, match="only x"):
+        handlers.learned_rules_learn(Client(), {"channel": "email"}, ADMIN, store, llm=llm, deliveries=object(), account_id="mom")

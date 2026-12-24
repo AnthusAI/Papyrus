@@ -87,6 +87,7 @@ export type ImageOperationName =
   | "announcements_lists_delete"
   | "announcements_learned_rules_show"
   | "announcements_learned_rules_propose"
+  | "announcements_learned_rules_learn"
   | "announcements_learned_rules_accept"
   | "announcements_learned_rules_reject"
   | "announcements_learned_rules_retire"
@@ -2650,6 +2651,26 @@ export type AnnouncementsLearnedRulesProposeResult = {
   accepted: number;
 };
 
+/** Run the learner now: read what people changed in earlier posts, and propose the rules those edits teach, each tested against the posts people approved unchanged. */
+export type AnnouncementsLearnedRulesLearnInput = {
+  channel?: "x";
+  /** The kind of announcement, default story_published. */
+  kind?: string;
+};
+
+export type AnnouncementsLearnedRulesLearnResult = {
+  /** The ids of the rules proposed. */
+  proposed: string[];
+  /** Each candidate it did not propose, with why. */
+  skipped: Record<string, unknown>[];
+  /** How many recorded edits it read. */
+  editsRead: number;
+  /** How many unchanged approved posts it tested the rules against. */
+  approvedPostsTested: number;
+  /** The learned rules' version after the run. */
+  version: number;
+};
+
 /** Accept a proposed rule: from now on the drafter for its channel reads it. */
 export type AnnouncementsLearnedRulesAcceptInput = {
   /** The learned rule's id, as `learned show` lists it. */
@@ -3675,6 +3696,7 @@ export interface ImageOperations {
   announcements_lists_delete: { input: AnnouncementsListsDeleteInput; result: AnnouncementsListsDeleteResult };
   announcements_learned_rules_show: { input: AnnouncementsLearnedRulesShowInput; result: AnnouncementsLearnedRulesShowResult };
   announcements_learned_rules_propose: { input: AnnouncementsLearnedRulesProposeInput; result: AnnouncementsLearnedRulesProposeResult };
+  announcements_learned_rules_learn: { input: AnnouncementsLearnedRulesLearnInput; result: AnnouncementsLearnedRulesLearnResult };
   announcements_learned_rules_accept: { input: AnnouncementsLearnedRulesAcceptInput; result: AnnouncementsLearnedRulesAcceptResult };
   announcements_learned_rules_reject: { input: AnnouncementsLearnedRulesRejectInput; result: AnnouncementsLearnedRulesRejectResult };
   announcements_learned_rules_retire: { input: AnnouncementsLearnedRulesRetireInput; result: AnnouncementsLearnedRulesRetireResult };
@@ -3803,6 +3825,7 @@ export const IMAGE_OPERATIONS = {
   announcements_lists_delete: { effect: "write", agentAllowed: true, agentRung: "prepare", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements lists delete" },
   announcements_learned_rules_show: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements learned show" },
   announcements_learned_rules_propose: { effect: "write", agentAllowed: true, agentRung: "prepare", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements learned propose" },
+  announcements_learned_rules_learn: { effect: "write", agentAllowed: true, agentRung: "prepare", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements learned learn" },
   announcements_learned_rules_accept: { effect: "write", agentAllowed: false, agentRung: "person", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements learned accept" },
   announcements_learned_rules_reject: { effect: "write", agentAllowed: false, agentRung: "person", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements learned reject" },
   announcements_learned_rules_retire: { effect: "write", agentAllowed: false, agentRung: "person", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements learned retire" },

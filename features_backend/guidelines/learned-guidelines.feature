@@ -31,3 +31,23 @@ Feature: A learned rule has no effect until an admin accepts it
   Scenario: A learned rule is never a check that refuses a post
     When a rule is proposed for X with the severity "error"
     Then the proposal is refused because a learned rule is never a check
+
+  Scenario: One edit with no stated reason proposes no rule
+    Given a person changed one X post and gave no reason
+    When the learner runs
+    Then the learner proposed 0 rules and asked the model nothing
+
+  Scenario: Two edits that agree propose a rule, with the approved posts it would have changed shown against it
+    Given a person changed two X posts the same way
+    And 3 approved posts were sent unchanged
+    And the model proposes "Open with what changed." from both edits and says it would have changed 1 approved post
+    When the learner runs
+    Then the learner proposed 1 rules
+    And the proposed rule names 2 edits for it and 1 approved post against it
+
+  Scenario: A rule that more approved posts argue against than edits support is not proposed
+    Given a person changed two X posts the same way
+    And 3 approved posts were sent unchanged
+    And the model proposes "Open with what changed." from both edits and says it would have changed 3 approved posts
+    When the learner runs
+    Then the learner proposed 0 rules and left it out because 3 approved posts argue against it
