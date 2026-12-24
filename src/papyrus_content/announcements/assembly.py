@@ -151,7 +151,7 @@ class Assembly:
 
     def fill(self, delivery_id: str, picks: Sequence[Pick], *, by: str, stars: Mapping[str, int] | None = None, last_issue: str | None = None, now: str | None = None,
              groups: Mapping[str, str] | None = None, retired: Collection[str] = (), sent_twins: Mapping[str, str] | None = None,
-             already_sent: Collection[str] = (), fits: Callable[[Sequence[str]], bool] | None = None) -> Filled:
+             already_sent: Collection[str] = (), fits: Callable[[Sequence[str]], bool] | None = None, closing: Callable[[int], str | None] | None = None) -> Filled:
         """Add the picks that are new and allowed, and take out the slots whose Story fell under the floor. One version, or none when nothing changed. A refill that finds the Delivery
         has moved on (a person saved, it locked) is dropped and says so: the person's version is newer.
 
@@ -163,7 +163,10 @@ class Assembly:
         pick of this fill), and the later one is left out as a duplicate of it, said (PPY-849bf1).
 
         ``fits`` says whether an issue made of these blocks is within the list's size limit. Picks come best rated first; the first that would pass the limit is left out as ``TOO_BIG``, and so
-        is every later one that would be added (a smaller, worse Story never takes the place of a better one that did not fit). Slots already in the issue always stay: a person's pinned slot is theirs."""
+        is every later one that would be added (a smaller, worse Story never takes the place of a better one that did not fit). Slots already in the issue always stay: a person's pinned slot is theirs.
+
+        ``closing`` says, given how many Stories were left out for size, the issue's last block (the line that points to the issue's landing page), or None for no block. It is the machine's: the version
+        remembers it (``closing``) and a refill takes the last block out again before it fills and puts the new one back, so it is always the last block and never counted among the Stories."""
         answer = Filled()
         row = self.versions.row(delivery_id)
         replaces = int(row["version"])
@@ -174,6 +177,9 @@ class Assembly:
             flags = dt.flags_of(head, blocks)
             stories, removed = dict(slots_of(head)), _noticed(blocks, slots_of(head), removed_of(head), head)
             texts, kept = list(blocks), list(flags)
+            had_closing = (head or {}).get("closing")
+            if had_closing and texts and texts[-1].strip() == str(had_closing).strip():
+                del texts[-1], kept[-1]   # the machine's last block comes off first, so the fill measures and orders the issue without it
             for url, story in list(stories.items()):
                 index = block_of(texts, url)
                 if index is not None and story in retired:
@@ -227,8 +233,14 @@ class Assembly:
                     answer.added.append(pick.story)
             # What the refill left out and why is kept with the version (small facts, no words), so the issue shows it beside what it holds. A Story already in a slot is not "left out".
             left = {story: why for story, why in answer.left_out.items() if why != ALREADY_IN}
-            return Composed(texts, kept, head.get("imageKey") if head else None, entry_extra={"stories": stories, "removed": removed, "leftOut": left}, may_be_empty=True,
-                            force=bool(answer.removed) or removed != removed_of(head) or left != dict((head or {}).get("leftOut") or {}))
+            last = closing(sum(1 for why in left.values() if why == TOO_BIG)) if closing is not None else None
+            if last is not None and texts:
+                texts.append(last.strip())
+                kept.append(dt.MACHINE_FLAGS)
+            extra = {"stories": stories, "removed": removed, "leftOut": left, **({"closing": last.strip() if last else None} if closing is not None else {})}
+            return Composed(texts, kept, head.get("imageKey") if head else None, entry_extra=extra, may_be_empty=True,
+                            force=bool(answer.removed) or removed != removed_of(head) or left != dict((head or {}).get("leftOut") or {})
+                            or (closing is not None and (last.strip() if last and texts else None) != (str(had_closing).strip() if had_closing else None)))
 
         try:
             answer.saved = self.versions._write(delivery_id, replaces=replaces, by=by, owner=dt.MACHINE, compose=compose, note="refilled", now=now)

@@ -32,7 +32,7 @@ from typing import Any, Callable, Collection, Iterable, Iterator, Mapping, Seque
 from papyrus_content import agent_run_writes as writes
 from papyrus_content.announcements import edit_windows, issue_story, records
 from papyrus_content import story_reporting as sr
-from papyrus_content.announcements.assembly import Assembly, Filled, Pick
+from papyrus_content.announcements.assembly import TOO_BIG, Assembly, Filled, Pick
 from papyrus_content.announcements.intake import QUALITY_FLOOR_STARS
 from papyrus_content.announcements.decisions import Announcements
 from papyrus_content.announcements.delivery_versions import DROPPED
@@ -42,7 +42,7 @@ from papyrus_content.run_outcomes import OUTCOME_KEY, REASON_KEY
 from papyrus_content.story_address import NO_SETTINGS
 
 from .alert_text import first_paragraph
-from . import issue_size
+from . import issue_page, issue_size, landing_page
 from .announce import APPROVAL_OF_RUNG, BELOW_DRAFT, NO_ITEMS, ROUNDUP, Candidate, effective_rung, email_plan, local_period, qualifies, settings_of
 from .period import next_period_start, period_start
 from .read_ahead import WORKERS, ReadAhead, in_batches
@@ -110,6 +110,11 @@ class Services:
     sent_twins: Callable[[str, str, Mapping[str, str]], Mapping[str, str]] = lambda list_id, key, groups: {}
     #: ``(list, this issue's key, Stories) -> those an earlier issue of the list sent`` (``issue_story.already_sent``): asked only for a list that has sent an issue.
     already_sent: Callable[[str, str, Sequence[str]], Collection[str]] = lambda list_id, key, lineages: ()
+    #: ``(list entry, this issue's key, the page's title, now) -> the page's public address``: makes the issue's landing page Story, unpublished, once (a refill finds it), and says where it will be.
+    #: None where the site has none (a list without ``issueType`` and ``archiveSection`` has no page either).
+    landing_page: Callable[[Mapping[str, Any], str, str, str], str | None] | None = None
+    #: ``(list entry, this issue's key, the page's words, now) -> None``: the page Story's new draft (``landing_page.page_markus``). Written only when the words changed.
+    write_landing_page: Callable[[Mapping[str, Any], str, str, str], None] | None = None
 
 
 @dataclass
@@ -210,14 +215,45 @@ def assemble(services: Services, *, policy_rung: Callable[[str], str], now: str,
         held = [slot["story"] for slot in assembly.slots(delivery["id"])]
         picks = [pick_of(story) for story in sorted(qualified, key=lambda story: (-story.candidate.stars, story.qualified_at, story.lineage))]
         groups = services.groups([*held, *(pick.story for pick in picks)])
+        page_url = _landing_page_url(services, entry, key, delivery, now)
+        fits, closing = _size_and_closing(entry, page_url)
         filled = assembly.fill(delivery["id"], picks, by=by, stars=services.stars(held) if held else {}, last_issue=_last_issue(assembly, services, list_id, delivery["id"]), now=now,
                                groups=groups, retired=services.retired(held) if held else (), sent_twins=_sent_twins(services, list_id, key, picks, groups, earlier=_has_earlier_issue(history)),
-                               already_sent=_already_sent(services, list_id, key, held, picks) if history.last_sent_at else (), fits=issue_size.fits_for(entry))
+                               already_sent=_already_sent(services, list_id, key, held, picks) if history.last_sent_at else (), fits=fits, closing=closing)
         done.append(_result(services, list_id, key, delivery, filled, by=by, now=now))
         done[-1].cancelled = cancelled
+        if page_url is not None:
+            _write_landing_page(services, entry, key, assembly, delivery["id"], filled, qualified, now)
         if detail:
             done[-1].entries = issue_entries(assembly, services.announcements.deliveries, delivery["id"])
     return done
+
+
+def _landing_page_url(services: Services, entry: Mapping[str, Any], key: str, delivery: Mapping[str, Any], now: str) -> str | None:
+    """The address of the issue's landing page, which is made (unpublished) when the list names its type and section and the site can make one; None for a list with no page."""
+    if services.landing_page is None or not entry.get("issueType") or not entry.get("archiveSection"):
+        return None
+    return services.landing_page(entry, key, issue_title(entry, delivery["releaseAt"]), now)
+
+
+def _size_and_closing(entry: Mapping[str, Any], page_url: str | None) -> tuple[Callable[[Sequence[str]], bool], Callable[[int], str | None] | None]:
+    """How the issue is measured and what its last block is. With a landing page the room for its closing line (written for a long count and the page's real address) is kept free, so adding it
+    afterwards can never pass the size limit; with none the issue is measured as before and has no closing line."""
+    fits = issue_size.fits_for(entry)
+    if page_url is None:
+        return fits, None
+    reserve = landing_page.closing_block(99, page_url, str(entry["name"]))
+    return (lambda blocks: fits([*blocks, reserve])), (lambda left_out: landing_page.closing_block(left_out, page_url, str(entry["name"])))
+
+
+def _write_landing_page(services: Services, entry: Mapping[str, Any], key: str, assembly: Assembly, delivery_id: str, filled: Filled, qualified: Sequence[Qualified], now: str) -> None:
+    """The landing page's words: the Stories the email carries, then those left out for size, each linked to its own page. Saved as the page Story's next draft only when they changed."""
+    if services.write_landing_page is None:
+        return
+    titles = {story.lineage: (story.title, story.url) for story in qualified}
+    in_email = [{"title": item["title"] or item["story"], "url": item["url"]} for item in issue_entries(assembly, services.announcements.deliveries, delivery_id)]
+    left = [{"title": titles[story][0], "url": titles[story][1]} for story, why in (filled.left_out or {}).items() if why == TOO_BIG and story in titles]
+    services.write_landing_page(entry, key, landing_page.page_markus("", in_email, left), now)
 
 
 def issue_entries(assembly: Assembly, deliveries: Any, delivery_id: str) -> list[dict[str, Any]]:
@@ -441,7 +477,14 @@ def services_for(client: Any, environ: Mapping[str, str], *, settings: Any, tena
         ahead.warm(lineages, relations=True)
         return story_groups(ahead, lineages)
 
+    def landing_page(entry: Mapping[str, Any], key: str, title: str, now: str) -> str | None:
+        return issue_page.make_page(client, addresses, origin, entry, key, title, now)
+
+    def write_landing_page(entry: Mapping[str, Any], key: str, markus: str, now: str) -> None:
+        issue_page.write_words(client, key, markus, now)
+
     return Services(state=lambda: settings.read(tenant), announcements=Announcements(client, deliveries), qualified=qualified,
+                    landing_page=landing_page, write_landing_page=write_landing_page,
                     stars=lambda lineages: {lineage: int(facts_of(lineage).stars) for lineage in held(lineages)}, account_id=tenant, edit_settings=edit_settings or Functions(client).read,
                     groups=groups_of, retired=lambda lineages: [lineage for lineage in held(lineages) if facts_of(lineage).retired],
                     sent_twins=lambda list_id, key, groups: issue_story.sent_twins(ahead, Announcements(client, deliveries), list_id, key, groups),

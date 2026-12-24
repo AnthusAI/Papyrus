@@ -55,3 +55,15 @@ Feature: A person assembles a list's coming issue now, as a draft
     And the published copies of 42 Stories were asked for in 2 requests, none one at a time
     And the versions of 42 Stories were asked for in 2 requests, none one at a time
     And no translation and no Story under the three-star floor was read
+
+  Scenario: An issue cut for size points to its landing page, made as a draft
+    Given the site also has 80 Stories rated 4 stars, 0 translations of them and 0 Stories rated 2 stars, all published on "2026-12-12T10:00:00Z"
+    And the list "weekly" gives its issues landing pages of the type "issue" in the section "issues" and its email holds at most 10000 bytes
+    When a person assembles the list "weekly"
+    Then the issue's last block points to the issue's landing page and says how many Stories did not fit
+    And the landing page is a draft Story that lists the Stories left out for size
+
+  Scenario: An issue that fits has no closing block
+    Given the list "weekly" gives its issues landing pages of the type "issue" in the section "issues" and its email holds at most 100000 bytes
+    When a person assembles the list "weekly"
+    Then the issue has no closing block
