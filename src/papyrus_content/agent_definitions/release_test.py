@@ -302,12 +302,27 @@ def test_the_listener_index_names_the_automation_a_definition_is_registered_onto
     assert "site.rating" in agents and "rate" not in agents
 
 
-def test_the_listener_index_is_refused_while_a_definition_is_registered_nowhere(core, tmp_path, monkeypatch):
+def test_a_definition_registered_nowhere_is_warned_about_and_the_others_are_still_listed(core, tmp_path, monkeypatch):
     from papyrus_content.site_store import SiteStore
     from papyrus_content.site_store_test import FakeS3, FakeTable
 
     monkeypatch.setenv("PAPYRUS_GRAPHQL_AUTH", "iam")
+    site = StoreSite()
+    run([], site, core, tmp_path)
+    del site.rows["section"]
     store = SiteStore(FakeS3(), "bucket", FakeTable(), now=lambda: "2026-11-18T00:00:00Z")
     out = io.StringIO()
-    code = cli.listeners_command(["--core", str(core), "--root", str(tmp_path)], out, client_factory=lambda: StoreSite(), site_store_factory=lambda client: store)
-    assert code == 2 and "Apply the definitions first" in json.loads(out.getvalue())["error"]["message"] and store.current_version("alpha", "listeners") == 0
+    code = cli.listeners_command(["--core", str(core), "--root", str(tmp_path)], out, client_factory=lambda: site, site_store_factory=lambda client: store)
+    body = json.loads(out.getvalue())
+    agents = {entry["agent"] for entries in store.read_current("alpha", "listeners")["changes"].values() for entry in entries}
+    assert code == 0 and "rate" in agents and "section" not in agents
+    assert any("section" in warning and "left out of the listener index" in warning for warning in body["warnings"])
+
+
+def test_two_adopted_automations_of_one_responsibility_stop_the_apply_and_write_nothing(core, tmp_path):
+    site = Site()
+    for name in ("site.rating", "site.rating-again"):
+        site.rows[name] = {"id": name, "title": name, "enabled": True, "trigger": {"kind": "event", "config": {}}, "procedureKey": "story.rate", "responsibility": "rate"}
+    code, body = run([], site, core, tmp_path)
+    message = body["error"]["message"]
+    assert code == 2 and "site.rating" in message and "site.rating-again" in message and "a definition lands on one" in message and site.writes == 0

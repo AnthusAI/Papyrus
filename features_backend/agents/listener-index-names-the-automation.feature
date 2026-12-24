@@ -9,7 +9,7 @@ Feature: The listener index names the automation a definition is registered onto
     Then the index lists "site.rating" as an agent
     And the index does not list "rate" as an agent
 
-  Scenario: A definition that no automation carries is refused
+  Scenario: A definition that no automation carries is left out and reported
     Given a site with no automations
     When the site's listener index is built from the registered automations
-    Then the build is refused and says to apply the definitions first
+    Then every definition is reported as not registered yet

@@ -43,12 +43,8 @@ def step_apply(context):
 @when("the site's listener index is built from the registered automations")
 def step_build(context):
     definitions = release.load(None, definition.CORE_DIRECTORY)
-    context.listener_refusal = None
-    try:
-        ids = release.registered_automation_ids(context.automations_of_site.list_tenant_rows("Automation", ""), definitions)
-        context.listener_index = agent_listeners.build(definitions, ids)
-    except release.ReleaseError as error:
-        context.listener_refusal = str(error)
+    ids, context.unregistered_definitions = release.registered_automation_ids(context.automations_of_site.list_tenant_rows("Automation", ""), definitions)
+    context.listener_index = agent_listeners.build([item for item in definitions if item.id in ids], ids)
 
 
 def _agents(context):
@@ -65,6 +61,6 @@ def step_not_lists(context, name):
     assert name not in _agents(context)
 
 
-@then("the build is refused and says to apply the definitions first")
-def step_refused(context):
-    assert context.listener_refusal and "Apply the definitions first" in context.listener_refusal
+@then("every definition is reported as not registered yet")
+def step_unregistered(context):
+    assert context.unregistered_definitions and not _agents(context)

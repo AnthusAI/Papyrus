@@ -220,14 +220,11 @@ def _adopted_onto(rows: dict[str, dict[str, Any]], item: Definition) -> list[str
     return found
 
 
-def registered_automation_ids(rows: Iterable[dict[str, Any]], definitions: list[Definition]) -> dict[str, str]:
-    """The id of the Automation each definition is registered onto, by definition id, read from the site's records. A definition no live automation carries is not registered
-    yet: the listener index would name an agent that does not exist, so it is refused and the deploy applies the definitions first."""
+def registered_automation_ids(rows: Iterable[dict[str, Any]], definitions: list[Definition]) -> tuple[dict[str, str], list[str]]:
+    """The id of the Automation each definition is registered onto, by definition id, read from the site's records, and the definitions no live automation carries yet.
+    The listener index lists the first and warns about the second: one definition that is not registered must not silence the site's other agents."""
     carrying = {row["definitionId"]: row["id"] for row in rows if row.get("definitionId") and not row.get("definitionRetiredAt")}
-    missing = sorted(item.id for item in definitions if item.id not in carrying)
-    if missing:
-        raise ReleaseError(f"No automation carries the definition {', '.join(missing)} yet. Apply the definitions first (papyrus procedures apply-definitions).")
-    return {item.id: carrying[item.id] for item in definitions}
+    return ({item.id: carrying[item.id] for item in definitions if item.id in carrying}, sorted(item.id for item in definitions if item.id not in carrying))
 
 
 def check_drift(client, definitions: list[Definition], procedures: set[str]) -> list[dict[str, Any]]:
