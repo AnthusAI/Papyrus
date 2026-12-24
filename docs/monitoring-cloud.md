@@ -1597,3 +1597,13 @@ Ryan 2026-12-12: a pending item in a cluster of our accepted References that hol
 - **Deploy needs.** The router role reads `topics/context/*` from each site's storage bucket (read on the bucket prefix: an infra grant) and the router config adds `contextPublications` with the new `bindingRevision`.
 
 Spec: `features_backend/monitoring/monitoring-combined-decisions.feature` and `features_backend/references/topic-cluster-context.feature`.
+
+## Sending the site's written policy to its classifier
+
+The hourly `cyclotron-status` task also hands each publication's current editorial policy (the publication-scope policy doctrine) to its hosted classifier with the lab's `setPolicy` operation (`{output, policy}`), so a retrain can turn it into decision elements. The logic is shared by every site (`cyclotron_policy.py`); a site contributes only its endpoint, corpus and output.
+
+- Off unless the environment variable `PAPYRUS_SEND_POLICY_TO_CYCLOTRON` is `on`. Turn it on once the lab supports the operation.
+- Sent once per change: the row `POLICY#<publication>` keeps the fingerprint of the text last sent, so an unchanged policy is never sent again. The first run after the switch goes on sends every site's current policy without waiting for an edit.
+- A lab that answers 400, 404, 405 or 501 does not have the operation yet: the outcome is `not_available`, and nothing is stored or reported as a failure.
+- Any other failure is shown in the task result and kept on the row (`lastFailure`, `lastFailureAt`) without moving the fingerprint, so the next hourly run tries again. A policy edit never waits for the send and never fails because of it.
+- An empty policy is never sent.

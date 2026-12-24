@@ -204,6 +204,8 @@ class FakeCyclotron:
         self.post_override, self.poll_override = {}, {}
         self.feedback_override = None
         self.status_answers = {}              # pub -> (status, body) for the read-only `status` operation; default is a fresh snapshot
+        self.set_policy_answers = {}          # pub -> (status, body) for `setPolicy`; the default is a lab that does not know the operation yet
+        self.set_policy_bodies = []
         self.report_answers = {}              # pub -> (status, body) for the read-only `report` operation; default is a fresh report
         self.pending_polls = 0
         self.polls_needed = 0                 # each job answers "running" this many times before it completes
@@ -276,6 +278,9 @@ class FakeCyclotron:
                 return self.status_answers.get(pub) or (200, status_answer(pub))
             if data["operation"] == "report":
                 return self.report_answers.get(pub) or (200, report_answer(pub))
+            if data["operation"] == "setPolicy":
+                self.set_policy_bodies.append((pub, data))
+                return self.set_policy_answers.get(pub) or (400, {"detail": "publication contract with a machine request id required"})
             if data["operation"] == "feedback":
                 return self.feedback_override or (200, {"status": "recorded", "feedbackId": "fb-" + data["requestId"][:8]})
             if pub in self.post_override:
@@ -3555,3 +3560,64 @@ def test_the_router_config_lists_the_publications_that_read_cluster_context():
     raw["cyclotron"]["contextPublications"] = ["Bad Name"]
     with pytest.raises(ValueError, match="contextPublications"):
         validate_router_config(raw)
+
+
+# --- sending each site's written policy to its classifier ------------------------------------------------------------------
+
+POLICY_SENT_BY_TEST = "Synthetic policy text for tests."
+
+
+def policy_run(table, store, cyclotron, *, texts=None, switched_on=True, now=6000, monitor_id="hn"):
+    config = validate_router_config(table.get_item({"pk": "MONITOR#hn", "sk": "CONFIG#router"})["Item"])
+    client = CyclotronClient(config, sign=lambda m, u, b: {}, http=cyclotron.http, sleep=lambda s: None, clock=lambda: 0)
+    return mr.run_policy_send(store, config, client, monitor_id=monitor_id, now=now,
+                              read_policy_text=lambda publication: (texts or {}).get(publication["publicationId"], POLICY_SENT_BY_TEST),
+                              switched_on=lambda: switched_on)
+
+
+def test_nothing_is_sent_while_the_shared_switch_is_off(table):
+    store, cyclotron = setup_router(table)
+    assert policy_run(table, store, cyclotron, switched_on=False) == {"status": "disabled"}
+    assert cyclotron.set_policy_bodies == []
+
+
+def test_a_lab_without_the_operation_is_not_available_yet_and_leaves_no_record_or_failure(table):
+    store, cyclotron = setup_router(table)
+    result = policy_run(table, store, cyclotron)
+    assert {outcome["state"] for outcome in result["publications"].values()} == {"not_available"}
+    assert not [key for key in table.items if key[1].startswith("POLICY#")]
+
+
+def test_each_sites_policy_is_sent_once_to_its_own_output_and_not_again_until_it_changes(table):
+    store, cyclotron = setup_router(table)
+    for publication_id in PUBS:
+        cyclotron.set_policy_answers[publication_id] = (200, {"revision": 4})
+    first = policy_run(table, store, cyclotron)
+    assert {outcome["state"] for outcome in first["publications"].values()} == {"sent"}
+    assert sorted(pub for pub, _ in cyclotron.set_policy_bodies) == sorted(PUBS)
+    for pub, body in cyclotron.set_policy_bodies:
+        assert body["payload"] == {"output": f"{pub}-relevance", "policy": POLICY_SENT_BY_TEST}
+    again = policy_run(table, store, cyclotron, now=7000)
+    assert {outcome["state"] for outcome in again["publications"].values()} == {"unchanged"} and len(cyclotron.set_policy_bodies) == len(PUBS)
+    changed = policy_run(table, store, cyclotron, now=8000, texts={pub: "A changed synthetic policy." for pub in PUBS})
+    assert {outcome["state"] for outcome in changed["publications"].values()} == {"sent"} and len(cyclotron.set_policy_bodies) == 2 * len(PUBS)
+
+
+def test_a_failed_send_is_shown_kept_for_retry_and_never_marks_the_policy_as_sent(table):
+    store, cyclotron = setup_router(table)
+    cyclotron.set_policy_answers["anth-us"] = (503, {"detail": "busy"})
+    first = policy_run(table, store, cyclotron)
+    assert first["publications"]["anth-us"]["state"] == "failed" and "503" in first["publications"]["anth-us"]["reason"]
+    row = table.items[("MONITOR#hn", "POLICY#anth-us")]
+    assert "fingerprint" not in row and row["lastFailureAt"]
+    cyclotron.set_policy_answers["anth-us"] = (200, {"revision": 2})
+    assert policy_run(table, store, cyclotron, now=7000)["publications"]["anth-us"]["state"] == "sent"
+
+
+def test_an_empty_policy_is_never_sent_and_an_unreadable_one_fails_only_its_own_site(table):
+    store, cyclotron = setup_router(table)
+    for publication_id in PUBS:
+        cyclotron.set_policy_answers[publication_id] = (200, {"revision": 1})
+    result = policy_run(table, store, cyclotron, texts={"anth-us": ""})
+    assert result["publications"]["anth-us"]["state"] == "no_policy"
+    assert all(pub != "anth-us" for pub, _ in cyclotron.set_policy_bodies) and len(cyclotron.set_policy_bodies) == len(PUBS) - 1
