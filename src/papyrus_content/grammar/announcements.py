@@ -8,7 +8,7 @@ from ._wrapped import wrapped
 from ..command_registry import CLI_ANY, Group, Positional, Verb
 
 GROUP = Group("announcements", "Knowledge & Distribution", "Social announcements.",
-              ("Discover", "Edit Deliveries", "Send & Correct", "Control & Budget"), cli_migrated=True, guide="announcements", sub_nouns={"scheduled": "Deliveries waiting for a time.", "history": "Announcements already made.", "deliveries": "Deliveries of an Announcement.", "testers": "Who may be sent a test copy besides you.", "copies": "Test copies of newsletter issues.", "stories": "The Announcements of a Story.", "blocked": "Announcements that cannot go.", "hashtags": "Hashtags in use.", "versions": "The saved versions of an announcement.", "candidates": "The candidate posts of a draft.", "pins": "Pinned blocks of an announcement.", "threads": "X threads.", "examples": "Examples that teach the post style.", "posts": "Posts made by hand.", "budget": "The announcement budget.", "settings": "The announcement settings.", "lists": "The newsletter and subscription lists.", "issues": "Newsletter issues: the roundup emails of the site's lists.", "review": "The announcement review policy.", "connection": "The X account connection.", "linkedin": "The LinkedIn connection.", "opportunities": "Places on X to reply to, found for a Reference."})
+              ("Discover", "Edit Deliveries", "Send & Correct", "Control & Budget"), cli_migrated=True, guide="announcements", sub_nouns={"scheduled": "Deliveries waiting for a time.", "history": "Announcements already made.", "deliveries": "Deliveries of an Announcement.", "testers": "Who may be sent a test copy besides you.", "copies": "Test copies of newsletter issues.", "stories": "The Announcements of a Story.", "blocked": "Announcements that cannot go.", "hashtags": "Hashtags in use.", "versions": "The saved versions of an announcement.", "candidates": "The candidate posts of a draft.", "pins": "Pinned blocks of an announcement.", "threads": "X threads.", "examples": "Examples that teach the post style.", "posts": "Posts made by hand.", "budget": "The announcement budget.", "settings": "The announcement settings.", "lists": "The newsletter and subscription lists.", "learned": "What the drafter learned from people's edits, and whether an admin accepted it.", "issues": "Newsletter issues: the roundup emails of the site's lists.", "review": "The announcement review policy.", "connection": "The X account connection.", "linkedin": "The LinkedIn connection.", "opportunities": "Places on X to reply to, found for a Reference."})
 
 S = Positional("story", "story")
 D = Positional("delivery", "delivery")
@@ -16,6 +16,7 @@ MESSAGE = Positional("message", "message id")
 ADDRESS = Positional("address", "address")
 C = Positional("candidate", "candidate")
 L = Positional("list", "list")
+RULE = Positional("rule", "learned rule")
 REF = Positional("reference", "reference")
 PAGE = " --limit sets the size of a page; pass the next value of the last page to continue."
 
@@ -152,6 +153,28 @@ VERBS: tuple[Verb, ...] = (
        "There is no --dry-run: run lists check with the same entry first. An editor or an admin, a person or an agent acting for one.", ("papyrus announcements lists update daily --reason \"The daily summary\"",), positionals=(L,), body="entry"),
     _v("lists delete", "Control & Budget", "Remove a list from the site's settings.",
        "Remove a list, with a --reason. Its schedule entry goes at the next reconcile; what it already decided stays. An editor or an admin, a person or an agent acting for one.", ("papyrus announcements lists delete daily --reason \"Not wanted\"",), positionals=(L,)),
+    _v("learned show", "Control & Budget", "Show the learned rules.",
+       "Show the rules the announce drafter learned from people's edits, each with the Deliveries that show it and where it stands (proposed, accepted, rejected or retired). Name a rule, or --state, to narrow. "
+       "Only an accepted rule reaches the drafter.", ("papyrus announcements learned show", "papyrus announcements learned show --state proposed"), flags={"rule": "rule"}),
+    _v("learned propose", "Control & Budget", "Propose a rule for the drafter.",
+       "Propose a rule with --channel, --kind, --guidance, --reason and the Deliveries that show it (--evidence, their ids separated by commas; --against for any that argue against it). It starts as guidance or warn, never as a check that "
+       "refuses a post, and has no effect until an admin accepts it. The same words for the same channel and kind are one rule; a rejected one is refused unless a new Delivery shows it.",
+       ("papyrus announcements learned propose --channel x --kind story_published --guidance \"Open with what changed.\" --reason \"Two edits agree\" --evidence delivery-1,delivery-2",)),
+    _v("learned list", "Control & Budget", "List everything the drafter has learned, and how each is doing.",
+       "List the active examples and the learned rules (accepted or retired) for a channel (--channel x, and --kind for the kind of announcement), each with who, when and its health: of the drafts written under it, how many "
+       "were sent unedited, how many a person changed and how many have not gone out. Health is read from the stored Deliveries each time.", ("papyrus announcements learned list",)),
+    _v("examples stop", "Control & Budget", "Turn an example off.",
+       "Turn an example off with a --reason: the next draft does not read it, and the Delivery's history records who and why. Only an active example can be turned off; to retire a learned rule use learned retire.",
+       ("papyrus announcements examples stop announcement-1#x#handle#g1 --reason \"It no longer matches how we write\"",), positionals=(D,)),
+    _v("learned learn", "Control & Budget", "Run the learner now.",
+       "Read what people changed in earlier posts and propose the rules those edits teach, each tested against the posts people approved unchanged. It only proposes: one edit with no stated reason proposes nothing, "
+       "and nothing it proposes has any effect until an admin accepts it. Shows what it proposed and what it left out, with why.", ("papyrus announcements learned learn", "papyrus announcements learned learn --channel x --kind story_published")),
+    _v("learned accept", "Control & Budget", "Accept a proposed rule.", "Accept a proposed rule, with a --reason: from the next draft the drafter for its channel reads it. An admin only, a person or an agent in that admin's session.",
+       ("papyrus announcements learned accept rule-0123 --reason \"Matches how we write\"",), positionals=(RULE,)),
+    _v("learned reject", "Control & Budget", "Reject a proposed rule.", "Reject a proposed rule, with a --reason. It is remembered: the same words are not proposed again unless a Delivery not seen before shows them. An admin only.",
+       ("papyrus announcements learned reject rule-0123 --reason \"Too narrow\"",), positionals=(RULE,)),
+    _v("learned retire", "Control & Budget", "Retire an accepted rule.", "Retire an accepted rule at any time, with a --reason: the next draft does not read it. Drafts already made keep their text. An admin only.",
+       ("papyrus announcements learned retire rule-0123 --reason \"No longer wanted\"",), positionals=(RULE,)),
     _v("review show", "Control & Budget", "Show the announcement review policy.", "Show the publication's announcement review and each override, and what a channel, kind and list would get with --channel, --kind and --list.",
        ("papyrus announcements review show --channel x",)),
     _v("set-review", "Control & Budget", "Set the announcement review.",

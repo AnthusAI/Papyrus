@@ -130,3 +130,13 @@ def test_an_issue_storys_title_is_the_subject_once_a_person_changed_it_and_never
     assert (made["title"], made["summary"]) == ("The weekly from Machines, December 14", "1 story from the past week.")
     named = roundup_email.roundup_facts(row, "# What broke this week\n\n[A story](https://a.example/s) Its words.", {"weekly": entry}, "Machines", "https://a.example/")
     assert (named["title"], named["summary"]) == ("What broke this week", "1 story from the past week.")
+
+
+def test_the_closing_line_is_not_counted_as_a_story_and_the_intro_says_how_many_did_not_fit():
+    words = "\n\n".join([f"[One]({'https://example.com/a/1/one'}) First.", f"[Two]({'https://example.com/a/2/two'}) Second.",
+                         "[30 more stories didn't fit in this email. Read all of The weekly on the web.](https://example.com/issues/x/y/)"])
+    issue = roundup_email.parse(words)
+    assert issue.stories == 2 and issue.left_out == 30
+    assert roundup_email.intro_of(issue, {"cadence": "weekly"}) == "2 of the 32 stories from the past week."
+    whole = roundup_email.parse("[One](https://example.com/a/1/one) First.")
+    assert roundup_email.intro_of(whole, {"cadence": "daily"}) == "1 story from the past day."

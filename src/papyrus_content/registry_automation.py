@@ -62,6 +62,8 @@ def _announcements() -> tuple[RegisteredCommand, ...]:
         _cmd("announcements", "testers-create", "newsletter_testers_add", {"address": STRING}, writes="writes"),
         _cmd("announcements", "testers-delete", "newsletter_testers_remove", {"address": STRING}, writes="writes"),
         op("lists-update", "announcements_lists_update", extra=ENTRY), op("lists-delete", "announcements_lists_delete"), op("connection-show", "announcements_account_connect"),
+        op("learned-show", "announcements_learned_rules_show"), op("learned-propose", "announcements_learned_rules_propose"), op("learned-learn", "announcements_learned_rules_learn"), op("learned-list", "announcements_learned_list"), op("examples-stop", "announcements_example_stop"),
+        op("learned-accept", "announcements_learned_rules_accept"), op("learned-reject", "announcements_learned_rules_reject"), op("learned-retire", "announcements_learned_rules_retire"),
         op("linkedin-show", "announcements_linkedin_status"), op("linkedin-author", "announcements_linkedin_set_author"), op("linkedin-mode", "announcements_linkedin_set_mode"), op("linkedin-connect", "announcements_linkedin_connect"),
         op("linkedin-complete", "announcements_linkedin_complete"), op("linkedin-disconnect", "announcements_linkedin_disconnect"),
     )

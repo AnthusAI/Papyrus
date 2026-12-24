@@ -3,7 +3,7 @@
   "title": "::tweet translated gloss (slice 2)",
   "description": "Gloss under the card in es-419 and zh-Hans behind the translation pipeline; post text held. Only after slice 1 is done.",
   "type": "task",
-  "status": "in_progress",
+  "status": "closed",
   "priority": 2,
   "assignee": null,
   "creator": null,
@@ -60,11 +60,23 @@
         "model": "claude-sonnet-5-5",
         "name": "board-reconcile-2026-12-23"
       }
+    },
+    {
+      "id": "dc98912e-cb7d-4705-93d2-cdc2c9ecfca2",
+      "author": "unknown",
+      "text": "Built and live, 2026-12-24: embedded posts show in the reader's language with a reveal for the original, released in 6.51.0 on Machines on Machines. Checked on the Spanish and Chinese pages of Story c1836be9 at phone and tablet width, light and dark (pictures in project files, translated-embedded-posts/). Backend is PR 2979 (translations stored in the snapshot, fact check reads the original only). No existing Story needs a sweep: only c1836be9 embeds a post. Closed on the coordinator's word.",
+      "created_at": "2026-12-24T09:33:41.396792Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-sonnet-5-5",
+        "name": "board-reconcile-2026-12-23"
+      }
     }
   ],
   "created_at": "2026-12-14T18:08:57.409985Z",
-  "updated_at": "2026-12-24T00:07:17.971235Z",
-  "closed_at": null,
+  "updated_at": "2026-12-24T09:33:42.132519Z",
+  "closed_at": "2026-12-24T09:33:42.132038Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {},

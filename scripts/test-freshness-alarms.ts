@@ -37,10 +37,12 @@ assert.deepEqual(JSON.parse(target.Input), { projectionTask: { task: FRESHNESS_T
 assert.equal(FRESHNESS_TASK, "freshness-check");
 
 // The freshness alarm: the oldest unfinished build's wait, an hour or more, on the function's own metric.
-const [[behindId, behind]] = alarms(freshness);
+const freshnessAlarms = alarms(freshness);
+assert.equal(freshnessAlarms.length, 2);
+const [behindId, behind] = freshnessAlarms.find(([id]) => id.startsWith("PublishedPagesBehindAlarm"))!;
 assert.match(behindId, /^PublishedPagesBehindAlarm/);
 assert.equal(behind.Properties.Namespace, "Papyrus/Projection");
-assert.equal(behind.Properties.MetricName, "UnbuiltPublishMinutes");
+assert.equal(behind.Properties.MetricName, "UnbuiltStoryMinutes");
 assert.equal(behind.Properties.Statistic, "Maximum");
 assert.equal(behind.Properties.Period, 900);
 assert.equal(behind.Properties.Threshold, UNBUILT_MINUTES_THRESHOLD);
@@ -49,6 +51,14 @@ assert.equal(behind.Properties.ComparisonOperator, "GreaterThanOrEqualToThreshol
 assert.equal(behind.Properties.TreatMissingData, "notBreaching");
 assert.equal(behind.Properties.Dimensions[0].Name, "FunctionName");
 assert.match(behind.Properties.AlarmDescription, /^machines-on-machines: /);
+
+// The redraw of every page has its own alarm, in hours.
+const [passId, pass] = freshnessAlarms.find(([id]) => id.startsWith("ItemPagesPassBehindAlarm"))!;
+assert.match(passId, /^ItemPagesPassBehindAlarm/);
+assert.equal(pass.Properties.MetricName, "ItemPagesPassMinutes");
+assert.equal(pass.Properties.Threshold, 360);
+assert.equal(pass.Properties.Period, 900);
+assert.equal(pass.Properties.TreatMissingData, "notBreaching");
 
 // The dead-letter alarm watches messages arriving in the last hour, not the depth.
 const [[growthId, growth]] = alarms(projection);
