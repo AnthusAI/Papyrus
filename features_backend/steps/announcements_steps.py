@@ -210,11 +210,12 @@ def wake(context, lineage=None, change="stage_entered"):
     lineage = lineage or context.lineage
     version = int(context.backend.items[f"{lineage}-v1"].get("versionNumber") or 1)
     x = RecordingX(xservices(context), context.announcements, policy_state(context), by="announce")
+    other_channels = tuple(RecordingX(services, context.announcements, policy_state(context), by="announce") for services in getattr(context, "other_channel_services", ()))
     request = {"input": {"story": lineage, "version": f"{lineage}-v{version}", "change": change, "stage": "published" if change == "stage_entered" else None}}
     context.failure = None
     try:
         context.last = story_wake.run_story_wake(request, ListState(1, {"schemaVersion": 1, "lists": {}}), context.announcements, read_story=read_story(context),
-                                                 draft=lambda *_: "", policy_rung=lambda _: "off", account_id="site", by="announce", now=context.now, x=x,
+                                                 draft=lambda *_: "", policy_rung=lambda _: "off", account_id="site", by="announce", now=context.now, x=x, also=other_channels,
                                                  edit_settings=context.functions.read())
     except Exception as error:   # noqa: BLE001 - the specs ask what the wake said
         context.failure, context.last = error, None

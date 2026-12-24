@@ -228,3 +228,58 @@ def step_admin_saves(context, client_id, client_secret):
 @then('the function\'s answer holds no "{secret}"')
 def step_answer_no_secret(context, secret):
     assert context.function_answer["ok"] is True and secret not in json.dumps(context.function_answer), context.function_answer
+
+
+def linkedin_world_for_the_wake(context, mode, connected, page):
+    from dataclasses import replace
+
+    from papyrus_content.announcements.rules import view  # noqa: F401
+    from features_backend.steps import announcements_steps as steps
+
+    context.linkedin_mode = mode
+
+    def settings():
+        return {**context.functions.read(), "mode": context.linkedin_mode, "budget": None}
+
+    def connection():
+        if not connected:
+            return {"connection": "not_connected", "accountId": None, "handle": None}
+        return {"connection": "connected", "accountId": f"urn:li:organization:{page}", "handle": f"organization {page}"}
+
+    context.other_channel_services = (replace(steps.xservices(context), settings=settings, connection=connection, shape=LINKEDIN_SHAPE, activity=None, hashtags=None),)
+
+
+@given('LinkedIn is connected as the company page "{page}" and its mode is {mode}')
+def step_linkedin_for_wake(context, page, mode):
+    linkedin_world_for_the_wake(context, mode, True, page)
+
+
+@given("LinkedIn is not connected and its mode is {mode}")
+def step_linkedin_not_connected(context, mode):
+    linkedin_world_for_the_wake(context, mode, False, "")
+
+
+def rows_on(context, channel):
+    return [dict(row) for row in context.backend.rows("Delivery") if row["channel"] == channel]
+
+
+@then('the Announcement has a Delivery on the channel "{channel}" at all')
+def step_has_delivery(context, channel):
+    assert rows_on(context, channel), f"no {channel} Delivery; the wake said {getattr(context.last, 'notes', None)} {context.failure!r}"
+
+
+@then('the Announcement has no Delivery on the channel "{channel}"')
+def step_has_no_delivery(context, channel):
+    assert not rows_on(context, channel), rows_on(context, channel)
+
+
+@then('the Announcement has a Delivery for the account "{account}" on the channel "{channel}"')
+def step_has_delivery_for_account(context, account, channel):
+    rows = rows_on(context, channel)
+    assert rows and rows[0].get("accountId") == account, (rows, getattr(context.last, "notes", None), context.failure)
+
+
+@then('the LinkedIn Delivery\'s link carries "{fragment}"')
+def step_link_carries(context, fragment):
+    row = rows_on(context, "linkedin")[0]
+    assert fragment in context.deliveries.text(row), context.deliveries.text(row)

@@ -176,4 +176,5 @@ Added by scripts/generate_feature_chapters.py. Move each entry into the group it
 - [An editor or an agent lists newsletter issues and mails a test copy to the signed-in account](newsletter-issue-commands.feature)
 - [An approved issue is handed to the site once, and closed from what Caducus says happened](newsletter-send-path.feature)
 - [The hosted tools write a person's Delivery decisions through the write door](announcements-write-door-hosted-tools.feature)
+- [The announce agent also drafts a LinkedIn post, under LinkedIn's own mode](linkedin-announce-wake.feature)
 <!-- /generated:chapter-features -->

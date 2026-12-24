@@ -818,6 +818,7 @@ Social announcements.
 | `papyrus announcements testers delete <address>` | Stop allowing an address to be sent test copies (admins). | editorial | MCP and CLI |
 | `papyrus announcements linkedin show` | Show the LinkedIn connection and how long its access lasts. | editorial | MCP and CLI |
 | `papyrus announcements linkedin author --author-type organization|person [--author-id VALUE]` | Choose who posts on LinkedIn: a company page or a member. | editorial | MCP and CLI |
+| `papyrus announcements linkedin mode --mode off|dry_run|on` | Choose whether Stories are announced on LinkedIn. | editorial | MCP and CLI |
 | `papyrus announcements linkedin connect [--redirect-uri VALUE]` | Start signing in to LinkedIn and print the address to open. | editorial | MCP and CLI |
 | `papyrus announcements linkedin complete --code VALUE --state VALUE --redirect-uri VALUE` | Finish signing in to LinkedIn with the code LinkedIn gave. | editorial | MCP and CLI |
 | `papyrus announcements linkedin disconnect` | Forget the LinkedIn tokens and pause LinkedIn announcements. | editorial | MCP and CLI |

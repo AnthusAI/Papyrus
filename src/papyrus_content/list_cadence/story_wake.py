@@ -85,7 +85,7 @@ def not_live(lineage: str) -> Result:
 
 def run_story_wake(request: Mapping[str, Any], state: ListState, announcements: Announcements, *, read_story: Callable[[str], Candidate | None], draft: Drafter,
                    policy_rung: Callable[[str], str], account_id: str, by: str = AGENT, now: str | None = None, x: XAnnouncer | None = None,
-                   edit_settings: Mapping[str, Any] | Callable[[], Mapping[str, Any]] | None = None) -> Result:
+                   also: tuple[XAnnouncer, ...] = (), edit_settings: Mapping[str, Any] | Callable[[], Mapping[str, Any]] | None = None) -> Result:
     """One wake. ``read_story(lineage)`` reads the Story as it is now: its published copy and its rating, or None when the page is not live. The wake's own words are
     used only to say which of the two things happened.
 
@@ -98,12 +98,18 @@ def run_story_wake(request: Mapping[str, Any], state: ListState, announcements: 
         return not_live(found.lineage)
     if candidate.translation:
         return Result(None, f"Story {found.lineage} is a translation, not a new Story: its readers were told when the original published", code=TRANSLATION_CODE)
-    considered = x.consider(found.lineage) if x is not None else None
+    announcers = [announcer for announcer in (x, *also) if announcer is not None]
+    considerations = [(announcer, announcer.consider(found.lineage)) for announcer in announcers]
     result = run_story_change(candidate, state, announcements, draft=draft, policy_rung=policy_rung, account_id=account_id, by=by, now=now, trigger=found.trigger,
-                              extra_plans=considered.plans if considered else (), edit_settings=edit_settings)
-    if x is None or considered is None:
+                              extra_plans=[plan for _, considered in considerations for plan in considered.plans], edit_settings=edit_settings)
+    if not considerations:
         return result
-    notes, worked = x.finished(considered, result.outcome, now=now)
+    notes: list[str] = []
+    worked = False
+    for announcer, considered in considerations:
+        channel_notes, channel_worked = announcer.finished(considered, result.outcome, now=now)
+        notes.extend(channel_notes)
+        worked = worked or channel_worked
     return replace(result, notes=tuple(notes), worked=worked)
 
 
@@ -121,6 +127,8 @@ class Services:
     account_id: str
     #: The X part (None: this site's run has none).
     x: XServices | None = None
+    #: The LinkedIn part (None: this site's run has none). It drafts and checks like X's, under LinkedIn's own mode, connection and post shape.
+    linkedin: XServices | None = None
     #: The announcement settings document, whose edit windows give each Delivery its release and lock times.
     edit_settings: Callable[[], Mapping[str, Any]] = lambda: {}
     #: The deliver step for X: ``now -> the Deliveries sent`` (``announcements.x_delivery.send_due`` over the site's Broadcaster). None where the site has no X part. It raises
@@ -199,7 +207,7 @@ def default_services(environ: Mapping[str, str]) -> Services:
 
     from papyrus_content.announcements.deliveries import Deliveries
     from papyrus_content.announcements.eligibility import load_story
-    from papyrus_content.announcements.handlers import ORIGIN_ENV, Functions, x_services
+    from papyrus_content.announcements.handlers import ORIGIN_ENV, Functions, linkedin_services, x_services
     from papyrus_content.story_address import from_environment
 
     def origin() -> str:
@@ -215,7 +223,8 @@ def default_services(environ: Mapping[str, str]) -> Services:
     announcements = Announcements(client, deliveries)
     send_x, send_email = deliver_steps(client, environ, deliveries, announcements, lists=lambda: settings.read(tenant).document["lists"], functions=functions)
     return Services(state=lambda: settings.read(tenant), announcements=announcements, read_story=lambda lineage: read_candidate(client, lineage, issue_types_of(settings.read(tenant).document)), draft=draft,
-                    account_id=tenant, x=x_services(client, environ, model=True, functions=functions), edit_settings=functions.read,
+                    account_id=tenant, x=x_services(client, environ, model=True, functions=functions),
+                    linkedin=linkedin_services(client, environ, model=True, functions=functions), edit_settings=functions.read,
                     send_x=send_x, send_email=send_email, invariants=invariant_check(client, deliveries))
 
 
@@ -335,9 +344,10 @@ def announce_story(story: str, version: str, change: str, what: str = "", stage:
         return send_only(services, now)
     request = {"input": {"story": story, "version": version, "change": change, "what": what, "stage": stage or None}}
     x = XAnnouncer(services.x, services.announcements, run.policy) if services.x is not None else None
+    also = (XAnnouncer(services.linkedin, services.announcements, run.policy),) if services.linkedin is not None else ()
     try:
         result = run_story_wake(request, services.state(), services.announcements, read_story=services.read_story, draft=services.draft,
-                                policy_rung=policy_rung_of(run), account_id=services.account_id, now=now, x=x, edit_settings=services.edit_settings)
+                                policy_rung=policy_rung_of(run), account_id=services.account_id, now=now, x=x, also=also, edit_settings=services.edit_settings)
     except RecordError as error:
         raise StoryWakeError(str(error)) from error
     declared = result.declaration()

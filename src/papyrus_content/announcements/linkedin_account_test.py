@@ -131,3 +131,23 @@ def test_disconnecting_forgets_the_tokens_and_pauses(world):
 
 def test_the_callback_address_the_owner_registers_at_linkedin():
     assert callback_address("https://site.example/", "/newsroom") == "https://site.example/newsroom/settings/announcements/linkedin/callback"
+
+
+def test_mode_is_off_until_chosen_and_needs_a_connection():
+    world = LinkedInWorld()
+    assert world.accounts.status()["mode"] == "off"
+    with pytest.raises(AnnouncementError) as refused:
+        world.accounts.set_mode("dry_run", "ryan")
+    assert refused.value.code == "account_needed"
+    assert world.accounts.set_mode("off", "ryan")["mode"] == "off"
+
+
+def test_linkedin_running_out_of_access_pauses_only_linkedin():
+    from .linkedin_account import ConnectionRowPauses
+
+    world = LinkedInWorld()
+    pauses = ConnectionRowPauses(world.connection)
+    pauses.pause("disconnected", "The LinkedIn author was disconnected.", "ryan", "2026-12-24T00:00:00Z")
+    assert world.accounts.status()["paused"] is True
+    pauses.resume_if("disconnected")
+    assert world.accounts.status()["paused"] is False
