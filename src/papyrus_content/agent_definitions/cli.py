@@ -325,6 +325,14 @@ def _site_store_for(client):
     return SiteStore(s3, bucket, SiteCatalogueTable(client))
 
 
+def changes_go_through_policy_function(client) -> bool:
+    """Whether a change to the site's lists or agent policy is sent to the site's agent-policy function, which alone holds the write: on the signed-in command line, and on the hosted tools,
+    whose function runs on the AWS lane but whose client holds a person's own token and whose role may only read those documents."""
+    from papyrus_content.user_auth_mode import user_auth_requested
+
+    return user_auth_requested() or bool(getattr(client, "person_session", False))
+
+
 def _policy_function_sender(client):
     def send(request: dict) -> dict:
         request = {"actorKind": actor_kind(), **request}   # recorded with the change; it decides nothing
@@ -337,21 +345,19 @@ def _policy_function_sender(client):
 def _policy_store_for_site(client):
     from papyrus_content.agent_policy import AgentPolicyStore
     from papyrus_content.agent_policy.remote import RemoteAgentPolicyStore
-    from papyrus_content.user_auth_mode import user_auth_requested
 
     site_store = _site_store_for(client)
-    if user_auth_requested():
+    if changes_go_through_policy_function(client):
         return RemoteAgentPolicyStore(site_store, _policy_function_sender(client))
     return AgentPolicyStore(site_store)
 
 
 def list_settings_store_for_site(client):
-    """The site's list settings: read from the site store, and on the signed-in lane every change sent to the site's agent-policy function, which writes with its own role."""
+    """The site's list settings: read from the site store, and wherever the caller is a person (the command line signed in, the hosted tools) every change sent to the site's agent-policy function, which writes with its own role."""
     from papyrus_content.list_cadence.store import ListSettingsStore, RemoteListSettingsStore
-    from papyrus_content.user_auth_mode import user_auth_requested
 
     site_store = _site_store_for(client)
-    if user_auth_requested():
+    if changes_go_through_policy_function(client):
         return RemoteListSettingsStore(site_store, _policy_function_sender(client))
     return ListSettingsStore(site_store)
 
