@@ -506,7 +506,7 @@ class AsynchronousPublishTest(LockTableCase):
             report = ProjectionReport()
             if after is None:
                 self.queue("story-2")
-                clock.now += handler.STORY_WAITING_CHECK_SECONDS + 1
+                clock.now += handler.PASS_GUARANTEED_SECONDS + 1
                 report.resume_after = "story-5" if out_of_time() else None
             return report
 
@@ -518,6 +518,44 @@ class AsynchronousPublishTest(LockTableCase):
         self.assertEqual(self.projected, ["__item-pages__", "story-2", "__item-pages__"])
         self.assertEqual(parts, [None, "story-5"])
         self.assertEqual(self.jobs_status("__item-pages__")["state"], DONE)
+
+    def test_a_pass_on_a_site_that_publishes_steadily_still_finishes_because_each_part_gets_its_guaranteed_time_and_saves_its_progress(self) -> None:
+        clock = SimpleNamespace(now=0.0)
+        fake_time = SimpleNamespace(monotonic=lambda: clock.now, time=time.time, sleep=time.sleep)
+        items = [f"page-{number}" for number in range(8)]
+        seconds_per_page = 50.0
+        rendered_in_each_part: list[list[str]] = []
+        arrivals = iter(f"story-{number}" for number in range(2, 40))
+
+        def real_shaped_pass(context, *, except_item_id=None, after=None, out_of_time=None, finish=True):
+            report = ProjectionReport()
+            rendered: list[str] = []
+            published_story(self.client, (arrival := next(arrivals)))
+            self.queue(arrival)
+            for item_id in (entry for entry in items if after is None or entry > after):
+                if rendered and out_of_time():
+                    break
+                clock.now += seconds_per_page
+                rendered.append(item_id)
+                report.resume_after = item_id
+            rendered_in_each_part.append(rendered)
+            if rendered and rendered[-1] == items[-1]:
+                report.resume_after = None
+            return report
+
+        handler.schedule_item_pages(None)
+        with mock.patch.object(handler, "time", fake_time), mock.patch.object(handler, "project_item_pages", side_effect=real_shaped_pass):
+            handler.handler({"projectionTask": self.scheduled[0]}, self.invocation(900))
+            for _drain in range(6):
+                if self.jobs_status("__item-pages__")["state"] == DONE:
+                    break
+                handler.handler({"projectionTask": {"task": "drain"}}, self.invocation(900))
+        self.assertEqual(self.jobs_status("__item-pages__")["state"], DONE)
+        every_part_but_the_last = rendered_in_each_part[:-1]
+        self.assertTrue(every_part_but_the_last)
+        for rendered in every_part_but_the_last:
+            self.assertGreaterEqual(len(rendered) * seconds_per_page, handler.PASS_GUARANTEED_SECONDS)
+        self.assertEqual(sorted({page for part in rendered_in_each_part for page in part}), items)
 
     def test_queued_stories_are_built_oldest_request_first_not_in_id_order(self) -> None:
         for item_id in ("story-2", "story-3"):

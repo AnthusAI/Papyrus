@@ -342,6 +342,7 @@ def interactive_waiting(context) -> bool:
     return lease is not None and lease.interactive_waiting()
 
 
+PASS_GUARANTEED_SECONDS = 120.0   # the least a part of the item-pages pass runs before a queued Story can stop it
 STORY_WAITING_CHECK_SECONDS = 5.0   # how often a long pass over every item page looks at the build queue (one read by key)
 
 
@@ -358,14 +359,17 @@ def yielding_check(context, every: float = INTERACTIVE_CHECK_SECONDS):
     return waiting
 
 
-def story_waiting_check(jobs, every: float = STORY_WAITING_CHECK_SECONDS):
-    """A function that says, at most once per ``every`` seconds, whether a Story (or a deploy's render) is queued behind the pass that is running: for the pass to stop at."""
-    last = [time.monotonic()]
+def story_waiting_check(jobs, every: float = STORY_WAITING_CHECK_SECONDS, guaranteed: float = PASS_GUARANTEED_SECONDS):
+    """A function that says, at most once per ``every`` seconds, whether a Story (or a deploy's render) is queued behind the pass that is running: for the pass to stop at.
+    Never within ``guaranteed`` seconds of the part's start: a site that publishes steadily still gives the pass that much of every part, and the part saves
+    where it stopped, so the pass finishes however busy the site is."""
+    started = last = time.monotonic()
 
     def waiting() -> bool:
-        if time.monotonic() - last[0] < every:
+        nonlocal last
+        if time.monotonic() - started < guaranteed or time.monotonic() - last < every:
             return False
-        last[0] = time.monotonic()
+        last = time.monotonic()
         return bool(jobs.queued_items() - {ITEM_PAGES_JOB})
 
     return waiting
