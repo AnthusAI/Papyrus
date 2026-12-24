@@ -1,0 +1,132 @@
+"""Catch an agent up on a Story it never heard about (PPY-4af216).
+
+The Item change feed wakes an agent when a change happens. A change that happened before the agent could listen (its definition came later, or it was
+switched on after) is never sent again, so the Story stands where the agent would have acted and nobody wakes it. ``papyrus procedures catch-up`` builds the wakes
+the feed would have made from the Story's records as they stand now (its stage, and each checklist step's state), keeps the ones this agent's filters match, and
+sends them with the feed's own keys: a wake the agent already has a run for is reported and not sent, so catching up twice is the same as once.
+
+It is a dry run unless ``--send`` is given, and it refuses an agent that is switched off.
+"""
+from __future__ import annotations
+
+import json
+import os
+import sys
+from typing import Any, Callable, Mapping, TextIO
+
+from . import item_change_feed as feed
+from .agent_poke_in import RunLedger, kept_wake
+from .policy_location import policy_location
+
+ERROR_EXIT_CODE = 2
+
+USAGE = ("Usage: papyrus procedures catch-up --agent AGENT --subject STORY --monitor MONITOR --publication PUBLICATION [--send]\n"
+         "  Send the agent the wakes the Item change feed would have sent for the Story as it stands now: its stage, and each checklist step's state, for the changes the agent\n"
+         "  listens for. The key of each wake is the feed's own, so one the agent already ran for is reported and not sent again. A dry run unless --send; an agent that is\n"
+         "  switched off is refused. --monitor and --publication name the router publication that holds the site's settings. Run it as the operator (PAPYRUS_GRAPHQL_AUTH=iam).")
+
+
+class CatchUpError(Exception):
+    def __init__(self, code: str, message: str):
+        super().__init__(message)
+        self.code, self.message = code, message
+
+
+def standing_changes(story: Mapping[str, Any], steps: list[Mapping[str, Any]]) -> list[feed.Change]:
+    found = [feed.standing_stage_change(story), *(feed.standing_step_change(step) for step in steps)]
+    return [change for change in found if change is not None]
+
+
+def requests_for(agent: str, story: Mapping[str, Any], steps: list[Mapping[str, Any]], index: Mapping[str, Any], site: feed.Site) -> list[dict[str, Any]]:
+    return [request for change in standing_changes(story, steps) for request in feed.wakes_for(change, index, site) if request["trigger"]["automationId"] == agent]
+
+
+def _summary(request: Mapping[str, Any], already_ran: bool, sent: bool) -> dict[str, Any]:
+    return {"wakeKey": request["wakeKey"], "change": request["input"]["change"], "what": request["input"]["what"], "reason": request["trigger"]["summary"],
+            "alreadyRan": already_ran, "sent": sent}
+
+
+def catch_up(*, client: Any, story: Mapping[str, Any], steps: list[Mapping[str, Any]], agent: str, index: Mapping[str, Any], site: feed.Site,
+             send: Callable[[dict], Any] | None, tenant_id: str | None = None) -> dict[str, Any]:
+    """What the feed would have sent for the Story, with each wake marked as already run or not, sent when ``send`` is given."""
+    automation = client.get_record("Automation", agent)
+    if automation is None:
+        raise CatchUpError("not_found", f"{agent} is not an agent on this site: procedures list shows the agents.")
+    if automation.get("enabled") is False:
+        raise CatchUpError("constraint_conflict", f"{agent} is switched off, so it would record a run of nothing to do for each wake. Switch it on first (procedures update-automation --id {agent} --enabled true).")
+    requests = requests_for(agent, story, steps, index, site)
+    if not requests:
+        return {"agent": agent, "wakes": [], "note": f"{agent} listens for nothing that the Story's stage or steps stand in now."}
+    earliest = min((request["trigger"].get("at") or "" for request in requests), default="")
+    recorded = {kept["wakeKey"] for row in RunLedger(client, tenant_id).runs_since(agent, earliest) if (kept := kept_wake(row)) is not None}
+    answers = []
+    for request in requests:
+        ran = request["wakeKey"] in recorded
+        if send is not None and not ran:
+            send(request)
+        answers.append(_summary(request, ran, send is not None and not ran))
+    return {"agent": agent, "wakes": answers}
+
+
+def catch_up_command(argv: list[str], stdout: TextIO | None = None, client_factory=None, reader_factory=None, site_store_factory=None, sender_factory=None) -> int:
+    from .images.handlers import error_envelope
+
+    out = stdout or sys.stdout
+    if argv in (["--help"], ["-h"]):
+        out.write(USAGE + "\n")
+        return 0
+
+    def finish(envelope: dict, code: int) -> int:
+        out.write(json.dumps(envelope, indent=2) + "\n")
+        return code
+
+    def refuse(message: str, code: str = "invalid_input", **details) -> int:
+        return finish(error_envelope("agents_catch_up", code, message, details=details), ERROR_EXIT_CODE)
+
+    values: dict[str, str] = {}
+    send_requested = False
+    rest = list(argv)
+    while rest:
+        word = rest.pop(0)
+        if word == "--send":
+            send_requested = True
+        elif word in ("--agent", "--subject", "--monitor", "--publication") and rest:
+            values[word] = rest.pop(0)
+        else:
+            return refuse(f"{word} is not a flag of procedures catch-up, or has no value.", path=word)
+    missing = [name for name in ("--agent", "--subject", "--monitor", "--publication") if not values.get(name)]
+    if missing:
+        return refuse(f"Give {', '.join(missing)}.", path=missing[0])
+    try:
+        from .agent_definitions.cli import _client, _site_store_for
+        from .agent_listeners import ListenerIndex
+        from .agent_wakes import wake_sender
+        from .automations import monitoring_reader_from_environment
+        from .story_checklist import read_steps
+        from .story_links import resolve_story
+
+        client = (client_factory or _client)()
+        tenant_id = getattr(client, "tenant_id", None)
+        if not tenant_id:
+            raise CatchUpError("constraint_conflict", "The site has no tenant, so no change feed reads a listener index and there is nothing to catch up on.")
+        reader = (reader_factory or monitoring_reader_from_environment)()
+        router = reader.router_config(values["--monitor"]) if reader is not None else None
+        publication = next((entry for entry in (router or {}).get("publications") or [] if entry.get("publicationId") == values["--publication"]), None)
+        if publication is None:
+            raise CatchUpError("not_found", f"The router publication {values['--monitor']}/{values['--publication']} is not there, so the site's settings are not known.")
+        endpoint = str(getattr(client, "endpoint", "") or "")
+        if endpoint and publication.get("appsyncEndpoint") != endpoint:
+            raise CatchUpError("constraint_conflict", "That router publication belongs to another site.")
+        story = resolve_story(client, values["--subject"])
+        site = feed.Site(publication_id=publication["publicationId"], appsync_endpoint=publication["appsyncEndpoint"], tenant_id=policy_location(publication).get("tenantId"),
+                         site_bucket=policy_location(publication).get("siteBucket"), openai_key_parameter=publication.get("openaiKeyParameter"))
+        index = ListenerIndex((site_store_factory or _site_store_for)(client), tenant_id).document()
+        steps = read_steps(client, story.get("lineageId") or story["id"])
+        result = catch_up(client=client, story=story, steps=steps, agent=values["--agent"], index=index, site=site,
+                          send=(sender_factory or wake_sender)() if send_requested else None, tenant_id=tenant_id)
+    except CatchUpError as error:
+        return refuse(error.message, error.code)
+    except ValueError as error:
+        return refuse(str(error))
+    action = "send" if send_requested else "dry-run"
+    return finish({"ok": True, "op": "agents_catch_up", "result": {"action": action, **result}, "warnings": []}, 0)
