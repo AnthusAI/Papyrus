@@ -4,11 +4,13 @@ A disabled agent starts nothing, whatever wakes it (``agent_policy/run_gate.py``
 a disabled agent that listens for every Story change would record hundreds of those a day, so the feed asks first and sends no wake to a disabled agent.
 
 The answer is one point read of the agent's Automation record by its id, never a list, and is held for ``ANSWER_SECONDS`` so a burst of changes reads each record once.
-A record that does not exist is not disabled: the runner decides and records what it finds. A record that cannot be read raises, so the feed reports the record as failed and
-Lambda retries it; nothing is guessed and no wake is dropped.
+A record that does not exist is not disabled: the runner decides and records what it finds. So is one that cannot be read (a permission missing in the middle of a deploy,
+say): a read that keeps failing must not hold up every agent on the site's feed, so the wake is sent, the failure is logged, and the runner, which still refuses a disabled
+agent, decides. The worst case is one run that did nothing.
 """
 from __future__ import annotations
 
+import json
 import time
 from typing import Any, Callable
 
@@ -25,7 +27,11 @@ class AutomationEnabledReader:
         held = self._answers.get(agent)
         if held is not None and now - held[0] < self._answer_seconds:
             return held[1]
-        row = self._client.get_record("Automation", agent)
+        try:
+            row = self._client.get_record("Automation", agent)
+        except Exception as error:   # noqa: BLE001 - the runner decides; the failure is not held, so the next change reads again
+            print(json.dumps({"event": "papyrus_agent_enabled_unreadable", "agent": agent, "error": f"{type(error).__name__}: {error}"[:300]}))
+            return True
         answer = (row or {}).get("enabled") is not False
         self._answers[agent] = (now, answer)
         return answer

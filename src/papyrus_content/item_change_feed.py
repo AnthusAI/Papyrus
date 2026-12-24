@@ -237,7 +237,7 @@ def handle(records: list[Mapping[str, Any]], *, decode: Callable[[Any], Any], li
     pass their own ``normalize`` (a record and its decoded images to the changes it makes) and ``wakes``; the loop, the tenant guard and the retry are this one.
 
     ``enabled`` says whether an agent's Automation record is enabled: a disabled agent gets no wake at all, so it writes no run records of "nothing to do: disabled" for every change
-    (``agent_enabled.AutomationEnabledReader``). The runner still refuses a disabled agent, so a stale answer costs one skipped run record and nothing more.
+    (``agent_enabled.AutomationEnabledReader``). The runner still refuses a disabled agent, so a stale answer or an unreadable record costs one skipped run record and nothing more.
 
     ``gate`` (``wake_gate.WakeGate``) stands between the changes and the queue: a person's change to a Story clears the loop count, and each wake is sent, made to wait
     for quiet (a paid step) or stopped (the loop limit). With no gate every wake is sent at once, as before."""

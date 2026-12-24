@@ -34,8 +34,10 @@ def test_an_answer_is_held_for_a_while_then_read_again():
     assert reader("agent") is False and records.reads == ["agent", "agent"]
 
 
-def test_a_record_that_cannot_be_read_raises_so_no_wake_is_dropped():
-    records = Records({})
+def test_a_record_that_cannot_be_read_sends_the_wake_and_logs_it(capsys):
+    records = Records({"agent": {"enabled": False}})
     records.error = TimeoutError("AppSync timed out")
-    with pytest.raises(TimeoutError):
-        AutomationEnabledReader(records)("agent")
+    reader = AutomationEnabledReader(records)
+    assert reader("agent") is True and reader("agent") is True
+    assert len(records.reads) == 2, "a failure is not held"
+    assert capsys.readouterr().out.count("papyrus_agent_enabled_unreadable") == 2
