@@ -148,13 +148,13 @@ def person_changes(context):
                                                                     existing=record, actor="person"))
 
 
-def deploy(context, *, apply=True):
+def deploy(context, *, apply=True, only_entry=None):
     context.error, context.writes_before = None, context.scheduler.writes
     try:
         release.apply_release(context.api, release.load(context.site_dir, context.core_dir), PROCEDURES, apply=True, now="2026-11-17T04:00:00Z")
         person_changes(context)
         context.result = schedules.reconcile_site(context.sqs, context.scheduler, context.api.list_tenant_rows("Automation", ""), context.site_id,
-                                                  reader=context.reader, endpoint=ENDPOINT, apply=apply)
+                                                  reader=context.reader, endpoint=ENDPOINT, apply=apply, only_entry=only_entry)
     except (release.ReleaseError, schedules.ScheduleError) as error:
         context.error = error
 
@@ -169,6 +169,23 @@ def site_deploys(context):
 @when("a person previews the schedules")
 def preview(context):
     deploy(context, apply=False)
+
+
+@when('a person syncs only the entry for "{agent}"')
+def sync_one_entry(context, agent):
+    deploy(context, only_entry=schedules.entry_name(agent))
+
+
+@then('the preview says the entry for "{agent}" would change "{field}" from "{before}" to "{after}"')
+def preview_says_field_change(context, agent, field, before, after):
+    assert context.error is None, context.error
+    changes = context.result["changes"][schedules.entry_name(agent)]
+    assert {"field": field, "from": before, "to": after} in changes, changes
+
+
+@then('the entry for "{agent}" is not in the schedule group')
+def entry_not_in_group(context, agent):
+    assert schedules.entry_name(agent) not in context.scheduler.entries, sorted(context.scheduler.entries)
 
 
 @when('a definition says to run at "{cron}" in "{zone}"')
