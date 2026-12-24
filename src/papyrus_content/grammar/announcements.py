@@ -143,8 +143,10 @@ VERBS: tuple[Verb, ...] = (
     _v("lists assemble", "Edit Deliveries", "Make or refill a list's coming issue now.",
        "Run the assembler for one periodic list on demand: it makes the coming issue's Announcement and a draft email Delivery, or adds what is new to the one that exists, from the Stories that qualify (best rated first; "
        "a list that never sent reads its own last week or day). It prints the issue's entries, the Stories it left out and why, and the Delivery's id. It is draft work and never approves or sends: look at the issue "
-       "with deliveries preview and release it with release. A list set to a rung below draft only says what it would add.",
-       ("papyrus announcements lists assemble weekly",), positionals=(L,)),
+       "with deliveries preview and release it with release. A list set to a rung below draft only says what it would add. A draft that is over the list's size limit is rebuilt to fit: the machine's own "
+       "unpinned Stories leave it, the worst ranked first, and are listed as left out for size; a Story a person wrote or pinned stays (the answer says when those alone are too big), and an issue a person "
+       "approved is not touched. --dry-run says what the run would keep, take out and leave out, and writes nothing.",
+       ("papyrus announcements lists assemble weekly", "papyrus announcements lists assemble weekly --dry-run"), positionals=(L,)),
     _v("lists update", "Control & Budget", "Add a list or replace one whole.",
        "Add a list or replace one whole with the entry in the body (or --body-file; required), with a --reason. A new list has no readers until they choose it; a change to its time is the next send's, never one already decided. "
        "There is no --dry-run: run lists check with the same entry first. An editor or an admin, a person or an agent acting for one.", ("papyrus announcements lists update daily --reason \"The daily summary\"",), positionals=(L,), body="entry"),

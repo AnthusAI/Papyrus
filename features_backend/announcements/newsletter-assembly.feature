@@ -61,6 +61,69 @@ Feature: A newsletter is assembled: slots fill as Stories qualify, editors curat
     And the refill left out "deep-time" because it is the issue's email is full
     And the issue holds the slots "tide-tables, slow-water" in that order
 
+  Scenario: A draft already over its size limit is rebuilt to fit, the worst ranked machine Story leaving first
+    Given these Stories qualify
+      | story       | title       | stars | blurb                                                      |
+      | tide-tables | Tide tables | 5     | [{title}]({url}) The tables are out, and they are long.    |
+      | slow-water  | Slow water  | 4     | [{title}]({url}) Water, slowly, and in some detail.        |
+      | deep-time   | Deep time   | 3     | [{title}]({url}) Rocks, over a very long time.             |
+    And the assembler refills the issue
+    And the issue's email has room for exactly the first 2 of these Stories
+    When the assembler refills the issue
+    Then the refill trimmed "deep-time"
+    And the refill left out "deep-time" because it is the issue's email is full
+    And the issue holds the slots "tide-tables, slow-water" in that order
+
+  Scenario: A slot a person pinned is never trimmed, even when only people's slots would be left
+    Given these Stories qualify
+      | story       | title       | stars | blurb                                                      |
+      | tide-tables | Tide tables | 5     | [{title}]({url}) The tables are out, and they are long.    |
+      | slow-water  | Slow water  | 4     | [{title}]({url}) Water, slowly, and in some detail.        |
+      | deep-time   | Deep time   | 3     | [{title}]({url}) Rocks, over a very long time.             |
+    And the assembler refills the issue
+    And the person "Ellie" pins the slot of "deep-time"
+    And the issue's email has room for exactly the first 1 of these Stories
+    When the assembler refills the issue
+    Then the refill trimmed "slow-water, tide-tables"
+    And the issue holds the slots "deep-time" in that order
+    And the slot of "deep-time" is the human's and pinned
+
+  Scenario: An issue a person approved is not trimmed
+    Given these Stories qualify
+      | story       | title       | stars | blurb                                                      |
+      | tide-tables | Tide tables | 5     | [{title}]({url}) The tables are out, and they are long.    |
+      | slow-water  | Slow water  | 4     | [{title}]({url}) Water, slowly, and in some detail.        |
+    And the assembler refills the issue
+    And the issue's email has room for exactly the first 1 of these Stories
+    When the assembler refills the issue as a person-approved issue that a machine does not trim
+    Then the refill added nothing and wrote no new version
+    And the issue holds the slots "tide-tables, slow-water" in that order
+
+  Scenario: A dry run says what the refill would keep and take out and writes nothing
+    Given these Stories qualify
+      | story       | title       | stars | blurb                                                      |
+      | tide-tables | Tide tables | 5     | [{title}]({url}) The tables are out, and they are long.    |
+      | slow-water  | Slow water  | 4     | [{title}]({url}) Water, slowly, and in some detail.        |
+    And the assembler refills the issue
+    And the issue's email has room for exactly the first 1 of these Stories
+    When the assembler checks a refill of the issue without writing
+    Then the refill trimmed "slow-water"
+    And the refill would keep "tide-tables"
+    And the issue is still at the version it was
+
+  Scenario: A draft of seventy-five long Stories is rebuilt to fit a 120 KB email, the lowest ranked leaving first
+    Given an empty announcement catalog
+    And the clock reads "2026-11-17T09:00:00Z"
+    And the issue "roundup:weekly:2026-W46" has an email Delivery for "site-one" under "hard" review that begins with these words
+      """
+      This week in machines.
+      """
+    And 75 numbered Stories qualify, the first rated highest and each with a long blurb
+    And the assembler refills the issue
+    And the issue's email limit is 120000 bytes
+    When the assembler refills the issue
+    Then the refill kept at most 120000 bytes of email and left out the last Stories for being too big
+
   Scenario: A Story under the three-star floor is never added
     Given these Stories qualify
       | story       | title       | stars | blurb                                   |

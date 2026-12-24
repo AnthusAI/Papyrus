@@ -1190,16 +1190,19 @@ COMMANDS = [{'op': 'image_profile_get',
   'group': 'announcements',
   'words': ['lists', 'assemble'],
   'summary': "Make or refill the coming issue of one list now, instead of waiting for a Story to go live: the assembler's own run for that list, at "
-             "the rung draft. It writes the issue's Announcement and a draft email Delivery and says what it made. Nothing is approved or sent.",
+             "the rung draft. It writes the issue's Announcement and a draft email Delivery and says what it made. A draft that is over its size "
+             "limit is rebuilt to fit: the machine's own unpinned Stories leave it, worst ranked first, and are listed as left out for size; a Story "
+             'a person wrote or pinned stays, and an issue a person approved is not touched. --dry-run says what it would do and writes nothing. '
+             'Nothing is approved or sent.',
   'effect': 'write',
   'agentAllowed': True,
   'agentRung': 'draft',
   'agentRefusal': 'human_required',
-  'usage': 'papyrus announcements lists assemble <list> [--input-file PATH] [--dry-run]',
+  'usage': 'papyrus announcements lists assemble <list> [--dry-run | --no-dry-run] [--input-file PATH] [--dry-run]',
   'positional': ['list'],
   'file': None,
   'picture': None,
-  'flags': []},
+  'flags': [{'field': 'dryRun', 'flag': '--dry-run', 'kind': 'boolean'}]},
  {'op': 'announcements_lists_update',
   'group': 'announcements',
   'words': ['lists', 'update'],

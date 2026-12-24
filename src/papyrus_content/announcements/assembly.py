@@ -69,6 +69,9 @@ class Filled:
     added: list[str] = field(default_factory=list)
     left_out: dict[str, str] = field(default_factory=dict)
     removed: list[str] = field(default_factory=list)
+    trimmed: list[str] = field(default_factory=list)
+    too_big_for_people: bool = False
+    kept: list[str] = field(default_factory=list)
     saved: Saved | None = None
 
     @property
@@ -151,7 +154,8 @@ class Assembly:
 
     def fill(self, delivery_id: str, picks: Sequence[Pick], *, by: str, stars: Mapping[str, int] | None = None, last_issue: str | None = None, now: str | None = None,
              groups: Mapping[str, str] | None = None, retired: Collection[str] = (), sent_twins: Mapping[str, str] | None = None,
-             already_sent: Collection[str] = (), fits: Callable[[Sequence[str]], bool] | None = None, closing: Callable[[int], str | None] | None = None) -> Filled:
+             already_sent: Collection[str] = (), fits: Callable[[Sequence[str]], bool] | None = None, closing: Callable[[int], str | None] | None = None,
+             trim: bool = True, dry_run: bool = False) -> Filled:
         """Add the picks that are new and allowed, and take out the slots whose Story fell under the floor. One version, or none when nothing changed. A refill that finds the Delivery
         has moved on (a person saved, it locked) is dropped and says so: the person's version is newer.
 
@@ -166,13 +170,18 @@ class Assembly:
         is every later one that would be added (a smaller, worse Story never takes the place of a better one that did not fit). Slots already in the issue always stay: a person's pinned slot is theirs.
 
         ``closing`` says, given how many Stories were left out for size, the issue's last block (the line that points to the issue's landing page), or None for no block. It is the machine's: the version
-        remembers it (``closing``) and a refill takes the last block out again before it fills and puts the new one back, so it is always the last block and never counted among the Stories."""
+        remembers it (``closing``) and a refill takes the last block out again before it fills and puts the new one back, so it is always the last block and never counted among the Stories.
+
+        An issue that is already over the limit (a draft that grew before size filling, or after a person's edit) is **trimmed** when ``trim`` is on and ``fits`` is given: the machine's own unpinned slots
+        leave it, the worst ranked first (the order of ``picks``, best first; a Story that is no longer a pick ranks last), until the issue fits, and each is left out as ``TOO_BIG`` so the landing page lists it.
+        A slot a person wrote, moved by hand or pinned is never trimmed; when those alone are over the limit the answer says so (``too_big_for_people``). The caller turns ``trim`` off for an issue a person has
+        approved, which a machine does not touch. With ``dry_run`` the run composes what it would write and saves nothing: ``kept`` and ``left_out`` say what the issue would hold and leave out."""
         answer = Filled()
         row = self.versions.row(delivery_id)
         replaces = int(row["version"])
 
         def compose(current: dict[str, Any], head: dict[str, Any] | None, head_text: str, number: int) -> Composed:
-            answer.added, answer.left_out, answer.removed = [], {}, []
+            answer.added, answer.left_out, answer.removed, answer.trimmed, answer.too_big_for_people = [], {}, [], [], False
             blocks = dt.split_blocks(head_text)
             flags = dt.flags_of(head, blocks)
             stories, removed = dict(slots_of(head)), _noticed(blocks, slots_of(head), removed_of(head), head)
@@ -199,6 +208,20 @@ class Assembly:
                     answer.removed.append(story)
             held_groups = {groups[story]: story for story in stories.values() if groups and story in groups}
             full = False
+            if trim and fits is not None and texts and not fits(texts):
+                rank = {pick.story: place for place, pick in enumerate(picks)}
+                machine_slots = [(url, story) for url, story in stories.items() if (index := block_of(texts, url)) is not None and kept[index].owner == dt.MACHINE and not kept[index].pinned]
+                worst_first = sorted(machine_slots, key=lambda slot: (rank.get(slot[1], len(picks)), block_of(texts, slot[0]) or 0), reverse=True)
+                for url, story in worst_first:
+                    if fits(texts):
+                        break
+                    index = block_of(texts, url)
+                    del texts[index], kept[index]
+                    del stories[url]
+                    answer.trimmed.append(story)
+                    answer.left_out[story] = TOO_BIG
+                    full = True
+                answer.too_big_for_people = not fits(texts)
             for pick in picks:
                 if pick.story in already_sent and block_of(texts, pick.url) is None and not excluded(removed, pick.story) and pick.stars >= QUALITY_FLOOR_STARS:
                     answer.left_out[pick.story] = SENT_BEFORE
@@ -237,15 +260,20 @@ class Assembly:
             if last is not None and texts:
                 texts.append(last.strip())
                 kept.append(dt.MACHINE_FLAGS)
+            answer.kept = list(stories.values())
             extra = {"stories": stories, "removed": removed, "leftOut": left, **({"closing": last.strip() if last else None} if closing is not None else {})}
             return Composed(texts, kept, head.get("imageKey") if head else None, entry_extra=extra, may_be_empty=True,
-                            force=bool(answer.removed) or removed != removed_of(head) or left != dict((head or {}).get("leftOut") or {})
+                            force=bool(answer.removed) or bool(answer.trimmed) or removed != removed_of(head) or left != dict((head or {}).get("leftOut") or {})
                             or (closing is not None and (last.strip() if last and texts else None) != (str(had_closing).strip() if had_closing else None)))
 
+        if dry_run:
+            head = dt.head_entry(row)
+            compose(row, head, self.versions.text(row) or "", replaces + 1)
+            return answer
         try:
             answer.saved = self.versions._write(delivery_id, replaces=replaces, by=by, owner=dt.MACHINE, compose=compose, note="refilled", now=now)
         except (StaleVersion, Locked, NotEditable) as refused:
-            answer.added, answer.left_out, answer.removed = [], {}, []
+            answer.added, answer.left_out, answer.removed, answer.trimmed = [], {}, [], []
             answer.saved = Saved(self.versions.row(delivery_id), None, DROPPED, f"Dropped: {refused}")
         return answer
 

@@ -256,7 +256,7 @@ def lists_assemble(client: Any, arguments: dict, caller: Caller, policy: AgentPo
     try:
         services = assembler.services_for(client, environment, settings=store, tenant=str(tenant), deliveries=Deliveries(client, files, timers),
                                           edit_settings=(lambda: settings(client)) if settings is not None else None)
-        run = assembler.assemble_now(services, arguments["list"], now=now)
+        run = assembler.assemble_now(services, arguments["list"], now=now, dry_run=bool(arguments.get("dryRun")))
     except assembler.AssemblerError as refused:
         raise ImageOperationError("invalid_input", str(refused)) from refused
     except RecordError as refused:
@@ -265,6 +265,8 @@ def lists_assemble(client: Any, arguments: dict, caller: Caller, policy: AgentPo
     answer.setdefault("entries", [])
     answer["leftOut"] = answer.pop("left_out", {})
     answer["wouldAdd"] = answer.pop("would_add", None)
+    answer["wouldTrim"] = answer.pop("would_trim", None)
+    answer["wouldKeep"] = answer.pop("would_keep", None)
     answer["sent"] = False
     return Outcome({key: value for key, value in answer.items() if value is not None}, _publication(client))
 
