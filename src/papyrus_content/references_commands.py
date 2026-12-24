@@ -228,13 +228,30 @@ def references_list_predictions(flags: list[str]) -> None:
         print("references\tlist-predictions\t0")
 
 
+def _preview_monitor_auto_accept(options: dict[str, Any], site: str) -> None:
+    """``--monitor ID`` previews exactly what that monitor's pass would do for the publication named by ``--site``: its stored config, corpus, policy and since row. Writes nothing."""
+    from .monitoring_backfill import open_table
+    from .monitoring_router import RouterStore, preview_auto_accept
+    if not options.get("dry-run"):
+        raise ValueError("references accept-automatically --monitor only previews: add --dry-run.")
+    for flag in ("corpus-key", "positive-label", "start-bar", "floor-bar", "half-life-votes", "latency-quantile", "since"):
+        if options.get(flag) is not None:
+            raise ValueError(f"--{flag} cannot be combined with --monitor: the monitor's stored configuration decides it.")
+    client, _ = create_authoring_client()
+    result = preview_auto_accept(client, RouterStore(open_table()), str(options["monitor"]), site, now=datetime.now(timezone.utc))
+    print(json.dumps({"autoAccept": result["status"], "monitorId": options["monitor"], **result}))
+
+
 def references_auto_accept(flags: list[str]) -> None:
-    """``papyrus references accept-automatically --site KEY [--dry-run [--since ISO_TIME]]``: the router's automatic acceptance (src/papyrus_content/auto_accept.py) against one site."""
+    """``papyrus references accept-automatically --site KEY [--dry-run [--since ISO_TIME | --monitor ID]]``: the router's automatic acceptance (src/papyrus_content/auto_accept.py) against one site."""
     from .auto_accept import validate_auto_accept, run_auto_accept
     options = parse_options(flags)
     site = normalize_string(options.get("site"))
     if not site:
         raise ValueError("references accept-automatically needs --site KEY.")
+    if options.get("monitor"):
+        _preview_monitor_auto_accept(options, site)
+        return
     policy_input: dict[str, Any] = {}
     for flag, key in (("start-bar", "startBar"), ("floor-bar", "floorBar"), ("half-life-votes", "halfLifeVotes"), ("latency-quantile", "latencyQuantile")):
         if options.get(flag) is not None:

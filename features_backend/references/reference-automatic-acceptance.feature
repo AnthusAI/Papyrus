@@ -61,6 +61,17 @@ Feature: A confident prediction nobody voted on is accepted automatically, on a 
     Then the dry run lists 2 examples with the lowest confidence first
     And the Reference stays pending
 
+  Scenario: The preview of a monitor's pass reads what the router's pass reads and chooses the same References
+    Given the publication's autoAccept setting is {"startBar": 0.9, "floorBar": 0.85}
+    And the sliding scale first ran on "anth-us" 10 days ago
+    And a pending Reference delivered 8 days ago that the Cyclotron judged relevant with 93% confidence
+    And a pending Reference delivered 8 days ago that the Cyclotron judged relevant with 95% confidence
+    And a pending Reference delivered 8 days ago that the Cyclotron judged relevant with 70% confidence
+    When the operator previews the monitor's pass for "anth-us"
+    Then the preview lists 2 examples and nothing was written
+    When the router runs its automatic acceptance
+    Then the References the router's pass accepted are the ones the preview listed
+
   Scenario: A dry run writes no since row
     Given the sliding scale has not run on "anth-us" yet
     And a pending Reference delivered 5 days ago that the Cyclotron judged relevant with 99% confidence

@@ -174,7 +174,7 @@ _SPECS = {
     "suggest-links": _Spec({"corpus-id": _TEXT, "reference-id": _TEXT, "dry-run": _SWITCH}, ("corpus-id", "reference-id"),
                            help="Suggest related References and Concepts from the vector index, written as suggested links. Needs PAPYRUS_S3_VECTOR_INDEX_ARN; it fails signed in. "
                                 "Editors use stories links suggest and knowledge related list."),
-    "accept-automatically": _Spec({"site": _TEXT, "corpus-key": _TEXT, "positive-label": _TEXT, "start-bar": _NUMBER, "floor-bar": _NUMBER, "half-life-votes": _NUMBER, "latency-quantile": _NUMBER, "dry-run": _SWITCH}, ("site",)),
+    "accept-automatically": _Spec({"site": _TEXT, "corpus-key": _TEXT, "positive-label": _TEXT, "start-bar": _NUMBER, "floor-bar": _NUMBER, "half-life-votes": _NUMBER, "latency-quantile": _NUMBER, "since": _TEXT, "monitor": _TEXT, "dry-run": _SWITCH}, ("site",)),
     "teach-site-sections": _Spec({"corpus-key": _TEXT, "tenant": _TEXT, "bucket": _TEXT, "json": _SWITCH}, ("corpus-key",),
                                  help="Teach the site's cyclotron from every Section choice a person made and save its store to the site's bucket, where the section agent reads it. "
                                       "Run it when a site is set up and when its Sections change."),

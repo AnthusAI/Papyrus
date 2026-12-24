@@ -127,7 +127,7 @@ def step_setting(context, setting):
     held = world(context)
     config = held.table.get_item({"pk": "MONITOR#hn", "sk": "CONFIG#router"})["Item"]
     config["publications"][0]["autoAccept"] = json.loads(setting)
-    held.table.put_item(config)
+    held.table.items[("MONITOR#hn", "CONFIG#router")] = held.table._dec(config)
 
 
 @given("the editors accepted {count:d} References the Cyclotron was {percent:d}% sure were relevant, each within {days:d} days")
@@ -221,7 +221,7 @@ def step_dry_run(context, publication):
 @when("the router runs its automatic acceptance")
 def step_run(context, offset=0):
     held = world(context)
-    config = validate_router_config(held.table.get_item({"pk": "MONITOR#hn", "sk": "CONFIG#router"})["Item"])
+    config = validate_router_config(held.store.get_router_config("hn"))
     cyclotron = CyclotronClient(config, sign=lambda m, u, b: {}, http=held.cyclotron.http, sleep=lambda s: None, clock=lambda: 0)
     out = io.StringIO()
     with redirect_stdout(out):
@@ -558,3 +558,25 @@ def step_dry_report(context, count):
 def step_examples(context, count):
     examples = world(context).result["examples"]
     assert len(examples) == count and [e["confidence"] for e in examples] == sorted(e["confidence"] for e in examples), examples
+
+
+@when('the operator previews the monitor\'s pass for "{publication}"')
+def step_preview_monitor(context, publication):
+    from papyrus_content.monitoring_router import preview_auto_accept
+    held = world(context)
+    held.preview = preview_auto_accept(held.client, held.store, "hn", publication, now=NOW)
+
+
+@then("the preview lists {count:d} examples and nothing was written")
+def step_preview_examples(context, count):
+    held = world(context)
+    assert len(held.preview["examples"]) == count, held.preview
+    assert not held.client.written
+
+
+@then("the References the router's pass accepted are the ones the preview listed")
+def step_same_candidates(context):
+    held = world(context)
+    previewed = {example["referenceId"] for example in held.preview["examples"]}
+    accepted = {row["id"] for row in held.client.rows.values() if row.get("curationStatusUpdatedBy") == "auto:cyclotron"}
+    assert previewed == accepted and previewed, (previewed, accepted)
