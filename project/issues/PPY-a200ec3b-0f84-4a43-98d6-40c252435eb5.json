@@ -38,10 +38,22 @@
         "model": "claude-opus-5-5",
         "name": "TTAB fix agent"
       }
+    },
+    {
+      "id": "bc2875e8-f557-4285-a25c-ac89e00c8985",
+      "author": "unknown",
+      "text": "Ryan, 2026-12-24 17:04Z: \"Yes we need to continue the always-on agents architecture.\" (answering the coordinator's question about restarting it.) November's freeze is lifted for three steps only, in this order: (1) the cleanup (hygiene) agent, (2) the old start paths, (3) source intake and auto-accept. One shared piece of logic for every site, only settings differ; no change to an agreed design without asking; no web frontend work in the cloud. Part of step 2 with PPY-4af216: what remains is the deletion of maxConcurrent, the in-flight count and the deferred sweep, which need the live deploy path. Plan first.",
+      "created_at": "2026-12-24T17:05:41.764774Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-sonnet-5-5",
+        "name": "board-reconcile-2026-12-24"
+      }
     }
   ],
   "created_at": "2026-11-16T22:43:02.507117Z",
-  "updated_at": "2026-12-10T21:27:02.048923Z",
+  "updated_at": "2026-12-24T17:05:41.788839Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
