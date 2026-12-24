@@ -514,14 +514,23 @@ def refresh_site_pages_action(arguments: dict, who: str = "content-actions") -> 
     client = authoring_client()
     service = refresh_service(client, who)
     if name == "site_rerender_pages" and (inputs["scope"] != "story" or background) and not inputs.get("dryRun"):
-        checked = run_page_refresh(name, {**inputs, "dryRun": True}, service)   # the guard first: nothing is scheduled that would be refused or is only a preview
-        guard = (checked.get("invalidation") or {}).get("guard") or {}
-        if checked.get("error") or not checked.get("ok"):
-            return checked
-        if guard.get("refusal"):
-            return {**checked, "ok": False, "dryRun": False, "error": guard["refusal"]}
-        if not inputs.get("confirm") and checked["invalidation"]["count"] > DRY_RUN_ABOVE:
-            return {**checked, "needsRun": True, "hint": "This was a dry run: more than 5 paths need a second, explicit call. Repeat the same request with --run (confirm: true) to do it."}
+        if inputs["scope"] == "story" and inputs.get("confirm") is True:
+            # The caller has already said yes to the paths, so nothing here needs the plan: working it out reads the whole site (about 40 seconds), longer than a caller waits. A draft is still refused
+            # at once, from one read by key; the cap is checked by the task, which ends the job failed with the refusal.
+            try:
+                service.require_published_story(inputs["storyLineageId"])
+            except RefreshError as error:
+                return {"ok": False, "operation": name, "error": {"code": error.code, "message": error.message}}
+            checked = {"ok": True, "rendered": {"count": None}, "invalidation": {"paths": [], "count": 0, "cost": {}}}
+        else:
+            checked = run_page_refresh(name, {**inputs, "dryRun": True}, service)   # the guard first: nothing is scheduled that would be refused or is only a preview
+            guard = (checked.get("invalidation") or {}).get("guard") or {}
+            if checked.get("error") or not checked.get("ok"):
+                return checked
+            if guard.get("refusal"):
+                return {**checked, "ok": False, "dryRun": False, "error": guard["refusal"]}
+            if not inputs.get("confirm") and checked["invalidation"]["count"] > DRY_RUN_ABOVE:
+                return {**checked, "needsRun": True, "hint": "This was a dry run: more than 5 paths need a second, explicit call. Repeat the same request with --run (confirm: true) to do it."}
         task = {"task": PAGE_REFRESH_RERENDER_TASK, "scope": inputs["scope"], "invalidate": inputs.get("invalidate", True), "forcePaths": inputs.get("forcePaths"), "who": who}
         if inputs.get("storyLineageId"):
             task["storyLineageId"] = inputs["storyLineageId"]
@@ -1096,6 +1105,8 @@ def run_page_refresh_rerender_task(client, task: dict, lambda_context=None) -> d
         raise
     if tracked:
         jobs.finish(key, job_id, ok=bool(result["ok"]), outcome=rerender_job_outcome(result))
+    if not result["ok"] and (result.get("invalidation") or {}).get("guard", {}).get("refusal"):
+        return result   # the guard's verdict (too many paths), now on the job: asking again would only repeat it, so the task is not retried
     if not result["ok"]:
         raise ProjectionTaskFailed(json.dumps({"rendered": result.get("rendered"), "invalidation": {field: result["invalidation"].get(field) for field in ("status", "error")}}))
     return result
