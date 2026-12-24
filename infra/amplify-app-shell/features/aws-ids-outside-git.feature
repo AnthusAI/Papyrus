@@ -118,3 +118,17 @@ Feature: A site repository does not have to store AWS account and resource ids
   Scenario: The deploy example carries no ids
     Given infra/amplify-app-shell/examples/deploy-on-merge.workflow.yml
     Then it contains no account id and no app id, only vars.AMPLIFY_APP_ID and vars.AWS_ACCOUNT_ID
+
+  Scenario: A stack deploy refuses to drop the edge distribution ARN a branch already has
+    Given the owning Amplify branch has PAPYRUS_EDGE_DISTRIBUTION_ARN set
+    And the environment of this deploy does not have it
+    When papyrus-infra deploy starts
+    Then it stops before synthesizing, naming the variable, the branch's value and --allow-edge-distribution-removal
+    And a deploy that carries the variable, or is given the flag, goes ahead
+    And this is verified by scripts/test-infra-edge-variable-guard.mjs
+
+  Scenario: A site with a production address and no edge distribution is warned at synth
+    Given a backend whose site declares site.productionUrl
+    And the publication has neither a created distribution nor an edge distribution ARN
+    When the backend is synthesized
+    Then a warning names PAPYRUS_EDGE_DISTRIBUTION_ARN, because pages would never be purged from the edge

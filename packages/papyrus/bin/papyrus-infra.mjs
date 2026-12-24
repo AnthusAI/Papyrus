@@ -8,7 +8,7 @@
  * papyrus-infra amplify job-log --app-id ID [--branch main] [--job ID | --latest-failed] [--region R]   (read-only: a job's step statuses, log tail, first error and stack failures)
  * papyrus-infra backend-deploy   (in a site's Amplify build, in place of `npx ampx pipeline-deploy`: the release, then one pass per cost tag wave while the build has time)
  * papyrus-infra backend-synth   (in a site's CI, no AWS credentials: synthesizes the backend the way backend-deploy would, deploys nothing; fails on any synth or assembly error)
- * papyrus-infra deploy --site infra/site.json [--only-branch main] [--only-app-id ID] [--out cdk.out] [--account A] [--region R]
+ * papyrus-infra deploy --site infra/site.json [--only-branch main] [--only-app-id ID] [--out cdk.out] [--account A] [--region R] [--allow-edge-distribution-removal]
  * Account: --account, else PAPYRUS_AWS_ACCOUNT_ID (verified against the credentials), else CDK_DEFAULT_ACCOUNT, else the caller's STS account.
  * Owning app: --only-app-id, else PAPYRUS_AMPLIFY_APP_ID; give the flag an empty value and the build fails instead of skipping the guard.
  * Synthesizes the app-shell stack for a publication from its own site.json,
@@ -33,7 +33,7 @@ const USAGE = [
   "       papyrus-infra compile-edge-function --static-dir web [--out FILE]",
   "       papyrus-infra backend-deploy",
   "       papyrus-infra backend-synth",
-  "       papyrus-infra deploy --site infra/site.json [--only-branch main] [--only-app-id ID] [--out cdk.out] [--account A] [--region R]",
+  "       papyrus-infra deploy --site infra/site.json [--only-branch main] [--only-app-id ID] [--out cdk.out] [--account A] [--region R] [--allow-edge-distribution-removal]",
 ].join("\n");
 
 const args = process.argv.slice(2);
@@ -238,6 +238,18 @@ if (command === "deploy") {
   }
   try {
     assertCallerMatchesPinnedAccount();
+  } catch (error) {
+    console.error(`papyrus-infra deploy: ${error instanceof Error ? error.message : error}`);
+    process.exit(1);
+  }
+  try {
+    const { ALLOW_EDGE_REMOVAL_FLAG, assertEdgeDistributionArnKept, readBranchVariableFromAmplify } = await import("../src/edge-variable-guard.mjs");
+    assertEdgeDistributionArnKept({
+      readBranchVariable: readBranchVariableFromAmplify,
+      removalIsMeant: args.includes(`--${ALLOW_EDGE_REMOVAL_FLAG}`),
+      appId: buildAppId,
+      branchName: buildBranch,
+    });
   } catch (error) {
     console.error(`papyrus-infra deploy: ${error instanceof Error ? error.message : error}`);
     process.exit(1);

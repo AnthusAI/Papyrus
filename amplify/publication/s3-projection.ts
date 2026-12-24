@@ -1,4 +1,4 @@
-import { Duration, RemovalPolicy, Stack } from "aws-cdk-lib";
+import { Annotations, Duration, RemovalPolicy, Stack } from "aws-cdk-lib";
 import * as acm from "aws-cdk-lib/aws-certificatemanager";
 import * as cloudfront from "aws-cdk-lib/aws-cloudfront";
 import type { Code } from "aws-cdk-lib/aws-lambda";
@@ -181,6 +181,10 @@ function createDistribution(
 }
 
 /** The public host of a site behind the shared edge: the origin the site declares, as a host name. Nothing for a site with no edge distribution or no declared origin. */
+export function missingEdgeDistributionWarning(productionOrigin: string): string {
+  return `The site declares ${productionOrigin} as its production address but no CloudFront distribution is known to this backend: neither a created distribution nor an edge distribution ARN. Pages are written to S3 but are never purged from the edge, so changes show only after the cache lifetime. Set PAPYRUS_EDGE_DISTRIBUTION_ARN on the Amplify branch (or publication.edgeDistributionArn in papyrus.config.ts).`;
+}
+
 function sharedEdgeHostName(props: S3ProjectionPublicationProps, publicOrigin: S3ProjectionPublicOrigin): string | undefined {
   if (props.edgeDistributionArn === undefined || publicOrigin.sharedEdgeOrigin === undefined) return undefined;
   if (!/^https:\/\/[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/.test(publicOrigin.sharedEdgeOrigin)) {
@@ -246,6 +250,10 @@ export function addS3ProjectionPublication(
         conditions: { StringEquals: { "aws:SourceArn": props.edgeDistributionArn } },
       }),
     );
+  }
+
+  if (distribution === undefined && props.edgeDistributionArn === undefined && publicOrigin.sharedEdgeOrigin !== undefined) {
+    Annotations.of(scope).addWarning(missingEdgeDistributionWarning(publicOrigin.sharedEdgeOrigin));
   }
 
   const renditions = media?.renditions.enabled === true

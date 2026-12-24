@@ -5,8 +5,8 @@ import path from "node:path";
 import vm from "node:vm";
 import { App, Stack } from "aws-cdk-lib";
 import * as lambda from "aws-cdk-lib/aws-lambda";
-import { Match, Template } from "aws-cdk-lib/assertions";
-import { addProjectionRetries, addS3ProjectionPublication, type S3ProjectionPublicationProps, type S3ProjectionPublicOrigin } from "../amplify/publication/s3-projection";
+import { Annotations, Match, Template } from "aws-cdk-lib/assertions";
+import { addProjectionRetries, addS3ProjectionPublication, missingEdgeDistributionWarning, type S3ProjectionPublicationProps, type S3ProjectionPublicOrigin } from "../amplify/publication/s3-projection";
 import { readSiteProductionUrl } from "../amplify/publication/site-urls";
 import { mcpToolsOutput } from "../amplify/mcp-tools/resource";
 import {
@@ -180,6 +180,22 @@ function synthesize(props: S3ProjectionPublicationProps, publicOrigin?: S3Projec
   const stack = new Stack(app, "ProjectionHarness", { env: { account: "123456789012", region: "us-east-1" } });
   const publication = addS3ProjectionPublication(stack, props, undefined, publicOrigin);
   return { template: Template.fromStack(stack), publication };
+}
+
+function warningsOf(props: S3ProjectionPublicationProps, publicOrigin?: S3ProjectionPublicOrigin): string[] {
+  const app = new App();
+  const stack = new Stack(app, "WarningHarness", { env: { account: "123456789012", region: "us-east-1" } });
+  addS3ProjectionPublication(stack, props, undefined, publicOrigin);
+  return Annotations.fromStack(stack).findWarning("*", Match.anyValue()).map((annotation) => String(annotation.entry.data));
+}
+
+{
+  const warningAddress = "https://machines-on-machines.anth.us";
+  const missing = warningsOf({ kind: "s3-projection" }, { sharedEdgeOrigin: warningAddress });
+  assert.deepEqual(missing, [missingEdgeDistributionWarning(warningAddress)], "a production address with no distribution and no ARN warns");
+  assert.match(missing[0], /PAPYRUS_EDGE_DISTRIBUTION_ARN/, "and names the variable to set");
+  assert.deepEqual(warningsOf({ kind: "s3-projection", edgeDistributionArn: "arn:aws:cloudfront::123456789012:distribution/E1PTZ8B9ZF9GCU" }, { sharedEdgeOrigin: warningAddress }), [], "an ARN silences it");
+  assert.deepEqual(warningsOf({ kind: "s3-projection" }), [], "a site with no production address has nothing to warn about");
 }
 
 function assertSiteBucketIsPrivateAndVersioned(template: Template) {

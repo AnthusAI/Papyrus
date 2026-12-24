@@ -67,7 +67,7 @@ try {
   const edgeTemplate = JSON.parse(fs.readFileSync(path.join(withEdge.out, fs.readdirSync(withEdge.out).find((name) => name.endsWith(".template.json"))), "utf8"));
   const edgeVariables = Object.values(edgeTemplate.Resources).filter((resource) => resource.Type === "AWS::Amplify::Branch").flatMap((resource) => resource.Properties.EnvironmentVariables.map((variable) => variable.Name));
   assert.ok(edgeVariables.includes("PAPYRUS_EDGE_DISTRIBUTION_ARN"), "a stack deploy carries the edge distribution ARN through, so the branch keeps it");
-  assert.equal(branchVariables.includes("PAPYRUS_EDGE_DISTRIBUTION_ARN"), false, "and adds nothing when the deploy environment has none");
+  assert.equal(branchVariables.includes("PAPYRUS_EDGE_DISTRIBUTION_ARN"), false, "and the template alone adds nothing when the deploy environment has none (papyrus-infra deploy refuses that deploy when the branch already has one: test-infra-edge-variable-guard)");
 
   // The hosted zone id comes from the deploy environment too: a domain needs no zone id in site.json, the branches carry the deploy's value to the
   // backend build, and a site with neither (or with the legacy literal alone) gets no such variable, so its templates do not change.
