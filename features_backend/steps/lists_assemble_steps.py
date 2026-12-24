@@ -212,3 +212,36 @@ def nothing_unneeded_read(context):
     touched = {key for _, key in backend.reads} | {record for _, record in backend.gets}
     assert not [name for name in context.la_translations if any(name in str(key) for key in touched)], touched
     assert not [key for key in touched if "low-" in str(key)], touched
+
+
+@given('the list "{list_id}" gives its issues landing pages of the type "{story_type}" in the section "{section}" and its email holds at most {limit:d} bytes')
+def landing_pages(context, list_id, story_type, section, limit):
+    context.la_lists[list_id].update({"issueType": story_type, "archiveSection": section, "maxEmailBytes": limit})
+
+
+def _delivery_text(context):
+    deliveries = Deliveries(context.la_backend, context.la_files)
+    return deliveries.text(deliveries.get(_last(context)["delivery"]))
+
+
+@then("the issue's last block points to the issue's landing page and says how many Stories did not fit")
+def closing_block_present(context):
+    last = _delivery_text(context).strip().split("\n\n")[-1]
+    assert "more" in last and "didn't fit in this email" in last and last.rstrip().endswith(")"), last
+    context.la_closing = last
+
+
+@then("the issue has no closing block")
+def no_closing_block(context):
+    assert "didn't fit in this email" not in _delivery_text(context)
+
+
+@then("the landing page is a draft Story that lists the Stories left out for size")
+def page_is_draft(context):
+    from papyrus_content import story_reporting as sr
+    from papyrus_content.announcements import issue_story
+
+    page = sr.current_story_version(context.la_backend, issue_story.issue_lineage(_last(context)["issue"]))
+    assert page["stage"] != "published" and page["section"] == "issues" and page["type"] == "issue", page
+    left = [title for story, why in _last(context)["leftOut"].items() if why == "the issue's email is full" for title in [story]]
+    assert left and "Also this issue, with no room in the email" in page["bodyMarkus"], page

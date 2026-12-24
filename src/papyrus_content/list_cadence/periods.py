@@ -6,7 +6,8 @@ cancelled with a reason and its items are eligible again (they qualified after t
 
 A list that never sent an issue has no such Delivery, so its window is its own cadence period before the issue (``window_start``).
 
-Both come from one read of the sending account's Deliveries, newest first, which stops at the list's last sent one. A periodic list's id is in the audience of its own
+Both come from one read of the sending account's Deliveries, newest first. It reads past the list's last sent one only as far as the sent one before it, to find the
+issues that never went and now sit behind the last sent issue (``History.behind``): nothing else cancels them, and they must not be approvable, because their Stories went in a later issue. A periodic list's id is in the audience of its own
 issues only (an every-item message names every-item lists), so the audience says whose Delivery it is.
 """
 from __future__ import annotations
@@ -34,6 +35,8 @@ class History:
     unsent: tuple[dict[str, Any], ...]
     #: When the list's earliest issue of any state was made, for a list that never sent one (None otherwise): the first issue's window is anchored there.
     first_issue_at: str | None = None
+    #: The list's unsent issues older than its last sent one (and newer than the sent one before it): their Stories went out in a later issue, so they are cancelled, never approved.
+    behind: tuple[dict[str, Any], ...] = ()
 
 
 def sent_at(row: Mapping[str, Any]) -> str:
@@ -46,22 +49,29 @@ def sent_at(row: Mapping[str, Any]) -> str:
 
 def read_history(deliveries: Deliveries, account_id: str, list_id: str) -> History:
     unsent: list[dict[str, Any]] = []
+    behind: list[dict[str, Any]] = []
     earliest: str | None = None
+    last_sent: str | None = None
     for row in deliveries.for_account(CHANNEL, account_id):
         if list_id not in (row.get("audience") or ()):
             continue
         if row.get("createdAt") and (earliest is None or str(row["createdAt"]) < earliest):
             earliest = str(row["createdAt"])
         state = row.get("state")
-        if state == records.SENT:
-            return History(sent_at(row), tuple(unsent))
-        if state == records.SENDING:
-            attempt = records.open_attempt_of(row)
-            if attempt is None:
-                raise records.RecordError(f"{row['id']} is sending and has no open attempt.")
-            return History(str(attempt["at"]), tuple(unsent))
-        if state in UNSENT_STATES:
-            unsent.append(row)
+        if state in (records.SENT, records.SENDING):
+            if last_sent is not None:
+                break   # the sent issue before the last one: what is behind that was settled by an earlier run
+            if state == records.SENT:
+                last_sent = sent_at(row)
+            else:
+                attempt = records.open_attempt_of(row)
+                if attempt is None:
+                    raise records.RecordError(f"{row['id']} is sending and has no open attempt.")
+                last_sent = str(attempt["at"])
+        elif state in UNSENT_STATES:
+            (unsent if last_sent is None else behind).append(row)
+    if last_sent is not None:
+        return History(last_sent, tuple(unsent), behind=tuple(behind))
     return History(None, tuple(unsent), earliest)
 
 
@@ -77,11 +87,11 @@ def window_start(entry: Mapping[str, Any], history: History, moment: datetime) -
 
 
 def carry_forward(announcements: Announcements, history: History, current_key: str, scheduled_time: str, *, by: str, now: str | None = None) -> tuple[str, ...]:
-    """Cancel the list's earlier issues that never went, each with the reason; return the once-only keys of the Announcements cancelled. The issue being made is not
+    """Cancel the list's earlier issues that never went, including those behind its last sent issue, each with the reason; return the once-only keys of the Announcements cancelled. The issue being made is not
     one of them, and neither is a later one."""
     current = records.announcement_id(current_key)
     cancelled: list[str] = []
-    for delivery in history.unsent:
+    for delivery in (*history.unsent, *history.behind):
         if delivery["announcementId"] == current:
             continue
         announcement = announcements.get(delivery["announcementId"])

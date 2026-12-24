@@ -331,6 +331,20 @@ Eight Amplify custom operations (six more for the panel, below), all `input: AWS
 
 Approval renders the Delivery's newest words (a body that does not render is refused), approves that version (`approvedVersion`, `approvedBy`, `approvedAt` on the Delivery), moves the Delivery's release time to `sendAt` and creates the one-time schedule `papyrus-nl-<siteId>-<token8>` at `sendAt` (UTC, `ActionAfterCompletion: DELETE`, flexible window off). A `sendAt` in the past or under two minutes ahead becomes now plus two minutes (`adjusted: true`). Approving again updates the same schedule. `warnings` says so when the postal address is not configured yet. Cancelling deletes the schedule and takes the approval back, which returns the issue to `draft`.
 
+### A landing page for every issue (PPY-0c1aac)
+
+An email is clipped by Gmail past about 100 KB, so the assembler stops filling an issue where the size limit says (`maxEmailBytes`) and records the Stories it left out as "the issue's email is full".
+A delivery list can give each issue a web page that holds the whole issue. Set both `issueType` (a Story type) and `archiveSection` (a section of the site) on the list: either both or neither,
+and the settings are refused when the section does not exist on the site. A list with neither has no page and no closing line.
+
+- **At assembly** the page is made as an unpublished Story of that type in that section, once per issue (its once-only key names it, so a reassembly finds it). Its public id, and so its address,
+  is fixed from then on. Its words are the Stories in the email, then those left out for size, each linked to its own page. They are saved as a new draft only when they change.
+- **The closing line** is the issue's last block when anything was left out: "N more stories didn't fit in this email. Read all of the issue on the web." linking to the page's address. It is
+  the machine's block: a refill removes it, fills, and puts it back, and it is kept out of the size of the fill by reserving room for it, so adding it can never pass the limit. A person approves
+  the exact words, and nothing rewrites an approved Delivery.
+- **At send time** the issue is measured again (with the closing line), the page is published, and the site's sitemap must list the page at the address in the email. When it does not (the site has
+  not been rebuilt yet, or lists it elsewhere) the Delivery waits (`waitingFor: landing page`) and is tried again five minutes later. The email never goes with a link that does not work.
+
 ### Sending
 
 `start-send` (fired by the schedule) re-validates, in this order, and opens no attempt if any check fails:
