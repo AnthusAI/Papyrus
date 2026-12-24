@@ -3,7 +3,7 @@
   "title": "Find why Threat Intelligence, Shipped and Pilobolus have no learnable editor votes",
   "description": "Auto-accept reports 'no editor vote latency yet' (0 latency samples, 0 votes) on three sites that have curated References. Find where their votes go: votes recorded without curationActorKind person, votes on References with no relevance_decision_is relation (delivered before the Cyclotron, or by a direct monitor), createdAt missing, or the router reading another corpus or tenant key. Done when each site's next receipt shows its real vote count, or the reason it truly has none. Gherkin for the fix.",
   "type": "story",
-  "status": "open",
+  "status": "closed",
   "priority": 1,
   "assignee": null,
   "creator": null,
@@ -17,11 +17,23 @@
       "text": "Census 2026-12-12 (read-only), accepted/rejected References by who set the status:\n- Shipped: 196 accepted, all auto:rule (its direct monitor); 0 human votes. True: no curation yet.\n- Pilobolus: 0 accepted, 0 rejected. True: no curation yet.\n- Threat Intelligence: 25 curated (11 accepted, 14 rejected), but none counts as a person's vote. Actors: 'Ryan via TI-c46828 E2E agent' (18), 'Papyrus content CLI' (5), 'ChatGPT' (2). human_actor() rejects them all, so TI's curation teaches nothing.\nOpen question: a vote an agent cast on a named person's instruction, or a person's own CLI vote recorded as 'Papyrus content CLI', should count as that person's label. That needs the provenance (actorKind, onInstructionOf) recorded on the vote, not inferred from a display string. Next: read how these labels were written (curationActorKind on the rows) and make human_actor read the recorded actor kind.",
       "created_at": "2026-12-12T19:16:38.428778Z",
       "comment_type": "default"
+    },
+    {
+      "id": "4a03812d-5957-4d25-ba20-c3826e73083d",
+      "author": "unknown",
+      "text": "Closing 2026-12-24 (board reconcile): cause found and fixed: a vote counts by its recorded actor kind (#2688, 40013b548, first in v6.23.0), and agent labels now count on every site (PR 2970, release v6.46.0); the per-site counts were reported to Ryan on 2026-12-23.",
+      "created_at": "2026-12-24T00:08:00.052965Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-sonnet-5-5",
+        "name": "board-reconcile-2026-12-23"
+      }
     }
   ],
   "created_at": "2026-12-12T19:06:35.823252Z",
-  "updated_at": "2026-12-12T19:16:38.429677Z",
-  "closed_at": null,
+  "updated_at": "2026-12-24T00:08:00.633963Z",
+  "closed_at": "2026-12-24T00:08:00.633620Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {}

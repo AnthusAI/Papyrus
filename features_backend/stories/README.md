@@ -107,6 +107,7 @@ A Story that needs a cover or a figure cannot publish without it, and every pict
 - [Rounds and pictures are kept as catalog rows and private files](image-generate-persistence.feature)
 - [Figures are drawn once, rendered in light and dark, and checked](figures.feature)
 - [An X post written into a Story is shown as a card the page serves itself](embedded-posts.feature)
+- [An embedded X post is translated into the language of the page, and the original stays the post's own words](embedded-post-translation.feature)
 
 ## People review before publishing
 

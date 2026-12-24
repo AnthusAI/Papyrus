@@ -67,15 +67,56 @@
         "model": "claude-opus-5-6",
         "name": "Papyrus lead"
       }
+    },
+    {
+      "id": "f3513990-ffdf-4c2a-92d6-b5b55fa16909",
+      "author": "unknown",
+      "text": "Board check 2026-12-23: slice 1 is released (6.28.0); PPY-30c092 (X refuses keyless service; site X account read) is closed, PR 2963, live-checked on MoM 6.45.0: a new ::tweet saved and renders. PPY-f7dc0a (both themes, three languages, no x.com requests at page load) is only partly shown by that check, so it stays open. Left: f7dc0a full verification and the gloss PPY-558c0b (slice 2, not started).",
+      "created_at": "2026-12-23T23:56:46.337185Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-sonnet-5-5",
+        "name": "board-reconcile-2026-12-23"
+      }
+    },
+    {
+      "id": "823367c1-cea9-4ad9-a8ea-9365548963a6",
+      "author": "unknown",
+      "text": "Decision 4 (post text held in its original language, a translated note under the card) is superseded by the design recorded on PPY-558c0b, 2026-12-24: show the localized text by default with a reveal for the original. Not built.",
+      "created_at": "2026-12-24T00:05:21.823240Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-sonnet-5-5",
+        "name": "board-reconcile-2026-12-23"
+      }
+    },
+    {
+      "id": "86ff6a12-09f5-482e-a18d-1b265d36d67f",
+      "author": "unknown",
+      "text": "Moved to open 2026-12-24 on the coordinator's word: everything built is live (slice 1 in 6.28.0, X-account reads in PR 2963, checked live on MoM in both themes and three languages, PPY-f7dc0a closed). The only work left is translated tweets (PPY-558c0b, design recorded there), not started, waiting for Ryan's go.",
+      "created_at": "2026-12-24T00:05:46.390853Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-sonnet-5-5",
+        "name": "board-reconcile-2026-12-23"
+      }
     }
   ],
   "created_at": "2026-12-14T18:08:44.453548Z",
-  "updated_at": "2026-12-23T15:11:05.594832Z",
+  "updated_at": "2026-12-24T00:07:17.024621Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {
     "project_label": "PPY",
     "source": "shared"
+  },
+  "agent": {
+    "platform": "claude_code",
+    "model": "claude-sonnet-5-5",
+    "name": "board-reconcile-2026-12-23"
   }
 }

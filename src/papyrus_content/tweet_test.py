@@ -231,7 +231,7 @@ class Refresh(unittest.TestCase):
         saved, asked = [], []
         original = (operations._citation_version, publishing.with_tweet_snapshots, story_reporting.save_story_version)
         operations._citation_version = lambda client, lineage, version: row
-        publishing.with_tweet_snapshots = lambda fm, body, previous=None, refresh=None: (asked.append(refresh), fm + "# changed\n")[1]
+        publishing.with_tweet_snapshots = lambda fm, body, previous=None, refresh=None, language=None: (asked.append(refresh), fm + "# changed\n")[1]
         story_reporting.save_story_version = lambda client, lineage, **keywords: (saved.append(keywords), {"id": "s-v2", "versionNumber": 2})[1]
         try:
             caller = operations.Caller(actor="agent", person=None, lane="x")

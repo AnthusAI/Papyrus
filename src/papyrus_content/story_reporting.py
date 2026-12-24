@@ -239,10 +239,11 @@ def save_story_version(
         body_markus=body_markus,
         aliases=list((overrides or {}).get("aliases", latest.get("aliases")) or []),
     )
-    from .publishing import with_tweet_snapshots
+    from .publishing import story_language_for_translation, with_tweet_snapshots
 
     previous_metadata = json.loads(latest.get("metadata") or "{}") if isinstance(latest.get("metadata"), str) else dict(latest.get("metadata") or {})
-    fields.front_matter_yaml = with_tweet_snapshots(fields.front_matter_yaml, fields.body_markus, previous_metadata.get("frontMatterYaml"))
+    fields.front_matter_yaml = with_tweet_snapshots(fields.front_matter_yaml, fields.body_markus, previous_metadata.get("frontMatterYaml"),
+                                                   language=story_language_for_translation(client, latest) if "::tweet{" in (fields.body_markus or "") else None)
     envelope = _derive_or_raise(fields.front_matter_yaml, fields.body_markus)
     columns = columns_from_front_matter(_load_front_matter(fields.front_matter_yaml))
     for key in ("title", "headline"):
