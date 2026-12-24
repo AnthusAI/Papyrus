@@ -33,9 +33,20 @@ BROKEN = {"ok": False, "operation": "site_rerender_pages", "rendered": {"ok": Fa
           "invalidation": {"ok": False, "status": "skipped", "paths": [], "count": 0}}
 
 
+REFUSED_FOR_TOO_MANY_PATHS = {"ok": False, "operation": "site_rerender_pages", "dryRun": False, "error": {"code": "over_cap", "message": "That is 60 paths and one call may purge 50."},
+                              "rendered": {"ok": True, "dryRun": True, "wouldWrite": [], "count": 0, "errors": []},
+                              "invalidation": {"ok": False, "status": "refused", "paths": [], "count": 60, "error": "That is 60 paths and one call may purge 50.",
+                                               "guard": {"cap": 50, "refused": "over_cap", "refusal": {"code": "over_cap", "message": "That is 60 paths and one call may purge 50."}}}}
+
+
 class FakeService:
     def __init__(self, outcome: dict) -> None:
-        self.outcome, self.calls = outcome, []
+        self.outcome, self.calls, self.published_checks, self.unpublished = outcome, [], [], False
+
+    def require_published_story(self, lineage):
+        self.published_checks.append(lineage)
+        if self.unpublished:
+            raise handler.RefreshError("not_published", f"The Story {lineage!r} is not published.")
 
     def rerender(self, scope, *, lineage=None, invalidate=True, dry_run=False, confirm=False, force_paths=None, under=None):
         self.calls.append({"scope": scope, "lineage": lineage, "dry_run": dry_run})
@@ -77,6 +88,30 @@ class ServerJobTest(LockTableCase):
         self.assertEqual(self.scheduled[0]["jobKey"], answer["jobKey"])
         self.assertEqual(self.scheduled[0]["jobId"], answer["job"]["jobId"])
         self.assertEqual(self.scheduled[0]["storyLineageId"], LINEAGE)
+
+    def test_a_confirmed_story_rerender_is_scheduled_without_working_out_the_pages_in_the_call(self) -> None:
+        answer = self.ask(**request(**{"async": True, "confirm": True}))
+        self.assertTrue(answer["ok"])
+        self.assertTrue(answer["scheduled"])
+        self.assertEqual(self.service.calls, [])   # no plan was made: that reads the whole site
+        self.assertEqual(self.service.published_checks, [LINEAGE])
+        self.assertIsNone(answer["rendered"]["requested"])
+        self.assertEqual(self.scheduled[0]["jobKey"], answer["jobKey"])
+
+    def test_a_confirmed_refresh_of_a_draft_is_refused_at_once_and_schedules_nothing(self) -> None:
+        self.service.unpublished = True
+        answer = self.ask(**request(**{"async": True, "confirm": True}))
+        self.assertFalse(answer["ok"])
+        self.assertEqual(answer["error"]["code"], "not_published")
+        self.assertEqual((self.scheduled, self.service.calls), ([], []))
+
+    def test_a_refusal_by_the_guard_in_the_task_ends_the_job_failed_with_the_reason_and_is_not_retried(self) -> None:
+        self.service.outcome = REFUSED_FOR_TOO_MANY_PATHS
+        answer = self.ask(**request(**{"async": True, "confirm": True}))
+        handler.handler({"projectionTask": self.scheduled[0]}, None)   # no ProjectionTaskFailed: the verdict is the answer, and asking again would repeat it
+        status = self.ask(operation="site_rerender_pages", jobStatus=True, jobKey=answer["jobKey"])["job"]
+        self.assertEqual(status["state"], FAILED)
+        self.assertIn("one call may purge 50", status["error"])
 
     def test_without_async_a_story_rerender_still_runs_inside_the_call(self) -> None:
         answer = self.ask(**request())

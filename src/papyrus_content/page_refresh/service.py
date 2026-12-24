@@ -102,15 +102,20 @@ class RefreshService:
         except RefreshError:   # a lane that cannot read the site cannot say, so the paths are read as they are written
             return False
 
+    def require_published_story(self, lineage: str) -> Any:
+        """One read by key: a Story with no published version has no public page to refresh. Returns the projection context; reads no listing."""
+        context = self._projection()
+        is_published = getattr(context.source, "is_published", None)
+        if is_published is not None and not is_published(lineage):
+            raise RefreshError("not_published", f"The Story {str(lineage).strip()!r} is not published. Only a published Story has pages to refresh; a draft or a revision has none until it is published.")
+        return context
+
     @contextlib.contextmanager
     def _one_story(self, lineage: str):
         """An operation on one Story: say at once, from one read by key, when it has no published version (a draft has no public page to refresh), then read the
         site once for the whole operation instead of once for each step."""
-        context = self._projection()
+        context = self.require_published_story(lineage)
         source = context.source
-        is_published = getattr(source, "is_published", None)
-        if is_published is not None and not is_published(lineage):
-            raise RefreshError("not_published", f"The Story {str(lineage).strip()!r} is not published. Only a published Story has pages to refresh; a draft or a revision has none until it is published.")
         hold = getattr(source, "hold_site_index", None)
         if hold is not None:
             hold()
