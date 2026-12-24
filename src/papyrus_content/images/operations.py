@@ -1447,6 +1447,26 @@ _LEARNED_RULE_EXAMPLE = {"id": "rule-0123456789abcdef0123", "channel": "x", "kin
 
 LEARNED_RULE_OPERATIONS_TABLE: tuple[Operation, ...] = (
     Operation(
+        "announcements_learned_list", ("learned", "list"), "List everything the drafter has learned for a channel: the active examples and the learned rules, each with who, when and how it is doing (drafts sent unedited and changed by a person).", "read",
+        obj({"channel": choice("x"), "kind": text("The kind of announcement, default story_published.")}),
+        record({"examples": many({"type": "object", "description": "An active example: delivery, scope, by, at, reason and health."}, "The active examples, newest first."),
+                "rules": many({"type": "object", "description": "An accepted or retired learned rule: id, state, channel, guidance, severity, accepted, retired and health."}, "The learned rules in force or retired.")}, ("examples", "rules")),
+        ("constraint_conflict", "invalid_input"),
+        (Example({"channel": "x"}, {"examples": [{"delivery": "announcement-1#x#handle#g1", "scope": "channel", "by": "ellie", "at": "2026-12-20T10:00:00Z", "reason": "Open with the verb.",
+                                                  "health": {"drafts": 4, "sentUnedited": 3, "changedByAPerson": 1, "notSent": 0}}], "rules": []}),),
+        group="announcements",
+        notes="Health is read from the stored Deliveries each time, newest first through the account index, back to the oldest item listed. A draft is under an example when it recorded reading it, and under a rule "
+              "when it recorded a writing guideline version that held the rule's file. A rule not yet accepted is not listed here (`learned show` lists every rule).",
+    ),
+    Operation(
+        "announcements_example_stop", ("examples", "stop"), "Turn an example off: the next draft does not read it. It is recorded in the Delivery's history with who and why.", "write",
+        obj({"delivery": text("The Delivery that is the example."), "reason": REASON}, ("delivery", "reason")),
+        record({"id": text(), "exampleState": {"type": ["string", "null"]}, "exampleScope": {"type": ["string", "null"]}}, ("id", "exampleState")), ("not_found", "constraint_conflict", "human_required"),
+        (Example({"delivery": "announcement-1#x#handle#g1", "reason": "It no longer matches how we write."}, {"id": "announcement-1#x#handle#g1", "exampleState": "off", "exampleScope": "channel"}),),
+        group="announcements", positional=("delivery",), agent_rung=PERSON_ONLY,
+        notes="A person's decision, or an agent in an admin's session. Only an active example is turned off. To retire a learned rule use `learned retire`, which saves a guideline version without it.",
+    ),
+    Operation(
         "announcements_learned_rules_show", ("learned", "show"), "Show the site's learned rules: what the announce drafter learned from people's edits, with the Deliveries that show each and where it stands.", "read",
         obj({"state": choice("proposed", "accepted", "rejected", "retired"), "rule": _RULE_ID}), _LEARNED_RULES_RESULT, ("not_found",),
         (Example({"state": "proposed"}, {"version": 3, "rules": [_LEARNED_RULE_EXAMPLE], "accepted": 0}),),

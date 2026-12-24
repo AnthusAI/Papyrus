@@ -160,6 +160,12 @@ VERBS: tuple[Verb, ...] = (
        "Propose a rule with --channel, --kind, --guidance, --reason and the Deliveries that show it (--evidence, their ids separated by commas; --against for any that argue against it). It starts as guidance or warn, never as a check that "
        "refuses a post, and has no effect until an admin accepts it. The same words for the same channel and kind are one rule; a rejected one is refused unless a new Delivery shows it.",
        ("papyrus announcements learned propose --channel x --kind story_published --guidance \"Open with what changed.\" --reason \"Two edits agree\" --evidence delivery-1,delivery-2",)),
+    _v("learned list", "Control & Budget", "List everything the drafter has learned, and how each is doing.",
+       "List the active examples and the learned rules (accepted or retired) for a channel (--channel x, and --kind for the kind of announcement), each with who, when and its health: of the drafts written under it, how many "
+       "were sent unedited, how many a person changed and how many have not gone out. Health is read from the stored Deliveries each time.", ("papyrus announcements learned list",)),
+    _v("examples stop", "Control & Budget", "Turn an example off.",
+       "Turn an example off with a --reason: the next draft does not read it, and the Delivery's history records who and why. Only an active example can be turned off; to retire a learned rule use learned retire.",
+       ("papyrus announcements examples stop announcement-1#x#handle#g1 --reason \"It no longer matches how we write\"",), positionals=(D,)),
     _v("learned learn", "Control & Budget", "Run the learner now.",
        "Read what people changed in earlier posts and propose the rules those edits teach, each tested against the posts people approved unchanged. It only proposes: one edit with no stated reason proposes nothing, "
        "and nothing it proposes has any effect until an admin accepts it. Shows what it proposed and what it left out, with why.", ("papyrus announcements learned learn", "papyrus announcements learned learn --channel x --kind story_published")),

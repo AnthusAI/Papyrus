@@ -118,3 +118,76 @@ def test_the_learner_operation_proposes_from_recorded_edits_and_says_what_it_lef
     assert [rule["state"] for rule in store.read("alpha").rules.values()] == ["proposed"] and store.read("alpha").in_state("accepted") == []
     with pytest.raises(ImageOperationError, match="only x"):
         handlers.learned_rules_learn(Client(), {"channel": "email"}, ADMIN, store, llm=llm, deliveries=object(), account_id="mom")
+
+
+class FakeDeliveries:
+    """The account's Deliveries and the sparse example index, as the stores read them."""
+
+    def __init__(self, rows, active_examples=()):
+        self.rows, self.active_examples = rows, list(active_examples)
+        self.client = type("Client", (), {"iterate_newest_first": lambda _, index, key: iter(self.active_examples if key.startswith("channel:") else [])})()
+        self.files = type("Files", (), {"get": lambda _, identifier, name: "Open with the verb."})()
+
+    def for_account(self, channel, account_id):
+        yield from self.rows
+
+
+def draft(identifier, created_at, *, publication_version, state="sent", human=False, examples=()):
+    return {"id": identifier, "createdAt": created_at, "state": state, "attempts": [{"outcome": "sent", "version": 1}] if state == "sent" else [],
+            "versions": [{"number": 1, "blocks": [{"owner": "human" if human else "machine"}]}],
+            "checks": [{"name": "inputs", "guidelineLayers": [{"scope": "publication", "versionNumber": publication_version}], "examples": list(examples)}]}
+
+
+def test_the_list_shows_each_example_and_accepted_rule_with_the_health_of_the_drafts_written_under_it():
+    store = LearnedRulesStore(SiteStore(Bucket(), "bucket", Catalogue()), now=clock())
+    writing = guidelines()
+    identifier = handlers.learned_rules_propose(Client(), PROPOSAL, ADMIN, store).result["rules"][0]["id"]
+    handlers._decision("accepted")(Client(), {"rule": identifier, "reason": "ok"}, ADMIN, store, guidelines=writing)
+    accepted_at = store.read("alpha").rules[identifier]["history"][-1]["at"]
+    later = "2026-12-24T09:30:00Z"
+    assert later > accepted_at
+    example = {"id": "example-1", "exampleState": "active", "exampleScope": "channel", "exampleAt": "2026-12-20T10:00:00Z",
+               "history": [{"at": "2026-12-20T10:00:00Z", "by": "ellie", "state": "sent", "note": "example recorded: active for channel"}]}
+    rows = [draft("d4", later, publication_version=2, state="ready"), draft("d3", later, publication_version=2, human=True, examples=["example-1"]),
+            draft("d2", later, publication_version=2), draft("d1", "2026-12-21T10:00:00Z", publication_version=1, examples=["example-1"]),
+            draft("old", "2026-12-01T10:00:00Z", publication_version=1)]
+    answer = handlers.learned_list(Client(), {"channel": "x"}, ADMIN, store, deliveries=FakeDeliveries(rows, [example]), account_id="mom").result
+    [shown_example] = answer["examples"]
+    assert shown_example["by"] == "ellie" and shown_example["reason"] == "Open with the verb."
+    assert shown_example["health"] == {"drafts": 2, "sentUnedited": 1, "changedByAPerson": 1, "notSent": 0}
+    [shown_rule] = answer["rules"]
+    assert shown_rule["id"] == identifier and shown_rule["health"] == {"drafts": 3, "sentUnedited": 1, "changedByAPerson": 1, "notSent": 1}
+
+
+def test_a_retired_rule_counts_only_the_drafts_written_while_it_was_in_force():
+    store = LearnedRulesStore(SiteStore(Bucket(), "bucket", Catalogue()), now=clock())
+    writing = guidelines()
+    identifier = handlers.learned_rules_propose(Client(), PROPOSAL, ADMIN, store).result["rules"][0]["id"]
+    handlers._decision("accepted")(Client(), {"rule": identifier, "reason": "ok"}, ADMIN, store, guidelines=writing)
+    handlers._decision("retired")(Client(), {"rule": identifier, "reason": "gone"}, ADMIN, store, guidelines=writing)
+    later = "2026-12-24T09:30:00Z"
+    rows = [draft("after", later, publication_version=3), draft("during", later, publication_version=2, human=True)]
+    [shown_rule] = handlers.learned_list(Client(), {}, ADMIN, store, deliveries=FakeDeliveries(rows), account_id="mom").result["rules"]
+    assert shown_rule["state"] == "retired" and shown_rule["health"] == {"drafts": 1, "sentUnedited": 0, "changedByAPerson": 1, "notSent": 0}
+
+
+def test_turning_an_example_off_is_recorded_and_only_an_active_example_can_be_turned_off(monkeypatch):
+    stopped = []
+
+    class Examples:
+        def __init__(self, deliveries):
+            pass
+
+        def stop(self, delivery, state, *, by, why):
+            if delivery == "gone":
+                from .records import RecordError
+
+                raise RecordError("gone is not an active example")
+            stopped.append((delivery, state, by, why))
+            return {"id": delivery, "exampleState": state, "exampleScope": "channel"}
+
+    monkeypatch.setattr("papyrus_content.announcements.delivery_examples.Examples", Examples)
+    assert handlers.example_stop(Client(), {"delivery": "example-1", "reason": "No longer matches"}, ADMIN, deliveries=object()).result["exampleState"] == "off"
+    assert stopped == [("example-1", "off", "ryan", "No longer matches")]
+    with pytest.raises(ImageOperationError, match="not an active example"):
+        handlers.example_stop(Client(), {"delivery": "gone", "reason": "x"}, ADMIN, deliveries=object())

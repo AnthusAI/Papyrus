@@ -94,3 +94,17 @@ writing guidelines to exist, and the write is the admin's own, as `guidelines sa
 A run reads at most 20 edits and proposes at most 3 rules. Nothing it proposes has any effect until an admin accepts it. Specs: `learned-guidelines.feature`, `rule_learner_test.py`.
 
 Specs for the rules: `learned-guidelines.feature`, `learned_rules_test.py`, `learned_rule_handlers_test.py`.
+
+## Seeing, judging and undoing what was learned (slice O5, PPY-e705a8)
+
+`announcements learned list` shows everything the drafter has learned for a channel: the active examples (read through the sparse `deliveriesByExample` index, with who recorded each, when and why) and the
+learned rules in force or retired. Each carries its **health**: of the drafts written under it, how many were sent as the machine wrote them, how many a person changed, and how many have not gone out.
+Nothing is kept: the account's Deliveries are read newest first through the account index, back to the oldest item listed, so the read is bounded by how long the oldest item has been in force and by no
+number (`learned_overview.health_of`). A draft is under an example when its recorded inputs name the example's Delivery, and under a rule when the writing guideline version it recorded held the rule's file
+(from the accept's and the retire's `guidelineVersion` in the rule's history). A Delivery with no recorded inputs was written before drafts recorded what they read, and is under nothing.
+
+`announcements examples stop DELIVERY --reason ...` turns an example off (`Examples.stop`, a person's decision); `announcements learned retire RULE --reason ...` saves a guideline version without the
+rule. Both take effect at the next draft and are recorded with who and why. The page for these (a screen listing the same) is frontend work and is left to the Mac session; the commands and the
+hosted tools are the same operations it will call.
+
+Specs: `learned-undo.feature`, `learned_rule_handlers_test.py`.

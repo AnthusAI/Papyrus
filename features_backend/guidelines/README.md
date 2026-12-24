@@ -58,4 +58,5 @@ Added by scripts/generate_feature_chapters.py. Move each entry into the group it
 
 <!-- generated:chapter-features -->
 - [A learned rule has no effect until an admin accepts it](learned-guidelines.feature)
+- [What the drafter learned can be seen, judged and undone](learned-undo.feature)
 <!-- /generated:chapter-features -->

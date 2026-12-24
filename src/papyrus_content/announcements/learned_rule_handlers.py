@@ -93,6 +93,41 @@ def learned_rules_learn(client: Any, arguments: dict, caller: Caller, store: Lea
     return Outcome({"proposed": learned.proposed, "skipped": learned.skipped, "editsRead": len(edits), "approvedPostsTested": len(approved), "version": store.read(_tenant(client)).version}, _publication(client))
 
 
+def learned_list(client: Any, arguments: dict, caller: Caller, store: LearnedRulesStore, *, deliveries: Any = None, account_id: str | None = None) -> Outcome:
+    """Everything the drafter has learned for a channel and kind, each with who, when and how it is doing (``learned_overview``)."""
+    from . import learned_overview
+    from .deliveries import Deliveries
+    from .delivery_examples import Examples
+
+    channel, kind = arguments.get("channel", "x"), arguments.get("kind", "story_published")
+    if channel != "x":
+        raise ImageOperationError("invalid_input", f"Health reads the account of {channel!r}: only x has Deliveries to read today.")
+    deliveries = deliveries or Deliveries(client)
+    if account_id is None:
+        from .handlers import Functions
+
+        account_id = str(Functions(client).read().get("accountId") or "")
+    if not account_id:
+        raise ImageOperationError("constraint_conflict", "The site has no X account connected, so there are no drafts to read the health of.")
+    answer = learned_overview.overview(deliveries, store.read(_tenant(client)).rules, channel=channel, kind=kind, account_id=account_id, reason_of=Examples(deliveries).reason_of)
+    return Outcome(answer, _publication(client))
+
+
+def example_stop(client: Any, arguments: dict, caller: Caller, store: Any = None, *, deliveries: Any = None) -> Outcome:
+    """Turn an example off: the next draft does not read it. The Delivery's history records who and why."""
+    from .deliveries import Deliveries
+    from .delivery_examples import OFF, Examples
+    from .records import RecordError
+
+    if not caller.subject:
+        raise ImageOperationError("not_authorized", "Nobody is signed in, so turning an example off cannot record who did it.")
+    try:
+        row = Examples(deliveries or Deliveries(client)).stop(arguments["delivery"], OFF, by=caller.subject, why=arguments["reason"])
+    except RecordError as error:
+        raise ImageOperationError("constraint_conflict", str(error)) from error
+    return Outcome({"id": row["id"], "exampleState": row.get("exampleState"), "exampleScope": row.get("exampleScope")}, _publication(client))
+
+
 def _decision(state: str) -> Callable[..., Outcome]:
     """Accepting writes the rule into the writing guidelines first and retiring takes it out first, then the rule's state moves with the guideline version that was saved: a failed
     save leaves the rule as it was, and a failed state change leaves a file that the same accept or retire again finds already written."""
@@ -125,7 +160,7 @@ def _decision(state: str) -> Callable[..., Outcome]:
     return decide
 
 
-LEARNED_RULE_HANDLERS: dict[str, Callable[..., Outcome]] = {"announcements_learned_rules_show": learned_rules_show, "announcements_learned_rules_propose": learned_rules_propose, "announcements_learned_rules_learn": learned_rules_learn,
+LEARNED_RULE_HANDLERS: dict[str, Callable[..., Outcome]] = {"announcements_learned_rules_show": learned_rules_show, "announcements_learned_rules_propose": learned_rules_propose, "announcements_learned_rules_learn": learned_rules_learn, "announcements_learned_list": learned_list, "announcements_example_stop": example_stop,
                                                             **{name: _decision(state) for name, state in LEARNED_RULE_DECISIONS.items()}}
 
 

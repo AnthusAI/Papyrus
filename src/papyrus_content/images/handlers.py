@@ -208,7 +208,7 @@ def _list_settings_handler(name: str) -> Handler:
 HANDLERS.update({name: _list_settings_handler(name) for name in LIST_SETTINGS_OPERATIONS})
 
 # The learned rules (PPY-a7174b): show, propose, accept, reject and retire what the announce drafter learned from people's edits; imported by the call like the lists.
-LEARNED_RULE_OPERATIONS = ("announcements_learned_rules_show", "announcements_learned_rules_propose", "announcements_learned_rules_learn", "announcements_learned_rules_accept", "announcements_learned_rules_reject", "announcements_learned_rules_retire")
+LEARNED_RULE_OPERATIONS = ("announcements_learned_rules_show", "announcements_learned_rules_propose", "announcements_learned_rules_learn", "announcements_learned_list", "announcements_example_stop", "announcements_learned_rules_accept", "announcements_learned_rules_reject", "announcements_learned_rules_retire")
 
 
 def _learned_rule_handler(name: str) -> Handler:

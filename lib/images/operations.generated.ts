@@ -85,6 +85,8 @@ export type ImageOperationName =
   | "announcements_lists_assemble"
   | "announcements_lists_update"
   | "announcements_lists_delete"
+  | "announcements_learned_list"
+  | "announcements_example_stop"
   | "announcements_learned_rules_show"
   | "announcements_learned_rules_propose"
   | "announcements_learned_rules_learn"
@@ -2609,6 +2611,34 @@ export type AnnouncementsListsDeleteResult = {
   retired?: Record<string, unknown>;
 };
 
+/** List everything the drafter has learned for a channel: the active examples and the learned rules, each with who, when and how it is doing (drafts sent unedited and changed by a person). */
+export type AnnouncementsLearnedListInput = {
+  channel?: "x";
+  /** The kind of announcement, default story_published. */
+  kind?: string;
+};
+
+export type AnnouncementsLearnedListResult = {
+  /** The active examples, newest first. */
+  examples: Record<string, unknown>[];
+  /** The learned rules in force or retired. */
+  rules: Record<string, unknown>[];
+};
+
+/** Turn an example off: the next draft does not read it. It is recorded in the Delivery's history with who and why. */
+export type AnnouncementsExampleStopInput = {
+  /** The Delivery that is the example. */
+  delivery: string;
+  /** Why, in plain words. It is recorded with who and when. */
+  reason: string;
+};
+
+export type AnnouncementsExampleStopResult = {
+  id: string;
+  exampleState: string | null;
+  exampleScope?: string | null;
+};
+
 /** Show the site's learned rules: what the announce drafter learned from people's edits, with the Deliveries that show each and where it stands. */
 export type AnnouncementsLearnedRulesShowInput = {
   state?: "proposed" | "accepted" | "rejected" | "retired";
@@ -3694,6 +3724,8 @@ export interface ImageOperations {
   announcements_lists_assemble: { input: AnnouncementsListsAssembleInput; result: AnnouncementsListsAssembleResult };
   announcements_lists_update: { input: AnnouncementsListsUpdateInput; result: AnnouncementsListsUpdateResult };
   announcements_lists_delete: { input: AnnouncementsListsDeleteInput; result: AnnouncementsListsDeleteResult };
+  announcements_learned_list: { input: AnnouncementsLearnedListInput; result: AnnouncementsLearnedListResult };
+  announcements_example_stop: { input: AnnouncementsExampleStopInput; result: AnnouncementsExampleStopResult };
   announcements_learned_rules_show: { input: AnnouncementsLearnedRulesShowInput; result: AnnouncementsLearnedRulesShowResult };
   announcements_learned_rules_propose: { input: AnnouncementsLearnedRulesProposeInput; result: AnnouncementsLearnedRulesProposeResult };
   announcements_learned_rules_learn: { input: AnnouncementsLearnedRulesLearnInput; result: AnnouncementsLearnedRulesLearnResult };
@@ -3823,6 +3855,8 @@ export const IMAGE_OPERATIONS = {
   announcements_lists_assemble: { effect: "write", agentAllowed: true, agentRung: "draft", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements lists assemble" },
   announcements_lists_update: { effect: "write", agentAllowed: true, agentRung: "prepare", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements lists update" },
   announcements_lists_delete: { effect: "write", agentAllowed: true, agentRung: "prepare", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements lists delete" },
+  announcements_learned_list: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements learned list" },
+  announcements_example_stop: { effect: "write", agentAllowed: false, agentRung: "person", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements examples stop" },
   announcements_learned_rules_show: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements learned show" },
   announcements_learned_rules_propose: { effect: "write", agentAllowed: true, agentRung: "prepare", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements learned propose" },
   announcements_learned_rules_learn: { effect: "write", agentAllowed: true, agentRung: "prepare", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements learned learn" },
