@@ -717,3 +717,16 @@ def test_a_rejected_story_link_is_accepted_again_only_when_the_editor_says_reins
     assert held[0]["outcome"] == "rejected" and "--reinstate" in held[0]["warning"] and decided == []
     done = story_links.link_story_set(object(), {"lineageId": LINEAGE}, [{"lineageId": "other"}], actor="user:sub", provenance="human", note="Back", reinstate=True)
     assert done[0]["outcome"] == "write" and done[0]["reinstated"] is True and "warning" not in done[0] and decided == [("rel-1", "accepted", "Back", "user:sub")]
+
+
+def test_preparing_a_revision_of_a_live_story_leaves_the_published_version_serving():
+    world = World()
+    publish_the_story(world)
+    live_id = LINEAGE
+    world.client.tables["Item"][live_id].update(versionState="current", publishedAt="2026-12-17T02:43:00Z")
+    world.run("update", **world.quote(), slug="a-permanent-url-slug", reason="Replace premature draft slug")
+    world.run("move_stage", **world.quote(), stage="review", reason="Ready for review")
+    live_row = world.client.tables["Item"][live_id]
+    assert world.client.tables["PublishedItem"][f"published-{LINEAGE}"]["sourceItemId"] == live_id
+    assert live_row["status"] == "published"
+    assert world.recorder.unpublished == []
