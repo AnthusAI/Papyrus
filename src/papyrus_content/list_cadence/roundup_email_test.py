@@ -99,6 +99,18 @@ def test_the_lead_picture_is_full_width_and_a_later_one_is_a_small_table_cell_wi
     assert html.count("<img ") == 2 and "background-image" not in html and "url(" not in html
 
 
+def test_a_later_picture_floats_right_before_its_words_in_one_table_cell_so_the_text_wraps_and_the_next_story_never_rides_up():
+    html = _mail(PICTURE_WORDS).html
+    second = html[html.index('src="https://m.example/assets/responsive/assets/b/cover-1024.png"'):]
+    tag = second[:second.index("/>")]
+    assert 'align="right"' in tag and "hspace=" in tag and "float:right" in tag and 'class="em-thumb"' in tag
+    cell_start = html.rindex("<td", 0, html.index('src="https://m.example/assets/responsive/assets/b/cover-1024.png"'))
+    cell = html[cell_start:html.index("</td>", cell_start)]
+    assert cell.index("<img") < cell.index("Second") and "<td" not in cell[3:]
+    assert "float" not in html[html.index('src="https://m.example/assets/responsive/assets/a/cover-1366.png"'):].split("/>")[0]
+    assert ".em-thumb { float: none !important;" in html
+
+
 def test_a_story_with_no_picture_is_text_only_and_the_plain_text_is_the_same_with_or_without_pictures():
     bare = "\n\n".join(block.split("\n")[0] for block in PICTURE_WORDS.split("\n\n"))
     assert _mail(PICTURE_WORDS).text == _mail(bare).text

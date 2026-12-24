@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from caducus.notify.store import MemoryStore
 
-from papyrus_content.notifications import test_copies
+from papyrus_content.notifications import trial_copies
 from papyrus_content.notifications.sending import record_test_event, record_test_send
 
 ADMIN = {"groups": ["admin"], "email": "ann@example.test", "emailVerified": True}
@@ -10,7 +10,7 @@ EDITOR = {"groups": ["editor"], "email": "ellie@example.test", "emailVerified": 
 
 
 def ask(store, identity, **wanted):
-    return test_copies.handle(store, {"identity": identity}, wanted, 1_000_100)
+    return trial_copies.handle(store, {"identity": identity}, wanted, 1_000_100)
 
 
 def test_a_copy_with_no_events_is_not_confirmed_and_one_with_a_delivery_is_delivered():
