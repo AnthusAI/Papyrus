@@ -30,6 +30,13 @@ Feature: A confident prediction nobody voted on is accepted automatically, on a 
     And the log line for "anth-us" says the sliding scale started at the time of this run, with 1 older pending
     And the since row for "anth-us" holds the time of the first run
 
+  Scenario: A run accepts at most 50 and leaves the rest for the next run
+    Given the editors accepted 40 References the Cyclotron was 90% sure were relevant, each within 2 days
+    And the sliding scale first ran on "anth-us" 10 days ago
+    And 60 pending References delivered 5 days ago that the Cyclotron judged relevant with 95% confidence
+    When the router runs its automatic acceptance
+    Then the log line for "anth-us" says status "ran", 40 votes, bar 0.94, candidates 50 and accepted 50
+
   Scenario: A Reference arriving after the first run, above the bar, is accepted after the wait
     Given the editors accepted 40 References the Cyclotron was 90% sure were relevant, each within 2 days
     And the sliding scale first ran on "anth-us" 10 days ago

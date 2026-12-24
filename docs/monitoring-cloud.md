@@ -1073,7 +1073,7 @@ A pending Reference that nobody voted on is accepted by the router itself, per p
 routing run never holds it up or is held up by it. It used to follow the sweep and the feedback pass in every routing run and was skipped (`"reason": "time budget"`) whenever they had left less than 120 seconds: in about one run in
 four in the last 48 hours of receipts (105 of 379 passes for Anth.us) and one in nine since 28 October (640 of 5,447 across the publications). The two schedules are new template resources, so they exist only after a change set for `papyrus-monitoring` is
 executed; until then nothing runs the pass (the receipts, which go back 30 days, show it has not accepted anything: every pass either hit the time budget or found no confidence that reaches the target precision). It is **on for every publication** and runs only in `live` mode for monitors whose decisions come from Cyclotron. The publication's router entry
-may carry
+may carry A run accepts at most 50 References (`MAXIMUM_ACCEPTS_PER_RUN`); a backlog that qualifies at once is taken in over the following runs, and the log line says it stopped at the limit.
 
 ```json
 "autoAccept": {"enabled": true, "startBar": 0.98, "floorBar": 0.85, "halfLifeVotes": 75, "latencyQuantile": 0.9}

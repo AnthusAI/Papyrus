@@ -54,6 +54,7 @@ DEFAULT_HALF_LIFE_VOTES = 75.0   # the gap between the bar and the floor halves 
 DEFAULT_LATENCY_QUANTILE = 0.9
 MINIMUM_TIMED_VOTES = 20   # fewer people's votes on References that arrived since the scale went live than this: the wait is not learned yet
 UNLEARNED_WAIT_SECONDS = 7 * 86400   # the wait until it is learned: a week, so a site with little curation still accepts and a backlog is never swept in at once
+MAXIMUM_ACCEPTS_PER_RUN = 50   # a backlog that qualifies at once is taken in over several runs, so an editor sees the first ones and can still reject before the rest
 WILSON_Z = 1.96   # two-sided 95%
 POLICY_KEYS = ("enabled", "latencyQuantile", "startBar", "floorBar", "halfLifeVotes")
 
@@ -353,8 +354,14 @@ def run_auto_accept(client: Any, publication: Mapping[str, Any], policy: Mapping
         if out_of_time():
             result["reason"] = "time budget reached while reading candidates"
             break
+        if not dry_run and result["accepted"] >= MAXIMUM_ACCEPTS_PER_RUN:
+            result["reason"] = f"stopped at {MAXIMUM_ACCEPTS_PER_RUN} accepted in this run: the rest wait for the next run"
+            break
         relations = current_relations_of_many(client, group)
         for row in group:
+            if not dry_run and result["accepted"] >= MAXIMUM_ACCEPTS_PER_RUN:
+                result["reason"] = f"stopped at {MAXIMUM_ACCEPTS_PER_RUN} accepted in this run: the rest wait for the next run"
+                break
             verdict = verdict_from_relations(relations.get(str(row.get("lineageId")), []), positive_label)
             if verdict is None or not verdict.positive or verdict.confidence is None or verdict.confidence < bar:
                 continue

@@ -167,6 +167,12 @@ def step_instructed(context, count, percent, status, label, person):
             delegation={"onInstructionOf": person, "instruction": "Accept it."})
 
 
+@given("{count:d} pending References delivered {days:d} days ago that the Cyclotron judged relevant with {percent:d}% confidence")
+def step_many_pending(context, count, days, percent):
+    for _ in range(count):
+        add(context, status="pending", actor="papyrus-monitoring-worker", verdict=percent / 100, created_days_ago=days, label="include")
+
+
 @given("a pending Reference delivered {days:d} days ago that the Cyclotron judged {judged} with {percent:d}% confidence")
 @given("a pending Reference delivered {days:d} day ago that the Cyclotron judged {judged} with {percent:d}% confidence")
 def step_pending(context, days, judged, percent):
