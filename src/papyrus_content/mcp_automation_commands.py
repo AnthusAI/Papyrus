@@ -192,7 +192,7 @@ class StaffAutomationCommands:
         return {**done, "dryRun": True, "note": "Dry run: the copy was checked and rendered, and nothing was sent."} if dryRun else done
 
     def newsletter_email_show(self, principal, *, delivery: str) -> dict:
-        """The exact HTML and text of the issue's email as the site would send it, with its subject and size. Nothing is mailed, recorded or approved: the site renders it as a test send does and answers with it."""
+        """The exact HTML and text of the issue's email as the site would send it, with its subject and size. Nothing is mailed, recorded or approved: the site renders it as a test send does and answers with it. The request always carries ``dryRun`` too, so a site too old to know ``showEmail`` only checks the issue and the answer, having no HTML, is refused."""
         from .announcements import roundup_issues
         from .newsletter.signed_in import TEST_SEND_MUTATION
 
@@ -201,7 +201,10 @@ class StaffAutomationCommands:
             raise tools.Unavailable("Showing the email runs on your papyrus login session: run this without --auth iam.")
         request = self._issue_read(lambda: roundup_issues.trial_input(self.client, delivery))
         request["showEmail"] = True
+        request["dryRun"] = True
         answer = self._newsletter(principal, TEST_SEND_MUTATION, "notificationsTestSend", request, "Email render")
+        if not isinstance(answer, dict) or not isinstance(answer.get("html"), str) or not answer["html"]:
+            raise tools.Unavailable("This site's version cannot show an issue's email yet (it checked the issue and mailed nothing): update the site to a release that has deliveries render.")
         shown = {"delivery": delivery, "sent": None, "approved": False, "scheduled": False, "readersReached": 0}
         for kept in ("subject", "htmlBytes", "entries", "html", "text"):
             if isinstance(answer, dict) and answer.get(kept) is not None:

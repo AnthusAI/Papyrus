@@ -40,7 +40,7 @@ class Site(StaffAutomationCommands):
 
     def __init__(self, rows):
         self.rows, self.words, self.asked = rows, WORDS, []
-        self.postal, self.verified, self.newsletter_only = True, True, False
+        self.postal, self.verified, self.newsletter_only, self.ignores_show_email = True, True, False, False
         self.client = SimpleNamespace(tenant_id="mom", graphql=self.graphql, iterate_newest_first=lambda index, key, **_: iter(self.rows),
                                       get_record=lambda model, row_id: next((dict(item) for item in self.rows if item["id"] == row_id), None))
 
@@ -56,7 +56,9 @@ class Site(StaffAutomationCommands):
             answer = {"ok": False, "error": "no_verified_email", "message": "Your account has no verified email address to send a test to."}
         else:
             answer = {"ok": True, "subject": "[Test] The weekly from Machines on Machines, December 21", "dryRun": bool(wanted.get("dryRun"))}
-            if wanted.get("showEmail"):
+            if not wanted.get("dryRun") and not self.ignores_show_email and wanted.get("showEmail"):
+                raise AssertionError("showing an email must never ask the site to send")
+            if wanted.get("showEmail") and not self.ignores_show_email:
                 answer = {**answer, "html": "<html><body>The weekly</body></html>", "text": "The weekly", "htmlBytes": 36, "entries": 2}
         return {field: json.dumps(answer)}
 
@@ -129,10 +131,15 @@ def shows_email(context, issue):
     _run(context, lambda service: service.newsletter_email_show(PRINCIPAL, delivery=issue))
 
 
+@given("the site is an older version that ignores the request to show the email")
+def older_site(context):
+    context.ni_service.ignores_show_email = True
+
+
 @then('the site was asked for the email of the issue "{issue}" and nothing was mailed')
 def asked_email(context, issue):
     (field, given), = context.ni_service.asked
-    assert field == "notificationsTestSend" and given["issueId"] == issue and given["showEmail"] is True and "to" not in given, given
+    assert field == "notificationsTestSend" and given["issueId"] == issue and given["showEmail"] is True and given["dryRun"] is True and "to" not in given, given
 
 
 @then("the answer carries the email's subject, HTML and text and says nobody was reached")
