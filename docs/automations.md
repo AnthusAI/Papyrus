@@ -672,9 +672,18 @@ Distinctive's record (`distinctive.ttab`) exists already. Releasing this change 
    runner moves the row on); with the grant it does, and counts of rows work the same either way.
 5. Check with `papyrus procedures show --id distinctive.ttab` and `papyrus procedures runs list --id distinctive.ttab`.
 
+<<<<<<< HEAD
 ## Catching an agent up on a Story it missed
 
 The change feed wakes an agent when a change happens, and never sends an earlier change again. When an agent starts listening after a Story already reached what it listens for
 (a definition shipped later, or the agent was switched on later), `papyrus procedures catch-up --agent A --subject STORY --monitor M --publication P` builds the wakes the feed would
 have made from the Story's records as they stand now (its stage and each checklist step's state) and keeps the ones the agent's filters match. They carry the feed's own keys, so a wake
 the agent already ran for is reported as run and not sent. It is a dry run unless `--send` is given, and a switched-off agent is refused. A rating or a new version is not caught up.
+=======
+## The listener index names the registered automation
+
+A wake carries the id of the agent's Automation record, and the runner and the policy gate read that record by it. `papyrus procedures write-listeners` therefore lists each definition under the
+id of the automation it is registered onto (the one that carries its `definitionId`), which is the definition's own id unless the definition landed on an automation adopted before the
+definitions existed. A definition no automation carries yet is left out with a warning, so one unregistered definition never silences the other agents. `papyrus procedures apply-definitions --dry-run` shows each definition beside its automation id,
+so a pair that differs is visible there.
+>>>>>>> 23fd827ed3a760d38cbed1f81c89383140b6e050
