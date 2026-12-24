@@ -148,13 +148,13 @@ def person_changes(context):
                                                                     existing=record, actor="person"))
 
 
-def deploy(context, *, apply=True, only_entry=None):
+def deploy(context, *, apply=True, only_entry=None, as_if_enabled=False, site_origin=None):
     context.error, context.writes_before = None, context.scheduler.writes
     try:
         release.apply_release(context.api, release.load(context.site_dir, context.core_dir), PROCEDURES, apply=True, now="2026-11-17T04:00:00Z")
         person_changes(context)
         context.result = schedules.reconcile_site(context.sqs, context.scheduler, context.api.list_tenant_rows("Automation", ""), context.site_id,
-                                                  reader=context.reader, endpoint=ENDPOINT, apply=apply, only_entry=only_entry)
+                                                  reader=context.reader, endpoint=ENDPOINT, apply=apply, only_entry=only_entry, as_if_enabled=as_if_enabled, site_origin=site_origin)
     except (release.ReleaseError, schedules.ScheduleError) as error:
         context.error = error
 
@@ -174,6 +174,28 @@ def preview(context):
 @when('a person syncs only the entry for "{agent}"')
 def sync_one_entry(context, agent):
     deploy(context, only_entry=schedules.entry_name(agent))
+
+
+@when('a person previews only the entry for "{agent}" as if it were switched on')
+def preview_as_if_enabled(context, agent):
+    deploy(context, apply=False, only_entry=schedules.entry_name(agent), as_if_enabled=True)
+
+
+@given('the site deploys with its public address "{origin}"')
+@when('the site deploys with its public address "{origin}"')
+def deploy_with_origin(context, origin):
+    deploy(context, site_origin=origin)
+
+
+@when("the site deploys where its public address is not set")
+def deploy_without_origin(context):
+    deploy(context)
+
+
+@then('the deploy step stops with a message that says "{setting}" is not set here and writes nothing')
+def stops_before_erasing(context, setting):
+    assert isinstance(context.error, schedules.ScheduleError) and setting in str(context.error) and "Nothing was written" in str(context.error), context.error
+    assert context.scheduler.writes == context.writes_before, (context.scheduler.writes, context.writes_before)
 
 
 @then('the preview says the entry for "{agent}" would change "{field}" from "{before}" to "{after}"')
