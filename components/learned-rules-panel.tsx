@@ -144,7 +144,7 @@ export function LearnedRulesPanel({ api, canChange }: { api: LearnedRulesApi; ca
       <section className="learned-rules__section" data-learned-section="examples" aria-labelledby="learned-examples">
         <h3 id="learned-examples">The drafter reads these examples</h3>
         {view.overview === null ? <p className="learned-rules__plain" data-learned-empty="examples-unread">The examples could not be read, so none is listed.</p> : examples.length === 0 ? (
-          <p className="learned-rules__plain" data-learned-empty="examples">No example is on. An edit becomes an example when a person gives it a scope wider than "just this one".</p>
+          <p className="learned-rules__plain" data-learned-empty="examples">No example is on. An edit becomes an example when a person gives it a scope wider than &quot;just this one&quot;.</p>
         ) : (
           <ul className="learned-rules__list">
             {examples.map((example) => (
