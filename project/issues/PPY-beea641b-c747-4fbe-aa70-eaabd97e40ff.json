@@ -68,10 +68,17 @@
         "model": "claude-sonnet-5-5",
         "name": "board-reconcile-2026-12-23"
       }
+    },
+    {
+      "id": "cb0fd614-f060-4eb4-816f-455d11321cd6",
+      "author": "unknown",
+      "text": "Board check 2026-12-24: the live check needs the signed-in command line (verb is command-line only on the hosted tools). Not run from the cloud. Left open.",
+      "created_at": "2026-12-24T17:24:40.648997Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-11T09:40:41.008586Z",
-  "updated_at": "2026-12-23T23:59:03.585741Z",
+  "updated_at": "2026-12-24T17:24:40.665532Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
