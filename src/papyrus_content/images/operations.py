@@ -894,10 +894,10 @@ ANNOUNCEMENT_OPERATIONS: tuple[Operation, ...] = (
         record({"status": {"type": "object", "description": "The connection as `linkedin show` shows it."}}, ("status",)), (),
         (Example({"authorType": "organization", "authorId": "5515715"}, {"status": {"authorType": "organization", "authorId": "5515715", "connection": "not_connected"}}),), group="announcements",
         agent_rung=PERSON_ONLY, agent_refusal="blocked",
-        notes="Changing the author forgets the earlier sign-in, so the owner signs in again. Company page is the default.",
+        notes="Changing the author forgets the earlier connection, so the owner signs in again. Company page is the default.",
     ),
     Operation(
-        "announcements_linkedin_connect", ("linkedin", "connect"), "Start the LinkedIn sign-in: print the address to open as the page's admin, the redirect address to register at LinkedIn and the state to bring back.", "write",
+        "announcements_linkedin_connect", ("linkedin", "connect"), "Start signing in to LinkedIn: print the address to open as the page's admin, the redirect address to register at LinkedIn and the state to bring back.", "write",
         obj({"redirectUri": text("The redirect address registered at LinkedIn. Left out, it is the newsroom's callback page.")}),
         record({"authorizeUrl": text("Open this address, signed in to LinkedIn as the company page's admin or as the member, and approve."), "state": text("Bring this back to `linkedin complete` with the code LinkedIn puts in the address it sends you to."),
                 "redirectUri": text("The address LinkedIn sends you to afterwards. It must be registered exactly in the LinkedIn app's authorized redirect URLs.")}, ("authorizeUrl", "state", "redirectUri")), ("service_unavailable",),
@@ -906,7 +906,7 @@ ANNOUNCEMENT_OPERATIONS: tuple[Operation, ...] = (
         notes="Needs the app's keys and the author. It writes nothing; the state only proves the sign-in began here.",
     ),
     Operation(
-        "announcements_linkedin_complete", ("linkedin", "complete"), "Finish the LinkedIn sign-in with the code LinkedIn gave and the state from `linkedin connect`.", "write",
+        "announcements_linkedin_complete", ("linkedin", "complete"), "Finish signing in to LinkedIn with the code LinkedIn gave and the state from `linkedin connect`.", "write",
         obj({"code": text("The `code` in the address LinkedIn sent you to."), "state": text("The state `linkedin connect` printed."), "redirectUri": text("The same redirect address `linkedin connect` printed.")}, ("code", "state", "redirectUri")),
         record({"status": {"type": "object", "description": "The connection as `linkedin show` shows it."}}, ("status",)), (),
         (Example({"code": "code-1", "state": "nonce.mac", "redirectUri": "https://news.example.test/newsroom/settings/announcements/linkedin/callback"}, {"status": {"connection": "connected", "accessDaysLeft": 60}}),), group="announcements",

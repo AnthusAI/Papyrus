@@ -33,7 +33,7 @@ _accounts = XAccounts(
 )
 _linkedin = LinkedInAccounts(
     site_id=os.environ["SITE_ID"],
-    endpoints=LinkedInEndpoints(authorize_url=os.environ["LINKEDIN_AUTHORIZE_URL"], token_url=os.environ["LINKEDIN_TOKEN_URL"], userinfo_url=os.environ["LINKEDIN_USERINFO_URL"]),
+    endpoints=LinkedInEndpoints(authorize_url=os.environ.get("LINKEDIN_AUTHORIZE_URL") or LinkedInEndpoints().authorize_url, token_url=os.environ.get("LINKEDIN_TOKEN_URL") or LinkedInEndpoints().token_url, userinfo_url=os.environ.get("LINKEDIN_USERINFO_URL") or LinkedInEndpoints().userinfo_url),
     parameters=SsmParameters(boto3.client("ssm")),
     connection=DynamoConnection(_dynamodb.Table(os.environ["X_CONNECTION_TABLE"]), time.time, connection_id="linkedin"),
     pauses=_settings,

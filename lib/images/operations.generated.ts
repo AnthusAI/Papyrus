@@ -1597,7 +1597,7 @@ export type AnnouncementsLinkedinSetAuthorResult = {
   status: Record<string, unknown>;
 };
 
-/** Start the LinkedIn sign-in: print the address to open as the page's admin, the redirect address to register at LinkedIn and the state to bring back. */
+/** Start signing in to LinkedIn: print the address to open as the page's admin, the redirect address to register at LinkedIn and the state to bring back. */
 export type AnnouncementsLinkedinConnectInput = {
   /** The redirect address registered at LinkedIn. Left out, it is the newsroom's callback page. */
   redirectUri?: string;
@@ -1612,7 +1612,7 @@ export type AnnouncementsLinkedinConnectResult = {
   redirectUri: string;
 };
 
-/** Finish the LinkedIn sign-in with the code LinkedIn gave and the state from `linkedin connect`. */
+/** Finish signing in to LinkedIn with the code LinkedIn gave and the state from `linkedin connect`. */
 export type AnnouncementsLinkedinCompleteInput = {
   /** The `code` in the address LinkedIn sent you to. */
   code: string;
