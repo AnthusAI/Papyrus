@@ -135,6 +135,20 @@ class PublishJobs:
         current = self.status(item_id)
         return (current or {"itemId": item_id, "state": QUEUED}), True
 
+    def require_code(self, item_id: str, code_version: str | None) -> None:
+        """Record on the queued job the code version that must run it: a drain running any other version leaves it in the queue. A newer deploy asking for
+        the same job replaces the version, so a version that differs from the drain's is always the drain's being older."""
+        if not code_version:
+            return
+        try:
+            self.table.update_item(
+                Key={"publication": self.job_key(item_id)}, UpdateExpression="SET requiresCode = :code",
+                ConditionExpression="attribute_exists(publication)", ExpressionAttributeValues={":code": code_version},
+            )
+        except Exception as error:  # noqa: BLE001
+            if not _is_condition_failure(error):
+                raise
+
     def request_pass(self, item_id: str) -> tuple[dict, bool]:
         """``(job, joined)`` for a whole-site pass done in parts (the item-pages follow-up): a pass that has not started is joined, as ``request`` does;
         a pass that is running or stopped part way is joined too and marked to run once more from the start when it ends, so a change that arrives

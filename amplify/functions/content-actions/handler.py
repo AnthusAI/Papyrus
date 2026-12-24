@@ -612,6 +612,19 @@ def run_deploy_render_task(client) -> dict:
     return finish_deploy_render(report, publish_jobs_from_environment())
 
 
+def running_render_version() -> str | None:
+    """The render fingerprint of the deploy this function's code belongs to (``PAPYRUS_RENDER_VERSION``, set with the code); None where there is none (a local run)."""
+    return (os.environ.get("PAPYRUS_RENDER_VERSION") or "").strip() or None
+
+
+def needs_newer_code(jobs, item_id: str) -> bool:
+    """Does this queued job name a code version other than the one running? Only a deploy's render does, and a newer deploy replaces the name, so another version here is an older drain."""
+    if item_id != DEPLOY_RENDER_JOB or running_render_version() is None:
+        return False
+    required = (jobs.status(DEPLOY_RENDER_JOB) or {}).get("requiresCode")
+    return bool(required) and required != running_render_version()
+
+
 def queue_deploy_render(held: ProjectionLeaseHeld) -> dict:
     """A deploy render that found the lease held waits in the build queue (the one the item-pages pass uses), where a drain builds it before anything else."""
     reason = f"another projection holds the lease until {held.expires_at:.0f} ({held.purpose}, {held.owner})"
@@ -621,6 +634,7 @@ def queue_deploy_render(held: ProjectionLeaseHeld) -> dict:
         schedule_projection_task({"task": DEPLOY_RENDER_TASK}, "deploy render")
         return {"ok": True, "queued": reason}
     job, joined = jobs.request(DEPLOY_RENDER_JOB, None)   # a render already queued reads the site when it starts, so it covers this deploy too
+    jobs.require_code(DEPLOY_RENDER_JOB, running_render_version())   # joined or not: the newest deploy's code is the one that must run it
     if not joined:
         schedule_projection_task({"task": DEPLOY_RENDER_TASK, "jobId": job["jobId"]}, "deploy render")
     return {"ok": True, "queued": reason, "jobId": job.get("jobId")}
@@ -804,6 +818,10 @@ def drain_queue(client, context, jobs, deadline: float, *, done: set[str], longe
         if not waiting:
             break
         item_id = waiting[0]
+        if needs_newer_code(jobs, item_id):
+            done.add(item_id)   # left queued for a drain that runs the code the deploy brought; this one, older, would write nothing and call it done
+            print(json.dumps({"event": "papyrus_render_left_for_newer_code", "itemId": item_id, "running": running_render_version()}))
+            continue
         if item_id != ITEM_PAGES_JOB and time.monotonic() + longest >= deadline:
             break
         done.add(item_id)

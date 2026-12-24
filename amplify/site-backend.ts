@@ -763,6 +763,7 @@ export function defineSiteBackend(papyrusSite: PapyrusSite, options: DefineSiteB
           sharedTier: sharedTier !== undefined,
           environment: process.env,
         });
+        contentActionsLambda.addEnvironment("PAPYRUS_RENDER_VERSION", fingerprint);
         addReprojectOnDeploy(backend.createStack("reproject-on-deploy"), contentActionsLambda, reprojectDeployToken(process.env, fingerprint), { after: [s3ProjectionPublication.redirectFunction] });
       }
     }
