@@ -3,7 +3,7 @@
   "title": "Distinctive copy-edit flags words inside a trademark as hollow intensifiers (TRULY in TRULY GREEK)",
   "description": "Seen 2026-12-11: distinctive.ruling.copy-edit held the TRULY GREEK ruling draft at copywriting with 'A fix would change a legal fact, so a person decides', because the hollow-intensifiers rule matched TRULY, which is part of the mark. The hold itself was right (never rewrite a mark), but the rule should not flag text that is a mark name. Fix in Distinctive's guidelines-as-data or the rule's exception list: words inside a quoted or capitalised mark name are not style findings. Acceptance: a draft naming TRULY GREEK is not flagged for hollow intensifiers.",
   "type": "bug",
-  "status": "open",
+  "status": "closed",
   "priority": 2,
   "assignee": null,
   "creator": null,
@@ -22,11 +22,23 @@
         "model": "claude-sonnet-5-5",
         "name": "distinctive lead"
       }
+    },
+    {
+      "id": "e5cf9ff0-4c5d-4f66-890f-62e8d3d049e5",
+      "author": "unknown",
+      "text": "Closing 2026-12-23: merged in #2611 (02855d4dd), released in v6.17.0: the copy-edit check leaves a Story's declared names alone. Distinctive's ruling analysis must declare names in front matter (Distinctive-web side).",
+      "created_at": "2026-12-23T23:59:01.477285Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-sonnet-5-5",
+        "name": "board-reconcile-2026-12-23"
+      }
     }
   ],
   "created_at": "2026-12-11T20:44:33.985694Z",
-  "updated_at": "2026-12-12T12:48:46.126892Z",
-  "closed_at": null,
+  "updated_at": "2026-12-23T23:59:01.915166Z",
+  "closed_at": "2026-12-23T23:59:01.914880Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {}

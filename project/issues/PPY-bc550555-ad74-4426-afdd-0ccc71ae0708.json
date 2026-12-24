@@ -3,7 +3,7 @@
   "title": "Embedded X posts in Stories (::tweet)",
   "description": "Embedded X posts in Stories (::tweet). Ryan, 2026-12-14.\n\nSPEC. Editors drop an X post into any Article or Post with ::tweet{url=\"https://x.com/<user>/status/<id>\"} on its own line, parallel to ::video (x.com and twitter.com; ?s= ?t= tracking params stripped). Readers see a native-looking static card, no third-party script. At save time the server fetches the post once (public oEmbed or syndication endpoint) and snapshots author name, handle, avatar, text, date, media thumbnails, link. The snapshot is stored with the Story version so the card survives deletion or edits on X. Card is a styled blockquote in light and dark themes linking to the original with a quiet View on X link. Fetch failure: plain blockquote with the URL plus a checker warning. Localization: post text stays in its original language; only the View on X chrome is translated; optional translated gloss under the card in es-419 and zh-Hans (slice 2). Fact check: an embedded post is a cited source; quoted text must match the snapshot. Connector and CLI way to refresh a snapshot. A post filed as a Reference links the embed to that Reference. Done when a Post with ::tweet renders the card on the live site in both themes and all three languages with no requests to x.com at page load.\n\nDESIGN REASONING (decisions, Ryan 12-14).\n1. No requests to x.com at page load includes the image CDN (pbs.twimg.com): the avatar and media thumbnails are rehosted into the site's own media store when the snapshot is taken and served from the site (existing image/media pipeline and responsive variants where they fit).\n2. Data rules: DynamoDB is the catalog, text lives in S3. The snapshot JSON is a ModelAttachment on the Story version (owner kind item, role tweet-snapshot, keyed by post id); a later version reuses the earlier snapshot unless someone refreshes it.\n3. Snapshot at save time on the server (the save path), so CLI, MCP and console behave alike. Projection reads only the stored snapshot and never fetches.\n4. The gloss is a second, later slice behind the translation pipeline. Post text is held, never translated in place; the gloss is a translated note under the card in es-419 and zh-Hans. Slice 1 is everything else.\n5. Fact check: the embed is a source with key tweet-<id>; any quote of its text in the body must match the snapshot. Hooks into story_citation_check.py and story_citation_components.py.\n6. Refresh: papyrus stories tweets refresh <story> [--id <post id>] in the editorial lane so MCP gets it too; no old-name aliases.\n7. Reference link: when a Reference URL is the same post (normalized) the save stores a relation from the Story to the Reference (uses_evidence style) and the card links to the Reference page if the site has public Reference pages.\n8. MoM site side: card CSS in web/css-src/site-theme.src.css following design/system/README.md: no hairline borders, fills and space only, navy copy, machine tint where it fits, alt text on every image; rebuilt with tools/sync_design_assets.py.\n9. Documentation is part of done: agent docs (guides, skills, command help, skill hints), repo docs, and a human page on the public Papyrus site. Scope addition: every Markus directive the renderer accepts gets one complete reference, with a test that fails when a directive is undocumented.",
   "type": "epic",
-  "status": "in_progress",
+  "status": "open",
   "priority": 1,
   "assignee": null,
   "creator": null,
@@ -67,10 +67,46 @@
         "model": "claude-opus-5-6",
         "name": "Papyrus lead"
       }
+    },
+    {
+      "id": "f3513990-ffdf-4c2a-92d6-b5b55fa16909",
+      "author": "unknown",
+      "text": "Board check 2026-12-23: slice 1 is released (6.28.0); PPY-30c092 (X refuses keyless service; site X account read) is closed, PR 2963, live-checked on MoM 6.45.0: a new ::tweet saved and renders. PPY-f7dc0a (both themes, three languages, no x.com requests at page load) is only partly shown by that check, so it stays open. Left: f7dc0a full verification and the gloss PPY-558c0b (slice 2, not started).",
+      "created_at": "2026-12-23T23:56:46.337185Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-sonnet-5-5",
+        "name": "board-reconcile-2026-12-23"
+      }
+    },
+    {
+      "id": "823367c1-cea9-4ad9-a8ea-9365548963a6",
+      "author": "unknown",
+      "text": "Decision 4 (post text held in its original language, a translated note under the card) is superseded by the design recorded on PPY-558c0b, 2026-12-24: show the localized text by default with a reveal for the original. Not built.",
+      "created_at": "2026-12-24T00:05:21.823240Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-sonnet-5-5",
+        "name": "board-reconcile-2026-12-23"
+      }
+    },
+    {
+      "id": "86ff6a12-09f5-482e-a18d-1b265d36d67f",
+      "author": "unknown",
+      "text": "Moved to open 2026-12-24 on the coordinator's word: everything built is live (slice 1 in 6.28.0, X-account reads in PR 2963, checked live on MoM in both themes and three languages, PPY-f7dc0a closed). The only work left is translated tweets (PPY-558c0b, design recorded there), not started, waiting for Ryan's go.",
+      "created_at": "2026-12-24T00:05:46.390853Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-sonnet-5-5",
+        "name": "board-reconcile-2026-12-23"
+      }
     }
   ],
   "created_at": "2026-12-14T18:08:44.453548Z",
-  "updated_at": "2026-12-23T15:11:05.594832Z",
+  "updated_at": "2026-12-24T00:05:47.020277Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

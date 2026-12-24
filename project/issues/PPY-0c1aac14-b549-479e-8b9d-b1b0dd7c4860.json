@@ -1,0 +1,20 @@
+{
+  "id": "PPY-0c1aac14-b549-479e-8b9d-b1b0dd7c4860",
+  "title": "Newsletter issue landing page: publish it before the send, closing line in the email, size check at send time",
+  "description": "Build work in progress with the release session: PR 2967 (landing page, merged) is the first piece; left are publishing the page before the send, the closing line in the email linking to it, and the size check at send time. Recorded 2026-12-23 so the finished newsletter items can close.",
+  "type": "task",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-79c915eb-2aff-4c77-9d00-042848ad6fa3",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-24T00:00:21.317461Z",
+  "updated_at": "2026-12-24T00:00:21.318007Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}
