@@ -35,7 +35,8 @@ const accessToken = (client: string, groups: string[], sub = "editor-sub-1") => 
 });
 const cliSession = idToken(CLI_CLIENT, ["editor"]);
 const newsroomSession = idToken(WEB_CLIENT, ["editor"]);
-const operatorOnAwsCredentials = { accountId: "fixture", cognitoIdentityId: "fixture:identity", userArn: "arn:aws:sts::fixture:assumed-role/fixture" };
+const operatorOnAwsCredentials = { accountId: "fixture", cognitoIdentityId: null, userArn: "arn:aws:sts::fixture:assumed-role/fixture" };
+const signedInAccountThroughIdentityPool = { accountId: "fixture", cognitoIdentityId: "fixture:identity", cognitoIdentityPoolId: "fixture:pool", cognitoIdentityAuthType: "authenticated", userArn: "arn:aws:sts::fixture:assumed-role/fixture-auth/CognitoIdentityCredentials" };
 
 async function makeBackend(options: { cliClientId?: string | null } = {}) {
   const rows = new Map<string, Map<string, RecordValue>>();
@@ -189,6 +190,17 @@ const behaviours: Record<string, () => Promise<void>> = {
     await assert.rejects(backend.call("approveCurationDelegation", operatorOnAwsCredentials, { userCode: request.userCode }), /Only a person signed in to the Newsroom/);
     await backend.call("approveCurationDelegation", newsroomSession, { userCode: request.userCode });
     assert.equal((await relay(backend, "recordDelegatedCuration", request, { action: "accept" }, operatorOnAwsCredentials)).status, "accepted");
+  },
+
+  async a_signed_in_account_without_a_group_is_refused_through_the_identity_pool() {
+    const backend = await makeBackend();
+    const secret = agentSecret();
+    const asking = { delegationId: secret.delegationId, tokenHash: secret.tokenHash, agentLabel: "Claude", hours: 2 };
+    await assert.rejects(backend.call("requestCurationDelegation", signedInAccountThroughIdentityPool, asking), /A verified caller identity is required/);
+    const request = await approved(backend);
+    await assert.rejects(backend.call("getCurationDelegationStatus", signedInAccountThroughIdentityPool, { delegationId: request.delegationId }), /A verified caller identity is required/);
+    await assert.rejects(relay(backend, "recordDelegatedCuration", request, { action: "accept" }, signedInAccountThroughIdentityPool), /A verified caller identity is required/);
+    await assert.rejects(relay(backend, "recordDelegatedStars", request, { stars: 3 }, signedInAccountThroughIdentityPool), /A verified caller identity is required/);
   },
 
   async a_backend_that_did_not_separate_the_cli_refuses_signed_in_requests() {

@@ -4,7 +4,8 @@ import { schema } from "../amplify/data/schema";
 import { assertMayChangeSummaryCounts } from "../amplify/functions/newsroom-summary/handler";
 
 const transformedSchemaText = (schema as unknown as { transform: () => { schema: string } }).transform().schema;
-const updateFieldLine = transformedSchemaText.split("\n").find((line) => line.includes("updateNewsroomSummary(")) ?? "";
+const updateFieldStart = transformedSchemaText.indexOf("updateNewsroomSummary(");
+const updateFieldText = updateFieldStart < 0 ? "" : transformedSchemaText.slice(updateFieldStart, updateFieldStart + 700);
 
 const editorFromUserPool = { sub: "editor-sub", claims: { "cognito:groups": ["editor"] }, groups: ["editor"] };
 const signedInAccountThroughIdentityPool = {
@@ -20,9 +21,9 @@ const routerWithItsOwnRole = {
 };
 
 test("the update field takes the editor and admin groups and IAM callers", () => {
-  assert.notEqual(updateFieldLine, "", "the field is in the transformed schema");
-  assert.match(updateFieldLine, /@aws_cognito_user_pools\(cognito_groups: \[[^\]]*"editor"[^\]]*\]\)/);
-  assert.match(updateFieldLine, /@aws_iam/);
+  assert.notEqual(updateFieldText, "", "the field is in the transformed schema");
+  assert.match(updateFieldText, /allow:\s*groups,\s*groups:\s*\[[^\]]*"editor"[^\]]*"admin"[^\]]*\]/);
+  assert.match(updateFieldText, /identityPool/);
 });
 
 test("a signed-in account that is not an editor, arriving as an identity pool role, is refused", () => {
