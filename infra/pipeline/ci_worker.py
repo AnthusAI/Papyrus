@@ -49,6 +49,7 @@ ABORT = "aborted"
 LOOK_SECONDS = 30  # how often a run looks at its pull request on GitHub and at its own progress
 GIT_TIMEOUT_SECONDS = 240  # below the lease's time to live: preparing a run renews nothing
 TAKEN_OVER = "the lease was taken over"
+NO_REPORT = "ci-local wrote no report"
 DECIDED = "the commit already has its results"
 CLOSED = "the pull request was merged or closed"
 NEWER_PUSH = "a newer push superseded this run"
@@ -145,7 +146,7 @@ class SuiteRunner:
             if report_path.exists():
                 return ci_status.load_report(report_path.read_text(encoding="utf-8")), ""
             tail = (scratch / "ci-local.log").read_text(encoding="utf-8", errors="replace").strip().splitlines()[-1:]
-            return None, "ci-local wrote no report" + (f" ({tail[0][:60]})" if tail else "")
+            return None, NO_REPORT + (f" ({tail[0][:60]})" if tail else "")
         finally:
             if tree:
                 tree.stop(reap=process.poll)
@@ -160,6 +161,7 @@ class Worker:
                  names: dict[str, str] = ci_queue.GATE_NAMES) -> None:
         self.github, self.repo, self.runner, self.lease, self.now, self.names = github, repo, runner, lease, now, names
         self.tree_of = tree_of or (lambda sha: reuse_green_tests.commit_tree(repo, sha))
+        self.cannot_run: set[tuple[int, str]] = set()  # commits this machine could not run the suite for: another machine's worker takes them
 
     def _post(self, sha: str, state: str, description: str) -> None:
         for check in ci_queue.CHECKS:
@@ -177,6 +179,8 @@ class Worker:
         board = self._mark()
         self.lease.book.tidy(board.leases, board.open_numbers)
         for pr in board.waiting:
+            if (pr.number, pr.head_sha) in self.cannot_run:
+                continue
             outcome = self._take(pr)
             if outcome:
                 self._mark()  # the ones still waiting move up
@@ -247,6 +251,11 @@ class Worker:
             elif why.endswith(NEWER_PUSH):
                 self._post_pending(pr.head_sha, "not tested: a newer push replaced this commit")
             return f"stopped #{pr.number}: {why}"  # taken over or decided: what the statuses say is another's to say
+        if report is None and why.startswith(NO_REPORT):
+            # This machine could not start the suite (a broken checkout of its own, say). That says nothing about the code: leave the commit queued for another machine's worker.
+            self.cannot_run.add((pr.number, pr.head_sha))
+            self._post_pending(pr.head_sha, f"queued again: one machine could not run the suite ({why})")
+            return f"could not run #{pr.number} here, left queued for another machine: {why}"
         if report is None:
             ended = why.startswith((ci_run_guard.STALLED, ci_run_guard.TOO_LONG))
             self._post(pr.head_sha, "failure", f"the run was ended, {why}" if ended else f"the suite could not run: {why}")

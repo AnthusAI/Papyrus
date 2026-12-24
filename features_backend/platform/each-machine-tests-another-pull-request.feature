@@ -111,6 +111,11 @@ Feature: Each machine tests one pull request at a time, and no two machines test
     When the worker polls once
     Then python is failure naming python-behave and ts is success
 
+  Scenario: A machine that cannot run the suite leaves the pull request queued for another machine
+    Given a run that leaves no report
+    When the worker polls once
+    Then the pull request is queued again and not failed, and this worker does not take it again
+
   Scenario: A run that cannot start is a failure, not a skip
     Given a run that cannot be prepared
     When the worker polls once
