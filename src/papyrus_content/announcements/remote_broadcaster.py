@@ -31,14 +31,15 @@ def view_from(payload: Mapping[str, Any] | None) -> DeliveryView | None:
 
 
 class RemoteBroadcaster:
-    def __init__(self, function_name: str, invoke: Callable[[str, dict], dict] | None = None):
+    def __init__(self, function_name: str, invoke: Callable[[str, dict], dict] | None = None, channel: str | None = None):
         if not FUNCTION_NAME.fullmatch(function_name):
             raise ValueError(f"{function_name!r} is not a site's broadcast function name.")
         self.function_name, self._invoke = function_name, invoke or lambda_invoker()
+        self.channel = channel
 
     def answer(self, operation: str, **arguments: Any) -> dict:
         """The function's own answer, a refusal included."""
-        return self._invoke(self.function_name, {"operation": operation, **arguments})
+        return self._invoke(self.function_name, {"operation": operation, **({"channel": self.channel} if self.channel else {}), **arguments})
 
     def call(self, operation: str, **arguments: Any) -> dict:
         """The function's answer, or its refusal raised as the error the in-process call would raise."""
@@ -50,9 +51,9 @@ class RemoteBroadcaster:
         return answer
 
     def submit(self, *, account_id: str, event_id: str, text: str, url: str,
-               image: Mapping[str, Any] | None = None, image_required: bool = False) -> None:
+               image: Mapping[str, Any] | None = None, image_required: bool = False, title: str = "", description: str = "") -> None:
         self.call("submit", accountId=account_id, eventId=event_id, text=text, url=url,
-                   image=dict(image) if image is not None else None, shareImageRequired=image_required)
+                   image=dict(image) if image is not None else None, shareImageRequired=image_required, **({"title": title, "description": description} if self.channel else {}))
 
     def supports_threads(self) -> bool:
         answer = self._invoke(self.function_name, {"operation": "supports_threads"})
@@ -107,6 +108,17 @@ def site_broadcaster(environ: Mapping[str, str]) -> Any:
         return build_runtime(environ).broadcaster
     name = (environ.get(ENVIRONMENT) or "").strip()
     return RemoteBroadcaster(name) if name else None
+
+
+def site_linkedin_broadcaster(environ: Mapping[str, str]) -> Any:
+    """The site's LinkedIn Broadcaster: its own Caducus wiring where the environment has the site's LinkedIn queue, else the site's broadcast function asked for the ``linkedin`` channel.
+    None where neither is there."""
+    if environ.get("EMAIL_QUEUE_URL") and environ.get("LINKEDIN_QUEUE_URL"):
+        from papyrus_content.notifications.runtime import build_runtime
+
+        return build_runtime(environ).linkedin_broadcaster
+    name = (environ.get(ENVIRONMENT) or "").strip()
+    return RemoteBroadcaster(name, channel="linkedin") if name else None
 
 
 def site_activity(environ: Mapping[str, str], connection: Callable[[], Mapping[str, Any]]) -> Callable[[str], int] | None:

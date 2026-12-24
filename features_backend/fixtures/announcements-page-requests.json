@@ -289,6 +289,30 @@
   },
   {
     "typeName": "Mutation",
+    "fieldName": "announcementsLinkedInSetMode",
+    "arguments": {
+      "input": "{\"mode\":\"dry_run\"}"
+    },
+    "source": null,
+    "request": {
+      "headers": {},
+      "domainName": null
+    },
+    "prev": null,
+    "identity": {
+      "sub": "sub-ryan",
+      "username": "ryan",
+      "claims": {
+        "email": "ryan@example.test"
+      },
+      "groups": [
+        "admin"
+      ],
+      "defaultAuthStrategy": "ALLOW"
+    }
+  },
+  {
+    "typeName": "Mutation",
     "fieldName": "announcementsLinkedInBegin",
     "arguments": {
       "input": "{\"redirectUri\":\"https://mom.example/li\"}"

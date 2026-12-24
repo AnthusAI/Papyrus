@@ -897,6 +897,14 @@ ANNOUNCEMENT_OPERATIONS: tuple[Operation, ...] = (
         notes="Changing the author forgets the earlier connection, so the owner signs in again. Company page is the default.",
     ),
     Operation(
+        "announcements_linkedin_set_mode", ("linkedin", "mode"), "Choose whether Stories are announced on LinkedIn: off (the default), dry run (drafts and checks, sends nothing) or on.", "write",
+        obj({"mode": {"type": "string", "enum": ["off", "dry_run", "on"], "description": "off announces nothing on LinkedIn; dry_run builds and checks the posts and sends nothing; on sends them."}}, ("mode",)),
+        record({"status": {"type": "object", "description": "The connection as `linkedin show` shows it."}}, ("status",)), (),
+        (Example({"mode": "dry_run"}, {"status": {"mode": "dry_run", "connection": "connected"}}),), group="announcements",
+        agent_rung=PERSON_ONLY, agent_refusal="blocked",
+        notes="LinkedIn has its own mode: X's mode does not turn it on. Dry run and On need a connected LinkedIn author. The site's announcement rules (types, sections and the star bar) decide which Stories qualify, the same as on X; LinkedIn has no budget of its own.",
+    ),
+    Operation(
         "announcements_linkedin_connect", ("linkedin", "connect"), "Start signing in to LinkedIn: print the address to open as the page's admin, the redirect address to register at LinkedIn and the state to bring back.", "write",
         obj({"redirectUri": text("The redirect address registered at LinkedIn. Left out, it is the newsroom's callback page.")}),
         record({"authorizeUrl": text("Open this address, signed in to LinkedIn as the company page's admin or as the member, and approve."), "state": text("Bring this back to `linkedin complete` with the code LinkedIn puts in the address it sends you to."),

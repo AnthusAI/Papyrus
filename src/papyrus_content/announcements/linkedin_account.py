@@ -66,6 +66,11 @@ def secret_name(site_id: str) -> str:
     return f"/papyrus/{site_id}/announcements/linkedin/client-secret"
 
 
+def sender_installed_name(site_id: str) -> str:
+    """The parameter the site's notifications plugin creates when it installs the LinkedIn sender, so ``set_mode`` can tell a site that has one from a site that does not."""
+    return f"/papyrus/{site_id}/announcements/linkedin/sender"
+
+
 def access_token_name(site_id: str, author_id: str) -> str:
     return f"/papyrus/{site_id}/announcements/linkedin/{author_id}/access-token"
 
@@ -103,6 +108,23 @@ def get_json(url: str, access_token: str) -> dict[str, Any]:
     return _send(urllib.request.Request(url, headers={"Authorization": f"Bearer {access_token}"}))
 
 
+MODES = ("off", "dry_run", "on")
+
+
+class ConnectionRowPauses:
+    """LinkedIn's own pause, kept on its connection row: LinkedIn running out of access must never pause X."""
+
+    def __init__(self, connection: ConnectionStore) -> None:
+        self.connection = connection
+
+    def pause(self, reason: str, detail: str, by: str, at: str) -> None:
+        self.connection.save({"pauseReason": reason, "pauseDetail": detail, "pausedBy": by, "pausedAt": at})
+
+    def resume_if(self, reason: str) -> None:
+        if (self.connection.get() or {}).get("pauseReason") == reason:
+            self.connection.save({"pauseReason": None, "pauseDetail": None, "pausedBy": None, "pausedAt": None})
+
+
 class LinkedInAccounts:
     def __init__(self, *, site_id: str, endpoints: LinkedInEndpoints, parameters: ParameterStore, connection: ConnectionStore, pauses: PauseStore,
                  lease_seconds: float, clock: Any = time.time, sleep: Any = time.sleep, post_form: Any = post_form, get_json: Any = get_json) -> None:
@@ -137,6 +159,19 @@ class LinkedInAccounts:
             self._forget_tokens(current)
         self.connection.save({"authorType": author_type, "authorId": author_id or None, "authorChosenBy": by,
                               **({"status": NOT_CONNECTED, "statusReason": None, "accessExpiresAt": None} if current.get("authorType") not in (None, author_type) else {})})
+        return self.status()
+
+    def set_mode(self, mode: str, by: str) -> dict[str, Any]:
+        """Off (the default, nothing is announced on LinkedIn), Dry run (drafts and checks, sends nothing) or On. A site's X mode is its own."""
+        if mode not in MODES:
+            raise AnnouncementError("mode_invalid", "Choose off, dry_run or on.")
+        row = self.connection.get() or {}
+        if mode != "off" and row.get("status") != CONNECTED:
+            raise AnnouncementError("account_needed", "Connect LinkedIn before choosing Dry run or On.")
+        if mode == "on" and not self.parameters.get(sender_installed_name(self.site_id)):
+            raise AnnouncementError("sender_missing", "This site has no LinkedIn sender installed yet, so nothing could be posted and the posts would pile up. Use dry_run until the site's next release installs it.")
+        changed = (row.get("mode") or "off") != mode
+        self.connection.save({"mode": mode, "modeChosenBy": by, **({"modeSince": utc_iso(self.clock())} if changed else {})})
         return self.status()
 
     def _forget_tokens(self, row: dict[str, Any]) -> None:
@@ -300,5 +335,10 @@ class LinkedInAccounts:
             "signInAgainBy": None if can_refresh else expires_at,
             "warning": (f"LinkedIn access ends in {days_left} days; sign in to LinkedIn again before then."
                         if days_left is not None and not can_refresh and days_left <= WARN_WITHIN_DAYS else None),
+            "mode": row.get("mode") or "off",
+            "modeSince": row.get("modeSince"),
+            "paused": bool(row.get("pauseReason")),
+            "pauseReason": row.get("pauseReason"),
+            "pauseDetail": row.get("pauseDetail"),
             "refreshHealth": {"healthy": row.get("status") == CONNECTED, "error": row.get("lastRefreshError")},
         }

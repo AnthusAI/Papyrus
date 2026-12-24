@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "5b159a95-1132-4278-88e4-ed1bcc358214",
+  "issue_id": "PPY-12e3cefe-54d4-449e-bd96-c275aa823967",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-24T05:36:56.785Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "Turn on the hygiene sweep on every site: lost-timer recovery has never run",
+    "description": "The core hygiene agent was installed switched off by the release on 2026-12-15 on Machines on Machines, Anthus, Shipped and Threat Intelligence (checked read-only 2026-12-24; Distinctive Mark not checked, no connection), and has never run. So nothing has re-woken an overdue Delivery or a failed announce run, flagged a dead-letter queue or a failed deploy, or filled Today's hygiene line. Turn it on after PR 3000 is live (it keeps the sweep from waking any Delivery older than 48 hours that nobody approved, and adds the 48-hour announce recovery); first list, read-only, what the first sweep would do on each site and send it to the coordinator.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-fb809ae7-26de-41d5-976c-c2cd72245b18",
+    "labels": [],
+    "agent": {
+      "platform": "claude_code",
+      "model": "claude-sonnet-5-5",
+      "name": "board-reconcile-2026-12-23"
+    }
+  }
+}

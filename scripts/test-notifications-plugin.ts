@@ -11,6 +11,7 @@ import {
   EMAIL_SETTLE_FIELDS,
   HANDLERS,
   notificationsXName,
+  notificationsLinkedInName,
   NOTIFICATIONS_REQUIREMENTS,
   notificationsAlarmNames,
   notificationsPauseAlarmNames,
@@ -248,11 +249,12 @@ template.hasResourceProperties("Custom::SecureStringParameter", { ParameterName:
 // Four Python arm64 functions with the right handlers, names and timeouts.
 const functions = template.findResources("AWS::Lambda::Function");
 const ours = Object.values(functions).filter((entry) => (entry as { Properties: { Handler?: string } }).Properties.Handler?.startsWith("papyrus_content."));
-assert.equal(ours.length, 7, "router, email, x, flush, SES events, the runner's X broadcast function, and the pause (no newsletter on this site)");
+assert.equal(ours.length, 8, "router, email, x, linkedin, flush, SES events, the runner's broadcast function, and the pause (no newsletter on this site)");
 for (const [handler, name] of [
   [HANDLERS.router, notificationsFunctionName("example")],
   [HANDLERS.email, notificationsEmailName("example")],
   [HANDLERS.x, notificationsXName("example")],
+  [HANDLERS.linkedin, notificationsLinkedInName("example")],
   [HANDLERS.flush, "papyrus-notifications-flush-example"],
   [HANDLERS.sesEvents, "papyrus-notifications-ses-example"],
   [HANDLERS.pause, "papyrus-notifications-pause-example"],
@@ -294,8 +296,28 @@ assert.match(JSON.stringify(template.findResources("AWS::IAM::Policy")), /parame
 assert.match(JSON.stringify(template.findResources("AWS::IAM::Policy")), /"dynamodb:LeadingKeys":\["SPEND#example-tenant#x:\*"\]/, "the spend ledger grant is this tenant's X rows");
 assert.doesNotMatch(JSON.stringify(template.toJSON()), /ANNOUNCEMENT_SPEND_TABLE/, "no spend table of the site's own");
 
+// LinkedIn: its own queue and dead letter queue, one consumer a message at a time, wired to the connection's row and its own token parameters only, and the marker that tells the owner's
+// mode switch a sender is installed.
+template.hasResourceProperties("AWS::Lambda::Function", { FunctionName: notificationsLinkedInName("example"), ReservedConcurrentExecutions: 1, Timeout: 900 });
+template.hasResourceProperties("AWS::SQS::Queue", {
+  QueueName: "papyrus-notifications-example-linkedin",
+  RedrivePolicy: { maxReceiveCount: 3, deadLetterTargetArn: Match.anyValue() },
+  VisibilityTimeout: 5400,
+  SqsManagedSseEnabled: true,
+});
+template.hasResourceProperties("AWS::Lambda::Function", {
+  FunctionName: notificationsLinkedInName("example"),
+  Environment: { Variables: Match.objectLike({ LINKEDIN_QUEUE_URL: Match.anyValue(), X_CONNECTION_TABLE: Match.anyValue(), PAPYRUS_TENANT_ID: "example-tenant" }) },
+});
+for (const name of [notificationsFunctionName("example"), notificationsEmailName("example"), "papyrus-notifications-flush-example", "papyrus-notifications-ses-example"]) {
+  const [fn] = Object.values(template.findResources("AWS::Lambda::Function", { Properties: { FunctionName: name } })) as Array<{ Properties: { Environment: { Variables: Record<string, string> } } }>;
+  assert.equal(fn.Properties.Environment.Variables.ANNOUNCEMENT_SETTINGS_TABLE, undefined, `${name} does not read the announcement settings`);
+}
+assert.match(JSON.stringify(template.findResources("AWS::IAM::Policy")), /parameter\/papyrus\/example\/announcements\/linkedin\/\*/, "the author's token parameters");
+template.hasResourceProperties("AWS::SSM::Parameter", { Name: "/papyrus/example/announcements/linkedin/sender", Value: "installed" });
+
 // Queues: the email queue, the x queue and the dead letter queues, each dead letter queue watched by an alarm with no action.
-template.resourceCountIs("AWS::SQS::Queue", 5);
+template.resourceCountIs("AWS::SQS::Queue", 7);
 template.hasResourceProperties("AWS::SQS::Queue", {
   QueueName: "papyrus-notifications-example-email",
   RedrivePolicy: { maxReceiveCount: 3, deadLetterTargetArn: Match.anyValue() },
@@ -303,7 +325,7 @@ template.hasResourceProperties("AWS::SQS::Queue", {
 });
 template.hasResourceProperties("AWS::Lambda::EventSourceMapping", { FunctionResponseTypes: ["ReportBatchItemFailures"], BatchSize: 10 });
 const alarmNames = notificationsAlarmNames("example");
-template.resourceCountIs("AWS::CloudWatch::Alarm", 5);
+template.resourceCountIs("AWS::CloudWatch::Alarm", 6);
 for (const alarmName of Object.values(alarmNames)) {
   template.hasResourceProperties("AWS::CloudWatch::Alarm", {
     AlarmName: alarmName, Namespace: "AWS/SQS", MetricName: "ApproximateNumberOfMessagesVisible", Threshold: 1,
@@ -388,7 +410,7 @@ const published = (outputs[1] as { custom: { papyrusPlugins: { notifications: Re
 assert.deepEqual(Object.keys(published).sort(), ["basePath", "consent", "contract", "fromName", "lists", "theme"]);
 assert.deepEqual(published.lists, [{ id: "stories", name: "New stories", description: "Every published story." }]);
 assert.ok(!JSON.stringify(published).includes("computeRoleArn"));
-assert.deepEqual(Object.keys((outputs[0] as { custom: { notifications: object } }).custom.notifications), ["actionsFunction", "xQueueUrl"]);
+assert.deepEqual(Object.keys((outputs[0] as { custom: { notifications: object } }).custom.notifications), ["actionsFunction", "xQueueUrl", "linkedInQueueUrl"]);
 
 // A site that also has the newsletter plugin: the newsletter owns the rate alarms and the pause, so none is added here.
 {
@@ -411,7 +433,7 @@ assert.deepEqual(Object.keys((outputs[0] as { custom: { notifications: object } 
   const newsletterStub = { manifest: { name: "newsletter" }, publicSettings: () => ({}), wire: () => undefined } as never;
   wirePlugins(backend, [{ plugin: newsletterStub, config: {} }, { plugin: notificationsPlugin, config }], contentActions);
   const withNewsletter = Template.fromStack(stacks[0]);
-  withNewsletter.resourceCountIs("AWS::CloudWatch::Alarm", 3);
+  withNewsletter.resourceCountIs("AWS::CloudWatch::Alarm", 4);
   assert.ok(!JSON.stringify(withNewsletter.toJSON()).includes("papyrus-notifications-pause-example"));
   assert.ok(!JSON.stringify(withNewsletter.toJSON()).includes("PutConfigurationSetSendingOptions"));
 }

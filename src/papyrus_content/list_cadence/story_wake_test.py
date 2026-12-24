@@ -127,6 +127,7 @@ def test_a_deliverys_approval_only_sends_what_is_due_and_reads_no_story():
     class SendOnly:
         send_x = staticmethod(lambda now: sent_rows)
         send_email = staticmethod(lambda now: [])
+        send_linkedin = staticmethod(lambda now: [])
 
         def __getattr__(self, name):
             raise AssertionError(f"an approval reads nothing else: {name}")

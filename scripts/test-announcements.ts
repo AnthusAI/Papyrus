@@ -195,7 +195,7 @@ const pageCalls: [AnnouncementOperation, Record<string, unknown>][] = [
   ["announcementsXSaveApp", { clientId: "client-123", clientSecret: "s3cret-value" }], ["announcementsXBegin", { redirectUri: "https://mom.example/cb" }],
   ["announcementsXComplete", { code: "c", state: "s", redirectUri: "https://mom.example/cb" }], ["announcementsXDisconnect", {}],
   ["announcementsLinkedInStatus", {}], ["announcementsLinkedInSaveApp", { clientId: "client-123", clientSecret: "s3cret-value" }],
-  ["announcementsLinkedInSetAuthor", { authorType: "organization", authorId: "123456" }], ["announcementsLinkedInBegin", { redirectUri: "https://mom.example/li" }],
+  ["announcementsLinkedInSetAuthor", { authorType: "organization", authorId: "123456" }], ["announcementsLinkedInSetMode", { mode: "dry_run" }], ["announcementsLinkedInBegin", { redirectUri: "https://mom.example/li" }],
   ["announcementsLinkedInComplete", { code: "c", state: "s", redirectUri: "https://mom.example/li" }], ["announcementsLinkedInDisconnect", {}],
 ];
 const COMMAND_LINE_ONLY: readonly string[] = ["announcementsXSpend"]; // the budget's spend reads, asked by `papyrus announcements` through the function, never by the page

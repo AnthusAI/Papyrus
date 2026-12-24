@@ -3,7 +3,8 @@
     "story.announce": {
       "ack": "none",
       "channels": [
-        "x"
+        "x",
+        "linkedin"
       ],
       "class": "broadcast",
       "defaultOn": true
