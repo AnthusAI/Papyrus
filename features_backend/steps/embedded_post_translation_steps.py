@@ -209,3 +209,29 @@ def save_goes_through(context):
 def citation_fails_translation(context):
     assert not context.outcome.passed
     assert any("AI translation of the post" in finding["message"] for finding in context.outcome.findings), context.outcome.findings
+
+
+def _card(context, language):
+    from papyrus_content.markus_renderer.tweet import TweetRendering, TweetRequest, render_tweet
+
+    return render_tweet(TweetRequest("u", "123456", "someone"), _snapshot(context), TweetRendering(language=language), None)
+
+
+@then('the card on an English page shows the translation in English under the label "{label}"')
+def card_html_translation(context, label):
+    html = _card(context, "en")
+    assert 'class="papyrus-tweet-text" lang="en"' in html and f">{label}<" in html, html
+    assert "<script" not in html and "x.com/i/" not in html, html
+
+
+@then('the card keeps the author\'s own words in Chinese inside a closed "{summary}" reveal that needs no script')
+def card_html_reveal(context, summary):
+    html = _card(context, "en")
+    assert f"<details" in html and "<details open" not in html and f'<span class="papyrus-tweet-show">{summary}</span>' in html and "papyrus-tweet-hide" in html, html
+    assert 'class="papyrus-tweet-original-text" lang="zh"' in html and context.original_text.split()[0] in html, html
+
+
+@then("the card on a Chinese page shows the author's own words with no label and no reveal")
+def card_html_plain(context):
+    html = _card(context, "zh")
+    assert "papyrus-tweet-translated" not in html and "<details" not in html and 'lang="zh"' in html, html
