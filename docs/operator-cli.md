@@ -811,7 +811,11 @@ Social announcements.
 | `papyrus announcements connection show` | Print the page where the X account is connected. | editorial | MCP and CLI |
 | `papyrus announcements issues list [--list-id VALUE] [--status VALUE] [--limit N]` | List the newsletter issues with their list, status and console link. | editorial | MCP and CLI |
 | `papyrus announcements issues show <delivery>` | Show one newsletter issue and its console link. | editorial | MCP and CLI |
-| `papyrus announcements deliveries test-send <delivery> [--dry-run]` | Mail one test copy of a newsletter issue to the signed-in account. | editorial | MCP and CLI |
+| `papyrus announcements deliveries test-send <delivery> [--dry-run] [--to VALUE]` | Mail one test copy of a newsletter issue to the signed-in account. | editorial | MCP and CLI |
+| `papyrus announcements copies show <message id>` | Show what the mail provider reported for one test copy. | editorial | MCP and CLI |
+| `papyrus announcements testers list` | List the addresses besides yours that may be sent a test copy. | editorial | MCP and CLI |
+| `papyrus announcements testers create <address>` | Allow an address to be sent test copies (admins). | editorial | MCP and CLI |
+| `papyrus announcements testers delete <address>` | Stop allowing an address to be sent test copies (admins). | editorial | MCP and CLI |
 | `papyrus announcements save-x-app-keys [--client-id VALUE] [--dry-run] [--input-file VALUE]` | Save the X app's client ID and secret. | cli | CLI only |
 <!-- /generated:commands:announcements -->
 

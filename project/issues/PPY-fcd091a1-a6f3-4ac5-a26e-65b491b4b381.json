@@ -1,0 +1,20 @@
+{
+  "id": "PPY-fcd091a1-a6f3-4ac5-a26e-65b491b4b381",
+  "title": "Announce agent drafts and writes LinkedIn Deliveries",
+  "description": "Settings (mode off by default, author type organization or person), eligibility and review policy for channel linkedin, draft under channel/linkedin guidelines, sending and attempt answers.",
+  "type": "task",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-48030ea7-e64f-4447-921c-727316814182",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-24T05:16:39.030821Z",
+  "updated_at": "2026-12-24T05:16:39.031319Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

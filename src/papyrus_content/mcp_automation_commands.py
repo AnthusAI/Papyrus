@@ -159,7 +159,7 @@ class StaffAutomationCommands:
         except IssueRefused as refused:
             raise (tools.NotFound if refused.kind == "not_found" else tools.InvalidArgument)(str(refused)) from None
 
-    def newsletter_test_send(self, principal, *, delivery: str, dryRun: bool = False) -> dict:
+    def newsletter_test_send(self, principal, *, delivery: str, dryRun: bool = False, to: str | None = None) -> dict:
         """One test copy of the issue to the address of the account signed in here. The recipient is never an argument: the site's mailer reads it from the caller's verified token claims.
         It asks ``notificationsTestSend`` (the notifications plugin) and, where the schema has only the older newsletter plugin, ``newsletterTestSend``. With ``dryRun`` the site checks
         everything and renders the copy and mails nothing."""
@@ -172,6 +172,8 @@ class StaffAutomationCommands:
         request = self._issue_read(lambda: roundup_issues.trial_input(self.client, delivery))
         if dryRun:
             request["dryRun"] = True
+        if to:
+            request["to"] = to
         try:
             answer = self._newsletter(principal, TEST_SEND_MUTATION, "notificationsTestSend", request, "Test send")
         except tools.Unavailable as unavailable:
@@ -180,10 +182,34 @@ class StaffAutomationCommands:
             if dryRun:
                 raise tools.Unavailable("This site sends through the older newsletter plugin, which has no dry run: run the test send itself.") from None
             answer = self._newsletter(principal, NEWSLETTER_TEST_SEND_MUTATION, "newsletterTestSend", {"issueId": delivery}, "Test send")
-        done = {"delivery": delivery, "sent": None if dryRun else "test", "to": "the account you are signed in as", "approved": False, "scheduled": False, "readersReached": 0}
+        recipient_address = answer.get("to") if isinstance(answer, dict) and isinstance(answer.get("to"), str) else "the account you are signed in as"
+        done = {"delivery": delivery, "sent": None if dryRun else "test", "to": recipient_address, "approved": False, "scheduled": False, "readersReached": 0}
         if isinstance(answer, dict) and answer.get("subject"):
             done["subject"] = answer["subject"]
+        for kept in ("messageId", "htmlBytes"):
+            if isinstance(answer, dict) and answer.get(kept):
+                done[kept] = answer[kept]
         return {**done, "dryRun": True, "note": "Dry run: the copy was checked and rendered, and nothing was sent."} if dryRun else done
+
+    def _test_operation(self, principal, request: dict, noun: str) -> dict:
+        """One of the site's test-copy operations (what a test copy did, who may be sent one), asked as the signed-in person through the same operation as the test send."""
+        from .newsletter.signed_in import TEST_SEND_MUTATION
+
+        return self._newsletter(principal, TEST_SEND_MUTATION, "notificationsTestSend", request, noun)
+
+    def newsletter_test_status(self, principal, *, message: str) -> dict:
+        """What the mail provider reported for one test copy, by the message id its test send answered with: delivered, delayed, bounced, complained, rejected, or not confirmed."""
+        answer = self._test_operation(principal, {"op": "status", "messageId": message}, "Test status")
+        return {key: answer[key] for key in ("messageId", "state", "sentAt", "secondsSinceSent", "events") if key in answer}
+
+    def newsletter_testers_list(self, principal) -> dict:
+        return {"testers": self._test_operation(principal, {"op": "testers", "action": "list"}, "Testers").get("testers", [])}
+
+    def newsletter_testers_add(self, principal, *, address: str) -> dict:
+        return {"testers": self._test_operation(principal, {"op": "testers", "action": "add", "address": address}, "Testers").get("testers", [])}
+
+    def newsletter_testers_remove(self, principal, *, address: str) -> dict:
+        return {"testers": self._test_operation(principal, {"op": "testers", "action": "remove", "address": address}, "Testers").get("testers", [])}
 
     # --- procedures ----------------------------------------------------------------------------------------------------------------------------
 
