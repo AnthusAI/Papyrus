@@ -1,0 +1,25 @@
+{
+  "id": "PPY-ba8aca8f-2539-4c74-894f-bace5979c4f3",
+  "title": "Refreshing one Story reads the whole site: 186 of 200 requests and 29 to 36 seconds on 6.54.0, so the person's request times out",
+  "description": "Found on 6.54.0, 2026-12-24 (coordinator): refreshing one Story's pages reads the whole site (186 of 200 requests, 29 to 36 seconds), so the person's request times out. Fixed by PR 3044, not yet released; in progress until it is released and a live refresh is timed. Meant to sit under PPY-5e1d47, which is not on develop.",
+  "type": "bug",
+  "status": "in_progress",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": null,
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-24T13:26:14.419677Z",
+  "updated_at": "2026-12-24T13:26:21.332982Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {},
+  "agent": {
+    "platform": "claude_code",
+    "model": "claude-sonnet-5-5",
+    "name": "board-reconcile-2026-12-24"
+  }
+}
