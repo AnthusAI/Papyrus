@@ -670,3 +670,16 @@ Distinctive's record (`distinctive.ttab`) exists already. Releasing this change 
    Without `UpdateItem` the router could never move a row from `starting` to `started` (a latent gap, harmless: the
    runner moves the row on); with the grant it does, and counts of rows work the same either way.
 5. Check with `papyrus procedures show --id distinctive.ttab` and `papyrus procedures runs list --id distinctive.ttab`.
+
+## Converting a Stage Bot to a definition (PPY-4af216)
+
+A Stage Bot is an Automation whose trigger config names `onStage`; the old start path (`deliver_stage_entered`) starts it and `finish_stage_run` finishes it. A definition that registers onto the same
+record starts it from the change feed instead, under a different wake key, so the two paths must never both be on. The order that keeps exactly one:
+
+1. Disable the record (`papyrus procedures update-automation --id A --enabled false`).
+2. Ship the definition with `wakes.changes` listening for `stage_entered` on the stage, and without `wakes.stage` (a `wakes.stage` is checked against the record's `onStage`); the deploy applies it and rewrites the listener index.
+3. Clear the record's stage trigger and switch it on together: `papyrus procedures update-automation --id A --config '{}' --enabled true`. With no `onStage` the old path ignores the record.
+4. List what entered the stage while it was disabled with `papyrus procedures catch-up --agent A --subject STORY ...`; it lists the wake for each and sends it only with `--send`.
+
+A bot whose `nextStage` moves the Story on needs the finish step, which only runs for the old path; nothing today converts one. Failed runs of a definition-backed agent already reach Today's attention list; the version label
+`metadata.botAction` the finish step writes is read only by the editor review card's `botAction` field, and a converted bot no longer writes it.
