@@ -96,7 +96,7 @@ test("a successful fixture exit is not treated as cancellation", async () => {
     await runOwned(process.execPath, ["-e", wrapper, descendant, marker], { deadline: performance.now() + 4000 });
     assert.equal(fs.existsSync(marker), false, "wrapper succeeded before its quiet descendant");
     fs.writeFileSync(marker + ".go", "go");
-    for (let i = 0; i < 1000 && !fs.existsSync(marker); i++) await delay(10);   // the quiet descendant may start late on a busy machine: wait for it, not for a fixed short time
+    for (let i = 0; i < 1000 && !(fs.existsSync(marker) && fs.readFileSync(marker, "utf8") === "done"); i++) await delay(10);   // the quiet descendant may start late on a busy machine: wait for it, not for a fixed short time, and for its words, not only for the file (a file exists a moment before its words are written)
     assert.equal(fs.readFileSync(marker, "utf8"), "done");
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
