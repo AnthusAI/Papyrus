@@ -900,6 +900,10 @@ DOMAIN_VERBS = {
     "test-send": "mail one test copy of a newsletter issue to the address of the signed-in account (PPY-e490d0): it changes no record and reaches no reader, so it is neither a create nor an update nor a release",
     "wake": "start a waiting run now",
     "withdraw": "pull back a posted Announcement",
+    "author": "chooses who posts on LinkedIn, a company page or a member: a choice that forgets the earlier sign-in, neither create nor update of a record",
+    "connect": "starts a LinkedIn sign-in and prints the address to open: it changes no record a person edits",
+    "complete": "finishes a LinkedIn sign-in with the code LinkedIn gave: a step of the sign-in, neither create nor update",
+    "disconnect": "forgets the LinkedIn tokens and pauses LinkedIn announcements: the opposite of connect",
 }
 
 VERBS_OUTSIDE_THE_RULE = {"today"}   # a top-level verb with no sub-word

@@ -47,3 +47,8 @@ def signed_in_preflight() -> None:
 def save_app_keys_command(argv: list[str]) -> int:
     """Save the X app's client ID and secret: the old ``account set-app``, which keeps the secret prompts and the environment-or-standard-input-only rule."""
     return command(["account", "set-app", *argv])
+
+
+def save_linkedin_app_keys_command(argv: list[str]) -> int:
+    """Save the LinkedIn app's client ID and secret: the secret is asked for hidden, or read from the environment or standard input, never from a flag."""
+    return command(["save-linkedin-app-keys", *argv])

@@ -46,6 +46,12 @@ export type ImageOperationName =
   | "announcements_account_status"
   | "announcements_account_connect"
   | "announcements_account_set_app"
+  | "announcements_linkedin_status"
+  | "announcements_linkedin_save_app"
+  | "announcements_linkedin_set_author"
+  | "announcements_linkedin_connect"
+  | "announcements_linkedin_complete"
+  | "announcements_linkedin_disconnect"
   | "announcements_hashtags"
   | "announcements_blocked"
   | "announcements_retry"
@@ -1552,6 +1558,81 @@ export type AnnouncementsAccountSetAppResult = {
   };
   /** True when both the secret and the client ID were saved. */
   saved: boolean;
+};
+
+/** Show the LinkedIn connection: who posts (a company page or a member), whether it is connected, the permissions granted, how many days of access are left and a warning before they run out. */
+export type AnnouncementsLinkedinStatusInput = Record<string, unknown>;
+
+export type AnnouncementsLinkedinStatusResult = {
+  /** authorType, authorId, authorUrn, connection, scopes, connectedAt, accessExpiresAt, accessDaysLeft, refreshesItself, warning and clientId. Never a secret. */
+  status: Record<string, unknown>;
+};
+
+/** Save the LinkedIn developer app's client ID and client secret: the secret into SSM SecureString and the ID into the connection record, together. */
+export type AnnouncementsLinkedinSaveAppInput = {
+  /** The client ID of the LinkedIn app. */
+  clientId: string;
+  /** The client secret. On the command line it is read from PAPYRUS_LINKEDIN_CLIENT_SECRET or from standard input, never from a flag. */
+  clientSecret: string;
+};
+
+export type AnnouncementsLinkedinSaveAppResult = {
+  status?: {
+    connection: string;
+  };
+  /** True when both the secret and the client ID were saved. */
+  saved: boolean;
+};
+
+/** Choose who posts on LinkedIn: a company page (give its numeric id) or the member who signs in. */
+export type AnnouncementsLinkedinSetAuthorInput = {
+  /** organization posts as a company page (scope w_organization_social); person posts as the member who signs in (w_member_social). */
+  authorType: "organization" | "person";
+  /** The company page's numeric id, the number in its admin address (linkedin.com/company/<number>/admin). Not used for a person: LinkedIn tells us who signed in. */
+  authorId?: string;
+};
+
+export type AnnouncementsLinkedinSetAuthorResult = {
+  /** The connection as `linkedin show` shows it. */
+  status: Record<string, unknown>;
+};
+
+/** Start the LinkedIn sign-in: print the address to open as the page's admin, the redirect address to register at LinkedIn and the state to bring back. */
+export type AnnouncementsLinkedinConnectInput = {
+  /** The redirect address registered at LinkedIn. Left out, it is the newsroom's callback page. */
+  redirectUri?: string;
+};
+
+export type AnnouncementsLinkedinConnectResult = {
+  /** Open this address, signed in to LinkedIn as the company page's admin or as the member, and approve. */
+  authorizeUrl: string;
+  /** Bring this back to `linkedin complete` with the code LinkedIn puts in the address it sends you to. */
+  state: string;
+  /** The address LinkedIn sends you to afterwards. It must be registered exactly in the LinkedIn app's authorized redirect URLs. */
+  redirectUri: string;
+};
+
+/** Finish the LinkedIn sign-in with the code LinkedIn gave and the state from `linkedin connect`. */
+export type AnnouncementsLinkedinCompleteInput = {
+  /** The `code` in the address LinkedIn sent you to. */
+  code: string;
+  /** The state `linkedin connect` printed. */
+  state: string;
+  /** The same redirect address `linkedin connect` printed. */
+  redirectUri: string;
+};
+
+export type AnnouncementsLinkedinCompleteResult = {
+  /** The connection as `linkedin show` shows it. */
+  status: Record<string, unknown>;
+};
+
+/** Forget the LinkedIn tokens and pause LinkedIn announcements. */
+export type AnnouncementsLinkedinDisconnectInput = Record<string, unknown>;
+
+export type AnnouncementsLinkedinDisconnectResult = {
+  /** The connection as `linkedin show` shows it. */
+  status: Record<string, unknown>;
 };
 
 /** List a Story's accepted tagged concepts as hashtags, most-used first: the context the announcement draft proposes its own hashtags from. */
@@ -3449,6 +3530,12 @@ export interface ImageOperations {
   announcements_account_status: { input: AnnouncementsAccountStatusInput; result: AnnouncementsAccountStatusResult };
   announcements_account_connect: { input: AnnouncementsAccountConnectInput; result: AnnouncementsAccountConnectResult };
   announcements_account_set_app: { input: AnnouncementsAccountSetAppInput; result: AnnouncementsAccountSetAppResult };
+  announcements_linkedin_status: { input: AnnouncementsLinkedinStatusInput; result: AnnouncementsLinkedinStatusResult };
+  announcements_linkedin_save_app: { input: AnnouncementsLinkedinSaveAppInput; result: AnnouncementsLinkedinSaveAppResult };
+  announcements_linkedin_set_author: { input: AnnouncementsLinkedinSetAuthorInput; result: AnnouncementsLinkedinSetAuthorResult };
+  announcements_linkedin_connect: { input: AnnouncementsLinkedinConnectInput; result: AnnouncementsLinkedinConnectResult };
+  announcements_linkedin_complete: { input: AnnouncementsLinkedinCompleteInput; result: AnnouncementsLinkedinCompleteResult };
+  announcements_linkedin_disconnect: { input: AnnouncementsLinkedinDisconnectInput; result: AnnouncementsLinkedinDisconnectResult };
   announcements_hashtags: { input: AnnouncementsHashtagsInput; result: AnnouncementsHashtagsResult };
   announcements_blocked: { input: AnnouncementsBlockedInput; result: AnnouncementsBlockedResult };
   announcements_retry: { input: AnnouncementsRetryInput; result: AnnouncementsRetryResult };
@@ -3566,6 +3653,12 @@ export const IMAGE_OPERATIONS = {
   announcements_account_status: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements budget show" },
   announcements_account_connect: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements connection show" },
   announcements_account_set_app: { effect: "write", agentAllowed: false, agentRung: "person", agentRefusal: "blocked", group: "announcements", command: "papyrus announcements save-x-app-keys" },
+  announcements_linkedin_status: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements linkedin show" },
+  announcements_linkedin_save_app: { effect: "write", agentAllowed: false, agentRung: "person", agentRefusal: "blocked", group: "announcements", command: "papyrus announcements save-linkedin-app-keys" },
+  announcements_linkedin_set_author: { effect: "write", agentAllowed: false, agentRung: "person", agentRefusal: "blocked", group: "announcements", command: "papyrus announcements linkedin author" },
+  announcements_linkedin_connect: { effect: "write", agentAllowed: false, agentRung: "person", agentRefusal: "blocked", group: "announcements", command: "papyrus announcements linkedin connect" },
+  announcements_linkedin_complete: { effect: "write", agentAllowed: false, agentRung: "person", agentRefusal: "blocked", group: "announcements", command: "papyrus announcements linkedin complete" },
+  announcements_linkedin_disconnect: { effect: "write", agentAllowed: false, agentRung: "person", agentRefusal: "blocked", group: "announcements", command: "papyrus announcements linkedin disconnect" },
   announcements_hashtags: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements hashtags list" },
   announcements_blocked: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements blocked list" },
   announcements_retry: { effect: "write", agentAllowed: false, agentRung: "person", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements retry" },

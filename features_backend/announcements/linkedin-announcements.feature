@@ -55,3 +55,12 @@ Feature: A publication announces its Stories on its LinkedIn page
     When a draft of 540 characters is checked for LinkedIn and for X
     Then its length check passes on LinkedIn
     And its length check fails on X
+
+  Scenario: Only an admin changes the LinkedIn connection, and an editor can read it
+    When an editor asks the function to save the LinkedIn app keys
+    Then the function refuses with "Your role cannot do this."
+    And an editor can read the LinkedIn connection through the function
+
+  Scenario: An admin's answers through the function never carry the secret
+    When an admin asks the function to save the LinkedIn app keys "client-1" and "secret-1"
+    Then the function's answer holds no "secret-1"

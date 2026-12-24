@@ -47,14 +47,15 @@ class SsmParameters:
 
 
 class DynamoConnection:
-    """The ``XConnection`` row (id ``x``). The lease is a conditional write, as the projection lease is."""
+    """A channel's connection row in the ``XConnection`` table (id ``x`` for X, ``linkedin`` for LinkedIn). The lease is a conditional write, as the projection lease is."""
 
-    def __init__(self, table: Any, clock: Any) -> None:
+    def __init__(self, table: Any, clock: Any, connection_id: str = CONNECTION_ID) -> None:
         self.table = table
         self.clock = clock
+        self.connection_id = connection_id
 
     def get(self) -> dict[str, Any] | None:
-        item = self.table.get_item(Key={"id": CONNECTION_ID}, ConsistentRead=True).get("Item")
+        item = self.table.get_item(Key={"id": self.connection_id}, ConsistentRead=True).get("Item")
         return _plain(item) if item else None
 
     def save(self, fields: dict[str, Any]) -> None:
@@ -66,13 +67,13 @@ class DynamoConnection:
         values[":createdAt"] = stamp
         names["#createdAt"] = "createdAt"
         assignments = [f"#{key} = :{key}" for key in fields] + ["#updatedAt = :updatedAt", "#typename = :typename", "#createdAt = if_not_exists(#createdAt, :createdAt)"]
-        self.table.update_item(Key={"id": CONNECTION_ID}, UpdateExpression="SET " + ", ".join(assignments),
+        self.table.update_item(Key={"id": self.connection_id}, UpdateExpression="SET " + ", ".join(assignments),
                                ExpressionAttributeNames=names, ExpressionAttributeValues=values)
 
     def acquire_lease(self, holder: str, now: float, until: float) -> bool:
         try:
             self.table.update_item(
-                Key={"id": CONNECTION_ID},
+                Key={"id": self.connection_id},
                 UpdateExpression="SET leaseHolder = :holder, leaseUntil = :until",
                 ConditionExpression="attribute_exists(id) AND (attribute_not_exists(leaseHolder) OR leaseHolder = :none OR leaseUntil < :now)",
                 ExpressionAttributeValues={":holder": holder, ":until": Decimal(str(until)), ":now": Decimal(str(now)), ":none": ""},
@@ -85,7 +86,7 @@ class DynamoConnection:
 
     def release_lease(self, holder: str) -> None:
         try:
-            self.table.update_item(Key={"id": CONNECTION_ID}, UpdateExpression="SET leaseHolder = :none",
+            self.table.update_item(Key={"id": self.connection_id}, UpdateExpression="SET leaseHolder = :none",
                                    ConditionExpression="leaseHolder = :holder",
                                    ExpressionAttributeValues={":holder": holder, ":none": ""})
         except Exception as error:

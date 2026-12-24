@@ -79,6 +79,25 @@ class Functions:
     def save_app(self, client_id: str, client_secret: str) -> dict:
         return self._call("announcementsXSaveApp", {"clientId": client_id, "clientSecret": client_secret}, mutation=True)["status"]
 
+    def linkedin_status(self) -> dict:
+        return self._call("announcementsLinkedInStatus", {})["status"]
+
+    def linkedin_save_app(self, client_id: str, client_secret: str) -> dict:
+        return self._call("announcementsLinkedInSaveApp", {"clientId": client_id, "clientSecret": client_secret}, mutation=True)["status"]
+
+    def linkedin_set_author(self, author_type: str, author_id: str | None) -> dict:
+        return self._call("announcementsLinkedInSetAuthor", {"authorType": author_type, **({"authorId": author_id} if author_id else {})}, mutation=True)["status"]
+
+    def linkedin_begin(self, redirect_uri: str) -> dict:
+        answer = self._call("announcementsLinkedInBegin", {"redirectUri": redirect_uri}, mutation=True)
+        return {"authorizeUrl": answer["authorizeUrl"], "state": answer["state"]}
+
+    def linkedin_complete(self, code: str, state: str, redirect_uri: str) -> dict:
+        return self._call("announcementsLinkedInComplete", {"code": code, "state": state, "redirectUri": redirect_uri}, mutation=True)["status"]
+
+    def linkedin_disconnect(self) -> dict:
+        return self._call("announcementsLinkedInDisconnect", {}, mutation=True)["status"]
+
 
 def _lazy_model() -> tuple[Callable[..., dict], Callable[..., dict]]:
     """The model and its judge, made when a draft first needs them: a site with X off, or a Story X does not carry, never builds either."""
@@ -244,6 +263,45 @@ def account_set_app(client, arguments: dict, caller: Caller, services: Services)
     return Outcome({"status": status, "saved": True}, _publication(client))
 
 
+def linkedin_status(client, arguments: dict, caller: Caller, services: Services) -> Outcome:
+    return Outcome({"status": _refusal(services.control.settings.linkedin_status)}, _publication(client))
+
+
+def linkedin_save_app(client, arguments: dict, caller: Caller, services: Services) -> Outcome:
+    status = _refusal(lambda: services.control.settings.linkedin_save_app(arguments["clientId"], arguments["clientSecret"]))
+    return Outcome({"status": status, "saved": True}, _publication(client))
+
+
+def linkedin_set_author(client, arguments: dict, caller: Caller, services: Services) -> Outcome:
+    return Outcome({"status": _refusal(lambda: services.control.settings.linkedin_set_author(arguments["authorType"], arguments.get("authorId")))}, _publication(client))
+
+
+def linkedin_redirect_address(arguments: dict) -> str:
+    from .linkedin_account import CALLBACK_PATH
+
+    if arguments.get("redirectUri"):
+        return str(arguments["redirectUri"])
+    try:
+        return console_links.resolve_console_url().rstrip("/") + CALLBACK_PATH
+    except console_links.ConsoleLinkError as unknown:
+        raise ImageOperationError("service_unavailable", str(unknown)) from unknown
+
+
+def linkedin_connect(client, arguments: dict, caller: Caller, services: Services) -> Outcome:
+    redirect = linkedin_redirect_address(arguments)
+    begun = _refusal(lambda: services.control.settings.linkedin_begin(redirect))
+    return Outcome({**begun, "redirectUri": redirect}, _publication(client))
+
+
+def linkedin_complete(client, arguments: dict, caller: Caller, services: Services) -> Outcome:
+    status = _refusal(lambda: services.control.settings.linkedin_complete(arguments["code"], arguments["state"], arguments["redirectUri"]))
+    return Outcome({"status": status}, _publication(client))
+
+
+def linkedin_disconnect(client, arguments: dict, caller: Caller, services: Services) -> Outcome:
+    return Outcome({"status": _refusal(services.control.settings.linkedin_disconnect)}, _publication(client))
+
+
 def hashtags_of(client, arguments: dict, caller: Caller, services: Services) -> Outcome:
     return Outcome({"lineageId": arguments["story"], "hashtags": story_hashtags(client, arguments["story"])}, _publication(client))
 
@@ -289,7 +347,9 @@ def retry(client, arguments: dict, caller: Caller, services: Services) -> Outcom
 ANNOUNCEMENT_HANDLERS: dict[str, tuple[Callable[..., Outcome], bool]] = {
     "announcements_dry_run": (dry_run, True), "announcements_pause": (pause, False), "announcements_resume": (resume, False),
     "announcements_settings_show": (settings_show, False), "announcements_settings_set": (settings_set, False), "announcements_settings_check": (settings_check, False), "announcements_account_status": (account_status, False),
-    "announcements_account_connect": (account_connect, False), "announcements_account_set_app": (account_set_app, False), "announcements_hashtags": (hashtags_of, False), "announcements_blocked": (blocked, False), "announcements_opportunities_search": (opportunities_search, False), "announcements_retry": (retry, False),
+    "announcements_account_connect": (account_connect, False), "announcements_account_set_app": (account_set_app, False),
+    "announcements_linkedin_status": (linkedin_status, False), "announcements_linkedin_save_app": (linkedin_save_app, False), "announcements_linkedin_set_author": (linkedin_set_author, False),
+    "announcements_linkedin_connect": (linkedin_connect, False), "announcements_linkedin_complete": (linkedin_complete, False), "announcements_linkedin_disconnect": (linkedin_disconnect, False), "announcements_hashtags": (hashtags_of, False), "announcements_blocked": (blocked, False), "announcements_opportunities_search": (opportunities_search, False), "announcements_retry": (retry, False),
 }
 
 

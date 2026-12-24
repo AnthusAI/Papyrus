@@ -197,3 +197,34 @@ def step_passes_linkedin(context):
 @then("its length check fails on X")
 def step_fails_x(context):
     assert context.checks["x"]["length"] is False
+
+
+def function_answer(context, operation, groups, payload):
+    from papyrus_content.announcements.linkedin_actions import handle_linkedin
+
+    return handle_linkedin(operation, payload, groups, "someone", context.world.accounts)
+
+
+@when("an editor asks the function to save the LinkedIn app keys")
+def step_editor_saves(context):
+    context.function_answer = function_answer(context, "announcementsLinkedInSaveApp", ["editor"], {"clientId": "client-1", "clientSecret": "secret-1"})
+
+
+@then('the function refuses with "{message}"')
+def step_function_refuses(context, message):
+    assert context.function_answer["ok"] is False and context.function_answer["message"] == message, context.function_answer
+
+
+@then("an editor can read the LinkedIn connection through the function")
+def step_editor_reads(context):
+    assert function_answer(context, "announcementsLinkedInStatus", ["editor"], {})["ok"] is True
+
+
+@when('an admin asks the function to save the LinkedIn app keys "{client_id}" and "{client_secret}"')
+def step_admin_saves(context, client_id, client_secret):
+    context.function_answer = function_answer(context, "announcementsLinkedInSaveApp", ["admin"], {"clientId": client_id, "clientSecret": client_secret})
+
+
+@then('the function\'s answer holds no "{secret}"')
+def step_answer_no_secret(context, secret):
+    assert context.function_answer["ok"] is True and secret not in json.dumps(context.function_answer), context.function_answer

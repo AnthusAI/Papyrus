@@ -816,6 +816,12 @@ Social announcements.
 | `papyrus announcements testers list` | List the addresses besides yours that may be sent a test copy. | editorial | MCP and CLI |
 | `papyrus announcements testers create <address>` | Allow an address to be sent test copies (admins). | editorial | MCP and CLI |
 | `papyrus announcements testers delete <address>` | Stop allowing an address to be sent test copies (admins). | editorial | MCP and CLI |
+| `papyrus announcements linkedin show` | Show the LinkedIn connection and how long its access lasts. | editorial | MCP and CLI |
+| `papyrus announcements linkedin author --author-type organization|person [--author-id VALUE]` | Choose who posts on LinkedIn: a company page or a member. | editorial | MCP and CLI |
+| `papyrus announcements linkedin connect [--redirect-uri VALUE]` | Start the LinkedIn sign-in and print the address to open. | editorial | MCP and CLI |
+| `papyrus announcements linkedin complete --code VALUE --state VALUE --redirect-uri VALUE` | Finish the LinkedIn sign-in with the code LinkedIn gave. | editorial | MCP and CLI |
+| `papyrus announcements linkedin disconnect` | Forget the LinkedIn tokens and pause LinkedIn announcements. | editorial | MCP and CLI |
+| `papyrus announcements save-linkedin-app-keys [--client-id VALUE] [--dry-run] [--input-file VALUE]` | Save the LinkedIn app's client ID and secret. | cli | CLI only |
 | `papyrus announcements save-x-app-keys [--client-id VALUE] [--dry-run] [--input-file VALUE]` | Save the X app's client ID and secret. | cli | CLI only |
 <!-- /generated:commands:announcements -->
 
