@@ -51,4 +51,4 @@ def test_a_write_hands_on_its_receipts_and_keeps_the_rest_of_its_arguments():
 
 def test_a_command_that_is_not_a_picture_write_keeps_its_own_guidance_argument():
     arguments = {"guidance": "Open with what changed.", "channel": "x"}
-    assert receipts.take_guidance("announcements learned propose", arguments) == (arguments, [])
+    assert take_guidance("announcements learned propose", arguments) == (arguments, [])
