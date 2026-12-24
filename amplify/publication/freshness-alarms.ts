@@ -19,6 +19,8 @@ import type { Construct } from "constructs";
 export const FRESHNESS_TASK = "freshness-check";
 export const FRESHNESS_METRIC_NAMESPACE = "Papyrus/Projection";
 export const UNBUILT_MINUTES_METRIC = "UnbuiltPublishMinutes";
+/** The oldest waiting Story alone, counted from its request: the alarm watches this, so a slow background redraw of every page cannot raise it. */
+export const UNBUILT_STORY_MINUTES_METRIC = "UnbuiltStoryMinutes";
 export const FRESHNESS_CHECK_INTERVAL = Duration.minutes(15);
 /** Published work whose pages have not moved for this long is late. A Story builds in seconds to minutes; a pass part runs at most 15 minutes. */
 export const UNBUILT_MINUTES_THRESHOLD = 60;
@@ -32,11 +34,11 @@ export function addPublishedPagesFreshness(scope: Construct, contentActions: IFu
   });
   const alarm = new cloudwatch.Alarm(scope, "PublishedPagesBehindAlarm", {
     alarmDescription:
-      `${siteId}: published work has waited ${UNBUILT_MINUTES_THRESHOLD} minutes or more for its pages without progress, so the public site is behind. ` +
-      "The content-actions log line with freshness.waiting names the Stories (or __item-pages__, the pass over every page).",
+      `${siteId}: a published Story has waited ${UNBUILT_MINUTES_THRESHOLD} minutes or more for its pages, so the public site is behind. ` +
+      "The content-actions log line with freshness.waiting names the Stories. The pass over every page (__item-pages__) is in UnbuiltPublishMinutes, which no alarm watches.",
     metric: new cloudwatch.Metric({
       namespace: FRESHNESS_METRIC_NAMESPACE,
-      metricName: UNBUILT_MINUTES_METRIC,
+      metricName: UNBUILT_STORY_MINUTES_METRIC,
       dimensionsMap: { FunctionName: contentActions.functionName },
       statistic: "Maximum",
       period: FRESHNESS_CHECK_INTERVAL,

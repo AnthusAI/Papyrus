@@ -480,7 +480,7 @@ def refresh_site_pages_action(arguments: dict, who: str = "content-actions") -> 
         return {"ok": False, "operation": name, "error": {"code": "not_projected", "message": "This site does not project its pages to S3, so there is no edge cache to refresh from here."}}
     operation = PAGE_REFRESH_OPERATIONS.get(name)
     if operation is None:
-        return run_page_refresh(name, inputs, refresh_service(authoring_client(), who))
+        return run_page_refresh_handing_on(name, inputs, refresh_service(authoring_client(), who))
     if inputs.pop("jobStatus", False) is True:
         return rerender_status_action(inputs)
     background = inputs.pop("async", False) is True
@@ -520,7 +520,7 @@ def refresh_site_pages_action(arguments: dict, who: str = "content-actions") -> 
             "rendered": {"ok": None, "scheduled": True, "requested": (checked.get("rendered") or {}).get("count", 0), "errors": []},
             "invalidation": {"ok": True, "status": "scheduled" if inputs.get("invalidate", True) is not False else "not-requested", "paths": checked["invalidation"]["paths"], "count": checked["invalidation"]["count"], "requests": [], "cost": checked["invalidation"]["cost"]},
         }
-    return run_page_refresh(name, inputs, service)
+    return run_page_refresh_handing_on(name, inputs, service)
 
 
 def ensure_default_editorial_policies(client) -> None:
@@ -720,18 +720,29 @@ SWEEP_AFTER_MINUTES = 10.0   # the freshness check asks again for work that has 
 BUILD_TASKS = ("item", "item-pages", "drain", DEPLOY_RENDER_TASK)   # the tasks that queue themselves in the build queue when the site is busy
 
 
+def run_page_refresh_handing_on(name: str, inputs: dict, service) -> dict:
+    """A person's or agent's page refresh holds the lease while it runs, and a drain that came meanwhile went away busy: on finishing, ask for what is queued."""
+    try:
+        return run_page_refresh(name, inputs, service)
+    finally:
+        after_release(publish_jobs_from_environment())
+
+
 def run_projection_task(task: dict, lambda_context=None) -> dict:
     """An asynchronous projection task. Raising makes Lambda retry it, then send the event to the dead letter queue: only a real error should.
 
     A site that is busy is not an error. A task that finds the lease held is kept (``defer_projection_task``) and asked for again when the lease is let go, however
     long that takes, so it never uses up its retries on waiting."""
     try:
-        return _run_projection_task(task, lambda_context)
+        answer = _run_projection_task(task, lambda_context)
     except ProjectionLeaseHeld as held:  # another projection of this publication outlasted the wait
         jobs = publish_jobs_from_environment()
         if jobs is None or task.get("task") in BUILD_TASKS:
             raise ProjectionTaskFailed(f"{task.get('task')}: {held}") from held
         return defer_projection_task(jobs, task, held)
+    if task.get("task") not in BUILD_TASKS and task.get("task") != FRESHNESS_TASK:
+        after_release(publish_jobs_from_environment())   # a drain that came while this task held the lease went away busy: whatever is queued is asked for now
+    return answer
 
 
 def defer_projection_task(jobs, task: dict, held: ProjectionLeaseHeld) -> dict:
@@ -756,7 +767,9 @@ def _deadline_of(lambda_context) -> float:
 def build_item_job(client, context, jobs, item_id: str, job_id: str | None, *, unpublished: bool = False, published: dict | None = None):
     """Build one item's pages under the lease the caller holds, with its job record kept up to date. Returns the report."""
     request_meter.add_units(1)   # the build budget grows with the Stories built in this invocation, never with the size of the site
+    requested_at = None
     if jobs is not None:
+        requested_at = (jobs.status(item_id) or {}).get("requestedAt")
         jobs.take(item_id)
         job_id = jobs.start(item_id, job_id)
     try:
@@ -777,6 +790,9 @@ def build_item_job(client, context, jobs, item_id: str, job_id: str | None, *, u
         if not report.ok:
             outcome["error"] = "; ".join(report.errors)
         jobs.finish(item_id, job_id, ok=report.ok, outcome=outcome)
+        if requested_at is not None:
+            written_at = time.time()
+            print(json.dumps({"event": "papyrus_story_pages_built", "itemId": item_id, "requestedAt": requested_at, "writtenAt": round(written_at, 3), "waitSeconds": round(max(0.0, written_at - float(requested_at)), 1), "ok": report.ok}))
     return report
 
 

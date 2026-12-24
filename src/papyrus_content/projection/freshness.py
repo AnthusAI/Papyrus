@@ -24,6 +24,8 @@ FRESHNESS_TASK = "freshness-check"
 METRIC_NAMESPACE = "Papyrus/Projection"
 UNBUILT_MINUTES_METRIC = "UnbuiltPublishMinutes"
 UNBUILT_COUNT_METRIC = "UnbuiltPublishes"
+STORY_MINUTES_METRIC = "UnbuiltStoryMinutes"   # the oldest waiting Story alone: the late-Story alarm watches this, not the background redraw
+STORY_COUNT_METRIC = "UnbuiltStories"
 ITEM_PAGES_JOB = "__item-pages__"   # the same key content-actions gives the item-pages pass
 
 
@@ -39,6 +41,11 @@ def waiting_since(job: dict) -> float | None:
     return requested
 
 
+def is_story_job(item_id: str) -> bool:
+    """A Story's build, as against the item-pages pass, a deploy's render or a deferred task (every other key starts with two underscores)."""
+    return not item_id.startswith("__")
+
+
 def check(jobs: PublishJobs, *, clock: Callable[[], float] = time.time) -> dict:
     """The site's unfinished builds and how long the oldest has waited, read by key from the lock table."""
     now = clock()
@@ -49,9 +56,16 @@ def check(jobs: PublishJobs, *, clock: Callable[[], float] = time.time) -> dict:
         since = waiting_since(job) if job is not None else None
         if since is None:
             continue
-        waiting.append({"itemId": item_id, "state": job.get("state"), "minutes": round(max(0.0, now - since) / 60.0, 1)})
+        entry = {"itemId": item_id, "state": job.get("state"), "minutes": round(max(0.0, now - since) / 60.0, 1)}
+        if is_story_job(item_id):
+            entry["storyMinutes"] = round(max(0.0, now - float(job.get("requestedAt") or since)) / 60.0, 1)   # a Story's wait counts from the request, whatever its state
+        waiting.append(entry)
     waiting.sort(key=lambda entry: entry["minutes"], reverse=True)
-    return {"unbuilt": len(waiting), "oldestMinutes": waiting[0]["minutes"] if waiting else 0.0, "waiting": waiting}
+    stories = [entry["storyMinutes"] for entry in waiting if "storyMinutes" in entry]
+    return {
+        "unbuilt": len(waiting), "oldestMinutes": waiting[0]["minutes"] if waiting else 0.0, "waiting": waiting,
+        "unbuiltStories": len(stories), "oldestStoryMinutes": max(stories) if stories else 0.0,
+    }
 
 
 def metric_line(result: dict, function_name: str | None = None) -> str:
@@ -64,13 +78,18 @@ def metric_line(result: dict, function_name: str | None = None) -> str:
                     {
                         "Namespace": METRIC_NAMESPACE,
                         "Dimensions": [["FunctionName"]],
-                        "Metrics": [{"Name": UNBUILT_MINUTES_METRIC, "Unit": "None"}, {"Name": UNBUILT_COUNT_METRIC, "Unit": "Count"}],
+                        "Metrics": [
+                            {"Name": UNBUILT_MINUTES_METRIC, "Unit": "None"}, {"Name": UNBUILT_COUNT_METRIC, "Unit": "Count"},
+                            {"Name": STORY_MINUTES_METRIC, "Unit": "None"}, {"Name": STORY_COUNT_METRIC, "Unit": "Count"},
+                        ],
                     }
                 ],
             },
             "FunctionName": function_name or os.environ.get("AWS_LAMBDA_FUNCTION_NAME", "unknown"),
             UNBUILT_MINUTES_METRIC: result["oldestMinutes"],
             UNBUILT_COUNT_METRIC: result["unbuilt"],
+            STORY_MINUTES_METRIC: result["oldestStoryMinutes"],
+            STORY_COUNT_METRIC: result["unbuiltStories"],
             "freshness": {"waiting": result["waiting"]},
         }
     )

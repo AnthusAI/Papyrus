@@ -598,6 +598,31 @@ class AsynchronousPublishTest(LockTableCase):
                 handler.run_projection_task({"task": "item", "itemId": "story-1"}, None)
         self.assertIn("item:", str(raised.exception))
 
+    def test_a_drain_that_came_while_another_task_held_the_lease_is_answered_when_that_task_finishes(self) -> None:
+        self.publish()
+        self.jobs.enqueue("story-1")
+        with mock.patch.object(handler, "_run_projection_task", return_value={"ok": True}):
+            handler.run_projection_task({"task": "home-page-snapshot"}, None)
+        self.assertEqual(self.scheduled[-1], {"task": "drain"})
+
+    def test_a_pass_stopped_part_way_always_leaves_a_drain_coming(self) -> None:
+        self.fake_item_pages(stop_at="story-5")
+        handler.schedule_item_pages(None)
+        handler.handler({"projectionTask": self.scheduled[0]}, self.invocation(handler.DRAIN_RESERVE_SECONDS))
+        self.assertEqual(self.jobs_status("__item-pages__")["state"], QUEUED)
+        self.assertEqual(self.scheduled[-1], {"task": "drain"})
+
+    def test_each_story_build_logs_when_it_was_asked_for_and_when_its_pages_were_written(self) -> None:
+        self.publish()
+        printed: list[str] = []
+        with mock.patch("builtins.print", side_effect=lambda *args, **kwargs: printed.append(" ".join(map(str, args)))):
+            handler.handler({"projectionTask": self.scheduled[0]}, None)
+        built = [json.loads(line) for line in printed if "papyrus_story_pages_built" in line]
+        self.assertEqual(len(built), 1)
+        self.assertEqual(built[0]["itemId"], "story-1")
+        self.assertGreaterEqual(built[0]["writtenAt"], built[0]["requestedAt"])
+        self.assertIn("waitSeconds", built[0])
+
     def test_every_invocation_is_one_metered_run_named_after_what_it_does(self) -> None:
         self.assertEqual(handler.metered_caller({"fieldName": "publishItem"}), ("lambda:content-actions:publishItem", False))
         self.assertEqual(handler.metered_caller({"projectionTask": {"task": "item"}}), ("lambda:content-actions:item", False))
