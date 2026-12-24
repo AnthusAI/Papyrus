@@ -1639,6 +1639,12 @@ def create_story_from_reference_action(arguments: dict, actor: str) -> dict:
     return {"ok": True, **result}
 
 
+def refuse_identity_pool_caller(identity: dict) -> None:
+    """An IAM call made with a signed-in account's own identity pool role is not an operator's: only an editor's session or an IAM role of the account may ask."""
+    if any(identity.get(key) for key in ("cognitoIdentityId", "cognitoIdentityPoolId", "cognitoIdentityAuthType")):
+        raise PermissionError("An editor, or an operator on one of the account's own IAM roles, is required.")
+
+
 def _require_agent_staff(identity: dict) -> None:
     from papyrus_content.staff_groups import has_editor_rights
     issuer = os.environ.get("PAPYRUS_USER_POOL_ISSUER")
@@ -2016,6 +2022,7 @@ def _handle_field(event):
         if field == "suggestReferenceLinks":
             return suggest_reference_links_action(arguments)
         if field == "referenceNeighbours":
+            refuse_identity_pool_caller(event.get("identity") or {})
             return reference_neighbours_action(arguments)
         if field == "refreshSitePages":
             return refresh_site_pages_action(arguments, actor)
