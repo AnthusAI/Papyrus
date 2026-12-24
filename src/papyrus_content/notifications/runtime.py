@@ -245,8 +245,8 @@ def wired_for_x(environment: Mapping[str, str]) -> bool:
 
 
 def wired_for_linkedin(environment: Mapping[str, str]) -> bool:
-    """Only a function provisioned with the announcements stores and the LinkedIn queue builds the LinkedIn channel, for the same reason as X's."""
-    return bool(environment.get("LINKEDIN_QUEUE_URL") and environment.get("X_CONNECTION_TABLE"))
+    """Only a function provisioned with the LinkedIn connection table builds the LinkedIn channel. It has its own variables (not X's), so a LinkedIn function is never wired for X, whose settings, spend ledger and token parameters its role does not hold."""
+    return bool(environment.get("LINKEDIN_QUEUE_URL") and environment.get("LINKEDIN_CONNECTION_TABLE"))
 
 
 def linkedin_wiring(environment: Mapping[str, str], ssm: Any) -> LinkedInWiring:
@@ -258,9 +258,9 @@ def linkedin_wiring(environment: Mapping[str, str], ssm: Any) -> LinkedInWiring:
     from papyrus_content.announcements.linkedin_account import ConnectionRowPauses, LinkedInAccounts, LinkedInEndpoints
     from papyrus_content.announcements.stores import DynamoConnection, SsmParameters
 
-    connection = DynamoConnection(boto3.resource("dynamodb").Table(environment["X_CONNECTION_TABLE"]), time.time, connection_id="linkedin")
+    connection = DynamoConnection(boto3.resource("dynamodb").Table(environment["LINKEDIN_CONNECTION_TABLE"]), time.time, connection_id="linkedin")
     accounts = LinkedInAccounts(site_id=environment["SITE_ID"], endpoints=LinkedInEndpoints(), parameters=SsmParameters(ssm), connection=connection, pauses=ConnectionRowPauses(connection),
-                                lease_seconds=float(environment["X_REFRESH_LEASE_SECONDS"]))
+                                lease_seconds=float(environment["LINKEDIN_REFRESH_LEASE_SECONDS"]))
     return LinkedInWiring(status=accounts.status, tokens=LinkedInTokens(accounts), guard=LinkedInGuard(accounts.status), http=UrllibHttp(timeout=X_HTTP_TIMEOUT_SECONDS))
 
 
