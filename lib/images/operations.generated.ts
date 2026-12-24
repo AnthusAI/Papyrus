@@ -86,6 +86,14 @@ export type ImageOperationName =
   | "announcements_lists_assemble"
   | "announcements_lists_update"
   | "announcements_lists_delete"
+  | "announcements_learned_list"
+  | "announcements_example_stop"
+  | "announcements_learned_rules_show"
+  | "announcements_learned_rules_propose"
+  | "announcements_learned_rules_learn"
+  | "announcements_learned_rules_accept"
+  | "announcements_learned_rules_reject"
+  | "announcements_learned_rules_retire"
   | "ratings_set"
   | "ratings_suggest"
   | "ratings_confirm"
@@ -2615,6 +2623,151 @@ export type AnnouncementsListsDeleteResult = {
   retired?: Record<string, unknown>;
 };
 
+/** List everything the drafter has learned for a channel: the active examples and the learned rules, each with who, when and how it is doing (drafts sent unedited and changed by a person). */
+export type AnnouncementsLearnedListInput = {
+  channel?: "x";
+  /** The kind of announcement, default story_published. */
+  kind?: string;
+};
+
+export type AnnouncementsLearnedListResult = {
+  /** The active examples, newest first. */
+  examples: Record<string, unknown>[];
+  /** The learned rules in force or retired. */
+  rules: Record<string, unknown>[];
+};
+
+/** Turn an example off: the next draft does not read it. It is recorded in the Delivery's history with who and why. */
+export type AnnouncementsExampleStopInput = {
+  /** The Delivery that is the example. */
+  delivery: string;
+  /** Why, in plain words. It is recorded with who and when. */
+  reason: string;
+};
+
+export type AnnouncementsExampleStopResult = {
+  id: string;
+  exampleState: string | null;
+  exampleScope?: string | null;
+};
+
+/** Show the site's learned rules: what the announce drafter learned from people's edits, with the Deliveries that show each and where it stands. */
+export type AnnouncementsLearnedRulesShowInput = {
+  state?: "proposed" | "accepted" | "rejected" | "retired";
+  /** The learned rule's id, as `learned show` lists it. */
+  rule?: string;
+};
+
+export type AnnouncementsLearnedRulesShowResult = {
+  /** The learned rules' version; 0 is a site that has never saved one. */
+  version: number;
+  /** The rules asked for. */
+  rules: Record<string, unknown>[];
+  /** How many accepted rules the drafter reads now. */
+  accepted: number;
+};
+
+/** Propose a rule the drafter should follow, with the Deliveries that show it and any that argue against it. It has no effect until an admin accepts it. */
+export type AnnouncementsLearnedRulesProposeInput = {
+  /** The channel the rule is for, for example x, or * for every channel. */
+  channel: string;
+  /** The kind of announcement, for example story_published, or * for every kind. */
+  kind: string;
+  /** What the drafter should do, in plain words (at most 600 characters). */
+  guidance: string;
+  severity?: "guidance" | "warn";
+  /** Why, in plain words. It is recorded with who and when. */
+  reason: string;
+  /** The Deliveries whose edits show this rule, their ids separated by commas. */
+  evidence: string;
+  /** Deliveries that argue against it, their ids separated by commas. */
+  against?: string;
+};
+
+export type AnnouncementsLearnedRulesProposeResult = {
+  /** The learned rules' version; 0 is a site that has never saved one. */
+  version: number;
+  /** The rules asked for. */
+  rules: Record<string, unknown>[];
+  /** How many accepted rules the drafter reads now. */
+  accepted: number;
+};
+
+/** Run the learner now: read what people changed in earlier posts, and propose the rules those edits teach, each tested against the posts people approved unchanged. */
+export type AnnouncementsLearnedRulesLearnInput = {
+  channel?: "x";
+  /** The kind of announcement, default story_published. */
+  kind?: string;
+};
+
+export type AnnouncementsLearnedRulesLearnResult = {
+  /** The ids of the rules proposed. */
+  proposed: string[];
+  /** Each candidate it did not propose, with why. */
+  skipped: Record<string, unknown>[];
+  /** The ids of the proposals to narrow or retire an accepted rule that later edits undid (one for a rule; a later edit strengthens it). */
+  narrowing: string[];
+  /** Each accepted rule it looked at and left alone, with why. */
+  notNarrowed: Record<string, unknown>[];
+  /** How many recorded edits it read. */
+  editsRead: number;
+  /** How many unchanged approved posts it tested the rules against. */
+  approvedPostsTested: number;
+  /** The learned rules' version after the run. */
+  version: number;
+};
+
+/** Accept a proposed rule: it is written into the writing guidelines as a new version, so from the next draft the drafter for its channel reads it. */
+export type AnnouncementsLearnedRulesAcceptInput = {
+  /** The learned rule's id, as `learned show` lists it. */
+  rule: string;
+  /** Why, in plain words. It is recorded with who and when. */
+  reason: string;
+};
+
+export type AnnouncementsLearnedRulesAcceptResult = {
+  /** The learned rules' version; 0 is a site that has never saved one. */
+  version: number;
+  /** The rules asked for. */
+  rules: Record<string, unknown>[];
+  /** How many accepted rules the drafter reads now. */
+  accepted: number;
+};
+
+/** Reject a proposed rule. It is remembered, so the same words are not proposed again unless new Deliveries show them. */
+export type AnnouncementsLearnedRulesRejectInput = {
+  /** The learned rule's id, as `learned show` lists it. */
+  rule: string;
+  /** Why, in plain words. It is recorded with who and when. */
+  reason: string;
+};
+
+export type AnnouncementsLearnedRulesRejectResult = {
+  /** The learned rules' version; 0 is a site that has never saved one. */
+  version: number;
+  /** The rules asked for. */
+  rules: Record<string, unknown>[];
+  /** How many accepted rules the drafter reads now. */
+  accepted: number;
+};
+
+/** Retire an accepted rule at any time: the next draft does not read it. */
+export type AnnouncementsLearnedRulesRetireInput = {
+  /** The learned rule's id, as `learned show` lists it. */
+  rule: string;
+  /** Why, in plain words. It is recorded with who and when. */
+  reason: string;
+};
+
+export type AnnouncementsLearnedRulesRetireResult = {
+  /** The learned rules' version; 0 is a site that has never saved one. */
+  version: number;
+  /** The rules asked for. */
+  rules: Record<string, unknown>[];
+  /** How many accepted rules the drafter reads now. */
+  accepted: number;
+};
+
 /** Give a Story a star rating, 1 to 5. A person or an agent in a signed-in session rates; an unattended agent suggests with ratings_suggest. */
 export type RatingsSetInput = {
   /** The lineage id of the Story. */
@@ -3588,6 +3741,14 @@ export interface ImageOperations {
   announcements_lists_assemble: { input: AnnouncementsListsAssembleInput; result: AnnouncementsListsAssembleResult };
   announcements_lists_update: { input: AnnouncementsListsUpdateInput; result: AnnouncementsListsUpdateResult };
   announcements_lists_delete: { input: AnnouncementsListsDeleteInput; result: AnnouncementsListsDeleteResult };
+  announcements_learned_list: { input: AnnouncementsLearnedListInput; result: AnnouncementsLearnedListResult };
+  announcements_example_stop: { input: AnnouncementsExampleStopInput; result: AnnouncementsExampleStopResult };
+  announcements_learned_rules_show: { input: AnnouncementsLearnedRulesShowInput; result: AnnouncementsLearnedRulesShowResult };
+  announcements_learned_rules_propose: { input: AnnouncementsLearnedRulesProposeInput; result: AnnouncementsLearnedRulesProposeResult };
+  announcements_learned_rules_learn: { input: AnnouncementsLearnedRulesLearnInput; result: AnnouncementsLearnedRulesLearnResult };
+  announcements_learned_rules_accept: { input: AnnouncementsLearnedRulesAcceptInput; result: AnnouncementsLearnedRulesAcceptResult };
+  announcements_learned_rules_reject: { input: AnnouncementsLearnedRulesRejectInput; result: AnnouncementsLearnedRulesRejectResult };
+  announcements_learned_rules_retire: { input: AnnouncementsLearnedRulesRetireInput; result: AnnouncementsLearnedRulesRetireResult };
   ratings_set: { input: RatingsSetInput; result: RatingsSetResult };
   ratings_suggest: { input: RatingsSuggestInput; result: RatingsSuggestResult };
   ratings_confirm: { input: RatingsConfirmInput; result: RatingsConfirmResult };
@@ -3712,6 +3873,14 @@ export const IMAGE_OPERATIONS = {
   announcements_lists_assemble: { effect: "write", agentAllowed: true, agentRung: "draft", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements lists assemble" },
   announcements_lists_update: { effect: "write", agentAllowed: true, agentRung: "prepare", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements lists update" },
   announcements_lists_delete: { effect: "write", agentAllowed: true, agentRung: "prepare", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements lists delete" },
+  announcements_learned_list: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements learned list" },
+  announcements_example_stop: { effect: "write", agentAllowed: false, agentRung: "person", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements examples stop" },
+  announcements_learned_rules_show: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements learned show" },
+  announcements_learned_rules_propose: { effect: "write", agentAllowed: true, agentRung: "prepare", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements learned propose" },
+  announcements_learned_rules_learn: { effect: "write", agentAllowed: true, agentRung: "prepare", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements learned learn" },
+  announcements_learned_rules_accept: { effect: "write", agentAllowed: false, agentRung: "person", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements learned accept" },
+  announcements_learned_rules_reject: { effect: "write", agentAllowed: false, agentRung: "person", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements learned reject" },
+  announcements_learned_rules_retire: { effect: "write", agentAllowed: false, agentRung: "person", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements learned retire" },
   ratings_set: { effect: "write", agentAllowed: false, agentRung: "person", agentRefusal: "human_required", group: "ratings", command: "papyrus stories set-rating" },
   ratings_suggest: { effect: "write", agentAllowed: true, agentRung: "propose", agentRefusal: "human_required", group: "ratings", command: "papyrus stories rating suggest" },
   ratings_confirm: { effect: "write", agentAllowed: false, agentRung: "person", agentRefusal: "human_required", group: "ratings", command: "papyrus stories rating confirm" },

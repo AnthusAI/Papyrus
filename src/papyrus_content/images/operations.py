@@ -1445,6 +1445,95 @@ LIST_SETTINGS_OPERATIONS: tuple[Operation, ...] = (
 
 OPERATIONS = OPERATIONS + LIST_SETTINGS_OPERATIONS
 
+_RULE_ID = text("The learned rule's id, as `learned show` lists it.")
+_LEARNED_RULE = {"type": "object", "description": "One learned rule: id, channel, kind, guidance, severity, reason, evidence and against (Delivery ids), state (proposed, accepted, rejected or retired) and its history of who, when and why."}
+_LEARNED_RULES_RESULT = record({"version": whole(minimum=0, description="The learned rules' version; 0 is a site that has never saved one."), "rules": many(_LEARNED_RULE, "The rules asked for."),
+                                "accepted": whole("How many accepted rules the drafter reads now.", minimum=0)}, ("version", "rules", "accepted"))
+_LEARNED_RULE_EXAMPLE = {"id": "rule-0123456789abcdef0123", "channel": "x", "kind": "story_published", "guidance": "Open with what changed, not with the company's name.", "severity": "guidance",
+                         "reason": "Two people made the same change.", "evidence": ["announcement-a#x#site#g1", "announcement-b#x#site#g1"], "against": [], "state": "proposed",
+                         "history": [{"state": "proposed", "by": "announce-learner", "at": "2026-12-24T07:00:00Z", "note": "Two people made the same change."}]}
+
+LEARNED_RULE_OPERATIONS_TABLE: tuple[Operation, ...] = (
+    Operation(
+        "announcements_learned_list", ("learned", "list"), "List everything the drafter has learned for a channel: the active examples and the learned rules, each with who, when and how it is doing (drafts sent unedited and changed by a person).", "read",
+        obj({"channel": choice("x"), "kind": text("The kind of announcement, default story_published.")}),
+        record({"examples": many({"type": "object", "description": "An active example: delivery, scope, by, at, reason and health."}, "The active examples, newest first."),
+                "rules": many({"type": "object", "description": "An accepted or retired learned rule: id, state, channel, guidance, severity, accepted, retired and health."}, "The learned rules in force or retired.")}, ("examples", "rules")),
+        ("constraint_conflict", "invalid_input"),
+        (Example({"channel": "x"}, {"examples": [{"delivery": "announcement-1#x#handle#g1", "scope": "channel", "by": "ellie", "at": "2026-12-20T10:00:00Z", "reason": "Open with the verb.",
+                                                  "health": {"drafts": 4, "sentUnedited": 3, "changedByAPerson": 1, "notSent": 0}}], "rules": []}),),
+        group="announcements",
+        notes="Health is read from the stored Deliveries each time, newest first through the account index, back to the oldest item listed. A draft is under an example when it recorded reading it, and under a rule "
+              "when it recorded a writing guideline version that held the rule's file. A rule not yet accepted is not listed here (`learned show` lists every rule).",
+    ),
+    Operation(
+        "announcements_example_stop", ("examples", "stop"), "Turn an example off: the next draft does not read it. It is recorded in the Delivery's history with who and why.", "write",
+        obj({"delivery": text("The Delivery that is the example."), "reason": REASON}, ("delivery", "reason")),
+        record({"id": text(), "exampleState": {"type": ["string", "null"]}, "exampleScope": {"type": ["string", "null"]}}, ("id", "exampleState")), ("not_found", "constraint_conflict", "human_required"),
+        (Example({"delivery": "announcement-1#x#handle#g1", "reason": "It no longer matches how we write."}, {"id": "announcement-1#x#handle#g1", "exampleState": "off", "exampleScope": "channel"}),),
+        group="announcements", positional=("delivery",), agent_rung=PERSON_ONLY,
+        notes="A person's decision, or an agent in an admin's session. Only an active example is turned off. To retire a learned rule use `learned retire`, which saves a guideline version without it.",
+    ),
+    Operation(
+        "announcements_learned_rules_show", ("learned", "show"), "Show the site's learned rules: what the announce drafter learned from people's edits, with the Deliveries that show each and where it stands.", "read",
+        obj({"state": choice("proposed", "accepted", "rejected", "retired"), "rule": _RULE_ID}), _LEARNED_RULES_RESULT, ("not_found",),
+        (Example({"state": "proposed"}, {"version": 3, "rules": [_LEARNED_RULE_EXAMPLE], "accepted": 0}),),
+        group="announcements",
+        notes="Only an accepted rule reaches the drafter. A proposed one waits for an admin; a rejected one is remembered, so the same words are not proposed again unless new Deliveries show them.",
+    ),
+    Operation(
+        "announcements_learned_rules_propose", ("learned", "propose"), "Propose a rule the drafter should follow, with the Deliveries that show it and any that argue against it. It has no effect until an admin accepts it.", "write",
+        obj({"channel": text("The channel the rule is for, for example x, or * for every channel."), "kind": text("The kind of announcement, for example story_published, or * for every kind."),
+             "guidance": text("What the drafter should do, in plain words (at most 600 characters)."), "severity": choice("guidance", "warn"),
+             "reason": REASON, "evidence": text("The Deliveries whose edits show this rule, their ids separated by commas."), "against": text("Deliveries that argue against it, their ids separated by commas.")},
+            ("channel", "kind", "guidance", "reason", "evidence")),
+        _LEARNED_RULES_RESULT, ("constraint_conflict", "invalid_input", "stale_version"),
+        (Example({"channel": "x", "kind": "story_published", "guidance": "Open with what changed, not with the company's name.", "reason": "Two people made the same change.",
+                  "evidence": "announcement-a#x#site#g1,announcement-b#x#site#g1"}, {"version": 3, "rules": [_LEARNED_RULE_EXAMPLE], "accepted": 0}),),
+        group="announcements", agent_rung="prepare",
+        notes="On the signed-in lane the proposal is a request to the site's function, which takes an admin's sign-in. A rule starts as guidance or warn and is never a check that refuses a post: the floors and the checks every draft passes are not changed by it. The same words for the same channel and kind are one rule. "
+              "A rule an admin rejected is refused (constraint_conflict) unless a Delivery not seen before shows it.",
+    ),
+    Operation(
+        "announcements_learned_rules_learn", ("learned", "learn"), "Run the learner now: read what people changed in earlier posts, and propose the rules those edits teach, each tested against the posts people approved unchanged.", "write",
+        obj({"channel": choice("x"), "kind": text("The kind of announcement, default story_published.")}),
+        record({"proposed": many(text(), "The ids of the rules proposed."), "skipped": many({"type": "object"}, "Each candidate it did not propose, with why."),
+                "narrowing": many(text(), "The ids of the proposals to narrow or retire an accepted rule that later edits undid (one for a rule; a later edit strengthens it)."),
+                "notNarrowed": many({"type": "object"}, "Each accepted rule it looked at and left alone, with why."),
+                "editsRead": whole("How many recorded edits it read.", minimum=0), "approvedPostsTested": whole("How many unchanged approved posts it tested the rules against.", minimum=0),
+                "version": whole("The learned rules' version after the run.", minimum=0)}, ("proposed", "skipped", "narrowing", "notNarrowed", "editsRead", "approvedPostsTested", "version")),
+        ("constraint_conflict", "invalid_input"),
+        (Example({"channel": "x"}, {"proposed": ["rule-0123456789abcdef0123"], "skipped": [], "narrowing": [], "notNarrowed": [], "editsRead": 3, "approvedPostsTested": 12, "version": 4}),),
+        group="announcements", agent_rung="prepare",
+        notes="On the signed-in lane it proposes through the site's function, which takes an admin's sign-in. It also holds each accepted rule to the evidence that made it: when people changed drafts written under it in a way that undoes it, it proposes narrowing or retiring that rule, once, and a later edit strengthens the same proposal. It only proposes. One edit with no stated reason proposes nothing; a rule that more unchanged approved posts argue against than edits support is left out and said in `skipped`. "
+              "Nothing it proposes has any effect until an admin accepts it.",
+    ),
+    Operation(
+        "announcements_learned_rules_accept", ("learned", "accept"), "Accept a proposed rule: it is written into the writing guidelines as a new version, so from the next draft the drafter for its channel reads it.", "write",
+        obj({"rule": _RULE_ID, "reason": REASON}, ("rule", "reason")), _LEARNED_RULES_RESULT, ("not_found", "constraint_conflict", "human_required"),
+        (Example({"rule": "rule-0123456789abcdef0123", "reason": "Matches how we write."}, {"version": 4, "rules": [{**_LEARNED_RULE_EXAMPLE, "state": "accepted"}], "accepted": 1}),),
+        group="announcements", positional=("rule",), agent_rung=PERSON_ONLY,
+        notes="An admin only, a person or an agent in that admin's session; an unattended run is told human_required. Only a proposed rule is accepted. It saves a new version of the writing guidelines with the rule as a rule file "
+              "(the publication needs writing guidelines first) and records that version in the rule's history; the drafter reads the guidelines and nothing else.",
+    ),
+    Operation(
+        "announcements_learned_rules_reject", ("learned", "reject"), "Reject a proposed rule. It is remembered, so the same words are not proposed again unless new Deliveries show them.", "write",
+        obj({"rule": _RULE_ID, "reason": REASON}, ("rule", "reason")), _LEARNED_RULES_RESULT, ("not_found", "constraint_conflict", "human_required"),
+        (Example({"rule": "rule-0123456789abcdef0123", "reason": "Too narrow."}, {"version": 4, "rules": [{**_LEARNED_RULE_EXAMPLE, "state": "rejected"}], "accepted": 0}),),
+        group="announcements", positional=("rule",), agent_rung=PERSON_ONLY,
+        notes="An admin only, a person or an agent in that admin's session; an unattended run is told human_required.",
+    ),
+    Operation(
+        "announcements_learned_rules_retire", ("learned", "retire"), "Retire an accepted rule at any time: the next draft does not read it.", "write",
+        obj({"rule": _RULE_ID, "reason": REASON}, ("rule", "reason")), _LEARNED_RULES_RESULT, ("not_found", "constraint_conflict", "human_required"),
+        (Example({"rule": "rule-0123456789abcdef0123", "reason": "No longer wanted."}, {"version": 5, "rules": [{**_LEARNED_RULE_EXAMPLE, "state": "retired"}], "accepted": 0}),),
+        group="announcements", positional=("rule",), agent_rung=PERSON_ONLY,
+        notes="An admin only, a person or an agent in that admin's session. It saves a new version of the writing guidelines without the rule's file. Drafts already made keep their text; what the rule changed is not undone.",
+    ),
+)
+
+OPERATIONS = OPERATIONS + LEARNED_RULE_OPERATIONS_TABLE
+
 RATING_OPERATIONS: tuple[Operation, ...] = (
     Operation(
         "ratings_set", ("set",), "Give a Story a star rating, 1 to 5. A person or an agent in a signed-in session rates; an unattended agent suggests with ratings_suggest.", "write",

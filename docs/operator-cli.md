@@ -805,6 +805,14 @@ Social announcements.
 | `papyrus announcements lists assemble <list> [--dry-run]` | Make or refill a list's coming issue now. | editorial | MCP and CLI |
 | `papyrus announcements lists update <list> --reason VALUE [--entry VALUE]` | Add a list or replace one whole. | editorial | MCP and CLI |
 | `papyrus announcements lists delete <list> --reason VALUE` | Remove a list from the site's settings. | editorial | MCP and CLI |
+| `papyrus announcements learned show [--state proposed|accepted|rejected|retired] [--rule VALUE]` | Show the learned rules. | editorial | MCP and CLI |
+| `papyrus announcements learned propose --channel VALUE --kind VALUE --guidance VALUE --reason VALUE --evidence VALUE [--severity guidance|warn] [--against VALUE]` | Propose a rule for the drafter. | editorial | MCP and CLI |
+| `papyrus announcements learned list [--channel x] [--kind VALUE]` | List everything the drafter has learned, and how each is doing. | editorial | MCP and CLI |
+| `papyrus announcements examples stop <delivery> --reason VALUE` | Turn an example off. | editorial | MCP and CLI |
+| `papyrus announcements learned learn [--channel x] [--kind VALUE]` | Run the learner now. | editorial | MCP and CLI |
+| `papyrus announcements learned accept <learned rule> --reason VALUE` | Accept a proposed rule. | editorial | MCP and CLI |
+| `papyrus announcements learned reject <learned rule> --reason VALUE` | Reject a proposed rule. | editorial | MCP and CLI |
+| `papyrus announcements learned retire <learned rule> --reason VALUE` | Retire an accepted rule. | editorial | MCP and CLI |
 | `papyrus announcements review show [--channel VALUE] [--kind VALUE] [--list VALUE]` | Show the announcement review policy. | editorial | MCP and CLI |
 | `papyrus announcements set-review --approval none|soft|hard|inherit --reason VALUE [--channel VALUE] [--kind VALUE] [--list VALUE] [--on-instruction-of VALUE] [--quote VALUE] [--agent VALUE]` | Set the announcement review. | editorial | MCP and CLI |
 | `papyrus announcements set-delivery-review <delivery> --approval none|soft|hard [--on-instruction-of VALUE] [--quote VALUE] [--agent VALUE]` | Change the review of one Delivery that has not gone. | editorial | MCP and CLI |

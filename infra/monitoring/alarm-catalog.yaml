@@ -101,9 +101,14 @@ alarms:
   # Site freshness (PPY-2d24fe): published work that is not going live.
   - pattern: '^amplify-(?P<site>[a-z0-9]+)-.*-PublishedPagesBehindAlarm.*$'
     product: papyrus
-    what: Published work on a site has waited an hour or more for its pages without progress (a Story's own build, or the pass that renders every page and listing).
+    what: A published Story on a site has waited an hour or more for its pages (counted from its request; the redraw of every page has its own alarm).
     impact: The public site is behind what is published, so new or changed Stories are missing or stale for readers. It clears by itself once the builds finish.
-    next: "Search the site's content-actions log group for the latest freshness line (`freshness.waiting` names the Stories, or __item-pages__ for the pass over every page). Look in the same log for ProjectionTaskFailed or papyrus_publish_drain_failed to see why. Then run `papyrus system pages project --reconcile --dry-run` for that site before repairing."
+    next: "Search the site's content-actions log group for the latest freshness line (`freshness.waiting` names the Stories; `papyrus_story_pages_built` lines give each Story's wait). Look in the same log for ProjectionTaskFailed or papyrus_publish_drain_failed to see why. Then run `papyrus system pages project --reconcile --dry-run` for that site before repairing."
+  - pattern: '^amplify-(?P<site>[a-z0-9]+)-.*-ItemPagesPassBehindAlarm.*$'
+    product: papyrus
+    what: The redraw of every page on a site has been unfinished for six hours or more.
+    impact: Older pages may still show an earlier design or content. New Stories are not affected, since they build ahead of the redraw.
+    next: "Search the site's content-actions log group for papyrus_item_pages_part lines (where each part stopped) and for papyrus_projection_task_deferred or ProjectionTaskFailed. If no part has run for hours, run `papyrus system pages project --reconcile --dry-run` for that site before repairing."
   - pattern: '^amplify-(?P<site>[a-z0-9]+)-.*-ProjectionDeadLetterGrowthAlarm.*$'
     product: papyrus
     what: A site's projection task (a Story's pages, the pass over every page, a page refresh) failed for good in the last hour and went to the projection dead-letter queue.

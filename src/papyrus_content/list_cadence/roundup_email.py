@@ -36,6 +36,7 @@ TEMPLATE = "roundup"
 ENTRY = re.compile(r"^\[(?P<title>(?:\\.|[^\]\\])+)\]\((?P<url>[^)\s]+)\)\s*(?P<text>.*)$", re.DOTALL)
 CITATION = re.compile(r"\s*\[@[^\]]+\]")   # a Story's citation marker ([@source-key]) points into the Story's own references, which an issue does not carry
 PERIOD_WORDS = {"weekly": "week", "daily": "day"}
+CLOSING_TITLE = re.compile(r"^(?P<left>\d+) more stor(?:y|ies) didn.t fit in this email")   # the assembler's closing line (``landing_page.closing_block``): a pointer to the page, not a Story
 
 
 class RoundupError(ValueError):
@@ -76,7 +77,13 @@ class Roundup:
 
     @property
     def stories(self) -> int:
-        return sum(1 for entry in self.entries if entry.url)
+        return sum(1 for entry in self.entries if entry.url and not CLOSING_TITLE.match(entry.title))
+
+    @property
+    def left_out(self) -> int:
+        """How many Stories the closing line says did not fit, or 0 when the issue has none."""
+        found = [CLOSING_TITLE.match(entry.title) for entry in self.entries if entry.url]
+        return next((int(match["left"]) for match in found if match), 0)
 
 
 def _unescape(value: str) -> str:
@@ -131,7 +138,9 @@ def intro_of(roundup: Roundup, entry: Mapping[str, Any]) -> str:
     """A person's lead, or the count of Stories and the period they cover as the list's cadence names it."""
     if roundup.intro:
         return roundup.intro
-    count, period = roundup.stories, PERIOD_WORDS[entry["cadence"]]
+    count, period, left = roundup.stories, PERIOD_WORDS[entry["cadence"]], roundup.left_out
+    if left:
+        return f"{count} of the {count + left} stories from the past {period}."
     return f"{count} {'story' if count == 1 else 'stories'} from the past {period}."
 
 
