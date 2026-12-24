@@ -90,16 +90,13 @@ def step_status_done(context) -> None:
 @when("the second build starts while another projection holds the lease")
 def step_busy(context) -> None:
     context.jobs_case.lease.held_by_other = True
-    try:
-        handler.handler({"projectionTask": context.jobs_case.scheduled[1]}, None)
-    except handler.ProjectionTaskFailed as failed:
-        context.busy_failure = failed
+    context.busy_answer = handler.handler({"projectionTask": context.jobs_case.scheduled[1]}, None)
     context.jobs_case.lease.held_by_other = False
 
 
 @then("the second build waits a few seconds at most and leaves its story queued")
 def step_left_queued(context) -> None:
-    assert getattr(context, "busy_failure", None) is not None, "the busy build fails so that Lambda retries it"
+    assert context.busy_answer == {"ok": True, "queued": True}, "the busy build is not a failure: its story stays queued for the next drain"
     assert context.jobs_case.lease.wait_seconds <= handler.QUEUED_LEASE_WAIT_SECONDS
     assert context.jobs_case.jobs_status(context.stories[1])["state"] == QUEUED
     assert context.jobs_case.projected == []

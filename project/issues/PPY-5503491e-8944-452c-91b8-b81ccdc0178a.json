@@ -1,7 +1,7 @@
 {
   "id": "PPY-5503491e-8944-452c-91b8-b81ccdc0178a",
   "title": "M3: Every published Story gets a star suggestion that feeds announcements (MoM)",
-  "description": "**Tasks:** PPY-924693 (suggest on publish and on Reference accept); PPY-89f253 (agreement report; drop its dependency on PPY-994ff6).\n\n**Exit test (on MoM):** Ryan publishes a Story; a suggestion appears within the quiet window and joins the day's one review; confirming a five-star candidate produces an X draft with no other action; papyrus reports agreement by section. Closes epic PPY-24b2ac.",
+  "description": "**Tasks:** PPY-924693 (suggest on publish and on Reference accept); PPY-89f253 (agreement report; drop its dependency on PPY-994ff6).\n\n**Exit test (on MoM), redefined 2026-12-24 (the earlier wording is in the comments):** a Story that publishes unrated, such as a scheduled publish, gets a star suggestion within the quiet window that joins the day's one review; a person or an agent acting for Ryan confirms or changes it; agent-set ratings count for announcements; confirming a five-star candidate produces an X draft with no other action; papyrus reports agreement by section. Closes epic PPY-24b2ac.",
   "type": "story",
   "status": "open",
   "priority": 2,
@@ -47,10 +47,22 @@
         "model": "claude-sonnet-5-5",
         "name": "board-reconcile-2026-12-23"
       }
+    },
+    {
+      "id": "ec8badcc-5c21-44a5-8e0d-c31e21856a93",
+      "author": "unknown",
+      "text": "Redefined 2026-12-24 (coordinator, relaying that Ryan can change it back). The old exit test read: 'Ryan publishes a Story; a suggestion appears within the quiet window and joins the day's one review; confirming a five-star candidate produces an X draft with no other action; papyrus reports agreement by section.' Reason: on Machines on Machines every Story is rated by a person, or an agent acting for Ryan, while it is published (an unrated Story is not listed or announced), so the rating agent has had nothing to suggest on since 2026-11-27, and Ryan has decided that agents may set ratings on his instruction. New exit test: the rating agent suggests stars for every Story that publishes UNRATED (a scheduled publish is the case), a person or agent confirms or changes them, agent-set ratings count for announcements, and a confirmed five-star candidate gets its X draft with no other action. Test case: the Story scheduled to publish 2026-12-24 10:00 AM ET (AI Can Find More Than We Can Check), left unrated and unchanged; the check is read-only after the quiet window, and nobody but Ryan confirms the suggestion.",
+      "created_at": "2026-12-24T06:41:37.605257Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-sonnet-5-5",
+        "name": "board-reconcile-2026-12-23"
+      }
     }
   ],
   "created_at": "2026-11-22T19:02:56.194438Z",
-  "updated_at": "2026-12-24T05:12:30.018127Z",
+  "updated_at": "2026-12-24T06:41:38.038039Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

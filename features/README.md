@@ -219,4 +219,5 @@ Added by scripts/generate_feature_chapters.py. Move each entry into the group it
 
 <!-- generated:chapter-features -->
 - [A local test run only counts when the installed packages match the lock files](ci-lock-check.feature)
+- [The Announcements page sets up LinkedIn from any device](newsroom-announcements-linkedin.feature)
 <!-- /generated:chapter-features -->

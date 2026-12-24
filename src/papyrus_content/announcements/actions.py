@@ -14,6 +14,8 @@ from . import opportunity_inbox, opportunity_runs, opportunity_search
 from .channel import native_image_upload_supported
 from .opportunity_decisions import DecisionStore
 from .settings import AnnouncementSettings
+from .linkedin_account import LinkedInAccounts
+from .linkedin_actions import LINKEDIN_OPERATIONS, handle_linkedin
 from .x_account import AnnouncementError, XAccounts, has_media_permission
 
 READS = {"announcementsSettings", "announcementsXStatus", "announcementsXUsage", "announcementsXSpend"}
@@ -43,7 +45,7 @@ def is_operator_of_this_account(identity: Mapping[str, Any], account_id: str | N
 
 def handle_event(event: Mapping[str, Any], accounts: XAccounts, settings: AnnouncementSettings, ledger: Callable[[], Any] | None = None,
                  *, account_id: str | None = None, run_store: Callable[[], Any] | None = None,
-                 reference_lookup: Callable[[str], Any] | None = None) -> dict[str, Any]:
+                 reference_lookup: Callable[[str], Any] | None = None, linkedin: LinkedInAccounts | None = None) -> dict[str, Any]:
     """What the function does with one AppSync request: the operation is the GraphQL field (``appsync_event.operation_name``),
     the payload is the ``input`` argument, and the caller's groups and name come from the identity."""
     try:
@@ -60,6 +62,8 @@ def handle_event(event: Mapping[str, Any], accounts: XAccounts, settings: Announ
         payload = _payload((event.get("arguments") or {}).get("input"))
     except ValueError:
         return {"ok": False, "error": "invalid_input", "message": "The request input must be a JSON object."}
+    if operation in LINKEDIN_OPERATIONS:
+        return handle_linkedin(operation, payload, [group for group in groups if isinstance(group, str)], actor, linkedin)
     if operation in {PAID_SEARCH, RUN_HISTORY, INBOX, DECIDE}:
         try:
             if not {"editor", "admin"}.intersection(groups):

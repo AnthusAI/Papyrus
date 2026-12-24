@@ -15,7 +15,7 @@ from papyrus_content.markus_renderer.derive import derive_body
 from papyrus_content.projection.deploy_render import deploy_render_shell, drift_metric_line, queued_metric_line
 from papyrus_content.projection.freshness import FRESHNESS_TASK, check as freshness_check, metric_line as freshness_metric_line
 from papyrus_content.projection.lease import ProjectionLeaseHeld
-from papyrus_content.projection.publish_jobs import DONE, FAILED, QUEUED, RESUME_AFTER, RUNNING, publish_jobs_from_environment
+from papyrus_content.projection.publish_jobs import DEFERRED_TASK_PREFIX, DONE, FAILED, QUEUED, RESUME_AFTER, RUNNING, publish_jobs_from_environment
 from papyrus_content.projection.engine import project, project_all, project_item_pages
 from papyrus_content.projection.draft_trigger import DRAFT_PREVIEW_TASK, needs_build
 from papyrus_content.story_types import draft_previews_on
@@ -342,6 +342,10 @@ def interactive_waiting(context) -> bool:
     return lease is not None and lease.interactive_waiting()
 
 
+PASS_GUARANTEED_SECONDS = 120.0   # the least a part of the item-pages pass runs before a queued Story can stop it
+STORY_WAITING_CHECK_SECONDS = 5.0   # how often a long pass over every item page looks at the build queue (one read by key)
+
+
 def yielding_check(context, every: float = INTERACTIVE_CHECK_SECONDS):
     """A function that says, at most once per ``every`` seconds, whether an interactive task is waiting for this context's lease: for a long build to stop on."""
     last = [time.monotonic()]
@@ -351,6 +355,22 @@ def yielding_check(context, every: float = INTERACTIVE_CHECK_SECONDS):
             return False
         last[0] = time.monotonic()
         return interactive_waiting(context)
+
+    return waiting
+
+
+def story_waiting_check(jobs, every: float = STORY_WAITING_CHECK_SECONDS, guaranteed: float = PASS_GUARANTEED_SECONDS):
+    """A function that says, at most once per ``every`` seconds, whether a Story (or a deploy's render) is queued behind the pass that is running: for the pass to stop at.
+    Never within ``guaranteed`` seconds of the part's start: a site that publishes steadily still gives the pass that much of every part, and the part saves
+    where it stopped, so the pass finishes however busy the site is."""
+    started = last = time.monotonic()
+
+    def waiting() -> bool:
+        nonlocal last
+        if time.monotonic() - started < guaranteed or time.monotonic() - last < every:
+            return False
+        last = time.monotonic()
+        return bool(jobs.queued_items() - {ITEM_PAGES_JOB})
 
     return waiting
 
@@ -592,6 +612,19 @@ def run_deploy_render_task(client) -> dict:
     return finish_deploy_render(report, publish_jobs_from_environment())
 
 
+def running_render_version() -> str | None:
+    """The render fingerprint of the deploy this function's code belongs to (``PAPYRUS_RENDER_VERSION``, set with the code); None where there is none (a local run)."""
+    return (os.environ.get("PAPYRUS_RENDER_VERSION") or "").strip() or None
+
+
+def needs_newer_code(jobs, item_id: str) -> bool:
+    """Does this queued job name a code version other than the one running? Only a deploy's render does, and a newer deploy replaces the name, so another version here is an older drain."""
+    if item_id != DEPLOY_RENDER_JOB or running_render_version() is None:
+        return False
+    required = (jobs.status(DEPLOY_RENDER_JOB) or {}).get("requiresCode")
+    return bool(required) and required != running_render_version()
+
+
 def queue_deploy_render(held: ProjectionLeaseHeld) -> dict:
     """A deploy render that found the lease held waits in the build queue (the one the item-pages pass uses), where a drain builds it before anything else."""
     reason = f"another projection holds the lease until {held.expires_at:.0f} ({held.purpose}, {held.owner})"
@@ -601,6 +634,11 @@ def queue_deploy_render(held: ProjectionLeaseHeld) -> dict:
         schedule_projection_task({"task": DEPLOY_RENDER_TASK}, "deploy render")
         return {"ok": True, "queued": reason}
     job, joined = jobs.request(DEPLOY_RENDER_JOB, None)   # a render already queued reads the site when it starts, so it covers this deploy too
+    version = running_render_version()
+    moved_to_newer_code = joined and version is not None and job.get("requiresCode") != version
+    jobs.require_code(DEPLOY_RENDER_JOB, version)   # joined or not: the newest deploy's code is the one that must run it
+    if moved_to_newer_code:
+        schedule_projection_task({"task": "drain"}, "deploy render waits for the new code")   # the task of the earlier deploy may be running old code right now
     if not joined:
         schedule_projection_task({"task": DEPLOY_RENDER_TASK, "jobId": job["jobId"]}, "deploy render")
     return {"ok": True, "queued": reason, "jobId": job.get("jobId")}
@@ -673,15 +711,39 @@ def run_freshness_check() -> dict:
         return {"ok": True, "skipped": "no projection lock table"}
     result = freshness_check(jobs)
     print(freshness_metric_line(result))
+    if result["oldestMinutes"] >= SWEEP_AFTER_MINUTES:
+        after_release(jobs)   # whatever is waiting this long lost its holder, or was deferred as the holder let go: ask for it again
     return {"ok": True, **result}
 
 
+SWEEP_AFTER_MINUTES = 10.0   # the freshness check asks again for work that has waited this long
+BUILD_TASKS = ("item", "item-pages", "drain", DEPLOY_RENDER_TASK)   # the tasks that queue themselves in the build queue when the site is busy
+
+
 def run_projection_task(task: dict, lambda_context=None) -> dict:
-    """An asynchronous projection task. Raising makes Lambda retry it, then send the event to the dead letter queue."""
+    """An asynchronous projection task. Raising makes Lambda retry it, then send the event to the dead letter queue: only a real error should.
+
+    A site that is busy is not an error. A task that finds the lease held is kept (``defer_projection_task``) and asked for again when the lease is let go, however
+    long that takes, so it never uses up its retries on waiting."""
     try:
         return _run_projection_task(task, lambda_context)
-    except ProjectionLeaseHeld as held:  # another projection of this publication outlasted the wait: retry later
-        raise ProjectionTaskFailed(str(held)) from held
+    except ProjectionLeaseHeld as held:  # another projection of this publication outlasted the wait
+        jobs = publish_jobs_from_environment()
+        if jobs is None or task.get("task") in BUILD_TASKS:
+            raise ProjectionTaskFailed(f"{task.get('task')}: {held}") from held
+        return defer_projection_task(jobs, task, held)
+
+
+def defer_projection_task(jobs, task: dict, held: ProjectionLeaseHeld) -> dict:
+    key = jobs.defer_task(task)
+    print(json.dumps({"event": "papyrus_projection_task_deferred", "task": task.get("task"), "key": key, "reason": str(held)[:300]}))
+    return {"ok": True, "deferred": True, "key": key}
+
+
+def replay_deferred_tasks(jobs) -> None:
+    """Ask again for each task that found the site busy; one that finds it busy again is deferred again."""
+    for task in jobs.take_deferred_tasks():
+        schedule_projection_task({key: value for key, value in task.items() if key != "tenantId"}, "deferred task")
 
 
 def _deadline_of(lambda_context) -> float:
@@ -728,7 +790,9 @@ def build_item_pages_job(client, context, jobs, job_id: str | None, except_item_
         resume_after = (jobs.status(ITEM_PAGES_JOB) or {}).get(RESUME_AFTER)
         jobs.take(ITEM_PAGES_JOB)
         job_id = jobs.start(ITEM_PAGES_JOB, job_id)
-    interrupted = yielding_check(context)   # a part also ends for an interactive task waiting for the lease; the pass goes on in the next part
+    interactive_interrupted = yielding_check(context)   # a part also ends for an interactive task waiting for the lease; the pass goes on in the next part
+    story_interrupted = story_waiting_check(jobs) if jobs is not None else (lambda: False)   # and for a Story queued behind it: a publish never waits for a part to run its whole length
+    interrupted = lambda: interactive_interrupted() or story_interrupted()  # noqa: E731
     out_of_time = (lambda: interrupted()) if deadline is None else (lambda: time.monotonic() >= deadline or interrupted())
     if hasattr(context, "tolerate_unrenderable"):
         context.tolerate_unrenderable = True   # one Story that cannot be rendered is reported, never a pass that fails for ever
@@ -758,6 +822,27 @@ def drain_order(item_id: str) -> tuple[int, str]:
     return ({DEPLOY_RENDER_JOB: 0, ITEM_PAGES_JOB: 2}.get(item_id, 1), item_id)
 
 
+def oldest_request_first(jobs, waiting: list[str]) -> list[str]:
+    """Within each kind of work, the Story that was asked for first is built first, so the wait of every Story is bounded by the ones ahead of it."""
+    requested_at = getattr(jobs, "requested_at", None)
+    if requested_at is None or len(waiting) < 2:
+        return waiting
+    asked = requested_at(waiting)
+    return sorted(waiting, key=lambda item_id: (drain_order(item_id)[0], asked.get(item_id, 0.0), item_id))
+
+
+def hand_listing_to(fresh, jobs, item_id: str, listing_memo) -> None:
+    """Give a build the listing the last build in this drain read, so the list of published items is read once per drain and not once per build. Only a Story's
+    own build takes it, and only if that read began after the Story's job was asked for (``PublishedContentSource._listing_rows``): its row is in it."""
+    source = getattr(fresh, "source", None)
+    if source is None or not hasattr(source, "listing_memo") or listing_memo is None or item_id in (ITEM_PAGES_JOB, DEPLOY_RENDER_JOB):
+        return
+    requested_at = (jobs.requested_at([item_id]) or {}).get(item_id)
+    if requested_at is None:
+        return
+    source.listing_memo, source.listing_needed_since = listing_memo, requested_at
+
+
 def drain_queue(client, context, jobs, deadline: float, *, done: set[str], longest: float = 0.0) -> list[str]:
     """While this invocation holds the lease, build what is queued (publishes that found the site busy), until the deadline. Returns what it built.
 
@@ -767,16 +852,23 @@ def drain_queue(client, context, jobs, deadline: float, *, done: set[str], longe
     if jobs is None:
         return []
     built: list[str] = []
+    listing_memo = None
     while time.monotonic() < deadline:
-        waiting = sorted(jobs.queued_items() - done, key=drain_order)
+        waiting = sorted((item for item in jobs.queued_items() - done if not item.startswith(DEFERRED_TASK_PREFIX)), key=drain_order)
+        waiting = oldest_request_first(jobs, waiting)
         if not waiting:
             break
         item_id = waiting[0]
+        if needs_newer_code(jobs, item_id):
+            done.add(item_id)   # left queued for a drain that runs the code the deploy brought; this one, older, would write nothing and call it done
+            print(json.dumps({"event": "papyrus_render_left_for_newer_code", "itemId": item_id, "running": running_render_version()}))
+            continue
         if item_id != ITEM_PAGES_JOB and time.monotonic() + longest >= deadline:
             break
         done.add(item_id)
         fresh = projection_context(client)
         fresh.lease = context.lease   # the hold this invocation already has (nested holds share it)
+        hand_listing_to(fresh, jobs, item_id, listing_memo)
         started = time.monotonic()
         try:
             if item_id == ITEM_PAGES_JOB:
@@ -796,6 +888,7 @@ def drain_queue(client, context, jobs, deadline: float, *, done: set[str], longe
             if retry["task"] == "item":
                 retry["itemId"] = item_id
             schedule_projection_task(retry, f"drain: {error}")
+        listing_memo = getattr(getattr(fresh, "source", None), "listing_memo", None)
         try:
             if context.lease is not None:
                 context.lease.yield_to_interactive()   # a person's page refresh takes its turn between two builds
@@ -815,20 +908,11 @@ def after_release(jobs) -> None:
     if jobs is None:
         return
     try:
-        if jobs.queued_items():
+        replay_deferred_tasks(jobs)
+        if any(not item.startswith(DEFERRED_TASK_PREFIX) for item in jobs.queued_items()):
             schedule_projection_task({"task": "drain"}, "queued publishes")
     except Exception as error:  # noqa: BLE001 - the queued builds' own retries still run
         print(json.dumps({"event": "papyrus_publish_drain_not_scheduled", "error": f"{type(error).__name__}: {error}"[:500]}))
-
-
-def queued_item_pages_checkpoint(jobs) -> tuple[str, str, float | None] | None:
-    """Read the one retryable continuation: a paused pass and no other queued work."""
-    if jobs.queued_items() != {ITEM_PAGES_JOB}:
-        return None
-    job = jobs.status(ITEM_PAGES_JOB)
-    if not job or job.get("state") != QUEUED or not job.get("jobId") or not job.get(RESUME_AFTER):
-        return None
-    return job["jobId"], job[RESUME_AFTER], job.get("updatedAt")
 
 
 def run_queued_build(client, task: dict, lambda_context=None) -> dict:
@@ -860,8 +944,6 @@ def run_queued_build(client, task: dict, lambda_context=None) -> dict:
         return {"ok": True, "paths": [*report.written, *report.deleted]}
     shorten_lease_wait(context, QUEUED_LEASE_WAIT_SECONDS)
     deadline = _deadline_of(lambda_context)
-    background_drain = kind == "drain" and callable(getattr(lambda_context, "get_remaining_time_in_millis", None))
-    checkpoint = queued_item_pages_checkpoint(jobs) if background_drain else None
     report = deploy_answer = None
     built: list[str] = []
     try:
@@ -892,23 +974,16 @@ def run_queued_build(client, task: dict, lambda_context=None) -> dict:
                 if state == QUEUED:
                     jobs.enqueue(item_id)
                 return {"ok": True, "queued": state == QUEUED, "coveredBy": job.get("jobId")}
-            # Turned away before, and still queued: a job is touched only when its build met a busy site (or was paused between two parts). One queued while a build
-            # of it runs is built again after that build.
-            waited = item_id in jobs.queued_items() and (
-                state == RUNNING or (state == QUEUED and float(job.get("updatedAt") or 0) > float(job.get("requestedAt") or 0))
-            )
-            jobs.enqueue(item_id)   # whoever holds the lease builds it before letting go; this task's retry is the backstop
+            # The build met a busy site: it stays queued, whoever holds the lease builds it before letting go, and if that holder dies the freshness sweep asks again
+            # (``run_freshness_check``). Waiting is not a failure, so it never uses up this task's retries (a retry was once the only backstop, and a site busy for longer
+            # than two retries dead-lettered builds that were queued all along: PPY-ad356a, PPY-5e1d47).
+            jobs.enqueue(item_id)
             if state not in (QUEUED, RUNNING):
                 job, _joined = jobs.request(item_id, None)   # a record of the wait, so the freshness alarm sees a build that is never picked up
             jobs.touch(item_id, job_id or job["jobId"])
-            if waited:
-                # It was queued before this wait ended with the site still busy, so the holder finds it when it looks at the queue on letting go. Failing
-                # again would only leave a dead letter for a build that is going to happen (PPY-ad356a).
-                return {"ok": True, "queued": True}
+            return {"ok": True, "queued": True}
         if kind == "drain":
-            if checkpoint is None or queued_item_pages_checkpoint(jobs) != checkpoint:
-                return {"ok": True, "busy": True}
-            # The identical paused item-only pass is still waiting. Use Lambda's one redelivery of this event instead of starting a second drain here.
+            return {"ok": True, "busy": True}
         raise
     after_release(jobs)
     if deploy_answer is not None:

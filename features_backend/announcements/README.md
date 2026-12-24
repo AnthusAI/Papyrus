@@ -28,6 +28,7 @@ Settings, the rule list, the floors no setting can lower, and the agent that sta
 - [X's own rules decide whether it gets a Delivery](announcements-x-rules.feature)
 - [The three-star floor and the no-machine-five rule hold under every policy](announcement-review-floors.feature)
 - [A publication can require its cover on the X post](native-cover-announcement.feature)
+- [A publication announces its Stories on its LinkedIn page](linkedin-announcements.feature)
 - [A person requires native covers at a terminal, checked against what the backend reports](native-cover-settings-cli.feature)
 - [The announce agent listens for the changes that start an Announcement](announce-agent-definition.feature)
 - [A page going live and a rating change reach the announce agent durably](announce-durable-triggers.feature)
