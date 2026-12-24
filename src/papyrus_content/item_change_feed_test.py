@@ -129,14 +129,17 @@ def test_the_handler_sends_through_the_wake_queue_and_reports_a_failed_record():
     environment = {"PAPYRUS_AGENT_PUBLICATION_ID": "sample", "PAPYRUS_GRAPHQL_ENDPOINT": SITE.appsync_endpoint, "PAPYRUS_TENANT_ID": "alpha", "PAPYRUS_SITE_BUCKET": "bucket"}
     index = type("Index", (), {"document": staticmethod(lambda: {"changes": {"Item/version_created": [listener("fact-check")]}})})()
     sent = []
-    assert module.handler(event, index=index, send=sent.append, environment=environment, gate=NO_GATE) == {"batchItemFailures": []}
+    assert module.handler(event, index=index, send=sent.append, environment=environment, gate=NO_GATE, enabled=lambda agent: True) == {"batchItemFailures": []}
     assert [agent_wakes.wake_of(request)["key"] for request in sent] == ["fact-check|s|s-v4|version_created"]
 
     def refuse(request):
         raise OSError("queue unavailable")
 
-    assert module.handler(event, index=index, send=refuse, environment=environment, gate=NO_GATE) == {"batchItemFailures": [{"itemIdentifier": "7"}]}
+    assert module.handler(event, index=index, send=refuse, environment=environment, gate=NO_GATE, enabled=lambda agent: True) == {"batchItemFailures": [{"itemIdentifier": "7"}]}
     assert module.handler({"Records": []}, index=index, send=refuse, environment=environment) == {"batchItemFailures": []}
+    sent.clear()
+    assert module.handler(event, index=index, send=sent.append, environment=environment, gate=NO_GATE, enabled=lambda agent: False) == {"batchItemFailures": []}
+    assert sent == [], "a disabled agent gets no wake"
 
 
 # --- a rating changed in place (PPY-e3bb2b) --------------------------------------------------------------------------------------------------------

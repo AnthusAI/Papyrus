@@ -62,7 +62,7 @@ def receive(context):
            "PAPYRUS_CHANGE_FEED_STREAMS": json.dumps([{"table": t, "stream": t} for t in ("Message", "ReviewRequest")]),
            "PAPYRUS_STORY_SOURCE_STREAMS": json.dumps([{"table": t, "stream": t} for t in ("ModelAttachment", "ItemTag", "MediaAsset")])}
     for _ in range(2):
-        result = module.handler({"Records": context.source_records}, index=SimpleNamespace(document=lambda: {}), send=lambda _: None,
+        result = module.handler({"Records": context.source_records}, index=SimpleNamespace(document=lambda: {}), send=lambda _: None, enabled=lambda agent: True,
                              environment=env, dynamo=SimpleNamespace(put_item=put), item_of=lambda _: {"id": "v1", "lineageId": "a", "tenantId": "tenant"},
                              thread_of=lambda _: {"tenantId": "tenant", "primaryAnchorKind": "item", "primaryAnchorLineageId": "a", "threadKind": "story_reporting"})
         assert result == {"batchItemFailures": []}, result
