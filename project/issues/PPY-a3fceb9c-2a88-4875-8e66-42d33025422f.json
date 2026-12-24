@@ -174,10 +174,22 @@
         "model": "claude-sonnet-5-5",
         "name": "board-reconcile-2026-12-23"
       }
+    },
+    {
+      "id": "1e124cdb-4d1b-4507-86fc-2460a4119d66",
+      "author": "unknown",
+      "text": "Ryan, 2026-12-24 17:04Z: \"Yes we need to continue the always-on agents architecture.\" (answering the coordinator's question about restarting it.) November's freeze is lifted for three steps only, in this order: (1) the cleanup (hygiene) agent, (2) the old start paths, (3) source intake and auto-accept. One shared piece of logic for every site, only settings differ; no change to an agreed design without asking; no web frontend work in the cloud. This replaces the 2026-12-23 note that no agent work is in progress: step 1 is under way (PPY-12e3ce). The newsletter work under PPY-79c915 is live separately for Machines on Machines.",
+      "created_at": "2026-12-24T17:05:38.907245Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-sonnet-5-5",
+        "name": "board-reconcile-2026-12-24"
+      }
     }
   ],
   "created_at": "2026-11-16T22:42:23.490946Z",
-  "updated_at": "2026-12-23T23:56:44.645238Z",
+  "updated_at": "2026-12-24T17:05:38.922936Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
