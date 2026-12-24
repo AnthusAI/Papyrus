@@ -17,10 +17,22 @@
       "text": "Check FAILED 2026-12-15 on MoM 6.33.0: the MoM connector papyrus_write 'stories page refresh item-idea-0011976625727c7c --confirm' returned 'Internal error' (no job key). The CLI refresh does start and status shows running/failed with reasons. Left open.",
       "created_at": "2026-12-15T15:56:56.157401Z",
       "comment_type": "default"
+    },
+    {
+      "id": "7f80bc2c-55f9-42a0-ba44-9854146f09c8",
+      "author": "unknown",
+      "text": "Board check 2026-12-24: the fix is merged (ae7837f13: the connector starts a page re-render and says how it ended). The 2026-12-15 live check on MoM 6.33.0 failed before it; stays open until a live check on a current release passes.",
+      "created_at": "2026-12-24T00:09:10.574276Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-sonnet-5-5",
+        "name": "board-reconcile-2026-12-23"
+      }
     }
   ],
   "created_at": "2026-12-15T04:15:18.952172Z",
-  "updated_at": "2026-12-15T15:56:56.157721Z",
+  "updated_at": "2026-12-24T00:09:10.586350Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

@@ -41,7 +41,8 @@ EXISTENCE_CONFIRMED = "confirmed"
 MINIMUM_SUPPORTING_QUOTE_LETTERS = 20
 MINIMUM_SUPPORTING_QUOTE_CHARACTERS_IN_UNSPACED_SCRIPT = 8
 MINIMUM_PRIMARY_SEARCH_NOTE_CHARACTERS = 40
-SOURCE_FETCH_TIMEOUT_SECONDS = 45
+SOURCE_FETCH_TIMEOUT_SECONDS = 8
+TOTAL_SOURCE_READING_BUDGET_SECONDS = 10
 MAXIMUM_SOURCES_READ_AT_ONCE = 16
 SOURCE_FETCH_MAXIMUM_BYTES = 25 * 1024 * 1024
 SOURCE_FETCH_USER_AGENT = "Mozilla/5.0 (compatible; Papyrus citation check; +https://github.com/AnthusAI/Papyrus)"
@@ -474,15 +475,25 @@ def _long_enough_to_show_support(quote: str) -> bool:
     return _letters_and_digits(quote) >= MINIMUM_SUPPORTING_QUOTE_LETTERS
 
 
-def readings_fetched_together(read_source: SourceReader, addresses: list[str]) -> SourceReader:
-    """Reads every source at once instead of one after another, so a draft with dozens of sources is checked within the time a hosted call is given.
+def readings_fetched_together(read_source: SourceReader, addresses: list[str], budget_seconds: float = TOTAL_SOURCE_READING_BUDGET_SECONDS) -> SourceReader:
+    """Reads every source at once instead of one after another, and gives all of them one shared budget, so a draft with dozens of sources, or a few slow ones,
+    is checked within the time a hosted call is given. A source that has not answered when the budget ends is reported as unreachable, which the check
+    turns into a finding asking for its text: it is never counted as read.
     Returns a reader that answers from those readings, and reads any other address as before."""
     distinct_addresses = list(dict.fromkeys(addresses))
     if len(distinct_addresses) < 2:
         return read_source
-    from concurrent.futures import ThreadPoolExecutor
-    with ThreadPoolExecutor(max_workers=min(MAXIMUM_SOURCES_READ_AT_ONCE, len(distinct_addresses))) as pool:
-        readings_by_address = dict(zip(distinct_addresses, pool.map(read_source, distinct_addresses)))
+    from concurrent.futures import ThreadPoolExecutor, wait
+    pool = ThreadPoolExecutor(max_workers=min(MAXIMUM_SOURCES_READ_AT_ONCE, len(distinct_addresses)))
+    futures_by_address = {address: pool.submit(read_source, address) for address in distinct_addresses}
+    wait(futures_by_address.values(), timeout=budget_seconds)
+    pool.shutdown(wait=False, cancel_futures=True)
+    readings_by_address: dict[str, SourceReading] = {}
+    for address, future in futures_by_address.items():
+        if future.done():
+            readings_by_address[address] = future.result()
+        else:
+            readings_by_address[address] = SourceReading("unreachable", detail=f"no answer within {budget_seconds:g} seconds")
     return lambda address: readings_by_address[address] if address in readings_by_address else read_source(address)
 
 
