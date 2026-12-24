@@ -190,8 +190,8 @@ def asked_newsletter(context, issue):
     assert context.ni_service.asked[1][1] == {"issueId": issue}
 
 
-@then('the commands "{first}", "{second}" and "{third}" are registered, and the test send takes only the delivery and a dry run')
+@then('the commands "{first}", "{second}" and "{third}" are registered, and the test send takes the delivery, an optional address and a dry run')
 def registered(context, first, second, third):
     assert {first, second, third} <= {verb.words for verb in GRAMMAR}
     command = next(item for item in REGISTRY if (item.group, item.command) == ("announcements", "deliveries-test-send"))
-    assert set(command.required) == {"delivery"} and set(command.optional) == {"dryRun"}
+    assert set(command.required) == {"delivery"} and set(command.optional) == {"dryRun", "to"}
