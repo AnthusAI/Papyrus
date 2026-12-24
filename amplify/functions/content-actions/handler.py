@@ -388,11 +388,14 @@ def schedule_item_pages(except_item_id: str | None) -> None:
 
 
 def edge_purge_skip_reason(environment) -> str:
-    """Why this function has no edge purge to run, in words an operator can act on."""
+    """Why this function runs no edge purge: the site's own setting, or a distribution it does not know."""
+    if (environment.get("PAPYRUS_EDGE_INVALIDATION") or "").strip().lower() == "off":
+        return ("purging is off by this site's own setting (publication.cache.invalidation is \"off\"): pages are not purged and are replaced at the edge "
+                "when their cache time ends")
     if not (environment.get(EDGE_DISTRIBUTION_ENV) or "").strip():
         return (f"{EDGE_DISTRIBUTION_ENV} is not set on this function, so it does not know the site's CloudFront distribution and purges nothing: a published, updated or "
                 "taken-down page stays at the edge until its cache time ends")
-    return "publication.cache.invalidation is off for this site: saves and publishes purge nothing"
+    return "no edge purge ran for this build"
 
 
 def log_edge_purge(item_id: str, context, report, *, unpublished: bool = False) -> dict:

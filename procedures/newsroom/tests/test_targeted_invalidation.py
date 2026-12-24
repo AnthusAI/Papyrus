@@ -201,7 +201,12 @@ class HandlerTests(unittest.TestCase):
         printed = io.StringIO()
         with mock.patch.dict(handler.os.environ, {"PAPYRUS_EDGE_DISTRIBUTION_ID": "E", "PAPYRUS_EDGE_INVALIDATION": "off"}, clear=True), contextlib.redirect_stdout(printed):
             handler.log_edge_purge("item-a", context, report)
-        self.assertIn("is off", json.loads(printed.getvalue().strip())["reason"])
+        reason = json.loads(printed.getvalue().strip())["reason"]
+        self.assertIn("off by this site's own setting", reason)
+        self.assertNotIn("not set", reason)
+
+    def test_purging_off_is_reported_as_the_sites_setting_even_when_the_distribution_is_also_unset(self) -> None:
+        self.assertIn("off by this site's own setting", handler.edge_purge_skip_reason({"PAPYRUS_EDGE_INVALIDATION": "off"}))
 
     def test_a_capped_failed_and_ok_purge_are_each_logged_with_their_counts(self) -> None:
         from papyrus_content.projection.model import ProjectionReport
