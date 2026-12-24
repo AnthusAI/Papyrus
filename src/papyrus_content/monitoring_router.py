@@ -3859,8 +3859,9 @@ def run_item_text_send(store, config: dict, cyclotron: CyclotronClient, *, monit
                        read_item_text: Callable[[dict, str], str] = read_item_text_from_site,
                        switched_on: Callable[[], bool] | None = None, time_left: Callable[[], float] = lambda: 1e9) -> dict:
     """Hand the lab the fuller text of delivered References, once per change of text, through its text-only `setItemText` (no model decision).
-    Off unless the shared switch or the site's `sendTextToCyclotron` is on. At most `limit` items are looked at in one run (a pass over
-    thousands is repeated until it counts nothing left); a dry run reads and counts and sends and stores nothing."""
+    Off unless the shared switch or the site's `sendTextToCyclotron` is on. At most `limit` deliveries are read in one run. The place reached is kept
+    (`ITEMTEXTCURSOR#<publication>`), so the next run carries on after it and wraps to the start at the end, whatever the earlier outcomes were.
+    A dry run reads and counts and sends and stores nothing, cursor included."""
     shared_switch_on = switched_on() if switched_on is not None else text_sending_is_switched_on()
     if config["mode"] != "live" or config["decisions"] != "cyclotron":
         return {"status": "skipped", "reason": "not a live Cyclotron monitor"}
@@ -3874,15 +3875,25 @@ def run_item_text_send(store, config: dict, cyclotron: CyclotronClient, *, monit
             publications_done[pid] = {"state": "disabled"}
             continue
         send = send_item_text_through(cyclotron, pid)
-        for delivery in store.query_prefix(monitor_id, f"DELIV#{pid}#"):
+        cursor_key = f"ITEMTEXTCURSOR#{pid}"
+        cursor = str((store.get_any(monitor_id, cursor_key) or {}).get("after") or "")
+        deliveries = sorted(store.query_prefix(monitor_id, f"DELIV#{pid}#"), key=lambda row: row["sk"])
+        waiting = [row for row in deliveries if row["sk"] > cursor]
+        reached_end = True
+        last_done = cursor
+        for delivery in waiting:
             if counts["looked_at"] >= limit:
+                reached_end = False
                 break
             if time_left() < MIN_REMAINING_SECONDS:
                 publications_done[pid] = {"state": "skipped", "reason": "time budget"}
+                reached_end = False
                 break
+            last_done = delivery["sk"]
             item_id, reference_id = delivery.get("itemId"), delivery.get("referenceId")
             if not item_id or not reference_id:
                 continue
+            counts["looked_at"] += 1
             row_key = item_text_row_sort_key(item_id)
             stored_row = store.get_any(monitor_id, row_key)
             try:
@@ -3893,13 +3904,15 @@ def run_item_text_send(store, config: dict, cyclotron: CyclotronClient, *, monit
             outcome, new_row = send_item_text(item_id=item_id, text=text, stored_row=stored_row, send=send,
                                               contract_version=CONTRACT_VERSION, sent_at=_iso(now), dry_run=dry_run)
             counts[outcome["state"]] = counts.get(outcome["state"], 0) + 1
-            if outcome["state"] not in ("no_text", "unchanged"):
-                counts["looked_at"] += 1
             if new_row is not None:
                 store.put_any(monitor_id, {**new_row, "pk": pk(monitor_id), "sk": row_key, "publicationId": pid})
             if outcome["state"] == "not_available":
                 publications_done[pid] = {"state": "not_available"}
+                last_done = cursor
+                reached_end = False
                 break
+        if not dry_run and publications_done.get(pid, {}).get("state") != "not_available":
+            store.put_any(monitor_id, {"pk": pk(monitor_id), "sk": cursor_key, "after": "" if reached_end else last_done, "updatedAt": _iso(now)})
         publications_done.setdefault(pid, {"state": "complete"})
     return {"status": "complete", "dryRun": dry_run, "counts": counts, "publications": publications_done}
 
@@ -4081,7 +4094,7 @@ def run_router(store, monitor_id: str = "hn", *, now: float | None = None, owner
             policy = run_policy_send(store, config, cyclotron, monitor_id=monitor_id, now=now, time_left=time_left) if cyclotron else {"status": "disabled"}
             item_text = run_item_text_send(store, config, cyclotron, monitor_id=monitor_id, now=now, time_left=time_left) if cyclotron else {"status": "skipped"}
             ongoing = {"policy": policy} if policy["status"] != "disabled" else {}
-            if item_text.get("counts", {}).get("looked_at") or any(p.get("state") not in ("disabled", "complete") for p in item_text.get("publications", {}).values()):
+            if any(name not in ("looked_at", "unchanged", "no_text") for name in item_text.get("counts", {})) or any(p.get("state") not in ("disabled", "complete") for p in item_text.get("publications", {}).values()):
                 ongoing["itemText"] = item_text
             return {"monitorId": monitor_id, "runId": run_id, **done, **ongoing}
         router = Router(store, config, monitor_id=monitor_id, now=now, run_id=run_id, cyclotron=cyclotron,
