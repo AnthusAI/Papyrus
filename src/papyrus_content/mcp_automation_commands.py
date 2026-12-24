@@ -191,6 +191,23 @@ class StaffAutomationCommands:
                 done[kept] = answer[kept]
         return {**done, "dryRun": True, "note": "Dry run: the copy was checked and rendered, and nothing was sent."} if dryRun else done
 
+    def newsletter_email_show(self, principal, *, delivery: str) -> dict:
+        """The exact HTML and text of the issue's email as the site would send it, with its subject and size. Nothing is mailed, recorded or approved: the site renders it as a test send does and answers with it."""
+        from .announcements import roundup_issues
+        from .newsletter.signed_in import TEST_SEND_MUTATION
+
+        tools = _tools()
+        if _on_iam_lane(principal):
+            raise tools.Unavailable("Showing the email runs on your papyrus login session: run this without --auth iam.")
+        request = self._issue_read(lambda: roundup_issues.trial_input(self.client, delivery))
+        request["showEmail"] = True
+        answer = self._newsletter(principal, TEST_SEND_MUTATION, "notificationsTestSend", request, "Email render")
+        shown = {"delivery": delivery, "sent": None, "approved": False, "scheduled": False, "readersReached": 0}
+        for kept in ("subject", "htmlBytes", "entries", "html", "text"):
+            if isinstance(answer, dict) and answer.get(kept) is not None:
+                shown[kept] = answer[kept]
+        return shown
+
     def _test_operation(self, principal, request: dict, noun: str) -> dict:
         """One of the site's test-copy operations (what a test copy did, who may be sent one), asked as the signed-in person through the same operation as the test send."""
         from .newsletter.signed_in import TEST_SEND_MUTATION

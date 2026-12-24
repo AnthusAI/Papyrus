@@ -54,6 +54,15 @@ def test_a_dry_run_checks_and_renders_and_sends_nothing():
     assert answer["body"]["ok"] is True and answer["body"]["sent"] is False and answer["body"]["subject"].startswith("[Test] ") and mailer.sent == []
 
 
+def test_showing_the_email_returns_its_exact_html_and_text_and_sends_nothing():
+    mailer = Mailer()
+    shown = run(mailer, showEmail=True)["body"]
+    sent = run(Mailer())
+    assert mailer.sent == [] and shown["sent"] is False and shown["htmlBytes"] == len(shown["html"].encode("utf-8"))
+    assert POSTAL in shown["html"] and POSTAL in shown["text"] and shown["subject"].startswith("[Test] ")
+    assert "html" not in run(Mailer(), dryRun=True)["body"] and sent["body"]["sent"] is True
+
+
 def test_the_answer_and_the_dry_run_name_the_address_the_copy_goes_to():
     mailer = Mailer()
     sent = run(mailer)

@@ -56,6 +56,7 @@ def _announcements() -> tuple[RegisteredCommand, ...]:
         _cmd("announcements", "issues-list", "newsletter_issues_list", {}, {"listId": STRING, "status": STRING, "limit": {"type": "integer", "minimum": 1, "maximum": 200}}),
         _cmd("announcements", "issues-show", "newsletter_issue_show", {"delivery": STRING}),
         _cmd("announcements", "deliveries-test-send", "newsletter_test_send", {"delivery": STRING}, {"dryRun": {"type": "boolean"}, "to": STRING}, writes="writes"),
+        _cmd("announcements", "deliveries-render", "newsletter_email_show", {"delivery": STRING}),
         _cmd("announcements", "copies-show", "newsletter_test_status", {"message": STRING}),
         _cmd("announcements", "testers-list", "newsletter_testers_list"),
         _cmd("announcements", "testers-create", "newsletter_testers_add", {"address": STRING}, writes="writes"),

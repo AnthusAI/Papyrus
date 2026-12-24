@@ -56,6 +56,8 @@ class Site(StaffAutomationCommands):
             answer = {"ok": False, "error": "no_verified_email", "message": "Your account has no verified email address to send a test to."}
         else:
             answer = {"ok": True, "subject": "[Test] The weekly from Machines on Machines, December 21", "dryRun": bool(wanted.get("dryRun"))}
+            if wanted.get("showEmail"):
+                answer = {**answer, "html": "<html><body>The weekly</body></html>", "text": "The weekly", "htmlBytes": 36, "entries": 2}
         return {field: json.dumps(answer)}
 
 
@@ -120,6 +122,23 @@ def mails(context, issue):
 @when('the signed-in account mails a dry-run test copy of the issue "{issue}"')
 def mails_dry(context, issue):
     _run(context, lambda service: service.newsletter_test_send(PRINCIPAL, delivery=issue, dryRun=True))
+
+
+@when('the signed-in account shows the email of the issue "{issue}"')
+def shows_email(context, issue):
+    _run(context, lambda service: service.newsletter_email_show(PRINCIPAL, delivery=issue))
+
+
+@then('the site was asked for the email of the issue "{issue}" and nothing was mailed')
+def asked_email(context, issue):
+    (field, given), = context.ni_service.asked
+    assert field == "notificationsTestSend" and given["issueId"] == issue and given["showEmail"] is True and "to" not in given, given
+
+
+@then("the answer carries the email's subject, HTML and text and says nobody was reached")
+def email_shown(context):
+    answer = context.ni_answer
+    assert answer["html"].startswith("<html>") and answer["text"] == "The weekly" and answer["subject"].startswith("[Test] ") and answer["readersReached"] == 0 and answer["sent"] is None, answer
 
 
 @then('the list has the issue "{issue}" of the list "{list_id}" with the status "{status}"')
