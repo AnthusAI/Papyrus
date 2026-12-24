@@ -43,3 +43,27 @@ class ModelKey(unittest.TestCase):
         self.assertIn("/p", str(caught.exception))
         self.assertIn("PermissionError", str(caught.exception))
         self.assertNotIn(SECRET_VALUE, str(caught.exception))
+
+
+class EveryFunctionThatSavesStoriesCanReadTheModelKey(unittest.TestCase):
+    FUNCTIONS_THAT_SAVE_STORIES = ("contentActionsLambda", "mcpTools.fn")
+
+    def test_each_has_the_parameter_name_and_the_right_to_read_it(self):
+        from pathlib import Path
+
+        source = (Path(__file__).resolve().parents[2] / "amplify" / "site-backend.ts").read_text()
+        for function in self.FUNCTIONS_THAT_SAVE_STORIES:
+            self.assertIn(f'{function}.addEnvironment("PAPYRUS_OPENAI_KEY_PARAMETER"', source, function)
+        self.assertIn("contentActionsLambda.addToRolePolicy", source[source.index('contentActionsLambda.addEnvironment("PAPYRUS_OPENAI_KEY_PARAMETER"'):][:400])
+        self.assertIn("ssm:GetParameter", source[source.index('contentActionsLambda.addEnvironment("PAPYRUS_OPENAI_KEY_PARAMETER"'):][:400])
+
+    def test_the_model_call_fits_the_functions_time(self):
+        import re
+        from pathlib import Path
+
+        from papyrus_content.tweet_translation import MAXIMUM_SECONDS_BEFORE_ASKING_ABOUT_ANOTHER_POST, MODEL_REQUEST_TIMEOUT_SECONDS
+
+        resource = (Path(__file__).resolve().parents[2] / "amplify" / "functions" / "content-actions" / "resource.ts").read_text()
+        seconds = int(re.search(r"timeout: Duration\.seconds\((\d+)\)", resource).group(1))
+        worst_case_for_the_last_post = 2 * MODEL_REQUEST_TIMEOUT_SECONDS + 3
+        self.assertLess(MAXIMUM_SECONDS_BEFORE_ASKING_ABOUT_ANOTHER_POST + worst_case_for_the_last_post, seconds)

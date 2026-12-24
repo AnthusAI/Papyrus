@@ -19,6 +19,7 @@ Language is compared by base language (``zh`` is ``zh-Hans``, ``es`` is ``es-419
 from __future__ import annotations
 
 import re
+import time
 from contextvars import ContextVar
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
@@ -31,6 +32,8 @@ UNDETERMINED_LANGUAGES = frozenset({"", "und", "zxx", "qme", "qht", "qam", "qst"
 MAXIMUM_CHARACTERS_PER_POST = 1500
 MAXIMUM_POSTS_TRANSLATED_PER_CALL = 6
 MAXIMUM_SPEND_USD_PER_CALL = 0.05
+MAXIMUM_SECONDS_BEFORE_ASKING_ABOUT_ANOTHER_POST = 20
+MODEL_REQUEST_TIMEOUT_SECONDS = 15
 MINIMUM_LETTERS_TO_TRANSLATE = 6
 
 LAST_FAILURE_REASONS: ContextVar[dict[str, str]] = ContextVar("tweet_translation_last_failure_reasons", default={})
@@ -166,20 +169,22 @@ def ensure_translations(
     translator_factory: Callable[[], PostTranslator] | None = None,
     spend_usd: Callable[[], float] | None = None,
     now: str | None = None,
+    clock: Callable[[], float] = time.monotonic,
 ) -> TranslationResult:
     """Every snapshot that is in another language than ``target_language`` gets a translation for it, unless it already has a current one.
 
     Fails soft: a post that cannot be translated is left as it was and named in ``warnings``. At most ``MAXIMUM_POSTS_TRANSLATED_PER_CALL`` posts are translated
-    in one call and the call stops asking the model when ``spend_usd()`` passes ``MAXIMUM_SPEND_USD_PER_CALL``; the posts left over are named in ``warnings``."""
+    in one call and the call stops asking the model when ``spend_usd()`` passes ``MAXIMUM_SPEND_USD_PER_CALL`` or when ``MAXIMUM_SECONDS_BEFORE_ASKING_ABOUT_ANOTHER_POST`` have passed (the hosted function that saves a Story has 60 seconds in all); the posts left over are named in ``warnings``."""
     result = TranslationResult({post_id: snapshot for post_id, snapshot in snapshots.items()})
     if not target_language:
         return result
     now = now or datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     asked = 0
+    started_at = clock()
     for post_id, snapshot in snapshots.items():
         if not isinstance(snapshot, Mapping) or skip_reason(snapshot, target_language) is not None or translation_entry_for(snapshot, target_language) is not None:
             continue
-        if asked >= MAXIMUM_POSTS_TRANSLATED_PER_CALL or (spend_usd is not None and spend_usd() >= MAXIMUM_SPEND_USD_PER_CALL):
+        if asked >= MAXIMUM_POSTS_TRANSLATED_PER_CALL or clock() - started_at > MAXIMUM_SECONDS_BEFORE_ASKING_ABOUT_ANOTHER_POST or (spend_usd is not None and spend_usd() >= MAXIMUM_SPEND_USD_PER_CALL):
             result.warnings.append((post_id, f"the post is not translated into {target_language} yet: this save already translated its share of posts"))
             continue
         try:
@@ -254,7 +259,7 @@ def default_translator_with_spend() -> tuple[PostTranslator, Callable[[], float]
     from .localize.models import ResponsesModels, Spend
 
     spend = Spend()
-    return model_post_translator(models=ResponsesModels(spend, api_key=model_key()), spend=spend), lambda: spend.cost_usd
+    return model_post_translator(models=ResponsesModels(spend, api_key=model_key(), request_timeout_seconds=MODEL_REQUEST_TIMEOUT_SECONDS), spend=spend), lambda: spend.cost_usd
 
 
 def translate_snapshots_in_front_matter(front_matter_yaml: str | None, target_language: str, *, translator: PostTranslator | None = None, now: str | None = None) -> "FrontMatterTranslation":
