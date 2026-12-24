@@ -594,10 +594,38 @@ def _unpublish(client: Any, arguments: dict, caller: Caller, services: Services)
         raise Refused("not-published", f"Story {lineage!r} is not published.")
     if live["id"] != arguments["expectedCurrentVersionId"]:
         raise Refused(STALE_VERSION, f"The published version is {live['id']}; quote that one with --version-id.")
+    newer_drafts = sorted(
+        (int(row.get("versionNumber") or 0) for row in _versions(client, lineage) if row["id"] != live["id"] and int(row.get("versionNumber") or 0) > int(live.get("versionNumber") or 0)),
+    )
     result = services.unpublish({"id": live["id"], "async": True}, caller.actor)
+    recorded = _record_takedown(client, live["id"], caller, arguments["reason"], services)
     print(json.dumps({"event": "papyrus_story_unpublished", "lineageId": lineage, "versionId": live["id"], "actor": caller.actor, "lane": caller.lane,
                       "reason": arguments["reason"]}))
-    return {key: value for key, value in result.items() if key != "ok"} | {"lineageId": lineage, "versionId": live["id"]}
+    answer = {key: value for key, value in result.items() if key != "ok"} | {"lineageId": lineage, "versionId": live["id"], "tookDownVersionNumber": live.get("versionNumber"),
+                                                                              "publicPage": "The public page is now a draft preview, not the published Story.", "takedownRecorded": recorded}
+    if newer_drafts:
+        answer["note"] = (f"Version {live.get('versionNumber')} was the live one and is now taken down. Newer drafts exist (version {', '.join(str(number) for number in newer_drafts)}); "
+                          "preparing, staging or scheduling a revision never needs an unpublish, because the published version keeps serving until a newer one is published. "
+                          f"To put the page back, publish the version you want live: papyrus stories publish {lineage}.")
+    return answer
+
+
+TAKEDOWN_KEY = "takedown"
+
+
+def _record_takedown(client: Any, version_id: str, caller: Caller, reason: str, services: Services) -> bool:
+    """Writes who took the version down, through which lane, when and why into its metadata, so the Story itself answers the question next time. Never fails the takedown."""
+    from .item_front_matter import metadata_to_change
+    from .story_reporting import to_aws_json
+
+    try:
+        row = client.get_record("Item", version_id) or {}
+        metadata = metadata_to_change(row)
+        metadata[TAKEDOWN_KEY] = {"at": _now(services), "by": caller.actor, "lane": caller.lane, "reason": reason}
+        client.update_record("Item", {"id": version_id, "metadata": to_aws_json(metadata)})
+        return True
+    except Exception:   # noqa: BLE001 - the page is already down; the record is advice
+        return False
 
 
 def _settings(client: Any) -> dict:

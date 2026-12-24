@@ -165,7 +165,7 @@ VERBS: tuple[Verb, ...] = (
          "Repeat the same request to check whether the edge cache has completed invalidation.",
          ("papyrus stories history suppress story-1 --correction-id <correction-id>",), positionals=(ID,), sub_noun="history"),
     Verb("stories:unpublish", "stories", "unpublish", "Publish & Lifecycle", "Take a published Story's page down.",
-         "Take the published version's page down and have the site project the pages away; every version stays and the Story can be published again. --version-id is the version that is published now (stories versions list shows it); --reason says why and is recorded. Removing a Story from the site for good is stories retire or stories delete.",
+         "Take the published version's page down and have the site project the pages away; every version stays and the Story can be published again. The public address then shows a draft preview. A revision never needs this: save-revision, update, set-stage and schedule leave the published version serving until a newer version is published. Who took it down, through which lane and why is recorded on the version. --version-id is the version that is published now (stories versions list shows it); --reason says why and is recorded. Removing a Story from the site for good is stories retire or stories delete.",
          ('papyrus stories unpublish story-1 --version-id v-3 --reason "Correction pending"',), positionals=(ID,), flags=VER_FLAGS),
     Verb("stories:page-refresh", "stories", "refresh", "Publish & Lifecycle", "Make a Story's page show its latest text now.",
          "Re-render the Story's page and the index pages that list it, then purge them from the edge cache, so an edit shows now instead of when the cache expires. More than five paths are a dry run until you repeat the command with --confirm. "
@@ -180,7 +180,7 @@ VERBS: tuple[Verb, ...] = (
          ("papyrus stories set-stage story-1 --version-id v-3 --revision '[\"2026-12-07T10:00:00Z\",null]' --stage review --reason \"Development is done\"",),
          positionals=(ID,), flags=REV_FLAGS),
     Verb("stories:spike", "stories", "spike", "Publish & Lifecycle", "Spike a Story that is not published.",
-         f"Move a Story that is not published to the spiked stage, with the reason recorded. A published Story is refused: unpublish it first. {STALE}",
+         f"Move a Story that is not published to the spiked stage, with the reason recorded. A published Story is refused, because spiking would mean taking its page down: unpublish it first only if the page should come down. {STALE}",
          ("papyrus stories spike story-1 --version-id v-3 --revision '[\"2026-12-07T10:00:00Z\",null]' --reason \"Not enough sources\"",), positionals=(ID,), flags=REV_FLAGS),
     Verb("stories:retire", "stories", "retire", "Publish & Lifecycle", "Take a published Story down and move it to the retired stage.",
          f"Unpublish the Story and move it to the retired stage. Its address then answers not found: Papyrus keeps no redirect. Announcements about the Story are withdrawn; every version stays. --undo brings a retired Story back: if the version that was live is still the current one it is published again in the same call, by the same rules as stories publish. {STALE}",
