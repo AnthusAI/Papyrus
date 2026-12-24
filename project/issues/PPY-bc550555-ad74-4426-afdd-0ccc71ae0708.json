@@ -79,10 +79,22 @@
         "model": "claude-sonnet-5-5",
         "name": "board-reconcile-2026-12-23"
       }
+    },
+    {
+      "id": "823367c1-cea9-4ad9-a8ea-9365548963a6",
+      "author": "unknown",
+      "text": "Decision 4 (post text held in its original language, a translated note under the card) is superseded by the design recorded on PPY-558c0b, 2026-12-24: show the localized text by default with a reveal for the original. Not built.",
+      "created_at": "2026-12-24T00:05:21.823240Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-sonnet-5-5",
+        "name": "board-reconcile-2026-12-23"
+      }
     }
   ],
   "created_at": "2026-12-14T18:08:44.453548Z",
-  "updated_at": "2026-12-23T23:56:46.347065Z",
+  "updated_at": "2026-12-24T00:05:21.839388Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
