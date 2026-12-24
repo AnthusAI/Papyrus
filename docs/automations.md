@@ -681,5 +681,5 @@ record starts it from the change feed instead, under a different wake key, so th
 3. Clear the record's stage trigger and switch it on together: `papyrus procedures update-automation --id A --config '{}' --enabled true`. With no `onStage` the old path ignores the record.
 4. List what entered the stage while it was disabled with `papyrus procedures catch-up --agent A --subject STORY ...`; it lists the wake for each and sends it only with `--send`.
 
-A bot whose `nextStage` moves the Story on needs the finish step, which only runs for the old path; nothing today converts one. Failed runs of a definition-backed agent already reach Today's attention list; the version label
+A bot whose `nextStage` moves the Story on needs the finish step, which only runs for the old path; nothing today converts one. Failed runs of a definition-backed agent already reach Today's attention list, and a run an agent's change wake started that completes with `output.hold` raises the same flag the Stage Bot raised (once for that wake; an agent that returns no version is not flagged, since many correctly return none); the version label
 `metadata.botAction` the finish step writes is read only by the editor review card's `botAction` field, and a converted bot no longer writes it.

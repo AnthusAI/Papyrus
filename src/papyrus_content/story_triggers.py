@@ -264,6 +264,17 @@ def finish_stage_run(client, trigger: dict[str, Any], result: dict[str, Any], *,
     return {"status": "moved", "version": version, "stage": target, "next": chained, **extra}
 
 
+def flag_held_run(client, trigger: dict[str, Any], result: dict[str, Any]) -> dict[str, Any] | None:
+    """After a run an agent's change wake started: when the run completed and said it holds the Story (``output.hold``), raise the flag the old Stage Bot raised, so a Story that
+    stops moving is seen. Only that explicit answer flags: an agent that returns no version is usually right (an announcement has none), so that is not read as a problem."""
+    output = result.get("output") if isinstance(result.get("output"), dict) else {}
+    story, agent = trigger.get("story"), trigger.get("automationId")
+    if result.get("runStatus") != "completed" or not output.get("hold") or not story or not agent:
+        return None
+    return raise_run_flag(client, story=story, automation_id=agent, key=f"{agent}|{trigger.get('version') or story}|{trigger.get('event') or 'wake'}",
+                          reason=f"{agent} held the story: {output.get('reason') or 'no reason given'}")
+
+
 def deliver_after_run(client, trigger: dict[str, Any] | None, result: dict[str, Any], *, reader, writer, invoke, now: str | None = None) -> list[dict[str, Any]]:
     """After ANY completed procedure run: deliver the stage triggers of the story its output names (``{"story": <lineage id>}``).
 

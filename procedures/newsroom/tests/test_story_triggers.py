@@ -446,3 +446,22 @@ def test_a_converted_stage_bot_is_started_by_the_change_feed_and_never_by_the_ol
 def test_a_stage_bot_that_still_names_its_stage_is_started_by_the_old_path_only():
     world = World(stage_automation(FACT_CHECK_BOT, next_stage=None))
     assert [outcome["status"] for outcome in world.deliver()] == ["started"]
+
+
+def feed_trigger():
+    return {"kind": "event", "event": "item.stage_entered", "automationId": FACT_CHECK_BOT, "story": LINEAGE, "version": "ruling-1-v1"}
+
+
+
+def test_a_definition_backed_run_that_holds_the_story_raises_one_flag():
+    world = World(converted_record())
+    result = {"runStatus": "completed", "output": {"hold": True, "reason": "A citation is missing"}}
+    first = st.flag_held_run(world.client, feed_trigger(), result)
+    again = st.flag_held_run(world.client, feed_trigger(), result)
+    assert first is not None and first["id"] == again["id"] and "A citation is missing" in first["reason"]
+
+
+def test_a_run_that_returns_no_version_or_does_not_hold_raises_no_flag():
+    world = World(converted_record())
+    assert st.flag_held_run(world.client, feed_trigger(), {"runStatus": "completed", "output": {}}) is None
+    assert st.flag_held_run(world.client, feed_trigger(), {"runStatus": "failed", "output": {"hold": True}}) is None
