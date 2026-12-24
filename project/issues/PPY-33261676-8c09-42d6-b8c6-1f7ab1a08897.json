@@ -3,17 +3,30 @@
   "title": "Announcements docs, guide and help match the commands",
   "description": "Done in PR docs/announcements-docs-vs-reality. Mismatches fixed: --dry-run claimed in four docs and one help text but no announcements command takes it; lists check help example fails without an entry; guide had no newsletter lists section; docs/announcements.md and notifications.md said off everywhere/nothing enabled; list-versions is versions list.",
   "type": "task",
-  "status": "open",
+  "status": "closed",
   "priority": 2,
   "assignee": null,
   "creator": null,
   "parent": "PPY-fb809ae7-26de-41d5-976c-c2cd72245b18",
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "415f4765-3ab3-4c7f-90cf-03b3d83f4094",
+      "author": "unknown",
+      "text": "Closing 2026-12-24 (board reconcile): merged as #2779 (6.29.0): docs, guide and help were corrected against the commands (no --dry-run flag, lists check example, newsletter lists section, versions list).",
+      "created_at": "2026-12-24T05:16:31.564746Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-sonnet-5-5",
+        "name": "board-reconcile-2026-12-23"
+      }
+    }
+  ],
   "created_at": "2026-12-14T22:12:45.652719Z",
-  "updated_at": "2026-12-14T22:12:45.652753Z",
-  "closed_at": null,
+  "updated_at": "2026-12-24T05:16:32.084701Z",
+  "closed_at": "2026-12-24T05:16:32.084362Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {}

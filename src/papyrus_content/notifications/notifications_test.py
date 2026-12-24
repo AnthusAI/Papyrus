@@ -382,6 +382,21 @@ def test_ses_events_for_the_sites_mail_reach_its_delivery_log(kind: str, extra: 
     assert row["status"] == status
 
 
+def test_ses_events_of_a_test_copy_are_kept_against_its_message_id_and_touch_no_delivery() -> None:
+    from papyrus_content.notifications.sending import TEST_PARTITION, TEST_SORT, record_test_send
+
+    site = Site()
+    record_test_send(site.store, "test-message-1", 1_000_000)
+    event = {"detail": {"eventType": "Delivery", "delivery": {"timestamp": "2026-12-24T05:19:03Z"}, "mail": {"messageId": "test-message-1", "tags": {"site": [site.settings.site_id], "kind": ["test"]}}}}
+    before = dict(site.store.items)
+    assert notifications_handler.ses_events_with(site.runtime, event) == "test_delivery"
+    row = site.store.get(TEST_PARTITION + "test-message-1", TEST_SORT)
+    assert row["events"] == [{"type": "Delivery", "at": "2026-12-24T05:19:03Z"}]
+    assert {key: value for key, value in site.store.items.items() if key != (TEST_PARTITION + "test-message-1", TEST_SORT)} == {key: value for key, value in before.items() if key != (TEST_PARTITION + "test-message-1", TEST_SORT)}
+    unknown = {"detail": {**event["detail"], "mail": {**event["detail"]["mail"], "messageId": "other"}}}
+    assert notifications_handler.ses_events_with(site.runtime, unknown) == "unknown_test_message"
+
+
 def test_a_late_delivery_event_does_not_undo_a_bounce() -> None:
     site = Site()
     message_id = sent_message(site)

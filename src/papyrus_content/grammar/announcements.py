@@ -8,10 +8,12 @@ from ._wrapped import wrapped
 from ..command_registry import CLI_ANY, Group, Positional, Verb
 
 GROUP = Group("announcements", "Knowledge & Distribution", "Social announcements.",
-              ("Discover", "Edit Deliveries", "Send & Correct", "Control & Budget"), cli_migrated=True, guide="announcements", sub_nouns={"scheduled": "Deliveries waiting for a time.", "history": "Announcements already made.", "deliveries": "Deliveries of an Announcement.", "stories": "The Announcements of a Story.", "blocked": "Announcements that cannot go.", "hashtags": "Hashtags in use.", "versions": "The saved versions of an announcement.", "candidates": "The candidate posts of a draft.", "pins": "Pinned blocks of an announcement.", "threads": "X threads.", "examples": "Examples that teach the post style.", "posts": "Posts made by hand.", "budget": "The announcement budget.", "settings": "The announcement settings.", "lists": "The newsletter and subscription lists.", "issues": "Newsletter issues: the roundup emails of the site's lists.", "review": "The announcement review policy.", "connection": "The X account connection.", "opportunities": "Places on X to reply to, found for a Reference."})
+              ("Discover", "Edit Deliveries", "Send & Correct", "Control & Budget"), cli_migrated=True, guide="announcements", sub_nouns={"scheduled": "Deliveries waiting for a time.", "history": "Announcements already made.", "deliveries": "Deliveries of an Announcement.", "testers": "Who may be sent a test copy besides you.", "copies": "Test copies of newsletter issues.", "stories": "The Announcements of a Story.", "blocked": "Announcements that cannot go.", "hashtags": "Hashtags in use.", "versions": "The saved versions of an announcement.", "candidates": "The candidate posts of a draft.", "pins": "Pinned blocks of an announcement.", "threads": "X threads.", "examples": "Examples that teach the post style.", "posts": "Posts made by hand.", "budget": "The announcement budget.", "settings": "The announcement settings.", "lists": "The newsletter and subscription lists.", "issues": "Newsletter issues: the roundup emails of the site's lists.", "review": "The announcement review policy.", "connection": "The X account connection.", "opportunities": "Places on X to reply to, found for a Reference."})
 
 S = Positional("story", "story")
 D = Positional("delivery", "delivery")
+MESSAGE = Positional("message", "message id")
+ADDRESS = Positional("address", "address")
 C = Positional("candidate", "candidate")
 L = Positional("list", "list")
 REF = Positional("reference", "reference")
@@ -171,6 +173,18 @@ VERBS: tuple[Verb, ...] = (
        "unsubscribe headers and nothing is recorded as a send. It does not approve, schedule or release the issue and reaches no reader. It is the console's Test send, for editors and admins; "
        "the site's postal address must be set, the issue must have entries and your account must have a verified email address. The copy is rendered as a real issue is: the site's name, theme, footer and "
        "postal address. --dry-run checks and renders it and sends nothing. Preview first with deliveries preview.", ("papyrus announcements deliveries test-send delivery-9", "papyrus announcements deliveries test-send delivery-9 --dry-run"), positionals=(D,)),
+    _v("copies show", "Send & Correct", "Show what the mail provider reported for one test copy.",
+       "Show what became of one test copy, by the message id that deliveries test-send answered with: delivered, delayed, bounced, complained, rejected, or not confirmed (the provider has said nothing yet), "
+       "with each event and its time. Only copies sent after this was kept are known. It reads nothing about readers' mail.",
+       ("papyrus announcements copies show 0100019b-example",), positionals=(MESSAGE,)),
+    _v("testers list", "Send & Correct", "List the addresses besides yours that may be sent a test copy.",
+       "List the site's tester list: the addresses an admin allowed to be sent a test copy with deliveries test-send --to, in addition to your own verified address.",
+       ("papyrus announcements testers list",)),
+    _v("testers create", "Send & Correct", "Allow an address to be sent test copies (admins).",
+       "Put one address on the site's tester list (admins only, at most 10). A test copy goes only to the signed-in account's own verified address or to a listed one, never to any address given on the command.",
+       ("papyrus announcements testers create reviewer@example.com",), positionals=(ADDRESS,)),
+    _v("testers delete", "Send & Correct", "Stop allowing an address to be sent test copies (admins).",
+       "Take one address off the site's tester list (admins only).", ("papyrus announcements testers delete reviewer@example.com",), positionals=(ADDRESS,)),
     wrapped("announcements", "save-x-app-keys", "announcements.cli:save_app_keys_command", "Control & Budget", "Save the X app's client ID and secret.",
             "Save the X app's client ID and secret together (admins). At a terminal it asks for the ID and the hidden secret; otherwise the secret is read from PAPYRUS_X_CLIENT_SECRET or "
             "standard input, never a flag.", lane=CLI_ANY, writes=True, note="", options={"client-id": TEXT, "dry-run": SWITCH, "input-file": TEXT}),
