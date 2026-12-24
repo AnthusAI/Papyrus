@@ -291,7 +291,7 @@ def project_item_action(client, item_id: str, *, unpublished: bool, published_it
         message = f"{type(error).__name__}: {error}"
         schedule_projection_task(task, message)
         return {**liveness, "projected": False, "paths": [], "error": message}
-    response = {"projected": report.ok, "paths": [*report.written, *report.deleted], "itemPaths": list(report.item_paths), "invalidation": invalidation_outcome(context, report)}
+    response = {"projected": report.ok, "paths": [*report.written, *report.deleted], "itemPaths": list(report.item_paths), "invalidation": log_edge_purge(item_id, context, report, unpublished=unpublished)}
     if not unpublished:
         response["live"] = report.ok
         url = public_item_url(os.environ, report.item_paths, context.projector)
@@ -391,11 +391,30 @@ def schedule_item_pages(except_item_id: str | None) -> None:
     schedule_projection_task({"task": "item-pages", "exceptItemId": except_item_id}, "follow-up")
 
 
+def edge_purge_skip_reason(environment) -> str:
+    """Why this function runs no edge purge: the site's own setting, or a distribution it does not know."""
+    if (environment.get("PAPYRUS_EDGE_INVALIDATION") or "").strip().lower() == "off":
+        return ("purging is off by this site's own setting (publication.cache.invalidation is \"off\"): pages are not purged and are replaced at the edge "
+                "when their cache time ends")
+    if not (environment.get(EDGE_DISTRIBUTION_ENV) or "").strip():
+        return (f"{EDGE_DISTRIBUTION_ENV} is not set on this function, so it does not know the site's CloudFront distribution and purges nothing: a published, updated or "
+                "taken-down page stays at the edge until its cache time ends")
+    return "no edge purge ran for this build"
+
+
+def log_edge_purge(item_id: str, context, report, *, unpublished: bool = False) -> dict:
+    """One log line for the purge of one build, whatever it did (``ok``, ``skipped``, ``capped`` or ``failed``), so a page that is never purged is seen in the logs."""
+    outcome = invalidation_outcome(context, report)
+    print(json.dumps({"event": "papyrus_edge_purge", "itemId": item_id, "unpublished": unpublished, "status": outcome["status"], "paths": len(outcome.get("paths") or []),
+                      "unpurged": len(outcome.get("unpurgedKeys") or []), "skipped": len(outcome.get("skippedPaths") or []), **({"reason": outcome["reason"]} if outcome.get("reason") else {})}))
+    return outcome
+
+
 def invalidation_outcome(context, report) -> dict:
     """What the edge purge of this projection did, as its own outcome (PPY-2745c1): ``ok``, ``skipped`` (the site's setting or no distribution),
     ``failed`` (retried by the function) or ``capped`` (targeted mode over its cap; the rest is named, never `/*`)."""
     if context.invalidate is None:
-        return {"status": "skipped", "reason": "this site does not invalidate on publish (publication.cache.invalidation is off, or it has no CloudFront distribution)", "paths": []}
+        return {"status": "skipped", "reason": edge_purge_skip_reason(os.environ), "paths": []}
     if report.unpurged:
         return {"status": "failed", "reason": "the purge was refused or failed; the function retries it", "paths": [], "unpurgedKeys": list(report.unpurged)}
     if report.invalidation_capped:
@@ -787,7 +806,7 @@ def build_item_job(client, context, jobs, item_id: str, job_id: str | None, *, u
     if report.follow_up_item_pages:
         schedule_item_pages(item_id)
     if jobs is not None and job_id:
-        outcome = {"paths": [*report.written, *report.deleted], "itemPaths": list(report.item_paths), "unchanged": len(report.unchanged), "invalidation": invalidation_outcome(context, report)}
+        outcome = {"paths": [*report.written, *report.deleted], "itemPaths": list(report.item_paths), "unchanged": len(report.unchanged), "invalidation": log_edge_purge(item_id, context, report, unpublished=unpublished)}
         url = public_item_url(os.environ, report.item_paths, context.projector)
         if url:
             outcome["url"] = url
@@ -796,7 +815,7 @@ def build_item_job(client, context, jobs, item_id: str, job_id: str | None, *, u
         jobs.finish(item_id, job_id, ok=report.ok, outcome=outcome)
         if requested_at is not None:
             written_at = time.time()
-            print(json.dumps({"event": "papyrus_story_pages_built", "itemId": item_id, "requestedAt": requested_at, "writtenAt": round(written_at, 3), "waitSeconds": round(max(0.0, written_at - float(requested_at)), 1), "ok": report.ok}))
+            print(json.dumps({"event": "papyrus_story_pages_built", "itemId": item_id, "requestedAt": requested_at, "writtenAt": round(written_at, 3), "waitSeconds": round(max(0.0, written_at - float(requested_at)), 1), "ok": report.ok, "edgePurge": outcome["invalidation"]["status"]}))
     return report
 
 

@@ -398,7 +398,7 @@ One pattern:
 | Where it runs | Where the value lives | Names |
 | --- | --- | --- |
 | GitHub Actions workflows | repository **variables** (Settings, Secrets and variables, Actions, Variables). Variables, not secrets: they only need to stay out of Git | `AWS_ACCOUNT_ID`, `AMPLIFY_APP_ID` |
-| Amplify builds and backend synthesis (`amplify.yml`, `postinstall`, `papyrus.config.ts`, `ampx`) | Amplify **branch environment variables** | `PAPYRUS_AMPLIFY_APP_ID`, `PAPYRUS_COMPUTE_ROLE_ARN` (both set by the app-shell stack), `PAPYRUS_EDGE_DISTRIBUTION_ARN` |
+| Amplify builds and backend synthesis (`amplify.yml`, `postinstall`, `papyrus.config.ts`, `ampx`) | Amplify **branch environment variables** | `PAPYRUS_AMPLIFY_APP_ID`, `PAPYRUS_COMPUTE_ROLE_ARN` (both set by the app-shell stack) |
 | Operator tooling and the app-shell CDK app (`cdk synth -c site=`, `papyrus-infra`, `papyrus system site set-google-secrets`, the knowledge-run stack) | the shell or CI environment | `PAPYRUS_AWS_ACCOUNT_ID`, `PAPYRUS_PROSPECTUS_ACCOUNTS_API_STAGE_ARN` |
 
 None of these reaches a browser bundle: they are read at deploy, build and synth time only, and none is `NEXT_PUBLIC_`.
@@ -409,7 +409,7 @@ None of these reaches a browser bundle: they are read at deploy, build and synth
 | `PAPYRUS_PROSPECTUS_ACCOUNTS_API_STAGE_ARN` | `parseSiteConfig` | `cms.prospectusAccountsApiStageArn` |
 | `PAPYRUS_AMPLIFY_APP_ID` | the `deploy` and `deploy-edge` guards of `papyrus-infra`; an `amplify.yml` guard such as `test "$AWS_APP_ID" = "${PAPYRUS_AMPLIFY_APP_ID:?...}"` | the literal after `--only-app-id`, and the literal in an `amplify.yml` guard. The app-shell stack sets it on its own production and staging branches, so it needs no manual step on a site that redeploys the stack |
 | `PAPYRUS_COMPUTE_ROLE_ARN` | the `reader-steering` and `newsletter` plugins | `computeRoleArn` in `papyrus.config.ts`. Set by the app-shell stack on its branches |
-| `PAPYRUS_EDGE_DISTRIBUTION_ARN` | `publication` resolution in the site backend | `publication.edgeDistributionArn` in `papyrus.config.ts`. Not derivable (the edge stack is separate), so set it by hand on the branch. A stack deploy rewrites a branch's whole variable list, so the stack carries this one through from the environment it deploys in (the branch's own variable in the Amplify build; export it yourself for a deploy from a checkout) |
+| `PAPYRUS_EDGE_DISTRIBUTION_ARN` | `publication` resolution in the site backend | `publication.edgeDistributionArn` in `papyrus.config.ts`. Not derivable (the edge stack is separate). Every site today writes `edgeDistributionArn` in its own `papyrus.config.ts` and sets no branch variable; the variable is an optional override that wins when set, for a site that wants the ARN out of Git. If you do set it, note that a stack deploy rewrites a branch's whole variable list, so the stack carries it through only from the environment it deploys in (the branch's own variable in the Amplify build; export it yourself for a deploy from a checkout) |
 | `vars.AWS_ACCOUNT_ID`, `vars.AMPLIFY_APP_ID` | the deploy workflow caller | the role ARN and `app-id` literals in `.github/workflows/deploy.yml` |
 
 Account ids that can be derived are not configured at all: the stack uses `${AWS::AccountId}` and its own outputs for everything it creates, which is why the two stack-set variables above need no manual setting.
@@ -426,13 +426,13 @@ Every step is additive until the last one, so the build never breaks: **set the 
 
 1. **Variables (no code change).**
    - GitHub repository variables `AWS_ACCOUNT_ID` and `AMPLIFY_APP_ID` (`CmsAppId` output).
-   - Amplify branch variables on the owning app's production branch (and on any other app that builds the repository): `PAPYRUS_AMPLIFY_APP_ID`. Redeploying the app-shell stack sets this and `PAPYRUS_COMPUTE_ROLE_ARN` on its own branches, and replaces the branch's variables with the stack's, so do it in the one deploy that carries the version bump. Add `PAPYRUS_EDGE_DISTRIBUTION_ARN` by hand before that deploy (and export it in the shell if you deploy the stack from a checkout), because it is the one value the stack cannot derive but does carry through.
+   - Amplify branch variables on the owning app's production branch (and on any other app that builds the repository): `PAPYRUS_AMPLIFY_APP_ID`. Redeploying the app-shell stack sets this and `PAPYRUS_COMPUTE_ROLE_ARN` on its own branches, and replaces the branch's variables with the stack's, so do it in the one deploy that carries the version bump. A site that keeps the edge distribution ARN in `papyrus.config.ts` (every site today) needs nothing here; one that moves it to the `PAPYRUS_EDGE_DISTRIBUTION_ARN` branch variable must also export it in the shell when it deploys the stack from a checkout.
    - Your shell or CI: `PAPYRUS_AWS_ACCOUNT_ID` (and `PAPYRUS_PROSPECTUS_ACCOUNTS_API_STAGE_ARN` for a site with reader features) wherever you run `cdk`, `papyrus-infra` or `papyrus system site set-google-secrets`.
 2. **Code that reads them** (one pull request per site, with the version bump):
    - `.github/workflows/deploy.yml`: replace `app-id: <literal>` and `role-to-assume: <literal arn>` with `app-id: ${{ vars.AMPLIFY_APP_ID }}`, `aws-account-id: ${{ vars.AWS_ACCOUNT_ID }}` and `role-name: <siteId>-github-deploy`.
    - `amplify.yml`: replace `test "$AWS_APP_ID" = "<literal>"` with `test "$AWS_APP_ID" = "${PAPYRUS_AMPLIFY_APP_ID:?set PAPYRUS_AMPLIFY_APP_ID on this Amplify branch}"`.
    - `package.json` `postinstall`: replace `--only-app-id <literal>` with `--only-app-id "$PAPYRUS_AMPLIFY_APP_ID"` and delete `--account <literal>`.
-   - `papyrus.config.ts`: delete `computeRoleArn` (plugins read `PAPYRUS_COMPUTE_ROLE_ARN`) and `edgeDistributionArn` (read from `PAPYRUS_EDGE_DISTRIBUTION_ARN`) once the branch variables exist. If `computeRoleArn` is the only setting a plugin still needs, keep the plugin entry as the plain name.
+   - `papyrus.config.ts`: delete `computeRoleArn` (plugins read `PAPYRUS_COMPUTE_ROLE_ARN`) once the branch variable exists; keep `edgeDistributionArn` here unless the site has chosen the `PAPYRUS_EDGE_DISTRIBUTION_ARN` branch variable. If `computeRoleArn` is the only setting a plugin still needs, keep the plugin entry as the plain name.
    - `infra/site.json`: delete `aws.accountId` and, for Shipped, `cms.prospectusAccountsApiStageArn`. Keep `aws.region`, `aws.profile`.
 3. **Verify**, then delete literals you kept as insurance (GitHub variables are visible in the workflow run; Amplify shows the branch variables in the console). Check the next merge: the workflow started a job, the build ran the guard (`papyrus-infra deploy: ... does not own the stack, skipping` in a non-owning app, a deploy in the owner), and `papyrus system site check-google-secrets` still asserts the account.
 4. **Roll back** by putting the literal back; it wins only when the variable is unset.
@@ -442,8 +442,8 @@ Per site:
 | Site | GitHub variables | Amplify branch variables | Environment for operators | Literals to delete |
 | --- | --- | --- | --- | --- |
 | Pilobolus | `AWS_ACCOUNT_ID`, `AMPLIFY_APP_ID` | `PAPYRUS_AMPLIFY_APP_ID` on every app that builds the repository | `PAPYRUS_AWS_ACCOUNT_ID` | `--only-app-id` and `--account` values in `package.json` `postinstall`; `aws.accountId`; the role ARN and app id in `deploy.yml` |
-| Shipped | `AWS_ACCOUNT_ID`, `AMPLIFY_APP_ID` | `PAPYRUS_AMPLIFY_APP_ID`, `PAPYRUS_COMPUTE_ROLE_ARN`, `PAPYRUS_EDGE_DISTRIBUTION_ARN` | `PAPYRUS_AWS_ACCOUNT_ID`, `PAPYRUS_PROSPECTUS_ACCOUNTS_API_STAGE_ARN` | `computeRoleArn` (two places) and `edgeDistributionArn` in `papyrus.config.ts`; `aws.accountId` and `cms.prospectusAccountsApiStageArn` in `site.json`; the role ARN and app id in `deploy.yml`; the app id in the OAuth redirect list is a hostname, handled separately (below) |
-| Anth.us | `AWS_ACCOUNT_ID`, `AMPLIFY_APP_ID` | `PAPYRUS_AMPLIFY_APP_ID`, `PAPYRUS_EDGE_DISTRIBUTION_ARN` | `PAPYRUS_AWS_ACCOUNT_ID` | the `test "$AWS_APP_ID" = ...` literal in `amplify.yml`; `edgeDistributionArn` in `papyrus.config.ts`; `aws.accountId`; the role ARN and app id in `deploy.yml` |
+| Shipped | `AWS_ACCOUNT_ID`, `AMPLIFY_APP_ID` | `PAPYRUS_AMPLIFY_APP_ID`, `PAPYRUS_COMPUTE_ROLE_ARN` | `PAPYRUS_AWS_ACCOUNT_ID`, `PAPYRUS_PROSPECTUS_ACCOUNTS_API_STAGE_ARN` | `computeRoleArn` (two places) in `papyrus.config.ts`; `aws.accountId` and `cms.prospectusAccountsApiStageArn` in `site.json`; the role ARN and app id in `deploy.yml`; the app id in the OAuth redirect list is a hostname, handled separately (below) |
+| Anth.us | `AWS_ACCOUNT_ID`, `AMPLIFY_APP_ID` | `PAPYRUS_AMPLIFY_APP_ID` | `PAPYRUS_AWS_ACCOUNT_ID` | the `test "$AWS_APP_ID" = ...` literal in `amplify.yml`; `aws.accountId`; the role ARN and app id in `deploy.yml` |
 
 Anth.us is the live site: do its steps in the order above, with variables set and verified on the branch before the pull request that removes literals, and without a second deploy. A literal that is part of a URL (an `https://main.<appId>.amplifyapp.com/` entry in `PAPYRUS_OAUTH_REDIRECT_URLS`, or `PAPYRUS_SITE_PUBLIC_URL` built from `$AWS_APP_ID`) is not read by this feature: build it from `$AWS_APP_ID` in the build command, or leave it for the separate clean-up.
 
@@ -1131,7 +1131,7 @@ backend: {
     kind: "s3-projection",
     projector: "web/projector.py",                 // optional, relative .py path in the site repo
     staticDir: "web/static",                       // optional, relative directory in the site repo
-    edgeDistributionArn: "arn:aws:cloudfront::111122223333:distribution/EEXAMPLE12345", // optional; or set PAPYRUS_EDGE_DISTRIBUTION_ARN on the Amplify branch and leave this out
+    edgeDistributionArn: "arn:aws:cloudfront::111122223333:distribution/EEXAMPLE12345", // optional; a site may instead set PAPYRUS_EDGE_DISTRIBUTION_ARN on the Amplify branch and leave this out
     distribution: { create: false },               // or { create: true, aliases, certificateArn | acm, dnsRecords, wwwRedirect }
     cache: { htmlSMaxAgeSeconds: 300, invalidation: "targeted", livePrefixes: ["conversations/"] }, // optional; "targeted" is the default (also "off", and "all": billable, discouraged); 300 s, or 60 s with "off"; livePrefixes: see "Live pages" below
     retainBucketOnDelete: true,                    // default; false destroys the bucket with the stack
