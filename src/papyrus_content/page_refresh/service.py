@@ -191,7 +191,8 @@ class RefreshService:
         report = run_rerender(context, scope, item_id, only=planned if prefixes else None)
         written = [key for key in report.written if not key.startswith(STATE_PREFIX)]
         rendered = {"ok": report.ok, "written": written, "count": len(written), "unchanged": len(report.unchanged), "deleted": list(report.deleted), "errors": list(report.errors)}
-        pages = [key for key in dict.fromkeys([*written, *report.deleted]) if key.endswith(PAGE_SUFFIXES)]
+        requested_story_pages = [key for key in projector.item_page_paths(summary) if key in set(report.unchanged)] if scope == "story" else []
+        pages = [key for key in dict.fromkeys([*requested_story_pages, *written, *report.deleted]) if key.endswith(PAGE_SUFFIXES)]
         result = self._finish("site_rerender_pages", target, paths_for_page_keys(pages, url_style_of(projector), named_addresses(projector)) if invalidate else [], dry_run=False, invalidate=invalidate, confirm=True, force_paths=force_paths)
         result["rendered"] = rendered
         result["ok"] = bool(rendered["ok"] and result["invalidation"]["ok"])

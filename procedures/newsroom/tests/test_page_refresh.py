@@ -694,3 +694,19 @@ def test_a_rerender_purges_only_the_pages_it_wrote_not_the_unchanged_ones(site, 
     result = service_for(context, cloudfront).rerender("indexes", confirm=True)
     assert result["ok"] and result["rendered"]["unchanged"] == 301
     assert result["invalidation"]["status"] == "nothing-to-invalidate" and cloudfront.calls == []
+
+
+def test_a_story_rerender_also_purges_that_storys_own_unchanged_pages_but_not_other_unchanged_pages(site, monkeypatch):
+    from types import SimpleNamespace
+
+    from papyrus_content.page_refresh import service as service_module
+
+    _built, context = site
+    cloudfront = FakeCloudFront()
+    story_pages = ["articles/a2/index.html"]
+    other_unchanged_pages = [f"articles/page-{number}/index.html" for number in range(300)] + ["articles/index.html"]
+    monkeypatch.setattr(service_module, "run_rerender", lambda *_arguments, **_keywords: SimpleNamespace(ok=True, written=[], unchanged=[*story_pages, *other_unchanged_pages], deleted=[], errors=[]))
+    result = service_for(context, cloudfront).rerender("story", lineage="file:articles/a2.md", confirm=True)
+    assert result["ok"]
+    assert "/articles/a2/" in result["invalidation"]["paths"] and "/articles/a2/index.html" in result["invalidation"]["paths"]
+    assert not any("page-" in path or path == "/articles/index.html" for path in result["invalidation"]["paths"])
