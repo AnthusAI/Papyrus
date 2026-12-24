@@ -80,7 +80,7 @@ from .email_submission_authorization import (
     publication_ids_for_editor,
 )
 from .policy_location import policy_location
-from .cyclotron_policy import (FAILED, OPERATION_NOT_AVAILABLE_STATUSES, PolicyOperationNotAvailable, policy_row_sort_key, policy_text_from_context,
+from .cyclotron_policy import (FAILED, PolicyOperationNotAvailable, answer_says_operation_is_unknown, policy_row_sort_key, policy_text_from_context,
                                send_policy_for_publication, sending_is_switched_on)
 from . import agent_wakes, request_meter, wake_keys
 from .reference_vote import WORKER_ACTOR, is_person_vote, person_of_vote, tally_votes
@@ -3674,7 +3674,7 @@ def read_lab(cyclotron: CyclotronClient, pid: str, operation: str) -> tuple[int 
 def send_policy_through(cyclotron: CyclotronClient, publication_id: str):
     def send(body: dict) -> dict:
         status, payload = cyclotron._call("POST", f"/machine/bindings/{quote(publication_id)}/operations", body)
-        if status in OPERATION_NOT_AVAILABLE_STATUSES:
+        if answer_says_operation_is_unknown(status, payload):
             raise PolicyOperationNotAvailable()
         if not 200 <= status < 300:
             raise RuntimeError(body_excerpt(status, payload))

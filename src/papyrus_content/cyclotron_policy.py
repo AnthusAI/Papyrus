@@ -13,7 +13,8 @@ from typing import Any, Callable, Mapping
 SWITCH_ENVIRONMENT_VARIABLE = "PAPYRUS_SEND_POLICY_TO_CYCLOTRON"
 SWITCH_ON_VALUES = ("1", "true", "on", "yes")
 SET_POLICY_OPERATION = "setPolicy"
-OPERATION_NOT_AVAILABLE_STATUSES = (400, 404, 405, 501)
+UNKNOWN_OPERATION_STATUS = 400
+UNKNOWN_OPERATION_DETAIL = "publication contract with a machine request id required"
 POLICY_ROW_PREFIX = "POLICY#"
 
 SENT = "sent"
@@ -25,6 +26,10 @@ FAILED = "failed"
 
 class PolicyOperationNotAvailable(Exception):
     pass
+
+
+def answer_says_operation_is_unknown(status: int, payload: Mapping[str, Any]) -> bool:
+    return status == UNKNOWN_OPERATION_STATUS and payload.get("detail") == UNKNOWN_OPERATION_DETAIL
 
 
 def policy_row_sort_key(publication_id: str) -> str:

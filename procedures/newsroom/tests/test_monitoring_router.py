@@ -3588,6 +3588,13 @@ def test_a_lab_without_the_operation_is_not_available_yet_and_leaves_no_record_o
     assert not [key for key in table.items if key[1].startswith("POLICY#")]
 
 
+def test_any_other_400_is_a_failure_and_not_a_missing_operation(table):
+    store, cyclotron = setup_router(table)
+    cyclotron.set_policy_answers["anth-us"] = (400, {"detail": "policy is not valid"})
+    outcome = policy_run(table, store, cyclotron)["publications"]["anth-us"]
+    assert outcome["state"] == "failed" and "policy is not valid" in outcome["reason"]
+
+
 def test_each_sites_policy_is_sent_once_to_its_own_output_and_not_again_until_it_changes(table):
     store, cyclotron = setup_router(table)
     for publication_id in PUBS:

@@ -1604,6 +1604,6 @@ The hourly `cyclotron-status` task also hands each publication's current editori
 
 - Off unless the environment variable `PAPYRUS_SEND_POLICY_TO_CYCLOTRON` is `on`. Turn it on once the lab supports the operation.
 - Sent once per change: the row `POLICY#<publication>` keeps the fingerprint of the text last sent, so an unchanged policy is never sent again. The first run after the switch goes on sends every site's current policy without waiting for an edit.
-- A lab that answers 400, 404, 405 or 501 does not have the operation yet: the outcome is `not_available`, and nothing is stored or reported as a failure.
+- A lab that answers 400 with `publication contract with a machine request id required` (what the machine API sends for an operation it does not know) does not have the operation yet: the outcome is `not_available`. It shows in the task result without a failure record. Any other 400 is a failure.
 - Any other failure is shown in the task result and kept on the row (`lastFailure`, `lastFailureAt`) without moving the fingerprint, so the next hourly run tries again. A policy edit never waits for the send and never fails because of it.
 - An empty policy is never sent.
