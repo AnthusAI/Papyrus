@@ -229,7 +229,7 @@ def references_list_predictions(flags: list[str]) -> None:
 
 
 def references_auto_accept(flags: list[str]) -> None:
-    """``papyrus references accept-automatically --site KEY [--dry-run]``: the router's automatic acceptance (src/papyrus_content/auto_accept.py) against one site."""
+    """``papyrus references accept-automatically --site KEY [--dry-run [--since ISO_TIME]]``: the router's automatic acceptance (src/papyrus_content/auto_accept.py) against one site."""
     from .auto_accept import validate_auto_accept, run_auto_accept
     options = parse_options(flags)
     site = normalize_string(options.get("site"))
@@ -247,7 +247,8 @@ def references_auto_accept(flags: list[str]) -> None:
     publication = {"publicationId": site, "corpusId": corpus_id_for_key(corpus_key),
                    "positiveLabel": normalize_string(options.get("positive-label")) or "include"}
     client, _ = create_authoring_client()
-    result = run_auto_accept(client, publication, policy, now=datetime.now(timezone.utc), dry_run=bool(options.get("dry-run")))
+    result = run_auto_accept(client, publication, policy, now=datetime.now(timezone.utc), dry_run=bool(options.get("dry-run")),
+                             assumed_since=normalize_string(options.get("since")))
     print(json.dumps({"autoAccept": result["status"], **result}))
     from .auto_accept import run_rule_backfill
     backfill = run_rule_backfill(client, publication, now=datetime.now(timezone.utc), dry_run=bool(options.get("dry-run")))

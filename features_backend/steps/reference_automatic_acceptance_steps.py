@@ -552,3 +552,9 @@ def step_dry_report(context, count):
     result = world(context).result
     assert result["status"] == "dry-run" and not result["sinceRecorded"] and result["since"] == NOW.isoformat().replace("+00:00", "Z"), result
     assert result["candidates"] == count and not world(context).client.written, result
+
+
+@then("the dry run lists {count:d} examples with the lowest confidence first")
+def step_examples(context, count):
+    examples = world(context).result["examples"]
+    assert len(examples) == count and [e["confidence"] for e in examples] == sorted(e["confidence"] for e in examples), examples

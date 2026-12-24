@@ -52,6 +52,15 @@ Feature: A confident prediction nobody voted on is accepted automatically, on a 
     Then the since row for "anth-us" holds the time of the first run
     And the log line for "anth-us" says the sliding scale started at the time of this run, with 0 older pending
 
+  Scenario: A dry run previews the would-be accepts, lowest confidence first, and writes nothing
+    Given the sliding scale first ran on "anth-us" 10 days ago
+    And the editors accepted 40 References the Cyclotron was 90% sure were relevant, each within 2 days
+    And a pending Reference delivered 5 days ago that the Cyclotron judged relevant with 99% confidence
+    And a pending Reference delivered 5 days ago that the Cyclotron judged relevant with 95% confidence
+    When the operator dry-runs the automatic acceptance for "anth-us"
+    Then the dry run lists 2 examples with the lowest confidence first
+    And the Reference stays pending
+
   Scenario: A dry run writes no since row
     Given the sliding scale has not run on "anth-us" yet
     And a pending Reference delivered 5 days ago that the Cyclotron judged relevant with 99% confidence

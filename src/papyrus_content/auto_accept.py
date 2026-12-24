@@ -275,11 +275,13 @@ class StatusRow:
 
 def run_auto_accept(client: Any, publication: Mapping[str, Any], policy: Mapping[str, Any], *, now: datetime, dry_run: bool = False,
                     out_of_time: Callable[[], bool] = lambda: False, since_row: SinceRow | None = None,
-                    status_row: StatusRow | None = None) -> dict[str, Any]:
+                    status_row: StatusRow | None = None, assumed_since: str | None = None) -> dict[str, Any]:
     """One pass over one publication. Returns the log record: what was learned, how many candidates, how many accepted, or why it skipped.
 
     ``publication`` needs ``publicationId``, ``corpusId`` and ``positiveLabel``; ``policy`` is a validated ``autoAccept`` block.
     ``since_row`` keeps the moment the publication's sliding scale first ran; without it only a dry run is possible (a real run needs somewhere to record it).
+    A dry run without a ``since_row`` may be told the ``assumed_since`` the site already has (its status row shows it), to preview what the next real run would accept;
+    it lists up to ten of the would-be accepts with the lowest confidence under ``examples``.
     """
     now = now.astimezone(timezone.utc)
     moment = now.replace(microsecond=0).isoformat().replace("+00:00", "Z")
@@ -292,8 +294,8 @@ def run_auto_accept(client: Any, publication: Mapping[str, Any], policy: Mapping
         result["reason"] = "no place to record when the sliding scale started: run it from the router (the CLI only dry-runs it)"
         return result
     recorded = since_row.read(publication["publicationId"]) if since_row is not None else None
-    since = recorded or moment   # the first run starts the clock: what is pending now is not a candidate
-    result.update(since=since, sinceRecorded=recorded is not None)
+    since = recorded or (assumed_since if dry_run and assumed_since else None) or moment   # the first run starts the clock: what is pending now is not a candidate
+    result.update(since=since, sinceRecorded=recorded is not None or bool(dry_run and assumed_since))
 
     voted, unclassified = tally_votes(row for status in ("accepted", "rejected") for row in current_references(client, corpus_id, status))
     result["unclassifiedVotes"] = unclassified   # accepted or rejected with no recorded actor kind: left out of the votes, and shown, never hidden
@@ -345,6 +347,7 @@ def run_auto_accept(client: Any, publication: Mapping[str, Any], policy: Mapping
         since = since_row.record(publication["publicationId"], moment)   # only now, and only once: a dry run writes nothing
         result.update(since=since, sinceRecorded=True)
     result["status"] = "ran"
+    examples: list[dict[str, Any]] = []
     request_meter.add_units(len(waiting))
     for group in chunks(waiting):   # as above: 25 References' relations per request
         if out_of_time():
@@ -357,6 +360,8 @@ def run_auto_accept(client: Any, publication: Mapping[str, Any], policy: Mapping
                 continue
             result["candidates"] += 1
             if dry_run:
+                examples.append({"referenceId": row.get("id"), "title": row.get("title"), "confidence": float(verdict.confidence),
+                                 "queuedAt": visible[id(row)].isoformat().replace("+00:00", "Z")})
                 continue
             evidence = {"confidence": float(verdict.confidence), "bar": bar, "votes": len(votes), "startBar": policy["startBar"], "floorBar": policy["floorBar"],
                         "halfLifeVotes": policy["halfLifeVotes"], "delaySeconds": delay, "latencyQuantile": policy["latencyQuantile"]}
@@ -367,6 +372,7 @@ def run_auto_accept(client: Any, publication: Mapping[str, Any], policy: Mapping
         result["summaryUpdated"] = record_summary_after_accepts(client, corpus_id, result["accepted"], reason="references auto-accept")
     if dry_run:
         result["status"] = "dry-run"
+        result["examples"] = sorted(examples, key=lambda example: example["confidence"])[:10]
     elif status_row is not None:
         status_row.record(result, checked_at=moment)   # what the console and `papyrus monitors list` show; a failure here fails the pass visibly, never silently
     return result
