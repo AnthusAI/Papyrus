@@ -5,6 +5,7 @@ from __future__ import annotations
 import contextlib
 import importlib.util
 import io
+import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -185,6 +186,42 @@ class HandlerTests(unittest.TestCase):
         self.assertEqual(response["invalidation"]["status"], "skipped")
 
 
+    def test_a_skipped_purge_is_logged_and_names_the_missing_distribution(self) -> None:
+        from papyrus_content.projection.model import ProjectionReport
+
+        report = ProjectionReport(written=["a/index.html"], item_paths=["a/index.html"])
+        context = mock.Mock()
+        context.invalidate = None
+        printed = io.StringIO()
+        with mock.patch.dict(handler.os.environ, {}, clear=True), contextlib.redirect_stdout(printed):
+            handler.log_edge_purge("item-a", context, report)
+        line = json.loads(printed.getvalue().strip())
+        self.assertEqual((line["event"], line["status"], line["itemId"]), ("papyrus_edge_purge", "skipped", "item-a"))
+        self.assertIn("PAPYRUS_EDGE_DISTRIBUTION_ID is not set", line["reason"])
+        printed = io.StringIO()
+        with mock.patch.dict(handler.os.environ, {"PAPYRUS_EDGE_DISTRIBUTION_ID": "E", "PAPYRUS_EDGE_INVALIDATION": "off"}, clear=True), contextlib.redirect_stdout(printed):
+            handler.log_edge_purge("item-a", context, report)
+        self.assertIn("is off", json.loads(printed.getvalue().strip())["reason"])
+
+    def test_a_capped_failed_and_ok_purge_are_each_logged_with_their_counts(self) -> None:
+        from papyrus_content.projection.model import ProjectionReport
+
+        context = mock.Mock()
+        context.invalidate = lambda keys: keys
+        cases = {
+            "ok": ProjectionReport(written=["a/index.html"], invalidated=["/a/", "/a/index.html"]),
+            "capped": ProjectionReport(written=["a/index.html"], invalidated=["/a/"], invalidation_capped=["/index.html", "/b/"]),
+            "failed": ProjectionReport(written=["a/index.html"], unpurged=["a/index.html"]),
+        }
+        for status, report in cases.items():
+            printed = io.StringIO()
+            with contextlib.redirect_stdout(printed):
+                handler.log_edge_purge("item-a", context, report)
+            line = json.loads(printed.getvalue().strip())
+            self.assertEqual(line["status"], status)
+        self.assertEqual((line["paths"], line["unpurged"]), (0, 1))
+
+
 class PrioritisationTests(unittest.TestCase):
     def test_a_capped_purge_takes_the_story_pages_before_the_listings(self) -> None:
         from papyrus_content.projection.engine import _finish
@@ -224,6 +261,32 @@ class SinglePublishTests(unittest.TestCase):
         self.assertNotIn("/*", client.paths)
         self.assertTrue(client.paths)
         self.assertFalse(report.invalidation_capped)
+
+    def test_a_first_publish_purges_its_own_pages_and_the_listing_that_names_it(self) -> None:
+        site = self.make_site(3)
+        client = RecordingCloudFront()
+        site.context.invalidate = TargetedCloudFrontInvalidator("E", 25, client).invalidate
+        add_item(site, "item-new", "seed-new", date="2026-02-01")
+        site.publish("item-new")
+        report = quiet(site.project_item, "item-new")
+        self.assertTrue(report.item_paths)
+        for key in report.item_paths:
+            self.assertTrue(any(path in client.paths or any(entry.endswith("*") and path.startswith(entry[:-1]) for entry in client.paths) for path in invalidation_paths_for([key])), key)
+
+    def test_a_takedown_purges_the_pages_it_removed(self) -> None:
+        from papyrus_content.publishing import unpublish_item
+        from procedures.newsroom.tests.incremental_site import ACTOR, NOW
+
+        site = self.make_site(3)
+        client = RecordingCloudFront()
+        site.context.invalidate = TargetedCloudFrontInvalidator("E", 25, client).invalidate
+        unpublish_item(site.client, "item-0", actor=ACTOR, now=NOW)
+        report = quiet(site.project_item, "item-0")
+        self.assertTrue(report.deleted)
+        for key in report.deleted:
+            if key.startswith("_papyrus/"):
+                continue
+            self.assertTrue(any(path in client.paths or any(entry.endswith("*") and path.startswith(entry[:-1]) for entry in client.paths) for path in invalidation_paths_for([key])), key)
 
     def test_an_over_cap_publish_reports_the_skipped_paths_and_is_not_a_failed_write(self) -> None:
         site = self.make_site(12)
