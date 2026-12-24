@@ -27,12 +27,12 @@ Feature: The item-pages pass is done in parts, so no publish waits behind it
     When that function runs with time to spare
     Then it goes on after that item and the pass is done
 
-  Scenario: A busy item-only continuation can be redelivered without replacing its checkpoint
+  Scenario: A busy item-only continuation ends without a failure and keeps its checkpoint for the next drain
     Given a site that keeps build records, with an item-pages pass waiting
     When the pass runs in a function with no time to spare
     And its continuation meets a lease held by an interactive render
-    Then the invocation fails for redelivery and the checkpoint remains queued
-    When the same continuation is redelivered after the lease clears
+    Then the busy continuation is no failure and the checkpoint remains queued
+    When the same continuation is asked for again after the lease clears
     Then it goes on after that item and the pass is done
     And the continuation used the same job without queueing another task
 

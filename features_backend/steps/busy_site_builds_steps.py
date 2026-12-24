@@ -16,7 +16,7 @@ from procedures.newsroom.tests.test_publish_jobs import AsynchronousPublishTest,
 
 @given("a Story was published while another build held the site")
 def published(context) -> None:
-    case = AsynchronousPublishTest("test_a_retry_that_finds_the_site_still_busy_leaves_the_story_queued_and_is_not_a_failure")
+    case = AsynchronousPublishTest("test_a_build_that_finds_the_site_busy_leaves_the_story_queued_and_is_not_a_failure")
     case.setUp()
     context.add_cleanup(case.tearDown)
     context.add_cleanup(case.doCleanups)
@@ -28,8 +28,7 @@ def published(context) -> None:
 @when("its build finds the site busy, and so does the retry")
 def busy_twice(context) -> None:
     case = context.busy_case
-    with case.assertRaises(handler.ProjectionTaskFailed):
-        handler.handler({"projectionTask": case.scheduled[0]}, None)
+    handler.handler({"projectionTask": case.scheduled[0]}, None)
     context.retry_answer = handler.handler({"projectionTask": case.scheduled[0]}, None)
 
 
