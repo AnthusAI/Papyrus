@@ -1490,12 +1490,14 @@ LEARNED_RULE_OPERATIONS_TABLE: tuple[Operation, ...] = (
         "announcements_learned_rules_learn", ("learned", "learn"), "Run the learner now: read what people changed in earlier posts, and propose the rules those edits teach, each tested against the posts people approved unchanged.", "write",
         obj({"channel": choice("x"), "kind": text("The kind of announcement, default story_published.")}),
         record({"proposed": many(text(), "The ids of the rules proposed."), "skipped": many({"type": "object"}, "Each candidate it did not propose, with why."),
+                "narrowing": many(text(), "The ids of the proposals to narrow or retire an accepted rule that later edits undid (one for a rule; a later edit strengthens it)."),
+                "notNarrowed": many({"type": "object"}, "Each accepted rule it looked at and left alone, with why."),
                 "editsRead": whole("How many recorded edits it read.", minimum=0), "approvedPostsTested": whole("How many unchanged approved posts it tested the rules against.", minimum=0),
-                "version": whole("The learned rules' version after the run.", minimum=0)}, ("proposed", "skipped", "editsRead", "approvedPostsTested", "version")),
+                "version": whole("The learned rules' version after the run.", minimum=0)}, ("proposed", "skipped", "narrowing", "notNarrowed", "editsRead", "approvedPostsTested", "version")),
         ("constraint_conflict", "invalid_input"),
-        (Example({"channel": "x"}, {"proposed": ["rule-0123456789abcdef0123"], "skipped": [], "editsRead": 3, "approvedPostsTested": 12, "version": 4}),),
+        (Example({"channel": "x"}, {"proposed": ["rule-0123456789abcdef0123"], "skipped": [], "narrowing": [], "notNarrowed": [], "editsRead": 3, "approvedPostsTested": 12, "version": 4}),),
         group="announcements", agent_rung="prepare",
-        notes="It only proposes. One edit with no stated reason proposes nothing; a rule that more unchanged approved posts argue against than edits support is left out and said in `skipped`. "
+        notes="It also holds each accepted rule to the evidence that made it: when people changed drafts written under it in a way that undoes it, it proposes narrowing or retiring that rule, once, and a later edit strengthens the same proposal. It only proposes. One edit with no stated reason proposes nothing; a rule that more unchanged approved posts argue against than edits support is left out and said in `skipped`. "
               "Nothing it proposes has any effect until an admin accepts it.",
     ),
     Operation(

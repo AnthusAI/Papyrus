@@ -65,3 +65,13 @@ def remove(guidelines: Any, rule: Mapping[str, Any], *, actor: str, reason: str)
     if len(files) == len(current["files"]):
         return {"changed": False, "reference": current["reference"]}
     return guidelines.save(KIND, current["document"], files=files, expected_current_version_id=current["row"]["id"], actor=actor, reason=reason)
+
+
+def replace(guidelines: Any, old: Mapping[str, Any], new: Mapping[str, Any], *, actor: str, reason: str) -> dict[str, Any]:
+    """Narrow a rule in one version: the old rule's file goes and the narrower one's arrives together, so no draft reads both or neither."""
+    current = _current(guidelines)
+    files = {path: text for path, text in current["files"].items() if not path.startswith(folder_of(old["id"]) + "/")}
+    files[path_of(new["id"])] = file_text(new)
+    if files == current["files"]:
+        return {"changed": False, "reference": current["reference"]}
+    return guidelines.save(KIND, current["document"], files=files, expected_current_version_id=current["row"]["id"], actor=actor, reason=reason)

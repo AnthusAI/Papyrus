@@ -11,7 +11,7 @@ from papyrus_content.images.handlers import Caller, Handler, ImageOperationError
 
 from papyrus_content.guidelines.document import GuidelineError
 
-from .learned_rules import ACCEPTED, LEARNED_RULE_DECISIONS, PROPOSED, RETIRED, LearnedRuleError, LearnedRulesStore, Rules
+from .learned_rules import ACCEPTED, LEARNED_RULE_DECISIONS, NARROW, PROPOSED, RETIRED, LearnedRuleError, LearnedRulesStore, Rules
 
 CODES = {"not_found": "not_found", "constraint_conflict": "constraint_conflict", "stale_version": "stale_version", "invalid_input": "invalid_input"}
 
@@ -85,12 +85,14 @@ def learned_rules_learn(client: Any, arguments: dict, caller: Caller, store: Lea
         llm = _lazy_model()[0]
     words_of = lambda text: LINK.sub("", text).strip()   # noqa: E731
     edits = learned_examples.load(deliveries, channel=channel, kind=kind, words_of=words_of).examples
-    approved = rule_learner.approved_unchanged(deliveries, channel=channel, account_id=account_id, words_of=words_of)
+    approved = rule_learner.approved_unchanged(deliveries, channel=channel, account_id=account_id, words_of=words_of, since=min((edit.at for edit in edits if edit.at), default=None))
     try:
         learned = rule_learner.learn(store, _tenant(client), channel=channel, kind=kind, edits=edits, approved=approved, llm=llm, by=caller.subject)
+        reviewed = rule_learner.review(store, _tenant(client), rules=store.read(_tenant(client)).rules, deliveries=deliveries, channel=channel, account_id=account_id, llm=llm, by=caller.subject, words_of=words_of)
     except LearnedRuleError as error:
         raise refused(error) from error
-    return Outcome({"proposed": learned.proposed, "skipped": learned.skipped, "editsRead": len(edits), "approvedPostsTested": len(approved), "version": store.read(_tenant(client)).version}, _publication(client))
+    return Outcome({"proposed": learned.proposed, "skipped": learned.skipped, "narrowing": reviewed.proposed, "notNarrowed": reviewed.skipped, "editsRead": len(edits), "approvedPostsTested": len(approved),
+                    "version": store.read(_tenant(client)).version}, _publication(client))
 
 
 def learned_list(client: Any, arguments: dict, caller: Caller, store: LearnedRulesStore, *, deliveries: Any = None, account_id: str | None = None) -> Outcome:
@@ -138,20 +140,33 @@ def _decision(state: str) -> Callable[..., Outcome]:
         version = None
         try:
             if state in (ACCEPTED, RETIRED):
-                rule = store.read(tenant).rules.get(identifier)
+                known = store.read(tenant).rules
+                rule = known.get(identifier)
                 if rule is None:
                     raise LearnedRuleError("not_found", f"There is no learned rule {identifier}.")
                 needed = PROPOSED if state == ACCEPTED else ACCEPTED
                 if rule["state"] != needed:
                     raise LearnedRuleError("constraint_conflict", f"{identifier} is {rule['state']}; only a {needed} rule is {state}.")
+                target = known.get(rule["targets"]) if rule.get("targets") else None
+                if rule.get("targets") and (target is None or target["state"] != ACCEPTED):
+                    raise LearnedRuleError("constraint_conflict", f"{identifier} changes {rule['targets']}, which is no longer an accepted rule.")
                 if guidelines is None:
                     from papyrus_content.guidelines.store import GuidelineStore
 
                     guidelines = GuidelineStore(client)
-                change = learned_rule_guidelines.put if state == ACCEPTED else learned_rule_guidelines.remove
-                saved = change(guidelines, rule, actor=caller.subject, reason=f"{'Accepted' if state == ACCEPTED else 'Retired'} the learned rule {identifier}: {arguments['reason']}")
+                words = f"{'Accepted' if state == ACCEPTED else 'Retired'} the learned rule {identifier}: {arguments['reason']}"
+                if state == RETIRED:
+                    saved = learned_rule_guidelines.remove(guidelines, rule, actor=caller.subject, reason=words)
+                elif target is None:
+                    saved = learned_rule_guidelines.put(guidelines, rule, actor=caller.subject, reason=words)
+                elif rule["change"] == NARROW:
+                    saved = learned_rule_guidelines.replace(guidelines, target, rule, actor=caller.subject, reason=words)
+                else:
+                    saved = learned_rule_guidelines.remove(guidelines, target, actor=caller.subject, reason=words)
                 version = int(saved["reference"]["versionNumber"])
             rules = store.decide(tenant, caller.subject, identifier, state, reason=arguments["reason"], guideline_version=version)
+            if state == ACCEPTED and rule.get("targets"):
+                rules = store.decide(tenant, caller.subject, rule["targets"], RETIRED, reason=f"{'Narrowed' if rule['change'] == NARROW else 'Retired'} by {identifier}: {arguments['reason']}", guideline_version=version)
         except LearnedRuleError as error:
             raise refused(error) from error
         except GuidelineError as error:

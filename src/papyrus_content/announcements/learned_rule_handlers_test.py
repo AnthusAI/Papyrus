@@ -191,3 +191,91 @@ def test_turning_an_example_off_is_recorded_and_only_an_active_example_can_be_tu
     assert stopped == [("example-1", "off", "ryan", "No longer matches")]
     with pytest.raises(ImageOperationError, match="not an active example"):
         handlers.example_stop(Client(), {"delivery": "gone", "reason": "x"}, ADMIN, deliveries=object())
+
+
+class EditedDeliveries(FakeDeliveries):
+    def __init__(self, rows, texts):
+        super().__init__(rows)
+        self.files = type("Files", (), {"get": lambda _, identifier, name: texts.get((identifier, name))})()
+
+
+def edited(identifier, created_at, *, publication_version=2):
+    return {**draft(identifier, created_at, publication_version=publication_version, human=True),
+            "versions": [{"number": 1, "blocks": [{"owner": "machine"}], "owner": "machine"}, {"number": 2, "blocks": [{"owner": "human"}], "owner": "human"}],
+            "attempts": [{"outcome": "sent", "version": 2}]}
+
+
+def accepted_rule(store, writing):
+    identifier = handlers.learned_rules_propose(Client(), PROPOSAL, ADMIN, store).result["rules"][0]["id"]
+    handlers._decision("accepted")(Client(), {"rule": identifier, "reason": "ok"}, ADMIN, store, guidelines=writing)
+    return identifier
+
+
+def reviewing(store, rules, deliveries, answer):
+    from .rule_learner import review
+
+    asked = []
+
+    def llm(system, user, schema):
+        asked.append(user)
+        return answer
+
+    return review(store, "alpha", rules=rules, deliveries=deliveries, channel="x", account_id="mom", llm=llm, by="learner"), asked
+
+
+def test_an_edit_that_undoes_an_accepted_rule_proposes_narrowing_it_once_and_a_later_edit_strengthens_that_proposal():
+    store, writing = LearnedRulesStore(SiteStore(Bucket(), "bucket", Catalogue()), now=clock()), guidelines()
+    identifier = accepted_rule(store, writing)
+    later = "2999-01-01T00:00:00Z"
+    from papyrus_content.announcements import delivery_text as dt
+
+    texts = {**{(name, dt.version_file(1)): "Opened with the verb." for name in ("e1", "e2")}, **{(name, dt.version_file(2)): "A look at the thing." for name in ("e1", "e2")}}
+    narrowing = {"action": "narrow", "narrowed": "Open with the verb when the Story reports an event.", "contradicting": [1]}
+    reviewed, asked = reviewing(store, store.read("alpha").rules, EditedDeliveries([edited("e1", later), draft("fine", later, publication_version=2)], texts), narrowing)
+    [proposal_id] = reviewed.proposed
+    proposal = store.read("alpha").rules[proposal_id]
+    assert proposal["targets"] == identifier and proposal["change"] == "narrow" and proposal["evidence"] == ["e1"] and proposal["state"] == "proposed" and len(asked) == 1
+    assert store.read("alpha").rules[identifier]["state"] == "accepted" and len(drafter_reads(writing)) == 1
+    again, _ = reviewing(store, store.read("alpha").rules, EditedDeliveries([edited("e2", later), edited("e1", later)], texts), narrowing)
+    assert again.proposed == [proposal_id] and [rule for rule in store.read("alpha").rules if rule.startswith("change-")] == [proposal_id]
+    assert store.read("alpha").rules[proposal_id]["evidence"] == ["e1", "e2"] and "strengthened" in store.read("alpha").rules[proposal_id]["history"][-1]["note"]
+
+
+def test_accepting_a_narrowing_replaces_the_rule_in_one_guideline_version_and_retires_the_old_one():
+    store, writing = LearnedRulesStore(SiteStore(Bucket(), "bucket", Catalogue()), now=clock()), guidelines()
+    identifier = accepted_rule(store, writing)
+    store.propose_change("alpha", "learner", target=identifier, change="narrow", guidance="Open with the verb for events.", reason="Edits undid it", evidence=["e1"])
+    [proposal_id] = [name for name in store.read("alpha").rules if name.startswith("change-")]
+    handlers._decision("accepted")(Client(), {"rule": proposal_id, "reason": "Narrower is right"}, ADMIN, store, guidelines=writing)
+    rules = store.read("alpha").rules
+    assert rules[identifier]["state"] == "retired" and rules[proposal_id]["state"] == "accepted" and rules[identifier]["history"][-1]["guidelineVersion"] == rules[proposal_id]["history"][-1]["guidelineVersion"] == 3
+    assert [rule["body"] for rule in drafter_reads(writing)] == ["Open with the verb for events."]
+
+
+def test_accepting_a_retirement_takes_the_rule_out_and_a_proposal_to_change_a_rule_that_is_not_accepted_is_refused():
+    store, writing = LearnedRulesStore(SiteStore(Bucket(), "bucket", Catalogue()), now=clock()), guidelines()
+    identifier = accepted_rule(store, writing)
+    store.propose_change("alpha", "learner", target=identifier, change="retire", guidance="", reason="Edits undid it", evidence=["e1"])
+    [proposal_id] = [name for name in store.read("alpha").rules if name.startswith("change-")]
+    handlers._decision("accepted")(Client(), {"rule": proposal_id, "reason": "Retire it"}, ADMIN, store, guidelines=writing)
+    assert store.read("alpha").rules[identifier]["state"] == "retired" and drafter_reads(writing) == []
+    from .learned_rules import LearnedRuleError
+
+    with pytest.raises(LearnedRuleError, match="only an accepted rule"):
+        store.propose_change("alpha", "learner", target=identifier, change="retire", guidance="", reason="again", evidence=["e9"])
+    listed = handlers.learned_list(Client(), {}, ADMIN, store, deliveries=FakeDeliveries([]), account_id="mom").result["rules"]
+    assert [rule["id"] for rule in listed] == [identifier]
+
+
+def test_a_rejected_change_comes_back_only_with_an_edit_not_seen_before():
+    store, writing = LearnedRulesStore(SiteStore(Bucket(), "bucket", Catalogue()), now=clock()), guidelines()
+    identifier = accepted_rule(store, writing)
+    store.propose_change("alpha", "learner", target=identifier, change="retire", guidance="", reason="Edits undid it", evidence=["e1"])
+    [proposal_id] = [name for name in store.read("alpha").rules if name.startswith("change-")]
+    handlers._decision("rejected")(Client(), {"rule": proposal_id, "reason": "Keep it"}, ADMIN, store)
+    from .learned_rules import LearnedRuleError
+
+    with pytest.raises(LearnedRuleError, match="no new Delivery"):
+        store.propose_change("alpha", "learner", target=identifier, change="retire", guidance="", reason="again", evidence=["e1"])
+    store.propose_change("alpha", "learner", target=identifier, change="retire", guidance="", reason="again", evidence=["e2"])
+    assert store.read("alpha").rules[proposal_id]["state"] == "proposed" and store.read("alpha").rules[proposal_id]["evidence"] == ["e1", "e2"]

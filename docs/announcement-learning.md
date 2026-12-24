@@ -84,14 +84,14 @@ writing guidelines to exist, and the write is the admin's own, as `guidelines sa
 ## The learner proposes rules (slice O4, PPY-a7174b)
 
 `announcements learned learn` (`rule_learner.learn`) reads the examples people recorded (`learned_examples.load`) and the account's newest sent posts that no person changed
-(`rule_learner.approved_unchanged`, read through the account index, at most 40), and asks the model for candidate rules. It only proposes:
+(`rule_learner.approved_unchanged`, read through the account index back to the oldest edit being learned from), and asks the model for candidate rules. It only proposes:
 
 - **One edit with no stated reason proposes nothing**, and the model is not asked. A rule needs a repeated change (two or more edits that agree) or an edit a person explained.
 - **Evidence for and against.** Each candidate is tested against the approved posts: the model lists the ones the rule would have changed, and they are stored as `against` beside the edits that support it.
 - **A rule more approved posts argue against than edits support is not proposed**; the run says why in `skipped`.
 - A rule an admin rejected is proposed again only if an edit not seen before supports it (the store's rule).
 
-A run reads at most 20 edits and proposes at most 3 rules. Nothing it proposes has any effect until an admin accepts it. Specs: `learned-guidelines.feature`, `rule_learner_test.py`.
+The run reads every active example (the drafter's own character budget limits that) and proposes every rule that passes. Nothing it proposes has any effect until an admin accepts it. Specs: `learned-guidelines.feature`, `rule_learner_test.py`.
 
 Specs for the rules: `learned-guidelines.feature`, `learned_rules_test.py`, `learned_rule_handlers_test.py`.
 
@@ -108,3 +108,16 @@ rule. Both take effect at the next draft and are recorded with who and why. The 
 hosted tools are the same operations it will call.
 
 Specs: `learned-undo.feature`, `learned_rule_handlers_test.py`.
+
+## A later edit against a learned rule proposes narrowing it (slice O6, PPY-c1cbf1)
+
+`announcements learned learn` also holds each accepted rule to the evidence that made it (`rule_learner.review`). The drafts written under a rule that a person then changed (the same read as the
+health, `learned_overview.drafts_under`) are shown to the model beside the rule, which says whether they undo what it asked, and if so how to narrow it or whether to retire it.
+
+- **One proposal for a rule.** A change proposal is a learned rule record of its own (`change-<hash of the rule's id>`, `targets` the rule, `change` of `narrow` or `retire`, the edits as `evidence`). A later
+  contradiction adds its edits to the open proposal and says so in its history instead of opening another; one an admin rejected returns only with an edit not seen before.
+- **Nothing changes until an admin accepts.** Accepting a narrowing replaces the old rule's file with the narrower one's in **one** guideline version (`learned_rule_guidelines.replace`), so a draft never
+  reads both or neither, and retires the old rule in the same decision. Accepting a retirement removes the old rule's file. Both name the guideline version in the histories.
+- Only an accepted rule is narrowed or retired this way. A narrowed rule is an ordinary accepted rule and is held to the same test.
+
+Specs: `learned-contradiction.feature`, `learned_rule_handlers_test.py`.

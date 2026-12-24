@@ -36,6 +36,15 @@ class Rules:
         return [rule for rule in self.rules.values() if rule["state"] == state]
 
 
+NARROW, RETIRE = "narrow", "retire"
+CHANGES = (NARROW, RETIRE)
+
+
+def change_id(target: str) -> str:
+    """The one proposal to change an accepted rule: the same for the same rule, so a later contradiction finds it."""
+    return "change-" + hashlib.sha256(target.encode("utf-8")).hexdigest()[:20]
+
+
 def rule_id(channel: str, kind: str, guidance: str) -> str:
     """The same words for the same channel and kind are the same rule, so a rejected one is found again."""
     words = " ".join(guidance.lower().split())
@@ -106,6 +115,40 @@ class LearnedRulesStore:
 
         return self._change(tenant_id, by, f"proposed {identifier}: {reason}", edit)
 
+    def propose_change(self, tenant_id: str, by: str, *, target: str, change: str, guidance: str, reason: str, evidence: Iterable[str]) -> Rules:
+        """Propose narrowing or retiring an accepted rule, because later edits undid what it made the drafter do. There is one proposal for a rule: a later contradiction adds its edits to the
+        open proposal and strengthens it instead of opening another. A change an admin rejected is proposed again only when an edit not seen before supports it."""
+        if change not in CHANGES:
+            raise LearnedRuleError("invalid_input", f"A change to an accepted rule is one of: {', '.join(CHANGES)}.")
+        if not isinstance(reason, str) or not reason.strip():
+            raise LearnedRuleError("invalid_input", "A change to a learned rule needs a reason.")
+        current = self.read(tenant_id).rules.get(target)
+        if current is None:
+            raise LearnedRuleError("not_found", f"There is no learned rule {target}.")
+        if current["state"] != ACCEPTED:
+            raise LearnedRuleError("constraint_conflict", f"{target} is {current['state']}; only an accepted rule is narrowed or retired.")
+        words = guidance if change == NARROW else current["guidance"]
+        if change == NARROW and " ".join(str(guidance).lower().split()) == " ".join(current["guidance"].lower().split()):
+            raise LearnedRuleError("invalid_input", "A narrowed rule says something different from the rule it narrows.")
+        channel, kind, words, severity, shown, _ = _validated(current["channel"], current["kind"], words, current["severity"], list(evidence), [])
+        identifier = change_id(target)
+
+        def edit(rules: dict[str, dict[str, Any]]) -> None:
+            existing = rules.get(identifier)
+            if existing is None:
+                rules[identifier] = {"id": identifier, "channel": channel, "kind": kind, "guidance": words, "severity": severity, "reason": reason.strip(), "evidence": shown, "against": [],
+                                     "state": PROPOSED, "targets": target, "change": change, "history": [self._entry(PROPOSED, by, reason)]}
+                return
+            fresh = [item for item in shown if item not in existing["evidence"]]
+            if not fresh:
+                if existing["state"] == REJECTED:
+                    raise LearnedRuleError("constraint_conflict", f"{identifier} was rejected earlier and no new Delivery shows it, so it is not proposed again.")
+                return
+            existing.update(state=PROPOSED, evidence=[*existing["evidence"], *fresh], guidance=words, change=change, reason=reason.strip())
+            existing["history"].append(self._entry(PROPOSED, by, f"strengthened by {len(fresh)} more edit{'s' if len(fresh) != 1 else ''}: {reason}"))
+
+        return self._change(tenant_id, by, f"proposed to {change} {target}: {reason}", edit)
+
     def decide(self, tenant_id: str, by: str, identifier: str, state: str, *, reason: str, guideline_version: int | None = None) -> Rules:
         """An admin accepts or rejects a proposed rule, or retires an accepted one. Nothing else moves a rule."""
         if not isinstance(reason, str) or not reason.strip():
@@ -128,6 +171,7 @@ class LearnedRulesStore:
 
 LEARNED_RULE_PROPOSE = "announcements_learned_rules_propose"
 LEARNED_RULE_DECISIONS = {"announcements_learned_rules_accept": ACCEPTED, "announcements_learned_rules_reject": REJECTED, "announcements_learned_rules_retire": RETIRED}
+LEARNED_RULE_CHANGE = "announcements_learned_rules_propose_change"   # the learner's own request to the site's function: it is not an operation of the table
 LEARNED_RULE_OPERATIONS = (LEARNED_RULE_PROPOSE, *LEARNED_RULE_DECISIONS)
 
 
@@ -149,6 +193,9 @@ class RemoteLearnedRulesStore(LearnedRulesStore):
         return self._by_request(tenant_id, {"op": LEARNED_RULE_PROPOSE, "channel": channel, "kind": kind, "guidance": guidance, "severity": severity, "reason": reason,
                                             "evidence": list(evidence), "against": list(against)})
 
+    def propose_change(self, tenant_id, by, *, target, change, guidance, reason, evidence):
+        return self._by_request(tenant_id, {"op": LEARNED_RULE_CHANGE, "rule": target, "change": change, "guidance": guidance, "reason": reason, "evidence": list(evidence)})
+
     def decide(self, tenant_id, by, identifier, state, *, reason, guideline_version=None):
         operation = next(name for name, decided in LEARNED_RULE_DECISIONS.items() if decided == state)
         return self._by_request(tenant_id, {"op": operation, "rule": identifier, "reason": reason, **({"guidelineVersion": guideline_version} if guideline_version is not None else {})})
@@ -160,6 +207,9 @@ def apply_request(store: LearnedRulesStore, tenant_id: str, by: str, request: Ma
     if operation == LEARNED_RULE_PROPOSE:
         return store.propose(tenant_id, by, channel=request.get("channel"), kind=request.get("kind"), guidance=request.get("guidance"), severity=request.get("severity"),
                              reason=request.get("reason"), evidence=request.get("evidence") or [], against=request.get("against") or [])
+    if operation == LEARNED_RULE_CHANGE:
+        return store.propose_change(tenant_id, by, target=str(request.get("rule") or ""), change=request.get("change"), guidance=request.get("guidance") or "", reason=request.get("reason"),
+                                    evidence=request.get("evidence") or [])
     if operation in LEARNED_RULE_DECISIONS:
         return store.decide(tenant_id, by, str(request.get("rule") or ""), LEARNED_RULE_DECISIONS[operation], reason=request.get("reason"),
                               guideline_version=request.get("guidelineVersion"))

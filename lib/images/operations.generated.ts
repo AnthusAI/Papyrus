@@ -2693,6 +2693,10 @@ export type AnnouncementsLearnedRulesLearnResult = {
   proposed: string[];
   /** Each candidate it did not propose, with why. */
   skipped: Record<string, unknown>[];
+  /** The ids of the proposals to narrow or retire an accepted rule that later edits undid (one for a rule; a later edit strengthens it). */
+  narrowing: string[];
+  /** Each accepted rule it looked at and left alone, with why. */
+  notNarrowed: Record<string, unknown>[];
   /** How many recorded edits it read. */
   editsRead: number;
   /** How many unchanged approved posts it tested the rules against. */

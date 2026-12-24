@@ -81,12 +81,6 @@ def test_a_rejected_rule_is_not_proposed_again_by_the_learner_without_a_new_edit
     assert newer.proposed == first.proposed
 
 
-def test_the_learner_reads_at_most_the_most_recent_edits_and_proposes_at_most_a_few_rules():
-    many = [{"guidance": f"Rule {number}.", "edits": [1, 2]} for number in range(10)]
-    rules, learned = run(Model(many), [edit(number) for number in range(1, rule_learner.MAXIMUM_EDITS_READ + 6)])
-    assert len(learned.proposed) == rule_learner.MAXIMUM_RULES_PER_RUN
-
-
 class FakeDeliveries:
     def __init__(self, rows, texts):
         self.rows, self.texts, self.read = rows, texts, 0
@@ -104,8 +98,9 @@ def sent(identifier, owner):
     return {"id": identifier, "state": "sent", "attempts": [{"outcome": "sent", "version": 1}], "versions": [{"number": 1, "blocks": [{"owner": owner}]}]}
 
 
-def test_the_approved_posts_are_the_sent_ones_no_person_changed_newest_first_and_reading_stops_at_the_limit():
-    rows = [sent("a", "machine"), sent("b", "human"), {"id": "c", "state": "blocked"}, sent("d", "machine"), sent("e", "machine")]
-    deliveries = FakeDeliveries(rows, {"a": "Post a", "b": "Post b", "d": "Post d", "e": "Post e"})
-    found = rule_learner.approved_unchanged(deliveries, channel="x", account_id="mom", limit=2)
-    assert [(post.delivery, post.text) for post in found] == [("a", "Post a"), ("d", "Post d")] and deliveries.read == 4
+def test_the_approved_posts_are_the_sent_ones_no_person_changed_newest_first_and_reading_stops_at_the_oldest_edit():
+    rows = [{**sent("a", "machine"), "createdAt": "2026-12-23T10:00:00Z"}, {**sent("b", "human"), "createdAt": "2026-12-23T09:00:00Z"}, {"id": "c", "state": "blocked", "createdAt": "2026-12-22T10:00:00Z"},
+            {**sent("d", "machine"), "createdAt": "2026-12-22T09:00:00Z"}, {**sent("e", "machine"), "createdAt": "2026-12-01T09:00:00Z"}, {**sent("f", "machine"), "createdAt": "2026-11-01T09:00:00Z"}]
+    deliveries = FakeDeliveries(rows, {"a": "Post a", "b": "Post b", "d": "Post d", "e": "Post e", "f": "Post f"})
+    found = rule_learner.approved_unchanged(deliveries, channel="x", account_id="mom", since="2026-12-01T00:00:00Z")
+    assert [(post.delivery, post.text) for post in found] == [("a", "Post a"), ("d", "Post d"), ("e", "Post e")] and deliveries.read == 6

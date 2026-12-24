@@ -38,7 +38,7 @@ ANNOUNCEMENT_LIST_OPERATIONS = ("announcements_lists_update", "announcements_lis
 
 
 #: The changes to the learned rules (``announcements.learned_rules``): an admin's, and never an editor's.
-LEARNED_RULE_OPERATIONS = ("announcements_learned_rules_propose", "announcements_learned_rules_accept", "announcements_learned_rules_reject", "announcements_learned_rules_retire")
+LEARNED_RULE_OPERATIONS = ("announcements_learned_rules_propose", "announcements_learned_rules_propose_change", "announcements_learned_rules_accept", "announcements_learned_rules_reject", "announcements_learned_rules_retire")
 
 
 def refusal(code: str, message: str) -> dict[str, Any]:

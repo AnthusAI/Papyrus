@@ -18,7 +18,7 @@ from . import delivery_text as dt
 from .channel_announce import recorded_inputs
 from .delivery_examples import ACTIVE, INDEX_BY_EXAMPLE, final_version, person_changed
 from .learned_examples import partitions
-from .learned_rules import ACCEPTED, RETIRED
+from .learned_rules import ACCEPTED, RETIRE, RETIRED
 from .records import SENT, json_list
 
 
@@ -82,10 +82,11 @@ def _outcome(row: Mapping[str, Any]) -> str:
     return "changed" if person_changed(entry) else "unedited"
 
 
-def health_of(deliveries: Any, *, channel: str, account_id: str, items: Iterable[Item]) -> dict[str, Health]:
-    """Each item's health from the account's Deliveries, newest first, until the oldest item's start. A Delivery with no recorded inputs was written before drafts recorded what they read, and is under none."""
+def drafts_under(deliveries: Any, *, channel: str, account_id: str, items: Iterable[Item]) -> dict[str, list[tuple[dict[str, Any], str]]]:
+    """For each item, the account's drafts written under it with how each ended (``unedited``, ``changed`` or ``not_sent``), read newest first through the account index until the oldest item's
+    start. A Delivery with no recorded inputs was written before drafts recorded what they read, and is under none."""
     items = list(items)
-    found = {item.id: Health() for item in items}
+    found: dict[str, list[tuple[dict[str, Any], str]]] = {item.id: [] for item in items}
     if not items:
         return found
     oldest = min(item.since for item in items)
@@ -97,17 +98,36 @@ def health_of(deliveries: Any, *, channel: str, account_id: str, items: Iterable
             continue
         outcome = _outcome(row)
         for item in items:
-            if str(row.get("createdAt") or "") < item.since or not item.reads(inputs):
-                continue
-            health = found[item.id]
-            health.drafts += 1
-            if outcome == "unedited":
-                health.sent_unedited += 1
-            elif outcome == "changed":
-                health.changed_by_a_person += 1
-            else:
-                health.not_sent += 1
+            if str(row.get("createdAt") or "") >= item.since and item.reads(inputs):
+                found[item.id].append((row, outcome))
     return found
+
+
+def health_of(deliveries: Any, *, channel: str, account_id: str, items: Iterable[Item]) -> dict[str, Health]:
+    """Each item's health: how its drafts ended."""
+    health: dict[str, Health] = {}
+    for identifier, drafts in drafts_under(deliveries, channel=channel, account_id=account_id, items=items).items():
+        counted = health[identifier] = Health(drafts=len(drafts))
+        for _, outcome in drafts:
+            if outcome == "unedited":
+                counted.sent_unedited += 1
+            elif outcome == "changed":
+                counted.changed_by_a_person += 1
+            else:
+                counted.not_sent += 1
+    return health
+
+
+def change_of(deliveries: Any, row: Mapping[str, Any], words_of: Callable[[str], str] = str.strip) -> tuple[str, str] | None:
+    """What a person changed in a sent draft: the machine's version and the version that went out, or None when either's words are missing."""
+    from .delivery_examples import machine_version
+
+    final = final_version(row)
+    machine = machine_version(row, final) if final is not None else None
+    if final is None or machine is None:
+        return None
+    before, after = deliveries.files.get(row["id"], dt.version_file(machine)), deliveries.files.get(row["id"], dt.version_file(final))
+    return (words_of(before), words_of(after)) if before is not None and after is not None else None
 
 
 def recorded_by(row: Mapping[str, Any]) -> dict[str, Any]:
@@ -118,12 +138,12 @@ def recorded_by(row: Mapping[str, Any]) -> dict[str, Any]:
 def overview(deliveries: Any, rules: Mapping[str, Mapping[str, Any]], *, channel: str, kind: str, account_id: str, reason_of: Callable[[Mapping[str, Any]], str | None]) -> dict[str, Any]:
     """``{examples, rules}``: each active example and each accepted or retired rule with who, when and its health."""
     rows = example_rows(deliveries, channel=channel, kind=kind)
-    in_force = [rule for rule in rules.values() if rule["state"] in (ACCEPTED, RETIRED) and guideline_versions_with(rule) is not None]
+    in_force = [rule for rule in rules.values() if rule["state"] in (ACCEPTED, RETIRED) and rule.get("change") != RETIRE and guideline_versions_with(rule) is not None]
     items = [example_item(row) for row in rows] + [item for item in (rule_item(rule) for rule in in_force) if item is not None]
     health = health_of(deliveries, channel=channel, account_id=account_id, items=items)
     return {
         "examples": [{"delivery": row["id"], "scope": row.get("exampleScope"), **recorded_by(row), "reason": reason_of(row), "health": health[row["id"]].as_dict()} for row in rows],
-        "rules": [{"id": rule["id"], "state": rule["state"], "channel": rule["channel"], "guidance": rule["guidance"], "severity": rule["severity"],
+        "rules": [{"id": rule["id"], **({"narrows": rule["targets"]} if rule.get("targets") else {}), "state": rule["state"], "channel": rule["channel"], "guidance": rule["guidance"], "severity": rule["severity"],
                    "accepted": next(entry for entry in rule["history"] if entry["state"] == ACCEPTED), "retired": next((entry for entry in rule["history"] if entry["state"] == RETIRED), None),
                    "health": health[rule["id"]].as_dict()} for rule in in_force],
     }
