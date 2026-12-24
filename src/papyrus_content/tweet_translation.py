@@ -19,6 +19,8 @@ Language is compared by base language (``zh`` is ``zh-Hans``, ``es`` is ``es-419
 from __future__ import annotations
 
 import re
+import time
+from contextvars import ContextVar
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Any, Callable, Mapping
@@ -30,7 +32,11 @@ UNDETERMINED_LANGUAGES = frozenset({"", "und", "zxx", "qme", "qht", "qam", "qst"
 MAXIMUM_CHARACTERS_PER_POST = 1500
 MAXIMUM_POSTS_TRANSLATED_PER_CALL = 6
 MAXIMUM_SPEND_USD_PER_CALL = 0.05
+MAXIMUM_SECONDS_BEFORE_ASKING_ABOUT_ANOTHER_POST = 20
+MODEL_REQUEST_TIMEOUT_SECONDS = 15
 MINIMUM_LETTERS_TO_TRANSLATE = 6
+
+LAST_FAILURE_REASONS: ContextVar[dict[str, str]] = ContextVar("tweet_translation_last_failure_reasons", default={})
 
 PostTranslator = Callable[[str, str, str], tuple[str, str]]
 """(text with its untouchable parts masked, post language, target language) -> (translated text, model name); raises ``TranslationFailed``."""
@@ -163,20 +169,22 @@ def ensure_translations(
     translator_factory: Callable[[], PostTranslator] | None = None,
     spend_usd: Callable[[], float] | None = None,
     now: str | None = None,
+    clock: Callable[[], float] = time.monotonic,
 ) -> TranslationResult:
     """Every snapshot that is in another language than ``target_language`` gets a translation for it, unless it already has a current one.
 
     Fails soft: a post that cannot be translated is left as it was and named in ``warnings``. At most ``MAXIMUM_POSTS_TRANSLATED_PER_CALL`` posts are translated
-    in one call and the call stops asking the model when ``spend_usd()`` passes ``MAXIMUM_SPEND_USD_PER_CALL``; the posts left over are named in ``warnings``."""
+    in one call and the call stops asking the model when ``spend_usd()`` passes ``MAXIMUM_SPEND_USD_PER_CALL`` or when ``MAXIMUM_SECONDS_BEFORE_ASKING_ABOUT_ANOTHER_POST`` have passed (the hosted function that saves a Story has 60 seconds in all); the posts left over are named in ``warnings``."""
     result = TranslationResult({post_id: snapshot for post_id, snapshot in snapshots.items()})
     if not target_language:
         return result
     now = now or datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     asked = 0
+    started_at = clock()
     for post_id, snapshot in snapshots.items():
         if not isinstance(snapshot, Mapping) or skip_reason(snapshot, target_language) is not None or translation_entry_for(snapshot, target_language) is not None:
             continue
-        if asked >= MAXIMUM_POSTS_TRANSLATED_PER_CALL or (spend_usd is not None and spend_usd() >= MAXIMUM_SPEND_USD_PER_CALL):
+        if asked >= MAXIMUM_POSTS_TRANSLATED_PER_CALL or clock() - started_at > MAXIMUM_SECONDS_BEFORE_ASKING_ABOUT_ANOTHER_POST or (spend_usd is not None and spend_usd() >= MAXIMUM_SPEND_USD_PER_CALL):
             result.warnings.append((post_id, f"the post is not translated into {target_language} yet: this save already translated its share of posts"))
             continue
         try:
@@ -208,19 +216,50 @@ def model_post_translator(*, models: Any | None = None, spend: Any | None = None
         try:
             answer = client.translate({"languages": languages, "registerNotes": [], "blocks": [{"id": "P1", "kind": "embedded-post", "text": text}], "context": [],
                                        "notes": POST_TRANSLATION_NOTE, "glossary": []})
-        except (ModelUnavailable, StructuredOutputMissing) as error:
-            raise TranslationFailed(str(error)) from error
+        except ModelUnavailable as error:
+            raise TranslationFailed(f"the model refused or could not be reached ({str(error)[:160]})") from error
+        except StructuredOutputMissing as error:
+            raise TranslationFailed(f"the model answered without a usable translation ({str(error)[:160]})") from error
+        except TimeoutError as error:
+            raise TranslationFailed("the model call timed out") from error
         blocks = {block.get("id"): str(block.get("text") or "") for block in answer.get("blocks") or []}
         return blocks.get("P1", ""), str(getattr(client, "model", "") or "")
 
     return translate
 
 
+KEY_PARAMETER_ENV = "PAPYRUS_OPENAI_KEY_PARAMETER"
+
+
+def model_key(*, ssm: Any = None) -> str:
+    """The OpenAI key of this process (``OPENAI_API_KEY``), else the one the SSM parameter named by ``PAPYRUS_OPENAI_KEY_PARAMETER`` holds (the hosted tools function is
+    given the name and the right to read it). Raises ``TranslationFailed`` saying which was missing or why the read failed; the key never appears in a message."""
+    import os
+
+    direct = (os.environ.get("OPENAI_API_KEY") or "").strip()
+    if direct and not (direct.startswith("<") and "will be resolved" in direct):
+        return direct
+    parameter = (os.environ.get(KEY_PARAMETER_ENV) or "").strip()
+    if not parameter:
+        raise TranslationFailed(f"no model key here: neither OPENAI_API_KEY nor {KEY_PARAMETER_ENV} is set")
+    try:
+        if ssm is None:
+            import boto3
+
+            ssm = boto3.client("ssm")
+        value = str(ssm.get_parameter(Name=parameter, WithDecryption=True)["Parameter"]["Value"]).strip()
+    except Exception as error:   # noqa: BLE001 - said as the reason the post was not translated
+        raise TranslationFailed(f"the model key could not be read from {parameter} ({type(error).__name__})") from error
+    if not value:
+        raise TranslationFailed(f"the model key parameter {parameter} is empty")
+    return value
+
+
 def default_translator_with_spend() -> tuple[PostTranslator, Callable[[], float]]:
     from .localize.models import ResponsesModels, Spend
 
     spend = Spend()
-    return model_post_translator(models=ResponsesModels(spend), spend=spend), lambda: spend.cost_usd
+    return model_post_translator(models=ResponsesModels(spend, api_key=model_key(), request_timeout_seconds=MODEL_REQUEST_TIMEOUT_SECONDS), spend=spend), lambda: spend.cost_usd
 
 
 def translate_snapshots_in_front_matter(front_matter_yaml: str | None, target_language: str, *, translator: PostTranslator | None = None, now: str | None = None) -> "FrontMatterTranslation":
@@ -229,6 +268,7 @@ def translate_snapshots_in_front_matter(front_matter_yaml: str | None, target_la
     from .markus_renderer.content_markup import tweet_snapshots_of
     from .tweet_snapshot import _front_matter_with_block
 
+    LAST_FAILURE_REASONS.set({})
     snapshots = tweet_snapshots_of(front_matter_yaml or "")
     wanted = [post_id for post_id, snapshot in snapshots.items() if skip_reason(snapshot, target_language) is None and translation_entry_for(snapshot, target_language) is None]
     if not wanted:
@@ -241,6 +281,7 @@ def translate_snapshots_in_front_matter(front_matter_yaml: str | None, target_la
             built, spend_usd = default_translator_with_spend()
             return built
     result = ensure_translations(snapshots, target_language, translator=translator, translator_factory=factory, spend_usd=lambda: spend_usd() if spend_usd else 0.0, now=now)
+    LAST_FAILURE_REASONS.set(dict(result.warnings))
     if not result.translated:
         return FrontMatterTranslation(front_matter_yaml, result.warnings)
     return FrontMatterTranslation(_front_matter_with_block(front_matter_yaml, result.snapshots), result.warnings)
