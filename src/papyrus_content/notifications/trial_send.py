@@ -107,7 +107,7 @@ def trial_send(settings: Settings, mailer: Any, postal: Callable[[], str | None]
     subject = SUBJECT_PREFIX + rendered.subject
     if not wanted.get("dryRun"):
         mailer.send(to_address=recipient, subject=subject, text=rendered.text, html=rendered.html, tags=dict(TEST_TAGS), headers=None)
-    return reply(200, ok=True, sent=not wanted.get("dryRun"), dryRun=bool(wanted.get("dryRun")), subject=subject, entries=len(issue.entries))
+    return reply(200, ok=True, sent=not wanted.get("dryRun"), dryRun=bool(wanted.get("dryRun")), subject=subject, entries=len(issue.entries), to=recipient)
 
 
 def _site_url(settings: Settings) -> str:

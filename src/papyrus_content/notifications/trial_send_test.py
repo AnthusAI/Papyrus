@@ -54,6 +54,13 @@ def test_a_dry_run_checks_and_renders_and_sends_nothing():
     assert answer["body"]["ok"] is True and answer["body"]["sent"] is False and answer["body"]["subject"].startswith("[Test] ") and mailer.sent == []
 
 
+def test_the_answer_and_the_dry_run_name_the_address_the_copy_goes_to():
+    mailer = Mailer()
+    sent = run(mailer)
+    dry = run(mailer, dryRun=True)
+    assert sent["body"]["to"] == "ellie@example.test" and dry["body"]["to"] == "ellie@example.test"
+
+
 @pytest.mark.parametrize("identity,address", [
     ({"emailVerified": True, "email": "  ellie@example.test  "}, "ellie@example.test"),
     ({"emailVerified": "true", "email": "ellie@example.test"}, "ellie@example.test"),
