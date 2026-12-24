@@ -20,7 +20,7 @@ import * as dynamodb from "aws-cdk-lib/aws-dynamodb";
 import { parse } from "yaml";
 import { assertCostTags, checkCostTags } from "../amplify/vendor/anthus-cost-accounting/tags";
 import { siteCostAttribution, usageQueueUrlFor } from "../amplify/cost-attribution";
-import { bundleFromCheckout, checkoutBundleInputsHash, packageRoot } from "../amplify/functions/shared/python-bundle";
+import { bundleFromCheckout, checkoutAssetHash, checkoutBundleInputsHash, packageRoot } from "../amplify/functions/shared/python-bundle";
 import { costTagWave, planCostTagWaves, STACK_OPERATION_RESOURCE_LIMIT, WAVE_RESOURCE_BUDGET } from "../amplify/cost-tag-waves";
 import { parseSiteConfig } from "../infra/amplify-app-shell/lib/site-config";
 import { KnowledgeRunStack } from "../infra/scheduled-jobs/lib/knowledge-pipeline";
@@ -105,6 +105,20 @@ function tagsOf(template: any, logicalId: string): Record<string, unknown> {
     fs.rmSync(stray, { force: true });
   }
   assert.notEqual(checkoutBundleInputsHash({ ...options, functionDir: "knowledge-query" }), before, "the hash names the function's own handler");
+}
+
+// Scenario: a bundle with checkout extras (search-document) is named by its inputs too: a file another process writes at the checkout's root does not rename it.
+{
+  const extras = { functionDir: "search-document", modules: ["papyrus_content", "papyrus_knowledge_query"], requirements: ["pyyaml"], checkoutExtras: () => undefined };
+  const before = checkoutAssetHash(extras);
+  const stray = path.join(packageRoot, `stray-root-file-${process.pid}.txt`);
+  fs.writeFileSync(stray, "written by another test while this one synthesizes\n");
+  try {
+    assert.equal(checkoutAssetHash(extras), before, "a file at the checkout's root renamed the search-document bundle");
+  } finally {
+    fs.rmSync(stray, { force: true });
+  }
+  assert.notEqual(checkoutAssetHash({ ...extras, requirements: ["pyyaml", "other"] }), before, "the hash names what the extras install");
 }
 
 // Scenario: bytecode another process writes into a module's folder does not reach a checkout bundle (an OUTPUT-hashed bundle would take it into its asset hash).
