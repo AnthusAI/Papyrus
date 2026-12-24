@@ -214,18 +214,29 @@ def embedded_posts(body_markus: str) -> list[TweetRequest]:
     return list(found.values())
 
 
-def embedded_post_warnings(front_matter_yaml: str | None, body_markus: str) -> list[dict[str, str]]:
-    """What a save says in its answer about the Story's embedded posts: one ``{"code", "message"}`` for each whose card is missing or cut short."""
+def embedded_post_warnings(front_matter_yaml: str | None, body_markus: str, language: str | None = None) -> list[dict[str, str]]:
+    """What a save says in its answer about the Story's embedded posts: one ``{"code", "message"}`` for each whose card is missing or cut short, and, given the
+    Story's ``language``, for each post in another language that has no current translation into it (the card then shows the post's own words)."""
+    from .tweet_translation import skip_reason, translation_entry_for
+
     snapshots = tweet_snapshots_of(front_matter_yaml or "")
-    found = (snapshot_warning(request, snapshots.get(request.post_id)) for request in embedded_posts(body_markus))
-    return [{"code": warning[0], "message": warning[1]} for warning in found if warning]
+    warnings: list[dict[str, str]] = []
+    for request in embedded_posts(body_markus):
+        snapshot = snapshots.get(request.post_id)
+        found = snapshot_warning(request, snapshot)
+        if found:
+            warnings.append({"code": found[0], "message": found[1]})
+        elif language and skip_reason(snapshot, language) is None and translation_entry_for(snapshot, language) is None:
+            warnings.append({"code": "tweet-translation-missing", "message": f"The X post {request.canonical_url} is in {snapshot.get('lang')} and has no translation into {language} yet, "
+                                                                          "so the card shows the post's own words only. Save again to try the translation again."})
+    return warnings
 
 
 def saved_post_warnings(row: Mapping[str, Any]) -> list[dict[str, str]]:
     """``embedded_post_warnings`` of a saved Story version's row."""
     from .item_front_matter import parse_object
 
-    return embedded_post_warnings(parse_object(row.get("metadata")).get("frontMatterYaml"), row.get("bodyMarkus") or "")
+    return embedded_post_warnings(parse_object(row.get("metadata")).get("frontMatterYaml"), row.get("bodyMarkus") or "", row.get("language"))
 
 
 def _front_matter_with_block(front_matter_yaml: str | None, snapshots: Mapping[str, Any]) -> str | None:

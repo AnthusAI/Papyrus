@@ -364,7 +364,7 @@ def _first_slug(client, request: LocalizeRequest, primary: dict[str, Any], title
 
 
 def save(client, request: LocalizeRequest, outcome: dict[str, Any], *, now: str | None = None, author: str = ACTOR, change_reason: str | None = None,
-         localization: dict[str, Any] | None = None, byline: dict[str, Any] | None = None) -> dict[str, Any]:
+         localization: dict[str, Any] | None = None, byline: dict[str, Any] | None = None, translate_post: Any = None) -> dict[str, Any]:
     """Records the translation as the next version of the localization lineage (version 1 the first time) and its provenance. Unpublished,
     no board stage, author AI. Refuses when a newer source was translated meanwhile (an older run never replaces newer work).
 
@@ -388,6 +388,10 @@ def save(client, request: LocalizeRequest, outcome: dict[str, Any], *, now: str 
     translation = outcome["translation"]
     front_matter = _front_matter(primary, translation["title"], translation["deck"], translation.get("fields"), byline)
     body_markus = translation["body"]
+    if translate_post is not None and "::tweet{" in body_markus:
+        from ..tweet_translation import translate_snapshots_in_front_matter
+
+        front_matter = translate_snapshots_in_front_matter(front_matter, request.language, translator=translate_post).front_matter_yaml
     if request.image_variants:   # a localized figure survives a re-translation: the new text keeps naming the language's own picture
         front_matter, body_markus = carry_forward(front_matter, body_markus, request.image_variants)
     slug = latest["slug"] if latest is not None else _first_slug(client, request, primary, translation["title"])

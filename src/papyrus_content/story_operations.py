@@ -1038,8 +1038,8 @@ def _refresh_tweets(client: Any, arguments: dict, caller: Caller, services: Serv
         wanted = post_id_of(wanted) or wanted   # an address is accepted as well as an id
         if wanted not in {post.post_id for post in posts}:
             raise Refused("unknown-post", f"This Story does not embed the post {wanted}. It embeds: {', '.join(post.post_id for post in posts)}.")
-    refreshed = with_tweet_snapshots(front_matter, body, None, refresh={wanted} if wanted else {"*"})
-    warnings = embedded_post_warnings(refreshed, body)
+    refreshed = with_tweet_snapshots(front_matter, body, None, refresh={wanted} if wanted else {"*"}, language=row.get("language"))
+    warnings = embedded_post_warnings(refreshed, body, row.get("language"))
     said = {"warnings": warnings} if warnings else {}
     if refreshed == front_matter:
         return {**said, "changed": False, "lineageId": lineage, "versionId": row["id"], "posts": [post.post_id for post in posts],
