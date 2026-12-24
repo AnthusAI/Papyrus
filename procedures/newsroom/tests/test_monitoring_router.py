@@ -3740,7 +3740,7 @@ def test_the_pass_keeps_its_place_so_failing_items_never_hide_the_rest_and_it_wr
     assert [call[1]["payload"]["itemId"] for call in cyclotron.set_item_text_bodies] == ["hn-0", "hn-1", "hn-2", "hn-3", "hn-4"]
     assert (first["counts"]["looked_at"], second["counts"]["looked_at"], third["counts"]["looked_at"]) == (2, 2, 1)
     fourth = text_run(table, store, cyclotron, texts=texts, limit=2, publication_id="anth-us", now=9000)
-    assert cyclotron.set_item_text_bodies[-1][1]["payload"]["itemId"] == "hn-0" and fourth["counts"]["item_not_received"] == 2
+    assert [call[1]["payload"]["itemId"] for call in cyclotron.set_item_text_bodies[-2:]] == ["hn-0", "hn-1"] and fourth["counts"]["item_not_received"] == 2
 
 
 def test_a_dry_run_does_not_move_the_place(table):
