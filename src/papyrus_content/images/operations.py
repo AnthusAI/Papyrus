@@ -1483,7 +1483,7 @@ LEARNED_RULE_OPERATIONS_TABLE: tuple[Operation, ...] = (
         (Example({"channel": "x", "kind": "story_published", "guidance": "Open with what changed, not with the company's name.", "reason": "Two people made the same change.",
                   "evidence": "announcement-a#x#site#g1,announcement-b#x#site#g1"}, {"version": 3, "rules": [_LEARNED_RULE_EXAMPLE], "accepted": 0}),),
         group="announcements", agent_rung="prepare",
-        notes="A rule starts as guidance or warn and is never a check that refuses a post: the floors and the checks every draft passes are not changed by it. The same words for the same channel and kind are one rule. "
+        notes="On the signed-in lane the proposal is a request to the site's function, which takes an admin's sign-in. A rule starts as guidance or warn and is never a check that refuses a post: the floors and the checks every draft passes are not changed by it. The same words for the same channel and kind are one rule. "
               "A rule an admin rejected is refused (constraint_conflict) unless a Delivery not seen before shows it.",
     ),
     Operation(
@@ -1497,7 +1497,7 @@ LEARNED_RULE_OPERATIONS_TABLE: tuple[Operation, ...] = (
         ("constraint_conflict", "invalid_input"),
         (Example({"channel": "x"}, {"proposed": ["rule-0123456789abcdef0123"], "skipped": [], "narrowing": [], "notNarrowed": [], "editsRead": 3, "approvedPostsTested": 12, "version": 4}),),
         group="announcements", agent_rung="prepare",
-        notes="It also holds each accepted rule to the evidence that made it: when people changed drafts written under it in a way that undoes it, it proposes narrowing or retiring that rule, once, and a later edit strengthens the same proposal. It only proposes. One edit with no stated reason proposes nothing; a rule that more unchanged approved posts argue against than edits support is left out and said in `skipped`. "
+        notes="On the signed-in lane it proposes through the site's function, which takes an admin's sign-in. It also holds each accepted rule to the evidence that made it: when people changed drafts written under it in a way that undoes it, it proposes narrowing or retiring that rule, once, and a later edit strengthens the same proposal. It only proposes. One edit with no stated reason proposes nothing; a rule that more unchanged approved posts argue against than edits support is left out and said in `skipped`. "
               "Nothing it proposes has any effect until an admin accepts it.",
     ),
     Operation(

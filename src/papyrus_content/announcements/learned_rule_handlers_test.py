@@ -29,6 +29,7 @@ class Client:
 @pytest.fixture(autouse=True)
 def publication(monkeypatch):
     monkeypatch.setattr("papyrus_content.editorial_context.hosted_publication", lambda client: {"key": "alpha"})
+    monkeypatch.setattr("papyrus_content.images.profile_handlers.identify_with_operator", lambda client, caller: caller)   # the callers below say whether they are admins; the token is read by the real one
 
 
 def guidelines():
@@ -272,10 +273,72 @@ def test_a_rejected_change_comes_back_only_with_an_edit_not_seen_before():
     identifier = accepted_rule(store, writing)
     store.propose_change("alpha", "learner", target=identifier, change="retire", guidance="", reason="Edits undid it", evidence=["e1"])
     [proposal_id] = [name for name in store.read("alpha").rules if name.startswith("change-")]
-    handlers._decision("rejected")(Client(), {"rule": proposal_id, "reason": "Keep it"}, ADMIN, store)
+    handlers._decision("rejected")(Client(), {"rule": proposal_id, "reason": "Keep it"}, ADMIN, store, guidelines=writing)
     from .learned_rules import LearnedRuleError
 
     with pytest.raises(LearnedRuleError, match="no new Delivery"):
         store.propose_change("alpha", "learner", target=identifier, change="retire", guidance="", reason="again", evidence=["e1"])
     store.propose_change("alpha", "learner", target=identifier, change="retire", guidance="", reason="again", evidence=["e2"])
     assert store.read("alpha").rules[proposal_id]["state"] == "proposed" and store.read("alpha").rules[proposal_id]["evidence"] == ["e1", "e2"]
+
+
+def test_a_caller_who_is_not_an_admin_changes_nothing_in_the_guidelines_or_the_rules():
+    store, writing = LearnedRulesStore(SiteStore(Bucket(), "bucket", Catalogue()), now=clock()), guidelines()
+    identifier = handlers.learned_rules_propose(Client(), PROPOSAL, ADMIN, store).result["rules"][0]["id"]
+    editor = Caller(kind="person", subject="ellie")
+    agent = Caller(kind="agent", subject="bot")
+    for caller in (editor, agent):
+        for state in ("accepted", "rejected"):
+            with pytest.raises(ImageOperationError) as refused:
+                handlers._decision(state)(Client(), {"rule": identifier, "reason": "x"}, caller, store, guidelines=writing)
+            assert refused.value.code == "not_authorized"
+    assert drafter_reads(writing) == [] and store.read("alpha").rules[identifier]["state"] == "proposed" and writing.read("writing")["reference"]["versionNumber"] == 1
+    handlers._decision("accepted")(Client(), {"rule": identifier, "reason": "ok"}, ADMIN, store, guidelines=writing)
+    with pytest.raises(ImageOperationError) as refused:
+        handlers._decision("retired")(Client(), {"rule": identifier, "reason": "x"}, editor, store, guidelines=writing)
+    assert refused.value.code == "not_authorized" and len(drafter_reads(writing)) == 1
+
+
+def test_a_rejection_takes_out_a_file_a_failed_accept_left_behind_and_an_accepted_narrowing_can_be_finished():
+    from papyrus_content.announcements import learned_rule_guidelines
+
+    store, writing = LearnedRulesStore(SiteStore(Bucket(), "bucket", Catalogue()), now=clock()), guidelines()
+    identifier = handlers.learned_rules_propose(Client(), PROPOSAL, ADMIN, store).result["rules"][0]["id"]
+    learned_rule_guidelines.put(writing, store.read("alpha").rules[identifier], actor="ryan", reason="A save whose state change then failed")
+    assert len(drafter_reads(writing)) == 1
+    handlers._decision("rejected")(Client(), {"rule": identifier, "reason": "No"}, ADMIN, store, guidelines=writing)
+    assert drafter_reads(writing) == [] and store.read("alpha").rules[identifier]["state"] == "rejected"
+    other = LearnedRulesStore(SiteStore(Bucket(), "bucket", Catalogue()), now=clock())
+    old = accepted_rule(other, writing)
+    other.propose_change("alpha", "learner", target=old, change="narrow", guidance="Narrower.", reason="Edits undid it", evidence=["e1"])
+    [proposal_id] = [name for name in other.read("alpha").rules if name.startswith("change-")]
+    real_decide = other.decide
+    calls = []
+
+    def failing_once(tenant, by, rule_id, state, **keywords):
+        calls.append((rule_id, state))
+        if rule_id == old and state == "retired" and calls.count((old, "retired")) == 1:
+            from .learned_rules import LearnedRuleError
+
+            raise LearnedRuleError("stale_version", "The learned rules changed while this change was being made; read them again.")
+        return real_decide(tenant, by, rule_id, state, **keywords)
+
+    other.decide = failing_once
+    with pytest.raises(ImageOperationError, match="give the same command again"):
+        handlers._decision("accepted")(Client(), {"rule": proposal_id, "reason": "ok"}, ADMIN, other, guidelines=writing)
+    assert other.read("alpha").rules[proposal_id]["state"] == "accepted" and other.read("alpha").rules[old]["state"] == "accepted"
+    handlers._decision("accepted")(Client(), {"rule": proposal_id, "reason": "ok"}, ADMIN, other, guidelines=writing)
+    assert other.read("alpha").rules[old]["state"] == "retired" and [rule["body"] for rule in drafter_reads(writing)] == ["Narrower."]
+
+
+def test_a_change_proposal_that_was_accepted_is_not_pulled_back_to_proposed_by_a_new_edit():
+    store, writing = LearnedRulesStore(SiteStore(Bucket(), "bucket", Catalogue()), now=clock()), guidelines()
+    old = accepted_rule(store, writing)
+    store.propose_change("alpha", "learner", target=old, change="narrow", guidance="Narrower.", reason="Edits undid it", evidence=["e1"])
+    [proposal_id] = [name for name in store.read("alpha").rules if name.startswith("change-")]
+    handlers._decision("accepted")(Client(), {"rule": proposal_id, "reason": "ok"}, ADMIN, store, guidelines=writing)
+    from .learned_rules import LearnedRuleError
+
+    with pytest.raises(LearnedRuleError, match="only an accepted rule|already"):
+        store.propose_change("alpha", "learner", target=old, change="narrow", guidance="Narrower still.", reason="again", evidence=["e9"])
+    assert store.read("alpha").rules[proposal_id]["state"] == "accepted"

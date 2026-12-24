@@ -121,3 +121,11 @@ health, `learned_overview.drafts_under`) are shown to the model beside the rule,
 - Only an accepted rule is narrowed or retired this way. A narrowed rule is an ordinary accepted rule and is held to the same test.
 
 Specs: `learned-contradiction.feature`, `learned_rule_handlers_test.py`.
+
+## Who can change what the drafter reads
+
+Only an admin's accept puts a rule file into the writing guidelines, and only an admin's retire, or an accepted narrowing or retirement, takes one out. The handler checks the caller is an admin (the
+signed-in token's group, or the operator credentials) **before** it writes anything, and the site's function checks it again for every change to the rules; an editor or an unattended agent is told
+`not_authorized` and nothing is saved. The guideline is saved first and the rule's state second, so a failure between the two says the guidelines were already saved and the same command again finishes
+it (an accept finds the file already there; a narrowing whose old rule is not yet retired is finished). A rejection also takes out any file a failed accept left behind, so a rule that is not
+`accepted` is never in force. A change proposal that was accepted is not reopened by a later edit, and a rule's folder is named from its whole id.

@@ -25,7 +25,8 @@ class NoWritingGuidelines(GuidelineError):
 
 
 def folder_of(rule_id: str) -> str:
-    return NAME_PREFIX + rule_id.removeprefix("rule-")[:16]
+    """The rule's own folder, from its whole id (``rule-<hash>`` or ``change-<hash>``): two rules never share one."""
+    return NAME_PREFIX + rule_id
 
 
 def path_of(rule_id: str) -> str:

@@ -11,7 +11,7 @@ from papyrus_content.images.handlers import Caller, Handler, ImageOperationError
 
 from papyrus_content.guidelines.document import GuidelineError
 
-from .learned_rules import ACCEPTED, LEARNED_RULE_DECISIONS, NARROW, PROPOSED, RETIRED, LearnedRuleError, LearnedRulesStore, Rules
+from .learned_rules import ACCEPTED, LEARNED_RULE_DECISIONS, NARROW, PROPOSED, REJECTED, RETIRED, LearnedRuleError, LearnedRulesStore, Rules
 
 CODES = {"not_found": "not_found", "constraint_conflict": "constraint_conflict", "stale_version": "stale_version", "invalid_input": "invalid_input"}
 
@@ -40,7 +40,7 @@ def shown(rules: Rules, state: str | None = None, rule: str | None = None) -> di
     chosen = {name: entry for name, entry in rules.rules.items() if (state is None or entry["state"] == state) and (rule is None or name == rule)}
     if rule is not None and not chosen:
         raise ImageOperationError("not_found", f"There is no learned rule {rule}" + (f" in state {state}." if state else "."))
-    return {"version": rules.version, "rules": list(chosen.values()), "accepted": sum(1 for entry in rules.rules.values() if entry["state"] == ACCEPTED)}
+    return {"version": rules.version, "rules": list(chosen.values()), "accepted": sum(1 for entry in rules.rules.values() if entry["state"] == ACCEPTED and entry.get("change") != "retire")}
 
 
 def delivery_ids(text: Any) -> list[str]:
@@ -134,10 +134,15 @@ def _decision(state: str) -> Callable[..., Outcome]:
     """Accepting writes the rule into the writing guidelines first and retiring takes it out first, then the rule's state moves with the guideline version that was saved: a failed
     save leaves the rule as it was, and a failed state change leaves a file that the same accept or retire again finds already written."""
     def decide(client: Any, arguments: dict, caller: Caller, store: LearnedRulesStore, *, guidelines: Any = None) -> Outcome:
+        from papyrus_content.images.profile_handlers import identify_with_operator
+
         from . import learned_rule_guidelines
 
+        caller = identify_with_operator(client, caller)
+        if not caller.is_admin:
+            raise ImageOperationError("not_authorized", "Only an admin decides on a learned rule (accepts, rejects or retires it), or an agent in an admin's session. Nothing was saved.")
         tenant, identifier = _tenant(client), arguments["rule"]
-        version = None
+        version, finishing = None, False
         try:
             if state in (ACCEPTED, RETIRED):
                 known = store.read(tenant).rules
@@ -145,7 +150,8 @@ def _decision(state: str) -> Callable[..., Outcome]:
                 if rule is None:
                     raise LearnedRuleError("not_found", f"There is no learned rule {identifier}.")
                 needed = PROPOSED if state == ACCEPTED else ACCEPTED
-                if rule["state"] != needed:
+                finishing = state == ACCEPTED and rule["state"] == ACCEPTED and rule.get("targets") and known.get(rule["targets"], {}).get("state") == ACCEPTED   # a narrowing accepted whose old rule is not retired yet
+                if rule["state"] != needed and not finishing:
                     raise LearnedRuleError("constraint_conflict", f"{identifier} is {rule['state']}; only a {needed} rule is {state}.")
                 target = known.get(rule["targets"]) if rule.get("targets") else None
                 if rule.get("targets") and (target is None or target["state"] != ACCEPTED):
@@ -164,10 +170,21 @@ def _decision(state: str) -> Callable[..., Outcome]:
                 else:
                     saved = learned_rule_guidelines.remove(guidelines, target, actor=caller.subject, reason=words)
                 version = int(saved["reference"]["versionNumber"])
-            rules = store.decide(tenant, caller.subject, identifier, state, reason=arguments["reason"], guideline_version=version)
+            if state == REJECTED:
+                from papyrus_content.guidelines.store import GuidelineStore
+
+                known_rule = store.read(tenant).rules.get(identifier)
+                if known_rule is not None and known_rule["state"] == PROPOSED:
+                    try:
+                        learned_rule_guidelines.remove(guidelines or GuidelineStore(client), known_rule, actor=caller.subject, reason=f"Rejected the learned rule {identifier}: no file of it stays in the guidelines")
+                    except learned_rule_guidelines.NoWritingGuidelines:
+                        pass   # no guidelines, so no file of it to leave behind
+            rules = store.read(tenant) if finishing else store.decide(tenant, caller.subject, identifier, state, reason=arguments["reason"], guideline_version=version)
             if state == ACCEPTED and rule.get("targets"):
                 rules = store.decide(tenant, caller.subject, rule["targets"], RETIRED, reason=f"{'Narrowed' if rule['change'] == NARROW else 'Retired'} by {identifier}: {arguments['reason']}", guideline_version=version)
         except LearnedRuleError as error:
+            if version is not None:
+                error = LearnedRuleError(error.code, f"{error.message} The writing guidelines were already saved (version {version}); give the same command again to finish.")
             raise refused(error) from error
         except GuidelineError as error:
             raise ImageOperationError(CODES.get(error.code, "constraint_conflict"), error.message) from error

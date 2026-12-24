@@ -139,6 +139,8 @@ class LearnedRulesStore:
                 rules[identifier] = {"id": identifier, "channel": channel, "kind": kind, "guidance": words, "severity": severity, "reason": reason.strip(), "evidence": shown, "against": [],
                                      "state": PROPOSED, "targets": target, "change": change, "history": [self._entry(PROPOSED, by, reason)]}
                 return
+            if existing["state"] in (ACCEPTED, RETIRED):
+                raise LearnedRuleError("constraint_conflict", f"{identifier} was already {existing['state']}: the rule it changed has been replaced, and what is in force now is held to the same test as its own rule.")
             fresh = [item for item in shown if item not in existing["evidence"]]
             if not fresh:
                 if existing["state"] == REJECTED:
