@@ -39,6 +39,7 @@ export type ImageOperationName =
   | "announcements_dry_run"
   | "announcements_pause"
   | "announcements_resume"
+  | "announcements_resume_deliveries"
   | "announcements_settings_show"
   | "announcements_settings_set"
   | "announcements_settings_check"
@@ -1240,6 +1241,18 @@ export type AnnouncementsResumeResult = {
   paused: boolean;
   /** Who resumed, when and why: by, at and detail. */
   lastResume?: Record<string, unknown> | null;
+};
+
+/** Put the named X Deliveries that wait on a pause or the budget back to ready, as the site's own role: what `resume` and `settings set --budget` do after they lift the guard. */
+export type AnnouncementsResumeDeliveriesInput = {
+  /** The ids of the Deliveries the caller read as blocked on a pause or the budget. */
+  deliveries: string[];
+  /** The time they are due again, as an ISO timestamp. */
+  now?: string;
+};
+
+export type AnnouncementsResumeDeliveriesResult = {
+  resumed: Record<string, unknown>[];
 };
 
 /** Show the site's announcement settings: mode, the rules (numbered, each with its Story types, sections, bar and when it took effect), account, budget, prices and the pause. */
@@ -3429,6 +3442,7 @@ export interface ImageOperations {
   announcements_dry_run: { input: AnnouncementsDryRunInput; result: AnnouncementsDryRunResult };
   announcements_pause: { input: AnnouncementsPauseInput; result: AnnouncementsPauseResult };
   announcements_resume: { input: AnnouncementsResumeInput; result: AnnouncementsResumeResult };
+  announcements_resume_deliveries: { input: AnnouncementsResumeDeliveriesInput; result: AnnouncementsResumeDeliveriesResult };
   announcements_settings_show: { input: AnnouncementsSettingsShowInput; result: AnnouncementsSettingsShowResult };
   announcements_settings_set: { input: AnnouncementsSettingsSetInput; result: AnnouncementsSettingsSetResult };
   announcements_settings_check: { input: AnnouncementsSettingsCheckInput; result: AnnouncementsSettingsCheckResult };
@@ -3545,6 +3559,7 @@ export const IMAGE_OPERATIONS = {
   announcements_dry_run: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements preview" },
   announcements_pause: { effect: "write", agentAllowed: true, agentRung: "propose", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements pause" },
   announcements_resume: { effect: "write", agentAllowed: false, agentRung: "person", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements resume" },
+  announcements_resume_deliveries: { effect: "write", agentAllowed: false, agentRung: "person", agentRefusal: "human_required", group: "announcements", command: "papyrus images (no command offers it yet)" },
   announcements_settings_show: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements settings show" },
   announcements_settings_set: { effect: "write", agentAllowed: false, agentRung: "person", agentRefusal: "blocked", group: "announcements", command: "papyrus announcements settings update" },
   announcements_settings_check: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements settings check" },

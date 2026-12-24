@@ -3,17 +3,25 @@
   "title": "Flaky: 'Two concurrent projections never run at the same time' overlapped by 0.2s in CI",
   "description": "Release #2602 (12-12), python-behave shard 2: features_backend/site/projection-lease.feature:53 failed with overlapping runs [(272.98, 273.18), (272.98, 273.18)]; a rerun passed. Either the lease lets two projections in at once under load (a real bug) or the step's timing is racy. Find which.",
   "type": "bug",
-  "status": "open",
+  "status": "closed",
   "priority": 2,
   "assignee": null,
   "creator": null,
   "parent": null,
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "462d577d-ef41-46cc-bcb6-bba883de2a09",
+      "author": "home",
+      "text": "Fixed in #2907, now on develop and main. Cause: the test's fake DynamoDB (moto) does not make a conditional put atomic, so two threads could both win the lease in the test only. The test now wraps the fake table in a lock; the lease code is unchanged. Repro with a tiny thread switch interval: 17 of 36 runs failed before, 0 of 36 after.",
+      "created_at": "2026-12-24T03:31:10.978450Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-12T11:31:35.894708Z",
-  "updated_at": "2026-12-12T11:31:35.894845Z",
-  "closed_at": null,
+  "updated_at": "2026-12-24T03:31:11.110952Z",
+  "closed_at": "2026-12-24T03:31:11.110917Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {}

@@ -61,11 +61,23 @@ Take the embed out and link to the post in a sentence, or keep it only when the 
 
 ## Language
 
-The card's own words ("View on X") follow the page's language: built in for English, Spanish (`es`, so `es-419` too) and Chinese (`zh`, so `zh-Hans` too), and a site can set its own wording with the interface string `tweet.view_on_x`, which wins. The post's text stays in its original language and carries its `lang`. A translated gloss under the post is planned (a second slice) and is not built.
+The card's own words ("View on X") follow the page's language: built in for English, Spanish (`es`, so `es-419` too) and Chinese (`zh`, so `zh-Hans` too), and a site can set its own wording with the interface string `tweet.view_on_x`, which wins.
+
+### The post in the reader's language (PPY-558c0b)
+
+When the post is in another language than the page (a Chinese post on an English page, an English post on a Spanish page), the card shows the post in the page's language first and the author's own words on request. The author's words in the snapshot are never changed; the translation sits beside them.
+
+- **Where it is kept.** The snapshot's `translations` block, keyed by the page's language: `{text, sourceDigest, translatedBy: AI, model, at}`. `sourceDigest` is the hash of the snapshot's `text`: a refreshed post with new words hides the old translation until it is made again.
+- **When it is made.** A save of the Story translates each embedded post that is in another language than the Story (`tweet_translation.translate_snapshots_in_front_matter`, called from `with_tweet_snapshots`). A translation run of the Story into another language (`localize/record.save`) adds the entry for that language for every post that is in neither language. A person-written translation (`import-translation`) makes none, and its page shows the post's own words. The model is the Story translation step's own client (`localize.models.ResponsesModels`, one block of kind `embedded-post`), so spend is priced and recorded like the rest.
+- **What stays untouched.** @handles, #hashtags, links and emoji are masked before the model sees the text and put back after; an answer that lost or repeated one, or changed the emoji, is thrown away.
+- **Fails soft.** No key, a refused call or a bad answer leaves the post as it is. The save is never refused or held; it logs `tweet-translation` and the save's warnings carry `tweet-translation-missing` (for `stories save-revision`, `stories tweets refresh`). Saving again tries again.
+- **Not translated.** An unknown language (`und`, none), a post already in the page's language (compared by base language, so `zh` is `zh-Hans`), a post that is only links, handles, hashtags and emoji, a post over 1,500 characters, and a post with `translationHidden: true` in its snapshot (the per-post switch).
+- **Cost guard.** At most 6 posts are translated by one save, and the call stops asking the model when its spend reaches $0.05; the rest are named in the warnings.
+- **What a card reads.** `tweet_translation.localized_view(snapshot, page_language)` returns `showsTranslation`, `text`, `textLanguage`, `originalText`, `originalLanguage`, `translatedBy` and `model`. The card shows `text`; when `showsTranslation` is true it labels it "Translated by AI" and keeps `originalText` (with its own `lang`) in a closed `<details>`.
 
 ## Fact check
 
-`[@tweet-<id>]` cites the embedded post (the id is the number at the end of the address). The post is a citation source without an entry in the front matter `citations`; its title, author, address and date come from the snapshot. The citation check reads the snapshot's text and never asks X, so a quote of the post must match the snapshot's words. The worklist lists the embedded posts under `embeddedPosts`, each with its address and text. The rules of `papyrus guide checks` ("Fact-check the citations") apply as for any source.
+`[@tweet-<id>]` cites the embedded post (the id is the number at the end of the address). The post is a citation source without an entry in the front matter `citations`; its title, author, address and date come from the snapshot. The citation check reads the snapshot's text and never asks X, so a quote of the post must match the snapshot's words. It never reads the translation as the post's words: a quote that is found only in the AI translation fails with a finding that says so and asks for the original. The worklist lists the embedded posts under `embeddedPosts`, each with its address and text. The rules of `papyrus guide checks` ("Fact-check the citations") apply as for any source.
 
 ## Refresh
 
@@ -84,6 +96,7 @@ When a Reference was filed from the same post's address (the canonical `x.com` o
 | Part | Code |
 | --- | --- |
 | Address, card, fallback, chrome words | `src/papyrus_content/markus_renderer/tweet.py`, `content_markup.py` |
+| Translation of the post's text, `localized_view` | `src/papyrus_content/tweet_translation.py` |
 | Snapshot, fetch, picture rehost | `src/papyrus_content/tweet_snapshot.py`, `tweet_rehost.py` |
 | Read through the site's X account | `src/papyrus_content/tweet_connected_account.py` (asks), `announcements/x_post_read.py` (reads, in the announcements function) |
 | Reference link | `src/papyrus_content/tweet_reference_links.py` |
@@ -93,3 +106,7 @@ When a Reference was filed from the same post's address (the canonical `x.com` o
 | Specification | [embedded-posts.feature](../features_backend/stories/embedded-posts.feature) |
 
 See also [Markus content markup](markus-content-markup.md#tweet) and the guide `papyrus guide write-story`.
+
+## The card for a translated post
+
+When a post is in another language than the page and a current translation is stored, the card shows the translation first (in a block with `lang` set to the page's language), a label "Translated by AI", and the author's own words in a closed `<details>` ("Show original"), each in its own `lang` block. It needs no script and loads nothing from X. The words come from the interface strings `tweet.translated_by_ai`, `tweet.show_original`, `tweet.hide_original` and `tweet.original`, which a site may override as it can `tweet.view_on_x`; English, Spanish and Chinese are built in. A post with no stored translation, or in the page's own language, is the card as before. The rules a site adds on top of its card styles are in `docs/examples/translated-embedded-post-card.css` (Machines on Machines tokens).

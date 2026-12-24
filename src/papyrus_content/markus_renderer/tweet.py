@@ -25,6 +25,12 @@ DEFAULT_LANGUAGE = "en"
 #: The chrome of the card, by language. A site's own interface strings (``tweet.view_on_x``) win. The post's own text is never translated.
 VIEW_ON_X = {"en": "View on X", "es": "Ver en X", "zh": "在 X 上查看"}
 INTERFACE_STRING_KEY = "tweet.view_on_x"
+#: The words of a card that shows a translation: the label beside the translated words, the reveal's summary and the label of the original. A site's own
+#: interface strings (``tweet.translated_by_ai``, ``tweet.show_original``, ``tweet.hide_original``, ``tweet.original``) win, as ``tweet.view_on_x`` does.
+TRANSLATED_BY_AI = {"en": "Translated by AI", "es": "Traducido por IA", "zh": "由 AI 翻译"}
+SHOW_ORIGINAL = {"en": "Show original", "es": "Mostrar el original", "zh": "显示原文"}
+HIDE_ORIGINAL = {"en": "Hide original", "es": "Ocultar el original", "zh": "隐藏原文"}
+ORIGINAL = {"en": "Original", "es": "Original", "zh": "原文"}
 STYLE = ""  # the card is styled by the site's theme (``papyrus-tweet`` classes); core ships no CSS so a site's design system owns the look
 
 
@@ -100,6 +106,25 @@ class TweetRendering:
         language = (self.language or DEFAULT_LANGUAGE).lower()
         return VIEW_ON_X.get(language) or VIEW_ON_X.get(language.split("-")[0]) or VIEW_ON_X[DEFAULT_LANGUAGE]
 
+    def _chrome(self, key: str, words: Mapping[str, str]) -> str:
+        own = ((self.strings or {}).get(key) or "").strip()
+        if own:
+            return own
+        language = (self.language or DEFAULT_LANGUAGE).lower()
+        return words.get(language) or words.get(language.split("-")[0]) or words[DEFAULT_LANGUAGE]
+
+    def translated_by_ai(self) -> str:
+        return self._chrome("tweet.translated_by_ai", TRANSLATED_BY_AI)
+
+    def show_original(self) -> str:
+        return self._chrome("tweet.show_original", SHOW_ORIGINAL)
+
+    def hide_original(self) -> str:
+        return self._chrome("tweet.hide_original", HIDE_ORIGINAL)
+
+    def original(self) -> str:
+        return self._chrome("tweet.original", ORIGINAL)
+
 
 def _q(value: object) -> str:
     return html.escape(str(value), quote=True)
@@ -165,8 +190,22 @@ def render_tweet(request: TweetRequest, snapshot: Mapping[str, Any], rendering: 
     avatar = ""
     if image_html is not None and author.get("avatar"):
         avatar = f'<span class="papyrus-tweet-avatar">{image_html(str(author["avatar"]), f"Profile picture of {display_name}")}</span>'
-    lang = snapshot.get("lang")
-    lang_attribute = f' lang="{_q(lang)}"' if lang else ""
+    from papyrus_content.tweet_translation import localized_view
+
+    view = localized_view(snapshot, rendering.language)
+    shown_language = view.get("textLanguage")
+    lang_attribute = f' lang="{_q(shown_language)}"' if shown_language else ""
+    translation = ""
+    if view["showsTranslation"]:
+        original_language = view.get("originalLanguage")
+        original_lang = f' lang="{_q(original_language)}"' if original_language else ""
+        original_label = f"{rendering.original()} ({_q(original_language)})" if original_language else rendering.original()
+        translation = (
+            f'<p class="papyrus-tweet-translated">{_q(rendering.translated_by_ai())}</p>'
+            f'<details class="papyrus-tweet-original"><summary><span class="papyrus-tweet-show">{_q(rendering.show_original())}</span><span class="papyrus-tweet-hide">{_q(rendering.hide_original())}</span></summary>'
+            f'<p class="papyrus-tweet-original-label">{original_label}</p>'
+            f'<div class="papyrus-tweet-original-text"{original_lang}>{_paragraphs(str(view["originalText"]))}</div></details>'
+        )
     media = ""
     if image_html is not None:
         pictures = []
@@ -183,7 +222,7 @@ def render_tweet(request: TweetRequest, snapshot: Mapping[str, Any], rendering: 
         f'<blockquote class="papyrus-tweet-card">'
         f'<header class="papyrus-tweet-author">{avatar}<span class="papyrus-tweet-names"><span class="papyrus-tweet-name">{name}</span> '
         f'<span class="papyrus-tweet-handle">@{handle}</span></span></header>'
-        f'<div class="papyrus-tweet-text"{lang_attribute}>{_paragraphs(str(snapshot["text"]))}</div>{media}'
+        f'<div class="papyrus-tweet-text"{lang_attribute}>{_paragraphs(str(view["text"]))}</div>{translation}{media}'
         f'<footer class="papyrus-tweet-meta">{date}<a class="papyrus-tweet-link" href="{address}" rel="noopener noreferrer">{_q(rendering.view_on_x())}</a></footer>'
         f"</blockquote></figure>"
     )

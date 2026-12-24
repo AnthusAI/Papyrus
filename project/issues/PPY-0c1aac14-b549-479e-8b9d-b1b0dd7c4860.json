@@ -10,9 +10,22 @@
   "parent": "PPY-79c915eb-2aff-4c77-9d00-042848ad6fa3",
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "d7e21d9c-4178-4531-9f85-d877a08c59e9",
+      "author": "home",
+      "text": "Plan 2026-12-23 (agreed with the coordinator): every issue gets a landing page Story, made UNPUBLISHED when the issue is assembled (reused on reassembly, keyed by the issue's key, issue_story.ensure_story). If its canonical address is fixed then, the email's closing line (landing_page.closing_block, only when Stories were left out for size) is part of the issue's words and is measured then, so the approver approves the exact words and nothing rewrites a Delivery after approval. At send time: re-measure, publish the page, confirm the sitemap lists the same address as the email (public_paths.canonical_published_path), then send; otherwise the Delivery waits with a reason. If the address cannot be known before publishing, stop and ask before building a send-time rewrite. Gherkin through the lists-assemble harness with fakes; nothing is sent.",
+      "created_at": "2026-12-24T02:44:38.079473Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-sonnet-5-5",
+        "name": "thread-fixes"
+      }
+    }
+  ],
   "created_at": "2026-12-24T00:00:21.317461Z",
-  "updated_at": "2026-12-24T00:00:21.318007Z",
+  "updated_at": "2026-12-24T02:44:38.079693Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

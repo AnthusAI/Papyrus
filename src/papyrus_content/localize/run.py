@@ -11,6 +11,7 @@ from typing import Any, Callable
 from . import desired_state
 from .engine import Localizer, finish
 from .models import LocalizeModels, ResponsesModels, Spend
+from ..tweet_translation import post_translator_for
 from .record import NothingToDo, collect, report_back, save, stage_store_for
 
 
@@ -82,7 +83,7 @@ def localize_story(client, *, story: str, language: str, ceiling_usd: float | No
     if outcome.get("repeated"):
         version = outcome.get("version", "")
     elif outcome["outcome"] == "saved":
-        version = save(client, request, outcome)["id"]
+        version = save(client, request, outcome, translate_post=post_translator_for(model, spend))["id"]
         report_back(client, request, outcome["provenance"]["reportBack"])
         outcome = {**outcome, "version": version}
         finish(request, stages, outcome)

@@ -168,7 +168,8 @@ def _parse_json_object(value: Any) -> dict:
     return {}
 
 
-def with_tweet_snapshots(front_matter_yaml: str | None, body_markus: str, previous_front_matter_yaml: str | None = None, *, refresh: set[str] | None = None) -> str | None:
+def with_tweet_snapshots(front_matter_yaml: str | None, body_markus: str, previous_front_matter_yaml: str | None = None, *, refresh: set[str] | None = None,
+                         language: str | None = None) -> str | None:
     """The front matter with the snapshots of the body's embedded X posts (``::tweet``): the ones it holds, the previous version's, or a fresh fetch. Every save path calls it."""
     if "::tweet{" not in (body_markus or "") and "tweets:" not in (front_matter_yaml or ""):
         return front_matter_yaml
@@ -180,7 +181,27 @@ def with_tweet_snapshots(front_matter_yaml: str | None, body_markus: str, previo
                                                    fetch=tweet_snapshot.keyless_first(tweet_snapshot.fetch_syndication, connected_account_fetcher()))
     for post_id, message in result.warnings:
         LOGGER.warning("tweet-snapshot (%s): %s", post_id, message)
-    return result.front_matter_yaml
+    if not language:
+        return result.front_matter_yaml
+    from .tweet_translation import translate_snapshots_in_front_matter
+
+    translated = translate_snapshots_in_front_matter(result.front_matter_yaml, language)
+    for post_id, message in translated.warnings:
+        LOGGER.warning("tweet-translation (%s): %s", post_id, message)
+    return translated.front_matter_yaml
+
+
+def story_language_for_translation(client, existing: dict | None) -> str | None:
+    """The language the Story is written in (its saved version's, else the site's primary), or ``None`` when it cannot be read: a save never fails over it."""
+    try:
+        from .editorial_checks import GraphQLEditorialStore, settings_from
+        from .editorial_languages import primary_language
+
+        if existing and existing.get("language"):
+            return str(existing["language"])
+        return primary_language(settings_from(GraphQLEditorialStore(execute=client.graphql, tenant_id=getattr(client, "tenant_id", None))))
+    except Exception:
+        return None
 
 
 def link_embedded_references(client, record: dict, body_markus: str, *, actor: str) -> list[dict]:
@@ -240,7 +261,8 @@ def save_item(
     item_id = fields.id or new_item_id()
     existing = client.get_record("Item", item_id)
     fields.front_matter_yaml = with_tweet_snapshots(
-        fields.front_matter_yaml, fields.body_markus, _parse_json_object((existing or {}).get("metadata")).get("frontMatterYaml")
+        fields.front_matter_yaml, fields.body_markus, _parse_json_object((existing or {}).get("metadata")).get("frontMatterYaml"),
+        language=story_language_for_translation(client, existing) if "::tweet{" in (fields.body_markus or "") else None,
     )
     envelope = _derive_or_raise(fields.front_matter_yaml, fields.body_markus)
     columns = columns_from_front_matter(_load_front_matter(fields.front_matter_yaml))
