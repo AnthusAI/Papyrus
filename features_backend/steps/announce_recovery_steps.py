@@ -106,3 +106,30 @@ def story_wakes(context):
 @then("the post stays blocked and the run says it is left alone for a person to resume")
 def left_alone(context):
     assert context.said == [f"x: blocked link check, {LEFT_ALONE_WORDS}"] and context.rechecks == []
+
+
+@given("an overdue X post drafted 15 days ago that no person released and an overdue X post drafted an hour ago")
+def two_overdue_posts(context):
+    old = {"id": "announcement-1#x#a#g1", "channel": "x", "createdAt": (NOW - timedelta(days=15)).strftime("%Y-%m-%dT%H:%M:%SZ"), "dueAt": "2026-12-24T01:19:00Z",
+           "approvedBy": "system", "state": "ready", "approval": "soft"}
+    context.overdue_posts = [old, {**old, "id": "announcement-2#x#a#g1", "createdAt": (NOW - timedelta(hours=1)).strftime("%Y-%m-%dT%H:%M:%SZ")}]
+
+
+@when("the hygiene sweep wakes overdue records again")
+def wake_overdue(context):
+    from papyrus_content import overdue, review_requests
+
+    context.add_cleanup(setattr, overdue, "overdue_deliveries", overdue.overdue_deliveries)
+    context.add_cleanup(setattr, overdue, "overdue_review_deadlines", overdue.overdue_review_deadlines)
+    context.add_cleanup(setattr, review_requests, "raise_review", review_requests.raise_review)
+    overdue.overdue_deliveries = lambda client, now: context.overdue_posts
+    overdue.overdue_review_deadlines = lambda client, now: []
+    context.flagged, context.sent = [], []
+    review_requests.raise_review = lambda client, **kwargs: context.flagged.append(kwargs["subject"]["id"])
+    client = type("Client", (), {"get_record": lambda self, model, record_id: None})()
+    overdue.recover(client, deliveries=None, wake_request=lambda row: {"wakeKey": f"timer|{row['id']}"}, send=context.sent.append, review_deadline_wake_request=None, now=NOW)
+
+
+@then("only the recent post's wake is sent and both get their flag")
+def only_recent(context):
+    assert context.sent == [{"wakeKey": "timer|announcement-2#x#a#g1"}] and context.flagged == ["announcement-1#x#a#g1", "announcement-2#x#a#g1"]

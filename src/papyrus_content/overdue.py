@@ -31,7 +31,8 @@ from typing import Any, Callable, Mapping
 
 from .announcements.delivery_timers import OWNER as DELIVERY_OWNER, RECORD_KIND as DELIVERY_KIND
 from .announcements.deliveries import Deliveries
-from .announcements.records import HARD, READY, utc
+from .announcements.recovery_window import within_recovery_window
+from .announcements.records import EMAIL, HARD, READY, SYSTEM, utc
 from .review_deadline_timers import RECORD_KIND as REVIEW_KIND
 
 OVERDUE_KINDS = (DELIVERY_KIND, REVIEW_KIND)
@@ -95,6 +96,15 @@ def awaits_a_person(kind: str, row: Mapping[str, Any]) -> bool:
     return approved is None or int(approved) != int(row.get("version") or 0)
 
 
+def left_for_a_person(kind: str, row: Mapping[str, Any], now: datetime) -> bool:
+    """A Delivery the sweep must not wake again because it is too old to send without a person: more than 48 hours old, and no person approved or released it. A post is as old as its draft
+    (a recheck can move its release time later, so that time says nothing), an email as old as the time it was due. A person's approval is their ask, whatever the age."""
+    if kind != DELIVERY_KIND or row.get("approvedBy") not in (None, SYSTEM):
+        return False
+    started = row.get("dueAt") if row.get("channel") == EMAIL else row.get("createdAt")
+    return not within_recovery_window(started, now)
+
+
 def shown(kind: str, row: Mapping[str, Any]) -> dict[str, Any]:
     """One overdue record as Today lists it, in words with a mark. A hard-review Delivery that ran and waits for a person says so and names the action."""
     if awaits_a_person(kind, row):
@@ -131,9 +141,16 @@ def recover(client: Any, *, deliveries: Deliveries, wake_request: Callable[[Mapp
         if awaits_a_person(DELIVERY_KIND, row):
             continue   # its wake ran and it raised its own flag (``delivery_lock``): there is no wake to send again, and a second flag would only repeat the first
         entry = shown(DELIVERY_KIND, row)
+        existing = client.get_record("ReviewRequest", entry["flagId"])
+        if left_for_a_person(DELIVERY_KIND, row, moment):
+            review_requests.raise_review(
+                client, subject={"type": "delivery", "id": row["id"]}, mode="flag", raised_by=raised_by, request_id=entry["flagId"], now=moment,
+                reason=f"Overdue: {DELIVERY_KIND} {row['id']} was due {row['dueAt']} and is more than 48 hours old. Its wake was not sent again: nothing sends a post or issue that old without a person.",
+                ask="Decide whether it should still go out; a person's release (papyrus announcements resume or release) sends it.")
+            results.append({**entry, "wakeKey": None, "flag": "existing" if existing else "raised", "leftForAPerson": True})
+            continue
         request = wake_request(row)
         send(request)
-        existing = client.get_record("ReviewRequest", entry["flagId"])
         review_requests.raise_review(
             client, subject={"type": "delivery", "id": row["id"]}, mode="flag", raised_by=raised_by, request_id=entry["flagId"], now=moment,
             reason=f"Overdue: {DELIVERY_KIND} {row['id']} was due {row['dueAt']} and no run started. Its wake was sent again with its original key.",

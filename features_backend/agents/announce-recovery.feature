@@ -22,3 +22,8 @@ Feature: A Story whose announce run failed is announced again while it is still 
     Given an X post drafted 9 days ago and blocked by its link check
     When the Story wakes the announce agent
     Then the post stays blocked and the run says it is left alone for a person to resume
+
+  Scenario: The sweep does not wake an old post that nobody released, or an old issue
+    Given an overdue X post drafted 15 days ago that no person released and an overdue X post drafted an hour ago
+    When the hygiene sweep wakes overdue records again
+    Then only the recent post's wake is sent and both get their flag
