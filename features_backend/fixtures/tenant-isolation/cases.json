@@ -6872,7 +6872,7 @@
       "kind": "operation",
       "subject": "monitoringOverview",
       "operation": "call-scope",
-      "probe": "alpha calls monitoringOverview with scope chosen to reach \"beta\"",
+      "probe": "alpha calls monitoringOverview with scope, summary chosen to reach \"beta\"",
       "expect": "denied, or returns nothing of \"beta\""
     },
     {

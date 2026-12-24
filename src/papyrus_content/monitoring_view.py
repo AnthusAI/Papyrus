@@ -24,6 +24,7 @@ import json
 import logging
 import os
 import re
+import time
 
 from .auto_accept_status import status_sk, status_view
 from .staff_groups import STAFF_GROUPS
@@ -45,6 +46,7 @@ ROUTER_RUN_PAGE_SIZE = 10
 EMAIL_PAGE_SIZE = 20
 MAX_ERROR_TEXT = 160
 MAX_DECISION_PAGES = 20
+DECISION_HISTORY_TIME_BUDGET_SECONDS = 3.0
 LISTS = {"runs": "RUN#", "routerRuns": "ROUTERUN#", "items": "DISC#", "emailSubmissions": "EMAILINDEX#"}
 HELD_STATES = {"quarantined", "decision_failed"}
 VIEWABLE_EMAIL_STATUSES = {"queued", "processing", "failed", "pending_review", "discarded"}
@@ -94,10 +96,15 @@ class TableViewStore:
             return rows, None
         return rows[:limit], {"pk": rows[limit - 1]["pk"], "sk": rows[limit - 1]["sk"]}
 
-    def decision_times(self) -> tuple[list[str], bool]:
-        """Inspected decision timestamps and whether the bounded history query was exhaustive."""
+    def decision_times(self, stop_reading_at: float | None = None) -> tuple[list[str], bool]:
+        """Inspected decision timestamps and whether the bounded history query was exhaustive.
+
+        Reading stops early, and the history is reported incomplete, once the monotonic clock passes `stop_reading_at`.
+        """
         times, start = [], None
         for _ in range(MAX_DECISION_PAGES):
+            if stop_reading_at is not None and start is not None and time.monotonic() >= stop_reading_at:
+                return times, False
             extra = {"ProjectionExpression": "sk, #d.decidedAt", "ExpressionAttributeNames": {"#d": "decision"}}
             if start:
                 extra["ExclusiveStartKey"] = start
@@ -444,10 +451,12 @@ def _auto_accept_rows(store, routing: _Routing, monitor_id: str) -> list[dict]:
             for publication in routing.selected if publication.get("publicationId")]
 
 
-def monitoring_overview(store, *, groups, site_endpoint, scope, now, monitor_id: str = MONITOR_ID, email_store=None) -> dict:
+def monitoring_overview(store, *, groups, site_endpoint, scope, now, monitor_id: str = MONITOR_ID, email_store=None,
+                        summary_only: bool = False, stop_reading_decisions_at: float | None = None) -> dict:
     """One monitor's overview, the newest page of each list. `monitoring_site_overview` combines the monitors routed to a site.
 
     ``cursors`` holds, per list, the key to continue after this page (None when the list ends here).
+    With `summary_only` no list is read: the answer carries the feeds, router, usage and automatic-acceptance rows with empty lists.
     """
     groups = set(groups or [])
     if not groups & EDITOR_GROUPS:
@@ -462,6 +471,9 @@ def monitoring_overview(store, *, groups, site_endpoint, scope, now, monitor_id:
     routing = _Routing(store, email_store, site_endpoint=site_endpoint, scope=scope)
     pages, cursors, hidden = {}, {}, 0
     for name in LISTS:
+        if summary_only:
+            pages[name], cursors[name] = [], None
+            continue
         pages[name], cursors[name], more_hidden = _list_rows(
             store, email_store, routing, name, None, monitor_id=monitor_id, scope=scope, now=now)
         hidden += more_hidden
@@ -473,7 +485,7 @@ def monitoring_overview(store, *, groups, site_endpoint, scope, now, monitor_id:
 
     router, own = routing.router, routing.own
     result_scope = {"mode": scope, "publicationId": (own or {}).get("publicationId"), "site": (own or {}).get("site"), "canViewAll": is_admin}
-    times, history_complete = store.decision_times()
+    times, history_complete = store.decision_times(stop_reading_decisions_at)
     today = datetime.fromtimestamp(now, timezone.utc).strftime("%Y-%m-%d")
     usage = {"day": today, "decisionsToday": sum(1 for t in times if str(t).startswith(today)),
              "decisionsTotal": len(times), "historyComplete": history_complete}
@@ -494,7 +506,7 @@ def _newest(rows, key):
     return sorted(rows, key=lambda r: str(r.get(key)), reverse=True)
 
 
-def monitoring_site_overview(stores: dict, *, groups, site_endpoint, scope, now) -> dict:
+def monitoring_site_overview(stores: dict, *, groups, site_endpoint, scope, now, summary_only: bool = False) -> dict:
     """The page: only the monitors whose router config lists this site's publication.
 
     `stores` maps monitor id to its store. In publication scope a monitor that does not route to
@@ -503,8 +515,10 @@ def monitoring_site_overview(stores: dict, *, groups, site_endpoint, scope, now)
     from every monitor, with one cursor per list for `monitoring_list_page`.
     """
     parts, others = [], []
+    stop_reading_decisions_at = time.monotonic() + DECISION_HISTORY_TIME_BUDGET_SECONDS
     for monitor_id, store in stores.items():
-        part = monitoring_overview(store, groups=groups, site_endpoint=site_endpoint, scope=scope, now=now, monitor_id=monitor_id)
+        part = monitoring_overview(store, groups=groups, site_endpoint=site_endpoint, scope=scope, now=now, monitor_id=monitor_id,
+                                   summary_only=summary_only, stop_reading_decisions_at=stop_reading_decisions_at)
         if part["state"] == "empty":
             continue
         if scope == "publication" and part.get("notice") == "publication_not_routed":
@@ -939,7 +953,7 @@ def handle(event: dict, *, env=None, store_factory=None, email_store_factory=Non
             except ValueError:
                 return {"error": "bad_request"}
         return monitoring_site_overview(stores, groups=groups, site_endpoint=env.get("PAPYRUS_GRAPHQL_ENDPOINT"), scope=scope,
-                                        now=time.time() if now is None else now)
+                                        now=time.time() if now is None else now, summary_only=args.get("summary") is True)
     except Forbidden:
         return {"error": "forbidden"}
     except Exception as error:   # the browser gets a state; the cause goes to the log by type only

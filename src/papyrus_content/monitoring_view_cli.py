@@ -19,6 +19,7 @@ LISTS = ("runs", "routerRuns", "items", "emailSubmissions", "cyclotronStatus")
 SCOPES = ("publication", "all")
 
 OVERVIEW_QUERY = "query MonitoringOverview($scope: String) { monitoringOverview(scope: $scope) }"
+FEEDS_SUMMARY_QUERY = "query MonitoringOverview($scope: String, $summary: Boolean) { monitoringOverview(scope: $scope, summary: $summary) }"
 PAGE_QUERY = ("query MonitoringPage($list: String!, $cursor: String, $filter: String, $scope: String) "
               "{ monitoringPage(list: $list, cursor: $cursor, filter: $filter, scope: $scope) }")
 
