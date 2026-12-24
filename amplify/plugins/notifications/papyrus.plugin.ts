@@ -426,6 +426,9 @@ export const notificationsPlugin: PapyrusPlugin<NotificationsConfig, { notificat
       }),
     );
     // The LinkedIn consumer reads the connection's row and its token parameters (a refresh saves the next one), and nothing else of the site's.
+    // The runtime it builds opens the site's notifications table (Caducus's delivery log) and reads the recipient key (and the old newsletter key, where the site has one) at start; it never reads the operators' list.
+    table.grantReadWriteData(linkedIn);
+    linkedIn.addToRolePolicy(new PolicyStatement({ effect: Effect.ALLOW, actions: ["ssm:GetParameter"], resources: parameterArns.filter((arn) => !arn.endsWith(operatorsParameter)) }));
     announcementTables.XConnection.grantReadWriteData(linkedIn);
     linkedIn.addToRolePolicy(
       new PolicyStatement({

@@ -139,6 +139,21 @@ def test_the_proxy_forwards_the_verified_claims_and_the_input_unchanged_and_unwr
     assert ops_proxy.handle({"fieldName": "other"}, client=client) == {"ok": False, "error": "unknown_operation"}
 
 
+def test_a_crash_of_the_sending_function_is_reported_as_a_broken_sender_and_not_as_a_missing_plugin():
+    class Crashing:
+        def invoke(self, **call):
+            body = json.dumps({"errorType": "ImportError", "errorMessage": "cannot import name LinkedInChannel"}).encode()
+            return {"FunctionError": "Unhandled", "Payload": type("P", (), {"read": lambda self: body})()}
+
+    answer = ops_proxy.handle({"fieldName": "notificationsTestSend", "arguments": {"input": "{}"}}, client=Crashing(), environment={"NOTIFICATIONS_EMAIL_FUNCTION_NAME": "fn"})
+    assert answer["error"] == "sender_failed" and "ImportError" in answer["message"] and "LinkedInChannel" not in answer["message"]
+    from papyrus_content.newsletter.signed_in import refusal_words
+
+    kind, words = refusal_words(answer, "Test send")
+    assert kind == "unavailable" and "broken" in words and "neither the notifications nor the newsletter plugin" not in words
+    assert "neither the notifications nor the newsletter plugin" in refusal_words({"ok": False, "error": "unavailable"}, "Test send")[1]
+
+
 def test_an_unverified_email_claim_is_forwarded_as_unverified():
     assert ops_proxy.forwarded_identity({"claims": {"email": "a@b.test", "email_verified": "false"}})["emailVerified"] is False
 
