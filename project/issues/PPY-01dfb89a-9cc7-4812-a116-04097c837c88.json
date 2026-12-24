@@ -1,0 +1,20 @@
+{
+  "id": "PPY-01dfb89a-9cc7-4812-a116-04097c837c88",
+  "title": "Give the Machines on Machines lists an issue Story type and archive section",
+  "description": "The landing page (PPY-0c1aac) is made only when a list sets both issueType and archiveSection. MoM sets neither, so its issues get no page and no closing line when Stories are left out for size. Choose the type and section, add them to the lists, and show Ryan an issue and its page.",
+  "type": "story",
+  "status": "open",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-79c915eb-2aff-4c77-9d00-042848ad6fa3",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-24T05:14:46.000000Z",
+  "updated_at": "2026-12-24T05:14:46.000000Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}
