@@ -33,6 +33,8 @@ from .link_exploration import explore
 from .options import normalize_string, parse_options, resolve_mutation_apply
 from .publication_dates import normalize_html_date, publication_date_resolution_record
 from .reference_capture import SHORT_BODY_CHARACTERS, Capture, capture_source
+from .reference_capture_state import normalize_capture_state
+from .reference_medium import MEDIUM_VIDEO, medium_of
 from .reference_outbound_links import links_document, summarize_links
 from .reference_titles import needs_title, record_page_title
 from .reference_curation_store import (
@@ -117,6 +119,21 @@ SUMMARY_PURPOSE_RULE = """Why the newsroom is reading this source: {block}. Use 
 
 """
 
+ALL_STAGES = frozenset({"capture", "summary", "grobid"})
+CAPTURE_ONLY = frozenset({"capture"})
+
+
+def parse_stages(text: str | None) -> frozenset[str]:
+    """``--stages capture,summary`` as a set. Nothing named means every stage; a name that is not a stage is refused."""
+    names = [part.strip().lower() for part in (text or "").split(",") if part.strip()]
+    if not names:
+        return ALL_STAGES
+    unknown = [name for name in names if name not in ALL_STAGES]
+    if unknown:
+        raise ValueError(f"--stages takes capture, summary and grobid, comma-separated (got {', '.join(unknown) or text}).")
+    return frozenset(names)
+
+
 Summarizer = Callable[[dict[str, Any]], dict[str, Any]]
 
 
@@ -174,14 +191,17 @@ class Services:
     now: Callable[[], datetime] = utc_now
 
 
-def default_services(client: Any, *, start_grobid: bool = False, grobid_url: str | None = None) -> Services:
+def default_services(client: Any, *, start_grobid: bool = False, grobid_url: str | None = None, stages: frozenset[str] = ALL_STAGES) -> Services:
+    """The services a run may use. A stage that is not chosen gets no service at all, so no key in the environment can make it run."""
     from .papyrus_config import resolve_openai_api_key
 
-    api_key = resolve_openai_api_key()
-    try:
-        resolved = resolve_grobid_url(explicit=grobid_url, start=start_grobid)
-    except GrobidUnavailable:
-        resolved = None
+    api_key = resolve_openai_api_key() if "summary" in stages else None
+    resolved = None
+    if "grobid" in stages:
+        try:
+            resolved = resolve_grobid_url(explicit=grobid_url, start=start_grobid)
+        except GrobidUnavailable:
+            resolved = None
     return Services(store=AttachmentStore(client), summarizer=openai_summarizer(api_key) if api_key else None, grobid_url=resolved)
 
 
@@ -249,8 +269,20 @@ def purpose_record(purpose: dict[str, Any] | None) -> dict[str, Any] | None:
 TRANSIENT_SUMMARY_REASONS = frozenset({"model_failed", "empty_summary", "openai_not_configured", "no_text"})
 
 
-def plan_stages(card: dict[str, Any] | None, *, force: bool, grobid_configured: bool, now: datetime, summarizer_available: bool = True) -> dict[str, Any]:
-    """Which stages a run would do for this card, and why not when none. Pure; the backfill's ``--dry-run`` prints it."""
+def plan_stages(card: dict[str, Any] | None, *, force: bool, grobid_configured: bool, now: datetime, summarizer_available: bool = True,
+                stages: frozenset[str] = ALL_STAGES) -> dict[str, Any]:
+    """Which stages a run would do for this card, and why not when none. Pure; the backfill's ``--dry-run`` prints it.
+    A stage left out of ``stages`` is never planned, so a capture-only run cannot start a model call or a GROBID request."""
+    plan = _plan_all_stages(card, force=force, grobid_configured=grobid_configured, now=now, summarizer_available=summarizer_available)
+    if plan["outcome"] != "planned" or stages == ALL_STAGES:
+        return plan
+    chosen = {name: bool(plan[name] and name in stages) for name in ("capture", "summary", "grobid")}
+    if not any(chosen.values()):
+        return {"outcome": "already_curated", **chosen}
+    return {"outcome": "planned", **chosen}
+
+
+def _plan_all_stages(card: dict[str, Any] | None, *, force: bool, grobid_configured: bool, now: datetime, summarizer_available: bool = True) -> dict[str, Any]:
     if card is None:
         return {"outcome": "planned", "capture": True, "summary": True, "grobid": True}
     if card.get("status") == STATUS_RUNNING:
@@ -294,12 +326,13 @@ def _parse(value: Any) -> datetime | None:
 # --- one Reference ---------------------------------------------------------------------------------------------------
 
 
-def curate_reference(client: Any, reference: dict[str, Any], *, services: Services, force: bool = False, dry_run: bool = False) -> dict[str, Any]:
+def curate_reference(client: Any, reference: dict[str, Any], *, services: Services, force: bool = False, dry_run: bool = False,
+                     stages: frozenset[str] = ALL_STAGES) -> dict[str, Any]:
     """Run the stages this Reference still needs. Never raises for a bad source; a failure is a stage outcome on the card."""
     now = services.now()
     card = read_card(client, reference)
     plan = plan_stages(card, force=force, grobid_configured=bool(services.grobid_url), now=now,
-                       summarizer_available=services.summarizer is not None)
+                       summarizer_available=services.summarizer is not None, stages=stages)
     result: dict[str, Any] = {"referenceId": reference["id"], "outcome": plan["outcome"], "planned": {k: plan[k] for k in ("capture", "summary", "grobid")},
                               "status": (card or {}).get("status")}
     if dry_run or plan["outcome"] != "planned":
@@ -486,27 +519,43 @@ def curate_reference_by_id(reference_id: str, *, force: bool = False, client: An
 # --- a corpus (the backfill) -----------------------------------------------------------------------------------------
 
 
-def select_references(client: Any, *, corpus_id: str, status: str = "pending") -> list[dict[str, Any]]:
-    """Current References of the corpus with the given curation status ("all" for every status), oldest first."""
+def arrival_day(row: dict[str, Any]) -> str:
+    """The UTC calendar day a Reference arrived (``2026-11-06``), from the feed's arrival time, else its creation time."""
+    return str(row.get("feedArrivalAt") or row.get("createdAt") or row.get("importedAt") or "")[:10]
+
+
+def select_references(client: Any, *, corpus_id: str, status: str = "pending", only_uncaptured: bool = False,
+                      arrived_on: str | None = None, leave_out_videos: bool = False) -> list[dict[str, Any]]:
+    """Current References of the corpus with the given curation status ("all" for every status), oldest first.
+    ``only_uncaptured`` keeps those whose stored ``captureState`` is empty (no text held); ``arrived_on`` keeps one arrival day.
+    ``leave_out_videos`` drops the videos ``papyrus references capture-transcripts`` reads, which a page capture would only read as a web page."""
     rows = [row for row in client.list_records("Reference")
             if row.get("corpusId") == corpus_id and row.get("versionState") in (None, "current")
             and (status == "all" or (row.get("curationStatus") or "pending") == status)
-            and str(row.get("sourceUri") or "").lower().startswith(("http://", "https://"))]
+            and str(row.get("sourceUri") or "").lower().startswith(("http://", "https://"))
+            and (not only_uncaptured or normalize_capture_state(row.get("captureState")) == "none")
+            and (not arrived_on or arrival_day(row) == arrived_on)
+            and not (leave_out_videos and medium_of(row.get("sourceUri")) == MEDIUM_VIDEO)]
     return sorted(rows, key=lambda row: (str(row.get("createdAt") or row.get("importedAt") or ""), str(row.get("id"))))
 
 
 def curate_corpus(client: Any, *, corpus_id: str, status: str = "pending", limit: int | None = None, force: bool = False,
-                  dry_run: bool = False, services: Services | None = None,
+                  dry_run: bool = False, services: Services | None = None, stages: frozenset[str] = ALL_STAGES,
+                  only_uncaptured: bool = False, arrived_on: str | None = None,
                   progress: Callable[[dict[str, Any]], None] | None = None) -> dict[str, Any]:
     """Curate every selected Reference that still needs it. A second run over an unchanged corpus does nothing."""
-    references = select_references(client, corpus_id=corpus_id, status=status)
+    leave_out_videos = "capture" in stages and stages != ALL_STAGES
+    references = select_references(client, corpus_id=corpus_id, status=status, only_uncaptured=only_uncaptured, arrived_on=arrived_on,
+                                   leave_out_videos=leave_out_videos)
+    videos_left_out = len(select_references(client, corpus_id=corpus_id, status=status, only_uncaptured=only_uncaptured, arrived_on=arrived_on)) - len(references) \
+        if leave_out_videos else 0
     cards = {}
     for row in client.list_records("ReferenceAttachment"):
         if row.get("role") == "curation":
             cards[row.get("referenceId")] = row
-    services = services or (None if dry_run else default_services(client))
+    services = services or (None if dry_run else default_services(client, stages=stages))
     counts = {"considered": len(references), "curated": 0, "alreadyCurated": 0, "inProgress": 0, "planned": 0, "ready": 0, "degraded": 0,
-              "captureFailed": 0, "limited": 0, "shortBodies": 0}
+              "captureFailed": 0, "limited": 0, "shortBodies": 0, "videosLeftOut": videos_left_out}
     items = []
     attempted = 0
     for reference in references:
@@ -515,13 +564,13 @@ def curate_corpus(client: Any, *, corpus_id: str, status: str = "pending", limit
             continue
         if dry_run:
             card = read_card_from_row(cards.get(reference["id"]))
-            plan = plan_stages(card, force=force, grobid_configured=True, now=utc_now())
+            plan = plan_stages(card, force=force, grobid_configured="grobid" in stages, now=utc_now(), stages=stages)
             outcome = {"referenceId": reference["id"], "outcome": plan["outcome"], "planned": {k: plan[k] for k in ("capture", "summary", "grobid")},
                        "status": (card or {}).get("status")}
             counts["planned" if plan["outcome"] == "planned" else {"already_curated": "alreadyCurated", "in_progress": "inProgress"}[plan["outcome"]]] += 1
             attempted += plan["outcome"] == "planned"
         else:
-            outcome = curate_reference(client, reference, services=services, force=force)
+            outcome = curate_reference(client, reference, services=services, force=force, stages=stages)
             if outcome["outcome"] == "curated":
                 counts["curated"] += 1
                 attempted += 1
@@ -533,7 +582,7 @@ def curate_corpus(client: Any, *, corpus_id: str, status: str = "pending", limit
         items.append(outcome)
         if progress:
             progress(outcome)
-    return {"corpusId": corpus_id, "status": status, "dryRun": dry_run, "counts": counts, "items": items}
+    return {"corpusId": corpus_id, "status": status, "dryRun": dry_run, "stages": sorted(stages), "counts": counts, "items": items}
 
 
 def read_card_from_row(row: dict[str, Any] | None) -> dict[str, Any] | None:
@@ -548,7 +597,11 @@ def read_card_from_row(row: dict[str, Any] | None) -> dict[str, Any] | None:
 
 def references_curate(flags: list[str]) -> None:
     """papyrus references curate --corpus <corpusId> [--status pending|accepted|rejected|all] [--limit N] [--force] [--dry-run]
-    [--start-grobid] [--grobid-url URL] [--json]
+    [--start-grobid] [--grobid-url URL] [--stages capture,summary,grobid] [--only-uncaptured] [--arrived-on YYYY-MM-DD] [--json]
+
+    ``--stages capture`` reads the page or PDF and stores its text and nothing else: no model call and no GROBID request, whatever keys are set.
+    ``--only-uncaptured`` keeps the References whose stored captureState is empty; a run without the summary stage leaves out videos (``capture-transcripts`` reads those) and counts them as ``videosLeftOut``; ``--arrived-on`` keeps one UTC arrival day. The dry run names the stages it
+    would run and how many References it would take.
 
     Capture, summarize and (for papers) GROBID-extract the Reference rows of one corpus that have not been curated yet, so an editor
     reviews them with their text and summary. Idempotent: run it again and only the Reference rows that still need a stage are touched.
@@ -560,7 +613,7 @@ def references_curate(flags: list[str]) -> None:
     from .graphql_authoring import create_authoring_client
 
     options = parse_options(flags)
-    for name in ("corpus", "status", "limit", "grobid-url"):
+    for name in ("corpus", "status", "limit", "grobid-url", "stages", "arrived-on"):
         if options.get(name) is True:
             raise ValueError(f"--{name} needs a value.")
     corpus = normalize_string(options.get("corpus"))
@@ -572,15 +625,19 @@ def references_curate(flags: list[str]) -> None:
         raise ValueError("--status must be pending, accepted, rejected, archived or all.")
     apply = resolve_mutation_apply(options, "references curate")
     limit = int(options["limit"]) if options.get("limit") else None
+    stages = parse_stages(normalize_string(options.get("stages")))
+    arrived_on = normalize_string(options.get("arrived-on"))
     client, _ = create_authoring_client()
-    services = default_services(client, start_grobid=bool(options.get("start-grobid")), grobid_url=normalize_string(options.get("grobid-url"))) if apply else None
+    services = default_services(client, start_grobid=bool(options.get("start-grobid")), grobid_url=normalize_string(options.get("grobid-url")),
+                                stages=stages) if apply else None
     result = curate_corpus(client, corpus_id=corpus_id, status=status, limit=limit, force=bool(options.get("force")), dry_run=not apply,
-                           services=services)
+                           services=services, stages=stages, only_uncaptured=bool(options.get("only-uncaptured")), arrived_on=arrived_on)
     if options.get("json"):
         print(json.dumps(result, indent=2, sort_keys=True))
         return
     counts = result["counts"]
-    print("references\tcurate\t" + "\t".join(f"{key}={value}" for key, value in counts.items()) + ("\tdry-run" if not apply else ""))
+    print("references\tcurate\tstages=" + ",".join(result["stages"]) + "\t" + "\t".join(f"{key}={value}" for key, value in counts.items())
+          + ("\tdry-run" if not apply else ""))
 
 
 # --- publication dates only (the cheap backfill) ----------------------------------------------------------------------

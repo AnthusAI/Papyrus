@@ -43,6 +43,7 @@ EXIT_BLOCKED = 3
 CLOUD_HINTS = ("AWS_LAMBDA_FUNCTION_NAME", "AWS_EXECUTION_ENV", "ECS_CONTAINER_METADATA_URI_V4", "ECS_CONTAINER_METADATA_URI", "GITHUB_ACTIONS",
                "CODEBUILD_BUILD_ID", "CODESPACES", "KUBERNETES_SERVICE_HOST", "CLOUD_SHELL", "GOOGLE_CLOUD_PROJECT")
 CORRECT_MUTATION = "mutation CorrectReferenceCapture($input: AWSJSON!) { correctReferenceCapture(input: $input) }"
+TRANSCRIPT_ORIGIN = "youtube-transcript"
 NOTE = "Transcript read from YouTube by papyrus references capture-transcripts."
 BLOCKED_ADVICE = ("YouTube is refusing requests from this connection. It blocks cloud and data-centre addresses, so this command needs a non-cloud "
                   "connection, such as a home or office network. Run it there; the videos not done yet are still waiting.")
@@ -69,6 +70,8 @@ def build_parser() -> argparse.ArgumentParser:
                         help="Curation statuses to cover, comma-separated from pending, accepted, rejected, or all (default: accepted,pending)")
     parser.add_argument("--limit", type=int, help="Stop after this many videos (default: no limit)")
     parser.add_argument("--pace", type=float, default=DEFAULT_PACE_SECONDS, help=f"Seconds to wait between requests to YouTube (default {DEFAULT_PACE_SECONDS:g})")
+    parser.add_argument("--operator", action="store_true",
+                        help="Run with the site's AWS credentials (papyrus --auth iam) instead of a signed-in session, and store the text directly")
     parser.add_argument("--dry-run", action="store_true", help="List the videos that would be read; contact neither YouTube nor the data API's write path")
     return parser
 
@@ -139,7 +142,9 @@ def fetch_transcript(identifier: str, *, api_factory: Callable[[], object] | Non
 
 class Run:
     def __init__(self, client: Any, *, statuses: list[str], corpus_ids: list[str], pace: float, limit: int | None, dry_run: bool, out: TextIO,
-                 fetch: Callable[[str], tuple[str | None, str | None]] = fetch_transcript, sleep: Callable[[float], None] = time.sleep) -> None:
+                 fetch: Callable[[str], tuple[str | None, str | None]] = fetch_transcript, sleep: Callable[[float], None] = time.sleep,
+                 operator: bool = False) -> None:
+        self.operator = operator
         self.client, self.statuses, self.corpus_ids = client, statuses, corpus_ids
         self.pace, self.limit, self.dry_run, self.out = pace, limit, dry_run, out
         self.fetch, self.sleep = fetch, sleep
@@ -222,7 +227,7 @@ class Run:
         if len(text.encode("utf-8")) > MAXIMUM_TEXT_BYTES:
             self.line("too_large", row, f"{identifier}\t{len(text)} characters; paste it in the newsroom instead")
             return
-        if self.correct(row, {"text": text, "assessment": "incomplete", "note": NOTE}):
+        if self.correct(row, {"text": text, "origin": TRANSCRIPT_ORIGIN, "note": NOTE}):
             self.line("captured", row, f"{identifier}\t{len(text)} characters")
 
     def record(self, row: dict[str, Any], reason: str, detail: str) -> None:
@@ -231,6 +236,8 @@ class Run:
 
     def correct(self, row: dict[str, Any], payload: dict[str, Any]) -> bool:
         """The newsroom's own capture action, as the signed-in editor. False (and a line) when the site refuses; the run goes on."""
+        if self.operator:
+            return self.correct_directly(row, payload)
         try:
             answer = lane.fetch(self.client, CORRECT_MUTATION, "correctReferenceCapture", {"input": json.dumps({"referenceId": row["id"], **payload})},
                                 noun="Saving the capture", forbidden=lambda: Refusal(
@@ -240,6 +247,20 @@ class Run:
                 raise
             self.line("failed", row, str(refusal))
             return False
+        return self.accepted(row, answer)
+
+    def correct_directly(self, row: dict[str, Any], payload: dict[str, Any]) -> bool:
+        from .reference_curation_store import CurationError
+        from .references_transcripts_operator import store_directly
+
+        try:
+            store_directly(self.client, row, payload)
+        except CurationError as refusal:
+            self.line("failed", row, str(refusal))
+            return False
+        return True
+
+    def accepted(self, row: dict[str, Any], answer: Any) -> bool:
         if isinstance(answer, dict) and answer.get("ok") is False:
             errors = answer.get("errors") or [{}]
             self.line("failed", row, str(errors[0].get("message") or "the site refused the capture"))
@@ -261,9 +282,10 @@ def corpus_ids_of(client: Any, corpus_keys: str | None) -> list[str]:
 def command(argv: list[str], *, client=None, out: TextIO | None = None, fetch: Callable[[str], tuple[str | None, str | None]] | None = None,
             sleep: Callable[[float], None] = time.sleep) -> int:
     out = out or sys.stdout
-    os.environ["PAPYRUS_GRAPHQL_AUTH"] = "user"   # the signed-in lane only; never IAM
     try:
         args = build_parser().parse_args(argv)
+        if not args.operator:
+            os.environ["PAPYRUS_GRAPHQL_AUTH"] = "user"   # the signed-in lane unless --operator names the AWS one
         statuses = statuses_from(args.status)
         if args.limit is not None and args.limit < 1:
             raise Refusal("--limit must be at least 1.")
@@ -277,11 +299,14 @@ def command(argv: list[str], *, client=None, out: TextIO | None = None, fetch: C
             if cloud_environment():
                 print(f"Warning: {cloud_environment()} is set, so this looks like a cloud machine. YouTube refuses cloud addresses; "
                       "run this on a non-cloud connection.", file=sys.stderr, flush=True)
+        if client is None and args.operator:
+            from .references_transcripts_operator import operator_client
+            client = operator_client()
         client = client or lane.client(args.site)
         corpus_ids = corpus_ids_of(client, args.corpus_key)
         print(f"references\tcapture-transcripts\tmode\t{'dry run (nothing is read or written)' if args.dry_run else 'write'}\t{', '.join(statuses)}\t{', '.join(corpus_ids)}",
               file=out, flush=True)
-        run = Run(client, statuses=statuses, corpus_ids=corpus_ids, pace=args.pace, limit=args.limit, dry_run=args.dry_run, out=out,
+        run = Run(client, statuses=statuses, corpus_ids=corpus_ids, pace=args.pace, limit=args.limit, dry_run=args.dry_run, out=out, operator=args.operator,
                   **({"fetch": fetch} if fetch else {}), sleep=sleep)
         return run.execute()
     except LibraryMissing:

@@ -113,7 +113,7 @@ _SPECS = {
                                       "and an ingestion rationale; set PAPYRUS_GRAPHQL_TIMEOUT_SECONDS=300. Writes unless --dry-run."),
     "create-from-catalog-split": _Spec(_CATALOG_FILING | {"corpus-key": _TEXT, "research-corpus-key": _TEXT, "news-corpus-key": _TEXT}, ("catalog",),
                                        help="Operator: split a catalog into research and news corpora, then register each. Writes unless --dry-run."),
-    "capture-transcripts": _Spec(_VIDEO_PASS | {"dry-run": _SWITCH}, help="Read the transcripts of videos that have no captured content and save them, as the signed-in editor (no AWS credentials). "
+    "capture-transcripts": _Spec(_VIDEO_PASS | {"dry-run": _SWITCH, "operator": _SWITCH}, help="Read the transcripts of videos that have no captured content and save them, as the signed-in editor (no AWS credentials). "
                                                                            "Run it on a non-cloud connection: YouTube refuses cloud addresses. Writes unless --dry-run."),
     "capture-thumbnails": _Spec(_VIDEO_PASS | {"bucket": _TEXT, "identity-pool-id": _TEXT, "write": _SWITCH},
                                 help="Give each video Reference its own thumbnail, copied into the site's media storage and recorded on the Reference, as the signed-in editor (no AWS credentials). "
@@ -184,10 +184,10 @@ _SPECS = {
                                                 "approved Section proof. --doctrine is required unless --dry-run; --all reads the whole accepted partition. "
                                                 "With --corpus-key and no --config it uses the site's own derived settings, store and proof (the ones the section agent uses), and needs no doctrine."),
     "curate": _Spec({"corpus": _TEXT, "status": {"type": "string", "enum": ["pending", "accepted", "rejected", "archived", "all"]}, "limit": _INTEGER, "force": _SWITCH, "dry-run": _SWITCH,
-                     "start-grobid": _SWITCH, "grobid-url": _TEXT, "json": _SWITCH}, ("corpus",)),
+                     "start-grobid": _SWITCH, "grobid-url": _TEXT, "stages": _TEXT, "only-uncaptured": _SWITCH, "arrived-on": _TEXT, "json": _SWITCH}, ("corpus",)),
     "curate-recent": _Spec({"corpus-key": _TEXT, "reference": _MANY, "since-hours": _INTEGER, "since": _TEXT, "all": _SWITCH, "max-count": _INTEGER, "scan-limit": _INTEGER, "max-parallel": _INTEGER,
                             "model": _TEXT, "summary-max-tokens": _INTEGER, "refresh-summary": _SWITCH, "actor-label": _TEXT, "resume": _TEXT, "dry-run": _SWITCH, "pick-only": _SWITCH,
-                            "json": _SWITCH}, ("corpus-key",)),
+                            "stages": _TEXT, "only-uncaptured": _SWITCH, "arrived-on": _TEXT, "status": _TEXT, "json": _SWITCH}, ("corpus-key",)),
     "curate-quality": _Spec({"action": {"type": "string", "enum": ["set", "assess", "assess-batch", "get", "list"]}, "reference": _TEXT, "rating": _INTEGER, "min-rating": _INTEGER, "note": _TEXT,
                              "actor-label": _TEXT, "dry-run": _SWITCH, "refresh": _SWITCH, "persist-local-metadata": _TEXT, "model": _TEXT, "source-text": _TEXT, "source-text-file": _TEXT,
                              "corpus-key": _TEXT, "max-count": _INTEGER, "status": _TEXT, "only-missing": _TEXT, "scan-limit": _INTEGER, "limit": _INTEGER}, ("action",), (_QUALITY_ACTION,),
