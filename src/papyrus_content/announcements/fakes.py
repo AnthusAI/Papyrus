@@ -284,6 +284,9 @@ class FakeFunctions:
     def linkedin_set_author(self, author_type: str, author_id: str | None) -> dict:
         return self.linkedin_world.accounts.set_author(author_type, author_id, "spec")
 
+    def linkedin_set_mode(self, mode: str) -> dict:
+        return self.linkedin_world.accounts.set_mode(mode, "spec")
+
     def linkedin_begin(self, redirect_uri: str) -> dict:
         return self.linkedin_world.accounts.begin(redirect_uri)
 

@@ -13,6 +13,7 @@
 from __future__ import annotations
 
 import json
+import os
 from typing import Any, Mapping
 
 from . import public
@@ -99,6 +100,28 @@ def delivery_settler(rt: Runtime, deliveries: Any = None) -> Any:
     return lambda event_id: settle_after_post(site_deliveries(), XChannel(rt.broadcaster), event_id)
 
 
+def linkedin_with(rt: Runtime, event: Mapping[str, Any]) -> dict[str, Any]:
+    from papyrus_content.announcements.linkedin_transport import CHANNEL as LINKEDIN
+    from papyrus_content.announcements.linkedin_transport import LinkedInTransport
+    from papyrus_content.announcements.settle_after_post import settle_after_post
+
+    from .x_sender import handle_batch
+
+    if rt.linkedin is None:
+        raise RuntimeError("This function is not wired for LinkedIn (LINKEDIN_QUEUE_URL is not set), so it cannot post.")
+    posted = None
+    if rt.linkedin_broadcaster is not None and os.environ.get("PAPYRUS_GRAPHQL_ENDPOINT"):
+        transport = LinkedInTransport(rt.linkedin_broadcaster)
+        posted = lambda event_id: settle_after_post(site_deliveries(), transport, event_id, channel=LINKEDIN)   # noqa: E731
+    return handle_batch(rt.store, rt.linkedin, event, posted=posted)
+
+
+def linkedin(event: Mapping[str, Any], context: Any = None) -> dict[str, Any]:
+    from .runtime import runtime
+
+    return linkedin_with(runtime(), event)
+
+
 def x(event: Mapping[str, Any], context: Any = None) -> dict[str, Any]:
     from .runtime import runtime
 
@@ -129,6 +152,8 @@ def broadcast_with(rt: Runtime, event: Mapping[str, Any], deliveries: Any = site
             return {"ok": False, "error": "record", "message": f"The request is missing {missing.args[0]}."}
         except RecordError as error:
             return {"ok": False, "error": error_code(error), "message": str(error)}
+    if event.get("channel") == "linkedin":
+        return linkedin_broadcast(rt, event)
     if rt.broadcaster is None:
         return {"ok": False, "error": "record", "message": "This site is not wired for X (X_QUEUE_URL is not set), so nothing can be posted."}
     operation = event.get("operation")
@@ -160,6 +185,35 @@ def broadcast_with(rt: Runtime, event: Mapping[str, Any], deliveries: Any = site
     except RecordError as error:
         return {"ok": False, "error": error_code(error), "message": str(error)}
     return {"ok": False, "error": "record", "message": f"Unknown broadcast operation {operation!r}."}
+
+
+def linkedin_broadcast(rt: Runtime, event: Mapping[str, Any]) -> dict[str, Any]:
+    """One call for the LinkedIn Broadcaster: submit, read or withdraw one post through this site's Caducus ``linkedin`` channel."""
+    from papyrus_content.announcements.caducus_errors import error_code
+    from papyrus_content.announcements.records import RecordError
+    from papyrus_content.announcements.remote_broadcaster import view_payload
+
+    broadcaster = rt.linkedin_broadcaster
+    if broadcaster is None:
+        return {"ok": False, "error": "record", "message": "This site has no LinkedIn sender installed (LINKEDIN_QUEUE_URL is not set), so nothing can be posted."}
+    operation = event.get("operation")
+    try:
+        if operation == "submit":
+            image = event.get("image")
+            broadcaster.submit(account_id=str(event["accountId"]), event_id=str(event["eventId"]), text=str(event["text"]), url=str(event["url"]), title=str(event.get("title") or ""),
+                               description=str(event.get("description") or ""), image=image if isinstance(image, Mapping) else None)
+            return {"ok": True}
+        if operation == "supports_threads":
+            return {"ok": True, "supported": False}
+        if operation == "delivery":
+            return {"ok": True, "delivery": view_payload(broadcaster.delivery(str(event["eventId"])))}
+        if operation == "withdraw":
+            return {"ok": True, "delivery": view_payload(broadcaster.withdraw(str(event["eventId"]), by=str(event.get("by") or "the procedure runner")))}
+    except KeyError as missing:
+        return {"ok": False, "error": "record", "message": f"The request is missing {missing.args[0]}."}
+    except RecordError as error:
+        return {"ok": False, "error": error_code(error), "message": str(error)}
+    return {"ok": False, "error": "record", "message": f"Unknown LinkedIn broadcast operation {operation!r}."}
 
 
 def broadcast(event: Mapping[str, Any], context: Any = None) -> dict[str, Any]:

@@ -228,3 +228,125 @@ def step_admin_saves(context, client_id, client_secret):
 @then('the function\'s answer holds no "{secret}"')
 def step_answer_no_secret(context, secret):
     assert context.function_answer["ok"] is True and secret not in json.dumps(context.function_answer), context.function_answer
+
+
+def linkedin_world_for_the_wake(context, mode, connected, page):
+    from dataclasses import replace
+
+    from papyrus_content.announcements.linkedin_settings import connection_of, settings_of
+    from features_backend.steps import announcements_steps as steps
+
+    context.linkedin_status = {"mode": mode, "modeSince": "", "paused": False,
+                               **({"connection": "connected", "authorType": "organization", "authorId": page, "authorUrn": f"urn:li:organization:{page}"} if connected
+                                  else {"connection": "not_connected"})}
+    context.other_channel_services = (replace(steps.xservices(context), settings=lambda: settings_of(context.functions.read(), context.linkedin_status),
+                                              connection=lambda: connection_of(context.linkedin_status), shape=LINKEDIN_SHAPE, activity=None, hashtags=None),)
+
+
+@given('LinkedIn is connected as the company page "{page}" and its mode is {mode}')
+def step_linkedin_for_wake(context, page, mode):
+    linkedin_world_for_the_wake(context, mode, True, page)
+
+
+@given("LinkedIn is not connected and its mode is {mode}")
+def step_linkedin_not_connected(context, mode):
+    linkedin_world_for_the_wake(context, mode, False, "")
+
+
+def rows_on(context, channel):
+    return [dict(row) for row in context.backend.rows("Delivery") if row["channel"] == channel]
+
+
+@then('the Announcement has a Delivery on the channel "{channel}" at all')
+def step_has_delivery(context, channel):
+    assert rows_on(context, channel), f"no {channel} Delivery; the wake said {getattr(context.last, 'notes', None)} {context.failure!r}"
+
+
+@then('the Announcement has no Delivery on the channel "{channel}"')
+def step_has_no_delivery(context, channel):
+    assert not rows_on(context, channel), rows_on(context, channel)
+
+
+@then('the Announcement has a Delivery for the account "{account}" on the channel "{channel}"')
+def step_has_delivery_for_account(context, account, channel):
+    rows = rows_on(context, channel)
+    assert rows and rows[0].get("accountId") == account, (rows, getattr(context.last, "notes", None), context.failure)
+
+
+@then('the LinkedIn Delivery\'s link carries "{fragment}"')
+def step_link_carries(context, fragment):
+    row = rows_on(context, "linkedin")[0]
+    assert fragment in context.deliveries.text(row), context.deliveries.text(row)
+
+
+@given('LinkedIn\'s mode began at "{moment}"')
+def step_mode_began(context, moment):
+    context.linkedin_status["modeSince"] = moment
+
+
+@given("LinkedIn is paused")
+def step_linkedin_paused(context):
+    context.linkedin_status["paused"] = True
+
+
+class FakeLinkedInSender:
+    def __init__(self):
+        self.submitted = []
+
+    def submit(self, *, account_id, event_id, text, url, title="", description="", image=None, image_required=False):
+        self.submitted.append({"accountId": account_id, "eventId": event_id, "text": text, "title": title, "description": description, "url": url})
+
+    def delivery(self, event_id):
+        from papyrus_content.announcements.channel import SENT, DeliveryView
+
+        known = [entry for entry in self.submitted if entry["eventId"] == event_id]
+        return DeliveryView(status=SENT, post_id="urn:li:share:7001", cost="0", reason=None, attempts=1, withdrawn_by=None, withdrawn_at=None, posts=(), ambiguous=False) if known else None
+
+
+def send_due_on_linkedin(context, sender):
+    from papyrus_content.announcements.channel import ChannelNotAvailable
+    from papyrus_content.announcements.link_guard import VerifiedShare
+    from papyrus_content.announcements.linkedin_delivery import send_due_linkedin
+
+    context.sender = sender
+    context.send_refusal = None
+    try:
+        context.sent_on_linkedin = send_due_linkedin(
+            context.deliveries, lambda: context.linkedin_status, sender, context.now,
+            link_guard=lambda row, text: VerifiedShare(canonical_url="https://mom.example/articles/1/agents", image=None, title="Agents are here", description="A look at what changed."))
+    except ChannelNotAvailable as refused:
+        context.send_refusal = refused
+
+
+@when("the deliver side sends what is due on LinkedIn")
+def step_send_due_linkedin(context):
+    send_due_on_linkedin(context, FakeLinkedInSender())
+
+
+@when("the deliver side sends what is due on LinkedIn at a site with no LinkedIn sender")
+def step_send_due_without_sender(context):
+    send_due_on_linkedin(context, None)
+
+
+@then("LinkedIn was handed exactly one post as the company page with the Story's title")
+def step_one_post(context):
+    assert len(context.sender.submitted) == 1, context.sender.submitted
+    handed = context.sender.submitted[0]
+    assert handed["accountId"] == "urn:li:organization:5515715" and handed["title"] == "Agents are here" and "utm_source=linkedin" in handed["text"], handed
+
+
+@then("the LinkedIn Delivery is sent and points at its post")
+def step_delivery_sent(context):
+    row = context.deliveries.get(rows_on(context, "linkedin")[0]["id"])
+    assert row["state"] == "sent", row["state"]
+    assert "linkedin.com/feed/update/urn:li:share:7001" in str(row.get("url") or row.get("providerUrl") or row), row
+
+
+@then("LinkedIn was handed nothing")
+def step_handed_nothing(context):
+    assert getattr(context, "sender", None) is None or context.sender.submitted == [], context.sender.submitted
+
+
+@then('the send is refused saying "{words}"')
+def step_refused_saying(context, words):
+    assert context.send_refusal is not None and words in str(context.send_refusal), context.send_refusal

@@ -55,7 +55,7 @@ class _GuardedTransport:
             # These fields are only attached to this handoff, never written to a Delivery.
             # A Story with no picture of its own is posted with no image (a plain link card): nothing is attached and none is required.
             row = {**row, "shareImage": dict(verified.image) if verified.image is not None else None,
-                   "shareImageRequired": verified.image is not None and self.require_image()}
+                   "shareImageRequired": verified.image is not None and self.require_image(), "shareTitle": verified.title, "shareDescription": verified.description}
         elif self.require_image():
             raise HandoffBlocked(f"{LINK_BLOCKED_CODE}: no share-image guard is configured")
         self.before_submit(row)

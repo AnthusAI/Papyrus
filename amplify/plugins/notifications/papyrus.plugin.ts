@@ -8,6 +8,7 @@ import { Key } from "aws-cdk-lib/aws-kms";
 import { Architecture, type Code, Function as LambdaFunction, Runtime } from "aws-cdk-lib/aws-lambda";
 import { SqsEventSource } from "aws-cdk-lib/aws-lambda-event-sources";
 import type { ITable } from "aws-cdk-lib/aws-dynamodb";
+import { StringParameter } from "aws-cdk-lib/aws-ssm";
 import { Queue, QueueEncryption } from "aws-cdk-lib/aws-sqs";
 import { execFileSync } from "node:child_process";
 import path from "node:path";
@@ -22,7 +23,7 @@ import { notificationsOps } from "./ops/resource";
 import { NOTIFICATIONS_MUTATIONS, notificationsSchemaDefinitions } from "./schema";
 import { CADUCUS_REQUIREMENT } from "../../functions/shared/caducus-requirement";
 import { siteApiEnvironment } from "../../site-api-access";
-import { X_ENDPOINTS, announcementsParameterPrefix } from "../../functions/announcements/wire";
+import { X_ENDPOINTS, announcementsParameterPrefix, linkedInParameterPrefix } from "../../functions/announcements/wire";
 import { ANNOUNCEMENTS_TIMEOUT_SECONDS } from "../../functions/announcements/resource";
 import { wireSpendLedger } from "../../functions/announcements/spend-ledger-wire";
 import { siteUrlsEnvironment } from "../../publication/site-urls";
@@ -36,6 +37,7 @@ export const HANDLERS = {
   router: "papyrus_content.notifications.handler.router",
   email: "papyrus_content.notifications.handler.email",
   x: "papyrus_content.notifications.handler.x",
+  linkedin: "papyrus_content.notifications.handler.linkedin",
   flush: "papyrus_content.notifications.handler.flush",
   broadcast: "papyrus_content.notifications.handler.broadcast",
   sesEvents: "papyrus_content.notifications.handler.ses_events",
@@ -51,6 +53,9 @@ export const EMAIL_MAX_RECEIVE_COUNT = 3;
 /** One post can wait out X's rate limit inside the consumer (Caducus sleeps until `x-rate-limit-reset`), and X's windows are fifteen minutes: the Lambda maximum. */
 export const X_TIMEOUT_SECONDS = 900;
 export const X_MAX_RECEIVE_COUNT = 3;
+/** A LinkedIn post waits out at most a rate limit of a few minutes and uploads a cover first: the same ceiling as X keeps one message from being retried while it still runs. */
+export const LINKEDIN_TIMEOUT_SECONDS = 900;
+export const LINKEDIN_MAX_RECEIVE_COUNT = 3;
 /** The site API fields the X function calls with its own role: read a Delivery and write its attempt log after a post (PPY-8037b8). */
 export const X_SETTLE_FIELDS = ["Query/fields/getDelivery", "Mutation/fields/updateDelivery"] as const;
 /** The site API fields the broadcast function reads with its own role before it hands an email over: the site's own record of the Delivery and any correction of it (PPY-de0b7a). */
@@ -87,6 +92,7 @@ export function overrideNotificationsCodeForTests(code?: Code): void {
 export const notificationsFunctionName = (siteId: string) => `papyrus-notifications-${siteId}`;
 export const notificationsEmailName = (siteId: string) => `papyrus-notifications-email-${siteId}`;
 export const notificationsXName = (siteId: string) => `papyrus-notifications-x-${siteId}`;
+export const notificationsLinkedInName = (siteId: string) => `papyrus-notifications-linkedin-${siteId}`;
 export const notificationsFlushName = (siteId: string) => `papyrus-notifications-flush-${siteId}`;
 /** The function the shared procedure runner invokes to submit, read or withdraw an X announcement (`announcements/remote_broadcaster.py` derives the same name). */
 export const notificationsBroadcastName = (siteId: string) => `papyrus-notifications-broadcast-${siteId}`;
@@ -102,6 +108,7 @@ export const legacyNewsletterKeyParameterName = (siteId: string) => `/papyrus/${
 export const notificationsAlarmNames = (siteId: string) => ({
   emailDeadLetters: `papyrus-notifications-${siteId}-email-dlq`,
   xDeadLetters: `papyrus-notifications-${siteId}-x-dlq`,
+  linkedInDeadLetters: `papyrus-notifications-${siteId}-linkedin-dlq`,
   routerDeadLetters: `papyrus-notifications-${siteId}-router-dlq`,
 });
 
@@ -254,6 +261,20 @@ export const notificationsPlugin: PapyrusPlugin<NotificationsConfig, { notificat
       enforceSSL: true,
       deadLetterQueue: { queue: xDeadLetters, maxReceiveCount: X_MAX_RECEIVE_COUNT },
     });
+    // LinkedIn: its own queue for the site's one author, for the same reason as X's, and its dead letter queue.
+    const linkedInDeadLetters = new Queue(stack, "LinkedInDeadLetterQueue", {
+      queueName: `papyrus-notifications-${config.siteId}-linkedin-dlq`,
+      retentionPeriod: Duration.days(14),
+      encryption: QueueEncryption.SQS_MANAGED,
+      enforceSSL: true,
+    });
+    const linkedInQueue = new Queue(stack, "LinkedInQueue", {
+      queueName: `papyrus-notifications-${config.siteId}-linkedin`,
+      visibilityTimeout: Duration.seconds(LINKEDIN_TIMEOUT_SECONDS * 6),
+      encryption: QueueEncryption.SQS_MANAGED,
+      enforceSSL: true,
+      deadLetterQueue: { queue: linkedInDeadLetters, maxReceiveCount: LINKEDIN_MAX_RECEIVE_COUNT },
+    });
     // The announcements function's model tables: the settings (pause, budget, prices), the account connection and the spend counter. The consumer has no signed-in person, so it reads and writes them with its own role.
     const announcementTables = backend.data.resources.tables as Record<string, ITable>;
     const routerDeadLetters = new Queue(stack, "RouterDeadLetterQueue", {
@@ -267,6 +288,7 @@ export const notificationsPlugin: PapyrusPlugin<NotificationsConfig, { notificat
       ...notificationsEnvironment(config, { table: table.tableName, operators: operatorsParameter, key: keyParameter.parameterName }),
       EMAIL_QUEUE_URL: emailQueue.queueUrl,
       X_QUEUE_URL: xQueue.queueUrl,
+      LINKEDIN_QUEUE_URL: linkedInQueue.queueUrl,
       ...siteApiEnvironment(context.graphqlEndpoint),
     };
     // Only the two functions that post to X (or hand a post over) are wired for it: the runtime builds its X channel only where X_CONNECTION_TABLE is set (runtime.x_wiring),
@@ -311,6 +333,20 @@ export const notificationsPlugin: PapyrusPlugin<NotificationsConfig, { notificat
     });
     for (const [name, value] of Object.entries(xWiringEnvironment)) x.addEnvironment(name, value);
     x.addEventSource(new SqsEventSource(xQueue, { batchSize: 1, reportBatchItemFailures: true }));
+    const linkedIn = new LambdaFunction(stack, "LinkedInFunction", {
+      ...common,
+      functionName: notificationsLinkedInName(config.siteId),
+      handler: HANDLERS.linkedin,
+      timeout: Duration.seconds(LINKEDIN_TIMEOUT_SECONDS),
+      memorySize: 512,
+      // One post at a time, and a post whose outcome is unknown is never repeated by this function.
+      reservedConcurrentExecutions: 1,
+      description: `Posts queued announcements for ${config.siteId} to its connected LinkedIn author`,
+    });
+    for (const [name, value] of Object.entries(xWiringEnvironment)) linkedIn.addEnvironment(name, value);
+    linkedIn.addEventSource(new SqsEventSource(linkedInQueue, { batchSize: 1, reportBatchItemFailures: true }));
+    // The marker the announcements function reads before it lets the owner turn LinkedIn On: this site has a sender, so a Delivery cannot wait with nobody to send it.
+    new StringParameter(stack, "LinkedInSenderInstalledParameter", { parameterName: `${linkedInParameterPrefix(config.siteId)}/sender`, stringValue: "installed" });
     const flush = new LambdaFunction(stack, "FlushFunction", {
       ...common,
       functionName: notificationsFlushName(config.siteId),
@@ -389,6 +425,22 @@ export const notificationsPlugin: PapyrusPlugin<NotificationsConfig, { notificat
         resources: [`arn:${stack.partition}:ssm:${stack.region}:${stack.account}:parameter${announcementsParameterPrefix(config.siteId)}/*`],
       }),
     );
+    // The LinkedIn consumer reads the connection's row and its token parameters (a refresh saves the next one), and nothing else of the site's.
+    announcementTables.XConnection.grantReadWriteData(linkedIn);
+    linkedIn.addToRolePolicy(
+      new PolicyStatement({
+        effect: Effect.ALLOW,
+        actions: ["ssm:GetParameter", "ssm:PutParameter"],
+        resources: [`arn:${stack.partition}:ssm:${stack.region}:${stack.account}:parameter${linkedInParameterPrefix(config.siteId)}/*`],
+      }),
+    );
+    linkedIn.addToRolePolicy(
+      new PolicyStatement({
+        effect: Effect.ALLOW,
+        actions: ["appsync:GraphQL"],
+        resources: X_SETTLE_FIELDS.map((field) => `arn:${stack.partition}:appsync:${stack.region}:${stack.account}:apis/${context.graphqlApiId}/types/${field}`),
+      }),
+    );
     // The broadcast function submits through Caducus's router (the x queue) and withdraws a post at X with the account's token, as the X consumer does.
     announcementTables.XConnection.grantReadWriteData(broadcast);
     announcementTables.AnnouncementSettings.grantReadWriteData(broadcast);
@@ -401,6 +453,15 @@ export const notificationsPlugin: PapyrusPlugin<NotificationsConfig, { notificat
       }),
     );
     xQueue.grantSendMessages(broadcast);
+    linkedInQueue.grantSendMessages(broadcast);
+    linkedInQueue.grantSendMessages(router);
+    broadcast.addToRolePolicy(
+      new PolicyStatement({
+        effect: Effect.ALLOW,
+        actions: ["ssm:GetParameter", "ssm:PutParameter"],
+        resources: [`arn:${stack.partition}:ssm:${stack.region}:${stack.account}:parameter${linkedInParameterPrefix(config.siteId)}/*`],
+      }),
+    );
     emailQueue.grantSendMessages(broadcast); // an approved email Delivery's event is fanned out through Caducus's router, as an X post's is
     xQueue.grantSendMessages(router);
     emailQueue.grantSendMessages(router);
@@ -433,6 +494,7 @@ export const notificationsPlugin: PapyrusPlugin<NotificationsConfig, { notificat
     // The flush function reads and writes the site's records as the site's tenant, as the functions with the spend ledger do (`wireSpendLedger` names it for those).
     const tenant = process.env.PAPYRUS_TENANT_ID?.trim();
     if (tenant) flush.addEnvironment("PAPYRUS_TENANT_ID", tenant);
+    if (tenant) linkedIn.addEnvironment("PAPYRUS_TENANT_ID", tenant); // the consumer closes the site's Delivery after a post, as the site's tenant
     email.addToRolePolicy(
       new PolicyStatement({
         effect: Effect.ALLOW,
@@ -510,6 +572,7 @@ export const notificationsPlugin: PapyrusPlugin<NotificationsConfig, { notificat
     for (const [id, alarmName, queue] of [
       ["EmailDeadLetterAlarm", alarmNames.emailDeadLetters, emailDeadLetters],
       ["XDeadLetterAlarm", alarmNames.xDeadLetters, xDeadLetters],
+      ["LinkedInDeadLetterAlarm", alarmNames.linkedInDeadLetters, linkedInDeadLetters],
       ["RouterDeadLetterAlarm", alarmNames.routerDeadLetters, routerDeadLetters],
     ] as const) {
       new Alarm(stack, id, {
@@ -541,7 +604,7 @@ export const notificationsPlugin: PapyrusPlugin<NotificationsConfig, { notificat
     // The CMS routes are the only caller: a publish tells this function nothing (the announce agent is woken by the Item change feed).
     router.addPermission("InvokeFromCmsCompute", { principal: new ArnPrincipal(config.computeRoleArn), action: "lambda:InvokeFunction" });
 
-    backend.addOutput({ custom: { [NOTIFICATIONS_OUTPUT_KEY]: { actionsFunction: router.functionName, xQueueUrl: xQueue.queueUrl } } });
+    backend.addOutput({ custom: { [NOTIFICATIONS_OUTPUT_KEY]: { actionsFunction: router.functionName, xQueueUrl: xQueue.queueUrl, linkedInQueueUrl: linkedInQueue.queueUrl } } });
   },
 };
 

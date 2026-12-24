@@ -131,3 +131,52 @@ def test_disconnecting_forgets_the_tokens_and_pauses(world):
 
 def test_the_callback_address_the_owner_registers_at_linkedin():
     assert callback_address("https://site.example/", "/newsroom") == "https://site.example/newsroom/settings/announcements/linkedin/callback"
+
+
+def test_mode_is_off_until_chosen_and_needs_a_connection():
+    world = LinkedInWorld()
+    assert world.accounts.status()["mode"] == "off"
+    with pytest.raises(AnnouncementError) as refused:
+        world.accounts.set_mode("dry_run", "ryan")
+    assert refused.value.code == "account_needed"
+    assert world.accounts.set_mode("off", "ryan")["mode"] == "off"
+
+
+def test_linkedin_running_out_of_access_pauses_only_linkedin():
+    from .linkedin_account import ConnectionRowPauses
+
+    world = LinkedInWorld()
+    pauses = ConnectionRowPauses(world.connection)
+    pauses.pause("disconnected", "The LinkedIn author was disconnected.", "ryan", "2026-12-24T00:00:00Z")
+    assert world.accounts.status()["paused"] is True
+    pauses.resume_if("disconnected")
+    assert world.accounts.status()["paused"] is False
+
+
+def connected_world():
+    world = LinkedInWorld()
+    world.accounts.save_app("client-1", "secret-1", "ryan")
+    world.accounts.set_author(ORGANIZATION, "5515715", "ryan")
+    begun = world.accounts.begin("https://mom.example/callback")
+    world.accounts.complete("code-1", begun["state"], "https://mom.example/callback", "ryan")
+    return world
+
+
+def test_on_is_refused_until_the_site_has_a_sender_and_says_why():
+    from .linkedin_account import sender_installed_name
+
+    world = connected_world()
+    with pytest.raises(AnnouncementError) as refused:
+        world.accounts.set_mode("on", "ryan")
+    assert refused.value.code == "sender_missing"
+    assert world.accounts.set_mode("dry_run", "ryan")["mode"] == "dry_run"
+    world.parameters.put(sender_installed_name("mom"), "installed")
+    assert world.accounts.set_mode("on", "ryan")["mode"] == "on"
+
+
+def test_the_time_a_mode_began_moves_only_when_the_mode_changes():
+    world = connected_world()
+    first = world.accounts.set_mode("dry_run", "ryan")["modeSince"]
+    world.clock.now += 100
+    assert world.accounts.set_mode("dry_run", "ryan")["modeSince"] == first
+    assert world.accounts.set_mode("off", "ryan")["modeSince"] != first
