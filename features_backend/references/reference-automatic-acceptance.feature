@@ -1,10 +1,10 @@
 @backend @reference-automatic-acceptance
 Feature: A confident prediction nobody voted on is accepted automatically, on a bar that slides down as editors curate
   A monitor delivers each Reference as pending, with the Cyclotron's verdict: a label and how sure it is. Editors Accept or Reject, but
-  not everything gets a vote. Every hour the automatic acceptance looks at each publication's pending References and accepts one by
+  not everything gets a vote. Twice a day the automatic acceptance looks at each publication's pending References and accepts one by
   itself when three things are true. The Cyclotron's verdict is the publication's positive label. The Cyclotron is at least as sure as
   the bar. And nobody voted for as long as the editors normally take, learned from this publication's own vote latency (the 90th
-  percentile by default), which is zero while no editor has voted. That wait is measured from the moment a Reference first became visible in
+  percentile by default), which is a fixed week until editors have cast 20 votes on References that arrived after the scale went live (an older backlog's catch-up votes never set it). That wait is measured from the moment a Reference first became visible in
   the curation queue (the time of its first prediction, written once), never from when it was created, so a backlog that editors reach late does
   not stretch it. A Reference that is not in the queue yet, with no prediction, is not a candidate; it is counted in the log line, never measured from its
   creation. The bar is a sliding scale driven by how much the editors have
@@ -59,12 +59,12 @@ Feature: A confident prediction nobody voted on is accepted automatically, on a 
     Then the dry run reports it would record the time of the run as since and accept 0
     And there is no since row for "anth-us"
 
-  Scenario: With no votes, only a very confident verdict is accepted, and a site with no editor latency waits zero
-    Given a pending Reference delivered 1 day ago that the Cyclotron judged relevant with 99% confidence
+  Scenario: With no votes, only a very confident verdict is accepted, after the fixed wait of a week
+    Given a pending Reference delivered 8 days ago that the Cyclotron judged relevant with 99% confidence
     When the router runs its automatic acceptance
     Then the Reference is accepted by "auto:cyclotron"
     And the log line for "anth-us" says status "ran", 0 votes, bar 0.98, candidates 1 and accepted 1
-    And the log line has no learned delay
+    And the log line uses the fixed wait of 7 days from 0 samples
     And its reason names the 99.0% confidence, the bar 98.0% and 0 votes
 
   Scenario: With no votes, a verdict below the start bar stays pending
@@ -108,6 +108,21 @@ Feature: A confident prediction nobody voted on is accepted automatically, on a 
     When the operator dry-runs the automatic acceptance for "anth-us"
     Then the log line has no learned delay
     And the log line counts 40 agent votes not timed
+
+  Scenario: Votes on a backlog that reached the queue before the scale went live do not set the wait
+    Given the editors accepted 40 References that reached the queue 20 days ago, each within 30 days, on a site whose scale went live 10 days ago
+    When the operator dry-runs the automatic acceptance for "anth-us"
+    Then the log line uses the fixed wait of 7 days from 0 samples
+    And the log line counts 40 backlog votes not timed
+
+  Scenario: Fewer than 20 timed votes use the fixed wait of a week and the votes still slide the bar
+    Given the sliding scale first ran on "anth-us" 10 days ago
+    And the editors accepted 19 References that reached the queue 9 days ago, each within 1 days
+    And a pending Reference delivered 5 days ago that the Cyclotron judged relevant with 99% confidence
+    And a pending Reference delivered 8 days ago that the Cyclotron judged relevant with 99% confidence
+    When the router runs its automatic acceptance
+    Then the log line uses the fixed wait of 7 days from 19 samples
+    And the log line for "anth-us" says status "ran", 19 votes, bar 0.96, candidates 1 and accepted 1
 
   Scenario: A Reference that reached the queue more recently than the editors' usual time stays pending however old it is
     Given the editors accepted 40 References the Cyclotron was 90% sure were relevant, each within 2 days of reaching the queue, though created 20 days before

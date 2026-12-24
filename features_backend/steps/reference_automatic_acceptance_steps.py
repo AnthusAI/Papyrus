@@ -133,7 +133,7 @@ def step_setting(context, setting):
 @given("the editors accepted {count:d} References the Cyclotron was {percent:d}% sure were relevant, each within {days:d} days")
 def step_accepted(context, count, percent, days):
     for _ in range(count):
-        add(context, status="accepted", actor=EDITOR, verdict=percent / 100, created_days_ago=20, voted_after_days=days)
+        add(context, status="accepted", actor=EDITOR, verdict=percent / 100, created_days_ago=9, voted_after_days=days)
 
 
 @given("the editors rejected {count:d} References the Cyclotron was {percent:d}% sure were relevant, each within {days:d} days")
@@ -282,13 +282,37 @@ def step_agent_not_timed(context, votes):
 @then("the log line has no learned delay")
 def step_no_delay(context):
     line = line_for(context, "anth-us")
-    assert line["delaySeconds"] is None and line["latencySamples"] == 0, line
+    assert line["delayLearned"] is False and line["delaySeconds"] == 7 * 86400 and line["latencySamples"] == 0, line
+
+
+@then("the log line uses the fixed wait of 7 days from {samples:d} samples")
+def step_fixed_wait(context, samples):
+    line = line_for(context, "anth-us")
+    assert (line["delayLearned"], line["delaySeconds"], line["latencySamples"]) == (False, 7 * 86400, samples), line
+
+
+@then("the log line counts {votes:d} backlog votes not timed")
+def step_backlog_not_timed(context, votes):
+    assert line_for(context, "anth-us")["backlogVotesNotTimed"] == votes, line_for(context, "anth-us")
+
+
+@given("the editors accepted {count:d} References that reached the queue 20 days ago, each within {days:d} days, on a site whose scale went live 10 days ago")
+def step_accepted_backlog(context, count, days):
+    set_since(context, "anth-us", 10)
+    for _ in range(count):
+        add(context, status="accepted", actor=EDITOR, verdict=0.9, created_days_ago=20, voted_after_days=days)
+
+
+@given("the editors accepted {count:d} References that reached the queue 9 days ago, each within {days:d} days")
+def step_accepted_fresh(context, count, days):
+    for _ in range(count):
+        add(context, status="accepted", actor=EDITOR, verdict=0.9, created_days_ago=9, voted_after_days=days)
 
 
 @then("the log line has a learned delay of {days:d} days from {samples:d} samples")
 def step_learned_delay(context, days, samples):
     line = line_for(context, "anth-us")
-    assert (line["delaySeconds"], line["latencySamples"]) == (days * 86400, samples), line
+    assert (line["delaySeconds"], line["latencySamples"], line["delayLearned"]) == (days * 86400, samples, True), line
 
 
 @then("the log line counts {pending:d} pending and {votes:d} votes without a queue arrival")

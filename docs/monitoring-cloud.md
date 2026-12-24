@@ -1068,8 +1068,7 @@ The item revision and output come from the stored decision receipt.
 
 ## Automatic acceptance
 
-A pending Reference that nobody voted on is accepted by the router itself, per publication. It runs as **its own task**, `{"task":"auto-accept"}`: every hour the schedules `papyrus-monitoring-hn-auto-accept` (minute 41) and
-`papyrus-monitoring-web-distinctive-auto-accept` (minute 11, because the hn router does not list Distinctive Mark) start the task, which only fans out one invocation per publication whose `autoAccept` is not off
+A pending Reference that nobody voted on is accepted by the router itself, per publication. It runs as **its own task**, `{"task":"auto-accept"}`: twice a day (3 AM and 3 PM New York time) the schedules `papyrus-monitoring-<monitor>-auto-accept` (`hn` at minute 41, `web-distinctive` at minute 11 because the hn router does not list Distinctive Mark, and one for every other monitor whose decisions come from the Cyclotron: the paper monitors, `feed-metr` and the web monitors) start the task, which only fans out one invocation per publication whose `autoAccept` is not off
 (`{"task":"auto-accept","monitorId":"hn","publicationId":"anth-us"}`), the same way [monitor stories](#monitor-stories-daily) do. Each invocation has the Lambda's whole time budget and its own lock (`LOCK#auto-accept#<publicationId>`), so a
 routing run never holds it up or is held up by it. It used to follow the sweep and the feedback pass in every routing run and was skipped (`"reason": "time budget"`) whenever they had left less than 120 seconds: in about one run in
 four in the last 48 hours of receipts (105 of 379 passes for Anth.us) and one in nine since 28 October (640 of 5,447 across the publications). The two schedules are new template resources, so they exist only after a change set for `papyrus-monitoring` is

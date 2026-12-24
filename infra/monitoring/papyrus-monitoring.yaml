@@ -2597,9 +2597,9 @@ Resources:
     Properties:
       Name: papyrus-monitoring-hn-auto-accept
       Description: >-
-        Every hour at minute 41, start the auto-accept task for the hn monitor (docs/monitoring-cloud.md#automatic-acceptance). The run accepts nothing
+        Twice a day, at 3:41 and 15:41 New York time, start the auto-accept task for the hn monitor (docs/monitoring-cloud.md#automatic-acceptance). The run accepts nothing
         itself: it invokes the router once per publication the monitor lists whose autoAccept is not off, so each publication has the Lambda's whole time
-        budget and its own lock, and no routing run can use the time up first. No retry: the next hour repeats it.
+        budget and its own lock, and no routing run can use the time up first. No retry: the next scheduled run repeats it.
       ScheduleExpression: cron(41 3,15 * * ? *)
       ScheduleExpressionTimezone: America/New_York
       FlexibleTimeWindow: { Mode: "OFF" }
@@ -2619,7 +2619,7 @@ Resources:
     Properties:
       Name: papyrus-monitoring-web-distinctive-auto-accept
       Description: >-
-        Every hour at minute 11, the same auto-accept task for Distinctive Mark, which the hn router does not list
+        Twice a day, at 3:11 and 15:11 New York time, the same auto-accept task for Distinctive Mark, which the hn router does not list
         (docs/monitoring-cloud.md#automatic-acceptance). No retry.
       ScheduleExpression: cron(11 3,15 * * ? *)
       ScheduleExpressionTimezone: America/New_York
@@ -2629,6 +2629,216 @@ Resources:
         Arn: !GetAtt RouterFunction.Arn
         RoleArn: !GetAtt RouterScheduleRole.Arn
         Input: '{"task":"auto-accept","monitorId":"web-distinctive"}'
+        RetryPolicy:
+          MaximumEventAgeInSeconds: 3600
+          MaximumRetryAttempts: 0
+        DeadLetterConfig:
+          Arn: !GetAtt RouterDeadLetterQueue.Arn
+
+  PapersArxivAiAutoAcceptSchedule:
+    Type: AWS::Scheduler::Schedule
+    Properties:
+      Name: papyrus-monitoring-papers-arxiv-ai-auto-accept
+      Description: >-
+        Twice a day, at 3:21 and 15:21 New York time, the same auto-accept task for the papers-arxiv-ai monitor
+        (docs/monitoring-cloud.md#automatic-acceptance). A monitor that delivers by a fixed rule does nothing. No retry.
+      ScheduleExpression: cron(21 3,15 * * ? *)
+      ScheduleExpressionTimezone: America/New_York
+      FlexibleTimeWindow: { Mode: "OFF" }
+      State: !Ref ScheduleState
+      Target:
+        Arn: !GetAtt RouterFunction.Arn
+        RoleArn: !GetAtt RouterScheduleRole.Arn
+        Input: '{"task":"auto-accept","monitorId":"papers-arxiv-ai"}'
+        RetryPolicy:
+          MaximumEventAgeInSeconds: 3600
+          MaximumRetryAttempts: 0
+        DeadLetterConfig:
+          Arn: !GetAtt RouterDeadLetterQueue.Arn
+
+  PapersArxivSecurityAutoAcceptSchedule:
+    Type: AWS::Scheduler::Schedule
+    Properties:
+      Name: papyrus-monitoring-papers-arxiv-security-auto-accept
+      Description: >-
+        Twice a day, at 3:24 and 15:24 New York time, the same auto-accept task for the papers-arxiv-security monitor
+        (docs/monitoring-cloud.md#automatic-acceptance). A monitor that delivers by a fixed rule does nothing. No retry.
+      ScheduleExpression: cron(24 3,15 * * ? *)
+      ScheduleExpressionTimezone: America/New_York
+      FlexibleTimeWindow: { Mode: "OFF" }
+      State: !Ref ScheduleState
+      Target:
+        Arn: !GetAtt RouterFunction.Arn
+        RoleArn: !GetAtt RouterScheduleRole.Arn
+        Input: '{"task":"auto-accept","monitorId":"papers-arxiv-security"}'
+        RetryPolicy:
+          MaximumEventAgeInSeconds: 3600
+          MaximumRetryAttempts: 0
+        DeadLetterConfig:
+          Arn: !GetAtt RouterDeadLetterQueue.Arn
+
+  PapersHuggingFaceAutoAcceptSchedule:
+    Type: AWS::Scheduler::Schedule
+    Properties:
+      Name: papyrus-monitoring-papers-huggingface-auto-accept
+      Description: >-
+        Twice a day, at 3:27 and 15:27 New York time, the same auto-accept task for the papers-huggingface monitor
+        (docs/monitoring-cloud.md#automatic-acceptance). A monitor that delivers by a fixed rule does nothing. No retry.
+      ScheduleExpression: cron(27 3,15 * * ? *)
+      ScheduleExpressionTimezone: America/New_York
+      FlexibleTimeWindow: { Mode: "OFF" }
+      State: !Ref ScheduleState
+      Target:
+        Arn: !GetAtt RouterFunction.Arn
+        RoleArn: !GetAtt RouterScheduleRole.Arn
+        Input: '{"task":"auto-accept","monitorId":"papers-huggingface"}'
+        RetryPolicy:
+          MaximumEventAgeInSeconds: 3600
+          MaximumRetryAttempts: 0
+        DeadLetterConfig:
+          Arn: !GetAtt RouterDeadLetterQueue.Arn
+
+  FeedMetrAutoAcceptSchedule:
+    Type: AWS::Scheduler::Schedule
+    Properties:
+      Name: papyrus-monitoring-feed-metr-auto-accept
+      Description: >-
+        Twice a day, at 3:29 and 15:29 New York time, the same auto-accept task for the feed-metr monitor
+        (docs/monitoring-cloud.md#automatic-acceptance). A monitor that delivers by a fixed rule does nothing. No retry.
+      ScheduleExpression: cron(29 3,15 * * ? *)
+      ScheduleExpressionTimezone: America/New_York
+      FlexibleTimeWindow: { Mode: "OFF" }
+      State: !Ref ScheduleState
+      Target:
+        Arn: !GetAtt RouterFunction.Arn
+        RoleArn: !GetAtt RouterScheduleRole.Arn
+        Input: '{"task":"auto-accept","monitorId":"feed-metr"}'
+        RetryPolicy:
+          MaximumEventAgeInSeconds: 3600
+          MaximumRetryAttempts: 0
+        DeadLetterConfig:
+          Arn: !GetAtt RouterDeadLetterQueue.Arn
+
+  WebAnthUsAutoAcceptSchedule:
+    Type: AWS::Scheduler::Schedule
+    Properties:
+      Name: papyrus-monitoring-web-anth-us-auto-accept
+      Description: >-
+        Twice a day, at 3:31 and 15:31 New York time, the same auto-accept task for the web-anth-us monitor
+        (docs/monitoring-cloud.md#automatic-acceptance). A monitor that delivers by a fixed rule does nothing. No retry.
+      ScheduleExpression: cron(31 3,15 * * ? *)
+      ScheduleExpressionTimezone: America/New_York
+      FlexibleTimeWindow: { Mode: "OFF" }
+      State: !Ref ScheduleState
+      Target:
+        Arn: !GetAtt RouterFunction.Arn
+        RoleArn: !GetAtt RouterScheduleRole.Arn
+        Input: '{"task":"auto-accept","monitorId":"web-anth-us"}'
+        RetryPolicy:
+          MaximumEventAgeInSeconds: 3600
+          MaximumRetryAttempts: 0
+        DeadLetterConfig:
+          Arn: !GetAtt RouterDeadLetterQueue.Arn
+
+  WebPApyrUsAutoAcceptSchedule:
+    Type: AWS::Scheduler::Schedule
+    Properties:
+      Name: papyrus-monitoring-web-p-apyr-us-auto-accept
+      Description: >-
+        Twice a day, at 3:33 and 15:33 New York time, the same auto-accept task for the web-p-apyr-us monitor
+        (docs/monitoring-cloud.md#automatic-acceptance). A monitor that delivers by a fixed rule does nothing. No retry.
+      ScheduleExpression: cron(33 3,15 * * ? *)
+      ScheduleExpressionTimezone: America/New_York
+      FlexibleTimeWindow: { Mode: "OFF" }
+      State: !Ref ScheduleState
+      Target:
+        Arn: !GetAtt RouterFunction.Arn
+        RoleArn: !GetAtt RouterScheduleRole.Arn
+        Input: '{"task":"auto-accept","monitorId":"web-p-apyr-us"}'
+        RetryPolicy:
+          MaximumEventAgeInSeconds: 3600
+          MaximumRetryAttempts: 0
+        DeadLetterConfig:
+          Arn: !GetAtt RouterDeadLetterQueue.Arn
+
+  WebThreatIntelligenceAutoAcceptSchedule:
+    Type: AWS::Scheduler::Schedule
+    Properties:
+      Name: papyrus-monitoring-web-threat-intelligence-auto-accept
+      Description: >-
+        Twice a day, at 3:34 and 15:34 New York time, the same auto-accept task for the web-threat-intelligence monitor
+        (docs/monitoring-cloud.md#automatic-acceptance). A monitor that delivers by a fixed rule does nothing. No retry.
+      ScheduleExpression: cron(34 3,15 * * ? *)
+      ScheduleExpressionTimezone: America/New_York
+      FlexibleTimeWindow: { Mode: "OFF" }
+      State: !Ref ScheduleState
+      Target:
+        Arn: !GetAtt RouterFunction.Arn
+        RoleArn: !GetAtt RouterScheduleRole.Arn
+        Input: '{"task":"auto-accept","monitorId":"web-threat-intelligence"}'
+        RetryPolicy:
+          MaximumEventAgeInSeconds: 3600
+          MaximumRetryAttempts: 0
+        DeadLetterConfig:
+          Arn: !GetAtt RouterDeadLetterQueue.Arn
+
+  WebDataParadeAutoAcceptSchedule:
+    Type: AWS::Scheduler::Schedule
+    Properties:
+      Name: papyrus-monitoring-web-data-parade-auto-accept
+      Description: >-
+        Twice a day, at 3:36 and 15:36 New York time, the same auto-accept task for the web-data-parade monitor
+        (docs/monitoring-cloud.md#automatic-acceptance). A monitor that delivers by a fixed rule does nothing. No retry.
+      ScheduleExpression: cron(36 3,15 * * ? *)
+      ScheduleExpressionTimezone: America/New_York
+      FlexibleTimeWindow: { Mode: "OFF" }
+      State: !Ref ScheduleState
+      Target:
+        Arn: !GetAtt RouterFunction.Arn
+        RoleArn: !GetAtt RouterScheduleRole.Arn
+        Input: '{"task":"auto-accept","monitorId":"web-data-parade"}'
+        RetryPolicy:
+          MaximumEventAgeInSeconds: 3600
+          MaximumRetryAttempts: 0
+        DeadLetterConfig:
+          Arn: !GetAtt RouterDeadLetterQueue.Arn
+
+  WebPilobolUsAutoAcceptSchedule:
+    Type: AWS::Scheduler::Schedule
+    Properties:
+      Name: papyrus-monitoring-web-pilobol-us-auto-accept
+      Description: >-
+        Twice a day, at 3:38 and 15:38 New York time, the same auto-accept task for the web-pilobol-us monitor
+        (docs/monitoring-cloud.md#automatic-acceptance). A monitor that delivers by a fixed rule does nothing. No retry.
+      ScheduleExpression: cron(38 3,15 * * ? *)
+      ScheduleExpressionTimezone: America/New_York
+      FlexibleTimeWindow: { Mode: "OFF" }
+      State: !Ref ScheduleState
+      Target:
+        Arn: !GetAtt RouterFunction.Arn
+        RoleArn: !GetAtt RouterScheduleRole.Arn
+        Input: '{"task":"auto-accept","monitorId":"web-pilobol-us"}'
+        RetryPolicy:
+          MaximumEventAgeInSeconds: 3600
+          MaximumRetryAttempts: 0
+        DeadLetterConfig:
+          Arn: !GetAtt RouterDeadLetterQueue.Arn
+
+  WebShippedAutoAcceptSchedule:
+    Type: AWS::Scheduler::Schedule
+    Properties:
+      Name: papyrus-monitoring-web-shipped-auto-accept
+      Description: >-
+        Twice a day, at 3:44 and 15:44 New York time, the same auto-accept task for the web-shipped monitor
+        (docs/monitoring-cloud.md#automatic-acceptance). A monitor that delivers by a fixed rule does nothing. No retry.
+      ScheduleExpression: cron(44 3,15 * * ? *)
+      ScheduleExpressionTimezone: America/New_York
+      FlexibleTimeWindow: { Mode: "OFF" }
+      State: !Ref ScheduleState
+      Target:
+        Arn: !GetAtt RouterFunction.Arn
+        RoleArn: !GetAtt RouterScheduleRole.Arn
+        Input: '{"task":"auto-accept","monitorId":"web-shipped"}'
         RetryPolicy:
           MaximumEventAgeInSeconds: 3600
           MaximumRetryAttempts: 0
