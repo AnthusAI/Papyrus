@@ -75,3 +75,38 @@ def test_the_drain_hands_a_stories_build_the_last_listing_with_the_time_its_job_
     other = SimpleNamespace(listing_memo=None, listing_needed_since=None)
     handler.hand_listing_to(SimpleNamespace(source=other), jobs, handler.ITEM_PAGES_JOB, (60.0, []))
     assert other.listing_memo is None
+
+
+class ChangingClient:
+    tenant_id = None
+
+    def __init__(self) -> None:
+        self.rows = [{"id": "story-x", "title": "Old title"}]
+
+    def list_published_item_summaries(self) -> list[dict]:
+        return list(self.rows)
+
+
+def test_a_story_retitled_or_unpublished_during_a_drain_is_not_listed_the_old_way_by_later_builds():
+    client = ChangingClient()
+    first_build = PublishedContentSource(client)
+    first_build.listing_needed_since = 0.0
+    assert first_build._listing_rows() == [{"id": "story-x", "title": "Old title"}]
+    remembered = first_build.listing_memo
+    client.rows = [{"id": "story-x", "title": "New title"}]
+    asked_after_the_change = remembered[0] + 10.0
+
+    earlier_request = PublishedContentSource(client)
+    earlier_request.listing_memo, earlier_request.listing_needed_since = remembered, 0.0
+    assert earlier_request._listing_rows()[0]["title"] == "Old title"   # may use the remembered listing ...
+    assert earlier_request.fresh_site_index() is not None               # ... but its own check reads anew,
+    assert earlier_request.listing_memo[1][0]["title"] == "New title"   # and what the next build is handed is the new listing
+
+    the_story_itself = PublishedContentSource(client)
+    the_story_itself.listing_memo, the_story_itself.listing_needed_since = remembered, asked_after_the_change
+    assert the_story_itself._listing_rows()[0]["title"] == "New title"
+
+    client.rows = []
+    unpublished = PublishedContentSource(client)
+    unpublished.listing_memo, unpublished.listing_needed_since = earlier_request.listing_memo, earlier_request.listing_memo[0] + 10.0
+    assert unpublished._listing_rows() == []
