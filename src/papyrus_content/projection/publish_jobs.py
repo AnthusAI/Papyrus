@@ -28,7 +28,7 @@ from __future__ import annotations
 import os
 import time
 import uuid
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from typing import Any
 
 JOB_INFIX = "#publish-job#"
@@ -85,6 +85,15 @@ class PublishJobs:
     def queued_items(self) -> set[str]:
         found = self.table.get_item(Key={"publication": self.queue_key}, ConsistentRead=True).get("Item") or {}
         return {str(item) for item in found.get("items") or ()}
+
+    def requested_at(self, item_ids: Iterable[str]) -> dict[str, float]:
+        """When each item's queued job was first asked for (one read by key each); an item with no record is left out."""
+        asked: dict[str, float] = {}
+        for item_id in item_ids:
+            job = self.status(item_id)
+            if job and job.get("requestedAt") is not None:
+                asked[item_id] = float(job["requestedAt"])
+        return asked
 
     # ------------------------------------------------------------------ writing
 

@@ -342,6 +342,9 @@ def interactive_waiting(context) -> bool:
     return lease is not None and lease.interactive_waiting()
 
 
+STORY_WAITING_CHECK_SECONDS = 5.0   # how often a long pass over every item page looks at the build queue (one read by key)
+
+
 def yielding_check(context, every: float = INTERACTIVE_CHECK_SECONDS):
     """A function that says, at most once per ``every`` seconds, whether an interactive task is waiting for this context's lease: for a long build to stop on."""
     last = [time.monotonic()]
@@ -351,6 +354,19 @@ def yielding_check(context, every: float = INTERACTIVE_CHECK_SECONDS):
             return False
         last[0] = time.monotonic()
         return interactive_waiting(context)
+
+    return waiting
+
+
+def story_waiting_check(jobs, every: float = STORY_WAITING_CHECK_SECONDS):
+    """A function that says, at most once per ``every`` seconds, whether a Story (or a deploy's render) is queued behind the pass that is running: for the pass to stop at."""
+    last = [time.monotonic()]
+
+    def waiting() -> bool:
+        if time.monotonic() - last[0] < every:
+            return False
+        last[0] = time.monotonic()
+        return bool(jobs.queued_items() - {ITEM_PAGES_JOB})
 
     return waiting
 
@@ -728,7 +744,9 @@ def build_item_pages_job(client, context, jobs, job_id: str | None, except_item_
         resume_after = (jobs.status(ITEM_PAGES_JOB) or {}).get(RESUME_AFTER)
         jobs.take(ITEM_PAGES_JOB)
         job_id = jobs.start(ITEM_PAGES_JOB, job_id)
-    interrupted = yielding_check(context)   # a part also ends for an interactive task waiting for the lease; the pass goes on in the next part
+    interactive_interrupted = yielding_check(context)   # a part also ends for an interactive task waiting for the lease; the pass goes on in the next part
+    story_interrupted = story_waiting_check(jobs) if jobs is not None else (lambda: False)   # and for a Story queued behind it: a publish never waits for a part to run its whole length
+    interrupted = lambda: interactive_interrupted() or story_interrupted()  # noqa: E731
     out_of_time = (lambda: interrupted()) if deadline is None else (lambda: time.monotonic() >= deadline or interrupted())
     if hasattr(context, "tolerate_unrenderable"):
         context.tolerate_unrenderable = True   # one Story that cannot be rendered is reported, never a pass that fails for ever
@@ -758,6 +776,15 @@ def drain_order(item_id: str) -> tuple[int, str]:
     return ({DEPLOY_RENDER_JOB: 0, ITEM_PAGES_JOB: 2}.get(item_id, 1), item_id)
 
 
+def oldest_request_first(jobs, waiting: list[str]) -> list[str]:
+    """Within each kind of work, the Story that was asked for first is built first, so the wait of every Story is bounded by the ones ahead of it."""
+    requested_at = getattr(jobs, "requested_at", None)
+    if requested_at is None or len(waiting) < 2:
+        return waiting
+    asked = requested_at(waiting)
+    return sorted(waiting, key=lambda item_id: (drain_order(item_id)[0], asked.get(item_id, 0.0), item_id))
+
+
 def drain_queue(client, context, jobs, deadline: float, *, done: set[str], longest: float = 0.0) -> list[str]:
     """While this invocation holds the lease, build what is queued (publishes that found the site busy), until the deadline. Returns what it built.
 
@@ -769,6 +796,7 @@ def drain_queue(client, context, jobs, deadline: float, *, done: set[str], longe
     built: list[str] = []
     while time.monotonic() < deadline:
         waiting = sorted(jobs.queued_items() - done, key=drain_order)
+        waiting = oldest_request_first(jobs, waiting)
         if not waiting:
             break
         item_id = waiting[0]

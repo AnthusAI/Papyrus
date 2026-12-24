@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import time
 import sys
 import unittest
 from contextlib import contextmanager
@@ -493,6 +494,39 @@ class AsynchronousPublishTest(LockTableCase):
         self.assertEqual(self.projected, ["story-1", "story-2"])   # at 600 s, 255 s were left of 855: too few for another 300 s build
         self.assertEqual(self.jobs_status("story-3")["state"], QUEUED)
         self.assertEqual(self.scheduled[-1], {"task": "drain"})
+
+    def test_a_story_queued_while_the_pass_runs_stops_the_part_and_is_built_before_the_pass_goes_on(self) -> None:
+        clock = SimpleNamespace(now=0.0)
+        fake_time = SimpleNamespace(monotonic=lambda: clock.now, time=time.time, sleep=time.sleep)
+        parts: list[str | None] = []
+
+        def pass_with_a_story_arriving(context, *, except_item_id=None, after=None, out_of_time=None, finish=True):
+            parts.append(after)
+            self.projected.append("__item-pages__")
+            report = ProjectionReport()
+            if after is None:
+                self.queue("story-2")
+                clock.now += handler.STORY_WAITING_CHECK_SECONDS + 1
+                report.resume_after = "story-5" if out_of_time() else None
+            return report
+
+        published_story(self.client, "story-2")
+        handler.schedule_item_pages(None)
+        with mock.patch.object(handler, "time", fake_time), mock.patch.object(handler, "project_item_pages", side_effect=pass_with_a_story_arriving):
+            handler.handler({"projectionTask": self.scheduled[0]}, self.invocation(900))
+            handler.handler({"projectionTask": {"task": "drain"}}, self.invocation(900))
+        self.assertEqual(self.projected, ["__item-pages__", "story-2", "__item-pages__"])
+        self.assertEqual(parts, [None, "story-5"])
+        self.assertEqual(self.jobs_status("__item-pages__")["state"], DONE)
+
+    def test_queued_stories_are_built_oldest_request_first_not_in_id_order(self) -> None:
+        for item_id in ("story-2", "story-3"):
+            published_story(self.client, item_id)
+        self.queue("story-3")
+        time.sleep(0.01)
+        self.queue("story-2")
+        handler.handler({"projectionTask": {"task": "drain"}}, self.invocation(900))
+        self.assertEqual(self.projected, ["story-3", "story-2"])
 
     def test_every_invocation_is_one_metered_run_named_after_what_it_does(self) -> None:
         self.assertEqual(handler.metered_caller({"fieldName": "publishItem"}), ("lambda:content-actions:publishItem", False))
