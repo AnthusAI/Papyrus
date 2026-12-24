@@ -100,6 +100,15 @@ def removed_of(head: Mapping[str, Any] | None) -> list[dict[str, Any]]:
     return [dict(record) for record in (head or {}).get("removed") or []]
 
 
+def same_story_page(old: str, new: str) -> bool:
+    """Whether two addresses are one Story's page under two slugs: the same site, the same section and the same public id, only the slug after it differing. A link a person set to somewhere else is not."""
+    from urllib.parse import urlsplit
+
+    before, after = urlsplit(old), urlsplit(new)
+    first, second = [part for part in before.path.split("/") if part], [part for part in after.path.split("/") if part]
+    return before.netloc == after.netloc and len(first) >= 2 and len(second) >= 2 and first[:2] == second[:2]
+
+
 def block_of(blocks: Sequence[str], url: str) -> int | None:
     return next((index for index, block in enumerate(blocks) if url in block), None)
 
@@ -210,7 +219,10 @@ class Assembly:
             current_address = {pick.story: pick.url for pick in picks}
             for url, story in list(stories.items()):
                 index, address = block_of(texts, url), current_address.get(story)
-                if index is None or address is None or address == url or kept[index].owner != dt.MACHINE or kept[index].pinned:
+                if index is None or address is None or address == url:
+                    continue
+                written_by_machine = kept[index].owner == dt.MACHINE and not kept[index].pinned
+                if not written_by_machine and not same_story_page(url, address):
                     continue
                 texts[index] = texts[index].replace(url, address)
                 stories = {(address if held_url == url else held_url): held_story for held_url, held_story in stories.items()}

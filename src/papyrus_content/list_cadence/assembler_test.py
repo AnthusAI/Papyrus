@@ -361,3 +361,35 @@ def test_the_stories_left_out_for_size_are_on_the_page_in_the_same_form_and_none
     assert kept.count("### [") >= 1 and left.count("### [") >= 1 and "![" not in left.split("###")[0]
     titles = ("Tide Tables", "Slow Water", "Deep Time", "Old Maps")
     assert [title for title in titles if title in kept and title in left] == [] and [title for title in titles if title in kept or title in left] == list(titles)
+
+
+def test_a_refill_repoints_a_persons_or_pinned_slot_at_the_same_storys_current_page_and_changes_nothing_else():
+    import dataclasses
+
+    site = Site()
+    old = f"{ORIGIN}/posts/a1b2c3d4/draft-title"
+    new = f"{ORIGIN}/posts/a1b2c3d4/proper-title"
+    site.qualified = [dataclasses.replace(story("tide-tables", 5), url=old), dataclasses.replace(story("slow-water", 4), url=f"{ORIGIN}/posts/e5f6a7b8/water")]
+    site.run()
+    documents = site.deliveries
+    row = issue(site)
+    Assembly(documents).rewrite(row["id"], "tide-tables", f"[My words]({old}) A person wrote this.", replaces=1, by="ada", url=old, now=NOW)
+    Assembly(documents).pin(row["id"], "slow-water", replaces=2, by="ada", now=NOW)
+    site.qualified = [dataclasses.replace(story("tide-tables", 5), url=new), dataclasses.replace(story("slow-water", 4), url=f"{ORIGIN}/posts/e5f6a7b8/renamed-water")]
+    site.run()
+    text = site.deliveries.text(issue(site))
+    assert f"[My words]({new}) A person wrote this." in text
+    assert f"/posts/e5f6a7b8/renamed-water" in text and f"{old})" not in text
+
+
+def test_a_link_a_person_pointed_somewhere_else_is_not_repointed():
+    import dataclasses
+
+    site = Site()
+    site.qualified = [story("tide-tables", 5)]
+    site.run()
+    row = issue(site)
+    Assembly(site.deliveries).rewrite(row["id"], "tide-tables", "[Their pick](https://elsewhere.example/their-page) Words.", replaces=1, by="ada", url="https://elsewhere.example/their-page", now=NOW)
+    site.qualified = [dataclasses.replace(story("tide-tables", 5), url=f"{ORIGIN}/posts/a1b2c3d4/proper-title")]
+    site.run()
+    assert "[Their pick](https://elsewhere.example/their-page) Words." in site.deliveries.text(issue(site))
