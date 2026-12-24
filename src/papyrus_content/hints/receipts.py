@@ -148,7 +148,7 @@ def with_receipt(words: str, arguments: dict, result: Any) -> Any:
 
 def take_guidance(words: str, arguments: dict) -> tuple[dict, list[Part]]:
     """The arguments without ``guidance``, and the parts of the receipts it quoted. Raises MalformedReceipt for a receipt that is not one."""
-    if "guidance" not in arguments:
+    if words not in WRITES or "guidance" not in arguments:   # only the picture writes take receipts; another command's own `guidance` argument (a learned rule's words) is its own
         return arguments, []
     rest = {key: value for key, value in arguments.items() if key != "guidance"}
     given = arguments["guidance"]
