@@ -222,6 +222,7 @@ class Assembly:
                     answer.left_out[story] = TOO_BIG
                     full = True
                 answer.too_big_for_people = not fits(texts)
+            held_stories = set(stories.values())
             for pick in picks:
                 if pick.story in already_sent and block_of(texts, pick.url) is None and not excluded(removed, pick.story) and pick.stars >= QUALITY_FLOOR_STARS:
                     answer.left_out[pick.story] = SENT_BEFORE
@@ -237,7 +238,7 @@ class Assembly:
                     answer.left_out[pick.story] = UNDER_FLOOR
                 elif excluded(removed, pick.story):
                     answer.left_out[pick.story] = REMOVED_BY_PERSON
-                elif block_of(texts, pick.url) is not None:
+                elif block_of(texts, pick.url) is not None or pick.story in held_stories:
                     answer.left_out[pick.story] = ALREADY_IN
                 elif slot_links.link_problems(pick.blurb, story_url=pick.url, story_text=pick.source, story_links=pick.links, story_picture=pick.picture):
                     answer.left_out[pick.story] = BAD_LINK

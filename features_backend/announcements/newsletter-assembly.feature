@@ -102,6 +102,17 @@ Feature: A newsletter is assembled: slots fill as Stories qualify, editors curat
     And the refill says the people's own slots are too big
     And the issue holds the slots "deep-time, tide-tables" in that order
 
+  Scenario: A Story already in the issue is never reported as left out for size, even when its page has moved
+    Given these Stories qualify
+      | story       | title       | stars | blurb                                                      |
+      | tide-tables | Tide tables | 5     | [{title}]({url}) The tables are out, and they are long.    |
+      | slow-water  | Slow water  | 4     | [{title}]({url}) Water, slowly, and in some detail.        |
+    And the assembler refills the issue
+    And the page of the Story "slow-water" has moved, so its address is no longer the one its slot links to
+    And the issue's email has room for exactly the first 2 of these Stories
+    When the assembler refills the issue
+    Then the refill left out "slow-water" because it is already in the issue
+
   Scenario: An issue a person approved is not trimmed
     Given these Stories qualify
       | story       | title       | stars | blurb                                                      |
