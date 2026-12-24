@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "8d830ab7-e0c8-4369-b7e3-33b60009c47d",
+  "issue_id": "PPY-dbab54d3-c54a-42ad-91b9-cfb3ef07f8db",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-24T05:16:38.332Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "LinkedIn Posts API sender: text, link article with thumbnail, delete",
+    "description": "POST /rest/posts with Linkedin-Version and X-Restli-Protocol-Version headers, Images API upload for the thumbnail, post id from x-restli-id, error and rate-limit mapping. Tested with fakes.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-48030ea7-e64f-4447-921c-727316814182",
+    "labels": []
+  }
+}

@@ -343,12 +343,20 @@ export const notificationsPlugin: PapyrusPlugin<NotificationsConfig, { notificat
       memorySize: 256,
       description: `Records SES events of the ${config.siteId} configuration set for mail this site sent`,
     });
-    // Default bus. Only mail this site tagged with a delivery id: the newsletter shares the configuration set and is not ours.
+    // Default bus. Only mail this site tagged with a delivery id, or a test copy of an issue (kind test): the newsletter shares the configuration set and is not ours.
+    const tagsOfThisSite = { "ses:configuration-set": [config.configurationSet], site: [config.siteId] };
     new Rule(stack, "SesEventsRule", {
       description: `SES events for ${config.siteId} notification mail`,
       eventPattern: {
         source: ["aws.ses"],
-        detail: { mail: { tags: { "ses:configuration-set": [config.configurationSet], delivery: [{ exists: true }] as unknown as string[], site: [config.siteId] } } },
+        detail: {
+          mail: {
+            $or: [
+              { tags: { ...tagsOfThisSite, delivery: [{ exists: true }] } },
+              { tags: { ...tagsOfThisSite, kind: ["test"] } },
+            ],
+          },
+        } as unknown as Record<string, unknown>,
       },
       targets: [new LambdaTarget(sesEvents)],
     });

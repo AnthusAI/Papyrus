@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "61a00e6e-9f66-4589-bd94-f3586c72e7d9",
+  "issue_id": "PPY-48030ea7-e64f-4447-921c-727316814182",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-24T05:16:27.243Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "Announce new Stories on LinkedIn (company page)",
+    "description": "Ryan 2026-12-24: add the LinkedIn API for notifications about new content (not Bluesky, Mastodon, Threads or Facebook). First site: Machines on Machines, posting as the company page (scope w_organization_social, Community Management API; author type stays a setting). Off until switched on; no real post before Ryan says so. Shares the channel code with X (channel_announce.py).",
+    "issue_type": "epic",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": "PPY-a3fceb9c-2a88-4875-8e66-42d33025422f",
+    "labels": []
+  }
+}

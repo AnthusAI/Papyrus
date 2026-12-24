@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "cf16d58b-5a1c-4889-afd6-3577d7d9cea9",
+  "issue_id": "PPY-fcd091a1-a6f3-4ac5-a26e-65b491b4b381",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-24T05:16:39.031Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "Announce agent drafts and writes LinkedIn Deliveries",
+    "description": "Settings (mode off by default, author type organization or person), eligibility and review policy for channel linkedin, draft under channel/linkedin guidelines, sending and attempt answers.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-48030ea7-e64f-4447-921c-727316814182",
+    "labels": []
+  }
+}

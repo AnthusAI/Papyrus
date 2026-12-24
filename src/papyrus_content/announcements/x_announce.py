@@ -26,7 +26,6 @@ again (``recheck_link``). Nothing sweeps for such Deliveries; a Story that does 
 """
 from __future__ import annotations
 
-import hashlib
 from dataclasses import dataclass
 from typing import Any, Callable, Mapping
 
@@ -34,18 +33,20 @@ from papyrus_content import fact_check
 from papyrus_content.agent_policy.resolve import PolicyState
 from papyrus_content.story_address import NO_SETTINGS
 
-from . import blocked_drafts, check_revision, story_thread
+from . import blocked_drafts, story_thread
 from .decisions import Outcome
 from .deliveries import Deliveries, Plan
 from .delivery_versions import Versions
 from .drafting import Draft, DraftRefused, Llm, RuleLane, draft_announcement
-from .eligibility import StoryFacts, Verdict, verdict
+from .eligibility import StoryFacts, verdict
 from .learned_examples import Read
 from .previous_said import Said
+from .channel_announce import (INPUTS, MissingUrlSettings, Prepared, after_announce, checks_with_inputs, finish, inputs_of, links_elsewhere,
+                               recorded_inputs)
 from .intake import NO_DELIVERY, Held, floor_refusal
-from .post import LINK, tagged_link
+from .post import tagged_link
 from .recovery_window import LEFT_ALONE_WORDS, within_recovery_window
-from .records import BLOCKED, DRAFTED, READY, RELEASE, json_list, now_iso
+from .records import BLOCKED, DRAFTED, READY, RELEASE, now_iso
 from .review_policy import choose
 from .rules import DRY_RUN, OFF, ON, view
 
@@ -54,8 +55,6 @@ STORY_PUBLISHED = "story_published"
 NO_ACCOUNT = "no_account"
 #: The Story has no public address under the site's URL settings (``StoryFacts.no_path``), so no link can be drafted: nothing is drafted, and nothing is guessed.
 NO_ADDRESS = "no_address"
-#: The name of the line among a Delivery's checks that records what the draft was written under. It is not a check of the words: it is always ``passed``.
-INPUTS = blocked_drafts.INPUTS
 
 
 @dataclass
@@ -87,37 +86,8 @@ class XServices:
     said: Callable[[StoryFacts], Said | None] | None = None
 
 
-@dataclass
-class Prepared:
-    """What the X part decided for one Story: the Delivery to write (``plan``), or why there is none (``held``). ``problems`` are the failed checks of a draft that is to be blocked."""
-
-    plan: Plan | None = None
-    held: Held | None = None
-    problems: list[str] | None = None
-    dry_run: bool = False
-
-    @property
-    def writes(self) -> bool:
-        return self.plan is not None
-
-
 def settings_view(services: XServices) -> dict[str, Any]:
     return view(services.settings(), services.connection())
-
-
-def inputs_of(story: StoryFacts, guidelines: str, model: str, *, layers: list[dict[str, Any]] | None = None, learned: Read | None = None, matched: Verdict | None = None,
-              previous: Said | None = None, origin: str | None = None) -> dict[str, Any]:
-    """What a draft is written under: the Story's version, a fingerprint of the guidelines, the guideline layers it read (id, version and hash of each) and the examples it read (the
-    Delivery of each), and the site origin its link was built on (the link's base). When the Story, the guidelines, the examples or the origin change, a blocked draft is drafted again
-    and a Delivery blocked at send time because its link could not be checked is checked again; otherwise it never is. ``papyrus announcements explain --delivery`` prints this."""
-    entry = {"name": INPUTS, "passed": True, "storyVersion": story.version_number, "guidelines": hashlib.sha256(guidelines.encode("utf-8")).hexdigest()[:16], "model": model,
-             "guidelineLayers": list(layers or []), "examples": learned.ids if learned else [], "previous": previous.delivery if previous else None,
-             "checks": check_revision.current()}
-    if origin is not None:
-        entry["siteOrigin"] = origin
-    if matched is not None and matched.eligible:
-        entry.update({"rule": matched.recorded})   # the rule that announced it, as the Announcements list says it
-    return entry
 
 
 def _read(services: XServices) -> Read:
@@ -130,19 +100,6 @@ def _previous(services: XServices, story: StoryFacts) -> Said | None:
 
 def _layers(services: XServices, story: StoryFacts) -> list[dict[str, Any]]:
     return services.guideline_layers(story) if services.guideline_layers is not None else []
-
-
-def recorded_inputs(row: Mapping[str, Any]) -> dict[str, Any] | None:
-    return next((check for check in json_list(row.get("checks")) if check.get("name") == INPUTS), None)
-
-
-def failed_problems(row: Mapping[str, Any]) -> list[str]:
-    """The problems of the checks that failed, in the words they were recorded in."""
-    return [problem for check in json_list(row.get("checks")) if check.get("passed") is False for problem in check.get("problems") or []]
-
-
-def _checks(draft: Draft | None, inputs: Mapping[str, Any]) -> list[dict[str, Any]]:
-    return [*([{**check, "problems": list(check.get("problems") or [])} for check in draft.checks] if draft else []), dict(inputs)]
 
 
 def _draft(services: XServices, story: StoryFacts, link: str, guidelines: str, learned: Read, previous: Said | None = None) -> tuple[Draft | None, list[str]]:
@@ -186,38 +143,11 @@ def prepare(services: XServices, story: StoryFacts, policy: PolicyState) -> Prep
     learned = _read(services)
     previous = _previous(services, story)
     draft, problems = _draft(services, story, link, guidelines, learned, previous)
-    checks = _checks(draft, inputs_of(story, guidelines, services.model, layers=_layers(services, story), learned=learned, matched=matched, previous=previous, origin=origin))
+    checks = checks_with_inputs(draft, inputs_of(story, guidelines, services.model, layers=_layers(services, story), learned=learned, matched=matched, previous=previous, origin=origin))
     text = draft.post if draft is not None and draft.text else ""
     plan = Plan(channel=CHANNEL, account_id=str(settings["accountId"]), approval=str(choice.approval), approval_policy=choice.policy, text=text, drafted_by="machine", checks=checks,
                 state=READY if not problems else DRAFTED)
     return Prepared(plan=plan, problems=problems or None, dry_run=settings["mode"] == DRY_RUN)
-
-
-def after_announce(deliveries: Deliveries, prepared: Prepared, outcome: Outcome, *, by: str, now: str | None = None) -> dict[str, Any] | None:
-    """The Delivery was written with the Announcement: a draft that failed its checks is blocked and asks once, and a dry run is finished as one. Returns the X Delivery as it stands.
-
-    Safe to call again after a crash: a Delivery that is already blocked or already a dry run is left as it is, and the Announcement's flag is raised once."""
-    plan = prepared.plan
-    row = next((delivery for delivery in outcome.deliveries if (delivery["channel"], delivery["accountId"]) == (plan.channel, plan.account_id)), None) if plan else None
-    if row is None:
-        return None
-    if prepared.problems and row.get("state") in (DRAFTED, READY):
-        row, _ = blocked_drafts.block_and_flag(deliveries, row, problems=prepared.problems, by=by, now=now)
-    elif prepared.dry_run and row.get("state") == READY:
-        row = deliveries.mark_dry_run(row, by=by, now=now)
-    return row
-
-
-def finish(deliveries: Deliveries, row: Mapping[str, Any], settings: Mapping[str, Any], *, by: str, now: str | None = None) -> dict[str, Any]:
-    """What a crash may have left of an X Delivery that exists: a draft whose failed checks never blocked it (it blocks and asks once now), or a ready Delivery of a site in dry run
-    (it is finished as one). Anything else is returned as it is."""
-    problems = failed_problems(row)
-    if row.get("state") == DRAFTED and problems:
-        blocked, _ = blocked_drafts.block_and_flag(deliveries, row, problems=problems, by=by, now=now)
-        return blocked
-    if row.get("state") == READY and settings["mode"] == DRY_RUN and not row.get("attempts"):
-        return deliveries.mark_dry_run(row, by=by, now=now)
-    return dict(row)
 
 
 def revisit(services: XServices, deliveries: Deliveries, row: Mapping[str, Any], story: StoryFacts, *, by: str, now: str | None = None, relink: bool = False) -> tuple[dict[str, Any], str]:
@@ -246,7 +176,7 @@ def revisit(services: XServices, deliveries: Deliveries, row: Mapping[str, Any],
             inputs["storyVersion"], inputs["guidelines"], inputs["examples"], inputs["previous"]):
         return dict(row), "unchanged"
     draft, problems = _draft(services, story, link, guidelines, learned, previous)
-    checks = _checks(draft, inputs)
+    checks = checks_with_inputs(draft, inputs)
     if problems:
         # Drafted again, and still failing: the new problems and the inputs are recorded so this is not tried again until they change. The Announcement's one flag stands.
         return deliveries._change(row, {"checks": checks}, by=by, note="drafted again after its inputs changed; the checks still fail: " + "; ".join(problems), now=now), "still blocked"
@@ -263,19 +193,6 @@ def revisit(services: XServices, deliveries: Deliveries, row: Mapping[str, Any],
     if settings_view(services)["mode"] == DRY_RUN and written.get("state") == READY:
         written = deliveries.mark_dry_run(written, by=by, now=now)
     return written, "redrafted"
-
-
-def links_elsewhere(words: str, origin: str, path: str) -> bool:
-    """Whether the words link this site at an address other than ``path``, the one the site names the Story at (the slug after an id is decoration, so only the rest is compared)."""
-    from urllib.parse import urlsplit
-
-    from papyrus_content.story_public_path import id_path
-
-    ours = [urlsplit(url) for url in LINK.findall(words) if url.startswith(origin)]
-    if not ours:
-        return False
-    here = id_path(path) or path.rstrip("/")
-    return any((id_path(found.path) or found.path.rstrip("/")) != here for found in ours)
 
 
 def recheck_link(services: XServices, deliveries: Deliveries, row: Mapping[str, Any], story: StoryFacts | None = None, *, by: str, now: str | None = None) -> tuple[dict[str, Any], str]:
@@ -307,10 +224,6 @@ def recheck_link(services: XServices, deliveries: Deliveries, row: Mapping[str, 
     row = blocked_drafts.record_origin(deliveries, row, origin, by=by, now=now)
     row = deliveries.resume(row, by=by, now=now)
     return deliveries.wait_until(row, now, RELEASE, by=by, now=now), "checked again"
-
-
-class MissingUrlSettings(RuntimeError):
-    """The run has no ``SITE_URLS_JSON`` (the wake carried no ``siteUrls``) and the Story's page is not in the sitemap, so its link cannot be named."""
 
 
 @dataclass
