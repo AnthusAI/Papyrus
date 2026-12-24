@@ -725,7 +725,7 @@ def run_page_refresh_handing_on(name: str, inputs: dict, service) -> dict:
     try:
         return run_page_refresh(name, inputs, service)
     finally:
-        after_release(publish_jobs_from_environment())
+        after_other_holder(publish_jobs_from_environment())
 
 
 def run_projection_task(task: dict, lambda_context=None) -> dict:
@@ -741,7 +741,7 @@ def run_projection_task(task: dict, lambda_context=None) -> dict:
             raise ProjectionTaskFailed(f"{task.get('task')}: {held}") from held
         return defer_projection_task(jobs, task, held)
     if task.get("task") not in BUILD_TASKS and task.get("task") != FRESHNESS_TASK:
-        after_release(publish_jobs_from_environment())   # a drain that came while this task held the lease went away busy: whatever is queued is asked for now
+        after_other_holder(publish_jobs_from_environment())
     return answer
 
 
@@ -917,6 +917,30 @@ def bulk_projection_context_from(context):
     if targeted_invalidation(os.environ):
         context.invalidate = None
     return context
+
+
+def turned_away(jobs) -> bool:
+    """Is anything queued that met a busy site (a build touched after it was asked for, a pass paused part way, a deferred task) and so has no task of its own
+    coming? A job untouched since its request still has its own task on the way: that one will find the lease free."""
+    for item_id in jobs.queued_items():
+        if item_id.startswith(DEFERRED_TASK_PREFIX):
+            return True
+        job = jobs.status(item_id) or {}
+        if job.get(RESUME_AFTER) or float(job.get("updatedAt") or 0) > float(job.get("requestedAt") or 0):
+            return True
+    return False
+
+
+def after_other_holder(jobs) -> None:
+    """A task that is no build held the lease, and a drain that came meanwhile went away busy: ask for what was turned away. Work that nobody turned away has its own task coming, so
+    asking for it too would only double the drains."""
+    if jobs is None:
+        return
+    try:
+        if turned_away(jobs):
+            after_release(jobs)
+    except Exception as error:  # noqa: BLE001 - the freshness sweep asks again
+        print(json.dumps({"event": "papyrus_publish_drain_not_scheduled", "error": f"{type(error).__name__}: {error}"[:500]}))
 
 
 def after_release(jobs) -> None:
