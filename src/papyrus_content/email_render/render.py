@@ -133,7 +133,7 @@ def _client_dark_overrides(theme: EmailTheme) -> str:
     )
 
 
-def _head(subject: str, theme: EmailTheme) -> str:
+def _head(subject: str, theme: EmailTheme, narrow_screen_css: str = "") -> str:
     if theme.is_branded:
         dark = _branded_dark(theme)
     else:
@@ -149,7 +149,7 @@ def _head(subject: str, theme: EmailTheme) -> str:
 <style type="text/css">{root}
 @media only screen and (max-width: 620px) {{
   .em-container {{ width: 100% !important; }}
-  .em-pad {{ padding-left: 16px !important; padding-right: 16px !important; }}
+  .em-pad {{ padding-left: 16px !important; padding-right: 16px !important; }}{narrow_screen_css}
 }}
 {dark}
 </style>
@@ -239,7 +239,7 @@ def _footer_row(theme: EmailTheme, site_url: str, site_name: str, legacy: str, p
 
 def _shell(
     *, subject: str, preheader: str, theme: EmailTheme, site_url: str, site_name: str, content: str, footer: str,
-    label: str = "", parts: FooterParts | None = None,
+    label: str = "", parts: FooterParts | None = None, narrow_screen_css: str = "",
 ) -> str:
     pre = (
         f'<span style="display:none;font-size:1px;line-height:1px;max-height:0;max-width:0;opacity:0;'
@@ -248,7 +248,7 @@ def _shell(
     )
     return f"""<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
 <html xmlns="http://www.w3.org/1999/xhtml" lang="en">
-{_head(subject, theme)}
+{_head(subject, theme, narrow_screen_css)}
 <body class="em-bg" style="margin:0;padding:0;background-color:{theme.background};">
 {pre}
 <table role="presentation" class="em-bg" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="{theme.background}" style="background-color:{theme.background};">
@@ -321,8 +321,9 @@ def render_issue(
     site_url: str,
     list_name: str = "",
     body: tuple[str, str] | None = None,
+    narrow_screen_css: str = "",
 ) -> RenderedEmail:
-    """``body`` is the issue's ``(html, plain text)`` when the caller laid it out itself (``render_body``); ``markus`` is then not read."""
+    """``narrow_screen_css`` is extra rules for the narrow-screen media query (a roundup's floated pictures stack there). ``body`` is the issue's ``(html, plain text)`` when the caller laid it out itself (``render_body``); ``markus`` is then not read."""
     address = (footer.postal_address or "").strip()
     if not address:
         raise PostalAddressMissing("A postal address is required to render a newsletter issue")
@@ -353,7 +354,7 @@ def render_issue(
     )
     html = _shell(
         subject=subject, preheader=preheader, theme=theme, site_url=site_url,
-        site_name=footer.site_name, content=html_body, footer=footer_html, label=label, parts=parts,
+        site_name=footer.site_name, content=html_body, footer=footer_html, label=label, parts=parts, narrow_screen_css=narrow_screen_css,
     )
     address_text = "\n".join(address_lines)
     all_issues_text = f"All issues: {archive}\n" if archive else ""
