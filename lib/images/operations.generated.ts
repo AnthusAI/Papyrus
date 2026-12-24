@@ -49,6 +49,7 @@ export type ImageOperationName =
   | "announcements_linkedin_status"
   | "announcements_linkedin_save_app"
   | "announcements_linkedin_set_author"
+  | "announcements_linkedin_set_mode"
   | "announcements_linkedin_connect"
   | "announcements_linkedin_complete"
   | "announcements_linkedin_disconnect"
@@ -1593,6 +1594,17 @@ export type AnnouncementsLinkedinSetAuthorInput = {
 };
 
 export type AnnouncementsLinkedinSetAuthorResult = {
+  /** The connection as `linkedin show` shows it. */
+  status: Record<string, unknown>;
+};
+
+/** Choose whether Stories are announced on LinkedIn: off (the default), dry run (drafts and checks, sends nothing) or on. */
+export type AnnouncementsLinkedinSetModeInput = {
+  /** off announces nothing on LinkedIn; dry_run builds and checks the posts and sends nothing; on sends them. */
+  mode: "off" | "dry_run" | "on";
+};
+
+export type AnnouncementsLinkedinSetModeResult = {
   /** The connection as `linkedin show` shows it. */
   status: Record<string, unknown>;
 };
@@ -3533,6 +3545,7 @@ export interface ImageOperations {
   announcements_linkedin_status: { input: AnnouncementsLinkedinStatusInput; result: AnnouncementsLinkedinStatusResult };
   announcements_linkedin_save_app: { input: AnnouncementsLinkedinSaveAppInput; result: AnnouncementsLinkedinSaveAppResult };
   announcements_linkedin_set_author: { input: AnnouncementsLinkedinSetAuthorInput; result: AnnouncementsLinkedinSetAuthorResult };
+  announcements_linkedin_set_mode: { input: AnnouncementsLinkedinSetModeInput; result: AnnouncementsLinkedinSetModeResult };
   announcements_linkedin_connect: { input: AnnouncementsLinkedinConnectInput; result: AnnouncementsLinkedinConnectResult };
   announcements_linkedin_complete: { input: AnnouncementsLinkedinCompleteInput; result: AnnouncementsLinkedinCompleteResult };
   announcements_linkedin_disconnect: { input: AnnouncementsLinkedinDisconnectInput; result: AnnouncementsLinkedinDisconnectResult };
@@ -3656,6 +3669,7 @@ export const IMAGE_OPERATIONS = {
   announcements_linkedin_status: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements linkedin show" },
   announcements_linkedin_save_app: { effect: "write", agentAllowed: false, agentRung: "person", agentRefusal: "blocked", group: "announcements", command: "papyrus announcements save-linkedin-app-keys" },
   announcements_linkedin_set_author: { effect: "write", agentAllowed: false, agentRung: "person", agentRefusal: "blocked", group: "announcements", command: "papyrus announcements linkedin author" },
+  announcements_linkedin_set_mode: { effect: "write", agentAllowed: false, agentRung: "person", agentRefusal: "blocked", group: "announcements", command: "papyrus announcements linkedin mode" },
   announcements_linkedin_connect: { effect: "write", agentAllowed: false, agentRung: "person", agentRefusal: "blocked", group: "announcements", command: "papyrus announcements linkedin connect" },
   announcements_linkedin_complete: { effect: "write", agentAllowed: false, agentRung: "person", agentRefusal: "blocked", group: "announcements", command: "papyrus announcements linkedin complete" },
   announcements_linkedin_disconnect: { effect: "write", agentAllowed: false, agentRung: "person", agentRefusal: "blocked", group: "announcements", command: "papyrus announcements linkedin disconnect" },
