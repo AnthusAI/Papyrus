@@ -37,6 +37,21 @@ def standing_changes(story: Mapping[str, Any], steps: list[Mapping[str, Any]]) -
     return [change for change in found if change is not None]
 
 
+def listeners_of_agent(agent: str, index: Mapping[str, Any]) -> list[dict[str, Any]]:
+    return [{"change": name, "filter": dict(entry.get("filter") or {})} for name, entries in sorted((index.get("changes") or {}).items()) for entry in entries if entry["agent"] == agent]
+
+
+def why_nothing(agent: str, story: Mapping[str, Any], steps: list[Mapping[str, Any]], index: Mapping[str, Any]) -> str:
+    """Which of the two it is when no wake comes out: the site's listener index holds no listener of the agent, or it holds some and the Story stands in none of them."""
+    held = listeners_of_agent(agent, index)
+    if not held:
+        known = sorted({entry["agent"] for entries in (index.get("changes") or {}).values() for entry in entries})
+        return (f"The site's listener index holds no listener of {agent}, so the change feed wakes it for nothing. The agents it does hold: {', '.join(known) or 'none'}. "
+                f"Check it with `papyrus procedures write-listeners --dry-run` as the operator: an `unchanged` answer means the index agrees with Git's definitions, `created` or `updated` means the deploy never wrote it.")
+    standing = [{"change": change.change, **{name: value for name, value in change.attributes.items() if name in ("stage", "step", "state", "actorKind")}} for change in standing_changes(story, steps)]
+    return f"The index holds these listeners of {agent}: {json.dumps(held)}. The Story stands in none of them: {json.dumps(standing)}."
+
+
 def requests_for(agent: str, story: Mapping[str, Any], steps: list[Mapping[str, Any]], index: Mapping[str, Any], site: feed.Site) -> list[dict[str, Any]]:
     return [request for change in standing_changes(story, steps) for request in feed.wakes_for(change, index, site) if request["trigger"]["automationId"] == agent]
 
@@ -56,7 +71,7 @@ def catch_up(*, client: Any, story: Mapping[str, Any], steps: list[Mapping[str, 
         raise CatchUpError("constraint_conflict", f"{agent} is switched off, so it would record a run of nothing to do for each wake. Switch it on first (procedures update-automation --id {agent} --enabled true).")
     requests = requests_for(agent, story, steps, index, site)
     if not requests:
-        return {"agent": agent, "wakes": [], "note": f"{agent} listens for nothing that the Story's stage or steps stand in now."}
+        return {"agent": agent, "wakes": [], "note": why_nothing(agent, story, steps, index)}
     earliest = min((request["trigger"].get("at") or "" for request in requests), default="")
     recorded = {kept["wakeKey"] for row in RunLedger(client, tenant_id).runs_since(agent, earliest) if (kept := kept_wake(row)) is not None}
     answers = []

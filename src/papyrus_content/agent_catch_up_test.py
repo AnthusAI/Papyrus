@@ -101,3 +101,13 @@ def test_the_command_takes_the_tenant_from_the_router_publication_and_a_public_i
     answer = json.loads(out.getvalue())
     assert code == 0 and tenants == ["tenant-1"] and asked == ["5c62aece"]
     assert answer["result"]["wakes"][0]["sent"] is False
+
+
+def test_an_index_with_no_listener_of_the_agent_says_so():
+    answer = catching_up.catch_up(client=SiteClient(), story=STORY, steps=[FACT_CHECK_DONE_BY_AGENT], agent="copy-edit", index={"changes": {}}, site=SITE, send=None)
+    assert "holds no listener of copy-edit" in answer["note"] and "write-listeners --dry-run" in answer["note"]
+
+
+def test_an_index_with_listeners_the_story_does_not_stand_in_says_what_both_are():
+    answer = catching_up.catch_up(client=SiteClient(), story=STORY, steps=[{**FACT_CHECK_DONE_BY_AGENT, "state": "open"}], agent="copy-edit", index=INDEX, site=SITE, send=None)
+    assert "The index holds these listeners of copy-edit" in answer["note"] and '"state": "open"' in answer["note"]
