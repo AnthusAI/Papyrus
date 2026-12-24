@@ -36,10 +36,17 @@
         "model": "claude-sonnet-5-5",
         "name": "board-reconcile-2026-12-24"
       }
+    },
+    {
+      "id": "29a1e053-1896-44be-b126-6010e2f2e21e",
+      "author": "home",
+      "text": "2026-12-24: the learned-rules commands from PR 3020 could not work on a deployed site (no grant on site/learned_rules/* for the policy function or the admin role, no route from the browser, no Deliveries fields for health), so they are not counted as proven. PR AnthusAI/Papyrus#3077 adds the door, the grants and the page. Stays open until the page is live and checked.",
+      "created_at": "2026-12-24T18:02:07.749718Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-11-16T22:43:20.480238Z",
-  "updated_at": "2026-12-24T11:42:19.772345Z",
+  "updated_at": "2026-12-24T18:02:07.750035Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

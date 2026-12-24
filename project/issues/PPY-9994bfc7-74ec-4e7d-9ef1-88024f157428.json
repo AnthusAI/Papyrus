@@ -3,7 +3,7 @@
   "title": "URL 13. Watch for 404s on MoM for two weeks after the switch",
   "description": "Ryan 2026-12-09: CloudFront standard access logs (built-in) for the MoM distribution to CloudWatch Logs, defined in the MoM edge stack and deployed by the pipeline, 30-day retention. Saved Logs Insights query: 404s by path, count, referrer, user agent. Metric filter + alarm on a 404 jump. On before the switch for a baseline. For two weeks after the switch: daily report to Ryan of old Story addresses real people hit (bots filtered). No redirect mechanism; any fix is Ryan's case-by-case decision (CloudFront has no rule-based redirect without a function; S3 object redirects need the website endpoint).",
   "type": "task",
-  "status": "open",
+  "status": "closed",
   "priority": 2,
   "assignee": null,
   "creator": null,
@@ -55,11 +55,18 @@
         "model": "claude-opus-5-6",
         "name": "Papyrus lead"
       }
+    },
+    {
+      "id": "c30c4949-a118-4d6d-b0d7-93fae4470523",
+      "author": "home",
+      "text": "2026-12-24, with Ryan's go-ahead in the project thread: restored the old Machines on Machines addresses that real readers asked for since the Dec 22 log start (762 matched 404s, bots filtered). Method as on Dec 22 (PPY-1350ef): a forwarding page at the old key, papyrus-inputs=forwarding-page, canonical and refresh to the id address, written with if-none-match so nothing was overwritten. Written: /posts/openai-board-member-ai-accident-most-likely-cause-of-death/ -> /posts/de9f8ddd/; /es/articulos/la-lucha-por-controlar-su-software-ya-llego-a-la-ia/ -> /es/articulos/616f32fb/; /es/publicaciones/el-acuerdo-de-los-interpretes-de-videojuegos-incorpora-reglas-de-consentimiento-para-las-replicas-digitales/ -> /es/publicaciones/9828ba0a/. Already in place from Dec 22: the Chinese address for 7b81944e. All four answer 200 with the id address as canonical. Not restored: /zh/文章/当汽车把方向盘交还给人时/ (the Story was taken down, no live page in any language). Left alone on purpose: /big-picture/ and the reference-list pages.",
+      "created_at": "2026-12-24T18:02:07.200843Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-09T20:56:49.460757Z",
-  "updated_at": "2026-12-22T21:34:05.465199Z",
-  "closed_at": null,
+  "updated_at": "2026-12-24T18:02:07.519404Z",
+  "closed_at": "2026-12-24T18:02:07.519083Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {}
