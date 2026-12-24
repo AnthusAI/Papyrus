@@ -127,10 +127,13 @@ An issue is one email Delivery; its id is the Delivery's id. These commands ask 
 papyrus announcements issues list --list-id weekly --status draft   # id, list, status, send time, counts and the console link of each issue
 papyrus announcements issues show DELIVERY                          # one issue: subject, status, who approved it, and its console link
 papyrus announcements deliveries preview DELIVERY --html issue.html # the message as it would be sent, written to a file
-papyrus announcements deliveries test-send DELIVERY                 # one [Test] copy, to the account you are signed in as
+papyrus announcements deliveries test-send DELIVERY                 # one [Test] copy, to the account you are signed in as; the answer names the address and the message id
+papyrus announcements deliveries test-send DELIVERY --to ADDRESS    # to a listed tester instead
+papyrus announcements copies show MESSAGE_ID                        # what the mail provider reported for that copy: delivered, delayed, bounced, or not confirmed
+papyrus announcements testers list|create|delete [ADDRESS]          # who else may be sent a test copy (an admin changes the list, at most 10)
 ```
 
-`test-send` takes no address: the copy goes to the email of the signed-in account, with the real footer (its links do not work), no unsubscribe headers and no send recorded. It never approves, schedules or releases the issue and reaches no reader; the site's postal address must be set. The console link of an issue is its draft editor; say it in your report (the console address comes from `--console-url`, `PAPYRUS_CONSOLE_URL` or the site's `/.well-known/papyrus-site.json`; with none, the link is empty and the answer says so).
+`test-send` goes to the email of the signed-in account, or with `--to` to an address an admin put on the tester list, and to no other address, with the real footer (its links point at the site's home page, with an address that says they do nothing), no unsubscribe headers and no send recorded. It never approves, schedules or releases the issue and reaches no reader; the site's postal address must be set. The console link of an issue is its draft editor; say it in your report (the console address comes from `--console-url`, `PAPYRUS_CONSOLE_URL` or the site's `/.well-known/papyrus-site.json`; with none, the link is empty and the answer says so).
 
 ## Who may do what
 

@@ -8,7 +8,7 @@ import pytest
 
 from papyrus_content.notifications import ops_proxy
 from papyrus_content.notifications.settings import Settings
-from papyrus_content.notifications.trial_send import recipient_of, trial_send
+from papyrus_content.notifications.trial_send import INACTIVE_LINK_ANCHOR, recipient_of, trial_send
 
 THEME = {"accent": "#aa3300", "text": "#111111", "background": "#ffffff"}
 POSTAL = "1 Example Way, Example City, EX 00000"
@@ -44,7 +44,7 @@ def test_one_copy_goes_to_the_signed_in_accounts_own_verified_address_with_a_tes
     (mail,) = mailer.sent
     assert mail["to_address"] == "ellie@example.test" and mail["subject"] == "[Test] The weekly from Machines on Machines, December 21"
     assert POSTAL in mail["html"] and POSTAL in mail["text"] and "Machines on Machines" in mail["html"] and "#aa3300" in mail["html"].lower()
-    assert "#unsubscribe" in mail["html"] and "#manage-your-subscription" in mail["html"]   # placeholders: no reader's link is made
+    assert INACTIVE_LINK_ANCHOR in mail["html"] and "#unsubscribe" not in mail["html"]   # links say in their own address that they do nothing: no reader's link is made
     assert "delivery" not in mail["tags"] and mail["headers"] is None   # no delivery tag: the delivery log and SES events never see it, and no unsubscribe headers
 
 
@@ -75,10 +75,11 @@ def test_the_recipient_is_the_verified_email_claim_and_nothing_else(identity, ad
     assert recipient_of(identity) == address
 
 
-def test_an_address_in_the_input_is_never_used():
+def test_an_address_in_the_input_is_never_used_unless_an_admin_listed_it():
     mailer = Mailer()
-    run(mailer, to="someone@else.test", recipient="someone@else.test", email="someone@else.test", toAddress="someone@else.test")
-    assert [mail["to_address"] for mail in mailer.sent] == ["ellie@example.test"]
+    run(mailer, recipient="someone@else.test", email="someone@else.test", toAddress="someone@else.test")
+    refused = run(mailer, to="someone@else.test")
+    assert [mail["to_address"] for mail in mailer.sent] == ["ellie@example.test"] and refused["body"]["error"] == "not_a_tester"
 
 
 @pytest.mark.parametrize("identity,error", [
@@ -140,3 +141,22 @@ def test_a_sent_copy_is_remembered_by_its_message_id_and_a_dry_run_is_not():
     for dry in (False, True):
         trial_send(settings(), mailer, lambda: POSTAL, {"action": "test_send", "input": json.dumps({**wanted, "dryRun": dry}), "identity": STAFF}, remember=remembered.append)
     assert remembered == ["message-1"]
+
+
+def test_a_dry_run_and_a_sent_copy_say_how_big_the_message_is():
+    answer = run(Mailer(), dryRun=True)
+    assert answer["body"]["htmlBytes"] > 1000
+
+
+def test_a_copy_may_go_to_a_listed_tester_but_never_to_any_other_address():
+    mailer = Mailer()
+    wanted = {"issueId": "d-1", "listId": "weekly", "list": LIST, "words": WORDS, "releaseAt": "2026-12-21T12:00:00Z"}
+
+    def send(to: str, listed: list[str]):
+        return trial_send(settings(), mailer, lambda: POSTAL, {"action": "test_send", "input": json.dumps({**wanted, "to": to}), "identity": STAFF}, testers=lambda: listed)
+
+    assert send("Tess@Example.test", ["tess@example.test"])["body"]["to"] == "tess@example.test"
+    assert send("ellie@example.test", [])["body"]["to"] == "ellie@example.test"
+    refused = send("stranger@example.test", ["tess@example.test"])
+    assert refused["statusCode"] == 403 and refused["body"]["error"] == "not_a_tester"
+    assert [mail["to_address"] for mail in mailer.sent] == ["tess@example.test", "ellie@example.test"]
