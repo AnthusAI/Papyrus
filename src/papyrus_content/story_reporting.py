@@ -466,11 +466,14 @@ MAX_STAGE_MOVES = 20
 
 
 def move_story_stage(client, lineage_id: str, stage: str, *, actor: str, reason: str | None = None, now: str | None = None,
-                     persist: Callable[[dict[str, Any]], None] | None = None) -> dict[str, Any]:
+                     persist: Callable[[dict[str, Any]], None] | None = None, wakes_nobody: bool = False) -> dict[str, Any]:
     """Moves a story to a board stage (the Item stage update a card move makes). The move is recorded on the Item version's metadata (``stageMoves``), never as a Message.
 
     ``persist`` receives the one update to write (the row's id and the changed fields) in place of ``client.update_record("Item", ...)``: the stories commands pass a
-    write that is conditional on the version and revision the caller read."""
+    write that is conditional on the version and revision the caller read.
+
+    ``wakes_nobody`` is for a bulk migration of the board itself: the move is recorded with ``bulkMigration`` and the Item change feed makes no stage entry of it, so
+    moving every Story out of a removed stage does not wake the agents of the stages they land in."""
     require_content_item_stage(stage)
     latest = latest_story_version(client, lineage_id)
     previous = latest.get("stage") or "idea"
@@ -485,7 +488,7 @@ def move_story_stage(client, lineage_id: str, stage: str, *, actor: str, reason:
     metadata = json.loads(latest.get("metadata") or "{}") if isinstance(latest.get("metadata"), str) else dict(latest.get("metadata") or {})
     moves = [move for move in metadata.get(STAGE_MOVES_KEY) or [] if isinstance(move, dict)]
     from .story_provenance import version_authorship
-    moves.append({"at": now, "from": previous, "to": stage, "by": actor, "reason": reason, **version_authorship()})
+    moves.append({"at": now, "from": previous, "to": stage, "by": actor, "reason": reason, **version_authorship(), **({"bulkMigration": True} if wakes_nobody else {})})
     metadata[STAGE_MOVES_KEY] = moves[-MAX_STAGE_MOVES:]
     update = {"id": latest["id"], "stage": stage, **head_stage_fields({**latest, "stage": stage}), "updatedAt": now, "metadata": to_aws_json(metadata)}
     if persist is not None:

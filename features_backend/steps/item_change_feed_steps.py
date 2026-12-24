@@ -100,6 +100,12 @@ def _agent_moves(context, agent, stage):
     deliver(context, ("MODIFY", old, _story(3, stage, metadata=json.dumps({"stageMoves": [move]}))))
 
 
+@when('the board migration moves the Story "{story}" to "{stage}"')
+def board_migration_moves(context, story, stage):
+    move = {"at": "2026-11-18T09:00:00Z", "from": "idea", "to": stage, "by": "board-stage-migration", "reason": "migrated", "bulkMigration": True}
+    deliver(context, ("MODIFY", _story(3), _story(3, stage, metadata=json.dumps({"stageMoves": [move]}))))
+
+
 @when('the agent "{agent}" moves the Story "{story}" to "{stage}"')
 def agent_moves(context, agent, story, stage):
     _agent_moves(context, agent, stage)
