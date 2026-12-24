@@ -8,8 +8,10 @@ Feature: Automations are enforced, costed and can be run by hand
   records that usage and an estimated cost, which the history shows. A cost is never a limit on the automation: an unusually costly run,
   or one over the owner's per-run budget in the agent policy, raises a flag and is not stopped (unusual-cost.feature). An editor
   or an operator can also run the procedure now, and the run joins the automation's history. The procedure's other
-  runs are listed apart, as started outside the automation. If the router cannot find or read an automation, it
-  starts procedures exactly as it did before, because its own procedure triggers stay authoritative.
+  runs are listed apart, as started outside the automation. If the site has no automation for a trigger, the router
+  starts the procedure exactly as it did before, because its own procedure triggers stay authoritative. If the
+  router cannot read the site's automations at all, after a few tries a short while apart, it starts nothing: the
+  items wait as deferred ones, one flag says so, and each starts once, as soon as the records can be read.
 
   Background:
     Given the TTAB monitor delivers two new decisions to Distinctive Mark with a procedure trigger
@@ -21,11 +23,29 @@ Feature: Automations are enforced, costed and can be run by hand
     And the requests carry no timeout and no automation id
     And the trigger rows say started
 
-  Scenario: An automation record that cannot be read does not stop a run
+  Scenario: Records that cannot be read start nothing and the items wait
     Given the router cannot read the site's automation records
     When the router sweeps
+    Then no procedure starts
+    And both trigger rows say deferred
+    And both decisions were still delivered
+    And one open flag says the router cannot read the automations
+
+  Scenario: A brief read failure is tried again and stops nothing
+    Given the router fails to read the site's automation records twice and then reads them
+    When the router sweeps
     Then both procedures start
-    And the requests carry no timeout and no automation id
+    And no flag was raised
+
+  Scenario: The waiting items start once each when the records can be read again
+    Given the router cannot read the site's automation records
+    When the router sweeps
+    And the site's automation records can be read again
+    And the router sweeps again later
+    Then both waiting items start
+    And the flag is withdrawn
+    When the router sweeps again later
+    Then no procedure starts
 
   Scenario: A record for some other trigger is not this trigger's automation
     Given the site has an automation for a different procedure
