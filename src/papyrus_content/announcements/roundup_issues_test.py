@@ -132,8 +132,31 @@ def test_the_aws_lane_has_no_person_to_send_a_test_to_and_is_refused(monkeypatch
         Commands({}).newsletter_test_send(PRINCIPAL, delivery="d-weekly")
 
 
-def test_the_three_commands_are_verbs_and_registered_and_the_test_send_takes_no_address():
+def test_the_three_commands_are_verbs_and_registered_and_the_test_send_takes_an_address_only_to_check_it_against_the_tester_list():
     words = {verb.words for verb in GRAMMAR}
     assert {"announcements issues list", "announcements issues show", "announcements deliveries test-send"} <= words
     command = next(item for item in REGISTRY if (item.group, item.command) == ("announcements", "deliveries-test-send"))
-    assert set(command.required) == {"delivery"} and set(command.optional) == {"dryRun"} and command.writes == "writes"
+    assert set(command.required) == {"delivery"} and set(command.optional) == {"dryRun", "to"} and command.writes == "writes"
+
+
+def test_a_test_send_to_a_listed_address_asks_for_it_by_name_and_shows_the_address_and_size_the_site_answered_with():
+    commands = Commands({"notificationsTestSend": {"ok": True, "subject": "[Test] The weekly", "to": "tess@example.test", "messageId": "m-1", "htmlBytes": 4096}})
+    sent = commands.newsletter_test_send(PRINCIPAL, delivery="d-weekly", to="tess@example.test")
+    assert commands.asked[0][1]["to"] == "tess@example.test"
+    assert sent["to"] == "tess@example.test" and sent["messageId"] == "m-1" and sent["htmlBytes"] == 4096
+
+
+def test_the_status_of_a_test_copy_is_asked_by_its_message_id_through_the_same_operation():
+    answer = {"ok": True, "messageId": "m-1", "state": "delivered", "sentAt": 1, "secondsSinceSent": 30, "events": [{"type": "Delivery", "at": "t"}]}
+    commands = Commands({"notificationsTestSend": answer})
+    shown = commands.newsletter_test_status(PRINCIPAL, message="m-1")
+    assert commands.asked == [("notificationsTestSend", {"op": "status", "messageId": "m-1"})] and shown["state"] == "delivered"
+
+
+def test_only_the_tester_commands_change_the_list_and_an_admin_only_refusal_is_said_in_the_sites_words():
+    commands = Commands({"notificationsTestSend": {"ok": True, "testers": ["tess@example.test"]}})
+    assert commands.newsletter_testers_add(PRINCIPAL, address="tess@example.test") == {"testers": ["tess@example.test"]}
+    assert commands.asked[0][1] == {"op": "testers", "action": "add", "address": "tess@example.test"}
+    refused = Commands({"notificationsTestSend": {"ok": False, "error": "admin_only", "message": "Only an admin changes who may be sent a test copy."}})
+    with pytest.raises(command_runner.InvalidArgument, match="Only an admin"):
+        refused.newsletter_testers_remove(PRINCIPAL, address="tess@example.test")
