@@ -10,6 +10,7 @@ import { readDoor } from "../lib/announcement-lines";
 import type { AnnouncementsAccountStatusResult } from "../lib/images/operations.generated";
 import { createDemoAnnouncementsDoor } from "../lib/announcements-demo";
 import { createFixtureApi } from "../lib/announcements-fixture";
+import { LinkedInSection } from "./announcements-linkedin";
 import { createDemoReviewApi, type AnnouncementReviewApi } from "../lib/announcement-review-client";
 import { callAnnouncementReview } from "../lib/announcement-review-door";
 import {
@@ -373,6 +374,8 @@ export function AnnouncementsPanel({ isAdmin, isDemo, sections }: { isAdmin: boo
           {!connected && !status.secretSaved ? <span className="announcements__quiet">Save the app&apos;s keys first.</span> : null}
         </div>
       </Card>
+
+      <LinkedInSection api={api} isAdmin={isAdmin} isDemo={isDemo} />
 
       {!isDemo ? <Card title="Opportunities search" note="Find public X conversations using the connected account. A person runs each search; nothing posts." id="opportunities">
         {isAdmin ? <div className="announcements__fields">
