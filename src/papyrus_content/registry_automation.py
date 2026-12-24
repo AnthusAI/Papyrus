@@ -61,6 +61,8 @@ def _announcements() -> tuple[RegisteredCommand, ...]:
         _cmd("announcements", "testers-create", "newsletter_testers_add", {"address": STRING}, writes="writes"),
         _cmd("announcements", "testers-delete", "newsletter_testers_remove", {"address": STRING}, writes="writes"),
         op("lists-update", "announcements_lists_update", extra=ENTRY), op("lists-delete", "announcements_lists_delete"), op("connection-show", "announcements_account_connect"),
+        op("learned-show", "announcements_learned_rules_show"), op("learned-propose", "announcements_learned_rules_propose"),
+        op("learned-accept", "announcements_learned_rules_accept"), op("learned-reject", "announcements_learned_rules_reject"), op("learned-retire", "announcements_learned_rules_retire"),
     )
 
 

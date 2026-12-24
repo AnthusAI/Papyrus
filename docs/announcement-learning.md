@@ -57,3 +57,24 @@ drafted again when the Story, the guidelines or the examples change. `papyrus an
 The index is its own schema change: it ships in a release of its own.
 
 Specs: `drafter-examples.feature`, `learned_examples_test.py`.
+
+## Learned rules: proposed, accepted by an admin, retired at any time (slice O4, PPY-a7174b)
+
+A rule the drafter learned from more than one edit is a **LearnedRule**, a record of its own and not a kind of Proposal. The rules are one admin-only site document (`learned_rules`, every
+version kept with who, when and why, like the list settings), written only through the site's agent-policy function, so the first slice changes no deployed schema. A rule has a channel and a
+kind (`*` for all), its words (at most 600 characters), a severity of `guidance` or `warn` (never `error`: a learned rule is only ever prompt text, so it cannot refuse a post or loosen a
+floor, which are code no rule reaches), the Deliveries that show it and any that argue against it, a state and a history.
+
+| State | Effect on the drafter | Moves on by |
+| --- | --- | --- |
+| proposed | None | An admin accepts or rejects it. |
+| accepted | The drafter for its channel and kind reads it, after the examples. | An admin retires it, at any time. |
+| rejected | None. Remembered: the same words (the rule id is a hash of channel, kind and words) are not proposed again unless a Delivery not seen before shows them. | A proposal with new evidence returns it to proposed. |
+| retired | None, from the next draft. Drafts already made keep their text. | Nothing. |
+
+`announcements learned show|propose|accept|reject|retire` are on the one operation table, so the command line and the hosted tools match. Showing is open to any agent, proposing to any agent
+or person, and accepting, rejecting and retiring to an admin (a person, or an agent in that admin's session; an unattended run is told `human_required`). Each draft records the ids of the rules
+it read in its `inputs` line (`rules`), so a blocked draft is drafted again when a rule is accepted or retired.
+
+Specs: `learned-guidelines.feature`, `learned_rules_test.py`, `learned_rule_handlers_test.py`. The learner that proposes rules from edits (a reason or a repeated change; one edit with none proposes
+nothing; checked against history) is the next slice.

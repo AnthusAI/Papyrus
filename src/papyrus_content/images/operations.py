@@ -1388,6 +1388,60 @@ LIST_SETTINGS_OPERATIONS: tuple[Operation, ...] = (
 
 OPERATIONS = OPERATIONS + LIST_SETTINGS_OPERATIONS
 
+_RULE_ID = text("The learned rule's id, as `learned show` lists it.")
+_LEARNED_RULE = {"type": "object", "description": "One learned rule: id, channel, kind, guidance, severity, reason, evidence and against (Delivery ids), state (proposed, accepted, rejected or retired) and its history of who, when and why."}
+_LEARNED_RULES_RESULT = record({"version": whole(minimum=0, description="The learned rules' version; 0 is a site that has never saved one."), "rules": many(_LEARNED_RULE, "The rules asked for."),
+                                "accepted": whole("How many accepted rules the drafter reads now.", minimum=0)}, ("version", "rules", "accepted"))
+_LEARNED_RULE_EXAMPLE = {"id": "rule-0123456789abcdef0123", "channel": "x", "kind": "story_published", "guidance": "Open with what changed, not with the company's name.", "severity": "guidance",
+                         "reason": "Two people made the same change.", "evidence": ["announcement-a#x#site#g1", "announcement-b#x#site#g1"], "against": [], "state": "proposed",
+                         "history": [{"state": "proposed", "by": "announce-learner", "at": "2026-12-24T07:00:00Z", "note": "Two people made the same change."}]}
+
+LEARNED_RULE_OPERATIONS_TABLE: tuple[Operation, ...] = (
+    Operation(
+        "announcements_learned_rules_show", ("learned", "show"), "Show the site's learned rules: what the announce drafter learned from people's edits, with the Deliveries that show each and where it stands.", "read",
+        obj({"state": choice("proposed", "accepted", "rejected", "retired"), "rule": _RULE_ID}), _LEARNED_RULES_RESULT, ("not_found",),
+        (Example({"state": "proposed"}, {"version": 3, "rules": [_LEARNED_RULE_EXAMPLE], "accepted": 0}),),
+        group="announcements",
+        notes="Only an accepted rule reaches the drafter. A proposed one waits for an admin; a rejected one is remembered, so the same words are not proposed again unless new Deliveries show them.",
+    ),
+    Operation(
+        "announcements_learned_rules_propose", ("learned", "propose"), "Propose a rule the drafter should follow, with the Deliveries that show it and any that argue against it. It has no effect until an admin accepts it.", "write",
+        obj({"channel": text("The channel the rule is for, for example x, or * for every channel."), "kind": text("The kind of announcement, for example story_published, or * for every kind."),
+             "guidance": text("What the drafter should do, in plain words (at most 600 characters)."), "severity": choice("guidance", "warn"),
+             "reason": REASON, "evidence": text("The Deliveries whose edits show this rule, their ids separated by commas."), "against": text("Deliveries that argue against it, their ids separated by commas.")},
+            ("channel", "kind", "guidance", "reason", "evidence")),
+        _LEARNED_RULES_RESULT, ("constraint_conflict", "invalid_input", "stale_version"),
+        (Example({"channel": "x", "kind": "story_published", "guidance": "Open with what changed, not with the company's name.", "reason": "Two people made the same change.",
+                  "evidence": "announcement-a#x#site#g1,announcement-b#x#site#g1"}, {"version": 3, "rules": [_LEARNED_RULE_EXAMPLE], "accepted": 0}),),
+        group="announcements", agent_rung="prepare",
+        notes="A rule starts as guidance or warn and is never a check that refuses a post: the floors and the checks every draft passes are not changed by it. The same words for the same channel and kind are one rule. "
+              "A rule an admin rejected is refused (constraint_conflict) unless a Delivery not seen before shows it.",
+    ),
+    Operation(
+        "announcements_learned_rules_accept", ("learned", "accept"), "Accept a proposed rule: from now on the drafter for its channel reads it.", "write",
+        obj({"rule": _RULE_ID, "reason": REASON}, ("rule", "reason")), _LEARNED_RULES_RESULT, ("not_found", "constraint_conflict", "human_required"),
+        (Example({"rule": "rule-0123456789abcdef0123", "reason": "Matches how we write."}, {"version": 4, "rules": [{**_LEARNED_RULE_EXAMPLE, "state": "accepted"}], "accepted": 1}),),
+        group="announcements", positional=("rule",), agent_rung=PERSON_ONLY,
+        notes="An admin only, a person or an agent in that admin's session; an unattended run is told human_required. Only a proposed rule is accepted.",
+    ),
+    Operation(
+        "announcements_learned_rules_reject", ("learned", "reject"), "Reject a proposed rule. It is remembered, so the same words are not proposed again unless new Deliveries show them.", "write",
+        obj({"rule": _RULE_ID, "reason": REASON}, ("rule", "reason")), _LEARNED_RULES_RESULT, ("not_found", "constraint_conflict", "human_required"),
+        (Example({"rule": "rule-0123456789abcdef0123", "reason": "Too narrow."}, {"version": 4, "rules": [{**_LEARNED_RULE_EXAMPLE, "state": "rejected"}], "accepted": 0}),),
+        group="announcements", positional=("rule",), agent_rung=PERSON_ONLY,
+        notes="An admin only, a person or an agent in that admin's session; an unattended run is told human_required.",
+    ),
+    Operation(
+        "announcements_learned_rules_retire", ("learned", "retire"), "Retire an accepted rule at any time: the next draft does not read it.", "write",
+        obj({"rule": _RULE_ID, "reason": REASON}, ("rule", "reason")), _LEARNED_RULES_RESULT, ("not_found", "constraint_conflict", "human_required"),
+        (Example({"rule": "rule-0123456789abcdef0123", "reason": "No longer wanted."}, {"version": 5, "rules": [{**_LEARNED_RULE_EXAMPLE, "state": "retired"}], "accepted": 0}),),
+        group="announcements", positional=("rule",), agent_rung=PERSON_ONLY,
+        notes="An admin only, a person or an agent in that admin's session. Drafts already made keep their text; what the rule changed is not undone.",
+    ),
+)
+
+OPERATIONS = OPERATIONS + LEARNED_RULE_OPERATIONS_TABLE
+
 RATING_OPERATIONS: tuple[Operation, ...] = (
     Operation(
         "ratings_set", ("set",), "Give a Story a star rating, 1 to 5. A person or an agent in a signed-in session rates; an unattended agent suggests with ratings_suggest.", "write",

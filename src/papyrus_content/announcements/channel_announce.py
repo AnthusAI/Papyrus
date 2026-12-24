@@ -45,6 +45,8 @@ def inputs_of(story: StoryFacts, guidelines: str, model: str, *, layers: list[di
     entry = {"name": INPUTS, "passed": True, "storyVersion": story.version_number, "guidelines": hashlib.sha256(guidelines.encode("utf-8")).hexdigest()[:16], "model": model,
              "guidelineLayers": list(layers or []), "examples": learned.ids if learned else [], "previous": previous.delivery if previous else None,
              "checks": check_revision.current()}
+    if learned and learned.rules:
+        entry["rules"] = learned.rule_ids
     if origin is not None:
         entry["siteOrigin"] = origin
     if matched is not None and matched.eligible:

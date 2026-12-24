@@ -207,6 +207,20 @@ def _list_settings_handler(name: str) -> Handler:
 
 HANDLERS.update({name: _list_settings_handler(name) for name in LIST_SETTINGS_OPERATIONS})
 
+# The learned rules (PPY-a7174b): show, propose, accept, reject and retire what the announce drafter learned from people's edits; imported by the call like the lists.
+LEARNED_RULE_OPERATIONS = ("announcements_learned_rules_show", "announcements_learned_rules_propose", "announcements_learned_rules_accept", "announcements_learned_rules_reject", "announcements_learned_rules_retire")
+
+
+def _learned_rule_handler(name: str) -> Handler:
+    def handler(arguments: dict, caller: Caller) -> Outcome:
+        from papyrus_content.announcements.learned_rule_handlers import signed_in_handlers
+
+        return signed_in_handlers()[name](arguments, caller)
+    return handler
+
+
+HANDLERS.update({name: _learned_rule_handler(name) for name in LEARNED_RULE_OPERATIONS})
+
 # The editing window (PPY-e8ec54): versions, candidates, pinned blocks and unlock of a Delivery, imported by the call for the same reason.
 EDIT_OPERATIONS = ("announcements_draft", "announcements_candidate_choose", "announcements_pinned_change", "announcements_versions", "announcements_preview", "announcements_unlock", "announcements_example", "announcements_preferred",
                   "announcements_thread_show", "announcements_thread_start", "announcements_thread_save", "announcements_schedule")

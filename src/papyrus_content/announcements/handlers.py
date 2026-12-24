@@ -142,11 +142,13 @@ def x_services(client: Any, environ: Mapping[str, str] | None = None, *, model: 
         return [{key: layer.get(key) for key in ("scope", "itemId", "versionNumber", "contentHash")} for layer in writing["layers"]]
 
     def learned():
-        from . import learned_examples
+        from . import learned_examples, learned_rules
         from .deliveries import Deliveries
         from .post import LINK
 
-        return learned_examples.load(Deliveries(client), channel="x", kind="story_published", words_of=lambda text: LINK.sub("", text).strip())
+        read = learned_examples.load(Deliveries(client), channel="x", kind="story_published", words_of=lambda text: LINK.sub("", text).strip())
+        read.rules = learned_rules.accepted_for_site(client, channel="x", kind="story_published")
+        return read
 
     def said(story):
         from . import previous_said
