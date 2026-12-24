@@ -670,3 +670,10 @@ Distinctive's record (`distinctive.ttab`) exists already. Releasing this change 
    Without `UpdateItem` the router could never move a row from `starting` to `started` (a latent gap, harmless: the
    runner moves the row on); with the grant it does, and counts of rows work the same either way.
 5. Check with `papyrus procedures show --id distinctive.ttab` and `papyrus procedures runs list --id distinctive.ttab`.
+
+## Catching an agent up on a Story it missed
+
+The change feed wakes an agent when a change happens, and never sends an earlier change again. When an agent starts listening after a Story already reached what it listens for
+(a definition shipped later, or the agent was switched on later), `papyrus procedures catch-up --agent A --subject STORY --monitor M --publication P` builds the wakes the feed would
+have made from the Story's records as they stand now (its stage and each checklist step's state) and keeps the ones the agent's filters match. They carry the feed's own keys, so a wake
+the agent already ran for is reported as run and not sent. It is a dry run unless `--send` is given, and a switched-off agent is refused. A rating or a new version is not caught up.
