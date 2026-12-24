@@ -131,3 +131,12 @@ def test_the_proxy_forwards_the_verified_claims_and_the_input_unchanged_and_unwr
 
 def test_an_unverified_email_claim_is_forwarded_as_unverified():
     assert ops_proxy.forwarded_identity({"claims": {"email": "a@b.test", "email_verified": "false"}})["emailVerified"] is False
+
+
+def test_a_sent_copy_is_remembered_by_its_message_id_and_a_dry_run_is_not():
+    remembered: list[str] = []
+    mailer = Mailer()
+    wanted = {"issueId": "d-1", "listId": "weekly", "list": LIST, "words": WORDS, "releaseAt": "2026-12-21T12:00:00Z"}
+    for dry in (False, True):
+        trial_send(settings(), mailer, lambda: POSTAL, {"action": "test_send", "input": json.dumps({**wanted, "dryRun": dry}), "identity": STAFF}, remember=remembered.append)
+    assert remembered == ["message-1"]
