@@ -10,3 +10,5 @@
 .mom-article-body .papyrus-tweet-original-text { padding: var(--space-3) var(--space-4); border-radius: var(--radius-md); background: var(--paper); color: var(--ink); }
 .mom-article-body .papyrus-tweet-original-text p { margin: 0 0 var(--space-3); overflow-wrap: anywhere; }
 .mom-article-body .papyrus-tweet-original-text p:last-child { margin-bottom: 0; }
+.mom-article-body .papyrus-tweet-original > summary .papyrus-tweet-hide, .mom-article-body .papyrus-tweet-original[open] > summary .papyrus-tweet-show { display: none; }
+.mom-article-body .papyrus-tweet-original[open] > summary .papyrus-tweet-hide { display: inline; }

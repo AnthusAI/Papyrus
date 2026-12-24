@@ -227,7 +227,7 @@ def card_html_translation(context, label):
 @then('the card keeps the author\'s own words in Chinese inside a closed "{summary}" reveal that needs no script')
 def card_html_reveal(context, summary):
     html = _card(context, "en")
-    assert f"<details" in html and "<details open" not in html and f"<summary>{summary}</summary>" in html, html
+    assert f"<details" in html and "<details open" not in html and f'<span class="papyrus-tweet-show">{summary}</span>' in html and "papyrus-tweet-hide" in html, html
     assert 'class="papyrus-tweet-original-text" lang="zh"' in html and context.original_text.split()[0] in html, html
 
 

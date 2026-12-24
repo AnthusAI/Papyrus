@@ -265,7 +265,7 @@ def test_a_translated_card_shows_the_translation_first_and_the_original_in_a_clo
     request = TweetRequest("u", "1", "a")
     html = render_tweet(request, snapshot, TweetRendering(language="en"), None)
     assert '<div class="papyrus-tweet-text" lang="en"><p>Hello, world. Launched today.</p></div>' in html
-    assert "Translated by AI" in html and "<summary>Show original</summary>" in html and "<details open" not in html
+    assert "Translated by AI" in html and '<span class="papyrus-tweet-show">Show original</span><span class="papyrus-tweet-hide">Hide original</span>' in html and "<details open" not in html
     assert '<div class="papyrus-tweet-original-text" lang="zh"><p>你好，世界。今天发射成功。</p></div>' in html and "Original (zh)" in html
     spanish = render_tweet(request, snapshot, TweetRendering(language="es-419"), None)
     assert "Traducido por IA" not in spanish and "papyrus-tweet-translated" not in spanish   # no entry for Spanish: the original only

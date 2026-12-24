@@ -26,9 +26,10 @@ DEFAULT_LANGUAGE = "en"
 VIEW_ON_X = {"en": "View on X", "es": "Ver en X", "zh": "在 X 上查看"}
 INTERFACE_STRING_KEY = "tweet.view_on_x"
 #: The words of a card that shows a translation: the label beside the translated words, the reveal's summary and the label of the original. A site's own
-#: interface strings (``tweet.translated_by_ai``, ``tweet.show_original``, ``tweet.original``) win, as ``tweet.view_on_x`` does.
+#: interface strings (``tweet.translated_by_ai``, ``tweet.show_original``, ``tweet.hide_original``, ``tweet.original``) win, as ``tweet.view_on_x`` does.
 TRANSLATED_BY_AI = {"en": "Translated by AI", "es": "Traducido por IA", "zh": "由 AI 翻译"}
 SHOW_ORIGINAL = {"en": "Show original", "es": "Mostrar el original", "zh": "显示原文"}
+HIDE_ORIGINAL = {"en": "Hide original", "es": "Ocultar el original", "zh": "隐藏原文"}
 ORIGINAL = {"en": "Original", "es": "Original", "zh": "原文"}
 STYLE = ""  # the card is styled by the site's theme (``papyrus-tweet`` classes); core ships no CSS so a site's design system owns the look
 
@@ -118,6 +119,9 @@ class TweetRendering:
     def show_original(self) -> str:
         return self._chrome("tweet.show_original", SHOW_ORIGINAL)
 
+    def hide_original(self) -> str:
+        return self._chrome("tweet.hide_original", HIDE_ORIGINAL)
+
     def original(self) -> str:
         return self._chrome("tweet.original", ORIGINAL)
 
@@ -198,7 +202,7 @@ def render_tweet(request: TweetRequest, snapshot: Mapping[str, Any], rendering: 
         original_label = f"{rendering.original()} ({_q(original_language)})" if original_language else rendering.original()
         translation = (
             f'<p class="papyrus-tweet-translated">{_q(rendering.translated_by_ai())}</p>'
-            f'<details class="papyrus-tweet-original"><summary>{_q(rendering.show_original())}</summary>'
+            f'<details class="papyrus-tweet-original"><summary><span class="papyrus-tweet-show">{_q(rendering.show_original())}</span><span class="papyrus-tweet-hide">{_q(rendering.hide_original())}</span></summary>'
             f'<p class="papyrus-tweet-original-label">{original_label}</p>'
             f'<div class="papyrus-tweet-original-text"{original_lang}>{_paragraphs(str(view["originalText"]))}</div></details>'
         )
