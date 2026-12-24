@@ -92,7 +92,7 @@ def test_list_uses_the_signed_in_token_and_no_aws(env, monkeypatch):
     code, out, err = env.run(["list"], monkeypatch)
     assert code == 0 and [line for line in err.splitlines() if not line.startswith("papyrus requests:")] == []
     method, body, headers = env.requests[0]
-    assert body["variables"] == {"scope": "publication"} and "monitoringOverview" in body["query"]
+    assert body["variables"] == {"scope": "publication", "summary": True} and "monitoringOverview" in body["query"]
     assert headers["Authorization"] and "x-amz" not in " ".join(k.lower() for k in headers)
     result = json.loads(out)
     assert result["feeds"][0]["id"] == "feed-a" and result["usage"]["decisionsToday"] == 4 and result["router"]["mode"] == "live"
@@ -103,7 +103,7 @@ def test_list_json_prints_the_result_in_the_ok_envelope_and_scope_all_is_sent(en
     code, out, _ = env.run(["list", "--json", "--scope", "all"], monkeypatch)
     printed = json.loads(out)
     assert code == 0 and printed["ok"] is True and printed["result"]["feeds"] == OVERVIEW["feeds"]
-    assert env.requests[0][1]["variables"] == {"scope": "all"}
+    assert env.requests[0][1]["variables"] == {"scope": "all", "summary": True}
 
 
 def test_show_reads_one_feed_and_an_unknown_feed_is_not_found(env, monkeypatch):
