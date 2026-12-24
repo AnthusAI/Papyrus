@@ -15,7 +15,7 @@ from papyrus_content.markus_renderer.derive import derive_body
 from papyrus_content.projection.deploy_render import deploy_render_shell, drift_metric_line, queued_metric_line
 from papyrus_content.projection.freshness import FRESHNESS_TASK, check as freshness_check, metric_line as freshness_metric_line
 from papyrus_content.projection.lease import ProjectionLeaseHeld
-from papyrus_content.projection.publish_jobs import DONE, FAILED, QUEUED, RESUME_AFTER, RUNNING, publish_jobs_from_environment
+from papyrus_content.projection.publish_jobs import DEFERRED_TASK_PREFIX, DONE, FAILED, QUEUED, RESUME_AFTER, RUNNING, publish_jobs_from_environment
 from papyrus_content.projection.engine import project, project_all, project_item_pages
 from papyrus_content.projection.draft_trigger import DRAFT_PREVIEW_TASK, needs_build
 from papyrus_content.story_types import draft_previews_on
@@ -711,15 +711,39 @@ def run_freshness_check() -> dict:
         return {"ok": True, "skipped": "no projection lock table"}
     result = freshness_check(jobs)
     print(freshness_metric_line(result))
+    if result["oldestMinutes"] >= SWEEP_AFTER_MINUTES:
+        after_release(jobs)   # whatever is waiting this long lost its holder, or was deferred as the holder let go: ask for it again
     return {"ok": True, **result}
 
 
+SWEEP_AFTER_MINUTES = 10.0   # the freshness check asks again for work that has waited this long
+BUILD_TASKS = ("item", "item-pages", "drain", DEPLOY_RENDER_TASK)   # the tasks that queue themselves in the build queue when the site is busy
+
+
 def run_projection_task(task: dict, lambda_context=None) -> dict:
-    """An asynchronous projection task. Raising makes Lambda retry it, then send the event to the dead letter queue."""
+    """An asynchronous projection task. Raising makes Lambda retry it, then send the event to the dead letter queue: only a real error should.
+
+    A site that is busy is not an error. A task that finds the lease held is kept (``defer_projection_task``) and asked for again when the lease is let go, however
+    long that takes, so it never uses up its retries on waiting."""
     try:
         return _run_projection_task(task, lambda_context)
-    except ProjectionLeaseHeld as held:  # another projection of this publication outlasted the wait: retry later
-        raise ProjectionTaskFailed(str(held)) from held
+    except ProjectionLeaseHeld as held:  # another projection of this publication outlasted the wait
+        jobs = publish_jobs_from_environment()
+        if jobs is None or task.get("task") in BUILD_TASKS:
+            raise ProjectionTaskFailed(f"{task.get('task')}: {held}") from held
+        return defer_projection_task(jobs, task, held)
+
+
+def defer_projection_task(jobs, task: dict, held: ProjectionLeaseHeld) -> dict:
+    key = jobs.defer_task(task)
+    print(json.dumps({"event": "papyrus_projection_task_deferred", "task": task.get("task"), "key": key, "reason": str(held)[:300]}))
+    return {"ok": True, "deferred": True, "key": key}
+
+
+def replay_deferred_tasks(jobs) -> None:
+    """Ask again for each task that found the site busy; one that finds it busy again is deferred again."""
+    for task in jobs.take_deferred_tasks():
+        schedule_projection_task({key: value for key, value in task.items() if key != "tenantId"}, "deferred task")
 
 
 def _deadline_of(lambda_context) -> float:
@@ -830,7 +854,7 @@ def drain_queue(client, context, jobs, deadline: float, *, done: set[str], longe
     built: list[str] = []
     listing_memo = None
     while time.monotonic() < deadline:
-        waiting = sorted(jobs.queued_items() - done, key=drain_order)
+        waiting = sorted((item for item in jobs.queued_items() - done if not item.startswith(DEFERRED_TASK_PREFIX)), key=drain_order)
         waiting = oldest_request_first(jobs, waiting)
         if not waiting:
             break
@@ -884,20 +908,11 @@ def after_release(jobs) -> None:
     if jobs is None:
         return
     try:
-        if jobs.queued_items():
+        replay_deferred_tasks(jobs)
+        if any(not item.startswith(DEFERRED_TASK_PREFIX) for item in jobs.queued_items()):
             schedule_projection_task({"task": "drain"}, "queued publishes")
     except Exception as error:  # noqa: BLE001 - the queued builds' own retries still run
         print(json.dumps({"event": "papyrus_publish_drain_not_scheduled", "error": f"{type(error).__name__}: {error}"[:500]}))
-
-
-def queued_item_pages_checkpoint(jobs) -> tuple[str, str, float | None] | None:
-    """Read the one retryable continuation: a paused pass and no other queued work."""
-    if jobs.queued_items() != {ITEM_PAGES_JOB}:
-        return None
-    job = jobs.status(ITEM_PAGES_JOB)
-    if not job or job.get("state") != QUEUED or not job.get("jobId") or not job.get(RESUME_AFTER):
-        return None
-    return job["jobId"], job[RESUME_AFTER], job.get("updatedAt")
 
 
 def run_queued_build(client, task: dict, lambda_context=None) -> dict:
@@ -929,8 +944,6 @@ def run_queued_build(client, task: dict, lambda_context=None) -> dict:
         return {"ok": True, "paths": [*report.written, *report.deleted]}
     shorten_lease_wait(context, QUEUED_LEASE_WAIT_SECONDS)
     deadline = _deadline_of(lambda_context)
-    background_drain = kind == "drain" and callable(getattr(lambda_context, "get_remaining_time_in_millis", None))
-    checkpoint = queued_item_pages_checkpoint(jobs) if background_drain else None
     report = deploy_answer = None
     built: list[str] = []
     try:
@@ -961,23 +974,16 @@ def run_queued_build(client, task: dict, lambda_context=None) -> dict:
                 if state == QUEUED:
                     jobs.enqueue(item_id)
                 return {"ok": True, "queued": state == QUEUED, "coveredBy": job.get("jobId")}
-            # Turned away before, and still queued: a job is touched only when its build met a busy site (or was paused between two parts). One queued while a build
-            # of it runs is built again after that build.
-            waited = item_id in jobs.queued_items() and (
-                state == RUNNING or (state == QUEUED and float(job.get("updatedAt") or 0) > float(job.get("requestedAt") or 0))
-            )
-            jobs.enqueue(item_id)   # whoever holds the lease builds it before letting go; this task's retry is the backstop
+            # The build met a busy site: it stays queued, whoever holds the lease builds it before letting go, and if that holder dies the freshness sweep asks again
+            # (``run_freshness_check``). Waiting is not a failure, so it never uses up this task's retries (a retry was once the only backstop, and a site busy for longer
+            # than two retries dead-lettered builds that were queued all along: PPY-ad356a, PPY-5e1d47).
+            jobs.enqueue(item_id)
             if state not in (QUEUED, RUNNING):
                 job, _joined = jobs.request(item_id, None)   # a record of the wait, so the freshness alarm sees a build that is never picked up
             jobs.touch(item_id, job_id or job["jobId"])
-            if waited:
-                # It was queued before this wait ended with the site still busy, so the holder finds it when it looks at the queue on letting go. Failing
-                # again would only leave a dead letter for a build that is going to happen (PPY-ad356a).
-                return {"ok": True, "queued": True}
+            return {"ok": True, "queued": True}
         if kind == "drain":
-            if checkpoint is None or queued_item_pages_checkpoint(jobs) != checkpoint:
-                return {"ok": True, "busy": True}
-            # The identical paused item-only pass is still waiting. Use Lambda's one redelivery of this event instead of starting a second drain here.
+            return {"ok": True, "busy": True}
         raise
     after_release(jobs)
     if deploy_answer is not None:
