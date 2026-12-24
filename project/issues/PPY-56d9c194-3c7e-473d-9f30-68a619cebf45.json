@@ -10,9 +10,22 @@
   "parent": "PPY-074e8cce-bdb1-4305-8c69-865aea59941c",
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "55eb19ed-a55a-4e2c-b6d4-b08b175cf681",
+      "author": "unknown",
+      "text": "Ryan: this waits until the newsletter technology is built, reviewed and tested. The board does not allow an epic in backlog, so the epic stays open under the deferred initiative PPY-074e8c (Always-on: later) and every child is in backlog. Nobody works on it.",
+      "created_at": "2026-12-24T00:01:01.187838Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-sonnet-5-5",
+        "name": "board-reconcile-2026-12-23"
+      }
+    }
+  ],
   "created_at": "2026-12-24T00:00:20.211645Z",
-  "updated_at": "2026-12-24T00:00:20.212451Z",
+  "updated_at": "2026-12-24T00:01:01.197728Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
