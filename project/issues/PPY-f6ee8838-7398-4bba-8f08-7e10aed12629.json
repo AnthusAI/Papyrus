@@ -3,7 +3,7 @@
   "title": "Check existing coverage before pitching a Story",
   "description": "Ryan 2026-12-13. What happened: researching AI-assisted newsrooms, an agent searched the web before Papyrus and pitched an angle MoM already covered in Vibe Journalism (https://machines-on-machines.anth.us/articles/ai-is-coming-for-journalism/), same Tucson case and Reuters Institute reporting. The new material was narrower (Stuff's system treated an updated police release as a fresh story). The checklist's 'Add related associations' comes after drafting, too late to guide the pitch. A semantic corpus query also failed server-side (No module named 'tiktoken').\n\nDesign (Ryan's words, the why): add a checklist item 'Check existing coverage' before committing to a pitch. Papyrus pulls a short list of relevant published Stories and active drafts, with links and what each already covers. The agent records what the new evidence adds and recommends update, follow-up, or new story. A failed lookup is reported as NOT CHECKED, never as 'no prior coverage'. Start with keyword search and existing Story-Reference links; use the topic model's clusters to find related coverage across sections and wording, including older Stories. Read the actual Stories before deciding what overlaps. Keep this lookup separate from the recent-Reference trend scan: one finds emerging leads, the other checks leads against the full archive. Shared engine logic, every site; CLI and MCP.\n\nAcceptance test: give an agent the Stuff report without naming either MoM article; it surfaces Vibe Journalism before pitching and explains what Stuff adds.",
   "type": "epic",
-  "status": "open",
+  "status": "closed",
   "priority": 1,
   "assignee": null,
   "creator": null,
@@ -24,11 +24,23 @@
       "text": "Merged to develop 2026-12-13 as #2704 (pitch-stage only, never a publish gate; free-text leads embedded for the topic check). Ships in 6.25.",
       "created_at": "2026-12-13T12:33:44.325428Z",
       "comment_type": "default"
+    },
+    {
+      "id": "a479dd0b-eab6-440a-8ae6-72671459801d",
+      "author": "unknown",
+      "text": "Closing 2026-12-24 (board reconcile): merged as #2704 (v6.25.0): the coverage check runs at the pitch stage only and never gates publishing; acceptance scenario in features_backend/stories/existing-coverage-lookup.feature.",
+      "created_at": "2026-12-24T00:07:56.836811Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-sonnet-5-5",
+        "name": "board-reconcile-2026-12-23"
+      }
     }
   ],
   "created_at": "2026-12-13T10:49:16.266698Z",
-  "updated_at": "2026-12-13T12:33:44.325693Z",
-  "closed_at": null,
+  "updated_at": "2026-12-24T00:07:57.450349Z",
+  "closed_at": "2026-12-24T00:07:57.450060Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {}
