@@ -37,9 +37,57 @@ def no_record(context):
     context.site = SiteClient([])
 
 
+def read_without_waiting(context):
+    from papyrus_content import monitoring_router
+
+    previous = monitoring_router.AUTOMATION_READ_RETRY_SECONDS
+    monitoring_router.AUTOMATION_READ_RETRY_SECONDS = 0
+    context.add_cleanup(setattr, monitoring_router, "AUTOMATION_READ_RETRY_SECONDS", previous)
+
+
 @given("the router cannot read the site's automation records")
 def unreadable(context):
+    read_without_waiting(context)
     context.site = SiteClient(error=PermissionError("not authorized to call listAutomations"))
+
+
+@given("the router fails to read the site's automation records twice and then reads them")
+def unreadable_twice(context):
+    read_without_waiting(context)
+    context.site = SiteClient([automation_row()], error=TimeoutError("AppSync timed out"), failures_before_success=2)
+
+
+@when("the site's automation records can be read again")
+def readable_again(context):
+    context.site.error = None
+    context.site.rows = [automation_row()]
+
+
+@when("the router sweeps again later")
+def sweep_again_later(context):
+    sweep_later(context)
+
+
+@then("one open flag says the router cannot read the automations")
+def one_open_flag(context):
+    flags = [row for row in context.site.reviews.values() if row["mode"] == "flag" and row["state"] == "open"]
+    assert len(flags) == 1 and "cannot read the site's automations" in flags[0]["reason"]
+
+
+@then("both waiting items start")
+def both_waiting_items_start(context):
+    assert len(context.started) == 2 and context.counts["procedureRetried"] == 2
+    assert {row["status"] for row in trigger_rows(context.monitor_table)} == {"started"}
+
+
+@then("no flag about the automations was raised")
+def no_flag(context):
+    assert context.site.reviews == {}
+
+
+@then("the flag is withdrawn")
+def flag_withdrawn(context):
+    assert [row["state"] for row in context.site.reviews.values()] == ["withdrawn"]
 
 
 @given("the site has an automation for a different procedure")
