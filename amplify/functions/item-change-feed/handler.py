@@ -69,8 +69,9 @@ def wake_gate(site, environment) -> Any:
                          review=lambda **found: gate.raise_loop_review(client, **found))
 
 
-def handler(event: dict[str, Any], context: Any = None, *, index=None, send=None, environment=None, gate=None) -> dict[str, Any]:
+def handler(event: dict[str, Any], context: Any = None, *, index=None, send=None, environment=None, gate=None, enabled=None) -> dict[str, Any]:
     from papyrus_content import item_change_feed
+    from papyrus_content.agent_enabled import AutomationEnabledReader
     from papyrus_content.agent_wakes import wake_sender
     from papyrus_content.localize.dispatch import decode_image
 
@@ -85,7 +86,8 @@ def handler(event: dict[str, Any], context: Any = None, *, index=None, send=None
         record_activity = partial(capture_item_activity, tenant_id=site.tenant_id, table=table, db=boto3.client("dynamodb"))
     result = item_change_feed.handle(event.get("Records", []), decode=decode_image, listeners=lambda: (index or listener_index(site)).document(),
                                      send=send or wake_sender(), site=site, record_activity=record_activity,
-                                     gate=gate or (wake_gate(site, environment) if event.get("Records") else None))
+                                     gate=gate or (wake_gate(site, environment) if event.get("Records") else None),
+                                     enabled=enabled if enabled is not None else (AutomationEnabledReader(site_client(site)) if event.get("Records") else None))
     failures = result["batchItemFailures"]
     if draft_function := (environment.get("PAPYRUS_DRAFT_PREVIEW_FUNCTION") or "").strip():
         # A site that serves draft previews: ask content-actions to build each changed Story's draft page (papyrus_content.projection.draft_trigger).
