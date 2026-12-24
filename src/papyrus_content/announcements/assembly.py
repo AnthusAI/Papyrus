@@ -70,6 +70,7 @@ class Filled:
     left_out: dict[str, str] = field(default_factory=dict)
     removed: list[str] = field(default_factory=list)
     trimmed: list[str] = field(default_factory=list)
+    readdressed: list[str] = field(default_factory=list)
     too_big_for_people: bool = False
     kept: list[str] = field(default_factory=list)
     saved: Saved | None = None
@@ -97,6 +98,15 @@ def slots_of(head: Mapping[str, Any] | None) -> dict[str, str]:
 
 def removed_of(head: Mapping[str, Any] | None) -> list[dict[str, Any]]:
     return [dict(record) for record in (head or {}).get("removed") or []]
+
+
+def same_story_page(old: str, new: str) -> bool:
+    """Whether two addresses are one Story's page under two slugs: the same site, the same section and the same public id, only the slug after it differing. A link a person set to somewhere else is not."""
+    from urllib.parse import urlsplit
+
+    before, after = urlsplit(old), urlsplit(new)
+    first, second = [part for part in before.path.split("/") if part], [part for part in after.path.split("/") if part]
+    return before.netloc == after.netloc and len(first) >= 2 and len(second) >= 2 and first[:2] == second[:2]
 
 
 def block_of(blocks: Sequence[str], url: str) -> int | None:
@@ -181,7 +191,7 @@ class Assembly:
         replaces = int(row["version"])
 
         def compose(current: dict[str, Any], head: dict[str, Any] | None, head_text: str, number: int) -> Composed:
-            answer.added, answer.left_out, answer.removed, answer.trimmed, answer.too_big_for_people = [], {}, [], [], False
+            answer.added, answer.left_out, answer.removed, answer.trimmed, answer.readdressed, answer.too_big_for_people = [], {}, [], [], [], False
             blocks = dt.split_blocks(head_text)
             flags = dt.flags_of(head, blocks)
             stories, removed = dict(slots_of(head)), _noticed(blocks, slots_of(head), removed_of(head), head)
@@ -206,6 +216,17 @@ class Assembly:
                     del texts[index], kept[index]
                     del stories[url]
                     answer.removed.append(story)
+            current_address = {pick.story: pick.url for pick in picks}
+            for url, story in list(stories.items()):
+                index, address = block_of(texts, url), current_address.get(story)
+                if index is None or address is None or address == url:
+                    continue
+                written_by_machine = kept[index].owner == dt.MACHINE and not kept[index].pinned
+                if not written_by_machine and not same_story_page(url, address):
+                    continue
+                texts[index] = texts[index].replace(url, address)
+                stories = {(address if held_url == url else held_url): held_story for held_url, held_story in stories.items()}
+                answer.readdressed.append(story)
             held_groups = {groups[story]: story for story in stories.values() if groups and story in groups}
             full = False
             if trim and fits is not None and texts and not fits(texts):
@@ -264,7 +285,7 @@ class Assembly:
             answer.kept = list(stories.values())
             extra = {"stories": stories, "removed": removed, "leftOut": left, **({"closing": last.strip() if last else None} if closing is not None else {})}
             return Composed(texts, kept, head.get("imageKey") if head else None, entry_extra=extra, may_be_empty=True,
-                            force=bool(answer.removed) or bool(answer.trimmed) or removed != removed_of(head) or left != dict((head or {}).get("leftOut") or {})
+                            force=bool(answer.removed) or bool(answer.trimmed) or bool(answer.readdressed) or removed != removed_of(head) or left != dict((head or {}).get("leftOut") or {})
                             or (closing is not None and (last.strip() if last and texts else None) != (str(had_closing).strip() if had_closing else None)))
 
         if dry_run:
@@ -274,7 +295,7 @@ class Assembly:
         try:
             answer.saved = self.versions._write(delivery_id, replaces=replaces, by=by, owner=dt.MACHINE, compose=compose, note="refilled", now=now)
         except (StaleVersion, Locked, NotEditable) as refused:
-            answer.added, answer.left_out, answer.removed, answer.trimmed = [], {}, [], []
+            answer.added, answer.left_out, answer.removed, answer.trimmed, answer.readdressed = [], {}, [], [], []
             answer.saved = Saved(self.versions.row(delivery_id), None, DROPPED, f"Dropped: {refused}")
         return answer
 

@@ -338,7 +338,7 @@ A delivery list can give each issue a web page that holds the whole issue. Set b
 and the settings are refused when the section does not exist on the site. A list with neither has no page and no closing line.
 
 - **At assembly** the page is made as an unpublished Story of that type in that section, once per issue (its once-only key names it, so a reassembly finds it). Its public id, and so its address,
-  is fixed from then on. Its words are the Stories in the email, then those left out for size, each linked to its own page. They are saved as a new draft only when they change.
+  is fixed from then on. Its words are the email's own intro, then the Stories in the email, then those left out for size, each in the form of the email's entry: its headline linked to its own page, its picture when it has one, then its summary. The lead Story's picture opens the page and is not repeated. A Story is matched by its identity, never its address, so it cannot be in both lists. A refill also points each machine-written entry at its Story's current public address (a person's own words are left alone). The words are saved as a new draft only when they change.
 - **The closing line** is the issue's last block when anything was left out: "N more stories didn't fit in this email. Read all of the issue on the web." linking to the page's address. It is
   the machine's block: a refill removes it, fills, and puts it back, and it is kept out of the size of the fill by reserving room for it, so adding it can never pass the limit. A person approves
   the exact words, and nothing rewrites an approved Delivery.

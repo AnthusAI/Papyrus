@@ -253,13 +253,33 @@ def _size_and_closing(entry: Mapping[str, Any], page_url: str | None) -> tuple[C
 
 
 def _write_landing_page(services: Services, entry: Mapping[str, Any], key: str, assembly: Assembly, delivery_id: str, filled: Filled, qualified: Sequence[Qualified], now: str) -> None:
-    """The landing page's words: the Stories the email carries, then those left out for size, each linked to its own page. Saved as the page Story's next draft only when they changed."""
+    """The landing page's words: the Stories the email carries, each as the email shows it (headline linked to its page, its picture, its summary), then those left out for size in the same form.
+    A Story is matched by its identity, never by its address, so one cannot be in both lists, and each is linked by the address the issue holds, which a refill keeps current. Saved as the page
+    Story's next draft only when the words changed."""
     if services.write_landing_page is None:
         return
-    titles = {story.lineage: (story.title, story.url) for story in qualified}
-    in_email = [{"title": item["title"] or item["story"], "url": item["url"]} for item in issue_entries(assembly, services.announcements.deliveries, delivery_id)]
-    left = [{"title": titles[story][0], "url": titles[story][1]} for story, why in (filled.left_out or {}).items() if why == TOO_BIG and story in titles]
-    services.write_landing_page(entry, key, landing_page.page_markus("", in_email, left), now)
+    from .roundup_email import intro_of, parse
+
+    row = assembly.versions.row(delivery_id)
+    issue = parse(assembly.versions.text(row) or "")
+    by_address = {item.url: item for item in issue.entries if item.url}
+    in_email_stories: set[str] = set()
+    in_email: list[dict[str, Any]] = []
+    for slot in assembly.slots(delivery_id):
+        found = by_address.get(slot["url"])
+        if found is not None:
+            in_email_stories.add(slot["story"])
+            in_email.append(_page_entry(found))
+    left = [_page_entry(parse(blurb_of(story)).entries[0]) for story in qualified
+            if story.lineage not in in_email_stories and (filled.left_out or {}).get(story.lineage) == TOO_BIG]
+    services.write_landing_page(entry, key, landing_page.page_markus(intro_of(issue, entry), in_email, left), now)
+
+
+def _page_entry(item: Any) -> dict[str, Any]:
+    shown: dict[str, Any] = {"title": item.title, "url": item.url, "text": item.text}
+    if item.picture:
+        shown["picture"] = {"src": item.picture.src, "alt": item.picture.alt}
+    return shown
 
 
 def issue_entries(assembly: Assembly, deliveries: Any, delivery_id: str) -> list[dict[str, Any]]:

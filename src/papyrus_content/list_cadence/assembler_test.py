@@ -308,3 +308,88 @@ def test_the_next_issue_does_not_start_while_an_approved_one_is_about_to_go():
     site.deliveries.approve(issue(site), version=1, by="ryan", now=NOW)
     (done,) = site.run(now="2026-11-23T09:00:00Z")   # the list's tick, at the moment the approved issue goes
     assert done.code == "earlier_issue_going" and site.announcements.by_dedupe_key(NEXT_KEY) is None and issue(site)["state"] == "ready"
+
+
+PAGE_ADDRESS = f"{ORIGIN}/issues/5c153da7/2026-w48/"
+
+
+def site_with_a_landing_page(**changes):
+    site = Site(lists=document(issueType="newsletter_issue", archiveSection="issues", **changes))
+    site.pages = []
+    site.services.landing_page = lambda entry, key, title, now: PAGE_ADDRESS
+    site.services.write_landing_page = lambda entry, key, markus, now: site.pages.append(markus)
+    return site
+
+
+def test_the_landing_page_carries_each_story_as_the_email_does_with_the_emails_own_intro():
+    import dataclasses
+
+    site = site_with_a_landing_page()
+    site.qualified = [dataclasses.replace(story("tide-tables", 5), paragraph="The tables are out."), story("slow-water", 3)]
+    site.run()
+    page = site.pages[-1]
+    assert page.startswith("2 stories from the past week.") and "## In your email" in page
+    assert f"### [Tide Tables]({ORIGIN}/tide-tables)\n\nAbout tide-tables. The tables are out." in page
+    assert "Also this issue" not in page
+
+
+def test_a_story_whose_address_changed_keeps_one_entry_linked_by_its_current_address_and_is_never_listed_twice():
+    import dataclasses
+
+    site = site_with_a_landing_page()
+    site.qualified = [story("tide-tables", 5), story("slow-water", 4)]
+    site.run()
+    moved = f"{ORIGIN}/articles/tide-tables-renamed"
+    site.qualified = [dataclasses.replace(story("tide-tables", 5), url=moved), story("slow-water", 4)]
+    (done,) = site.run()
+    text = site.deliveries.text(issue(site))
+    assert f"({moved})" in text and f"({ORIGIN}/tide-tables)" not in text and done.version == 2
+    page = site.pages[-1]
+    assert page.count("Tide Tables") == 1 and f"({moved})" in page and "Also this issue" not in page
+
+
+def test_the_stories_left_out_for_size_are_on_the_page_in_the_same_form_and_none_is_in_both_lists():
+    import dataclasses
+
+    site = site_with_a_landing_page(maxEmailBytes=12_000)
+    long_words = "A long account of what happened. " * 120
+    site.qualified = [dataclasses.replace(story(name, 5 if index < 3 else 4), paragraph=long_words) for index, name in enumerate(["tide-tables", "slow-water", "deep-time", "old-maps"])]
+    site.run()
+    site.run()
+    page = site.pages[-1]
+    kept, left = page.split("## Also this issue")[0], page.split("## Also this issue")[1]
+    assert kept.count("### [") >= 1 and left.count("### [") >= 1 and "![" not in left.split("###")[0]
+    titles = ("Tide Tables", "Slow Water", "Deep Time", "Old Maps")
+    assert [title for title in titles if title in kept and title in left] == [] and [title for title in titles if title in kept or title in left] == list(titles)
+
+
+def test_a_refill_repoints_a_persons_or_pinned_slot_at_the_same_storys_current_page_and_changes_nothing_else():
+    import dataclasses
+
+    site = Site()
+    old = f"{ORIGIN}/posts/a1b2c3d4/draft-title"
+    new = f"{ORIGIN}/posts/a1b2c3d4/proper-title"
+    site.qualified = [dataclasses.replace(story("tide-tables", 5), url=old), dataclasses.replace(story("slow-water", 4), url=f"{ORIGIN}/posts/e5f6a7b8/water")]
+    site.run()
+    documents = site.deliveries
+    row = issue(site)
+    Assembly(documents).rewrite(row["id"], "tide-tables", f"[My words]({old}) A person wrote this.", replaces=1, by="ada", url=old, now=NOW)
+    Assembly(documents).pin(row["id"], "slow-water", replaces=2, by="ada", now=NOW)
+    site.qualified = [dataclasses.replace(story("tide-tables", 5), url=new), dataclasses.replace(story("slow-water", 4), url=f"{ORIGIN}/posts/e5f6a7b8/renamed-water")]
+    site.run()
+    text = site.deliveries.text(issue(site))
+    assert f"[My words]({new}) A person wrote this." in text
+    assert f"/posts/e5f6a7b8/renamed-water" in text and f"{old})" not in text
+
+
+def test_a_link_a_person_pointed_somewhere_else_is_not_repointed():
+    import dataclasses
+
+    site = Site()
+    site.qualified = [story("tide-tables", 5)]
+    site.run()
+    row = issue(site)
+    Assembly(site.deliveries).rewrite(row["id"], "tide-tables", "[Their pick](https://elsewhere.example/their-page) Words.", replaces=1, by="ada", url="https://elsewhere.example/their-page", now=NOW)
+    site.qualified = [dataclasses.replace(story("tide-tables", 5), url=f"{ORIGIN}/posts/a1b2c3d4/proper-title")]
+    site.run()
+    assert "[Their pick](https://elsewhere.example/their-page) Words." in site.deliveries.text(issue(site))
