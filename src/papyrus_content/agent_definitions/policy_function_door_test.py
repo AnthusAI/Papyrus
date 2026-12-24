@@ -41,6 +41,14 @@ def test_the_hosted_tools_send_agent_policy_changes_to_the_policy_function_inste
     assert isinstance(cli._policy_store_for_site(ClientThatRecordsWhatItSends()), RemoteAgentPolicyStore)
 
 
+def test_the_hosted_tools_send_learned_rule_changes_to_the_policy_function_instead_of_writing_them(monkeypatch):
+    from papyrus_content.announcements.learned_rules import LearnedRulesStore, RemoteLearnedRulesStore
+
+    on_the_function_lane_of_the_hosted_tools(monkeypatch)
+    assert isinstance(cli.learned_rules_store_for_site(ClientThatRecordsWhatItSends()), RemoteLearnedRulesStore)
+    assert type(cli.learned_rules_store_for_site(SimpleNamespace())) is LearnedRulesStore
+
+
 def test_updating_and_deleting_a_list_from_the_hosted_tools_each_send_one_request_and_write_nothing(monkeypatch):
     on_the_function_lane_of_the_hosted_tools(monkeypatch)
     client = ClientThatRecordsWhatItSends()

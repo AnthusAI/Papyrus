@@ -1311,6 +1311,11 @@ export function defineSiteBackend(papyrusSite: PapyrusSite, options: DefineSiteB
     const agentPolicyLambda = backend.agentPolicy.resources.lambda as LambdaFunction;
     contentActionsLambda.addEnvironment("PAPYRUS_AGENT_POLICY_FUNCTION", agentPolicyLambda.functionName);
     contentActionsLambda.addToRolePolicy(new PolicyStatement({ actions: ["lambda:InvokeFunction"], resources: [agentPolicyLambda.functionArn] }));
+    // The learned rules page changes the rules through the image service function's announcements door, which sends each change to the agent-policy function with the identity it was called with
+    // (announcements/learned_door.py): the function may invoke that one function and nothing else, and the function still checks the admin group on the identity it is given.
+    const imageServiceLambda = backend.imageService.resources.lambda as LambdaFunction;
+    imageServiceLambda.addEnvironment("PAPYRUS_AGENT_POLICY_FUNCTION", agentPolicyLambda.functionName);
+    imageServiceLambda.addToRolePolicy(new PolicyStatement({ actions: ["lambda:InvokeFunction"], resources: [agentPolicyLambda.functionArn] }));
   }
   wirePlugins(backend, plugins, contentActionsLambda, s3ProjectionPublication !== undefined);
   if (feedStreams !== undefined) {

@@ -1,0 +1,12 @@
+{
+  "agentPolicyFunctionObjectKeyPatterns": [
+    "tenants/*/site/agents/*",
+    "tenants/*/site/lists/*",
+    "tenants/*/site/learned_rules/*"
+  ],
+  "imageServiceReadOnlySiteDocumentKinds": ["agents", "lists", "learned_rules"],
+  "imageServiceAppsyncFieldsForLearnedRules": [
+    "Query/fields/listDeliveriesByAccountKeyAndCreatedAt",
+    "Query/fields/listDeliveriesByExampleKeyAndExampleAt"
+  ]
+}
