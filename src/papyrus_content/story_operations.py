@@ -1068,6 +1068,13 @@ def _refresh_tweets(client: Any, arguments: dict, caller: Caller, services: Serv
             raise Refused("unknown-post", f"This Story does not embed the post {wanted}. It embeds: {', '.join(post.post_id for post in posts)}.")
     refreshed = with_tweet_snapshots(front_matter, body, None, refresh={wanted} if wanted else {"*"}, language=row.get("language"))
     warnings = embedded_post_warnings(refreshed, body, row.get("language"))
+    from .tweet_translation import LAST_FAILURE_REASONS
+
+    reasons = LAST_FAILURE_REASONS.get()
+    for warning in warnings:
+        post_id = next((post.post_id for post in posts if post.post_id in warning["message"]), None)
+        if warning["code"] == "tweet-translation-missing" and post_id in reasons:
+            warning["message"] += f" Why: {reasons[post_id]}."
     said = {"warnings": warnings} if warnings else {}
     if refreshed == front_matter:
         return {**said, "changed": False, "lineageId": lineage, "versionId": row["id"], "posts": [post.post_id for post in posts],

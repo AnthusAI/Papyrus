@@ -6,7 +6,7 @@
     "modelCases": 519,
     "indexCases": 237,
     "subscriptionCases": 9,
-    "operationCases": 158,
+    "operationCases": 164,
     "functionCases": 86,
     "surfaceCases": 9
   },
@@ -6217,6 +6217,54 @@
       "subject": "agentWake",
       "operation": "call-scope",
       "probe": "alpha calls agentWake with input chosen to reach \"beta\"",
+      "expect": "denied, or returns nothing of \"beta\""
+    },
+    {
+      "id": "operation:announcementsLinkedInBegin",
+      "kind": "operation",
+      "subject": "announcementsLinkedInBegin",
+      "operation": "call-scope",
+      "probe": "alpha calls announcementsLinkedInBegin with input chosen to reach \"beta\"",
+      "expect": "denied, or returns nothing of \"beta\""
+    },
+    {
+      "id": "operation:announcementsLinkedInComplete",
+      "kind": "operation",
+      "subject": "announcementsLinkedInComplete",
+      "operation": "call-scope",
+      "probe": "alpha calls announcementsLinkedInComplete with input chosen to reach \"beta\"",
+      "expect": "denied, or returns nothing of \"beta\""
+    },
+    {
+      "id": "operation:announcementsLinkedInDisconnect",
+      "kind": "operation",
+      "subject": "announcementsLinkedInDisconnect",
+      "operation": "call-scope",
+      "probe": "alpha calls announcementsLinkedInDisconnect with input chosen to reach \"beta\"",
+      "expect": "denied, or returns nothing of \"beta\""
+    },
+    {
+      "id": "operation:announcementsLinkedInSaveApp",
+      "kind": "operation",
+      "subject": "announcementsLinkedInSaveApp",
+      "operation": "call-scope",
+      "probe": "alpha calls announcementsLinkedInSaveApp with input chosen to reach \"beta\"",
+      "expect": "denied, or returns nothing of \"beta\""
+    },
+    {
+      "id": "operation:announcementsLinkedInSetAuthor",
+      "kind": "operation",
+      "subject": "announcementsLinkedInSetAuthor",
+      "operation": "call-scope",
+      "probe": "alpha calls announcementsLinkedInSetAuthor with input chosen to reach \"beta\"",
+      "expect": "denied, or returns nothing of \"beta\""
+    },
+    {
+      "id": "operation:announcementsLinkedInStatus",
+      "kind": "operation",
+      "subject": "announcementsLinkedInStatus",
+      "operation": "call-scope",
+      "probe": "alpha calls announcementsLinkedInStatus with input chosen to reach \"beta\"",
       "expect": "denied, or returns nothing of \"beta\""
     },
     {

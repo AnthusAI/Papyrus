@@ -11,7 +11,7 @@ from papyrus_content.appsync_event import (
 )
 
 OPERATIONS = sorted(actions.READS | actions.CHANGES)
-# What the page's nine calls become on the way to the Lambda; scripts/test-announcements.ts checks the page sends exactly these.
+# What the page's calls become on the way to the Lambda; scripts/test-announcements.ts checks the page sends exactly these.
 PAGE_REQUESTS = json.loads((Path(__file__).resolve().parents[3] / "features_backend" / "fixtures" / "announcements-page-requests.json").read_text())
 
 
@@ -22,6 +22,7 @@ COMMAND_LINE_ONLY = {"announcementsXSpend"}
 def ran(monkeypatch):
     calls = []
     monkeypatch.setattr(actions, "handle", lambda operation, payload, groups, actor, accounts, settings, ledger=None, **_: calls.append((operation, payload, groups, actor)) or {"ok": True})
+    monkeypatch.setattr(actions, "handle_linkedin", lambda operation, payload, groups, actor, linkedin, **_: calls.append((operation, payload, groups, actor)) or {"ok": True})   # the LinkedIn operations take their own door
     return calls
 
 
@@ -53,7 +54,7 @@ def test_the_requests_the_page_sends_each_run_the_operation_they_name(ran):
     answers = [actions.handle_event(event, accounts=None, settings=None) for event in PAGE_REQUESTS]
     assert answers == [{"ok": True}] * len(PAGE_REQUESTS)
     assert [operation for operation, *_ in ran] == [event["fieldName"] for event in PAGE_REQUESTS]
-    assert sorted(operation for operation, *_ in ran) == [name for name in OPERATIONS if name not in COMMAND_LINE_ONLY]   # the page never asks the ledger: the command line does
+    assert sorted(operation for operation, *_ in ran) == sorted([name for name in OPERATIONS if name not in COMMAND_LINE_ONLY] + sorted(actions.LINKEDIN_OPERATIONS))   # the page never asks the ledger: the command line does
     assert [payload for _, payload, *_ in ran] == [json.loads(event["arguments"]["input"]) for event in PAGE_REQUESTS]
 
 

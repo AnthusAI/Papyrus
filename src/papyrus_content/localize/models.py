@@ -178,10 +178,10 @@ def _register(notes: list[str]) -> str:
 class ResponsesModels:
     """GPT-6 Luna through the Responses API. ``transport`` is replaceable (tests pass a scripted fake; nothing in a test reaches the network)."""
 
-    def __init__(self, spend: Spend, *, transport: Transport | None = None, model: str = MODEL, api_key: str | None = None):
+    def __init__(self, spend: Spend, *, transport: Transport | None = None, model: str = MODEL, api_key: str | None = None, request_timeout_seconds: int = REQUEST_TIMEOUT_SECONDS):
         self.model = model
         self.spend = spend
-        self._transport = transport or _openai_transport(api_key if api_key is not None else os.environ.get("OPENAI_API_KEY", ""))
+        self._transport = transport or _openai_transport(api_key if api_key is not None else os.environ.get("OPENAI_API_KEY", ""), request_timeout_seconds)
 
     def _structured(self, purpose: str, system: str, user: str, schema: Mapping[str, Any], name: str) -> dict[str, Any]:
         payload = {"model": self.model, "instructions": system, "input": user, "store": False,
@@ -249,7 +249,7 @@ def _output_text(body: Mapping[str, Any]) -> str | None:
     return None
 
 
-def _openai_transport(api_key: str) -> Transport:
+def _openai_transport(api_key: str, request_timeout_seconds: int = REQUEST_TIMEOUT_SECONDS) -> Transport:
     def send(payload: dict[str, Any]) -> dict[str, Any]:
         if not api_key:
             raise ModelUnavailable("OPENAI_API_KEY is not set in this process, so no model can be called")
@@ -258,7 +258,7 @@ def _openai_transport(api_key: str) -> Transport:
             request = urllib.request.Request(RESPONSES_URL, data=data, method="POST",
                                              headers={"Content-Type": "application/json", "Authorization": f"Bearer {api_key}"})
             try:
-                with urllib.request.urlopen(request, timeout=REQUEST_TIMEOUT_SECONDS) as response:  # noqa: S310 - fixed https URL
+                with urllib.request.urlopen(request, timeout=request_timeout_seconds) as response:  # noqa: S310 - fixed https URL
                     return json.loads(response.read().decode("utf-8"))
             except urllib.error.HTTPError as error:
                 detail = error.read().decode("utf-8", errors="replace")[:300]

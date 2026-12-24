@@ -63,6 +63,8 @@ def _announcements() -> tuple[RegisteredCommand, ...]:
         op("lists-update", "announcements_lists_update", extra=ENTRY), op("lists-delete", "announcements_lists_delete"), op("connection-show", "announcements_account_connect"),
         op("learned-show", "announcements_learned_rules_show"), op("learned-propose", "announcements_learned_rules_propose"),
         op("learned-accept", "announcements_learned_rules_accept"), op("learned-reject", "announcements_learned_rules_reject"), op("learned-retire", "announcements_learned_rules_retire"),
+        op("linkedin-show", "announcements_linkedin_status"), op("linkedin-author", "announcements_linkedin_set_author"), op("linkedin-connect", "announcements_linkedin_connect"),
+        op("linkedin-complete", "announcements_linkedin_complete"), op("linkedin-disconnect", "announcements_linkedin_disconnect"),
     )
 
 

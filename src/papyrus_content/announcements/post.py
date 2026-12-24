@@ -21,13 +21,14 @@ LINK = re.compile(r"https?://[^\s<>\"']+")
 SEPARATOR = "\n\n"
 
 
-def tagged_link(url: str) -> str:
-    """The Story's address with the announcement UTM tags added (existing query parameters are kept, existing UTM tags are replaced)."""
+def tagged_link(url: str, source: str = "x") -> str:
+    """The Story's address with the announcement UTM tags added for the channel named by ``source`` (existing query parameters are kept, existing UTM tags are replaced)."""
     parts = urlsplit(url)
     if parts.scheme not in ("http", "https") or not parts.netloc:
         raise ValueError(f"A post links to a web address, not {url!r}.")
-    kept = [(name, value) for name, value in parse_qsl(parts.query, keep_blank_values=True) if name not in dict(UTM)]
-    return urlunsplit((parts.scheme, parts.netloc, parts.path, urlencode(kept + list(UTM)), ""))
+    tags = (("utm_source", source), *UTM[1:])
+    kept = [(name, value) for name, value in parse_qsl(parts.query, keep_blank_values=True) if name not in dict(tags)]
+    return urlunsplit((parts.scheme, parts.netloc, parts.path, urlencode(kept + list(tags)), ""))
 
 
 def _weight_of(character: str) -> int:

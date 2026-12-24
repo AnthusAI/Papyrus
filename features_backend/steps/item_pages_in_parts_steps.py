@@ -146,10 +146,10 @@ def step_normal_busy(context) -> None:
     assert case.item_page_parts == context.parts_before_busy and len(case.scheduled) == context.tasks_before_retry, case.scheduled
 
 
-@then("the invocation fails for redelivery and the checkpoint remains queued")
+@then("the busy continuation is no failure and the checkpoint remains queued")
 def step_redelivery_pending(context) -> None:
     case = context.parts_case
-    assert isinstance(context.continuation_result, handler.ProjectionTaskFailed), context.continuation_result
+    assert context.continuation_result == {"ok": True, "busy": True}, context.continuation_result
     assert context.acquisition_waits == [handler.QUEUED_LEASE_WAIT_SECONDS], context.acquisition_waits
     assert case.item_page_parts == [None], case.item_page_parts
     status = case.jobs_status(PASS)
@@ -157,7 +157,7 @@ def step_redelivery_pending(context) -> None:
     assert len(case.scheduled) == context.tasks_before_retry, case.scheduled
 
 
-@when("the same continuation is redelivered after the lease clears")
+@when("the same continuation is asked for again after the lease clears")
 def step_same_continuation(context) -> None:
     result = handler.handler(context.continuation, _invocation(900))
     assert result["ok"], result

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import dataclasses
 import json
+import time
 from functools import cached_property
 from pathlib import PurePosixPath
 from typing import Any
@@ -133,6 +134,8 @@ def with_saved_version(site: SiteIndex, summary: ItemSummary) -> SiteIndex:
 NO_PREVIEW_STAGES = ("spiked", "retired", "published")
 
 
+LISTING_CLOCK_MARGIN_SECONDS = 2.0   # the job's clock and the read's are two machines': a remembered listing must be at least this much newer than the request
+
 class PublishedContentSource:
     """Published items of one site, read through an authoring (IAM) GraphQL client."""
 
@@ -147,6 +150,10 @@ class PublishedContentSource:
         self.body_cache: BodyCache | None = None
         #: ``{item id: (summary, version fingerprint)}`` from the last :meth:`site_index`, so a body can be taken from the cache without a read.
         self._indexed: dict[str, tuple[ItemSummary, str | None]] = {}
+        #: The last read of the published listing and when it began (``time.time``). A drain hands it from one build to the next (``handler.drain_queue``).
+        self.listing_memo: tuple[float, list[dict]] | None = None
+        #: The time the next :meth:`site_index` must not predate: the build's job was asked for then, after its row was written. None: always read.
+        self.listing_needed_since: float | None = None
 
     @property
     def _tenant_id(self) -> str | None:
@@ -298,9 +305,25 @@ class PublishedContentSource:
         mode, rollout = self._spime_policy
         return load_public_spime(self, self._client, summary, mode=mode, rollout=rollout)
 
+    def fresh_site_index(self) -> SiteIndex:
+        """The site index from a new read of the listing, whatever was remembered: the check that no publish landed while a page was drawn."""
+        self.listing_memo = None
+        return self.site_index()
+
+    def _listing_rows(self) -> list[dict]:
+        """The listing rows: the drain's last read when it began after this build's job was asked for (so it holds the build's own row), else a new read.
+        Every read is remembered for the next build."""
+        memo, since = self.listing_memo, self.listing_needed_since
+        if memo is not None and since is not None and memo[0] >= since + LISTING_CLOCK_MARGIN_SECONDS:
+            return memo[1]
+        began = time.time()
+        rows = self._client.list_published_item_summaries()
+        self.listing_memo = (began, rows)
+        return rows
+
     def site_index(self) -> SiteIndex:
         indexed: dict[str, tuple[ItemSummary, str | None]] = {}
-        for row in self._client.list_published_item_summaries():
+        for row in self._listing_rows():
             if is_projectable(row, self.extra_types):
                 summary = self._summary(row)
                 indexed[summary.item_id] = (summary, version_fingerprint(row))
