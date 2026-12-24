@@ -358,6 +358,21 @@ def failing_group(context, name):
     context.sha[1] = context.repo.add_pr(1, "2026-12-12T08:00:00Z")
 
 
+@given('a run that leaves no report')
+def leaves_no_report(context):
+    fresh(context, FakeRunner(why="ci-local wrote no report (the checkout was incomplete)"))
+    context.sha[1] = context.repo.add_pr(1, "2026-12-12T08:00:00Z")
+
+
+@then('the pull request is queued again and not failed, and this worker does not take it again')
+def queued_again(context):
+    for check in ci_queue.CHECKS:
+        s = status_of(context, context.sha[1], check)
+        assert s["state"] == "pending" and "queued" in s["description"], s
+    assert "could not run #1 here" in context.result, context.result
+    assert "waiting: no pull request" in context.worker.poll_once()
+
+
 @given('a run that cannot be prepared')
 def cannot_prepare(context):
     fresh(context, FakeRunner(why="could not prepare the run (git failed)"))
