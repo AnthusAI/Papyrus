@@ -44,6 +44,7 @@ from .learned_examples import Read
 from .previous_said import Said
 from .intake import NO_DELIVERY, Held, floor_refusal
 from .post import LINK, tagged_link
+from .recovery_window import LEFT_ALONE_WORDS, within_recovery_window
 from .records import BLOCKED, DRAFTED, READY, RELEASE, json_list, now_iso
 from .review_policy import choose
 from .rules import DRY_RUN, OFF, ON, view
@@ -401,6 +402,8 @@ class XAnnouncer:
                 row, did = revisit(self.services, self.deliveries, row, self.services.story(considered.lineage), by=self.by, now=now)
                 worked = worked or did in ("redrafted", "still blocked")
                 said.append(f"x: blocked draft, {did}")
+            elif blocked_drafts.blocked_for_link(row) and not within_recovery_window(row.get("createdAt"), now):
+                said.append(f"x: blocked link check, {LEFT_ALONE_WORDS}")
             elif blocked_drafts.blocked_for_link(row):
                 row, did = recheck_link(self.services, self.deliveries, row, self.services.story(considered.lineage), by=self.by, now=now)
                 worked = worked or did == "checked again"
