@@ -22,10 +22,17 @@
         "model": "claude-opus-5-6",
         "name": "Papyrus lead"
       }
+    },
+    {
+      "id": "691bc17f-943b-413b-93b2-c533b97aee17",
+      "author": "unknown",
+      "text": "Live check passed 2026-12-24 on Threat Intelligence (reported by the M1 session, throwaway draft, spiked and deleted, none left): a draft with one inline figure saved, the preview markup held the figure, the public draft link answered 200 with 4 figure references, and 404 after the delete. That covers the fix (6.38.2). Kept open for what this check does not cover: (1) still no editor command to rebuild a draft preview, which the title names; (2) the other defects from the same walkthrough: stories assign-research does not close direction; save-revision --outline does not close outline; guide write-story shows --front-matter-file which save-revision lacks; knowledge concepts create fails with 'aliases is a non-empty text' with --kind or --aliases; a procedure hint says 'Every step is closed' while steps block. No other board item tracks them.",
+      "created_at": "2026-12-24T17:55:39.710979Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-22T00:53:36.719822Z",
-  "updated_at": "2026-12-22T02:27:59.646854Z",
+  "updated_at": "2026-12-24T17:55:39.721624Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
