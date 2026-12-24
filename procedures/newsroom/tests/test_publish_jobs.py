@@ -600,10 +600,19 @@ class AsynchronousPublishTest(LockTableCase):
 
     def test_a_drain_that_came_while_another_task_held_the_lease_is_answered_when_that_task_finishes(self) -> None:
         self.publish()
-        self.jobs.enqueue("story-1")
+        self.lease.held_by_other = True
+        handler.handler({"projectionTask": self.scheduled[0]}, None)   # the build met the busy site and was turned away
+        self.lease.held_by_other = False
         with mock.patch.object(handler, "_run_projection_task", return_value={"ok": True}):
             handler.run_projection_task({"task": "home-page-snapshot"}, None)
         self.assertEqual(self.scheduled[-1], {"task": "drain"})
+
+    def test_work_nobody_turned_away_has_its_own_task_coming_so_no_drain_is_asked_for_too(self) -> None:
+        self.publish()
+        asked_before = len(self.scheduled)
+        with mock.patch.object(handler, "_run_projection_task", return_value={"ok": True}):
+            handler.run_projection_task({"task": "home-page-snapshot"}, None)
+        self.assertEqual(len(self.scheduled), asked_before)
 
     def test_a_pass_stopped_part_way_always_leaves_a_drain_coming(self) -> None:
         self.fake_item_pages(stop_at="story-5")
