@@ -58,10 +58,22 @@
         "model": "claude-sonnet-5-5",
         "name": "board-reconcile-2026-12-23"
       }
+    },
+    {
+      "id": "d478dd14-c175-467b-8263-7ad10cbce5b8",
+      "author": "unknown",
+      "text": "2026-12-23 evening: no published page depends on the Anth.us draft code. The live /articles/ and /research/ pages carry no hidden drafts-review section (the page only has one when a published Story has state: draft), and the engine's ?drafts manifest lists only unpublished Stories. Removal is NOT a plain deletion: the engine's collections[].drafts flag, the listing 'draft' setting, assets/drafts.js in the chrome scripts and view.py's page.listing.drafts are shared with the engine's own ?drafts list, and Anth.us-web AGENTS.md requires its parity gate (local export, compare every published URL before and after) for any render change. Next: do the removal with the parity gate, last in the queue.",
+      "created_at": "2026-12-24T02:37:24.351513Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-sonnet-5-5",
+        "name": "thread-fixes"
+      }
     }
   ],
   "created_at": "2026-12-14T21:08:39.700868Z",
-  "updated_at": "2026-12-23T23:56:47.181862Z",
+  "updated_at": "2026-12-24T02:37:24.351513Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

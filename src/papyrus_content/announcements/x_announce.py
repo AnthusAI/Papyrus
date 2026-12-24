@@ -346,10 +346,31 @@ class XAnnouncer:
                 return Considered(lineage, existing=max(rows, key=lambda row: int(row["generation"])))
         return Considered(lineage, prepared=prepare(self.services, self.services.story(lineage), self.policy))
 
-    def release_thread(self, row: Mapping[str, Any], *, now: str | None = None) -> tuple[dict[str, Any], str | None]:
+    def release_thread(self, row: Mapping[str, Any], *, now: str | None = None, lineage: str | None = None) -> tuple[dict[str, Any], str | None]:
         """The Story published and a person's thread waits as a draft: make it ready under the publication's review (``story_thread.release``). The star rule, the account and the site's rules for
-        automatic posts are not asked: writing the thread was the decision to announce. Whether anything goes is the mode, the pause, the budget and the link guard, as for every post."""
-        return story_thread.release(self.deliveries, row, choice=choose(self.policy, channel=CHANNEL, kind=STORY_PUBLISHED), text=self.deliveries.text(row) or "", by=self.by, now=now)
+        automatic posts are not asked: writing the thread was the decision to announce. Whether anything goes is the mode, the pause, the budget and the link guard, as for every post. Its link is
+        first made the address the site's sitemap lists for the Story (PPY-45c3ed)."""
+        canonical, rebuilt = (self._link_readers(lineage) if lineage else (None, None))
+        return story_thread.release(self.deliveries, row, choice=choose(self.policy, channel=CHANNEL, kind=STORY_PUBLISHED), text=self.deliveries.text(row) or "", by=self.by, now=now,
+                                    canonical_link=canonical, rebuilt_link=rebuilt)
+
+    def _link_readers(self, lineage: str) -> tuple[Callable[[], str | None] | None, str | None]:
+        """How to read the Story's canonical link from the live sitemap, and the link rebuilt from the site's settings. (None, None) where the site's address or the Story's page is not known."""
+        from . import public_paths
+        from .post import tagged_link
+
+        story = self.services.story(lineage)
+        origin = (self.services.site_origin() or "").rstrip("/")
+        slug = str(getattr(story, "slug", "") or "")
+        if not origin or not slug:
+            return None, None
+        rebuilt_path = str(story.path or "")
+
+        def canonical() -> str | None:
+            path = public_paths.canonical_published_path(origin, slug, rebuilt_path, public_id=str(getattr(story, "public_id", "") or ""))
+            return tagged_link(origin + path) if path else None
+
+        return canonical, (tagged_link(origin + rebuilt_path) if rebuilt_path else None)
 
     def finished(self, considered: Considered, outcome: Outcome | None, *, now: str | None = None) -> tuple[list[str], bool]:
         """After the Announcement was written: block and flag a draft that failed, finish a dry run, or look again at what exists. Returns what was done, in words, and whether
@@ -368,7 +389,7 @@ class XAnnouncer:
             existing = considered.existing
             if story_thread.is_hand_written(existing):
                 # The Story's X announcement is the thread a person wrote before it published: it is released now, whatever the Story's rating, and nothing is drafted for X.
-                released, why = self.release_thread(existing, now=now)
+                released, why = self.release_thread(existing, now=now, lineage=considered.lineage)
                 if why:
                     said.append("x: " + why)
                 elif released.get("state") != existing.get("state"):

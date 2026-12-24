@@ -14,6 +14,12 @@ Feature: An embedded X post is translated into the language of the page, and the
     And the card data for an English page shows the translation and keeps the original one tap away
     And the card data for a Chinese page shows the author's own words with nothing to reveal
 
+  Scenario: The card shows the translation first, labelled, with the original a tap away and no script
+    When the Story is saved
+    Then the card on an English page shows the translation in English under the label "Translated by AI"
+    And the card keeps the author's own words in Chinese inside a closed "Show original" reveal that needs no script
+    And the card on a Chinese page shows the author's own words with no label and no reveal
+
   Scenario: A page in the post's own language needs no translation
     Given the Story is written in "zh-Hans"
     When the Story is saved
