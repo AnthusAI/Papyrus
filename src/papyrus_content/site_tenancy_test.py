@@ -83,3 +83,32 @@ def test_a_backfill_is_refused_for_another_tenant_and_allowed_for_the_sites_own(
 
 def test_a_backfill_with_no_readable_document_is_not_blocked(no_site_document):
     site_tenancy.refuse_a_backfill_for_a_site_with_no_tenant(ClientWithAutomationRows(None), "anth-us")
+
+
+def test_a_client_with_a_tenant_owns_its_policy_under_it_and_the_record_is_not_read():
+    client = SimpleNamespace(tenant_id="anth-us", endpoint="https://api.example.test/graphql")
+    assert site_tenancy.policy_owner_of_client(client, read_record=lambda endpoint: pytest.fail("the record was read")) == "anth-us"
+
+
+def test_a_client_with_no_tenant_gets_the_owner_the_sites_record_names_for_its_endpoint():
+    client = ClientWithAutomationRows(None)
+    assert site_tenancy.policy_owner_of_client(client, read_record=lambda endpoint: {"policyOwner": "anth-us"} if endpoint == client.endpoint else None) == "anth-us"
+
+
+def test_a_client_with_no_tenant_and_no_readable_record_has_no_owner_and_so_no_guess():
+    assert site_tenancy.policy_owner_of_client(ClientWithAutomationRows(None), read_record=lambda endpoint: None) is None
+
+
+def test_the_records_of_every_site_are_found_by_path_and_matched_by_endpoint():
+    from papyrus_content import site_runtime_record as records
+    from papyrus_content.site_runtime_record_fakes import site_record
+
+    untenanted = {**site_record("anth-us"), "tenantId": None, "policyOwner": "anth-us"}
+    tenanted = site_record("shipped")
+
+    class Parameters:
+        def get_parameters_by_path(self, Path, Recursive, **ignored):
+            return {"Parameters": [{"Name": "/papyrus/sites/anth-us/runtime", "Value": __import__("json").dumps(untenanted)},
+                                   {"Name": "/papyrus/sites/shipped/runtime", "Value": __import__("json").dumps(tenanted)},
+                                   {"Name": "/papyrus/sites/broken/runtime", "Value": "not json"}]}
+    assert {record["site"] for record in records.records_of_every_site(Parameters())} == {"anth-us", "shipped"}

@@ -21,6 +21,7 @@ from decimal import Decimal
 from typing import Any, Callable
 
 from . import spend_ledger
+from .policy_location import policy_owner_of
 
 HALTED, BUDGET_REACHED, SPEND_UNREADABLE = "halted", "budget_reached", "spend_unreadable"
 DEFAULT_BUDGET_USD = Decimal("10")   # Ryan 2026-11-22: a site with no budget gets $10 a month
@@ -52,7 +53,7 @@ class SpendBrake:
         self.default_budget = default_budget_usd() if default_budget is None else default_budget
 
     def stop_for(self, request: dict, decision: Any) -> Stop | None:
-        tenant_id = request.get("tenantId") or None
+        tenant_id = policy_owner_of(request)
         if self.table is None:
             return Stop(SPEND_UNREADABLE, "The spend ledger is not configured for this runner, so no run starts: a run is not started without a way to count and limit its cost.")
         try:

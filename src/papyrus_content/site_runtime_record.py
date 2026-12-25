@@ -236,3 +236,39 @@ def write_record(parameters: Any, record: dict[str, Any], *, apply: bool, knows_
         parameters.put_parameter(Name=parameter_name(site), Value=json.dumps(record, sort_keys=True), Type="String", Overwrite=True,
                                  Description="Where this site is, for the shared procedure runner. Written by the site's deploy.")
     return result
+
+
+# --- an operator command's side -----------------------------------------------------------------------------------
+
+
+def records_of_every_site(parameters: Any) -> list[dict[str, Any]]:
+    """Every well-formed record under /papyrus/sites/ in this account; one that is not well formed is not a record of any site and is left out."""
+    found: list[dict[str, Any]] = []
+    token = None
+    while True:
+        page = parameters.get_parameters_by_path(Path="/papyrus/sites/", Recursive=True, **({"NextToken": token} if token else {}))
+        for entry in page.get("Parameters", []):
+            name = entry.get("Name", "")
+            site = name[len("/papyrus/sites/"):-len("/runtime")] if name.startswith("/papyrus/sites/") and name.endswith("/runtime") else None
+            if site:
+                try:
+                    found.append(parsed_record(site, entry.get("Value")))
+                except SiteRecordError:
+                    continue
+        token = page.get("NextToken")
+        if not token:
+            return found
+
+
+def owner_in_the_record_of_the_endpoint(endpoint: str | None, *, read_record: Callable[[str], dict[str, Any] | None] | None = None) -> str | None:
+    """The ``policyOwner`` of the site whose record names this endpoint, or None when no record does or the record names none (the site has a tenant)."""
+    if not endpoint:
+        return None
+    if read_record is None:
+        import boto3
+
+        found = [record for record in records_of_every_site(boto3.client("ssm")) if record["appsyncEndpoint"] == endpoint]
+    else:
+        record = read_record(endpoint)
+        found = [record] if record else []
+    return found[0]["policyOwner"] if len(found) == 1 else None
