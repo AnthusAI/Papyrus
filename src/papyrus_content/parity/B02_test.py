@@ -229,7 +229,6 @@ def test_an_agent_may_not_register_code_even_for_an_admin():
     assert site.writes == 0
 
 
-@pytest.mark.xfail(strict=True, reason="papyrus/site_build.py calls the wrapped function of its verb, and a moved verb has none; the integrator names the function there, then removes this mark")
 def test_the_site_build_still_registers_the_core_procedures(monkeypatch):
     from papyrus import site_build
     from .. import newsroom_commands

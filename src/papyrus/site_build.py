@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import argparse
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from papyrus_content import actor_identity, story_provenance
 from papyrus_content.user_auth_mode import LANE_VARIABLE
@@ -16,13 +16,14 @@ class Task:
     switches: tuple[str, ...] = ()
     leading: tuple[str, ...] = ()
     directory: bool = False
+    function: str = ""
 
 
 # Keep both the operations and their options explicit. For example, the fixture
 # task can only read a local source and write a local output directory.
 TASKS = {
     "project-fixture": Task(("system", "pages", "project"), ("from-dir", "static-dir", "knowledge-dir", "out"), leading=("--all",)),
-    "seed-required": Task(("procedures", "seed-required")),
+    "seed-required": Task(("procedures", "seed-required"), function="newsroom_commands:newsroom_seed_required_procedures"),
     "apply-definitions": Task(("procedures", "apply-definitions")),
     "sync-schedules": Task(("procedures", "sync-schedules"), ("brand",)),
     "write-listeners": Task(("procedures", "write-listeners")),
@@ -61,7 +62,8 @@ def _run(task: Task, words: list[str], lane: str) -> int:
     os.environ[LANE_VARIABLE] = lane
     try:
         with story_provenance.editing_as(actor):
-            return _call_function(BY_PATH[task.path], words)
+            verb = BY_PATH[task.path]
+            return _call_function(replace(verb, cli_function=task.function) if task.function else verb, words)
     finally:
         if previous is None:
             os.environ.pop(LANE_VARIABLE, None)

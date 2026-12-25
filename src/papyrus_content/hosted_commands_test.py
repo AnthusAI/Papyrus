@@ -16,7 +16,7 @@ KNOWLEDGE = {"knowledge proposals list", "knowledge proposals show", "knowledge 
 UNKEYED_OTHERS = {"knowledge concepts show", "knowledge concepts search", "stories evidence list", "assignments list", "assignments show", "reviews list", "reviews show", "reviews answer"}
 LINKS = {"stories references link", "stories references unlink", "stories concepts link", "stories concepts unlink"}
 DISCOVERY = {"stories list", "stories search", "references list", "references search"}
-NEVER = {"stories save-revision-from-files"}
+NEVER = {"stories save-revision-from-files", "procedures register"}
 VISUAL_ONLY_LOCALLY = hosted.HOSTED_UNAVAILABLE_COMMANDS
 WIRED = {"PAPYRUS_IMAGE_ROUNDS_ENABLED": "true", "PAPYRUS_AGENT_PUBLICATION_ID": "news", "PAPYRUS_GRAPHQL_ENDPOINT": "https://x", "PAPYRUS_IMAGE_KEY_PARAMETERS": '{"openai": "/k"}'}
 

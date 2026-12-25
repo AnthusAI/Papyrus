@@ -46,7 +46,6 @@
    "references capture-transcripts",
    "references make-catalog",
    "references prove-priming",
-   "references repair-titles",
    "stories export-files",
    "stories localize-all",
    "stories suggest-associations",
@@ -90,22 +89,22 @@
   ]
  },
  "summary": {
-  "could_not_run_offline": 219,
+  "could_not_run_offline": 216,
   "could_not_run_offline_by_cause": {
    "ended_with_a_failure_exit_code": 1,
    "needs_a_file_the_example_does_not_supply": 3,
    "raised_an_error": 29,
-   "refused_before_running_operator_lane_needs_aws_credentials": 137,
-   "stopped_with_exit_code_2_on_arguments_or_sign_in": 46,
+   "refused_before_running_operator_lane_needs_aws_credentials": 135,
+   "stopped_with_exit_code_2_on_arguments_or_sign_in": 45,
    "tried_a_network_connection": 2,
    "tried_to_start_a_program": 1
   },
   "no_external_calls": 4,
   "operator_lane_run_of_the_refused": {
-   "could_not_run_offline": 84,
+   "could_not_run_offline": 83,
    "no_external_calls": 1,
    "reached_aws": 7,
-   "site_api_only": 45
+   "site_api_only": 44
   },
   "reached_aws": 2,
   "site_api_only": 17
@@ -1375,37 +1374,6 @@
    "outcome": "site_api_only",
    "site_requests": 1
   },
-  "procedures register": {
-   "cause": "refused_before_running_operator_lane_needs_aws_credentials",
-   "example": "papyrus procedures register --file procedures/digest.tac --key digest --dry-run",
-   "expected_on_the_callers_token": false,
-   "ledger_category": "move",
-   "ledger_lane": "operator-write",
-   "operator_lane_run": {
-    "cause": "needs_a_file_the_example_does_not_supply",
-    "error": "FileNotFoundError",
-    "example": "papyrus procedures register --file procedures/digest.tac --key digest --dry-run",
-    "exit_code": null,
-    "outcome": "could_not_run_offline",
-    "site_requests": 0
-   },
-   "outcome": "could_not_run_offline",
-   "site_requests": 0
-  },
-  "procedures seed-required": {
-   "cause": "refused_before_running_operator_lane_needs_aws_credentials",
-   "example": "papyrus procedures seed-required --dry-run",
-   "expected_on_the_callers_token": false,
-   "ledger_category": "move",
-   "ledger_lane": "operator-write",
-   "operator_lane_run": {
-    "example": "papyrus procedures seed-required --dry-run",
-    "outcome": "site_api_only",
-    "site_requests": 21
-   },
-   "outcome": "could_not_run_offline",
-   "site_requests": 0
-  },
   "procedures set-budget": {
    "cause": "stopped_with_exit_code_2_on_arguments_or_sign_in",
    "example": "papyrus procedures set-budget --amount 25 --period week --reason Busy month",
@@ -1475,7 +1443,7 @@
    "cause": "refused_before_running_operator_lane_needs_aws_credentials",
    "example": "papyrus procedures write-listeners --dry-run",
    "expected_on_the_callers_token": false,
-   "ledger_category": "move",
+   "ledger_category": "machine",
    "ledger_lane": "operator-write",
    "operator_lane_run": {
     "example": "papyrus procedures write-listeners --dry-run",
@@ -2282,17 +2250,6 @@
     "outcome": "could_not_run_offline",
     "site_requests": 0
    },
-   "outcome": "could_not_run_offline",
-   "site_requests": 0
-  },
-  "references repair-titles": {
-   "cause": "stopped_with_exit_code_2_on_arguments_or_sign_in",
-   "example": "papyrus references repair-titles",
-   "exit_code": 2,
-   "expected_on_the_callers_token": true,
-   "first_stderr_line": "Not signed in or session unusable: No valid native OAuth configuration. Ask the publication owner to configure a native client; use `papyrus",
-   "ledger_category": "move",
-   "ledger_lane": "cli",
    "outcome": "could_not_run_offline",
    "site_requests": 0
   },

@@ -48,6 +48,6 @@ def test_a_shared_stack_offers_only_the_verbs_declared_for_it():
 def test_each_live_site_offers_the_number_of_moved_verbs_its_reference_switch_allows(site):
     description = LIVE_DEDICATED_SITES[site]
     environment = SWITCH_ON if description["reference_switch"] else SITE_ENVIRONMENT_WITHOUT_SWITCH
-    total = len(PARITY.declarations)
+    total = len(PARITY.declarations) - len(words_declared_off_the_hosted_tools())
     expected = total if description["reference_switch"] else total - len(moved_reference_writes())
     assert len(moved_words_a_site_offers(site, environment)) == expected
