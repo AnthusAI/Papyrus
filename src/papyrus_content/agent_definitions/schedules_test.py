@@ -158,3 +158,10 @@ def test_a_write_that_would_erase_the_site_settings_from_a_stored_wake_is_refuse
         schedules.reconcile(scheduler, schedules.names_for("distinctive"), {"agent-rate": wanted}, apply=True)
     assert scheduler.written == []
     assert schedules.settings_a_write_would_erase(_entry("x", {"wake": {}}), wanted) == []
+
+
+def test_a_tick_carries_the_deploys_amplify_app_and_branch_for_the_hygiene_sweep():
+    record, publication = _record_and_publication()
+    schedule = {"cron": "0 6 * * *", "timeZone": "America/New_York"}
+    request = schedules.wake_request(record, schedule, {**publication, "deployApp": "d2xke8ygmrzqpp", "deployBranch": "main"})
+    assert (request["deployApp"], request["deployBranch"]) == ("d2xke8ygmrzqpp", "main")

@@ -133,6 +133,12 @@ Resources:
                 # The operations hygiene sweep (PPY-50445c) reads how many wakes each site's dead-letter queue holds, and nothing else: no receive, no delete, no send. The queues are
                 # `papyrus-<site>-agent-wakes-dead-letters.fifo` (amplify/agents/wake-queue.ts); the wake queue's own statement above does not match them.
                 Resource: !Sub "arn:${AWS::Partition}:sqs:${AWS::Region}:${AWS::AccountId}:papyrus-*-agent-wakes-dead-letters.fifo"
+              - Sid: SiteDeployJobsRead
+                Effect: Allow
+                Action: [amplify:ListJobs, amplify:GetJob]
+                # The operations hygiene sweep reads the newest deploy job of the site's app and branch, which the schedule's wake names, to flag a failed one. Read only: no start,
+                # no stop, no retry.
+                Resource: !Sub "arn:${AWS::Partition}:amplify:${AWS::Region}:${AWS::AccountId}:apps/*/branches/*/jobs/*"
               - Sid: SiteListsDocument
                 Effect: Allow
                 Action: s3:GetObject

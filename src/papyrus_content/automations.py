@@ -875,7 +875,8 @@ def site_publication_from_environment(environment: Mapping[str, str]) -> dict[st
 
     facts = {"publicationId": environment.get("PAPYRUS_AGENT_PUBLICATION_ID"), "appsyncEndpoint": environment.get("PAPYRUS_GRAPHQL_ENDPOINT"),
              "tenantId": environment.get("PAPYRUS_TENANT_ID"), "siteBucket": environment.get("PAPYRUS_SITE_BUCKET") or storage_bucket_from_amplify_outputs(),
-             "openaiKeyParameter": environment.get("PAPYRUS_OPENAI_KEY_PARAMETER")}
+             "openaiKeyParameter": environment.get("PAPYRUS_OPENAI_KEY_PARAMETER"),
+             "deployApp": environment.get("PAPYRUS_CMS_AMPLIFY_APP_ID") or environment.get("AWS_APP_ID"), "deployBranch": environment.get("PAPYRUS_CMS_BRANCH") or environment.get("AWS_BRANCH")}
     return {name: str(value).strip() for name, value in facts.items() if value and str(value).strip()}
 
 
