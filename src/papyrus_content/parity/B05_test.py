@@ -3,6 +3,7 @@ import json
 
 import boto3
 import pytest
+from botocore.exceptions import ClientError
 
 from procedures.newsroom.tests.fake_client import FakeAuthoringClient
 
@@ -13,7 +14,7 @@ from ..command_runner import InvalidArgument, Principal, StaffReads, ToolError, 
 from ..content_item_lifecycle import head_stage_fields
 from ..door_ops import b05 as door_operation
 from ..door_ops import discovered_operations
-from ..door_ops.b05_test import QueryOnlyLedger, stage_row
+from ..door_ops.b05_test import LEDGER_PARAMETER, QueryOnlyLedger, ledger_name, stage_row
 from ..door_ops.door import STAFF_DOOR, run_door
 from ..door_ops.door_fakes import DoorWorld, door_event, person
 from ..knowledge_cloud import runs as direct_listing
@@ -61,9 +62,10 @@ def ledger(monkeypatch):
         monkeypatch.setattr(boto3, name, refuse)
     for name in ("PAPYRUS_GRAPHQL_AUTH", "PAPYRUS_TENANT_ID", "PAPYRUS_TENANCY_MODE", "PAPYRUS_SINGLE_PUBLICATION_BACKEND"):
         monkeypatch.delenv(name, raising=False)
-    monkeypatch.setenv(door_operation.LEDGER_TABLE_ENVIRONMENT_VARIABLE, "example-ledger")
+    monkeypatch.setenv(door_operation.LEDGER_PARAMETER_ENVIRONMENT_VARIABLE, LEDGER_PARAMETER)
     monkeypatch.setenv(door_operation.LEDGER_PUBLICATION_ENVIRONMENT_VARIABLE, "example")
     table = QueryOnlyLedger(two_runs())
+    monkeypatch.setattr(door_operation, "published_ledger_table_name", lambda name: ledger_name("example"))
     monkeypatch.setattr(door_operation, "run_ledger_table", lambda name: table)
     return table
 
@@ -153,9 +155,12 @@ def test_the_same_line_runs_on_the_hosted_tools_with_its_own_site_flag():
     assert parsed.site is None and parsed.arguments == {"site": "example"}
 
 
-def test_a_site_that_names_no_ledger_says_so(monkeypatch):
-    monkeypatch.delenv(door_operation.LEDGER_TABLE_ENVIRONMENT_VARIABLE)
-    with pytest.raises(ToolError, match="has not been told of a knowledge run ledger"):
+def test_a_site_without_the_knowledge_run_stack_says_so(monkeypatch):
+    def no_such_parameter(name):
+        raise ClientError({"Error": {"Code": "ParameterNotFound", "Message": name}}, "GetParameter")
+
+    monkeypatch.setattr(door_operation, "published_ledger_table_name", no_such_parameter)
+    with pytest.raises(ToolError, match="not available on this site"):
         run(EDITOR_PERSON, SiteWithTheRealStaffDoor(person("edie", "editor")), site="example")
 
 

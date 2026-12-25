@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 import { FOLLOW_UP_ENTRY_PREFIX, scheduleNames } from "../agents/schedule-group";
 import { monitoringViewTableArns } from "../functions/monitoring-view/wire";
 import { connectToSiteApi } from "../site-api-access";
-import type { KnowledgeRunLedger } from "./knowledge-run-ledger";
+import { knowledgeRunLedgerParameterName, knowledgeRunLedgerTableNamePattern, type KnowledgeRunLedger } from "./knowledge-run-ledger";
 
 /**
  * The IAM rights of the two doors come from `grants/*.json` and nowhere else, one file per work item, each line numbered as in the rights the owner approved.
@@ -26,6 +26,7 @@ const LISTENER_INDEX = "listener-index";
 const FOLLOW_UP_TIMERS = "follow-up-timers";
 const MONITOR_ROW_KEYS = ["MONITOR#*"];
 const KNOWLEDGE_RUN_LEDGER = "knowledge-run-ledger";
+const KNOWLEDGE_RUN_LEDGER_NAME = "knowledge-run-ledger-name";
 const SITE_API_FIELD = /^site-api:(Query|Mutation)\/([A-Za-z][A-Za-z0-9]*)$/;
 const GRANT_KEYS = ["action", "door", "line", "operations", "resources"];
 
@@ -36,6 +37,7 @@ function actionOf(resource: string): string | undefined {
   if (resource === LISTENER_INDEX) return "s3:GetObject";
   if (resource === FOLLOW_UP_TIMERS) return "scheduler:GetSchedule";
   if (resource === KNOWLEDGE_RUN_LEDGER) return "dynamodb:Query";
+  if (resource === KNOWLEDGE_RUN_LEDGER_NAME) return "ssm:GetParameter";
   return SITE_API_FIELD.test(resource) ? "appsync:GraphQL" : undefined;
 }
 
@@ -67,8 +69,8 @@ export type DoorSite = { brandId: string; tenantId: string; bucketName: string; 
  * `If-None-Match` header, so it cannot replace a record, and it can neither read nor delete one. The staff door may also put, and overwrite, a Reference's thumbnail in the
  * media folder of those copies, with no right to read, list or delete there. It may update, and not read, a monitor's row in the monitoring table (its code names
  * only this site's publication), read the site's listener index when the site has a tenant, and read the site's follow-up timers. It may not read the parameter that holds the
- * monitoring table's name, so the build passes the name (`PAPYRUS_MONITORING_TABLE_NAME`). It may query the site's own knowledge run ledger when the site names one, and holds
- * no right on any ledger when it does not. A first deploy leaves the Item table out; the doors then have nothing to
+ * monitoring table's name, so the build passes the name (`PAPYRUS_MONITORING_TABLE_NAME`). It may query the site's own knowledge run ledger, and read the one
+ * parameter in which the ledger's own stack publishes the table's name; a build that does not know its site ID gives neither right. A first deploy leaves the Item table out; the doors then have nothing to
  * read the hold from and answer that they are not available. A shared stack is not wired: its one role would need every tenant's audit folder, which is not an approved right.
  */
 export function wireStaffOperations(backend: any, site: DoorSite, grants: DoorGrant[] = readDoorGrants()): void {
@@ -89,11 +91,12 @@ export function wireStaffOperations(backend: any, site: DoorSite, grants: DoorGr
       if (resource === MONITOR_ROWS) return monitoringViewTableArns(stack.region, stack.account)[0];
       if (resource === LISTENER_INDEX) return `${site.bucketArn}/tenants/${site.tenantId}/site/listeners/*`;
       if (resource === FOLLOW_UP_TIMERS) return `arn:${stack.partition}:scheduler:${stack.region}:${stack.account}:schedule/${scheduleNames(site.brandId).group}/${FOLLOW_UP_ENTRY_PREFIX}*`;
-      if (resource === KNOWLEDGE_RUN_LEDGER) return `arn:aws:dynamodb:${stack.region}:${stack.account}:table/${site.knowledgeRunLedger!.tableName}`;
+      if (resource === KNOWLEDGE_RUN_LEDGER) return `arn:aws:dynamodb:${stack.region}:${stack.account}:table/${knowledgeRunLedgerTableNamePattern(site.knowledgeRunLedger!.publication)}`;
+      if (resource === KNOWLEDGE_RUN_LEDGER_NAME) return `arn:aws:ssm:${stack.region}:${stack.account}:parameter${knowledgeRunLedgerParameterName(site.knowledgeRunLedger!.publication)}`;
       const [, type, field] = SITE_API_FIELD.exec(resource)!;
       return `arn:aws:appsync:${stack.region}:${stack.account}:apis/${apiId}/types/${type}/fields/${field}`;
     };
-    const resourcesThisSiteLacks = [...(site.tenantId === "" ? [LISTENER_INDEX] : []), ...(site.knowledgeRunLedger === undefined ? [KNOWLEDGE_RUN_LEDGER] : [])];
+    const resourcesThisSiteLacks = [...(site.tenantId === "" ? [LISTENER_INDEX] : []), ...(site.knowledgeRunLedger === undefined ? [KNOWLEDGE_RUN_LEDGER, KNOWLEDGE_RUN_LEDGER_NAME] : [])];
     const ownGrants = grants.filter((grant) => grant.door === door && !resourcesThisSiteLacks.some((resource) => grant.resources.includes(resource)));
     for (const grant of ownGrants) {
       lambda.addToRolePolicy(
@@ -112,8 +115,8 @@ export function wireStaffOperations(backend: any, site: DoorSite, grants: DoorGr
     if (site.monitoringTableName && ownGrants.some((grant) => grant.resources.includes(MONITOR_ROWS))) {
       lambda.addEnvironment("PAPYRUS_MONITORING_TABLE_NAME", site.monitoringTableName);
     }
-    if (site.knowledgeRunLedger && ownGrants.some((grant) => grant.resources.includes(KNOWLEDGE_RUN_LEDGER))) {
-      lambda.addEnvironment("PAPYRUS_KNOWLEDGE_RUN_LEDGER_TABLE", site.knowledgeRunLedger.tableName);
+    if (site.knowledgeRunLedger && ownGrants.some((grant) => grant.resources.includes(KNOWLEDGE_RUN_LEDGER_NAME))) {
+      lambda.addEnvironment("PAPYRUS_KNOWLEDGE_RUN_LEDGER_PARAMETER", knowledgeRunLedgerParameterName(site.knowledgeRunLedger.publication));
       lambda.addEnvironment("PAPYRUS_KNOWLEDGE_RUN_PUBLICATION", site.knowledgeRunLedger.publication);
     }
     lambda.addEnvironment("PAPYRUS_ITEM_TABLE_ARN", itemTable.tableArn);

@@ -1,6 +1,7 @@
 import { CfnParameter, Stack, StackProps, Tags } from "aws-cdk-lib";
 import * as iam from "aws-cdk-lib/aws-iam";
 import * as s3assets from "aws-cdk-lib/aws-s3-assets";
+import * as ssm from "aws-cdk-lib/aws-ssm";
 import { Construct } from "constructs";
 import { siteCostTags } from "../../amplify-app-shell/lib/cost-attribution";
 import { KNOWLEDGE_STAGE_NAMES, DEFAULT_STAGE_TIMEOUT_SECONDS, type KnowledgeRunConfig } from "./knowledge-run-config";
@@ -21,6 +22,11 @@ export const MONITOR_STORIES_COMMAND = ["python", "/opt/papyrus-jobs/monitor_sto
 export type TrendDraftsOptions = { enabled: string; endpoint: string; snapshotUrl: string };
 /** CloudFormation parameter values (tokens) that switch on and aim the optional monitor-stories step. */
 export type MonitorStoriesOptions = { enabled: string; endpoint: string };
+
+/** Where the stack publishes its ledger table's name, for the site's staff door to read when it is asked (docs/knowledge-cloud-run.md, "What a run costs"). */
+export function knowledgeRunLedgerTableNameParameter(publication: string): string {
+  return `/papyrus/${publication}/knowledge-run/ledger-table-name`;
+}
 
 export function knowledgeRunStackName(publication: string): string {
   return `papyrus-scheduled-job-${KNOWLEDGE_JOB_ID}-${publication}`;
@@ -257,5 +263,10 @@ export class KnowledgeRunStack extends Stack {
       alarmEmailParameter: config.alarmEmailParameter,
     });
     this.job.addOutputs(this);
+    new ssm.StringParameter(this, "LedgerTableNameParameter", {
+      parameterName: knowledgeRunLedgerTableNameParameter(config.publication),
+      stringValue: this.job.ledgerTable.tableName,
+      description: `Name of the knowledge run ledger table of ${config.publication}`,
+    });
   }
 }
