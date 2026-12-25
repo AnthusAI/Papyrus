@@ -37,6 +37,7 @@ Two tools, one command grammar, acting with the person's authority.
 - [Agents work with pictures, figures and guidelines](mcp-visual-commands.feature)
 - [An agent with only the connector makes a picture](mcp-images-generate.feature)
 - [An agent that could not fetch a file asks the person for it](mcp-files-request.feature)
+- [An editor or an agent attaches a PDF to a Reference](mcp-reference-pdf-attach.feature)
 - [Skills come from one place](skills-one-source.feature)
 
 ## Safety rules for writes
