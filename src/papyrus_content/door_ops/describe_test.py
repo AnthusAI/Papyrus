@@ -24,7 +24,7 @@ def test_an_admin_reads_the_operations_their_roles_and_whether_each_is_available
     result = describe(person("ada", "admin"))["result"]
     assert result["tenancyMode"] == "dedicated"
     assert [(entry["door"], entry["name"], entry["leastRole"], entry["available"]) for entry in result["operations"]] == [
-        ("admin", "door.describe", "admin", True), ("staff", "submission.mark_handled", "admin", True)]
+        ("admin", "door.describe", "admin", True), ("staff", "reference.preview", "editor", True), ("staff", "submission.mark_handled", "admin", True)]
 
 
 def test_an_editor_does_not_read_it():

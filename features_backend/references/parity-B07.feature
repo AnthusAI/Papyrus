@@ -1,6 +1,6 @@
 Feature: Reference titles that are web addresses are repaired on the caller's own sign-in
   The repair-titles command of work item B07 runs from the command line and the hosted tools through the site's own correctReferenceCapture mutation, with no AWS call. It
-  reads a page only through the safe fetch, and a hosted call is bounded. The two verbs of the item that need more than this stay command-line only.
+  reads a page only through the safe fetch, and a hosted call is bounded. Previews are in parity-B07-previews.feature.
 
   Scenario: The preview answers the same on both surfaces and writes nothing
     Given a B07 site with one Reference titled by its address and a stored title for it

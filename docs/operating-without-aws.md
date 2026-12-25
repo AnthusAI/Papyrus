@@ -72,7 +72,7 @@ Picture work runs on a person's sign-in, for operators too (Ryan, 2026-12-11; PP
 | Save a Story with a folder of pictures | `papyrus stories save-revision-from-files --images DIR` | Existing CLI, sign-in only |
 
 | Save a translated figure and its dark picture | `papyrus figures variants save-revision` writes the bucket with the person's identity-pool credentials; not on the hosted tools | New server API: the upload slots and the server's save (PPY-5ec66a) |
-| Keep our own copy of a Reference's thumbnail | `papyrus references enrich-images`, AWS credentials | New server API: the site's one safe fetch (PPY-d1e3bf) |
+| Store the preview picture, description and site name of a Reference's page | `papyrus references enrich-images` | Existing CLI and hosted tools, sign-in only: the staff door reads the page through the site's safe fetch |
 | Make a picture's missing sizes again | `papyrus system pages create-renditions`, AWS credentials | New server API: the site asks, on `stories page refresh` (PPY-f0befb) |
 | Add an example picture to the visual style from a chat host | `papyrus images pictures create` takes a file on the machine; not on the hosted tools | New server API: an upload or an address (PPY-bcdb0a) |
 | Insert image in the newsroom | The browser writes `media/*` with the editor's identity-pool credentials | The upload slots, then the groups lose that write (PPY-0c2afc) |
