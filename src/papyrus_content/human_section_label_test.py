@@ -25,8 +25,13 @@ def test_a_delegated_accept_counts_as_human():
     assert human_section_for_review(reference, SECTION_IDS) == "section-research"
 
 
-@pytest.mark.parametrize("actor_kind", ["agent", "cyclotron", "rule", "catalog", None])
-def test_agents_and_unknown_actors_never_produce_a_section(actor_kind):
+def test_an_agent_s_accept_into_a_section_counts():
+    reference = voted(curationActorKind="agent", curationSectionId="section-research")
+    assert human_section_for_review(reference, SECTION_IDS) == "section-research"
+
+
+@pytest.mark.parametrize("actor_kind", ["cyclotron", "rule", "catalog", None])
+def test_machines_and_unknown_actors_never_produce_a_section(actor_kind):
     reference = voted(curationSectionId="section-research", **({"curationActorKind": actor_kind} if actor_kind else {}))
     assert human_section_for_review(reference, SECTION_IDS) is None
 

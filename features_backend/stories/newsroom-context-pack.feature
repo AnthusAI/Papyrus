@@ -136,7 +136,7 @@ Feature: A reporting agent works from a context pack that knows the Story, the e
     And the assignment's instructions and metadata hold the direction
     And the assignment's context profile is "reporter" and its status is "open"
     And the assignment records a created event
-    And the Story moved to the "assignment" stage
+    And the Story moved to the "reporting" stage
 
   Scenario: Assigning research leaves a Story that is past the idea stage where it is
     Given the Story is at the "reporting" stage

@@ -12,7 +12,7 @@ Feature: Put a picture on a Story with sign-in only
   Scenario: Set the cover from the hosted tools
     When I run "images apply c-1 --story story-1 --use cover --version-id V --alt 'A budget chart'" on the hosted tools
     Then story-1 has a new draft version whose front matter names the stored cover and its dark picture
-    And the files are at "media/assets/story-1/" and the version has a MediaAsset row for each
+    And the files are at "media/assets/4f099da1/" and the version has a MediaAsset row for each
     And the row records origin "upload", me and "mcp"
     And the Story is not published
 
@@ -21,6 +21,20 @@ Feature: Put a picture on a Story with sign-in only
     And I run the same apply with "papyrus"
     Then the apply answer equals the hosted answer apart from ids and times
     And the row records origin "upload", me and "cli"
+
+  Scenario: A site that signs the command line and the console in with one client lets its editor apply
+    The lane map once refused every sign-in of such a site (Anthus), because nothing told its command line, console and web apart. Applying never publishes, so an editor's
+    session on any client may apply; the way in is recorded as "signed-in" and who acted is the declared, verified provenance.
+    Given the site signs the command line and the console in with the same client as the web
+    When I run "images apply c-1 --story story-1 --use cover --version-id V --alt 'A budget chart'" with "papyrus"
+    Then story-1 has a new draft version whose front matter names the stored cover and its dark picture
+    And the row records origin "upload", me and "signed-in"
+    And the Story is not published
+
+  Scenario: On such a site a reader's token still cannot apply
+    Given the site signs the command line and the console in with the same client as the web
+    When a reader signed in to the site runs "images apply c-1 --story story-1 --use cover --version-id V --alt 'A budget chart'" on the hosted tools
+    Then the answer is refused and nothing is copied
 
   Scenario: Change the cover and put the earlier one back
     Given story-1 already has the cover "c-1"
@@ -34,7 +48,7 @@ Feature: Put a picture on a Story with sign-in only
     Given story-1 already has the cover "c-1"
     And a candidate "c-2" named "cover.png" with other content, brought in by upload and marked ours
     When I apply candidate "c-2" as the cover
-    Then the new cover is stored as "assets/story-1/cover-2.png" and the file "media/assets/story-1/cover.png" still holds the first picture
+    Then the new cover is stored as "assets/4f099da1/cover-2.png" and the file "media/assets/4f099da1/cover.png" still holds the first picture
 
   Scenario: An inline picture keeps its credit
     Given a candidate "c-3" brought in with the credit "Photo: A. Person" and the source "https://example.org/photo"
@@ -66,6 +80,10 @@ Feature: Put a picture on a Story with sign-in only
     When I run "images apply c-1 --story story-1 --use cover --version-id V --alt 'A budget chart'" on the hosted tools
     Then the body has no credit
 
+  Scenario: A cover brought in as ours keeps that in the cover record, which the credit checks read
+    When I run "images apply c-1 --story story-1 --use cover --version-id V --alt 'A budget chart'" on the hosted tools
+    Then the cover record says the picture is ours and keeps no credit
+
   Scenario: A site that requires dark figures refuses a figure with no dark twin
     Given the site's design system requires a dark picture for every figure
     And a figure "c-5" drawn with no dark twin
@@ -80,10 +98,6 @@ Feature: Put a picture on a Story with sign-in only
   Scenario: A person who looked at the picture says so
     When I run "images apply c-1 --story story-1 --use cover --version-id V --alt 'A budget chart' --reviewed" with "papyrus"
     Then the picture's review state is "human-verified" and the row records who reviewed it
-
-  Scenario: An agent cannot say a picture was reviewed
-    When I run "images apply c-1 --story story-1 --use cover --version-id V --alt 'A budget chart' --reviewed" on the hosted tools
-    Then the answer is "human_required" and nothing is copied
 
   Scenario: A stale version changes nothing
     When I apply with a version id that is no longer current

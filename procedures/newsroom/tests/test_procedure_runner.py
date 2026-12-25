@@ -53,6 +53,13 @@ class TriggerTable(FakeTable):
             item[(ExpressionAttributeNames or {}).get(name, name)] = ExpressionAttributeValues[value]
 
 
+class SiteWithNoAutomations:
+    """A site's AppSync client that can list Automation records, and has none."""
+
+    def list_records(self, model):
+        return []
+
+
 def triggered_table(**publication):
     table = TriggerTable()
     table.items.update(collected_table().items)
@@ -64,7 +71,7 @@ def triggered_table(**publication):
 
 def route(table, delivery, started, now=NOW + 60):
     return run_router(RouterStore(table), "ttab", now=now, cyclotron=None, deliver=delivery,
-                      appsync=lambda endpoint, tenant=None: object(), start_procedure=started.append,
+                      appsync=lambda endpoint, tenant=None: SiteWithNoAutomations(), start_procedure=started.append,
                       context_receipt=lambda client, publication: {"contextHash": "h", "reason": None})
 
 
@@ -97,7 +104,7 @@ def test_a_new_reference_starts_its_procedure_once_with_mapped_input():
 
     first = route(table, delivery, started)
     router = Router(RouterStore(table), validate_router_config(table.items[("MONITOR#ttab", "CONFIG#router")]),
-                    monitor_id="ttab", now=NOW + 120, run_id="run-2", cyclotron=None, appsync=lambda e, tenant=None: object(),
+                    monitor_id="ttab", now=NOW + 120, run_id="run-2", cyclotron=None, appsync=lambda e, tenant=None: SiteWithNoAutomations(),
                     start_procedure=started.append)
     disc = DynamoStore._clean(table.by_prefix("DISC#97752244-EXA_26#")[0])
     router.start_procedures(router.publications["distinctive"], disc, {"referenceId": "reference-again"})
@@ -132,7 +139,7 @@ def test_a_failed_start_is_recorded_and_never_fails_the_delivery():
         raise RuntimeError("lambda throttled")
 
     result = run_router(RouterStore(table), "ttab", now=NOW + 60, cyclotron=None, deliver=delivery,
-                        appsync=lambda endpoint, tenant=None: object(), start_procedure=unavailable,
+                        appsync=lambda endpoint, tenant=None: SiteWithNoAutomations(), start_procedure=unavailable,
                         context_receipt=lambda client, publication: {"contextHash": "h", "reason": None})
 
     assert result["counts"]["delivered"] == 2 and result["counts"]["procedureStartFailed"] == 2
@@ -492,13 +499,17 @@ def test_the_runner_never_retries_and_stops_inside_its_lambda_timeout():
     assert {statement["Sid"] for statement in statements} == {
         "Logs", "FailedInvocations", "PublicationOpenAiKeys", "AgentModelKeyParameters", "TriggerOutcomes", "StageTriggerRows",
         "ReadWakeQueues", "PutWakes", "PublicationNewsrooms", "SiteAgentPolicyBody", "SpendLedger", "ContinuationTimers", "PassSchedulerRole", "SiteBroadcastFunctions",
-        "AgentRuntimeLogs", "AgentRuntimeSwitch", "RunWakesOnTheAgentRuntime", "SiteCyclotronStore", "ListSiteCyclotronStore"}
+        "AgentRuntimeLogs", "AgentRuntimeSwitch", "RunWakesOnTheAgentRuntime", "SiteCyclotronStore", "ListSiteCyclotronStore", "SiteListsDocument", "WakeDeadLetterQueuesRead"}
     assert all("*" != statement["Resource"] for statement in statements)
     by_sid = {statement["Sid"]: statement for statement in statements}
+    dead_letters = by_sid["WakeDeadLetterQueuesRead"]   # the hygiene sweep reads how many wakes a site's dead-letter queue holds: no receive, no delete, no send
+    assert set(dead_letters["Action"]) == {"sqs:GetQueueUrl", "sqs:GetQueueAttributes"} and dead_letters["Resource"][1].endswith("papyrus-*-agent-wakes-dead-letters.fifo")
     store = by_sid["SiteCyclotronStore"]   # the section agent's site cyclotron: its saved store and approved Section proof, and nothing else in a site's bucket
     assert set(store["Action"]) == {"s3:GetObject", "s3:PutObject"} and store["Resource"][1].endswith("/tenants/*/site/cyclotron/*")
     listing = by_sid["ListSiteCyclotronStore"]   # so a missing store reads as not found, not access denied; the same prefix only
     assert listing["Action"] == "s3:ListBucket" and listing["Condition"]["StringLike"]["s3:prefix"] == "tenants/*/site/cyclotron/*"
+    lists_document = by_sid["SiteListsDocument"]   # PPY-0bb72a: read the lists document's objects only, never write them
+    assert lists_document["Action"] == "s3:GetObject" and lists_document["Resource"][1].endswith(":::*/tenants/*/site/lists/*")
     rows = by_sid["StageTriggerRows"]
     assert set(rows["Action"]) == {"dynamodb:PutItem", "dynamodb:GetItem", "dynamodb:Query"}
     assert rows["Condition"]["ForAllValues:StringLike"]["dynamodb:LeadingKeys"] == ["MONITOR#*"]

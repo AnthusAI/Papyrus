@@ -3,10 +3,11 @@
  * features_backend/announcements/x-account-connection.feature and announcement-settings.feature; the page is in features/newsroom-announcements.feature.
  */
 import assert from "node:assert/strict";
+import { workingIssueHref } from "../lib/announcement-lines";
 import { opportunityProblemText } from "../lib/opportunity-search-view";
 import { readFileSync } from "node:fs";
 import { Kind, parse, type OperationDefinitionNode, type FieldNode } from "graphql";
-import { App, Stack } from "aws-cdk-lib";
+import { App, type CfnElement, Stack } from "aws-cdk-lib";
 import { Template } from "aws-cdk-lib/assertions";
 import { AttributeType, Table } from "aws-cdk-lib/aws-dynamodb";
 import { Architecture, Code, Function, Runtime } from "aws-cdk-lib/aws-lambda";
@@ -16,7 +17,7 @@ import { wireSpendLedger } from "../amplify/functions/announcements/spend-ledger
 import { announcementsParameterPrefix, wireAnnouncements, X_ENDPOINTS } from "../amplify/functions/announcements/wire";
 import { announcementOperationDocument, announcementsApi, type AnnouncementOperation } from "../lib/announcements-client";
 import {
-  callbackUrl, connectionWords, hasMediaPermission, effectiveFromWords, failureText, formatDate, formatMoney, modeBlockers, newRule, pauseHistoryWords, pauseText, ruleWords, setupSteps, toggled, STAR_CHOICES, QUALITY_FLOOR_STARS,
+  callbackUrl, linkedInCallbackUrl, linkedInConnectionWords, linkedInSetupSteps, connectionWords, hasMediaPermission, effectiveFromWords, failureText, formatDate, formatMoney, modeBlockers, newRule, pauseHistoryWords, pauseText, ruleWords, setupSteps, toggled, STAR_CHOICES, QUALITY_FLOOR_STARS,
   type AnnouncementSettings, type XStatus,
 } from "../lib/announcements-model";
 import { createFixtureApi } from "../lib/announcements-fixture";
@@ -80,23 +81,32 @@ const app = new App();
 const stack = new Stack(app, "Data", { env: { account: "123456789012", region: "us-east-1" } });
 const lambda = new Function(stack, "Announcements", { runtime: Runtime.PYTHON_3_12, architecture: Architecture.ARM_64, handler: "handler.handler", code: Code.fromInline("x") });
 const table = (id: string) => new Table(stack, id, { partitionKey: { name: "id", type: AttributeType.STRING } });
-wireAnnouncements({ announcements: { resources: { lambda } }, data: { resources: { tables: { AnnouncementSettings: table("S"), XConnection: table("C"), Item: table("I") } } } }, "mom", ["console-client"]);
+wireAnnouncements({ announcements: { resources: { lambda } }, data: { resources: { tables: { AnnouncementSettings: table("S"), XConnection: table("C"), Item: table("I") } } } }, "mom");
 const template = Template.fromStack(stack);
 const variables = Object.values(template.findResources("AWS::Lambda::Function")).map((r) => (r as { Properties: { Environment: { Variables: Record<string, unknown> } } }).Properties.Environment.Variables)[0];
-for (const name of ["SITE_ID", "ANNOUNCEMENT_SETTINGS_TABLE", "X_CONNECTION_TABLE", "X_REFRESH_LEASE_SECONDS", "PERSON_ONLY_CLIENT_IDS", ...Object.keys(X_ENDPOINTS)]) assert.ok(name in variables, `${name} is set`);
+for (const name of ["SITE_ID", "ANNOUNCEMENT_SETTINGS_TABLE", "X_CONNECTION_TABLE", "X_REFRESH_LEASE_SECONDS", ...Object.keys(X_ENDPOINTS)]) assert.ok(name in variables, `${name} is set`);
 assert.equal(variables.X_TOKEN_URL, "https://api.x.com/2/oauth2/token");
-assert.equal("CURATION_CLI_CLIENT_ID" in variables, false, "with no command-line client of its own, no command-line session can be admitted to the search");
-
-const cliStack = new Stack(new App(), "CliSearch", { env: { account: "123456789012", region: "us-east-1" } });
-const cliLambda = new Function(cliStack, "Announcements", { runtime: Runtime.PYTHON_3_12, architecture: Architecture.ARM_64, handler: "handler.handler", code: Code.fromInline("x") });
-const cliTable = (id: string) => new Table(cliStack, id, { partitionKey: { name: "id", type: AttributeType.STRING } });
-wireAnnouncements({ announcements: { resources: { lambda: cliLambda } }, data: { resources: { tables: { AnnouncementSettings: cliTable("S"), XConnection: cliTable("C") } } } }, "mom", ["console-client"], false, "cli-client");
-const cliVariables = Object.values(Template.fromStack(cliStack).findResources("AWS::Lambda::Function")).map((r) => (r as { Properties: { Environment: { Variables: Record<string, unknown> } } }).Properties.Environment.Variables)[0];
-assert.equal(cliVariables.CURATION_CLI_CLIENT_ID, "cli-client", "the function knows the site's command-line client");
-assert.equal(cliVariables.CURATION_WEB_CLIENT_ID, "console-client", "and tells it from the newsroom's client");
 const policy = JSON.stringify(template.findResources("AWS::IAM::Policy"));
 assert.ok(policy.includes("ssm:PutParameter") && policy.includes(`parameter${announcementsParameterPrefix("mom")}/*`), "parameters are limited to the site's announcements path");
 assert.equal(/"Fn::GetAtt":\["I"/.test(policy), false, "no other table");
+
+// A dedicated site's Story saves may ask this function for one embedded X post; the function that saves gets its name and the right to call it, and no part of the connection.
+const embedStack = new Stack(new App(), "Embeds", { env: { account: "123456789012", region: "us-east-1" } });
+const embedFunction = (id: string) => new Function(embedStack, id, { runtime: Runtime.PYTHON_3_12, handler: "handler.handler", code: Code.fromInline("x") });
+const embedTable = (id: string) => new Table(embedStack, id, { partitionKey: { name: "id", type: AttributeType.STRING } });
+const embedAnnouncements = embedFunction("EmbedAnnouncements");
+const storySaver = embedFunction("StorySaver");
+wireAnnouncements({
+  announcements: { resources: { lambda: embedAnnouncements } }, contentActions: { resources: { lambda: storySaver } },
+  data: { resources: { tables: { AnnouncementSettings: embedTable("ES"), XConnection: embedTable("EC") } } },
+}, "mom", true);
+const embedTemplate = Template.fromStack(embedStack);
+const embedAnnouncementsId = embedStack.getLogicalId(embedAnnouncements.node.defaultChild as CfnElement);
+embedTemplate.hasResourceProperties("AWS::Lambda::Function", { Environment: { Variables: { X_POST_READER: { Ref: embedAnnouncementsId } } } });
+const storySaverPolicy = JSON.stringify(Object.values(embedTemplate.findResources("AWS::IAM::Policy")).filter((policy) => JSON.stringify(policy).includes("StorySaverServiceRole")));
+assert.match(storySaverPolicy, /lambda:InvokeFunction/);
+assert.doesNotMatch(storySaverPolicy, /ssm:|dynamodb:/, "a Story save never reaches the connection's token or tables");
+assert.equal(policy.includes("lambda:InvokeFunction"), false, "a site without a tenant of its own gives no such right");
 
 const opportunitiesStack = new Stack(new App(), "Opportunities", { env: { account: "123456789012", region: "us-east-1" } });
 const opportunitiesHandler = new Function(opportunitiesStack, "Newsroom", { runtime: Runtime.PYTHON_3_12, handler: "handler.handler", code: Code.fromInline("x") });
@@ -117,6 +127,14 @@ assert.match(opportunitiesPolicies, /"ForAllValues:StringEquals":\{"dynamodb:Lea
 // The page's words.
 assert.equal(callbackUrl("https://mom.example/", "/newsroom"), "https://mom.example/newsroom/settings/announcements/x/callback");
 assert.equal(callbackUrl("https://news.example", ""), "https://news.example/settings/announcements/x/callback");
+
+// LinkedIn: the address registered at LinkedIn is served by the newsroom page at exactly this path, and the setup guide shows that same string to copy.
+assert.equal(linkedInCallbackUrl("https://newsroom.machines-on-machines.anth.us/", "/newsroom"), "https://newsroom.machines-on-machines.anth.us/newsroom/settings/announcements/linkedin/callback");
+assert.equal(linkedInCallbackUrl("https://news.example", ""), "https://news.example/settings/announcements/linkedin/callback");
+assert.ok(readFileSync("app/newsroom/settings/announcements/linkedin/callback/page.tsx", "utf8").includes("LinkedInCallback"), "the page at the registered LinkedIn redirect address exists");
+assert.equal(linkedInSetupSteps("https://x.example/cb").filter((step) => step.copy === "https://x.example/cb").length, 1, "the guide shows the redirect address once, to copy");
+assert.equal(linkedInConnectionWords({ connection: "connected", authorType: "organization", authorId: "123", refreshesItself: false, accessDaysLeft: 40 } as never), "Connected: posting as Company Page 123; sign in again within 40 days");
+assert.equal(linkedInConnectionWords({ connection: "not_connected" } as never), "Not connected");
 assert.deepEqual([...STAR_CHOICES], [3, 4, 5]);
 assert.equal(QUALITY_FLOOR_STARS, 3);
 assert.equal(setupSteps("https://x/cb").length, 6);
@@ -176,6 +194,9 @@ const pageCalls: [AnnouncementOperation, Record<string, unknown>][] = [
   ["announcementsSaveSettings", { settings: { mode: "off" } }], ["announcementsPause", { paused: true }],
   ["announcementsXSaveApp", { clientId: "client-123", clientSecret: "s3cret-value" }], ["announcementsXBegin", { redirectUri: "https://mom.example/cb" }],
   ["announcementsXComplete", { code: "c", state: "s", redirectUri: "https://mom.example/cb" }], ["announcementsXDisconnect", {}],
+  ["announcementsLinkedInStatus", {}], ["announcementsLinkedInSaveApp", { clientId: "client-123", clientSecret: "s3cret-value" }],
+  ["announcementsLinkedInSetAuthor", { authorType: "organization", authorId: "123456" }], ["announcementsLinkedInSetMode", { mode: "dry_run" }], ["announcementsLinkedInBegin", { redirectUri: "https://mom.example/li" }],
+  ["announcementsLinkedInComplete", { code: "c", state: "s", redirectUri: "https://mom.example/li" }], ["announcementsLinkedInDisconnect", {}],
 ];
 const COMMAND_LINE_ONLY: readonly string[] = ["announcementsXSpend"]; // the budget's spend reads, asked by `papyrus announcements` through the function, never by the page
 assert.deepEqual(pageCalls.map(([name]) => name).sort(), [...ANNOUNCEMENT_QUERY_OPERATIONS, ...ANNOUNCEMENT_MUTATION_OPERATIONS].filter((name) => !COMMAND_LINE_ONLY.includes(name) && name !== "opportunitiesRunHistory").sort(), "every legacy operation but the command line's is a page call");
@@ -237,7 +258,6 @@ async function ruleListBehaviour(): Promise<void> {
   assert.deepEqual(await refusal([first[0], { storyTypes: ["post"], sections: [], minStars: 4 }, { storyTypes: ["article"], sections: [], minStars: 5 }]), { ok: false, error: "rule_repeated", message: "Rule 3 repeats rule 1." });
   assert.deepEqual(await refusal([], "dry_run"), { ok: false, error: "rules_needed", message: "Add at least one rule before choosing Dry run or On." });
   assert.equal((await refusal([], "off")).ok, true, "no rules is fine while the mode is Off");
-  assert.equal((await read()).requireReviewedSource, true, "the site-wide setting is kept");
 }
 
 /** The demo's pause keeps the last pause and the last resume, as the site's settings do. */
@@ -266,3 +286,7 @@ assert.match(opportunityProblemText("search_provider_rate_limited"), /rate limit
 assert.match(opportunityProblemText("search_permission"), /authorize/);
 assert.equal(opportunityProblemText("search_reservation_receipt_failed", "Nothing was searched on X. $0.150 was reserved."), "Nothing was searched on X. $0.150 was reserved.");
 assert.match(opportunityProblemText("anything_else"), /did not finish/);
+
+// Delivery-backed lists keep their existing route; an explicit Story opens the issue work surface.
+assert.equal(workingIssueHref({}), null);
+assert.match(workingIssueHref({workingIssueLineage: "content-item-issue:&"}) ?? "", /\/announcements\/issue\?issue=content-item-issue%3A%26$/);

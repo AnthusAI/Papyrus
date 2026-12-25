@@ -81,7 +81,6 @@ Feature: An operator runs a publication whose configuration lives in its backend
     Examples:
       | stage      |
       | idea       |
-      | assignment |
       | reporting  |
 
   Scenario: A story can open its reporting assignment in the same command

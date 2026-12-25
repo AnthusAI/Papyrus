@@ -92,3 +92,11 @@ def test_paging_is_off_unless_the_site_opts_in():
 def test_a_wrong_paging_setting_is_a_build_error_that_names_it(paging, message):
     with pytest.raises(ValueError, match=message):
         home_page_settings_from_mapping({"references": {"paging": paging}})
+
+
+def test_stars_in_the_fields_list_asks_for_the_pages_to_size_by_them_and_publishes_nothing():
+    listed = home_page_settings_from_mapping({"references": {"fields": ["key", "status", "stars"]}}).references
+    unlisted = home_page_settings_from_mapping({"references": {"fields": ["key", "status"]}}).references
+    assert listed.rated and not unlisted.rated and home_page_settings_from_mapping({}).references.rated, '"all" has always meant sized by stars'
+    assert listed.fields == unlisted.fields == ("key", "status", "rank"), "stars is never a field of the public file"
+    assert "stars" not in PUBLIC_REFERENCE_FIELDS

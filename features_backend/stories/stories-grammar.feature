@@ -10,7 +10,7 @@ Feature: The stories group on the unified grammar
 
   Scenario: Update saves a new version and refuses a stale revision
     Given a Story in a site's records
-    When the editor updates its title and subtitle
+    When the editor updates its title and dek
     Then a new version is saved with the merged front matter
     And updating again with the old revision is refused as stale
 
@@ -44,6 +44,11 @@ Feature: The stories group on the unified grammar
     When a person in the newsroom asks for a translation into "es-419"
     Then the request for the published text is written for that person
 
+  Scenario: A translation a person asks for is published when the run saves it, because the site publishes clean translations
+    Given a published Story on a site that translates into Spanish
+    When the editor asks for a translation into "es-419"
+    Then the request asks for the clean translation to be published
+
   Scenario: The newsroom's Translate action is refused for a language the site does not translate into
     Given a published Story on a site that translates into Spanish
     When a person in the newsroom asks for a translation into "fr"
@@ -65,10 +70,10 @@ Feature: The stories group on the unified grammar
     When the editor schedules the version and then cancels the schedule
     Then the site was asked to schedule that version and then to clear it
 
-  Scenario: A publish from the CLI or an agent needs a person's approval first
+  Scenario: A publish from the CLI, an agent or the newsroom carries the signed-in person's approval
     Given a Story in a site's records
     When the CLI, an agent and the newsroom each publish it
-    Then only the newsroom's publish carries the person
+    Then every publish carries who approved it, and the newsroom's carries the person
 
   Scenario: Unpublish needs the published version and a reason
     Given a published Story on a site that translates into Spanish

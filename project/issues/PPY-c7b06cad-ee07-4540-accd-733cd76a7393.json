@@ -28,12 +28,27 @@
       "text": "2026-12-08 board review: title/body mismatch. Title says 'archive research data and retire the legacy apps'; the body is the closing docs task (a docs/migrations recipe for a cross-account template-site move, the R1 outcome, topology notes). Not done: docs/migrations on develop has app-shell-repository, copy-backend, p-apyr-us, pilobol-us and tenant-scoped-ids, but no Threat Intelligence or shared-root recipe. Left open.",
       "created_at": "2026-12-08T21:44:12.690654Z",
       "comment_type": "default"
+    },
+    {
+      "id": "381ff7b2-e634-4d12-8c45-e28b98e3b2e8",
+      "author": "home",
+      "text": "2026-12-22: this is now the one open ticket for shutting down what the October move left behind, for Threat Intelligence, Pilobol.us, Anth.us and p.apyr.us (takes over PPY-ff500e, PPY-11c365 and PPY-343fea, and the missing migration recipe). First step: list the old account's Amplify apps, stacks and backends, read only, with what each costs a month. Deleting anything needs Ryan's yes.",
+      "created_at": "2026-12-23T02:50:23.300678Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-opus-5-6",
+        "name": "Papyrus lead"
+      }
     }
   ],
   "created_at": "2026-10-10T17:18:03.693283Z",
-  "updated_at": "2026-12-08T21:44:12.690869Z",
+  "updated_at": "2026-12-23T02:50:23.300890Z",
   "closed_at": null,
   "right_now_summary": "The team is documenting the migration, retiring legacy systems, and preparing the final Anth.us move.",
   "right_now_updated_at": "2026-10-10T17:20:01.312797Z",
-  "custom": {}
+  "custom": {
+    "project_label": "PPY",
+    "source": "shared"
+  }
 }

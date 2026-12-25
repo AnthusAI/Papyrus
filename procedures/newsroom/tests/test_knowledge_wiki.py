@@ -131,7 +131,7 @@ def test_a_new_accepted_entity_gets_a_draft_page_that_is_not_public(client, caps
     assert front["entityKey"] == ACME and front["kind"] == "maker" and front["title"] == "Acme Loom"
     assert "review" not in front
     body = page["bodyMarkus"]
-    assert body.startswith("# Acme Loom\n\nAcme Loom makes small looms.\n")
+    assert body.startswith("Acme Loom makes small looms.\n") and not re.search(r"^#\s", body, re.M)   # the title is the front matter `title`, drawn once by the front end
     for part in ("trend", "neighbourhood", "related"):
         assert f'::include{{kind="block" name="knowledge-entity" key="{ACME}" part="{part}"}}' in body
 
@@ -164,7 +164,7 @@ def test_an_entity_without_a_description_gets_a_factual_line_and_no_generated_pr
     node["aliases"] = ["Acme"]
     sync(client, "--apply")
     page = pages(client)[ACME_SLUG]
-    assert page["bodyMarkus"].startswith("# Acme Loom\n\nAcme Loom is listed here as a maker. Also known as: Acme.\n")
+    assert page["bodyMarkus"].startswith("Acme Loom is listed here as a maker. Also known as: Acme.\n")
     assert "description" not in front_matter_of(page)
 
 
@@ -172,6 +172,7 @@ def test_a_model_and_a_model_family_are_described_by_their_own_kind_label():
     from papyrus_content.knowledge_wiki.pages import entity_body
 
     assert "Tern 3 is listed here as a model." in entity_body("Tern 3", "model", [], None, "model--tern-3")
+    assert "Human oversight is listed here as an editor concept." in entity_body("Human oversight", "editor-concept", [], None, "editor-concept--human-oversight")
     assert "Tern is listed here as a model family." in entity_body("Tern", "model_family", [], None, "model-family--tern")
 
 
@@ -503,6 +504,7 @@ def test_an_accepted_beat_gets_a_draft_topic_page_that_lists_its_items_once_publ
     page = pages(client, "topics")["weaving"]
     assert page["status"] == "draft" and front_matter_of(page)["topicKey"] == "weaving" and front_matter_of(page)["topicKind"] == "beat"
     assert '::include{kind="listing" sections="posts" tags="weaving,Weaving" count="20"}' in page["bodyMarkus"] and "Subtopics" not in page["bodyMarkus"]
+    assert not re.search(r"^#\s", page["bodyMarkus"], re.M)   # the title is the front matter `title`, drawn once by the front end
     assert client.get_record("PublishedItem", published_item_id_for(page["lineageId"])) is None
 
     publish(client, "--all-drafts", "--actor", "ai", "--apply")
@@ -690,7 +692,7 @@ def test_bookkeeping_kinds_stay_private_even_when_a_vocabulary_names_them(mixed,
 def test_a_compacted_person_name_is_spaced_on_its_page_and_the_key_is_unchanged(mixed, tmp_path):
     sync(mixed, "--apply", "--vocabulary", vocabulary(tmp_path, VOCABULARY + "  - {key: personAuthor, label: author}\n"))
     front = front_matter_of(pages(mixed)[AUTHOR_SLUG])
-    assert front["title"] == "Aaron Cohen" and front["entityKey"] == AUTHOR and pages(mixed)[AUTHOR_SLUG]["bodyMarkus"].startswith("# Aaron Cohen\n")
+    assert front["title"] == "Aaron Cohen" and front["entityKey"] == AUTHOR and not pages(mixed)[AUTHOR_SLUG]["bodyMarkus"].startswith("#")
 
 
 def test_display_names_of_people_are_spaced_and_other_names_are_left_alone():
@@ -735,6 +737,23 @@ def test_a_page_an_undo_retired_stays_down_through_a_sync_and_a_publish(mixed, t
     sync(mixed, "--apply", "--vocabulary", vocabulary(tmp_path))
     publish(mixed, "--all-drafts", "--actor", "ai", "--apply")
     assert pages(mixed)[ACME_SLUG]["stage"] == RETIRED_STAGE and not live(mixed, ACME_SLUG) and live(mixed, SPOOL_SLUG)
+
+
+def test_a_spiked_draft_at_a_live_page_address_is_never_written_to_or_published(mixed, tmp_path):
+    """A person spiked a stray second draft at a Concept page's address (MoM, 2026-12-14): the sync revises the live page, not the draft,
+    and a publish of all drafts never puts the spiked draft live as a second page at that address."""
+    sync(mixed, "--apply", "--vocabulary", vocabulary(tmp_path))
+    publish(mixed, "--all-drafts", "--actor", "ai", "--apply")
+    page = pages(mixed)[ACME_SLUG]
+    stray = {**page, "id": "item-wiki-stray-acme", "lineageId": "item-wiki-stray-acme", "stage": "spiked", "versionState": "current", "versionCreatedAt": "2999-01-01T00:00:00Z"}
+    mixed.tables["Item"][stray["id"]] = stray
+    describe(mixed, ACME, "Acme Loom makes small looms for schools.")
+    sync(mixed, "--apply", "--vocabulary", vocabulary(tmp_path))
+    assert mixed.tables["Item"]["item-wiki-stray-acme"] == stray
+    publish(mixed, "--all-drafts", "--actor", "ai", "--apply")
+    assert mixed.get_record("PublishedItem", published_item_id_for("item-wiki-stray-acme")) is None
+    published = mixed.get_record("PublishedItem", published_item_id_for(page["lineageId"]))
+    assert published is not None and "for schools" in str(published)
 
 
 def test_a_page_marked_retired_by_an_earlier_run_comes_back_as_a_draft_when_its_entity_is_eligible_again(mixed, tmp_path):
@@ -808,3 +827,107 @@ def test_the_wiki_publish_command_reports_a_projection_that_failed(client, capsy
     out = capsys.readouterr().out
     assert f"item {page_id} is published but its page was not projected: ValueError: boom" in out and f"retry: papyrus stories publish --id {page_id}" in out
     assert client.get_record("PublishedItem", published_item_id_for(pages(client)[ACME_SLUG]["lineageId"])) is not None
+
+
+# ------------------------------------------------------------------ the Concept page body and the layout-only migration
+
+CONCEPT_VOCABULARY = "version: 1\npublication: t\nentity_kinds:\n  - {key: maker, label: \"company, or developer\"}\n  - {key: editor_concept, label: concept}\n"
+CONCEPT_BLOCK = '::include{kind="block" name="knowledge-concept-index" key="human-oversight"}'
+
+
+@pytest.fixture
+def concepts(client, tmp_path):
+    publish_article(client, "delta", entities=[("editor_concept", "Human oversight")])
+    snapshot_commands.knowledge_publish_run(["--apply"])
+    return vocabulary(tmp_path, CONCEPT_VOCABULARY)
+
+
+def concept_page(client):
+    return next(row for row in pages(client).values() if front_matter_of(row).get("entityKey") == "human-oversight")
+
+
+def old_body(client):
+    """Put the page back to the body an earlier sync wrote (the old Related coverage list), as a live page that was reviewed by a person."""
+    page = concept_page(client)
+    front = front_matter_of(page)
+    old = page["bodyMarkus"].replace(CONCEPT_BLOCK + "\n\n", "").replace("::include{kind=\"block\" name=\"knowledge-entity\" key=\"human-oversight\" part=\"neighbourhood\"}\n\n", "")
+    old = old.rstrip("\n") + '\n\n## Related coverage\n\n::include{kind="block" name="knowledge-entity" key="human-oversight" part="related"}\n'
+    save_item(client, ItemFields(type="wiki_page", slug=page["slug"], section="wiki", front_matter_yaml=yaml.safe_dump(front, sort_keys=False), body_markus=old, aliases=[], id=page["id"]), actor="t", now=NOW)
+
+
+def test_a_concept_page_is_an_index_then_its_neighbours_and_its_trend_and_other_kinds_keep_their_body(client, concepts):
+    sync(client, "--vocabulary", concepts, "--apply")
+    body = concept_page(client)["bodyMarkus"]
+    assert body.index(CONCEPT_BLOCK) < body.index('part="neighbourhood"') < body.index('part="trend"')
+    assert "Related coverage" not in body and 'part="related"' not in body
+    other = pages(client)[ACME_SLUG]["bodyMarkus"]
+    assert other.index('part="trend"') < other.index('part="neighbourhood"') < other.index("## Related coverage") and CONCEPT_BLOCK not in other
+
+
+def test_a_layout_only_change_keeps_the_review_stamp_and_a_stamp_keeping_publish_puts_it_live_with_the_stamp(client, concepts, capsys):
+    sync(client, "--vocabulary", concepts, "--apply")
+    publish(client, "--all-drafts", "--actor", "human", "--actor-name", "Ada Reader", "--apply")
+    old_body(client)
+    save = concept_page(client)
+    assert "Related coverage" in save["bodyMarkus"]
+    publish(client, "--all-drafts", "--actor", "human", "--actor-name", "Ada Reader", "--apply")   # the old layout is live, reviewed by Ada
+
+    before = len(client.write_calls())
+    dry = sync(client, "--vocabulary", concepts, capsys=capsys)
+    assert "layout-only: 1" in dry and len(client.write_calls()) == before and "layout only, the review stamp is kept" in dry
+    sync(client, "--vocabulary", concepts, "--apply")
+    revision = concept_page(client)
+    assert CONCEPT_BLOCK in revision["bodyMarkus"] and revision["status"] == "draft"
+    kept = front_matter_of(revision)
+    assert kept["review"] == {"actor": "human", "name": "Ada Reader", "on": DAY} and kept["updated"] == DAY
+
+    publish(client, "--all-drafts", "--actor", "ai", "--keep-stamps", "--apply")
+    live = client.get_record("PublishedItem", published_item_id_for(revision["lineageId"]))
+    assert CONCEPT_BLOCK in live["bodyMarkus"]
+    assert front_matter_of(next(row for row in client.tables["Item"].values() if row["id"] == revision["id"]))["review"]["name"] == "Ada Reader"
+    assert "layout-only: 0" in sync(client, "--vocabulary", concepts, capsys=capsys)   # a second run plans nothing
+
+
+def test_a_changed_description_is_not_layout_only_and_is_stamped_as_the_command_says(client, concepts, capsys):
+    sync(client, "--vocabulary", concepts, "--apply")
+    publish(client, "--all-drafts", "--actor", "human", "--actor-name", "Ada Reader", "--apply")
+    old_body(client)
+    publish(client, "--all-drafts", "--actor", "human", "--actor-name", "Ada Reader", "--apply")
+    node_key = next(row["nodeKey"] for row in client.tables["SemanticNode"].values() if row["nodeKey"].endswith("human-oversight"))
+    describe(client, node_key, "People stay in charge of what machines decide.")
+    out = sync(client, "--vocabulary", concepts, capsys=capsys)
+    assert "layout-only: 0" in out
+    sync(client, "--vocabulary", concepts, "--apply")
+    assert "review" not in front_matter_of(concept_page(client))
+    publish(client, "--all-drafts", "--actor", "ai", "--keep-stamps", "--apply")
+    assert front_matter_of(concept_page(client))["review"] == {"actor": "ai", "name": None, "on": DAY}
+
+
+def test_keep_stamps_goes_with_all_drafts(client):
+    with pytest.raises(ValueError, match="--keep-stamps goes with --all-drafts"):
+        publish(client, "some-page", "--actor", "ai", "--keep-stamps", "--apply")
+
+
+# ------------------------------------------------------------------ one page that cannot be written never abandons the pages after it
+
+def refuse_concept_page(client):
+    """A row this tenant cannot read holds the id the Concept page would be created under: the write is refused with the bare conditional error."""
+    real = client.upsert
+
+    def upsert(model, payload, *args, **kwargs):
+        if model == "Item" and payload.get("slug") == "human-oversight":
+            raise RuntimeError("GraphQL request failed: The conditional request failed (Service: DynamoDb, Status Code: 400)")
+        return real(model, payload, *args, **kwargs)
+
+    client.upsert = upsert
+
+
+def test_a_page_that_cannot_be_created_is_named_and_the_other_pages_are_still_written(client, concepts, capsys):
+    refuse_concept_page(client)
+    with pytest.raises(SystemExit) as stopped:
+        sync(client, "--vocabulary", concepts, "--apply")
+    assert stopped.value.code == 1
+    err = capsys.readouterr().err
+    assert "FAILED" in err and "wiki/human-oversight" in err and "already held by a row this tenant cannot read" in err and "item-wiki-human-oversight" in err
+    written = pages(client)
+    assert "human-oversight" not in written and any(front_matter_of(row).get("title") == "Acme Loom" for row in written.values())

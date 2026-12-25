@@ -76,6 +76,79 @@ def step_mark(context, key, note):
     checklist.set_step(context.client, LINEAGE, key, "done", actor=PERSON, note=note)
 
 
+class _SiteClient:
+    """The fake backend seen as the site the MCP and CLI adapter asks: the adapter's one ``setStoryStep`` request is answered by the site's own ``set_step``, as the
+    content-actions handler does for a signed-in editor, so the step name is checked by the adapter and recorded by the checklist."""
+
+    def __init__(self, inner):
+        self._inner = inner
+        self.refused = None
+
+    def __getattr__(self, name):
+        return getattr(self._inner, name)
+
+    def graphql(self, query, variables=None):
+        import json
+
+        assert "setStoryStep(" in query, query[:60]
+        args = json.loads(variables["input"])
+        actor = {"kind": "agent", "label": args.get("agent") or "AI agent", "sub": "an-editor"}
+        try:
+            row = checklist.set_step(self._inner, args["lineageId"], args["stepKey"], args["state"], actor=actor, reason=args.get("reason"), note=args.get("note"))
+        except checklist.ChecklistError as error:
+            return {"setStoryStep": json.dumps({"ok": False, "errors": [{"code": error.code or "checklist-rejected", "message": str(error)}]})}
+        return {"setStoryStep": json.dumps({"ok": True, "step": {"stepKey": row["stepKey"], "state": row["state"]}})}
+
+
+def _complete(context, key, state, **fields):
+    """``papyrus stories steps complete`` / the MCP tool: the staff adapter's ``story_complete_step`` for an agent signed in as an editor."""
+    from papyrus_content.command_runner import InvalidArgument, Principal, StaffReads
+    from papyrus_content.story_reporting import story_versions
+
+    site = _SiteClient(context.client)
+
+    class Staff(StaffReads):
+        def _story_versions(self, lineage_id):
+            return story_versions(context.client, lineage_id)
+
+    context.step_error = None
+    try:
+        Staff(site).story_complete_step(Principal("staff", "an-editor", is_agent=True), lineageId=LINEAGE, step=key, state=state, **fields)
+    except InvalidArgument as error:
+        context.step_error = error
+
+
+@given('an agent marks the translation\'s step "{key}" done with the note "{note}"')
+@when('an agent marks the translation\'s step "{key}" done with the note "{note}"')
+def step_agent_done(context, key, note):
+    _complete(context, key, "done", note=note)
+
+
+@when('an agent marks the translation\'s step "{key}" done with no note')
+def step_agent_done_without_note(context, key):
+    _complete(context, key, "done")
+
+
+@when('an agent marks the translation\'s step "{key}" skipped because "{reason}"')
+def step_agent_skipped(context, key, reason):
+    _complete(context, key, "skipped", reason=reason)
+
+
+@when('an agent marks the translation\'s step "{key}" not applicable because "{reason}"')
+def step_agent_not_applicable(context, key, reason):
+    _complete(context, key, "not_applicable", reason=reason)
+
+
+@then("the step change is accepted")
+def step_accepted(context):
+    assert context.step_error is None, context.step_error
+
+
+@then('the step change is refused naming "{text}"')
+def step_refused(context, text):
+    assert context.step_error is not None and text in context.step_error.message, context.step_error
+
+
 @then('the translation\'s checklist item "{key}" is "{state}"')
 def step_state(context, key, state):
     assert _row(context, key)["state"] == state, _row(context, key)
@@ -97,6 +170,12 @@ def step_system(context, key, label):
 def step_person(context, key, label):
     row = _row(context, key)
     assert (row["actorKind"], row["actorLabel"]) == ("person", label), row
+
+
+@then('the translation\'s checklist item "{key}" was changed by the agent "{label}"')
+def step_agent(context, key, label):
+    row = _row(context, key)
+    assert (row["actorKind"], row["actorLabel"]) == ("agent", label), row
 
 
 @then('the translation\'s checklist item "{key}" has evidence naming "{text}"')

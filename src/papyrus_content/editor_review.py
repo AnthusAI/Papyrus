@@ -1,7 +1,7 @@
 """Editor review of a story version (a stage bot's records, no model calls).
 
 The editor-review procedure (`procedures/newsroom/editor_review.tac`) is a stage bot: it runs when a story enters a stage
-(`copywriting` by default), judges the version against acceptance criteria and answers the engine with the stage-bot contract
+(`review` by default), judges the version against acceptance criteria and answers the engine with the stage-bot contract
 `{version, hold, reason}` (docs/automations.md, "Story-state triggers").
 
 Everything deterministic lives here so it is testable without a model:
@@ -20,6 +20,7 @@ from __future__ import annotations
 
 from typing import Any, Callable
 
+from .item_front_matter import metadata_to_change
 from .record_helpers import to_aws_json
 from .story_triggers import story_metadata
 
@@ -237,7 +238,7 @@ def record_review(
         raise ValueError(f"Version {version} is not a version of story {story}.")
     review = normalize_review(raw, has_tables=bool(find_tables(row.get("bodyMarkus") or "")), check=check)
     review.update({"model": model, "contextHash": context_hash, "at": at, "versionId": row["id"], "versionNumber": int(row.get("versionNumber") or 0)})
-    client.update_record("Item", {"id": row["id"], "metadata": to_aws_json({**_metadata(row), REVIEW_KEY: review})})
+    client.update_record("Item", {"id": row["id"], "metadata": to_aws_json({**metadata_to_change(row), REVIEW_KEY: review})})
     result = {**contract_for(review, row["id"]), "verdict": review["verdict"]}
     if review.get("downgradedFrom"):
         result["downgradedFrom"] = review["downgradedFrom"]

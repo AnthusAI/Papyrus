@@ -44,7 +44,7 @@ class StaffReferenceCuration:
     def reference_read_text(self, principal, *, lineageId: str, offset: int | None = None, length: int | None = None) -> dict:
         from .reference_text_read import DEFAULT_LIMIT, NoCapturedText, read_reference_text
 
-        self.reference_get(principal, lineageId=lineageId)   # scope, tenant and existence: NotFound for an unknown id
+        self._reference_get(principal, lineageId=lineageId)   # scope, tenant and existence: NotFound for an unknown id
         try:
             return {"text": read_reference_text(self.client, lineageId, offset=offset or 0, limit=length or DEFAULT_LIMIT)}
         except NoCapturedText as missing:
@@ -86,7 +86,7 @@ class StaffReferenceCuration:
         problems: list[str] = []
         approved = bool(row.get("created"))   # the site created it approved, rated and filed
         try:
-            card = self.reference_get(principal, lineageId=lineage)["reference"]
+            card = self._reference_get(principal, lineageId=lineage)["reference"]
             if not approved:
                 card, approved = self._finish_existing(principal, lineage, card, rationale=rationale.strip(), stars=stars, section=section, problems=problems)
         except Exception as error:
@@ -128,7 +128,7 @@ class StaffReferenceCuration:
         from .command_runner import StaleRevision
 
         self._reference_scope()
-        current = self.reference_get(principal, lineageId=lineageId)["reference"]
+        current = self._reference_get(principal, lineageId=lineageId)["reference"]
         if current["id"] != expectedCurrentVersionId or current["updatedAt"] != expectedRevision:
             raise StaleRevision("The Reference changed. Refresh the card and try again.")
         if self.decides_as_signed_in_person:
@@ -141,7 +141,7 @@ class StaffReferenceCuration:
         result = self.client.graphql(mutation, {"referenceId": expectedCurrentVersionId, "lineageId": lineageId, "expectedRevision": expectedRevision})
         if not (result.get("agentSetReferenceStars") or {}).get("ok"):
             raise RuntimeError("The site did not confirm clearing the Reference rating.")
-        return {"rating": result["agentSetReferenceStars"], **self.reference_get(principal, lineageId=lineageId)}
+        return {"rating": result["agentSetReferenceStars"], **self._reference_get(principal, lineageId=lineageId)}
 
     def reference_set_section(self, principal, *, lineageId: str, expectedCurrentVersionId: str, expectedRevision: str, section: str | None = None,
                               clear: bool = False) -> dict:
@@ -152,7 +152,7 @@ class StaffReferenceCuration:
         self._reference_scope()
         if bool(section) == bool(clear):
             raise InvalidArgument("Give a section name, or --clear to remove it, not both and not neither.", field="section")
-        current = self.reference_get(principal, lineageId=lineageId)["reference"]
+        current = self._reference_get(principal, lineageId=lineageId)["reference"]
         if current["id"] != expectedCurrentVersionId or current["updatedAt"] != expectedRevision:
             raise StaleRevision("The Reference changed. Refresh the card and try again.")
         try:
@@ -166,16 +166,23 @@ class StaffReferenceCuration:
             raise
         except ValueError as error:
             raise InvalidArgument(str(error).splitlines()[0], field="section") from None
-        return {"section": result, **self.reference_get(principal, lineageId=lineageId)}
+        return {"section": result, **self._reference_get(principal, lineageId=lineageId)}
 
-    def reference_link_concept(self, principal, *, lineageId: str, concept: str, note: str | None = None) -> dict:
+    def _reinstate_reference_edge(self, relation_id: str, note: str | None) -> None:
+        """Accept a rejected Reference link again, through the site's own mutation (an editor's token may decide a link; it may not write the relation row)."""
+        from .signed_in_concepts import DECIDE_REFERENCE_LINK_MUTATION, run_mutation
+
+        run_mutation(self.client, DECIDE_REFERENCE_LINK_MUTATION, {"relationId": relation_id, "decision": "accept", "note": note}, "decideReferenceLink")
+
+    def reference_link_concept(self, principal, *, lineageId: str, concept: str, note: str | None = None, reinstate: bool | None = None) -> dict:
         from .concept_tags import tag_with_concepts
         from .command_runner import InvalidArgument, NotFound
 
         self._reference_scope()
         try:
             result = tag_with_concepts(self.client, "reference", lineageId, [concept], actor=_actor_label(principal),
-                                       provenance="derived" if principal.is_agent else "human", note=note, apply=True)
+                                       provenance="derived" if principal.is_agent else "human", note=note, apply=True,
+                                       reinstate=bool(reinstate), decide_edge=lambda relation_id: self._reinstate_reference_edge(relation_id, note))
         except ValueError as error:
             text = str(error).splitlines()[0]
             if text.startswith("Reference not found"):
@@ -198,7 +205,7 @@ class StaffReferenceCuration:
             raise InvalidArgument(text, field="concept") from None
 
     # --- references operator commands (legacy-routes slice): the editorial link between two References ---
-    def reference_link_reference(self, principal, *, lineageId: str, toReference: str, predicate: str | None = None, note: str | None = None) -> dict:
+    def reference_link_reference(self, principal, *, lineageId: str, toReference: str, predicate: str | None = None, note: str | None = None, reinstate: bool | None = None) -> dict:
         from .command_runner import InvalidArgument
         from .signed_in_concepts import REFERENCE_LINK_PREDICATES, create_reference_link
 
@@ -208,11 +215,15 @@ class StaffReferenceCuration:
             raise InvalidArgument("tagged_with tags a Reference with a concept; between two References use related_to, cites, supports or contradicts.", field="predicate")
         if predicate not in REFERENCE_LINK_PREDICATES:
             raise InvalidArgument(f"predicate must be one of {', '.join(REFERENCE_LINK_PREDICATES[:-1])}.", field="predicate")
-        subject = self.reference_get(principal, lineageId=lineageId)["reference"]["lineageId"]
-        target = self.reference_get(principal, lineageId=toReference)["reference"]["lineageId"]
+        subject = self._reference_get(principal, lineageId=lineageId)["reference"]["lineageId"]
+        target = self._reference_get(principal, lineageId=toReference)["reference"]["lineageId"]
         try:
             answer = create_reference_link(self.client, reference=subject, object_kind="reference", object_id=target, predicate=predicate, note=note)
         except ValueError as error:
             raise InvalidArgument(str(error).splitlines()[0], field="toReference") from None
-        return {"reference": subject, "to": target, "predicate": predicate, "outcome": answer.get("outcome"), "relationId": answer.get("relationId")}
+        outcome = answer.get("outcome")
+        if outcome == "rejected" and reinstate:
+            self._reinstate_reference_edge(answer["relationId"], note)
+            outcome = "write"
+        return {"reference": subject, "to": target, "predicate": predicate, "outcome": outcome, "relationId": answer.get("relationId"), **({"reinstated": True} if reinstate and outcome == "write" and answer.get("outcome") == "rejected" else {})}
     # --- end references operator commands ---

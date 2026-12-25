@@ -153,7 +153,7 @@ def _sync_checklist_of_assignment(client, assignment: dict[str, Any]) -> None:
     if assignment.get("itemLineageId"):
         from .story_checklist import sync_checklist
 
-        sync_checklist(client, assignment["itemLineageId"], write_summary=False)   # this runs under the research worker role: no Item writes
+        sync_checklist(client, assignment["itemLineageId"], write_summary=False, read_cover=False)   # this runs under the research worker role: no Item writes, and no read of the Story's media
 
 
 def create_research_assignment(client: PapyrusGraphQLAuthoringClient, options: dict[str, Any]) -> dict[str, Any]:

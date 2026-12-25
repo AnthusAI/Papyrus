@@ -3,18 +3,34 @@
   "title": "papyrus procedures list times out: the automation overview reads every run body serially, over the 25 s function limit",
   "description": "**Finding (2026-12-10, verifying Distinctive after its tenant release).** `papyrus --site distinctive-mark.com procedures list` fails with 'Task timed out after 25.00 seconds' from the automation-view function (automationOverview with no automationId). This is the 'Internal error' in the UX report, and it is not caused by the missing tenant: it fails the same way after the tenant release (PAPYRUS_TENANT_ID is set on the function). A local profile of `automations.automation_overview` against Distinctive (IAM, read-only) took 46 s for 7 automations: 104 requests, of which ProcedureRun get x21, run-body attachment list x22 and download x22 (read_run -> run_bodies.with_body for each listed run), Items by lineage x20, and RecentProcedureRuns x7, all serial.\n\n**Direction.** The list view needs no run bodies (summaries live on the row), or reads them only for the one automation asked for; the per-run reads go through batched gets, never one request per run. Indexes over scans; no arbitrary caps. Acceptance: procedures list on a site with 7 automations and ~100 runs answers well inside the function limit, with a test that counts the requests the overview makes.",
   "type": "bug",
-  "status": "open",
+  "status": "closed",
   "priority": 1,
   "assignee": null,
   "creator": null,
   "parent": "PPY-b7cebe53-5d4f-4ad4-b67c-d7afb6eb6fa6",
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "2cb36c3e-f558-4779-9d15-bf0b7b929ebb",
+      "author": "home",
+      "text": "Closed 2026-12-22 as finished (backlog cleanup Ryan approved; checked against the released code, 6.44.2). The list view no longer reads run bodies: it reads each automation row's own summary and asks for the newest runs in one request. Evidence: #2936 (automation_summary, newest_procedure_runs, view: summary), released in 6.43.1 and live on every site; measured on Machines on Machines on 2026-12-22 at 0.7 s warm and about 2.6 s cold, against the 25 s limit.",
+      "created_at": "2026-12-23T02:25:17.354642Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-opus-5-6",
+        "name": "Papyrus lead"
+      }
+    }
+  ],
   "created_at": "2026-12-10T23:53:50.572966Z",
-  "updated_at": "2026-12-10T23:53:50.573049Z",
-  "closed_at": null,
+  "updated_at": "2026-12-23T02:25:17.491314Z",
+  "closed_at": "2026-12-23T02:25:17.491294Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
-  "custom": {}
+  "custom": {
+    "project_label": "PPY",
+    "source": "shared"
+  }
 }

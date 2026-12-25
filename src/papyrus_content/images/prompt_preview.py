@@ -33,7 +33,7 @@ def capability_check(settings: dict, model: str | None, speed: str, count: int) 
 
 def _count_for(arguments: dict, caller: Caller) -> int:
     asked = int(arguments.get("count") or 1)
-    if caller.kind == "agent" and asked > UNATTENDED_COUNT:
+    if not caller.has_session_authority and asked > UNATTENDED_COUNT:
         raise ImageOperationError("set_needs_person", "A set of pictures is for a person choosing. Unattended work makes one picture.", details={"asked": asked})
     return asked
 

@@ -99,6 +99,9 @@ def story_row(entry: Mapping[str, Any], score: float, matched: list[str] | None)
     row = {"kind": "story", **{name: entry.get(name) for name in ("lineageId", "id", "title", "headline", "dek", "blurb", "slug", "section", "type", "stage",
                                                                      "status", "language", "sourceLineageId", "starRating")},
            "prediction": None, **{name: entry.get(name) for name in ("updatedAt", "publishedAt")}, "score": round(score, 4)}
+    from ..story_public_mapping import public_id_of
+
+    row["publicId"] = public_id_of(entry)   # the id in the Story's public address, beside its lineage id (a pinned id shows once the search document is rebuilt)
     if matched is not None:
         row["matchedIn"] = matched
     return row

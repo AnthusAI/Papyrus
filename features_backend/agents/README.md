@@ -49,6 +49,7 @@ Agents start from changes, timers and schedules. Each wake has a key, runs once 
 - [Every change to a Story or its checklist wakes the agents that listen](item-change-feed.feature)
 - [A change to other records wakes the agents that listen, once](change-feeds.feature)
 - [An agent runs on a clock that comes from its definition](schedule-trigger.feature)
+- [Every wake carries the site's public address the deploy named](site-public-origin.feature)
 - [A due time on a record raises one wake](follow-up-timers.feature)
 - [Bots act as a story moves between stages](story-state-triggers.feature)
 - [One run per wake, recorded before the work starts](wake-keys.feature)
@@ -125,6 +126,7 @@ The rating agent is the first core agent. It starts at observe, suggests stars a
 - [At propose the rating agent suggests stars beside a Story's rating](rating-suggestions.feature)
 - [The rating agent suggests stars when a Story is published or a Reference is accepted](rating-suggestion-triggers.feature)
 - [The rating agent is measured against the people who rate](rating-agreement.feature)
+- [The star suggestion is a learned decision for each site and Story type, proven against people's ratings before it suggests](story-quality-cyclotron.feature)
 
 ## The console agent in a live newsroom
 
@@ -140,3 +142,17 @@ These scenarios run against a deployed site and a real model, and only when live
 An agent's record write is sent to the site's gated write door, which asks the site's live policy before it writes (PPY-eece43).
 
 - [An agent's record write is checked by the site's own gate before it is made](runner-least-privilege.feature)
+- [The procedure runner reads a site's lists document and can never change it](runner-reads-lists.feature)
+
+## Not yet placed in the reading order
+
+Added by scripts/generate_feature_chapters.py. Move each entry into the group it belongs to, and say in your own words what it specifies.
+
+<!-- generated:chapter-features -->
+- [One daily hygiene sweep makes a silent failure loud, and Today says in one line whether it found anything](operations-hygiene.feature)
+- [The runner closes the runs that passed their time, whoever started them](run-sweep.feature)
+- [An admin moves an agent up the automation ladder from the hosted tools](ladder-over-hosted-tools.feature)
+- [A Story whose announce run failed is announced again while it is still news, and a machine never sends an old post](announce-recovery.feature)
+- [An agent is caught up on a Story it never heard about](catch-up.feature)
+- [The listener index names the automation a definition is registered onto](listener-index-names-the-automation.feature)
+<!-- /generated:chapter-features -->

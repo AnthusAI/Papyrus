@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "4ecf797e-f9a8-4ce3-a098-c6db253a0303",
+  "issue_id": "PPY-48c191f2-ab02-49d7-a006-c6e5ad3f4620",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-14T22:12:46.050Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "blocked list: reasons that say only 'check failed' name no check",
+    "description": "5 of 8 blocked Deliveries on MoM say 'check failed'; the attempt or check result that failed must be in the reason. Plan, not built.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-fb809ae7-26de-41d5-976c-c2cd72245b18",
+    "labels": []
+  }
+}

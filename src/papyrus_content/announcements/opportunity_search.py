@@ -11,42 +11,33 @@ from urllib.parse import urlencode
 from urllib.request import Request, build_opener
 
 from .. import spend_ledger
-from ..actor_identity import credential_is_signed_in_cli
 from ..opportunities import NoRedirects
 from ..tenant_context import TenantContextRefusal, build_tenant_context
 from . import budget
 from .x_account import CONNECTED, AnnouncementError
 
 
-GRANT_SUBJECT = "opportunityCliGrantSubject"
-#: A Reference is searched for only while it is recent: accepted within this many days, and rated at least this many stars (PPY-676294).
+#: A Reference is searched for only while it is rated at least this many stars (PPY-676294).
 MIN_REFERENCE_STARS = 4
 REQUEST_ID = re.compile(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}")
-CLI_KEYS = {"query", "maxResults", "referenceId", "requestId"}
 
 
-def authorize(identity: Mapping[str, Any], person: bool, settings: Any = None) -> Mapping[str, Any] | None:
-    """Who may spend the site's search allowance. A person in the newsroom, always. A signed-in command-line session only when an admin granted it from the newsroom
-    (``opportunities.allowCliSearch``, bound to that admin's own subject and revoked by turning it off), on the site's separate CLI app client, as an editor or admin of this
-    site. A CLI token is never a person: the grant names one subject, and the settings document read here is the one the search then uses. An agent's hosted-tool session
-    (a different app client) and every other credential is refused."""
+def _signed_in_tenant(identity: Mapping[str, Any]) -> Any:
     subject = identity.get("sub")
     if not isinstance(subject, str) or not subject or identity.get("userArn"):
-        raise AnnouncementError("person_only", "Use the newsroom, or a command-line session an admin granted X search access.")
+        raise AnnouncementError("person_only", "An editor or admin must be signed in to request this search (an operator's credentials have no site sign-in).")
     try:
         tenant = build_tenant_context(identity)
     except TenantContextRefusal:
         raise AnnouncementError("forbidden", "This credential cannot search for this site.") from None
     if tenant.mode != "dedicated" or not tenant.tenant_id:
         raise AnnouncementError("not_configured", "Search needs a dedicated site with a configured tenant and spend ledger.")
-    if person:
-        return None
-    if settings is None or not credential_is_signed_in_cli(identity) or not {"editor", "admin"}.intersection(tenant.roles):
-        raise AnnouncementError("person_only", "Use the newsroom, or a command-line session an admin granted X search access.")
-    document = settings.read()
-    if not (document.get("opportunities", {}).get("allowCliSearch") is True and document.get(GRANT_SUBJECT) == subject):
-        raise AnnouncementError("search_cli_not_granted", "A newsroom admin must grant X search to their own signed-in command line first (Administration, Announcements).")
-    return document
+    return tenant
+
+
+def authorize(identity: Mapping[str, Any]) -> None:
+    """The newsroom's own search and its settings: an editor or admin signed in to this site, a person or an agent in that session."""
+    _signed_in_tenant(identity)
 
 
 def amount(value: Any, label: str) -> Decimal:
@@ -64,16 +55,12 @@ def amount(value: Any, label: str) -> Decimal:
 def validated_settings(value: Any) -> dict:
     if value is None:
         return {"enabled": False, "budget": None, "postPrice": None, "userPrice": None}
-    if not isinstance(value, dict) or set(value) - {"enabled", "budget", "postPrice", "userPrice", "allowCliSearch"} or not isinstance(value.get("enabled"), bool):
+    if not isinstance(value, dict) or set(value) - {"enabled", "budget", "postPrice", "userPrice"} or not isinstance(value.get("enabled"), bool):
         raise AnnouncementError("search_settings_invalid", "Search settings must specify whether search is enabled.")
-    if "allowCliSearch" in value and type(value["allowCliSearch"]) is not bool:
-        raise AnnouncementError("search_settings_invalid", "Command-line search access is on or off.")
     normalized = {"enabled": value["enabled"], "budget": None, "postPrice": None, "userPrice": None}
     for field, label in (("budget", "The search budget"), ("postPrice", "The X post-read price"), ("userPrice", "The X user-read price")):
         if value.get(field) is not None or value["enabled"]:
             normalized[field] = str(amount(value.get(field), label))
-    if "allowCliSearch" in value:
-        normalized["allowCliSearch"] = value["enabled"] and value["allowCliSearch"]
     return normalized
 
 
@@ -149,15 +136,17 @@ def validated_query(payload: dict) -> tuple[str, int]:
     return query.strip(), count
 
 
-def cli_request(payload: dict) -> tuple[dict, str, str]:
-    """A command-line search is one query for one Reference, with the caller's own request id: ``(the search input, the Reference id, the request id)``. The id is what makes
-    a repeat of the same request harmless (it is admitted once), so it is required here and is a UUID."""
-    if set(payload) != CLI_KEYS:
-        raise AnnouncementError("search_invalid_input", "A command-line search is a query, a result limit, one Reference and a request id.")
-    request_id = payload["requestId"]
+def search_request_fields(payload: dict) -> tuple[str, str | None]:
+    """Take a search request's own fields off the payload, leaving the query input: ``(the request id, the Reference id or None)``. Every caller (the newsroom console, the command line,
+    an agent) sends a request id, a UUID the site admits once, so a repeat or a retried request is refused before money is reserved. The Reference id is optional: a search
+    seeded from an accepted Reference."""
+    request_id = payload.pop("requestId", None)
+    reference_id = payload.pop("referenceId", None)
     if not isinstance(request_id, str) or not REQUEST_ID.fullmatch(request_id):
-        raise AnnouncementError("search_invalid_input", "The request id is a UUID.")
-    return {"query": payload["query"], "maxResults": payload["maxResults"]}, payload["referenceId"], request_id
+        raise AnnouncementError("search_invalid_input", "A search carries a request id, a UUID.")
+    if reference_id is not None and (not isinstance(reference_id, str) or not reference_id):
+        raise AnnouncementError("search_invalid_input", "The Reference id is text.")
+    return request_id, reference_id
 
 
 def check_reference(row: Mapping[str, Any], now: datetime) -> None:
@@ -171,9 +160,9 @@ def check_reference(row: Mapping[str, Any], now: datetime) -> None:
 
 
 def search(payload: dict, accounts: Any, settings: Any, ledger_factory: Any, *, fetch=x_page,
-           clock=lambda: datetime.now(timezone.utc), on_reserved=lambda _amount: None, authorized_settings: Mapping[str, Any] | None = None) -> dict:
+           clock=lambda: datetime.now(timezone.utc), on_reserved=lambda _amount: None) -> dict:
     query, count = validated_query(payload)
-    document = settings.read() if authorized_settings is None else authorized_settings
+    document = settings.read()
     options = validated_settings(document.get("opportunities"))
     if not options["enabled"]:
         raise AnnouncementError("search_disabled", "X opportunity searches are off until an admin enables them.")

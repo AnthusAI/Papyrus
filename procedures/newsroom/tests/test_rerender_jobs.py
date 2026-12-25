@@ -33,9 +33,29 @@ BROKEN = {"ok": False, "operation": "site_rerender_pages", "rendered": {"ok": Fa
           "invalidation": {"ok": False, "status": "skipped", "paths": [], "count": 0}}
 
 
+REFUSED_FOR_TOO_MANY_PATHS = {"ok": False, "operation": "site_rerender_pages", "dryRun": False, "error": {"code": "over_cap", "message": "That is 60 paths and one call may purge 50."},
+                              "rendered": {"ok": True, "dryRun": True, "wouldWrite": [], "count": 0, "errors": []},
+                              "invalidation": {"ok": False, "status": "refused", "paths": [], "count": 60, "error": "That is 60 paths and one call may purge 50.",
+                                               "guard": {"cap": 50, "refused": "over_cap", "refusal": {"code": "over_cap", "message": "That is 60 paths and one call may purge 50."}}}}
+
+
+PAGES_REBUILT_BUT_PURGE_REFUSED = {"ok": False, "operation": "site_rerender_pages", "dryRun": False,
+                                   "rendered": {"ok": True, "written": [], "count": 0, "unchanged": 301, "errors": []},
+                                   "invalidation": {"ok": False, "status": "refused", "paths": [], "count": 435, "error": "435 paths is over the cap of 25 paths per call. Nothing was written or invalidated.",
+                                                    "guard": {"cap": 25, "refused": "over_path_cap", "refusal": {"code": "over_path_cap", "message": "435 paths is over the cap of 25 paths per call."}}}}
+PAGES_UNCHANGED_WITH_PURGING_OFF = {"ok": True, "operation": "site_rerender_pages", "dryRun": False,
+                                    "rendered": {"ok": True, "written": [], "count": 0, "unchanged": 301, "errors": []},
+                                    "invalidation": {"ok": True, "status": "purging-off", "paths": [], "count": 0, "note": "readers see the new page within 300 seconds"}}
+
+
 class FakeService:
     def __init__(self, outcome: dict) -> None:
-        self.outcome, self.calls = outcome, []
+        self.outcome, self.calls, self.published_checks, self.unpublished = outcome, [], [], False
+
+    def require_published_story(self, lineage):
+        self.published_checks.append(lineage)
+        if self.unpublished:
+            raise handler.RefreshError("not_published", f"The Story {lineage!r} is not published.")
 
     def rerender(self, scope, *, lineage=None, invalidate=True, dry_run=False, confirm=False, force_paths=None, under=None):
         self.calls.append({"scope": scope, "lineage": lineage, "dry_run": dry_run})
@@ -78,6 +98,56 @@ class ServerJobTest(LockTableCase):
         self.assertEqual(self.scheduled[0]["jobId"], answer["job"]["jobId"])
         self.assertEqual(self.scheduled[0]["storyLineageId"], LINEAGE)
 
+    def test_a_confirmed_story_rerender_is_scheduled_without_working_out_the_pages_in_the_call(self) -> None:
+        answer = self.ask(**request(**{"async": True, "confirm": True}))
+        self.assertTrue(answer["ok"])
+        self.assertTrue(answer["scheduled"])
+        self.assertEqual(self.service.calls, [])   # no plan was made: that reads the whole site
+        self.assertEqual(self.service.published_checks, [LINEAGE])
+        self.assertIsNone(answer["rendered"]["requested"])
+        self.assertEqual(self.scheduled[0]["jobKey"], answer["jobKey"])
+
+    def test_a_confirmed_refresh_of_a_draft_is_refused_at_once_and_schedules_nothing(self) -> None:
+        self.service.unpublished = True
+        answer = self.ask(**request(**{"async": True, "confirm": True}))
+        self.assertFalse(answer["ok"])
+        self.assertEqual(answer["error"]["code"], "not_published")
+        self.assertEqual((self.scheduled, self.service.calls), ([], []))
+
+    def test_a_refusal_by_the_guard_in_the_task_ends_the_job_failed_with_the_reason_and_is_not_retried(self) -> None:
+        self.service.outcome = REFUSED_FOR_TOO_MANY_PATHS
+        answer = self.ask(**request(**{"async": True, "confirm": True}))
+        handler.handler({"projectionTask": self.scheduled[0]}, None)   # no ProjectionTaskFailed: the verdict is the answer, and asking again would repeat it
+        status = self.ask(operation="site_rerender_pages", jobStatus=True, jobKey=answer["jobKey"])["job"]
+        self.assertEqual(status["state"], FAILED)
+        self.assertIn("one call may purge 50", status["error"])
+
+    def test_a_good_render_whose_purge_is_refused_ends_the_job_done_with_a_warning_and_is_not_retried(self) -> None:
+        self.service.outcome = PAGES_REBUILT_BUT_PURGE_REFUSED
+        answer = self.ask(**request(**{"async": True, "confirm": True}))
+        handler.handler({"projectionTask": self.scheduled[0]}, None)
+        status = self.ask(operation="site_rerender_pages", jobStatus=True, jobKey=answer["jobKey"])["job"]
+        self.assertEqual(status["state"], DONE)
+        self.assertIn("rebuilt, but the purge was refused", status["warning"])
+        self.assertNotIn("error", status)
+
+    def test_301_unchanged_pages_with_purging_off_end_the_job_done_and_say_when_readers_see_it(self) -> None:
+        self.service.outcome = PAGES_UNCHANGED_WITH_PURGING_OFF
+        answer = self.ask(**request(**{"async": True, "confirm": True}))
+        handler.handler({"projectionTask": self.scheduled[0]}, None)
+        status = self.ask(operation="site_rerender_pages", jobStatus=True, jobKey=answer["jobKey"])["job"]
+        self.assertEqual(status["state"], DONE)
+        self.assertIn("300 seconds", status["note"])
+
+    def test_a_failure_with_no_error_anywhere_says_what_the_result_held(self) -> None:
+        self.service.outcome = {"ok": False, "operation": "site_rerender_pages", "dryRun": False, "rendered": {"ok": False, "count": 3, "errors": []}, "invalidation": {"ok": True, "status": "invalidated"}}
+        answer = self.ask(**request(**{"async": True, "confirm": True}))
+        with self.assertRaises(Exception):
+            handler.handler({"projectionTask": self.scheduled[0]}, None)
+        status = self.ask(operation="site_rerender_pages", jobStatus=True, jobKey=answer["jobKey"])["job"]
+        self.assertEqual(status["state"], FAILED)
+        self.assertIn("render ok=False, 3 pages written", status["error"])
+
     def test_without_async_a_story_rerender_still_runs_inside_the_call(self) -> None:
         answer = self.ask(**request())
         self.assertTrue(answer["ok"])
@@ -90,6 +160,18 @@ class ServerJobTest(LockTableCase):
         self.assertTrue(second["job"]["joined"])
         self.assertEqual(second["job"]["jobId"], first["job"]["jobId"])
         self.assertEqual(len(self.scheduled), 1)
+
+    def test_a_request_while_the_same_one_is_running_gets_a_job_of_its_own_and_the_older_render_cannot_report_for_it(self) -> None:
+        first = self.ask(**request(**{"async": True, "confirm": True}))
+        jobs = handler.publish_jobs_from_environment()
+        jobs.start(first["jobKey"], first["job"]["jobId"])   # the first render is under way and has already read the Story as it was
+        second = self.ask(**request(**{"async": True, "confirm": True}))
+        self.assertFalse(second["job"]["joined"])
+        self.assertNotEqual(second["job"]["jobId"], first["job"]["jobId"])
+        self.assertEqual(len(self.scheduled), 2)   # a second task reads the Story again
+        self.assertFalse(jobs.finish(first["jobKey"], first["job"]["jobId"], ok=True, outcome={}))   # the older render ends without marking the newer request done
+        status = self.ask(operation="site_rerender_pages", jobStatus=True, jobKey=first["jobKey"])["job"]
+        self.assertEqual((status["state"], status["jobId"]), (QUEUED, second["job"]["jobId"]))
 
     def test_a_different_request_has_its_own_job(self) -> None:
         first = self.ask(**request(**{"async": True}))
@@ -146,6 +228,63 @@ class ServerJobTest(LockTableCase):
         self.assertEqual(answer["error"]["code"], "not_scheduled")
         key = handler.rerender_job_key(request())
         self.assertEqual(self.ask(operation="site_rerender_pages", jobStatus=True, jobKey=key)["job"]["state"], FAILED)
+
+    def whole_site(self, **extra) -> dict:
+        return self.ask(operation="site_rerender_pages", scope="all", invalidate=False, **{"async": True, **extra})
+
+    def test_a_whole_site_rerender_writes_the_listings_and_hands_the_item_pages_to_the_resumable_pass(self) -> None:
+        answer = self.whole_site()
+        self.assertTrue(answer["scheduled"])
+        handler.handler({"projectionTask": self.scheduled[0]}, None)
+        self.assertEqual([call["scope"] for call in self.service.calls if not call["dry_run"]], ["indexes"])   # never project_all in one invocation
+        follow_up = self.scheduled[1]
+        self.assertEqual(follow_up["task"], "item-pages")
+        self.assertEqual(follow_up["jobId"], self.jobs.status(handler.ITEM_PAGES_JOB)["jobId"])
+
+    def test_a_whole_site_rerender_is_not_done_until_its_item_pages_pass_is_done(self) -> None:
+        answer = self.whole_site()
+        handler.handler({"projectionTask": self.scheduled[0]}, None)
+        status = lambda: self.ask(operation="site_rerender_pages", jobStatus=True, jobKey=answer["jobKey"])["job"]  # noqa: E731
+        self.assertEqual(status()["state"], QUEUED)
+        job_id = self.scheduled[1]["jobId"]
+        self.jobs.take(handler.ITEM_PAGES_JOB)
+        self.jobs.start(handler.ITEM_PAGES_JOB, job_id)
+        self.assertEqual(status()["state"], "running")
+        self.jobs.pause(handler.ITEM_PAGES_JOB, job_id, "item-m")   # out of time: the next part goes on after item-m
+        self.assertEqual(status()["state"], QUEUED)
+        self.jobs.start(handler.ITEM_PAGES_JOB, job_id)
+        self.jobs.finish(handler.ITEM_PAGES_JOB, job_id, ok=True, outcome={"written": 7})
+        done = status()
+        self.assertEqual((done["state"], done["rendered"]["count"]), (DONE, 8))   # one listing page plus seven item pages
+
+    def test_a_failed_item_pages_pass_fails_the_whole_site_rerender_with_its_reason(self) -> None:
+        answer = self.whole_site()
+        handler.handler({"projectionTask": self.scheduled[0]}, None)
+        job_id = self.scheduled[1]["jobId"]
+        self.jobs.start(handler.ITEM_PAGES_JOB, job_id)
+        self.jobs.finish(handler.ITEM_PAGES_JOB, job_id, ok=False, outcome={"error": "the hook raised"})
+        status = self.ask(operation="site_rerender_pages", jobStatus=True, jobKey=answer["jobKey"])["job"]
+        self.assertEqual((status["state"], status["error"]), (FAILED, "the hook raised"))
+
+    def test_a_second_whole_site_request_joins_the_pass_already_queued(self) -> None:
+        self.whole_site()
+        handler.handler({"projectionTask": self.scheduled[0]}, None)
+        self.whole_site(confirm=True, forcePaths=1)   # a different request has its own job, but the pass is one
+        handler.handler({"projectionTask": self.scheduled[2]}, None)
+        self.assertEqual([task["task"] for task in self.scheduled].count("item-pages"), 1)
+
+
+class OperatorInvokeTest(unittest.TestCase):
+    def test_the_operator_invoke_is_never_retried_after_a_read_timeout(self) -> None:
+        seen = {}
+
+        def make(service, config=None, **_):
+            seen["config"] = config
+            return mock.Mock(invoke=lambda **_: {"Payload": io.BytesIO(b'{"ok": true}')})
+
+        with mock.patch.dict("os.environ", {"PAPYRUS_CONTENT_ACTIONS_FUNCTION": "fn"}), mock.patch("boto3.client", side_effect=make):
+            refresh_cli.run_operator("site_rerender_pages", {"scope": "all"})
+        self.assertEqual(seen["config"].retries["max_attempts"], 0)   # botocore counts retries: 1 made a second invoke that met the first one's lease
 
 
 class Newsroom:
@@ -356,3 +495,45 @@ class LinkStoryRerenderOutcomeTest(unittest.TestCase):
 def _signed(newsroom, name, arguments):
     data = newsroom.graphql("mutation Refresh", {"input": json.dumps({"operation": name, **arguments})})
     return json.loads(data["refreshSitePages"])
+
+
+class BackgroundTaskLeaseWaitTest(unittest.TestCase):
+    """The 2026-12-15 Bitcoin page: a scheduled re-render gave up after the default two-minute lease wait and Lambda's two retries while a whole-site projection held the lease."""
+
+    def test_a_scheduled_rerender_waits_for_the_lease_as_long_as_the_invocation_may_run(self) -> None:
+        class Context:
+            wait_seconds = 120.0
+            lease = None
+
+        context = Context()
+        context.lease = context
+        widened = handler.waiting_for_lease(context, 700.0)
+        self.assertEqual(widened.lease.wait_seconds, 700.0)
+        self.assertEqual(handler.waiting_for_lease(Context(), None).wait_seconds, 120.0)   # no deadline (a test, a local run): the default wait
+
+    def test_a_page_refresh_that_waits_long_still_takes_its_place_ahead_of_the_drain(self) -> None:
+        class Lease:
+            wait_seconds = 120.0
+            interactive = False
+
+        class Context:
+            lease = Lease()
+
+        with mock.patch.object(handler, "projection_context", return_value=Context()):
+            service = handler.refresh_service(object(), lease_wait=855.0)
+            context = service.context()
+        self.assertEqual((context.lease.wait_seconds, context.lease.interactive), (855.0, True))
+        background = Context()
+        background.lease = Lease()
+        self.assertFalse(handler.waiting_for_lease(background, 700.0).lease.interactive)
+
+    def test_the_task_asks_for_the_wait_the_invocation_has_left_less_the_drain_reserve(self) -> None:
+        asked: list = []
+        service = FakeService(WROTE)
+        lambda_context = mock.Mock(get_remaining_time_in_millis=lambda: 900_000)
+        with mock.patch.object(handler, "refresh_service", side_effect=lambda client, who="x", lease_wait=None: asked.append(lease_wait) or service), \
+                mock.patch.object(handler, "publish_jobs_from_environment", return_value=None):
+            handler.run_page_refresh_rerender_task(object(), {"scope": "story", "storyLineageId": LINEAGE, "invalidate": False}, lambda_context)
+            handler.run_page_refresh_rerender_task(object(), {"scope": "story", "storyLineageId": LINEAGE, "invalidate": False})
+        self.assertAlmostEqual(asked[0], 900 - handler.DRAIN_RESERVE_SECONDS, delta=2)
+        self.assertIsNone(asked[1])

@@ -11,6 +11,7 @@ from __future__ import annotations
 import hashlib
 from typing import Any, Mapping
 
+from . import check_revision
 from .deliveries import Deliveries
 from .link_guard import LINK_BLOCKED_CODE
 from .records import BLOCKED, BUDGET_REACHED_CODE, CHECK_FAILED_CODE, PAUSED_CODE, json_list
@@ -64,17 +65,29 @@ def recorded_origin(row: Mapping[str, Any]) -> str | None:
     return entry.get("siteOrigin") if entry and "siteOrigin" in entry else None
 
 
+def recorded_checks(row: Mapping[str, Any]) -> str | None:
+    """The version of the checks (``check_revision``) that last judged this Delivery, or None when none was recorded (a Delivery from before it was recorded)."""
+    entry = next((check for check in json_list(row.get("checks")) if check.get("name") == INPUTS), None)
+    return entry.get("checks") if entry else None
+
+
+def judged_by_current_checks(row: Mapping[str, Any]) -> bool:
+    """Whether the checks that last judged this Delivery are the ones the code has now. A Delivery recorded under none was judged by an earlier version, so it is not."""
+    return recorded_checks(row) == check_revision.current()
+
+
 def record_origin(deliveries: Deliveries, row: Mapping[str, Any], origin: str, *, by: str, now: str | None = None) -> dict[str, Any]:
-    """Write the origin a link check ran under among the Delivery's recorded inputs, so the next wake can tell whether the site's configuration changed since. One conditional write."""
+    """Write the origin a link check ran under, and the version of the checks, among the Delivery's recorded inputs, so the next wake can tell whether the site's configuration or the checks changed since. One conditional write."""
     checks = [dict(check) for check in json_list(row.get("checks"))]
     entry = next((check for check in checks if check.get("name") == INPUTS), None)
+    revision = check_revision.current()
     if entry is None:
-        checks.append({"name": INPUTS, "passed": True, "siteOrigin": origin})
-    elif entry.get("siteOrigin") == origin:
+        checks.append({"name": INPUTS, "passed": True, "siteOrigin": origin, "checks": revision})
+    elif entry.get("siteOrigin") == origin and entry.get("checks") == revision:
         return dict(row)
     else:
-        entry["siteOrigin"] = origin
-    return deliveries._change(row, {"checks": checks}, by=by, note="recorded the site origin the link check ran under", now=now)
+        entry["siteOrigin"], entry["checks"] = origin, revision
+    return deliveries._change(row, {"checks": checks}, by=by, note="recorded the site origin and the version of the checks the link check ran under", now=now)
 
 
 def next_step(row: Mapping[str, Any]) -> str:
@@ -83,11 +96,11 @@ def next_step(row: Mapping[str, Any]) -> str:
     delivery = row.get("id") or "<delivery>"
     if reason == CHECK_FAILED_CODE:
         return (f"Edit its words with `papyrus announcements save-revision {delivery} --replaces {row.get('version') or 1}`, then let them go with "
-                f"`papyrus announcements set-delivery-review {delivery} --approval none`; or edit the Story or the writing guidelines, and the announce agent drafts it again the next time it wakes for the Story. "
+                f"`papyrus announcements set-delivery-review {delivery} --approval none`; or edit the Story or the writing guidelines, and the announce agent drafts it again the next time it wakes for the Story. After a fix to the checks themselves, `papyrus procedures wake announce --subject <story> --reason <why>` wakes it now and it is judged again under the new checks. "
                 "`papyrus announcements retry` only tries a failed Delivery again.")
     if reason.startswith(LINK_BLOCKED_CODE):
         return ("Fix what the reason names (the site's public address, the Story's page or its share image). The link is checked again the next time the announce agent wakes for the Story "
-                "after the site's public address, the Story or the words changed. `papyrus announcements retry` only tries a failed Delivery again.")
+                "after the site's public address, the Story, the words or the checks changed (after a fix to the checks, `papyrus procedures wake announce --subject <story> --reason <why>` wakes it now). `papyrus announcements retry` only tries a failed Delivery again.")
     if reason == PAUSED_CODE:
         return "Run `papyrus announcements resume`: it puts the paused Deliveries back to ready."
     if reason == BUDGET_REACHED_CODE:

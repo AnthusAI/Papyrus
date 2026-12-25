@@ -19,8 +19,9 @@ from .deliveries import Deliveries
 from .drafting import DraftRefused, draft_announcement
 from .eligibility import verdict
 from .post import tagged_link
-from .records import ATTEMPT_SENT, BLOCKED, attempt_log
+from .records import ATTEMPT_SENT, BLOCKED, attempt_log, blocked_reason_words
 from .rules import OFF, SettingsIncomplete, money
+from .settings import without_retired
 from .x_account import NOT_CONNECTED, AnnouncementError, has_media_permission
 from .x_runner import SpendControl, resume_blocked
 
@@ -34,6 +35,7 @@ class Services:
     x: "XServices"
     control: SpendControl
     deliveries: Deliveries
+    resume_through: Any = None   # how a person's session puts blocked Deliveries back: through the write door (their token may not write a Delivery)
 
 
 def current(services: Services) -> dict[str, Any]:
@@ -42,7 +44,7 @@ def current(services: Services) -> dict[str, Any]:
 
 def _release(services: Services, by: str) -> list[dict[str, Any]]:
     """Put back the X Deliveries a pause or the budget held, once the guard has lifted. It writes only the Deliveries' own state: the worker that sends them is the deliver side's."""
-    return resume_blocked(services.deliveries, services.control, by=by)
+    return resume_blocked(services.deliveries, services.control, by=by, through=services.resume_through)
 
 
 def edited_rules(current: list[dict[str, Any]], changes: Mapping[str, Any]) -> list[dict[str, Any]]:
@@ -71,10 +73,10 @@ def edited_rules(current: list[dict[str, Any]], changes: Mapping[str, Any]) -> l
 def proposed_settings(services: Services, changes: Mapping[str, Any]) -> dict[str, Any]:
     """The whole settings document the changes ask for, not yet checked or saved."""
     document = services.control.settings.read()
-    proposed = dict(document)
+    proposed = without_retired(document)   # a stored retired setting is left behind by the save that follows
     if any(name in changes for name in ("rules", "addRules", "changeRules", "removeRules")):
         proposed["rules"] = edited_rules(document["rules"], changes)
-    for name in ("mode", "billingCycleDay", "labelConfirmed", "prices", "editWindows", "requireReviewedSource", "requireNativeImage"):
+    for name in ("mode", "billingCycleDay", "labelConfirmed", "prices", "editWindows", "requireNativeImage"):
         if name in changes:
             proposed[name] = changes[name]
     if "spacing" in changes:
@@ -210,7 +212,7 @@ def blocked_stories(services: Services) -> list[dict[str, Any]]:
         if row.get("state") != BLOCKED:
             continue
         stories = [{"lineageId": link["objectLineageId"]} for link in link_reads.stories_of_announcement(services.client, row["announcementId"])]
-        waiting.append({"delivery": row["id"], "announcementId": row["announcementId"], "stories": stories, "reason": row.get("blockedReason") or "", "words": f"Blocked: {row.get('blockedReason') or 'waiting'}",
+        waiting.append({"delivery": row["id"], "announcementId": row["announcementId"], "stories": stories, "reason": blocked_reason_words(row), "words": f"Blocked: {blocked_reason_words(row) or 'waiting'}",
                         "nextStep": blocked_drafts.next_step(row), "since": row.get("updatedAt")})
     return waiting
 

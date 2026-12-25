@@ -25,6 +25,15 @@ def test_a_static_directory_is_checked_for_staleness(monkeypatch, tmp_path):
     assert seen == [str(tmp_path)]
 
 
+def test_the_projection_knows_the_sites_function_so_it_finds_the_private_ratings(monkeypatch):
+    monkeypatch.delenv("PAPYRUS_CONTENT_ACTIONS_FUNCTION", raising=False)
+    monkeypatch.setattr(project_commands, "content_actions_function", lambda: "site-content-actions")
+    assert project_commands._projection_environment({})["PAPYRUS_CONTENT_ACTIONS_FUNCTION"] == "site-content-actions"
+    assert "PAPYRUS_CONTENT_ACTIONS_FUNCTION" not in project_commands._projection_environment({"from-dir": "content"}), "a local directory has no site"
+    monkeypatch.setenv("PAPYRUS_CONTENT_ACTIONS_FUNCTION", "chosen")
+    assert project_commands._projection_environment({})["PAPYRUS_CONTENT_ACTIONS_FUNCTION"] == "chosen"
+
+
 def test_a_refused_deletion_is_an_operator_error_without_a_traceback(monkeypatch, capsys):
     refusal = DeletionRefused(["wiki/a.html"], ["item-1"], 5)
 

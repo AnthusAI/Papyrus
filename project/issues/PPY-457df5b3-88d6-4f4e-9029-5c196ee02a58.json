@@ -1,0 +1,28 @@
+{
+  "id": "PPY-457df5b3-88d6-4f4e-9029-5c196ee02a58",
+  "title": "A <Citation> component in a Story body printed as raw text with an empty References section: one citation syntax, a refusal at save and publish, and a converter",
+  "description": "Reported 2026-12-13 by the Anth.us content session. Anth.us article bodies cite with the MDX component <Citation data={{...}} /> (CSL-JSON in the data prop). On the published page the tag printed as literal text and the References section was an empty heading. An Anth.us writing session had been told, by the checks guide (added in PPY-8126de, itself taken from the earlier report), that the component was \"the Anth.us house format\".\n\nDecision (Ryan, 2026-12-14, Option A: one format): a Papyrus body cites one way on every site, Anth.us included: a [@key] marker, a front matter citations: entry (CSL-JSON) under that key, and ::citations{format=\"apa\"} for the References list. This is the contract in docs/markus-content-markup.md (\"the authoring contract\"; the Gatsby component is what its codemod hoists), docs/standard-site.md (bodyMarkus is Markus source) and the write-story guide. <Citation> / <CitationsList> are not a body syntax.\n\nWhy one format and not a second renderer path: a second syntax would mean two citation models (the component's own numbering and the [@key] collector) in the renderer, the citation check, translation and the reader exports, for a syntax the stored Anth.us corpus already moved off (the port hoisted all 201 uses). The failure was that the engine let the component be saved and published, then printed it raw. The fix is to refuse it where it is saved and published, with a message that names each component and what to write, and to give a supported command that does the hoist.\n\nFix: (1) derive_body (every save and publish) and prepare_page (static builds) refuse <Citation> and <CitationsList> outside code, naming each with its line. (2) papyrus stories citations convert STORY [--apply]: dry run by default, editorial lane (CLI and hosted tools), hoists each component (safe object-literal parse, no eval) to a front matter entry with a stable key (first author family name + year) and a [@key] marker, and the list to ::citations{format=\"apa\"}; saves the next version quoting the version it read. (3) A site may set citations.inline = author-date to show \"(Zechner, 2025)\" linked to the source in the text instead of a bracketed number; the default stays numbered so no other site changes. (4) The fact-check still reads components in versions saved before the refusal; its findings are not remapped to the new keys (converting makes a new version, which reopens the check anyway). (5) Guides, skill and docs no longer call the component a house format. Also fixed on the way: an entry with no type crashed the APA formatter at save.\n\nTests: story_citation_convert_test.py; features_backend/stories/story-citation-convert.feature.",
+  "type": "bug",
+  "status": "closed",
+  "priority": 0,
+  "assignee": null,
+  "creator": null,
+  "parent": null,
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "0baaacf0-9abc-446d-b8fc-3611c649ee7e",
+      "author": "home",
+      "text": "Shipped in Papyrus 6.28.0 (release #2770, batch #2768, 2026-12-14); MoM is live on 6.28.0.",
+      "created_at": "2026-12-14T21:54:46.406297Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-12-14T14:10:14.226269Z",
+  "updated_at": "2026-12-14T21:54:46.801955Z",
+  "closed_at": "2026-12-14T21:54:46.801927Z",
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

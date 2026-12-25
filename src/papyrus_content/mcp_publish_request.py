@@ -1,9 +1,13 @@
-"""Request existing human publication approval without publishing the Story."""
+"""Request a publish approval, or publish at once where the site asks for none.
+
+On a site whose publish approval is ``not_required`` there is nothing to ask for, so one call is the whole publish: ``publish`` (the hosting function's own publish of
+this version, the same one ``stories publish`` runs) is called and its answer returned. On a site that requires approval the request is raised for whoever approves it,
+and an approved one is carried out the same way."""
 from __future__ import annotations
-from typing import Any
+from typing import Any, Callable
 from boto3.dynamodb.types import TypeSerializer
 from . import publish_gate
-from .publishing import DryRunClient, PublishError, publish_item, published_item_id_for
+from .publishing import DryRunClient, PublishError, publish_item
 from .publish_commands import refuse_placeholder_slug
 from .projection.runtime import render_preflight
 from .story_reporting import working_rows
@@ -49,7 +53,8 @@ class _ConditionalReviewClient:
         self.created = payload
 
 
-def request_publish(client: Any, dynamodb: Any, item_table: str, review_table: str, *, lineage: str, expected: str, actor: str, single_publication: bool = False) -> dict:
+def request_publish(client: Any, dynamodb: Any, item_table: str, review_table: str, *, lineage: str, expected: str, actor: str, single_publication: bool = False,
+                    publish: Callable[[], dict] | None = None) -> dict:
     """``single_publication`` is the backend's own declaration that it serves one publication (docs/multi-tenancy.md); a backend that carries a tenant without it is refused."""
     if getattr(client, "tenant_id", None) and not single_publication:
         raise PermissionError("Publish requests are unavailable on tenant-scoped backends.")
@@ -70,9 +75,7 @@ def request_publish(client: Any, dynamodb: Any, item_table: str, review_table: s
     # Never publish here. The gate creates or reuses only an approval request for this content hash.
     proxy = _ConditionalReviewClient(client, dynamodb, item_table, review_table, item)
     try:
-        live = client.get_record("PublishedItem", published_item_id_for(lineage))
-        live = None if live is None or live.get("sourceItemId") == expected else live   # an agent's new version of a live Story always asks a person (publish_gate.py)
-        publish_gate.ensure_publish_approval(proxy, item, approved_by=None, actor=actor, live=live)
+        publish_gate.ensure_publish_approval(proxy, item, approved_by=None, actor=actor)
     except PublishError as error:
         if error.code not in (publish_gate.APPROVAL_REQUIRED, publish_gate.APPROVAL_REJECTED): raise
         if proxy.created:
@@ -81,9 +84,13 @@ def request_publish(client: Any, dynamodb: Any, item_table: str, review_table: s
         selected = next((r for r in requests if r["state"] == "open"), None) if error.code == publish_gate.APPROVAL_REQUIRED else next((r for r in requests if r["outcome"] in ("rejected", "feedback")), None)
         if not selected: raise ValueError("Approval status changed; refresh and retry.")
         return {"status": "pending" if error.code == publish_gate.APPROVAL_REQUIRED else "rejected", "requestId": selected["id"], "versionId": expected}
-    result = {"status": "console_handoff", "versionId": expected, "message": "Publish this version from the staff console."}
+    result = {"status": "publish_directly", "versionId": expected, "message": f"This site needs no approval to publish: run stories publish {lineage} --version-id {expected}."}
     if publish_gate.publish_approval(client) == publish_gate.REQUIRED:
         requests = publish_gate._requests_for(client, publish_gate.request_prefix(item))
         approved = next((r for r in requests if r["outcome"] == "approved" and publish_gate.approver_kind_of(r) in publish_gate.accepted_approver_kinds(publish_gate.REQUIRED)), None)
-        if approved: result.update({"requestId": approved["id"], "approval": "approved"})
-    return result
+        if not approved:
+            return result
+        result.update({"requestId": approved["id"], "approval": "approved", "message": f"Approved: run stories publish {lineage} --version-id {expected}."})
+    if publish is None:
+        return result
+    return {"status": "published", "versionId": expected, **{key: value for key, value in result.items() if key in ("requestId", "approval")}, **publish()}

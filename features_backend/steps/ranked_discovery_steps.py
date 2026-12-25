@@ -176,7 +176,7 @@ def _(context, words):
 
 @then("both Stories are found and the first matched in the title and the second in the text")
 def _(context):
-    assert [(row[5], row[6]) for row in context.rows] == [("in-title", "title"), ("in-text", "text")], context.out
+    assert [(row[5], row[-1]) for row in context.rows] == [("in-title", "title"), ("in-text", "text")], context.out
 
 
 @then("no Story is found")

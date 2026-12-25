@@ -109,7 +109,7 @@ def test_an_agent_starts_a_thread_for_the_person_it_acts_for_and_it_is_recorded_
 def test_an_agent_with_no_person_behind_it_cannot_start_a_thread(monkeypatch):
     world = World(monkeypatch)
     answer = execute("announcements_thread_start", {"story": "live"}, Caller(kind="agent", subject=""), world.handlers)
-    assert answer["ok"] is False and answer["error"]["code"] == "human_required" and world.x_rows() == []
+    assert answer["ok"] is False and answer["error"]["code"] == "not_authorized" and world.x_rows() == []
 
 
 def test_a_thread_replaces_a_single_post_that_has_not_gone_and_that_post_can_no_longer_send(monkeypatch):
@@ -184,3 +184,64 @@ def test_the_write_door_says_when_it_cannot_read_the_publications_review():
     for environ in ({}, {"PAPYRUS_SITE_BUCKET": "bucket"}, {"PAPYRUS_TENANT_ID": "tenant"}):
         with pytest.raises(ImageOperationError, match="cannot be read here"):
             edit_handlers._publication_policy(object(), environ)
+
+
+def _thread_with_link(world, link):
+    answer = {"id": world.x_rows()[0]["id"]}
+    posts = [thread.Post(thread.LEAD, "A box can keep a secret.").record(), thread.Post(thread.LINK_POST, f"Read it:\n\n{link}").record()]
+    Versions(world.deliveries).save_thread(answer["id"], replaces=1, posts=posts, available=[], by="ellie", now=NOW, link=link)
+    return answer["id"], world.deliveries.get(answer["id"])
+
+
+def _carried(world, row):
+    return thread.canonical_link(Versions(world.deliveries).thread_posts(row))
+
+
+CHOICE = ReviewChoice("soft", "publish_soft", "publication", None, 1)
+CANONICAL = ORIGIN + "/articles/f8741197/live/?utm_source=x&utm_medium=social&utm_campaign=announcement"
+
+
+def test_a_thread_written_with_the_rebuilt_address_is_relinked_to_the_canonical_one_when_its_story_publishes(monkeypatch):
+    world = World(monkeypatch)
+    wrong = made(world)["link"]
+    delivery_id, row = _thread_with_link(world, wrong)
+    version_before = int(row["version"])
+    ready, why = story_thread.release(world.deliveries, row, choice=CHOICE, text=world.deliveries.text(row), by="announce", now=LATER,
+                                      canonical_link=lambda: CANONICAL, rebuilt_link=wrong)
+    assert why is None and ready["state"] == "ready"
+    assert int(ready["version"]) == version_before + 1 and _carried(world, ready) == CANONICAL
+    newest = delivery_text.head_entry(ready)
+    assert newest["owner"] == "machine" and newest["by"] == "announce"
+    first_post = thread.posts_in(ready, newest, world.deliveries.text(ready))[0]
+    assert first_post.text == "A box can keep a secret."
+
+
+def test_a_thread_that_already_carries_the_canonical_address_is_not_given_another_version(monkeypatch):
+    world = World(monkeypatch)
+    made(world)
+    delivery_id, row = _thread_with_link(world, CANONICAL)
+    ready, why = story_thread.release(world.deliveries, row, choice=CHOICE, text=world.deliveries.text(row), by="announce", now=LATER,
+                                      canonical_link=lambda: CANONICAL, rebuilt_link="https://other.example/live")
+    assert why is None and ready["state"] == "ready" and int(ready["version"]) == int(row["version"])
+
+
+def test_a_thread_with_the_wrong_address_waits_in_words_while_the_sitemap_does_not_list_the_page(monkeypatch):
+    world = World(monkeypatch)
+    wrong = made(world)["link"]
+    delivery_id, row = _thread_with_link(world, wrong)
+    held, why = story_thread.release(world.deliveries, row, choice=CHOICE, text=world.deliveries.text(row), by="announce", now=LATER,
+                                     canonical_link=lambda: None, rebuilt_link="https://elsewhere.example/live")
+    assert held["state"] == "drafted" and int(held["version"]) == int(row["version"]) and "sitemap does not list the published page yet" in why
+    released, nothing = story_thread.release(world.deliveries, row, choice=CHOICE, text=world.deliveries.text(row), by="announce", now=LATER,
+                                             canonical_link=lambda: None, rebuilt_link=wrong)
+    assert nothing is None and released["state"] == "ready" and _carried(world, released) == wrong
+
+
+def test_a_pinned_link_post_keeps_its_pin_when_it_is_relinked(monkeypatch):
+    world = World(monkeypatch)
+    wrong = made(world)["link"]
+    delivery_id, row = _thread_with_link(world, wrong)
+    ready, why = story_thread.release(world.deliveries, row, choice=CHOICE, text=world.deliveries.text(row), by="announce", now=LATER,
+                                      canonical_link=lambda: CANONICAL, rebuilt_link=wrong)
+    before, after = delivery_text.head_entry(row)["blocks"], delivery_text.head_entry(ready)["blocks"]
+    assert [block["pinned"] for block in after] == [block["pinned"] for block in before]

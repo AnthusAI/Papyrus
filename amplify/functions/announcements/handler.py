@@ -1,4 +1,4 @@
-"""The announcements function: the X account connection and the announcement settings (PPY-09ee86).
+"""The announcements function: the X and LinkedIn account connections and the announcement settings (PPY-09ee86, PPY-48030e).
 
 Configuration comes from the environment the stack sets; a missing variable stops the cold start.
 """
@@ -12,6 +12,7 @@ from typing import Any
 import boto3
 
 from papyrus_content.announcements.actions import handle_event
+from papyrus_content.announcements.linkedin_account import ConnectionRowPauses, LinkedInAccounts, LinkedInEndpoints
 from papyrus_content.announcements.opportunity_runs import RunStore
 from papyrus_content.announcements.settings import AnnouncementSettings
 from papyrus_content.announcements.stores import DynamoConnection, DynamoSettings, SsmParameters
@@ -28,6 +29,15 @@ _accounts = XAccounts(
     parameters=SsmParameters(boto3.client("ssm")),
     connection=DynamoConnection(_dynamodb.Table(os.environ["X_CONNECTION_TABLE"]), time.time),
     pauses=_settings,
+    lease_seconds=float(os.environ["X_REFRESH_LEASE_SECONDS"]),
+)
+_linkedin_connection = DynamoConnection(_dynamodb.Table(os.environ["X_CONNECTION_TABLE"]), time.time, connection_id="linkedin")
+_linkedin = LinkedInAccounts(
+    site_id=os.environ["SITE_ID"],
+    endpoints=LinkedInEndpoints(authorize_url=os.environ.get("LINKEDIN_AUTHORIZE_URL") or LinkedInEndpoints().authorize_url, token_url=os.environ.get("LINKEDIN_TOKEN_URL") or LinkedInEndpoints().token_url, userinfo_url=os.environ.get("LINKEDIN_USERINFO_URL") or LinkedInEndpoints().userinfo_url),
+    parameters=SsmParameters(boto3.client("ssm")),
+    connection=_linkedin_connection,
+    pauses=ConnectionRowPauses(_linkedin_connection),
     lease_seconds=float(os.environ["X_REFRESH_LEASE_SECONDS"]),
 )
 
@@ -65,5 +75,13 @@ def handler(event: dict[str, Any], context: Any = None) -> dict[str, Any]:
         from papyrus_content.announcements.reference_reads import saved_reference_read
 
         return saved_reference_read(event, _accounts)
+    if event.get("task") == "x-news-read":
+        from papyrus_content.announcements.x_news_read import x_news_read
+
+        return x_news_read(event, _accounts)
+    if event.get("task") == "x-post-read":
+        from papyrus_content.announcements.x_post_read import x_post_read
+
+        return x_post_read(event, _accounts, _settings, _ledger)
     return handle_event(event, _accounts, _settings, _ledger, account_id=_account(context), run_store=_run_store,
-                        reference_lookup=_reference if os.environ.get("OPPORTUNITY_REFERENCE_TABLE") else None)
+                        reference_lookup=_reference if os.environ.get("OPPORTUNITY_REFERENCE_TABLE") else None, linkedin=_linkedin)

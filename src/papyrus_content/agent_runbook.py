@@ -183,7 +183,7 @@ def inventory(definitions: Iterable[Mapping[str, Any]]) -> str:
              "`python3 scripts/generate_agent_inventory.py` rewrites it, and a test fails when it differs from the definitions."]
     parts.append("| Agent | Responsibility | Procedure | Wakes | Paid | Safe to repeat | Highest rung it uses |\n| --- | --- | --- | --- | --- | --- | --- |\n" + "\n".join(
         f"| {item['id']} | {item['responsibility']} | {item['procedure']} | {_wake_words(item)} | {'yes' if item['paid'] else 'no'} | {'yes' if item['safeToRepeat'] else 'no'} | "
-        f"{max(item['operations'].values(), key=RUNGS.index)} |" for item in ordered))
+        f"{max(item['operations'].values(), key=RUNGS.index, default='none')} |" for item in ordered))
     for item in ordered:
         template = item["template"]
         block = [f"#### {item['id']}", ""]

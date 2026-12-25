@@ -15,7 +15,7 @@ const defaultProfile = {
   publishQuiet: true,
 };
 
-module.exports = {
+const profiles = {
   default: defaultProfile,
   mcpOAuth: {
     paths: ["features/mcp/oauth.feature"],
@@ -249,6 +249,11 @@ module.exports = {
     require: ["features/support/**/*.js", "features/step_definitions/newsroom-announcements.steps.js", "features/step_definitions/announcement-audit.steps.js"],
     format: ["summary"],
   },
+  newsroomLearnedRules: {
+    paths: ["features/newsroom-learned-rules.feature"],
+    require: ["features/support/**/*.js", "features/step_definitions/newsroom-learned-rules.steps.js"],
+    format: ["summary"],
+  },
   newsroomDraftEditor: {
     paths: ["features/newsroom-draft-editor.feature"],
     require: ["features/support/**/*.js", "features/step_definitions/newsroom-announcements.steps.js", "features/step_definitions/newsroom-draft-editor.steps.js"],
@@ -388,6 +393,12 @@ module.exports = {
     tags: "",
     format: ["summary"],
   },
+  announcementsLinkedIn: {
+    paths: ["features/newsroom-announcements-linkedin.feature"],
+    require: ["features/support/**/*.js", "features/step_definitions/newsroom-announcements.steps.js", "features/step_definitions/newsroom-announcements-linkedin.steps.js"],
+    tags: "",
+    format: ["summary"],
+  },
   announcementsPage: {
     paths: ["features/newsroom-announcements.feature"],
     require: ["features/support/**/*.js", "features/step_definitions/newsroom-announcements.steps.js"],
@@ -425,3 +436,9 @@ module.exports = {
     format: ["summary"],
   },
 };
+
+const LIMITS = "features/support/limits.js";
+// Each focused profile loads only its own steps, so it is given the step limit here, first: a step file that sets its own limit still wins.
+module.exports = Object.fromEntries(Object.entries(profiles).map(([name, profile]) => [
+  name, name === "default" ? profile : { ...profile, require: [LIMITS, ...profile.require] },
+]));

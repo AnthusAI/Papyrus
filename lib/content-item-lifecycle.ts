@@ -19,7 +19,7 @@ export type ContentItemStageDefinition = {
  * (`guide`, `case-study`) needs no engine change. A system type never appears on the Stories board or in a story count. Which Story types a site offers editors,
  * and which one is its default, come from the site's projection.json (lib/site-story-types.ts).
  */
-export const SYSTEM_ITEM_TYPES: readonly string[] = ["wiki_page", "doctrine", "page", "sub-task"];
+export const SYSTEM_ITEM_TYPES: readonly string[] = ["wiki_page", "doctrine", "page", "sub-task", "image-round", "image-candidate", "image-request", "image-spend", "image-file"];
 
 /**
  * The stored type of a Story that has none yet (UNTYPED_ITEM_TYPE in content_item_lifecycle.py). `Item.type` is required and `typeStatus` is a key, so "no type" is an
@@ -42,7 +42,7 @@ export function storyItemTypeFilter(): Record<string, unknown> {
 
 /**
  * The filter for the board's stage columns: story types, and never a superseded version. A saved version keeps the stage it was written in, so a Story
- * published long ago still has a superseded row in Copywriting; the Published column loads only its newest page, and that row would stand in for the Story
+ * published long ago still has a superseded row in Review; the Published column loads only its newest page, and that row would stand in for the Story
  * in the wrong column. The newest row of a Story is current or a draft.
  */
 export function boardStoryFilter(): Record<string, unknown> {
@@ -58,15 +58,10 @@ export const LEGACY_CONTENT_ITEM_STAGE_ALIASES: Readonly<Record<string, string>>
   editor_select: "reporting",
 };
 
-/** Stages for work that has not become a story yet and are not stories-board columns by default; they appear on the assignments board only. */
-export const ASSIGNMENT_PHASE_STAGE_KEYS: readonly string[] = ["assignment"];
-
 export const DEFAULT_CONTENT_ITEM_STAGE_DEFINITIONS: readonly ContentItemStageDefinition[] = [
   { key: "idea", label: "Idea" },
   { key: "reporting", label: "Reporting" },
-  { key: "copywriting", label: "Copywriting" },
-  { key: "illustration", label: "Illustration" },
-  { key: "typesetting", label: "Typesetting" },
+  { key: "review", label: "Review" },
   { key: "spiked", label: "Spiked", collapsedUntilOpened: true },
   { key: "held", label: "Held" },
   { key: "published", label: "Published" },

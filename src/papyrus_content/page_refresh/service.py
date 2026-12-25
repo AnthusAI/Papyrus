@@ -16,6 +16,7 @@ everything requested worked.
 
 from __future__ import annotations
 
+import contextlib
 import datetime as dt
 import email.utils
 import time
@@ -70,6 +71,7 @@ class RefreshService:
     emit_metric: bool = True   # a Lambda logs the path-count metric line; a command line must not print it
     budget: Budget = field(default_factory=Budget)
     public_url: str | None = None
+    purging_off_reason: str | None = None
     fetch: Callable[[str], tuple[int, dict[str, str], bytes]] = _fetch
     _context: Any = field(default=None, init=False, repr=False)
 
@@ -101,8 +103,35 @@ class RefreshService:
         except RefreshError:   # a lane that cannot read the site cannot say, so the paths are read as they are written
             return False
 
-    def refresh_story(self, lineage: str, *, dry_run: bool = False, confirm: bool = False, force_paths: int | None = None) -> dict[str, Any]:
+    def require_published_story(self, lineage: str) -> Any:
+        """One read by key: a Story with no published version has no public page to refresh. Returns the projection context; reads no listing."""
         context = self._projection()
+        is_published = getattr(context.source, "is_published", None)
+        if is_published is not None and not is_published(lineage):
+            raise RefreshError("not_published", f"The Story {str(lineage).strip()!r} is not published. Only a published Story has pages to refresh; a draft or a revision has none until it is published.")
+        return context
+
+    @contextlib.contextmanager
+    def _one_story(self, lineage: str):
+        """An operation on one Story: say at once, from one read by key, when it has no published version (a draft has no public page to refresh), then read the
+        site once for the whole operation instead of once for each step."""
+        context = self.require_published_story(lineage)
+        source = context.source
+        hold = getattr(source, "hold_site_index", None)
+        if hold is not None:
+            hold()
+        try:
+            yield context
+        finally:
+            release = getattr(source, "release_site_index", None)
+            if release is not None:
+                release()
+
+    def refresh_story(self, lineage: str, *, dry_run: bool = False, confirm: bool = False, force_paths: int | None = None) -> dict[str, Any]:
+        with self._one_story(lineage) as context:
+            return self._refresh_story(context, lineage, dry_run=dry_run, confirm=confirm, force_paths=force_paths)
+
+    def _refresh_story(self, context: Any, lineage: str, *, dry_run: bool, confirm: bool, force_paths: int | None) -> dict[str, Any]:
         site = context.source.site_index()
         summary = find_story(site, lineage)
         projector = context.projector
@@ -131,7 +160,12 @@ class RefreshService:
             prefixes = normalize_prefixes(under) if under else []
         except InvalidPagePath as error:
             raise RefreshError("invalid_input", str(error)) from error
-        context = self._projection()
+        if scope == "story":
+            with self._one_story(lineage) as context:
+                return self._rerender(context, scope, lineage, invalidate, dry_run, confirm, force_paths, prefixes)
+        return self._rerender(self._projection(), scope, lineage, invalidate, dry_run, confirm, force_paths, prefixes)
+
+    def _rerender(self, context: Any, scope: str, lineage: str | None, invalidate: bool, dry_run: bool, confirm: bool, force_paths: int | None, prefixes: list[str]) -> dict[str, Any]:
         context.invalidate = None   # this operation purges, below, with exact paths; the engine's own purge turns a big run into /*
         site = context.source.site_index()
         projector = context.projector
@@ -149,6 +183,8 @@ class RefreshService:
                 raise RefreshError("no_pages_match", f"No index page has a URL path starting with {', '.join(prefixes)}. This site has {len(every)} index page files; the first are: {', '.join('/' + key for key in every[:8])}.")
             target["under"] = prefixes
         planned_paths = paths_for_page_keys(planned, url_style_of(projector), named_addresses(projector)) if invalidate else []
+        purging_off = bool(self.purging_off_reason) and invalidate
+        invalidate = invalidate and not purging_off
         verdict = self._guard(planned_paths, dry_run=dry_run, confirm=confirm, force_paths=force_paths, requested=invalidate)
         if verdict["dry"] or verdict["refusal"]:
             result = self._finish("site_rerender_pages", target, planned_paths, dry_run=dry_run, invalidate=invalidate, confirm=confirm, force_paths=force_paths, verdict=verdict)
@@ -157,18 +193,22 @@ class RefreshService:
         report = run_rerender(context, scope, item_id, only=planned if prefixes else None)
         written = [key for key in report.written if not key.startswith(STATE_PREFIX)]
         rendered = {"ok": report.ok, "written": written, "count": len(written), "unchanged": len(report.unchanged), "deleted": list(report.deleted), "errors": list(report.errors)}
-        # An editor's explicit re-render purges every page it rendered, including pages whose stored bytes were already current: the edge may
-        # still hold an older copy, and these paths were counted and approved by the guard above. Only a publish skips unchanged pages (PPY-3acc8d).
-        pages = [key for key in dict.fromkeys([*written, *report.unchanged, *report.deleted]) if key.endswith(PAGE_SUFFIXES)]
+        requested_story_pages = [key for key in projector.item_page_paths(summary) if key in set(report.unchanged)] if scope == "story" else []
+        pages = [key for key in dict.fromkeys([*requested_story_pages, *written, *report.deleted]) if key.endswith(PAGE_SUFFIXES)]
         result = self._finish("site_rerender_pages", target, paths_for_page_keys(pages, url_style_of(projector), named_addresses(projector)) if invalidate else [], dry_run=False, invalidate=invalidate, confirm=True, force_paths=force_paths)
         result["rendered"] = rendered
+        if purging_off:
+            result["invalidation"] = {**result["invalidation"], "status": "purging-off", "note": self.purging_off_reason}
         result["ok"] = bool(rendered["ok"] and result["invalidation"]["ok"])
         return result
 
     def update_live(self, lineage: str, *, dry_run: bool = False, confirm: bool = False, force_paths: int | None = None, verify_seconds: int = 30) -> dict[str, Any]:
         """The whole editing loop for one Story: re-project its page and twin, purge exactly those pages and the index pages that list it (both URL
         forms), and check the public URL shows the published version (the source-version marker)."""
-        context = self._projection()
+        with self._one_story(lineage) as context:
+            return self._update_live(context, lineage, dry_run=dry_run, confirm=confirm, force_paths=force_paths, verify_seconds=verify_seconds)
+
+    def _update_live(self, context: Any, lineage: str, *, dry_run: bool, confirm: bool, force_paths: int | None, verify_seconds: int) -> dict[str, Any]:
         context.invalidate = None
         site = context.source.site_index()
         summary = find_story(site, lineage)
@@ -321,12 +361,13 @@ class RefreshService:
                 "message": f"{count} paths is over the cap of {cap} paths per call. Nothing was written or invalidated. Narrow the request, or force this one call with --force-paths {count} (setting: publication.cache.maxInvalidationPaths). The first {FREE_PATHS_PER_MONTH:,} paths a month are free, then {USD_PER_PATH_AFTER_FREE} USD each.",
             }
         by_default = requested and not dry_run and not confirm and count > DRY_RUN_ABOVE
-        return {"dry": bool(requested and (dry_run or by_default)), "needsRun": bool(by_default), "refusal": refusal, "cap": cap}
+        # A caller can preview the render itself even when it wants no edge purge.
+        return {"dry": dry_run or by_default, "needsRun": by_default, "refusal": refusal, "cap": cap}
 
     def _finish(self, operation: str, target: dict, paths: list[str], *, dry_run: bool, invalidate: bool = True, confirm: bool = False, force_paths: int | None = None, verdict: dict | None = None) -> dict[str, Any]:
         guard = verdict or self._guard(paths, dry_run=dry_run, confirm=confirm, force_paths=force_paths, requested=invalidate)
         invalidation = self._invalidate(paths, guard=guard, requested=invalidate, operation=operation)
-        result: dict[str, Any] = {"ok": invalidation["ok"], "operation": operation, "dryRun": invalidation["status"] == "dry-run", "target": target, "invalidation": invalidation}
+        result: dict[str, Any] = {"ok": invalidation["ok"], "operation": operation, "dryRun": guard["dry"], "target": target, "invalidation": invalidation}
         if guard["needsRun"] and invalidation["status"] == "dry-run":
             result["needsRun"] = True
             result["hint"] = "This was a dry run: more than 5 paths need a second, explicit call. Repeat the same request with --run (confirm: true) to do it."

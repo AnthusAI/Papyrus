@@ -80,6 +80,16 @@ Feature: The public wiki publishes the subjects of a publication and nothing els
     And every draft is published
     Then the page for "Aaron Cohen" is live and not marked retired
 
+  Scenario: A spiked second draft at a live page's address is never written to or put live
+    A stray draft can share a Concept page's address and key. Once a person spikes it, it owns
+    nothing: the sync writes to the live page and a publish of every draft leaves the spiked one down.
+    Given the wiki was synced and published with a vocabulary of the kinds "maker, tool"
+    And a person spiked a second draft at the address of the page for "Acme Loom"
+    When the wiki sync runs with a vocabulary of the kinds "maker, tool"
+    And every draft is published
+    Then the spiked draft for "Acme Loom" is unchanged and not live
+    And the original page for "Acme Loom" is still live
+
   Scenario: A vocabulary with no entity kinds is refused rather than read as "everything"
     When the wiki sync runs with a vocabulary that declares no kinds
     Then the sync is refused because the vocabulary declares no entity kinds

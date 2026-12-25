@@ -17,7 +17,7 @@ Feature: Every citation is checked before a Story publishes
   not marked as failing, but a revision of it is checked like any draft.
 
   Background:
-    Given a Story at the "copywriting" stage
+    Given a Story at the "review" stage
     And the current version is number 3 and the outline marker is on version 2
     And the draft reads "The order renames AI. It takes effect at once. [@order] Researchers disagree with the name. [@order; @paper]"
     And the draft cites "order" titled "Executive Order 14434" at "https://www.federalregister.gov/eo-14434"
@@ -25,14 +25,14 @@ Feature: Every citation is checked before a Story publishes
     And the source at "https://www.federalregister.gov/eo-14434" reads "Sec. 2. Agencies shall use the term Super Intelligence in place of Artificial Intelligence. This order is effective immediately."
     And the source at "https://example.org/paper.pdf" reads "Most researchers we surveyed disagree with renaming the field; the name is widely seen as misleading."
 
-  Scenario: Fact-check is a live step after the draft and is next once the draft exists
+  Scenario: Fact-check is a live review step and is next once the development steps are done
     Given an Assignment on the Story with a direction
     And the Assignment has a research packet
     And a finished check of the current version with no violation
     When the procedure is assessed
     Then the procedure step "fact_check" has the status "live"
     And the procedure step "fact_check" is "not_done"
-    And the next step is "fact_check"
+    And the next step is "illustration"
 
   Scenario: The worklist names every cited source and every cited passage
     When the checker asks for the worklist
@@ -165,10 +165,10 @@ Feature: Every citation is checked before a Story publishes
     And the procedure command was refused saying "papyrus stories citations worklist story-1"
     And the checklist item "fact_check" is "open"
 
-  Scenario: Only a person records an exception
+  Scenario: A person or an agent in their session records an exception
     Given the Story's checklist exists
     When an agent marks the step "fact_check" skipped with the reason "No time"
-    Then the procedure command was refused saying "Only a person records an exception for Fact-check"
+    Then the procedure command succeeded
     When a person marks the step "fact_check" skipped with the reason "A poem with no factual claims"
     Then the checklist item "fact_check" is "skipped"
 
@@ -197,6 +197,7 @@ Feature: Every citation is checked before a Story publishes
     And the checker records the answers
     Then the checklist item "fact_check" is "done"
     And the checklist item "fact_check" was changed by the agent "Claude Code"
+    And the worklist was read with papyrus and the answers were recorded with papyrus_write
     When the Story is published by an editor
     Then publishing succeeded
 
@@ -233,7 +234,7 @@ Feature: Every citation is checked before a Story publishes
     And the Story's checklist was made before the step "fact_check" existed
     When the checklist is brought up to date after a change
     Then the checklist has no item for "fact_check"
-    Given a revision of the published Story is saved at the "copywriting" stage
+    Given a revision of the published Story is saved at the "review" stage
     And every required step except Fact-check is closed
     When the Story is published by an editor
     Then publishing was refused saying "Fact-check the draft (fact_check)"

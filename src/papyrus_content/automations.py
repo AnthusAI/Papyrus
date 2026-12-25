@@ -23,6 +23,7 @@ import os
 import re
 import string
 import uuid
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from decimal import Decimal
 from typing import Any
@@ -31,6 +32,7 @@ from .automation_gate import (
     MANUAL_PREFIX, decide, limits_of, manual_prefix, query_prefix, trigger_prefix)
 from .policy_location import policy_location
 from . import agent_wakes, run_attention, run_bodies, wake_keys
+from . import site_origin as public_origin
 from .run_outcomes import outcome_shown
 from .story_triggers import MAX_HOPS, STAGE_ENTERED, STAGE_ROW_PREFIX, is_stage_trigger, stage_prefix
 from .monitoring_router import (
@@ -52,6 +54,7 @@ RETIRED_BUDGET_REFUSAL = ("limits.budgetUsdPerRun is no longer an automation lim
                           "An admin sets it with papyrus procedures set-budget --agent RESPONSIBILITY --per-run USD; a run over it raises one flag and is never stopped.")
 COST_NOTE = "not recorded for this run"
 OUTSIDE_FETCH = 25
+SIDE_BY_SIDE = 8   # reads at a time in a history: the client keeps a connection for each thread
 RUN_COST_FIELDS = "usage costUsd outcome outcomeReason"
 NOT_SUPPORTED = "not yet supported"
 ROUTER_CONFIG_SK = "CONFIG#router"
@@ -523,6 +526,14 @@ def list_attachments(client, owner_ids: list[str]) -> dict[str, list[dict[str, A
     return client.index_many(run_bodies.ATTACHMENTS_BY_OWNER_INDEX, owner_ids, limit=100) if owner_ids else {}
 
 
+def with_bodies(client, runs: list[dict[str, Any]], attachments: dict[str, list[dict[str, Any]]], slots: dict[str, dict[str, Any]]) -> list[dict[str, Any]]:
+    """The runs with their stored bodies. A body is one file, and the files are read side by side: read in turn, ten of them were most of a history's time (PPY-52a02a)."""
+    if not runs:
+        return []
+    with ThreadPoolExecutor(max_workers=min(SIDE_BY_SIDE, len(runs))) as pool:
+        return list(pool.map(lambda run: run_bodies.with_body_or_note(client, run, attachments.get(run.get("id"), []), slots), runs))
+
+
 def read_runs(client, run_ids: list[str]) -> Runs:
     """Each run's record with its usage, cost and stored body, for a history of many runs. The records are read 25 to a request and their attachments listed 25
     to a request, and the download slots made in one, so a history of ten runs is a few requests plus one file for each body, not three round trips for each run
@@ -536,13 +547,21 @@ def read_runs(client, run_ids: list[str]) -> Runs:
     records = client.get_many("ProcedureRun", ids, RUN_COST_FIELDS)
     attachments = list_attachments(client, list(records))
     slots = download_slots(client, attachments)
-    for run_id in ids:
-        if run_id not in records:
-            continue
+
+    def body(run_id: str) -> dict[str, Any] | None:
         try:
-            found[run_id] = run_bodies.with_body_or_note(client, records[run_id], attachments.get(run_id, []), slots)
+            return run_bodies.with_body_or_note(client, records[run_id], attachments.get(run_id, []), slots)
         except Exception:   # a body that cannot be read is shown on its row; the rest of the history still reads
-            found.failed.add(run_id)
+            return None
+
+    recorded = [run_id for run_id in ids if run_id in records]
+    if recorded:
+        with ThreadPoolExecutor(max_workers=min(SIDE_BY_SIDE, len(recorded))) as pool:
+            for run_id, run in zip(recorded, pool.map(body, recorded)):
+                if run is None:
+                    found.failed.add(run_id)
+                else:
+                    found[run_id] = run
     return found
 
 
@@ -634,7 +653,7 @@ def outside_runs(automation: dict[str, Any], client, linked_ids: set[str], limit
     wanted = [run for run in rows if run.get("id") not in linked_ids and run.get("automationId") != automation["id"]][:limit]
     attachments = list_attachments(client, [run["id"] for run in wanted])
     slots = download_slots(client, attachments)
-    return {"runs": [outside_entry(run_bodies.with_body_or_note(client, run, attachments.get(run["id"], []), slots)) for run in wanted], "notice": None}
+    return {"runs": [outside_entry(run) for run in with_bodies(client, wanted, attachments, slots)], "notice": None}
 
 
 def mark_deleted_stories(client, runs: list[dict[str, Any]]) -> None:
@@ -657,9 +676,8 @@ def agent_history(automation: dict[str, Any], client, limit: int) -> dict[str, A
     require_batching(client)
     attachments = list_attachments(client, [run["id"] for run in own if run.get("id")])
     slots = download_slots(client, attachments)
-    runs = [{**run_entry({"runId": run.get("id"), "startedAt": run.get("startedAt") or run.get("requestedAt"), "requestedBy": run.get("requestedBy")},
-                         run_bodies.with_body_or_note(client, run, attachments.get(run.get("id"), []), slots), False),
-             "origin": origin} for run in own]
+    runs = [{**run_entry({"runId": run.get("id"), "startedAt": run.get("startedAt") or run.get("requestedAt"), "requestedBy": run.get("requestedBy")}, run, False),
+             "origin": origin} for run in with_bodies(client, own, attachments, slots)]
     mark_deleted_stories(client, runs)
     outside = outside_runs(automation, client, {run.get("id") for run in own}, limit)
     return {"link": router_link(automation, None), "runs": runs, "lastRun": runs[0] if runs else None, "skippedAlreadyHadReference": 0,
@@ -707,14 +725,40 @@ def automation_history(automation: dict[str, Any], *, reader: MonitoringReader |
         "outsideRuns": outside["runs"], "outsideNotice": outside["notice"]}
 
 
+def newest_run_entry(run: dict[str, Any] | None) -> dict[str, Any] | None:
+    """The last run as a list shows it, from the run's own row: no stored body, cost or story."""
+    if run is None:
+        return None
+    return {"runId": run.get("id"), "status": run.get("runStatus"), "outcome": run.get("outcome") or None, "outcomeReason": run.get("outcomeReason") or None,
+            "startedAt": run.get("startedAt") or run.get("requestedAt"), "finishedAt": run.get("finishedAt"), "requestedBy": run.get("requestedBy")}
+
+
+def automation_rows(client, automation_id: str | None) -> list[dict[str, Any]]:
+    """The site's automation records (about ten), or the one asked for by its id."""
+    if automation_id:
+        row = client.get_record("Automation", automation_id)
+        return [row] if row else []
+    return client.list_records("Automation")
+
+
+def automation_summary(client, *, automation_id: str | None = None, now: str | None = None) -> dict[str, Any]:
+    """Every automation (or one) with its last run and no history, for a list: the records and one batched read of each one's newest run.
+
+    A list used to build every automation's whole history (ten runs and ten others each, with their stored bodies) to show one word of it, and ran past the function's 25
+    seconds on Distinctive Mark (PPY-52a02a)."""
+    rows = automation_rows(client, automation_id)
+    newest = client.newest_procedure_runs([str(row.get("id")) for row in rows])
+    automations = [{**read_record(row), "lastRun": newest_run_entry(newest.get(str(row.get("id"))))}
+                   for row in sorted(rows, key=lambda item: str(item.get("title") or item.get("id")))]
+    return {"state": "ready" if automations else "empty", "asOf": now or _now(), "automations": automations}
+
+
 def automation_overview(client, *, reader: MonitoringReader | None, limit: int = DEFAULT_RUN_LIMIT, automation_id: str | None = None,
                         site_endpoint: str | None = None, now: str | None = None) -> dict[str, Any]:
     """Every automation (or one) with its history. Read only."""
-    rows = client.list_records("Automation")
-    if automation_id:
-        rows = [row for row in rows if row.get("id") == automation_id]
-    automations = []
-    for row in sorted(rows, key=lambda item: str(item.get("title") or item.get("id"))):
+    rows = automation_rows(client, automation_id)
+
+    def with_history(row: dict[str, Any]) -> dict[str, Any]:
         record = read_record(row)
         try:
             history = automation_history(record, reader=reader, client=client, limit=limit, site_endpoint=site_endpoint)
@@ -722,7 +766,11 @@ def automation_overview(client, *, reader: MonitoringReader | None, limit: int =
             history = {"link": None, "runs": [], "lastRun": None, "skippedAlreadyHadReference": 0,
                        "notice": "monitoring_unavailable", "noticeDetail": type(error).__name__,
                        "outsideRuns": [], "outsideNotice": None}
-        automations.append({**record, **history})
+        return {**record, **history}
+
+    ordered = sorted(rows, key=lambda item: str(item.get("title") or item.get("id")))
+    with ThreadPoolExecutor(max_workers=min(SIDE_BY_SIDE, len(ordered)) or 1) as pool:   # each history is its own reads, so they are read side by side
+        automations = list(pool.map(with_history, ordered))
     return {"state": "ready" if automations else "empty", "asOf": now or _now(), "automations": automations,
             "monitoring": "ready" if reader is not None else "not_configured"}
 
@@ -747,7 +795,8 @@ def resolve_manual_input(automation: dict[str, Any], supplied: Any) -> dict[str,
 
 
 def run_now(automation: dict[str, Any], *, reader: MonitoringReader | None, writer: MonitoringWriter | None, invoke, actor: str,
-            supplied_input: Any = None, site_endpoint: str | None = None, now: str | None = None, dry_run: bool = False) -> dict[str, Any]:
+            supplied_input: Any = None, site_endpoint: str | None = None, now: str | None = None, dry_run: bool = False,
+            site_origin: str | None = None) -> dict[str, Any]:
     """Starts a run of the automation's procedure by hand and links it to the automation's history.
 
     The run is linked by a `MANUAL#<automationId>#<timestamp>` row in the monitor's partition of the monitoring
@@ -797,6 +846,13 @@ def run_now(automation: dict[str, Any], *, reader: MonitoringReader | None, writ
     # Tenant authority comes from the configured publication, never workflow input.
     if publication.get("tenantId") is not None:
         request["tenantId"] = publication["tenantId"]
+    # The site's public address, as the deploy named it for this function (``site_origin``), so a run that links to a Story has it.
+    origin = site_origin or public_origin.from_environment(os.environ)
+    if origin:
+        request["siteOrigin"] = origin
+    urls = public_origin.urls_from_environment(os.environ)   # the site's URL settings, so a run that links to a Story names its page (the announce agent, the assembler)
+    if urls:
+        request["siteUrls"] = urls
     result = {"started": not dry_run, "dryRun": dry_run, "automationId": automation["id"], "procedureKey": automation["procedureKey"],
               "input": input_values, "timeoutSeconds": gate.timeout_seconds, "requestedBy": actor, "key": key}
     if dry_run:
@@ -947,7 +1003,7 @@ def attention_command(command: str, options: dict[str, Any], *, as_json: bool, a
 
 
 def run_command(command: str, flags: list[str]) -> None:
-    """`papyrus procedures list|show|runs|run|create|update|adopt|attention|acknowledge`.
+    """`papyrus procedures list|show|runs|run|create|update|attention|acknowledge`.
 
     Signed in with `papyrus login`, list|show|runs|run ask the site's `automationOverview` and `runAutomation` (see
     `automations_signed_in`). Otherwise the reads use the selected GraphQL lane and the monitoring table and the Lambda
@@ -968,10 +1024,6 @@ def run_command(command: str, flags: list[str]) -> None:
     if command in {"attention", "acknowledge"}:
         attention_command(command, options, as_json=as_json,
                           apply=resolve_mutation_apply(options, "automations acknowledge") if command == "acknowledge" else None)
-        return
-    if command == "adopt":
-        from .automation_adoption import run_command as adopt_command
-        adopt_command(options, as_json=as_json, apply=resolve_mutation_apply(options, "automations adopt"))
         return
     if command in {"create", "update"}:
         apply = resolve_mutation_apply(options, f"automations {command}")
@@ -1022,6 +1074,14 @@ def run_command(command: str, flags: list[str]) -> None:
     if command not in {"list", "show", "runs"}:
         raise ValueError(f"Unsupported papyrus automations command: {command}")
     client = create_authoring_client()[0]
+    if command == "list":
+        summary = automation_summary(client)
+        if as_json:
+            print(json.dumps({"ok": True, "command": "automations list", **summary}, indent=2, default=str))
+            return
+        for automation in summary["automations"]:
+            print(_line(automation, automation))
+        return
     try:
         reader = monitoring_reader_from_environment()
         reader_error = None if reader is not None else "monitoring_not_configured"
@@ -1039,9 +1099,7 @@ def run_command(command: str, flags: list[str]) -> None:
         print(json.dumps({"ok": True, "command": f"automations {command}", "monitoring": reader_error or "ready", **overview}, indent=2, default=str))
         return
     for automation in overview["automations"]:
-        if command == "list":
-            print(_line(automation, automation))
-        elif command == "show":
+        if command == "show":
             print(_line(automation, automation))
             print(f"title\t{automation['title']}\nprocedure\t{automation['procedureKey']}\ntrigger\t{json.dumps(automation['trigger'])}")
             print(f"input\t{json.dumps(automation['inputTemplate'])}\nlimits\t{json.dumps(automation['limits'])} ({automation['limitsNote']})")
@@ -1067,10 +1125,6 @@ def create_command(argv: list[str]) -> None:
 
 def update_command(argv: list[str]) -> None:
     run_command("update", argv)
-
-
-def adopt_command(argv: list[str]) -> None:
-    run_command("adopt", argv)
 
 
 def list_attention_command(argv: list[str]) -> None:

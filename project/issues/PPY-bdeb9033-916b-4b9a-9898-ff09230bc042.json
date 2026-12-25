@@ -3,7 +3,7 @@
   "title": "Agent runtime: Machines on Machines' wakes run on AgentCore",
   "description": "Sites of papyrus-agent-runtime names machines-on-machines. After the release, watch the first runs for AccessDenied in the runtime's log group and measure 100 runs against the Lambda baseline (p50 5 s, p90 103 s, max 844 s, peak 318 MB). Moving back: take the id out of Sites.",
   "type": "task",
-  "status": "in_progress",
+  "status": "closed",
   "priority": 2,
   "assignee": null,
   "creator": null,
@@ -17,11 +17,35 @@
       "text": "Verified 2026-12-12: SSM /papyrus/agent-runtime/switch (read with the papyrus-production SSO profile, last modified 2026-12-11 21:45 ET) holds the agent runtime's ARN (papyrus_agent_runtime) and sites = machines-on-machines. The switch is on. Not yet done and left open: watching the runtime's log group for AccessDenied and the 100-run measurement against the Lambda baseline (p50 5 s, p90 103 s, max 844 s, peak 318 MB).",
       "created_at": "2026-12-12T07:00:24.800447Z",
       "comment_type": "default"
+    },
+    {
+      "id": "da1e7f6e-817f-4679-9b43-c2158d85f410",
+      "author": "home",
+      "text": "Board sweep 2026-12-14 (Ryan: close completed issues). Open. Switch is on (verified 12-12). Remaining: watch the log group for AccessDenied and the 100-run measurement against the Lambda baseline.",
+      "created_at": "2026-12-15T01:19:03.990406Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude-code",
+        "model": "claude-sonnet-5-5",
+        "name": "board-sweep"
+      }
+    },
+    {
+      "id": "3969194b-dbd1-45e7-b885-93eb80844979",
+      "author": "home",
+      "text": "Verified 2026-12-15 against MoM (Papyrus 6.34.1). AccessDenied: the runtime log group /aws/bedrock-agentcore/runtimes/papyrus_agent_runtime-nB70OT6XyV-DEFAULT holds 36 AccessDenied events, all on 2026-12-13 between 10:31 and 11:00 ET, all s3:GetObject on tenants/machines-on-machines/site/lists/2.json by papyrus-procedure-runner-RunnerRole (6 announce_story runs). Fixed by PPY-0bb72a (#2729, 6.26.0); none after 12-13, none on 12-14 or 12-15.\nMeasurement from the run summary lines in that log group (the ProcedureRun list in the CLI returns only 10 per procedure, so CloudWatch is the source): 824 runs, 12-12 03:02 ET to 12-15 12:04 ET (22, 134, 384, 284 per day). Seconds per run: p50 18.8, p90 180.4, max 725.0. Lambda baseline: p50 5, p90 103, max 844. Without story-localize (108 runs, p50 318 s, p90 546 s, which dominates the tail): 716 runs, p50 16.6, p90 36.0, max 194.2. Per procedure p50/p90: rate_items 436 runs 15.5/31.2; announce_story 217 runs 17.4/36.1; deliver_due 28 runs 26.4/41.2; assemble_issue 35 runs 140.9/176.0. So AgentCore is slower at the median (about 3x: cold microVM start) and lower at the maximum; the p90 is higher only because of localize runs.\nOutcomes: 723 completed, 101 failed. Failures: 80 announce_story and 6 assemble_issue KeyError 'EditorialCheckRun' (12-14, a code bug fixed since; none on 12-15), 6 AccessDenied (12-13), 6 announce_story requireReviewedSource setting, 2 assemble_issue SITE_ORIGIN, 1 localize translator. The 12-15 runs: 0 failed.\nNot measured: peak memory (AgentCore does not report it in the log group; the Lambda baseline had 318 MB). Closing: the two remaining items of the issue (AccessDenied watch, 100-run measurement) are done.\n",
+      "created_at": "2026-12-15T19:20:56.324999Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude-code",
+        "model": "claude-sonnet-5-5",
+        "name": "board-verify"
+      }
     }
   ],
   "created_at": "2026-12-11T21:30:45.102036Z",
-  "updated_at": "2026-12-12T07:00:51.049275Z",
-  "closed_at": null,
+  "updated_at": "2026-12-15T19:21:12.829377Z",
+  "closed_at": "2026-12-15T19:21:12.829038Z",
   "agent": {
     "platform": "claude_code",
     "model": "Claude Fable 5.2",
@@ -29,5 +53,8 @@
   },
   "right_now_summary": null,
   "right_now_updated_at": null,
-  "custom": {}
+  "custom": {
+    "project_label": "PPY",
+    "source": "shared"
+  }
 }

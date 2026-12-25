@@ -1,0 +1,47 @@
+{
+  "id": "PPY-637778de-71be-446b-a74b-203b63f775d1",
+  "title": "papyrus announcements lists assemble times out on MoM (25 s), so no newsletter issue can be made from the CLI",
+  "description": "2026-12-15, MoM on 6.34.1, assembler rung already at draft (set-rung dry run: policy 11, nothing to change). 'papyrus announcements lists assemble weekly' and 'daily' each answer 'GraphQL request failed: Task timed out after 25.00 seconds' (AnnouncementsWrite), three tries, and 'announcements history list' shows no roundup Announcement afterwards. So no weekly or daily issue exists to review. Fix: make assembly finish inside the request (or run it in the background and report the issue id), then rerun for both lists. Needed for Ryan's manual test emails.",
+  "type": "bug",
+  "status": "closed",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-de0b7afe-12a9-44bf-8e66-ef891f4db6fe",
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "44f5b07a-60ca-4551-8094-9ce2620d8175",
+      "author": "home",
+      "text": "Fix up as PR https://github.com/AnthusAI/Papyrus/pull/2855 (queued in ci-queue, not merged). Root cause: the assembler read each qualifying Story with about six sequential AppSync requests, and read every translation and unrated Story too, so MoM's function hit its 25 s limit (201 requests logged by 20 s). Now: row-only prefilter, 25-to-a-request batched reads, no editorial-check read, twin check skipped for a list with no earlier issue. No timeout raised.",
+      "created_at": "2026-12-15T19:36:24.768568Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude-code",
+        "model": "claude-opus-5-5",
+        "name": "newsletter-test-emails"
+      }
+    },
+    {
+      "id": "abe23bda-b4a6-4af2-b4ac-2d59535204dc",
+      "author": "home",
+      "text": "2026-12-15 measurement (read-only against MoM, this Mac to us-east-1, weekly list, 87 head rows, 75 qualified, 43 with covers, no writes). BEFORE: services_for+state 0.9 s; qualified_stories 24.6 s (published-copy/version batched reads 10.8 s, picture_of 44 sequential HTTP fetches 8.9 s, the rest head-row paging at 50 rows with bodies = 12 requests); groups_of 1.7 s; sent_twins 18.4 s (71 sequential relation reads); total about 47 s. The prior #2855 batching left sent_twins and picture_of one request each. AFTER (PR fix/roundup-covers-and-time): qualified_stories 12 to 14.4 s, groups_of 0.8 s, sent_twins 1.1 to 1.6 s, total 19.0 to 21.4 s over three runs. Changes: narrow head-row index (no Story words) at 250 rows a request, each page warmed while the next is asked for, warm requests side by side (per-thread connections), cover rendition sets fetched in parallel with a 6 s limit, twin check partitions batched 25 a request via ReadAhead, cheaper copies. Not measured: the fill and its saves (writes; no writes made). Still not far inside 25 s for a busy week: the head-row paging is about 6 s of sequential pages and cannot overlap further; use 'papyrus procedures wake assembler --subject STORY' (runner, no 25 s limit) with 'procedures runs show RUN' for status for the long case. State left by the timed-out run: weekly Announcement roundup:weekly:2026-W52 (planned, made 4:15 PM ET) with its email Delivery in state drafted, version 1, no Story words; a rerun finds it by its once-only key and fills it (no second issue is made). Daily roundup:daily:2026-12-16 is ready at version 1 holding one Story.",
+      "created_at": "2026-12-15T21:45:54.900026Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "d1b9e99b-1b43-4519-bb04-1484c3ca4d18",
+      "author": "home",
+      "text": "Fixed in 6.36.0 (#2863), live on MoM 7:22 PM ET 2026-12-15. Assembled the weekly issue from the CLI: it filled with 43 added Stories inside the 25 s limit.",
+      "created_at": "2026-12-16T00:26:42.912368Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-12-15T19:06:38.833050Z",
+  "updated_at": "2026-12-16T00:26:43.075772Z",
+  "closed_at": "2026-12-16T00:26:43.075563Z",
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

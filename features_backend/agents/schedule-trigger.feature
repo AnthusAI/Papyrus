@@ -120,6 +120,38 @@ Feature: An agent runs on a clock that comes from its definition
     Then the preview says "rate-daily" would be created
     And the schedule group holds exactly 0 entries
 
+  Scenario: A preview of a changed entry says which fields change, from what to what
+    Given the definition of "rate-daily" says to run at "0 6 * * *" in "America/New_York"
+    And the site deploys
+    When the definition of "rate-daily" is changed to run at "30 7 * * 1-5" in "Europe/London"
+    And a person previews the schedules
+    Then the preview says the entry for "rate-daily" would change "ScheduleExpressionTimezone" from "America/New_York" to "Europe/London"
+    And the preview says the entry for "rate-daily" would change "ScheduleExpression" from "cron(0 6 * * ? *)" to "cron(30 7 ? * 2-6 *)"
+
+  Scenario: One entry can be synced alone, and the other is not touched
+    Given the agent "rate-weekly" runs the procedure "rate_items"
+    And "rate-weekly" is switched on and linked to the router publication of the site
+    And the definition of "rate-daily" says to run at "0 6 * * *" in "America/New_York"
+    And the definition of "rate-weekly" says to run at "0 4 * * 1" in "America/New_York"
+    When a person syncs only the entry for "rate-daily"
+    Then the schedule group holds exactly 1 entry
+    And the entry for "rate-daily" says "cron(0 6 * * ? *)" in the time zone "America/New_York"
+    And the entry for "rate-weekly" is not in the schedule group
+
+  Scenario: A preview can say what switching an agent on would create
+    Given "rate-daily" is not switched on
+    And the definition of "rate-daily" says to run at "0 6 * * *" in "America/New_York"
+    When a person previews only the entry for "rate-daily" as if it were switched on
+    Then the preview says "rate-daily" would be created
+    And the schedule group holds exactly 0 entries
+
+  Scenario: A sync that would erase the site's public address from a stored wake is refused
+    Given the definition of "rate-daily" says to run at "0 6 * * *" in "America/New_York"
+    And the site deploys with its public address "https://distinctive.example"
+    When the definition of "rate-daily" is changed to run at "30 7 * * 1-5" in "Europe/London"
+    And the site deploys where its public address is not set
+    Then the deploy step stops with a message that says "PAPYRUS_SITE_ORIGIN" is not set here and writes nothing
+
   Scenario: A tick for a paused agent starts nothing and says why
     Given the definition of "rate-daily" says to run at "0 6 * * *" in "America/New_York"
     And the site deploys

@@ -10,7 +10,7 @@ papyrus stories --help
 papyrus stories show --help
 ```
 
-Pass the line as `command`, or the words as `argv`. Markdown for a Story goes in `body`, never in the command line. `--site` is optional on a server that serves one site and is refused when it names another.
+Pass the line as `command`, or the words as `argv`. Wherever a command takes a Story `<id>`, you can pass a link to the Story as it was handed to you, or its eight-character public id, instead of the lineage id: `papyrus stories show https://site.example/articles/0b7f8be0/` and `papyrus stories show 0b7f8be0` both open it. Do not strip the link down first. Markdown for a Story goes in `body`, never in the command line. `--site` is optional on a server that serves one site and is refused when it names another.
 
 To see which site you are on and what needs a person today, run these. With more than one signed-in site on the command line, name the site on every command with `--site <id or domain>`; nothing remembers a current site.
 
@@ -47,7 +47,7 @@ export PAPYRUS_GRAPHQL_TIMEOUT_SECONDS=300
 | --- | --- | --- |
 | Who | A person or an agent working inside a person's session | Operators and scheduled jobs |
 | Needs | `papyrus login SITE` | `AWS_PROFILE`, an `amplify_outputs.json` or `PAPYRUS_GRAPHQL_ENDPOINT` |
-| Can | Search and read; file pending References; tag and link; create Stories, save versions, publish (an agent's change to a Story that is already published answers `approval-required` and waits for a person: `papyrus guide publish`); re-render pages the site's own function allows | Everything the editor can, plus model writes, procedures, knowledge runs, `retype`, `relations import-types`, local steering files |
+| Can | Search and read; file pending References; tag and link; create Stories, save versions, publish (where the site requires a person's approval, a publish answers `approval-required` and waits for one: `papyrus guide publish`); re-render pages the site's own function allows | Everything the editor can, plus model writes, procedures, knowledge runs, `retype`, `relations import-types`, local steering files |
 | Cannot | Write models directly (concepts and links go through the site's routes); `references prepare-catalog`; `references suggest-links` (no vector index ARN); relation updates | Nothing by design, so use `--dry-run` first |
 | Attribution | Records the person who signed in, with `via cli` | Needs `--author-label NAME` on the commands that are not in the new grammar yet; the `stories` commands in it take no `--author-label` |
 
@@ -58,11 +58,11 @@ When the operator lane fails with `Error when retrieving token from sso: Token h
 ## Write by default, and which commands cannot dry-run
 Mutation commands **write unless you pass `--dry-run`**, and refuse `--apply` ("no longer accepts --apply"). `--help` never writes: it is answered before anything runs.
 
-The exception: a few command-line commands that change how far agents may go, or that undo or rewrite many records, are **a dry run unless you pass `--apply`**, and their `--help` says so. They are `papyrus procedures set-rung` (command line only), `papyrus procedures set-budget` (command line only), `papyrus knowledge runs undo` (command line only), `papyrus knowledge runs restore` (command line only), `papyrus knowledge concepts migrate-tags` (command line only), `papyrus knowledge concepts backfill-labels` (command line only) and the backfills that say so in their help. Run one without `--apply`, read what it would change, then repeat it with `--apply`.
+The exception: a few command-line commands that change how far agents may go, or that undo or rewrite many records, are **a dry run unless you pass `--apply`**, and their `--help` says so. They are `papyrus procedures set-rung`, `papyrus procedures set-budget` (command line only), `papyrus knowledge runs undo` (command line only), `papyrus knowledge runs restore` (command line only), `papyrus knowledge concepts migrate-tags` (command line only), `papyrus knowledge concepts backfill-labels` (command line only) and the backfills that say so in their help. Run one without `--apply`, read what it would change, then repeat it with `--apply`.
 
 Commands that write with **no `--dry-run`** (their `--help` says `Writes: yes, immediately`): `papyrus knowledge concepts import-relation-types` (command line only), `papyrus system deployments start-rebuild` (command line only), `papyrus system deployments upload-preview` (command line only), `papyrus system pages project` (command line only) (only `--reconcile` takes `--dry-run`), `papyrus stories fire-triggers` (command line only), `papyrus guidelines versions check` (it stores its result with the version), `papyrus ideas generate-from-digest` (command line only) (it files the ideas it makes), `papyrus references add-to-local-pod` (command line only), `papyrus login` (command line only) and `papyrus logout` (command line only). Never run one to see what it does. `--help` prints `Writes:` for every command; when it says `not stated`, assume the command writes immediately.
 
-`papyrus system pages rerender --no-invalidate --dry-run` (command line only) was seen to re-render the story's pages anyway on 5.100.0 (the flag is sent to the site's function, which acted on it). Preview a re-render with `papyrus system pages update-live --story LINEAGE --dry-run` (command line only) instead.
+`papyrus system pages rerender --story LINEAGE --no-invalidate --dry-run` (command line only) lists the pages it would rebuild without writing them, queuing a job or purging cached pages. This depends on the deployed site's function: older backends may re-render anyway when these flags are combined. If the site's backend has not been upgraded, use `papyrus system pages update-live --story LINEAGE --dry-run` (command line only) instead.
 
 ## Timeouts and the safe re-run rule
 A write that prints `timed out` or `The read operation timed out` has an **unknown outcome**. Re-run the same command: `references create-from-catalog` derives the Reference id from the canonical URL, so a source already recorded is returned unchanged (printed as `already-existed` with its current status) and is not re-curated; links and stars are idempotent (the same link is reported, not duplicated). Do not change arguments between attempts. Do not re-run `stories create` blindly: it makes a new Story each time, so list first (`papyrus stories list --limit 5`).
@@ -72,9 +72,9 @@ Only these names exist; never invent one:
 
 | Relation | Used for |
 | --- | --- |
-| `see_also` | Story to Story or Story to accepted Reference (`stories related link`) |
+| `see_also` | Story to Story (`stories related link`); a Story-to-Story link also needs an inline hyperlink in the body copy |
 | `tagged_with` | Story or Reference to a concept (`stories concepts link`, `references concepts link`) |
-| `uses_evidence` | Story to the Reference it uses (`stories references link`; roles `consulted`, `cited`, `based_on`) |
+| `uses_evidence` | Story to a Reference, in any role (`stories references link`; optional `--role` label: `consulted`, `cited`, `based_on`, `see_also` or any short label). Shown on the Story page's Related findings rail |
 
 Reference-to-Reference links take a predicate (`related_to`, `cites`, `supports`, `contradicts`) and A Reference's or Story's tag on a concept is always written as `tagged_with`. Rows written before 2026-11-09 may still carry the legacy name `related_to` (`stories list-link-problems` reports them as "legacy: migrate"; an operator moves them with `papyrus knowledge concepts migrate-tags` (command line only)).
 

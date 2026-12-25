@@ -82,6 +82,20 @@ Feature: The newsletter assembler agent fills the coming issue on its wakes
     And each slot is one block that links its Story's own page and is the machine's, unpinned
     And the run says it added 2 Stories to the issue of "weekly"
 
+  Scenario: A Story with a cover is added with its cover, and an editor's rewrite keeps the cover
+    Given a weekly list that sends on Monday at 04:00 New York time with the Delivery as its working document, and the policy sets "newsletter" to "prepare"
+    And the clock reads "2026-11-17T09:00:00Z"
+    And these Stories have qualified
+      | story       | stars | title       | dek                     | picture                                                                    |
+      | tide-tables | 5     | Tide tables | The new tables are out. | https://machines.example/assets/responsive/assets/a/cover-1366.png         |
+      | slow-water  | 4     | Slow water  | Rivers move slowly.     |                                                                            |
+    When the assembler wakes
+    Then the coming issue holds the slots "tide-tables, slow-water" in that order
+    And the run says it added 2 Stories to the issue of "weekly"
+    And the slot of "tide-tables" ends with its cover "https://machines.example/assets/responsive/assets/a/cover-1366.png"
+    When the editor "ada" rewrites the slot of "tide-tables" keeping its cover, as "Better words."
+    Then the slot of "tide-tables" is the editor's, pinned, and still reads "Better words."
+
   Scenario: The issue is made once, under the key the list's own tick uses
     Given a weekly list that sends on Monday at 04:00 New York time with the Delivery as its working document, and the policy sets "newsletter" to "prepare"
     And the clock reads "2026-11-17T09:00:00Z"
@@ -137,6 +151,15 @@ Feature: The newsletter assembler agent fills the coming issue on its wakes
     Then the run asked for the Stories that qualified after "2026-11-23T09:00:00Z"
     And there is no Announcement with the once-only key "roundup:weekly:2026-W49"
 
+  Scenario: A list that never sent an issue starts at its own cadence period, not at the whole archive
+    Given a weekly list that sends on Monday at 04:00 New York time with the Delivery as its working document, and the policy sets "newsletter" to "prepare"
+    And the clock reads "2026-11-17T09:00:00Z"
+    And these Stories have qualified
+      | story       | stars | title       | dek                     |
+      | tide-tables | 4     | Tide tables | The new tables are out. |
+    When the assembler wakes
+    Then the run asked for the Stories that qualified after "2026-11-10T09:00:00Z"
+
   # --- nothing to do, below the rung, a Story issue, a pause ----------------------------------------------------------------------------------------
 
   Scenario: When no Story qualified no issue is made, and the run says why
@@ -146,7 +169,18 @@ Feature: The newsletter assembler agent fills the coming issue on its wakes
     Then there is no Announcement with the once-only key "roundup:weekly:2026-W48"
     And the run ends nothing for the reason "no_items_reached_bar"
 
-  Scenario: Below the rung prepare it writes nothing and says what it would add
+  Scenario: At the rung draft it writes the draft issue, which only a person can release
+    Given a weekly list that sends on Monday at 04:00 New York time with the Delivery as its working document, and the policy sets "newsletter" to "draft"
+    And the clock reads "2026-11-17T09:00:00Z"
+    And these Stories have qualified
+      | story       | stars | title       | dek                     |
+      | tide-tables | 4     | Tide tables | The new tables are out. |
+    When the assembler wakes
+    Then there is 1 Announcement with the once-only key "roundup:weekly:2026-W48"
+    And the coming issue holds the slots "tide-tables" in that order
+    And the coming issue needs "hard" approval
+
+  Scenario: Below the rung draft it writes nothing and says what it would add
     Given a weekly list that sends on Monday at 04:00 New York time with the Delivery as its working document, and the policy sets "newsletter" to "observe"
     And the clock reads "2026-11-17T09:00:00Z"
     And these Stories have qualified

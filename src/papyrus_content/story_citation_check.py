@@ -10,8 +10,8 @@ line is in the source the agent named, that the source answers at its address, a
 
 A Story cites a source in any of three ways, and all are checked the same way: a ``[@key]`` marker naming an entry in the front matter
 ``citations``; an ordinary inline link to an outside address (``[words](https://...)``), where the sentence holding the link is the cited passage; or an
-MDX ``<Citation data={{...}}/>`` component (the Anth.us house format), read by ``story_citation_components`` the way the renderer reads it, where the
-text before the component is the cited passage. Which way a publication uses is its own editorial choice; the check does not depend on the Story's type.
+MDX ``<Citation data={{...}}/>`` component, which is not a Papyrus body syntax (a save or a publish refuses it; ``stories citations convert`` turns it into a
+``[@key]`` marker) but is still read, by ``story_citation_components``, in a version saved before it was refused, where the text before the component is the cited passage. Which way a publication uses is its own editorial choice; the check does not depend on the Story's type.
 Markup that looks like a citation but that none of these reads (a ``<Citation`` that does not parse, footnotes, reference-style links) is listed as
 ``uncovered`` in the worklist, and a check cannot pass while any is uncovered: a pass must not mean that none of the real citations was checked."""
 
@@ -28,6 +28,7 @@ from pathlib import Path
 from typing import Any, Callable, Mapping
 
 from .fact_check import UNSPACED_SCRIPT, SourceText, fold, letters_and_digits_with_single_spaces, quote_pieces
+from .item_front_matter import metadata_to_change
 from .story_citation_components import is_component_key, scan_body
 
 CITATION_CHECK_METADATA_KEY = "citationCheck"
@@ -40,7 +41,9 @@ EXISTENCE_CONFIRMED = "confirmed"
 MINIMUM_SUPPORTING_QUOTE_LETTERS = 20
 MINIMUM_SUPPORTING_QUOTE_CHARACTERS_IN_UNSPACED_SCRIPT = 8
 MINIMUM_PRIMARY_SEARCH_NOTE_CHARACTERS = 40
-SOURCE_FETCH_TIMEOUT_SECONDS = 45
+SOURCE_FETCH_TIMEOUT_SECONDS = 8
+TOTAL_SOURCE_READING_BUDGET_SECONDS = 10
+MAXIMUM_SOURCES_READ_AT_ONCE = 16
 SOURCE_FETCH_MAXIMUM_BYTES = 25 * 1024 * 1024
 SOURCE_FETCH_USER_AGENT = "Mozilla/5.0 (compatible; Papyrus citation check; +https://github.com/AnthusAI/Papyrus)"
 
@@ -105,7 +108,32 @@ def citation_entries_of_metadata(metadata: Mapping[str, Any]) -> dict[str, dict[
     except yaml.YAMLError:
         return {}
     entries = front_matter.get("citations") if isinstance(front_matter, Mapping) else None
-    return {str(key): dict(value) for key, value in entries.items() if isinstance(value, Mapping)} if isinstance(entries, Mapping) else {}
+    cited = {str(key): dict(value) for key, value in entries.items() if isinstance(value, Mapping)} if isinstance(entries, Mapping) else {}
+    return {**tweet_source_entries(front_matter if isinstance(front_matter, Mapping) else {}), **cited}
+
+
+TWEET_SNAPSHOT_TEXT_FIELD = "x-papyrus-snapshot-text"
+TWEET_TRANSLATION_TEXTS_FIELD = "x-papyrus-snapshot-translation-texts"
+
+
+def tweet_source_entries(front_matter: Mapping[str, Any]) -> dict[str, dict[str, Any]]:
+    """The embedded X posts (front matter ``tweets:``) as citation sources keyed ``tweet-<id>``: what a ``[@tweet-<id>]`` cites. The entry carries the snapshot's
+    text, which is what the check reads in place of the post (it never asks X): a quote of the post has to be in the snapshot."""
+    from .markus_renderer.content_markup import snapshot_citation_entry, snapshot_citation_key
+
+    block = front_matter.get("tweets")
+    return {
+        snapshot_citation_key(str(post_id)): {**snapshot_citation_entry(snapshot), TWEET_SNAPSHOT_TEXT_FIELD: str(snapshot.get("text") or ""),
+                                                  TWEET_TRANSLATION_TEXTS_FIELD: _translation_texts_of(snapshot)}
+        for post_id, snapshot in (block.items() if isinstance(block, Mapping) else [])
+        if isinstance(snapshot, Mapping)
+    }
+
+
+def _translation_texts_of(snapshot: Mapping[str, Any]) -> list[str]:
+    """The AI translations stored beside a post's own words. They are never source text; the check only uses them to tell a quote of a translation from a misquote."""
+    translations = snapshot.get("translations")
+    return [str(value["text"]) for value in translations.values() if isinstance(value, Mapping) and value.get("text")] if isinstance(translations, Mapping) else []
 
 
 def is_inline_link_key(key: str) -> bool:
@@ -233,8 +261,42 @@ def author_text(entry: Mapping[str, Any]) -> str:
     return "; ".join(text for text in texts if text)
 
 
-def worklist(*, lineage: str, version_id: str, version_number: int, body: str, entries: Mapping[str, Mapping[str, Any]]) -> dict[str, Any]:
-    """The answers file an agent fills in: one entry per cited source and one per cited passage, every answer left empty."""
+def carried_record(metadata: Mapping[str, Any]) -> Mapping[str, Any] | None:
+    """The passing citation check a version inherited from the version before it, or None. Its answers about a sentence that is unchanged (the same words, the same
+    citations, every source at the same address) stay true, so a new check of a tweak asks only about what changed (Ryan, 2026-12-15)."""
+    record = metadata.get(CITATION_CHECK_METADATA_KEY) if isinstance(metadata, Mapping) else None
+    return record if isinstance(record, Mapping) and record.get("passed") else None
+
+
+def carried_answers(body: str, entries: Mapping[str, Mapping[str, Any]], record: Mapping[str, Any] | None) -> tuple[dict[str, Mapping[str, Any]], set[str]]:
+    """``(passages, sources)`` whose recorded answers still hold for this text: ``passages`` maps a passage id to its recorded row, ``sources`` is the set of cited
+    keys whose every passage is carried, so their sources need no new reading. A passage is carried when the record answered the same words with the same citations,
+    quoted a line from each, and each cited source is still at the address the check read."""
+    if not record:
+        return {}, set()
+    recorded_sources = record.get("sources") if isinstance(record.get("sources"), Mapping) else {}
+    recorded = {(_text(row.get("text")), tuple(row.get("citations") or ())): row for row in record.get("passages") or [] if isinstance(row, Mapping)}
+    current_entries = entries_with_inline_links(body, entries)
+    passages = cited_passages(body)
+    carried: dict[str, Mapping[str, Any]] = {}
+    for passage in passages:
+        row = recorded.get((passage.text, passage.citation_keys))
+        if row is None:
+            continue
+        holds = all(isinstance(recorded_sources.get(key), Mapping) and recorded_sources[key].get("address") == source_address(current_entries.get(key) or {})
+                    and (row.get("quotes") or {}).get(key) for key in passage.citation_keys)
+        if holds:
+            carried[passage.passage_id] = row
+    uncarried_keys = {key for passage in passages if passage.passage_id not in carried for key in passage.citation_keys}
+    keys = {key for passage in passages for key in passage.citation_keys}
+    return carried, keys - uncarried_keys
+
+
+def worklist(*, lineage: str, version_id: str, version_number: int, body: str, entries: Mapping[str, Mapping[str, Any]],
+             carried: Mapping[str, Any] | None = None) -> dict[str, Any]:
+    """The answers file an agent fills in: one entry per cited source and one per cited passage, every answer left empty. With ``carried`` (the passing check the
+    version inherited, ``carried_record``) a passage or source whose recorded answers still hold is marked ``"carried": true``: it needs no new answer."""
+    carried_passages, carried_sources = carried_answers(body, entries, carried)
     passages = cited_passages(body)
     cited_keys = list(dict.fromkeys(key for passage in passages for key in passage.citation_keys))
     sources_by_key = entries_with_inline_links(body, entries)
@@ -254,11 +316,14 @@ def worklist(*, lineage: str, version_id: str, version_number: int, body: str, e
                 "primary": None,
                 "primarySearch": None,
                 "sourceText": None,
+                **({"carried": True} if key in carried_sources else {}),
             }
             for key in cited_keys
         },
-        "passages": [{"passage": passage.passage_id, "text": passage.text, "support": {key: None for key in passage.citation_keys}} for passage in passages],
+        "passages": [{"passage": passage.passage_id, "text": passage.text, "support": {key: None for key in passage.citation_keys},
+                      **({"carried": True} if passage.passage_id in carried_passages else {})} for passage in passages],
         "uncovered": [row.as_dict() for row in scan_body(body).uncovered],
+        **({"embeddedPosts": embedded} if (embedded := {key: {"address": source_address(entry), "text": entry[TWEET_SNAPSHOT_TEXT_FIELD]} for key, entry in (entries or {}).items() if TWEET_SNAPSHOT_TEXT_FIELD in entry}) else {}),
     }
 
 
@@ -410,10 +475,35 @@ def _long_enough_to_show_support(quote: str) -> bool:
     return _letters_and_digits(quote) >= MINIMUM_SUPPORTING_QUOTE_LETTERS
 
 
+def readings_fetched_together(read_source: SourceReader, addresses: list[str], budget_seconds: float = TOTAL_SOURCE_READING_BUDGET_SECONDS) -> SourceReader:
+    """Reads every source at once instead of one after another, and gives all of them one shared budget, so a draft with dozens of sources, or a few slow ones,
+    is checked within the time a hosted call is given. A source that has not answered when the budget ends is reported as unreachable, which the check
+    turns into a finding asking for its text: it is never counted as read.
+    Returns a reader that answers from those readings, and reads any other address as before."""
+    distinct_addresses = list(dict.fromkeys(addresses))
+    if len(distinct_addresses) < 2:
+        return read_source
+    from concurrent.futures import ThreadPoolExecutor, wait
+    pool = ThreadPoolExecutor(max_workers=min(MAXIMUM_SOURCES_READ_AT_ONCE, len(distinct_addresses)))
+    futures_by_address = {address: pool.submit(read_source, address) for address in distinct_addresses}
+    wait(futures_by_address.values(), timeout=budget_seconds)
+    pool.shutdown(wait=False, cancel_futures=True)
+    readings_by_address: dict[str, SourceReading] = {}
+    for address, future in futures_by_address.items():
+        if future.done():
+            readings_by_address[address] = future.result()
+        else:
+            readings_by_address[address] = SourceReading("unreachable", detail=f"no answer within {budget_seconds:g} seconds")
+    return lambda address: readings_by_address[address] if address in readings_by_address else read_source(address)
+
+
 def verify_citation_check(answers: Mapping[str, Any], *, version_id: str, version_number: int, body: str, entries: Mapping[str, Mapping[str, Any]],
-                          read_source: SourceReader | None = None, checked_by: str, checked_at: str) -> CitationCheckOutcome:
+                          read_source: SourceReader | None = None, checked_by: str, checked_at: str, carried: Mapping[str, Any] | None = None) -> CitationCheckOutcome:
     """Checks an agent's answers against the version's text and against the sources, and returns every finding. Passes only with no finding; the record
-    it returns then is what is stored on the version."""
+    it returns then is what is stored on the version.
+
+    ``carried`` is the passing check the version inherited (``carried_record``): a passage whose words, citations and source addresses are unchanged keeps its recorded
+    answer and needs none now, and a source cited only by such passages is not read again."""
     read_source = read_source or fetch_source_reading
     findings: list[dict[str, str]] = []
     if _text(answers.get("textDigest")) != checked_text_digest(body, entries):
@@ -424,13 +514,19 @@ def verify_citation_check(answers: Mapping[str, Any], *, version_id: str, versio
     sources_by_key = entries_with_inline_links(body, entries)
     answered_sources = answers.get("sources") if isinstance(answers.get("sources"), Mapping) else {}
     answered_passages = {(_text(row.get("passage"))): row for row in answers.get("passages") or [] if isinstance(row, Mapping)}
+    carried_passages, carried_sources = carried_answers(body, entries, carried)
 
+    addresses_to_read = [source_address(sources_by_key[key]) for key in cited_keys if key in sources_by_key and key not in carried_sources]
+    read_source = readings_fetched_together(read_source, [address for address in addresses_to_read if address])
     source_texts: dict[str, SourceText] = {}
     raw_source_texts: dict[str, str] = {}
     recorded_sources: dict[str, dict[str, Any]] = {}
     for key in cited_keys:
         scope = f"source {key}"
         entry = sources_by_key.get(key)
+        if key in carried_sources and entry is not None:
+            recorded_sources[key] = dict(carried["sources"][key])   # unchanged: the reading and the answers recorded before stand
+            continue
         if entry is None:
             findings.append(_finding(scope, "exists", f"[@{key}] is cited in the text but has no entry in the front matter citations."))
             continue
@@ -441,7 +537,8 @@ def verify_citation_check(answers: Mapping[str, Any], *, version_id: str, versio
             continue
         if _text(answer.get("exists")).lower() != EXISTENCE_CONFIRMED:
             findings.append(_finding(scope, "exists", f"The checker has not confirmed the source exists (exists: {EXISTENCE_CONFIRMED}) after opening {address}."))
-        reading = read_source(address)
+        snapshot_text = entry.get(TWEET_SNAPSHOT_TEXT_FIELD)
+        reading = SourceReading("read", 200, address, str(snapshot_text)) if snapshot_text else read_source(address)   # an embedded post is read from its snapshot, never from X
         supplied_text = _text(answer.get("sourceText"))   # the source's text, pasted in by the checker, for a site that refuses programs
         read_via, text = None, ""
         moved_behind_sign_in = reading.outcome == "read" and redirected_to_sign_in(address, reading.final_url)
@@ -485,6 +582,9 @@ def verify_citation_check(answers: Mapping[str, Any], *, version_id: str, versio
     recorded_passages: list[dict[str, Any]] = []
     for passage in passages:
         scope = f"passage {passage.passage_id}"
+        if passage.passage_id in carried_passages:
+            recorded_passages.append({"passage": passage.passage_id, "text": passage.text, "citations": list(passage.citation_keys), "quotes": dict(carried_passages[passage.passage_id].get("quotes") or {})})
+            continue
         answer = answered_passages.get(passage.passage_id) or {}
         support = answer.get("support") if isinstance(answer.get("support"), Mapping) else {}
         quotes: dict[str, str] = {}
@@ -502,6 +602,11 @@ def verify_citation_check(answers: Mapping[str, Any], *, version_id: str, versio
             if missing_piece is not None:
                 nearest = closest_line(missing_piece, raw_source_texts.get(key, ""))
                 nearest_note = f" The closest line found in the source ({nearest[1]:.0%} alike): \"{nearest[0]}\"." if nearest else " No line in the source is close to it."
+                translation_texts = (sources_by_key.get(key) or {}).get(TWEET_TRANSLATION_TEXTS_FIELD) or []
+                if any(SourceText([_normalized_for_matching_keeping_lines(text)]).has_phrase(piece) for text in translation_texts for piece in quote_pieces(_normalized_for_matching(quote))):
+                    findings.append(_finding(scope, "supports", f"The line quoted from {citation_label(key, sources_by_key)} is from the AI translation of the post, not the author's words: \"{quote[:200]}\". "
+                                             f"Quote the original text word for word (the post's own language).{nearest_note}"))
+                    continue
                 findings.append(_finding(scope, "supports", f"The line quoted from {citation_label(key, sources_by_key)} is not in the source's text: \"{quote[:200]}\".{nearest_note} Quote it word for word."))
                 continue
             quotes[key] = quote
@@ -611,11 +716,11 @@ def check_and_record(client, lineage: str, version: Mapping[str, Any], answers: 
 
     metadata, entries, body, number = story_version_facts(version)
     outcome = verify_citation_check(answers, version_id=version["id"], version_number=number, body=body, entries=entries, read_source=read_source,
-                                    checked_by=str(actor["label"]), checked_at=checked_at)
+                                    checked_by=str(actor["label"]), checked_at=checked_at, carried=carried_record(metadata))
     if not (outcome.passed and apply):
         return outcome, None
     stored = client.get_record("Item", version["id"]) or version
-    stored_metadata = story_version_facts(stored)[0]
+    stored_metadata = metadata_to_change(stored)
     stored_metadata[CITATION_CHECK_METADATA_KEY] = outcome.record
     client.update_record("Item", {"id": version["id"], "metadata": to_aws_json(stored_metadata)})
     if current_story_version(client, lineage)["id"] != version["id"]:

@@ -144,10 +144,10 @@ Some publications run fully automatic: the first person to see an announcement i
 
 - **One setting, `announcementReview`, on the publication's settings.** Values: `none` (fully automatic), `soft` (a person may edit or stop it before the lock time; silence lets it go), `hard` (a person must release it). These are the existing approval values; the setting chooses the default for new Announcements.
 - **Overrides, narrowest wins:** publication, then channel (for example LinkedIn `hard` while X is `none`), then Announcement kind (for example roundups `hard`, story posts `none`). Each override is optional.
-- **A separate source rule, `requireReviewedSource`.** When on, an Announcement is created only for a Story that a person has reviewed (a human review stamp on its current version: the lineage's review step, `review_people` or a translation's `human_review`, done on the current version by a person or by an agent on a person's recorded instruction; PPY-473f8f). Machines on Machines turns this on, so nothing unreviewed is announced. Default off. A Story that is edited after review loses the stamp and returns the Announcement to waiting, as it does today.
+- **Removed (Ryan, 2026-12-13): the source rule `requireReviewedSource`.** The Story checklist (fact check, reference review, the publish rule) is the one place sources are checked, and a published Story has passed it, so announcing and the lists ask nothing more. It was a condition on the input, off by default and on for Machines on Machines, that made an Announcement only for a Story a person had reviewed (a human review stamp on its current version). It is gone from the announcement settings, the lists and the intake; a stored document that still has it is refused in words until a save drops it.
 - **Both settings are data, change at any time, and apply to Announcements created afterwards.** One already planned keeps the policy it was created under unless an editor changes that one Announcement.
 - **Every Announcement records the policy it ran under** (`approvalPolicy`, where it came from), so the list can say "sent automatically by publication policy" or "released by a person".
-- **Defaults.** New publications start at `soft` with `requireReviewedSource` off. Machines on Machines: `hard` for roundups and `requireReviewedSource` on. Other sites keep today's behaviour until their owner changes it. Nothing changes on any site as part of this slice.
+- **Defaults.** New publications start at `soft`. Machines on Machines: `hard` for roundups. Other sites keep today's behaviour until their owner changes it. Nothing changes on any site as part of this slice.
 - **Floors that no setting lowers.** The three-star floor and the rule that a machine never supplies a five apply under every policy.
 
 **What Caducus keeps.** The transport, the provider message id, status from the provider, cost recording, the public audience, consent, suppression, and the per-reader send record. Papyrus holds counts on the Delivery, never one row per reader.
@@ -509,9 +509,9 @@ Each has a default. None adds a cap, a fallback or a second system.
 | Draft, add a candidate, edit an unpinned block | Allowed | Allowed |
 | Change or unpin a block a person pinned | Blocked | Allowed |
 | Release under `none` | Allowed (the policy did it) | Allowed |
-| Release under `soft` or `hard`; unlock after lock | Answers `human_required` | Allowed |
+| Release under `soft` or `hard`; unlock after lock | Answers `human_required` to an unattended run; allowed in a signed-in session (Ryan, 2026-12-14) | Allowed |
 | Correct (a new public text) | Follows that Delivery's review value | Allowed |
-| Withdraw (deletes a public post) | Allowed only when a Story is retired; otherwise `human_required` | Allowed |
+| Withdraw (deletes a public post) | Allowed in a signed-in session | Allowed |
 | Change review policy, budget, account | Blocked | Admin |
 
 *Default: yes; in the review-policy task (97c0f2), which should then come before the editing-window task.*

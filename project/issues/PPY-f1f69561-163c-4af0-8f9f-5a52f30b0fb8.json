@@ -3,7 +3,7 @@
   "title": "P5-01: Papyrus: readerBasePath so the Pretext reader can live under /information",
   "description": "## Goal\nPapyrus can serve its Pretext reader (home, dated edition pages, articles, sections, pages, archive, settings) under a configurable public prefix, `/information` for p.apyr.us, with every generated link, canonical redirect and cache revalidation using the prefix. Default (no prefix) behavior is byte-identical for every other site.\n\n## Context (FACT, origin/develop 4541deb)\n- No reader base path exists. `getEditionDatePath()` in `lib/edition-routes.ts` returns `/YYYY/<month>/DD`; `getCurrentDatePath()` builds `/${year}/${month}/${day}`; the four `app/[year]/[month]/[day]/**/page.tsx` routes `redirect(route.canonicalPath)`.\n- Other hardcoded reader paths: `components/newspaper.tsx:1880` (`/articles/${slug}` fallback), `lib/newspaper-layout.ts:899` and `lib/presentation-footer.ts:46` (`/archive`), `lib/papyrus-web-locations.ts:60,66,219,452` (`/archive`, `/articles/`), `components/settings-page.tsx:117` (`href=\"/\"`), `app/api/revalidate/route.ts:38-48,79` (`revalidatePath` for edition date, `/articles/<slug>`, `/archive`), `lib/archive-data.ts:18`.\n- `lib/newsroom-base-path.ts` only supports `/newsroom` or `\"\"` (`toInternalNewsroomPath` does not map a custom prefix to `/newsroom`), so the newsroom stays at `/newsroom` (decision; see Phase ticket).\n- `lib/site-brand.ts` has `rootRoute` and `newsroomBasePath` but no reader prefix.\n\n## Exact steps (outside-in BDD)\n1. Gherkin first (features/): scenarios \"a brand with readerBasePath /information renders edition links under /information\", \"article, section, page, archive and footer links carry the prefix\", \"a non-canonical date URL redirects to the prefixed canonical path\", \"revalidate refreshes prefixed paths\", \"a brand without readerBasePath is unchanged\".\n2. Add optional `readerBasePath?: string` (normalized: leading slash, no trailing slash, default `\"\"`) to `SiteBrand`; new `lib/reader-base-path.ts` with `getReaderBasePath()` and `toPublicReaderPath(path)`.\n3. Route every hardcoded reader path listed above through `toPublicReaderPath`. `parseEdition*Route` compare against prefixed canonical paths and accept params from the prefixed mount.\n4. `settings-page` home link and `app/api/revalidate` use the helper. Do not touch `/newsroom` handling.\n\n## Acceptance checks\n- New feature file green; full existing BDD and unit suites green with no snapshot or text changes (default brand).\n- With a test brand `readerBasePath: \"/information\"`: `getEditionDatePath(\"2026-10-07\")` = `/information/2026/october/07`; article, section, page, archive, footer and web-location paths all start with `/information`; no remaining string literal `\"/articles` or `\"/archive` outside the helper (grep in the PR description).\n- `npm run typecheck` and lint clean.\n\n## Rollback\nRevert the PR; the field is optional and absent everywhere else.\n\n## Risks\nMissed hardcoded link (grep and the footer/masthead component tests cover it); search for template literals starting with a slash in `components/` and `lib/`.\n\n## Needs Ryan\nPR merge into develop only.",
   "type": "sub-task",
-  "status": "open",
+  "status": "closed",
   "priority": 1,
   "assignee": null,
   "creator": null,
@@ -26,12 +26,27 @@
       "text": "PR #144 merged into develop (rebased over #145; package.json test:ci:ts now includes test:reader-base-path). P5-02 continues, leaving this ticket open.",
       "created_at": "2026-10-07T14:57:04.659181Z",
       "comment_type": "default"
+    },
+    {
+      "id": "cafe03bf-7520-401f-91e9-a381f40b290f",
+      "author": "home",
+      "text": "Closed 2026-12-22 as finished (backlog cleanup Ryan approved; checked against the released code, 6.44.2). readerBasePath is implemented: every reader link, redirect and revalidation goes through one helper, the default brand is unchanged, and the five specified scenarios are in features/reader-base-path.feature (PR #144). Evidence: PR #144 merged to develop and on main (v6.44.0 or earlier). lib/reader-base-path.ts, lib/edition-routes.ts:44-52, app/api/revalidate/route.ts:50,82 and components all route /articles and /archive through toPublicReaderPath; features/reader-base-path.feature has the five scenarios the ticket lists; scripts/test-reader-base-path.ts runs in the `npm test` glob.",
+      "created_at": "2026-12-23T02:21:47.520194Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-opus-5-6",
+        "name": "Papyrus lead"
+      }
     }
   ],
   "created_at": "2026-10-07T12:31:59.897657Z",
-  "updated_at": "2026-10-07T14:57:04.659207Z",
-  "closed_at": null,
+  "updated_at": "2026-12-23T02:21:47.657494Z",
+  "closed_at": "2026-12-23T02:21:47.657473Z",
   "right_now_summary": "Reader base path support is merged; route mounting under `/information` remains to be completed.",
   "right_now_updated_at": "2026-10-07T14:57:06.631677Z",
-  "custom": {}
+  "custom": {
+    "project_label": "PPY",
+    "source": "shared"
+  }
 }

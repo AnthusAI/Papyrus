@@ -89,7 +89,7 @@ async function main() {
       const nextExists = table("Reference").has(check.ConditionCheck.Key.id.S);
       if (!decided || nextExists) throw Object.assign(new Error("Transaction cancelled"), { name: "TransactionCanceledException" });
       const [setPart, removePart] = String(update.Update.UpdateExpression).slice(4).split(" REMOVE ");
-      for (const assignment of setPart.split(", ")) { const [name, value] = assignment.split(" = "); row![names[name]] = values[value]; }
+      for (const assignment of setPart.split(", ")) { const [name, value] = assignment.split(" = "); row![names[name]] = names[name] === "curationDelegation" ? JSON.stringify(values[value]) : values[value]; }   // AppSync encodes a stored a.json() value when it is read
       for (const name of removePart ? removePart.split(", ") : []) delete row![names[name]];
       creatorAfterWrite?.();
     }
@@ -238,6 +238,27 @@ async function main() {
   assert.deepEqual([leftAlone.status, current().curationStatusUpdatedBy, current().curationActorKind, current().starRating], ["accepted", "auto:cyclotron", "cyclotron", 4], "a star from an agent keeps an acceptance as it was");
   current().curationStatus = "accepted"; current().curationStatusUpdatedBy = "agent:fixture-editor"; current().curationActorKind = "agent";
   console.log("agent-guard: a star from an agent accepts a rejected or archived Reference and leaves an acceptance alone");
+  // An agent acting on a named person's recorded instruction stays an agent on the record, and the instruction makes the vote that person's.
+  const asked = { onInstructionOf: "Fixture editor", quote: "Reject the obvious ones.", agentLabel: "Claude" };
+  const decideAsAgent = async (argumentsGiven: Record<string, unknown>) => handler({ ...agentEvent, arguments: { ...agentEvent.arguments, expectedRevision: String(current().updatedAt), ...argumentsGiven } });
+  await decideAsAgent({ action: "reject", note: "Off topic.", ...asked });
+  assert.deepEqual([current().curationStatus, current().curationStatusReason, current().curationActorKind], ["rejected", "Off topic.", "agent"]);
+  assert.deepEqual(JSON.parse(String(current().curationDelegation)), { onInstructionOf: "Fixture editor", instruction: "Reject the obvious ones.", relayedBy: "Claude" });
+  assert.ok(current().curationNeighbours, "a vote on a person's instruction records the neighbourhood it was cast in, as that person's own vote does");
+  const overruled = await handler(starEvent(String(current().updatedAt), 4)) as unknown as { status: string };
+  assert.equal(overruled.status, "rejected", "an agent's own star does not override a rejection a person asked for");
+  const askedStar = await handler({ ...starEvent(String(current().updatedAt), 4), arguments: { ...starEvent(String(current().updatedAt), 4).arguments, ...asked, quote: "Give it four stars." } } as never) as unknown as { status: string };
+  assert.deepEqual([askedStar.status, JSON.parse(String(current().curationDelegation)).instruction], ["accepted", "Give it four stars."], "a star a person asked for accepts, as that person's own star does");
+  await decideAsAgent({ action: "accept", note: "Core topic.", ...asked, quote: "Accept it." });
+  await handler({ ...starEvent(String(current().updatedAt), 3), arguments: { ...starEvent(String(current().updatedAt), 3).arguments, ...asked } } as never);
+  assert.deepEqual([current().curationStatusReason, JSON.parse(String(current().curationDelegation)).instruction], ["Core topic.", "Accept it."], "rating an acceptance a person asked for keeps its reason and instruction");
+  current().curationStatus = "accepted"; current().curationStatusUpdatedBy = "auto:cyclotron"; current().curationActorKind = "cyclotron"; current().curationDelegation = null;
+  await handler({ ...starEvent(String(current().updatedAt), 4), arguments: { ...starEvent(String(current().updatedAt), 4).arguments, ...asked, quote: "Four stars." } } as never);
+  assert.deepEqual([current().curationActorKind, JSON.parse(String(current().curationDelegation)).onInstructionOf], ["agent", "Fixture editor"], "a star a person asked for confirms an automatic acceptance as theirs");
+  await decideAsAgent({ action: "accept", note: "On its own." });
+  assert.equal(current().curationDelegation ?? null, null, "an agent's own later decision carries no instruction");
+  current().curationStatusUpdatedBy = "agent:fixture-editor";
+  console.log("agent-guard: a person's recorded instruction makes an agent's decision or star that person's");
   // Clearing the rating (papyrus references clear-rating): the same revision and lineage guard, no accept, and the rating and its feed key go.
   const clearEvent = (revision: string, extra: Record<string, unknown> = {}) => ({ info: { fieldName: "agentSetReferenceStars" }, identity: editor,
     arguments: { referenceId, lineageId: "reference-fixture", expectedRevision: revision, clear: true, ...extra } });

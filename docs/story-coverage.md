@@ -23,7 +23,7 @@ A short ranked list (`--limit`, 8 by default; `total` counts every hit) of publi
 | Field | Meaning |
 | --- | --- |
 | `lineageId`, `title`, `published`, `stage`, `status`, `stars`, `section`, `publishedAt` | what the Story is; a draft has `published: false` and its stage |
-| `covers` | what it already says: its dek, else its blurb or subtitle |
+| `covers` | what it already says: its dek, else its blurb |
 | `show`, `console` | `papyrus stories show LINEAGE` to read it, and its newsroom console link (`console` is built from the Story's id and is absent when the console address is unknown, `consoleNote` saying so; `papyrus links --story LINEAGE` is the authority for a Story whose public id was pinned by hand) |
 | `evidence` | one entry for each reason it is listed (below) |
 | `evidenceKinds` | the sources that named it; more kinds rank higher |

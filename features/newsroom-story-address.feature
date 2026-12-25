@@ -16,6 +16,24 @@ Feature: An editor opens a Story by its id, and the link always shows the curren
     When a second version is saved and the editor opens the Story's newsroom address and then the link of version 1
     Then the address opens the second version, and version 1's page says a newer version exists and links to the current one
 
+  Scenario: An unpublished Story's preview link is copied from the newsroom
+    Given a Story with one version in the local preview
+    When the editor presses "Copy preview link"
+    Then the Story's preview address is copied and shown, with who can read it
+
+  Scenario: A browser that refuses the clipboard still shows the preview address
+    Given a Story with one version in the local preview
+    When the editor presses "Copy preview link" where the browser refuses to copy
+    Then the preview address is shown to copy by hand, and nothing says it was copied
+
+  Scenario: A published Story offers no preview link
+    When the editor opens the newsroom address of a published Story
+    Then there is no preview link to copy
+
+  Scenario: The preview link is the one the command line gives
+    Given a site that answers the Stories operations
+    Then the newsroom asks the same operation as "papyrus stories preview link" and passes a refusal on in the site's words
+
   Scenario: An id no Story holds is a plain not-found
     When the editor opens the newsroom address of an id no Story holds
     Then the page says no Story has that id and opens no editor
@@ -23,3 +41,17 @@ Feature: An editor opens a Story by its id, and the link always shows the curren
   Scenario: The address is read through the claim, by language and version, with no scan
     Given a site whose claims and Stories are in a fake data API
     Then the claim names the Story, a language picks its translation, a version number picks that version, and an unknown id or version is a plain not-found
+
+  Scenario: A link to a Story on the board opens it, however old it is
+    Given a board whose Published column holds more Stories than it loads at first
+    When the editor follows the board link of a Story further down than the loaded ones
+    Then the Story's panel opens over the board, without reading the column down to it, and closing it leaves the plain board
+
+  Scenario: A board link to a Story that is not there says so
+    Given a board whose Published column holds more Stories than it loads at first
+    When the editor follows a board link that names no Story
+    Then the board says the Story is not there instead of showing nothing
+
+  Scenario: The board reads the one Story a link names by its lineage
+    Given a site whose claims and Stories are in a fake data API
+    Then its current version is one small read, and a translation, a page or an unknown id is no Story of the board

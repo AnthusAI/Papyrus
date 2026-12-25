@@ -38,7 +38,7 @@ from .staff_groups import STAFF_GROUPS
 from .today import TodayError, today_overview
 from .today_attention import site_time_zone
 from .automations import (
-    DEFAULT_RUN_LIMIT, AutomationError, MonitoringReader, MonitoringWriter, automation_overview,
+    DEFAULT_RUN_LIMIT, AutomationError, MonitoringReader, MonitoringWriter, automation_overview, automation_summary,
     monitoring_reader_from_environment, monitoring_table_from_environment, read_record, run_now)
 
 LOG = logging.getLogger(__name__)
@@ -103,14 +103,19 @@ def handle(event: dict, *, env=None, reader_factory=None, client_factory=None, n
         return {"error": "forbidden"}
     if field == "todayOverview":
         return _today(arguments, env=env, client_factory=client_factory, now=now)
+    view = arguments.get("view") or "history"
+    if view not in ("history", "summary"):
+        return {"error": "bad_request", "message": "view is history or summary."}
     try:
         client = (client_factory or default_client_factory(env))()
+        stamp = datetime.fromtimestamp(time.time() if now is None else now, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        if view == "summary":   # a list: no monitoring table, no history, no stored body
+            return automation_summary(client, automation_id=automation_id, now=stamp)
         try:
             reader = (reader_factory or (lambda: monitoring_reader_from_environment(env)))()
         except Exception as error:   # records still list without the monitoring table
             LOG.error("monitoring table unavailable: %s", type(error).__name__)
             reader = None
-        stamp = datetime.fromtimestamp(time.time() if now is None else now, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
         return automation_overview(client, reader=reader, limit=DEFAULT_RUN_LIMIT, automation_id=automation_id,
                                    site_endpoint=env.get("PAPYRUS_GRAPHQL_ENDPOINT"), now=stamp)
     except Exception as error:   # the browser gets a state; the cause goes to the log by type only
@@ -150,8 +155,6 @@ def _wake(event: dict, supplied, *, env, client_factory, invoker) -> dict:
     problem = check(operation(name).input, arguments)
     if problem:
         return {"ok": False, "error": "invalid_input", "message": problem[1]}
-    if request.get("actorKind") == "agent":
-        return {"ok": False, "error": "human_required", "message": f"{'A redirect' if name == REDIRECT else 'Undo' if name == UNDO else 'Wake now'} is a person's request. Nothing was {'changed' if name == UNDO else 'sent'}."}
     if name == UNDO:
         return _undo(event, arguments, env=env, client_factory=client_factory)
     if name == WAKE_OVERDUE:
@@ -213,7 +216,7 @@ def _wake_overdue(event: dict, arguments: dict, *, env, client_factory, invoker)
 
     try:
         client = (client_factory or default_client_factory(env))()
-        result = overdue.wake_now(client, kind=arguments["record"], record_id=arguments["id"], reason=arguments["reason"], by=actor_label(event), person=True,
+        result = overdue.wake_now(client, kind=arguments["record"], record_id=arguments["id"], reason=arguments["reason"], by=actor_label(event),
                                   wake_requests=overdue.site_timer_wake_requests(env, appsync_endpoint=str(env.get("PAPYRUS_GRAPHQL_ENDPOINT") or "")),
                                   send=invoker or agent_wakes.wake_sender())
         return {"ok": True, "result": result}

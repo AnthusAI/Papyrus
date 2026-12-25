@@ -1,4 +1,5 @@
 import type { AnnouncementEntry, AnnouncementsDoor, AnnouncementsRecent, AnnouncementsWhere, DeliveryLine } from "./announcement-lines";
+import { localPreviewStoryFixture } from "./local-preview-story-fixture";
 
 /**
  * Seeded announcements for `?demo=1` and the local preview: clearly fake Stories and accounts, no real address, and no channel that sends. Times are relative to now, so the
@@ -103,6 +104,8 @@ export function demoAnnouncements(now: number = Date.now()): AnnouncementEntry[]
 
 /** The Announcements a demo Story is about, as the drawer reads them (the Story's titles are the list's). */
 function whereDemo(lineageId: string, now: number): AnnouncementsWhere {
+  const fixture = localPreviewStoryFixture();
+  if (fixture) return { story: lineageId, announcements: fixture.announcements?.[lineageId] ?? [] };
   const announcements = demoAnnouncements(now)
     .filter((entry) => entry.stories?.some((story) => story.lineageId === lineageId))
     .map(({ stories: _stories, ...entry }) => entry);
@@ -119,7 +122,7 @@ export function createDemoAnnouncementsDoor(now: () => number = Date.now): Annou
     const base = { ok: true as const, op, publication: "demo", warnings: [] };
     if (op === "announcements_where") return { ...base, result: whereDemo(String(input.story ?? ""), now()) };
     if (op === "announcements_recent") return { ...base, result: recentDemo(now()) };
-    if (op === "announcements_account_status") return { ...base, result: { mode: "on", paused: false, standing: "$0.60 spent of $10.00 this cycle", postCount: 3,
+    if (op === "announcements_account_status") return { ...base, result: { mode: "on", paused: false, accountId: "handle-demo", accountHandle: "handle_demo", standing: "$0.60 spent of $10.00 this cycle", postCount: 3,
       suggestion: { eligibleCount: 4, windowDays: 60, postsPerMonth: 2, dollarsPerMonth: 0.4, sentence: "At your pace, about 2 posts and $0.40 per month" } } };
     return { ok: false as const, op, error: { code: "unknown_operation", message: `The demo has no ${op}.`, retryable: false, details: {} } };
   }) as unknown as AnnouncementsDoor;

@@ -9,6 +9,8 @@ from __future__ import annotations
 
 #: guide name -> the words of its main commands.
 GUIDE_COMMANDS: dict[str, tuple[str, ...]] = {
+    "monitors": ("monitors list", "monitors status", "monitors create", "monitors update", "monitors enable", "monitors run"),
+    "x-news-monitors": ("monitors create", "monitors update", "monitors enable", "monitors status", "monitors run"),
     "getting-started": ("today", "sites list", "login", "whoami"),
     "curate-references": (
         "references create", "references text show", "references approve", "references reject", "references set-section", "references concepts link",
@@ -27,7 +29,7 @@ GUIDE_COMMANDS: dict[str, tuple[str, ...]] = {
         "figures check", "figures render", "figures rules show", "figures primitives show", "figures directive show", "figures variants create", "figures variants save-revision",
         "figures design show", "figures download-design-system", "figures publish-design-system",
     ),
-    "revise-story": ("stories save-revision", "stories procedure show", "stories request-publish"),
+    "revise-story": ("stories save-revision", "stories procedure show", "stories publish"),
     "answer-reviews": ("reviews list", "reviews show", "reviews answer"),
     "make-a-cover-image": (
         "images capabilities show", "images prompt preview", "images generate", "images candidates list", "images candidates show", "images candidates select", "images apply",
@@ -35,8 +37,8 @@ GUIDE_COMMANDS: dict[str, tuple[str, ...]] = {
     ),
     "add-a-picture": ("images uploads create", "images candidates create"),
     "find": ("references search", "references list", "stories search", "stories links suggest"),
-    "write-story": ("stories create", "stories update", "stories set-stage", "stories export-files", "links"),
-    "publish": ("stories publish", "stories schedule", "stories clear-schedule", "stories scheduled list", "stories times suggest", "stories page refresh", "stories retire",
+    "write-story": ("stories create", "stories update", "stories set-stage", "stories export-files", "stories citations convert", "links"),
+    "publish": ("stories publish", "stories schedule", "stories clear-schedule", "stories scheduled list", "stories times suggest", "stories page refresh", "stories page status", "stories retire",
                 "system pages update-live", "system pages rerender"),
     "checks": ("stories check-lenses", "stories citations worklist", "stories citations record", "stories measure-text", "stories list-link-problems", "references list-link-problems", "stories steps complete",
                "stories localizations create", "stories localize-all", "guidelines languages list", "guidelines set-languages"),
@@ -46,6 +48,7 @@ GUIDE_COMMANDS: dict[str, tuple[str, ...]] = {
     "curate-knowledge": (
         "knowledge proposals list", "knowledge proposals show", "knowledge proposals approve", "knowledge proposals reject", "knowledge concepts search",
         "knowledge related list", "knowledge relations list", "knowledge sections list", "knowledge sections show", "knowledge sections create",
+        "knowledge sections update", "knowledge sections list-concepts", "knowledge sections link-concept", "knowledge sections unlink-concept",
     ),
 }
 

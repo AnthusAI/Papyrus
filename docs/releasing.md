@@ -23,7 +23,7 @@ After every release, the release owner runs `papyrus --auth iam system release v
 
 ## Green tests gate every merge and every package release
 
-No person approves a merge, so the gate is automatic. Two repository rulesets (`infra/pipeline/protect-branches.sh`, run once by someone with admin rights) make `main` and `develop` take changes only through a pull request whose `ts` and `python` checks passed, and refuse force-pushes and deletion. Repository admins may bypass `main` only to merge a release pull request after the full suite passed locally (`scripts/ci-local`) on the release commit (#2629, Ryan 2026-12-12), as break-glass (`docs/ci-local-gate.md`). Repository admins may push straight to `develop`, so board-only commits (`project/`) go in without a pull request; code still goes through one, by rule rather than enforcement. No reviewer is required. The two checks are commit statuses posted by the local gate (`scripts/ci-worker`, PPY-213725; the hosted `tests.yml` is dispatch-only and reports `ts (hosted)` and `python (hosted)`). `release.yml` and `stack-deploy.yml` require a success of both for the commit's code tree (`infra/pipeline/require_tested_tree.py`) before they publish or deploy, and stop saying so when there is none, so a direct push cannot publish red code.
+No person approves a merge, so the gate is automatic. Two repository rulesets (`infra/pipeline/protect-branches.sh`, run once by someone with admin rights) make `main` and `develop` take changes only through a pull request whose `ts` and `python` checks passed, and refuse force-pushes and deletion. Repository admins may bypass `main` only to merge a release pull request after the full suite passed locally (`scripts/ci-local`) on the release commit (#2629, Ryan 2026-12-12), as break-glass (`docs/ci-local-gate.md`). Repository admins may push straight to `develop`, so board-only commits (`project/`) go in without a pull request; code still goes through one, by rule rather than enforcement. No reviewer is required. The two checks are commit statuses posted by the local gate (`scripts/ci-worker`, PPY-213725; the hosted `tests.yml` is dispatch-only and reports `ts (hosted)` and `python (hosted)`). `release.yml` relies on the protected pull-request checks before merge; it does not rerun hosted tests or independently verify the tree after merge. `stack-deploy.yml` independently requires successful `ts` and `python` statuses for the deploy commit's code tree (`infra/pipeline/require_tested_tree.py`) and stops with a diagnostic if either is missing. A direct push is not a substitute for the release pull-request gate.
 
 ## One new index per table per release
 
@@ -207,10 +207,10 @@ Before the first run (each is a separate decision or piece of work):
 1. **The release.** The procedure, the definition and the `ratings` operation reach Machines on Machines through a release and the site's bump, in the quiet window the
    always-on agents track report describes (the runner and the backends switch together, one site at a time; this site's guideline conversion first). The site's build then registers
    `rate_items` and applies the definition on its own: the automation `rate` appears **disabled**, with its registered copy. (Engineer, with Ryan's go for the window.)
-2. **The router publication names the site's policy.** In `infra/monitoring/router-config/hn.json`, the `machines-on-machines` publication has `tenantId` and `siteBucket`
+2. **The router publication names the site's policy.** In `hn`'s router config in the table (`papyrus monitors status hn --scope all`), the `machines-on-machines` publication has `tenantId` and `siteBucket`
    (PPY-d85860): the site's media bucket, where the policy body lives at `tenants/machines-on-machines/site/agents/<version>.json`. It is the same bucket the publication names as
    `monitorStories.storageBucketName`, and the one `papyrus procedures set-rung` writes to (the site's published `media_bucket`, the `storage.bucket_name` of its `amplify_outputs.json`).
-   The release applies the router config. Until it has, the runner refuses every wake ("the request names no site policy"). (Engineer.)
+   Until it is set, the runner refuses every wake ("the request names no site policy"). (Engineer.)
 3. **The model key.** The site's key (`/amplify/shared/d260vp72hqglnc/OPENAI_API_KEY`, the router publication's `openaiKeyParameter`) expired on 14 November; the run fails closed
    without a working one (`The run has no model key`). PPY-6af46b. (Ryan rotates it.)
 4. **Permissions for the schedule step** (the build role's scheduler, queue and monitoring reads), listed under "The schedule group is reconciled by the site's deploy" above. (Ryan grants.)
@@ -232,8 +232,8 @@ papyrus --site machines-on-machines procedures runs list --id rate
 ```
 
 * `adopt` names the responsibility and sets no rung. Until a rung is set the policy says `off` for `rate`, and a wake is recorded as "Nothing to do (rung_off)", never run.
-* **`papyrus procedures set-rung` sets the rung** (slice H3, PPY-e6f31e; spec `features_backend/agents/agent-set-rung.feature`). It is admin-only (an admin who is a person, signed in with
-  `papyrus login`; an editor is refused and an agent is blocked), always takes `--reason`, and is a dry run unless `--apply`: the dry run prints the agent's policy entry before and
+* **`papyrus procedures set-rung` sets the rung** (slice H3, PPY-e6f31e; spec `features_backend/agents/agent-set-rung.feature`). It is admin-only (an admin signed in with
+  `papyrus login`, or an agent in that admin's session or holding the operator credentials: no step asks whether the actor is a person; an editor is refused), always takes `--reason`, and is a dry run unless `--apply`: the dry run prints the agent's policy entry before and
   after and the version it would be, and writes nothing. `--apply` saves a new version of the site's policy document (who, when and why on the version; every older version stays) in
   the site's media bucket at `tenants/<tenant>/site/agents/<version>.json`, through the same site store the runner reads, so the next wake runs under it. It refuses a rung that is not on the
   ladder, a rung above the highest one the agent's definition needs (`rate` needs no more than `draft`), and `publish_auto` for every agent until the gate that enforces the "doubt stops

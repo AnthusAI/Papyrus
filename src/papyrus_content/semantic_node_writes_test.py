@@ -25,6 +25,7 @@ ALLOWED_NODE_WRITERS = {
     "knowledge_snapshot/entity_merge.py",
     "knowledge_snapshot/entity_add.py",
     "rehydration_commands.py",
+    "mcp_knowledge.py",   # a Concept the signed-in editor describes or gives a page: one write through the site's review mutation
     "newsroom_commands.py",
     "site_sweep.py",
     "relevance_decisions.py",

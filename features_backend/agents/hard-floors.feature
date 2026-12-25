@@ -3,7 +3,7 @@ Feature: The hard floors hold at every rung, in the gate
   gate's, not each agent's: one list in words (`agent_gate/floors.py`), enforced where the call is answered or the record is written, and proved here at every rung
   from off to publish_auto. A machine never sets five stars; it lists a candidate for a person. Nothing under three stars, unrated or only predicted is announced.
   Doubt stops automatic publishing and raises a hard gate, even on a fully automatic site: an error-level finding a bot cannot fix, a contradicted claim, a
-  legal-screen hit, the loop limit. A machine never changes policy, budget or accounts, never changes an existing concept, never resets a Reference a person decided,
+  legal-screen hit, the loop limit. A machine never changes the budget, pauses, the announcement review or accounts, never changes an existing concept, never resets a Reference a person decided,
   never overwrites a block a person pinned, and never writes a Message. Spend stops at the budget. Each floor names the feature files whose scenarios fail when it is
   lowered, and this suite checks that those files are there. While a contradicted claim and a legal-screen hit have no recorded source on a Story, no responsibility
   is set to publish_auto (agent-set-rung.feature), so the doubt scenarios below put the doubt in the call, as the gate is given it.
@@ -132,7 +132,6 @@ Feature: The hard floors hold at every rung, in the gate
       | draft        | announcements_settings_set   | blocked        |
       | publish_auto | announcements_settings_set   | blocked        |
       | publish_auto | announcements_review_set     | blocked        |
-      | publish_auto | announcements_lists_update   | blocked        |
       | publish_auto | agents_pause                 | blocked        |
       | publish_auto | agents_resume                | blocked        |
       | publish_auto | ratings_confirm              | human_required |

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import dataclasses
 import json
+import time
 from functools import cached_property
 from pathlib import PurePosixPath
 from typing import Any
@@ -63,6 +64,7 @@ def split_output_path(output_path: str, *, nested: bool = False) -> tuple[str | 
 
 
 def summary_from_row(row: dict, *, item_id: str | None = None, tenant_id: str | None = None) -> ItemSummary:
+    """The summary a page is placed and drawn from. The row names its own tenant, so a caller that passes none still gets the Story's real public id."""
     metadata = _metadata_of(row)
     output_path = item_output_path(row)
     section, slug = split_output_path(output_path, nested=bool(row.get("nestedSlug")))
@@ -82,7 +84,7 @@ def summary_from_row(row: dict, *, item_id: str | None = None, tenant_id: str | 
         published_at=row.get("publishedAt"),
         lineage_id=row.get("itemLineageId") or row.get("lineageId") or None,
         language=row.get("language") or None,
-        language_group_id=bare_group_id(row.get("languageGroupId"), tenant_id),
+        language_group_id=bare_group_id(row.get("languageGroupId"), tenant_id or row.get("tenantId")),
         translation_kind=("authored" if metadata.get("authoredEdition", {}).get("kind") == "independent" else localization.get("translation") or None),
         public_id_override=str(metadata["publicId"]) if metadata.get("publicId") else None,
         version_published_at=row.get("versionPublishedAt") or None,
@@ -132,6 +134,8 @@ def with_saved_version(site: SiteIndex, summary: ItemSummary) -> SiteIndex:
 NO_PREVIEW_STAGES = ("spiked", "retired", "published")
 
 
+LISTING_CLOCK_MARGIN_SECONDS = 2.0   # the job's clock and the read's are two machines': a remembered listing must be at least this much newer than the request
+
 class PublishedContentSource:
     """Published items of one site, read through an authoring (IAM) GraphQL client."""
 
@@ -146,6 +150,10 @@ class PublishedContentSource:
         self.body_cache: BodyCache | None = None
         #: ``{item id: (summary, version fingerprint)}`` from the last :meth:`site_index`, so a body can be taken from the cache without a read.
         self._indexed: dict[str, tuple[ItemSummary, str | None]] = {}
+        #: The last read of the published listing and when it began (``time.time``). A drain hands it from one build to the next (``handler.drain_queue``).
+        self.listing_memo: tuple[float, list[dict]] | None = None
+        #: The time the next :meth:`site_index` must not predate: the build's job was asked for then, after its row was written. None: always read.
+        self.listing_needed_since: float | None = None
 
     @property
     def _tenant_id(self) -> str | None:
@@ -195,6 +203,11 @@ class PublishedContentSource:
             if live is None or not is_projectable(live, self.extra_types):
                 return None   # a translation is served only while its original is published
         return row
+
+    def published_summary(self, item_id: str) -> ItemSummary | None:
+        """Read the summary used for rendering, without loading or caching the body."""
+        row = self.published_row(item_id)
+        return self._summary(row) if row is not None else None
 
     def localizations_of(self, lineage_id: str) -> list[str]:
         """The source item ids of the published translations of the Story ``lineage_id``: the pages whose being served changes when this Story is published
@@ -292,9 +305,52 @@ class PublishedContentSource:
         mode, rollout = self._spime_policy
         return load_public_spime(self, self._client, summary, mode=mode, rollout=rollout)
 
+    def hold_site_index(self) -> None:
+        """Until :meth:`release_site_index`, the first site index read is kept and handed to every later :meth:`site_index` (an operation on one Story reads the site
+        once, not once for finding the Story and again for drawing it). :meth:`fresh_site_index` still reads anew: it is the check that nothing was published meanwhile."""
+        self._site_index_held = True
+        self._held_site_index = None
+
+    def release_site_index(self) -> None:
+        self._site_index_held, self._held_site_index = False, None
+
+    def is_published(self, ident: str) -> bool:
+        """Is there a published version of the Story with this lineage id (or the item with this id)? One read by key, no listing."""
+        ident = str(ident or "").strip()
+        if not ident:
+            return False
+        for candidate in dict.fromkeys([published_item_id_for(ident), ident]):
+            if self._client.get_record("PublishedItem", candidate) is not None:
+                return True
+        return False
+
+    def fresh_site_index(self) -> SiteIndex:
+        """The site index from a new read of the listing, whatever was remembered: the check that no publish landed while a page was drawn."""
+        self.listing_memo = None
+        self._held_site_index = None
+        return self.site_index()
+
+    def _listing_rows(self) -> list[dict]:
+        """The listing rows: the drain's last read when it began after this build's job was asked for (so it holds the build's own row), else a new read.
+        Every read is remembered for the next build."""
+        memo, since = self.listing_memo, self.listing_needed_since
+        if memo is not None and since is not None and memo[0] >= since + LISTING_CLOCK_MARGIN_SECONDS:
+            return memo[1]
+        began = time.time()
+        rows = self._client.list_published_item_summaries()
+        self.listing_memo = (began, rows)
+        return rows
+
     def site_index(self) -> SiteIndex:
+        if getattr(self, "_site_index_held", False):
+            if getattr(self, "_held_site_index", None) is None:
+                self._held_site_index = self._read_site_index()
+            return self._held_site_index
+        return self._read_site_index()
+
+    def _read_site_index(self) -> SiteIndex:
         indexed: dict[str, tuple[ItemSummary, str | None]] = {}
-        for row in self._client.list_published_item_summaries():
+        for row in self._listing_rows():
             if is_projectable(row, self.extra_types):
                 summary = self._summary(row)
                 indexed[summary.item_id] = (summary, version_fingerprint(row))

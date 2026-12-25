@@ -77,7 +77,8 @@ async function setup(options = "", width = 1280) {
     if (url.pathname === "/fixture.js") return route.fulfill({ contentType: "text/javascript", body: script });
     return route.fulfill({ contentType: "text/html", body: `<html><head><style>${tailwind}</style><style>${fixtureCss}</style></head><body><div id="root"></div><script src="/fixture.js"></script></body></html>` });
   });
-  await page.goto(`${origin}/newsroom/references${options}`);
+  // A failed load must not leave the browser open: its pipes would keep this process alive and hide the failure.
+  try { await page.goto(`${origin}/newsroom/references${options}`); } catch (error) { await browser.close(); throw error; }
   return { browser, page, errors };
 }
 

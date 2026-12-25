@@ -6,7 +6,7 @@ the listener index, to the site store (kind ``listeners``; its body is an S3 obj
 DynamoDB). It is keyed by what changed, so a feed reads the one entry for a change and nothing else::
 
     {"schemaVersion": 1, "changes": {"Item/stage_entered": [{"agent": "copy-edit", "responsibility": "improve", "procedure": "story.copy_edit", "paid": true, "serialBy": "subject",
-                                                           "filter": {"stage": "copywriting"}}], ...}}
+                                                           "filter": {"stage": "review"}}], ...}}
 
 * It holds the agents in Git, none retired (``release.load`` returns the definitions that are in Git, so an agent removed from Git leaves the index at the next apply).
 * It holds no rung, pause or budget: those are the agent policy, which the runner checks for every wake (a deploy still cannot change them).
@@ -27,13 +27,17 @@ def change_name(kind: str, change: str) -> str:
     return f"{kind}/{change}"
 
 
-def build(definitions: Iterable[Definition]) -> dict[str, Any]:
-    """The listener index for these definitions: one entry per ``kind/change``, agents in id order."""
+def build(definitions: Iterable[Definition], automation_ids: Mapping[str, str] | None = None) -> dict[str, Any]:
+    """The listener index for these definitions: one entry per ``kind/change``, agents in id order.
+
+    An entry's ``agent`` is the id of the Automation record the definition is registered onto (``automation_ids``, by definition id), because that is the name a wake carries and the
+    runner and the policy gate read the Automation by it. A definition registered onto an automation of another name (one a person adopted before the definitions existed) is listed
+    under that automation's id. With no mapping every definition is listed under its own id."""
     changes: dict[str, list[dict[str, Any]]] = {}
     for item in sorted(definitions, key=lambda definition: definition.id):
         for listened in item.data["wakes"].get("changes") or []:
             changes.setdefault(change_name(listened["kind"], listened["change"]), []).append({
-                "agent": item.id, "responsibility": item.responsibility, "procedure": item.data["procedure"], "paid": bool(item.data["paid"]), "serialBy": item.data["serialBy"], "safeToRepeat": bool(item.data["safeToRepeat"]),
+                "agent": (automation_ids or {}).get(item.id, item.id), "responsibility": item.responsibility, "procedure": item.data["procedure"], "paid": bool(item.data["paid"]), "serialBy": item.data["serialBy"], "safeToRepeat": bool(item.data["safeToRepeat"]),
                 "filter": dict(listened.get("filter") or {}),
                 **({"foldedBy": item.data["foldedBy"]} if item.data.get("foldedBy") else {}),
             })
@@ -55,9 +59,9 @@ def listening(document: Mapping[str, Any] | None, kind: str, change: str, attrib
     return [entry for entry in entries if matches(entry)]
 
 
-def publish(store, tenant_id: str, definitions: Iterable[Definition], *, actor: str, apply: bool) -> dict[str, Any]:
+def publish(store, tenant_id: str, definitions: Iterable[Definition], *, actor: str, apply: bool, automation_ids: Mapping[str, str] | None = None) -> dict[str, Any]:
     """Make the site's listener index agree with the definitions. ``apply`` False reads and says what would change; an unchanged index writes nothing."""
-    wanted = build(definitions)
+    wanted = build(definitions, automation_ids)
     version = store.current_version(tenant_id, KIND)
     current = store.read_current(tenant_id, KIND) if version else None
     if current == wanted:

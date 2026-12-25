@@ -31,7 +31,8 @@ from typing import Any, Callable, Mapping
 
 from .announcements.delivery_timers import OWNER as DELIVERY_OWNER, RECORD_KIND as DELIVERY_KIND
 from .announcements.deliveries import Deliveries
-from .announcements.records import utc
+from .announcements.recovery_window import within_recovery_window
+from .announcements.records import EMAIL, HARD, READY, SYSTEM, utc
 from .review_deadline_timers import RECORD_KIND as REVIEW_KIND
 
 OVERDUE_KINDS = (DELIVERY_KIND, REVIEW_KIND)
@@ -46,6 +47,7 @@ WAKE_SETTLES_AFTER_SECONDS = (RUNNER_TIMEOUT_SECONDS + RECORDING_MARGIN_SECONDS)
 FLAG_PREFIX = "overdue-"
 RAISED_BY = "operations-hygiene"
 MARK, WORD = "⏰", "Overdue"
+AWAITING_PERSON = "waiting for a person's approval"
 
 
 def settled_before(now: datetime) -> str:
@@ -85,10 +87,33 @@ def flag_id(kind: str, record_id: str, due_at: str) -> str:
     return FLAG_PREFIX + hashlib.sha256(f"{kind}:{record_id}:{due_at}".encode("utf-8")).hexdigest()[:32]
 
 
+def awaits_a_person(kind: str, row: Mapping[str, Any]) -> bool:
+    """A Delivery under hard review that reached its lock time with no approved version. Its wake ran (``delivery_lock``: it stays due and raises one flag), so "nothing ran" would be
+    false: it waits for a person's release. A Delivery whose version is approved, or that is locked or not ready, is not in this state."""
+    if kind != DELIVERY_KIND or row.get("approval") != HARD or row.get("lockedAt") or row.get("state") != READY:
+        return False
+    approved = row.get("approvedVersion")
+    return approved is None or int(approved) != int(row.get("version") or 0)
+
+
+def left_for_a_person(kind: str, row: Mapping[str, Any], now: datetime) -> bool:
+    """A Delivery the sweep must not wake again because it is too old to send without a person: more than 48 hours old, and no person approved or released it. A post is as old as its draft
+    (a recheck can move its release time later, so that time says nothing), an email as old as the time it was due. A person's approval is their ask, whatever the age."""
+    if kind != DELIVERY_KIND or row.get("approvedBy") not in (None, SYSTEM):
+        return False
+    started = row.get("dueAt") if row.get("channel") == EMAIL else row.get("createdAt")
+    return not within_recovery_window(started, now)
+
+
 def shown(kind: str, row: Mapping[str, Any]) -> dict[str, Any]:
-    """One overdue record as Today lists it, in words with a mark."""
+    """One overdue record as Today lists it, in words with a mark. A hard-review Delivery that ran and waits for a person says so and names the action."""
+    if awaits_a_person(kind, row):
+        command = f"papyrus announcements release {row['id']}"
+        return {"kind": kind, "id": row["id"], "dueAt": row["dueAt"], "waitingFor": AWAITING_PERSON, "awaitingPerson": True, "approveCommand": command,
+                "flagId": flag_id(kind, row["id"], row["dueAt"]),
+                "shown": f"{MARK} {WORD}: {kind} {row['id']} was due {row['dueAt']} and is {AWAITING_PERSON} (hard review); it ran and is held for a release: {command}"}
     waiting = row.get("waitingFor") or ("deadline" if kind == REVIEW_KIND else None)
-    return {"kind": kind, "id": row["id"], "dueAt": row["dueAt"], "waitingFor": waiting, "flagId": flag_id(kind, row["id"], row["dueAt"]),
+    return {"kind": kind, "id": row["id"], "dueAt": row["dueAt"], "waitingFor": waiting, "awaitingPerson": False, "flagId": flag_id(kind, row["id"], row["dueAt"]),
             "shown": f"{MARK} {WORD}: {kind} {row['id']} was due {row['dueAt']}" + (f" ({waiting})" if waiting else "") + " and nothing ran"}
 
 
@@ -113,10 +138,19 @@ def recover(client: Any, *, deliveries: Deliveries, wake_request: Callable[[Mapp
     moment = now or datetime.now(timezone.utc)
     results = []
     for row in overdue_deliveries(client, moment):
+        if awaits_a_person(DELIVERY_KIND, row):
+            continue   # its wake ran and it raised its own flag (``delivery_lock``): there is no wake to send again, and a second flag would only repeat the first
         entry = shown(DELIVERY_KIND, row)
+        existing = client.get_record("ReviewRequest", entry["flagId"])
+        if left_for_a_person(DELIVERY_KIND, row, moment):
+            review_requests.raise_review(
+                client, subject={"type": "delivery", "id": row["id"]}, mode="flag", raised_by=raised_by, request_id=entry["flagId"], now=moment,
+                reason=f"Overdue: {DELIVERY_KIND} {row['id']} was due {row['dueAt']} and is more than 48 hours old. Its wake was not sent again: nothing sends a post or issue that old without a person.",
+                ask="Decide whether it should still go out; a person's release (papyrus announcements resume or release) sends it.")
+            results.append({**entry, "wakeKey": None, "flag": "existing" if existing else "raised", "leftForAPerson": True})
+            continue
         request = wake_request(row)
         send(request)
-        existing = client.get_record("ReviewRequest", entry["flagId"])
         review_requests.raise_review(
             client, subject={"type": "delivery", "id": row["id"]}, mode="flag", raised_by=raised_by, request_id=entry["flagId"], now=moment,
             reason=f"Overdue: {DELIVERY_KIND} {row['id']} was due {row['dueAt']} and no run started. Its wake was sent again with its original key.",
@@ -183,13 +217,11 @@ def not_overdue_words(kind: str, row: Mapping[str, Any], now: datetime) -> str:
             f"It is Overdue only once that time is {WAKE_SETTLES_AFTER_SECONDS // 60} minutes past with nothing run.")
 
 
-def wake_now(client: Any, *, kind: str, record_id: str, reason: str, by: str, person: bool,
+def wake_now(client: Any, *, kind: str, record_id: str, reason: str, by: str,
              wake_requests: Mapping[str, Callable[[Mapping[str, Any]], dict[str, Any]]], send: Callable[[dict[str, Any]], Any],
              now: datetime | None = None) -> dict[str, Any]:
     """Wake now on one Overdue record: read it by its id, and send its own timer's wake again once, with the same key. ``wake_requests`` is
     ``site_timer_wake_requests`` (or the timers themselves); ``send`` puts the request on the site's wake queue. Raises ``OverdueWakeError``."""
-    if not person:
-        raise OverdueWakeError("human_required", "Wake now is a person's request. Nothing was sent.")
     if not reason.strip():
         raise OverdueWakeError("invalid_input", "Say why the record is woken now: the reason is kept on its run.")
     if kind not in OVERDUE_KINDS:

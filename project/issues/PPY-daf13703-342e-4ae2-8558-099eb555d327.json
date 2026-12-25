@@ -1,0 +1,28 @@
+{
+  "id": "PPY-daf13703-342e-4ae2-8558-099eb555d327",
+  "title": "MoM Concept pages keep the old stored body: wiki sync does not regenerate editor_concept pages",
+  "description": "Finding (12-14): MoM /wiki/human-oversight/ and /wiki/model-poisoning/ did not get the concept index or \"an editor concept\" because deploys do not re-render them: the page body is STORED Item content (source-version 1, body still has \"## Related coverage\" and no concept-index include), written by `papyrus knowledge wiki sync`, not by the projector.\n\nEvidence: the __item-pages__ job record (lock table papyrus-projection-locks) is done, requested 12-14 08:45Z, finished 10:10:07Z, last part written 0; content-actions logs show the pass running in parts (written 0..422 per part) with no failure and no lease problem that stopped it; render-code-hash is identical for v6.27.0 and v6.27.1 (b8f80f64...), as it should be (entity_body is not render code), so the 6.27.1 deploy correctly queued no new pass. `wiki sync` dry run for MoM with its vocabulary (entity_kinds has no editor_concept; editor_concept is an opt-in kind) says \"wiki/human-oversight: no longer generated; left as it is\". With `--public-kinds <vocabulary kinds>,editor_concept` the dry run plans 89 update, 61 revise (59 layout-only), 1 create, 30 unchanged, and human-oversight and model-poisoning are both \"update\".\n\nSo: not a render or lease bug, and not PPY-027d42 (that is the CLI path only). To get the pages live: MoM must name editor_concept public (a site decision), then `wiki sync --apply` and `wiki publish --all-drafts --keep-stamps`, then the normal page projection.\n\nGaps worth fixing: (1) a deploy that changes a stored-body template tells nobody that existing pages keep the old body; (2) the sync's warning \"no longer generated; left as it is\" does not say the kind is opt-in and unnamed by the vocabulary; (3) MoM has no knowledgeRun in infra/site.json, so nothing re-syncs its wiki.",
+  "type": "bug",
+  "status": "closed",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": null,
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "5093eda9-2fbc-4397-aa4a-8ecb94d0ed69",
+      "author": "home",
+      "text": "Shipped in Papyrus 6.28.0 (release #2770, batch #2768, 2026-12-14); MoM is live on 6.28.0.",
+      "created_at": "2026-12-14T21:54:49.100640Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-12-14T11:37:26.585697Z",
+  "updated_at": "2026-12-14T21:54:49.472919Z",
+  "closed_at": "2026-12-14T21:54:49.472889Z",
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

@@ -64,9 +64,9 @@ class StoryBackend(RecordsBackend):
 class Settings:
     """The site's announcement settings document and X connection, as the site's function serves them."""
 
-    def __init__(self, mode: str = "dry_run", min_stars: int = 3, require_reviewed: bool = False, rules: list | None = None) -> None:
+    def __init__(self, mode: str = "dry_run", min_stars: int = 3, rules: list | None = None) -> None:
         self.document = {"mode": mode, "rules": rules if rules is not None else [{"storyTypes": ["article"], "sections": [], "minStars": min_stars, "effectiveFrom": "2026-11-01T00:00:00Z"}],
-                         "requireReviewedSource": require_reviewed, "budget": 10,
+                         "budget": 10,
                          "billingCycleDay": 1, "prices": {}, "labelConfirmed": True, "pause": {"paused": False}}
 
     def read(self) -> dict:
@@ -119,14 +119,14 @@ def story_is_type(context, lineage, story_type):
 
 @given('the publication announces in "{mode:L}" mode from {stars:d} stars')
 def settings_are(context, mode, stars):
-    context.settings = Settings(mode, stars, context.require_reviewed)
+    context.settings = Settings(mode, stars)
 
 
 @given('the publication announces in "{mode:L}" mode by these rules:')
 def rules_are(context, mode):
     rules = [{"storyTypes": row["types"].split(","), "sections": [part for part in row["sections"].split(",") if part], "minStars": int(row["min stars"]), "effectiveFrom": row["since"]}
              for row in context.table]
-    context.settings = Settings(mode, rules=rules, require_reviewed=context.require_reviewed)
+    context.settings = Settings(mode, rules=rules)
 
 
 @given('the Story "{lineage:L}" went live at "{published:L}" and was rated at "{rated:L}"')
@@ -152,8 +152,7 @@ def story_row(context, lineage, title, version):
 def handlers(context):
     list_handlers._publication = lambda client: "publication"   # the publication's key is read from the site's own record, which these specs do not build
     return list_handlers.signed_in_handlers(client_factory=lambda: context.backend, policy_factory=lambda client: context.policy, clock=lambda: context.now,
-                                            functions=getattr(context, "settings", None) or Settings(),
-                                            stamps=lambda client: context.stamps)
+                                            functions=getattr(context, "settings", None) or Settings())
 
 
 def ask(context, name, arguments):
@@ -173,6 +172,26 @@ def story_through_door(context, lineage):
 @when("the Announcements list is read through the door")
 def list_through_door(context):
     ask(context, "announcements_recent", {})
+
+
+@when("the Announcements list is read through the door with the words")
+def list_with_words(context):
+    from unittest import mock
+
+    with mock.patch("papyrus_content.announcements.deliveries.AttachmentFiles", lambda client: context.files):
+        ask(context, "announcements_recent", {"text": True})
+
+
+@then("no line of the list has its words")
+def no_words(context):
+    lines = [line for entry in context.result["announcements"] for line in entry["deliveries"]]
+    assert lines and all("text" not in line for line in lines), lines
+
+
+@then('the line for "{channel:L}" "{account:L}" has the words "{words:L}"')
+def line_words(context, channel, account, words):
+    [found] = [line for entry in context.result["announcements"] for line in entry["deliveries"] if (line["channel"], line["accountId"]) == (channel, account)]
+    assert found["text"] == words, found
 
 
 @when("the Announcements list is read through the door in pages of {size:d}")
@@ -279,6 +298,14 @@ def last_attempt(context, channel, account, words, mark):
 def checks_fail(context, channel, account, problem):
     row = [row for row in context.backend.rows("Delivery") if row["channel"] == channel and row["accountId"] == account][0]
     blocked_drafts.block_and_flag(context.deliveries, context.deliveries.get(row["id"]), problems=[problem], by="announce", now=context.now)
+
+
+@when('the draft of "{channel:L}" "{account:L}" keeps its failed check "{name}" with "{problem}" and is blocked')
+def keeps_failed_check(context, channel, account, name, problem):
+    row = [row for row in context.backend.rows("Delivery") if row["channel"] == channel and row["accountId"] == account][0]
+    current = context.deliveries.get(row["id"])
+    kept = context.deliveries._change(current, {"checks": [{"name": name, "passed": False, "problems": [problem]}]}, by="announce", note="kept the failed check", now=context.now)
+    blocked_drafts.block_and_flag(context.deliveries, kept, problems=[problem], by="announce", now=context.now)
 
 
 @when('a person answers the review flag of the Announcement "{key:L}"')
@@ -564,3 +591,14 @@ def line_no_cost(context, channel, account):
 @then('the line for "{channel:L}" "{account:L}" lists the checks passed "{words:L}"')
 def line_checks(context, channel, account, words):
     assert [check["words"] for check in _line(context, channel, account)["checksPassed"]] == words.split(", "), _line(context, channel, account)["checksPassed"]
+
+
+@then('the Announcement\'s status is "{status}" and it reads "{words}"')
+def announcement_status(context, status, words):
+    entry = context.result["announcements"][0]
+    assert (entry["status"], entry["statusWords"]) == (status, words), entry
+
+
+@then('the Announcement\'s stored state is still "{state}"')
+def announcement_stored_state(context, state):
+    assert context.result["announcements"][0]["state"] == state, context.answer

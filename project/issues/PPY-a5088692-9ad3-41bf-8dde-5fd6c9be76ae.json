@@ -1,0 +1,40 @@
+{
+  "id": "PPY-a5088692-9ad3-41bf-8dde-5fd6c9be76ae",
+  "title": "The first weekly newsletter is too long for Gmail",
+  "description": "The Dec 28 weekly on MoM holds 80 Stories and renders to about 120 KB of HTML. Gmail cuts messages at about 102 KB, which would hide the footer with the unsubscribe link and the postal address. It grew because nothing was ever sent. Decide how a weekly stays short (for example the week's own Stories, the rest linked) without an arbitrary cap, and refuse to send a message whose footer would be cut off.",
+  "type": "bug",
+  "status": "in_progress",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-79c915eb-2aff-4c77-9d00-042848ad6fa3",
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "7da0c73f-6086-43df-ac27-5a7af8574f53",
+      "author": "claude",
+      "text": "2026-12-24: size filling merged (PR 2965, in 6.49.0). Still to prove on MoM with manual test copies to Ryan, and the send-time refusal when the footer would be cut.",
+      "created_at": "2026-12-24T05:14:46.000000Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "0b1f36cd-5666-409b-bd3d-9df051849dd6",
+      "author": "unknown",
+      "text": "Ryan, 2026-12-24 (another chat, relayed by the coordinator): \"Yes start regular emails, I don't see anything to fix. And update the board about that.\" He had reviewed the daily and weekly test emails. The test copies are reviewed. Still open: proving a live issue stays under Gmail's cut-off and the send-time refusal when the footer would be cut.",
+      "created_at": "2026-12-24T15:01:35.405159Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-sonnet-5-5",
+        "name": "board-reconcile-2026-12-24"
+      }
+    }
+  ],
+  "created_at": "2026-12-22T09:52:12.517520Z",
+  "updated_at": "2026-12-24T15:01:35.428055Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

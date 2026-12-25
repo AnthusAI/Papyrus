@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import datetime as dt
 import html
+from zoneinfo import ZoneInfo
 
 from babel import Locale
 from babel.dates import format_date
@@ -39,6 +40,27 @@ def shown_date(date: str, date_format: str = "", locale: str = "") -> str:
     except ValueError:
         return date
     return format_date(day, format="long", locale=Locale.parse(locale, sep="-")) if locale else day.strftime(date_format)
+
+
+def displayed_day(stamp: str, time_zone: str = "") -> str:
+    """``YYYY-MM-DD``: the calendar day a date or timestamp is shown as. A timestamp is read in ``time_zone`` (``site.timeZone``, an IANA name) when the site
+    sets one; otherwise the day is the one the stamp itself writes. A bare date is already a day."""
+    text = str(stamp or "").strip()
+    if time_zone and len(text) > 10:
+        try:
+            instant = dt.datetime.fromisoformat(text.replace("Z", "+00:00"))
+        except ValueError:
+            return text[:10]
+        if instant.tzinfo is not None:
+            return instant.astimezone(ZoneInfo(time_zone)).date().isoformat()
+    return text[:10]
+
+
+def shows_updated(published: str, updated: str, time_zone: str = "") -> bool:
+    """Whether an "Updated" date is worth printing beside the published date: only when it falls on another calendar day, both read in the site's own
+    time zone (Ryan, 2026-12-14: an update on the day of publication is not shown). Every renderer of the pair asks this one function."""
+    shown = displayed_day(updated, time_zone)
+    return bool(shown) and shown != displayed_day(published, time_zone)
 
 
 def time_tag(date: str, *, class_name: str = "markus-time", date_format: str = "", locale: str = "") -> str:
@@ -213,51 +235,103 @@ def pager(page: int, pages: int, url_for_page) -> str:
     )
 
 
-def card_image(entry: StandardEntry) -> str:
-    """The card's picture. With a Night version it is a Day and a Night ``<img>``, each in a ``display:contents`` span (the site's own rules for ``.markus-card-image`` still apply); ``markus-components.css`` shows one by theme (the hidden span is ``display:none``, so a browser does not fetch its image)."""
+def card_image(entry: StandardEntry, *, eager: bool = False, drawing: str = "") -> str:
+    """The card's picture. With a Night version it is a Day and a Night ``<img>``, each in a ``display:contents`` span (the site's own rules for ``.markus-card-image`` still apply); ``markus-components.css`` shows one by theme (the hidden span is ``display:none``, so a browser does not fetch its image). ``eager`` (the lead card, the first thing a reader sees) loads the picture at once and at high priority; every other picture is lazy. A Story with no picture draws nothing, not an empty box, unless the site has a ``drawing`` for it (its ``card_picture`` hook)."""
     if not entry.image:
-        return ""
+        return f'<span class="markus-card-image papyrus-card-drawing" aria-hidden="true">{drawing}</span>' if drawing else ""
+    loading = 'loading="eager" fetchpriority="high"' if eager else 'loading="lazy"'
     if not entry.image_dark:
-        return f'<img class="markus-card-image" src="{esc(entry.image)}" alt="" loading="lazy">'
+        return f'<img class="markus-card-image" src="{esc(entry.image)}" alt="" {loading}>'
 
     def picture(source: str, theme: str) -> str:
-        return f'<span class="markus-card-image-{theme}"><img class="markus-card-image" src="{esc(source)}" alt="" loading="lazy"></span>'
+        return f'<span class="markus-card-image-{theme}"><img class="markus-card-image" src="{esc(source)}" alt="" {loading}></span>'
 
     return picture(entry.image, "day") + picture(entry.image_dark, "night")
 
 
-def card(entry: StandardEntry, *, heading_level: int = 2, date_format: str = "", locale: str = "", tier: str | None = None) -> str:
+#: The cards ``::include card="..."`` draws when a site has no ``card`` hook (a hook still takes over every name). ``lead``, ``large`` and ``small`` are Story cards; the
+#: rest are shapes for a post, which has no blurb and which nobody writes: a ``cover`` (16:9 picture above the headline), a ``featured`` card (a large 16:9 picture beside a
+#: large headline), a ``brief`` (small picture, headline, date) and a ``line`` (headline and date).
+STORY_CARD_VARIANTS = ("lead", "large", "small")
+POST_CARD_VARIANTS = ("post", "cover", "featured", "brief", "line")
+CARD_VARIANTS = (*STORY_CARD_VARIANTS, *POST_CARD_VARIANTS)
+#: In a prominence block a post is drawn as the shape its tier asks for: a cover for the lead, a featured card for a feature, a line for the rest.
+POST_TIER_SHAPES = {"lead": "cover", "feature": "featured", "minimum": "line"}
+
+
+def card(
+    entry: StandardEntry, *, heading_level: int = 2, date_format: str = "", locale: str = "", tier: str | None = None,
+    variant: str | None = None, index: int = 0, count: int | None = None, drawing: str = "", kicker: str = "", authors: bool = True,
+    post_shapes: dict[str, str] = POST_TIER_SHAPES,
+) -> str:
     """One card. ``tier`` (``lead``, ``feature`` or ``minimum``) is given only by a block drawn as a newspaper front: the card then says how large it is drawn
-    (class ``markus-card--<tier>`` and ``data-tier``), and a ``minimum`` card is a brief (:func:`brief`). Without it the markup is what it always was."""
+    (class ``markus-card--<tier>`` and ``data-tier``), and a ``minimum`` card is a brief (:func:`brief`). ``variant`` is an include's ``card`` name (:data:`CARD_VARIANTS`);
+    ``index`` and ``count`` are the card's place in its list. The lead card of a block (index 0) has an eager picture. Without these the markup is what it always was.
+    A card with no picture has no picture box; every card is a plain link, so no star value and no review label reaches a public page.
+    ``drawing`` is the site's own picture for a Story with none; ``kicker`` a label over the headline and ``authors=False`` a date with no names (the front layout)."""
+    if variant in POST_CARD_VARIANTS:
+        shape = post_shapes[tier] if tier else variant
+        return _post_card(entry, shape, tier, heading_level=heading_level, date_format=date_format, locale=locale, drawing=drawing, kicker=kicker)
+    if tier is None and variant == "lead":
+        tier, index = "lead", 0
     if tier == "minimum":
-        return brief(entry, heading_level=heading_level, date_format=date_format, locale=locale)
+        return brief(entry, heading_level=heading_level, date_format=date_format, locale=locale, drawing=drawing, kicker=kicker)
     level = f"h{heading_level}"
-    image = card_image(entry)
+    image = card_image(entry, eager=tier == "lead" and index == 0, drawing=drawing)
     href = entry.url or entry.link or "#"
     summary = f'<p class="markus-card-summary">{esc(entry.summary_text)}</p>' if entry.summary_text else ""
-    meta = byline(entry, date_format, locale=locale)
+    meta = byline(entry, date_format, locale=locale) if authors else _date_line(entry, date_format, locale)
     marked = f' markus-card--{tier}" data-tier="{tier}' if tier else ""
+    if tier is None and variant == "large":
+        marked = " markus-card--large" + (" markus-card--first" if index == 0 else "") + (" markus-card--solo" if count == 1 else "")
     return (
         f'<article class="markus-card{marked}">'
-        f"{image}"
+        f"{image}{_kicker(kicker)}"
         f'<{level} class="markus-card-title"><a href="{esc(href)}">{esc(entry.title)}</a></{level}>'
         f"{meta}{summary}</article>"
     )
 
 
-def brief(entry: StandardEntry, *, heading_level: int = 2, date_format: str = "", locale: str = "") -> str:
+def _kicker(text: str) -> str:
+    return f'<p class="papyrus-card-kicker">{esc(text)}</p>' if text else ""
+
+
+def _date_line(entry: StandardEntry, date_format: str, locale: str) -> str:
+    return f'<p class="markus-byline">{time_tag(entry.date, date_format=date_format, locale=locale)}</p>' if entry.date else ""
+
+
+def _post_card(entry: StandardEntry, shape: str, tier: str | None, *, heading_level: int, date_format: str, locale: str, drawing: str = "", kicker: str = "") -> str:
+    """A post as ``shape`` (:data:`POST_CARD_VARIANTS`): a ``post`` is the plain card without a blurb; a ``line`` is a headline and a date; a ``brief`` a small square picture
+    beside them; a ``cover`` and a ``featured`` card a 16:9 picture above or beside a headline, the date under it."""
+    marked = f' data-tier="{tier}"' if tier else ""
+    if shape == "brief":
+        return brief(entry, heading_level=heading_level, date_format=date_format, locale=locale, blurb=False, drawing=drawing, kicker=kicker)
+    level = f"h{heading_level}"
+    href = entry.url or entry.link or "#"
+    title = f'{_kicker(kicker)}<{level} class="markus-card-title"><a href="{esc(href)}">{esc(entry.title)}</a></{level}>'
+    date = f'<p class="markus-byline">{time_tag(entry.date, date_format=date_format, locale=locale)}</p>' if entry.date else ""
+    if shape == "post":
+        return f'<article class="markus-card"{marked}>{card_image(entry, drawing=drawing)}{title}{date}</article>'
+    if shape == "line":
+        return f'<article class="markus-card markus-card--line"{marked}>{title}{date}</article>'
+    image = card_image(entry, drawing=drawing)
+    media = f'<span class="markus-brief-media">{image}</span>' if image else ""
+    return f'<article class="markus-card markus-card--{shape}"{marked}>{media}<div class="markus-brief-text">{title}{date}</div></article>'
+
+
+def brief(entry: StandardEntry, *, heading_level: int = 2, date_format: str = "", locale: str = "", blurb: bool = True, drawing: str = "", kicker: str = "") -> str:
     """A minimum Story on a newspaper front: a small picture beside the headline, the date and the blurb, like the short items a newspaper sets beside its main
     story, so the lead and the features stand out by size. The blurb (``papyrus-brief-blurb``) is the same colour as a featured card's and shows three lines at
-    most unless ``papyrus-front.js`` marks it whole where the side column has room."""
+    most unless ``papyrus-front.js`` marks it whole where the side column has room. A post's brief has no blurb. With no picture the headline takes the whole width."""
     level = f"h{heading_level}"
-    image = card_image(entry)
+    image = card_image(entry, drawing=drawing)
     media = f'<span class="markus-brief-media">{image}</span>' if image else ""
     href = entry.url or entry.link or "#"
     date = f'<p class="markus-byline">{time_tag(entry.date, date_format=date_format, locale=locale)}</p>' if entry.date else ""
-    blurb = f'<p class="markus-card-summary papyrus-brief-blurb">{esc(entry.summary_text)}</p>' if entry.summary_text else ""
+    text = f'<p class="markus-card-summary papyrus-brief-blurb">{esc(entry.summary_text)}</p>' if blurb and entry.summary_text else ""
     return (
         f'<article class="markus-card markus-card--minimum markus-brief" data-tier="minimum">{media}<div class="markus-brief-text">'
-        f'<{level} class="markus-card-title"><a href="{esc(href)}">{esc(entry.title)}</a></{level}>{date}{blurb}</div></article>'
+        f'{_kicker(kicker)}<{level} class="markus-card-title"><a href="{esc(href)}">{esc(entry.title)}</a></{level}>{date}{text}</div></article>'
     )
 
 

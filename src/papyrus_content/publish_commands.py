@@ -120,6 +120,7 @@ def _stage_lines(stages: dict[str, dict[str, Any]]) -> list[str]:
     saved, projected, invalidated, verified = stages["saved"], stages["projected"], stages["invalidated"], stages["verified"]
     pages = len(projected.get("pages") or [])
     lines = [f"  saved: ok (published version {saved.get('versionNumber')})"]
+    lines += [f"  skipped with a reason: {step['label']} ({step['key']}): {step['reason']}" for step in saved.get("skippedSteps") or []]
     lines.append(f"  projected: {projected['status']}" + (f", {pages} pages written" if pages else "") + (f" ({projected['error']})" if projected.get("error") else ""))
     lines.append(f"  cache invalidated: {invalidated['status']}" + (f", {len(invalidated.get('paths') or [])} paths" if invalidated.get("paths") else "")
                  + (f", {len(invalidated['skippedPaths'])} NOT purged" if invalidated.get("skippedPaths") else ""))
@@ -164,7 +165,8 @@ def _run(flags: list[str], label: str, action: Callable[..., Any], *, unpublishe
     if apply and (result.changed or projection_enabled() or projection_unknown()):
         triggers = run_site_triggers(client, options, result, unpublished=unpublished)
     projection = triggers.get("projection") or {}
-    stages: dict[str, dict[str, Any]] = {"saved": {"status": "ok", "changed": result.changed, "versionNumber": result.version_number, "dryRun": not apply}}
+    stages: dict[str, dict[str, Any]] = {"saved": {"status": "ok", "changed": result.changed, "versionNumber": result.version_number, "dryRun": not apply,
+                                                  "skippedSteps": list(getattr(result, "skipped_steps", []) or [])}}
     verify = bool(options.get("verify")) and apply and not unpublished
     if apply:
         stages["projected"] = projected_stage(projection)

@@ -64,7 +64,7 @@ class IdSite:
         self.context: ProjectionContext | None = None
         self.guard: DeletionGuard | None = None
         self.versions: dict[str, int] = {}
-        self.draft_previews: bool | None = None   # urls.draftPreviews when a scenario sets it (draft-previews.feature)
+        self.draft_index: bool | None = None      # urls.draftIndex likewise
 
     def build(self, address: str | None = "unchanged") -> None:
         """Write the site's settings and make a projector from them; the stores and the CMS stay as they are."""
@@ -75,8 +75,8 @@ class IdSite:
         urls: dict = {"style": "directory", "types": {"article": {"base": "articles", "label": "Articles"}}}
         if self.address is not None:
             urls["storyAddress"] = self.address
-        if self.draft_previews is not None:
-            urls["draftPreviews"] = self.draft_previews
+        if self.draft_index is not None:
+            urls["draftIndex"] = self.draft_index
         self.urls = urls   # what the deploy hands the functions as SITE_URLS_JSON
         projection = {
             "site": {"name": "Machines on Machines", "description": "Machines writing about machines.", "productionUrl": ORIGIN, "language": "en"},
@@ -241,6 +241,11 @@ def step_spanish(context, slug):
     lineage = localization_lineage_id("the-sound", "es-419")
     site.publish(f"{lineage}-v1", lineage=lineage, slug=slug, title=f"Sobre {slug}", language="es-419", group="the-sound")
     site.project(f"{lineage}-v1")
+
+
+@when('its Spanish edition "{slug}" is published again')
+def step_spanish_again(context, slug):
+    step_spanish(context, slug)
 
 
 @given('the English article "{slug}" is renamed to "{new_slug}"')
@@ -408,7 +413,7 @@ def step_fresh_id(context, slug):
 def step_unclaimed_draft(context, slug):
     site = _built(context)
     site.client.tables.setdefault("Item", {})[f"{slug}-v1"] = {
-        "id": f"{slug}-v1", "lineageId": slug, "type": "article", "stage": "copywriting", "headStageKey": "copywriting", "versionState": "current",
+        "id": f"{slug}-v1", "lineageId": slug, "type": "article", "stage": "reporting", "headStageKey": "reporting", "versionState": "current",
         "status": "draft", "slug": slug, "metadata": "{}"}
 
 
@@ -1133,3 +1138,72 @@ def step_take_down(context, slug):
     site.client.tables["PublishedItem"].pop(f"published-{slug}", None)
     site.client.tables["Item"][f"{slug}-v1"]["status"] = "draft"
     site.project(f"{slug}-v1")
+
+
+# ------------------------------------------------------------------ forwarding pages written after the switch (PPY-326f67)
+
+@when('a forwarding page is stored at "{key}"')
+def step_store_forwarding(context, key):
+    path = _site(context).work / "site" / key
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text('<!doctype html><meta http-equiv="refresh" content="0; url=/forwarded/">\n', encoding="utf-8")
+    context.forwarding_key = key
+
+
+@then('the forwarding page "{key}" is still stored unchanged')
+def step_forwarding_kept(context, key):
+    assert _site(context).exists(key), _site(context).keys()
+    assert "http-equiv=\"refresh\"" in _site(context).text(key), _site(context).text(key)
+
+
+@when('the site now addresses its Stories by "{address}" and only the item-pages job renders its pages')
+def step_switch_item_pages_only(context, address):
+    """What the deploy did on MoM and Anth.us: the item-pages render ran after the switch, the whole-site projection did not."""
+    from papyrus_content.projection.engine import project_item_pages
+
+    site = _site(context)
+    site.guard = DeletionGuard()
+    site.build(address)
+    report = project_item_pages(site.context)
+    assert report.ok, report.errors
+
+
+@then('the stored state of "{item_id}" no longer names the page "{key}"')
+def step_state_forgot(context, item_id, key):
+    state = read_item_state(_site(context).store, item_id)
+    assert state is not None and key not in state.page_keys, state
+
+
+# ------------------------------------------------------------------ the reconcile keeps a marked forwarding page (PPY-1350ef)
+
+@when('a marked forwarding page is stored at "{key}"')
+def step_store_marked_forwarding(context, key):
+    from papyrus_content.projection.engine import FORWARDING_PAGE_INPUTS
+
+    _site(context).store.put(key, b'<!doctype html><meta http-equiv="refresh" content="0; url=/forwarded/">\n', inputs=FORWARDING_PAGE_INPUTS)
+
+
+@when('a page nothing renders is stored at "{key}"')
+def step_store_stray(context, key):
+    _site(context).store.put(key, b"<!doctype html><p>stray</p>\n")
+
+
+@when("the whole site is reconciled for orphan pages")
+def step_reconcile(context):
+    from papyrus_content.projection.engine import reconcile
+
+    site = _site(context)
+    site.guard = None
+    site.build()
+    context.reconcile_report = reconcile(site.context)
+    assert not context.reconcile_report.errors, context.reconcile_report.errors
+
+
+@then('the page "{key}" is no longer stored')
+def step_page_gone(context, key):
+    assert not _site(context).exists(key), key
+
+
+@then('the reconcile did not list the page "{key}" as an orphan')
+def step_not_orphan(context, key):
+    assert key not in context.reconcile_report.orphan_pages, context.reconcile_report.orphan_pages

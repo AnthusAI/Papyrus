@@ -1,6 +1,6 @@
 """Find accepted concepts for free text, ordered by meaning (docs/knowledge-base.md, "Searching concepts"). Read only.
 
-The order is semantic relevance and nothing else: a typed exact (then prefix) name or alias comes first, labelled ``name match``; then the concepts whose
+The order is semantic relevance and nothing else: a typed name or alias (exact, then prefix, then a word of it, then a piece of it) comes first, labelled ``name match``; then the concepts whose
 ``concept_card`` / ``ontology_concept_profile`` vector is nearest the embedded query, labelled ``meaning``. How many stories or References carry a concept is
 shown for information and never ranks anything. Only accepted concepts count (rejected, suggested, generated and bookkeeping kinds are dropped).
 
@@ -19,7 +19,7 @@ from papyrus_knowledge_query.concept_kinds import is_concept
 from .concept_tags import concept_page_keys, has_public_page
 from .link_suggestions import Graph, _lineage, _requests
 from .reference_suggestions import CONCEPT_VECTOR_KINDS, S3_VECTORS_MAX_TOP_K
-from .section_concepts import concept_label, current_concept_nodes, name_part
+from .section_concepts import concept_label, current_concepts_by_index, name_part
 
 LIKELY_COSINE = 0.90      # concept cards at least this alike: "likely duplicate"
 POSSIBLE_COSINE = 0.60    # at least this alike AND a shared word of 4+ letters in the names: "possible duplicate" (a suggestion; real pairs such as the two "contextual integrity" cards are only 0.66 alike)
@@ -74,17 +74,29 @@ def _names(node: dict[str, Any]) -> list[str]:
 
 
 def name_matches(nodes: list[dict[str, Any]], query: str) -> list[tuple[str, dict[str, Any]]]:
-    """``(how, node)`` for each concept whose name or alias equals (``exact``) or starts with (``prefix``) the typed text; exact first, then alphabetical."""
+    """``(how, node)`` for each concept whose name or alias matches the typed text, best reading first, then alphabetical. Case, spaces and punctuation never matter.
+
+    ``exact``: equals a name or alias. ``prefix``: a name or alias starts with it. ``word``: every typed word starts a word of one name or alias (so "copyright"
+    finds "AI and copyright" and "act ai" finds "AI Act"). ``contains``: it is a piece of a name or alias, mid-word included."""
     typed = normalized(re.sub(r"^#+", "", query))
     if not typed:
         return []
+    typed_words = name_words(re.sub(r"^#+", "", query))
     found: list[tuple[int, str, str, dict[str, Any]]] = []
     for node in nodes:
-        forms = [normalized(name) for name in _names(node)]
+        names = _names(node)
+        forms = [normalized(name) for name in names]
         if typed in forms:
-            found.append((0, concept_label(node).lower(), "exact", node))
+            rank, how = 0, "exact"
         elif any(form.startswith(typed) for form in forms):
-            found.append((1, concept_label(node).lower(), "prefix", node))
+            rank, how = 1, "prefix"
+        elif typed_words and any(all(any(word.startswith(part) for word in name_words(name)) for part in typed_words) for name in names):
+            rank, how = 2, "word"
+        elif any(typed in form for form in forms):
+            rank, how = 3, "contains"
+        else:
+            continue
+        found.append((rank, concept_label(node).lower(), how, node))
     return [(how, node) for _, _, how, node in sorted(found, key=lambda entry: entry[:2])]
 
 
@@ -156,7 +168,7 @@ def search_concepts(client: Any, provider: Any | None, query: str | None, *, lim
     """Accepted concepts for free text (``query``) or, with ``list_all``, every accepted concept alphabetically. ``provider`` embeds and queries the vector index
     (``embed_text``, ``query_by_vector``, optional ``get_vector`` and ``existing_keys``); with none, only names are matched and the result says so."""
     before = _requests(client)
-    nodes = accepted_concepts(current_concept_nodes(client))
+    nodes = accepted_concepts(current_concepts_by_index(client))
     by_lineage = {_lineage(node): node for node in nodes}
     result: dict[str, Any] = {"query": query, "mode": "list" if list_all else "search", "acceptedConcepts": len(nodes), "results": [], "duplicateCosine": {"likely": LIKELY_COSINE, "possible": POSSIBLE_COSINE}}
     pages = concept_page_keys(client)

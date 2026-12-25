@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "event_id": "f6dca7cd-3809-4c68-bd9f-8a730e061b47",
+  "issue_id": "PPY-34785c9f-2b21-40a2-8024-339e118da8f0",
+  "event_type": "comment_added",
+  "occurred_at": "2026-12-21T15:45:26.998Z",
+  "actor_id": "home",
+  "payload": {
+    "comment_id": "5c26e163-db8d-4727-a999-d1720f78b07f",
+    "comment_author": "home",
+    "agent": {
+      "platform": "codex",
+      "model": "GPT-6-Luna",
+      "name": "dot"
+    }
+  }
+}

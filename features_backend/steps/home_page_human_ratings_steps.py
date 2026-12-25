@@ -14,7 +14,7 @@ for entry in (REPO_ROOT / "src", REPO_ROOT):
     if str(entry) not in sys.path:
         sys.path.insert(0, str(entry))
 
-from features_backend.steps.home_page_snapshot_steps import FixtureClient, document, run_snapshot, titled  # noqa: E402
+from features_backend.steps.home_page_snapshot_steps import FixtureClient, document, private_rating, run_snapshot, titled  # noqa: E402
 from papyrus_content.home_page.export import EXCLUDED_REFERENCE_FIELDS  # noqa: E402
 from procedures.newsroom.tests.standard_frontend_support import FIXTURES, ProjectedSite, fixture_settings  # noqa: E402
 
@@ -90,6 +90,7 @@ def person_chose_unpredicted(context, title: str) -> None:
 def snapshot_has_run(context) -> None:
     run_snapshot(context)
     context.before = document(context)
+    context.before_ratings = {key: standing.rating for key, standing in context.state_store.state.entries.items()}
 
 
 @when('an editor rates "{title}" {stars:d} stars and the home-page-snapshot task runs again')
@@ -99,14 +100,21 @@ def rate_and_run_again(context, title: str, stars: int) -> None:
     run_snapshot(context)
 
 
-@then('the record titled "{title}" has {stars:d} stars')
-def record_has_stars(context, title: str, stars: int) -> None:
-    assert titled(context, title)["stars"] == stars, titled(context, title)
+@then('the private state holds {stars:d} stars for the record titled "{title}"')
+def state_has_stars(context, title: str, stars: int) -> None:
+    assert private_rating(context, title) == stars, titled(context, title)
 
 
-@then('the record titled "{title}" has no stars')
-def record_has_no_stars(context, title: str) -> None:
-    assert titled(context, title)["stars"] is None, titled(context, title)
+@then('the private state holds no stars for the record titled "{title}"')
+def state_has_no_stars(context, title: str) -> None:
+    assert private_rating(context, title) is None, titled(context, title)
+
+
+@then("no record in the file has a star count, and the file does not list stars among its fields")
+def no_stars_in_the_file(context) -> None:
+    assert "stars" not in document(context)["fields"], document(context)["fields"]
+    for record in document(context)["references"]:
+        assert "stars" not in record, record
 
 
 @when('an editor clears the rating of "{title}" and the home-page-snapshot task runs again')
@@ -121,7 +129,7 @@ def clear_and_run_again(context, title: str) -> None:
 @then("no record in the file names who rated or when")
 def no_rater_in_records(context) -> None:
     for record in document(context)["references"]:
-        assert not [name for name in record if name != "stars" and ("star" in name.lower() or "rated" in name.lower())], record
+        assert not [name for name in record if "star" in name.lower() or "rated" in name.lower()], record
         assert not set(record) & set(EXCLUDED_REFERENCE_FIELDS), record
 
 
@@ -138,15 +146,73 @@ def ranks_are_positions(context) -> None:
     assert sorted(record["rank"] for record in records) == list(range(1, len(records) + 1)), [record["rank"] for record in records]
 
 
-@then('the only differences in the file are the ranks of the References that moved and the stars of "{title}"')
-def only_rank_and_stars_differ(context, title: str) -> None:
-    def comparable(snapshot: dict) -> list[dict]:
-        return [{key: value for key, value in record.items() if key != "rank" and not (key == "stars" and record["title"] == title)} for record in snapshot["references"]]
+@given("the task has written the site's public file")
+def public_file_written(context) -> None:
+    run_snapshot(context)
 
-    after = document(context)
-    assert comparable(after) == comparable(context.before)
-    before_stars = next(record["stars"] for record in context.before["references"] if record["title"] == title)
-    assert titled(context, title)["stars"] != before_stars, "the rated record's count changed"
+
+@given("the site cannot find the private ratings")
+def site_without_ratings(context) -> None:
+    from papyrus_content.home_page.runtime import ratings_reader_from_environment
+
+    context.site.projector.attach_reference_ratings(ratings_reader_from_environment({}))   # a local build: no lock table, no backend name
+
+
+@given("the private ratings hold only the first Reference of the file")
+def ratings_of_another_file(context) -> None:
+    first = document(context)["references"][0]["key"]
+    context.site.projector.attach_reference_ratings(lambda: {first: None})
+
+
+@when("the pages are projected again")
+def pages_projected_again(context) -> None:
+    from papyrus_content.projection.engine import project_all
+
+    context.refusal = None
+    try:
+        report = project_all(context.site.context)
+        context.refusal = "; ".join(report.errors) if not report.ok else None
+    except ValueError as error:
+        context.refusal = str(error)
+
+
+@then('the projection stops, saying the private ratings "{problem}" and naming "{command}"')
+def projection_refused(context, problem: str, command: str) -> None:
+    assert context.refusal is not None, "the pages were written without the ratings"
+    assert problem in context.refusal and command in context.refusal, context.refusal
+
+
+@then("the public file of the Reference site carries no star count")
+def reference_site_file_has_no_stars(context) -> None:
+    import json
+
+    text = context.site.text("_data/home-page/references.json")
+    assert '"stars"' not in text and "starRating" not in text, text[:300]
+    assert all("stars" not in record for record in json.loads(text)["references"])
+
+
+@then("the only differences in the file are the ranks of the References that moved")
+def only_rank_differs(context) -> None:
+    def comparable(snapshot: dict) -> list[dict]:
+        return [{key: value for key, value in record.items() if key != "rank"} for record in snapshot["references"]]
+
+    assert comparable(document(context)) == comparable(context.before)
+
+
+@then('the private state holds {stars:d} stars for "{title}" where it held {before} before')
+def state_changed(context, title: str, stars: int, before: str) -> None:
+    assert private_rating(context, title) == stars
+    assert context.before_ratings[titled(context, title)["key"]] == (None if before == "none" else int(before)), context.before_ratings
+
+
+@then("the file was not written again")
+def file_not_written(context) -> None:
+    assert context.report["written"] == [], context.report
+
+
+@then("the pages that read the file were drawn again")
+def pages_drawn_again(context) -> None:
+    assert context.report["rewritten"], context.report
 
 
 @then('the build failed saying "{first}" and "{second}" and "{third}"')

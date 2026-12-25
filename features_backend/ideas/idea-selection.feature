@@ -13,7 +13,7 @@ Feature: The editor agent picks only the best ideas, under a rate limit
     When the selection runs
     Then the model was asked to be picky, with room for 1 pick, and given every idea with its stars
     And the picked idea has a research assignment with the model's direction
-    And the picked idea moved to the assignment stage as the editor agent
+    And the picked idea moved to the reporting stage as the editor agent
     And the picked idea records its reason, the pack and the settings
     And the declined ideas stay at the idea stage with their reasons
     And no idea is spiked

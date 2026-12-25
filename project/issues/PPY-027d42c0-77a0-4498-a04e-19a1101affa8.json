@@ -1,0 +1,55 @@
+{
+  "id": "PPY-027d42c0-77a0-4498-a04e-19a1101affa8",
+  "title": "papyrus project --item-pages fails on the iam lane with 'A verified editor is required'",
+  "description": "On MoM after the 6.26.1 id switch, `papyrus --site newsroom.machines-on-machines.anth.us project --all --dry-run` failed on the item-pages part with 'A verified editor is required' (iam lane). `--listings --dry-run` worked (112 pages). The site's own __item-pages__ Lambda re-rendered fine, so only the CLI path is broken. Agents and people must be able to re-render item pages from the CLI without a person-only check (no self-made gates, Ryan 12-13).",
+  "type": "bug",
+  "status": "closed",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": null,
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "02e4fe42-3fff-4012-9302-deb3d81f7daa",
+      "author": "home",
+      "text": "12-14: not the cause of MoM Concept pages staying stale (that is the stored wiki body, see the new bug). This bug is CLI-only; the site's own __item-pages__ pass ran to done at 10:10Z.",
+      "created_at": "2026-12-14T11:37:26.729261Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "b19d90fa-b6f4-4847-88f5-047bef04a7d3",
+      "author": "home",
+      "text": "12-14: not the cause of MoM Concept pages staying stale (see PPY-daf137). This bug is CLI-only; the site's own __item-pages__ pass ran to done at 10:10Z.",
+      "created_at": "2026-12-14T11:37:29.563655Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-sonnet-5-5",
+        "name": "Claude"
+      }
+    },
+    {
+      "id": "e02dc56e-bea2-4a5f-9bec-0a118befc9b8",
+      "author": "home",
+      "text": "Closed 2026-12-22 as finished (backlog cleanup Ryan approved; checked against the released code, 6.44.2). Fixed in b92e66d4e: the IAM operator lane can now read story history, which was the source of 'A verified editor is required'. A live 'project --all --dry-run' on Machines on Machines would confirm. Evidence: Commit b92e66d4e (2026-12-14): storyActivityPage now accepts the account's own IAM principals (content-actions/handler.py:1770-1783 is_operator_of_this_account); the issue's own sibling PPY-f3c88828 names this as the source of 'A verified editor is required' in system pages project --all; spec features_backend/stories/spime-event-pages.feature 'The operator's IAM profile reads the same history the Lambda's projection reads' and src/papyrus_content/projection/spime_source_test.py.",
+      "created_at": "2026-12-23T02:34:53.607710Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-opus-5-6",
+        "name": "Papyrus lead"
+      }
+    }
+  ],
+  "created_at": "2026-12-13T22:51:23.530693Z",
+  "updated_at": "2026-12-23T02:34:53.751239Z",
+  "closed_at": "2026-12-23T02:34:53.751213Z",
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {
+    "project_label": "PPY",
+    "source": "shared"
+  }
+}

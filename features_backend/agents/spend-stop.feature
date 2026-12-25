@@ -27,6 +27,14 @@ Feature: At the budget, paid agent work waits and says so
     And the run record of "rate|schedule|2026-11-18T08:30:00Z" is completed with the outcome "acted"
     And the admins were sent no budget flag
 
+  Scenario: A Delivery's scheduled send is free work and goes at the budget
+    Given the ledger holds 5 dollars of spend for the month of 2026-11-01
+    And the budget the site gets when the policy names none is 5 dollars
+    When the scheduled send wake for the Delivery "announcement-1#x#1#g1" due "2026-11-18T14:55:19Z" arrives
+    Then the scheduled send ran for "announcement-1#x#1#g1"
+    And no run record is waiting
+    And the admins were sent no budget flag
+
   Scenario: The flag is raised once in a cycle, however many wakes wait
     When the paid wake "rate|schedule|2026-11-18T08:30:00Z" arrives
     And the paid wake "rate|schedule|2026-11-19T08:30:00Z" arrives
@@ -79,13 +87,6 @@ Feature: At the budget, paid agent work waits and says so
     Then the rate procedure ran 0 times
     And the run record of "rate|schedule|2026-11-18T08:30:00Z" is waiting for "budget cycle" until "2026-11-23T00:00:00Z"
     And the admins have exactly one budget flag, "rr-budget-week-2026-11-16", saying the waiting work runs at "2026-11-23T00:00:00Z"
-
-  Scenario: The budget is a person's to raise, never an agent's
-    Given the paid wake "rate|schedule|2026-11-18T08:30:00Z" arrived and waited
-    When an agent raises the site's budget to 20 dollars a week because "More room" and applies it
-    Then the budget command is refused as "blocked"
-    And the agent policy holds a budget of 5 dollars a week
-    And the wake queue was given no released wake
 
   Scenario: A dry run of raising the budget names the waiting wakes and changes nothing
     Given the paid wake "rate|schedule|2026-11-18T08:30:00Z" arrived and waited

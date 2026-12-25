@@ -117,17 +117,20 @@ class LinkStoryTests(unittest.TestCase):
         self.assertEqual(result["related"], [])
         self.assertEqual(sorted(entry["predicate"] for entry in result["unofficialRelations"]), ["relatedto", "supersedes"])
 
-    def test_the_operator_show_lists_the_see_also_references(self):
-        from papyrus_content.reference_links import link_item_reference_see_also
+    def test_the_operator_show_lists_every_linked_reference_with_its_role(self):
+        from papyrus_content.story_reporting import link_reference_to_story
 
         client = site()
-        client.tables.setdefault("Reference", {})["ref-a"] = {"id": "ref-a", "lineageId": "lin-ref-a", "versionNumber": 1, "versionState": "current", "curationStatus": "accepted",
-                                                            "title": "Title ref-a", "sourceUri": "https://www.example.org/ref-a"}
-        link_item_reference_see_also(client, "item-big", "ref-a", "human", actor="Grace Editor", note="primary filing")
-        lines = [line for line in self.operator_rows(client, "item-big") if line[:3] == ["stories", "show", "see-also-reference"]]
-        self.assertEqual(lines, [["stories", "show", "see-also-reference", "ref-a", "Title ref-a", "host example.org", "status accepted", "primary filing"]])
+        for identifier in ("ref-a", "ref-b"):
+            client.tables.setdefault("Reference", {})[identifier] = {"id": identifier, "lineageId": f"lin-{identifier}", "versionNumber": 1, "versionState": "current",
+                                                                   "curationStatus": "accepted", "title": f"Title {identifier}", "sourceUri": f"https://www.example.org/{identifier}"}
+        link_reference_to_story(client, "item-big", "ref-a", role="cited", actor="Grace Editor", note="primary filing", citation_key="smith2026")
+        link_reference_to_story(client, "item-big", "ref-b", actor="Grace Editor")
+        lines = sorted(line for line in self.operator_rows(client, "item-big") if line[:3] == ["stories", "show", "reference"])
+        self.assertEqual(lines, [["stories", "show", "reference", "lin-ref-a", "cited", "smith2026", "Title ref-a", "host example.org", "status accepted", "primary filing"],
+                                 ["stories", "show", "reference", "lin-ref-b", "no role", "", "Title ref-b", "host example.org", "status accepted", ""]])
         result = self.operator_rows(client, "item-big", as_json=True)
-        self.assertEqual([entry["referenceId"] for entry in result["relatedReferences"]], ["ref-a"])
+        self.assertEqual(sorted(entry["referenceId"] for entry in result["references"]), ["ref-a", "ref-b"])
         self.assertEqual(result["related"], [])
 
 

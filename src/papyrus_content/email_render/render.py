@@ -49,6 +49,11 @@ def _body(markus: str, theme: EmailTheme, site_url: str) -> tuple[str, str]:
     return html, plain
 
 
+def render_body(markus: str, theme: EmailTheme, site_url: str) -> tuple[str, str]:
+    """A Markus body as the email's styled HTML and its plain text (what ``render_issue`` makes of ``markus``); a caller that lays out its own blocks (the roundup's pictures) joins these."""
+    return _body(markus, theme, site_url)
+
+
 _LEGACY_DARK = """@media (prefers-color-scheme: dark) {
   .em-bg { background-color: #111111 !important; }
   .em-card { background-color: #1c1c1c !important; }
@@ -56,7 +61,7 @@ _LEGACY_DARK = """@media (prefers-color-scheme: dark) {
   .em-muted, .em-muted a { color: #bbbbbb !important; }
   .em-card a { color: #9ec5ff !important; }
   .em-card pre, .em-card .em-callout { background-color: #2a2a2a !important; color: #eeeeee !important; }
-}"""
+"""
 
 #: Dark tokens for a branded theme: ink page and panels, paper text. The bands and the button keep the brand colours.
 DARK_PAGE = "#1A1615"
@@ -99,14 +104,41 @@ def _branded_dark(theme: EmailTheme) -> str:
         rules.append(
             f".em-fband, .em-fband a, .em-fband p, .em-fband div, .em-fband span {{ color: {theme.footer_ink} !important; }}"
         )
-    fill, ink, _ = _button_colors(theme)
-    rules.append(f".em-btn-cell {{ background-color: {fill} !important; }}")
-    rules.append(f".em-card a.em-btn {{ color: {ink} !important; text-decoration: none !important; }}")
+    rules.extend(_button_rules(theme))
     return "@media (prefers-color-scheme: dark) {\n  " + "\n  ".join(rules) + "\n}"
 
 
-def _head(subject: str, theme: EmailTheme) -> str:
-    dark = _branded_dark(theme) if theme.is_branded else _LEGACY_DARK
+def _button_fill_and_ink(theme: EmailTheme) -> tuple[str, str]:
+    """The button's fill and its text colour: the brand button when set, else the accent with black or white text."""
+    if theme.button_fill or theme.button_border:
+        return _button_colors(theme)[:2]
+    return theme.accent, readable_on(theme.accent)
+
+
+def _button_rules(theme: EmailTheme) -> list[str]:
+    """Keep the button's own colours in dark mode, over the light link colour the card's links get."""
+    fill, ink = _button_fill_and_ink(theme)
+    return [
+        f".em-btn-cell {{ background-color: {fill} !important; }}",
+        f".em-card a.em-btn {{ color: {ink} !important; text-decoration: none !important; }}",
+    ]
+
+
+def _client_dark_overrides(theme: EmailTheme) -> str:
+    """Outlook.com and the Outlook apps recolour mail themselves and mark it with ``data-ogsc`` (text) and ``data-ogsb`` (backgrounds); these keep the button readable there."""
+    fill, ink = _button_fill_and_ink(theme)
+    return (
+        f"[data-ogsb] .em-btn-cell {{ background-color: {fill} !important; }}\n"
+        f"[data-ogsc] a.em-btn {{ color: {ink} !important; }}"
+    )
+
+
+def _head(subject: str, theme: EmailTheme, narrow_screen_css: str = "") -> str:
+    if theme.is_branded:
+        dark = _branded_dark(theme)
+    else:
+        dark = _LEGACY_DARK + "  " + "\n  ".join(_button_rules(theme)) + "\n}"
+    dark += "\n" + _client_dark_overrides(theme)
     root = "\n:root { color-scheme: light dark; supported-color-schemes: light dark; }" if theme.is_branded else ""
     return f"""<head>
 <meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
@@ -117,7 +149,7 @@ def _head(subject: str, theme: EmailTheme) -> str:
 <style type="text/css">{root}
 @media only screen and (max-width: 620px) {{
   .em-container {{ width: 100% !important; }}
-  .em-pad {{ padding-left: 16px !important; padding-right: 16px !important; }}
+  .em-pad {{ padding-left: 16px !important; padding-right: 16px !important; }}{narrow_screen_css}
 }}
 {dark}
 </style>
@@ -207,7 +239,7 @@ def _footer_row(theme: EmailTheme, site_url: str, site_name: str, legacy: str, p
 
 def _shell(
     *, subject: str, preheader: str, theme: EmailTheme, site_url: str, site_name: str, content: str, footer: str,
-    label: str = "", parts: FooterParts | None = None,
+    label: str = "", parts: FooterParts | None = None, narrow_screen_css: str = "",
 ) -> str:
     pre = (
         f'<span style="display:none;font-size:1px;line-height:1px;max-height:0;max-width:0;opacity:0;'
@@ -216,7 +248,7 @@ def _shell(
     )
     return f"""<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
 <html xmlns="http://www.w3.org/1999/xhtml" lang="en">
-{_head(subject, theme)}
+{_head(subject, theme, narrow_screen_css)}
 <body class="em-bg" style="margin:0;padding:0;background-color:{theme.background};">
 {pre}
 <table role="presentation" class="em-bg" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="{theme.background}" style="background-color:{theme.background};">
@@ -248,11 +280,11 @@ def _button(url: str, label: str, theme: EmailTheme) -> str:
             f'font-size:15px;font-weight:bold;color:{fg};text-decoration:none;">{escape(label)}</a>'
             "</td></tr></table>"
         )
-    fg = readable_on(theme.accent)
+    fg = _button_fill_and_ink(theme)[1]
     return (
         '<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 20px 0;">'
-        f'<tr><td align="center" bgcolor="{theme.accent}" style="background-color:{theme.accent};border-radius:4px;">'
-        f'<a href="{escape(url)}" style="display:inline-block;padding:12px 24px;font-family:{theme.font_family};'
+        f'<tr><td class="em-btn-cell" align="center" bgcolor="{theme.accent}" style="background-color:{theme.accent};border-radius:4px;">'
+        f'<a class="em-btn" href="{escape(url)}" style="display:inline-block;padding:12px 24px;font-family:{theme.font_family};'
         f'font-size:16px;font-weight:bold;color:{fg};text-decoration:none;">{escape(label)}</a>'
         "</td></tr></table>"
     )
@@ -288,12 +320,15 @@ def render_issue(
     preheader: str = "",
     site_url: str,
     list_name: str = "",
+    body: tuple[str, str] | None = None,
+    narrow_screen_css: str = "",
 ) -> RenderedEmail:
+    """``narrow_screen_css`` is extra rules for the narrow-screen media query (a roundup's floated pictures stack there). ``body`` is the issue's ``(html, plain text)`` when the caller laid it out itself (``render_body``); ``markus`` is then not read."""
     address = (footer.postal_address or "").strip()
     if not address:
         raise PostalAddressMissing("A postal address is required to render a newsletter issue")
     subject = _one_line(subject)
-    html_body, plain_body = _body(markus, theme, site_url)
+    html_body, plain_body = body if body is not None else _body(markus, theme, site_url)
     ls = _link_style(theme)
     address_html = "<br />".join(escape(line.strip()) for line in address.splitlines() if line.strip())
     archive = (footer.archive_url or "").strip()
@@ -319,7 +354,7 @@ def render_issue(
     )
     html = _shell(
         subject=subject, preheader=preheader, theme=theme, site_url=site_url,
-        site_name=footer.site_name, content=html_body, footer=footer_html, label=label, parts=parts,
+        site_name=footer.site_name, content=html_body, footer=footer_html, label=label, parts=parts, narrow_screen_css=narrow_screen_css,
     )
     address_text = "\n".join(address_lines)
     all_issues_text = f"All issues: {archive}\n" if archive else ""

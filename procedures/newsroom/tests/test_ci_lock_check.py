@@ -1,8 +1,11 @@
 """Installed packages against the lock files: features/ci-lock-check.feature tells the story."""
 from __future__ import annotations
 
+import importlib.machinery
 import importlib.util
 import json
+import subprocess
+import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -94,3 +97,74 @@ def test_a_package_locked_at_two_versions_matches_either():
     assert lock.python_mismatches(text, {"click": "8.3.1"}) == [] and lock.python_mismatches(text, {"click": "8.4.1"}) == []
     found = lock.python_mismatches(text, {"click": "8.0.0"})
     assert [(m.installed, m.locked) for m in found] == [("8.0.0", "8.3.1 or 8.4.1")]
+
+
+def test_the_project_itself_must_be_installed():
+    pyproject = '[project]\nname = "papyrus-newsroom"\nversion = "0.1.0"\n'
+    assert lock.package_mismatches(pyproject, {"papyrus-newsroom": "0.1.0"}) == []
+    found = lock.package_mismatches(pyproject, {})
+    assert [(m.package, m.installed) for m in found] == [("papyrus-newsroom", "")]
+    assert lock.SYNC_PACKAGE in lock.describe(found)
+
+
+def test_an_old_or_missing_node_is_named_with_the_version_the_suite_needs():
+    assert "node 22.12.0 is too old" in lock.node_version_problem("v22.12.0\n") and "22.24.0" in lock.node_version_problem("v22.12.0\n")
+    assert "too old" in lock.node_version_problem("v20.17.0")
+    assert "not on the PATH" in lock.node_version_problem("")
+    assert [lock.node_version_problem(v) for v in ("v22.24.0", "v22.30.1", "v24.1.0")] == [None, None, None]
+
+
+def console_script(folder: Path, name: str, interpreter: str) -> Path:
+    script = folder / "bin" / name
+    script.parent.mkdir(parents=True, exist_ok=True)
+    script.write_text(f"#!{interpreter}\nprint('{name} ran')\n")
+    script.chmod(0o755)
+    return script
+
+
+def test_a_console_script_with_a_dead_interpreter_is_found_and_repaired(tmp_path):
+    venv = tmp_path / "venv"
+    dead = console_script(venv, "pytest", "/private/var/folders/x/ci-local-venvs-gone/papyrus/bin/python")
+    good = console_script(venv, "behave", sys.executable)
+    (venv / "bin" / "python").symlink_to(sys.executable)
+    untouched = good.read_text()
+    assert lock.broken_scripts(venv) == [dead]
+    assert lock.repair_scripts(venv) == [dead] and lock.broken_scripts(venv) == []
+    assert subprocess.run([str(dead)], capture_output=True, text=True, check=True).stdout == "pytest ran\n"
+    assert good.read_text() == untouched
+
+
+# As poetry does: conda's active base environment makes it ignore VIRTUAL_ENV, and a console script's first line has the path poetry installs through.
+FAKE_POETRY = """#!/bin/bash
+target="$VIRTUAL_ENV"
+if [ "$CONDA_DEFAULT_ENV" = base ]; then target="$POETRY_VIRTUALENVS_PATH/another"; fi
+mkdir -p "$target/bin"
+printf '#!%s/bin/python\\nprint("pytest ran")\\n' "$target" > "$target/bin/pytest"
+chmod +x "$target/bin/pytest"
+echo "$PWD|$*" >> "$POETRY_CALLS"
+"""
+
+
+def test_sync_installs_through_the_virtualenvs_own_path_and_installs_the_package(tmp_path, monkeypatch):
+    venv, main, tools, calls = tmp_path / "venv", tmp_path / "main", tmp_path / "tools", tmp_path / "calls"
+    for folder in (venv / "bin", main, tools):
+        folder.mkdir(parents=True)
+    (venv / "bin" / "python").symlink_to(sys.executable)
+    older = console_script(venv, "biblicus", "/private/var/folders/x/ci-local-venvs-gone/papyrus/bin/python")
+    (tools / "poetry").write_text(FAKE_POETRY)
+    (tools / "poetry").chmod(0o755)
+    monkeypatch.setenv("CI_LOCAL_VENV", str(venv))
+    monkeypatch.setenv("CI_LOCAL_MAIN_CHECKOUT", str(main))
+    loader = importlib.machinery.SourceFileLoader("ci_local_under_test", str(ROOT / "scripts" / "ci-local"))
+    ci_local = importlib.util.module_from_spec(importlib.util.spec_from_loader(loader.name, loader))
+    monkeypatch.setitem(sys.modules, loader.name, ci_local)
+    loader.exec_module(ci_local)
+    monkeypatch.setattr(ci_local.ci_lock_check, "NODE_PROJECTS", ())
+    ci_local.sync_installs({"PATH": f"{tools}:/usr/bin:/bin", "POETRY_CALLS": str(calls), "CONDA_DEFAULT_ENV": "base", "CONDA_PREFIX": "/conda"})
+    script = venv / "bin" / "pytest"
+    assert script.read_text().startswith(f"#!{venv}/bin/python\n")
+    for each, words in ((script, "pytest ran\n"), (older, "biblicus ran\n")):
+        assert subprocess.run([str(each)], capture_output=True, text=True, check=True).stdout == words
+    folders = [line.split("|") for line in calls.read_text().splitlines()]
+    assert [Path(folder).resolve() for folder, _ in folders] == [ROOT.resolve(), main.resolve()]
+    assert "--sync --no-root" in folders[0][1] and "--only-root" in folders[1][1]

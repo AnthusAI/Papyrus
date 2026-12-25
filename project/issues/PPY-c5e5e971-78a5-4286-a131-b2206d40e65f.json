@@ -3,17 +3,66 @@
   "title": "A person's accept or reject records the neighbourhood it was cast in",
   "description": "Ryan approved 2026-12-13 (PPY-f41e27): relevance could not be backtested because every person rejection fell in the first week and the features were not kept. Editors will now reject routinely (about 100 rejections needed).\n\nDesign (docs/reference-auto-section.md, 'Neighbour numbers on a vote'): the category-action function, as it records a person's accept or reject (a signed-in session or a delegated relay; never an agent or machine), asks the site's content-actions function once (direct invoke, 4 second latency budget) for the vote's neighbourhood from the site's vectors alone: max similarity to an accepted and to a rejected Reference, similarity-weighted accepted share of the 10 nearest decided References, plus the Cyclotron confidence (predictedAcceptProbability and when it was decided). Stored as JSON in a new Reference field curationNeighbours beside the vote's other details; the latest vote's only, cleared by any other vote. A lookup that fails, times out or has no index records available:false with the reason and never blocks the vote. Scope noted on the record: the index cannot tell a person's decision from a machine's, so neighbours are whoever-decided.",
   "type": "story",
-  "status": "in_progress",
+  "status": "closed",
   "priority": 2,
   "assignee": null,
   "creator": null,
   "parent": "PPY-2bb2a998-1ac7-45ae-b0b0-83b96f1369c4",
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "1fe1fd81-28a6-4b84-851c-4eeca4b705a8",
+      "author": "home",
+      "text": "Board sweep 2026-12-14 (Ryan: close completed issues). Open. No merged PR or live check recorded in this sweep; nothing verified.",
+      "created_at": "2026-12-15T01:19:27.844921Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude-code",
+        "model": "claude-sonnet-5-5",
+        "name": "board-sweep"
+      }
+    },
+    {
+      "id": "17f02b32-ae38-4ca9-8264-be5163613bf9",
+      "author": "home",
+      "text": "Checked 2026-12-15. Code: same PR #2705 (88dacbe8d: category-action/vote-neighbours.ts, curationNeighbours on the Reference, specs vote-neighbour-numbers.feature), in 6.25.0 and so in 6.34.1; on MoM since 6.26.0 (12-13 14:31 ET). Live evidence that the schema field is deployed: the Reference table has curationNeighbours attributes written as NULL by non-person votes (120 agent accepts since 12-14 clear it, as designed).\nLive check of a person's vote NOT possible yet: no person's accept or reject has been cast since the deploy. The 400 human rejections and 17 human accepts in the index since 12-13 are all before 14:31 ET on 12-13 (the last at 12:35 ET, before the release reached MoM), and the five human accepts at 12-14 15:00 ET are backfill rows. 'references show' does not print curationNeighbours (read through the Reference table with the SSO profile instead). I did not cast a test vote: a person's vote trains the Cyclotron. Remaining: the next person's accept or reject on MoM; check its Reference for curationNeighbours JSON (available true with maxAcceptedSimilarity, kNN accepted share, predictedAcceptProbability, or available false with the reason). Also worth a small follow-up: show curationNeighbours in 'papyrus references show' so agents can check it without table access.\n",
+      "created_at": "2026-12-15T19:20:59.130509Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude-code",
+        "model": "claude-sonnet-5-5",
+        "name": "board-verify"
+      }
+    },
+    {
+      "id": "80e5363f-13f9-4e20-9d0a-1f6c1c756b20",
+      "author": "home",
+      "text": "PPY-c5e5e9 visibility slice merged in #2889 at c00e5036. Only an existing signed-in staff read of one Reference exposes its saved neighbourhood; list/search/public responses and permissions are unchanged. 381 focused checks and the exact M1 TypeScript/Python gates passed. Still open until release and a genuine human curation event verifies the stored evidence. No vote was cast for testing.",
+      "created_at": "2026-12-17T16:19:47.294370Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "chatgpt",
+        "model": "gpt-6-luna",
+        "name": "Papyrus overnight release"
+      }
+    },
+    {
+      "id": "8692e405-5d97-4086-89c8-af567fef277b",
+      "author": "home",
+      "text": "Production acceptance 2026-12-18: #2705 wrote evidence for a genuine signed-in person's MoM accept (Reference lineage ending c367e, 2026-12-17T19:07:31.158Z). The official PyPI 6.36.5 staff CLI, including #2889 (c00e5036), read the persisted reference-vote-neighbours/v1 record, available=false with explicit no_vector reason, computed 19:07:31.530134Z, and saved Cyclotron probability 0.31 from 17:23:10.591Z. This is the documented unavailable-with-reason path. MoM 6.36.5 deployment: https://github.com/AnthusAI/Machines-on-Machines/actions/runs/50339992359. No synthetic vote, configuration or role writes. Hosted MCP acceptance is separate.",
+      "created_at": "2026-12-18T17:43:05.229739Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "chatgpt",
+        "model": "gpt-6-luna",
+        "name": "Papyrus WIP closeout"
+      }
+    }
+  ],
   "created_at": "2026-12-13T11:42:14.430337Z",
-  "updated_at": "2026-12-13T11:42:19.423552Z",
-  "closed_at": null,
+  "updated_at": "2026-12-18T17:43:05.714235Z",
+  "closed_at": "2026-12-18T17:43:05.714189Z",
   "agent": {
     "platform": "claude_code",
     "model": "claude-opus-5-5",
@@ -21,5 +70,8 @@
   },
   "right_now_summary": null,
   "right_now_updated_at": null,
-  "custom": {}
+  "custom": {
+    "project_label": "PPY",
+    "source": "shared"
+  }
 }

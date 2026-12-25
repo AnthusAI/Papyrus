@@ -10,6 +10,7 @@ Guide: `papyrus guide revise-story`
 This group covers what a Story is, what types it can have, and how it is created, described and deleted.
 
 - [A Story is one content item with one lifecycle](story-lifecycle.feature)
+- [The Story board is idea, reporting, review, published, held and spiked](board-stages.feature)
 - [A site defines its own Story types](story-types.feature)
 - [An editor chooses a Story's type from the command line](story-type-flag.feature)
 - [A Story's deck is always the dek of its front matter](item-deck.feature)
@@ -42,6 +43,7 @@ Editors and agents reach Stories through one command grammar, and the lists matc
 - [A Story keeps its star rating through every new version](story-stars.feature)
 - [Editors find Stories by star rating from the command line](story-stars-cli.feature)
 - [A rating whose page rewrite fails is rewritten on the retry](story-stars-retry.feature)
+- [A site writes what a good Story is, for each Story type, and the star suggestion starts from it](quality-rubric.feature)
 - [Rating is part of publishing](story-rated.feature)
 - [People write notes on a Story as themselves, agents write agent notes](story-notes.feature)
 - [Machine processes write no Messages](messages-only-from-people-writers.feature)
@@ -69,9 +71,10 @@ Agents research and write from the publication's policy and one context pack, an
 - [An outline and a draft come from the standard context packs](story-writing.feature)
 - [An editor marks a consulted source as cited](story-reference-role.feature)
 - [An editor links a Story to related Stories](story-links.feature)
-- [An editor points a Story to a Reference to read too](story-reference-links.feature)
+- [A Reference linked to a Story shows on its Related findings rail](story-reference-links.feature)
 - [Saving a Story version with the pictures its text uses, signed in](story-version-images.feature)
 - [Saving a new version keeps its images](story-version-media.feature)
+- [Moving a Story on the board keeps everything the Story carries](story-move-keeps-its-record.feature)
 
 ## Checks before anyone relies on the text
 
@@ -83,6 +86,7 @@ Code proves what it can and agents or people judge the rest.
 - [Everything a model writes from sources is fact checked in layers](fact-check.feature)
 - [Every citation is checked before a Story publishes](story-fact-check.feature)
 - [The fact-check reads the citations a Story really makes](story-citation-components.feature)
+- [A Story cites in one syntax, and a Gatsby component is converted to it](story-citation-convert.feature)
 - [An agent closes the checklist steps it did, under the checklist's own rules](agent-completes-checklist-steps.feature)
 - [A Story a run makes from a finding closes direction, research and outline by their records](story-real-steps.feature)
 - [check-lenses reports what code can check for the four audiences](lens-check.feature)
@@ -102,6 +106,8 @@ A Story that needs a cover or a figure cannot publish without it, and every pict
 - [Pictures are generated only where a person approved spending](image-generate.feature)
 - [Rounds and pictures are kept as catalog rows and private files](image-generate-persistence.feature)
 - [Figures are drawn once, rendered in light and dark, and checked](figures.feature)
+- [An X post written into a Story is shown as a card the page serves itself](embedded-posts.feature)
+- [An embedded X post is translated into the language of the page, and the original stays the post's own words](embedded-post-translation.feature)
 
 ## People review before publishing
 
@@ -112,7 +118,7 @@ Review requests and approval gates put a person in the path where a site wants o
 - [The human review stamp is read from the lineage being published](story-review-stamp.feature)
 - [The reviewer of a published version is on the published record](published-reviewer.feature)
 - [A site can require a person's approval before anything publishes](publish-approval-gate.feature)
-- [An agent's change to a live Story waits for a person](live-story-change-approval.feature)
+- [An agent's change to a live Story follows the site's approval setting](agent-live-story-change.feature)
 - [A publish request works for a Story that was never saved](publish-request-never-saved.feature)
 - [Approving a publish request also confirms the review and the suggested stars](publish-review-and-rating-together.feature)
 - [A publish refused by the checklist says so in a way a script can read](publish-checklist-open.feature)
@@ -151,4 +157,15 @@ Added by scripts/generate_feature_chapters.py. Move each entry into the group it
 
 <!-- generated:chapter-features -->
 - [A review done for one version stays done when a later version changes only pictures](story-done-carry.feature)
+- [Linking one Story to another means an inline hyperlink and a stored relation](link-means-both.feature)
+- [A Story with many long versions is read across every page of its version index](story-versions-span-pages.feature)
+- [The citation check reads a draft's sources at the same time](story-fact-check-reads-sources-together.feature)
+- [The dek an editor changes is the dek the page draws](story-dek-field.feature)
+- [A Story's pictures are stored under its id, not its slug](story-picture-folder.feature)
+- [A rating is judged against the Story's true current version however long its history is](story-rating-long-history.feature)
+- [An agent signed in as an editor finishes a Story by itself](agent-finishes-story-alone.feature)
+- [Related content is measured from the Story's links, never marked](story-related-content.feature)
+- [A text edit reopens the steps that reviewed the old text](story-text-edit-reopens-reviews.feature)
+- [A citation prints an organization author whole and a person author inverted](story-citation-author-kinds.feature)
+- [A Story is opened by its web address or public id](story-by-address.feature)
 <!-- /generated:chapter-features -->

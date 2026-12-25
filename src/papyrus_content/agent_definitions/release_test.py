@@ -46,7 +46,7 @@ def test_apply_writes_then_writes_nothing(core, tmp_path):
     site = Site()
     code, body = run([], site, core, tmp_path)
     assert code == 0 and body["result"]["action"] == "apply"
-    assert [(item["definitionId"], item["status"], item["applied"]) for item in body["result"]["definitions"]] == [("announce", "new", True), ("assembler", "new", True), ("rate", "new", True), ("section", "new", True), ("translate", "new", True)]
+    assert [(item["definitionId"], item["status"], item["applied"]) for item in body["result"]["definitions"]] == [("announce", "new", True), ("assembler", "new", True), ("hygiene", "new", True), ("rate", "new", True), ("section", "new", True), ("translate", "new", True)]
     record = site.rows["rate"]
     assert record["enabled"] is False and record["definitionVersion"] == 1 and "responsibility" not in record
     written = site.writes
@@ -67,7 +67,7 @@ def test_check_exits_2_on_drift_and_0_when_in_step(core, tmp_path):
     assert code == 2 and body["error"]["code"] == "constraint_conflict" and "announce is missing" in body["error"]["message"] and "rate is missing" in body["error"]["message"]
     run([], site, core, tmp_path)
     code, body = run(["--check"], site, core, tmp_path)
-    assert code == 0 and body["result"]["action"] == "check" and site.writes == 10
+    assert code == 0 and body["result"]["action"] == "check" and site.writes == 12
 
 
 def test_unknown_procedure_stops_before_any_write(core, tmp_path):
@@ -120,9 +120,12 @@ class StoreSite(Site):
     tenant_id = "alpha"
 
 
-def listeners_run(argv, core, tmp_path, store):
+def listeners_run(argv, core, tmp_path, store, site=None):
     out = io.StringIO()
-    code = cli.listeners_command([*argv, "--core", str(core), "--root", str(tmp_path)], out, client_factory=lambda: StoreSite(), site_store_factory=lambda client: store)
+    if site is None:
+        site = StoreSite()
+        run([], site, core, tmp_path)
+    code = cli.listeners_command([*argv, "--core", str(core), "--root", str(tmp_path)], out, client_factory=lambda: site, site_store_factory=lambda client: store)
     return code, json.loads(out.getvalue())
 
 
@@ -195,7 +198,7 @@ def test_an_untenanted_site_plans_from_its_own_untenanted_rows(core):
     from papyrus_content.agent_definitions import release
 
     client, backend = _real_client(None, [_stored("rate"), _stored("elsewhere", tenantId="other-site")])
-    entries, _ = release.plan(client, release.load(None, core), {"rate_items", "announce_story", "assemble_issue", "story.localize", "assign_section"})
+    entries, _ = release.plan(client, release.load(None, core), {"rate_items", "announce_story", "assemble_issue", "story.localize", "assign_section", "operations_hygiene"})
     assert {entry.definition_id: entry.status for entry in entries}["rate"] != "new", "the untenanted row 'rate' was not found"
     assert not any("ListAutomationsByTenant" in query for query, _ in backend.queries)
     assert "elsewhere" not in {row["id"] for row in client.list_tenant_rows("Automation", "id")}
@@ -230,14 +233,14 @@ def test_folded_by_is_agent_and_only_for_a_paid_agent():
         assert [problem.line for problem in refused] == ["foldedBy"], refused
 
 
-STAGE_TRIGGER = {"kind": "event", "config": {"event": "story.stage_entered", "onStage": "reporting", "nextStage": "copywriting", "monitorId": "ttab", "publicationId": "distinctive"}}
+STAGE_TRIGGER = {"kind": "event", "config": {"event": "story.stage_entered", "onStage": "reporting", "nextStage": "review", "monitorId": "ttab", "publicationId": "distinctive"}}
 
 
 def site_with_stage_bot(core, tmp_path, trigger=None, automation="bot.one"):
     from papyrus_content.automations import build_record, stored_payload
 
     data = yaml.safe_load((core / "rate.yaml").read_text(encoding="utf-8"))
-    data.update(id="bot-one", responsibility="improve", procedure="rate_items", wakes={"stage": {"on": "reporting", "next": "copywriting"}}, automation=automation,
+    data.update(id="bot-one", responsibility="improve", procedure="rate_items", wakes={"stage": {"on": "reporting", "next": "review"}}, automation=automation,
                 operations={"stories_save_version": "draft"})
     folder = tmp_path / "papyrus-site-agents"
     folder.mkdir()
@@ -262,7 +265,7 @@ def test_a_definition_registers_onto_the_automation_it_names_and_adds_no_listene
 
 
 def test_a_definition_whose_wakes_disagree_with_the_automations_trigger_is_refused(core, tmp_path):
-    other = {"kind": "event", "config": {**STAGE_TRIGGER["config"], "onStage": "copywriting", "nextStage": "typesetting"}}
+    other = {"kind": "event", "config": {**STAGE_TRIGGER["config"], "onStage": "idea", "nextStage": "reporting"}}
     site = site_with_stage_bot(core, tmp_path, trigger=other)
     writes = site.writes
     code, body = run([], site, core, tmp_path)
@@ -281,3 +284,45 @@ def test_wakes_that_name_a_stage_need_the_automation_they_are_checked_against():
     assert [problem.line for problem in definition.validate_definition("bot-one", data)] == ["automation"]
     data.update(automation="bot.one", wakes={"monitor": {"id": "TTAB"}})
     assert [problem.line for problem in definition.validate_definition("bot-one", data)] == ["wakes.monitor"]
+
+
+def test_the_listener_index_names_the_automation_a_definition_is_registered_onto(core, tmp_path, monkeypatch):
+    from papyrus_content.site_store import SiteStore
+    from papyrus_content.site_store_test import FakeS3, FakeTable
+
+    monkeypatch.setenv("PAPYRUS_GRAPHQL_AUTH", "iam")
+    site = StoreSite()
+    site.rows["site.rating"] = {"id": "site.rating", "title": "Rating", "enabled": True, "trigger": {"kind": "event", "config": {}}, "procedureKey": "story.rate", "responsibility": "rate"}
+    run([], site, core, tmp_path)
+    assert site.rows["site.rating"]["definitionId"] == "rate" and "rate" not in site.rows
+    store = SiteStore(FakeS3(), "bucket", FakeTable(), now=lambda: "2026-11-18T00:00:00Z")
+    code, body = listeners_run([], core, tmp_path, store, site)
+    assert code == 0
+    agents = {entry["agent"] for entries in store.read_current("alpha", "listeners")["changes"].values() for entry in entries}
+    assert "site.rating" in agents and "rate" not in agents
+
+
+def test_a_definition_registered_nowhere_is_warned_about_and_the_others_are_still_listed(core, tmp_path, monkeypatch):
+    from papyrus_content.site_store import SiteStore
+    from papyrus_content.site_store_test import FakeS3, FakeTable
+
+    monkeypatch.setenv("PAPYRUS_GRAPHQL_AUTH", "iam")
+    site = StoreSite()
+    run([], site, core, tmp_path)
+    del site.rows["section"]
+    store = SiteStore(FakeS3(), "bucket", FakeTable(), now=lambda: "2026-11-18T00:00:00Z")
+    out = io.StringIO()
+    code = cli.listeners_command(["--core", str(core), "--root", str(tmp_path)], out, client_factory=lambda: site, site_store_factory=lambda client: store)
+    body = json.loads(out.getvalue())
+    agents = {entry["agent"] for entries in store.read_current("alpha", "listeners")["changes"].values() for entry in entries}
+    assert code == 0 and "rate" in agents and "section" not in agents
+    assert any("section" in warning and "left out of the listener index" in warning for warning in body["warnings"])
+
+
+def test_two_adopted_automations_of_one_responsibility_stop_the_apply_and_write_nothing(core, tmp_path):
+    site = Site()
+    for name in ("site.rating", "site.rating-again"):
+        site.rows[name] = {"id": name, "title": name, "enabled": True, "trigger": {"kind": "event", "config": {}}, "procedureKey": "story.rate", "responsibility": "rate"}
+    code, body = run([], site, core, tmp_path)
+    message = body["error"]["message"]
+    assert code == 2 and "site.rating" in message and "site.rating-again" in message and "a definition lands on one" in message and site.writes == 0

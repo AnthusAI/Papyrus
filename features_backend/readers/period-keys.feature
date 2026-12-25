@@ -101,7 +101,7 @@ Feature: A periodic issue belongs to the list's own period, and what was not sen
     And the Delivery of the Announcement "roundup:weekly:2026-W47" is withdrawn
     And the Announcement "roundup:weekly:2026-W48" is planned for "2026-11-23T09:00:00Z"
     And the Announcement "roundup:weekly:2026-W48" is about the Stories "slow-water" and "quiet-engine"
-    And the run looked for Stories since the list's first issue
+    And the run looked for Stories since "2026-11-09T09:00:00Z", one weekly period before the list's first issue
     And no email was sent
 
   Scenario: An issue that was released but never approved is carried forward in the same way
@@ -124,10 +124,14 @@ Feature: A periodic issue belongs to the list's own period, and what was not sen
     Given the weekly list "weekly" is sent on "monday" at "04:00" in "America/New_York"
     And these Stories are in the period
       | story      | stars | section | reviewed | qualified            |
+      | first-week | 4     | science | yes      | 2026-11-08T15:00:00Z |
       | slow-water | 4     | science | yes      | 2026-11-12T15:00:00Z |
-    When the scheduler fires the entry for the list "weekly" for the time "2026-11-23T09:00:00Z"
+    When the scheduler fires the entry for the list "weekly" for the time "2026-11-09T09:00:00Z"
     And the runner handles the next scheduled message
-    Then the catalog holds the Announcements "roundup:weekly:2026-W48" and no others
+    And the Delivery of the list "weekly" is approved and sent at "2026-11-09T09:05:00Z"
+    And the scheduler fires the entry for the list "weekly" for the time "2026-11-23T09:00:00Z"
+    And the runner handles the next scheduled message
+    Then the catalog holds the Announcements "roundup:weekly:2026-W46" and "roundup:weekly:2026-W48" and no others
     And the Announcement "roundup:weekly:2026-W48" is about the Stories "slow-water" and no others
 
   Scenario: An issue that was sent is never cancelled and its items are not sent again

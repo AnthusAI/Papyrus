@@ -12,6 +12,7 @@ for entry in (REPO_ROOT / "src", REPO_ROOT, REPO_ROOT / "procedures/newsroom/tes
     if str(entry) not in sys.path:
         sys.path.insert(0, str(entry))
 
+from papyrus_content.projection.lease import ProjectionLeaseHeld  # noqa: E402
 from papyrus_content.projection.publish_jobs import DONE, QUEUED  # noqa: E402
 from procedures.newsroom.tests.test_publish_jobs import AsynchronousPublishTest, handler, published_story  # noqa: E402
 
@@ -73,6 +74,101 @@ def step_next_part(context) -> None:
 def step_pass_done(context) -> None:
     assert context.parts_case.item_page_parts == [None, STOPPED_AT], context.parts_case.item_page_parts
     assert context.parts_case.jobs_status(PASS)["state"] == DONE
+
+
+def continue_behind_lease(context, change: str | None = None) -> None:
+    case = context.parts_case
+    lease = case.lease
+    context.checkpoint_job = (case.jobs_status(PASS) or {}).get("jobId")
+    context.tasks_before_retry = len(case.scheduled)
+    context.continuation = {"projectionTask": {"task": "drain"}}
+    context.acquisition_waits = []
+    context.parts_before_busy = list(case.item_page_parts)
+
+    def held_by_editor():
+        context.acquisition_waits.append(lease.wait_seconds)
+        if change == "adds a Story":
+            case.queue("story-1")
+        elif change == "empties":
+            case.jobs.take(PASS)
+            case.jobs.start(PASS, context.checkpoint_job)
+            case.jobs.finish(PASS, context.checkpoint_job, ok=True, outcome={"written": 2})
+        elif change == "moves to a new checkpoint":
+            case.jobs.take(PASS)
+            case.jobs.start(PASS, context.checkpoint_job)
+            case.jobs.pause(PASS, context.checkpoint_job, "story-6")
+        context.queue_after_lease_wait = case.jobs.queued_items()
+        raise ProjectionLeaseHeld("fixture", "fixture", {"owner": "editor", "expiresAt": 60}, lease.wait_seconds)
+
+    with mock.patch.object(lease, "held", held_by_editor):
+        try:
+            context.continuation_result = handler.handler(context.continuation, _invocation(900))
+        except handler.ProjectionTaskFailed as error:
+            context.continuation_result = error
+
+
+@when("its continuation meets a lease held by an interactive render")
+def step_busy_continuation(context) -> None:
+    continue_behind_lease(context)
+
+
+@when("the queue also has a {work}")
+def step_add_unrelated_work(context, work: str) -> None:
+    if work == "Story":
+        context.parts_case.queue("story-1")
+    else:
+        assert work == "deploy shell", work
+        context.parts_case.jobs.request(handler.DEPLOY_RENDER_JOB, None)
+
+
+@given("a site that keeps build records without an item-pages pass")
+def step_no_pass(context) -> None:
+    context.parts_case = _harness(context)
+
+
+@given("its queue contains {work}")
+def step_queue_contents(context, work: str) -> None:
+    if work != "nothing":
+        step_add_unrelated_work(context, work.removeprefix("a "))
+
+
+@when("the durable queue {change} during the first lease wait")
+def step_queue_changes(context, change: str) -> None:
+    continue_behind_lease(context, change)
+
+
+@then("the normal short busy result leaves the queue alone")
+def step_normal_busy(context) -> None:
+    case = context.parts_case
+    assert context.continuation_result == {"ok": True, "busy": True}, context.continuation_result
+    assert case.jobs.queued_items() == context.queue_after_lease_wait, case.jobs.queued_items()
+    assert context.acquisition_waits == [handler.QUEUED_LEASE_WAIT_SECONDS], context.acquisition_waits
+    assert case.item_page_parts == context.parts_before_busy and len(case.scheduled) == context.tasks_before_retry, case.scheduled
+
+
+@then("the busy continuation is no failure and the checkpoint remains queued")
+def step_redelivery_pending(context) -> None:
+    case = context.parts_case
+    assert context.continuation_result == {"ok": True, "busy": True}, context.continuation_result
+    assert context.acquisition_waits == [handler.QUEUED_LEASE_WAIT_SECONDS], context.acquisition_waits
+    assert case.item_page_parts == [None], case.item_page_parts
+    status = case.jobs_status(PASS)
+    assert (status["state"], status["resumeAfter"], status["jobId"]) == (QUEUED, STOPPED_AT, context.checkpoint_job), status
+    assert len(case.scheduled) == context.tasks_before_retry, case.scheduled
+
+
+@when("the same continuation is asked for again after the lease clears")
+def step_same_continuation(context) -> None:
+    result = handler.handler(context.continuation, _invocation(900))
+    assert result["ok"], result
+
+
+@then("the continuation used the same job without queueing another task")
+def step_one_continuation(context) -> None:
+    case = context.parts_case
+    assert case.jobs_status(PASS)["jobId"] == context.checkpoint_job, case.jobs_status(PASS)
+    assert len(case.scheduled) == context.tasks_before_retry, case.scheduled
+    assert not case.jobs.queued_items(), case.jobs.queued_items()
 
 
 @when("a publish asks for the pass again while it waits part way")

@@ -20,7 +20,7 @@ papyrus knowledge doctrine update --kind policy --file policy.md
 papyrus knowledge sections update --id <section id> --editorial-policy-file policy.md
 ```
 
-`papyrus knowledge doctrine update` takes `--kind mission|policy` and `--file`. `papyrus knowledge sections update` takes `--id` and any of `--editorial-mission-file`, `--editorial-policy-file`, `--assignment-guidance-file`, `--kill-criteria-file` and `--enabled true|false`. Both accept `--dry-run`.
+`papyrus knowledge doctrine update` takes `--kind mission|policy` and `--file`. `papyrus knowledge sections update` takes `--id` and any of `--editorial-mission`, `--editorial-policy`, `--assignment-guidance` and `--kill-criteria` (the text itself, which is what an MCP session sends; empty guidance or kill criteria clears it), their `-file` forms on the command line (`--editorial-policy-file` and the like), and `--enabled` (`--enabled=false` hides the section). Both accept `--dry-run`. `knowledge sections update` is offered over MCP too; `knowledge doctrine update` reads a file on the caller's machine and is command line only.
 
 ## Include and exclude decisions on references (Live, with a Beta classifier)
 

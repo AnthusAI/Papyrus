@@ -2,11 +2,13 @@ from __future__ import annotations
 
 import io
 import json
+import os
 import re
 import subprocess
 import sys
 import tempfile
 from pathlib import Path
+from unittest import mock
 
 from behave import given, then, when
 
@@ -15,9 +17,12 @@ for entry in (REPO_ROOT / "src", REPO_ROOT):
     if str(entry) not in sys.path:
         sys.path.insert(0, str(entry))
 
+from features_backend.fixtures.tool_session import AGENT, PERSON  # noqa: E402
+from papyrus_content import grammar_cli  # noqa: E402
 from papyrus_content.agent_definitions import cli as agents_cli  # noqa: E402
 from papyrus_content.agent_policy import AgentPolicyStore, decide_start  # noqa: E402
 from papyrus_content.agent_policy.catalogue import SiteCatalogueTable  # noqa: E402
+from papyrus_content.command_runner import StaffReads  # noqa: E402
 from papyrus_content.images.handlers import Caller  # noqa: E402
 from papyrus_content.site_store import SiteStore  # noqa: E402
 from papyrus_content.site_store_test import FakeS3  # noqa: E402
@@ -92,20 +97,23 @@ def _fresh(context):
     context.exit_code = None
 
 
-def _run(context, who, agent, rung, *, reason, apply=False, scope=None, extra=(), operator_lane=False):
-    argv = ["--id", agent, "--rung", rung, *extra]
+def _words(agent, rung, *, reason, apply=False, scope=None):
+    words = ["procedures", "set-rung", "--id", agent, "--rung", rung]
     if reason is not None:
-        argv += ["--reason", reason]
+        words += ["--reason", reason]
     for item in (scope.split(",") if scope else []):
-        argv += ["--scope", item]
-    if apply:
-        argv.append("--apply")
+        words += ["--scope", item]
+    return words + (["--apply"] if apply else [])
+
+
+def _run(context, who, agent, rung, *, reason, apply=False, scope=None):
+    """``papyrus procedures set-rung`` through the command line's own grammar, as ``who``; the policy store is the scenario's."""
+    words = _words(agent, rung, reason=reason, apply=apply, scope=scope)
     if context.definitions_dir:
-        argv += ["--dir", str(context.definitions_dir)]
+        words += ["--dir", str(context.definitions_dir)]
     out = io.StringIO()
-    context.exit_code = agents_cli.set_rung_command(
-        argv, out, client_factory=lambda: Client(context.api), policy_factory=lambda client: context.store, caller_factory=lambda client, caller: PEOPLE[who],
-        operator_lane=operator_lane)
+    with mock.patch.object(agents_cli, "_policy_store_for_site", lambda client: context.store), mock.patch.object(StaffReads, "_caller", lambda self, principal: PEOPLE[who]):
+        context.exit_code = grammar_cli.run([*words, "--json"], client=Client(context.api), out=out, err=out)
     context.envelope = json.loads(out.getvalue())
 
 
@@ -194,7 +202,7 @@ def applied(context):
 @then("the command succeeds and said nothing changed")
 def unchanged(context):
     assert context.exit_code == 0 and not context.envelope["result"]["changed"] and not context.envelope["result"]["applied"], context.envelope
-    assert context.envelope["warnings"], "it says nothing was written"
+    assert "nothing was written" in context.envelope["result"]["note"], context.envelope
 
 
 def _side(context, which, agent, version):
@@ -249,8 +257,8 @@ def scoped(context, agent, rung, section):
 
 @then("the command is refused as invalid input saying the rung must be one of the ladder")
 def bad_rung(context):
-    message = _refused(context, "invalid_input")
-    assert "must be one of: off, observe, propose, draft, prepare, publish_soft, publish_auto" in message, message
+    message = _refused(context, "invalid_argument")
+    assert "must be one of off, observe, propose, draft, prepare, publish_soft, publish_auto" in message, message
 
 
 @then("the command is refused as invalid input naming the agents there are")
@@ -273,7 +281,7 @@ def floor(context):
 
 @then("the command is refused as invalid input asking for --reason")
 def no_reason(context):
-    assert "--reason" in _refused(context, "invalid_input")
+    assert "--reason" in _refused(context, "missing_argument")
 
 
 @then("the command is refused as not authorized")
@@ -288,7 +296,7 @@ def blocked(context):
 
 @then("the command is refused as a stale version")
 def stale(context):
-    _refused(context, "stale_version")
+    _refused(context, "stale_revision")
 
 
 @then("the policy holds only the other admin's version")
@@ -322,23 +330,18 @@ def requests_cover_kinds(context):
     assert {"UpdateSiteDocumentIf", "CreateSiteDocument", "CreateSiteDocumentVersion", "LatestSiteDocumentVersion"} <= context.verdict_operations, context.verdict_operations
 
 
-def _delegated(context, session, agent, rung, person, quote, *, name="Claude"):
-    _run(context, f"agent in {session}'s session", agent, rung, reason="Test", apply=True, extra=["--on-instruction-of", person, "--quote", quote, "--agent", name])
+def _agent_in_session(context, session, agent, rung, reason):
+    _run(context, f"agent in {session}'s session", agent, rung, reason=reason, apply=True)
 
 
-@when('an agent in ada\'s session sets "{agent}" to "{rung}" on the instruction of "{person}" who said "{quote}"')
-def delegated_ada(context, agent, rung, person, quote):
-    _delegated(context, "ada", agent, rung, person, quote)
+@when('an agent in ada\'s session sets "{agent}" to "{rung}" because "{reason}"')
+def agent_in_ada(context, agent, rung, reason):
+    _agent_in_session(context, "ada", agent, rung, reason)
 
 
-@when('an agent in ed\'s session sets "{agent}" to "{rung}" on the instruction of "{person}" who said "{quote}"')
-def delegated_ed(context, agent, rung, person, quote):
-    _delegated(context, "ed", agent, rung, person, quote)
-
-
-@when('an agent in ada\'s session sets "{agent}" to "{rung}" without naming anyone')
-def delegated_nobody(context, agent, rung):
-    _run(context, "agent in ada's session", agent, rung, reason="Test", apply=True)
+@when('an agent in ed\'s session sets "{agent}" to "{rung}" because "{reason}"')
+def agent_in_ed(context, agent, rung, reason):
+    _agent_in_session(context, "ed", agent, rung, reason)
 
 
 @then('the policy version {version:d} says it was saved by "{by}" and its reason holds "{words}"')
@@ -348,15 +351,9 @@ def saved_by(context, version, by, words):
 
 
 
-@when('an agent with the operator\'s credentials sets "{agent}" to "{rung}" on the instruction of "{person}" who said "{quote}"')
-def delegated_operator(context, agent, rung, person, quote):
-    _run(context, "agent with operator credentials", agent, rung, reason="Test", apply=True, extra=["--on-instruction-of", person, "--quote", quote, "--agent", "Claude"],
-         operator_lane=True)
-
-
-@when('an agent with the operator\'s credentials sets "{agent}" to "{rung}" without naming anyone')
-def operator_nobody(context, agent, rung):
-    _run(context, "agent with operator credentials", agent, rung, reason="Test", apply=True, operator_lane=True)
+@when('an agent with the operator\'s credentials sets "{agent}" to "{rung}" because "{reason}"')
+def agent_with_operator(context, agent, rung, reason):
+    _run_on_operator_lane(context, "agent", agent, rung, reason)
 
 
 class OperatorClient(Client):
@@ -364,26 +361,21 @@ class OperatorClient(Client):
     endpoint = "https://example.test/graphql"
 
 
-def _run_on_operator_lane(context, kind):
-    import os
-    import unittest.mock
-
+def _run_on_operator_lane(context, kind, agent="translate", rung="draft", reason="Start translating"):
     out = io.StringIO()
-    with unittest.mock.patch.dict(os.environ, {"PAPYRUS_GRAPHQL_AUTH": "iam"}), \
-            unittest.mock.patch("papyrus_content.cli_user_auth.selected_headers", lambda endpoint: None), \
-            unittest.mock.patch("papyrus_content.cli_user_auth.signed_in_label", lambda endpoint: None), \
-            unittest.mock.patch.object(agents_cli, "actor_kind", lambda: kind):
-        context.exit_code = agents_cli.set_rung_command(
-            ["--id", "translate", "--rung", "draft", "--reason", "Start translating", "--apply"], out,
-            client_factory=lambda: OperatorClient(context.api), policy_factory=lambda client: context.store)
+    with mock.patch.dict(os.environ, {"PAPYRUS_GRAPHQL_AUTH": "iam", "PAPYRUS_ACTOR_KIND": kind, "PAPYRUS_PROVENANCE": json.dumps(AGENT if kind == "agent" else PERSON)}), \
+            mock.patch("papyrus_content.cli_user_auth.selected_headers", lambda endpoint: None), \
+            mock.patch("papyrus_content.cli_user_auth.signed_in_label", lambda endpoint: None), \
+            mock.patch.object(agents_cli, "_policy_store_for_site", lambda client: context.store):
+        context.exit_code = grammar_cli.run([*_words(agent, rung, reason=reason, apply=True), "--json"], client=OperatorClient(context.api), out=out, err=out)
     context.envelope = json.loads(out.getvalue())
 
 
 @when('a person with the site\'s operator credentials runs set-rung for "{agent}" to "{rung}" because "{reason}" and applies it')
 def operator_person(context, agent, rung, reason):
-    _run_on_operator_lane(context, "person")
+    _run_on_operator_lane(context, "person", agent, rung, reason)
 
 
 @when('an agent with the site\'s operator credentials runs set-rung for "{agent}" to "{rung}" because "{reason}" and applies it')
 def operator_agent(context, agent, rung, reason):
-    _run_on_operator_lane(context, "agent")
+    _run_on_operator_lane(context, "agent", agent, rung, reason)

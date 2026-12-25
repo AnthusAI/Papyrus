@@ -22,6 +22,21 @@ Feature: A Delivery blocked because its link could not be checked is checked aga
     And the X Delivery keeps its first attempt in the log
     And exactly 1 attempt is recorded
 
+  Scenario: Words that link an address the site no longer names the Story at are drafted again with the right link
+    Given a 5-star Article is published
+    And the X Delivery was blocked at send time by a link check that recorded no address
+    And the Delivery's words link the Story at its old address "/old/address.html"
+    When the announce agent wakes for the Article
+    Then the X Delivery's words link the Story at the address the site names it at now
+    And the X Delivery is ready and due again
+
+  Scenario: Locked words are never rewritten by the machine, even for a link
+    Given a 5-star Article is published
+    And the deliver side sends the X Delivery and the link check refuses it for the Story's own page
+    And the Delivery's words link the Story at its old address "/old/address.html"
+    When the announce agent wakes for the Article
+    Then the X Delivery is still blocked because the link could not be verified
+
   Scenario: The address the check ran under is recorded with the Delivery's inputs
     Given a 5-star Article is published
     When the deliver side sends the X Delivery while the site's public address is not set
@@ -59,3 +74,10 @@ Feature: A Delivery blocked because its link could not be checked is checked aga
     When the site's public address is fixed
     And another Article is published and the announce agent wakes for it
     Then the first Article's X Delivery is still blocked because the link could not be verified
+
+  Scenario: A Story with no picture of its own is posted with no image
+    Given a 5-star Article is published
+    And the Article's page declares no share picture
+    When the deliver side sends the X Delivery with that page
+    Then the post is handed over with no image attached
+    And no share image is required for it

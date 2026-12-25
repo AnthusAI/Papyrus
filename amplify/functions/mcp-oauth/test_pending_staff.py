@@ -73,8 +73,54 @@ def test_an_ineligible_person_gets_no_code_and_the_pending_request_is_spent():
     handle, started = pending(w)
     w.cognito.nonce = "different-nonce"
     w.grants.pending_provider_complete(handle, started["provider_state"], "upstream-code")
-    with pytest.raises(g.InvalidGrant): w.grants.pending_approve(handle, kind="staff")
-    assert row(w, handle)["status"] == "consumed" and w.cognito.revoked, "the provider credential obtained is retired"
+    with pytest.raises(g.SignInRefused): w.grants.pending_approve(handle, kind="staff")
+    assert w.cognito.revoked, "the provider credential obtained is retired"
+    assert row(w, handle)["status"] == "open" and row(w, handle)["staff_upstream"] is None, "the same browser may sign in again"
+    w.cognito.nonce = w.grants.pending_provider_start(handle)["nonce"]
+    w.grants.pending_provider_complete(handle, row(w, handle)["provider"]["state"], "upstream-code")
+    assert w.grants.pending_approve(handle, kind="staff")["code"], "the second sign-in on the same pending request succeeds"
+
+
+def test_an_account_that_is_not_staff_is_not_permitted_and_cannot_retry():
+    w = World()
+    handle, started = pending(w)
+    w.directory.user["groups"] = ["reader"]
+    w.grants.pending_provider_complete(handle, started["provider_state"], "upstream-code")
+    with pytest.raises(g.NotPermitted): w.grants.pending_approve(handle, kind="staff")
+    assert row(w, handle)["status"] == "consumed"
+
+
+def test_a_reused_provider_session_within_its_hour_is_approved_and_a_session_older_than_that_is_not():
+    for age, approved in ((19 * 60, True), (59 * 60, True), (3 * 3600, False)):
+        w = World()
+        handle, started = pending(w)
+        w.cognito.auth_time = START - age   # Cognito skipped the sign-in and returned the earlier login
+        w.grants.pending_provider_complete(handle, started["provider_state"], "upstream-code")
+        if approved: assert w.grants.pending_approve(handle, kind="staff")["code"]
+        else:
+            with pytest.raises(g.SignInRefused): w.grants.pending_approve(handle, kind="staff")
+
+
+def test_a_one_second_clock_difference_does_not_refuse_a_good_sign_in():
+    w = World()
+    handle, started = pending(w)
+    w.cognito.auth_time = START + 1   # the provider's clock is a second ahead of ours
+    w.grants.pending_provider_complete(handle, started["provider_state"], "upstream-code")
+    assert w.grants.pending_approve(handle, kind="staff")["code"]
+
+
+def test_the_audit_names_why_a_staff_approval_was_refused_and_never_a_token():
+    for change, reason in (({"auth_time": START - 3 * 3600}, "authentication_is_not_fresh"), ({"nonce": "other"}, "nonce"), ({"auth_time": START + 600}, "login_mismatch")):
+        w = World()
+        lines = []
+        w.grants = g.Grants(w.store, w.grants.origin, audit=lines.append, staff=w.upstream, clock=w.grants.clock)
+        handle, started = pending(w)
+        for name, value in change.items(): setattr(w.cognito, name, value)
+        w.grants.pending_provider_complete(handle, started["provider_state"], "upstream-code")
+        with pytest.raises(g.SignInRefused): w.grants.pending_approve(handle, kind="staff")
+        refused = next(line for line in lines if line["stage"] == "issue_staff")
+        assert refused["outcome"] == "refused" and refused["reason"] == reason
+        assert "upstream-code" not in repr(lines) and "provider-refresh" not in repr(lines)
 
 
 def test_an_approval_without_the_staff_provider_is_refused_and_logged():

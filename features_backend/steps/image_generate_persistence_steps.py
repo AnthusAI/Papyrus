@@ -41,7 +41,8 @@ def step_persistent(context):
 @then("the backend holds one round row and {count:d} candidate rows of private type with no body text")
 def step_rows(context, count):
     rounds, candidates = rows_of(context, "image-round"), rows_of(context, "image-candidate")
-    assert len(rounds) == 1 and len(candidates) == count, (len(rounds), len(candidates))
+    current = [row for row in candidates if row["versionState"] == "current"]   # a picture is recorded as running, as started and as made: each a version, the earlier ones superseded
+    assert len(rounds) == 1 and len(current) == count and len(candidates) == 3 * count, (len(rounds), len(current), len(candidates))
     for row in rounds + candidates:
         assert row["status"] == "private" and row["bodyMarkus"] == "" and row["body"] == [], row
 
@@ -111,8 +112,8 @@ def step_deleted(context):
 
 @then('the candidate\'s record is still there as "{status}" with its earlier version kept')
 def step_record_kept(context, status):
-    rows = [row for row in rows_of(context, "image-candidate")]
-    assert len(rows) == 2 and sorted(row["versionState"] for row in rows) == ["current", "superseded"], rows
+    rows = [row for row in rows_of(context, "image-candidate") if row["lineageId"].endswith(context.all_ids[0].removeprefix("candidate-")) or context.all_ids[0] in row["lineageId"]]
+    assert len(rows) == 4 and sorted(row["versionState"] for row in rows) == ["current", "superseded", "superseded", "superseded"], rows   # running, started, ready, rejected
     assert fresh_store(context).get_candidate(context.all_ids[0])["status"] == status
 
 
@@ -129,7 +130,7 @@ def story_rows(context):
 def step_draft(context):
     new = story_rows(context)[-1]
     assert new["versionNumber"] == 2 and new["status"] == "draft" and not new.get("publishedAt"), new
-    assert new["bodyMarkus"].startswith('::image{src="assets/story-1/') and "assets/story-1/" in json.loads(new["metadata"])["frontMatterYaml"], new["bodyMarkus"]
+    assert new["bodyMarkus"].startswith('::image{src="assets/4f099da1/') and "assets/4f099da1/" in json.loads(new["metadata"])["frontMatterYaml"], new["bodyMarkus"]
     assert "credit" not in new["bodyMarkus"]
 
 

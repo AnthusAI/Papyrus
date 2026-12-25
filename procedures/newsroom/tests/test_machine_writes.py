@@ -174,7 +174,7 @@ def test_restore_puts_the_pages_back_as_drafts_and_the_next_publish_makes_them_l
     assert all(row["stage"] == RETIRED_STAGE for row in wiki_items(client).values())
     undo_commands.knowledge_run_restore(["--run-id", FIRST, "--apply"])
     for row in wiki_items(client).values():
-        assert row["stage"] == "copywriting" and "undone" not in machine_write_of(row)
+        assert row["stage"] == "review" and "undone" not in machine_write_of(row)
     publish_all()
     assert all(live(client, row) for row in wiki_items(client).values())
 

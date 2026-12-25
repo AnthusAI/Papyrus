@@ -147,7 +147,7 @@ def run_operator(name: str, arguments: dict[str, Any], invoke=None) -> dict[str,
 
         from ..env import graphql_timeout_seconds
 
-        client = boto3.client("lambda", config=Config(read_timeout=graphql_timeout_seconds(120.0), retries={"max_attempts": 1}))
+        client = boto3.client("lambda", config=Config(read_timeout=graphql_timeout_seconds(120.0), retries={"max_attempts": 0}))   # botocore counts retries: 1 would invoke a second time after a read timeout
         invoke = lambda body: client.invoke(FunctionName=function_name, InvocationType="RequestResponse", Payload=json.dumps(body).encode("utf-8"))  # noqa: E731
     response = invoke(payload)
     body = response["Payload"].read() if hasattr(response.get("Payload"), "read") else response.get("Payload")
@@ -268,23 +268,32 @@ def settle_rerender(name: str, base: dict[str, Any], state: dict[str, Any], key:
     return result
 
 
-def rerender_with_job(lane, name: str, arguments: dict[str, Any], *, check: str, sleep=None, clock=None) -> dict[str, Any]:
-    """Run a re-render through ``lane(name, arguments)`` the way the server runs it: scheduled, with a job the answer names, which is asked about until it ends.
+def start_rerender(lane, name: str, arguments: dict[str, Any], *, check: str) -> dict[str, Any]:
+    """Ask the server to start a re-render as a job and return its first answer at once: the job key, or the refusal, or ``status: unknown`` when the request got no answer.
 
-    Each question is one short request, so nothing here waits inside a single call longer than AppSync allows. The wait ends when the job has ended or
-    ``PAPYRUS_PROJECTION_TIMEOUT_SECONDS`` have passed (the same budget ``papyrus stories publish`` uses). A job that has not ended then is reported as still
-    running; a request that got no answer as unknown. Neither is a failure."""
+    Nothing here waits for the job: a caller that cannot wait (the connector's function is stopped after 25 seconds) asks how it ended with ``rerender_status``."""
     from ..operator_errors import GraphQLTimeoutError
-    from ..projection_trigger import SERVER_TIMEOUT, poll_job, projection_timeout_seconds
+    from ..projection_trigger import SERVER_TIMEOUT
 
     try:
-        result = lane(name, arguments if arguments.get("dryRun") else {**arguments, "async": True})   # a dry run writes nothing and answers at once
+        return lane(name, arguments if arguments.get("dryRun") else {**arguments, "async": True})   # a dry run writes nothing and answers at once
     except GraphQLTimeoutError as error:
         return unknown_outcome(name, error, check)
     except Exception as error:  # noqa: BLE001
         if SERVER_TIMEOUT.search(str(error)):
             return unknown_outcome(name, error, check)
         raise
+
+
+def rerender_with_job(lane, name: str, arguments: dict[str, Any], *, check: str, sleep=None, clock=None) -> dict[str, Any]:
+    """Run a re-render through ``lane(name, arguments)`` the way the server runs it: scheduled, with a job the answer names, which is asked about until it ends.
+
+    For a command line that can wait. Each question is one short request, so nothing here waits inside a single call longer than AppSync allows. The wait ends when the job has ended or
+    ``PAPYRUS_PROJECTION_TIMEOUT_SECONDS`` have passed (the same budget ``papyrus stories publish`` uses). A job that has not ended then is reported as still
+    running; a request that got no answer as unknown. Neither is a failure. The connector never waits: it uses ``start_rerender``."""
+    from ..projection_trigger import poll_job, projection_timeout_seconds
+
+    result = start_rerender(lane, name, arguments, check=check)
     job, key = result.get("job"), result.get("jobKey")
     if not (result.get("scheduled") and isinstance(job, dict) and job.get("jobId") and key):
         return result   # refused, a dry run, or a site that keeps no job records: the answer is all there is

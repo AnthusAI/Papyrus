@@ -3,7 +3,7 @@
   "title": "An agent that can't fetch a file or transcript says so and opens a widget to upload it or paste text",
   "description": "## Why (Ryan, 2026-12-11)\n\"It would be useful for an agent to tell me that it can't download a file or transcript and to give me a widget where I can do an upload or paste text.\"\n\nAgents in chat hosts often can't fetch what an editor needs: a file behind a sign-in, a PDF on the editor's computer, a meeting or video transcript. Today the agent stalls or asks for a workaround. Instead it should say plainly that it couldn't get the item and open a widget where the person drops a file or pastes text, which then becomes Papyrus material through the same commands as everything else.\n\n## Design\n1. **One \"hand me a file\" view** in the view registry (PPY-f0510e). It is a command result: the agent runs a command (for example `files request --purpose \"<what for>\" --accept image,pdf,text`) when a fetch failed. The view shows why the agent is asking, a drop zone, and a paste box.\n2. **Files go through the upload slots** (PPY-99b0d1): the widget asks `papyrus_write` for a slot, then sends the bytes straight to it, so the 1 MiB tool transport limit doesn't apply. The slot is issued only after the staff and tenant checks, for a server-chosen key, one type and length, for a short time. The upload lands as a private candidate; nothing is public.\n3. **Pasted text** goes in the tool call when it fits the transport limit, and otherwise through a text upload slot. It is stored in S3, never in DynamoDB.\n4. **The result goes back to the agent** as a candidate id it can use with the next command (`images apply`, `references create` from the text, and so on).\n5. **Hosts without Apps** get the same command result as text: a one-line instruction to run `papyrus` on the command line with the file. A host that blocks the widget from reaching the storage host, under PPY-1f0013's connectDomains rule, gets that text answer too. Detecting what the host can do is capability detection, not a fallback.\n6. Provenance records the person, client and agent, the SHA-256 and \"uploaded by a person in the widget\".\n\n## Acceptance\n- Gherkin through call_unified_tool: request a file, issue a slot, upload, get a candidate; paste text small and large; refused for a non-staff caller and for another tenant's backend.\n- The epic records the connectDomains change for PPY-1f0013, adding the storage host to the view's CSP, with the security reasoning.\n- docs/mcp-connect.md and the image skill tell agents to offer the widget instead of asking the person to work around a failed download.\n- Live on Machines on Machines first.",
   "type": "story",
-  "status": "in_progress",
+  "status": "blocked",
   "priority": 1,
   "assignee": null,
   "creator": null,
@@ -52,12 +52,87 @@
       "text": "Partly done: server side PR #2555 and the picture upload view with 'files request' PR #2560 (merge b99e8fc5b), merged to develop; live on Machines on Machines 6.16.0 per earlier comment. Left: Ryan trying the box in Claude, the pasted-text slot and paste box, pdf and text accepted kinds, docs/mcp-connect.md and image skill text, Gherkin for paste small/large and the refusal cases.",
       "created_at": "2026-12-12T14:58:43.111570Z",
       "comment_type": "default"
+    },
+    {
+      "id": "899508e8-5edf-41ce-9d33-f0df0295c986",
+      "author": "home",
+      "text": "Board sweep 2026-12-14 (Ryan: close completed issues). Open. Server side and upload view live on MoM (6.16.0). Remaining: Ryan trying the box in Claude, pasted-text slot, pdf/text kinds, docs and Gherkin for paste cases.",
+      "created_at": "2026-12-15T01:19:15.597173Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude-code",
+        "model": "claude-sonnet-5-5",
+        "name": "board-sweep"
+      }
+    },
+    {
+      "id": "9468503b-c3ab-4035-9e3c-d404fca69b03",
+      "author": "home",
+      "text": "HANDOFF 2026-12-16 (Claude paused until Sat 12-19; overview in PPY-89ba1a). Waiting for Ryan to try the upload box in Claude. No other work now.",
+      "created_at": "2026-12-16T05:44:49.605255Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-opus-5-5",
+        "name": "Papyrus lead"
+      }
+    },
+    {
+      "id": "f368689d-97eb-4fce-b5dd-17b456e5b62b",
+      "author": "home",
+      "text": "WAITING on Ryan, 2026-12-22. The picture upload box is live since 6.16.0 with its specs and docs; docs now say what to do with a PDF or transcript meanwhile. Pasted text and PDFs are their own story, PPY-1fe2e5. The one thing left here: Ryan tries the box once in Claude (ask the MoM connector for a picture upload) and says it works for him. Recommended: close it then.",
+      "created_at": "2026-12-22T09:28:03.874011Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-opus-5-6",
+        "name": "Papyrus lead"
+      }
+    },
+    {
+      "id": "e6fbba90-0153-4e6c-829b-59e599315bfb",
+      "author": "home",
+      "text": "2026-12-22: Ryan looked for the box in Claude Code, which does not draw it. He will try it in a normal Claude chat with the MoM connector.",
+      "created_at": "2026-12-22T18:05:57.921132Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-opus-5-6",
+        "name": "Papyrus lead"
+      }
+    },
+    {
+      "id": "0267d640-6474-4a9d-99cf-900826720e5d",
+      "author": "home",
+      "text": "WAITING, 2026-12-23, on one thing: Ryan opens a normal Claude chat with the Machines on Machines connector and asks to upload a file, to see the box (Claude Code does not draw it). If it appears and takes the file, close; if not, reopen with what it showed.",
+      "created_at": "2026-12-23T07:44:41.013946Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-opus-5-6",
+        "name": "Papyrus lead"
+      }
+    },
+    {
+      "id": "b14b7e96-bf20-4cec-b372-2ee76c57b093",
+      "author": "unknown",
+      "text": "Board check 2026-12-23: code is merged and live since 6.16.0 (PRs 2555, 2560). Only Ryan opening the upload box in a normal Claude chat with the MoM connector (not Claude Code) is left; close then. Pasted text and PDFs are PPY-1fe2e5.",
+      "created_at": "2026-12-23T23:56:45.481956Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-sonnet-5-5",
+        "name": "board-reconcile-2026-12-23"
+      }
     }
   ],
   "created_at": "2026-12-11T09:46:46.540641Z",
-  "updated_at": "2026-12-12T14:58:43.111866Z",
+  "updated_at": "2026-12-23T23:56:45.491841Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
-  "custom": {}
+  "custom": {
+    "project_label": "PPY",
+    "source": "shared"
+  }
 }

@@ -87,7 +87,7 @@ test("the pip steps are the installs the bundle always made", () => {
   const withDependencies = pipInstallSteps({ requirements: ["a"] }, environment);
   assert.equal(withDependencies.length, 1);
   assert.deepEqual(withDependencies[0].slice(-2), ["papyrus-newsroom==1.0.0", "a"]);
-  assert.ok(withDependencies[0].includes("--only-binary=:all:") && withDependencies[0].includes("manylinux2014_aarch64") && withDependencies[0].includes("manylinux_2_28_aarch64"));   // tiktoken 0.12 ships only manylinux_2_28 for aarch64
+  assert.ok(withDependencies[0].includes("--only-binary=:all:") && withDependencies[0].includes("manylinux2014_aarch64") && !withDependencies[0].includes("manylinux_2_28_aarch64"));   // tiktoken 0.12 ships only manylinux_2_28 for aarch64
   const withoutDependencies = pipInstallSteps({ noDeps: true, requirements: ["a"] }, environment);
   assert.equal(withoutDependencies.length, 2);
   assert.deepEqual(withoutDependencies[0].slice(-1), ["a"]);

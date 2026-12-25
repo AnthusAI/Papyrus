@@ -3,7 +3,7 @@
   "title": "Why this item: decision explanation in reference detail",
   "description": "M2–M3. In the reference detail, show the questions that moved the decision, the most similar reviewed items, and (from M3) the learned items that applied.",
   "type": "story",
-  "status": "blocked",
+  "status": "backlog",
   "priority": 2,
   "assignee": null,
   "creator": null,
@@ -17,10 +17,46 @@
       "text": "Board reconciliation 2026-10-22 (live checks 10:30-10:45Z). Blocked on the Cyclotron session: M2 decision-flywheel-cd0b4705 is open (Cyclotron origin/develop 0.34.0, 2026-10-22).",
       "created_at": "2026-10-22T10:45:20.395286Z",
       "comment_type": "default"
+    },
+    {
+      "id": "247bb177-d58a-465f-b8f7-6b2d3f9282d5",
+      "author": "home",
+      "text": "Board sweep 2026-12-14 (Ryan: close completed issues). Still blocked. Cyclotron origin/develop 0.36.3: M2 decision-flywheel-cd0b4705 still open.",
+      "created_at": "2026-12-15T01:18:56.836157Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude-code",
+        "model": "claude-sonnet-5-5",
+        "name": "board-sweep"
+      }
+    },
+    {
+      "id": "e5f4d5ee-3764-4053-b95d-6021fcee117d",
+      "author": "home",
+      "text": "WAITING, checked 2026-12-22. Nothing can be built on the Papyrus side until Cyclotron ships decision-flywheel-cd0b4705 (M2, per-decision explanation), still open and untouched since 2026-10-22 on its develop. Check: that issue closed and in a Cyclotron release. For Ryan: are these screens still wanted soon? Recommended answer: move all five learned-items stories to backlog until Cyclotron starts its side. Their parent PPY-e3e6a5 is already closed.",
+      "created_at": "2026-12-22T08:51:07.780071Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-opus-5-6",
+        "name": "Papyrus lead"
+      }
+    },
+    {
+      "id": "8a7ba053-1938-45f0-8d49-bd914db11faf",
+      "author": "home",
+      "text": "Moved to backlog on Ryan's word, 2026-12-22. Nothing can be built here until Cyclotron ships the milestone named above; bring it back when that is released.",
+      "created_at": "2026-12-22T17:43:36.367954Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-opus-5-6",
+        "name": "Papyrus lead"
+      }
     }
   ],
   "created_at": "2026-10-22T00:56:31.383446Z",
-  "updated_at": "2026-10-22T10:45:20.395331Z",
+  "updated_at": "2026-12-22T17:44:13.984342Z",
   "closed_at": null,
   "agent": {
     "platform": "claude_code",
@@ -29,5 +65,8 @@
   },
   "right_now_summary": null,
   "right_now_updated_at": null,
-  "custom": {}
+  "custom": {
+    "project_label": "PPY",
+    "source": "shared"
+  }
 }

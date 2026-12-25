@@ -30,8 +30,7 @@ from papyrus_content.projection.standard.spimes import SpimePresentation
 from papyrus_content.media_store import S3MediaStore
 from papyrus_content.newsroom_process import procedure_from_document
 from papyrus_content.projection.source import PublishedContentSource
-from papyrus_content.publishing import ItemFields, PublishError, publish_item, save_item
-from papyrus_content.review_requests import answer_review
+from papyrus_content.publishing import ItemFields, publish_item, save_item
 from papyrus_content.spime_editorial_sources import capture
 from papyrus_content.spime_item_feed import capture_item_activity
 from papyrus_content.spime_publication import PublicationActivity
@@ -262,6 +261,7 @@ def save_draft(client, media, lineage, *, expected, body, reason, author, front_
     """The next draft as the newsroom editor's Insert image leaves it: each picture the body names from ``images`` in the media bucket, its MediaAsset rows on the new version, and the
     body pointing at the stored paths. This builds the capture's history; it is not a command, so it writes straight to the local emulator."""
     from papyrus_content.story_images import existing_assets, plan_story_images, upload_planned_images
+    from papyrus_content.story_public_id import story_asset_folder
     from papyrus_content.story_reporting import current_story_version, save_story_version, story_versions
 
     latest = current_story_version(client, lineage)
@@ -269,7 +269,7 @@ def save_draft(client, media, lineage, *, expected, body, reason, author, front_
     plan = None
     if images:
         stored = [row for version in story_versions(client, lineage) for row in client.list_by_index("mediaAssetsByItemAndSortKey", version["id"])]
-        plan = plan_story_images(body, Path(images), slug=latest["slug"], existing=existing_assets(stored), front_matter=front_matter)
+        plan = plan_story_images(body, Path(images), asset_folder=story_asset_folder(latest), existing=existing_assets(stored), front_matter=front_matter)
         plan.retain_uploaders(stored)
         body = plan.body
         front_matter = plan.front_matter if plan.front_matter is not None else front_matter
@@ -363,14 +363,7 @@ def generate(directory):
                         publication_activity=PublicationActivity.for_site(client),
                     )
 
-            try:
-                result = attempt()
-            except PublishError as error:
-                # The agent's change to the live story waits for a person (publish_gate.py): the editor approves it, and the agent publishes it.
-                assert error.code == "approval-required" and actor is fixture_actor, error
-                with editing_as(person):
-                    answer_review(client, error.details["reviewRequestId"], decision="approve", by=SENTINEL, roles=["editor"])
-                result = attempt()
+            result = attempt()
             assert result.changed
             live = client.get_record("PublishedItem", result.published_item_id)
             client.consume_streams()

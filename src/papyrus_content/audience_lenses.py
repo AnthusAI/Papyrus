@@ -102,6 +102,8 @@ PEOPLE = Lens(
            "each video, its title and credit, and whatever is missing", (_CW, _ED, _RP), built=True),
         _c("P17", "Every video has a caption", AUTO, WARN, "the videos with no caption", (_CW, _ED), built=True),
         _c("P18", "A video plays on this site: the site lists its provider", AUTO, WARN, "the site's embeds setting, each video's provider", (_ED,), built=True),
+        _c("P19", "Links to the site's own Stories carry the id of a published Story", AUTO, WARN,
+           "each broken link to a Story of this site (an id no published Story has, no Story with the slug, another base) and each link with no id that may still answer, with the id address when one Story clearly matches", (_CW, _ED), built=True),
     ),
 )
 
@@ -233,7 +235,7 @@ MUST_FIX = ("Four problems must be fixed before a step can be closed as done: an
 
 
 def check_command(lineage: str = "LINEAGE", lens: str | None = None) -> str:
-    return f"papyrus stories check-lenses --story {lineage}" + (f" --lens {lens}" if lens else "")
+    return f"papyrus stories check-lenses {lineage}" + (f" --lens {lens}" if lens else "")
 
 
 def _marker(check: Check) -> str:

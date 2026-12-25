@@ -6,7 +6,6 @@ export function opportunityProblemText(code: string, serverMessage?: string): st
   switch (code) {
     case "search_budget_exhausted": return "Not enough X search allowance remains this billing cycle. No X request was sent. Wait for the next cycle or ask an admin to review the allowance.";
     case "search_disabled": return "X search is off. Ask a newsroom admin to enable it.";
-    case "search_cli_not_granted":
     case "person_only":
     case "forbidden": return "This sign-in is not authorized to search. Sign in as an editor or admin, or ask a newsroom admin to review access.";
     case "search_connection_unavailable":

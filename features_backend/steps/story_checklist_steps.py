@@ -43,6 +43,8 @@ def evidence_patches(context) -> ExitStack:
     stack.enter_context(patch("papyrus_content.editorial_commands.read_item_check_run", lambda _item_id: world.check_run))
     stack.enter_context(patch("papyrus_content.assignments_workflow.load_assignment_research_packet_entries",
                               lambda _client, assignment_id: [{}] if assignment_id in world.packets else []))
+    # The concepts step's rule (a tag that shows on a published page) has its own scenarios; here the step is only closed.
+    stack.enter_context(patch("papyrus_content.story_checklist._concepts_rules", lambda _client, _lineage, _key, _state, evidence: evidence))
     return stack
 
 
@@ -148,6 +150,13 @@ def publish(context):
             publish_item(client, f"{LINEAGE}-v{context.world.version_number}", actor="editor", approved_by="editor-sub")
         except PublishError as error:
             context.publish_error = error
+
+
+@given("the Story is unpublished by an editor")
+def unpublish(context):
+    from papyrus_content.publishing import unpublish_item
+
+    unpublish_item(client_of(context), f"{LINEAGE}-v{context.world.version_number}", actor="editor")
 
 
 @when("the Story is published by an automation")
@@ -385,15 +394,35 @@ def lines_of_kind(context, kind: str) -> list[list[str]]:
     return [line for line in output_lines(context) if line[:1] == [kind]]
 
 
+@then('the procedure output has an "{kind}" line naming "{key}"')
+def has_line_naming(context, kind, key):
+    assert any(line[1:2] == [key] for line in lines_of_kind(context, kind)), context.output
+
+
+@then('the procedure output has a "{kind}" line saying "{text}"')
+def has_line_saying(context, kind, text):
+    assert any(text in "\t".join(line) for line in lines_of_kind(context, kind)), context.output
+
+
+@given("a new version of the Story is saved as a rewrite")
+def new_rewritten_version(context):
+    new_version(context, rewrite=True)
+
+
 @given("a new version of the Story is saved")
-def new_version(context, edit_text=True):
-    """A version whose words differ from the last one's: a version with the same words carries the done steps over instead of reopening them (story_change_kind)."""
+def new_version(context, edit_text=True, rewrite=False):
+    """A version whose words differ from the last one's, saved as a tweak unless ``rewrite``: only a rewrite reopens the steps that read the text, and a version with
+    the same words carries the done steps over (story_change_kind)."""
     client = client_of(context)
     previous = latest_story_version(client, LINEAGE)
     number = int(previous["versionNumber"]) + 1
     client.update_record("Item", {"id": previous["id"], "versionState": "superseded", "headStageKey": None})
     body = f"{previous.get('bodyMarkus') or ''}\n\nA sentence added in version {number}." if edit_text else previous.get("bodyMarkus")
-    client.create_record("Item", {**previous, "bodyMarkus": body, "id": f"{LINEAGE}-v{number}", "versionNumber": number, "versionState": "current",
+    metadata = json.loads(previous.get("metadata") or "{}") if isinstance(previous.get("metadata"), str) else dict(previous.get("metadata") or {})
+    metadata.pop("revisionKind", None)
+    if rewrite:
+        metadata["revisionKind"] = "rewrite"
+    client.create_record("Item", {**previous, "metadata": json.dumps(metadata), "bodyMarkus": body, "id": f"{LINEAGE}-v{number}", "versionNumber": number, "versionState": "current",
                                   "headStageKey": previous["stage"], "versionCreatedAt": f"2026-11-04T09:0{number}:00Z"})   # the new row is the head
     context.world.version_number = number
 
@@ -536,6 +565,10 @@ def add_cover(context, kind: str, *, picked_by: str = "Ryan", dark: bool = False
         front["coverImage"] = {"source": "wikimedia-commons", "creator": "A. Photographer", "licence": "CC BY 4.0", "srcPath": COVER,
                                "pickedAt": AT, "pickedBy": picked_by}
         attributes += ' credit="Image: A. Photographer, CC BY 4.0, via Wikimedia Commons"' if credited else ""
+    if kind == "upload":
+        front["coverImage"] = {"srcPath": COVER, "origin": "upload", "candidateId": "candidate-upload-e4a45d289453"}
+        if not credited:   # somebody else's upload: its record keeps the credit and the licence, its image line has none
+            front["coverImage"].update(credit="Image: A. Photographer", licence="CC BY 4.0")
     if kind == "figure":
         if approved:
             front["coverImage"] = {"srcPath": COVER, "approvedAt": AT, "approvedBy": picked_by}
@@ -568,6 +601,28 @@ def stock_cover(context, name):
 @given('the Story has a stock cover picked by "{name}" whose image line has no credit')
 def stock_cover_uncredited(context, name):
     add_cover(context, "stock", picked_by=name, credited=False)
+
+
+@given("the Story has an uploaded cover of ours")
+def uploaded_cover_ours(context):
+    add_cover(context, "upload")
+
+
+@given("the Story has an uploaded cover from a third party whose image line has no credit")
+def uploaded_cover_third_party(context):
+    add_cover(context, "upload", credited=False)
+
+
+@then("the cover of the Story reads as unread, not as missing")
+def cover_unread(context):
+    from papyrus_content.newsroom_process import story_facts
+    from papyrus_content.story_illustration import UNKNOWN, cover_evidence
+
+    client = client_of(context)
+    skipped = story_facts(client, LINEAGE, skip_early_cover=True)
+    assert cover_evidence(skipped["illustration"])[0] == UNKNOWN, cover_evidence(skipped["illustration"])
+    read = story_facts(client, LINEAGE)
+    assert cover_evidence(read["illustration"])[0] == "done", cover_evidence(read["illustration"])
 
 
 @given('the Story has a figure cover approved by "{name}"')
@@ -774,6 +829,15 @@ def save_outline(context, text):
         checklist.sync_checklist(client_of(context), LINEAGE, now=AT)
 
 
+@when('the text "{text}" is saved and marked as the outline, and nothing else is run')
+def save_outline_without_sync(context, text):
+    from papyrus_content.story_reporting import mark_story_outline
+
+    with evidence_patches(context):
+        save_text(context, text, "outline")
+        mark_story_outline(client_of(context), latest_story_version(client_of(context), LINEAGE), actor="AI")
+
+
 @then("the full view wrote no records")
 def full_view_wrote_nothing(context):
     assert context.view_wrote == 0
@@ -783,3 +847,34 @@ def full_view_wrote_nothing(context):
 def adds_note(context, kind, label, text, key):
     with evidence_patches(context):
         checklist.add_note(client_of(context), lineage_of(context), key, text, actor={"kind": kind, "label": label}, now=AT)
+
+
+@given('the Story\'s text links to "{path}", which no published Story answers')
+def text_links_to_dead_page(context, path):
+    client = client_of(context)
+    version_id = f"{LINEAGE}-v{context.world.version_number}"
+    row = client.get_record("Item", version_id)
+    client.update_record("Item", {"id": version_id, "bodyMarkus": (row.get("bodyMarkus") or "") + f"\n\nSee [the report]({path}).\n"})
+
+
+@then("the lens checks report the link as a warning that blocks no lens step")
+def lens_checks_warn_only(context):
+    from papyrus_content import lens_evidence
+    from papyrus_content.projection.standard.config import standard_settings_from_mapping
+    from papyrus_content.projection.standard.environment import resolve_environment
+
+    class Nothing:
+        def by_public_id(self, public_id):
+            return None
+
+        def by_slug(self, slug):
+            return []
+
+    mapping = {"site": {"name": "Example", "productionUrl": "https://example.test"}, "urls": {"storyAddress": "id", "style": "directory", "types": {"article": {"base": "articles"}}}}
+    standard = standard_settings_from_mapping(mapping)
+    site = lens_evidence.LensSite(standard, resolve_environment(standard, {"PAPYRUS_SITE_PUBLIC_URL": "https://example.test"}), mapping["urls"])
+    row = client_of(context).get_record("Item", f"{LINEAGE}-v{context.world.version_number}")
+    found = lens_evidence.run_checks(lens_evidence.story_from_row(row), site, story_lookup=Nothing())
+    p19 = next(each for each in found if each["check"] == "P19")
+    assert p19["state"] == "concern" and p19["severity"] == "warn" and "broken link" in p19["message"], p19
+    assert "P19" not in {each["check"] for each in lens_evidence.blockers(found)}

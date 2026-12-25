@@ -5,6 +5,9 @@ from ._text import tolerant
 from ..command_registry import CLI_ANY, OPERATOR_WRITE, Group, Positional, Verb, ID, REV_FLAGS, STALE
 from ._wrapped import wrapped
 
+INSTRUCTION_HELP = ("When a person asked for this, --on-instruction-of names them and --quote gives their words: with both, the decision counts as that person's, so it teaches the Cyclotron. "
+                    "Both are optional; without them an agent's decision on the hosted tools is its own and teaches nothing.")
+
 GROUP = Group("references", "Daily & Discovery", "Sources the newsroom has collected, to accept or reject.", ("Discover", "Curate", "Links", "Intake", "Text & metadata", "Classify & prove", "Maintain"), cli_migrated=True, sub_nouns={"text": "A Reference's captured text.", "concepts": "The Concepts a Reference is tagged with.", "related": "The References a Reference is linked to."})
 
 VERBS: tuple[Verb, ...] = (
@@ -23,16 +26,18 @@ VERBS: tuple[Verb, ...] = (
          ('papyrus references create https://example.org/report --title "City budget report" --rationale "Primary source for the budget story" --stars 4 --section security',),
          positionals=(Positional("url", "url"),)),
     Verb("references:approve", "references", "approve", "Curate", "Accept a Reference into the newsroom's sources.",
-         f"Accept the Reference. {STALE} --note records why.",
-         ('papyrus references approve ref-123 --version-id v-9 --revision 2026-12-07T10:00:00Z --note "Primary source"',), positionals=(ID,), flags=REV_FLAGS, fixed={"decision": "accept"}),
+         f"Accept the Reference. {STALE} --note records why. {INSTRUCTION_HELP}",
+         ('papyrus references approve ref-123 --version-id v-9 --revision 2026-12-07T10:00:00Z --note "Primary source"',
+          'papyrus references approve ref-123 --version-id v-9 --revision 2026-12-07T10:00:00Z --note "Primary source" --on-instruction-of "Ada Editor" --quote "Accept the obvious ones"'), positionals=(ID,), flags=REV_FLAGS, fixed={"decision": "accept"}),
     Verb("references:reject", "references", "reject", "Curate", "Reject a Reference, with a reason.",
          f"Reject the Reference. {STALE} --note is the reason and is required; --reason-code files it under one of the standard reasons (its allowed values are in the usage line). "
-         "A person's rejection wins over an agent's star: a star from an agent on the hosted tools is saved but leaves the Reference rejected, while a person's own star accepts it again (rating a Reference approves it).",
+         "A person's rejection wins over an agent's star: a star from an agent on the hosted tools is saved but leaves the Reference rejected, while a person's own star accepts it again (rating a Reference approves it). "
+         f"{INSTRUCTION_HELP}",
          ('papyrus references reject ref-123 --version-id v-9 --revision 2026-12-07T10:00:00Z --note "Off topic" --reason-code out_of_scope',), positionals=(ID,), flags=REV_FLAGS,
          fixed={"decision": "reject"}, required=("note",)),
     Verb("references:set-rating", "references", "set-rating", "Curate", "Rate a Reference from 1 to 5 stars.",
          f"Set a Reference's star rating. Rating a Reference approves it: a star on a pending, rejected or archived Reference accepts it as the person who rated, a star on an acceptance the router or an agent made confirms it as that person's and keeps its section, and a person's own acceptance is left as it was. "
-         f"A star from an agent on the hosted tools accepts a pending or archived Reference or one a machine rejected, leaves any acceptance as it was, and never overrides a rejection a person made: the rating is saved and the Reference stays rejected. {STALE}",
+         f"A star from an agent on the hosted tools accepts a pending or archived Reference or one a machine rejected, leaves any acceptance as it was, and never overrides a rejection a person made: the rating is saved and the Reference stays rejected. {INSTRUCTION_HELP} {STALE}",
          ("papyrus references set-rating ref-123 --version-id v-9 --revision 2026-12-07T10:00:00Z --stars 4",), positionals=(ID,), flags=REV_FLAGS),
     Verb("references:clear-rating", "references", "clear-rating", "Curate", "Remove a Reference's star rating.",
          f"Clear a Reference's star rating, leaving it unrated. Its approval is not changed. {STALE}",
@@ -43,16 +48,16 @@ VERBS: tuple[Verb, ...] = (
          positionals=(ID,), flags=REV_FLAGS),
     Verb("references:concepts-link", "references", "link", "Links", "Tag a Reference with an accepted Concept.",
          "Tag the Reference with a Concept that already exists, named exactly by its node key, #hashtag, name or alias. A Concept is never created here. The answer says whether the tag was written or was already there, "
-         "and whether the Concept has a public page. A tag a person rejected stays rejected. --note says why.",
+         "and whether the Concept has a public page. A tag a person rejected stays rejected unless you pass --reinstate, an editor's decision to accept it again. --note says why.",
          ('papyrus references concepts link ref-123 --concept "city council"',), positionals=(ID,), sub_noun="concepts"),
     Verb("references:concepts-unlink", "references", "unlink", "Links", "Remove a Concept tag from a Reference.",
-         "Remove the Concept tag an editor or agent added to the Reference. The tag is rejected, not deleted, so it records who removed it and why (--note) and can be reinstated in the newsroom. "
+         "Remove the Concept tag an editor or agent added to the Reference. The tag is rejected, not deleted, so it records who removed it and why (--note) and can be reinstated with concepts link --reinstate. "
          "A tag found by text extraction cannot be removed here; reject it in the newsroom. The answer says removed, or absent when there was no tag.",
          ('papyrus references concepts unlink ref-123 --concept "city council" --note "Not about the council"',), positionals=(ID,), sub_noun="concepts"),
     # --- references operator commands (legacy-routes slice): the editorial link between two References ---
     Verb("references:related-link", "references", "link", "Links", "Link a Reference to another Reference.",
          "Link the Reference to another Reference (--to) with --predicate: how they relate, one of the values in the usage line (the default is the first). --note says why. "
-         "Linking the same pair with the same predicate again changes nothing. To tag a Reference with a Concept use link-concept; a Concept tag is refused here.",
+         "Linking the same pair with the same predicate again changes nothing; a link a person rejected stays rejected unless you pass --reinstate. To tag a Reference with a Concept use link-concept; a Concept tag is refused here.",
          ('papyrus references related link ref-123 --to ref-456 --predicate supports --note "Same budget figures"',), positionals=(ID,), flags={"toReference": "to"}, sub_noun="related"),
     # --- end references operator commands ---
 )
@@ -108,7 +113,7 @@ _SPECS = {
                                       "and an ingestion rationale; set PAPYRUS_GRAPHQL_TIMEOUT_SECONDS=300. Writes unless --dry-run."),
     "create-from-catalog-split": _Spec(_CATALOG_FILING | {"corpus-key": _TEXT, "research-corpus-key": _TEXT, "news-corpus-key": _TEXT}, ("catalog",),
                                        help="Operator: split a catalog into research and news corpora, then register each. Writes unless --dry-run."),
-    "capture-transcripts": _Spec(_VIDEO_PASS | {"dry-run": _SWITCH}, help="Read the transcripts of videos that have no captured content and save them, as the signed-in editor (no AWS credentials). "
+    "capture-transcripts": _Spec(_VIDEO_PASS | {"dry-run": _SWITCH, "operator": _SWITCH}, help="Read the transcripts of videos that have no captured content and save them, as the signed-in editor (no AWS credentials). "
                                                                            "Run it on a non-cloud connection: YouTube refuses cloud addresses. Writes unless --dry-run."),
     "capture-thumbnails": _Spec(_VIDEO_PASS | {"bucket": _TEXT, "identity-pool-id": _TEXT, "write": _SWITCH},
                                 help="Give each video Reference its own thumbnail, copied into the site's media storage and recorded on the Reference, as the signed-in editor (no AWS credentials). "
@@ -179,10 +184,10 @@ _SPECS = {
                                                 "approved Section proof. --doctrine is required unless --dry-run; --all reads the whole accepted partition. "
                                                 "With --corpus-key and no --config it uses the site's own derived settings, store and proof (the ones the section agent uses), and needs no doctrine."),
     "curate": _Spec({"corpus": _TEXT, "status": {"type": "string", "enum": ["pending", "accepted", "rejected", "archived", "all"]}, "limit": _INTEGER, "force": _SWITCH, "dry-run": _SWITCH,
-                     "start-grobid": _SWITCH, "grobid-url": _TEXT, "json": _SWITCH}, ("corpus",)),
+                     "start-grobid": _SWITCH, "grobid-url": _TEXT, "stages": _TEXT, "only-uncaptured": _SWITCH, "arrived-on": _TEXT, "json": _SWITCH}, ("corpus",)),
     "curate-recent": _Spec({"corpus-key": _TEXT, "reference": _MANY, "since-hours": _INTEGER, "since": _TEXT, "all": _SWITCH, "max-count": _INTEGER, "scan-limit": _INTEGER, "max-parallel": _INTEGER,
                             "model": _TEXT, "summary-max-tokens": _INTEGER, "refresh-summary": _SWITCH, "actor-label": _TEXT, "resume": _TEXT, "dry-run": _SWITCH, "pick-only": _SWITCH,
-                            "json": _SWITCH}, ("corpus-key",)),
+                            "stages": _TEXT, "only-uncaptured": _SWITCH, "arrived-on": _TEXT, "status": _TEXT, "json": _SWITCH}, ("corpus-key",)),
     "curate-quality": _Spec({"action": {"type": "string", "enum": ["set", "assess", "assess-batch", "get", "list"]}, "reference": _TEXT, "rating": _INTEGER, "min-rating": _INTEGER, "note": _TEXT,
                              "actor-label": _TEXT, "dry-run": _SWITCH, "refresh": _SWITCH, "persist-local-metadata": _TEXT, "model": _TEXT, "source-text": _TEXT, "source-text-file": _TEXT,
                              "corpus-key": _TEXT, "max-count": _INTEGER, "status": _TEXT, "only-missing": _TEXT, "scan-limit": _INTEGER, "limit": _INTEGER}, ("action",), (_QUALITY_ACTION,),

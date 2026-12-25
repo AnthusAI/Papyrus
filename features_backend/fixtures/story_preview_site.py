@@ -6,9 +6,16 @@ from __future__ import annotations
 import json
 
 from papyrus_content.content_item_lifecycle import head_stage_fields
-from papyrus_content.projection.draft_preview import render_saved_version
+from papyrus_content.projection.draft_preview import preview_link, render_saved_version
 from papyrus_content.projection.source import PublishedContentSource, with_saved_version
-from papyrus_content.story_operations import Caller, STORY_COMMAND_MUTATION, Services, run_story_operation
+from papyrus_content.public_id_claims import CLAIM_MODEL
+from papyrus_content.story_operations import (
+    STORY_COMMAND_MUTATION,
+    Caller,
+    Services,
+    run_story_operation,
+)
+from papyrus_content.story_public_id import story_public_id
 from procedures.newsroom.tests.standard_frontend_support import ProjectedSite
 
 ORIGIN = "https://news.example"
@@ -56,6 +63,8 @@ class StoryPreviewSite:
         self.lineage = LINEAGE
         first = self.client.get_record("Item", LINEAGE)
         self.versions = {1: first}
+        public_id = story_public_id(first)
+        self.client._table(CLAIM_MODEL)[public_id] = {"id": public_id, "publicId": public_id, "itemLineageId": LINEAGE}
         self._add_version(2, second_text, "superseded")
         self._add_version(3, third_text, "current")
         self.client._table("Item")[LINEAGE] = self._superseded(first)
@@ -72,7 +81,7 @@ class StoryPreviewSite:
 
     def _add_version(self, number: int, text: str, state: str) -> None:
         first = self.versions[1]
-        row = {**first, "id": f"{LINEAGE}-v{number}", "versionNumber": number, "versionState": state, "status": "draft", "stage": "copywriting", "bodyMarkus": text,
+        row = {**first, "id": f"{LINEAGE}-v{number}", "versionNumber": number, "versionState": state, "status": "draft", "stage": "reporting", "bodyMarkus": text,
                "updatedAt": f"2026-12-1{number}T10:00:00Z", "versionCreatedAt": f"2026-12-1{number}T10:00:00Z", "changeReason": f"Draft {number}"}
         row = {**row, **head_stage_fields(row, head=state == "current")}
         self.client._table("Item")[row["id"]] = row
@@ -108,6 +117,9 @@ class StoryPreviewSite:
         if "storyCommand(" in query:
             assert query == STORY_COMMAND_MUTATION, query
             request = json.loads(variables["input"])
-            services = Services(preview=lambda authoring, row: render_saved_version(authoring, row, self.environ, s3_client=self.store))
+            services = Services(preview=lambda authoring, row: render_saved_version(authoring, row, self.environ, s3_client=self.store),
+                                pending_preview=lambda authoring, row: render_saved_version(authoring, row, self.environ, s3_client=self.store, bounded=True),
+                                preview_link=lambda authoring, row: preview_link(authoring, row, self.environ, s3_client=self.store),
+                                pending_preview_origin=self.origin)
             return {"storyCommand": json.dumps(run_story_operation(request["operation"], request["arguments"], self.client, Caller("editor", "sub-1", "mcp-session"), services))}
         raise AssertionError(f"Unexpected site request: {query[:80]}")

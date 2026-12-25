@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import datetime as dt
 import re
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
 
@@ -113,6 +114,7 @@ class SiteIdentity:
     production_url: str | None = None
     author: str = ""
     date_format: str = ""             # strftime pattern for the dates the core components print ("%B %d, %Y"); empty: ISO dates
+    time_zone: str = ""               # IANA zone (``America/New_York``) the dates are read in when a timestamp is shown as a day; empty: the day the timestamp itself writes
     lede_field: str = ""              # front matter field whose text is printed as the article's lede (standfirst) under its title
     notice_label: str = ""            # a short label ("Satire") and sentence about the whole publication, said on every page, Markdown twin, feed entry and in the structured data
     notice_text: str = ""
@@ -439,9 +441,9 @@ class StandardSettings:
     url_style: str = "html"
     base_path: str = ""     # urls.basePath without slashes: every generated key and URL lives under it ("" is the root)
     story_address: str = "slug"   # urls.storyAddress: "id" stores a Story at <base>/<id>/index.html and names it at /<base>/<id>/<slug>/ (story_public_id.py)
-    #: urls.draftPreviews: on an id site an unpublished Story is served at its own id address with a DRAFT overlay and noindex (Ryan, 2026-12-11). On by
-    #: default; false writes no draft page and deletes any there is, so the address answers not found. Means nothing on a slug site.
-    draft_previews: bool = True
+    #: urls.draftIndex: an id site with previews on also writes a small drafts file, and its index pages carry a script that, only when the address has ``?drafts``,
+    #: lists the drafts above the page with a DRAFT pill (PPY-afcd94). On by default with previews (Ryan, 2026-12-14); false is the site's opt-out, because the file names every draft, which some sites want private.
+    draft_index: bool = True
     #: Set only on a language edition (``editions.py``), never in projection.json: the language's URL prefix. Its pages live under
     #: ``<basePath>/<prefix>/``; the site's assets stay under the base path, shared by every language.
     language_prefix: str = ""
@@ -671,7 +673,7 @@ def _single_column(layout) -> bool:
 
 def standard_settings_from_mapping(raw: Mapping) -> StandardSettings:
     site = raw["site"]
-    _only(site, {"name", "shortName", "publisher", "tagline", "description", "language", "productionUrl", "author", "componentsCss", "summaryFields", "dateFormat", "ledeField", "notice", "languageSwitcher"}, "site")
+    _only(site, {"name", "shortName", "publisher", "tagline", "description", "language", "productionUrl", "author", "componentsCss", "summaryFields", "dateFormat", "timeZone", "ledeField", "notice", "languageSwitcher"}, "site")
     notice = site.get("notice") or {}
     if notice:
         _only(notice, {"label", "text", "placement", "prominence"}, "site.notice")
@@ -700,6 +702,7 @@ def standard_settings_from_mapping(raw: Mapping) -> StandardSettings:
         production_url=_text(site, "productionUrl").rstrip("/") or None,
         author=_text(site, "author"),
         date_format=_text(site, "dateFormat"),
+        time_zone=_text(site, "timeZone"),
         lede_field=_text(site, "ledeField"),
         notice_label=_text(notice, "label"),
         notice_text=_text(notice, "text"),
@@ -714,9 +717,15 @@ def standard_settings_from_mapping(raw: Mapping) -> StandardSettings:
         except ValueError as error:
             raise ValueError(f"site.dateFormat is not a valid strftime pattern: {error}") from error
 
+    if identity.time_zone:
+        try:
+            ZoneInfo(identity.time_zone)
+        except (ZoneInfoNotFoundError, ValueError) as error:
+            raise ValueError(f"site.timeZone is not an IANA time zone name: {identity.time_zone}") from error
+
     story_types_from_mapping(raw)  # the Story types the newsroom offers (storyTypes): a bad one fails the projection settings, not the editor
     urls = dict(raw.get("urls") or {})
-    _only(urls, {"style", "sections", "types", "basePath", "storyAddress", "draftPreviews"}, "urls")
+    _only(urls, {"style", "sections", "types", "basePath", "storyAddress", "draftIndex"}, "urls")
     style = urls.get("style", "html")
     if style not in URL_STYLES:
         raise ValueError(f"urls.style must be one of {URL_STYLES}")
@@ -724,9 +733,9 @@ def standard_settings_from_mapping(raw: Mapping) -> StandardSettings:
     story_address = urls.get("storyAddress", "slug")
     if story_address not in STORY_ADDRESSES:
         raise ValueError(f"urls.storyAddress must be one of {STORY_ADDRESSES}, not {story_address!r}")
-    draft_previews = urls.get("draftPreviews", True)
-    if not isinstance(draft_previews, bool):
-        raise ValueError(f"urls.draftPreviews must be true or false, not {draft_previews!r}")
+    draft_index = urls.get("draftIndex", True)
+    if not isinstance(draft_index, bool):
+        raise ValueError(f"urls.draftIndex must be true or false, not {draft_index!r}")
     sections = []
     for item_type, entry in dict(urls.get("types") or {}).items():
         if not str(item_type).strip() or str(item_type) != str(item_type).strip():
@@ -1050,7 +1059,7 @@ def standard_settings_from_mapping(raw: Mapping) -> StandardSettings:
         url_style=style,
         base_path=base_path,
         story_address=story_address,
-        draft_previews=draft_previews,
+        draft_index=draft_index,
         sections=tuple(sections),
         collections=tuple(collections),
         not_found=not_found,

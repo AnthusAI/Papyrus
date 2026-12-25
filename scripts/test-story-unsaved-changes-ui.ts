@@ -11,9 +11,9 @@ import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const origin = "http://story-unsaved-changes.test";
-/** Seeds of lib/local-preview-seed.ts: idea-0 is a draft, published-0 is live, and copywriting-1's title has an unquoted colon, which is not valid YAML. */
+/** Seeds of lib/local-preview-seed.ts: idea-0 is a draft, published-0 is live, and review-1's title has an unquoted colon, which is not valid YAML. */
 const DRAFT = { lineage: "preview-item-lineage-idea-0", version: "preview-item-version-idea-0" };
-const UNREADABLE_FRONT_MATTER = { lineage: "preview-item-lineage-copywriting-1", version: "preview-item-version-copywriting-1" };
+const UNREADABLE_FRONT_MATTER = { lineage: "preview-item-lineage-review-1", version: "preview-item-version-review-1" };
 const PUBLISHED = { lineage: "preview-item-lineage-published-0", version: "preview-item-version-published-0" };
 const NEW_SUBTITLE = "A subtitle the editor just typed";
 const screenshotDirectory = process.env.PAPYRUS_STORY_UNSAVED_SHOTS;
@@ -49,6 +49,7 @@ const BOARD_CLIENT = `
 import { createLocalPreviewContentItemVersions } from ${JSON.stringify(root + "lib/local-preview-seed")};
 export const CONTENT_ITEM_COLUMN_PAGE_LIMIT = 25;
 export const loadNewsroomContentItemStagePage = async (stage) => ({ versions: createLocalPreviewContentItemVersions().filter((version) => version.stage === stage), nextToken: null });
+export const loadNewsroomStoryByLineage = async (lineageId) => createLocalPreviewContentItemVersions().find((version) => version.lineageId === lineageId) ?? null;
 export const loadNewsroomContentItemsChangedSince = async () => [];
 export const loadNewsroomAssignmentPage = async () => ({ items: [], nextToken: null });
 export const loadEditorNewsroomSections = async () => [];
@@ -69,7 +70,7 @@ function browserBundle(): Promise<string> {
     banner: { js: 'window.process = { env: { NODE_ENV: "development", NEXT_PUBLIC_PAPYRUS_LOCAL_PREVIEW: "1" } };' },
     plugins: [{ name: "fixture-boundaries", setup(builder) {
       builder.onResolve({ filter: /^next\/navigation$/ }, () => ({ path: "navigation", namespace: "fixture" }));
-      builder.onResolve({ filter: /news-desk-taxonomy-client$/ }, (args) => /newsroom-board-view|use-paged-content-item-versions|use-newsroom-desk-sections/.test(args.importer) ? { path: "board-client", namespace: "fixture" } : undefined);
+      builder.onResolve({ filter: /news-desk-taxonomy-client$/ }, (args) => /newsroom-board-view|use-linked-story|use-paged-content-item-versions|use-newsroom-desk-sections/.test(args.importer) ? { path: "board-client", namespace: "fixture" } : undefined);
       builder.onResolve({ filter: new RegExp(`/(${Object.keys(STUBS).join("|")})$`) }, (args) => ({ path: args.path.split("/").pop()!, namespace: "fixture-stub" }));
       builder.onLoad({ filter: /.*/, namespace: "fixture" }, ({ path }) => ({ contents: path === "navigation" ? NAVIGATION : BOARD_CLIENT, loader: "js", resolveDir: root }));
       builder.onLoad({ filter: /.*/, namespace: "fixture-stub" }, ({ path }) => ({ contents: STUBS[path], loader: "jsx", resolveDir: root }));
@@ -116,7 +117,7 @@ async function openFixturePage(path: string, width = 1440, height = 1000) {
 const board = "/newsroom/articles";
 const card = (page: Page, lineage: string) => page.locator(`.issue-card[data-issue-id="contentItem:${lineage}"]`);
 const editorBlock = (page: Page) => page.locator("[data-newsroom-article-editor]");
-const subtitleField = (page: Page) => page.locator('[data-newsroom-article-field="subtitle"]');
+const subtitleField = (page: Page) => page.locator('[data-newsroom-article-field="dek"]');
 const unsavedBar = (page: Page) => page.locator("[data-newsroom-article-unsaved-bar]");
 type RecordedBackendCall = { action: string; arguments?: { newVersion?: boolean } };
 const recordedBackendCalls = (page: Page) => page.evaluate(() => (window as unknown as { fixtureCalls: RecordedBackendCall[] }).fixtureCalls);
@@ -216,7 +217,7 @@ const scenarios: Record<string, () => Promise<void>> = {
     try {
       await openStoryInDrawer(page, UNREADABLE_FRONT_MATTER.lineage);
       await page.locator('[data-newsroom-article-view="edit"]').click();
-      for (const field of ["title", "subtitle", "blurb"]) assert.equal(await page.locator(`[data-newsroom-article-field="${field}"]`).isDisabled(), true, `${field} is off`);
+      for (const field of ["title", "dek", "blurb"]) assert.equal(await page.locator(`[data-newsroom-article-field="${field}"]`).isDisabled(), true, `${field} is off`);
       assert.match(await page.locator("[data-newsroom-article-fields-unreadable]").innerText(), /Fix it under Front matter \(YAML\)/);
       assert.equal(await unsavedBar(page).count(), 0, "nothing claims to be unsaved");
       assert.deepEqual(errors, []);

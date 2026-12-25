@@ -19,12 +19,111 @@
       "text": "Progress: children PPY-1d451f, 2c29e5, 2f9b22, 4d74d9, 769d1b, a19b9d, b53c09, b71153 closed. Left: PPY-3b928d, PPY-de0b7a, PPY-00817a.",
       "created_at": "2026-12-12T14:58:46.019859Z",
       "comment_type": "default"
+    },
+    {
+      "id": "7ce7b205-c8ef-43c0-92e6-ae0b39f95d9b",
+      "author": "home",
+      "text": "Board sweep 2026-12-14 (Ryan: close completed issues). Open. Child PPY-de0b7a (MoM newsletters) and PPY-00817a still open; epic needs all four lists running in production.",
+      "created_at": "2026-12-15T01:19:02.252079Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude-code",
+        "model": "claude-sonnet-5-5",
+        "name": "board-sweep"
+      }
+    },
+    {
+      "id": "648faec5-f15c-4fd9-b19f-acc60ae86c93",
+      "author": "home",
+      "text": "WAITING, 2026-12-22, on its last open child PPY-de0b7a: Ryan approving the first real issue on MoM. PPY-00817a and PPY-6111b4 are closed. Close this epic when one daily and one weekly have gone out.",
+      "created_at": "2026-12-22T11:47:53.649788Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-opus-5-6",
+        "name": "Papyrus lead"
+      }
+    },
+    {
+      "id": "7398acca-971c-41f2-b867-440df543f71f",
+      "author": "home",
+      "text": "WAITING on Ryan, 2026-12-22. The one thing left: his approval of the first real MoM issue (PPY-de0b7a). Recommended: yes, today's daily. When to check: right after he approves the daily, which goes at once, and on Monday December 28 at 4:00 AM Eastern for the weekly, if he approves that one too. Look for the Delivery reading sent, Today listing it, and the delivered count. Then close this epic.",
+      "created_at": "2026-12-22T13:39:24.783423Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-opus-5-6",
+        "name": "Papyrus lead"
+      }
+    },
+    {
+      "id": "c87c2bf4-69b6-47e8-b0b3-bf20e57e15c1",
+      "author": "home",
+      "text": "2026-12-22: the MoM daily went out and was delivered (PPY-de0b7a). WAITING on the MoM weekly: Ryan's approval, then the send on Monday December 28, 4:00 AM Eastern.",
+      "created_at": "2026-12-22T15:53:45.739322Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-opus-5-6",
+        "name": "Papyrus lead"
+      }
+    },
+    {
+      "id": "90474d25-abfc-4353-984e-c20f22fabbfe",
+      "author": "home",
+      "text": "WAITING, 2026-12-23, on one thing: Ryan approves the Machines on Machines weekly for December 28 (recommended: yes, after a look). It then goes Monday at 4:00 AM Eastern; close when PPY-de0b7a reads sent and delivered. Its other child, PPY-344991, is an event checked at 7:12 AM today. No agent work is left.",
+      "created_at": "2026-12-23T07:44:39.894788Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-opus-5-6",
+        "name": "Papyrus lead"
+      }
+    },
+    {
+      "id": "75848374-adbf-4037-a55e-7faca75b16b9",
+      "author": "unknown",
+      "text": "2026-12-23, Ryan (by voice, other chat, 17:21Z): no scheduled newsletter emails on any site until the email technology is built, reviewed and tested; manual sends for development and review first, scheduling after. Earlier notes here that wait for the Dec 28 weekly or the Dec 24 daily are out of date: nothing is approved or scheduled to send. Items are not restructured yet; Ryan is being asked whether the start-sending part moves out.",
+      "created_at": "2026-12-23T23:56:42.965440Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-sonnet-5-5",
+        "name": "board-reconcile-2026-12-23"
+      }
+    },
+    {
+      "id": "9eed87b6-7d72-4ab2-912e-463824327837",
+      "author": "unknown",
+      "text": "2026-12-23: stays open until PPY-29311c (PR 2964) and PPY-0c1aac are done; all other children are closed or moved to PPY-56d9c1 (backlog). Close then.",
+      "created_at": "2026-12-24T00:00:26.458052Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-sonnet-5-5",
+        "name": "board-reconcile-2026-12-23"
+      }
+    },
+    {
+      "id": "f2b316eb-006f-42cd-bae4-79c88e1d83bf",
+      "author": "unknown",
+      "text": "Ryan, 2026-12-24 (another chat, relayed by the coordinator): \"Yes start regular emails, I don't see anything to fix. And update the board about that.\" He had reviewed the daily and weekly test emails. The hold on scheduled newsletters is over for Machines on Machines only; the other sites stay on hold. The epic stays open until the daily and weekly have reached subscribers and PPY-0c1aac is done.",
+      "created_at": "2026-12-24T15:01:36.104117Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-sonnet-5-5",
+        "name": "board-reconcile-2026-12-24"
+      }
     }
   ],
   "created_at": "2026-11-16T22:42:25.880031Z",
-  "updated_at": "2026-12-12T14:58:46.221738Z",
+  "updated_at": "2026-12-24T15:01:36.125532Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
-  "custom": {}
+  "custom": {
+    "project_label": "PPY",
+    "source": "shared"
+  }
 }

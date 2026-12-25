@@ -2,7 +2,11 @@ import assert from 'node:assert/strict';
 import { App, Stack } from 'aws-cdk-lib';
 import { Template, Match } from 'aws-cdk-lib/assertions';
 import { Code, Function as LambdaFunction, Runtime } from 'aws-cdk-lib/aws-lambda';
-import { addMcpTools, mcpBrowserOptions, mcpToolsOutput, readerPublication } from '../amplify/mcp-tools/resource';
+import { mkdtempSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { addMcpTools, BUNDLED_SITE_SETTINGS, mcpBrowserOptions, mcpSiteSettingsFiles, mcpToolsOutput, readerPublication } from '../amplify/mcp-tools/resource';
+import { copySiteFiles } from '../amplify/functions/shared/python-bundle';
 const app = new App(); const stack = new Stack(app, 'Test', { env: { account: '123456789012', region: 'us-east-1' } });
 const reader = new LambdaFunction(stack, 'Reader', { runtime: Runtime.PYTHON_3_12, handler: 'index.handler', code: Code.fromInline('def handler(event, context): pass') });
 addMcpTools(stack, { origin: 'https://cms.example', invokerRoleArn: 'arn:aws:iam::123456789012:role/site-compute' }, { endpoint: 'https://graphql.example/graphql', tenant: '', publication: readerPublication('https://public.example'), reader, referenceSingleTenant: true }, Code.fromInline('def handler(event, context): pass'));
@@ -92,3 +96,22 @@ assert.equal(toolsFunctionStorage().some((statement) => statement.actions.some((
 assert.equal(toolsVariables(off).PAPYRUS_CONSOLE_URL, 'https://cms.example/newsroom', 'the console address an answer gives a Story');
 assert.equal(Object.keys(toolsVariables(off)).some(name => /PROJECTOR|STATIC_DIR|CONTENT_ACTIONS/.test(name)), false);
 assert.equal(Object.keys(toolsVariables(on)).some(name => /PROJECTOR|STATIC_DIR|CONTENT_ACTIONS/.test(name)), false);
+
+// The site's own settings reach the tools function as a file of its bundle (PPY-4b669e): the story checks read them there, as the CLI reads web/projection.json. Never an environment variable.
+const siteCheckout = mkdtempSync(join(tmpdir(), 'mcp-site-'));
+mkdirSync(join(siteCheckout, 'web'));
+assert.equal(mcpSiteSettingsFiles(undefined, siteCheckout), undefined, 'a site with no static directory (a shared stack) bundles nothing');
+assert.equal(mcpSiteSettingsFiles('web', siteCheckout), undefined, 'a static directory with no projection.json bundles nothing');
+writeFileSync(join(siteCheckout, 'web', 'projection.json'), '{"site":{"name":"Example"},"urls":{"storyAddress":"id"}}');
+const settingsFiles = mcpSiteSettingsFiles('web', siteCheckout);
+assert.deepEqual(settingsFiles, [{ from: join('web', 'projection.json'), to: 'site_static/projection.json' }]);
+assert.equal(BUNDLED_SITE_SETTINGS, 'site_static/projection.json', 'the path papyrus_content/site_settings.py looks in beside the package');
+const bundleOut = mkdtempSync(join(tmpdir(), 'mcp-bundle-'));
+const previousDirectory = process.cwd();
+process.chdir(siteCheckout);
+try { copySiteFiles(bundleOut, settingsFiles); } finally { process.chdir(previousDirectory); }
+assert.equal(JSON.parse(readFileSync(join(bundleOut, 'site_static', 'projection.json'), 'utf8')).urls.storyAddress, 'id');
+const withSettings = new Stack(new App(), 'WithSettings', { env: { account: '123456789012', region: 'us-east-1' } });
+addMcpTools(withSettings, { origin: 'https://cms.example', invokerRoleArn: 'arn:aws:iam::123456789012:role/site-compute' }, { endpoint: 'https://graphql.example/graphql', tenant: '', publication: '', siteFiles: settingsFiles }, Code.fromInline('def handler(event, context): pass'));
+const settingsVariables = (Object.values(Template.fromStack(withSettings).findResources('AWS::Lambda::Function')) as Array<{ Properties: { Environment: { Variables: Record<string, string> } } }>)[0].Properties.Environment.Variables;
+assert.equal(Object.keys(settingsVariables).some(name => /PROJECTION|SITE_URLS|SETTINGS_JSON/.test(name)), false, 'the settings are in the bundle, not the 4 KB environment');

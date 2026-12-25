@@ -1,12 +1,12 @@
-Feature: Human ratings shape what the public home page features, and an accepted Reference shows its stars
+Feature: Human ratings shape what the public home page features, and the public file never carries them
   An editor's star rating is a stronger signal than the Cyclotron's confidence, so on the automated home pages it overrides it where it exists. One order
   is shared by every selection that ranks References: three, four and five stars first (the most stars first), then the References nobody rated by the
   Cyclotron's confidence, then one and two stars, so a low rating is a real downgrade and sinks a Reference even when the Cyclotron is sure of it. Equal
-  References go to the newest arrival, then to the key. The Cyclotron's confidence stays public as it was. Since 2026-11-04 the stars of an ACCEPTED
-  Reference are public too, as the count (1 to 5) on its record in the snapshot; a pending Reference shows its confidence instead, and a Reference nobody
-  rated shows no stars. Who rated it and when are never published. Each record also carries a rank, its position in the shared order, which is how the build
-  orders the page without reading anyone's rating. A rating that reorders the page, or only changes a count, changes the file and re-renders the pages that
-  read it, through the same debounce as any other change. The "recent" selection with no bucket keeps its newest-accepted order.
+  References go to the newest arrival, then to the key. The Cyclotron's confidence stays public as it was. The star count is never public: the snapshot is readable by anyone, so the count (1 to 5) lives
+  in the private state the task keeps in the projection lock table, and the projection puts it back on the records in memory, by key, when it builds the pages.
+  Who rated it and when are never published either. Each record carries a rank, its position in the shared order, which is how the build orders the page
+  without reading anyone's rating. A rating that reorders the page changes the ranks in the file; a rating that moves no rank changes no byte of it, and
+  the pages that size or order by the rating are drawn again all the same, through the same debounce as any other change. The "recent" selection with no bucket keeps its newest-accepted order.
   The references include can also sort by age: bucket="week" or bucket="day" scores each Reference's stars (or, unrated, its confidence) times 0.5 to the power of its
   age in whole UTC days over a seven-day or one-day half-life, the highest first (Ryan, 2026-12-11: a four-star Reference from today ranks above a five-star one
   from three days ago; quality-ranking.feature). Only the gap between two dates decides their order, so time alone reorders nothing. What follows describes the
@@ -41,7 +41,7 @@ Feature: Human ratings shape what the public home page features, and an accepted
     And a person chose "Accepted six", nobody rated it and the Cyclotron never predicted it
     When the home-page-snapshot task runs
     Then the "confident" grid on "by-confidence/index.html" lists "Accepted one", "Accepted six", "Accepted eight", "Accepted two", "Accepted four", "Accepted seven", "Accepted five", "Accepted three, contact"
-    And the record titled "Accepted six" has no stars
+    And the private state holds no stars for the record titled "Accepted six"
 
   Scenario: Equal ratings go to the newest arrival
     Given editors rated these References: "Accepted two" 3, "Accepted four" 3, "Accepted seven" 3
@@ -79,39 +79,54 @@ Feature: Human ratings shape what the public home page features, and an accepted
     When the home-page-snapshot task runs
     Then the "confident" grid on "confident-weekly/index.html" lists "Accepted one", "Accepted seven", "Accepted six", "Accepted three, contact", "Accepted five", "Accepted four", "Accepted two", "Accepted eight"
 
-  Scenario: An accepted Reference carries its stars, a pending one does not, and nobody's name or time is published
+  Scenario: The public file carries no star, the private state keeps the count, and nobody's name or time is published
     Given editors rated these References: "Accepted one" 5, "Accepted three" 4, "Pending mid" 2
     When the home-page-snapshot task runs
-    Then the record titled "Accepted one" has 5 stars
-    And the record titled "Accepted three, contact" has 4 stars
-    And the record titled "Accepted two" has no stars
-    And the record titled "Pending mid" has no stars
+    Then no record in the file has a star count, and the file does not list stars among its fields
+    And the private state holds 5 stars for the record titled "Accepted one"
+    And the private state holds 4 stars for the record titled "Accepted three, contact"
+    And the private state holds no stars for the record titled "Accepted two"
+    And the private state holds no stars for the record titled "Pending mid"
     And no record in the file names who rated or when
     And no file the site holds mentions who rated or when
     And every record has a rank that is a position in the shared order, from 1 to the number of records
 
-  Scenario: A rating that reorders the page changes the ranks and that record's stars, and re-renders the pages that read the file
+  Scenario: A rating that reorders the page changes the ranks, not the records, and re-renders the pages that read the file
     Given the home-page-snapshot task has run
     When an editor rates "Accepted one" 5 stars and the home-page-snapshot task runs again
     Then the file is written
-    And the only differences in the file are the ranks of the References that moved and the stars of "Accepted one"
+    And the only differences in the file are the ranks of the References that moved
+    And the private state holds 5 stars for "Accepted one" where it held none before
     And the page "by-confidence/index.html" was re-rendered
     And the page "weekly/index.html" was re-rendered
     And no file the site holds mentions who rated or when
 
-  Scenario: A rating that moves nothing still reaches the page, because the page prints the count
+  Scenario: A rating that moves no rank changes no byte of the file, and the pages that show the Reference are still drawn again
     Given the home-page-snapshot task has run
     When an editor rates "Accepted eight" 4 stars and the home-page-snapshot task runs again
-    Then the file is written
-    And the only differences in the file are the ranks of the References that moved and the stars of "Accepted eight"
+    Then the file was not written again
     And the file keeps "Accepted eight" at rank 1
-    And the record titled "Accepted eight" has 4 stars
+    And the private state holds 4 stars for "Accepted eight" where it held none before
+    And the pages that read the file were drawn again
 
-  Scenario: Clearing a rating removes the stars from the record
+  Scenario: Clearing a rating removes it from the private state
     Given editors rated these References: "Accepted one" 5
     And the home-page-snapshot task has run
     When an editor clears the rating of "Accepted one" and the home-page-snapshot task runs again
-    Then the record titled "Accepted one" has no stars
+    Then the private state holds no stars for the record titled "Accepted one"
+
+  Scenario: A site that sizes by stars and cannot find the private ratings is told so and writes no page
+    There is no stand-in: drawing every Reference as unrated would write wrong pages. The message names the command that rebuilds the state.
+    Given the task has written the site's public file
+    And the site cannot find the private ratings
+    When the pages are projected again
+    Then the projection stops, saying the private ratings "are not there to read" and naming "write-home-page-snapshot"
+
+  Scenario: Ratings that do not hold the References of the file are refused, not read as unrated
+    Given the task has written the site's public file
+    And the private ratings hold only the first Reference of the file
+    When the pages are projected again
+    Then the projection stops, saying the private ratings "do not match" and naming "write-home-page-snapshot"
 
   Scenario: A bucket that is not day or week is a build error naming the page
     Given a home-page site with a page whose references include has the bucket "month"

@@ -1,19 +1,19 @@
 """Read and change the list settings document: the ``lists`` kind of the site store, with the guarantees of that store (body in S3, every version kept).
 
-Only an admin who is a person changes it; an agent is blocked and an editor is not authorized. Every change carries a reason, which is the version's note. A change
+An editor or an admin changes it, whoever the actor: the site's function checks the role (``agent_policy.function``), and nothing here asks whether the actor is a person. Every change carries a reason, which is the version's note. A change
 checked against the version it started from: if another admin saved first nothing is written. Changing a list's time is one more version; it changes the schedule
 entry at the next reconcile and the next send, and nothing already decided (``announce.py``).
 """
 from __future__ import annotations
 
 import copy
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any, Callable
 
 from papyrus_content.images.handlers import Caller
 from papyrus_content.site_store import SiteSaveConflict, SiteStore
 
-from .settings import ListSettingsError, fresh, validate_document, validate_list
+from .settings import RETIRED_FIELDS, ListSettingsError, fresh, retired_in, validate_document, validate_list, without_retired
 
 KIND = "lists"
 
@@ -23,37 +23,39 @@ class ListState:
     """A document and the version it is. Version 0 is a site that has never saved one: it has no lists."""
     version: int
     document: dict[str, Any]
+    retired: dict[str, list[str]] = field(default_factory=dict)   # a retired field the stored document still carries, with the lists that carry it: the next save rewrites the document without it
 
     def get(self, list_id: str) -> dict[str, Any] | None:
         return self.document["lists"].get(list_id)
-
-
-def may_change(caller: Caller) -> None:
-    if caller.kind == "agent":
-        raise ListSettingsError("blocked", "An agent may never change a list's settings, at any rung.")
-    if not caller.is_admin:
-        raise ListSettingsError("not_authorized", "Only an admin changes a list's settings.")
 
 
 class ListSettingsStore:
     def __init__(self, site_store: SiteStore):
         self._store = site_store
 
-    def read(self, tenant_id: str) -> ListState:
+    def read(self, tenant_id: str, *, rewriting: bool = False) -> ListState:
+        """The live document. One that still stores a retired field (``settings.RETIRED_FIELDS``) is refused in words, so nothing reads it in two ways. ``rewriting`` is for the readers
+        that prepare a change (``show``, ``check``) and for the change itself, which saves the document without the field: they get the lists as the save would store them and
+        ``ListState.retired`` says what was left out, so nothing is ignored unseen."""
         version = self._store.current_version(tenant_id, KIND)
         if version == 0:
             return ListState(0, fresh())
-        return ListState(version, validate_document(self._store.read_version(tenant_id, KIND, version)))
+        stored = self._store.read_version(tenant_id, KIND, version)
+        retired = retired_in(stored)
+        if retired and not rewriting:
+            field, lists = next(iter(retired.items()))
+            raise ListSettingsError("retired_field", f"The stored lists still carry {field} on {', '.join(lists)}. {RETIRED_FIELDS[field]} Save any list once with `papyrus announcements lists update` "
+                                                     "(the entry without the field): the save rewrites the whole document without it.")
+        return ListState(version, validate_document(without_retired(stored)), retired=retired)
 
     def change(self, tenant_id: str, caller: Caller, reason: str, edit: Callable[[dict], None]) -> ListState:
-        may_change(caller)
         if not isinstance(reason, str) or not reason.strip():
             raise ListSettingsError("invalid_input", "A change to a list needs a reason.")
-        state = self.read(tenant_id)
+        state = self.read(tenant_id, rewriting=True)
         document = copy.deepcopy(state.document)
         edit(document)
         document = validate_document(document)
-        if document == state.document:
+        if document == state.document and not state.retired:
             return state
         try:
             version = self._store.save(tenant_id, KIND, document, caller.subject, note=reason.strip(), expected_version=state.version)
@@ -134,3 +136,48 @@ def apply_request(store: ListSettingsStore, tenant_id: str, caller: Caller, requ
     if not isinstance(entry, dict):
         raise ListSettingsError("invalid_input", "The list's entry is an object.")
     return store.set_list(tenant_id, caller, list_id, entry, reason=reason)
+
+
+# --- the deploy's migration ---------------------------------------------------------------------------------------------------------------------
+
+DEPLOY_MIGRATION = "retired-list-fields"
+MIGRATION_BY = "deploy"
+
+
+def remove_retired_fields(site_store: SiteStore, tenant_id: str) -> dict[str, Any]:
+    """Save the stored lists once more without the fields that were removed (``settings.RETIRED_FIELDS``), when the live document still holds any. A schema migration, never a settings
+    decision: a retired field has no meaning left, so nothing a person chose changes. Idempotent by content: a document without one is not written, so every deploy can ask. The
+    save is checked against the version it read, so a change saved meanwhile is never overwritten (``SiteSaveConflict``: the next deploy asks again). Runs where the lists are
+    written, the agent-policy function (``agent_policy/function.py``)."""
+    store = ListSettingsStore(site_store)
+    version = site_store.current_version(tenant_id, KIND)
+    if version == 0:
+        return {"listRetired": "no lists"}
+    state = store.read(tenant_id, rewriting=True)
+    if not state.retired:
+        return {"listRetired": "none", "version": state.version}
+    try:
+        saved = site_store.save(tenant_id, KIND, state.document, MIGRATION_BY, note="removed retired list fields: " + ", ".join(sorted(state.retired)), expected_version=state.version)
+    except SiteSaveConflict:
+        return {"listRetired": "changed meanwhile", "version": state.version}
+    return {"listRetired": "removed", "removed": state.retired, "version": saved}
+
+
+class RetiredListFieldsFailed(RuntimeError):
+    """Asking the site's function to take the retired list fields out failed. Names the site and the reason; nothing was changed and the next deploy asks again."""
+
+    def __init__(self, site: str, cause: Exception) -> None:
+        super().__init__(f"The retired list fields of {site} were not removed: {type(cause).__name__}: {cause}. Nothing was changed; the next deploy tries again.")
+        self.site = site
+
+
+def ensure_retired_list_fields_removed(invoke: Callable[[dict[str, Any]], dict[str, Any]], *, tenant_id: str | None, site: str) -> dict[str, Any]:
+    """The deploy's step: ask the agent-policy function (the writer of the lists) to take the retired fields out of the stored lists. ``invoke(event)`` is the direct invocation and
+    answers the function's JSON. A refusal or a failure raises and the next deploy asks again."""
+    try:
+        answer = invoke({"deployMigration": DEPLOY_MIGRATION, "tenantId": tenant_id or ""})
+        if not answer.get("ok"):
+            raise RuntimeError(str(answer.get("message") or answer.get("error") or "refused"))
+    except Exception as error:   # noqa: BLE001 - the deploy needs the site and the reason, whatever failed
+        raise RetiredListFieldsFailed(site, error) from error
+    return {key: value for key, value in answer.items() if key != "ok"}

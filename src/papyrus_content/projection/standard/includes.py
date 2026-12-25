@@ -28,7 +28,13 @@ source) says where generated blocks go::
               slots of ``listings.prominence`` and ``lead``, ``feature`` and ``briefs`` (how many briefs the side column of its newspaper front is sent; or
               ``streamRows``, a cap in rows of three after the cards beside the lead and the features) override them. The ranking only sorts the plain cards. ``prominence="none"``
               (and no attribute) is the plain list, and so is a block where no Story is featured. It goes with the default grid (no ``tag``, not ``layout="bare"``) and
-              with groups; a hook that builds its own markup calls ``page.prominent`` instead. A card hook that takes ``tier`` is told ``lead``, ``feature`` or ``minimum``.
+              with groups; a hook that builds its own markup calls ``page.prominent`` instead. A card hook that takes ``tier`` is told ``lead``, ``feature`` or ``minimum``. With no card hook
+              the standard front end draws the cards: ``card`` is one of ``components.CARD_VARIANTS`` (``lead``, ``large``, ``small``, ``post``, ``cover``, ``featured``,
+              ``brief``, ``line``) and each tier is drawn as a lead, a feature or a brief (docs/standard-site.md, Prominence tier cards).
+              ``layout="front"`` (with ``prominence``) draws the listing or its groups in the standard front layout (``front_layout.py``): the section's name linked to its
+              page, the newspaper front, ``more`` under it. ``by="field:<name>"`` reads a Story's section from that front matter field, for groups and for ``section``.
+``top``       the head of an index page in the front layout: the best Story as a large lead (it always shows, whatever its age), a side column of the site's own
+              blocks (``side="about,links"``) and a panel of the latest ``posts``; a part with nothing to show is not drawn. See ``front_layout.py``.
 ``showcase``  the logo wall of the ``showcase`` settings.
 ``form``      a ``forms`` entry of ``projection.json``.
 ``references`` a grid of Reference cards from the home-page snapshot (see ``home_page_blocks.py``); needs ``homePage`` in
@@ -50,7 +56,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import date
 
-from . import home_page_blocks, knowledge_blocks
+from . import front_layout, home_page_blocks, knowledge_blocks
 from .config import STORY_BUCKETS, StandardSettings
 from .entries import StandardEntry, sorted_by
 from .page_ledger import PageLedger
@@ -59,14 +65,15 @@ from .prominence_config import BLOCK_KINDS
 from .select import Selection, selection_from_mapping
 from .story_order import rank_entries
 
-KINDS = ("listing", "showcase", "form", "block", "references", "threads")
+KINDS = ("listing", "top", "showcase", "form", "block", "references", "threads")
 LISTING_ATTRIBUTES = {
     "kind", "collection", "sections", "tags", "allTags", "notTags", "types", "notTypes", "sort", "ties", "bucket", "count", "skip", "card", "layout", "tag", "class",
-    "type", "section", "per", "fallback", "unique", "counts", "heading", "more", "prominence", "lead", "feature", "streamRows", "briefs",
+    "type", "section", "per", "fallback", "unique", "counts", "heading", "more", "prominence", "lead", "feature", "streamRows", "briefs", "by",
 }
 STORY_LEDGER_PREFIX = "story:"
 WRAPPER_TAGS = ("ul", "ol", "div", "section")
-LAYOUTS = ("grid", "bare")
+LAYOUTS = ("grid", "bare", front_layout.LAYOUT)
+FIELD_PREFIX = "field:"
 
 
 def _number(attributes: Mapping, name: str, source: str) -> int | None:
@@ -105,8 +112,13 @@ def check(attributes: Mapping, settings: StandardSettings, source: str) -> str:
             raise ValueError(f"{source}: ::include listing bucket must be one of {', '.join(STORY_BUCKETS)}, got {attributes['bucket']!r}")
         _check_groups(attributes, source)
         _check_prominence(attributes, source)
+        _check_by(attributes, source)
+        if front_layout.is_front(attributes) and prominence_kind(attributes) is None:
+            raise ValueError(f"{source}: ::include listing layout=\"front\" draws the prominence rows, so it needs prominence (one of {', '.join(BLOCK_KINDS)})")
         _number(attributes, "count", source)
         _number(attributes, "skip", source)
+    elif kind == "top":
+        _check_top(attributes, settings, source)
     elif kind == "form":
         if not any(form.id == attributes.get("id") for form in settings.forms):
             raise ValueError(f"{source}: ::include form names {attributes.get('id')!r}, which projection.json does not define")
@@ -128,6 +140,36 @@ def check(attributes: Mapping, settings: StandardSettings, source: str) -> str:
     elif set(attributes) - {"kind"}:
         raise ValueError(f"{source}: ::include {kind} takes no attributes")
     return kind
+
+
+def _check_top(attributes: Mapping, settings: StandardSettings, source: str) -> None:
+    unknown = set(attributes) - front_layout.TOP_ATTRIBUTES
+    if unknown:
+        raise ValueError(f"{source}: ::include top has unknown attributes: {', '.join(sorted(unknown))}")
+    if not attributes.get("type"):
+        raise ValueError(f"{source}: ::include top needs type: the Story type its lead is chosen from")
+    if any(name in attributes for name in ("postsCount", "postsHeading", "postsMore", "postsMoreLabel")) and "posts" not in attributes:
+        raise ValueError(f"{source}: ::include top postsCount, postsHeading, postsMore and postsMoreLabel go with posts (the type its panel lists)")
+    for listing in front_layout.top_listings(attributes):
+        check(listing, settings, source)
+
+
+def _check_by(attributes: Mapping, source: str) -> None:
+    if "by" not in attributes:
+        return
+    if not (attributes["by"].startswith(FIELD_PREFIX) and attributes["by"][len(FIELD_PREFIX):].strip()):
+        raise ValueError(f"{source}: ::include by names a front matter field (by=\"field:beat\"), got {attributes['by']!r}")
+    if not is_group(attributes) and "section" not in attributes:
+        raise ValueError(f"{source}: ::include by goes with sections=\"N\" or section: it says where a Story's section is read from")
+
+
+def topic_of(entry: StandardEntry, attributes: Mapping) -> str | None:
+    """The section a listing files a Story under: its stored section, or with ``by="field:<name>"`` that front matter field (a site that files its editorial
+    Stories in one stored section and names the beat each is about in a field)."""
+    if "by" not in attributes:
+        return entry.topic
+    value = entry.data.get(attributes["by"][len(FIELD_PREFIX):].strip())
+    return str(value).strip() or None if value is not None and not isinstance(value, (list, dict)) else None
 
 
 def is_group(attributes: Mapping) -> bool:
@@ -208,9 +250,17 @@ def _refinement(attributes: Mapping) -> dict:
         keys["types"] = attributes["type"]
     if "section" in attributes:
         keys["sections"] = attributes["section"]
-    if is_group(attributes):
+    if is_group(attributes) or "by" in attributes:   # with ``by`` the section is a field's value, which _selected matches
         keys.pop("sections", None)
     return {key: ",".join(_names(value)) for key, value in keys.items()}
+
+
+def _selected(selection: Selection, entries: list[StandardEntry], attributes: Mapping) -> list[StandardEntry]:
+    found = selection.select(entries)
+    if "by" in attributes and "section" in attributes:
+        wanted = _names(attributes["section"])
+        return [entry for entry in found if topic_of(entry, attributes) in wanted]
+    return found
 
 
 def _listing_selection(attributes: Mapping, settings: StandardSettings) -> tuple[Selection, str, str]:
@@ -290,10 +340,10 @@ def listing_placement(
     """The Stories a ``listing`` include shows and which of them are featured (a plain :class:`Placed` unless the include asks for ``prominence`` and a Story is in
     its dwell window). ``entries`` of the result is :func:`listing_entries`. A group listing has no single placement: see :func:`listing_groups`."""
     selection, sort, ties = _listing_selection(attributes, settings)
-    chosen = _unclaimed(_ranked(selection.select(entries), sort, ties, attributes, settings, stars, as_of), attributes, ledger)
+    chosen = _unclaimed(_ranked(_selected(selection, entries, attributes), sort, ties, attributes, settings, stars, as_of), attributes, ledger)
     fallback = _fallback_selection(selection, attributes)
     if not chosen and fallback is not None:
-        chosen = _unclaimed(_ranked(fallback.select(entries), sort, ties, attributes, settings, stars, as_of), attributes, ledger)
+        chosen = _unclaimed(_ranked(_selected(fallback, entries, attributes), sort, ties, attributes, settings, stars, as_of), attributes, ledger)
     skip = _number(attributes, "skip", "::include") or 0
     count = _number(attributes, "count", "::include")
     placed = _placed(chosen[skip:], attributes, settings, stars, as_of, count)
@@ -329,19 +379,19 @@ def listing_groups(
     The sections are ordered by the rank of the best Story each would show, in one ranking over every type the include may use; items without a section are not a group."""
     selection, sort, ties = _listing_selection(attributes, settings)
     fallback = _fallback_selection(selection, attributes)
-    primary = _unclaimed(_ranked(selection.select(entries), sort, ties, attributes, settings, stars, as_of), attributes, ledger)
-    backup = _unclaimed(_ranked(fallback.select(entries), sort, ties, attributes, settings, stars, as_of), attributes, ledger) if fallback is not None else []
+    primary = _unclaimed(_ranked(_selected(selection, entries, attributes), sort, ties, attributes, settings, stars, as_of), attributes, ledger)
+    backup = _unclaimed(_ranked(_selected(fallback, entries, attributes), sort, ties, attributes, settings, stars, as_of), attributes, ledger) if fallback is not None else []
     position = {entry.item_id: place for place, entry in enumerate(_ranked([*primary, *backup], sort, ties, attributes, settings, stars, as_of))}
     topics: dict[str, list[StandardEntry]] = {}
     for entry in primary:
-        if entry.topic:
-            topics.setdefault(entry.topic, []).append(entry)
+        if topic := topic_of(entry, attributes):
+            topics.setdefault(topic, []).append(entry)
     for entry in backup:
-        if entry.topic and entry.topic not in topics:
-            topics.setdefault(entry.topic, [])
+        if (topic := topic_of(entry, attributes)) and topic not in topics:
+            topics.setdefault(topic, [])
     for topic, found in topics.items():
         if not found:
-            found.extend(entry for entry in backup if entry.topic == topic)
+            found.extend(entry for entry in backup if topic_of(entry, attributes) == topic)
     ordered = sorted(topics.items(), key=lambda item: position[item[1][0].item_id])
     counts = per_counts(attributes)
     groups: list[Group] = []
@@ -358,11 +408,21 @@ def depends_of(attributes: Mapping) -> tuple[str, ...]:
     return tuple(part.strip() for part in attributes.get("depends", "").split(",") if part.strip())
 
 
+def _with_tops_expanded(found: list[dict]) -> list[dict]:
+    """A ``top`` as the include itself (its words and its side blocks, which read what ``depends`` names) followed by the listings it is made of."""
+    expanded: list[dict] = []
+    for attributes in found:
+        expanded.append(attributes)
+        if attributes.get("kind") == "top":
+            expanded += front_layout.top_listings(attributes)
+    return expanded
+
+
 def include_inputs(includes: list[dict], entries: list[StandardEntry], settings: StandardSettings, stars: Mapping[str, int] | None = None, as_of: date | None = None) -> list:
     """What a page's includes render from, as JSON-able data: the full fingerprint of each entry a listing shows (or a block reads)."""
     inputs: list = []
     ledger = PageLedger()   # a listing with unique="true" shows what the earlier ones left, so its inputs are worked out in the page's order
-    for attributes in includes:
+    for attributes in _with_tops_expanded(includes):
         kind = attributes.get("kind")
         if kind == "listing" and is_group(attributes):
             groups = listing_groups(attributes, entries, settings, stars, as_of, ledger)
@@ -372,7 +432,7 @@ def include_inputs(includes: list[dict], entries: list[StandardEntry], settings:
         elif kind == "listing":
             placed = listing_placement(attributes, entries, settings, stars, as_of, ledger)
             inputs.append([dict(attributes), [entry.fingerprint(full=True) for entry in placed.entries], *([placed.tiers] if placed.tiers else [])])
-        elif kind == "block":
+        elif kind in ("block", "top"):
             wanted = depends_of(attributes)
             chosen = [entry for entry in entries if "*" in wanted or (entry.topic or "@root") in wanted]
             inputs.append([dict(attributes), [entry.fingerprint(full=True) for entry in chosen]])

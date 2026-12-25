@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "97fd4963-7fc0-4341-9a4e-631b370d97a0",
+  "issue_id": "PPY-3b3f0710-032f-424f-a456-096673498ee9",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-15T16:29:32.384Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "No command changes a monitor's router settings (holds, decisions, postSinceHours, cyclotron)",
+    "description": "PR #2842 (v6.34) removed the router-config files; router-level fields of an existing monitor were edited in those files. monitors update has no options for holdDecisions, decisions, postSinceHours or cyclotron, so lifting a hold now has no command. Add them to monitors update (CLI and MCP), with docs and tests. Also: feed-metr has schedules but no CONFIG record, and x-news-mom has a dry-run router config with no CONFIG; neither is on the roster (decide: migrate or remove).",
+    "issue_type": "bug",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": null,
+    "labels": [],
+    "agent": {
+      "platform": "claude-code",
+      "model": "claude-opus-5-5",
+      "name": "coordinator"
+    }
+  }
+}

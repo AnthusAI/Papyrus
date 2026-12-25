@@ -26,7 +26,7 @@ accepts a `sourceUrl` on its own host (a `feed` on a host in `FEED_HOSTS`: `rss.
 Cyclotron per publication) or `direct` (deliver every collected item to every configured publication,
 recorded as the monitor's own rule; no Cyclotron block, no feedback). Seed a TTAB monitor with
 `seed_config.py --monitor-id ttab --source-type ttab-decisions --interval-seconds 86400` and
-a router config file `infra/monitoring/router-config/ttab.json` with `"decisions": "direct"` ([router config in Git](#router-config-in-git)). A third value,
+a router config with `"decisions": "direct"` ([router config in the table](#router-config-in-the-table)). A third value,
 `hold`, is for a publication that has no Cyclotron yet: the router collects and enriches its items and never
 decides; the config needs no `cyclotron` block (see [web search](#web-search-monitors-web-search)).
 
@@ -183,7 +183,7 @@ posted](#hold-settles-what-was-already-posted) for a held monitor that does carr
 Distinctive's own run, re-seed its router config with `decisions: "cyclotron"` and the cyclotron block. (Stale as of 2026-12-10: the stored
 `web-distinctive` config already carries a `cyclotron` block naming Distinctive's own run, with `decisions: "hold"`.) Every web router config
 is `mode: "live"` and held: enrichment runs, no decide request is posted, and the receipt says
-`stoppedBy: decisions_held`. The six shared monitors' router configs are now in Git (`infra/monitoring/router-config/web-<id>.json`, [router config in Git](#router-config-in-git)); as stored on 2026-12-10 they say
+`stoppedBy: decisions_held`. The six shared monitors' router configs are in the table ([router config in the table](#router-config-in-the-table)); as stored on 2026-12-10 they say
 `decisions: "hold"` with `holdDecisions: false` and a `cyclotron` block (settle only), and `postSinceHours: 48`. Release by setting `decisions` to `"cyclotron"` in each file and releasing. Cyclotron items from a web monitor carry `values.source: "web-search"`; the Cyclotron must accept that source.
 
 **Queries (drafting).** One query per enabled newsroom section plus one for the site (see [search monitors](search-monitors.md#queries-per-section)).
@@ -321,10 +321,10 @@ Nothing here has been deployed. In account 712236451410 with `AWS_PROFILE=papyru
    ```sh
    TABLE=$(aws ssm get-parameter --name /papyrus/monitoring/table-name --query Parameter.Value --output text)
    python3 infra/monitoring/seed_config.py --table "$TABLE" --monitor-id huggingface --source-type huggingface-models --file shipped-huggingface-config.json
-   # the router config is the file infra/monitoring/router-config/huggingface.json (starts in dry-run); a release applies it
+   # the router config is the monitor's CONFIG#router record (`monitors create --routing` starts it in dry-run)
    ```
 4. Check a dry run, then flip: `aws lambda invoke --function-name papyrus-monitoring-collector --cli-binary-format raw-in-base64-out --payload '{"monitorId":"huggingface","force":true}' /dev/stdout`, read the `RUN#` receipt and the router's dry-run receipts
-   (`wouldDeliver`), then set `mode` to `live` in the monitor's router config file (`infra/monitoring/router-config/huggingface.json`) and release.
+   (`wouldDeliver`), then set `mode` to `live` in the monitor's router config record.
 5. Load history, dry run first, then apply (repeat the apply until it reports `complete`):
    ```sh
    papyrus monitors backfill-history --monitor huggingface --since 2025-10-25T00:00:00Z
@@ -470,7 +470,7 @@ python3 infra/monitoring/seed_config.py --table "$TABLE" --monitor-id papers-hug
 ```
 
 A monitor also needs what any monitor needs: its collect and route schedules, which `papyrus-monitoring.yaml` has for these three
-(routing at minutes 6, 23 and 51), and `infra/monitoring/router-config/<id>.json` for its publications
+(routing at minutes 6, 23 and 51), and the `CONFIG#router` record for its publications
 (`decisions: cyclotron` with the shared `cyclotron` block, or `hold` while a site has no Cyclotron). The ids are already in the
 Monitoring page's `MONITOR_IDS` (`monitoring_view.py`), so the page lists them as soon as they have items.
 
@@ -508,7 +508,7 @@ host, the template carries the schedules). Nobody deploys it by hand: merging th
 `.github/workflows/stack-deploy.yml`, which builds the zips and creates, checks and executes the change set through GitHub OIDC; the pull
 request shows the same change set as a read-only dry run in its job summary (`infra/pipeline/README.md`). The change set should add the
 two schedules and the code updates, and nothing else; read it before merging. Until it runs, the schedules do not
-exist and the `metr.org` host is refused. After the deploy, a person (not CI) seeds the table with the `seed_config.py` command above; the release applies `infra/monitoring/router-config/feed-metr.json` for the publications (`decisions: cyclotron`, or `hold`
+exist and the `metr.org` host is refused. After the deploy, a person (not CI) seeds the table with the `seed_config.py` command above; a person writes its `CONFIG#router` record for the publications (`decisions: cyclotron`, or `hold`
 while a site has no Cyclotron).
 
 **Gherkin.** `monitoring-paper-feeds`. Recorded responses are in `procedures/newsroom/tests/fixtures/feeds`.
@@ -637,7 +637,7 @@ new, so the decisions on jobs already posted are delivered even while the monito
   delivered as usual and the ended binding keeps its `ended` mark. A later `decisions` change does not re-post a refused story; an operator who wants
   one asked again removes its `final` by hand, as for any refusal. A monitor that is only `holdDecisions: true` keeps the live behaviour (drop, re-post
   once the hold is lifted).
-- **Doorbell.** The roster `infra/monitoring/router-config/monitors.txt` (shipped in the router zip, read by `monitor_roster()`) lists every monitor that can hold a router config, so a bell for a `web-*` or `papers-*` job finds its pointer. Add a new monitor there.
+- **Doorbell.** The roster (the `MONITORS` partition of the table, read by `monitor_roster()`) lists every monitor that can hold a router config, so a bell for a `web-*` or `papers-*` job finds its pointer. `monitors create` adds a new monitor to it.
 - **Safety net.** `papyrus-monitoring-held-router-collect` (`rate(15 minutes)`, state `DecisionCollectionState`; the name is older than what it
   does) invokes the router with `{"task":"collect","allMonitors":true}`; the handler reads each roster monitor's stored config and starts one
   `collect` per monitor that is live and enabled with a cyclotron block, held or not, **and has a job due** in its due index (one key read and one
@@ -812,7 +812,7 @@ On 2026-12-06 and 2026-12-07 the collect asked the lab about every pending job o
 calls and 9 million write units a day while one wedged lab job blocked thousands of decisions. The collect now works like this:
 
 - **Overdue only.** A job is overdue `DECISION_OVERDUE_SECONDS` (600 s) after it was posted. A healthy decision answers inside the router's own wait
-  (`cyclotron.pollSeconds`, 150 s in `router-config/hn.json`) and rings its bell seconds after it was posted; four times that wait with no answer
+  (`cyclotron.pollSeconds`, 150 s in hn's router config) and rings its bell seconds after it was posted; four times that wait with no answer
   means a slow job or a lost bell. Before that the collect asks nothing. The route pass follows the same rule for stored jobs: a job it did not just post is asked about only
   when its bell rang or it is overdue.
 - **An index, not a scan.** Every posted job has a pointer row (`JOB#<jobId>`, see the [doorbell](#decision-ready-events)). While the job waits, the pointer
@@ -872,30 +872,26 @@ aws dynamodb query --table-name "$TABLE" --key-condition-expression 'pk = :p AND
 aws dynamodb get-item --table-name "$TABLE" --key '{"pk":{"S":"MONITOR#hn"},"sk":{"S":"ROUTE#<sourceId>#000001"}}'
 ```
 
-## Router config in Git
+## Router config in the table
 
-A monitor's router config (the `CONFIG#router` item of `MONITOR#<monitorId>`) is one JSON file in `infra/monitoring/router-config/`, named for the monitor
-(`hn.json`, ...). The file is the item without its key. Nothing writes these items by hand: the `papyrus-monitoring` stack runs
-`papyrus_content.monitoring_router_config` as the custom resource `RouterConfigApplier` on every release that changes a file (the files ship in the router zip,
-so a changed file is a changed zip key), with its own role that can only `GetItem` and `PutItem` on the table. Merging the change to `main` is the deploy, like any
-stack change (`.github/workflows/stack-deploy.yml`), so the deploy role gets no table access. (The one pipeline-roles change it needed is the pipeline service role's permission to start the applier's function, `RunTheCustomResources` in `infra/pipeline/papyrus-stack-pipeline.yaml`, like the other custom resources.)
+> **Decision reversed, 2026-12-14 (PPY-596f35); the move finished 2026-12-15 (PPY-480dea).** Ryan: "this is the kind of thing that really belongs in DynamoDB or something... I'm going to constantly be telling agents to make changes to the way that the monitors are set up. And like it needs to all just be kind of done through the normal API that we already use for the CLI and the MCP for all the other stuff. Seems like we're cleaning up a technical debt item here because it should have already been done that way in the first place." Every monitor's definition (its `CONFIG`, its `CONFIG#router` routing and Cyclotron blocks, its X binding) is data, changed through the data API on the CLI, the MCP and a console screen. There are no router config files in Git, no `RouterConfigApplier` custom resource and no `BookmarkMonitorConfig` stack parameter: the table is the one place.
 
-- **What a file says.** The shape under [Config shape](#config-shape): `mode`, `enabled`, `holdDecisions`, `decisions`, `postSinceHours`, `cyclotron`, and the `publications` list. Each publication
+A monitor's router config is the `CONFIG#router` item of `MONITOR#<monitorId>`, beside its `CONFIG` (the source settings) and `STATE`. The roster of monitors is the `MONITORS` partition (one `MONITOR#<id>` row each), which the router reads for the doorbell and the safety-net collect (`monitor_roster()`).
+
+- **What it says.** The shape under [Config shape](#config-shape): `mode`, `enabled`, `holdDecisions`, `decisions`, `postSinceHours`, `cyclotron`, and the `publications` list. Each publication
   entry carries `publicationId`, `site`, `appsyncEndpoint`, `monitorStories` (vector index and bucket, copied from the site's `amplify_outputs.json`), and for anything that
   starts a procedure on the site's runner: `openaiKeyParameter` (the SSM SecureString `/amplify/shared/<amplifyAppId>/OPENAI_API_KEY`, a name, never a key) and optional `procedureTriggers`.
   **A site's automations (Run now, translate on publish, Stage Bots) need its entry on the `hn` router to have `openaiKeyParameter`**: they refuse to start without it.
-- **No ids in files; references instead.** This repository is public, so a file holds no account id, endpoint host or Cyclotron id. It holds references the applier resolves at deploy time, and a reference that does not resolve fails the deploy: `${AccountId}` and `${CyclotronInvokerRoleArn}` (stack values); `${AppSyncEndpoint:<Site>}` (the endpoint of the AppSync API the stack's `<Site>ApiId` parameter names, read with `appsync:GetGraphqlApi`); `${Ssm:/papyrus/monitoring/...}` (a String parameter). The Cyclotron's own API endpoint, account id and standing run id are held by the Cyclotron, so they come from three SSM String parameters, `/papyrus/monitoring/cyclotron/endpoint`, `/papyrus/monitoring/cyclotron/account-id` and `/papyrus/monitoring/cyclotron/run-id`, which exist before the release that first applies the files. A new run or binding changes the parameter (and `bindingRevision` in the file).
-- **Change one.** Edit the file, open a pull request (tests run every file through the router's own validator, so a config the router would refuse never merges; the stack dry run lists the change), merge. The release
-  writes the item. A release that changes no file writes nothing: the apply is idempotent, and it replaces an item whole, so a field taken out of the file is taken out of the table.
-- **Add a monitor, or bring an existing one under Git.** Add its file (for an existing monitor, its stored item without `pk` and `sk`; `aws dynamodb get-item` on `MONITOR#<id>` / `CONFIG#router` shows it). A monitor with no file is never touched, and removing a file or the stack deletes nothing. Files exist for `hn`, `papers-arxiv-ai`, `papers-arxiv-security`, `papers-huggingface` and the six shared web monitors (`web-anth-us`, `web-p-apyr-us`, `web-threat-intelligence`, `web-data-parade`, `web-pilobol-us`, `web-shipped`); each reproduces the stored item as it was on 2026-12-10 plus `postSinceHours`. `ttab` (Distinctive Mark's TTAB rulings) reproduces its stored item without the retired `maxItemsPerRun` and `feedback`, and adds the publication's `tenantId` and `siteBucket` (PPY-e5ccf1). The applier reads every `*.json` in the directory (no list to add to; `monitors.txt` is the doorbell's roster, not a list of files). `web-distinctive` has no file yet: its `cyclotron.runId` is Distinctive's own run, which has no `/papyrus/monitoring/` SSM parameter to reference, and a file cannot hold the id. Until the Cyclotron publishes that parameter its stored entry names no tenant (PPY-a0bed2). Other monitors' stored items stay as they are until their files are added.
-- **Lifting a hold** is an edit to the file: for a `decisions: "hold"` monitor set `decisions` to `"cyclotron"` (and `holdDecisions` to `false` where the file has it; `papers-arxiv-ai` also needs `mode` set to `"live"`); for `hn` set `holdDecisions` to `false`. With `postSinceHours` set, only recent items are posted.
-- **A bad file fails the deploy** before anything is written (the stack update rolls back; the message names the file). The custom resource's function is `papyrus-monitoring-RouterConfigApplierFunction-*`; its log group is `/aws/lambda/` plus that name.
-- **Emergency off**: set `enabled` to `false` in the file and release, or `ScheduleState=DISABLED` on the stack for the schedules.
-- `seed_router_config.py` is retired; there is no second way to write these items. `seed_web_monitors.py` still creates a web monitor's router config if none is stored (it never replaces one); once the monitor has a file, the file owns the item.
+- **Read one.** `papyrus monitors status <id>` (add `--scope all` as an admin to see every site's routing and the source settings of a shared monitor); `papyrus monitors list`.
+- **Change one.** `papyrus monitors update <id> --routing '{...}'` changes your site's routing entry, `--settings` the monitor's own settings (an admin with `--scope all` for a shared monitor's source); every change is checked against the router's own validator, listed in full when refused, and recorded with who made it. `monitors enable` and `disable` pause or resume.
+- **Add a monitor.** `papyrus monitors create <id> --type <type> --routing '{...}'` (disabled until `monitors enable`). It registers the roster row, so the doorbell and the safety net see it.
+- **What no command changes yet.** The router-level fields of an existing config (`holdDecisions`, `decisions`, `postSinceHours`, `cyclotron`) are written when a monitor is created and have no `monitors update` flag; until one exists they are changed with a documented one-off by an operator, never by editing a file.
+- **The move.** `papyrus monitors migrate` (operator lane, dry run first, idempotent) seeded the roster from the old `monitors.txt` and moved the saved-posts entries of the old stack parameter into each monitor's own `binding` and `xRead`. It ran on 2026-12-15. The router configs were already in the table, written by the old applier; they were not copied.
+- `seed_router_config.py` is retired; `seed_web_monitors.py` still creates a web monitor's router config if none is stored (it never replaces one).
 
 ## Config shape
 
-`docs/monitoring-router-config.example.json`; kept as one file per monitor in `infra/monitoring/router-config/` ([router config in Git](#router-config-in-git)).
+`docs/monitoring-router-config.example.json`; stored as the `CONFIG#router` item of each monitor ([router config in the table](#router-config-in-the-table)).
 
 ```json
 {"mode": "dry-run|live", "enabled": true,
@@ -930,8 +926,8 @@ prediction requests of, only items observed within the last N hours. It is a low
 older rows are never read. They are not deleted and not made final: they keep their place, and lowering the bound or removing it brings them
 back. The `decided` partition (References still to deliver for items already decided; delivering posts nothing to the Cyclotron), an
 editor's imported email candidates (`email-references` lane), the polling of jobs already posted (the `job-polls` index and the doorbell)
-and feedback are never bounded. A `direct` config refuses it (it posts nothing to the Cyclotron). Every file in
-`infra/monitoring/router-config/` with a `cyclotron` block sets `"postSinceHours": 48`, so lifting a hold does not post a backlog
+and feedback are never bounded. A `direct` config refuses it (it posts nothing to the Cyclotron). Every router config
+with a `cyclotron` block is set to `"postSinceHours": 48`, so lifting a hold does not post a backlog
 (Hacker News held about 13,000 old items and 852 old prediction requests). Spec: `features_backend/monitoring/monitoring-router-post-since.feature`.
 
 Editor feedback is sent under the publication's *current* `cyclotron.bindingRevision`, never the revision stored
@@ -1048,7 +1044,7 @@ never saw a vote again once it had been sent. The cost now follows the number of
 
 `accepted` maps to `include` and `rejected` to `exclude` for that publication's output. **Whose vote it is comes from the recorded actor kind, never from the name in `curationStatusUpdatedBy`** (decided 2026-12-12, PPY-e6d63c: Threat Intelligence's 25 curated References carried labels such as "Ryan via TI-c46828 E2E agent", "Papyrus content CLI" and "ChatGPT", which the old label test rejected, so its curation taught nothing). One shared rule, `reference_vote.vote_standing` / `is_person_vote`, answers it for the feedback pass, [automatic acceptance](#automatic-acceptance) (its votes, its delay and the "an editor touched it" guard), the section and relevance training, the idea signals and the priming export:
 
-* **person**: `curationActorKind` is `human` (a signed-in person's own vote, CLI or newsroom, including a vote an agent relayed under a delegation that person approved: the writer records those as `human` with `curationDelegation`), or it is `agent` and `curationDelegation` records a named person's instruction (a `delegationId` the person granted, or `onInstructionOf` with the `instruction` or `quote`). The reviewer sent for the second kind is the named person.
+* **person**: `curationActorKind` is `human` (a signed-in person's own vote, CLI or newsroom, including a vote an agent relayed under a delegation that person approved: the writer records those as `human` with `curationDelegation`), or it is `agent` and `curationDelegation` records a named person's instruction (a `delegationId` the person granted, or `onInstructionOf` with the `instruction` or `quote`). The reviewer sent for the second kind is the named person. An agent records one with `references approve|reject|set-rating --on-instruction-of NAME --quote WORDS`.
 * **machine**: an `agent` with no recorded instruction, `cyclotron`, `rule` or `catalog`; a Reference nobody voted on; or an old row with no kind whose label is one the system's own code writes (`auto:cyclotron`, `auto:rule`, `auto:linked`, the monitoring worker). Never a candidate.
 * **unclassified**: an accepted or rejected Reference with no recorded actor kind and no such label (the votes recorded before the kind existed, for instance), or a kind the code does not know. Its decider is genuinely unknown, so it is left out of every count and **shown**: the feedback pass result carries `unclassified`, and an auto-accept log line and receipt carry `unclassifiedVotes`. A label is never parsed to guess (no "looks like an email", no "via"); `papyrus references backfill-vote-details` fills the kind from the old curation Message where one exists, and for rows that have such a Message a person who knows which labels were people can name them there (`--human-authors`).
 
@@ -1199,7 +1195,7 @@ every publication the `hn` monitor lists gets it, whether or not it has the stac
 * **A stopped run raises no curation flag.** The empty-run curation flag ("No ideas today", the Notification Center) is raised only by a run that got through its candidates. A run that `stoppedBy` `time` or `cost` says nothing about curation, and neither does one whose References still wait for their suggested links (`suggestionsWaiting`, from the vector pass's backlog): `settle_curation_flag` returns `not_needed` with a note. A run that finished and filed nothing still raises it.
 * **Live mode only.** A router in `dry-run` mode writes to no publication, so the task does nothing.
 * **Log.** One JSON line per publication, after its last pass: `{"monitorStories": "complete|stopped|skipped|disabled|failed", "monitorId", "publicationId", "drafted", "candidates", "notAccepted", "skipped", "stoppedBy", "notMonitored", "attempted", "failedTheCheck", "duplicates", "handledByAutomation", "costUsd", "packs", "ideasFromPacks", "packsSkippedNoNewEvidence", "packDetails", "review"}`
-  (`candidates` and `notAccepted` are what the run found when it started; `skipped` counts items with no text to write from). `drafted` counts every idea filed, pack ideas included. `packs` is the number of packs offered after repeats were held back, `ideasFromPacks` the ideas they produced, `packsSkippedNoNewEvidence` the packs held back because an idea already covers their anchor and nothing new arrived, and `leadsFile` says what the plan did with the story leads file (`written`, `unchanged`, or `skipped: ...` / `failed: ...` with the reason; see below), and `packDetails` lists, for each pack the run reached, `{signal, anchor, correctedPValue, ideas}`. With context packs on, `candidates` counts only the single items the signals single out. The same object per publication is under `monitorStories` in the run result and receipt.
+  (`candidates` and `notAccepted` are what the run found when it started; `skipped` counts items with no text to write from). `drafted` counts every idea filed, pack ideas included. `packs` is the number of packs offered after repeats were held back, `ideasFromPacks` the ideas they produced, `packsSkippedNoNewEvidence` the packs held back because an idea already covers their anchor and nothing new arrived, and `packDetails` lists, for each pack the run reached, `{signal, anchor, correctedPValue, ideas}`. With context packs on, `candidates` counts only the single items the signals single out. The same object per publication is under `monitorStories` in the run result and receipt.
 * **Distinctive Mark has its own schedule.** It appears only in the `ttab` and `web-distinctive` monitor configs, not in `hn`, so `papyrus-monitoring-web-distinctive-monitor-stories` runs `{"task": "monitor-stories", "monitorId": "web-distinctive"}` at the same hour, granted by `RouterMonitorStoriesDistinctivePolicy`. Its TTAB References are drafted here too, except those its Automation has already made or is making a story for (`handledByAutomation`).
   To give another publication the task, schedule it for a monitor whose router config lists it (and add that publication's API to the two `RouterMonitorStories…Policy` grants).
 * **IAM.** `RouterMonitorStoriesPolicy` and `RouterMonitorStoriesSharedSitesPolicy` (two because one managed policy holds at most 6,144 characters) list, for the six publications of the `hn` monitor, exactly these fields: `listStoryDrafts`
@@ -1282,9 +1278,17 @@ account quota cannot reserve any; the table lease serializes runs anyway). Alarm
 
 ## The story leads file (`ideas leads list`, PPY-92e946)
 
-Building the packs (Ryan renamed them story leads on 2026-12-12; the router's own code and log fields keep `pack`) reads the whole publication (about 190 to 270 seconds on Machines on Machines), far past the hosted tools function's 25 seconds, so the plan writes them once and the commands read that. After `prepare_signal_run`, `plan_publication` writes `ideas/leads/current.json` to the publication's `storageBucketName` (`ideas/lead_file.py`): every story lead the signals found (including those held back because an idea already covers their anchor and nothing new arrived, marked `covered`), with `planId` and `producedAt`. It is written only when the packs change (a content hash is kept as object metadata), so an unchanged day keeps the plan that first produced them. A plan the time stopped, or a site with no `storageBucketName`, writes nothing and says so in `leadsFile`. `papyrus ideas leads list` and `ideas leads show LEAD` read it on the editorial lane (hosted tool and command line): no model, no write. Dedicated stacks only; a shared stack answers that packs are not written for tenants yet.
+Building the packs (Ryan renamed them story leads on 2026-12-12; the router's own code and log fields keep `pack`) reads the whole publication, which takes minutes on Machines on Machines and is far past the hosted tools function's 25 seconds. So the router builds them once a day and writes one file, `ideas/leads/current.json`, to the publication's `storageBucketName` (`ideas/lead_file.py`), and `papyrus ideas leads list` and `ideas leads show LEAD` read that on the editorial lane (hosted tool and command line): no model, no write. The file holds every story lead the signals found (including those held back because an idea already covers their anchor and nothing new arrived, marked `covered`), with `planId` (the run that wrote it) and `producedAt`. It is written only when the leads change (a content hash is kept as object metadata), so an unchanged day keeps the run that first found them. Dedicated stacks only; a shared stack answers that leads are not written for tenants yet.
 
-**Deploying it.** Three changes, none by hand, all through releases: (1) `infra/monitoring/papyrus-monitoring.yaml` gains a `SiteStoryLeads` statement in the existing `RouterEnrichmentStoragePolicy` (no new policy; `RouterRole` stays at 18 of 20): `s3:PutObject` on `ideas/leads/*` of each site's storage bucket and nothing else. `papyrus-monitoring` is in the account pipeline (`infra/pipeline/stacks.json`), so this applies on the release that carries it, as a change set the deployer reads first; a policy statement added to a managed policy is a Modify, which `allowed-changes.json` does not need to list. Until it is applied the router's put is refused and the plan logs `leadsFile: failed: ...`; nothing else changes. (2) `amplify/storage/resource.ts` gains `ideas/*` read for editors and admins (the signed-in command line), and `amplify/functions/search-document/wire.ts` `allowStoryLeadsRead` gives each site's tools function read and list on `ideas/leads/*`: both ship with the site backend deploy through the pipeline. (3) The router code ships with the next Papyrus release. The first plan after all three writes the file.
+**Its own task.** `{"task": "story-leads", "monitorId": "hn", "publicationId": "anth-us"}` (`monitoring_stories.write_story_leads`), with the router's whole 600 seconds and its own lock (`LOCK#story-leads#<publication>`). There is no schedule for it: the daily `monitor-stories` run of a publication starts it, asynchronously, as soon as its vector pass is done, so the cluster signal reads an index that is up to date. It is started whatever the plan does next: also when the plan of an earlier run is still being drafted, when the site is at its budget (the task spends nothing), and when the plan fails. Without a `publicationId` the task fans out, one invocation for each publication, so a run by hand is `{"task": "story-leads", "monitorId": "hn"}`.
+
+Until 2026-12-22 the plan wrote the file between its signals and its steps, and no site ever got one, for three reasons that hid each other: the plan gives its signals until five twelfths of its time and called the leads "not the whole day's" when that had passed; a plan that waited for an earlier one never got that far; and where the read did finish, the router asked S3 for the stored file's hash, was told 403 (S3 says 403, not 404, about a missing object to a role that may not list the bucket) and gave up before the first write.
+
+**It reads all of it.** `load_signal_inputs(whole=True)` reads the links of every pending Reference, 25 References to a request (`client.index_many`), and the current stories from the version-state index. The summaries of a lead's References are read 25 to a request too, the vector index is read by several workers at once, and the closest match of each recent Reference is looked for among the neighbours the index returned, not among all of them (Shipped has 2,600 recent ones). When the time runs out first it raises `SignalsCutShort`, and an unreadable link feed or vector index is an error too: a partial file is never stored. The plan keeps its own reading, bounded by its share of the time, because reading more would change which ideas it files.
+
+**A day without a file is a failed run.** The task then ends `failed`: its receipt (`ROUTERUN#...`) has the status and the reason in `errors`, so it is listed as Failed under Recent runs on the [Monitoring page](#the-monitoring-page-ppy-31ba52), and one flag (`story-leads:<publication>`, `ideas/review.py` `settle_leads_flag`) says why in the Notification Center and under Needs attention on Today. The flag stays open until a day succeeds, which closes it. The log line is `{"storyLeads": "complete" | "failed" | "disabled", "publicationId", "leads", "leadsFile": "written" | "unchanged", "reason", "timings", "flag"}`. An invocation that crashes or reaches the Lambda's limit writes no receipt, like any other router task; the router's error alarm reports it.
+
+**Its grants.** All of them were there already: `SiteStoryLeads` in `RouterEnrichmentStoragePolicy` (`s3:PutObject` on `ideas/leads/*` of each site's storage bucket), `SiteStorageExtractedText` (get), `FanOutMonitorStories` (the router invoking itself) and the GraphQL fields of `RouterIdeaPolicy`. The role may not list a bucket, so a 403 about the stored file means "not there yet" and the put decides. The bucket names in the policy are stack parameters; the one the task writes to is `monitorStories.storageBucketName` in the monitor's router config, and a site whose backend was built again needs both that and `vectorIndexArn` updated there, or the task fails with `NoSuchBucket` or `NotFoundException`.
 
 ## Packaging
 
@@ -1319,7 +1323,7 @@ its signed GET.
   Lambda with the event unchanged, with a small retry policy and the router dead-letter queue.
 - **Handler**: a strictly validated event is accepted; anything malformed is dropped with a log line
   (it never raises, so EventBridge never retries it). Monitors are not derived from `itemId`. The
-  handler looks at every monitor that can hold a router config, held ones included (the roster file `router-config/monitors.txt`; a test keeps it a superset of the monitors the stack schedules) and skips any whose `CONFIG#router` `cyclotron.accountId`
+  handler looks at every monitor that can hold a router config, held ones included (the roster in the table) and skips any whose `CONFIG#router` `cyclotron.accountId`
   or `cyclotron.runId` differs from the event's (counted in the log). For the rest it runs the `doorbell` task
   with the event's `jobId`: it delivers that one job and nothing else.
 - **Job pointer.** When the router records a posted job (a combined `/machine/decisions` job or a per-publication one) it also
@@ -1371,7 +1375,7 @@ cleanly. `papyrus-monitoring-decisions-stopped` watches for that.
 
 ## Operating the router
 
-- Config: edit `infra/monitoring/router-config/<monitorId>.json` (a new monitor starts as `dry-run`) and release ([router config in Git](#router-config-in-git)).
+- Config: `papyrus monitors update <monitorId> --routing ...` (a new monitor starts as `dry-run`) ([router config in the table](#router-config-in-the-table)).
 - **Flip to live**: set `mode` to `live` in the file and release.
   Dry-run receipts are harmless; `dry-run-validated` items are processed as live items.
 - **Monitor stories** need no setting either; to run them now, invoke the router with `{"task":"monitor-stories","monitorId":"hn"}`. The same task first keeps the vector index current and writes suggestions ([vector index and suggestions](#vector-index-and-suggestions)). Turn a publication off by setting its `monitorStories` to `{"enabled": false}` in the file; stop the schedule with `ScheduleState=DISABLED`. Shape it with `singleItem` and `contextPacks` in the same block ([monitor stories](#monitor-stories-daily)).
@@ -1593,3 +1597,24 @@ Ryan 2026-12-12: a pending item in a cluster of our accepted References that hol
 - **Deploy needs.** The router role reads `topics/context/*` from each site's storage bucket (read on the bucket prefix: an infra grant) and the router config adds `contextPublications` with the new `bindingRevision`.
 
 Spec: `features_backend/monitoring/monitoring-combined-decisions.feature` and `features_backend/references/topic-cluster-context.feature`.
+
+## Sending the site's written policy to its classifier
+
+The hourly `cyclotron-status` task also hands each publication's current editorial policy (the publication-scope policy doctrine) to its hosted classifier with the lab's `setPolicy` operation (`{output, policy}`), so a retrain can turn it into decision elements. The logic is shared by every site (`cyclotron_policy.py`); a site contributes only its endpoint, corpus and output.
+
+- Off unless the site's own routing entry has `"sendPolicyToCyclotron": true` or the environment variable `PAPYRUS_SEND_POLICY_TO_CYCLOTRON` is `on` (every site, needs a deploy). The entry switch is stored data, set by a site admin without a deploy: `papyrus monitors update <monitorId> --routing '{"sendPolicyToCyclotron": true}'` (`false` turns it off). `--routing` merges over the site's existing entry, so the rest of it is kept. The lab answers `status` `saved` or `unchanged` with the classifier `revision`; both count as sent. A policy over 200,000 characters fails with a message and is not sent; a 403 (output outside the binding) is a shown failure.
+- Sent once per change: the row `POLICY#<publication>` keeps the fingerprint of the text last sent, so an unchanged policy is never sent again. The first run after the switch goes on sends every site's current policy without waiting for an edit.
+- A lab that answers 400 with `publication contract with a machine request id required` (what the machine API sends for an operation it does not know) does not have the operation yet: the outcome is `not_available`. It shows in the task result without a failure record. Any other 400 is a failure.
+- Any other failure is shown in the task result and kept on the row (`lastFailure`, `lastFailureAt`) without moving the fingerprint, so the next hourly run tries again. A policy edit never waits for the send and never fails because of it.
+- An empty policy is never sent.
+
+## Sending fuller captured text to the lab (`setItemText`)
+
+A Reference is decided on the text it had when the router first posted it; votes attach to that item. When the Reference later has fuller captured text, the lab's text-only `setItemText` (`{itemId, text}`, no model decision) stores it as a new revision of the same item and keeps the votes. One implementation serves every site (`cyclotron_item_text.py`).
+
+- Off unless the site's routing entry has `"sendTextToCyclotron": true` (`papyrus monitors update <monitorId> --routing '{"sendTextToCyclotron": true}'`, a site admin's switch, no deploy) or `PAPYRUS_SEND_TEXT_TO_CYCLOTRON` is `on` (every site, needs a deploy).
+- The hourly `cyclotron-status` task reads up to 200 delivered References a run and keeps its place (`ITEMTEXTCURSOR#<publication>`), so the next run carries on after it and wraps at the end; failing items cannot hide the rest. The text is built as the router built it (title and address, summary, captured body). The row `ITEMTEXT#<itemId>` keeps the fingerprint of the text last sent, so a text is sent once per change; the lab's own `unchanged` answer is kept the same way.
+- A lab without the operation (400 `publication contract with a machine request id required`) stops that site's pass quietly and stores nothing. A 409 is read by the lab's own words: `source was never submitted to this run` is counted as `item_not_received`; `publication criteria are pending` is `criteria_pending` and `this run's outputs read different text fields` is `text_fields_differ` (both are true of the whole publication, so its pass stops there, keeps its place and tries again next run); any other 409 (a storage limit, for one) is `refused`, with the lab's words kept. None of them is ever recorded as sent. The policy send reads `publication criteria are pending` the same way (`criteria_pending`, stored nothing, retried next run). Any other failure is shown and retried next run.
+- The one-time pass for References captured earlier is the router task `send-item-text` (event `{"task": "send-item-text", "monitorId": ..., "publicationId": ..., "dryRun": true, "limit": 200}`). It ignores the switches (naming it is the choice), matches References to items by the `itemId` of their `DELIV#` row, and answers with counts: `would_send` or `sent`, `unchanged`, `no_text`, `item_not_received`, `criteria_pending`, `text_fields_differ`, `refused`, `failed`, `text_unreadable`. Run it with `dryRun` first. To send a list first, add `"itemIds": [...]` and/or `"referenceIds": [...]` (at most 1000 in all): only the deliveries of those are looked at, and the hourly pass's place is neither read nor moved.
+- Once `ITEMTEXT#<itemId>` exists, `redecide` skips that story (`newerTextHeld`) and a re-post of the same item after a request conflict is refused, so older, shorter text never becomes the newest revision again.
+- Cost: `setItemText` makes no model decision, so the call costs nothing in model spend; it costs a read of each Reference's text from the site and one lab request per changed text.

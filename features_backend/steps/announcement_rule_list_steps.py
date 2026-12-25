@@ -139,13 +139,18 @@ def graphql_over(context):
     return types.SimpleNamespace(graphql=call)
 
 
-@given("the site's stored settings are still the one rules object with a bar of {stars:d} stars for Articles, reviewed only {review}")
-def _old_shape(context, stars, review):
+@given("the site's stored settings are still the one rules object with a bar of {stars:d} stars for Articles")
+def _old_shape(context, stars, flag=False):
     store = context.functions.settings.store
     current = context.functions.read() if store.document else {}
-    store.put({**{key: value for key, value in current.items() if key not in ("rules", "requireReviewedSource")},
-               "mode": current.get("mode", "on"), "rules": {"minStars": stars, "storyTypes": ["article"], "sections": [], "requireReviewedSource": review == "on"}})
+    old = {"minStars": stars, "storyTypes": ["article"], "sections": [], **({"requireReviewedSource": True} if flag else {})}
+    store.put({**{key: value for key, value in current.items() if key not in ("rules", "requireReviewedSource")}, "mode": current.get("mode", "on"), "rules": old})
     context.marker, context.graphql_calls = Marker(), []
+
+
+@given("the site's stored settings are still the one rules object with a bar of {stars:d} stars for Articles that still carries the removed reviewed-only flag")
+def _old_shape_with_the_flag(context, stars):
+    _old_shape(context, stars, flag=True)
 
 
 @when('the deploy moves the announcement rules to the list at "{when}"')
@@ -175,9 +180,9 @@ def _one_rule(context, types, stars, when):
     assert rules == [{"storyTypes": types.split(","), "sections": [], "minStars": stars, "effectiveFrom": when}], rules
 
 
-@then("reviewed Stories are required for the whole site")
-def _site_wide_review(context):
-    assert context.functions.read()["requireReviewedSource"] is True
+@then("the settings do not hold the removed reviewed-only flag")
+def _no_review_flag(context):
+    assert "requireReviewedSource" not in context.functions.read()
 
 
 @then("the settings no longer hold a rules object")
@@ -278,16 +283,10 @@ def _with_file(context, line, name):
     base.run_cli(context, line.replace(f"{{{name}}}", str(Path(context.directory) / name)))
 
 
-# --- a review after the move still announces a Story (PPY-ddbda4) -----------------------------------------------------------------------------------------
+# --- a Story published and rated before the move -------------------------------------------------------------------------------------------------------
 
 MOVED_AT = "2026-11-30T12:00:00Z"
 BEFORE_THE_MOVE = ("2026-11-20T09:00:00Z", "2026-11-20T09:30:00Z")
-REVIEWED_BEFORE_THE_MOVE, REVIEWED_AFTER_THE_MOVE = "2026-11-21T09:00:00Z", "2026-12-01T09:00:00Z"
-
-
-@given("the site requires a person's review of a Story before it is announced")
-def _requires_review(context):
-    _old_shape(context, 5, "on")
 
 
 @given("a {stars:d}-star Article went live and was rated before the rules were moved to the list")
@@ -297,20 +296,9 @@ def _before_the_move(context, stars):
     context.unannounced = context.lineage
 
 
-@given("a {stars:d}-star Article went live, was rated and was reviewed before the rules were moved to the list")
-def _reviewed_before_the_move(context, stars):
-    _before_the_move(context, stars)
-    context.reviewed_stories[context.unannounced] = REVIEWED_BEFORE_THE_MOVE
-
-
 @when("the deploy moves the announcement rules to the list")
 def _move(context):
     context.migration = rules_migration.ensure_rules_are_a_list(graphql_over(context), context.marker, now=lambda: MOVED_AT)
-
-
-@when("a person reviews the Article")
-def _person_reviews(context):
-    context.reviewed_stories[context.unannounced] = REVIEWED_AFTER_THE_MOVE
 
 
 @when("the announce agent looks at the Article")
@@ -328,3 +316,37 @@ def _announced_once(context):
 @then("the Article is not announced")
 def _article_not_announced(context):
     assert not base.x_rows(context), base.x_rows(context)
+
+
+@given("the site's stored settings are a rule list that still carries the removed reviewed-only setting")
+def _list_with_flag(context):
+    store = context.functions.settings.store
+    store.put({"mode": "dry_run", "budget": 7, "rules": [{"storyTypes": ["article"], "sections": [], "minStars": 5, "effectiveFrom": "2026-11-30T12:00:00Z"}], "requireReviewedSource": True})
+    context.marker, context.graphql_calls = Marker(), []
+
+
+@when("the deploy removes the retired announcement settings")
+def _remove_retired(context):
+    context.retired = rules_migration.ensure_retired_settings_removed(graphql_over(context))
+
+
+@when("the deploy removes the retired announcement settings again")
+def _remove_retired_again(context):
+    context.graphql_calls.clear()
+    context.retired_again = rules_migration.ensure_retired_settings_removed(graphql_over(context))
+
+
+@then('the retired-settings step says "{summary}"')
+def _retired_says(context, summary):
+    assert context.retired["announcementRetired"] == summary, context.retired
+
+
+@then('the second retired-settings step says "{summary}" and wrote nothing')
+def _retired_again(context, summary):
+    assert context.retired_again["announcementRetired"] == summary and "UpdateAnnouncementSettings" not in context.graphql_calls, (context.retired_again, context.graphql_calls)
+
+
+@then("the settings keep the mode, the rule and the budget a person chose")
+def _kept(context):
+    document = context.functions.settings.store.document
+    assert document["mode"] == "dry_run" and document["budget"] == 7 and document["rules"][0]["minStars"] == 5, document

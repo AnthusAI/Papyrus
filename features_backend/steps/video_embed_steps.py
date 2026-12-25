@@ -29,6 +29,7 @@ from papyrus_content.projection.writers import LocalDirectoryWriter  # noqa: E40
 from papyrus_content.renditions import DirectoryRenditionStore  # noqa: E402
 from procedures.newsroom.tests.standard_frontend_content_support import item, write_items  # noqa: E402
 from procedures.newsroom.tests.standard_frontend_support import static_directory  # noqa: E402
+from papyrus_content.markus_renderer.external_links import without_tails  # noqa: E402
 
 VIDEO = "UytYrhYLOKI"
 SITE = {"name": "Example", "productionUrl": "https://example.org"}
@@ -270,7 +271,7 @@ def figure_caption(context, caption, credit):
     match = re.search(r"<figcaption>(.*?)</figcaption>", context.html, re.S)
     assert match, "no caption"
     assert match.group(1).startswith(caption + " · ")
-    assert f'<span class="papyrus-image-credit"><a href="https://www.youtube.com/watch?v={VIDEO}' in match.group(1) and f">{credit}</a>" in match.group(1)
+    assert f'<span class="papyrus-image-credit"><a href="https://www.youtube.com/watch?v={VIDEO}' in match.group(1) and re.search(rf">{re.escape(credit)}(?:<svg.*?</svg>)?</a>", without_tails(match.group(1)), re.S)   # the credit link leaves the site, so it ends with the icon
 
 
 @then("the stock rules give an Instagram frame a portrait ratio and a minimum height")
@@ -315,7 +316,7 @@ def fallback_line(context, line, address):
     assert match, "no plain linked credit line"
     text = re.sub(r"<[^>]+>", "", match.group(1))
     assert text == line, text
-    assert re.search(rf'<a href="{re.escape(address)}" rel="noopener noreferrer">[^<]+</a>', match.group(1)), match.group(1)
+    assert re.search(rf'<a href="{re.escape(address)}" rel="noopener noreferrer">[^<]+(?:<svg.*?</svg>)?</a>', without_tails(match.group(1)), re.S), match.group(1)
 
 
 @then("the page has none of Papyrus's video markup")

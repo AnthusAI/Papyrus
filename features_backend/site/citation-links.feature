@@ -34,21 +34,40 @@ Feature: A cited Story never links to a source list that is not on the page, and
     And the source "A Page Cited" links to "/references/smith/"
     And the page is the same as for a site whose citations links are "external"
 
-  Scenario: A site that says nothing keeps the original outside link, with no icon
+  Scenario: A source that leaves the site opens in a new tab and carries the external-link icon, with no setting for it
     Given a Papyrus site whose citations setting is not declared
     When the site renders a Story with citation markers and a bibliography line
-    Then the source "Another Page" has no icon and opens in a new tab
-
-  Scenario: A source that leaves the site opens in a new tab and carries the external-link icon when the site opts in
-    Given a Papyrus site whose citations setting is externalIcon
-
-    When the site renders a Story with citation markers and a bibliography line
     Then the source "Another Page" opens in a new tab and carries the external-link icon
+    And the icon is hidden from screen readers and the link says it opens in a new tab
 
   Scenario: A source that stays on the site carries no icon and opens in the same tab
-    Given a Papyrus site whose citations setting is externalIcon
+    Given a Papyrus site whose citations setting is not declared
     When the site renders a Story with citation markers and a bibliography line
     Then the source "A Page Cited" has no icon and does not open a new tab
+
+  Scenario: The bibliography has a References heading that comes with the list
+    Given a Papyrus site whose citations setting is not declared
+    When the site renders a Story with citation markers and a bibliography line
+    Then the list is under the heading "References"
+
+  Scenario: A body that already has its own References heading gets no second one
+    Given a Papyrus site whose citations setting is not declared
+    When the site renders a Story with its own References heading above the bibliography line
+    Then the page has one heading "References"
+
+  Scenario: A source cited twice keeps one number, and a source with no address is plain text
+    Given a Papyrus site whose citations setting is not declared
+    When the site renders a Story that cites a source twice and one that has no address
+    Then both markers of the repeated source link to the same entry
+    And the entry with no address is plain text with no icon
+
+  Scenario Outline: A site refuses a citations setting that was removed, and says why
+    Then the setting <setting> is refused with a message naming "<name>"
+
+    Examples:
+      | setting                      | name                    |
+      | {"inline": "author-date"}    | citations.inline        |
+      | {"externalIcon": true}       | citations.externalIcon  |
 
   Scenario: A source with both a DOI and a URL keeps them apart
     Given a Papyrus site whose citations setting is not declared

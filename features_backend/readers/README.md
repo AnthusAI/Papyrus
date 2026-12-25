@@ -38,7 +38,8 @@ A visitor gives an address, confirms it, and is subscribed.
 
 The reader decides cadence, lists and whether to stay.
 
-- [A reader chooses a cadence and consent is never assumed](subscription-preferences.feature)
+- [A reader chooses their lists and consent is never assumed](subscription-preferences.feature)
+- [A reader may hold any of a site's lists, the weekly and the daily together](independent-lists.feature)
 - [Unsubscribe, preferences and suppression](newsletter-unsubscribe.feature)
 
 ## What is mailed
@@ -49,7 +50,6 @@ The site's notifications function and the weekly roundup send under the site's i
 - [Notifications send as the site, through the newsletter's identity](notifications-site-identity.feature)
 - [Newsletter emails carry the site's branding](newsletter-email-branding.feature)
 - [The weekly roundup is mailed only after an admin approves it](newsletter-roundup.feature)
-- [The issue is a living Story](newsletter-living-issue.feature)
 - [The roundup inserter chooses what goes in](newsletter-roundup-inserter.feature)
 - [Links in a newsletter slot](newsletter-slot-links.feature)
 

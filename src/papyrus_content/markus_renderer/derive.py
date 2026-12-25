@@ -13,12 +13,13 @@ from dataclasses import dataclass
 from typing import Any
 
 from .body_features import CITATIONS_OFF, IMAGES_OFF, BodyFeatures, current_body_features
-from .citations import CitationCollector, CitationError, CitationRendering
+from .citations import CitationCollector, CitationError, CitationRendering, kindless_names
 from .equations import equation_problems
-from .content_markup import ContentMarkupError, VideoMarkupError, approval_credit_problems, prepare_page, read_citation_entries
+from .content_markup import ContentMarkupError, TweetMarkupError, VideoMarkupError, approval_credit_problems, prepare_page, read_citation_entries
 from .images import ImagePipeline, ImagePipelineError, assert_safe_asset_src
 from .security import assert_supported_markus_version
 from .video import PROVIDERS, VideoRendering
+from .tweet import snapshot_warning as tweet_snapshot_warning
 
 BODY_IR_SCHEMA_VERSION = 1
 MAX_BODY_IR_BYTES = 300_000
@@ -96,6 +97,13 @@ def derive_body(front_matter_yaml: str | None, body_markus: str, features: BodyF
     if front_matter_problem is not None:
         return _failure(front_matter_problem)
 
+    if features.citations:
+        from ..story_citation_components import component_problems
+
+        component_errors = [BodyError("citation-component", message, line) for line, message in component_problems(body_markus)]
+        if component_errors:
+            return _failure(*component_errors)
+
     try:
         entries = read_citation_entries(source)
     except ContentMarkupError as exc:
@@ -106,13 +114,16 @@ def derive_body(front_matter_yaml: str | None, body_markus: str, features: BodyF
         # Always read the image markup, to say what a body asks of the site; only an enabled feature is lowered below.
         # A ::video is read only on a site whose embeds are on, and only a registered provider's address; anything else reaches the site's hooks as before.
         videos = VideoRendering(providers=PROVIDERS) if features.video_embeds and "::video{" in source else None
-        requested = prepare_page(source, images=ImagePipeline(), citations=None, videos=videos)
+        requested = prepare_page(source, images=ImagePipeline(), citations=None, videos=videos, tweets=True)
         prepared = prepare_page(
             source,
             images=ImagePipeline() if features.images else None,
             citations=citations if features.citations else None,
             videos=videos,
+            tweets=True,
         )
+    except TweetMarkupError as exc:
+        return _failure(BodyError("tweet-attrs", str(exc)))
     except VideoMarkupError as exc:
         return _failure(BodyError("video-attrs", str(exc)))
     except ContentMarkupError as exc:
@@ -202,6 +213,16 @@ def derive_body(front_matter_yaml: str | None, body_markus: str, features: BodyF
                 if prepared.videos
                 else {}
             ),
+            **(
+                {
+                    "tweets": {
+                        token: {"postId": request.post_id, "url": request.canonical_url, "snapshot": request.post_id in prepared.tweet_snapshots}
+                        for token, request in prepared.tweets.items()
+                    }
+                }
+                if prepared.tweets
+                else {}
+            ),
             "citations": {token: list(keys) for token, keys in prepared.citation_keys.items()},
             "citationLists": dict(prepared.citation_lists),
             "entries": entries,
@@ -223,6 +244,20 @@ def derive_body(front_matter_yaml: str | None, body_markus: str, features: BodyF
             equation.line,
         )
         for equation, reason in equation_problems(document)
+    )
+    warnings += tuple(
+        BodyError(*warning)
+        for request in prepared.tweets.values()
+        if (warning := tweet_snapshot_warning(request, prepared.tweet_snapshots.get(request.post_id)))
+    )
+    warnings += tuple(
+        BodyError(
+            "citation-name-kind",
+            f"The source [@{key}] lists {', '.join(repr(name) for name in names)} as a plain string, which prints as written. Write a person as "
+            "{family: Zechner, given: Mario} (printed \"Zechner, M.\") and an organization as {literal: UK Parliament}.",
+        )
+        for key in first_cited_keys
+        if (names := kindless_names(entries[key]))
     )
     return BodyDerivation(ok=True, body_ir=envelope, errors=(), warnings=warnings)
 

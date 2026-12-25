@@ -11,7 +11,7 @@ const page = (world) => {
 const STORIES = {
   "harbor safety review": "preview-item-version-published-0",
   "lighthouse keepers": "preview-item-version-published-1",
-  none: "preview-item-version-copywriting-0",
+  none: "preview-item-version-review-0",
 };
 
 async function openStory(world, id, width, height) {

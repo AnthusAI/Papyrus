@@ -3,8 +3,8 @@
   "title": "Machines on Machines sends the weekly and daily newsletters",
   "description": "Ryan, 2026-12-12: 'Set it up.' Builds on 2026-11-12 (MoM newsletter Mondays at 4 AM Eastern, sent through Caducus).\n\nGoal: two lists on MoM, each switched on through settings. weekly: Monday 04:00 America/New_York. daily: 07:00 America/New_York. Both: rule types article and post, minStars 3, requireReviewedSource true, workingDocument delivery, template roundup, agent assembler, rung prepare, emptyPeriod nothing. Nothing reaches subscribers until a person approves the first issue.\n\nFinding (2026-12-12): MoM's origin/main already has the notifications plugin with one list (stories), a deployed notifications stack, SES identity mail.machines-on-machines.anth.us (DKIM success, set papyrus-machines-on-machines), DMARC record, postal-address parameter, and live /notifications/ pages. No lists document, no newsletter rung, no weekly or daily list for readers.\n\nSteps: (1) MoM PR AnthusAI/Machines-on-Machines#532 declares the weekly and daily roundup lists for readers (config only). (2) Release Papyrus PR #2619 (announcements lists show|check|update|delete) and bump MoM. (3) lists check for both lists (read-only), plus a dry run of set-rung for the newsletter responsibility at prepare; Ryan sees both before anything is applied. (4) An admin who is a person updates the two lists and sets the rung; the next MoM deploy (or sync-schedules) creates the schedules. (5) Ryan approves the first issue. Open: a Subscribe link in MoM's footer or menu is a layout change for his design review.",
   "type": "task",
-  "status": "in_progress",
-  "priority": 2,
+  "status": "closed",
+  "priority": 1,
   "assignee": null,
   "creator": null,
   "parent": "PPY-79c915eb-2aff-4c77-9d00-042848ad6fa3",
@@ -19,17 +19,192 @@
       "text": "Partly done: MoM PR #532 (lists config) is merged and the board record is PR #2621 (04cc161de). Left: steps 2 to 4 (release Papyrus with #2619, bump MoM, lists check, dry-run set-rung, a person applies and approves the first issue).",
       "created_at": "2026-12-12T14:58:45.627639Z",
       "comment_type": "default"
+    },
+    {
+      "id": "3674625b-6a46-4674-b346-8b302b9b7088",
+      "author": "home",
+      "text": "Claude 2026-12-13: assembler set to draft (Ryan's instruction, applied). prepare is above the assembler's ceiling (assemble_issue.tac uses nothing above draft; set-rung refuses prepare with constraint_conflict); the lists' own rung: prepare checked fine. lists update (admin person) still pending; PR #2721 fixes 'lists show' not built yet.",
+      "created_at": "2026-12-13T15:05:04.997307Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "e61da8c4-0c8d-412f-bf8d-c51b1a5481fd",
+      "author": "home",
+      "text": "Claude 2026-12-13 correction: the assembler rung was NOT applied. set-rung --apply answered human_required (only a person signed in to the console changes the agent policy; an agent's CLI credential is refused even with Ryan's quote). A person must run it (draft; prepare is above the ceiling). The dry run at draft is clean (policy 8 to 9).",
+      "created_at": "2026-12-13T15:05:13.588447Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "94c9b159-2f91-4f40-99de-7d913d4d96bf",
+      "author": "home",
+      "text": "Board sweep 2026-12-14 (Ryan: close completed issues). Open. Lists not switched on: the assembler rung change (draft) must be applied by a person signed in to the console, and approval of the first issue is pending.",
+      "created_at": "2026-12-15T01:19:06.789685Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude-code",
+        "model": "claude-sonnet-5-5",
+        "name": "board-sweep"
+      }
+    },
+    {
+      "id": "9d399b75-b2f1-4844-9a74-b6dfcac996c4",
+      "author": "home",
+      "text": "Claude 2026-12-15 (claude-sonnet-5-5): Assembler rung is already draft on MoM (set-rung dry run: policy 11, nothing to change); no person was needed. Ryan asked for manual test emails to himself only. Blocked by two bugs: PPY-637778 (lists assemble weekly/daily time out at 25 s, no issue exists) and PPY-e490d0 (the test send exists only as the console panel's GraphQL operation; no CLI or MCP command, and no command lists issues or gives their console link). Nothing was sent, approved or scheduled.",
+      "created_at": "2026-12-15T19:06:52.844747Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "39cc8eea-6dd7-4461-b3e3-fc4e71b13d99",
+      "author": "home",
+      "text": "Both issues filled on 6.36.0 and one test copy of each was mailed to Ryan for review on 2026-12-15. Waiting for his review before either issue is approved.",
+      "created_at": "2026-12-16T00:26:43.795444Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "9cfda261-7a04-4592-a85a-aaa81e6ec8a9",
+      "author": "home",
+      "text": "HANDOFF 2026-12-16 (Claude paused until Sat 12-19; overview in PPY-89ba1a). Waiting for Ryan's review of the two test emails sent 7:26 PM ET on 12-15. Until then: no approvals, no schedules, nothing to subscribers.",
+      "created_at": "2026-12-16T05:44:49.325901Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-opus-5-5",
+        "name": "Papyrus lead"
+      }
+    },
+    {
+      "id": "e499f5d9-97ad-421f-887b-586c3f484b84",
+      "author": "home",
+      "text": "Found 2026-12-22: an approved issue cannot be sent today. The procedure runner has no way to hand an email over (no EMAIL_QUEUE_URL; X goes through the site's broadcast function, email has no equivalent), and nothing settles a send. All six MoM issues are drafts and nothing was sent. The missing step is being built on wip/email-send-path and will not be released without Ryan's word. Also: after the next release, the assembler cancels the four overdue drafts (Dec 16, 17, 18 and the Dec 21 weekly) and carries their Stories forward, as PPY-b71153 specified.",
+      "created_at": "2026-12-22T09:19:21.523576Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-opus-5-6",
+        "name": "Papyrus lead"
+      }
+    },
+    {
+      "id": "df28f701-699e-4439-a27a-63b44014c93a",
+      "author": "home",
+      "text": "Ryan, 2026-12-22, about the missing send step: 'I say to release that as soon as you can get it to work. I have been trying to get the newsletter testing started for over a week now.' So wip/email-send-path ships in tonight's release and is the first priority. A real issue still goes out only when Ryan approves it in the newsroom.",
+      "created_at": "2026-12-22T09:19:50.723547Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-opus-5-6",
+        "name": "Papyrus lead"
+      }
+    },
+    {
+      "id": "d724f138-0582-477b-866a-ac57c6f03dab",
+      "author": "home",
+      "text": "2026-12-22: the send step is built (82779d2a0, #2930) and released. Read-only readiness on MoM: SES out of the sandbox and healthy, domain and DKIM verified, queues empty, alarms OK, one-click unsubscribe headers and postal address present. One confirmed reader. An issue goes to whoever was on the list when its period began. All six issues are unapproved. Unproven until a real one goes: the live permissions, the runner's real call to the site, SES events reaching the counts, and how it looks in an inbox. First send: approve one daily before 7:00 AM ET, after a test copy.",
+      "created_at": "2026-12-22T09:52:12.879270Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-opus-5-6",
+        "name": "Papyrus lead"
+      }
+    },
+    {
+      "id": "ce8e6b10-6876-4b25-8c50-53f32d3380c5",
+      "author": "home",
+      "text": "WAITING on Ryan, 2026-12-22: approve one issue. The send step is live on MoM (6.42.0) and a test copy of the December 22 daily was sent to Ryan only (0 readers reached). Recommended: yes. How: papyrus announcements release <issue id> before its send time (daily 7:00 AM Eastern, weekly Monday 4:00 AM). Then check: the Delivery reads sent, Today lists it, the open and bounce counts arrive, and it looks right in an inbox. An unapproved issue is not sent.",
+      "created_at": "2026-12-22T11:47:52.965201Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-opus-5-6",
+        "name": "Papyrus lead"
+      }
+    },
+    {
+      "id": "44cfd4b0-e5a2-4334-ac94-d6d14440c53e",
+      "author": "home",
+      "text": "Correction, 2026-12-22 7:15 AM Eastern: the December 22 daily was not approved, so nothing was sent. It can still be approved until the next daily's time (December 23, 7:00 AM), and an approval now sends it at once. The scheduled run at 7:00 found no Stories because of a separate bug, filed today under PPY-79c915 and fixed in #2933.",
+      "created_at": "2026-12-22T12:16:09.471286Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-opus-5-6",
+        "name": "Papyrus lead"
+      }
+    },
+    {
+      "id": "9cff192c-439c-444c-847c-809057811938",
+      "author": "home",
+      "text": "2026-12-22, 10:52 AM Eastern: the first real newsletter went out. Ryan approved the December 22 daily in chat; the Delivery reads sent, 1 sent, 1 delivered, 0 failed, 0 bounced, to the one confirmed reader. The daily half is done. WAITING on Ryan for the weekly: approve the December 28 issue, which then goes Monday at 4:00 AM Eastern. Recommended: yes, after a look at it that weekend. Close when it reads sent and delivered.",
+      "created_at": "2026-12-22T15:53:45.419283Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-opus-5-6",
+        "name": "Papyrus lead"
+      }
+    },
+    {
+      "id": "4260be92-bf77-4984-83ce-88e04f278efe",
+      "author": "home",
+      "text": "Ryan, 2026-12-23: accepted the recommendation to approve the December 28 weekly. Not approved in the system yet: an approved issue is no longer filled, so approving now would leave out Stories published before Monday. Next step: approve it on Sunday, December 27, in the evening (Eastern), after a check of its contents. It holds 82 Stories today, 46 of them carried from the December 21 weekly that was never sent.",
+      "created_at": "2026-12-23T15:11:04.834857Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-opus-5-6",
+        "name": "Papyrus lead"
+      }
+    },
+    {
+      "id": "e9d72ff9-04fa-4dbd-b7d0-c3da7cf5d694",
+      "author": "home",
+      "text": "Ryan, 2026-12-23: skip the December 23 daily. It stays an unapproved draft; both of its Stories are in the December 24 daily.",
+      "created_at": "2026-12-23T16:06:54.692667Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-opus-5-6",
+        "name": "Papyrus lead"
+      }
+    },
+    {
+      "id": "1eeac697-335a-402f-a514-3eebd4adab3c",
+      "author": "unknown",
+      "text": "2026-12-23, Ryan (by voice, other chat, 17:21Z): no scheduled newsletter emails on any site until the email technology is built, reviewed and tested; manual sends for development and review first, scheduling after. Earlier notes here that wait for the Dec 28 weekly or the Dec 24 daily are out of date: nothing is approved or scheduled to send. Items are not restructured yet; Ryan is being asked whether the start-sending part moves out.",
+      "created_at": "2026-12-23T23:56:43.803886Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-sonnet-5-5",
+        "name": "board-reconcile-2026-12-23"
+      }
+    },
+    {
+      "id": "07a21991-8588-470c-a84d-a1ba973a9cba",
+      "author": "unknown",
+      "text": "Closing 2026-12-23: built and checked. Send step released (#2930, 6.42.0); the first real issue, the Dec 22 daily, was sent once and delivered (1 sent, 1 delivered, 0 failed). The weekly and later scheduled sends moved to PPY-56d9c1 (backlog) on Ryan's word, with the hold on scheduled emails unchanged.",
+      "created_at": "2026-12-24T00:00:23.917438Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-sonnet-5-5",
+        "name": "board-reconcile-2026-12-23"
+      }
     }
   ],
   "created_at": "2026-12-12T13:30:36.618008Z",
-  "updated_at": "2026-12-12T14:58:45.821168Z",
-  "closed_at": null,
+  "updated_at": "2026-12-24T00:00:24.341076Z",
+  "closed_at": "2026-12-24T00:00:24.340789Z",
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {
+    "project_label": "PPY",
+    "source": "shared"
+  },
   "agent": {
     "platform": "claude_code",
     "model": "claude-sonnet-5-5",
     "name": "Claude Code"
-  },
-  "right_now_summary": null,
-  "right_now_updated_at": null,
-  "custom": {}
+  }
 }

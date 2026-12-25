@@ -33,7 +33,7 @@ import { headlineImageState, readHeadlineImage, type MediaIndex } from "../lib/s
 import { accessTokenFromAmplify, createLiveStockImageClient } from "../lib/stock-images/client";
 import { createDemoStockImageClient } from "../lib/stock-images/demo-client";
 import { bodyWithCover, coverDirective, coverRecord, creditLine, frontMatterWithCover, replaceableCoverSources } from "../lib/stock-images/cover";
-import { FRONT_MATTER_BLURB_KEY, FRONT_MATTER_SUBTITLE_KEY, FRONT_MATTER_TITLE_KEY, frontMatterCanBeEditedAsFields, readFrontMatterText, writeFrontMatterText } from "../lib/front-matter-fields";
+import { FRONT_MATTER_BLURB_KEY, FRONT_MATTER_DEK_KEY, FRONT_MATTER_TITLE_KEY, frontMatterCanBeEditedAsFields, readFrontMatterText, writeFrontMatterText } from "../lib/front-matter-fields";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { ContentActionFailure, type ContentActionError } from "../lib/content-actions-client";
 import { newsroomHref, toPublicNewsroomPath } from "../lib/newsroom-base-path";
@@ -70,6 +70,7 @@ import { EditorialFindingsPanel } from "./editorial-findings-panel";
 import { StarRating, SuggestedStars } from "./star-rating";
 import { StoryAnnouncementsCard } from "./announcement-lines";
 import { StoryXThread } from "./story-x-thread";
+import { StoryPreviewLink } from "./story-preview-link";
 import { StorySchedulePanel } from "./story-schedule-panel";
 import { useScheduleZone } from "../lib/schedule-zone";
 import { scheduleFromEntries, scheduleFromResult, type StorySchedule } from "../lib/story-schedule";
@@ -134,12 +135,15 @@ function failureMessage(error: unknown): string {
 
 const NO_DESK_VALUE = "__no-desk__";
 
-export function NewsroomArticleEditor({ articleId, demo, embedded = false, starsController, onScheduleChanged, onUnsavedChangesChange, currentVersionHref, after }: {
+export function NewsroomArticleEditor({ articleId, demo, embedded = false, unpublished = false, starsController, onScheduleChanged, onUnsavedChangesChange, currentVersionHref, revisionPreviewBase, after }: {
   articleId: string;
   demo: boolean;
   embedded?: boolean;
+  /** The caller knows the Story is not published, so its preview link has its place kept while the Story loads. */
+  unpublished?: boolean;
   /** On a version page (`/newsroom/stories/<id>/versions/<n>/`): the Story's current-version address, linked when a newer version exists. */
   currentVersionHref?: string;
+  revisionPreviewBase?: string;
   /** Shown under the editor on its own page (the Story page puts the checklist there). */
   after?: ReactNode;
   /** The rating store of the surface this editor sits in (the board's), so the card, the drawer and this editor show one rating. Without it the editor keeps its own. */
@@ -241,7 +245,7 @@ export function NewsroomArticleEditor({ articleId, demo, embedded = false, stars
     };
   }, [activeArticleId, backend, blocked, isNew, reloadToken]);
 
-  const loadedVersionNumber = editor?.versionNumber ?? null;   // a version saved from this drawer changes what "newer than the scheduled one" means, so the schedule is read again
+  const loadedVersionNumber = editor?.versionNumber ?? null;   // a version saved from this drawer carries the schedule to the new version, so the schedule is read again
   useEffect(() => {
     setScheduleKnown(false);
     if (!scheduleZone || !lineageId) { setSchedule(undefined); return; }
@@ -371,14 +375,14 @@ export function NewsroomArticleEditor({ articleId, demo, embedded = false, stars
   };
 
   const insertImage = async (file: File) => {
-    if (!editor || editor.id === null) return;
+    if (!editor || editor.id === null || !lineageId) return;
     setImageUploading(true);
     setImageError(null);
     setImageNotice(null);
     try {
       const uploaded = await uploadArticleImage(mediaBackend, readImageDimensions, {
         itemId: editor.id,
-        slug: editor.slug,
+        lineageId,
         file,
       });
       if (uploaded.directive === null) {
@@ -406,8 +410,8 @@ export function NewsroomArticleEditor({ articleId, demo, embedded = false, stars
 
   /** The editor accepted a stock image: copy it in through the same upload as "Insert image", then put it in the draft as the cover. Saving makes the new version. */
   const acceptCover = async (picked: PickedImage) => {
-    if (!editor || editor.id === null) return;
-    const uploaded = await uploadArticleImage(mediaBackend, readImageDimensions, { itemId: editor.id, slug: editor.slug, file: picked.file });
+    if (!editor || editor.id === null || !lineageId) return;
+    const uploaded = await uploadArticleImage(mediaBackend, readImageDimensions, { itemId: editor.id, lineageId, file: picked.file });
     const record = coverRecord(picked.candidate, uploaded.srcPath, new Date().toISOString(), picked.pickedBy);
     const directive = coverDirective(uploaded.srcPath, picked.candidate.description || picked.candidate.title, creditLine(picked.candidate));
     const bodyMarkus = bodyWithCover(editor.bodyMarkus, directive, replaceableCoverSources(editor.frontMatterYaml));
@@ -671,6 +675,7 @@ export function NewsroomArticleEditor({ articleId, demo, embedded = false, stars
           <div className="rounded-md bg-muted" data-skeleton-headline />
           <div className="grid gap-6">
             <div className="rounded-md bg-muted" data-skeleton-fields />
+            {!isNew && unpublished ? <div className="w-40 rounded-md bg-muted" data-skeleton-preview-link /> : null}
             <div className="h-10 w-72 max-w-full rounded-md bg-muted" data-skeleton-tabs />
             <div className="rounded-xl bg-muted" data-skeleton-preview />
           </div>
@@ -979,6 +984,10 @@ export function NewsroomArticleEditor({ articleId, demo, embedded = false, stars
                   {linkCopied ? "Copied" : "Copy link"}
                 </button>
               </p> : null}
+              {!isNew && !isOlderVersion && !everPublished && lineageId ? <StoryPreviewLink key={lineageId} lineageId={lineageId} unsaved={dirty} /> : null}
+              {revisionPreviewBase && editor.status === "draft" && everPublished && editor.versionNumber && !dirty ? (
+                <p><a href={`${revisionPreviewBase}/${editor.versionNumber}`} target="_blank" rel="noopener noreferrer">Preview this revision on the publication</a></p>
+              ) : null}
               {!isOlderVersion ? <SeededFromReferenceNote frontMatterYaml={editor.frontMatterYaml} /> : null}
               {!isNew && editor.id && !isOlderVersion && isGeneratedIdeaFrontMatter(editor.frontMatterYaml) ? (
                 <IdeaDecision
@@ -998,13 +1007,13 @@ export function NewsroomArticleEditor({ articleId, demo, embedded = false, stars
               <div className={cn("space-y-4", mobileTab === "edit" ? "block" : "hidden")} data-newsroom-article-raw-code>
               {!isOlderVersion && !fieldsAreEditable ? (
                 <p className="newsroom-article-older-version" data-newsroom-article-fields-unreadable role="status">
-                  The front matter has a YAML mistake, so Title, Subtitle and Blurb cannot be edited here. Fix it under Front matter (YAML) below.
+                  The front matter has a YAML mistake, so Title, Dek and Blurb cannot be edited here. Fix it under Front matter (YAML) below.
                 </p>
               ) : null}
               <div className="newsroom-article-front-matter-fields" data-newsroom-article-fields>
                 <label><span>Title</span><Input data-newsroom-article-field="title" disabled={!fieldsAreEditable} onChange={(event) => changeFrontMatterField(FRONT_MATTER_TITLE_KEY, event.target.value)} value={readFrontMatterText(editor.frontMatterYaml, FRONT_MATTER_TITLE_KEY)} /></label>
-                <label><span>Subtitle</span><Input data-newsroom-article-field="subtitle" disabled={!fieldsAreEditable} onChange={(event) => changeFrontMatterField(FRONT_MATTER_SUBTITLE_KEY, event.target.value)} placeholder="A line under the headline" value={readFrontMatterText(editor.frontMatterYaml, FRONT_MATTER_SUBTITLE_KEY)} /></label>
-                <label><span>Blurb</span><Textarea data-newsroom-article-field="blurb" disabled={!fieldsAreEditable} onChange={(event) => changeFrontMatterField(FRONT_MATTER_BLURB_KEY, event.target.value)} placeholder="Two or three lines that describe the story on the board and in listings" rows={3} value={readFrontMatterText(editor.frontMatterYaml, FRONT_MATTER_BLURB_KEY)} /></label>
+                <label><span>Dek</span><Input data-newsroom-article-field="dek" disabled={!fieldsAreEditable} onChange={(event) => changeFrontMatterField(FRONT_MATTER_DEK_KEY, event.target.value)} placeholder="The subtitle read under the headline on the article page" value={readFrontMatterText(editor.frontMatterYaml, FRONT_MATTER_DEK_KEY)} /></label>
+                <label><span>Blurb</span><Textarea data-newsroom-article-field="blurb" disabled={!fieldsAreEditable} onChange={(event) => changeFrontMatterField(FRONT_MATTER_BLURB_KEY, event.target.value)} placeholder="The standalone summary for cards, listings and the board: two or three lines" rows={3} value={readFrontMatterText(editor.frontMatterYaml, FRONT_MATTER_BLURB_KEY)} /></label>
               </div>
               {editor.status === "published" ? (
                 <Input aria-label="What changed in this version" className="max-w-xl" disabled={isOlderVersion} onChange={(event) => setChangeReason(event.target.value)} placeholder="What changed? Recorded with the new version when you save." value={changeReason} />
@@ -1078,7 +1087,7 @@ export function NewsroomArticleEditor({ articleId, demo, embedded = false, stars
                     client={stockImageClient}
                     onClose={() => setCoverPickerOpen(false)}
                     onPicked={acceptCover}
-                    summary={readFrontMatterText(editor.frontMatterYaml, FRONT_MATTER_BLURB_KEY) || readFrontMatterText(editor.frontMatterYaml, FRONT_MATTER_SUBTITLE_KEY) || editor.bodyMarkus.split("\n").filter((line) => !/^\s*(:::?|#)/.test(line)).join(" ").slice(0, 600)}
+                    summary={readFrontMatterText(editor.frontMatterYaml, FRONT_MATTER_BLURB_KEY) || readFrontMatterText(editor.frontMatterYaml, FRONT_MATTER_DEK_KEY) || editor.bodyMarkus.split("\n").filter((line) => !/^\s*(:::?|#)/.test(line)).join(" ").slice(0, 600)}
                     title={readFrontMatterText(editor.frontMatterYaml, FRONT_MATTER_TITLE_KEY) || editor.slug}
                   />
                 ) : null}

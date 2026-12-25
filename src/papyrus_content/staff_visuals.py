@@ -5,7 +5,7 @@ agent gate and the answer are the ones the old command and the image service alr
 function that is the person's own user-pool client, so the site applies their rights to every read and write.
 
 Nothing here declares a schema (the registered commands in ``command_sets`` do). The commands in ``HOSTED_UNAVAILABLE_COMMANDS`` (grammar words) cannot run in the hosted tools
-function (they spend with the provider key, call models, write the media bucket from the caller's machine or need a browser and local folders) and are removed from the site's available commands there.
+function (they call models, write the media bucket from the caller's machine or need a browser and local folders) and are removed from the site's available commands there.
 """
 from __future__ import annotations
 
@@ -16,14 +16,18 @@ from typing import Any
 
 from .command_registry import GRAMMAR, verb_words
 
+#: Offered only where the site hands rounds to its background runner (``images/round_wake.py``; ``hosted_commands`` removes it where that is not wired).
+IMAGE_ROUND_COMMANDS = verb_words("images generate")
 HOSTED_UNAVAILABLE_COMMANDS = verb_words(
-    "images generate", "images pictures create",
+    "images pictures create",
     "figures render", "figures directive show", "figures variants create", "figures variants save-revision",
     "guidelines files check", "guidelines files diff", "guidelines files save-revision", "guidelines files export",
     "guidelines checks run", "guidelines rewrites suggest",   # they may call models: the tools function holds no model credentials and times out at 25 seconds
 )
 #: Guideline and candidate rows live in a one-publication backend; a tenant backend that serves several publications offers none of them (PPY-9ee137).
-VISUAL_COMMANDS = frozenset(verb.words for verb in GRAMMAR if verb.route and verb.noun in ("images", "figures", "guidelines", "files"))
+#: The quality rubric is a guideline document (PPY-d1e586), so a stories command that reads or writes it is withheld in the same backends.
+GUIDELINE_BACKED_STORY_COMMANDS = frozenset({"stories quality show", "stories quality set-rubric"})
+VISUAL_COMMANDS = frozenset(verb.words for verb in GRAMMAR if verb.route and (verb.noun in ("images", "figures", "guidelines", "files") or verb.words in GUIDELINE_BACKED_STORY_COMMANDS))
 
 
 def _errors():
@@ -88,6 +92,9 @@ class _Operations:
 
     through = "mcp"
     local_inputs: dict = {}
+    image_rounds = None   # the hosted tools' queue to the site's background runner (images/round_wake.py); None on the command line, which makes the pictures itself
+    image_store_factory = None   # tests hand in a store; the site's own is built from the client
+    image_providers = None
     document_files = None   # where guideline and candidate files live; None means ModelAttachments read and written through the staff client (tests hand in fakes)
 
     def _caller(self, principal):
@@ -104,7 +111,8 @@ class _Operations:
         from .images.generation_binding import signed_in_generation_handlers
         from .images.profile_handlers import SECTION_STYLE_FIELD, with_client
 
-        return {**with_client(self.client, section_fields=SECTION_STYLE_FIELD), **signed_in_generation_handlers(client_factory=lambda: self.client),
+        return {**with_client(self.client, section_fields=SECTION_STYLE_FIELD), **signed_in_generation_handlers(client_factory=lambda: self.client, rounds=self.image_rounds, store_factory=self.image_store_factory,
+                                                                                    providers=self.image_providers),
                 **guideline_handlers(self.client, self.document_files)}
 
     def _run(self, principal, operation: str, arguments: dict) -> dict:
@@ -132,9 +140,9 @@ class StaffImageCommands(_Operations):
 
     def image_generate(self, principal, *, use: str, brief: str, story: str | None = None, reference: str | None = None, sectionId: str | None = None,
                        imageType: str | None = None, count: int | None = None, spread: str | None = None, imageTypes: str | None = None,
-                       model: str | None = None, acceptFallback: str | None = None, references: str | None = None, speed: str | None = None) -> dict:
-        return self._run(principal, "image_generate", self._generation_input(story, reference, sectionId, use, brief, imageType, count, spread, imageTypes, model,
-                                                                            acceptFallback, references, speed))
+                       model: str | None = None, acceptFallback: str | None = None, references: str | None = None, speed: str | None = None, requestId: str | None = None) -> dict:
+        return self._run(principal, "image_generate", {**self._generation_input(story, reference, sectionId, use, brief, imageType, count, spread, imageTypes, model,
+                                                                              acceptFallback, references, speed), "requestId": requestId})
 
     def image_list_candidates(self, principal, *, roundId: str) -> dict:
         return self._run(principal, "image_round_get", {"roundId": roundId})

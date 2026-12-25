@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "76cc7fed-e069-47f8-b57d-d5ead566a2ed",
+  "issue_id": "PPY-a5088692-9ad3-41bf-8dde-5fd6c9be76ae",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-22T09:52:12.517Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "The first weekly newsletter is too long for Gmail",
+    "description": "The Dec 28 weekly on MoM holds 80 Stories and renders to about 120 KB of HTML. Gmail cuts messages at about 102 KB, which would hide the footer with the unsubscribe link and the postal address. It grew because nothing was ever sent. Decide how a weekly stays short (for example the week's own Stories, the rest linked) without an arbitrary cap, and refuse to send a message whose footer would be cut off.",
+    "issue_type": "bug",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": null,
+    "labels": []
+  }
+}

@@ -151,10 +151,10 @@ def _refused(context):
     assert state.refusal is not None and state.first["lineageId"] in str(state.refusal) and len(story_rows(state.client, "reference-clef")) == 1, getattr(state, "refusal", None)
 
 
-@then('a draft Story exists at the copywriting stage titled "{title}"')
+@then('a draft Story exists at the reporting stage titled "{title}"')
 def _article(context, title):
     item = story(held(context))
-    assert (item["type"], item["stage"], item["title"]) == ("untyped", "copywriting", title)
+    assert (item["type"], item["stage"], item["title"]) == ("untyped", "reporting", title)
 
 
 @then('its body starts with the preview image credited to "{site}"')

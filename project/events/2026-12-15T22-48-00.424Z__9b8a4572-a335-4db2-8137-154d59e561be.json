@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "9b8a4572-a335-4db2-8137-154d59e561be",
+  "issue_id": "PPY-67939c6b-5e67-4085-ac2b-854d12e804bf",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-15T22:48:00.424Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Anth.us serves the old page for up to an hour after a publish",
+    "description": "12-15: v22 of Same Engine, Different Cars published at 4:56 PM ET and its page was rebuilt at 4:57, but readers got the old cover from CloudFront until 'system pages update-live' cleared it by hand soon after 5:00. papyrus.config.ts on Anth.us-web has cache invalidation off and htmlSMaxAgeSeconds 3600. MoM uses 300 seconds, Ryan's choice of 11-09. Wanted: a publish from the newsroom shows on the public page right away for the Story that was published, on every site. Also: stories publish and stories references link timed out on the client ('The read operation timed out') while stories publish had finished on the server; the answer should say the work may still be running, not look like a failure.",
+    "issue_type": "bug",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": null,
+    "labels": [],
+    "agent": {
+      "platform": "claude-code",
+      "model": "claude-opus-5-5",
+      "name": "coordinator"
+    }
+  }
+}

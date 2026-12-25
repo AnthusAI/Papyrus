@@ -24,6 +24,7 @@ import json
 import logging
 import os
 import re
+import time
 
 from .auto_accept_status import status_sk, status_view
 from .staff_groups import STAFF_GROUPS
@@ -45,6 +46,7 @@ ROUTER_RUN_PAGE_SIZE = 10
 EMAIL_PAGE_SIZE = 20
 MAX_ERROR_TEXT = 160
 MAX_DECISION_PAGES = 20
+DECISION_HISTORY_TIME_BUDGET_SECONDS = 3.0
 LISTS = {"runs": "RUN#", "routerRuns": "ROUTERUN#", "items": "DISC#", "emailSubmissions": "EMAILINDEX#"}
 HELD_STATES = {"quarantined", "decision_failed"}
 VIEWABLE_EMAIL_STATUSES = {"queued", "processing", "failed", "pending_review", "discarded"}
@@ -94,10 +96,15 @@ class TableViewStore:
             return rows, None
         return rows[:limit], {"pk": rows[limit - 1]["pk"], "sk": rows[limit - 1]["sk"]}
 
-    def decision_times(self) -> tuple[list[str], bool]:
-        """Inspected decision timestamps and whether the bounded history query was exhaustive."""
+    def decision_times(self, stop_reading_at: float | None = None) -> tuple[list[str], bool]:
+        """Inspected decision timestamps and whether the bounded history query was exhaustive.
+
+        Reading stops early, and the history is reported incomplete, once the monotonic clock passes `stop_reading_at`.
+        """
         times, start = [], None
         for _ in range(MAX_DECISION_PAGES):
+            if stop_reading_at is not None and start is not None and time.monotonic() >= stop_reading_at:
+                return times, False
             extra = {"ProjectionExpression": "sk, #d.decidedAt", "ExpressionAttributeNames": {"#d": "decision"}}
             if start:
                 extra["ExclusiveStartKey"] = start
@@ -444,10 +451,12 @@ def _auto_accept_rows(store, routing: _Routing, monitor_id: str) -> list[dict]:
             for publication in routing.selected if publication.get("publicationId")]
 
 
-def monitoring_overview(store, *, groups, site_endpoint, scope, now, monitor_id: str = MONITOR_ID, email_store=None) -> dict:
+def monitoring_overview(store, *, groups, site_endpoint, scope, now, monitor_id: str = MONITOR_ID, email_store=None,
+                        summary_only: bool = False, stop_reading_decisions_at: float | None = None) -> dict:
     """One monitor's overview, the newest page of each list. `monitoring_site_overview` combines the monitors routed to a site.
 
     ``cursors`` holds, per list, the key to continue after this page (None when the list ends here).
+    With `summary_only` no list is read: the answer carries the feeds, router, usage and automatic-acceptance rows with empty lists.
     """
     groups = set(groups or [])
     if not groups & EDITOR_GROUPS:
@@ -462,6 +471,9 @@ def monitoring_overview(store, *, groups, site_endpoint, scope, now, monitor_id:
     routing = _Routing(store, email_store, site_endpoint=site_endpoint, scope=scope)
     pages, cursors, hidden = {}, {}, 0
     for name in LISTS:
+        if summary_only:
+            pages[name], cursors[name] = [], None
+            continue
         pages[name], cursors[name], more_hidden = _list_rows(
             store, email_store, routing, name, None, monitor_id=monitor_id, scope=scope, now=now)
         hidden += more_hidden
@@ -473,7 +485,7 @@ def monitoring_overview(store, *, groups, site_endpoint, scope, now, monitor_id:
 
     router, own = routing.router, routing.own
     result_scope = {"mode": scope, "publicationId": (own or {}).get("publicationId"), "site": (own or {}).get("site"), "canViewAll": is_admin}
-    times, history_complete = store.decision_times()
+    times, history_complete = store.decision_times(stop_reading_decisions_at)
     today = datetime.fromtimestamp(now, timezone.utc).strftime("%Y-%m-%d")
     usage = {"day": today, "decisionsToday": sum(1 for t in times if str(t).startswith(today)),
              "decisionsTotal": len(times), "historyComplete": history_complete}
@@ -494,7 +506,7 @@ def _newest(rows, key):
     return sorted(rows, key=lambda r: str(r.get(key)), reverse=True)
 
 
-def monitoring_site_overview(stores: dict, *, groups, site_endpoint, scope, now) -> dict:
+def monitoring_site_overview(stores: dict, *, groups, site_endpoint, scope, now, summary_only: bool = False) -> dict:
     """The page: only the monitors whose router config lists this site's publication.
 
     `stores` maps monitor id to its store. In publication scope a monitor that does not route to
@@ -503,8 +515,10 @@ def monitoring_site_overview(stores: dict, *, groups, site_endpoint, scope, now)
     from every monitor, with one cursor per list for `monitoring_list_page`.
     """
     parts, others = [], []
+    stop_reading_decisions_at = time.monotonic() + DECISION_HISTORY_TIME_BUDGET_SECONDS
     for monitor_id, store in stores.items():
-        part = monitoring_overview(store, groups=groups, site_endpoint=site_endpoint, scope=scope, now=now, monitor_id=monitor_id)
+        part = monitoring_overview(store, groups=groups, site_endpoint=site_endpoint, scope=scope, now=now, monitor_id=monitor_id,
+                                   summary_only=summary_only, stop_reading_decisions_at=stop_reading_decisions_at)
         if part["state"] == "empty":
             continue
         if scope == "publication" and part.get("notice") == "publication_not_routed":
@@ -808,6 +822,47 @@ def default_email_store_factory(env):
     return default_store_factory(env, monitor_id=monitor_id)
 
 
+COLLECTOR_FUNCTION_ENV = "PAPYRUS_MONITORING_COLLECTOR_FUNCTION"
+
+
+def _collector_invoker(env):
+    """Starts one collector run in the background (an asynchronous invoke: a pass can outlast the data API's 30 seconds). None when the function does not name the collector."""
+    name = env.get(COLLECTOR_FUNCTION_ENV)
+    if not name:
+        return None
+
+    def invoke(event: dict) -> None:
+        import boto3  # provided by the Lambda runtime
+        boto3.client("lambda", region_name=env.get("PAPYRUS_MONITORING_REGION") or env.get("AWS_REGION") or "us-east-1").invoke(
+            FunctionName=name, InvocationType="Event", Payload=json.dumps(event).encode())
+    return invoke
+
+
+def monitor_settings_field(field_name: str, args: dict, identity: dict, groups: list, env, store_factory) -> dict:
+    """The data API of monitors (``monitor_settings.py``): ``monitorsRead(op, id, scope)`` and ``monitorsChange(op, input, scope)``. The site is the function's own (``PAPYRUS_GRAPHQL_ENDPOINT``), never an argument."""
+    from . import monitor_settings
+    from .reference_intake_validation import _actor
+
+    try:
+        store = (store_factory or default_store_factory(env))(MONITOR_ID)
+        if store is None:
+            return {"state": "not_configured"}
+        caller = monitor_settings.Caller(groups, env.get("PAPYRUS_GRAPHQL_ENDPOINT"), _actor(identity), scope=args.get("scope") or "publication")
+        roster = monitor_settings.Roster(store.table)
+        if field_name == "monitorsRead":
+            return monitor_settings.handle(roster, caller, str(args.get("op")), {"id": args.get("id")})
+        payload = args.get("input")
+        payload = json.loads(payload) if isinstance(payload, str) else payload
+        if not isinstance(payload, dict):
+            return {"error": "invalid", "message": "input is an object.", "problems": []}
+        return monitor_settings.handle(roster, caller, str(args.get("op")), payload, invoke=_collector_invoker(env))
+    except monitor_settings.MonitorSettingsError as error:
+        return error.as_dict()
+    except Exception as error:   # the caller gets a state; the cause goes to the log by type only
+        LOG.error("monitor settings failed: %s", type(error).__name__)
+        return {"state": "unavailable"}
+
+
 def handle(event: dict, *, env=None, store_factory=None, email_store_factory=None, now: float | None = None) -> dict:
     """AppSync resolver entry: `monitoringOverview(scope)`. Errors are states, never stack traces."""
     import time
@@ -820,7 +875,7 @@ def handle(event: dict, *, env=None, store_factory=None, email_store_factory=Non
     if field_name is not None and nested_field is not None and field_name != nested_field:
         return {"error": "bad_request"}
     field_name = field_name if field_name is not None else nested_field
-    if not isinstance(field_name, str) or field_name not in {"monitoringOverview", "monitoringEmailSubmission", "monitoringResolveEmailArticleLink", "monitoringQueueEmailReference", "monitoringQueueReferencePredictions", "monitoringDecideEmailSubmission", "monitoringPage"}:
+    if not isinstance(field_name, str) or field_name not in {"monitoringOverview", "monitoringEmailSubmission", "monitoringResolveEmailArticleLink", "monitoringQueueEmailReference", "monitoringQueueReferencePredictions", "monitoringDecideEmailSubmission", "monitoringPage", "monitorsRead", "monitorsChange"}:
         return {"error": "bad_request"}
     args = event.get("arguments") or {}
     scope = args.get("scope") or "publication"
@@ -829,6 +884,8 @@ def handle(event: dict, *, env=None, store_factory=None, email_store_factory=Non
         return {"error": "forbidden"}
     if field_name in ("monitoringOverview", "monitoringPage") and scope not in SCOPES:
         return {"error": "bad_request"}
+    if field_name in ("monitorsRead", "monitorsChange"):
+        return monitor_settings_field(field_name, args, event.get("identity") or {}, groups, env, store_factory)
     try:
         make_store = store_factory or default_store_factory(env)
         if field_name in ("monitoringEmailSubmission", "monitoringResolveEmailArticleLink", "monitoringQueueEmailReference", "monitoringQueueReferencePredictions",
@@ -896,7 +953,7 @@ def handle(event: dict, *, env=None, store_factory=None, email_store_factory=Non
             except ValueError:
                 return {"error": "bad_request"}
         return monitoring_site_overview(stores, groups=groups, site_endpoint=env.get("PAPYRUS_GRAPHQL_ENDPOINT"), scope=scope,
-                                        now=time.time() if now is None else now)
+                                        now=time.time() if now is None else now, summary_only=args.get("summary") is True)
     except Forbidden:
         return {"error": "forbidden"}
     except Exception as error:   # the browser gets a state; the cause goes to the log by type only

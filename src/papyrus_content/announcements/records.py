@@ -40,8 +40,8 @@ NONE, SOFT, HARD = "none", "soft", "hard"
 APPROVALS = (NONE, SOFT, HARD)
 AUTOMATIC, MANUAL = "automatic", "manual"
 MODES = (AUTOMATIC, MANUAL)
-RATE_LIMIT, BUDGET_CYCLE, RELEASE, POST_SPACING, QUIET_HOURS = "rate limit", "budget cycle", "release", "post spacing", "quiet hours"
-WAITING_FOR = (RATE_LIMIT, BUDGET_CYCLE, RELEASE, POST_SPACING, QUIET_HOURS)
+RATE_LIMIT, BUDGET_CYCLE, RELEASE, POST_SPACING, QUIET_HOURS, LANDING_PAGE = "rate limit", "budget cycle", "release", "post spacing", "quiet hours", "landing page"
+WAITING_FOR = (RATE_LIMIT, BUDGET_CYCLE, RELEASE, POST_SPACING, QUIET_HOURS, LANDING_PAGE)
 # An attempt's outcome (the always-on standard's words, PPY-f58445). An attempt opens ``started`` and closes ``sent``, ``refused`` or ``unknown``; ``started`` and
 # ``unknown`` are both open, and only settling (reading what the provider recorded) closes them.
 STARTED, ATTEMPT_SENT, ATTEMPT_REFUSED, UNKNOWN = "started", "sent", "refused", "unknown"
@@ -147,7 +147,7 @@ def pending_named_times(row: Mapping[str, Any]) -> list[tuple[str, str]]:
         return []
     names: list[str] = []
     # Post spacing and quiet hours hold a Delivery whose release time has already come, so while it is held only the end of the wait is pending.
-    if state in BEFORE_SEND_STATES and not attempt_log(row) and row.get("waitingFor") not in (POST_SPACING, QUIET_HOURS):
+    if state in BEFORE_SEND_STATES and not attempt_log(row) and row.get("waitingFor") not in (POST_SPACING, QUIET_HOURS, LANDING_PAGE):
         names.append("releaseAt")
         if not row.get("lockedAt"):
             names.append("lockAt")
@@ -189,6 +189,25 @@ def json_list(value: Any) -> list[Any]:
     if isinstance(value, str):
         value = json.loads(value or "[]")
     return list(value) if isinstance(value, list) else []
+
+
+def failed_check_words(row: Mapping[str, Any]) -> str:
+    """The checks a draft failed, named with their problems: ``length: 12 over the limit; facts: ...``. Empty when the row records none (a draft blocked before the checks were kept)."""
+    parts = []
+    for check in json_list(row.get("checks")):
+        if isinstance(check, Mapping) and check.get("passed") is False:
+            problems = "; ".join(str(problem) for problem in (check.get("problems") or []) if problem)
+            parts.append(f"{check.get('name') or 'check'}" + (f": {problems}" if problems else ""))
+    return "; ".join(parts)
+
+
+def blocked_reason_words(row: Mapping[str, Any]) -> str:
+    """Why a Delivery is blocked, in words. A draft blocked for ``check failed`` says which checks failed and why; every other reason is its own words."""
+    reason = str(row.get("blockedReason") or "")
+    if reason == CHECK_FAILED_CODE:
+        named = failed_check_words(row)
+        return f"{reason}: {named}" if named else reason
+    return reason
 
 
 def json_object(value: Any) -> dict[str, Any]:

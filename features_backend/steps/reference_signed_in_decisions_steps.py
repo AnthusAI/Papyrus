@@ -1,6 +1,7 @@
 """Steps for features_backend/references/reference-decisions-signed-in-cli.feature (PPY-a14b5a)."""
 from __future__ import annotations
 
+import shlex
 import sys
 from pathlib import Path
 
@@ -10,6 +11,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
 
 from papyrus_content.mcp_reference_curation_test import AGENT, EDITOR, Site  # noqa: E402
 from papyrus_content.command_runner import StaffReads  # noqa: E402
+from papyrus_content.mcp_tools import call_tool  # noqa: E402
 from papyrus_content.story_provenance import editing_as  # noqa: E402
 
 REVISION = {"lineageId": "ref", "expectedCurrentVersionId": "ref-v1", "expectedRevision": "2026-12-07T10:00:00Z"}
@@ -117,3 +119,36 @@ def agent_route(context):
 @then("the Reference is accepted")
 def accepted(context):
     assert context.answer["reference"]["curationStatus"] == "accepted"
+
+
+@when('the hosted agent runs "{command}" on the Reference for "{person}", who said "{words}"')
+def hosted_agent_runs_for_a_person(context, command, person, words):
+    group, action, *flags = shlex.split(command)
+    arguments = [group, action, "ref", "--version-id", REVISION["expectedCurrentVersionId"], "--revision", REVISION["expectedRevision"], *flags,
+                 "--on-instruction-of", person, "--quote", words]
+    context.answer = call_tool(context.principal, "papyrus_write", {"argv": arguments, "provenance": context.provenance}, staff=context.staff)
+
+
+@then('the site was sent the agent route "{route}" with the instruction of "{person}", their words "{words}" and the agent "{agent}"')
+def agent_route_with_instruction(context, route, person, words, agent):
+    sent, variables = _write(context)
+    assert sent == route, sent
+    assert (variables["onInstructionOf"], variables["quote"], variables["agentLabel"]) == (person, words, agent), variables
+
+
+@then("nothing about an instruction was sent")
+def no_instruction(context):
+    _sent, variables = _write(context)
+    assert not {"onInstructionOf", "quote", "agentLabel"} & set(variables), variables
+
+
+@when('the signed-in session approves the Reference for "{person}", who said "{words}"')
+def signed_in_approves_for_a_person(context, person, words):
+    with editing_as(context.provenance):
+        context.answer = context.staff.reference_approve(context.principal, decision="accept", onInstructionOf=person, quote=words, **REVISION)
+
+
+@then('the instruction of "{person}", their words "{words}", went with it')
+def instruction_went(context, person, words):
+    _sent, variables = _write(context)
+    assert (variables["onInstructionOf"], variables["quote"]) == (person, words), variables

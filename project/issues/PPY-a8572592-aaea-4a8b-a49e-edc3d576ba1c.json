@@ -3,11 +3,11 @@
   "title": "Deliverability readiness: DMARC template, simulator tests, pause drill, dead letters, warm-up",
   "description": "**Goal.** Before any reader signup opens, sending is proven safe: authentication aligned, failure paths exercised, reputation warmed, pause working. All sites share one SES account reputation, so one site's bad week can pause every site.\n\n**Findings (2026-11-12).** No DMARC record exists for anth.us or mail.machines-on-machines.anth.us; the SES pause alarm metrics were never tested on a live account; reputation is shared.\n\n**Build.**\n- DMARC as a template in Git (applied by the pipeline, no hand-made records): `_dmarc` for each sending domain starting at `p=none` with aggregate reports to a receiving mailbox, tightening to quarantine after reports show alignment; SPF and DKIM alignment verified per domain; MAIL FROM domain set.\n- SES mailbox simulator tests as a repeatable drill: success, bounce, complaint, suppression-list, out-of-office, through the real site configuration set; verify the events reach EventBridge (PPY-819117), the ledger, suppression, and the pause alarm metrics.\n- Pause drill: drive a bounce and complaint rate over the threshold in a test configuration set and watch the alarm pause only that site and the operator email arrive; then resume.\n- Dead-letter reading: an operator procedure and alarm (PPY-e92c8e) for the email queue DLQ and router DLQ: what a stuck message looks like, how to replay or discard, who is told.\n- Warm-up and seed-inbox plan: a schedule that grows volume from engaged recipients (learned from bounce and complaint data per step, no fixed ramp promised), a seed set of inboxes across Gmail, Outlook, Yahoo and Apple that we own, placement check before each step, a stop rule when complaints or bounces exceed the pause threshold. One-click List-Unsubscribe-Post honoured, Gmail bulk-sender rules checked.\n- A readiness checklist that the MoM launch story reads: it passes or it does not.\n\n**Specification.**\n```gherkin\nFeature: Deliverability readiness\n  Scenario: DMARC published\n    When the template is applied\n    Then each sending domain has a DMARC record, aligned with SPF and DKIM, and a report mailbox receives aggregates\n\n  Scenario: Simulator bounce\n    When a message is sent to the SES bounce simulator through the site's set\n    Then the address is suppressed and the event is recorded once\n\n  Scenario: Simulator complaint\n    Then the complaint is recorded and the reader is unsubscribed\n\n  Scenario: Pause drill\n    Given bounce and complaint rates above the site's threshold\n    Then only that site's sending pauses and the operator is emailed\n\n  Scenario: Dead letter\n    Given a message in the email dead letter queue\n    Then an alarm fires and the procedure shows how to replay or discard it\n\n  Scenario: Warm-up step\n    Given a warm-up step finished with complaint and bounce rates under the pause threshold and seed inboxes in the inbox\n    Then the next step is allowed, otherwise it is held\n\n  Scenario: Readiness gate\n    When any item above is not done\n    Then the readiness check fails and names it\n```\n\n**Depends on:** PPY-819117, PPY-c522bf. Blocks the MoM launch.\n**Related:** PPY-e92c8e, PPY-f66e91, PPY-bf63d5, PPY-31455f constraints.\n\n**Answered (Ryan, 2026-11-12):** (1) The DMARC report mailbox: none exists yet. Setting it up and publishing DMARC is PPY-6bcae9 (priority 1); it blocks this story and the MoM launch (PPY-f4b164). Ryan decides which mailbox or report service.\n\n**Open questions for Ryan:** (1) Do we separate MoM onto its own SES account later, or accept shared reputation with these guardrails? (2) Who owns the seed inboxes?",
   "type": "story",
-  "status": "open",
+  "status": "backlog",
   "priority": 2,
   "assignee": null,
   "creator": null,
-  "parent": "PPY-824c144d-8531-404a-8f0e-41dcbfc6ebec",
+  "parent": "PPY-56d9c194-3c7e-473d-9f30-68a619cebf45",
   "labels": [],
   "dependencies": [
     {
@@ -44,12 +44,53 @@
       "text": "lead8: not started. Blocked by open tickets PPY-819117 (SES events to EventBridge), PPY-c522bf (sending as each site) and PPY-6bcae9 (DMARC report mailbox, Ryan's choice); every item (DMARC template applied by the pipeline, simulator drill, pause drill, dead-letter alarm, warm-up and seed inboxes) needs a live SES account or DNS zone, so it cannot be built or verified without a deploy. Still open for Ryan from the ticket: (1) separate MoM onto its own SES account later, or keep shared reputation with these guardrails? (2) who owns the seed inboxes at Gmail, Outlook, Yahoo and Apple?",
       "created_at": "2026-11-19T11:47:27.873338Z",
       "comment_type": "default"
+    },
+    {
+      "id": "c2baf151-b83b-487b-9a12-83c1eb10685c",
+      "author": "home",
+      "text": "Not started, 2026-12-22, and not small: simulator sends on the live account, a forced pause drill, a dead-letter procedure, seed inboxes and a warm-up plan; depends on PPY-819117. For Ryan: shared or separate sending account (recommended: shared for now), and who owns the seed inboxes (recommended: Ryan).",
+      "created_at": "2026-12-22T09:19:21.333733Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-opus-5-6",
+        "name": "Papyrus lead"
+      }
+    },
+    {
+      "id": "7bc0c2c6-4440-4242-9919-0fe790dcb1e8",
+      "author": "home",
+      "text": "Ryan's decisions, 2026-12-22: one shared sending account for now, and Ryan owns the seed inboxes. The drills are now an agent's work.",
+      "created_at": "2026-12-22T17:43:38.225183Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-opus-5-6",
+        "name": "Papyrus lead"
+      }
+    },
+    {
+      "id": "efdb9a06-4bfe-49ef-882c-c7ad9c647562",
+      "author": "home",
+      "text": "RETURNED to open, 2026-12-23: nobody is working on it and what remains is large. Ryan's two decisions are made. Next step, in a working session with him reachable: the pause drill from PPY-1081ad on a test configuration set (sending off, one message to the SES success simulator, record the exact error code; sending on, the next one goes out), then the bounce and complaint simulators through one site's set. Not needed for today's one-reader list; needed before public signup opens.",
+      "created_at": "2026-12-23T07:44:08.197089Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-opus-5-6",
+        "name": "Papyrus lead"
+      }
     }
   ],
   "created_at": "2026-11-12T12:46:03.581608Z",
-  "updated_at": "2026-11-19T11:47:27.874062Z",
+  "updated_at": "2026-12-24T00:00:22.815954Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
-  "custom": {}
+  "custom": {},
+  "agent": {
+    "platform": "claude_code",
+    "model": "claude-sonnet-5-5",
+    "name": "board-reconcile-2026-12-23"
+  }
 }

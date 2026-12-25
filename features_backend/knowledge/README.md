@@ -69,6 +69,8 @@ Suggestions start from vectors and concepts, and a person or a model judges them
 ## What the public wiki shows
 
 - [The public wiki publishes the subjects of a publication and nothing else](knowledge-wiki-public-kinds.feature)
+- [A Concept page's body is its index, and a layout-only change keeps its review](wiki-concept-page-body.feature)
+- [One wiki page that cannot be written does not stop the others](wiki-sync-partial-failure.feature)
 - [Knowledge beat styling and knowledge directory precedence](knowledge-polish.feature)
 
 ## History, cost and undo
@@ -85,3 +87,12 @@ Runs are archived, priced, previewable and reversible.
 ## Cleanup
 
 - [Suggestions to nodes that are not concepts are listed and retired](junk-concept-suggestions.feature)
+
+## Not yet placed in the reading order
+
+Added by scripts/generate_feature_chapters.py. Move each entry into the group it belongs to, and say in your own words what it specifies.
+
+<!-- generated:chapter-features -->
+- [An agent working for an editor makes a Concept, gives it a page and sees its tag on the live Story page, all over the connector](concept-management-connector.feature)
+- [A new Concept is checked for near-duplicates from the indexes](concept-fuzzy-duplicates.feature)
+<!-- /generated:chapter-features -->

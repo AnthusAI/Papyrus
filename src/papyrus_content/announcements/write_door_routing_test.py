@@ -35,3 +35,30 @@ def test_a_session_client_with_door_true_sends_each_door_operation_to_the_door(m
     for name in set(made) & set(DOOR_WRITE_OPERATIONS):
         made[name]({"delivery": "d-1"}, Caller(kind="person", subject="ellie"))
     assert set(sent) == set(made) & set(DOOR_WRITE_OPERATIONS) and sent
+
+
+def test_a_person_session_uses_the_door_even_where_the_host_runs_in_the_aws_lane(monkeypatch):
+    """The hosted tools run with PAPYRUS_GRAPHQL_AUTH=iam for their own reads, yet their client holds the person's token, which may not write a Delivery (PPY-fd1430)."""
+    monkeypatch.setenv("PAPYRUS_GRAPHQL_AUTH", "iam")
+    assert uses_write_door("announcements_release", lambda: object(), review_handlers.PERSON_SESSION)
+    assert uses_write_door("announcements_delivery_review_set", lambda: object(), review_handlers.PERSON_SESSION)
+    assert not uses_write_door("announcements_settings_show", lambda: object(), review_handlers.PERSON_SESSION)
+
+
+def test_a_bigger_budget_or_a_resume_puts_blocked_deliveries_back_through_the_door(monkeypatch):
+    """`set-budget` saved the budget and then failed at this step, and `resume` failed outright: the release wrote Deliveries with the person's token (PPY-fd1430)."""
+    from papyrus_content.announcements import x_runner
+
+    assert "announcements_resume_deliveries" in DOOR_WRITE_OPERATIONS and "announcements_resume_deliveries" in door_write_handlers(object())
+
+    class Rows:
+        def for_account(self, channel, account):
+            return [{"id": "d-1", "state": "blocked", "blockedReason": x_runner.BUDGET_REACHED_CODE}, {"id": "d-2", "state": "ready"}]
+
+    class Control:
+        def lift_budget_pause(self):
+            return {"mode": "live", "accountId": "acct", "paused": False}
+
+    given = []
+    out = x_runner.resume_blocked(Rows(), Control(), by="ellie", now="2026-12-23T22:00:00Z", through=lambda ids, by, at: given.append((ids, by, at)) or ["done"])
+    assert out == ["done"] and given == [(["d-1"], "ellie", "2026-12-23T22:00:00Z")]   # only the blocked one is named, and nothing is written here

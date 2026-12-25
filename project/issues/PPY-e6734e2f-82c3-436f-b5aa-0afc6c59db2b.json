@@ -3,7 +3,7 @@
   "title": "Re-deliver the TTAB rulings held since 2026-12-10 (data step, dry run first)",
   "description": "Item 5. After item 1 is live on Distinctive: re-deliver every ruling held since 2026-12-10, including the three refused no_site_policy. Dry run, show Ryan the list, then apply.",
   "type": "task",
-  "status": "in_progress",
+  "status": "closed",
   "priority": 2,
   "assignee": null,
   "creator": null,
@@ -53,11 +53,37 @@
       "text": "Partly done: PR #2575 (merge afc6985c8), merged to develop: papyrus procedures skip-trigger. Left: after release, dry run then close the 17 rows as skipped, and re-deliver only 90647853-EXA_19.",
       "created_at": "2026-12-12T14:58:43.881552Z",
       "comment_type": "default"
+    },
+    {
+      "id": "f1d6266d-8da3-4912-be15-aa9037667b74",
+      "author": "home",
+      "text": "Board sweep 2026-12-14 (Ryan: close completed issues). Open. #2575 (skip-trigger) merged. Remaining after release: dry run then close the 17 rows as skipped and re-deliver 90647853-EXA_19.",
+      "created_at": "2026-12-15T01:19:21.679658Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude-code",
+        "model": "claude-sonnet-5-5",
+        "name": "board-sweep"
+      }
+    },
+    {
+      "id": "82a5bd21-0100-4bfb-a99f-0f57e09fecf1",
+      "author": "home",
+      "text": "12-15 check (dry run, nothing written): skip-trigger --dry-run on 10 known TTAB ids (90647853-EXA_19, 91294720-OPP_22, 97254212-EXA_27, 97674016-EXA_14, 97676476-EXA_22, 98235957-EXA_16, 98253465-EXA_14, 98369547-EXA_13, 98373316-EXA_11, 99144855-EXA_10) says every row is already skipped (reason: analyzed by a hand-started run, with the run id). 90647853-EXA_19 was redone by run procedure-run-wake-3b908363... (12-12 09:50 ET-adjacent UTC, acted, Story created). Nothing left to apply for those. The other 8 row ids are not on the board and no CLI lists trigger rows, so they are unchecked: give me the ids or a DynamoDB read to close this. Distinctive live deploy is 6.22.0 (12-13), not 6.34.1; it still lacks monitorsRead.",
+      "created_at": "2026-12-15T17:49:35.315745Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "bf12c3bc-cd6d-46a0-af0a-c0fbdd3a724a",
+      "author": "home",
+      "text": "Production receipt, 2026-12-18 UTC: strongly consistent read of the exact Distinctive TTAB trigger prefix found all 18 real Dec 10 held rows settled as skipped, each citing a distinct hand-started analysis run. Signed-in procedure readback confirmed the one requested replay, 90647853-EXA_19, completed and acted on Dec 12 with a Story ID. No real held row still needs redelivery. Excluded the separate synthetic ZZIDXPROBE987 row. Read-only verification; no replay, trigger, or data mutation.",
+      "created_at": "2026-12-18T02:05:57.417617Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-12T06:24:52.041659Z",
-  "updated_at": "2026-12-12T14:58:44.101877Z",
-  "closed_at": null,
+  "updated_at": "2026-12-18T02:05:57.564132Z",
+  "closed_at": "2026-12-18T02:05:57.564067Z",
   "agent": {
     "platform": "claude_code",
     "model": "claude-sonnet-5-5",
@@ -65,5 +91,8 @@
   },
   "right_now_summary": null,
   "right_now_updated_at": null,
-  "custom": {}
+  "custom": {
+    "project_label": "PPY",
+    "source": "shared"
+  }
 }

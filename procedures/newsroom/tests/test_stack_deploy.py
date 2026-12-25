@@ -540,19 +540,18 @@ def test_the_workflow_deploys_only_from_main_with_oidc_and_no_stored_keys():
     assert list(yaml.safe_load((ROOT / ".github" / "workflows" / "tests.yml").read_text())[True]) == ["workflow_dispatch"]
 
 
-def test_the_x_saved_pilot_uses_versioned_aws_bindings_and_the_monitor_schedules_are_on():
+def test_the_x_saved_pilot_reads_its_connection_from_aws_and_its_bindings_from_the_monitors_records():
     stacks = json.loads((PIPELINE / "stacks.json").read_text())["stacks"]
     cfg = next(stack for stack in stacks if stack["name"] == "papyrus-monitoring")
     params = cfg["parameters"]
     assert params["ScheduleState"] == "ENABLED"   # 3 AM and 3 PM New York windows (monitoring-twice-daily-windows.feature)
-    for path in (params["BookmarkMonitorConfigSsm"], params["BookmarkConnectionArnSsm"]):
-        assert re.fullmatch(r"/papyrus/monitoring/[a-z0-9/-]+:[1-9][0-9]*", path)
-    resources = sd.parse_template((ROOT / cfg["template"]).read_text())["Resources"]
+    assert re.fullmatch(r"/papyrus/monitoring/[a-z0-9/-]+:[1-9][0-9]*", params["BookmarkConnectionArnSsm"])
+    assert "BookmarkMonitorConfigSsm" not in params   # a monitor's binding is in its own record (PPY-480dea); no parameter pins it
+    template = sd.parse_template((ROOT / cfg["template"]).read_text())
+    resources = template["Resources"]
+    assert "BookmarkMonitorConfig" not in template["Parameters"] and "BookmarkMonitorConfigSsm" not in template["Parameters"]
     for handler in ("CollectorFunction", "RouterFunction"):
-        env = resources[handler]["Properties"]["Environment"]["Variables"]
-        assert env["PAPYRUS_BOOKMARK_MONITORS"]["Fn::If"][1] == {
-            "Fn::Sub": "{{resolve:ssm:${BookmarkMonitorConfigSsm}}}",
-        }
+        assert "PAPYRUS_BOOKMARK_MONITORS" not in resources[handler]["Properties"]["Environment"]["Variables"]
     policy = resources["CollectorBookmarkAccess"]["Properties"]["PolicyDocument"]["Statement"][0]
     assert policy["Action"] == "lambda:InvokeFunction"
     assert policy["Resource"]["Fn::If"][1] == {"Fn::Sub": "{{resolve:ssm:${BookmarkConnectionArnSsm}}}"}

@@ -39,6 +39,7 @@ from papyrus_content.run_outcomes import OUTCOME_KEY, REASON_KEY
 from papyrus_content import story_address
 
 from .alert_text import alert_drafter, alert_facts
+from .roundup_email import message_facts
 from .announce import STORY_PUBLISHED, Candidate, Drafter, Result
 from .store import ListState
 from .wake import run_story_change
@@ -84,7 +85,7 @@ def not_live(lineage: str) -> Result:
 
 def run_story_wake(request: Mapping[str, Any], state: ListState, announcements: Announcements, *, read_story: Callable[[str], Candidate | None], draft: Drafter,
                    policy_rung: Callable[[str], str], account_id: str, by: str = AGENT, now: str | None = None, x: XAnnouncer | None = None,
-                   edit_settings: Mapping[str, Any] | Callable[[], Mapping[str, Any]] | None = None) -> Result:
+                   also: tuple[XAnnouncer, ...] = (), edit_settings: Mapping[str, Any] | Callable[[], Mapping[str, Any]] | None = None) -> Result:
     """One wake. ``read_story(lineage)`` reads the Story as it is now: its published copy and its rating, or None when the page is not live. The wake's own words are
     used only to say which of the two things happened.
 
@@ -97,12 +98,18 @@ def run_story_wake(request: Mapping[str, Any], state: ListState, announcements: 
         return not_live(found.lineage)
     if candidate.translation:
         return Result(None, f"Story {found.lineage} is a translation, not a new Story: its readers were told when the original published", code=TRANSLATION_CODE)
-    considered = x.consider(found.lineage) if x is not None else None
+    announcers = [announcer for announcer in (x, *also) if announcer is not None]
+    considerations = [(announcer, announcer.consider(found.lineage)) for announcer in announcers]
     result = run_story_change(candidate, state, announcements, draft=draft, policy_rung=policy_rung, account_id=account_id, by=by, now=now, trigger=found.trigger,
-                              extra_plans=considered.plans if considered else (), edit_settings=edit_settings)
-    if x is None or considered is None:
+                              extra_plans=[plan for _, considered in considerations for plan in considered.plans], edit_settings=edit_settings)
+    if not considerations:
         return result
-    notes, worked = x.finished(considered, result.outcome, now=now)
+    notes: list[str] = []
+    worked = False
+    for announcer, considered in considerations:
+        channel_notes, channel_worked = announcer.finished(considered, result.outcome, now=now)
+        notes.extend(channel_notes)
+        worked = worked or channel_worked
     return replace(result, notes=tuple(notes), worked=worked)
 
 
@@ -118,16 +125,19 @@ class Services:
     read_story: Callable[[str], Candidate | None]
     draft: Drafter
     account_id: str
-    #: The X part (None: this site's run has none). ``stamps`` reads whether a person reviewed a Story's source.
+    #: The X part (None: this site's run has none).
     x: XServices | None = None
-    stamps: Any = None
+    #: The LinkedIn part (None: this site's run has none). It drafts and checks like X's, under LinkedIn's own mode, connection and post shape.
+    linkedin: XServices | None = None
     #: The announcement settings document, whose edit windows give each Delivery its release and lock times.
     edit_settings: Callable[[], Mapping[str, Any]] = lambda: {}
     #: The deliver step for X: ``now -> the Deliveries sent`` (``announcements.x_delivery.send_due`` over the site's Broadcaster). None where the site has no X part. It raises
     #: ``ChannelNotAvailable`` when the site is set to On and has no Caducus ``x`` channel wired.
     send_x: Callable[[str | None], list[dict[str, Any]]] | None = None
-    #: The deliver step for email: ``now -> the Deliveries handed to Caducus`` (``announcements.email_delivery.send_due_email``). None where the site has no email queue.
+    #: The deliver step for email: ``now -> the Deliveries handed to Caducus`` (``announcements.email_delivery.send_due_email``). None in a run with no deliver step.
     send_email: Callable[[str | None], list[dict[str, Any]]] | None = None
+    #: The deliver step for LinkedIn (``announcements.linkedin_delivery.send_due_linkedin``). None where the site has no LinkedIn part.
+    send_linkedin: Callable[[str | None], list[dict[str, Any]]] | None = None
     #: The invariant check of one Announcement (``announcements.invariants.check``): ``announcement id -> the report``. Run for each Announcement a wake is about, before anything is sent.
     invariants: Callable[[str], Any] | None = None
 
@@ -157,7 +167,6 @@ def checked_announcements(services: "Services", story: str, announced: str | Non
 def read_candidate(client: Any, lineage: str, issue_types: Collection[str] = ()) -> Candidate | None:
     """The Story as a list's rule sees it, read now: the published copy (the pages are made from it) and the rating on the lineage's current record. None when the
     Story is not published. ``issue_types`` are the Story types of the site's issue Stories, which no list announces."""
-    from papyrus_content.announcements.intake import ChecklistReviewStamps
     from papyrus_content.item_front_matter import front_matter
     from papyrus_content.item_language import localization_original
     from papyrus_content.item_stars import effective_rating
@@ -173,7 +182,7 @@ def read_candidate(client: Any, lineage: str, issue_types: Collection[str] = ())
     version = int(published.get("versionNumber") or 1)
     return Candidate(story=StoryRef(lineage, head["id"], version), section=published.get("section") or None, story_type=published.get("type"), issue=published.get("type") in issue_types,
                      tags=tags_of(front_matter(published)), stars=int(effective_rating(head)["stars"]),
-                     reviewed_source=ChecklistReviewStamps(client).reviewed(lineage, version), translation=localization_original(published, getattr(client, "tenant_id", None)) is not None)
+                     translation=localization_original(published, getattr(client, "tenant_id", None)) is not None)
 
 
 def issue_types_of(document: Mapping[str, Any]) -> set[str]:
@@ -200,9 +209,8 @@ def default_services(environ: Mapping[str, str]) -> Services:
 
     from papyrus_content.announcements.deliveries import Deliveries
     from papyrus_content.announcements.eligibility import load_story
-    from papyrus_content.announcements.handlers import ORIGIN_ENV, Functions, x_services
+    from papyrus_content.announcements.handlers import ORIGIN_ENV, Functions, linkedin_services, x_services
     from papyrus_content.story_address import from_environment
-    from papyrus_content.announcements.intake import ChecklistReviewStamps
 
     def origin() -> str:
         value = (environ.get(ORIGIN_ENV) or "").strip()
@@ -217,8 +225,24 @@ def default_services(environ: Mapping[str, str]) -> Services:
     announcements = Announcements(client, deliveries)
     send_x, send_email = deliver_steps(client, environ, deliveries, announcements, lists=lambda: settings.read(tenant).document["lists"], functions=functions)
     return Services(state=lambda: settings.read(tenant), announcements=announcements, read_story=lambda lineage: read_candidate(client, lineage, issue_types_of(settings.read(tenant).document)), draft=draft,
-                    account_id=tenant, x=x_services(client, environ, model=True, functions=functions), stamps=ChecklistReviewStamps(client), edit_settings=functions.read,
-                    send_x=send_x, send_email=send_email, invariants=invariant_check(client, deliveries))
+                    account_id=tenant, x=x_services(client, environ, model=True, functions=functions),
+                    linkedin=linkedin_services(client, environ, model=True, functions=functions), edit_settings=functions.read,
+                    send_x=send_x, send_email=send_email, send_linkedin=linkedin_deliver_step(client, environ, deliveries, functions), invariants=invariant_check(client, deliveries))
+
+
+def linkedin_deliver_step(client: Any, environ: Mapping[str, str], deliveries: Any, functions: Any) -> Callable[[str | None], list[dict[str, Any]]]:
+    """``now -> the LinkedIn Deliveries handed over``: every due LinkedIn Delivery, through the site's LinkedIn sender, only while LinkedIn's own mode is On."""
+    from papyrus_content.announcements.linkedin_delivery import send_due_linkedin
+    from papyrus_content.announcements.remote_broadcaster import site_linkedin_broadcaster
+
+    def send(now: str | None) -> list[dict[str, Any]]:
+        status = functions.linkedin_status()
+        if (status.get("mode") or "off") != "on":
+            return []
+        return send_due_linkedin(deliveries, lambda: status, site_linkedin_broadcaster(environ), now, site_origin=(environ.get("SITE_ORIGIN") or "").strip(),
+                                 addresses=story_address.from_environment(environ))
+
+    return send
 
 
 def site_delivery_timers(environ: Mapping[str, str], client: Any) -> Any:
@@ -234,9 +258,10 @@ def site_delivery_timers(environ: Mapping[str, str], client: Any) -> Any:
 
 
 def deliver_steps(client: Any, environ: Mapping[str, str], deliveries: Any, announcements: Announcements, *, lists: Callable[[], Mapping[str, Any]],
-                  functions: Any = None, fetch_page: Any = None, fetch_image: Any = None, fetch_sitemap: Any = None, story_loader: Any = None) -> tuple[Callable[[str | None], list[dict[str, Any]]], Callable[[str | None], list[dict[str, Any]]]]:
+                  functions: Any = None, fetch_page: Any = None, fetch_image: Any = None, fetch_sitemap: Any = None, story_loader: Any = None, invoke: Any = None) -> tuple[Callable[[str | None], list[dict[str, Any]]], Callable[[str | None], list[dict[str, Any]]]]:
     """The deliver steps of a real run, X then email, over ``deliveries`` (which hold the site's timers): ``now -> the Deliveries handed over``. The announce agent runs them after it
-    decides, and the engine's ``deliver_due`` run when a Delivery's time comes. ``lists`` reads the lists' settings, which only the email channel needs."""
+    decides, and the engine's ``deliver_due`` run when a Delivery's time comes. ``lists`` reads the lists' settings, which only the email channel needs; ``invoke`` calls the site's
+    broadcast function (a spec passes its own)."""
     from papyrus_content.announcements.handlers import Functions
     from papyrus_content.announcements.spend import ledger_from_environment
     from papyrus_content.announcements.x_delivery import send_due
@@ -244,6 +269,9 @@ def deliver_steps(client: Any, environ: Mapping[str, str], deliveries: Any, anno
     from papyrus_content.announcements.email_channel import CaducusEmail
     from papyrus_content.announcements.email_delivery import send_due_email
     from papyrus_content.announcements.records import EMAIL
+    from papyrus_content.announcements.remote_broadcaster import ENVIRONMENT
+    from papyrus_content.announcements.remote_email import site_email
+    from . import issue_page, late_issue
     from .quiet_hours import latest_quiet_end
     from papyrus_content.notifications.runtime import build_runtime
 
@@ -252,15 +280,23 @@ def deliver_steps(client: Any, environ: Mapping[str, str], deliveries: Any, anno
     # The site's Broadcaster is the one its config provides (the notifications function's X queue); a site without one has None, and a site set to On without it refuses to run.
     wired = build_runtime(environ) if environ.get("EMAIL_QUEUE_URL") else None
     broadcaster = wired.broadcaster if wired is not None else remote_broadcaster(environ)
-    # Email goes to Caducus through the router and delivery log of the site's own notifications function; a site without its email queue has no email channel.
-    email = CaducusEmail(wired.router, wired.log, wired.settings.site_id, alert_facts, lists=lists()) if wired is not None else None
+    # Email goes to Caducus through the site's own notifications functions: over their router and delivery log where this process holds the site's wiring, else through the site's broadcast
+    # function (``remote_email``), asked only when an email Delivery is due. A site that sends no email this way has no email channel, and its Deliveries wait.
+    def email() -> Any:
+        if wired is None:
+            return site_email((environ.get(ENVIRONMENT) or "").strip() or None, lists, alert_facts, invoke)
+        base = f"/{wired.settings.base_path}" if wired.settings.base_path else ""
+        facts_of = message_facts(lists, wired.settings.from_name, wired.settings.site_origin.rstrip("/") + base + "/", alert_facts)   # an issue of a roundup list is read as an issue
+        return CaducusEmail(wired.router, wired.log, wired.settings.site_id, facts_of, lists=lists(), fanned_out=wired.pages.finished)
     send_args = {"site_origin": (environ.get("SITE_ORIGIN") or "").strip(),
                  "addresses": story_address.from_environment(environ),
                  "fetch_page": fetch_page, "fetch_image": fetch_image, "fetch_sitemap": fetch_sitemap}
     if story_loader is not None:
         send_args["story_loader"] = story_loader
     return (lambda now: send_due(deliveries, announcements, control, broadcaster, now, **send_args)), (lambda now: send_due_email(deliveries, email, now, settings=functions.read, posts=control.ledger.for_channel(EMAIL),
-                                                                                                   quiet_until=lambda row, moment: latest_quiet_end(lists(), row.get("audience") or (), moment)))
+                                                                                                   quiet_until=lambda row, moment: latest_quiet_end(lists(), row.get("audience") or (), moment),
+                                                                                                   too_late=late_issue.guard(deliveries, lists=lists),
+                                                                                                   before_send=issue_page.gate(client, deliveries, origin=send_args["site_origin"], lists=lists, fetch_sitemap=fetch_sitemap)))
 
 
 def remote_broadcaster(environ: Mapping[str, str]) -> Any:
@@ -296,8 +332,9 @@ def send_only(services: Services, now: str | None = None) -> dict[str, Any]:
     """A Delivery's approval: send every Delivery that is due (its approval is now in place) and report what went. No Story is read and nothing is decided."""
     sent = services.send_x(now) if services.send_x is not None else []
     emailed = services.send_email(now) if services.send_email is not None else []
-    went = [row["id"] for row in sent] + [row["id"] for row in emailed]
-    return {"story": "", "x_sent": [row["id"] for row in sent], "email_sent": [row["id"] for row in emailed], "lists": [], "notes": [], "announcement": None, "created": False,
+    linked = services.send_linkedin(now) if services.send_linkedin is not None else []
+    went = [row["id"] for row in sent] + [row["id"] for row in emailed] + [row["id"] for row in linked]
+    return {"story": "", "x_sent": [row["id"] for row in sent], "email_sent": [row["id"] for row in emailed], "linkedin_sent": [row["id"] for row in linked], "lists": [], "notes": [], "announcement": None, "created": False,
             "summary": f"Sent {len(went)} approved Delivery(ies)." if went else "An approval woke the agent; nothing was due to send.",
             "run_outcome": "acted" if went else "nothing", "run_outcome_reason": "sent" if went else "nothing_due"}
 
@@ -325,16 +362,18 @@ def announce_story(story: str, version: str, change: str, what: str = "", stage:
     if change == APPROVED or not story:
         return send_only(services, now)
     request = {"input": {"story": story, "version": version, "change": change, "what": what, "stage": stage or None}}
-    x = XAnnouncer(services.x, services.announcements, run.policy, services.stamps) if services.x is not None else None
+    x = XAnnouncer(services.x, services.announcements, run.policy) if services.x is not None else None
+    also = (XAnnouncer(services.linkedin, services.announcements, run.policy),) if services.linkedin is not None else ()
     try:
         result = run_story_wake(request, services.state(), services.announcements, read_story=services.read_story, draft=services.draft,
-                                policy_rung=policy_rung_of(run), account_id=services.account_id, now=now, x=x, edit_settings=services.edit_settings)
+                                policy_rung=policy_rung_of(run), account_id=services.account_id, now=now, x=x, also=also, edit_settings=services.edit_settings)
     except RecordError as error:
         raise StoryWakeError(str(error)) from error
     declared = result.declaration()
     checked = checked_announcements(services, story, result.outcome.announcement["id"] if result.outcome else None)   # before anything is sent: a half-finished correction is finished first
     sent = services.send_x(now) if services.send_x is not None else []
     emailed = services.send_email(now) if services.send_email is not None else []
-    return {"story": story, "x_sent": [row["id"] for row in sent], "email_sent": [row["id"] for row in emailed], "summary": result.reason + (" (" + "; ".join(result.notes) + ")" if result.notes else ""), "lists": list(result.list_ids), "notes": list(result.notes), "announcement": result.outcome.announcement["id"] if result.outcome else None,
+    linked = services.send_linkedin(now) if services.send_linkedin is not None else []
+    return {"story": story, "x_sent": [row["id"] for row in sent], "email_sent": [row["id"] for row in emailed], "linkedin_sent": [row["id"] for row in linked], "summary": result.reason + (" (" + "; ".join(result.notes) + ")" if result.notes else ""), "lists": list(result.list_ids), "notes": list(result.notes), "announcement": result.outcome.announcement["id"] if result.outcome else None,
             "created": bool(result.outcome and result.outcome.created), **({"invariants": checked} if checked else {}),
-            writes.KEY: [*writes_of(result, [*sent, *emailed], story), *writes.invariant_writes(checked)], "run_outcome": declared.get(OUTCOME_KEY, "acted"), "run_outcome_reason": declared.get(REASON_KEY, "announced")}
+            writes.KEY: [*writes_of(result, [*sent, *emailed, *linked], story), *writes.invariant_writes(checked)], "run_outcome": declared.get(OUTCOME_KEY, "acted"), "run_outcome_reason": declared.get(REASON_KEY, "announced")}

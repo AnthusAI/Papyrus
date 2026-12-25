@@ -7,8 +7,11 @@ import { schemaWithPlugins } from "../amplify/data/schema";
 import { resolveNotificationsConfig, type NotificationsConfig } from "../amplify/plugins/notifications/config";
 import {
   CADUCUS_REQUIREMENT,
+  EMAIL_HAND_OVER_FIELDS,
+  EMAIL_SETTLE_FIELDS,
   HANDLERS,
   notificationsXName,
+  notificationsLinkedInName,
   NOTIFICATIONS_REQUIREMENTS,
   notificationsAlarmNames,
   notificationsPauseAlarmNames,
@@ -20,6 +23,7 @@ import {
   notificationsOperatorsParameterName,
   notificationsPlugin,
   overrideNotificationsCodeForTests,
+  X_SETTLE_FIELDS,
 } from "../amplify/plugins/notifications/papyrus.plugin";
 import { announcementsRequirements } from "../amplify/functions/announcements/resource";
 import { pipInstallSteps } from "../amplify/functions/shared/python-bundle";
@@ -48,14 +52,33 @@ const base = {
 const refuses = (request: Record<string, unknown>, pattern: RegExp, message?: string) =>
   assert.throws(() => resolveNotificationsConfig(request as never), pattern, message);
 
-// The manifest and the registry agree; it adds no model, operation, guest access, panel or static file.
+// The manifest and the registry agree; it adds no model, guest access, panel or static file, and one operation: the test send (PPY-e490d0).
 assert.equal(KNOWN_PLUGINS.notifications, notificationsPlugin);
 assert.deepEqual(notificationsManifest, {
-  name: "notifications", contract: 1, models: [], queries: [], mutations: [], guest: { mutations: [] }, newsroomPanels: [], staticAssets: [],
+  name: "notifications", contract: 1, models: [], queries: [], mutations: ["notificationsTestSend"], guest: { mutations: [] }, newsroomPanels: [], staticAssets: [],
 });
-assert.deepEqual(notificationsPlugin.schemaDefinitions(), {}, "no GraphQL models or operations, so no AppSync realtime");
-assert.deepEqual(notificationsPlugin.functions(), {});
-assert.equal(schemaWithPlugins(notificationsPlugin.schemaDefinitions()).transform().schema, schemaWithPlugins({}).transform().schema);
+assert.deepEqual(Object.keys(notificationsPlugin.schemaDefinitions()), ["notificationsTestSend"], "no GraphQL models, so no AppSync realtime");
+assert.deepEqual(Object.keys(notificationsPlugin.functions()), ["notificationsOps"]);
+{
+  // A site that sends through `notifications` and has no `newsletter` plugin must have every operation the issue commands call
+  // (`papyrus announcements issues list|show`, `deliveries test-send`): this gap shipped once, with the commands built on the newsletter plugin's operations.
+  const schema = schemaWithPlugins(notificationsPlugin.schemaDefinitions()).transform().schema;
+  const lines = schema.split("\n");
+  const python = (file: string) => readFileSync(path.join(process.cwd(), "src/papyrus_content", file), "utf8");
+  const calledByTestSend = /\{ (notifications\w+)\(input: \$input\) \}/.exec(python("newsletter/signed_in.py"))?.[1];
+  assert.equal(calledByTestSend, "notificationsTestSend", "the command asks the notifications plugin's operation");
+  assert.ok(lines.some((line) => line.includes(`${calledByTestSend}(`)), `${calledByTestSend} is in a notifications-only site's schema`);
+  // issues list and show, and the test send's read of the issue, read the Delivery model (get, and the account index newest first): announcements/roundup_issues.py.
+  assert.ok(lines.some((line) => line.startsWith("type Delivery @model")), "the Delivery model (getDelivery) is in the schema");
+  assert.ok(lines.some((line) => line.includes('queryField: "listDeliveriesByAccountKeyAndCreatedAt"')), "the account index issues list reads is in the schema");
+  const line = lines.find((entry) => entry.includes("notificationsTestSend("))!;
+  assert.match(line, /input: AWSJSON/);
+  assert.match(line, /@function\(/, "handled by the thin operations function");
+  for (const group of ["editor", "admin"]) assert.match(line, new RegExp(`"${group}"`));
+  assert.ok(!/@aws_(api_key|iam)/.test(line), "closed to guests");
+  assert.notEqual(schema, schemaWithPlugins({}).transform().schema);
+  assert.match(python("announcements/roundup_issues.py"), /for_account\(records\.EMAIL/, "issues list reads the account's email Deliveries through the index named above");
+}
 
 // Config: defaults, derived names and refusals that stop the synth.
 const config = resolvePlugins([base])[0].config as NotificationsConfig;
@@ -81,10 +104,13 @@ refuses({ ...base, lists: [{ ...roundup, rule: { sections: ["News"] } }] }, /rou
 // Old newsletter links are off unless asked for, and the old key is read only then.
 assert.equal(config.legacyNewsletterLinks, false);
 refuses({ ...base, legacyNewsletterLinks: "yes" }, /legacyNewsletterLinks must be true or false/);
-const family = resolveNotificationsConfig({ ...base, lists: [{ ...base.lists[0], family: "new-stories", cadence: "daily", sendAt: { time: "06:00" }, timeZone: "America/New_York" }] } as never);
-assert.deepEqual(family.lists[0].sendAt, { time: "06:00" }, "a periodic list keeps its local send time, so a switch can wait for the next period start");
-assert.equal(family.lists[0].family, "new-stories");
-refuses({ ...base, lists: [{ ...base.lists[0], family: "Not A Family" }] }, /family/);
+const periodic = resolveNotificationsConfig({ ...base, lists: [{ ...base.lists[0], cadence: "daily", sendAt: { time: "06:00" }, timeZone: "America/New_York" }] } as never);
+assert.deepEqual(periodic.lists[0].sendAt, { time: "06:00" }, "a periodic list keeps its local send time");
+assert.equal(resolveNotificationsConfig({ ...base, lists: [{ ...base.lists[0], selected: true }] } as never).lists[0].selected, true);
+assert.equal("selected" in config.lists[0], false, "no selected means Off, as before");
+assert.deepEqual((notificationsPlugin.publicSettings(resolveNotificationsConfig({ ...base, lists: [{ ...base.lists[0], selected: true }] } as never)) as { lists: unknown[] }).lists, [{ id: "stories", name: "New stories", description: "Every published story.", selected: true }]);
+refuses({ ...base, lists: [{ ...base.lists[0], selected: "yes" }] }, /selected must be true or false/);
+refuses({ ...base, lists: [{ ...base.lists[0], family: "new-stories" }] }, /family/i); // there are no families: a reader may hold any list
 refuses({ ...base, lists: [{ ...base.lists[0], cadence: "hourly" }] }, /cadence must be one of/);
 refuses({ ...base, lists: [{ ...base.lists[0], cadence: "daily" }] }, /sendAt/);
 refuses({ ...base, lists: [{ ...base.lists[0], cadence: "each", timeZone: "America/New_York" }] }, /names no sendAt or timeZone/);
@@ -102,7 +128,7 @@ refuses({ ...base, extra: 1 }, /unknown settings: extra/);
 }
 
 // Caducus is pinned exactly; the requirement file the bundler installs says the same.
-assert.equal(CADUCUS_REQUIREMENT, "caducus[notify]==0.7.0");
+assert.equal(CADUCUS_REQUIREMENT, "caducus[notify]==0.8.0");
 assert.ok(NOTIFICATIONS_REQUIREMENTS.includes(CADUCUS_REQUIREMENT));
 const requirements = readFileSync(new URL("../amplify/plugins/notifications/function/requirements.txt", import.meta.url), "utf8").split("\n");
 assert.ok(requirements.includes(CADUCUS_REQUIREMENT), "requirements.txt pins the same Caducus");
@@ -163,8 +189,12 @@ function synthesize(settings: NotificationsConfig = config) {
   const outputs: unknown[] = [];
   const stacks: Stack[] = [];
   const dataStack = new Stack(app, "Data", { env: awsEnvironment });
+  const operations = new Function(dataStack, "NotificationsOps", {
+    runtime: Runtime.PYTHON_3_12, architecture: Architecture.ARM_64, handler: "handler.handler", code: Code.fromInline("x"),
+  });
   const backend = {
     data: { resources: { tables: announcementTables(dataStack), graphqlApi: { apiId: "api" }, cfnResources: { cfnGraphqlApi: { attrGraphQlUrl: "https://x.test/graphql" } } } },
+    notificationsOps: { resources: { lambda: operations } },
     createStack: (name: string) => {
       const stack = new Stack(app, name, { env: awsEnvironment });
       stacks.push(stack);
@@ -181,6 +211,16 @@ function synthesize(settings: NotificationsConfig = config) {
 
 const { template, dataTemplate, outputs, stacks } = synthesize();
 assert.deepEqual(stacks.map((stack) => stack.node.id), ["notifications"], "one stack, and only where the plugin is enabled");
+
+// The test send's thin AppSync function may invoke the email function and nothing else, and names it in its environment (additions only: no existing resource changes).
+dataTemplate.hasResourceProperties("AWS::Lambda::Function", {
+  Environment: { Variables: Match.objectLike({ NOTIFICATIONS_EMAIL_FUNCTION_NAME: notificationsEmailName("example") }) },
+});
+const invokers = Object.values(dataTemplate.findResources("AWS::IAM::Policy")).flatMap((policy) =>
+  (policy.Properties.PolicyDocument.Statement as Array<{ Action: unknown; Resource: unknown }>).filter((statement) => statement.Action === "lambda:InvokeFunction"),
+);
+assert.equal(invokers.length, 1, "exactly one invoke statement");
+assert.ok(JSON.stringify(invokers[0].Resource).endsWith(`:function:${notificationsEmailName("example")}"]]}`), "it may invoke the email function and nothing else");
 
 // The table: retained, customer-managed key, TTL, byRecipient and byList, no point-in-time recovery.
 template.resourceCountIs("AWS::DynamoDB::Table", 1);
@@ -210,11 +250,12 @@ template.hasResourceProperties("Custom::SecureStringParameter", { ParameterName:
 // Four Python arm64 functions with the right handlers, names and timeouts.
 const functions = template.findResources("AWS::Lambda::Function");
 const ours = Object.values(functions).filter((entry) => (entry as { Properties: { Handler?: string } }).Properties.Handler?.startsWith("papyrus_content."));
-assert.equal(ours.length, 7, "router, email, x, flush, SES events, the runner's X broadcast function, and the pause (no newsletter on this site)");
+assert.equal(ours.length, 8, "router, email, x, linkedin, flush, SES events, the runner's broadcast function, and the pause (no newsletter on this site)");
 for (const [handler, name] of [
   [HANDLERS.router, notificationsFunctionName("example")],
   [HANDLERS.email, notificationsEmailName("example")],
   [HANDLERS.x, notificationsXName("example")],
+  [HANDLERS.linkedin, notificationsLinkedInName("example")],
   [HANDLERS.flush, "papyrus-notifications-flush-example"],
   [HANDLERS.sesEvents, "papyrus-notifications-ses-example"],
   [HANDLERS.pause, "papyrus-notifications-pause-example"],
@@ -244,13 +285,69 @@ template.hasResourceProperties("AWS::Lambda::Function", {
   FunctionName: notificationsXName("example"),
   Environment: { Variables: Match.objectLike({ X_QUEUE_URL: Match.anyValue(), X_API_BASE: "https://api.x.com", ANNOUNCEMENT_SETTINGS_TABLE: Match.anyValue(), X_CONNECTION_TABLE: Match.anyValue(), PAPYRUS_TENANT_ID: "example-tenant", PAPYRUS_MONITORING_TABLE_PARAMETER: "/papyrus/monitoring/table-name" }) },
 });
+// The router, email, flush and SES functions hold no grant on the announcement stores, so they must not be wired to read them at cold start (the signup answered 502).
+for (const name of [notificationsFunctionName("example"), notificationsEmailName("example"), "papyrus-notifications-flush-example", "papyrus-notifications-ses-example"]) {
+  const [fn] = Object.values(template.findResources("AWS::Lambda::Function", { Properties: { FunctionName: name } })) as Array<{ Properties: { Environment: { Variables: Record<string, string> } } }>;
+  assert.equal(fn.Properties.Environment.Variables.X_CONNECTION_TABLE, undefined, `${name} is not wired for X`);
+  assert.equal(fn.Properties.Environment.Variables.ANNOUNCEMENT_SETTINGS_TABLE, undefined, `${name} does not read the announcement settings`);
+}
+template.hasResourceProperties("AWS::Lambda::Function", { FunctionName: "papyrus-notifications-broadcast-example", Environment: { Variables: Match.objectLike({ X_CONNECTION_TABLE: Match.anyValue() }) } });
 assert.match(JSON.stringify(template.findResources("AWS::IAM::Policy")), /parameter\/papyrus\/example\/announcements\/x\/\*/, "the account's token parameters, and no other of the site's");
 // The X spend counter is in the shared ledger (PPY-fa165c): the consumer reads and adds to this site's X rows only, by the leading key, and the site has no spend table of its own.
 assert.match(JSON.stringify(template.findResources("AWS::IAM::Policy")), /"dynamodb:LeadingKeys":\["SPEND#example-tenant#x:\*"\]/, "the spend ledger grant is this tenant's X rows");
 assert.doesNotMatch(JSON.stringify(template.toJSON()), /ANNOUNCEMENT_SPEND_TABLE/, "no spend table of the site's own");
 
+// LinkedIn: its own queue and dead letter queue, one consumer a message at a time, wired to the connection's row and its own token parameters only, and the marker that tells the owner's
+// mode switch a sender is installed.
+template.hasResourceProperties("AWS::Lambda::Function", { FunctionName: notificationsLinkedInName("example"), ReservedConcurrentExecutions: 1, Timeout: 900 });
+template.hasResourceProperties("AWS::SQS::Queue", {
+  QueueName: "papyrus-notifications-example-linkedin",
+  RedrivePolicy: { maxReceiveCount: 3, deadLetterTargetArn: Match.anyValue() },
+  VisibilityTimeout: 5400,
+  SqsManagedSseEnabled: true,
+});
+template.hasResourceProperties("AWS::Lambda::Function", {
+  FunctionName: notificationsLinkedInName("example"),
+  Environment: { Variables: Match.objectLike({ LINKEDIN_QUEUE_URL: Match.anyValue(), LINKEDIN_CONNECTION_TABLE: Match.anyValue(), LINKEDIN_REFRESH_LEASE_SECONDS: Match.anyValue(), PAPYRUS_TENANT_ID: "example-tenant" }) },
+});
+for (const name of [notificationsFunctionName("example"), notificationsEmailName("example"), "papyrus-notifications-flush-example", "papyrus-notifications-ses-example"]) {
+  const [fn] = Object.values(template.findResources("AWS::Lambda::Function", { Properties: { FunctionName: name } })) as Array<{ Properties: { Environment: { Variables: Record<string, string> } } }>;
+  assert.equal(fn.Properties.Environment.Variables.ANNOUNCEMENT_SETTINGS_TABLE, undefined, `${name} does not read the announcement settings`);
+}
+assert.match(JSON.stringify(template.findResources("AWS::IAM::Policy")), /parameter\/papyrus\/example\/announcements\/linkedin\/\*/, "the author's token parameters");
+template.hasResourceProperties("AWS::SSM::Parameter", { Name: "/papyrus/example/announcements/linkedin/sender", Value: "installed" });
+
+// Everything the LinkedIn function touches from start to a finished post has a grant, and nothing it does not touch has one: the runtime's start (the notifications table, the recipient key),
+// the connection's row, its token parameters, the Delivery's close through the site's API, and its own queue. It reads no operators' list, no spend ledger, no announcement settings.
+const policyOfFunction = (functionId: string) => JSON.stringify(Object.entries(template.findResources("AWS::IAM::Policy")).filter(([id]) => id.startsWith(functionId)).map(([, entry]) => entry));
+const linkedInPolicy = policyOfFunction("LinkedInFunction");
+assert.match(linkedInPolicy, /parameter\/papyrus\/example\/notifications\/recipient-key/, "the runtime reads the recipient key at start");
+assert.doesNotMatch(linkedInPolicy, /notifications\/operators/, "the LinkedIn function never reads the operators' list");
+assert.match(linkedInPolicy, /dynamodb:PutItem/, "the notifications table's delivery log");
+assert.ok(linkedInPolicy.includes("NotificationsTable"), "the notifications table is granted");
+assert.ok(linkedInPolicy.includes("XConnection") || /announcements/.test(linkedInPolicy), "the connection's row is granted");
+assert.match(linkedInPolicy, /ssm:PutParameter/, "a refresh saves the next token");
+assert.match(linkedInPolicy, /sqs:ReceiveMessage/, "the consumer reads its own queue");
+assert.ok(linkedInPolicy.includes("LinkedInQueue"), "its own queue only");
+for (const field of X_SETTLE_FIELDS) assert.ok(linkedInPolicy.includes(`types/${field}"`), `the LinkedIn function may call ${field}`);
+assert.ok(!linkedInPolicy.includes("SES") && !/ses:/.test(linkedInPolicy), "the LinkedIn function mails nothing");
+assert.ok(!linkedInPolicy.includes("SPEND#") && !linkedInPolicy.includes("AnnouncementSettings"), "no spend ledger and no announcement settings");
+assert.ok(!linkedInPolicy.includes("announcements/x/"), "not the X account's token parameters");
+const variablesOfFunction = (name: string): Record<string, string> =>
+  (Object.values(template.findResources("AWS::Lambda::Function", { Properties: { FunctionName: name } })) as Array<{ Properties: { Environment: { Variables: Record<string, string> } } }>)[0].Properties.Environment.Variables;
+const routerVariableNames = new Set(Object.keys(variablesOfFunction(notificationsFunctionName("example"))));
+const linkedInOwnVariableNames = Object.keys(variablesOfFunction(notificationsLinkedInName("example"))).filter((name) => !routerVariableNames.has(name)).sort();
+const linkedInGrants = JSON.parse(readFileSync("amplify/plugins/notifications/linkedin-function-grants.json", "utf8")) as { parametersRead: string[]; parametersReadAndWritePrefixes: string[]; environmentNamesBeyondTheRouters: string[] };
+assert.deepEqual(linkedInOwnVariableNames, [...linkedInGrants.environmentNamesBeyondTheRouters].sort(), "the LinkedIn function is wired to exactly the stores its role covers (no X settings, spend ledger or X endpoints)");
+const linkedInParameterResources = [...new Set(linkedInPolicy.match(/parameter\/papyrus\/example\/[A-Za-z0-9/*_-]+/g) ?? [])].sort();
+assert.deepEqual(
+  linkedInParameterResources,
+  [...linkedInGrants.parametersRead.map((name) => `parameter/papyrus/example/${name}`), ...linkedInGrants.parametersReadAndWritePrefixes.map((prefix) => `parameter/papyrus/example/${prefix}*`)].sort(),
+  "the parameters the LinkedIn role grants are exactly the ones the grants file lists, which function_grants_test.py runs the real handler against",
+);
+
 // Queues: the email queue, the x queue and the dead letter queues, each dead letter queue watched by an alarm with no action.
-template.resourceCountIs("AWS::SQS::Queue", 5);
+template.resourceCountIs("AWS::SQS::Queue", 7);
 template.hasResourceProperties("AWS::SQS::Queue", {
   QueueName: "papyrus-notifications-example-email",
   RedrivePolicy: { maxReceiveCount: 3, deadLetterTargetArn: Match.anyValue() },
@@ -258,7 +355,7 @@ template.hasResourceProperties("AWS::SQS::Queue", {
 });
 template.hasResourceProperties("AWS::Lambda::EventSourceMapping", { FunctionResponseTypes: ["ReportBatchItemFailures"], BatchSize: 10 });
 const alarmNames = notificationsAlarmNames("example");
-template.resourceCountIs("AWS::CloudWatch::Alarm", 5);
+template.resourceCountIs("AWS::CloudWatch::Alarm", 6);
 for (const alarmName of Object.values(alarmNames)) {
   template.hasResourceProperties("AWS::CloudWatch::Alarm", {
     AlarmName: alarmName, Namespace: "AWS/SQS", MetricName: "ApproximateNumberOfMessagesVisible", Threshold: 1,
@@ -288,7 +385,14 @@ template.hasResourceProperties("AWS::Events::Rule", { ScheduleExpression: "rate(
 template.hasResourceProperties("AWS::Events::Rule", {
   EventPattern: {
     source: ["aws.ses"],
-    detail: { mail: { tags: { "ses:configuration-set": ["papyrus-example"], delivery: [{ exists: true }], site: ["example"] } } },
+    detail: {
+      mail: {
+        $or: [
+          { tags: { "ses:configuration-set": ["papyrus-example"], site: ["example"], delivery: [{ exists: true }] } },
+          { tags: { "ses:configuration-set": ["papyrus-example"], site: ["example"], kind: ["test"] } },
+        ],
+      },
+    },
   },
 });
 assert.ok(!JSON.stringify(template.toJSON()).match(/"(open|click|Open|Click)"/), "open and click events are never enabled");
@@ -305,7 +409,16 @@ assert.match(policies, /configuration-set\/papyrus-example/);
 assert.match(policies, /parameter\/papyrus\/example\/notifications\/operators/);
 assert.match(policies, /types\/Query\/fields\/getPublishedItem/);
 // The one write to the site's API: the X function closes a Delivery's attempt after a post (PPY-8037b8). It never writes content.
-assert.deepEqual([...new Set(policies.match(/types\/Mutation\/fields\/\w+/g) ?? [])], ["types/Mutation/fields/updateDelivery"]);
+// The flush function closes an email Delivery (PPY-de0b7a): its attempt and counts, the link to each Story that went, and the next issue's words. Neither writes a Story.
+assert.deepEqual([...new Set(policies.match(/types\/Mutation\/fields\/\w+/g) ?? [])].sort(), EMAIL_SETTLE_FIELDS.filter((field) => field.startsWith("Mutation/")).map((field) => `types/${field}`).sort());
+assert.doesNotMatch(policies, /fields\/(create|update|delete)(Item|PublishedItem)"/);
+const policyOf = (functionId: string) => JSON.stringify(Object.entries(template.findResources("AWS::IAM::Policy")).filter(([id]) => id.startsWith(functionId)).map(([, entry]) => entry));
+for (const field of EMAIL_SETTLE_FIELDS) assert.ok(policyOf("FlushFunction").includes(`types/${field}"`), `the flush function may call ${field}`);
+for (const field of EMAIL_HAND_OVER_FIELDS) assert.ok(policyOf("BroadcastFunction").includes(`types/${field}"`), `the broadcast function may call ${field}`);
+assert.ok(!policyOf("BroadcastFunction").includes("types/Mutation/"), "the broadcast function checks the site's records and writes none");
+assert.ok(!policyOf("BroadcastFunction").includes("ses:Send") && !policyOf("FlushFunction").includes("ses:Send"), "only the email function mails");
+assert.match(policyOf("BroadcastFunction"), /"sqs:SendMessage"[^}]*?"Resource":\{"Fn::GetAtt":\["EmailQueue/, "the broadcast function queues an approved email on the site's existing email queue");
+template.hasResourceProperties("AWS::Lambda::Function", { FunctionName: "papyrus-notifications-flush-example", ReservedConcurrentExecutions: 1, Environment: { Variables: Match.objectLike({ PAPYRUS_TENANT_ID: "example-tenant" }) } });
 assert.match(policies, /types\/Query\/fields\/getDelivery/);
 assert.ok(!/"ses:\*"|"sqs:\*"|"dynamodb:\*"/.test(policies));
 
@@ -327,7 +440,7 @@ const published = (outputs[1] as { custom: { papyrusPlugins: { notifications: Re
 assert.deepEqual(Object.keys(published).sort(), ["basePath", "consent", "contract", "fromName", "lists", "theme"]);
 assert.deepEqual(published.lists, [{ id: "stories", name: "New stories", description: "Every published story." }]);
 assert.ok(!JSON.stringify(published).includes("computeRoleArn"));
-assert.deepEqual(Object.keys((outputs[0] as { custom: { notifications: object } }).custom.notifications), ["actionsFunction", "xQueueUrl"]);
+assert.deepEqual(Object.keys((outputs[0] as { custom: { notifications: object } }).custom.notifications), ["actionsFunction", "xQueueUrl", "linkedInQueueUrl"]);
 
 // A site that also has the newsletter plugin: the newsletter owns the rate alarms and the pause, so none is added here.
 {
@@ -350,7 +463,7 @@ assert.deepEqual(Object.keys((outputs[0] as { custom: { notifications: object } 
   const newsletterStub = { manifest: { name: "newsletter" }, publicSettings: () => ({}), wire: () => undefined } as never;
   wirePlugins(backend, [{ plugin: newsletterStub, config: {} }, { plugin: notificationsPlugin, config }], contentActions);
   const withNewsletter = Template.fromStack(stacks[0]);
-  withNewsletter.resourceCountIs("AWS::CloudWatch::Alarm", 3);
+  withNewsletter.resourceCountIs("AWS::CloudWatch::Alarm", 4);
   assert.ok(!JSON.stringify(withNewsletter.toJSON()).includes("papyrus-notifications-pause-example"));
   assert.ok(!JSON.stringify(withNewsletter.toJSON()).includes("PutConfigurationSetSendingOptions"));
 }

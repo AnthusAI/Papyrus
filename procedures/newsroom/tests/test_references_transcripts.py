@@ -113,7 +113,7 @@ def test_a_transcript_is_saved_through_the_capture_action_as_the_signed_in_edito
     site = Site({ACCEPTED: [video("aaaaaaaaaaa", "2026-11-01T00:00:00.000Z")]})
     code, output, _, _ = run(site, answers={"a" * 11: ("We talk about feeds.", None)})
     assert code == 0
-    assert site.actions == [{"referenceId": "reference-aaaaaaaaaaa-v1", "text": "We talk about feeds.", "assessment": "incomplete", "note": worker.NOTE}]
+    assert site.actions == [{"referenceId": "reference-aaaaaaaaaaa-v1", "text": "We talk about feeds.", "origin": "youtube-transcript", "note": worker.NOTE}]
     assert outcomes(output) == [("captured", "reference-aaaaaaaaaaa-v1")]
     assert "20 characters" in output
     assert "marked stale" in output   # the next curation run rewrites the summary from the transcript
@@ -364,3 +364,13 @@ def test_the_content_needed_index_is_registered_for_the_client_and_its_fields_ar
 def test_the_partitions_are_corpus_medium_needs_content_and_status():
     assert worker.partitions(["knowledge-corpus-a", "knowledge-corpus-b"], ["accepted"]) == [
         "knowledge-corpus-a#video#needs_content#accepted", "knowledge-corpus-b#video#needs_content#accepted"]
+
+
+def test_the_operator_lane_stores_the_transcript_directly_with_a_machine_origin_and_no_verdict():
+    site = Site({ACCEPTED: [video("aaaaaaaaaaa", "2026-11-01T00:00:00.000Z")]})
+    stored = []
+    out = io.StringIO()
+    with mock.patch("papyrus_content.references_transcripts_operator.store_directly", side_effect=lambda client, row, payload: stored.append((row["id"], payload))):
+        code = worker.command(["--corpus-key", "demo", "--operator"], client=site, out=out, fetch=fetcher({"a" * 11: ("We talk.", None)}), sleep=lambda _: None)
+    assert code == 0 and site.actions == []
+    assert stored == [("reference-aaaaaaaaaaa-v1", {"text": "We talk.", "origin": "youtube-transcript", "note": worker.NOTE})]

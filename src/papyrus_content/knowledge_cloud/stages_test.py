@@ -296,6 +296,7 @@ def test_the_plugin_order_does_not_matter_and_the_commands_receive_the_list(tmp_
     run, shell = make_run(tmp_path)
     assert run_stage("projection", run) == 0
     assert run.command_env()["PAPYRUS_PLUGINS"] == "newsletter,reader-steering"
+    assert run.command_env()["PAPYRUS_CONTENT_ACTIONS_FUNCTION"] == "content-actions-fn", "the stages that draw pages find the private ratings"
 
 
 def test_the_plugin_check_needs_the_function_name(tmp_path):

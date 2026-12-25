@@ -51,7 +51,7 @@ class TransactionalStoryVersions:
         self.item_table, self.activity_table, self.media_table = item_table, activity_table, media_table
 
     def save(self, *, lineage: str, expected_current_version_id: str, front_matter_yaml: str, body_markus: str, actor: str, reason: str,
-             added_rows: Callable[[str], list[dict]], stage: str | None = None, measurements: dict | None = None) -> dict:
+             added_rows: Callable[[str], list[dict]], stage: str | None = None, measurements: dict | None = None, rewrite: bool = False) -> dict:
         current = self.client.get_record("Item", expected_current_version_id)
         # A Story created and never saved has only its first row, written as ``draft`` (story_reporting.working_rows); the transaction's condition takes either.
         if not current or current.get("lineageId") != lineage or current.get("versionState") not in ("current", "draft") or not current.get("updatedAt"):
@@ -63,7 +63,7 @@ class TransactionalStoryVersions:
                                         activity_table=self.activity_table, media_table=self.media_table, added_media_rows=added_rows)
 
         record = save_story_version(self.client, lineage, front_matter_yaml=front_matter_yaml, body_markus=body_markus, actor=actor, change_reason=reason, stage=stage,
-                                    measurements=measurements, expected_current_id=expected_current_version_id, atomic_persist=persist)
+                                    measurements=measurements, expected_current_id=expected_current_version_id, atomic_persist=persist, rewrite=rewrite)
         return {"versionId": record["id"], "versionNumber": record["versionNumber"], "stage": record.get("stage")}
 
 

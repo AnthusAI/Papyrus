@@ -41,7 +41,7 @@ def step_story(context):
         mock.patch.object(writing, "build_context_pack", side_effect=lambda client, profile, **_: fake_pack(profile)),
         mock.patch.object(writing, "story_references", side_effect=lambda client, lineage: context.links_on_story),
         mock.patch.object(writing, "current_reference", side_effect=lambda client, lineage: rows.get(lineage)),
-        mock.patch.object(writing, "current_story_version", return_value={"stage": "reporting", "metadata": json.dumps({"frontMatterYaml": "title: Old\nkeep: this\n"})}),
+        mock.patch.object(writing, "current_story_version", return_value={"stage": "idea", "metadata": json.dumps({"frontMatterYaml": "title: Old\nkeep: this\n"})}),
         mock.patch.object(writing, "save_story_version", side_effect=save),
         mock.patch.object(writing, "mark_story_outline", side_effect=lambda client, record, actor: context.marked.append(record["id"])),
         mock.patch.object(writing, "link_reference_to_story", side_effect=lambda client, lineage, reference, **kwargs: context.links.append((reference, kwargs))),
@@ -169,9 +169,9 @@ def step_cited(context):
     assert context.links == [("goodref-v1", {"role": "cited", "actor": "AI", "citation_key": GOOD})], context.links
 
 
-@then("the Story moves to copywriting")
+@then("the Story moves to reporting")
 def step_moved(context):
-    assert context.saved[0]["stage"] == "copywriting" and context.result["moved"]
+    assert context.saved[0]["stage"] == "reporting" and context.result["moved"]
 
 
 @then("the draft is refused naming the key")

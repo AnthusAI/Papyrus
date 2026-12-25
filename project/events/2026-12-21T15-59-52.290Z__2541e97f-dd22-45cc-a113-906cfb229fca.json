@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "2541e97f-dd22-45cc-a113-906cfb229fca",
+  "issue_id": "PPY-1286fa84-bf7c-4562-abb2-43f919c0a000",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-21T15:59:52.290Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Threat Intelligence and Shipped publish again, on the latest Papyrus",
+    "description": "Ryan, 2026-12-21: \"I want to start publishing content for Threat Intelligence now also, along with Machines On Machines and Anth.us ... make the final tweaks to the Threat Intelligence site's design and get it updated to the latest Papyrus so that we can use all three to dogfood Papyrus and to drive more marketing traffic. Similarly, we would like to get Shipped up to date and start publishing there also. We want you to handle the technical details since you can coordinate all the version updates.\"\n\nWhy: MoM is the main test site; Anth.us showed that publishing on a second site turns up details (references) worth fixing. Four sites publishing give more dogfooding pressure and more marketing traffic.\n\nState 2026-12-21: both sites run Papyrus 6.22.0 on main; their develop branches are behind main (TI 6.16.0, Shipped 6.12.0). TI bump draft #173 needs staged deploys: a deploy adds at most one DynamoDB index per table and Reference gains two. Shipped #197 (drop itemUrlStyle) must land with its bump. Both adopt the standard citations and external-link icon (Papyrus 6.36.1).\n\nPlan:\n1. Per site, a branch on 6.37.1 with every site change the releases need, the stage path verified from the Papyrus schema, local CI, and before/after screenshots. Nothing goes live yet.\n2. Ryan reviews the previews and names the final TI design tweaks; layout changes need his OK before release.\n3. Staged deploys, verified live after each stage.\n4. First publication on each site through the normal checklist; that also gives the first-publish address receipt PPY-f4f0fd is waiting for.",
+    "issue_type": "epic",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": null,
+    "labels": []
+  }
+}

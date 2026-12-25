@@ -16,17 +16,20 @@ read once for each Announcement (``blocked_drafts.open_flag``).
 """
 from __future__ import annotations
 
+import logging
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any, Iterator, Mapping
 
+from ..operator_errors import GraphQLRequestError
+from ..tenancy import row_belongs_to_tenant
 from . import delivery_text as dt
-from . import link_reads
+from . import issue_story, link_reads
 from .attempts import shown
 from .blocked_drafts import blocked_for_check, open_flag
 from .decisions import Announcements
 from .deliveries import Deliveries
 from .records import (
-    json_list, ANNOUNCEMENT_STATES, BLOCKED, DELIVERY_WITHDRAWN, DRAFTED, DRY_RUN, FAILED, LIVE_STATES, READY, SENDING, SENT, SUPERSEDED, attempt_log, open_attempt_of, utc,
+    json_list, blocked_reason_words, ANNOUNCEMENT_STATES, BLOCKED, DELIVERY_WITHDRAWN, DRAFTED, DRY_RUN, EMAIL, FAILED, LIVE_STATES, READY, SENDING, SENT, SUPERSEDED, attempt_log, open_attempt_of, utc,
 )
 from .approval_words import MARKS as APPROVAL_MARKS, approval_label
 
@@ -69,7 +72,7 @@ def delivery_line(row: Mapping[str, Any], now: str) -> dict[str, Any]:
     state = str(row.get("state"))
     mark, words = STATE_SHOWN.get(state, ("circle-dashed", state))
     if state == BLOCKED and row.get("blockedReason"):
-        words = f"Blocked: {row['blockedReason']}"
+        words = f"Blocked: {blocked_reason_words(row)}"
     log = attempt_log(row)
     last = log[-1] if log else None
     attention: list[dict[str, str]] = []
@@ -163,11 +166,22 @@ def _flag(client: Any, announcement_id: str) -> dict[str, Any] | None:
     return {"id": found["id"], "words": "Review requested: a draft was blocked", "mark": FLAG_MARK, "reason": found["reason"], "ask": found.get("ask"), "raisedAt": found.get("raisedAt")}
 
 
+def announcement_status(announcement: Mapping[str, Any], deliveries: list[dict[str, Any]]) -> tuple[str, str]:
+    """What an Announcement honestly is, as ``(status, words)``. Its stored ``state`` is the lifecycle (``planned`` until the release step runs, which a blocked Delivery holds back), so an
+    Announcement whose live Deliveries are all blocked says ``blocked`` and why, instead of ``planned`` for days. Any other Announcement is its stored state."""
+    state = str(announcement["state"])
+    if state in ("planned", "released") and deliveries and all(row.get("state") == BLOCKED for row in deliveries):
+        reasons = sorted({blocked_reason_words(row) or "waiting" for row in deliveries})
+        return "blocked", "Blocked: " + "; ".join(reasons)
+    return state, state.capitalize()
+
+
 def announcement_entry(client: Any, announcement: Mapping[str, Any], deliveries: list[dict[str, Any]], now: str, *, version_looked_at: int | None = None) -> dict[str, Any]:
     """An Announcement and one line for each of its live Deliveries, with its one blocked-draft flag when that is open. Lines come in channel order."""
     ordered = sorted(deliveries, key=lambda row: (str(row["channel"]), str(row["accountId"])))
     return {
-        "id": announcement["id"], "kind": announcement["kind"], "state": announcement["state"], "releaseAt": announcement["releaseAt"], "trigger": announcement.get("trigger"),
+        "id": announcement["id"], "kind": announcement["kind"], "state": announcement["state"], "status": announcement_status(announcement, ordered)[0],
+        "statusWords": announcement_status(announcement, ordered)[1], "releaseAt": announcement["releaseAt"], "trigger": announcement.get("trigger"),
         "createdBy": announcement.get("createdBy"), "versionLookedAt": version_looked_at,
         "reviewFlag": _flag(client, announcement["id"]) if any(blocked_for_check(row) for row in ordered) else None,
         "deliveries": [delivery_line(row, now) for row in ordered],
@@ -202,7 +216,25 @@ def _titles(client: Any, announcement_ids: list[str]) -> dict[str, list[dict[str
             for announcement_id, found in links.items()}
 
 
-def recent(client: Any, now: str, *, limit: int, before: str | None = None) -> dict[str, Any]:
+def _working_issues(client: Any, rows: list[dict[str, Any]]) -> dict[str, str]:
+    """Verify explicit email-to-issue links in the same tenant, with one batched index lookup."""
+    linked = {row["id"]: issue_story.working_story_of(row) for row in rows if row["channel"] == EMAIL}
+    lineages = list(dict.fromkeys(lineage for lineage in linked.values() if isinstance(lineage, str) and lineage))
+    if not lineages:
+        return {}
+    try:
+        found = client.index_many("itemsByLineageAndVersion", lineages, fields="lineageId tenantId")
+    except GraphQLRequestError:
+        # This is a secondary link only. Never show an unverified Story or hide existing Delivery links.
+        logging.getLogger(__name__).warning("Could not verify working issue links; keeping Delivery links only.")
+        return {}
+    tenant = getattr(client, "tenant_id", None)
+    return {delivery: lineage for delivery, lineage in linked.items()
+            if lineage and any(item.get("lineageId") == lineage and row_belongs_to_tenant("Item", tenant, item)
+                               for item in found.get(lineage, []))}
+
+
+def recent(client: Any, now: str, *, limit: int, before: str | None = None, with_text: bool = False) -> dict[str, Any]:
     """The Announcements list: a page of Announcements newest first, and every Delivery that is overdue.
 
     ``limit`` is the size of a page, not a cap on what exists. A page ends where the release time changes, so Announcements released at the same moment (a roundup for
@@ -210,7 +242,9 @@ def recent(client: Any, now: str, *, limit: int, before: str | None = None) -> d
     None on the last page. ``overdue`` is read from the sparse due index, so it holds only what is due and untouched, however old the Announcement.
 
     The page's Deliveries, relations and Story titles are read in batched requests (``index_many``, ``get_many``: 25 keys to one request), so a page costs a handful of
-    requests whatever its size; one request per Announcement made a full page outlast the function's time and the console's list failed (Machines on Machines, 2026-12-12)."""
+    requests whatever its size; one request per Announcement made a full page outlast the function's time and the console's list failed (Machines on Machines, 2026-12-12).
+
+    ``with_text`` adds each Delivery's words (``Deliveries.sent_text``: what went, or is locked to go, else the newest draft). Words are files, one read each, so the console's list does not ask."""
     deliveries = Deliveries(client)
     rows: list[dict[str, Any]] = []
     more = False
@@ -223,7 +257,16 @@ def recent(client: Any, now: str, *, limit: int, before: str | None = None) -> d
     live = deliveries.live_for_announcements(ids)
     titles = _titles(client, ids)
     page = [{**announcement_entry(client, row, live[str(row["id"])], now), "stories": titles[str(row["id"])]} for row in rows]
-    overdue = [delivery_line(row, now) for row in deliveries.due(now) if is_overdue(row, now)]
+    due = [row for row in deliveries.due(now) if is_overdue(row, now)]
+    overdue = [delivery_line(row, now) for row in due]
+    working = _working_issues(client, [*due, *(row for group in live.values() for row in group)])
+    for line in [*overdue, *(line for entry in page for line in entry["deliveries"])]:
+        if line["id"] in working:
+            line["workingIssueLineage"] = working[line["id"]]
+    if with_text:
+        words = {row["id"]: deliveries.sent_text(row) for row in {row["id"]: row for row in [*due, *(row for group in live.values() for row in group)]}.values()}
+        for line in [*overdue, *(line for entry in page for line in entry["deliveries"])]:
+            line["text"] = words[line["id"]]
     return {"announcements": page, "overdue": overdue, "next": page[-1]["releaseAt"] if more else None}
 
 

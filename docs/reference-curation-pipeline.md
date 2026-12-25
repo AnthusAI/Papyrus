@@ -39,7 +39,7 @@ A vote (accept, reject, archive, reopen) used to write a `reference_curation` Me
 Messages come only from people, so the Reference holds it: `curationStatus`, `curationStatusUpdatedBy`,
 `curationStatusUpdatedAt` and `curationStatusReason` (the note), plus the details of the vote in
 `curationActorKind` (`human`, `agent`, `cyclotron`, `rule` or `catalog`), `curationReasonCode`, `curationSectionId`,
-`curationShareable`, `curationDelegation` (JSON: `delegationId`, `relayedBy`, `instruction`) and
+`curationShareable`, `curationDelegation` (JSON: `delegationId`, `relayedBy`, `instruction`, or `onInstructionOf`, `instruction`, `relayedBy` when an agent recorded who asked) and
 `curationDecisionRelationId`. The Section has its own provenance beside it (`curationSectionUpdatedBy`, `curationSectionUpdatedAt`,
 `curationSectionActorKind`, and for the machine's Section `curationSectionReason` and `curationSectionDecisionRelationId`): an accept that names a Section,
 `setReferenceSection` and the automatic Section all record who set it ([automatic Section](reference-auto-section.md)). The writers are the curation Lambda (`reviewReferenceCuration`, `recordDelegatedCuration`),
@@ -599,7 +599,7 @@ Nothing here changes a model or a stored shape. To turn it on for a site:
    (`PublicationNewsrooms` in `infra/procedures/papyrus-procedure-runner.yaml`). Add each site's AppSync API
    id (anth.us: `2m5fh2nqlnfxlfg2mxepp7tdbm`).
 3. **Per site**: register the procedure (command above); add `openaiKeyParameter` and the trigger to the
-   site's publication in its router config file (`infra/monitoring/router-config/hn.json`, applied by the release: [router config in Git](monitoring-cloud.md#router-config-in-git)).
+   site's publication in `hn`'s router config in the table ([router config in the table](monitoring-cloud.md#router-config-in-the-table)).
 4. **content-actions**: deploy the site backends with the `correctReferenceCapture` mutation (additive
    schema change in `amplify/data/schema.ts` and `resource.ts`, and the new branch in
    `amplify/functions/content-actions/handler.py`).
@@ -627,7 +627,7 @@ Code: `src/papyrus_content/story_from_reference.py`.
    `based_on`. The newsroom story view (References) lists each Reference with its title, site, preview image, a link that opens it
    and a link to the original page, marked "Based on" in words and with an icon. The Reference view lists the stories based on it.
 2. **The story has its own content.** The body is seeded from our words: the cited body of the generated idea (or of an older `story_draft` Proposal), or a brief for the
-   copywriter. It is never the Reference's captured or extracted text, and it goes through the copywriting and copy-editing stages.
+   copywriter. It is never the Reference's captured or extracted text, and it goes through the development and copy-editing steps.
    **The copy guard** refuses to save a seeded body that shares `COPIED_RUN_WORDS` (12) or more consecutive words, ignoring case,
    punctuation and web addresses, with any captured text (`extracted_text` attachment) of a Reference it is based on
    (`StoryCopiedFromReference`; nothing is written). If the captured text cannot be read on the machine, the result says
@@ -637,7 +637,7 @@ The image is the one thing a story may take. A `post` (`SEEDED_IMAGE_ITEM_TYPES`
 `preview` `ReferenceAttachment`, sort key `002-preview`) as a first line `::image{src="<preview address>" alt="<Reference title>"
 credit="Image: <site>"}` in its `bodyMarkus`, and `seededImage: {hosted: false}` in its front matter. The address stays remote and
 credited: we do not copy a third party's picture into our media (rights, and a stale copy) and we do not hide where it came from.
-The illustration stage replaces it, or hosts a licensed copy as a `MediaAsset`. Other types get no image, and neither get a post
+The illustration step replaces it, or hosts a licensed copy as a `MediaAsset`. Other types get no image, and neither get a post
 whose Reference declared none.
 
 Paths that make a story from a Reference, and what each writes:
@@ -650,7 +650,7 @@ Paths that make a story from a Reference, and what each writes:
 | `papyrus assignments run-copywriting` (reporting packet to draft) | the packet's own facts, copy-checked | none | `based_on` for the packet's accepted References |
 | The editor's **Create Story** (Reference card and detail; `createStoryFromReference`, `story_from_reference.create_story_from_reference`) | the Reference's generated summary, then `Source: [title](address), site.`; the source line alone when there is no summary | the preview, for any type (below) | `based_on` |
 
-Stories made before this rule: `papyrus stories backfill-reference-links --site KEY [--role consulted|cited|based_on] [--dry-run]` finds each
+Stories made before this rule: `papyrus stories backfill-reference-links --site KEY [--role LABEL] [--dry-run]` finds each
 story whose body (or front matter `sources`) links to the `sourceUri` of a Reference of the site, comparing addresses without
 tracking parameters, fragment, `www.` and trailing slash. A story that matches one Reference is `based_on` it; one that matches
 several cites them. Safe to repeat.
@@ -689,3 +689,17 @@ The p.apyr.us documentation should gain a short "Create a Story from a Reference
   only captured has a summary vector but no passage vectors until its text is also indexed (a follow-up; it needs a re-index, not a deploy).
 * Publication doctrine in the summary prompt; the citation graph from GROBID references (stored as fields,
   not yet linked as References).
+
+## Capturing text only
+
+`papyrus references curate --stages capture` (and `references curate-recent --stages capture`) reads each page or PDF and stores its text and nothing else: the
+summary and GROBID stages are not planned, and the run is given no summarizer and no GROBID address, so no key in the environment can start them. The dry run
+prints the stages it would run and how many References it would take. `--only-uncaptured` keeps References whose stored `captureState` is empty, `--arrived-on
+YYYY-MM-DD` keeps one UTC arrival day, videos are left out (`capture-transcripts` reads them; the dry run counts them as `videosLeftOut`), and `--limit` (`--max-count` on curate-recent) caps the batch. `curate-recent --stages capture` starts no Assignment and
+makes no model call to choose References. A later full run adds the summary without capturing again.
+
+Capturing writes the curation card, `Reference.captureState`, `contentNeededKey` and, when the page declares one, the title and publication date. It writes no
+`retrievedAt` or `contentHash`, so the change feed's `recaptured` entry is not raised and no agent is woken, no Cyclotron work queued and no announcement started.
+
+`papyrus references capture-transcripts` stores a transcript as machine-captured text: provenance "captured by machine", origin `youtube-transcript`, the person
+who ran it, and no completeness assessment, so it is never a training label. `--operator` runs it with the site's AWS credentials and stores the text directly.

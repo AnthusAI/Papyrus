@@ -15,7 +15,7 @@ person would set. A definition that is gone from Git is retired on its record: t
 schedule (``registered_schedules``), and its registered copy and version stay as its history. A definition that comes back clears the mark.
 
 What this module never does: write the agent policy document (it does not import it), so a deploy cannot set a rung, a pause or a budget and a new agent
-arrives at the rung ``off``; adopt an automation onto a responsibility (adoption is an admin who is a person, ``papyrus procedures adopt``); or switch an
+arrives at the rung ``off``; adopt an automation onto a responsibility (adoption is an admin's, ``papyrus procedures adopt``); or switch an
 automation on. Where adopting and applying meet, applying registers the definition on the record and adopting names the responsibility the record fills;
 ``register`` refuses a record adopted as another responsibility than the definition's own.
 """
@@ -24,7 +24,7 @@ from __future__ import annotations
 from dataclasses import dataclass, replace
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any
+from typing import Iterable, Any
 
 from ..graphql_authoring import AUTOMATION_FIELDS
 from ..automations import AutomationError, build_record, read_record, stored_payload
@@ -218,6 +218,13 @@ def _adopted_onto(rows: dict[str, dict[str, Any]], item: Definition) -> list[str
         if existing.get("responsibility") == item.responsibility and existing.get("definitionId") in (None, item.id):
             found.append(row_id)
     return found
+
+
+def registered_automation_ids(rows: Iterable[dict[str, Any]], definitions: list[Definition]) -> tuple[dict[str, str], list[str]]:
+    """The id of the Automation each definition is registered onto, by definition id, read from the site's records, and the definitions no live automation carries yet.
+    The listener index lists the first and warns about the second: one definition that is not registered must not silence the site's other agents."""
+    carrying = {row["definitionId"]: row["id"] for row in rows if row.get("definitionId") and not row.get("definitionRetiredAt")}
+    return ({item.id: carrying[item.id] for item in definitions if item.id in carrying}, sorted(item.id for item in definitions if item.id not in carrying))
 
 
 def check_drift(client, definitions: list[Definition], procedures: set[str]) -> list[dict[str, Any]]:

@@ -198,18 +198,19 @@ class CitationNumberingTests(unittest.TestCase):
         self.assertEqual(listing.count("<li "), 2)
         self.assertIn('<li id="citation-1">', listing)
         self.assertIn('<li id="citation-2">', listing)
-        self.assertTrue(listing.startswith('<ol class="citationslist">'))
+        self.assertTrue(listing.startswith('<h2 id="references">References</h2><ol class="citationslist">'))
 
     def test_url_is_stripped_from_text_and_appended_as_a_link(self) -> None:
         collector = self._collector()
         collector.marker_html("j")
         listing = collector.list_html()
         self.assertIn(
-            '<a href="https://arxiv.org/abs/2511.23455" target="_blank" '
+            '<a class="citation-external" href="https://arxiv.org/abs/2511.23455" target="_blank" '
             'rel="noopener noreferrer">',
             listing,
         )
-        self.assertEqual(listing.count("https://arxiv.org/abs/2511.23455"), 2)
+        self.assertEqual(listing.count("https://arxiv.org/abs/2511.23455"), 1)   # the address as the href; as text its last character goes with the icon
+        self.assertIn('>https://arxiv.org/abs/2511.2345<span class="papyrus-external-tail">5<', listing)
 
     def test_uncited_entries_are_omitted(self) -> None:
         collector = self._collector()
@@ -248,11 +249,12 @@ class ApaFormattingTests(unittest.TestCase):
     CSL style) for all 197 entries; it is not just whatever this code prints.
     """
 
-    def test_author_list_of_strings_is_inverted_with_initials(self) -> None:
+    def test_author_list_of_strings_is_printed_as_written(self) -> None:
+        # A string carries no kind (person or organization), so it is never split into given and family (PPY-ad04ee).
         text = format_apa(CSL_JOURNAL)
         self.assertEqual(
             text,
-            "Gundlach, H., Lynch, J., Mertens, M., & Thompson, N. (2025). "
+            "Hans Gundlach, Jayson Lynch, Matthias Mertens, & Neil Thompson. (2025). "
             "The Price of Progress: Price Performance and the Future of AI. arXiv. "
             "https://doi.org/10.48550/arXiv.2511.23455",
         )
@@ -261,6 +263,24 @@ class ApaFormattingTests(unittest.TestCase):
         return format_apa(
             {"type": "book", "title": "T", "author": author, "issued": {"date-parts": [[2020]]}}
         )
+
+    def test_organization_literal_prints_whole_and_person_object_is_inverted(self) -> None:
+        self.assertEqual(self._authors([{"literal": "UK Parliament"}]), "UK Parliament. (2020). T.")
+        self.assertEqual(self._authors([{"family": "Ptacek", "given": "Thomas H."}]), "Ptacek, T. H. (2020). T.")
+
+    def test_organization_string_in_a_list_is_never_split_into_given_and_family(self) -> None:
+        for name in ("UK Parliament", "U.S. Government Accountability Office", "Office of the Director of National Intelligence", "Group, The Prosecution"):
+            with self.subTest(name=name):
+                self.assertEqual(self._authors([name]), f"{name}. (2020). T.")
+
+    def test_people_and_an_organization_in_one_list_print_by_their_kind(self) -> None:
+        text = self._authors([{"family": "Ptacek", "given": "Thomas H."}, {"family": "Newsham", "given": "Timothy N."}, {"literal": "Cyber Security Agency"}])
+        self.assertEqual(text, "Ptacek, T. H., Newsham, T. N., & Cyber Security Agency. (2020). T.")
+
+    def test_names_that_are_plain_strings_are_reported_and_typed_names_are_not(self) -> None:
+        from papyrus_content.markus_renderer.citations import kindless_names
+        self.assertEqual(kindless_names({"author": ["UK Parliament", {"family": "Ptacek", "given": "T."}, {"literal": "X"}], "editor": ["E One"]}), ["UK Parliament", "E One"])
+        self.assertEqual(kindless_names({"author": "A and B"}), [])
 
     def test_author_string_renders_as_a_literal_name(self) -> None:
         # Deliberate divergence from live, which dropped string authors.
@@ -377,13 +397,13 @@ class ApaFormattingTests(unittest.TestCase):
         webpage.marker_html("w")
         self.assertIn(
             "Retrieved August 16, 2026, from "
-            '<a href="https://developers.openai.com/blog/run-long-horizon-tasks-with-codex" ',
+            '<a class="citation-external" href="https://developers.openai.com/blog/run-long-horizon-tasks-with-codex" ',
             webpage.list_html(),
         )
         journal = CitationCollector({"j": CSL_JOURNAL}, CitationRendering())
         journal.marker_html("j")
         self.assertIn(
-            "arXiv.2511.23455 <a href=\"https://arxiv.org/abs/2511.23455\"", journal.list_html()
+            "arXiv.2511.23455 <a class=\"citation-external\" href=\"https://arxiv.org/abs/2511.23455\"", journal.list_html()
         )
 
     def test_apostrophes_are_not_escaped_in_the_list(self) -> None:
@@ -641,7 +661,7 @@ Claim one [@j] and claim two [@w] and claim three [@j].
         self.assertEqual(fragment.count('href="#citation-1"'), 2)
         self.assertIn('<ol class="citationslist">', fragment)
         self.assertIn('<li id="citation-1">', fragment)
-        self.assertIn("Gundlach, H. (2025).", fragment)
+        self.assertIn("Hans Gundlach. (2025).", fragment)
         # The bibliography replaced the sentinel paragraph, not nested in one.
         self.assertNotIn('<p><ol class="citationslist">', fragment)
         # Images: directive figure plus an upgraded plain Markdown image.

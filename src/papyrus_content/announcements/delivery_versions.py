@@ -31,7 +31,7 @@ from .records import (
 
 SAVED, PREFERRED, UNCHANGED, DROPPED = "saved", "preferred", "unchanged", "dropped"
 #: The fields of a version's log line that an assembly keeps beside its words (``assembly.py``): each later version carries them forward, whoever saves it, so a person's ordinary save never loses them.
-CARRIED = ("stories", "removed")
+CARRIED = ("stories", "removed", "leftOut", "closing")
 EDITABLE_STATES = (DRAFTED, READY, BLOCKED)
 
 
@@ -85,6 +85,7 @@ class Composed:
     row_changes: Mapping[str, Any] = field(default_factory=dict)
     entry_extra: Mapping[str, Any] = field(default_factory=dict)
     force: bool = False                       # a save that is a version even when nothing about the words changed (choosing a candidate)
+    may_be_empty: bool = False                # a refill that took the last Story out of an issue: the version has no words, and the Delivery is a draft that cannot go until it has some
     posts: Sequence[Mapping[str, Any]] | None = None   # a thread: each post's kind and picture (``thread.structure_of``), recorded on the version beside its words
 
 
@@ -204,7 +205,9 @@ class Versions:
             made = compose(row, head, head_text or "", number)
             made = replace(made, entry_extra={**{name: head[name] for name in CARRIED if head and name in head}, **made.entry_extra})   # what an assembly keeps beside the words rides along every save
             text = made.text if made.text is not None else dt.join_blocks(made.texts)
-            if not text.strip():
+            if not text.strip() and made.may_be_empty and head is None:
+                return Saved(row, None, UNCHANGED, "Nothing changed: the draft has no words yet.")
+            if not text.strip() and not made.may_be_empty:
                 raise RecordError("A version has words: a Delivery's words are not saved empty.")
             structure = list(made.posts) if made.posts is not None else None
             if structure is None and head and head.get(thread.POSTS):
@@ -223,7 +226,9 @@ class Versions:
                                        "checks": [dict(check) for check in [*checks, *(_kept_plan(row, checks) if not structure else [])]] or None, **dict(made.row_changes)}
             if mode == PREFERRED:
                 changes["preferredVersion"] = number
-            elif row.get("approval") == NONE:   # fully automatic: the policy approves the new version at once, as it does a Story's next version
+            elif not text.strip():
+                changes.update(state=DRAFTED, approvedVersion=None, approvedBy=None, approvedAt=None)
+            elif row.get("approval") == NONE and not self.deliveries.released_by_person(row):   # fully automatic: the policy approves the new version at once, as it does a Story's next version
                 changes.update(approvedVersion=number, approvedBy=SYSTEM, approvedAt=now)
             try:
                 written = self.deliveries._change(row, changes, by=by, note=f"{note}: version {number}" + (" (preferred, an attempt is open)" if mode == PREFERRED else ""), now=now)
@@ -304,6 +309,21 @@ class Versions:
         if not entry.get(thread.POSTS) and thread.plan_of(row) is None:
             raise RecordError(f"{row['id']} is a single post, not a thread: its words are saved with papyrus announcements save-revision.")
         return thread.posts_in(row, entry, self.text_of_version(row, number))
+
+    def relink_thread(self, delivery_id: str, *, replaces: int, link: str, by: str, now: str | None = None) -> Saved:
+        """Save the thread as the next version with the Story's link in its last post replaced by ``link``, as a machine's change. Every other word, picture and pin stays as it was: the link is the
+        Story's address, not anyone's words, so a pinned link post keeps its pin and only its address changes."""
+        def compose(row: dict[str, Any], head: dict[str, Any] | None, head_text: str, number: int) -> Composed:
+            posts = thread.posts_in(row, head, head_text)
+            carried = thread.canonical_link(posts)
+            if carried is None:
+                raise RecordError(f"{row['id']} has no Story link in its last post to replace.")
+            relinked = [*posts[:-1], replace(posts[-1], text=posts[-1].text.replace(carried, link))]
+            text = thread.words_of(relinked)
+            texts = dt.split_blocks(text)
+            return Composed(texts, dt.flags_of(head, texts), head.get("imageKey") if head else row.get("imageKey"), text=text, posts=thread.structure_of(relinked))
+
+        return self._write(delivery_id, replaces=replaces, by=by, owner=dt.MACHINE, compose=compose, note="relinked to the Story's canonical address", now=now)
 
     def seed_blocks(self, row: Mapping[str, Any]) -> list[str]:
         """The blocks of a thread's seed: the one post threads create writes when no posts are given (the Story's link alone, version 1). It is nobody's words, so it is never a person's pin,

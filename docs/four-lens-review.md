@@ -5,7 +5,7 @@ Before a Story is published it is looked at four ways: as people read it, as AI 
 ## What this is for
 
 - **The lens steps are mainly for agents.** An agent does them before a person reviews the Story, so obvious problems are fixed before any human time is spent. An agent may finish a lens step, and it is recorded by name. Only a person gives the final approval.
-- **A generated image has no credit line at all; leave credit off.** P10 and C6 pass for it. A local picture with no credit that is not the stock cover record and not a Reference's picture counts as ours, so leaving credit off is the right way to mark a picture as ours. (`credit="Generated."` still works: it is dropped and the picture counts as ours, but it is no longer needed.) A picture at a web address, the stock cover record or a Reference's picture is third-party and must be credited; a real third-party credit is never rewritten.
+- **A generated image has no credit line at all; leave credit off.** P10 and C6 pass for it. A local picture with no credit that is not a third-party cover record and not a Reference's picture counts as ours, so leaving credit off is the right way to mark a picture as ours. Whether the cover record is third-party is one rule, `story_illustration.cover_is_third_party`, which the Illustration step reads too: `ours: true` (kept when a picture is applied from a candidate marked ours), a generated picture or a figure is ours; `pickedBy`, origin `stock` or `url`, or any credit, licence or source in the record is third-party; an upload record that names none of those (an upload of ours, recorded before `ours` was kept) is ours. (`credit="Generated."` still works: it is dropped and the picture counts as ours, but it is no longer needed.) A picture at a web address, the stock cover record or a Reference's picture is third-party and must be credited; a real third-party credit is never rewritten.
 - **Three failures are errors.** A step cannot be closed as done while one stands: an image with no alt text, a third-party image with no credit, and a Markdown copy that differs from the Story's source. Closing a step despite one (as "done, accepted risk" with a reason) is a later piece of work; for now the checks report them clearly.
 - **The checklist and the final review matter even more for sites that publish without a person's approval.**
 - **No new gate.** Findings are advice. The checklist's own rule (an open step blocks publishing) is the gate.
@@ -21,7 +21,7 @@ The four lens steps are `review_people`, `review_reader_agents`, `review_search`
 - `papyrus stories procedure show LINEAGE` prints one `lens` line for each lens step that is not done, with the command to run:
 
 ```
-lens	review_people	not checked yet	papyrus stories check-lenses --story LINEAGE --lens people
+lens	review_people	not checked yet	papyrus stories check-lenses LINEAGE --lens people
 ```
 
   With `--json` the same lines are in `lenses`. A lens whose step the checklist records as done is left out. Until the checklist branch merges, every lens step reads as not checked yet (`lens_step_states` in `audience_lenses.py` is the one function to point at its records).
@@ -29,10 +29,10 @@ lens	review_people	not checked yet	papyrus stories check-lenses --story LINEAGE 
 ## `papyrus stories check-lenses`
 
 ```bash
-papyrus stories check-lenses --story LINEAGE [--lens people|agents|search|social] [--static WEB_DIRECTORY] [--json]
+papyrus stories check-lenses LINEAGE [--lens people|agents|search|social] [--no-network]
 ```
 
-Read only: it reads the Story's own versions, writes nothing, calls no model and never reads the rest of the site. It runs the checks that code can run on the Story's current version and prints one `finding` line for each, with its state in words (`Looks fine`, `Needs a look`, `Problem`, `Could not check`), its default severity and one plain sentence; then a `summary` line per lens, a `blocked` line for each error-level problem, and a `notrun` line naming the checks that need a model, the rest of the site or a person. `--static` names the site's web directory (default `PAPYRUS_SITE_STATIC_DIR`); it holds `projection.json`, which the checks that depend on the site's settings read. Without it those checks say they could not be checked.
+Read only: it reads the Story's own versions, writes nothing, calls no model and never reads the rest of the site. It runs the checks that code can run on the Story's current version and prints one `finding` line for each, with its state in words (`Looks fine`, `Needs a look`, `Problem`, `Could not check`), its default severity and one plain sentence; then a `summary` line per lens, a `blocked` line for each error-level problem, and a `notrun` line naming the checks that need a model, the rest of the site or a person. The checks that depend on the site's settings (share and search tags, the site's addresses, links to its own Stories) read the site's `projection.json`, which every run finds the same way (`papyrus_content/site_settings.py`): the web directory `PAPYRUS_SITE_STATIC_DIR` names, else `web/projection.json` in the working directory (run `papyrus` from the site's checkout), else, in the hosted function, the copy the deploy bundles at `site_static/projection.json` (`amplify/mcp-tools/resource.ts`: a file in the bundle, never an environment variable, because Lambda caps the environment at 4 KB). So the hosted `story_check_lenses` tool judges a Story against the site's own settings with nothing for the agent to set. With none of these the checks say they could not be checked and name the places that work; nothing is guessed. The verb has no `--static` flag.
 
 ```
 finding	review_people	P7	Problem	error	1 of 1 images have no alt text: line 1 (/assets/harbour/harbour.jpg).
@@ -44,7 +44,7 @@ blocked	review_people	P7	fix this before the step can close as done	1 of 1 image
 notrun	28 checks were not run (they need a model, the rest of the site or a person): P3, P4, ...
 ```
 
-The error-level problems (P7, P10 with its mirror C6, P16 for a video with no title or credit, A2) are reported as `Problem` and `blocked`. Refusing to close the step while one stands, and the "done, accepted risk" way round it, belong to the checklist and the final review, not to this command. A check that could not be made is never a pass. The preview and Markdown copy the checks judge are built by the projector's own functions (`projection/standard/share_preview.py`, `item_markdown`), so a check never judges a stand-in. Where the check works from the Story's Markus source (the opening paragraph, the first picture) it is an approximation of what the page renders; the description tier (the Story's dek, its first paragraph or the site description) is the same.
+The error-level problems (P7, P10 with its mirror C6, P16 for a video with no title or credit, A2) are reported as `Problem` and `blocked`. Refusing to close the step while one stands, and the "done, accepted risk" way round it, belong to the checklist and the final review, not to this command. P19 (links to the site's own Stories) is a warning and blocks nothing: a link that reaches no published Story is worded as broken, with the id address when one Story clearly matches, and a link with no id that may still answer is a milder note suggesting the id address. It needs the site's `projection.json` (`--static` or `PAPYRUS_SITE_STATIC_DIR`) and, on the hosted tools, the same variable on the tools function, which only a site with `staticDir` set has; without them P19 says "not verified", which never blocks either. A check that could not be made is never a pass. A2 checks the Markdown twin against its source after the projector’s intended omissions, including image credits that only say the picture was generated. A change to real credit or story text still fails. The preview and Markdown copy the checks judge are built by the projector's own functions (`projection/standard/share_preview.py`, `item_markdown`), so a check never judges a stand-in. Where the check works from the Story's Markus source (the opening paragraph, the first picture) it is an approximation of what the page renders; the description tier (the Story's dek, its first paragraph or the site description) is the same.
 
 What it does not do yet: the model-judged checks, comparing a title with the site's other titles (there is no title index), links in from the rest of the site, the picture file's size, the editorial check (P11), the fact check (P13) and the checks after publishing. They are listed in `notRun`.
 
@@ -84,6 +84,7 @@ Audience: people reading or skimming the page.
 | P16 | Every video has a title (its accessible name) and a credit | checked by code | error | each video, its title and credit, and whatever is missing | yes |
 | P17 | Every video has a caption | checked by code | warn | the videos with no caption | yes |
 | P18 | A video plays on this site: the site lists its provider | checked by code | warn | the site's embeds setting, each video's provider | yes |
+| P19 | Links to the site's own Stories carry the id of a published Story | checked by code | warn | each broken link to a Story of this site (an id no published Story has, no Story with the slug, another base) and each link with no id that may still answer, with the id address when one Story clearly matches | yes |
 
 ### Reviewed for AI reader agents (`review_reader_agents`)
 

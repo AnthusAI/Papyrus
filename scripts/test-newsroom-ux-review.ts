@@ -63,9 +63,9 @@ const mode = params.get("mode") ?? "seed";
 // "order": stories whose id order is the OPPOSITE of their time order, so a column sorted by id (what Kanbus did) lists them oldest first.
 const versions = mode === "order"
   ? [["a-oldest", "2026-10-01T00:00:00Z"], ["b-middle", "2026-10-02T00:00:00Z"], ["c-newest", "2026-10-03T00:00:00Z"], ["d-undated", null]].map(([slug, updatedAt], index) => ({
-      id: slug + "-v1", lineageId: slug, versionNumber: 1, stage: "copywriting", type: "article", status: "draft", title: String(slug), headline: String(slug), slug: String(slug), updatedAt }))
+      id: slug + "-v1", lineageId: slug, versionNumber: 1, stage: "review", type: "article", status: "draft", title: String(slug), headline: String(slug), slug: String(slug), updatedAt }))
   : mode === "long"
-    ? Array.from({ length: 160 }, (_, index) => ({ id: "long-" + index + "-v1", lineageId: "long-" + index, versionNumber: 1, stage: "copywriting", type: "article", status: "draft",
+    ? Array.from({ length: 160 }, (_, index) => ({ id: "long-" + index + "-v1", lineageId: "long-" + index, versionNumber: 1, stage: "review", type: "article", status: "draft",
       title: "Long " + index, headline: "Long " + index, slug: "long-" + index, updatedAt: new Date(Date.UTC(2026, 9, 1) + (160 - index) * 60000).toISOString() }))
     : createLocalPreviewContentItemVersions();
 window.nearEndCalls = [];
@@ -89,7 +89,7 @@ function Board() {
           onColumnNearEnd={(columnKey) => { window.nearEndCalls.push({ columnKey, loadedCount }); if (mode === "long") setLoadedCount((count) => Math.min(versions.length, count + LONG_PAGE_SIZE)); }} issues={issues} config={config} query={{ type: contentItemBoardType() }} view="board" initialScroll="start"
           selectedIssueId={selected} detailOpen={Boolean(issue)} onSelectIssue={(item) => setSelected(item.id)} ariaLabel="Stories" />}
         {issue && <IssueDetailPanel issue={issue} onClose={() => setSelected(null)} fields={[]}>
-          <NewsroomArticleEditor key={issue.id} articleId={issue.versionId ?? ""} demo embedded />
+          <NewsroomArticleEditor key={issue.id} articleId={issue.versionId ?? ""} demo embedded unpublished={issue.nativeStatus !== "published"} />
         </IssueDetailPanel>}
       </div>
     </div></IssueIdFormatProvider></main></div>
@@ -345,7 +345,7 @@ const scenarios: Record<string, () => Promise<void>> = {
 
   /** Each column lists its stories newest first. Kanbus sorts a column by created_at ascending unless told otherwise, and stories carry no created_at. */
   async board_order() {
-    const issues = projectContentItemBoard({ contentItemVersions: [{ id: "x-v1", lineageId: "x", versionNumber: 1, stage: "copywriting", type: "article", status: "draft", slug: "x", updatedAt: "2026-10-01" }] });
+    const issues = projectContentItemBoard({ contentItemVersions: [{ id: "x-v1", lineageId: "x", versionNumber: 1, stage: "review", type: "article", status: "draft", slug: "x", updatedAt: "2026-10-01" }] });
     const config = contentItemBoardConfig(issues);
     for (const status of config.statuses) assert.deepEqual(config.sort_order?.[status.key], [{ field: "updated_at", direction: "desc" }], `${status.key} is sorted newest first`);
     const desk = deskBoardConfig(issues);
@@ -354,7 +354,7 @@ const scenarios: Record<string, () => Promise<void>> = {
     for (const width of [1440, 375]) {
       const { browser, page, errors } = await setup("?mode=order", width);
       try {
-        const order = (await columns(page))[`${issues[0].type}/copywriting`] ?? [];
+        const order = (await columns(page))[`${issues[0].type}/review`] ?? [];
         assert.deepEqual(order, ["c-newest", "b-middle", "a-oldest", "d-undated"], `${width}: newest first, a story with no date last (${order.join(", ")})`);
         assert.deepEqual(errors, []);
       } finally { await browser.close(); }
@@ -362,21 +362,21 @@ const scenarios: Record<string, () => Promise<void>> = {
     // The cause: without the sort rule the same column lists oldest first (by id), which is what the editor saw.
     const { browser, page } = await setup("?mode=order&legacy=1", 1440);
     try {
-      const order = (await columns(page))[`${issues[0].type}/copywriting`] ?? [];
+      const order = (await columns(page))[`${issues[0].type}/review`] ?? [];
       assert.deepEqual(order, ["a-oldest", "b-middle", "c-newest", "d-undated"], `without the rule Kanbus orders by id (${order.join(", ")})`);
     } finally { await browser.close(); }
   },
 
-  /** The Stories board starts with Idea ahead of Reporting; assignment-stage work stays off it. */
+  /** The Stories board is Idea, Reporting, Review, Spiked, Held, Published. */
   async board_stage_columns() {
     const version = (stage: string, versionCreatedBy = "Someone") => ({ versionCreatedBy, id: `${stage}-v1`, lineageId: stage, versionNumber: 1, stage, type: "article", status: "draft", slug: stage });
-    const issues = projectContentItemBoard({ contentItemVersions: ["idea", "reporting", "assignment"].map((stage) => version(stage)) });
-    assert.deepEqual(issues.map((issue) => issue.nativeStatus).sort(), ["idea", "reporting"], "idea stories are on the board, assignment-stage work is not");
+    const issues = projectContentItemBoard({ contentItemVersions: ["idea", "reporting"].map((stage) => version(stage)) });
+    assert.deepEqual(issues.map((issue) => issue.nativeStatus).sort(), ["idea", "reporting"], "idea stories are on the board");
     const origins = projectContentItemBoard({ contentItemVersions: [{ ...version("idea", "AI"), lineageId: "g", id: "g-v1" }, { ...version("idea", "Pat"), lineageId: "p", id: "p-v1" }] }).map((issue) => issue.priority);
     assert.deepEqual(origins, [IDEA_ORIGIN_PRIORITIES.generated, IDEA_ORIGIN_PRIORITIES.person], "an Idea card says whether it was generated or started by a person");
     assert.deepEqual(contentItemBoardConfig(issues).priorities[IDEA_ORIGIN_PRIORITIES.generated], { name: "Generated" });
     const names = contentItemBoardConfig(issues).statuses.map((status) => status.name);
-    assert.deepEqual(names, ["Idea", "Reporting", "Copywriting", "Illustration", "Typesetting", "Spiked", "Held", "Published"], "column order");
+    assert.deepEqual(names, ["Idea", "Reporting", "Review", "Spiked", "Held", "Published"], "column order");
   },
 
   /** Opening a story: a solid detail view from its first frame, in one place and one size, with a loading shape that is the loaded shape. */

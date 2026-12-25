@@ -27,6 +27,56 @@ Feature: The item-pages pass is done in parts, so no publish waits behind it
     When that function runs with time to spare
     Then it goes on after that item and the pass is done
 
+  Scenario: A busy item-only continuation ends without a failure and keeps its checkpoint for the next drain
+    Given a site that keeps build records, with an item-pages pass waiting
+    When the pass runs in a function with no time to spare
+    And its continuation meets a lease held by an interactive render
+    Then the busy continuation is no failure and the checkpoint remains queued
+    When the same continuation is asked for again after the lease clears
+    Then it goes on after that item and the pass is done
+    And the continuation used the same job without queueing another task
+
+  Scenario Outline: A busy drain never retries if the queue already includes other work
+    Given a site that keeps build records, with an item-pages pass waiting
+    When the pass runs in a function with no time to spare
+    And the queue also has a <work>
+    And its continuation meets a lease held by an interactive render
+    Then the normal short busy result leaves the queue alone
+
+    Examples:
+      | work         |
+      | Story        |
+      | deploy shell |
+
+  Scenario Outline: A change while waiting does not redeliver the drain for the old checkpoint
+    Given a site that keeps build records, with an item-pages pass waiting
+    When the pass runs in a function with no time to spare
+    And the durable queue <change> during the first lease wait
+    Then the normal short busy result leaves the queue alone
+
+    Examples:
+      | change                   |
+      | adds a Story             |
+      | empties                  |
+      | moves to a new checkpoint |
+
+  Scenario Outline: A busy drain without an item-pages pass keeps its ordinary behavior
+    Given a site that keeps build records without an item-pages pass
+    And its queue contains <work>
+    When its continuation meets a lease held by an interactive render
+    Then the normal short busy result leaves the queue alone
+
+    Examples:
+      | work         |
+      | nothing      |
+      | a Story      |
+      | a deploy shell |
+
+  Scenario: A lone item-pages job without a checkpoint is not a continuation
+    Given a site that keeps build records, with an item-pages pass waiting
+    When its continuation meets a lease held by an interactive render
+    Then the normal short busy result leaves the queue alone
+
   Scenario: A change during the pass makes it run once more from the start
     Given a site that keeps build records, with an item-pages pass waiting
     When the pass runs in a function with no time to spare

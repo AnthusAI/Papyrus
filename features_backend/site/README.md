@@ -24,6 +24,7 @@ What a site gets from Papyrus once it declares a site object, and how it is conf
 - [A shared-tier site is described by a SiteConfig, never by code](site-config-schema.feature)
 - [A site's settings, brand and navigation are versioned documents](site-documents.feature)
 - [Images and citations are on for every site](images-citations-default.feature)
+- [Every directive the renderer accepts is described in the Markus directive reference](markus-directive-reference.feature)
 - [A site's type decides where its Stories are published](urls-by-type.feature)
 - [A site moves its published Stories in some sections to a new Story type, in place, without moving a page](story-type-migration.feature)
 - [A site settings file turns each section into a front page](section-fronts.feature)
@@ -31,6 +32,7 @@ What a site gets from Papyrus once it declares a site object, and how it is conf
 - [A Story saved with a newsroom section's whole id lists in that section](section-id-topic.feature)
 - [A standard site projected under a base path](projection-base-path.feature)
 - [Images and media of a site projected under a base path](projection-base-path-images.feature)
+- [A Story page of an id site names its pictures by root-absolute URLs](id-page-assets.feature)
 
 ## Story content on the page
 
@@ -53,6 +55,7 @@ How authors write bodies and what readers see in them.
 - [A generated image has no credit line](generated-image-credit.feature)
 - [A cited Story never links to a missing source list, and a site chooses how sources are linked](citation-links.feature)
 - [A page keeps readers on the site: citations, concepts and related Stories](surfable-site.feature)
+- [A Concept page indexes the Stories and References filed under it](concept-page-index.feature)
 
 ## Markdown twins and page actions
 
@@ -69,7 +72,7 @@ The Markdown copy of a page that agents read, and the buttons readers use.
 Where a Story lives, how a slug can change, and what happens to old addresses.
 
 - [A site can address its Stories by a stable id](story-id-addresses.feature)
-- [An unpublished Story is served at its own id address as a draft, unless the site turns previews off](draft-previews.feature)
+- [Review a first draft at its id address, or a pending change to a live Story in a private preview](draft-previews.feature)
 - [The viewer-request function routes a slug address to its id page](edge-id-routes.feature)
 - [Check that every Story is served at its id address](verify-addresses.feature)
 - [A slug can change at any time and nothing grows](story-id-address-editable-slugs.feature)
@@ -115,7 +118,9 @@ How an editor makes a page current now, and how to see where it is behind.
 - [Editors refresh pages at the edge on demand](page-refresh.feature)
 - [Signed-in editors refresh pages without AWS credentials](page-refresh-editor-lane.feature)
 - [A page re-render reports how it really ended](rerender-jobs.feature)
+- [The connector starts a page re-render and says how it ended](page-refresh-connector.feature)
 - [Linking stories re-renders the affected pages without purging the edge](link-rerender.feature)
+- [A Reference with an identifying address is withheld, never a failed deploy render](withheld-reference-deploy-render.feature)
 - [Publishing purges exactly the pages it wrote, by default](targeted-invalidation.feature)
 - [A Pretext publish purges the CloudFront copies of revalidated pages](pretext-edge-invalidation.feature)
 - [An editor or agent can find out exactly what is wrong with a page](page-inspect.feature)
@@ -146,3 +151,14 @@ Serialising projections, refusing wrong deletions, and one-time conversions and 
 - [A reconcile never deletes the pages a plugin projects](projection-reconcile-plugin-pages.feature)
 - [Copying one site's backend data into another site's backend](site-copy.feature)
 - [Converting legacy body paragraphs to Markus](convert-bodies.feature)
+
+## Not yet placed in the reading order
+
+Added by scripts/generate_feature_chapters.py. Move each entry into the group it belongs to, and say in your own words what it specifies.
+
+<!-- generated:chapter-features -->
+- [Every link that leaves the site ends with the same external-link icon](external-link-icon.feature)
+- [A site gets prominence tier cards from its home.md includes alone](standard-tier-cards.feature)
+- [A site gets the Machines on Machines index page layout from its page files and theme](standard-front-layout.feature)
+- [An article whose earlier version embedded an X post still publishes](story-history-embedded-post.feature)
+<!-- /generated:chapter-features -->

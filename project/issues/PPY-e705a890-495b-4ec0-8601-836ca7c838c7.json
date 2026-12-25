@@ -3,7 +3,7 @@
   "title": "Undo and health for what was learned",
   "description": "A page and commands list everything the drafter has learned for a publication: active examples and learned guidelines, each with who, when, where it came from and how it is doing (of the drafts written under it, how many were sent unedited and how many were changed, read by the account index). One action turns an example off or retires a learned guideline (a new guideline version without it). Both take effect at the next draft and are recorded.\n\n**Acceptance criteria**\n- Ryan can see every learned item and switch any one off.\n- Retiring a rule changes the next draft and is recorded with who and why.\n- Health is computed on demand from stored Deliveries.\n- Every behaviour change ships with narrative Gherkin specs (below).\n\n**Gherkin features needed**\n- learned-undo.feature: turning an example off removes it from the next draft; retiring a rule makes a new guideline version; health shows edited versus unedited drafts under a rule.\n\n**Infrastructure as code touched:** None.\n\n**Part of:** Announcements learn from a person's edits. Slice code O5 in `docs/design/always-on-agents-architecture.md` (section 12).\n**Standing rules:** no fallbacks, no workarounds, no interim systems, no arbitrary caps; no text in DynamoDB; indexes over scans; no AppSync subscriptions; nothing created by hand in AWS; no real email addresses in specs or fixtures; status shown as words and marks, never colour alone.",
   "type": "task",
-  "status": "open",
+  "status": "in_progress",
   "priority": 3,
   "assignee": null,
   "creator": null,
@@ -24,10 +24,29 @@
       "text": "lead8: not built; blocked on PPY-a7174b (see its comment for the question to Ryan). What does not depend on it ships with O3: Examples.stop(OFF) takes an example out of the next draft and records who and why in the Delivery history, and explain --delivery shows whether each example a draft read is still on. Remaining: the list page and commands for learned examples and rules, retiring a learned guideline as a new guideline version, and the health numbers.",
       "created_at": "2026-11-19T11:47:29.509079Z",
       "comment_type": "default"
+    },
+    {
+      "id": "a53f1815-054c-4452-b9a0-936a9c202f36",
+      "author": "unknown",
+      "text": "Commands built and merged to develop 2026-12-24 in PR 3020: papyrus announcements learned list shows every learned rule with who, when, where from and health computed on demand from stored Deliveries, and papyrus announcements examples stop turns an example off; retiring a rule makes a new writing-guidelines version, recorded with who and why. Specs: learned-undo.feature. Left: the page that shows the list, which is frontend work for the Mac session. Stays in progress until that page is live.",
+      "created_at": "2026-12-24T11:42:19.204184Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-sonnet-5-5",
+        "name": "board-reconcile-2026-12-24"
+      }
+    },
+    {
+      "id": "29a1e053-1896-44be-b126-6010e2f2e21e",
+      "author": "home",
+      "text": "2026-12-24: the learned-rules commands from PR 3020 could not work on a deployed site (no grant on site/learned_rules/* for the policy function or the admin role, no route from the browser, no Deliveries fields for health), so they are not counted as proven. PR AnthusAI/Papyrus#3077 adds the door, the grants and the page. Stays open until the page is live and checked.",
+      "created_at": "2026-12-24T18:02:07.749718Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-11-16T22:43:20.480238Z",
-  "updated_at": "2026-11-19T11:47:29.509384Z",
+  "updated_at": "2026-12-24T18:02:07.750035Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

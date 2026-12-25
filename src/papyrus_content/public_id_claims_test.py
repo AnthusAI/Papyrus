@@ -91,7 +91,7 @@ def test_the_backfill_claims_stories_that_were_never_published():
 
     client = FakeAuthoringClient()
     client.tables["Item"] = {
-        "draft-v2": {"id": "draft-v2", "lineageId": "draft", "type": "article", "stage": "copywriting", "headStageKey": "copywriting", "versionState": "current"},
+        "draft-v2": {"id": "draft-v2", "lineageId": "draft", "type": "article", "stage": "reporting", "headStageKey": "reporting", "versionState": "current"},
         "step-1": {"id": "step-1", "lineageId": "step", "type": "sub-task", "stage": "idea", "headStageKey": "idea", "versionState": "current"},
     }
     report = run_backfill(client, apply=True)

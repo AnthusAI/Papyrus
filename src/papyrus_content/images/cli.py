@@ -178,10 +178,10 @@ def signed_in_uploader(path: str, kind: str) -> str:
 
 
 #: operation -> (input field, environment variable): a secret the command line takes from the environment or standard input, never from a flag
-SECRET_INPUTS = {"announcements_account_set_app": ("clientSecret", "PAPYRUS_X_CLIENT_SECRET")}
+SECRET_INPUTS = {"announcements_account_set_app": ("clientSecret", "PAPYRUS_X_CLIENT_SECRET"), "announcements_linkedin_save_app": ("clientSecret", "PAPYRUS_LINKEDIN_CLIENT_SECRET")}
 REDACTED = "(hidden)"
 #: operation -> (input field, question): asked at a terminal when the flag is left out
-PROMPTED_INPUTS = {"announcements_account_set_app": ("clientId", "X app client ID: ")}
+PROMPTED_INPUTS = {"announcements_account_set_app": ("clientId", "X app client ID: "), "announcements_linkedin_save_app": ("clientId", "LinkedIn app client ID: ")}
 
 
 def ask_visible(question: str) -> str:

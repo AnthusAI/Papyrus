@@ -22,26 +22,20 @@ If the change is not visible after about a minute, see "If something looks stale
 - **Unpublish.** The page leaves the website and the lists, and its address stops working (visitors see the "not found" page). The article and all its versions stay in the newsroom, and you can publish it again.
 - **Changing the address (slug).** The old address stops working (visitors see the "not found" page); nothing redirects to the new one.
 
-## An agent's change to a live article waits for a person
-
-On every site, an AI agent (on the command line, through ChatGPT or Claude over the hosted tools, or in a procedure) cannot change an article that is already live. When an agent publishes a new version of a live article, publishes a correction, unpublishes it, retires it or schedules a new version, nothing public changes. Instead one request appears in the Notification Center: "Approve a change to a live Story: ...", saying which version and what would change (the title from and to, the blurb, the body, the picture). **Approve** publishes that version at once; **Reject** keeps the live page as it is. If the agent's text changes again before you answer, approving does nothing and the next publish asks again.
-
-Your own publish from the newsroom is never held, and neither is a person's own publish from the command line. An article's first publish follows the site's setting below, and translations follow their original without a request.
-
 ## A site can require a person's approval to publish
 
 Each site has a **publish approval** setting, stored as site data in its backend (not in a repository and not in an environment variable). It has two values:
 
-- `not_required` (the default, and what a site has when nothing is stored): publishing works as described above.
-- `required`: nothing publishes unless a person approved that version of the article.
+- `not_required` (the default, and what a site has when nothing is stored): publishing works as described above, for a person and for an agent alike.
+- `required`: nothing publishes unless an editor approved that version of the article.
 
 When it is `required`:
 
-- **You, publishing from the newsroom, are the approval.** Pressing **Publish**, or **Save** on a live article, is a person's decision, so your own gate never blocks you. If a request for that same version was already waiting in the Notification Center, your publish answers it as approved.
-- **Everything else is held for a person.** A publish from the command line (`papyrus stories publish`), from an automation or procedure, from an import, or from the content-actions function without a signed-in editor does not publish. It raises one **hard gate** review request about that version of the article ("Approve publishing: ...") and stops with the code `approval-required`. Trying again reuses the same request.
+- **An editor publishing, in any signed-in session, is the approval.** Pressing **Publish**, or **Save** on a live article, in the newsroom, or running `papyrus stories publish` signed in (an agent working in an editor's sign-in included), is an editor's decision, so the gate never blocks it, and the record names who approved. If a request for that same version was already waiting in the Notification Center, your publish answers it as approved.
+- **Everything else is held for a person.** A publish from an automation or procedure, from an unattended scheduled run, from an import, or from the content-actions function without a signed-in editor does not publish. It raises one **hard gate** review request about that version of the article ("Approve publishing: ...") and stops with the code `approval-required`. Trying again reuses the same request.
 - **Approving the request in the Notification Center publishes that version.** The caller's next run finds it already published. Approval covers the words that were approved: if the text changes, approving publishes nothing and the next publish asks again. A rejected version stays unpublished (`approval-rejected`) until its text changes.
-- **A person unpublishing is never held.** An agent taking a live page down is held, as above.
-- Changing an address (`papyrus stories update`) republishes the article, so on a `required` site do it in the newsroom.
+- **Unpublishing is never held.** Taking a live page down is not a publish, for a person or an agent.
+- Changing an address (`papyrus stories update`) republishes the article, with the signed-in session's approval.
 
 The operator reads and sets the setting. Writing needs an admin or operator credential, and a dry run writes nothing:
 

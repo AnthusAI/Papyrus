@@ -58,6 +58,8 @@ export type PythonBundleOptions = {
   requirements?: string[];
   /** Package mode: install `papyrus-newsroom` with `--no-deps`, then only `requirements`. */
   noDeps?: boolean;
+  /** Also accept manylinux_2_28 wheels (Lambda's AL2023 runs them). Only for a requirement that ships nothing older (tiktoken 0.12 on aarch64): 2_28 wheels of numpy and the like are larger, and the whole bundle must stay under Lambda's 262,144,000 byte unzipped limit. */
+  manylinux228?: boolean;
   /** Copy `<cwd>/corpora/*.yml` into the asset (publication-owned steering config). */
   corpora?: boolean;
   /** Site repo files copied into the asset; `from` is relative to the current working directory, `to` to the asset root. A directory is copied recursively. */
@@ -128,8 +130,13 @@ export function firstPipRequirements(
 /** Where finished pip trees are kept between builds. Set it to a directory the build host's cache keeps (Amplify's `cache.paths`); without it a tree is kept for this process only. */
 export const BUNDLE_CACHE_DIR_VARIABLE = "PAPYRUS_BUNDLE_CACHE_DIR";
 const BUNDLE_CACHE_LAYOUT = "bundle-v1";
+// --no-compile: pip would otherwise write `.pyc` files made by the BUILD host's Python into the bundle. That is not Lambda's CPython 3.12 (an Amplify build image runs an older one), so
+// Lambda never loads them, and they were about 59 MB of the 218 MB mcp-tools tree: the margin that 6.32.0's MoM deploy ran out of ("Unzipped size must be smaller than 262144000 bytes").
+const PIP_TARGET_FLAGS = ["--no-compile", "--implementation", "cp", "--python-version", "3.12", "--only-binary=:all:"];
+// manylinux2014 is the default for every bundle: the 2_28 wheels of numpy and others are larger (about 3.4 MB for a papyrus-newsroom tree), and a bundle with its full dependency tree sits near Lambda's 262,144,000 byte unzipped limit.
+const PIP_PLATFORM_FLAGS = ["--platform", "manylinux2014_aarch64", ...PIP_TARGET_FLAGS];
 // Lambda's python3.12 runtime is Amazon Linux 2023 (glibc 2.34), so manylinux_2_28 wheels run there too; tiktoken 0.12 ships only those for aarch64.
-const PIP_PLATFORM_FLAGS = ["--platform", "manylinux2014_aarch64", "--platform", "manylinux_2_28_aarch64", "--implementation", "cp", "--python-version", "3.12", "--only-binary=:all:"];
+const PIP_PLATFORM_FLAGS_228 = ["--platform", "manylinux2014_aarch64", "--platform", "manylinux_2_28_aarch64", ...PIP_TARGET_FLAGS];
 
 /**
  * The pip runs a package-mode bundle is made of, as the arguments after `pip install --target <dir>`. One run installs `papyrus-newsroom` with its dependencies and
@@ -137,12 +144,12 @@ const PIP_PLATFORM_FLAGS = ["--platform", "manylinux2014_aarch64", "--platform",
  * that share a step (every `noDeps` function shares the second) share its result.
  */
 export function pipInstallSteps(
-  options: Pick<PythonBundleOptions, "noDeps" | "requirements">,
+  options: Pick<PythonBundleOptions, "noDeps" | "requirements" | "manylinux228">,
   environment: Record<string, string | undefined> = process.env,
 ): string[][] {
   const extra = (environment.PAPYRUS_PIP_EXTRA_ARGS ?? "").trim().split(/\s+/).filter(Boolean);
   // Older pip (e.g. a Python 3.9 build image) checks Requires-Python against the host interpreter, not --python-version.
-  const common = ["--no-cache-dir", ...PIP_PLATFORM_FLAGS, "--ignore-requires-python", ...extra];
+  const common = ["--no-cache-dir", ...(options.manylinux228 ? PIP_PLATFORM_FLAGS_228 : PIP_PLATFORM_FLAGS), "--ignore-requires-python", ...extra];
   const steps: string[][] = [];
   const requirements = firstPipRequirements(options, environment);
   if (requirements.length > 0) steps.push([...common, ...requirements]);
@@ -267,6 +274,17 @@ export function bundleFromCheckout(outputDir: string, options: PythonBundleOptio
  * under the root does, including files other processes write there while a template is being synthesized (`.amplify/generated`, built
  * output, editor files), and a template that moved under a synth that changed nothing fails the cost tag waves' "changes only the stacks the plan counted" check.
  */
+/**
+ * The asset hash of a checkout-mode bundle. A bundle with `checkoutExtras` (search-document installs PyYAML into it) used to take CDK's default, a fingerprint of the whole
+ * checkout root, so any file another process wrote there while a test synthesized (pytest and its caches, a linter, a build) gave two synths of the same checkout two asset
+ * names, and the cost tag waves' "changes only the stacks the plan counted" check failed on whichever nested stack held it (PPY-5e3a1b). Its inputs are the same as any
+ * checkout bundle's, plus the requirements its extras install.
+ */
+export function checkoutAssetHash(options: Pick<PythonBundleOptions, "functionDir" | "modules" | "requirements" | "checkoutExtras">): string {
+  const base = checkoutBundleInputsHash(options);
+  return options.checkoutExtras ? `${base}:extras:${(options.requirements ?? []).join(",")}`.replace(/[^a-zA-Z0-9._:=,-]/g, "_") : base;
+}
+
 export function checkoutBundleInputsHash(options: Pick<PythonBundleOptions, "functionDir" | "modules">): string {
   const hash = createHash("sha256");
   const inputs = [
@@ -334,9 +352,7 @@ export function pythonLambdaCode(options: PythonBundleOptions, dockerCommand: st
         }
       : hasSiteFiles
         ? { assetHashType: AssetHashType.OUTPUT }
-        : options.checkoutExtras
-          ? {}
-          : { assetHashType: AssetHashType.CUSTOM, assetHash: checkoutBundleInputsHash(options) }),
+        : { assetHashType: AssetHashType.CUSTOM, assetHash: checkoutAssetHash(options) }),
     bundling: {
       image: Runtime.PYTHON_3_12.bundlingImage ?? DockerImage.fromRegistry("public.ecr.aws/sam/build-python3.12"),
       local: {

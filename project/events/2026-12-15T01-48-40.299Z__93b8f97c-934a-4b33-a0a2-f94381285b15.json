@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "93b8f97c-934a-4b33-a0a2-f94381285b15",
+  "issue_id": "PPY-63d9cb2c-cf97-4387-9db1-91a159564ed5",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-15T01:48:40.299Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Gherkin and pytest for unified Reference links",
+    "description": "Same stored relation from CLI and MCP; rail shows any role; cited-in-citations not repeated; order stars then recency; backfill converts and is idempotent; unlink removes from rail.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-dd24cce6-8945-4b48-8e1f-46130f837ce0",
+    "labels": []
+  }
+}

@@ -10,7 +10,7 @@ from papyrus_content.image_service import handle
 
 from .apply import _body_with_cover, _body_with_inline, _body_without_cover, _remove_line, _IMAGE_LINE, directive_for
 from .apply_door import door_handlers
-from .handlers import Caller, ImageOperationError
+from .handlers import Caller, ImageOperationError, Outcome
 
 ENVIRONMENT = {"CURATION_WEB_CLIENT_ID": "web", "CURATION_CLI_CLIENT_ID": "cli", "CURATION_MCP_CLIENT_ID": "mcp"}
 
@@ -116,3 +116,95 @@ def test_the_command_side_returns_the_functions_result():
     client = Client({"ok": True, "op": "image_unapply", "publication": "ours", "result": {"restored": "placeholder"}, "warnings": []})
     outcome = door_handlers(lambda: client)["image_unapply"]({"mediaAssetId": "m"}, replace(Caller(kind="agent", subject="AI"), request_id="same"))
     assert outcome.result == {"restored": "placeholder"} and client.sent[0]["requestId"] == "same" and client.sent[0]["actorKind"] == "agent"
+
+
+# A site whose CLI signs in with the same client as the web (no CURATION_CLI_CLIENT_ID), as Anthus is deployed: every user-pool token is an "unseparated-session".
+SHARED_CLIENT_ENVIRONMENT = {"CURATION_WEB_CLIENT_ID": "web", "CURATION_MCP_CLIENT_ID": "mcp"}
+AGENT_DECLARATION = {"actorKind": "agent", "executionMode": "interactive", "agentVendor": "Anthropic", "agentProduct": "Claude Code", "modelName": "claude-opus-5-5", "modelVersionStatus": "unavailable"}
+
+
+APPLY_INPUT = {"target": {"kind": "story", "lineageId": "story-1"}, "use": "cover", "candidateId": "candidate-upload-1", "alt": "A diagram of a sealed room.", "expectedCurrentVersionId": "v21"}
+SAVE_INPUT = {"target": {"kind": "story", "lineageId": "story-1"}, "expectedCurrentVersionId": "v21", "body": "Text.", "reason": "Add the picture.", "pictures": [{"upload": "u1"}]}
+
+
+class NoProfiles:
+    def list_by_index(self, *_):
+        return []
+
+
+class Recorder:
+    """Stands in for the apply handlers: records who the function ran as, and the provenance it was told to record on the version."""
+    def __init__(self):
+        self.calls = []
+
+    def handlers(self, *_args, **_kwargs):
+        from papyrus_content.story_provenance import current_provenance
+
+        def image_apply(arguments, caller):
+            self.calls.append({"arguments": arguments, "caller": caller, "provenance": current_provenance()})
+            return Outcome({"applied": True}, "ours")
+        return {"image_apply": image_apply}
+
+
+@pytest.fixture
+def recorder(monkeypatch):
+    recorded = Recorder()
+    monkeypatch.setattr("papyrus_content.images.apply_server.apply_handlers_for_function", recorded.handlers)
+    return recorded
+
+
+def apply_through(identity_: dict, declaration: dict | None, environment: dict) -> dict:
+    payload = {**APPLY_INPUT, **({"provenance": declaration} if declaration is not None else {})}
+    event = amplify_function_event("Mutation", "imageWrite", {"op": "image_apply", "input": json.dumps(payload), "requestId": "r-1", "actorKind": "person"}, identity_)
+    return handle(event, env=environment, client_factory=NoProfiles, files_factory=lambda client: None)
+
+
+def test_an_editor_on_a_site_that_shares_one_sign_in_client_between_web_and_cli_applies_a_picture_through_the_command_line(recorder):
+    answer = apply_through(identity("web"), {"actorKind": "person"}, SHARED_CLIENT_ENVIRONMENT)
+    assert answer["ok"] is True, answer
+    assert recorder.calls[0]["arguments"] == APPLY_INPUT
+    assert recorder.calls[0]["caller"].through == "signed-in"
+
+
+def test_the_shared_client_apply_records_the_declared_actor_and_the_verified_sign_in_as_the_versions_provenance(recorder):
+    answer = apply_through(identity("web"), AGENT_DECLARATION, SHARED_CLIENT_ENVIRONMENT)
+    assert answer["ok"] is True, answer
+    call = recorder.calls[0]
+    assert call["caller"].kind == "agent" and call["caller"].subject == "Edie"
+    assert call["provenance"] == {**AGENT_DECLARATION, "actorSub": "sub-1", "onBehalfOfSub": "sub-1"}
+    person = apply_through(identity("web"), {"actorKind": "person"}, SHARED_CLIENT_ENVIRONMENT)
+    assert person["ok"] is True and recorder.calls[1]["caller"].kind == "person" and recorder.calls[1]["provenance"] == {"actorKind": "person", "actorSub": "sub-1"}
+
+
+@pytest.mark.parametrize("op", ["image_apply", "image_story_save"])
+def test_the_newsroom_console_on_a_shared_client_declares_nothing_and_is_recorded_as_the_signed_in_person(monkeypatch, op):
+    calls = []
+    monkeypatch.setattr("papyrus_content.images.apply_server.apply_handlers_for_function",
+                        lambda *a, **k: {op: lambda arguments, caller: calls.append((caller, __import__("papyrus_content.story_provenance", fromlist=["x"]).current_provenance())) or Outcome({"ok": 1}, "ours")})
+    event = amplify_function_event("Mutation", "imageWrite", {"op": op, "input": json.dumps(APPLY_INPUT if op == "image_apply" else SAVE_INPUT), "requestId": "r-1", "actorKind": "person"}, identity("web"))
+    answer = handle(event, env=SHARED_CLIENT_ENVIRONMENT, client_factory=NoProfiles, files_factory=lambda client: None)
+    assert answer["ok"] is True, answer
+    caller, provenance = calls[0]
+    assert caller.kind == "person" and caller.through == "signed-in" and provenance == {"actorKind": "person", "actorSub": "sub-1"}
+
+
+@pytest.mark.parametrize("who,groups", [("web", ("reader",)), ("web", ()), ("other-sites-client", ("editor",)), ("", ("editor",))])
+def test_the_shared_client_apply_refuses_a_user_without_edit_rights_and_a_token_of_another_sites_client(recorder, who, groups):
+    answer = apply_through(identity(who, groups), {"actorKind": "person"}, SHARED_CLIENT_ENVIRONMENT)
+    assert answer["ok"] is False and answer["error"]["code"] == "not_authorized" and recorder.calls == []
+
+
+@pytest.mark.parametrize("who", [None, {}, {"claims": {"sub": "", "aud": "web", "cognito:groups": ["editor"]}}])
+def test_the_shared_client_apply_refuses_no_identity_and_an_unreadable_one(recorder, who):
+    answer = apply_through(who, {"actorKind": "person"}, SHARED_CLIENT_ENVIRONMENT)
+    assert answer["ok"] is False and answer["error"]["code"] == "not_authorized" and recorder.calls == []
+
+
+def test_the_shared_client_apply_refuses_an_iam_caller_which_is_not_a_signed_in_editor(recorder):
+    answer = apply_through({"userArn": "arn:aws:iam::1:role/x", "accountId": "1"}, {"actorKind": "person"}, SHARED_CLIENT_ENVIRONMENT)
+    assert answer["ok"] is False and answer["error"]["code"] == "not_authorized" and recorder.calls == []
+
+
+def test_a_shared_client_that_is_also_the_mcp_client_is_still_unreadable_and_refused(recorder):
+    answer = apply_through(identity("web"), {"actorKind": "person"}, {"CURATION_WEB_CLIENT_ID": "web", "CURATION_MCP_CLIENT_ID": "web"})
+    assert answer["ok"] is False and answer["error"]["code"] == "not_authorized" and recorder.calls == []

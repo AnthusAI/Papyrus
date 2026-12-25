@@ -69,7 +69,7 @@ class SpendLedger:
         A reservation is intentionally not released: provider billing cannot be inferred after a failed/timed-out request.
         Returning None means no reservation was made, so the caller must not search.
         """
-        if purpose not in {"opportunities", "bookmarks"}:
+        if purpose not in {"opportunities", "bookmarks", "news", "embeds"}:
             raise ValueError("Unknown X read allowance.")
         charge, ceiling = spend_ledger.micro_usd(maximum), spend_ledger.micro_usd(cap)
         if charge <= 0 or charge > ceiling:

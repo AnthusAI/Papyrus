@@ -3,7 +3,7 @@
   "title": "Cut the time from a merged fix to live on Machines on Machines",
   "description": "A one-line fix took about an hour to reach MoM on 2026-12-08. Done: release chains wait only for required checks; #2242 reuses green tests; #2241 caches pip bundles; #2245 renders only when render code changed; #2246 adds backend-synth and bump auto-merge; MoM ruleset 29050597 requires ci. Remaining: MoM #445 and #447 after the next bump; add synth to the MoM ruleset when #447 lands; measure the next releases against the 60-minute baseline. No larger build instances (Ryan: we can't spend a lot more on builds).",
   "type": "task",
-  "status": "in_progress",
+  "status": "closed",
   "priority": 1,
   "assignee": null,
   "creator": null,
@@ -38,12 +38,70 @@
       "text": "Checked 2026-12-12: the measured times are in the 12-11 comment (41, 57, 46 min from release merge to MoM Amplify end; 6.7.1 outlier 108 min, npm publish 75 min). Not closing: that comment's own close condition is MoM #482 landing and one Papyrus release reaching MoM live with no hand step. MoM #482 (ci: approve the held checks of bot-opened bump and release pull requests) is still OPEN.",
       "created_at": "2026-12-12T07:00:24.946157Z",
       "comment_type": "default"
+    },
+    {
+      "id": "db0b09ea-1eee-4b40-9540-38fec4453ce8",
+      "author": "home",
+      "text": "Board sweep 2026-12-14 (Ryan: close completed issues). Open. Close condition is MoM #482 landing and one Papyrus release reaching MoM live with no hand step. MoM #482 is still OPEN (checked 12-14).",
+      "created_at": "2026-12-15T01:19:14.902403Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude-code",
+        "model": "claude-sonnet-5-5",
+        "name": "board-sweep"
+      }
+    },
+    {
+      "id": "d75a1594-8621-40ec-b293-92a7fa7f0325",
+      "author": "home",
+      "text": "Checked 2026-12-15 for the close condition. MoM #482 is already MERGED (to develop, 03:17Z today; follow-up #587 'approver reads a held run from its conclusion' merged 08:23Z), so there is nothing to rebase. It fixes the held-checks half: bump and release PRs now get their own ci and synth runs approved (approve-checks job in bump-papyrus.yml, tools/approve_held_bot_runs.py in release-pr.yml), and the auto-merge works. The release-pr.yml deploy-main job now also dispatches deploy.yml on main by itself: the dispatches of 'CI and deploy' on main for 6.33.0 and 6.34.1 were made by github-actions[bot], not by a person.\nNOT closed: a release still needs two hand dispatches. Runs 49588448693 (Bump Papyrus, 6.34.1, 11:22 ET) and 49619232011 (6.34.2) and the Release PR runs 49589876899 and 49547971703 were workflow_dispatch by a person (endymion). Reasons: (1) the bump workflow's '*/30' schedule is run by GitHub only every few hours (scheduled runs on 12-15: 07:51Z only; the others were hand dispatches), so a new Papyrus release waits for the next scheduled bump; (2) the bump PR merges with GITHUB_TOKEN, which fires no push event, so release-pr.yml's push trigger never starts and the release PR waits for its 6-hourly schedule or a hand dispatch. Measured today, release merge to main to MoM deploy dispatch: 6.34.1 PR #598 merged 11:32 ET, deploy run 11:33 ET.\nSmallest fix, not built here: (a) in bump-papyrus.yml, after approve-checks wait for the bump PR to merge and dispatch release-pr.yml, the same way deploy-main waits and dispatches deploy.yml; (b) a trigger for the bump that does not depend on GitHub's schedule: the Papyrus release workflow (after npm publish) dispatching MoM's bump-papyrus.yml needs a token that can dispatch in another repository (a fine-grained token or the Papyrus app installation), which is a decision for Ryan. Close when one Papyrus release reaches MoM live inside 60 minutes with no one dispatching anything.",
+      "created_at": "2026-12-15T19:20:59.468063Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude-code",
+        "model": "claude-sonnet-5-5",
+        "name": "board-verify"
+      }
+    },
+    {
+      "id": "7114650b-9fdd-4842-8253-46a769fc1725",
+      "author": "home",
+      "text": "The MoM same-repository handoff shipped in #614, Amplify job 276 on b4c2a5fa. It removes the second manual dispatch after a stable bump lands. Full hands-off acceptance and timing still await a genuine newer stable pin; the initial scheduled bump remains subject to GitHub scheduling. No manual dispatch used as acceptance.",
+      "created_at": "2026-12-17T13:37:21.973737Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "chatgpt",
+        "model": "gpt-6-luna",
+        "name": "Papyrus overnight release"
+      }
+    },
+    {
+      "id": "553ade14-8967-42e9-87f2-084fe8ca535c",
+      "author": "home",
+      "text": "Dec 17 organic run 50094676912 pushed the exact 6.36.4 branch but failed opening its PR with a GitHub internal GraphQL error. Recovered by opening that same branch as MoM #615; normal CI+synth passed, and the develop push opened release #616. This is not hands-off acceptance. Papyrus #2890 bounded exact PR lookup and one transient retry passed 30 focused tests and both M1 checks, merged to develop f7bb743b. Await normal production rollout and a genuine hands-off bump. Ryan clarified that 60 minutes is a target, not a closure gate; record actual elapsed time.",
+      "created_at": "2026-12-17T16:52:16.145685Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "chatgpt",
+        "model": "gpt-6-luna",
+        "name": "Papyrus release closeout"
+      }
+    },
+    {
+      "id": "e47e1327-5862-465b-83fb-cd2913d5cbd9",
+      "author": "home",
+      "text": "Verified the normal hands-off 6.36.5 release on 2026-12-18: scheduled Bump Papyrus 50337661323 -> #617 -> 50339155733 -> exactly one release PR #618 -> exact main 212519547aaeeab4cd8a2c9d2141229f19687ee7 -> Amplify 278 SUCCEED at 16:51:10Z, https://github.com/AnthusAI/Machines-on-Machines/actions/runs/50339992359. MoM #445 and #447 are merged; effective main rulesets 29050597 and 29080941 enforce ci and synth; #618 synth run 50339225724 passed. Papyrus v6.36.5 published 14:22:02Z to live in about 149 min (merge #2891 to live about 155 min), of which about 123 min were wait for the scheduled GitHub run and 26 min from its start to live. The one-hour target was missed, not a closure requirement per Ryan; no larger instances or gate changes.",
+      "created_at": "2026-12-18T16:56:19.055397Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-08T21:13:29.495930Z",
-  "updated_at": "2026-12-12T07:00:24.946485Z",
-  "closed_at": null,
+  "updated_at": "2026-12-18T16:56:19.217770Z",
+  "closed_at": "2026-12-18T16:56:19.217730Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
-  "custom": {}
+  "custom": {
+    "project_label": "PPY",
+    "source": "shared"
+  }
 }

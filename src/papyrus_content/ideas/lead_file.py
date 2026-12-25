@@ -1,7 +1,7 @@
 """The day's story leads as one file the hosted tool and the command line read (``papyrus ideas leads list | show``, PPY-92e946).
 
-Building them (the router calls the unit a pack; Ryan renamed it a story lead on 2026-12-12) reads the whole publication (about 190 to 270 seconds on Machines on Machines), far past the hosted tools function's 25 seconds, so the router that
-already computes them in its plan writes them once, to the site's storage bucket under ``ideas/leads/current.json``, and a read is one object. It is written only when
+Building them (the router calls the unit a pack; Ryan renamed it a story lead on 2026-12-12) reads the whole publication (minutes on Machines on Machines), far past the hosted tools function's 25 seconds, so the router's
+``story-leads`` task (``monitoring_stories.write_story_leads``) builds them once a day and writes them to the site's storage bucket under ``ideas/leads/current.json``, and a read is one object. It is written only when
 the leads change (``content_hash`` is kept as object metadata and checked first), so the file says which plan run produced the leads it holds and when, and an unchanged
 day leaves it alone. A lead held back because an idea already covers its anchor and nothing new arrived is in the file too, marked ``covered``: the list says what is
 detected, not only what is offered for drafting. Dedicated stacks only: a shared stack's tenants would need one file each (``Unavailable`` says so).
@@ -68,13 +68,16 @@ def document(leads: Sequence[Mapping[str, Any]], *, site: str, plan_id: str, pro
 
 
 def publish(s3: Any, bucket: str, doc: Mapping[str, Any]) -> str:
-    """Write the file unless the leads in it are the ones already there: ``"written"`` or ``"unchanged"``."""
+    """Write the file unless the leads in it are the ones already there: ``"written"`` or ``"unchanged"``.
+
+    The router may read and write the object but not list the bucket, and S3 answers 403, not 404, about a missing object to a caller that cannot list. So a 403 means
+    "nothing there that I can see", like a 404, and the put decides: it is the call that fails, and is raised, when the bucket is gone or the grant is missing."""
     try:
         head = s3.head_object(Bucket=bucket, Key=KEY)
         if (head.get("Metadata") or {}).get(HASH_METADATA) == doc["contentHash"]:
             return "unchanged"
-    except Exception as error:   # noqa: BLE001 - a missing object is the normal first write; anything else is raised by the put that follows
-        if "404" not in str(error) and "NotFound" not in str(error) and "NoSuchKey" not in str(error):
+    except Exception as error:   # noqa: BLE001 - a missing object is the normal first write
+        if not any(word in str(error) for word in ("404", "403", "NotFound", "NoSuchKey")):
             raise
     s3.put_object(Bucket=bucket, Key=KEY, Body=json.dumps(doc, ensure_ascii=False, sort_keys=True).encode("utf-8"), ContentType="application/json",
                   Metadata={HASH_METADATA: str(doc["contentHash"])})

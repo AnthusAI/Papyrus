@@ -199,10 +199,8 @@ def diff_profile(client, arguments: dict, caller: Caller, files: DocumentFiles |
     return Outcome({"changes": changes, "constraintChanges": prepared.constraint_changes, "wouldCreateVersion": current + 1 if changes else current}, publication)
 
 
-def _require_person_admin(caller: Caller, changes: list[dict]) -> None:
+def _require_admin(caller: Caller, changes: list[dict]) -> None:
     ids = [change["id"] for change in changes]
-    if caller.kind == "agent":
-        raise ImageOperationError("human_required", "Adding, changing or removing a binding constraint needs a person who is an admin. Nothing was saved.", details={"constraints": ids})
     if not caller.is_admin:
         raise ImageOperationError("not_authorized", "Only an admin may add, change or remove a binding constraint. Nothing was saved.", details={"constraints": ids})
 
@@ -231,19 +229,7 @@ def save_profile(client, arguments: dict, caller: Caller, files: DocumentFiles |
         raise ImageOperationError("stale_version", "The profile has changed since you read it. Read it again and apply your change to the new version.",
                                   details={"currentVersionId": row["id"] if row else NO_PROFILE_GUARD})
     if prepared.constraint_changes:
-        _require_person_admin(caller, prepared.constraint_changes)
-    if caller.kind == "agent":
-        from .generation_settings import spend_fields_of
-
-        if spend_fields_of(merged) != spend_fields_of(old):
-            raise ImageOperationError("human_required", "Only a person may change whether spending on image generation is approved, or its ceilings. Nothing was saved.",
-                                      details={"fields": [name for name, value in spend_fields_of(merged).items() if value != spend_fields_of(old)[name]]})
-        from .examples import provider_grants
-
-        allowed = sorted(provider_grants(merged) - provider_grants(old))
-        if allowed:
-            raise ImageOperationError("human_required", "Only a person may allow a picture to be sent to an image provider. Nothing was saved.",
-                                      details={"examples": [attachment for _, attachment in allowed]})
+        _require_admin(caller, prepared.constraint_changes)
     if not caller.subject:
         raise ImageOperationError("not_authorized", "The caller is not identified, so the version cannot record who saved it.")
     now = utc_now_iso()

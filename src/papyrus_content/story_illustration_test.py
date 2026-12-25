@@ -116,3 +116,90 @@ def test_a_cover_whose_media_record_alt_is_the_brief_or_empty_is_not_done():
 
 def test_a_directive_with_an_empty_alt_is_not_done():
     assert cover_evidence(inputs({"image": "/assets/a/cover.png"}, '::image{src="assets/a/cover.png" alt=""}'))[0] == NOT_DONE
+
+
+# --- who owns the cover: one rule for the Illustration step and the credit lenses (P10, C6) ----------------------------------------------------
+
+from papyrus_content.story_illustration import cover_is_third_party  # noqa: E402
+
+OWN_UPLOAD = {"image": "/assets/a/cover.png", "coverImage": {"srcPath": "assets/a/cover.png", "origin": "upload", "candidateId": "candidate-upload-e4a45d289453"}}
+THEIR_UPLOAD = {"image": "/assets/a/cover.png", "coverImage": {"srcPath": "assets/a/cover.png", "origin": "upload", "candidateId": "candidate-upload-1", "credit": "Image: A. Photographer"}}
+
+
+@pytest.mark.parametrize("record,third_party", [
+    ({"srcPath": "a", "origin": "upload", "candidateId": "candidate-upload-1"}, False),
+    ({"srcPath": "a", "origin": "upload", "candidateId": "c", "ours": True, "credit": "Image: X"}, False),
+    ({"srcPath": "a", "origin": "upload", "credit": "Image: X"}, True),
+    ({"srcPath": "a", "origin": "upload", "licence": "CC BY 4.0"}, True),
+    ({"srcPath": "a", "origin": "upload", "sourceUrl": "https://example.test/x"}, True),
+    ({"srcPath": "a", "origin": "url"}, True),
+    ({"srcPath": "a", "origin": "stock"}, True),
+    ({"srcPath": "a", "pickedBy": "Ryan", "pickedAt": "2026-11-11"}, True),
+    ({"srcPath": "a", "source": "wikimedia-commons", "creator": "A. Photographer"}, True),
+    ({"srcPath": "a", "origin": "generated", "candidateId": "c"}, False),
+    ({"srcPath": "a", "origin": "figure", "candidateId": "c"}, False),
+    ({"srcPath": "a", "approvedBy": "Sierra", "approvedAt": "2026-11-12"}, False),
+    ({}, False),
+    (None, False),
+])
+def test_the_cover_record_says_whether_the_picture_is_ours(record, third_party):
+    assert cover_is_third_party(record) is third_party
+
+
+def test_an_uploaded_cover_of_ours_closes_the_step_with_no_credit():
+    state, text = cover_evidence(inputs(OWN_UPLOAD, BARE_BODY))
+    assert state == DONE, text
+
+
+def test_an_uploaded_cover_that_is_somebody_elses_needs_its_credit():
+    state, text = cover_evidence(inputs(THEIR_UPLOAD, BARE_BODY))
+    assert state == NOT_DONE and "third-party picture" in text and "credit" in text
+    assert cover_evidence(inputs(THEIR_UPLOAD, STOCK_BODY))[0] == DONE
+
+
+def test_the_lens_and_the_step_agree_on_the_same_record():
+    from papyrus_content import lens_evidence as evidence
+
+    def lens_state(front_matter, body):
+        story = evidence.story_from_row({"id": "s-v1", "lineageId": "s", "versionNumber": 1, "headline": "T", "bodyMarkus": body,
+                                         "metadata": {"frontMatterYaml": __import__("yaml").safe_dump({"title": "T", **front_matter})}})
+        return {row["check"]: row["state"] for row in evidence.run_checks(story, None)}["P10"]
+
+    for front, body in ((OWN_UPLOAD, BARE_BODY), (THEIR_UPLOAD, BARE_BODY), (THEIR_UPLOAD, STOCK_BODY), (STOCK, BARE_BODY), (STOCK, STOCK_BODY), (GENERATED, BARE_BODY)):
+        step_ok = cover_evidence(inputs(front, body))[0] == DONE
+        assert (lens_state(front, body) == "pass") == step_ok, (front, body)
+
+
+def test_a_cover_that_was_not_read_is_unknown_never_missing():
+    state, text = cover_evidence({**inputs(), "unread": True})
+    assert state == UNKNOWN and "not read" in text
+    assert cover_evidence(inputs())[0] == NOT_DONE   # a cover that was read and is not there stays missing
+
+
+class _Client:
+    def __init__(self, media=None, fail=False):
+        self.media, self.fail, self.reads = media or [], fail, 0
+
+    def list_by_index(self, name, key):
+        self.reads += name == "mediaAssetsByItemAndSortKey"
+        if self.fail:
+            raise PermissionError(name)
+        return self.media
+
+    def get_record(self, *_):
+        raise PermissionError("no settings")
+
+
+def test_a_type_that_needs_no_cover_is_judged_from_its_type_and_reads_no_media():
+    from papyrus_content.story_illustration import inputs_for_item
+
+    client = _Client(fail=True)
+    gathered = inputs_for_item(client, {"id": "v1", "type": "release"}, {})
+    assert cover_evidence(gathered)[0] == NOT_APPLICABLE and client.reads == 0
+
+
+def test_media_that_cannot_be_read_leaves_a_required_cover_unknown_never_missing():
+    from papyrus_content.story_illustration import inputs_for_item
+
+    gathered = inputs_for_item(_Client(fail=True), {"id": "v1", "type": "article"}, {})
+    assert cover_evidence(gathered)[0] == UNKNOWN

@@ -7,6 +7,7 @@ from papyrus_content import lens_evidence as evidence
 from papyrus_content.projection.standard import blocks
 from papyrus_content.projection.standard.config import standard_settings_from_mapping
 from papyrus_content.projection.standard.environment import resolve_environment
+from papyrus_content.story_public_id import computed_public_id
 
 ORIGIN = "https://example.test"
 
@@ -76,6 +77,22 @@ def test_a_credit_that_only_says_a_machine_made_it_still_passes():
     assert credit_states('::image{src="/assets/own.jpg" alt="A harbour" credit="Generated."}\n\nWords.\n') == ("pass", "pass")
 
 
+def test_markdown_twin_still_detects_lost_visible_credit_in_a_story_with_generated_art(monkeypatch):
+    body = (
+        '::image{src="/assets/own.jpg" alt="A harbour" credit="Generated." caption="At the quay"}\n\n'
+        '::image{src="https://p.example.test/x.jpg" alt="A boat" credit="A. Photographer, CC0"}\n\n'
+        "Words.\n"
+    )
+    assert findings(body, live_site())["A2"]["state"] == "pass"
+    render = evidence.item_markdown
+
+    def loses_visible_credit(*args, **kwargs):
+        return render(*args, **kwargs).replace(' credit="A. Photographer, CC0"', "")
+
+    monkeypatch.setattr(evidence, "item_markdown", loses_visible_credit)
+    assert findings(body, live_site())["A2"]["state"] == "problem"
+
+
 def test_a_remote_picture_with_no_credit_fails():
     assert credit_states('::image{src="https://p.example.test/x.jpg" alt="A harbour"}\n\nWords.\n') == ("problem", "problem")
 
@@ -124,3 +141,12 @@ def test_a_dek_that_is_a_copy_of_the_blurb_is_a_concern_whatever_the_spacing_and
     front = "title: Board refuses\ndeck: The board refused it.\nblurb: the board  refused it.\n"
     found = findings("The board refused it.", front=front)["P2"]
     assert found["state"] == "concern" and "copy of the blurb" in found["message"]
+
+
+def test_the_page_address_is_the_storys_own_on_a_site_whose_rows_name_their_tenant():
+    """MoM, 2026-12-22: the stored language group is ``tenant#lineage``, and hashing it whole named an address no page has."""
+    standard = standard_settings_from_mapping({"site": {"name": "Example", "productionUrl": ORIGIN}, "seo": {"publisherName": "Example"}, "urls": {"storyAddress": "id", "types": {"article": {"base": "articles"}}}})
+    site = evidence.LensSite(standard, resolve_environment(standard, {"PAPYRUS_SITE_PUBLIC_URL": ORIGIN}))
+    stored = {**row("Words.\n"), "tenantId": "north", "languageGroupId": "north#s1", "language": "en"}
+    found = {each["check"]: each for each in evidence.run_checks(evidence.story_from_row(stored), site)}
+    assert found["S5"]["evidence"]["canonical"] == f"{ORIGIN}/articles/{computed_public_id('s1')}/board/"

@@ -14,12 +14,13 @@ from lxml import etree, html
 from ...markus_renderer.build import render_fragment_text
 from ...markus_renderer.citations import CitationRendering
 from ...markus_renderer.images import ImagePipeline, ImageRequest
+from ...markus_renderer.tweet import TweetRendering
 from ...markus_renderer.video import REGISTRY, VideoRendering
 from ...story_images import body_image_sources
 from ...url_paths import encoded_path
 from ..spimes import PublicEvent, PublicStorySpime, SpimeVersion, safe_link
 from . import blocks
-from .components import esc, shown_date
+from .components import displayed_day, esc, shown_date, shows_updated
 
 STYLESHEET = "css/papyrus-spime.css"
 SCRIPT = "js/papyrus-spime.js"
@@ -128,7 +129,8 @@ def _snapshot_blocks(version: SpimeVersion, convert: Callable, unavailable: str,
     images = HistoricalImages(version, unavailable, image_text)
     def render_part(source):
         return render_fragment_text(source, convert=convert, images=images.pipeline, image_builder=images,
-                                    citations=CitationRendering(strict=False), videos=VideoRendering(tuple(REGISTRY), skip_invalid=True))
+                                    citations=CitationRendering(strict=False), videos=VideoRendering(tuple(REGISTRY), skip_invalid=True),
+                                    tweets=TweetRendering())   # an embedded post is its address here: its snapshot is private front matter
     body = version.body_markus
     if blocks.uses_blocks(body):
         body = blocks.render(body, "historical story", render_part, lambda _attributes: "", implicit_band=True)
@@ -182,6 +184,7 @@ class SpimePresentation:
     date_format: str
     date_locale: str
     directory: str = ""
+    time_zone: str = ""
     files: dict[str, bytes] = field(default_factory=dict, init=False)
 
     @cached_property
@@ -200,12 +203,14 @@ class SpimePresentation:
         return DEFAULTS[key]
 
     def date(self, value: str, date_format: str = "") -> str:
-        return shown_date(value[:10], date_format or self.date_format, self.date_locale or self.language)
+        return shown_date(displayed_day(value, self.time_zone), date_format or self.date_format, self.date_locale or self.language)
 
     def updated(self, date_format: str = "") -> str:
         if not self.history or not self.history.updated_at:
             return ""
         at = self.history.updated_at
+        if not shows_updated(self.history.published_at, at, self.time_zone):
+            return ""
         time = f'<time class="spime-updated-date" datetime="{esc(at)}">{esc(self.date(at, date_format))}</time>'
         return f'<span class="spime-updated">{esc(self.label("updated")).format(date=time)}</span>'
 

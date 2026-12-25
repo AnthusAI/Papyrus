@@ -1,7 +1,6 @@
 """The ``papyrus procedures`` commands: the site's procedures (automations), their runs, the agents that run them, and the definitions the deploy applies (PPY-50ce3b).
 
-The editorial verbs run on the hosted tools too; a verb that only a person may run (wake, redirect, wake-overdue, pause, resume, undo-run) is refused an agent with
-``human_required``. The Deploy verbs are command-line commands that pass the words after them, unparsed, to the function they always ran; ``--help`` on one prints the text here.
+The editorial verbs run on the hosted tools too; every verb here runs for an agent in a signed-in session as for the person. The Deploy verbs are command-line commands that pass the words after them, unparsed, to the function they always ran; ``--help`` on one prints the text here.
 """
 from ._wrapped import wrapped
 from .knowledge import _options
@@ -11,7 +10,6 @@ GROUP = Group("procedures", "Automation", "Procedures, their runs and agents.", 
 
 AGENT = Positional("agent", "agent")
 RUN = Positional("run", "run")
-PERSON = "Only a person may do this; an agent is refused and should ask a person."
 
 VERBS: tuple[Verb, ...] = (
     Verb("procedures:list", "procedures", "list", "Discover", "List the site's procedures with their last run.",
@@ -43,35 +41,50 @@ VERBS: tuple[Verb, ...] = (
          "names an item placeholder. A disabled or unlinked procedure is refused with the reason. With --auth iam on the command line, --dry-run says what would start and starts nothing. "
          "A run spends the site's AI budget.", ('papyrus procedures run daily-digest --input \'{"day": "2026-12-07"}\'',), positionals=(RID,), cli_flags={"dryRun": "dry-run"}),
     Verb("procedures:wake", "procedures", "wake", "Run & Steer", "Wake an agent now for one subject.",
-         f"Wake the agent now for one subject: its latest wake for that subject goes on the site's wake queue again and runs once, re-reading the subject. {PERSON}",
+         f"Wake the agent now for one subject: its latest wake for that subject goes on the site's wake queue again and runs once, re-reading the subject.",
          ('papyrus procedures wake fact-checker --subject story-1 --reason "New source arrived"',), positionals=(AGENT,)),
     Verb("procedures:redirect", "procedures", "redirect", "Run & Steer", "Redirect an agent for one subject.",
          f"Redirect the agent for one subject: its latest wake for that subject goes on the queue again with your instruction (--say, or the body), which the run is given as steering "
-         f"as written. A paused agent starts nothing. {PERSON}",
+         f"as written. A paused agent starts nothing.",
          ('papyrus procedures redirect fact-checker --subject story-1',), positionals=(AGENT,), body="say"),
     Verb("procedures:overdue-wake", "procedures", "wake", "Run & Steer", "Wake now one Overdue record.",
          f"Wake now one Overdue record that a follow-up timer wakes: a Delivery, or the deadline of a soft review (Today lists them). --record is Delivery or ReviewRequest. It is refused, "
-         f"sending nothing, when the record is not Overdue. {PERSON}",
+         f"sending nothing, when the record is not Overdue.",
          ('papyrus procedures overdue wake delivery-9 --record Delivery --reason "Timer missed"',), positionals=(RID,), sub_noun="overdue"),
     Verb("procedures:pause", "procedures", "pause", "Run & Steer", "Pause one agent, or every agent on the site.",
          f"Pause one agent (name it) or every agent on the site (name none), with a reason: a new version of the agent policy with who, when and why. The runner reads the policy at the start "
-         f"of every run, so the next run starts nothing. {PERSON}", ('papyrus procedures pause fact-checker --reason "Wrong dates"',), positionals=(AGENT,)),
+         f"of every run, so the next run starts nothing.", ('papyrus procedures pause fact-checker --reason "Wrong dates"',), positionals=(AGENT,)),
     Verb("procedures:resume", "procedures", "resume", "Run & Steer", "Resume one agent, or the site.",
-         f"Resume one agent or the site, with a reason, and send once each change wake the pause stopped; a timer's skipped ticks stay skipped. {PERSON}",
+         f"Resume one agent or the site, with a reason, and send once each change wake the pause stopped; a timer's skipped ticks stay skipped.",
          ('papyrus procedures resume fact-checker --reason "Fixed"',), positionals=(AGENT,)),
+    Verb("procedures:adopt", "procedures", "adopt", "Run & Steer", "Name the standing responsibility a procedure fills.",
+         "Name the responsibility the procedure (automation) --id fills, so the runner enforces the agent policy for it. For the site's admin, or an agent in an admin's session. It sets no rung, so "
+         "nothing starts until procedures set-rung. A procedure already adopted moves to another responsibility only with --from naming the one it has now. --on-instruction-of, --quote and "
+         "--agent record who asked for it and in which words. --dry-run says what would change and writes nothing.",
+         ("papyrus procedures adopt --id daily-digest --responsibility digest --dry-run", "papyrus procedures adopt --id daily-digest --responsibility improve --from research"),
+         required=("id", "responsibility"), flags={"movingFrom": "from"}),
+    Verb("procedures:set-rung", "procedures", "set-rung", "Run & Steer", "Set how far one agent may go on this site.",
+         "Set the rung of the agent --id (procedures runbook show lists the agents), with a --reason: a new version of the agent policy that records who, when and why. For the site's admin, or an "
+         "agent in an admin's session. A dry run unless --apply: one of the few commands that do not write by default (papyrus guide getting-started lists them). It prints the agent's policy entry "
+         "before and after. Raising and lowering are the same command. Refused: a rung above the highest one the agent's definition uses, and the fully automatic one while a hard floor forbids it. --scope "
+         "DIMENSION=VALUE sets the rung for that scope only, for example section=security or channel=linkedin; repeat it to narrow by more than one. On the command line --dir and --core name "
+         "folders of definition files to check against, as procedures apply-definitions does; the hosted tools read the definitions the site's deploy registered.",
+         ('papyrus procedures set-rung --id rate --rung propose --reason "Agreement is 94%"', 'papyrus procedures set-rung --id rate --rung propose --reason "Agreement is 94%" --apply',
+          'papyrus procedures set-rung --id rate --rung propose --scope section=security --reason "Start with one section" --apply'),
+         required=("id", "rung", "reason"), cli_flags={"dir": "dir", "core": "core"}, local_inputs=("dir", "core")),
     Verb("procedures:runs-undo", "procedures", "undo", "Run & Steer", "Undo what one run wrote.",
          f"Undo one run: take back what it wrote where the records still stand as the run left them, leave alone what somebody changed since, and list what cannot be taken back (a sent email, "
-         f"a post) without touching it. Safe to run again; who and why are kept on the run record. {PERSON}",
+         f"a post) without touching it. Safe to run again; who and why are kept on the run record.",
          ('papyrus procedures runs undo run-123 --reason "Rated the wrong Stories"',), positionals=(RUN,), sub_noun="runs"),
 )
 
 
 _EXAMPLE_FLAGS = {
     "validate-definitions": "--dir papyrus-site-agents", "apply-definitions": "--dry-run", "sync-schedules": "--brand shipped --dry-run", "write-listeners": "--dry-run",
-    "set-rung": "--id rating --rung propose --reason \"Agreement is 94%\"", "set-budget": "--amount 25 --period week --reason \"Busy month\"",
-    "seed-required": "--dry-run", "register": "--file procedures/digest.tac --key digest --dry-run", "check-wake-guard": "", "convert-run-bodies": "--dry-run", "execute-tactus": "--file digest.tac",
+    "set-budget": "--amount 25 --period week --reason \"Busy month\"",
+    "catch-up": "--agent copy-edit --subject story-1 --monitor hn --publication site", "seed-required": "--dry-run", "register": "--file procedures/digest.tac --key digest --dry-run", "check-wake-guard": "", "convert-run-bodies": "--dry-run", "execute-tactus": "--file digest.tac",
     "check-backend-node-scripts": "", "check-reference-action-contract": "", "create-automation": "--title \"Daily digest\" --procedure digest --dry-run",
-    "update-automation": "--id daily-digest --enabled false --dry-run", "adopt": "--id daily-digest --responsibility digest --dry-run", "list-attention": "", "acknowledge-run": "--run run-123 --dry-run", "skip-trigger": "--monitor ttab --source 98956100-EXA_13 --reason \"Analyzed by a hand-started run\" --dry-run",
+    "update-automation": "--id daily-digest --enabled false --dry-run", "list-attention": "", "acknowledge-run": "--run run-123 --dry-run", "skip-trigger": "--monitor ttab --source 98956100-EXA_13 --reason \"Analyzed by a hand-started run\" --dry-run",
 }
 
 
@@ -91,15 +104,16 @@ VERBS += (
              "Usage: [--dir DIR] [--core DIR] [--root DIR] [--site-registry FILE] [--dry-run | --check]. Each definition becomes the registered copy on an automation named for it (created "
              "disabled when the site has none); one gone from Git is retired. It never writes the agent policy. --check exits 2 when anything differs from Git.", lane=OPERATOR_WRITE, writes=True, options=_options(text="dir core root site-registry", switch="dry-run check")),
     _wrapped("sync-schedules", f"{_DEFINITIONS}schedules_command", "Make the site's schedule group agree with the applied definitions.",
-             "Usage: --brand BRAND [--dry-run | --check]. One scheduler entry for each switched-on agent that names a schedule, and none that no agent names. --check exits 2 on any difference.", lane=OPERATOR_WRITE, writes=True, options=_options(text="brand", switch="dry-run check"), required=("brand",)),
+             "Usage: --brand BRAND [--entry NAME [--as-if-enabled]] [--dry-run | --check]. One scheduler entry for each switched-on agent that names a schedule, and none that no agent names. --check exits 2 on any difference.", lane=OPERATOR_WRITE, writes=True, options=_options(text="brand entry", switch="dry-run check as-if-enabled"), required=("brand",)),
     _wrapped("write-listeners", f"{_DEFINITIONS}listeners_command", "Write the site's listener index from the agent definitions.",
              "Usage: [--dir DIR] [--core DIR] [--root DIR] [--dry-run | --check]. One small document that says which agents listen for which change; the deploy writes it right after sync-schedules.", lane=OPERATOR_WRITE, writes=True, options=_options(text="dir core root", switch="dry-run check")),
-    _wrapped("set-rung", f"{_DEFINITIONS}set_rung_command", "Set how far one agent may go on this site.",
-             "Usage: --id AGENT --rung RUNG --reason TEXT [--scope DIMENSION=VALUE ...] [--apply]. Writes the rung into the agent policy as a new version with who, when and why; admin who is a "
-             "person only. A dry run unless --apply: one of the few commands that do not write by default (papyrus guide getting-started lists them).", lane=CLI_ANY, writes=True, options=_options(text="id rung reason dir core on-instruction-of quote agent", repeated="scope", switch="apply"), required=("id", "rung", "reason")),
     _wrapped("set-budget", f"{_DEFINITIONS}set_budget_command", "Set the site's AI budget, or one agent's budget for a run.",
-             "Usage: --amount USD --period day|week|month --reason TEXT [--apply]; or --agent RESPONSIBILITY --per-run USD --reason TEXT [--apply]. Admin who is a person only. A dry run unless --apply.",
+             "Usage: --amount USD --period day|week|month --reason TEXT [--apply]; or --agent RESPONSIBILITY --per-run USD --reason TEXT [--apply]. Admin only, a person or an agent in an admin's session. A dry run unless --apply.",
              lane=CLI_ANY, writes=True, options=_options(text="period reason agent", number="amount per-run", switch="apply"), required=("reason",)),
+    _wrapped("catch-up", "agent_catch_up:catch_up_command", "Send an agent the wakes it missed for one Story.",
+             "Usage: --agent AGENT --subject STORY --monitor MONITOR --publication PUBLICATION [--send]. Builds the wakes the Item change feed would have sent for the Story as it stands now (its stage and each "
+             "checklist step's state), keeps those the agent listens for, and with --send puts them on the wake queue under the feed's own keys, so a wake the agent already ran for is reported and not sent again. "
+             "A dry run unless --send. A switched-off agent is refused.", lane=OPERATOR_WRITE, writes=True, options=_options(text="agent subject monitor publication", switch="send"), required=("agent", "subject", "monitor", "publication")),
     _wrapped("seed-required", "newsroom_commands:newsroom_seed_required_procedures", "Register the procedures every site needs.", "Takes the flags it always took.", lane=OPERATOR_WRITE, writes=True, options=_options(text="site-registry root", switch="dry-run check json")),
     _wrapped("register", "site_procedures:procedures_register", "Register a Tactus procedure file on the site.",
              "Usage: --file PATH.tac --key PROCEDURE_KEY [--root DIR] [--title TEXT] [--description TEXT] [--dry-run] [--json].", lane=OPERATOR_WRITE, writes=True, options=_options(text="file key root title description", switch="dry-run json"), required=("file", "key")),
@@ -111,8 +125,6 @@ VERBS += (
     _wrapped("create-automation", "automations:create_command", "Create an automation record.",
              "Takes the flags it always took (--title, --procedure, --trigger and the rest); it writes unless --dry-run is given.", lane=OPERATOR_WRITE, writes=True, options=_options(text="id title description procedure enabled input kind monitor publication config on-stage next-stage timeout-seconds max-concurrent max-hops", switch="dry-run json")),
     _wrapped("update-automation", "automations:update_command", "Change an automation record.", "Usage: --id AUTOMATION_ID and the fields to change; it writes unless --dry-run.", lane=OPERATOR_WRITE, writes=True, options=_options(text="id title description procedure enabled input kind monitor publication config on-stage next-stage timeout-seconds max-concurrent max-hops", switch="dry-run json"), required=("id",)),
-    _wrapped("adopt", "automations:adopt_command", "Name the standing responsibility an automation fills.",
-             "Usage: --id AUTOMATION_ID --responsibility KEY [--from CURRENT_KEY] [--dry-run] [--json]. The runner then enforces the agent policy for it; admin who is a person, and it sets no rung. An automation already adopted moves to another responsibility only with --from naming the one it has now.", lane=CLI_ANY, writes=True, options=_options(text="id responsibility from on-instruction-of quote agent", switch="dry-run json"), required=("id", "responsibility")),
     _wrapped("list-attention", "automations:list_attention_command", "List the runs that need a person.",
              "Usage: [--json]. The runs that failed or whose outcome is unknown and are not yet acknowledged, oldest first (one indexed read).", lane=CLI_ANY, writes=False, options=_options(switch="json")),
     _wrapped("acknowledge-run", "automations:acknowledge_command", "Take one run off the attention list.",

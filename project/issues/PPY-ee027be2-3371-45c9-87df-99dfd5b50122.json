@@ -3,7 +3,7 @@
   "title": "Receipt-gated merges: tests run on our own hardware, verified by a signed receipt",
   "description": "Epic for PPY-a429d2: merges gated by checks computed on our own hardware. Revised 2026-12-12 after Ryan pointed at the private site repos: they run a local script (`npm run ci`, `scripts/ci-local.sh`) by written rule with workflows set to dispatch only and no GitHub-side gate. Papyrus reuses that and adds only what its public repo and rulesets need: commit statuses named `ts` and `python` posted from a queued run on whichever machine is the current coding machine (Ryan's answer; low priority, one run at a time, queue and lease on GitHub), fork exclusion, and tree-keyed reuse. The story PPY-a429d2 holds the findings (with repo and file paths), the design and the why.",
   "type": "epic",
-  "status": "in_progress",
+  "status": "closed",
   "priority": 1,
   "assignee": null,
   "creator": null,
@@ -19,12 +19,39 @@
       "text": "In progress: PPY-257c18, PPY-9c048e, PPY-403a15 and PPY-61aec4 are closed (merged to develop in #2582, #2583, #2585). Open children: PPY-2232d5 (measurement), PPY-b02495, PPY-213725, PPY-f778d3, PPY-94eec0.",
       "created_at": "2026-12-12T14:58:39.426396Z",
       "comment_type": "default"
+    },
+    {
+      "id": "0608e0c7-51a1-43ce-a4a3-dbf5537d53e4",
+      "author": "home",
+      "text": "Board sweep 2026-12-14 (Ryan: close completed issues). Open. Children PPY-2232d5, b02495, 213725, f778d3, 94eec0 still open.",
+      "created_at": "2026-12-15T01:19:20.222495Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude-code",
+        "model": "claude-sonnet-5-5",
+        "name": "board-sweep"
+      }
+    },
+    {
+      "id": "a6876e5b-d049-4905-ab38-378f73bdbd13",
+      "author": "home",
+      "text": "Done, 2026-12-22: merges and releases are gated by ts and python statuses from our own hardware (PPY-a429d2 closed today with receipts; hosted tests.yml is dispatch-only since PPY-213725). What is left does not hold the gate and moved to PPY-a45128: the fork test (PPY-f778d3), the break-glass rehearsal (PPY-94eec0), the idle timing and second Mac (PPY-2232d5), and ending stalled runs (PPY-d7531a).",
+      "created_at": "2026-12-22T08:51:26.232423Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-opus-5-6",
+        "name": "Papyrus lead"
+      }
     }
   ],
   "created_at": "2026-12-12T06:59:32.462367Z",
-  "updated_at": "2026-12-12T14:58:39.651433Z",
-  "closed_at": null,
+  "updated_at": "2026-12-22T08:51:26.382975Z",
+  "closed_at": "2026-12-22T08:51:26.382945Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
-  "custom": {}
+  "custom": {
+    "project_label": "PPY",
+    "source": "shared"
+  }
 }

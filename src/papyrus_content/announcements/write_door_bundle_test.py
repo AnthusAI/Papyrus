@@ -130,8 +130,14 @@ for model, rows in state["records"].items():
     backend.records.setdefault(model, {}).update(rows)
 files = MemoryDeliveryFiles(backend)
 files.texts.update(state["texts"])
+from papyrus_content.announcements.fakes import memory_story_persist
+from papyrus_content.list_cadence.store import ListState
+class ListsHere:
+    def read(self, tenant):
+        return ListState(1, state["lists"])
 handlers = review_handlers.door_write_handlers(backend, files, None, {"SITE_ORIGIN": "https://machines.example", "SITE_URLS_JSON": '{"style": "clean"}'},
-                                            settings=lambda client: {"spacing": {"x#mom": 30}, "prices": {}}, account=lambda client: "mom")
+                                            settings=lambda client: {"spacing": {"x#mom": 30}, "prices": {}}, account=lambda client: "mom", issue_persist=memory_story_persist(backend),
+                                            lists=lambda client: ("mom", ListsHere()))
 caller = Caller(kind=state["caller"], subject="ada@example.test")
 answers = {}
 for operation in review_handlers.DOOR_WRITE_OPERATIONS:
@@ -150,15 +156,80 @@ print(json.dumps(answers))
 
 
 #: What each requirement of the image service function is imported as. A requirement not named here fails the test below until it is: say what the bundle carries.
-IMPORT_NAMES = {"pyyaml": "yaml", "citeproc-py": "citeproc", "anthus-markus": "markusmd", "latex2mathml": "latex2mathml", "pillow": "PIL", "awscrt": "awscrt", "humanus": "humanus", "pypdf": "pypdf",
+IMPORT_NAMES = {"pyyaml": "yaml", "citeproc-py": "citeproc", "anthus-markus": "markusmd", "latex2mathml": "latex2mathml", "pillow": "PIL", "awscrt": "awscrt", "humanus": "humanus", "pypdf": "pypdf", "cryptography": "cryptography",
                 "babel": "babel"}
 REQUIREMENTS = SOURCE.parents[0] / "amplify" / "functions" / "image-service" / "requirements.txt"
+
+
+def _closure(names: list[str]) -> set[str]:
+    """The distributions the requirements install: each one and, from its own metadata, everything it requires, with the extras a requirement asks for (``pip install -t`` carries them into the bundle)."""
+    from importlib import metadata
+
+    def parse(requirement: str) -> tuple[str, set[str]]:
+        head = re.split(r"[<>=!~; (]", requirement.strip(), maxsplit=1)[0]
+        extras = set(re.findall(r"[A-Za-z0-9_.-]+", head[head.index("[") + 1:head.index("]")])) if "[" in head else set()
+        return head.split("[")[0].lower().replace("_", "-"), {extra.lower() for extra in extras}
+
+    found: dict[str, set[str]] = {}
+    todo = [(name.lower().replace("_", "-"), set()) for name in names]
+    while todo:
+        name, extras = todo.pop()
+        if name in found and extras <= found[name]:
+            continue
+        found[name] = found.get(name, set()) | extras
+        try:
+            requires = metadata.requires(name) or []
+        except metadata.PackageNotFoundError:
+            continue
+        for requirement in requires:
+            wanted = re.findall(r"extra == ['\"]([^'\"]+)['\"]", requirement)
+            if wanted and not set(wanted) & found[name]:
+                continue
+            todo.append(parse(requirement.split(";")[0]))
+    return set(found)
 
 
 def carried_imports() -> list[str]:
     """The top-level modules the function's requirements install (``amplify/functions/image-service/requirements.txt``, which ``resource.ts`` bundles)."""
     names = [re.split(r"[<>=!~\[; ]", line.strip(), maxsplit=1)[0].lower() for line in REQUIREMENTS.read_text().splitlines() if line.strip() and not line.startswith("#")]
-    return [IMPORT_NAMES[name] for name in names]
+    from importlib import metadata
+
+    carried = _closure(names)
+    modules = {module for module, distributions in metadata.packages_distributions().items() if carried & {d.lower().replace("_", "-") for d in distributions}}
+    return sorted({IMPORT_NAMES[name] for name in names} | modules)
+
+
+def issue_calls(backend, announcements, deliveries, later: str, now: str) -> dict[str, list[dict]]:
+    """An issue Story apiece for the issue operations (made by the real code: the assembler's issue, filled), so no operation changes what another reads."""
+    from papyrus_content.announcements.assembly import Assembly, Pick
+    from papyrus_content.announcements.fakes import story_documents
+    from papyrus_content.list_cadence.settings import validate_document
+    from papyrus_content.list_cadence.story_issue import make_issue
+
+    from papyrus_content.announcements.decisions import Announcements
+    from papyrus_content.announcements.deliveries import Deliveries
+
+    documents = story_documents(backend)
+    deliveries = Deliveries(backend, deliveries.files, documents=documents)
+    announcements = Announcements(backend, deliveries)
+    calls: dict[str, list[dict]] = {}
+    for name in ("remove", "restore", "rewrite", "approve"):
+        entry = validate_document({"schemaVersion": 1, "lists": {name: {
+            "name": name.title(), "cadence": "weekly", "sendAt": {"day": "monday", "time": "04:00"}, "timeZone": "America/New_York", "rule": {"sections": [], "types": [], "tags": [], "minStars": 3},
+            "workingDocument": "story", "issueType": "roundup_issue", "template": "roundup", "agent": "assembler", "rung": "prepare"}}})["lists"][name]
+        _, delivery, lineage = make_issue(announcements, entry, f"roundup:{name}:2026-W48", "prepare", later, list_id=name, account_id="mom", by="assembler", now=now, trigger="schedule")
+        picks = [Pick(story=story, url=f"https://machines.example/{story}", blurb=f"[{story}](https://machines.example/{story}) About {story}.", stars=4) for story in ("tide-tables", "slow-water")]
+        assembly = Assembly(versions=documents)
+        assembly.fill(lineage, picks, by="assembler", now=now)
+        if name == "restore":
+            assembly.drop(lineage, "slow-water", replaces=int(documents.row(lineage)["version"]), by="ellie", reason="off topic", now=now)
+        version = int(documents.row(lineage)["version"])
+        calls[f"announcements_issue_{name}"] = [{
+            "remove": {"issue": lineage, "replaces": version, "story": "slow-water", "reason": "off topic this week"},
+            "restore": {"issue": lineage, "replaces": version, "story": "slow-water"},
+            "rewrite": {"issue": lineage, "replaces": version, "story": "tide-tables", "blurb": "[tide-tables](https://machines.example/tide-tables) My own words."},
+            "approve": {"issue": lineage}}[name]]
+    return calls
 
 
 def seeded_door_state() -> dict:
@@ -203,11 +274,12 @@ def seeded_door_state() -> dict:
     lock_at_time(deliveries, ids["unlock"], now=later)
     _, candidate = Versions(deliveries).add_candidate(ids["candidate"], text="Another way to say it.", by="announce", owner="machine", now=now)
     Versions(deliveries).save(ids["pinned"], replaces=1, text="Changed first words.\n\nSecond words.", by="ellie", owner="human", now=now)
-    calls = {
+    calls = {**issue_calls(backend, announcements, deliveries, later, now),
         "announcements_withdraw": [{"delivery": ids["withdraw"]}],
         "announcements_release": [{"delivery": ids["release"]}],
         "announcements_delivery_review_set": [{"delivery": ids["review"], "approval": "none"}],
         "announcements_retry": [{"delivery": ids["retry"]}],
+        "announcements_resume_deliveries": [{"deliveries": [], "now": "2026-12-23T22:00:00Z"}],
         "announcements_draft": [{"delivery": ids["draft"], "replaces": 1, "text": "New first words.\n\nSecond words."}],
         "announcements_candidate_choose": [{"delivery": ids["candidate"], "candidate": candidate["id"], "replaces": 1}],
         "announcements_pinned_change": [{"delivery": ids["pinned"], "replaces": 2, "block": 1, "text": "Changed again."}],
@@ -220,7 +292,13 @@ def seeded_door_state() -> dict:
         # An X post's facts are checked with the model (the judge); another channel's words are written as given, with the relation between the two Deliveries.
         "announcements_correct": [{"delivery": ids["correct"], "text": "Corrected first words."}, {"delivery": ids["correct_email"], "text": "Corrected first words."}],
     }
-    return {"records": backend.records, "texts": files.texts, "calls": calls}
+    from papyrus_content.list_cadence.settings import validate_document
+
+    lists = validate_document({"schemaVersion": 1, "lists": {"weekly": {
+        "name": "Weekly", "cadence": "weekly", "sendAt": {"day": "monday", "time": "04:00"}, "timeZone": "America/New_York", "rule": {"sections": [], "types": [], "tags": [], "minStars": 3},
+        "workingDocument": "delivery", "template": "roundup", "agent": "assembler"}}})
+    calls["announcements_lists_assemble"] = [{"list": "weekly"}]
+    return {"records": backend.records, "texts": files.texts, "calls": calls, "lists": lists}
 
 
 def run_door_operations(caller: str) -> dict[str, list[str]]:
@@ -241,6 +319,6 @@ def test_no_operation_the_write_door_serves_imports_what_the_image_service_does_
 def test_a_person_gets_every_operation_of_the_door_done():
     """The probe reaches the end of each operation: a refusal before the line that imports would let a missing module through."""
     answers = run_door_operations("person")
-    judged = "This claim is not in the Story"   # an X post's facts need the model, and the probe has no key: the judge answered nothing, so the claim stands unchecked
+    judged = "This claim could not be checked"   # an X post's facts need the model, and the probe has no key: the judge answered nothing, so the claim stands unchecked (its first word, capitalised only by its place, is no name the Story lacks)
     assert {operation: found for operation, found in answers.items() if operation != "announcements_correct"} == {operation: ["ok"] for operation in DOOR_WRITE_OPERATIONS if operation != "announcements_correct"}, answers
     assert answers["announcements_correct"][0].startswith("refused checks_failed") and judged in answers["announcements_correct"][0] and answers["announcements_correct"][1] == "ok", answers

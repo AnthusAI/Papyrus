@@ -29,7 +29,7 @@ def step_editor(context):
 @when("the worker accepts a reference and an AI accepts another")
 def step_machine(context):
     context.references["reference-anth-us-101"] = tr.ref("accepted", "papyrus-monitoring-worker", kind=None)
-    context.references["reference-p-apyr-us-101"] = tr.ref("accepted", "ai", kind="agent")
+    context.references["reference-p-apyr-us-101"] = tr.ref("accepted", "auto:rule", kind="rule")
 
 
 @when("the feedback task runs")

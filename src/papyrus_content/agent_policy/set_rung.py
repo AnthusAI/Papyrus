@@ -1,7 +1,7 @@
 """Set an agent's rung on a site (PPY-e6f31e, slice H3): the check, the preview and the write behind ``papyrus procedures set-rung``.
 
-A rung is Ryan's decision and a person's alone: only an admin who is a person sets one, with a reason, and every change is a new version of the
-site's policy document (``AgentPolicyStore``), so the history stays. Before anything is written the request is checked here:
+Only an admin sets a rung, with a reason, a person or an agent in an admin's session (Ryan, 2026-12-13: agent permissions wait for Dogwood, so no step here asks whether the
+actor is a person). Every change is a new version of the site's policy document (``AgentPolicyStore``), so the history stays. Before anything is written the request is checked here:
 
 * the agent is a definition that exists (the engine's core definitions and the site's own) and the rung is one of the ladder;
 * **the rung is no higher than the definition allows.** A definition names the lowest rung each operation it uses needs, so the highest of them is the

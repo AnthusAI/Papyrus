@@ -135,3 +135,29 @@ def test_site_activity_counts_through_the_site_and_says_why_when_it_cannot():
             module.site_activity(environment, lambda: {"accountId": None})("#NewsroomAI")
     finally:
         module.site_broadcaster = original
+
+
+def test_thread_capability_and_ordered_media_and_resume_survive_remote_broadcast():
+    class ThreadBroadcaster(BroadcasterAtTheSite):
+        def supports_threads(self):
+            return True
+
+        def submit_thread(self, **kwargs):
+            self.submitted.append(kwargs)
+
+    site = ThreadBroadcaster()
+    remote, calls = through_the_site(site)
+    assert remote.supports_threads()
+    posts = [{"text": "First", "media": {"url": "https://news.example/cover.png", "alt": "A diagram"}},
+             {"text": "Last", "media": None}]
+    remote.submit_thread(account_id="42", event_id="delivery:d1:a1", posts=posts,
+                         url="https://news.example/story", after=("prior-post-id",))
+    assert site.submitted == [{"account_id": "42", "event_id": "delivery:d1:a1", "posts": posts,
+                               "url": "https://news.example/story", "after": ["prior-post-id"]}]
+    assert calls == [SITE_FUNCTION, SITE_FUNCTION]
+
+
+def test_old_site_broadcast_contract_reports_threads_unsupported():
+    remote = RemoteBroadcaster(SITE_FUNCTION, lambda name, payload: {
+        "ok": False, "error": "record", "message": "Unknown broadcast operation 'supports_threads'."})
+    assert remote.supports_threads() is False

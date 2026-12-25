@@ -23,6 +23,8 @@ Say the links in your final report. A Story gets its `story` link: `/stories/<pu
 public address, claimed when the Story was created (Ryan, 2026-12-11). It opens the current version whatever it is when the link is
 followed, with the checklist and stars, and survives slug edits. Give a `story-version` link only to mean one exact version.
 
+A console address works as a Story argument too: `papyrus stories show https://.../newsroom/stories/<public id>/versions/3` reads version 3. Any Story command takes a public id or a public address the same way (docs/story-public-ids.md, "Opening a Story by its address or public id").
+
 ## Required step for agents
 
 **Required step: show the editor the console link.** Whenever you create a Story, save a version of one, or materially change one (or file or curate a Reference or Concept) for the editor, show the editor the console link to that item before you ask for anything, and certainly before you ask to publish. They review the draft in the web console, not on a production page. Use the `console` row that `stories create`, `stories save-revision` and `stories show` print, or `papyrus links ...`. Give the `story` row (the current version); use the `story-version` row only to mean that one version. If the row says `unavailable`, or you have not opened the link, say so plainly; never guess an address or call a link tested when it was not.
@@ -68,7 +70,7 @@ Notes the table cannot hold:
   showing that version after a newer one is saved, and says so with a link to the current one.
 - **No slug and no item id.** The link never carries the slug or the lineage id (which embeds the first title), so editing either breaks
   nothing. A Story created before claims existed has a link once `papyrus system content backfill-public-id-claims` has run on the site.
-- **The old forms** (`BASE/articles/<version id>` and the board's `?open=contentItem:<lineage id>`) are no longer printed by anything.
+- **The old forms** (`BASE/articles/<version id>` and the board's `?open=contentItem:<lineage id>`) are no longer printed by anything. The board's own form is what the address bar holds while a Story is open on the board, and it can be shared: it opens that Story's panel whatever its age or stage, and says so when no such Story exists.
   They still open, because review requests and messages sent before 2026-12-11 carry them; removing them is Ryan's call (no alias, no redirect).
 - **Concept: use `?node=`.** `BASE/concepts/<id>` is what the page writes to the address bar while you click around, but a fresh load of it
   shows the concept index (the server reads that segment as a topic category). Only `?node=` opens the concept page on a first load.

@@ -35,9 +35,9 @@ def _by(caller: Caller) -> str:
 
 def _acting(caller: Caller, arguments: dict, refusal: str) -> str:
     """Who an X thread's start or schedule is recorded as: the signed-in person, and for an agent acting for them ``{person} via cli ({agent})``, the way ``stories set-rating --agent`` records
-    a rating. Refused (``human_required``) when no person is signed in, so an agent that runs with no person behind it changes nothing."""
+    a rating. Refused (``not_authorized``) when nobody is signed in."""
     if not caller.subject:
-        raise ImageOperationError("human_required", refusal)
+        raise ImageOperationError("not_authorized", refusal)
     if caller.kind != "agent":
         return caller.subject
     return f"{caller.subject} via cli ({str(arguments.get('agent') or '').strip() or 'an agent'})"
@@ -129,8 +129,6 @@ def pinned_change(client: Any, arguments: dict, caller: Caller, policy: AgentPol
     from .delivery_versions import Versions
     from .records import RecordError
 
-    if caller.kind != "person":
-        raise ImageOperationError("human_required", "A block a person pinned is changed or unpinned by a person.")
     deliveries = Deliveries(client, files, timers)
     row = _delivery(deliveries, arguments)
     try:
@@ -210,9 +208,45 @@ def preview(client: Any, arguments: dict, caller: Caller, policy: AgentPolicySto
         if shown is not None:
             answer["thread"] = shown
             answer["passed"] = bool(answer["passed"] and shown["passed"])
+    if row["channel"] == "email":
+        issue = _issue_preview(client, row, str(text), arguments.get("emailSettings"))
+        if issue is not None:
+            answer["rendering"] = {**answer["rendering"], **issue, "words": f"Subject: {issue['subject']}. Preview: {issue['preview']}"}
     answer.update(id=row["id"], version=int(arguments["version"]) if arguments.get("version") is not None else int(row["version"]), saved=arguments.get("text") is None and arguments.get("posts") is None,
                   guidelines=[{key: layer.get(key) for key in ("scope", "itemId", "versionNumber", "contentHash")} for layer in resolved["layers"]])
     return Outcome(answer, _publication(client))
+
+
+PLACEHOLDER_POSTAL_ADDRESS = "The postal address is added from the site's settings when the issue is sent."
+
+
+def _issue_preview(client: Any, row: dict[str, Any], words: str, given: Any) -> dict[str, Any] | None:
+    """The whole message of an issue of a roundup list, as the site would send it (PPY-2f14ef): the subject, the intro, the entries, the HTML and the plain text. None for any
+    other email. The site's own look (its name, address and email theme) is not held by the site's data function, so the caller gives it as ``emailSettings``; an issue is refused without it
+    rather than shown in a look it would not have. The reader's manage and unsubscribe links are placeholders: each reader's own are made when the issue is sent."""
+    from papyrus_content.agent_definitions.cli import list_settings_store_for_site
+    from papyrus_content.email_render import theme_from_config
+    from papyrus_content.list_cadence import roundup_email
+
+    tenant = getattr(client, "tenant_id", None)
+    if not tenant:
+        return None
+    lists = list_settings_store_for_site(client).read(str(tenant)).document["lists"]
+    if not roundup_email.roundup_lists(lists, row.get("audience") or ()):
+        return None
+    if not isinstance(given, dict) or not str(given.get("siteName") or "").strip() or not str(given.get("siteUrl") or "").strip() or not isinstance(given.get("theme"), dict):
+        raise ImageOperationError("invalid_input", "This Delivery is an issue of a roundup list: its subject, theme and footer come from the site's email look. Give emailSettings with siteName, siteUrl, "
+                                  "theme (accent, text and background, as the notifications settings hold them) and, optionally, postalAddress.", details={"path": "emailSettings"})
+    site_name, site_url = " ".join(str(given["siteName"]).split()), str(given["siteUrl"]).strip().rstrip("/") + "/"
+    try:
+        facts = roundup_email.roundup_facts(row, words, lists, site_name, site_url)
+        theme = theme_from_config(given["theme"], site_name)
+        mail = roundup_email.render(facts, theme=theme, site_name=site_name, site_url=site_url, manage_url="#manage-your-subscription", unsubscribe_url="#unsubscribe",
+                                    postal_address=str(given.get("postalAddress") or "").strip() or PLACEHOLDER_POSTAL_ADDRESS)
+    except (roundup_email.RoundupError, ValueError) as refused:
+        raise ImageOperationError("invalid_input", str(refused)) from refused
+    shown = facts["roundup"]
+    return {"subject": mail.subject, "preview": shown["intro"], "intro": shown["intro"], "entries": shown["entries"], "html": mail.html, "plainText": mail.text, "listName": shown["listName"]}
 
 
 # --- a thread as posts (PPY-6e1170) -------------------------------------------------------------------------------------------------------------
@@ -230,9 +264,10 @@ def _story_of(client: Any, row: dict[str, Any], stories: Callable[[Any, str], An
         raise ImageOperationError("constraint_conflict", f"{row['id']} is about {len(lineages)} Stories; a thread is about one, so its pictures cannot be chosen.")
     if stories is not None:
         return stories(client, lineages[0])
-    from .eligibility import load_story
+    from .eligibility import live_address_from, load_story
 
-    return load_story(client, lineages[0], addresses=story_address.from_environment(os.environ if environ is None else environ))
+    environment = os.environ if environ is None else environ
+    return load_story(client, lineages[0], addresses=story_address.from_environment(environment), live_address=live_address_from(environment))
 
 
 def _story_link(story: Any, origin: str) -> str:
@@ -404,7 +439,7 @@ def thread_start(client: Any, arguments: dict, caller: Caller, policy: AgentPoli
     from . import story_thread, thread
     from .decisions import Announcements
     from .deliveries import Deliveries
-    from .eligibility import load_story
+    from .eligibility import live_address_from, load_story
     from .link_reads import StoryRef
     from .records import RecordError
 
@@ -412,7 +447,7 @@ def thread_start(client: Any, arguments: dict, caller: Caller, policy: AgentPoli
     lineage = str(arguments["story"])
     environment = os.environ if environ is None else environ
     try:
-        story = stories(client, lineage) if stories is not None else load_story(client, lineage, addresses=story_address.from_environment(environment))
+        story = stories(client, lineage) if stories is not None else load_story(client, lineage, addresses=story_address.from_environment(environment), live_address=live_address_from(environment))
     except (KeyError, ValueError, IndexError) as unknown:
         raise ImageOperationError("not_found", f"No Story {lineage!r} on this site.") from unknown
     if story.retired:
@@ -573,8 +608,8 @@ def unlock(client: Any, arguments: dict, caller: Caller, policy: AgentPolicyStor
     from .delivery_lock import unlock as lift
     from .records import RecordError
 
-    if caller.kind != "person" or not caller.subject:
-        raise ImageOperationError("human_required", "A Delivery is unlocked by a person: unlocking is their decision that a late edit is worth it.")
+    if not caller.subject:
+        raise ImageOperationError("not_authorized", "Nobody is signed in, so the unlock cannot record who did it.")
     deliveries = Deliveries(client, files, timers)
     row = _delivery(deliveries, arguments)
     try:
@@ -589,8 +624,8 @@ def example(client: Any, arguments: dict, caller: Caller, policy: AgentPolicySto
     from .delivery_examples import Examples, final_version
     from .records import RecordError
 
-    if caller.kind != "person" or not caller.subject:
-        raise ImageOperationError("human_required", "An edit becomes an example only when a person says so: how far it reaches is a person's choice.")
+    if not caller.subject:
+        raise ImageOperationError("not_authorized", "Nobody is signed in, so the example cannot record who chose it.")
     deliveries = Deliveries(client, files)
     row = _delivery(deliveries, arguments)
     examples = Examples(deliveries)
@@ -610,8 +645,8 @@ def preferred(client: Any, arguments: dict, caller: Caller, policy: AgentPolicyS
     from .delivery_versions import PREFERRED, Versions
     from .records import RecordError
 
-    if caller.kind != "person" or not caller.subject:
-        raise ImageOperationError("human_required", "How a Delivery should have read is a person's: a preferred version teaches, and only a person teaches.")
+    if not caller.subject:
+        raise ImageOperationError("not_authorized", "Nobody is signed in, so the preferred version cannot record who wrote it.")
     deliveries = Deliveries(client, files)
     row = _delivery(deliveries, arguments)
     try:

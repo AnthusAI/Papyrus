@@ -33,7 +33,7 @@ from .records import DRAFTED, EMAIL, LIVE_STATES, READY, RecordError, now_iso, u
 #: What a Delivery's version log keeps beside its words when the Delivery is rendered from an issue Story.
 WORKING_STORY, STORY_VERSION = "workingStory", "storyVersion"
 ISSUE = "issue"   # the key of a Story version's metadata that holds the issue's block flags, slots and removals
-CREATED_STAGE = "copywriting"
+CREATED_STAGE = "reporting"
 EDITED_AFTER_APPROVAL = "edited after approval; approve again"
 EMPTY_ISSUE = "An issue with no entries cannot be approved: nothing qualified yet. It is sent only once a person or the inserter has put something in it."
 
@@ -63,6 +63,8 @@ class StoryVersions:
     site's content-actions function (records door, ``issueStorySave``), the one that holds the tables and the grants. It must raise
     ``ValueError("stale_version...")`` when the current version is not the expected one or has changed since it was read."""
 
+    keeps_words = True   # an issue Story is a Story: its version rows hold words, so a removal records the entry's words and a restore brings them back
+
     def __init__(self, client: Any, persist: Callable[[str, str, dict[str, Any], str], None]):
         self.client = client
         self.persist = persist
@@ -76,6 +78,7 @@ class StoryVersions:
         flags: list[dt.Flags] = []
         stories: dict[str, str] = {}
         removed: list[dict[str, Any]] = []
+        left_out: dict[str, str] = {}
         previous: int | None = None
         for row in versions:
             number = int(row.get("versionNumber") or 1)
@@ -85,12 +88,13 @@ class StoryVersions:
                 owner = str(recorded["owner"])
                 flags = [dt.Flags(str(b["owner"]), bool(b["pinned"])) for b in recorded["blocks"]]
                 stories, removed = dict(recorded.get("stories") or {}), [dict(record) for record in recorded.get("removed") or []]
+                left_out = dict(recorded.get("leftOut") or {})
             else:
                 owner = dt.HUMAN   # saved outside the store, by a person in the Story editor: what they changed is theirs
                 flags = dt.person_flags(list(zip(texts, flags)), blocks) if previous is not None else [dt.HUMAN_FLAGS] * len(blocks)
             texts = blocks
             entries.append({"number": number, "id": row["id"], "by": row.get("versionCreatedBy") or "unknown", "owner": owner, "at": row.get("versionCreatedAt"), "replaces": previous,
-                            "blocks": dt.block_records(texts, flags), "stories": dict(stories), "removed": [dict(record) for record in removed], "reason": row.get("changeReason")})
+                            "blocks": dt.block_records(texts, flags), "stories": dict(stories), "removed": [dict(record) for record in removed], "leftOut": dict(left_out), "reason": row.get("changeReason")})
             previous = number
         return entries
 
@@ -133,7 +137,7 @@ class StoryVersions:
                 return Saved(row, None, UNCHANGED, "Nothing changed: these are the words of the version you read.")
             number = head_number + 1
             record = {"version": number, "owner": owner, "blocks": dt.block_records(blocks, flags), "stories": dict(made.entry_extra.get("stories") or {}),
-                      "removed": [dict(item) for item in made.entry_extra.get("removed") or []]}
+                      "removed": [dict(item) for item in made.entry_extra.get("removed") or []], "leftOut": dict(made.entry_extra.get("leftOut") or {})}
             try:
                 sr.save_story_version(self.client, lineage, front_matter_yaml=front, body_markus=text, actor=by, change_reason=f"{note}: version {number}", now=now,
                                       metadata_updates={ISSUE: record}, expected_current_id=row["_head"],
@@ -165,6 +169,7 @@ def ensure_story(client: Any, key: str, *, title: str, section: str | None, issu
     item = sr.with_claimed_public_id(client, item, now)
     metadata = _json(item.get("metadata"))
     metadata["frontMatterYaml"] = f"title: {json.dumps(title)}\n"
+    metadata["issueKey"] = key   # the once-only key: from the Story to its Announcement and Delivery
     item["metadata"] = sr.to_aws_json(metadata)
     try:
         client.create_record("Item", sr.compact_dict(item))
@@ -298,6 +303,14 @@ def sent_twins(client: Any, announcements: Any, list_id: str, current_key: str, 
 
     found: dict[str, str] = {}
     prefix = f"roundup:{list_id}:"
+    warm = getattr(client, "warm_index", None)   # a run's read-ahead (``list_cadence.read_ahead``) fetches the partitions below 25 to a request, and not one request each
+    if warm is not None:
+        from .link_reads import BY_OBJECT, CURRENT
+        from .records import STORY_KIND
+
+        warm(BY_OBJECT, [f"reference#{reference}#{CURRENT}" for reference in groups.values()])
+        warm(BY_OBJECT, [f"{STORY_KIND}#{link.get('storyLineageId')}#{CURRENT}" for reference in dict.fromkeys(groups.values()) for link in stories_based_on_reference(client, reference)
+                         if link.get("role") == BASED_ON and link.get("storyLineageId")])
     for story, reference in groups.items():
         for link in stories_based_on_reference(client, reference):
             sibling = str(link.get("storyLineageId") or "")
@@ -311,6 +324,44 @@ def sent_twins(client: Any, announcements: Any, list_id: str, current_key: str, 
             if story in found:
                 break
     return found
+
+
+def leave_the_next_issue(deliveries: Deliveries, row: Mapping[str, Any], sent: Sequence[str], *, by: str, now: str | None = None) -> None:
+    """After an issue is sent: the Stories it carried leave the list's later issue. An issue nobody released is still open after its time, so the next one, already open, holds its Stories too;
+    when a person releases the late one, no reader gets a Story twice. The account's Deliveries are read newest first and the read stops at the one that was sent. A person's pinned entry
+    stays (``Assembly.fill``)."""
+    from .assembly import Assembly
+
+    for later in deliveries.for_account(EMAIL, str(row["accountId"])):
+        if later["id"] == row["id"]:
+            return
+        if list(later.get("audience") or ()) != list(row.get("audience") or ()) or later.get("state") not in (DRAFTED, READY):
+            continue
+        lineage = working_story_of(later)
+        assembly = Assembly(versions=deliveries.documents) if lineage else Assembly(deliveries)
+        if assembly.fill(lineage or later["id"], [], by=by, already_sent=sent, now=now).wrote and lineage:
+            sync(deliveries, deliveries.documents, later["id"], by=by, now=now)
+
+
+def already_sent(client: Any, announcements: Any, list_id: str, current_key: str, stories: Sequence[str]) -> list[str]:
+    """The Stories in ``stories`` that an earlier issue of this list sent: the issue's Announcement ``announces`` each Story it carried once it went (``record_sent_stories``), one indexed read
+    for each Story. Nothing is scanned."""
+    from .link_reads import BY_OBJECT, CURRENT, announcements_of_story
+    from .records import STORY_KIND
+
+    warm = getattr(client, "warm_index", None)
+    if warm is not None:
+        warm(BY_OBJECT, [f"{STORY_KIND}#{story}#{CURRENT}" for story in stories])
+    prefix = f"roundup:{list_id}:"
+    issues: dict[str, bool] = {}   # the Announcements asked about: one issue carries many Stories and is read once
+
+    def earlier(announcement_id: str) -> bool:
+        if announcement_id not in issues:
+            row = announcements.get(announcement_id) or {}
+            issues[announcement_id] = str(row.get("dedupeKey") or "").startswith(prefix) and row["dedupeKey"] != current_key and row.get("state") != "cancelled"
+        return issues[announcement_id]
+
+    return [story for story in stories if any(earlier(str(link.get("subjectId"))) for link in announcements_of_story(client, story))]
 
 
 def adopt(deliveries: Deliveries, documents: StoryVersions, row: Mapping[str, Any], lineage: str, *, by: str, now: str) -> bool:

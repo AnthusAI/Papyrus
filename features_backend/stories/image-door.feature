@@ -27,11 +27,6 @@ Feature: The image operations have one door that runs them as the person who sig
     Then the profile behind the door is at version 2 with no constraints
     And the new version records the admin's name
 
-  Scenario: A caller that declares itself an agent cannot change a binding constraint even with an admin's rights
-    Given a door onto a publication with a saved style profile
-    When an admin who declares themselves an agent asks to drop the binding constraint
-    Then the door answers that a person is required and nothing is stored
-
   Scenario: A write repeated with the same request id gets the first answer
     Given a door onto a publication with a saved style profile
     When an editor saves a mood change twice with the same request id

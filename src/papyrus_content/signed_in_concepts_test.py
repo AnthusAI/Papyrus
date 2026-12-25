@@ -210,7 +210,7 @@ def test_a_signed_in_client_sends_review_patches_through_the_site_and_an_aws_cli
     assert direct and direct[0][0]["action"] == "update"
 
 
-def test_accepting_a_description_is_for_a_person_and_changes_only_who_accepted_it():
+def test_accepting_a_description_changes_only_who_accepted_it_and_an_agent_may():
     node = {**NODES[0], "description": "Keeping a capable system inside its limits.", "changeReason": "Described by an editor"}
     person = make_actor("human", "Ada Reader", "2026-11-05")
     patch = accept_description_patches(node, actor=person, now="2026-11-05T12:00:00Z")
@@ -218,8 +218,9 @@ def test_accepting_a_description_is_for_a_person_and_changes_only_who_accepted_i
     assert decode_review(patch[0]["expected"]["changeReason"]).description_edited_by == person
     again = {**node, "changeReason": patch[0]["expected"]["changeReason"]}
     assert accept_description_patches(again, actor=person, now="2026-11-06T12:00:00Z") == []
-    with pytest.raises(EntityReviewError, match="Only a person"):
-        accept_description_patches(node, actor=make_actor("ai", "Wiki agent", "2026-11-05"), now="x")
+    agent = make_actor("ai", "Wiki agent", "2026-11-05")   # an agent in a signed-in session accepts too (Ryan 12-14); the record says it was an agent
+    by_agent = accept_description_patches(node, actor=agent, now="2026-11-05T12:00:00Z")
+    assert decode_review(by_agent[0]["expected"]["changeReason"]).description_edited_by == agent
     with pytest.raises(EntityReviewError, match="no description"):
         accept_description_patches(NODES[0], actor=person, now="x")
 
@@ -237,14 +238,8 @@ def test_sections_concepts_create_keeps_the_typed_capitals_and_uses_the_sites_mu
     section = {"id": "security", "coreConcepts": None}
     updates: list[tuple[str, dict[str, Any]]] = []
     site.update_record = lambda model, payload: updates.append((model, payload))   # type: ignore[attr-defined]
-    with mock.patch.object(section_concepts, "create_authoring_client", return_value=(site, None)), mock.patch.object(section_concepts, "find_section", return_value=section):
-        with contextlib.redirect_stdout(io.StringIO()):
-            section_concepts.sections_concepts(["add", "--section", "security", "--concept", "Non-interference", "--create"])
+    done = section_concepts.link_section_concept(site, section, "Non-interference", create=True)
+    assert done["action"] == "create and add" and done["dryRun"] is False
     assert [call[0] for call in site.calls] == ["createEditorConcept"]
     assert site.calls[0][1] == {"name": "Non-interference", "displayName": "Non-interference"}
     assert updates and json.loads(updates[0][1]["coreConcepts"])[0]["conceptLineageId"] == "semantic-node-editor_concept--non-interference"
-    with mock.patch.object(section_concepts, "create_authoring_client", return_value=(site, None)), mock.patch.object(section_concepts, "find_section", return_value=section):
-        out = io.StringIO()
-        with contextlib.redirect_stdout(out):
-            section_concepts.sections_concepts(["add", "--help"])
-    assert "--display-name" in out.getvalue() and len(site.calls) == 1

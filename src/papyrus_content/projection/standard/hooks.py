@@ -32,7 +32,17 @@ do nothing. Anything that needs more than a slot is a signal to add a core optio
 its list, from 0), by those names; a hook without ``variant`` rejects an include that names one. It may take ``count`` (how many cards the list holds) and
 ``tier`` (``lead``, ``feature`` or ``minimum``), given only to a card that sits in the prominence rows (an ``::include`` with ``prominence="..."``, a section front, the
 home of sections, the first page of a listing, collection or tag; epic PPY-3c4b68): draw a ``lead`` largest and a ``feature`` in the middle. A hook without ``tier`` is
-called exactly as before and its cards sit in the rows unchanged. The tier is a layout name: no rating reaches a hook.
+called exactly as before and its cards sit in the rows unchanged. The tier is a layout name: no rating reaches a hook. A site with no ``card`` hook gets the
+standard cards for every tier and for the names in ``components.CARD_VARIANTS`` (docs/standard-site.md, Prominence tier cards); a hook replaces them all.
+
+A ``card`` hook that returns ``None`` keeps the standard card for that entry, so a site can draw one kind of entry itself and leave the rest to core.
+
+``card_picture(entry, page) -> str | None``  the site's own drawing (inline SVG or any markup) as the picture of a standard card. It is asked only for a Story with no
+stored picture: a Story's cover always wins. The drawing is decoration (hidden from assistive technology, as a card's stored picture has an empty ``alt``) and is
+framed by the same rules as a stored one. ``None`` draws no picture.
+
+``card_kicker(entry, page) -> str | None``  the short label over the headline of a page's top lead (``::include{kind="top"}``, ``front_layout.py``), as plain text core escapes.
+Without the hook it is the label of the Story's section; an empty string draws none. A card under its own section's heading has none.
 
 A hook that builds a listing itself (``main`` or ``page_body``) asks the page for the plan instead of drawing rows of its own: ``page.prominent(page.ranked(entries),
 block="listing")`` returns ``Placement`` records in reading order (``entry``, ``tier``, ``pattern`` of its row, ``row``, ``slot``, ``columns``, ``mirrored``) from the same
@@ -64,13 +74,13 @@ that rendered page, so a site's own card drawing applies to cards loaded later. 
 ``page.concept_links`` and ``page.related_stories`` (item pages) are the Story's public concept pages and its related published Stories, read from its
 relations (see docs/surfable-site.md); a hook that draws them is rendered again when a relation changes.
 
-``page.related_references`` (item pages) is a tuple of the accepted References the Story points a reader to: "read this source too", a looser association
-than citing or consulting (those are the reporting trail and are not shown here). It is read from the Story's current ``see_also`` relations to a Reference
-(``papyrus stories related link S --reference R``), newest linked first. Each is a plain mapping ``{referenceId, lineageId, title, url, host, image,
-summary, medium, acceptedAt, note}``; ``image``, ``summary``, ``medium`` and ``note`` are ``None`` when there is none (``summary`` is the generated card
-summary, ``note`` the editor's or agent's note on the link), and the captured text is never included. Pending, recommended and rejected References are left
-out. It is empty on a wiki page, where the Story has none, and on a build that reads no relations. Adding, removing or retiring a link, or a Reference
-changing status or being edited, renders the pages that show it again. For example::
+``page.related_references`` (item pages) is a tuple of the accepted References linked to the Story, in any role: the one link ``papyrus stories references link S --reference R
+[--role LABEL]`` writes, from the command line and the connector alike (a current ``uses_evidence`` relation). It leaves out every Reference whose address is already in the Story's
+own ``citations:`` list, and is in the shared order of ``quality_ranking`` (stars, then the age of its acceptance, by the site's ``listings.bucket``; the stars never reach the page).
+Each is a plain mapping ``{referenceId, lineageId, title, url, host, image, summary, medium, acceptedAt, note, role}``; ``image``, ``summary``, ``medium``, ``note`` and ``role`` are ``None``
+when there is none (``summary`` is the generated card summary, ``note`` the note on the link, ``role`` its label), and the captured text is never included. Pending, recommended and
+rejected References are left out. It is empty on a wiki page, where the Story has none, and on a build that reads no relations. Linking, unlinking or changing a link's role, or a
+Reference changing status or being edited, renders the pages that show it again. For example::
 
     def page_finish(html, page):
         items = "".join(f'<li><a href="{r["url"]}">{r["title"]}</a> ({r["host"]})</li>' for r in page.related_references)
@@ -107,6 +117,7 @@ from .knowledge_lookup import KnowledgeLookup
 HOOK_NAMES = (
     "masthead", "footer", "card", "head_extra", "body_class", "item_decorator", "main", "page_body", "derive",
     "item_filter", "source", "item_transform", "image_pipeline", "page_finish", "block", "page_inputs", "page_head", "byline",
+    "card_picture", "card_kicker",
 )
 
 
@@ -130,18 +141,20 @@ class Hooks:
     page_inputs: object = None
     page_head: object = None
     byline: object = None
+    card_picture: object = None
+    card_kicker: object = None
     fingerprint: str = ""
     depends_on: tuple[str, ...] | dict | None = None
 
     @property
     def sees_the_site(self) -> bool:
         """True when a hook is handed ``page`` (and so every entry and summary of the site)."""
-        return any(hook is not None for hook in (self.masthead, self.footer, self.card, self.head_extra, self.body_class, self.main, self.page_body, self.block, self.page_finish, self.page_head))
+        return any(hook is not None for hook in (self.masthead, self.footer, self.card, self.head_extra, self.body_class, self.main, self.page_body, self.block, self.page_finish, self.page_head, self.card_picture, self.card_kicker))
 
     @property
     def renders_listings(self) -> bool:
         """True when a hook may read any entry field, so listings depend on all of them."""
-        return any(hook is not None for hook in (self.card, self.main, self.page_body, self.block))
+        return any(hook is not None for hook in (self.card, self.main, self.page_body, self.block, self.card_picture, self.card_kicker))
 
 
 NO_HOOKS = Hooks()

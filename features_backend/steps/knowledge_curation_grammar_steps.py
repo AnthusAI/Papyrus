@@ -176,29 +176,22 @@ def _one(context):
     assert [row["id"] for row in staff(context).knowledge_proposals_list(EDITOR, kind="relation", concept="task--voice")["proposals"]] == ["relation:rel-1"]
 
 
-@when("the editor tries to merge a Concept through the hosted tools")
+@when("the editor merges a Concept through the hosted tools")
 def _merge(context):
     handlers = staff(context)
-    handlers.available_commands = handlers.available_commands - {"knowledge concepts merge"}   # the hosted function never offers it
-    handlers.site_names = frozenset({"x"})
-    context.answer = configured_tool(command_runner.Principal("staff", "x", is_agent=True), "papyrus_write",
-                                         {"command": "knowledge concepts merge model--tern --into maker--lab --revision r"}, staff=handlers)
+    context.asked = []
+    handlers._story_operation = lambda principal, operation, arguments: context.asked.append((operation, arguments)) or {"ok": True}
+    signed_in_concepts.on_signed_in_lane = lambda client: True
+    context.answer = handlers.knowledge_concept_merge(EDITOR, duplicate="model--tern", into="maker--lab", expectedRevision=REVISION)
 
 
-@then("it is refused as a command-line operator command")
-def _operator_only(context):
-    error = context.answer["error"]
-    assert context.answer["ok"] is False and error["code"] == "unavailable" and "knowledge concepts merge is not available" in error["message"]
+@then("the site's own function is asked to merge it, which checks the editor")
+def _site_function(context):
+    assert context.asked == [("merge_concepts", {"duplicate": "model--tern", "into": "maker--lab", "expectedRevision": REVISION, "dryRun": False})], context.asked
 
 
-@then("on the command line an operator's merge needs operator credentials and the duplicate's revision")
+@then("with operator credentials a merge on a stale revision of the duplicate is refused")
 def _cli_merge(context):
-    try:
-        staff(context).knowledge_concept_merge(OPERATOR, duplicate="model--tern", into="maker--lab", expectedRevision=REVISION)
-    except ToolForbidden as error:
-        assert "operator credentials" in str(error)
-    else:
-        raise AssertionError("a signed-in session merged Concepts")
     signed_in_concepts.on_signed_in_lane = lambda client: False
     try:
         staff(context).knowledge_concept_merge(OPERATOR, duplicate="model--tern", into="maker--lab", expectedRevision="old")
@@ -226,3 +219,77 @@ def _exists(context):
         assert "already exists" in error.message
         return
     raise AssertionError("an existing section was created again")
+
+
+# --- an MCP session edits a section (the hosted papyrus and papyrus_write tools, with the commands the site offers) ---
+def _mcp(context, tool: str, command: str) -> dict:
+    from papyrus_content.hosted_commands import hosted_commands
+
+    handlers = StaffReads(context.site)
+    handlers.available_commands = hosted_commands({}, tenant=None, single_publication=False, shared_stack=False)
+    return configured_tool(command_runner.Principal("staff", "sub-1", is_agent=True), tool, {"command": command}, staff=handlers)
+
+
+@given('the site has a hidden section "{slug}"')
+def _hidden_section(context, slug):
+    context.site.rows["NewsroomSection"][f"site#{slug}"] = section(slug, enabled=False, order=2)
+
+
+@when('the MCP session writes "{command}"')
+def _mcp_writes(context, command):
+    context.mcp = _mcp(context, "papyrus_write", command)
+
+
+@then('the MCP answer succeeds and the section "{slug}" is shown')
+def _shown(context, slug):
+    assert context.mcp["ok"] is True, context.mcp
+    assert context.site.rows["NewsroomSection"][f"site#{slug}"]["enabledStatus"] == "enabled"
+
+
+@then('the section "{slug}" is hidden again when the MCP session writes "{command}"')
+def _hidden_again(context, slug, command):
+    answer = _mcp(context, "papyrus_write", command)
+    assert answer["ok"] is True, answer
+    assert context.site.rows["NewsroomSection"][f"site#{slug}"]["enabledStatus"] == "disabled"
+
+
+@then('the MCP answer succeeds and the section "{slug}" keeps its mission')
+def _keeps_mission(context, slug):
+    assert context.mcp["ok"] is True and context.mcp["result"]["dryRun"] is True, context.mcp
+    assert context.site.rows["NewsroomSection"][f"site#{slug}"]["editorialMission"] == "m"
+
+
+@then('the section "{slug}" has the mission "{mission}" when the MCP session writes "{command}"')
+def _new_mission(context, slug, mission, command):
+    answer = _mcp(context, "papyrus_write", command)
+    assert answer["ok"] is True, answer
+    assert context.site.rows["NewsroomSection"][f"site#{slug}"]["editorialMission"] == mission
+
+
+@then('the MCP answer succeeds and the MCP session reads "{command}" naming "{name}"')
+def _lists_concept(context, command, name):
+    assert context.mcp["ok"] is True, context.mcp
+    listed = _mcp(context, "papyrus", command)
+    assert listed["ok"] is True and [row["concept"] for row in listed["result"]["concepts"]] == [name], listed
+
+
+@then('the section "{slug}" has no core concepts when the MCP session writes "{command}"')
+def _no_core(context, slug, command):
+    assert _mcp(context, "papyrus_write", command)["ok"] is True
+    assert _mcp(context, "papyrus", f"knowledge sections list-concepts --section {slug}")["result"]["concepts"] == []
+
+
+@then('the hosted tools offer "{commands}"')
+def _offered(context, commands):
+    from papyrus_content.hosted_commands import hosted_commands
+
+    offered = hosted_commands({}, tenant=None, single_publication=False, shared_stack=False)
+    assert set(commands.split(", ")) <= offered, set(commands.split(", ")) - offered
+
+
+@then('the hosted tools do not offer "{command}"')
+def _not_offered(context, command):
+    from papyrus_content.hosted_commands import hosted_commands
+
+    assert command not in hosted_commands({}, tenant=None, single_publication=False, shared_stack=False)
+# --- end an MCP session edits a section ---

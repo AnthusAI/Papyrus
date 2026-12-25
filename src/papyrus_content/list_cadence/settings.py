@@ -5,13 +5,13 @@
     {"schemaVersion": 1,
      "lists": {"weekly": {"name": "Weekly", "cadence": "weekly", "sendAt": {"day": "monday", "time": "04:00"}, "timeZone": "America/New_York",
                           "rule": {"sections": [], "types": [], "tags": [], "minStars": 3},
-                          "requireReviewedSource": true, "workingDocument": "story", "template": "roundup", "agent": "announce", "rung": "prepare"}}}
+                          "workingDocument": "story", "template": "roundup", "agent": "announce", "rung": "prepare"}}}
 
 * ``cadence`` is ``each`` (a message for every new item), ``daily`` or ``weekly``. A periodic list names ``sendAt`` and ``timeZone``; an every-item list names neither.
 * ``rule.minStars`` is three, four or five. Nothing under three stars goes out on any list (the site's quality floor), so a lower number is refused, and so is
   a list that names none: the floor is written down, not assumed.
 * ``workingDocument`` is ``story`` (an issue Story that is published to the archive; a weekly list only) or ``delivery`` (no archive page).
-* ``issueType`` is the Story type of the issue Story, required for a list whose working document is ``story`` and refused otherwise. An issue Story is the list's own message,
+* ``issueType`` is the Story type of the issue Story, required for a list whose working document is ``story``. A delivery list may also name it, together with ``archiveSection`` (both or neither): each of its issues then has a landing page Story of that type in that section. An issue Story is the list's own message,
   so no list ever announces one as a Story (``announce.qualifies``).
 * ``emptyPeriod`` is for a periodic list: ``nothing`` (the default: a period with no qualifying item and nothing a person wrote sends nothing and says so) or ``draft_only``
   (the period's draft is made for a person to fill, and goes only if a person adds words and the rung allows). An every-item list has no period, so it names none.
@@ -19,9 +19,7 @@
 * ``quietHours`` (optional, an every-item list only) is ``{"from": "22:00", "until": "07:00", "timeZone": "America/New_York"}``: local hours in which nothing is sent to the list. A message that is
   ready inside them waits (``waitingFor: quiet hours``) and goes when they end (``quiet_hours.py``). The window may cross midnight. Empty by default: with none, messages go at once.
 * ``rung`` is optional. It can only narrow what the site's agent policy allows (``announce.effective_rung``).
-* ``family`` (optional) names the cadence family: lists that carry the same items at different cadences (every item, daily summary) share one, and a reader holds at most
-  one list of a family at a time (slice N2, ``family.py``). A list that names none is its own family, which is how a curated weekly newsletter stays unaffected by a
-  reader's daily or every-item choice. Two lists of one family cannot share a cadence: a reader would have nothing to choose between. A family has at most one periodic list, because a reader's move waits for its next period start.
+* There is no ``family``: a reader may hold any of the lists, the weekly and the daily together (Ryan, 2026-12-14), so each list is its own audience. A stored document that still has the field is refused in words until it is saved without (``RETIRED_FIELDS``).
 * ``agent`` is the automation whose wake runs the list. It is checked against the registered agents when the schedule is reconciled, not here.
 """
 from __future__ import annotations
@@ -49,10 +47,33 @@ LIST_ID = re.compile(r"^[a-z][a-z0-9-]{0,39}$")
 AGENT_ID = re.compile(r"^[a-z][a-z0-9_-]{0,63}$")
 CLOCK = re.compile(r"^([01]\d|2[0-3]):([0-5]\d)$")
 TEMPLATE = re.compile(r"^[a-z][a-z0-9_-]{0,63}$")
-LIST_FIELDS = {"name", "cadence", "sendAt", "timeZone", "rule", "requireReviewedSource", "workingDocument", "template", "agent", "rung", "emptyPeriod", "family", "issueType", "quietHours"}
+SECTION_KEY = re.compile(r"^[a-z][a-z0-9-]{0,63}$")
+LIST_FIELDS = {"name", "cadence", "sendAt", "timeZone", "rule", "workingDocument", "template", "agent", "rung", "emptyPeriod", "issueType", "archiveSection", "quietHours", "maxEmailBytes"}
 RULE_FIELDS = {"sections", "types", "tags", "minStars"}
 
 EMPTY_DOCUMENT: dict[str, Any] = {"schemaVersion": SCHEMA_VERSION, "lists": {}}
+
+
+#: A list's fields that no longer exist, with the words a person is told. A document that stores one is refused (``retired_in``); ``ListSettingsStore.change`` is what rewrites it without.
+RETIRED_FIELDS = {"family": "A reader may hold any of the site's lists, the weekly and the daily together, so lists no longer form choose-one families: remove the field.", "requireReviewedSource": "A list does not check a Story's sources: the Story checklist (fact check, reference review, the publish rule) is the one place that does, and a published Story has passed it."}
+
+
+def retired_in(document: Any) -> dict[str, list[str]]:
+    """The retired fields a stored document still carries, by field, with the ids of the lists that carry them."""
+    lists = document.get("lists") if isinstance(document, dict) else None
+    found: dict[str, list[str]] = {}
+    for list_id, entry in sorted((lists or {}).items()) if isinstance(lists, dict) else []:
+        for field in RETIRED_FIELDS:
+            if isinstance(entry, dict) and field in entry:
+                found.setdefault(field, []).append(list_id)
+    return found
+
+
+def without_retired(document: Any) -> Any:
+    """The stored document with every retired field taken out of every list."""
+    if not isinstance(document, dict) or not isinstance(document.get("lists"), dict):
+        return document
+    return {**document, "lists": {list_id: ({key: value for key, value in entry.items() if key not in RETIRED_FIELDS} if isinstance(entry, dict) else entry) for list_id, entry in document["lists"].items()}}
 
 
 class ListSettingsError(ValueError):
@@ -130,6 +151,9 @@ def validate_list(list_id: str, entry: Any) -> dict[str, Any]:
     where = f"lists.{list_id}"
     if not isinstance(entry, dict):
         raise _invalid(f"{where} must be an object.")
+    for retired in RETIRED_FIELDS:
+        if retired in entry:
+            raise _invalid(f"{where}.{retired} no longer exists. {RETIRED_FIELDS[retired]}")
     extra = sorted(set(entry) - LIST_FIELDS)
     if extra:
         raise _invalid(f"{where} has unknown field(s): {', '.join(extra)}.")
@@ -160,10 +184,6 @@ def validate_list(list_id: str, entry: Any) -> dict[str, Any]:
         if cadence != "each":
             raise _invalid(f"{where}.quietHours is for an every-item list: a periodic list sends at its own time.")
         stored["quietHours"] = _quiet_hours(entry["quietHours"], f"{where}.quietHours")
-    review = entry.get("requireReviewedSource", False)
-    if not isinstance(review, bool):
-        raise _invalid(f"{where}.requireReviewedSource must be true or false.")
-    stored["requireReviewedSource"] = review
     working = entry.get("workingDocument", "delivery")
     if working not in WORKING_DOCUMENTS:
         raise _invalid(f"{where}.workingDocument must be story or delivery.")
@@ -175,8 +195,26 @@ def validate_list(list_id: str, entry: Any) -> dict[str, Any]:
         if not isinstance(issue_type, str) or not STORY_TYPE.match(issue_type):
             raise _invalid(f"{where}.issueType names the Story type of the issue Story (a lowercase letter, then lowercase letters, digits and underscores, as every Story type is), because the working document is story.")
         stored["issueType"] = issue_type
-    elif issue_type is not None:
-        raise _invalid(f"{where}.issueType is for a list whose working document is story; a delivery list has no issue Story.")
+    else:
+        # A delivery list has no issue Story to work in, but it may have a landing page for each issue: a Story of ``issueType`` in the site section ``archiveSection``, made unpublished when the issue is
+        # assembled and published before the issue is sent. Both or neither: a list that names neither has no page and no closing line.
+        section = entry.get("archiveSection")
+        if (issue_type is None) != (section is None):
+            raise _invalid(f"{where} names {'issueType' if issue_type is not None else 'archiveSection'} without {'archiveSection' if issue_type is not None else 'issueType'}: a delivery list's landing page needs the Story type and the section it lives in, or neither.")
+        if issue_type is not None:
+            if not isinstance(issue_type, str) or not STORY_TYPE.match(issue_type):
+                raise _invalid(f"{where}.issueType names the Story type of each issue's landing page (a lowercase letter, then lowercase letters, digits and underscores, as every Story type is).")
+            if not isinstance(section, str) or not SECTION_KEY.match(section):
+                raise _invalid(f"{where}.archiveSection names the site section the landing pages live in (lowercase letters, digits and hyphens).")
+            stored["issueType"] = issue_type
+            stored["archiveSection"] = section
+    if working == "story" and entry.get("archiveSection") is not None:
+        raise _invalid(f"{where}.archiveSection is for a delivery list: an issue Story is published to its own archive.")
+    if entry.get("maxEmailBytes") is not None:
+        size = entry["maxEmailBytes"]
+        if not isinstance(size, int) or isinstance(size, bool) or not 10_000 <= size <= 102_000:
+            raise _invalid(f"{where}.maxEmailBytes is the size, in bytes of HTML, at which an issue stops filling: a whole number from 10000 to 102000 (Gmail clips at 102 KB). Leave it out for 92000, which leaves 10 KB of headroom under Gmail's cut-off.")
+        stored["maxEmailBytes"] = size
     template = entry.get("template")
     if not isinstance(template, str) or not TEMPLATE.match(template):
         raise _invalid(f"{where}.template names the template the Delivery is drafted from (lowercase letters, digits, hyphens and underscores).")
@@ -185,11 +223,6 @@ def validate_list(list_id: str, entry: Any) -> dict[str, Any]:
     if not isinstance(agent, str) or not AGENT_ID.match(agent):
         raise _invalid(f"{where}.agent names the automation whose wake runs this list.")
     stored["agent"] = agent
-    if entry.get("family") is not None:
-        family = entry["family"]
-        if not isinstance(family, str) or not LIST_ID.match(family):
-            raise _invalid(f"{where}.family names the cadence family the list belongs to (lowercase letters, digits and hyphens, starting with a letter).")
-        stored["family"] = family
     if entry.get("rung") is not None:
         if entry["rung"] not in RUNGS:
             raise _invalid(f"{where}.rung must be one of: {', '.join(RUNGS)}.")
@@ -207,19 +240,6 @@ def validate_document(document: Any) -> dict[str, Any]:
     if not isinstance(lists, dict):
         raise _invalid("lists must be an object keyed by list id.")
     checked = {list_id: validate_list(list_id, entry) for list_id, entry in lists.items()}
-    seen: dict[tuple[str, str], str] = {}
-    for list_id, entry in sorted(checked.items()):
-        slot = (entry.get("family", list_id), entry["cadence"])
-        if slot in seen:
-            raise _invalid(f"lists.{list_id} and lists.{seen[slot]} are both {entry['cadence']} lists of the family {slot[0]}: a family has one list for each cadence.")
-        seen[slot] = list_id
-    periodic: dict[str, str] = {}
-    for list_id, entry in sorted(checked.items()):
-        if entry["cadence"] in PERIODIC:
-            family = entry.get("family", list_id)
-            if family in periodic:
-                raise _invalid(f"lists.{list_id} and lists.{periodic[family]} are both periodic lists of the family {family}: a reader's move waits for the next period start of the family's periodic list, so a family has one.")
-            periodic[family] = list_id
     return {"schemaVersion": SCHEMA_VERSION, "lists": checked}
 
 

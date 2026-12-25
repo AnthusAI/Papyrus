@@ -19,6 +19,7 @@ from typing import Any
 from .assignments_workflow import create_research_assignment
 from .editorial_context import _body, find_section
 from .ideas.items import generated_of
+from .item_front_matter import metadata_to_change
 from .newsroom_context_pack import DEFAULT_MAX_CHARACTERS, IDEA_STAGE, IN_PROGRESS_STAGES, Situation, _json_object, build_context_pack, fill, _entry, section_stories
 from .reference_stars import latest_stars
 from .story_commands import research_assignment_options
@@ -103,7 +104,7 @@ def candidate_entries(ideas: list[dict[str, Any]]) -> list[Any]:
 
 
 def record_decision(client: Any, row: dict[str, Any], decision: Mapping[str, Any], *, now: str, settings: SelectionSettings, context_hash: str) -> None:
-    metadata = _json_object(row.get("metadata"))
+    metadata = metadata_to_change(row)
     metadata["selection"] = {"verdict": decision["verdict"], "reason": decision["reason"], "at": now, "by": ACTOR, "versionId": row["id"],
                              "contextHash": context_hash, "settings": settings.recorded()}
     client.update_record("Item", {"id": row["id"], "metadata": to_aws_json(metadata)})
@@ -112,7 +113,7 @@ def record_decision(client: Any, row: dict[str, Any], decision: Mapping[str, Any
 def start_research(client: Any, row: dict[str, Any], section: Mapping[str, Any] | None, direction: str) -> str:
     lineage = str(row.get("lineageId") or row["id"])
     result = create_research_assignment(client, research_assignment_options(row, lineage, direction, dict(section) if section else None, actor=ACTOR))
-    move_story_stage(client, lineage, "assignment", actor=ACTOR, reason=f"Picked by the editor agent. Research assignment {result['assignmentId']}.")
+    move_story_stage(client, lineage, "reporting", actor=ACTOR, reason=f"Picked by the editor agent. Research assignment {result['assignmentId']}.")
     return str(result["assignmentId"])
 
 

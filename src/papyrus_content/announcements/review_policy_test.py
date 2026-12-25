@@ -41,30 +41,11 @@ def mark(client, lineage, key, state_, actor_kind, story_version):
     checklist._write(client, row)
 
 
-def test_the_stamp_is_a_person_marking_the_review_step_done_on_the_current_version():
-    client = StepsClient()
-    mark(client, "slow-water", intake.REVIEW_STEP, "done", "person", 3)
-    stamps = intake.ChecklistReviewStamps(client)
-    assert stamps.reviewed("slow-water", 3)
-    assert not stamps.reviewed("slow-water", 4), "a later version carries no stamp"
-    assert not stamps.reviewed("another", 3)
-
-
-def test_an_agent_or_an_open_step_is_no_stamp():
-    client = StepsClient()
-    mark(client, "by-agent", intake.REVIEW_STEP, "done", "agent", 3)
-    mark(client, "still-open", intake.REVIEW_STEP, "open", "person", 3)
-    mark(client, "other-step", "review_search", "done", "person", 3)
-    stamps = intake.ChecklistReviewStamps(client)
-    assert not (stamps.reviewed("by-agent", 3) or stamps.reviewed("still-open", 3) or stamps.reviewed("other-step", 3))
-
-
 def test_an_agent_on_a_persons_recorded_instruction_is_a_delegated_stamp():
     client = StepsClient()
-    row = checklist._apply(checklist._new_row("slow-water", intake.REVIEW_STEP), "done", {"kind": "agent", "label": "Claude"}, "2026-11-16T10:00:00Z", note="read it",
+    row = checklist._apply(checklist._new_row("slow-water", "review_people"), "done", {"kind": "agent", "label": "Claude"}, "2026-11-16T10:00:00Z", note="read it",
                            story_version=3, instruction={"person": "ellie", "quote": "Mark it reviewed"})
     checklist._write(client, row)
-    assert intake.ChecklistReviewStamps(client).reviewed("slow-water", 3)
     stamp = checklist.lineage_review_stamp(client, "slow-water", 3)
     assert (stamp["by"], stamp["delegated"], stamp["agent"], stamp["instruction"]) == ("ellie", True, "Claude", "Mark it reviewed")
 
@@ -75,8 +56,8 @@ def test_a_translation_is_stamped_by_its_own_human_review_not_the_review_of_read
     for key, state_ in (("translate", "done"), ("human_review", "open")):
         checklist._write(client, checklist._apply(checklist._new_row("slow-water--es-419", key, procedure), state_, {"kind": "system", "label": "run"}, "2026-11-16T10:00:00Z",
                                                   story_version=1))
-    mark(client, "slow-water--es-419", intake.REVIEW_STEP, "done", "person", 1)   # a row of the old Story template on a translation is not its review
-    assert not intake.ChecklistReviewStamps(client).reviewed("slow-water--es-419", 1)
+    mark(client, "slow-water--es-419", "review_people", "done", "person", 1)   # a row of the old Story template on a translation is not its review
+    assert checklist.lineage_review_stamp(client, "slow-water--es-419", 1) is None
     checklist._write(client, checklist._apply(checklist.read_steps(client, "slow-water--es-419")[1], "done", {"kind": "person", "label": "Ana"}, "2026-11-16T11:00:00Z",
                                               note="read it", story_version=1))
     assert checklist.lineage_review_stamp(client, "slow-water--es-419", 1)["step"] == "human_review"
@@ -111,9 +92,7 @@ def test_the_floors():
 
 
 def test_the_review_settings_are_values_the_ticket_lists():
-    assert review_policy.NEW_PUBLICATION == {"announce": {"rung": "publish_soft"}, "requireReviewedSource": False}
-    assert review_policy.MACHINES_ON_MACHINES["announce"]["overrides"] == [{"kind": "roundup", "rung": "prepare"}]
-    assert review_policy.MACHINES_ON_MACHINES["requireReviewedSource"] is True
+    assert review_policy.NEW_PUBLICATION == {"announce": {"rung": "publish_soft"}}
 
 
 def test_review_is_set_only_for_the_scopes_it_has():
@@ -130,18 +109,16 @@ def test_review_is_set_only_for_the_scopes_it_has():
             raise AssertionError("a scope the announce review does not have was accepted")
 
 
-def test_requiring_a_reviewed_source_is_off_unless_set_and_must_be_a_flag():
+def test_reviewed_only_is_gone_and_a_save_that_names_it_is_refused_in_words():
     settings = {"mode": "off", "rules": [{"minStars": 5, "storyTypes": ["article"], "sections": []}], "prices": {"createPost": 1, "createPostWithUrl": 1, "deletePost": 1, "readPost": 1, "asOf": "2026-11-12"}}
-    assert validate(settings, "connected")["requireReviewedSource"] is False
-    settings["requireReviewedSource"] = True
-    assert validate(settings, "connected")["requireReviewedSource"] is True
-    settings["requireReviewedSource"] = "yes"
-    try:
-        validate(settings, "connected")
-    except Exception as error:   # noqa: BLE001
-        assert "on or off" in str(error)
-    else:
-        raise AssertionError("a word was accepted")
+    assert "requireReviewedSource" not in validate(settings, "connected")
+    for value in (True, False):
+        try:
+            validate({**settings, "requireReviewedSource": value}, "connected")
+        except Exception as error:   # noqa: BLE001
+            assert getattr(error, "code", "") == "setting_removed" and "Story checklist" in str(error)
+        else:
+            raise AssertionError("the removed setting was accepted")
 
 
 def test_post_spacing_is_empty_by_default_and_a_whole_number_of_minutes_for_a_named_account():

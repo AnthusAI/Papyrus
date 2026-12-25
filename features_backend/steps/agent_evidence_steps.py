@@ -97,7 +97,7 @@ def rejected_before(context, agent, count):
     _raise_reviews(_site(context), agent, count, "reject", BEFORE_RUNG)
 
 
-def _add_stories(context, count, section, suggested, rated, *, by="agent:rate", suggested_at=AFTER_RUNG):
+def _add_stories(context, count, section, suggested, rated, *, by="agent:rate", suggested_at=AFTER_RUNG, story_type=None):
     _site(context)
     review = context.evidence_reviews.get(DAY_REVIEW)
     if review is None:
@@ -108,6 +108,8 @@ def _add_stories(context, count, section, suggested, rated, *, by="agent:rate", 
         lineage = f"story-{number}"
         row = {"id": f"item-{number}", "lineageId": lineage, "versionState": "current", "versionNumber": 1, "versionCreatedAt": suggested_at, "section": section,
                "starSuggestion": suggested, "starSuggestedBy": by, "starSuggestedAt": suggested_at, "starSuggestionRun": "run-1"}
+        if story_type is not None:
+            row["type"] = story_type
         if rated is not None:
             row.update({"starRating": rated, "starRatedAt": RATED_AT, "starRatedBy": "ed"})
         context.evidence_items[lineage] = [row]
@@ -119,6 +121,11 @@ def _add_stories(context, count, section, suggested, rated, *, by="agent:rate", 
 @given('{count:d} Story in "{section}" suggested {suggested:d} stars that people rated {rated:d} stars')
 def rated_stories(context, count, section, suggested, rated):
     _add_stories(context, count, section, suggested, rated)
+
+
+@given('{count:d} "{story_type}" Stories in "{section}" suggested {suggested:d} stars that people rated {rated:d} stars')
+def typed_rated_stories(context, count, story_type, section, suggested, rated):
+    _add_stories(context, count, section, suggested, rated, story_type=story_type)
 
 
 @given('{count:d} Stories in "{section}" suggested {suggested:d} stars that nobody has rated')
@@ -264,6 +271,11 @@ def rating_agreement_is(context, agreed, decided):
 @then('in the section "{section}" the rating agreement is {agreed:d} of {decided:d}')
 def section_agreement(context, section, agreed, decided):
     _agreement(context, agreed, decided, _ratings(context)["bySection"][section]["agreement"])
+
+
+@then('for the Story type "{story_type}" the rating agreement is {agreed:d} of {decided:d}')
+def type_agreement(context, story_type, agreed, decided):
+    _agreement(context, agreed, decided, _ratings(context)["byType"][story_type]["agreement"])
 
 
 @then('in the section "{section}" the upper bound is under the target of 90%')

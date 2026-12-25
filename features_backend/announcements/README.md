@@ -27,12 +27,13 @@ Settings, the rule list, the floors no setting can lower, and the agent that sta
 - [People at a terminal add, change and remove rules](announcement-rules-cli.feature)
 - [X's own rules decide whether it gets a Delivery](announcements-x-rules.feature)
 - [The three-star floor and the no-machine-five rule hold under every policy](announcement-review-floors.feature)
-- [A human review stamp is a person's review of the current version](announcement-human-review-stamp.feature)
 - [A publication can require its cover on the X post](native-cover-announcement.feature)
+- [A publication announces its Stories on its LinkedIn page](linkedin-announcements.feature)
 - [A person requires native covers at a terminal, checked against what the backend reports](native-cover-settings-cli.feature)
 - [The announce agent listens for the changes that start an Announcement](announce-agent-definition.feature)
 - [A page going live and a rating change reach the announce agent durably](announce-durable-triggers.feature)
 - ["Why was this Story not announced?" has an answer](announcement-explain.feature)
+- [A Story that missed X because of our own code is looked at again once the code is fixed](x-announcement-recovery.feature)
 
 ## Review, approval and release
 
@@ -109,14 +110,25 @@ Fixing a post that went out, and taking back what can be taken back.
 - [A signed-in editor records a hand-made post through the write door](announcements-record-manual-signed-in.feature)
 - [Retiring a Story takes back what was announced about it](announcement-retire-withdraws.feature)
 
+## Five walkthroughs, from the timer to the line on Today
+
+Read one of these first: each follows one use case end to end over the same records, and only the list's settings differ.
+
+- [The weekly Distinctive Mark email, an issue Story on the board all week](walkthrough-weekly-distinctive.feature)
+- [The weekly Machines on Machines newsletter, which only goes when a person approves it](walkthrough-weekly-mom.feature)
+- [The daily Machines on Machines summary, a day at a time](walkthrough-daily-mom.feature)
+- [A message for every new item, sent when the item goes live](walkthrough-every-item.feature)
+- [Announced right away, then massaged, and the next one is better for it](walkthrough-announce-then-massage.feature)
+
 ## Email lists, alerts and newsletters
 
 The same records carry email: alerts, cadences, roundups and assembled issues.
 
 - [A list carries its cadence, time, time zone and rule as data](list-cadence.feature)
-- [A reader picks one cadence of the same items](cadence-family.feature)
 - [A daily summary list sends one summary a day through the weekly assembly, lock and send](daily-summary.feature)
-- [The site's lists are read and checked by anyone and changed by an admin who is a person, from the command line and the hosted tools](list-settings-commands.feature)
+- [A person assembles a list's coming issue now, as a draft](lists-assemble.feature)
+- [An issue of a roundup list is mailed as one issue, and can be looked at before it is sent](roundup-email.feature)
+- [The site's lists are read and checked by anyone and changed by an editor or an admin, a person or an agent, from the command line and the hosted tools](list-settings-commands.feature)
 - [An every-item list holds its messages through its quiet hours and sends them in order afterwards](quiet-hours.feature)
 - [An email alert is the email Delivery of a Story's Announcement](email-alerts-on-the-new-records.feature)
 - [An email Delivery holds counts that match Caducus's records](delivery-counts.feature)
@@ -160,4 +172,10 @@ Added by scripts/generate_feature_chapters.py. Move each entry into the group it
 <!-- generated:chapter-features -->
 - [One working document per list: an issue Story or the Delivery](list-working-document.feature)
 - [Switching a weekly list to an issue Story is checked first, over the command line and the MCP tools](list-switch-check.feature)
+- [A weekly issue that is a Story is read and steered through the operation table](issue-story-operations.feature)
+- [An editor or an agent lists newsletter issues and mails a test copy to the signed-in account](newsletter-issue-commands.feature)
+- [An approved issue is handed to the site once, and closed from what Caducus says happened](newsletter-send-path.feature)
+- [The hosted tools write a person's Delivery decisions through the write door](announcements-write-door-hosted-tools.feature)
+- [The announce agent also drafts a LinkedIn post, under LinkedIn's own mode](linkedin-announce-wake.feature)
+- [LinkedIn posts go out only when the owner turned LinkedIn on, and never as a backlog](linkedin-sending.feature)
 <!-- /generated:chapter-features -->

@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "0f8f88c1-415f-4943-8cd2-9dcafb237610",
+  "issue_id": "PPY-ab483455-4875-4246-928e-f554ae057d03",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-14T21:25:51.886Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Budget enforcement: stop before an over-budget call and record why",
+    "description": "Reuse the existing X budget; later: per-monitor budgets and a spend view on Today/costs.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-596f3523-c50e-493e-85e1-8d24f37a68d0",
+    "labels": []
+  }
+}

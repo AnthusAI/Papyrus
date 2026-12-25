@@ -17,7 +17,7 @@ Nothing here talks to X.
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
-from typing import Any, Mapping, Sequence
+from typing import Any, Callable, Mapping, Sequence
 
 from . import delivery_text, thread
 from .delivery_text import HUMAN, MACHINE
@@ -119,13 +119,23 @@ def start(announcements: Announcements, story_ref: StoryRef, *, link: str, posts
     raise RecordError("The X announcement of this Story changed while the thread was being saved. Nothing was saved; try again.")
 
 
-def release(deliveries: Deliveries, row: Mapping[str, Any], *, choice: Any, text: str, by: str, now: str | None = None) -> tuple[dict[str, Any], str | None]:
+def release(deliveries: Deliveries, row: Mapping[str, Any], *, choice: Any, text: str, by: str, now: str | None = None,
+            canonical_link: Callable[[], str | None] | None = None, rebuilt_link: str | None = None) -> tuple[dict[str, Any], str | None]:
     """The Story published and its person-written thread waits as a draft: make it ready, under the review the publication's policy gives (``choice``, a ``review_policy.ReviewChoice``), at the
     time the editor set (the Delivery's own release time; one that has passed means as soon as it is approved). Returns the Delivery and, when it is not made ready, why in words.
 
-    A thread that does not meet every rule is left a draft and says so: it is never sent half written, and nothing else is announced in its place."""
+    A thread that does not meet every rule is left a draft and says so: it is never sent half written, and nothing else is announced in its place.
+
+    A thread written before its Story published carries the address rebuilt from the site's settings, which a site whose pages live under their own segment does not serve. ``canonical_link``
+    names the address the site's sitemap lists for the Story now (None while it does not list it). When the thread carries another one it is relinked as a machine's new version before it is
+    made ready; while the sitemap does not list the page yet, a thread that carries something other than ``rebuilt_link`` stays a draft and says why."""
     if row.get("state") != DRAFTED or not is_hand_written(row):
         return dict(row), None
+    if canonical_link is not None:
+        relinked, why = _relinked(deliveries, row, canonical_link(), rebuilt_link, by=by, now=now)
+        if why:
+            return dict(row), why
+        row = relinked
     try:
         problems = thread.problems_of(thread.analyze(thread.posts_in(row, delivery_text.sendable_entry(row), text)))
     except thread.ThreadMismatch as mismatch:
@@ -140,3 +150,23 @@ def release(deliveries: Deliveries, row: Mapping[str, Any], *, choice: Any, text
             changes.update(approvedVersion=int(current["version"]), approvedBy=SYSTEM, approvedAt=now)
         current = deliveries._change(current, changes, by=by, note=f"review set to {choice.approval} by the publication's policy as its Story published", now=now)
     return deliveries.mark_ready(current, by=by, now=now), None
+
+
+def _relinked(deliveries: Deliveries, row: Mapping[str, Any], canonical: str | None, rebuilt: str | None, *, by: str, now: str | None) -> tuple[dict[str, Any], str | None]:
+    """The thread with its link corrected to the Story's canonical address, as a machine's recorded change; unchanged when it already carries it. Returns why it cannot be settled, in words."""
+    from .delivery_versions import Versions
+
+    versions = Versions(deliveries)
+    try:
+        carried = thread.canonical_link(versions.thread_posts(row))
+    except (RecordError, thread.ThreadMismatch):
+        return dict(row), None
+    if canonical is None:
+        if carried is None or carried == rebuilt:
+            return dict(row), None
+        return dict(row), (f"the thread's link ({carried}) is not the address the Story's page was expected at, and the site's sitemap does not list the published page yet, "
+                           "so the link must be updated once it does (threads save-revision with the Story's canonical link)")
+    if carried == canonical:
+        return dict(row), None
+    saved = versions.relink_thread(row["id"], replaces=int(row["version"]), link=canonical, by=by, now=now)
+    return (saved.row if saved.saved else dict(row)), (None if saved.saved else saved.reason)

@@ -27,7 +27,6 @@ Feature: The command line and the hosted tools explain announcements and hand-wr
     And the printed guide contains "never two"
     And the printed guide contains "articleThreads"
     And the printed guide contains "prices.mediaUpload"
-    And the printed guide contains "human_required"
 
   Scenario: The older announcement command reference is still printed under its own name
     When the person types "papyrus guide announcement-commands"

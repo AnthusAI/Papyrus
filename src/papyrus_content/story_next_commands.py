@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from .content_item_lifecycle import CONTENT_ITEM_STAGES, RETIRED_STAGE
+from .content_item_lifecycle import CONTENT_ITEM_STAGES, DEVELOPMENT_STAGE, RETIRED_STAGE, REVIEW_STAGE
 
 #: Review steps a person closes: an agent closes them only on a person's instruction, so the command needs both flags.
 PERSON_REVIEW_STEPS = ("review_people", "human_review")
@@ -42,8 +42,11 @@ def hint_facts(lineage_id: str, current: dict[str, Any], steps: list[dict[str, A
     """The facts the next-step hints read: the Story, its version-id and revision, the board stage after this one, and each live step still open."""
     from .command_runner import _revision
 
-    open_steps = [{"key": row["key"], "manual": bool(row.get("manual")), "personReview": row["key"] in PERSON_REVIEW_STEPS}
+    open_steps = [{"key": row["key"], "manual": bool(row.get("manual")), "personReview": row["key"] in PERSON_REVIEW_STEPS, **({"optional": True} if row.get("optional") else {})}
                   for row in steps if row.get("status", "live") == "live" and row["state"] not in CLOSED_STATES]
+    if next_stage == REVIEW_STAGE and any(row.get("stage") == DEVELOPMENT_STAGE and not row.get("optional") and row.get("status", "live") == "live"
+                                          and row["state"] not in CLOSED_STATES for row in steps):
+        next_stage = None   # the move into review is refused while a development step is open: the open step is the next thing, not the move
     return {"lineageId": lineage_id, "versionId": current["id"], "revision": _revision(current) or "", "nextStage": next_stage, "open": open_steps}
 
 

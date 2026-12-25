@@ -101,7 +101,89 @@ def rerated(context, story, stars):
 @step("the assembler refills the issue")
 def refill(context):
     last = assembly.last_issue_of(context.deliveries, context.account, besides=context.issue_id)
-    context.filled = attempt(context, lambda: assembly_of(context).fill(context.issue_id, context.picks, by="assembler", stars=context.ratings, last_issue=last, now=context.now))
+    context.filled = attempt(context, lambda: assembly_of(context).fill(context.issue_id, context.picks, by="assembler", stars=context.ratings, last_issue=last, now=context.now,
+                                                                         fits=getattr(context, "fits", None)))
+
+
+@step("the assembler refills the issue as a person-approved issue that a machine does not trim")
+def refill_untrimmed(context):
+    last = assembly.last_issue_of(context.deliveries, context.account, besides=context.issue_id)
+    context.filled = attempt(context, lambda: assembly_of(context).fill(context.issue_id, context.picks, by="assembler", stars=context.ratings, last_issue=last, now=context.now,
+                                                                         fits=getattr(context, "fits", None), trim=False))
+
+
+@step("the assembler checks a refill of the issue without writing")
+def refill_dry(context):
+    context.version_before = head(context)
+    context.filled = attempt(context, lambda: assembly_of(context).fill(context.issue_id, context.picks, by="assembler", stars=context.ratings, now=context.now,
+                                                                         fits=getattr(context, "fits", None), dry_run=True))
+
+
+@then('the refill trimmed "{names}"')
+def refill_trimmed(context, names):
+    assert context.filled.trimmed == [part.strip() for part in names.split(",") if part.strip()], context.filled
+
+
+@then('the refill would keep "{names}"')
+def refill_kept(context, names):
+    assert context.filled.kept == [part.strip() for part in names.split(",") if part.strip()], context.filled
+
+
+@then("the issue is still at the version it was")
+def unchanged_version(context):
+    assert head(context) == context.version_before and not context.filled.wrote
+
+
+@then("the refill says the people's own slots are too big")
+def too_big_for_people(context):
+    assert context.filled.too_big_for_people, context.filled
+
+
+@step("{count:d} numbered Stories qualify, the first rated highest and each with a long blurb")
+def many_numbered_stories(context, count):
+    from papyrus_content.announcements.links import StoryRef
+
+    long_sentence = "A long account of what happened, who it affected and what comes next. "
+    context.picks = []
+    for number in range(count):
+        name = f"story-{number:03d}"
+        context.stories[name] = StoryRef(name, f"{name}-v1", 1)
+        stars = 5 if number < count // 3 else 4
+        blurb = f"[Story {number}]({url_of(name)}) " + long_sentence * 20
+        context.picks.append(Pick(story=name, url=url_of(name), blurb=blurb, stars=stars, source=""))
+        context.ratings[name] = stars
+
+
+@step("the issue's email limit is {limit:d} bytes")
+def email_limit(context, limit):
+    from papyrus_content.list_cadence import issue_size
+
+    context.fits = issue_size.fits_for({"name": "The weekly", "cadence": "weekly", "maxEmailBytes": limit})
+
+
+@then("the refill kept at most {limit:d} bytes of email and left out the last Stories for being too big")
+def kept_within_limit(context, limit):
+    from papyrus_content.list_cadence import issue_size
+
+    kept_blurbs = [pick.blurb for pick in context.picks if pick.story in context.filled.kept]
+    assert kept_blurbs and len(kept_blurbs) < len(context.picks), context.filled
+    assert issue_size.html_bytes(kept_blurbs, {"name": "The weekly", "cadence": "weekly"}) <= limit
+    assert context.filled.trimmed and context.filled.trimmed[0] == context.picks[-1].story, context.filled.trimmed
+
+
+@step('the page of the Story "{story}" has moved, so its address is no longer the one its slot links to')
+def story_page_moved(context, story):
+    context.picks = [Pick(pick.story, pick.url + "-moved" if pick.story == story else pick.url, pick.blurb.replace(pick.url, pick.url + "-moved") if pick.story == story else pick.blurb,
+                          pick.stars, pick.source, pick.links) for pick in context.picks]
+
+
+@step("the issue's email has room for exactly the first {count:d} of these Stories")
+def email_room(context, count):
+    from papyrus_content.list_cadence import issue_size
+
+    entry = {"name": "The weekly", "cadence": "weekly"}
+    limit = issue_size.html_bytes([pick.blurb for pick in context.picks[:count]], entry)
+    context.fits = issue_size.fits_for({**entry, "maxEmailBytes": limit})
 
 
 @step('the person "{who}" drops "{story}" from the issue saying "{reason}"')

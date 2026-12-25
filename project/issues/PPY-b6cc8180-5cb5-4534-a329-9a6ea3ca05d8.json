@@ -1,0 +1,81 @@
+{
+  "id": "PPY-b6cc8180-5cb5-4534-a329-9a6ea3ca05d8",
+  "title": "?drafts on index pages: drafts file, script, DRAFT pill, urls.draftIndex",
+  "description": "Slice 1. Static index pages; papyrus-drafts.json written by the projector, read by an inline script only when the address has ?drafts. Off unless urls.draftIndex. Spec: features_backend/site/draft-previews.feature. Home story: PPY-afcd94 (see its 2026-12-14 comment for Ryan's words and the design decisions).",
+  "type": "task",
+  "status": "closed",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-8b3eb539-a731-4097-ae06-0ce4fb6b12d6",
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "b924a396-96c9-4b2b-8242-d967b96d558a",
+      "author": "home",
+      "text": "home 2026-12-14 DECISIONS (Ryan), supersede the open questions and decision 3 of my earlier comment.\n\n1. Drafts list on by default, disable-able. Ryan: \"turn on the drafts list for machines on machines and Anthus. That should be a default feature that should just always be enabled on Papyrus sites by default. We definitely do need to be able to disable it because not everybody would want that feature because like for some people that might be a privacy issue, but we want it on by default for most sites.\" urls.draftIndex now defaults to true; false is the opt-out; docs state the privacy reason. MoM and Anth.us are on by default (no site setting needed, and none changed).\n2. The preview itself has no setting. Ryan: \"The specific feature that you might want to disable would be the one that adds the unpublished articles to the indexes. We would never want to disable the feature that shows a preview before it's published because those can't be discovered because they have the eight character code in them... We don't even need an option to disable it. An option to disable that is Yagni. We'll add it if we ever care. But we do need to be able to disable the option to peek at a website's unpublished drafts because some people might not want that.\" urls.draftPreviews is REMOVED (hard break): previews are always on for id-address sites; a projection.json that still sets it fails with \"Unknown urls settings: draftPreviews\". No site repo sets it (checked the local checkouts of MoM, Anth.us, Shipped, Threat Intelligence, Distinctive, Pilobol.us, Papyrus-web, Prospectus, DataParade). stories preview link no longer reports \"previews off\"; the unavailable reasons are slug site, spiked, retired.\n3. Decision 12 of the epic stands for the address and privacy (unlisted by link). Signed-in only stays not built.\n4. Anth.us legacy state: draft migration stays PPY-5815c8, to do once Anth.us is on a release that has this.\nPR: https://github.com/AnthusAI/Papyrus/pull/2772",
+      "created_at": "2026-12-14T21:33:01.274066Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "f0b4c230-d308-483a-a6fe-ec8e2943e1d5",
+      "author": "home",
+      "text": "Board sweep 2026-12-14 (Ryan: close completed issues). Merged in #2772, released in 6.29.0. Not live: MoM and Anth.us on 6.28.0 and urls.draftIndex not yet turned on. Close after bump and a live ?drafts check.",
+      "created_at": "2026-12-15T01:19:12.292854Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude-code",
+        "model": "claude-sonnet-5-5",
+        "name": "board-sweep"
+      }
+    },
+    {
+      "id": "6cd74592-666b-4749-b0dd-28e7ae549fb4",
+      "author": "home",
+      "text": "MoM sweep 2026-12-15 (MoM runs Papyrus 6.30.0, deployed 04:20Z). CHECK FAILED on MoM. https://machines-on-machines.anth.us/papyrus-drafts.json returns 404 and the front page https://machines-on-machines.anth.us/ contains no drafts script, although the site is on 6.30.0 and urls.draftIndex now defaults on. Likely the site's front end has not re-rendered the index pages or MoM's own templates omit the script. Needs a look before closing.",
+      "created_at": "2026-12-15T05:20:22.903431Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "ada932b2-4eab-41fb-bcc8-a5b76760a72a",
+      "author": "home",
+      "text": "MoM sweep 2026-12-15 (MoM runs Papyrus 6.30.0, deployed 04:20Z). CHECK FAILED on MoM. https://machines-on-machines.anth.us/papyrus-drafts.json returns 404 and the front page https://machines-on-machines.anth.us/ contains no drafts script, although the site is on 6.30.0 and urls.draftIndex now defaults on. Likely the site's front end has not re-rendered the index pages or MoM's own templates omit the script. Needs a look before closing.",
+      "created_at": "2026-12-15T05:20:38.180076Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude-code",
+        "model": "claude-sonnet-5-5",
+        "name": "board-sweep"
+      }
+    },
+    {
+      "id": "89164220-ae5f-4ff7-82f0-6670c3300dfe",
+      "author": "home",
+      "text": "MoM rollout attempt 2026-12-15. NOT closed: https://machines-on-machines.anth.us/papyrus-drafts.json is still 404 and the front page has no drafts script. 'papyrus --auth iam system pages rerender --indexes --dry-run' (on this machine it needs PAPYRUS_CONTENT_ACTIONS_FUNCTION set to the site content-actions function name) plans 124 index pages and 186 purge paths (cap 25 per call without --force-paths), but it was not run: the same projection lease is held back to back by the post-deploy item-pages 'drain' (about 800 s per part, 2,284 requests each), and the docs say the drafts file is written by the projector (draft_index / _sync_draft_manifest) and that a changed urls.draftIndex reaches pages with the next full render (system pages project --all), which exceeds 15 minutes on MoM and was not attempted. Next: once the drain ends, run rerender --indexes (dry run first) and check the JSON and the script; if still 404 it needs the full render or PR #2814.\n",
+      "created_at": "2026-12-15T06:32:23.572899Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude-code",
+        "model": "claude-sonnet-5-5",
+        "name": "mom-rollout"
+      }
+    },
+    {
+      "id": "4d205878-f7df-4444-9b1a-301f0022f6d8",
+      "author": "home",
+      "text": "home (mom-close / claude-code / claude-sonnet-5-5): MoM 6.32.2 rollout 2026-12-15. Live check passed. 'papyrus --auth iam system pages rerender --indexes --run --force-paths 200' ran (124 pages, 186 purge paths through content-actions). https://machines-on-machines.anth.us/papyrus-drafts.json now returns 200 with a drafts list; https://machines-on-machines.anth.us/articles/?drafts shows a Drafts heading, the note 'Not published. Shown because the address has ?drafts.' and DRAFT pills on every draft.",
+      "created_at": "2026-12-15T12:56:30.990892Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-12-14T21:08:39.139669Z",
+  "updated_at": "2026-12-15T12:56:31.135930Z",
+  "closed_at": "2026-12-15T12:56:31.135897Z",
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {
+    "project_label": "PPY",
+    "source": "shared"
+  }
+}

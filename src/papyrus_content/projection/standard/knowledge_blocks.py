@@ -3,6 +3,9 @@
 ``trending-strip``, ``trending-list``, ``clusters``, ``concept-of-the-week``, ``topic-count``, ``entity``, ``beat`` and ``score`` are
 rendered here, ahead of the site's ``block`` hook. A block whose data file is absent renders nothing, so the page keeps
 its own placeholder. Nothing is computed that the snapshot does not hold.
+
+``concept-index`` (``CONCEPT_INDEX``) is the exception: it lists the Stories and References of a Concept page, which needs the site's entries and the Story ranking,
+so the projector draws it and this module only checks its attributes (``key``).
 """
 
 from __future__ import annotations
@@ -15,6 +18,9 @@ from . import knowledge_components as parts
 from .knowledge import KnowledgeSource
 
 PREFIX = "knowledge-"
+#: The index of a Concept page: its Stories and References. It reads the site's entries and their ranking, which this module cannot see, so the projector draws it
+#: (``StandardMarkusProjector._concept_index``); here it is only checked, and it reads no entity file.
+CONCEPT_INDEX = "knowledge-concept-index"
 COMMON = {"kind", "name", "depends"}
 BLOCKS: dict[str, set[str]] = {
     "knowledge-trending-strip": {"limit", "definition", "empty"},
@@ -24,6 +30,7 @@ BLOCKS: dict[str, set[str]] = {
     "knowledge-topic-count": {"count", "href", "label"},
     "knowledge-beat": {"key", "part", "limit", "empty"},
     "knowledge-entity": {"key", "part", "annotate", "annotateLabel"},
+    CONCEPT_INDEX: {"key"},
     "knowledge-score": {"value", "n", "threshold", "label"},
 }
 PARTS = ("trend", "neighbourhood", "related", "provenance")
@@ -87,6 +94,8 @@ def check(attributes: Mapping, source: str) -> None:
             raise ValueError(f"{source}: ::include knowledge-beat needs key")
         if attributes.get("part") not in BEAT_PARTS:
             raise ValueError(f"{source}: ::include knowledge-beat needs part to be one of {', '.join(BEAT_PARTS)}")
+    if name == CONCEPT_INDEX and not attributes.get("key"):
+        raise ValueError(f"{source}: ::include {CONCEPT_INDEX} needs key (the page's entityKey)")
     if name == "knowledge-entity":
         if not attributes.get("key"):
             raise ValueError(f"{source}: ::include knowledge-entity needs key")
@@ -335,6 +344,8 @@ def render_block(attributes: Mapping, knowledge: KnowledgeSource, source: str) -
 def _render_block(attributes: Mapping, knowledge: KnowledgeSource, source: str) -> str:
     check(attributes, source)
     name = attributes["name"]
+    if name == CONCEPT_INDEX:
+        return ""   # drawn by the projector, which has the entries
     limit = _whole(attributes, "limit", source)
     limit = DEFAULT_LIMITS.get(name, 0) if limit is None else limit
     if name == "knowledge-score":

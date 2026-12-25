@@ -34,7 +34,7 @@ Feature: An editor lists the concepts a section should be especially aware of, a
 
   Scenario: An unknown name fails unless the editor asks for the concept to be made
     When the editor adds the concept "the sandbox problem"
-    Then the command is refused saying "add --create"
+    Then the command is refused saying "--create"
     And the section still has one core concept
     When the editor adds the concept "the sandbox problem" asking to create it
     Then the section has the core concept "the sandbox problem"

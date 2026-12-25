@@ -38,7 +38,7 @@ The limit counts every Story in the section that left the idea stage in the wind
 
 ## What a decision does
 
-- **Picked.** The reason and settings go on the version's `metadata.selection`, a research assignment is created with the agent's direction, and the Story moves to the assignment stage as `automation:idea-selection`. A person can undo it by moving the Story back or spiking it.
+- **Picked.** The reason and settings go on the version's `metadata.selection`, a research assignment is created with the agent's direction, and the Story moves to the reporting stage as `automation:idea-selection`. A person can undo it by moving the Story back or spiking it.
 - **Declined.** The reason goes on the version and the idea stays at the idea stage. It is not read again until it has a new version, or someone passes `--again`. Nothing is spiked.
 - **Over the limit.** If the model picks more than the room left, the extras are reported and nothing is recorded on them, so the next pass reads them again.
 

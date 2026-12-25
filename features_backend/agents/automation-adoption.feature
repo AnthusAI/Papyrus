@@ -1,6 +1,6 @@
 Feature: Adopting an automation onto a standing responsibility
   An automation that ran before the agent policy existed starts no run once the runner enforces the policy, until a person adopts it:
-  names the one responsibility it fills. Adoption is data on the Automation record. It is set by an admin who is a person and is never
+  names the one responsibility it fills. Adoption is data on the Automation record. It is set by an admin, or an agent in an admin's session, and is never
   inferred from the procedure or the trigger. It sets no rung: the rung stays a separate admin action in the agent policy, so adopting
   never starts a run and never lifts a pause.
 
@@ -52,16 +52,6 @@ Feature: Adopting an automation onto a standing responsibility
     When an agent moves "distinctive.ttab" from "research" to "improve" on the instruction of the admin
     Then the automation's responsibility is "improve"
     And the result records the admin's instruction
-
-  Scenario: An editor cannot adopt
-    When an editor adopts "distinctive.ttab" as "accept"
-    Then the adoption is refused saying only an admin who is a person adopts
-    And the automation has no responsibility
-
-  Scenario: An agent cannot adopt, even with an admin's session
-    When an agent adopts "distinctive.ttab" as "accept"
-    Then the adoption is refused saying only an admin who is a person adopts
-    And the automation has no responsibility
 
   Scenario: A name that is not a responsibility is refused
     When an admin adopts "distinctive.ttab" as "do_everything"

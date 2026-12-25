@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "d1db451f-a067-478b-aa67-25a58227a5a4",
+  "issue_id": "PPY-450be564-d988-4cda-ab2e-07f66a629bf8",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-15T02:53:04.088Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Concepts create, describe, accept-description and set-page on the editorial lane (CLI and papyrus_write)",
+    "description": "Ryan 2026-12-15 want 1. Registered editorial commands, handlers in StaffKnowledge, signed-in lane through createEditorConcept and applyKnowledgeReview. Editor role required; provenance recorded; operator-only wording removed. Spec: features_backend/knowledge/concept-management-connector.feature.",
+    "issue_type": "story",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": "PPY-57c5dc36-1ce7-4de4-87c8-d40811712137",
+    "labels": []
+  }
+}

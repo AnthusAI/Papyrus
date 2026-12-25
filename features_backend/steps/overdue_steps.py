@@ -225,3 +225,23 @@ def template(context):
 def due_only(context):   # one for what is Overdue, one for what is due in the day
     reads = [read for read in context.client.reads if read[0].startswith("deliveries")]
     assert reads and set(reads) == {("deliveriesByDue", "due")}, context.client.reads
+
+
+@given('the hard-review Delivery "{name}" reached its lock time at "{due_at}" with no approved version and its wake ran')
+def hard_held(context, name, due_at):
+    row = records.with_due({"id": name, "channel": "x", "accountId": "site", "state": "ready", "generation": 1, "releaseAt": due_at, "approval": "hard", "version": 1, "approvedVersion": None})
+    context.client.records.setdefault("Delivery", {})[name] = row
+
+
+@then('Today lists the Delivery "{name}" as Overdue and waiting for a person\'s approval, naming the release command')
+def held_listed(context, name):
+    (entry,) = [entry for entry in context.overview["overdue"] if entry["id"] == name]
+    assert "nothing ran" not in entry["shown"] and "waiting for a person's approval" in entry["shown"], entry
+    assert f"papyrus announcements release {name}" in entry["shown"], entry
+    assert any("waiting for a person's approval" in line and f"papyrus announcements release {name}" in line and "nothing ran" not in line for line in context.today_lines), context.today_lines
+
+
+@then("the hygiene agent's daily wake sends no wake again for it and raises no second flag")
+def held_not_recovered(context):
+    check(context)
+    assert context.checks[-1] == [] and context.sent == [], (context.checks, context.sent)

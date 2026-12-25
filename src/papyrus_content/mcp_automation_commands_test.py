@@ -58,12 +58,14 @@ def test_operation_backed_verbs_derive_their_flags_from_the_operation_table():
         properties = item.input["properties"]
         arguments = {**command.required, **command.optional}
         scalar = {name for name, rule in properties.items() if isinstance(rule.get("type"), str) and rule["type"] in ("string", "integer", "boolean")}
-        assert set(arguments) - {"changes", "entry"} <= scalar, command.route   # the two documents a body carries: a settings change, and one list's entry
+        assert set(arguments) - {"changes", "entry", "emailSettings"} <= scalar, command.route   # the documents a body carries: a settings change, one list's entry, and the site's email look
+        if "emailSettings" in arguments:
+            assert properties["emailSettings"]["type"] == "object", command.route   # the flag is a YAML or JSON document that the command parses into the table's object
         assert command.writes == ("reads" if item.effect == "read" else "writes") and command.handler == "run_operation"
     budget = BY_ROUTE["announcements:set-budget"]
     assert set(budget.required) == {"budget"} and set(budget.optional) == {"billingCycleDay"}
     update = BY_ROUTE["announcements:settings-update"]
-    assert {"changes", "mode", "budget", "billingCycleDay", "requireReviewedSource", "labelConfirmed"} <= set(update.optional) and not update.required
+    assert {"changes", "mode", "budget", "billingCycleDay", "labelConfirmed"} <= set(update.optional) and not update.required
 
 
 def test_every_new_command_is_reached_by_its_words_and_refuses_a_named_call():
@@ -80,7 +82,7 @@ def fake_handlers(**by_name):
     return installed
 
 
-def test_person_only_procedure_verbs_answer_human_required_to_an_agent_and_run_for_a_person(monkeypatch):
+def test_procedure_verbs_run_for_an_agent_in_a_signed_in_session_as_for_a_person(monkeypatch):
     from . import actor_identity
 
     seen = []
@@ -92,11 +94,9 @@ def test_person_only_procedure_verbs_answer_human_required_to_an_agent_and_run_f
              "procedures_overdue-wake": {"record": "Delivery", "id": "d-1", "reason": "missed"}, "procedures_pause": {"reason": "wrong"}, "procedures_resume": {"reason": "fixed"},
              "procedures_runs-undo": {"run": "run-1", "reason": "oops"}}
     for route, arguments in cases.items():
-        with pytest.raises(command_runner.ToolError) as refused:
-            as_tool(AGENT, route, arguments, staff())
-        assert refused.value.code in ("human_required", "blocked"), route   # the operation says which: a person may, an agent never may
+        assert as_tool(AGENT, route, arguments, staff()) == {"done": True}, route
         assert as_tool(PERSON, route, arguments, staff()) == {"done": True}
-    assert [kind for kind, _ in seen] == ["person"] * 6
+    assert [kind for kind, _ in seen] == ["agent", "person"] * 6
 
 
 def test_a_stale_delivery_version_is_reported_as_stale_revision(monkeypatch):
@@ -133,6 +133,13 @@ def test_a_lists_entry_is_a_yaml_or_json_document_that_becomes_the_operations_ob
     assert seen[1]["entry"] == {"name": "Daily", "cadence": "daily"}
     with pytest.raises(command_runner.InvalidArgument):
         as_tool(PERSON, "announcements_lists-update", {"list": "daily", "entry": "- a\n- b\n", "reason": "x"}, staff())
+
+
+def test_the_command_runner_serves_every_list_settings_operation():
+    from .announcements.list_settings_handlers import LIST_SETTINGS_HANDLERS
+
+    served = StaffReads(Client())._operation_handlers()
+    assert not [name for name in LIST_SETTINGS_HANDLERS if name not in served]
 
 
 def test_set_budget_sends_only_budget_and_cycle_day(monkeypatch):
@@ -180,13 +187,22 @@ def test_procedures_list_and_run_use_the_site_api_signed_in_and_the_direct_path_
 
     monkeypatch.setenv("PAPYRUS_GRAPHQL_AUTH", "iam")
     direct = []
-    monkeypatch.setattr(automations, "automation_overview", lambda client, **options: direct.append(options) or {"state": "ready", "monitoring": "ready", "automations": [AUTOMATION]})
+    monkeypatch.setattr(automations, "automation_summary", lambda client, **options: direct.append(options) or {"state": "ready", "automations": [AUTOMATION]})
     monkeypatch.setattr(automations, "monitoring_reader_from_environment", lambda: "reader")
     iam = Client()
     assert as_tool(IAM_OPERATOR, "procedures_list", {}, staff(iam))["procedures"][0]["id"] == "daily-digest"
-    assert direct == [{"reader": "reader", "limit": 1, "automation_id": None}] and iam.calls == []
+    assert direct == [{"automation_id": None}] and iam.calls == []
     # a hosted tool is never on the operator's lane, whatever the environment says
     assert as_tool(AGENT, "procedures_list", {}, staff(overview_client()))["procedures"]
+
+
+def test_a_list_asks_for_the_summary_and_a_history_is_asked_for_once():
+    client = overview_client()
+    as_tool(AGENT, "procedures_list", {}, staff(client))
+    assert len(client.calls) == 1 and 'view: "summary"' in client.calls[0][0], "a list never asks for the histories (PPY-52a02a)"
+    client = overview_client()
+    as_tool(AGENT, "procedures_runs-list", {"id": "daily-digest"}, staff(client))
+    assert len(client.calls) == 1, "one history is one request to the site"
 
 
 def test_show_run_lists_writes_and_says_why_when_it_cannot(monkeypatch):
@@ -319,3 +335,30 @@ def test_reviews_list_kind_filters_publish_approvals_and_lists_handoffs(monkeypa
     assert handoffs == {"reviews": [], "handoffs": [{"id": "a-1", "assignmentTypeKey": "responsibility.fact-checker", "responsibility": "fact-checker"}]}
     with pytest.raises(command_runner.InvalidArgument):
         as_tool(AGENT, "reviews_list", {"kind": "handoff"}, adapter)
+
+
+def test_a_refused_monitor_change_says_why_and_lists_every_problem():
+    problems = ["binding.accountId is needed", "xRead.connectionFunction is the name of the site's X connection function"]
+    refused = Client(MonitorsChange=lambda variables: answered("monitorsChange", {"error": "invalid", "message": "The settings were refused: 2 problems.", "problems": problems}))
+    with pytest.raises(command_runner.InvalidArgument) as error:
+        as_tool(PERSON, "monitors_create", {"id": "news-mom", "type": "x-news"}, staff(refused))
+    assert "The settings were refused: 2 problems." in str(error.value.message)
+    assert all(problem in error.value.message for problem in problems)
+
+
+def test_a_missing_monitor_is_not_found_with_the_sites_words():
+    missing = Client(MonitorsRead=lambda variables: answered("monitorsRead", {"error": "not_found", "message": "There is no monitor nope.", "problems": []}))
+    with pytest.raises(command_runner.NotFound) as error:
+        as_tool(PERSON, "monitors_status", {"id": "nope"}, staff(missing))
+    assert "There is no monitor nope." in error.value.message
+
+
+def test_monitors_run_mode_from_the_command_line_is_sent_as_a_list_of_modes():
+    sent = []
+
+    def changed(variables):
+        sent.append(json.loads(variables["input"]))
+        return answered("monitorsChange", {"monitor": {"id": "news-mom"}, "changed": ["run"]})
+
+    as_tool(PERSON, "monitors_run", {"id": "news-mom", "mode": "sections"}, staff(Client(MonitorsChange=changed)))
+    assert sent[0]["modes"] == ["sections"]

@@ -27,12 +27,17 @@ papyrus knowledge related list city-council
 papyrus knowledge relations list --concept city-council
 ```
 
-Sections: list them, read one, and add one. A new section starts hidden, so it changes nothing a reader sees until someone turns it on:
+Sections: list them, read one, add one, and change one. A new section starts hidden, so it changes nothing a reader sees until someone turns it on, and `update` with `--enabled` turns it on (`--enabled=false` hides it again). `update` also sets the section's mission, policy, assignment guidance and kill criteria as text (`--editorial-mission`, `--editorial-policy`, `--assignment-guidance`, `--kill-criteria`; the command line also reads them from files with `--editorial-policy-file` and the like). A section's core concepts are the Concepts every agent working in it knows: list them, add one (`--create` makes the Concept when no Concept has the name) and remove one:
 
 ```
 papyrus knowledge sections list
 papyrus knowledge sections show security
 papyrus knowledge sections create trust --title "Trust" --editorial-mission "Cover how newsrooms earn trust." --editorial-policy "Name every source."
+papyrus knowledge sections update --id trust --enabled
+papyrus knowledge sections update --id trust --editorial-policy "Name every source and link it." --dry-run
+papyrus knowledge sections list-concepts --section trust
+papyrus knowledge sections link-concept --section trust --concept city-council --note "The local council."
+papyrus knowledge sections unlink-concept --section trust --concept city-council
 ```
 
-Merging a duplicate Concept into another needs operator credentials, so it is a command-line command: `papyrus --auth iam knowledge concepts merge DUPLICATE --into KEY --revision R` (command line only).
+Merging a duplicate Concept into another, and changing a Concept's kind, run on an editor's sign-in, a person's or an agent's in that session, on the command line and on the hosted tools: `papyrus knowledge concepts merge DUPLICATE --into KEY --revision R` and `papyrus knowledge concepts change-kind CONCEPT --kind KIND`. AWS credentials (`papyrus --auth iam ...`) do the same write directly.

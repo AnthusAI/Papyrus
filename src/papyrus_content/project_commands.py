@@ -40,6 +40,7 @@ from .renditions import (
 from .projection.directory_source import DirectoryContentSource
 from .projection.source import PublishedContentSource
 from .projection.writers import LocalDirectoryWriter
+from .projection_trigger import CONTENT_ACTIONS_FUNCTION_ENV, content_actions_function
 
 
 @dataclass(frozen=True)
@@ -91,6 +92,11 @@ def _projection_environment(options: dict) -> dict[str, str]:
     if static_directory:
         environment[SITE_STATIC_DIRECTORY_ENV] = static_directory
         warn_if_checkout_is_behind(static_directory)
+    if not (environment.get(CONTENT_ACTIONS_FUNCTION_ENV) or "").strip() and not normalize_string(options.get("from-dir")):
+        # The editors' private ratings are kept under the name of the site's function: without it these pages would not be drawn as the site's own function draws them.
+        function = content_actions_function()
+        if function:
+            environment[CONTENT_ACTIONS_FUNCTION_ENV] = function
     return environment
 
 

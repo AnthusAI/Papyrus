@@ -1,0 +1,52 @@
+{
+  "id": "PPY-29311c43-4531-44ca-8624-28f6ecaeb516",
+  "title": "Unapproved newsletter drafts older than the last sent issue are never cancelled",
+  "description": "Found 2026-12-23 on Machines on Machines. The daily drafts of December 16, 17 and 18 still read draft after the December 23, 7:00 AM run, though a later issue was sent on December 22.\n\nCause: read_history in src/papyrus_content/list_cadence/periods.py reads newest first and returns at the first sent issue, so carry_forward never sees unsent issues behind it.\n\nEffect: the drafts stay in the list for good, and a person could approve one by mistake; their Stories were already mailed on December 22.\n\nDone when: a scenario shows that after an issue is sent, every earlier unapproved issue of that list whose time has passed is cancelled with its reason, and a run on Machines on Machines cancels these three.",
+  "type": "bug",
+  "status": "closed",
+  "priority": 3,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-79c915eb-2aff-4c77-9d00-042848ad6fa3",
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "019e2a37-b190-42c7-b86c-e6b7f98bc7db",
+      "author": "unknown",
+      "text": "Board check 2026-12-23: fix is PR 2964, still open (release session); stays open until it merges.",
+      "created_at": "2026-12-23T23:56:47.596217Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-sonnet-5-5",
+        "name": "board-reconcile-2026-12-23"
+      }
+    },
+    {
+      "id": "e38c38de-bc7b-4b4e-8d09-8a6810493f86",
+      "author": "claude",
+      "text": "2026-12-24: fix merged (PR 2964, in 6.49.0). Close once a run on MoM cancels the Dec 16-18 daily drafts.",
+      "created_at": "2026-12-24T05:14:46.000000Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "d31585a5-1c37-46f6-9b32-4276aaadd51c",
+      "author": "unknown",
+      "text": "Board check 2026-12-24: PR 2964 merged 2026-12-24 04:55Z and is in release v6.49.0, live on all five sites. Checked read-only on Machines on Machines afterwards: the daily drafts of December 16, 17 and 18 are no longer listed as overdue, so the run cancelled them. The December 21 weekly and December 23 daily drafts remain because no later issue of their own list was sent; they wait for a person (newsletter hold).",
+      "created_at": "2026-12-24T07:29:07.362026Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-sonnet-5-5",
+        "name": "board-reconcile-2026-12-23"
+      }
+    }
+  ],
+  "created_at": "2026-12-23T12:20:56.996450Z",
+  "updated_at": "2026-12-24T07:29:07.856106Z",
+  "closed_at": "2026-12-24T07:29:07.855813Z",
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

@@ -42,6 +42,7 @@ ENFORCE_NOT_BEFORE = "2026-11-13"
 DEFAULT_BUDGET = (200, 8)
 CONTENT_ACTIONS_PUBLISH_BASE = 60     # the publish's own reads and writes (Item, PublishedItem, media, checklist) plus the build when it runs inline
 CONTENT_ACTIONS_BUILD_BASE = 10       # job bookkeeping lives in DynamoDB, not AppSync: only the summary pages and a few records
+CONTENT_ACTIONS_PAGE_REFRESH_BASE = 300   # one page refresh reads the site's listing, relations and stars once (about 200 requests measured on Machines on Machines) until the site index is read lazily
 CONTENT_ACTIONS_PER_BUILD = 12        # one Story built: its Item and PublishedItem, its lineage, two summary passes, a media list, a few ratings
 BUDGETS: dict[str, tuple[int, int]] = {
     "lambda:router:route": (400, 8),
@@ -49,6 +50,7 @@ BUDGETS: dict[str, tuple[int, int]] = {
     "lambda:router:feedback": (300, 2),
     "lambda:router:auto-accept": (300, 1),     # batched: about one request per 25 References examined, plus the index pages
     "lambda:router:monitor-stories": (600, 20),
+    "lambda:router:story-leads": (600, 1),     # batched: a unit is one Reference examined (load_signal_inputs, whole)
     "lambda:router": (300, 8),
     "lambda:monitor-collector": (300, 8),
     "lambda:procedure-runner": (300, 8),
@@ -59,6 +61,7 @@ BUDGETS: dict[str, tuple[int, int]] = {
     # features_backend/platform/publish-cost.feature and procedures/newsroom/tests/test_publish_cost.py hold them to these numbers.
     "lambda:content-actions:publishItem": (CONTENT_ACTIONS_PUBLISH_BASE, 0),
     "lambda:content-actions:saveItemDraft": (CONTENT_ACTIONS_PUBLISH_BASE, 0),
+    "lambda:content-actions:refreshSitePages": (CONTENT_ACTIONS_PAGE_REFRESH_BASE, 0),
     "lambda:content-actions:item": (CONTENT_ACTIONS_BUILD_BASE, CONTENT_ACTIONS_PER_BUILD),
     "lambda:content-actions:item-pages": (CONTENT_ACTIONS_BUILD_BASE, CONTENT_ACTIONS_PER_BUILD),
     "lambda:content-actions:drain": (CONTENT_ACTIONS_BUILD_BASE, CONTENT_ACTIONS_PER_BUILD),

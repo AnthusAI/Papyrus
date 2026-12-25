@@ -1,0 +1,35 @@
+{
+  "id": "PPY-7ff959c9-4ad4-4f9e-88b9-863be03fde9b",
+  "title": "Newsroom: the Story checklist is a simple list of check boxes, with each step's details folded away",
+  "description": "Asked for by Ryan 2026-12-21. By default the checklist shows only the name of each step, in a list, with a literal check box to its left, ticked or not, and the ticked ones crossed out. Each step's details (state, who and when, reason or findings, notes, claims, buttons) are collapsed and hidden until the step is opened. Done means the panel and the full Story page show that, the box works, everything the old cards offered is still reachable, and scripts/test-story-checklist-ui.ts holds it.",
+  "type": "story",
+  "status": "closed",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-fee541a7-e6df-4799-ba19-f85a697dd8d2",
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "790b23fe-1c72-470b-82bf-312484f6ac22",
+      "author": "ryan",
+      "text": "Branch feature/story-preview-text-size, https://github.com/AnthusAI/Papyrus/pull/2924 into develop. Verified locally: checklist, board scroll, preview size, UX review and schedule browser tests, typecheck and lint pass. Close when it merges.",
+      "created_at": "2026-12-22T06:57:52.506739Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "711abe6d-d4fd-46c2-a33c-c8082bd94d0a",
+      "author": "ryan",
+      "text": "Released in Papyrus 6.41.0 (#2927) and live on Machines on Machines since 2026-12-22 (Machines-on-Machines #632). The full suite passed on the merged code, and the live newsroom's published CSS and JavaScript contain the new checklist and preview styles. Not checked in a signed-in session on the live site.",
+      "created_at": "2026-12-22T09:36:23.595630Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-12-22T06:46:24.768792Z",
+  "updated_at": "2026-12-22T09:36:23.778676Z",
+  "closed_at": "2026-12-22T09:36:23.778644Z",
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

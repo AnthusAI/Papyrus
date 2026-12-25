@@ -1,0 +1,47 @@
+{
+  "id": "PPY-c9dcf2cd-3b50-486a-894f-37fd33bee2b4",
+  "title": "MoM translation failures: placeholder slips, retry replay and versions saved without provenance",
+  "description": "See comment for findings.",
+  "type": "bug",
+  "status": "closed",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-376e8515-5591-481a-b0a3-1be5294dd787",
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "4403a450-64dc-4bb1-b47f-7db346d958c0",
+      "author": "home",
+      "text": "Causes. (1) 12-11 zh-Hans of 'Your AI can check the balance...' (block 6999414673d2e568#1) and 12-03: Engine._translate sent each retry with the same refusal text as the one before, so attempt 3 had attempt 2's stage key and was answered from the stored stage: 3 attempts, 2 model calls (run usage calls=2). The model also never saw what it had written. Fix: attempt number in the retry payload; previousTranslation (held parts masked) in the retry block; prompt rules (localize-prompts-6); Protected.repair for slips with one reading (target placeholder not directly after ], held part echoed next to its placeholder or written in place of it). Anything else still refused; a block that stays unusable fails the run, nothing degraded is saved. (2) The --es-419-v3 / --zh-Hans-v3 versions were saved by a person through the ordinary Story save after the hand import v1 (Match English v8). save_story_version copies metadata (translation: imported) but wrote no provenance attachment; previous_alignment refuses a non-machine version with none. Fix: save_story_version carries provenance to every new translation version (changed blocks the person's, pinned); previous_alignment reads the alignment back from the text (record.derived_alignment) for versions already saved without it. (3) Old failures: 839 s timeouts, 429 credits, 401 key, tactus import all predate working runs; recent runs succeed (see report).",
+      "created_at": "2026-12-14T11:56:13.716559Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "ccf1c519-faba-4d0e-a775-839da59b1a79",
+      "author": "home",
+      "text": "Correction to (1): the 12-03 failure (block 8f774fb614bfd853#1, story 'Well, that launch went sideways...', both languages, since translated) was a false positive. The block is ::video{... credit=\"Scott Manley\" caption=\"Scott Manley on why ...\"}: the credit is held as a placeholder, the caption legitimately names the same person, and the 'you wrote the held text' check took the name for the held credit written out. Fix: held parts that are plain words (no link/address/citation/code characters) are exempt from that check and from the repair. The 12-11 block (6999414673d2e568#1, zh-Hans) is the link-target placeholder case.",
+      "created_at": "2026-12-14T12:12:10.473969Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "74c223ff-4215-4750-be83-7a93dc896e55",
+      "author": "home",
+      "text": "Shipped in Papyrus 6.28.0 (release #2770, batch #2768, 2026-12-14); MoM is live on 6.28.0.",
+      "created_at": "2026-12-14T21:54:45.351074Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-12-14T11:56:01.759191Z",
+  "updated_at": "2026-12-14T21:54:45.739334Z",
+  "closed_at": "2026-12-14T21:54:45.739302Z",
+  "agent": {
+    "platform": "claude_code",
+    "model": "claude-sonnet-5-5",
+    "name": "MoM translation"
+  },
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

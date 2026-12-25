@@ -12,6 +12,7 @@ import { putJsonModelPayload, putTextModelPayload, readJsonModelPayload } from "
 import { actingFor, buildEventTenantContext, currentTenantContext } from "../shared/tenant-context";
 import { newsroomSummaryPayloadId, tenantScopedClient } from "../shared/tenant-scoped-client";
 import { curationActorKind, referenceStarFields, referenceVoteFields, validatedCurationSectionId } from "../shared/reference-curation-metadata";
+import { instructionNamesAPerson, isOnAPersonsInstruction, isPersonsVote, recordedInstructionFromArguments, type DelegatedInstruction } from "../../../lib/reference-vote-standing";
 import {
   delegationExpiry,
   delegationRefusalMessage,
@@ -282,7 +283,7 @@ async function reviewSteeringProposal(event: Parameters<ReviewHandler>[0]) {
 
 async function reviewReferenceCuration(
   event: Parameters<ReferenceCurationHandler>[0],
-  delegation: { delegationId: string; relayedBy: string; instruction: string } | null = null,
+  delegation: DelegatedInstruction | null = null,
   agentCondition: AgentReferenceCondition | null = null,
   options: { keepSection?: boolean } = {},
 ) {
@@ -327,7 +328,9 @@ async function reviewReferenceCuration(
   const decisionRelationId = normalizeOptionalString(event.arguments.decisionRelationId);
   const voteActorKind = delegation ? "human" : agentCondition ? "agent" : curationActorKind(event.identity);
   // A person's accept or reject records the neighbourhood it was cast in, computed once, now; a lookup that cannot answer records why and never holds the vote.
-  const neighbours = votesRecordNeighbours(action, voteActorKind)
+  const recordedInstruction = delegation ?? recordedInstructionFromArguments(event.arguments);
+  const castForAPerson = isOnAPersonsInstruction({ curationActorKind: voteActorKind, curationDelegation: recordedInstruction });
+  const neighbours = votesRecordNeighbours(action, castForAPerson ? "human" : voteActorKind)
     ? await voteNeighbourRecord({
         lineageId: String(reference.lineageId ?? referenceId),
         corpusId: normalizeOptionalString(reference.corpusId),
@@ -356,7 +359,7 @@ async function reviewReferenceCuration(
         reasonCode,
         sectionId,
         shareable: event.arguments.shareable ?? null,
-        delegation,
+        delegation: recordedInstruction,
         decisionRelationId,
         neighbours,
       }), options.keepSection === true),
@@ -732,7 +735,7 @@ async function setReferenceStars(event: Parameters<ReferenceStarsHandler>[0]) {
     // Rating a Reference is also accepting it, by the same person and session, through the ordinary accept path.
     acceptOnRating: (referenceId, stars, keepSection) => reviewReferenceCuration({
       ...event,
-      arguments: { referenceId, action: "accept", note: starsAcceptNote(stars), actorSub: event.arguments.actorSub, actorLabel: event.arguments.actorLabel },
+      arguments: { referenceId, action: "accept", note: starsAcceptNote(stars), actorSub: event.arguments.actorSub, actorLabel: event.arguments.actorLabel, ...instructionArguments(event.arguments) },
     } as unknown as Parameters<ReferenceCurationHandler>[0], null, null, { keepSection }),
   });
 }
@@ -842,15 +845,21 @@ async function requireSectionDecision(client: DataClient, relationId: string, re
   }
 }
 
+/** What a rating hands to the acceptance it makes: who asked for it, their words and the agent that carried them. */
+function instructionArguments(given: { onInstructionOf?: string | null; quote?: string | null; agentLabel?: string | null }) {
+  return { onInstructionOf: given.onInstructionOf, quote: given.quote, agentLabel: given.agentLabel };
+}
+
 function starsAcceptNote(stars: number): string {
   return `Accepted by rating it ${stars} of 5 stars.`;
 }
 
-/** Acceptances no person made: the router's (`auto:cyclotron`, `auto:rule`, `auto:linked`) and an agent's or import's. A person's rating confirms these. */
+/** Acceptances no person made or asked for: the router's (`auto:cyclotron`, `auto:rule`, `auto:linked`) and an agent's own or an import's. A person's rating confirms these. */
 function acceptedWithoutAPerson(reference: Record<string, unknown>): boolean {
   const actor = normalizeOptionalString(reference.curationStatusUpdatedBy as string | null | undefined) ?? "";
   const kind = normalizeOptionalString(reference.curationActorKind as string | null | undefined) ?? "";
-  return actor.startsWith("auto:") || ["cyclotron", "rule", "catalog", "agent"].includes(kind);
+  if (kind === "agent") return !isOnAPersonsInstruction(reference);
+  return actor.startsWith("auto:") || ["cyclotron", "rule", "catalog"].includes(kind);
 }
 
 /** A rejection a person made. An agent's star never overrides it (Ryan, 2026-12-09); a person's star still does. */
@@ -865,7 +874,8 @@ function rejectedByAPerson(reference: Record<string, unknown>, status: string): 
  * accepts it, as in the newsroom (Ryan, 2026-12-06), through the same guarded decision: the accept is the transaction's own conditional write on the
  * revision the star just wrote, so a version created or a decision made in between refuses it as stale rather than overwriting it. An agent's session is
  * never "a person" (`ratedByAPerson` is false there), so a star on an acceptance the router or another agent made leaves it as it was, and a
- * rejection a person made stays rejected (Ryan, 2026-12-09: a person's rejection wins over an agent's star).
+ * rejection a person made stays rejected (Ryan, 2026-12-09: a person's rejection wins over an agent's star). A star an agent sets on a named person's
+ * recorded instruction is that person's star: it confirms or reverses what the person's own star would.
  */
 async function agentSetReferenceStars(event: Parameters<AgentReferenceStarsHandler>[0]) {
   requireAgentReferenceDecisions(event);
@@ -900,10 +910,15 @@ async function agentSetReferenceStars(event: Parameters<AgentReferenceStarsHandl
   );
   await requireDecisionOnCurrentVersion(client, lineageId, referenceId);
   const status = normalizeOptionalString(reference.curationStatus) ?? "pending";
-  if (stars !== null && status !== "accepted" && !rejectedByAPerson(reference, status)) {
+  const instruction = instructionArguments(event.arguments);
+  const starForAPerson = instructionNamesAPerson(recordedInstructionFromArguments(instruction));
+  const decidesTheStatus = status === "accepted"
+    ? starForAPerson && acceptedWithoutAPerson(reference)
+    : starForAPerson || !rejectedByAPerson(reference, status);
+  if (stars !== null && decidesTheStatus) {
     const accepted = await reviewReferenceCuration(
-      { ...event, arguments: { referenceId, action: "accept", note: starsAcceptNote(stars) } } as unknown as Parameters<ReferenceCurationHandler>[0],
-      null, { lineageId, expectedRevision: now }, { keepSection: false },
+      { ...event, arguments: { referenceId, action: "accept", note: starsAcceptNote(stars), ...instruction } } as unknown as Parameters<ReferenceCurationHandler>[0],
+      null, { lineageId, expectedRevision: now }, { keepSection: status === "accepted" },
     );
     return { ok: true, referenceId, stars, status: accepted.status };
   }
@@ -942,6 +957,29 @@ async function writeReferenceStars(
 }
 
 /**
+ * Every version row of one Story lineage, following the index's pages. The store ends a page at its size limit, so a Story with long bodies
+ * spans several pages well before it reaches the row limit; a read of only the first page sees a partial history and mistakes a current
+ * version it did not receive for a stale one (PPY-6af9d5 for the Python reads, the rating writes here).
+ */
+type StoryVersionRow = Schema["Item"]["type"];
+
+async function everyStoryVersion(client: DataClient, lineageId: string): Promise<StoryVersionRow[]> {
+  const versions: StoryVersionRow[] = [];
+  const seen = new Set<string>();
+  let nextToken: string | null | undefined;
+  do {
+    const page = await client.models.Item.listItemsByLineageAndVersion({ lineageId }, { limit: 200, nextToken });
+    if (page.errors?.length) throw new Error(page.errors[0]?.message ?? "Could not read the Story's versions.");
+    versions.push(...((page.data ?? []).filter(Boolean) as StoryVersionRow[]));
+    nextToken = page.nextToken;
+    // The read ends when the store has no more pages; a token seen twice is a loop, which is refused.
+    if (nextToken && seen.has(nextToken)) throw new Error("The Story's version index repeated a page token.");
+    if (nextToken) seen.add(nextToken);
+  } while (nextToken);
+  return versions;
+}
+
+/**
  * An editor's optional 1-5 star rating of a Story (an Item lineage): what to publish, and later how to rank and feature it. Same rules as
  * `setReferenceStars`: separate from stage changes, the newest rating wins, `stars: null` clears it (and who and when), no reason needed.
  *
@@ -959,20 +997,13 @@ async function setItemStars(event: Parameters<ItemStarsHandler>[0]) {
   const lineageId = normalizeOptionalString(item.lineageId) ?? itemId;
   const tenant = currentTenantContext().tenantId ?? null;
   if ((item.tenantId ?? null) !== tenant) throw new Error("Story is outside this site's scope.");
-  const versions: Array<{ id: string; versionNumber?: number | null; versionState?: string | null; versionCreatedAt?: string | null }> = [];
-  let nextToken: string | null | undefined;
-  do {
-    const page = await client.models.Item.listItemsByLineageAndVersion({ lineageId }, { limit: 200, nextToken });
-    if (page.errors?.length) throw new Error(page.errors[0]?.message ?? "Could not read the Story's versions.");
-    versions.push(...(page.data ?? []).filter(row => row && (row.tenantId ?? null) === tenant));
-    nextToken = page.nextToken;
-  } while (nextToken);
+  const versions = (await everyStoryVersion(client, lineageId)).filter(row => (row.tenantId ?? null) === tenant);
   // The working record, as `current_story_version` reads it: the row marked current (the most recently created if there are several), else the highest version.
   const marked = versions.filter((row) => row.versionState === "current");
   const pool = marked.length ? marked : versions;
   const newest = pool.length
     ? pool.reduce((best, row) => (`${row.versionCreatedAt ?? ""}|${String(row.versionNumber ?? 0).padStart(9, "0")}` > `${best.versionCreatedAt ?? ""}|${String(best.versionNumber ?? 0).padStart(9, "0")}` ? row : best))
-    : { id: itemId };
+    : ({ id: itemId } as { id: string; versionState?: string | null });
   const target = newest.id === item.id ? item : await getRequiredRecord(client.models.Item, newest.id, "Item");
   if ((target.tenantId ?? null) !== tenant || (target.lineageId ?? target.id) !== lineageId) throw new Error("Story is outside this site's scope.");
   if (newest.versionState && target.versionState !== newest.versionState) throw new Error("stale_revision: The Story changed. Refresh and try again.");
@@ -1008,10 +1039,8 @@ async function agentSetItemStars(event: Parameters<AgentItemStarsHandler>[0]) {
   if (!isStoryItemType(normalizeOptionalString(item.type) ?? "")) throw new Error("Only Stories can be rated.");
   if (item.lineageId !== lineageId || item.versionState !== "current" || item.updatedAt !== updatedAt || (item.starRevision ?? null) !== starRevision)
     throw new Error("stale_revision: The Story changed. Refresh the card and try again.");
-  const page = await client.models.Item.listItemsByLineageAndVersion({ lineageId }, { limit: 200 });
-  if (page.errors?.length) throw new Error("Could not read the Story's versions.");
-  const current = (page.data ?? []).filter((row) => row?.versionState === "current" && (normalizeOptionalString(row.tenantId) ?? null) === tenant);
-  if (page.nextToken || current.length !== 1 || current[0].id !== itemId)
+  const current = (await everyStoryVersion(client, lineageId)).filter((row) => row.versionState === "current" && (normalizeOptionalString(row.tenantId) ?? null) === tenant);
+  if (current.length !== 1 || current[0].id !== itemId)
     throw new Error("stale_revision: The Story has moved or has ambiguous current versions.");
   // An agent's own client rates as that agent; a person's session (the Newsroom, or the CLI an editor is signed in to) rates as the person, with a note on how.
   const ratedBy = caller.lane === "mcp-session" ? `agent:${sub}` : withViaNote(getIdentityLabel(event) ?? sub, event, agentLabel);
@@ -1220,9 +1249,14 @@ async function referenceLinkStore(): Promise<ReferenceLinkStore & { updateSemant
       const direct = await client.models.SemanticNode.get({ id: lineageId });
       assertNoDataErrors(direct.errors, "get SemanticNode");
       if (direct.data) return direct.data;
-      const page = await (client.models.SemanticNode as any).listSemanticNodesByLineageAndVersion({ lineageId }, { limit: 100 });
-      assertNoDataErrors(page.errors, "list SemanticNode versions");
-      const versions: Array<{ id: string; lineageId?: string | null; versionNumber?: number | null; versionState?: string | null }> = page.data ?? [];
+      const versions: Array<{ id: string; lineageId?: string | null; versionNumber?: number | null; versionState?: string | null }> = [];
+      let nextToken: string | null | undefined;
+      do {
+        const page = await (client.models.SemanticNode as any).listSemanticNodesByLineageAndVersion({ lineageId }, { limit: 100, nextToken });
+        assertNoDataErrors(page.errors, "list SemanticNode versions");
+        versions.push(...(page.data ?? []));
+        nextToken = page.nextToken;
+      } while (nextToken);
       const current = versions.filter((version) => version.versionState === "current");
       const candidates = current.length ? current : versions;
       return candidates.reduce<(typeof versions)[number] | null>((best, version) => (best === null || (version.versionNumber ?? 0) > (best.versionNumber ?? 0) ? version : best), null);

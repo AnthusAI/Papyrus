@@ -5,6 +5,7 @@ import { MONITORING_VIEW_TIMEOUT_SECONDS } from "../amplify/functions/monitoring
 import {
   MONITORING_TABLE_PARAMETER,
   MONITORING_VIEW_TABLE_ACTIONS,
+  MONITOR_SETTINGS_LEADING_KEYS,
   monitoringViewParameterArn,
   monitoringViewTableArns,
 } from "../amplify/functions/monitoring-view/wire";
@@ -32,6 +33,15 @@ const handoffMutation = /monitoringQueueEmailReference\([^)]*\): AWSJSON[^\n]*/.
 assert.ok(handoffMutation, "the base schema defines the selected Reference handoff");
 assert.match(handoffMutation, /groups: \["editor", "admin"\]|groups: \["editor","admin"\]/);
 assert.ok(!/allow: public|allow: private|provider: apiKey|identityPool/.test(handoffMutation));
+
+// The data API of monitors (PPY-596f35): one query and one mutation, editors and admins only, never public.
+for (const field of ["monitorsRead", "monitorsChange"]) {
+  const definition = new RegExp(`${field}\\([^)]*\\): AWSJSON[^\\n]*`).exec(text)?.[0] ?? "";
+  assert.ok(definition, `the base schema defines ${field}`);
+  assert.match(definition, /groups: \["editor", "admin"\]|groups: \["editor","admin"\]/);
+  assert.ok(!/allow: public|allow: private|provider: apiKey|identityPool/.test(definition));
+}
+assert.deepEqual(MONITOR_SETTINGS_LEADING_KEYS, ["MONITOR#*", "MONITORS"], "monitor definitions are written only on the monitors' own partitions");
 
 // Accept/Reject of a held email submission is an editor/admin mutation, never public.
 const decideMutation = /monitoringDecideEmailSubmission\([^)]*\): AWSJSON[^\n]*/.exec(text)?.[0] ?? "";

@@ -1,0 +1,33 @@
+{
+  "id": "PPY-b9a66575-1ec5-4618-8918-4aeef5a097f1",
+  "title": "Retired announcement settings are migrated by the deploy",
+  "description": "Done in PR fix/announcements-retired-fields-migrate: rules_migration.ensure_retired_settings_removed, idempotent, in the deploy render. Supersedes the 12-13 'a person re-saves' path for announcement settings.",
+  "type": "task",
+  "status": "closed",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-fb809ae7-26de-41d5-976c-c2cd72245b18",
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "4d3a1332-2ca0-4070-86b0-0697a562bb8f",
+      "author": "unknown",
+      "text": "Closing 2026-12-24 (board reconcile): merged as #2777 (6.29.0): the deploy removes retired announcement settings from the stored document once, idempotently. Lists are the separate task PPY-d940f0.",
+      "created_at": "2026-12-24T05:16:29.527661Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-sonnet-5-5",
+        "name": "board-reconcile-2026-12-23"
+      }
+    }
+  ],
+  "created_at": "2026-12-14T22:12:44.854309Z",
+  "updated_at": "2026-12-24T05:16:30.056980Z",
+  "closed_at": "2026-12-24T05:16:30.056611Z",
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

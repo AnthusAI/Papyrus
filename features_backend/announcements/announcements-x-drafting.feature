@@ -24,13 +24,13 @@ Feature: The words of an X post say only what the Story says, and a draft that f
   Scenario: A draft that adds a claim is blocked
     Given the model drafts "The first proof ever that a system can keep a secret."
     When a 5-star Article is published
-    Then the X Delivery reads "Blocked: check failed"
+    Then the X Delivery reads "Blocked: check failed: facts: This claim is not in the Story: The first proof ever that a system can keep a secret."
     And the Announcement's flag says "This claim is not in the Story: The first proof ever that a system can keep a secret."
 
   Scenario: A draft too long for X is blocked
     Given the model drafts a post of 300 characters
     When a 5-star Article is published
-    Then the X Delivery reads "Blocked: check failed"
+    Then the X Delivery reads "Blocked: check failed: length: Too long for X by 45 characters"
     And the Announcement's flag says "Too long for X by"
 
   Scenario: A draft that invents a mention is blocked
@@ -41,7 +41,7 @@ Feature: The words of an X post say only what the Story says, and a draft that f
   Scenario: A draft with its own link is blocked
     Given the model drafts "Read it at https://example.org/x"
     When a 5-star Article is published
-    Then the X Delivery reads "Blocked: check failed"
+    Then the X Delivery reads "Blocked: check failed: markup: The draft has its own link; the announcement adds the Story's link"
 
   Scenario: An editorial rule violation blocks the draft
     Given the editorial rules reject the draft with "Uses an AI-writing cliché"
@@ -68,7 +68,7 @@ Feature: The words of an X post say only what the Story says, and a draft that f
     And a 5-star Article is published
     When the announce agent wakes for the Article
     Then the model was asked for one draft
-    And the X Delivery reads "Blocked: check failed"
+    And the X Delivery reads "Blocked: check failed: facts: This claim is not in the Story: The first proof ever that a system can keep a secret."
 
   Scenario: A new version of the Story drafts the blocked Delivery again, once
     Given the model drafts "The first proof ever that a system can keep a secret."
@@ -102,7 +102,7 @@ Feature: The words of an X post say only what the Story says, and a draft that f
     When the Story changes to version 2 and the announce agent wakes for it
     And the announce agent wakes for the Article
     Then the model was asked for two drafts
-    And the X Delivery reads "Blocked: check failed"
+    And the X Delivery reads "Blocked: check failed: facts: This claim is not in the Story: The first proof ever that a system can keep a secret."
     And exactly 1 review request was raised about the Announcement
 
   Scenario: A crash between the Delivery and its block is finished on the next wake
@@ -111,7 +111,7 @@ Feature: The words of an X post say only what the Story says, and a draft that f
     When a 5-star Article is published
     Then the announce agent's run failed
     When the announce agent wakes for the Article
-    Then the X Delivery reads "Blocked: check failed"
+    Then the X Delivery reads "Blocked: check failed: facts: This claim is not in the Story: The first proof ever that a system can keep a secret."
     And exactly 1 review request was raised about the Announcement
     And the model was asked for one draft
 
@@ -126,13 +126,13 @@ Feature: The words of an X post say only what the Story says, and a draft that f
   Scenario: A person who approves a blocked draft's words lets it go, and the block is lifted
     Given the model drafts "The first proof ever that a system can keep a secret."
     When a 5-star Article is published
-    Then the X Delivery reads "Blocked: check failed"
+    Then the X Delivery reads "Blocked: check failed: facts: This claim is not in the Story: The first proof ever that a system can keep a secret."
     When "ryan" approves the current words of the X Delivery
     Then the X Delivery is ready and approved by "ryan"
 
   Scenario: Only letting the words go lifts a failed check; asking for more review leaves the block
     Given the model drafts "The first proof ever that a system can keep a secret."
     When a 5-star Article is published
-    Then the X Delivery reads "Blocked: check failed"
+    Then the X Delivery reads "Blocked: check failed: facts: This claim is not in the Story: The first proof ever that a system can keep a secret."
     When "ryan" tries to set the review of the X Delivery to "hard"
-    Then the X Delivery reads "Blocked: check failed"
+    Then the X Delivery reads "Blocked: check failed: facts: This claim is not in the Story: The first proof ever that a system can keep a secret."

@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "9f2b35f1-4dec-42d7-9d75-1f0b7739ce1f",
+  "issue_id": "PPY-67d383b6-6fff-465a-b971-99bdd7e34aad",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-24T00:00:20.764Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "Move Shipped and Distinctive Mark to the new newsletter sending path and delete the old plugin's issue, approval, scheduler and ledger code",
+    "description": "Split out of PPY-4108ef on 2026-12-23. Order in docs/newsletter.md: freeze each site's sends and turn off its weekly draft, add the notifications plugin with the same list ids and move subscribers (plan, run, verify), send one issue, drop the plugin, delete newsletter/issues.py, issue_records, scheduler, ledger and the approve and schedule routes. Waits with the start-sending item.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-56d9c194-3c7e-473d-9f30-68a619cebf45",
+    "labels": []
+  }
+}

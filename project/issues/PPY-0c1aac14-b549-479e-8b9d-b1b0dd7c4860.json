@@ -1,0 +1,45 @@
+{
+  "id": "PPY-0c1aac14-b549-479e-8b9d-b1b0dd7c4860",
+  "title": "Newsletter issue landing page: publish it before the send, closing line in the email, size check at send time",
+  "description": "Build work in progress with the release session: PR 2967 (landing page, merged) is the first piece; left are publishing the page before the send, the closing line in the email linking to it, and the size check at send time. Recorded 2026-12-23 so the finished newsletter items can close.",
+  "type": "task",
+  "status": "in_progress",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-79c915eb-2aff-4c77-9d00-042848ad6fa3",
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "d7e21d9c-4178-4531-9f85-d877a08c59e9",
+      "author": "home",
+      "text": "Plan 2026-12-23 (agreed with the coordinator): every issue gets a landing page Story, made UNPUBLISHED when the issue is assembled (reused on reassembly, keyed by the issue's key, issue_story.ensure_story). If its canonical address is fixed then, the email's closing line (landing_page.closing_block, only when Stories were left out for size) is part of the issue's words and is measured then, so the approver approves the exact words and nothing rewrites a Delivery after approval. At send time: re-measure, publish the page, confirm the sitemap lists the same address as the email (public_paths.canonical_published_path), then send; otherwise the Delivery waits with a reason. If the address cannot be known before publishing, stop and ask before building a send-time rewrite. Gherkin through the lists-assemble harness with fakes; nothing is sent.",
+      "created_at": "2026-12-24T02:44:38.079473Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-sonnet-5-5",
+        "name": "thread-fixes"
+      }
+    },
+    {
+      "id": "fdbe5d81-983d-4c99-b424-3896b299c17a",
+      "author": "unknown",
+      "text": "2026-12-24, on the coordinator's word: the weekly's landing page is live as a draft with the new layout (MoM PR 674, on 6.54.0) and lists all 85 Stories; PR 2967 (page) is merged. Left, and only provable when the weekly goes out: the page is published before the send, the closing line in the email links to it, and the size check at send time. Moved to in progress until the first weekly has gone.",
+      "created_at": "2026-12-24T15:02:07.474570Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-sonnet-5-5",
+        "name": "board-reconcile-2026-12-24"
+      }
+    }
+  ],
+  "created_at": "2026-12-24T00:00:21.317461Z",
+  "updated_at": "2026-12-24T15:02:08.049981Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

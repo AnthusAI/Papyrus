@@ -31,7 +31,7 @@ def document(**changes):
 
 
 def story(name, stars=4, at="2026-11-16T10:00:00Z", **fields):
-    candidate = Candidate(StoryRef(name, f"{name}-v1", 1), "machines", "article", [], stars, True)
+    candidate = Candidate(StoryRef(name, f"{name}-v1", 1), "machines", "article", [], stars)
     return assembler.Qualified(candidate, name.replace("-", " ").title(), f"About {name}.", "", f"{ORIGIN}/{name}", "", at) if not fields else assembler.Qualified(candidate, **fields)
 
 
@@ -86,7 +86,7 @@ def test_nothing_qualified_and_no_issue_makes_nothing():
     assert done.code == "no_items_reached_bar" and site.announcements.by_dedupe_key(KEY) is None and assembler.declaration([done])["run_outcome"] == "nothing"
 
 
-def test_below_the_rung_prepare_it_says_what_it_would_add_and_writes_nothing():
+def test_below_the_rung_draft_it_says_what_it_would_add_and_writes_nothing():
     site = Site(qualified=[story("tide-tables")])
     (done,) = site.run(rung="observe")
     assert done.would_add == ["tide-tables"] and site.announcements.by_dedupe_key(KEY) is None
@@ -166,9 +166,16 @@ def test_qualified_stories_reads_newest_first_and_stops_at_a_row_not_updated_sin
     assert found[0].url == f"{ORIGIN}/new" and found[0].paragraph == "Words here." and found[0].qualified_at == "2026-11-17T08:00:00Z"
 
 
+def test_a_run_that_was_not_given_the_sites_addresses_fails_and_never_reads_as_a_day_with_no_stories():
+    facts = reader({"new": ("", "2026-11-17T08:00:00Z")})
+    facts["new"].path, facts["new"].no_path = "", assembler.NO_SETTINGS
+    with pytest.raises(assembler.AssemblerError, match="No Story can be linked"):
+        list(assembler.qualified_stories(iter(rows(("new", "2026-11-17T08:00:00Z"))), None, candidate_of=lambda name: story(name).candidate, facts_of=facts.__getitem__, origin=ORIGIN))
+
+
 def test_a_story_with_no_recorded_time_is_left_out_and_a_translation_is_never_a_new_story():
     facts = reader({"undated": ("", ""), "dated": ("", "2026-11-17T08:00:00Z")})
-    translation = Candidate(StoryRef("dated", "dated-v1", 1), None, "article", [], 4, True, translation=True)
+    translation = Candidate(StoryRef("dated", "dated-v1", 1), None, "article", [], 4, translation=True)
     found = list(assembler.qualified_stories(iter(rows(("undated", "2026-11-17T09:00:00Z"), ("dated", "2026-11-17T08:00:00Z"))), None,
                                              candidate_of=lambda name: translation if name == "dated" else story(name).candidate, facts_of=facts.__getitem__, origin=ORIGIN))
     assert found == []
@@ -205,3 +212,184 @@ def test_a_story_published_a_month_ago_and_rated_today_is_new_for_the_next_issue
     first = list(assembler.qualified_stories(iter(rows(("old-tides", "2026-11-17T07:00:00Z"))), "2026-11-16T04:00:00Z", **args))   # the last issue went on the 16th
     later = list(assembler.qualified_stories(iter(rows(("old-tides", "2026-11-17T07:00:00Z"))), "2026-11-23T04:00:00Z", **args))   # the issue that carried it went on the 23rd
     assert [item.lineage for item in first] == ["old-tides"] and later == []
+
+
+def test_a_list_that_never_sent_starts_one_cadence_period_back_and_not_at_the_whole_archive():
+    site = Site(qualified=[story("tide-tables")])
+    site.run()
+    assert site.asked == [records.utc("2026-11-10T09:00:00Z")]
+    daily = Site(lists=document(cadence="daily", sendAt={"time": "07:00"}))
+    daily.run()
+    assert daily.asked == [records.utc("2026-11-16T09:00:00Z")]
+
+
+def test_at_the_rung_draft_it_writes_the_draft_issue_and_leaves_its_release_to_a_person():
+    site = Site(qualified=[story("tide-tables")])
+    (done,) = site.run(rung="draft")
+    row = issue(site)
+    assert done.added == ["tide-tables"] and row["approval"] == records.HARD and row["state"] == "ready"
+
+
+# --- an issue that never went, and one that went late ---------------------------------------------------------------------------------------------------
+
+NEXT_KEY = "roundup:weekly:2026-W49"
+
+
+def _send(site, key, at):
+    from papyrus_content.announcements.attempts import Attempts
+
+    row = next(row for row in site.deliveries.for_announcement(records.announcement_id(key)))
+    site.deliveries.approve(row, version=int(row["version"]), by="ryan", now=at)
+    attempts = Attempts(site.deliveries)
+    _, entry = attempts.open(row["id"], by="deliver", now=at)
+    return attempts.close(row["id"], entry["number"], "sent", by="deliver", now=at)
+
+
+def _slots(site, key):
+    row = next(row for row in site.deliveries.for_announcement(records.announcement_id(key)))
+    return [slot["story"] for slot in Assembly(site.deliveries).slots(row["id"])]
+
+
+def _with_records(*names):
+    site = Site(qualified=[story(name) for name in names])
+    for name in names:
+        site.backend.add_story(name, stars=4)
+    return site
+
+
+def test_an_unreleased_issue_stays_open_until_the_next_send_time_and_is_then_cancelled():
+    site = _with_records("tide-tables")
+    site.run()
+    (done,) = site.run(now="2026-11-24T09:00:00Z")   # the day after its time: the next issue is open and holds its Stories, and a person may still release the late one
+    assert done.issue == NEXT_KEY and not done.cancelled and issue(site)["state"] == "ready"
+    (done,) = site.run(now="2026-11-30T09:00:00Z")   # the next issue's time
+    assert done.cancelled == [KEY] and site.announcements.by_dedupe_key(KEY)["state"] == "cancelled"
+    assert "cancelled roundup:weekly:2026-W48" in assembler.summary_of([done]) and assembler.declaration([done]) == {}
+    assert any(KEY in str(entry) for entry in assembler.run_writes([done]))
+
+
+def test_an_unreleased_issue_a_person_moved_to_a_later_time_is_not_cancelled():
+    site = _with_records("tide-tables")
+    site.run()
+    site.deliveries.move_release(issue(site), "2026-12-02T09:00:00Z", by="ryan", now=NOW)
+    (done,) = site.run(now="2026-11-30T09:00:00Z")
+    assert not done.cancelled and issue(site)["state"] == "ready"
+
+
+def test_a_story_a_late_issue_sent_leaves_the_next_one_which_waits_with_no_words():
+    site = _with_records("tide-tables")
+    site.run()
+    site.run(now="2026-11-24T09:00:00Z")
+    assert _slots(site, NEXT_KEY) == ["tide-tables"]
+    _send(site, KEY, "2026-11-24T10:00:00Z")
+    row = next(row for row in site.deliveries.for_announcement(records.announcement_id(NEXT_KEY)))
+    assert _slots(site, NEXT_KEY) == [] and row["state"] == "drafted" and site.deliveries.releasable(row, "2026-12-01T09:00:00Z") == (False, "the words are not ready")
+    site.qualified.append(story("old-maps"))
+    site.backend.add_story("old-maps", stars=4)
+    site.services.already_sent = lambda list_id, key, lineages: issue_story.already_sent(site.backend, site.announcements, list_id, key, lineages)
+    (done,) = site.run(now="2026-11-25T09:00:00Z")
+    row = next(row for row in site.deliveries.for_announcement(records.announcement_id(NEXT_KEY)))
+    assert done.added == ["old-maps"] and done.left_out == {"tide-tables": "already sent in an earlier issue"} and row["state"] == "ready"
+
+
+def test_an_entry_a_person_pinned_in_the_next_issue_stays_when_the_late_one_is_sent():
+    site = _with_records("tide-tables")
+    site.run()
+    site.run(now="2026-11-24T09:00:00Z")
+    row = next(row for row in site.deliveries.for_announcement(records.announcement_id(NEXT_KEY)))
+    Assembly(site.deliveries).pin(row["id"], "tide-tables", replaces=1, by="ada", now=NOW)
+    _send(site, KEY, "2026-11-24T10:00:00Z")
+    assert _slots(site, NEXT_KEY) == ["tide-tables"]
+
+
+def test_the_next_issue_does_not_start_while_an_approved_one_is_about_to_go():
+    site = _with_records("tide-tables")
+    site.run()
+    site.deliveries.approve(issue(site), version=1, by="ryan", now=NOW)
+    (done,) = site.run(now="2026-11-23T09:00:00Z")   # the list's tick, at the moment the approved issue goes
+    assert done.code == "earlier_issue_going" and site.announcements.by_dedupe_key(NEXT_KEY) is None and issue(site)["state"] == "ready"
+
+
+PAGE_ADDRESS = f"{ORIGIN}/issues/5c153da7/2026-w48/"
+
+
+def site_with_a_landing_page(**changes):
+    site = Site(lists=document(issueType="newsletter_issue", archiveSection="issues", **changes))
+    site.pages = []
+    site.services.landing_page = lambda entry, key, title, now: PAGE_ADDRESS
+    site.services.write_landing_page = lambda entry, key, markus, now: site.pages.append(markus)
+    return site
+
+
+def test_the_landing_page_carries_each_story_as_the_email_does_with_the_emails_own_intro():
+    import dataclasses
+
+    site = site_with_a_landing_page()
+    site.qualified = [dataclasses.replace(story("tide-tables", 5), paragraph="The tables are out."), story("slow-water", 3)]
+    site.run()
+    page = site.pages[-1]
+    assert page.startswith("2 stories from the past week.") and "## In your email" in page
+    assert f"### [Tide Tables]({ORIGIN}/tide-tables)\n\nAbout tide-tables. The tables are out." in page
+    assert "Also this issue" not in page
+
+
+def test_a_story_whose_address_changed_keeps_one_entry_linked_by_its_current_address_and_is_never_listed_twice():
+    import dataclasses
+
+    site = site_with_a_landing_page()
+    site.qualified = [story("tide-tables", 5), story("slow-water", 4)]
+    site.run()
+    moved = f"{ORIGIN}/articles/tide-tables-renamed"
+    site.qualified = [dataclasses.replace(story("tide-tables", 5), url=moved), story("slow-water", 4)]
+    (done,) = site.run()
+    text = site.deliveries.text(issue(site))
+    assert f"({moved})" in text and f"({ORIGIN}/tide-tables)" not in text and done.version == 2
+    page = site.pages[-1]
+    assert page.count("Tide Tables") == 1 and f"({moved})" in page and "Also this issue" not in page
+
+
+def test_the_stories_left_out_for_size_are_on_the_page_in_the_same_form_and_none_is_in_both_lists():
+    import dataclasses
+
+    site = site_with_a_landing_page(maxEmailBytes=12_000)
+    long_words = "A long account of what happened. " * 120
+    site.qualified = [dataclasses.replace(story(name, 5 if index < 3 else 4), paragraph=long_words) for index, name in enumerate(["tide-tables", "slow-water", "deep-time", "old-maps"])]
+    site.run()
+    site.run()
+    page = site.pages[-1]
+    kept, left = page.split("## Also this issue")[0], page.split("## Also this issue")[1]
+    assert kept.count("### [") >= 1 and left.count("### [") >= 1 and "![" not in left.split("###")[0]
+    titles = ("Tide Tables", "Slow Water", "Deep Time", "Old Maps")
+    assert [title for title in titles if title in kept and title in left] == [] and [title for title in titles if title in kept or title in left] == list(titles)
+
+
+def test_a_refill_repoints_a_persons_or_pinned_slot_at_the_same_storys_current_page_and_changes_nothing_else():
+    import dataclasses
+
+    site = Site()
+    old = f"{ORIGIN}/posts/a1b2c3d4/draft-title"
+    new = f"{ORIGIN}/posts/a1b2c3d4/proper-title"
+    site.qualified = [dataclasses.replace(story("tide-tables", 5), url=old), dataclasses.replace(story("slow-water", 4), url=f"{ORIGIN}/posts/e5f6a7b8/water")]
+    site.run()
+    documents = site.deliveries
+    row = issue(site)
+    Assembly(documents).rewrite(row["id"], "tide-tables", f"[My words]({old}) A person wrote this.", replaces=1, by="ada", url=old, now=NOW)
+    Assembly(documents).pin(row["id"], "slow-water", replaces=2, by="ada", now=NOW)
+    site.qualified = [dataclasses.replace(story("tide-tables", 5), url=new), dataclasses.replace(story("slow-water", 4), url=f"{ORIGIN}/posts/e5f6a7b8/renamed-water")]
+    site.run()
+    text = site.deliveries.text(issue(site))
+    assert f"[My words]({new}) A person wrote this." in text
+    assert f"/posts/e5f6a7b8/renamed-water" in text and f"{old})" not in text
+
+
+def test_a_link_a_person_pointed_somewhere_else_is_not_repointed():
+    import dataclasses
+
+    site = Site()
+    site.qualified = [story("tide-tables", 5)]
+    site.run()
+    row = issue(site)
+    Assembly(site.deliveries).rewrite(row["id"], "tide-tables", "[Their pick](https://elsewhere.example/their-page) Words.", replaces=1, by="ada", url="https://elsewhere.example/their-page", now=NOW)
+    site.qualified = [dataclasses.replace(story("tide-tables", 5), url=f"{ORIGIN}/posts/a1b2c3d4/proper-title")]
+    site.run()
+    assert "[Their pick](https://elsewhere.example/their-page) Words." in site.deliveries.text(issue(site))

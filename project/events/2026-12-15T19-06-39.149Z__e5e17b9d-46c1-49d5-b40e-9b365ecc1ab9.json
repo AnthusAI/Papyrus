@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "e5e17b9d-46c1-49d5-b40e-9b365ecc1ab9",
+  "issue_id": "PPY-e490d081-f5ac-41d8-afb2-9d1d6d166dca",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-15T19:06:39.149Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Newsletter test send has no CLI or MCP command (console panel only)",
+    "description": "2026-12-15. The test send (newsletterTestSend: one [Test] copy to the signed-in editor's own address, no ledger, no unsubscribe headers; docs/newsletter.md 'Test send') exists only as a GraphQL operation used by the newsroom panel (lib/newsletter-client.ts, src/papyrus_content/newsletter/ops_proxy.py). The command registry has no verb for it, so agents with the person's sign-in cannot do what the person can in the console: this is a person-only gate by omission. Add 'papyrus announcements deliveries test-send DELIVERY' (recipient always the signed-in account, never an argument), the same on MCP, and a Gherkin feature. Also missing: no verb lists or shows newsletter issues (newsletterIssues/newsletterIssue/newsletterApproveIssue) from the CLI, so the console link of an issue cannot be found.",
+    "issue_type": "bug",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": "PPY-de0b7afe-12a9-44bf-8e66-ef891f4db6fe",
+    "labels": []
+  }
+}

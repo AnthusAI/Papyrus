@@ -67,6 +67,8 @@ export const knowledgeQuery = defineFunction(
           functionDir: "knowledge-query",
           modules: ["papyrus_knowledge_query", "papyrus_cost_usage"],
           requirements: knowledgeQueryRequirements,
+          noDeps: true,
+          manylinux228: true,
           checkoutExtras: installRequirements,
         },
         [

@@ -22,7 +22,8 @@ for entry in (REPO_ROOT / "src", REPO_ROOT):
     if str(entry) not in sys.path:
         sys.path.insert(0, str(entry))
 
-from papyrus_content import section_concepts, signed_in_concepts  # noqa: E402
+from papyrus_content import signed_in_concepts  # noqa: E402
+from section_concepts_adapter import sections_concepts  # noqa: E402
 from papyrus_content.graphql_authoring import PapyrusGraphQLAuthoringClient  # noqa: E402
 from papyrus_content.knowledge_snapshot import commands  # noqa: E402
 from papyrus_content.signed_in_concepts_test import NODES, Site  # noqa: E402
@@ -94,8 +95,7 @@ def _known(context):
 
 def add_core_concept(context, concept, extra=()):
     context.client.update_record = lambda model, payload: context.section_writes.append((model, payload))   # a section is the editor's own to write
-    with mock.patch.object(section_concepts, "create_authoring_client", return_value=(context.client, None)), mock.patch.object(section_concepts, "find_section", return_value=context.section):
-        run(context, lambda flags: section_concepts.sections_concepts(flags), ["add", "--section", "security", "--concept", concept, "--create", *extra])
+    run(context, lambda flags: sections_concepts(context.client, flags, find_section=lambda client, value: context.section), ["add", "--section", "security", "--concept", concept, "--create", *extra])
     assert context.error is None, context.error
 
 
@@ -176,15 +176,17 @@ def accept_description(context, actor):
         run(context, lambda flags: commands.knowledge_entities_accept_description(flags), ["--key", "editor_concept--containment", "--actor", actor, "--actor-name", "Ada Reader"])
 
 
-@when("the editor tries to accept it as an AI agent")
+@when("the editor's agent accepts it as an AI agent")
 def _accept_ai(context):
     accept_description(context, "ai")
 
 
-@then("the CLI refuses: only a person accepts a description")
-def _refused_ai(context):
-    assert context.error and "Only a person accepts a description" in context.error, context.error
-    assert sent(context) == []
+@then("the CLI sends one change that marks the description as accepted by that agent and does not touch its words")
+def _agent_accepted(context):
+    assert context.error is None, context.error
+    patches = [patch for _field, variables in sent(context) for patch in json.loads(variables["patches"])]
+    assert len(patches) == 1 and set(patches[0]["expected"]) == {"id", "changeReason", "updatedAt"}, patches
+    assert '"descriptionEditedBy":{"actor":"ai"' in patches[0]["expected"]["changeReason"]
 
 
 @when("the editor accepts it as a person")
@@ -350,8 +352,7 @@ def _dry_and_help(context):
         run(context, lambda given, function=function, **kwargs: function(given, **kwargs), ["--help"], client=context.client)
         assert context.error is None, context.error
     add_core_concept(context, "Something new", ["--dry-run"])
-    with mock.patch.object(section_concepts, "create_authoring_client", return_value=(context.client, None)):
-        run(context, lambda flags: section_concepts.sections_concepts(flags), ["add", "--help"])
+    run(context, lambda flags: sections_concepts(context.client, flags), ["add", "--help"])
     with mock.patch.object(commands, "authoring_client", return_value=context.client), mock.patch.object(commands, "select_backend"):
         for command in (commands.knowledge_entities_rename, commands.knowledge_entities_alias):
             run(context, lambda flags, command=command: command(flags), ["--key", "editor_concept--containment", "--name", "Containment", "--add", "boxing", "--actor", "human", "--dry-run"])

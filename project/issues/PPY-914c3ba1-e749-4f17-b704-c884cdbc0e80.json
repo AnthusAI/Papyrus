@@ -3,7 +3,7 @@
   "title": "procedures pauses list answered by the site's automation overview, with sign-in only and on MCP",
   "description": "Epic PPY-83bba1 inventory row 12 (later slice 3). `procedures pauses list` reads S3 through the identity pool and is not offered by the hosted tools (hosted_commands.NOT_IN_THIS_FUNCTION). Build: answer it from the automation-view function (the Automation page already reads the site's agents as the site's tenant). Acceptance: a signed-in editor lists paused automations from the CLI and through call_unified_tool with no AWS credentials.\n\nRules: as every story of PPY-83bba1 (design and reasons in the epic). Gherkin through the real command path (hosted: call_unified_tool with a staff principal; CLI: grammar_cli), no fallback or second way, every AWS permission declared in amplify/, no table scan, bytes in S3 only. Verified live on Machines on Machines with sign-in only and AWS_PROFILE unset.",
   "type": "story",
-  "status": "open",
+  "status": "closed",
   "priority": 3,
   "assignee": null,
   "creator": null,
@@ -13,10 +13,23 @@
     "mcp"
   ],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "be4f5b76-9c7d-44d4-a391-e2e9d33dd65b",
+      "author": "home",
+      "text": "Done, checked 2026-12-22: the pauses list runs signed in with no AWS profile on the 6.40.0 CLI and through MoM's connector.",
+      "created_at": "2026-12-22T09:28:01.883617Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-opus-5-6",
+        "name": "Papyrus lead"
+      }
+    }
+  ],
   "created_at": "2026-12-11T22:44:00.050514Z",
-  "updated_at": "2026-12-11T22:44:00.050571Z",
-  "closed_at": null,
+  "updated_at": "2026-12-22T09:28:02.137383Z",
+  "closed_at": "2026-12-22T09:28:02.137349Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {}

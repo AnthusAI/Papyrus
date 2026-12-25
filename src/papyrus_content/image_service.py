@@ -65,8 +65,6 @@ def _opportunity_review(door, name, arguments, identity, dispatch):
     expected, field = OPPORTUNITY_REVIEW_DOORS[name]
     if door != expected:
         return {"ok": False, "error": "invalid_input", "message": "Use the matching editor review action."}
-    if arguments.get("actorKind") not in (None, "person"):
-        return {"ok": False, "error": "person_only", "message": "Only a signed-in person reviews opportunities."}
     if door == "announcementsWrite":
         request_id = arguments.get("requestId")
         if not isinstance(request_id, str) or not 1 <= len(request_id) <= 128:
@@ -86,9 +84,10 @@ def _opportunity_review(door, name, arguments, identity, dispatch):
 
 
 def announcement_write_door_operations() -> tuple[str, ...]:
+    from .announcements.learned_door import WRITE_OPERATIONS as LEARNED_WRITE_OPERATIONS
     from .announcements.review_handlers import DOOR_WRITE_OPERATIONS
 
-    return DOOR_WRITE_OPERATIONS
+    return (*DOOR_WRITE_OPERATIONS, *LEARNED_WRITE_OPERATIONS)
 
 
 PICTURE_OPERATIONS = ("image_candidate_add",)
@@ -159,7 +158,10 @@ def site_delivery_timers(env: Any) -> Any:
 
 
 APPLY_OPERATION_NAMES = ("image_apply", "image_unapply", "image_story_save")
-APPLY_THROUGH = {"cli-session": "cli", "mcp-session": "mcp", "newsroom-session": "newsroom"}
+# What the apply operations record as the way in. A site whose web, CLI and console sign in with one client ("unseparated-session", as Anthus is deployed) cannot tell the three
+# apart, so it is recorded honestly as "signed-in" (as category-action's via-note does). The lanes only separate who may approve a publish; applying never publishes, so an
+# editor's session on any client may apply, and who acted is the verified declaration.
+APPLY_THROUGH = {"cli-session": "cli", "mcp-session": "mcp", "newsroom-session": "newsroom", "unseparated-session": "signed-in"}
 
 
 def _apply_operation(name: str, payload: Any, identity: dict, caller: Caller, env: Any, client: Any, files: Any, apply_collaborators: dict) -> dict:
@@ -186,12 +188,14 @@ def _apply_operation(name: str, payload: Any, identity: dict, caller: Caller, en
 
 def handle(event: dict, *, env: Any = None, client_factory: Callable[[], Any] | None = None, files_factory: Callable[[Any], Any] | None = None,
            delivery_files_factory: Callable[[Any], Any] | None = None, delivery_timers_factory: Callable[[], Any] | None = None,
-           opportunity_dispatch: Callable[..., Any] | None = None, picture_fetcher: Any = None, apply_collaborators: dict | None = None) -> dict:
+           opportunity_dispatch: Callable[..., Any] | None = None, picture_fetcher: Any = None, apply_collaborators: dict | None = None,
+           issue_persist: Callable[..., None] | None = None) -> dict:
     """AppSync resolver entry for the four door fields. Returns the envelope as the field's JSON.
 
     ``files_factory(client)`` supplies where guideline documents are kept (S3 by default); tests pass an in-memory one. ``apply_collaborators`` gives tests the media placer and the Story
     versions apply writes with (by default the site's media bucket and Story table named by this function's environment). ``delivery_timers_factory()`` supplies the site's
-    follow-up timers for the announcements write door: by default the ones this function's environment names, and none when a test gives its own client."""
+    follow-up timers for the announcements write door: by default the ones this function's environment names, and none when a test gives its own client. ``issue_persist`` is a spec's in-memory
+    write of an issue Story's next version (the real one is ``issue_story_door.through_graphql``: the site's issueStorySave mutation)."""
     env = os.environ if env is None else env
     identity = event.get("identity") or {}
     claims = identity.get("claims") or {}
@@ -243,17 +247,21 @@ def handle(event: dict, *, env: Any = None, client_factory: Callable[[], Any] | 
             payload, _, provenance = _declared(payload)   # the agent's declared provenance is recorded on the version it saves, beside the person whose session it runs in
             with editing_as(provenance):
                 return execute(name, payload, caller, guidelines_with_client(client, files))
+        from .announcements import learned_door
+
+        if name in (*learned_door.READ_OPERATIONS, *learned_door.WRITE_OPERATIONS):   # the learned rules page: an admin's, read and changed through the policy function (PPY-e705a8)
+            return execute(name, payload, caller, learned_door.handlers(client, files=files, environment=env, identity=identity))
         if door == "announcementsWrite":
             # A person's decision about a Delivery, which the person's own credential may not write (Delivery records are the pipeline's): the door checks who is
             # asking and writes with this function's role (announcements/review_handlers.door_write_handlers).
             from .announcements.review_handlers import door_write_handlers
 
             timers = delivery_timers_factory() if delivery_timers_factory else (site_delivery_timers(env) if client_factory is None else None)
-            return execute(name, payload, caller, door_write_handlers(client, delivery_files_factory(client) if delivery_files_factory else None, timers, env))
+            return execute(name, payload, caller, door_write_handlers(client, delivery_files_factory(client) if delivery_files_factory else None, timers, env, issue_persist=issue_persist))
         if DOOR_GROUP[door] == "announcements":
             from .announcements.list_handlers import with_client as announcements_with_client
 
-            return execute(name, payload, caller, announcements_with_client(client, guideline_files=files, delivery_files=delivery_files_factory(client) if delivery_files_factory else None))
+            return execute(name, payload, caller, announcements_with_client(client, guideline_files=files, delivery_files=delivery_files_factory(client) if delivery_files_factory else None, environ=env))
         if name in PICTURE_OPERATIONS:
             return _run_picture_operation(name, payload, caller, client, files, picture_fetcher)
         if name in APPLY_OPERATION_NAMES:

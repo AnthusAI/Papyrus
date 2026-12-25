@@ -11,12 +11,14 @@ READS = {"references show", "references search", "references list"}
 DECISIONS = {"references approve", "references reject", "references set-rating"}
 WRITES = {"references create", "references clear-rating", "references set-section", "references concepts link", "references concepts unlink", "references related link"}
 KNOWLEDGE = {"knowledge proposals list", "knowledge proposals show", "knowledge proposals approve", "knowledge proposals reject", "knowledge related list",
-             "knowledge concepts adopt", "knowledge sections list", "knowledge sections show", "knowledge sections create", "knowledge relations list"}
+             "knowledge concepts adopt", "knowledge sections list", "knowledge sections show", "knowledge sections create", "knowledge relations list",
+             "knowledge sections update", "knowledge sections list-concepts", "knowledge sections link-concept", "knowledge sections unlink-concept"}
 UNKEYED_OTHERS = {"knowledge concepts show", "knowledge concepts search", "stories evidence list", "assignments list", "assignments show", "reviews list", "reviews show", "reviews answer"}
 LINKS = {"stories references link", "stories references unlink", "stories concepts link", "stories concepts unlink"}
 DISCOVERY = {"stories list", "stories search", "references list", "references search"}
-NEVER = {"knowledge concepts merge", "stories save-revision-from-files", "announcements preview", "announcements opportunities search"}
+NEVER = {"stories save-revision-from-files"}
 VISUAL_ONLY_LOCALLY = hosted.HOSTED_UNAVAILABLE_COMMANDS
+WIRED = {"PAPYRUS_IMAGE_ROUNDS_ENABLED": "true", "PAPYRUS_AGENT_PUBLICATION_ID": "news", "PAPYRUS_GRAPHQL_ENDPOINT": "https://x", "PAPYRUS_IMAGE_KEY_PARAMETERS": '{"openai": "/k"}'}
 
 
 def offered(*, tenant=None, single=False, switch=False, bucket=True, draft=False, request=False, **environment):
@@ -28,8 +30,8 @@ def offered(*, tenant=None, single=False, switch=False, bucket=True, draft=False
 def test_every_command_is_offered_by_default_except_what_a_site_cannot_serve():
     found = offered(switch=True, draft=True, request=True)
     assert found <= STAFF_COMMAND_WORDS
-    assert not found & (NEVER | VISUAL_ONLY_LOCALLY)
-    assert STAFF_COMMAND_WORDS - found - NEVER - VISUAL_ONLY_LOCALLY - hosted.SYSTEM_READ_COMMANDS == set()   # a new grammar command is offered unless a set removes it
+    assert not found & (NEVER | VISUAL_ONLY_LOCALLY | hosted.IMAGE_ROUND_COMMANDS)
+    assert STAFF_COMMAND_WORDS - found - NEVER - VISUAL_ONLY_LOCALLY - hosted.IMAGE_ROUND_COMMANDS - hosted.SYSTEM_READ_COMMANDS == set()   # a new grammar command is offered unless a set removes it
 
 
 @pytest.mark.parametrize("tenant,single,switch", list(itertools.product((None, "t"), (False, True), (False, True))))
@@ -77,10 +79,18 @@ def test_save_and_request_publish_need_their_switches_and_request_needs_no_tenan
 
 
 def test_visual_commands_need_a_single_publication_on_a_tenant_backend():
-    visual = hosted.VISUAL_COMMANDS - hosted.HOSTED_UNAVAILABLE_COMMANDS
+    visual = hosted.VISUAL_COMMANDS - hosted.HOSTED_UNAVAILABLE_COMMANDS - hosted.IMAGE_ROUND_COMMANDS
     assert visual and visual <= offered()
     assert not visual & offered(tenant="t")
     assert visual <= offered(tenant="t", single=True)
+
+
+def test_images_generate_is_offered_only_where_the_site_hands_rounds_to_its_runner():
+    assert not hosted.IMAGE_ROUND_COMMANDS & offered()
+    assert hosted.IMAGE_ROUND_COMMANDS <= offered(**WIRED)
+    for missing in ("PAPYRUS_AGENT_PUBLICATION_ID", "PAPYRUS_GRAPHQL_ENDPOINT", "PAPYRUS_IMAGE_KEY_PARAMETERS", "PAPYRUS_IMAGE_ROUNDS_ENABLED"):
+        assert not hosted.IMAGE_ROUND_COMMANDS & offered(**{**WIRED, missing: ""})
+    assert not hosted.IMAGE_ROUND_COMMANDS & offered(tenant="t", **WIRED)   # a backend that serves several publications has no round of its own
 
 
 def test_a_system_read_needs_its_source_to_be_configured():

@@ -21,6 +21,7 @@ Staff connections renew beyond the first sign-in token.
 - [A site opts in to a distinct MCP staff sign-in client](mcp-staff-client.feature)
 - [Verify the staff provider's tokens against one pool and client](mcp-staff-provider.feature)
 - [Renew a connected staff identity](mcp-staff-renewal.feature)
+- [Connecting an AI client as staff does not fail on a reused sign-in](mcp-staff-sign-in-freshness.feature)
 
 ## The tools an agent is given
 
@@ -34,6 +35,7 @@ Two tools, one command grammar, acting with the person's authority.
 - [A Story draft in the site's layout](story-preview.feature)
 - [Agents run automation and distribution through the grammar](mcp-unified-automation.feature)
 - [Agents work with pictures, figures and guidelines](mcp-visual-commands.feature)
+- [An agent with only the connector makes a picture](mcp-images-generate.feature)
 - [An agent that could not fetch a file asks the person for it](mcp-files-request.feature)
 - [Skills come from one place](skills-one-source.feature)
 

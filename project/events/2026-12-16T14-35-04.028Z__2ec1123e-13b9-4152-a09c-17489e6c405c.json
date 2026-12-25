@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "event_id": "2ec1123e-13b9-4152-a09c-17489e6c405c",
+  "issue_id": "PPY-f4f0fd81-d44f-47ac-b738-3ba906fc9033",
+  "event_type": "comment_added",
+  "occurred_at": "2026-12-16T14:35:04.028Z",
+  "actor_id": "home",
+  "payload": {
+    "comment_id": "18ac75b0-e7c4-4172-ab10-b8d1cf4a7f79",
+    "comment_author": "home",
+    "agent": {
+      "platform": "chatgpt",
+      "model": "assistant",
+      "name": "dot"
+    }
+  }
+}

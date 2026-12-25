@@ -47,8 +47,10 @@ def record(key: str, days: int, *, stars: int | None = None, status: str = "acce
 
 
 def snapshot(stars: dict[str, int], *, pending: dict[str, int] | None = None) -> bytes:
-    records = [record(key, days, stars=stars.get(key)) for key, days in ACCEPTED]
+    """The public file: no record carries stars (``build`` gives them to the site as its private ratings)."""
+    records = [record(key, days) for key, days in ACCEPTED]
     records += [record(key, 0, status="recommended") for key in (pending or {})]
+    records = [{name: value for name, value in found.items() if name != "stars"} for found in records]
     return json.dumps({"generatedAt": f"{AS_OF.isoformat()}T12:00:00.000Z", "corpus": "c", "fields": [], "references": records}).encode("utf-8")
 
 
@@ -66,7 +68,7 @@ def build(stars: dict[str, int], *, prominence: dict | None = None, hooks: bool 
     files = {f"pages/{name}.md": text.encode("utf-8") for name, text in PAGES.items()}
     if hooks:
         files["hooks.py"] = PROMINENT_REFERENCES_HOOK.encode("utf-8")
-    return ProjectedSite(settings=settings(prominence, hooks), content=SITE_DIRECTORY / "content", extra_files=files, seed={SNAPSHOT_KEY: snapshot(stars)}, clock=lambda: day)
+    return ProjectedSite(settings=settings(prominence, hooks), content=SITE_DIRECTORY / "content", extra_files=files, seed={SNAPSHOT_KEY: snapshot(stars)}, clock=lambda: day, ratings=dict(stars))
 
 
 # ------------------------------------------------------------------ readers of the markup

@@ -10,20 +10,20 @@ Feature: An editor has one Save, and always sees Save and Cancel while a Story h
   silently drops what is typed. Closing the drawer, or opening another Story from the board, asks before it throws unsaved changes away. These
   scenarios use the local preview data in an isolated browser at 375 and 1440 pixels and never touch production.
 
-  Scenario: Editing the subtitle in the drawer shows Save and Cancel pinned in view, and saving keeps the change
+  Scenario: Editing the dek in the drawer shows Save and Cancel pinned in view, and saving keeps the change
     Given the Stories board with a draft Story
-    When the editor opens the draft Story and changes its subtitle
+    When the editor opens the draft Story and changes its dek
     Then a bar saying "Unsaved changes" with Cancel and Save is in view at the bottom of the drawer, and the toolbar has one Save button
-    And pressing Save saves the Story once, in place, keeps the new subtitle and the bar goes away
+    And pressing Save saves the Story once, in place, keeps the new dek and the bar goes away
 
-  Scenario: Cancel puts back the subtitle as it was last saved
+  Scenario: Cancel puts back the dek as it was last saved
     Given the Stories board with a draft Story
-    When the editor opens the draft Story, changes its subtitle and presses Cancel
-    Then the subtitle is as it was last saved, nothing was saved and the bar goes away
+    When the editor opens the draft Story, changes its dek and presses Cancel
+    Then the dek is as it was last saved, nothing was saved and the bar goes away
 
   Scenario: Saving a live Story makes a new draft version and leaves the live page alone
     Given the Story editor open on a published Story
-    When the editor changes its subtitle and presses Save in the bar
+    When the editor changes its dek and presses Save in the bar
     Then the bar said that saving makes a new draft version that readers see once it is published
     And the Story was saved once as a new version, never in place, nothing was published, and the editor shows the new draft version
 
@@ -34,11 +34,11 @@ Feature: An editor has one Save, and always sees Save and Cancel while a Story h
 
   Scenario: Closing the drawer asks before it throws unsaved changes away
     Given the Stories board with a draft Story
-    When the editor changes the subtitle of the draft Story and closes the drawer
+    When the editor changes the dek of the draft Story and closes the drawer
     Then the editor is asked whether to discard the changes, and answering no keeps the drawer open with the change
     And answering yes closes the drawer
 
   Scenario: On a phone the bar fits and nothing scrolls sideways
     Given the Stories board with a draft Story
-    When the editor opens the draft Story on a phone and changes its subtitle
+    When the editor opens the draft Story on a phone and changes its dek
     Then the bar with Cancel and Save is in view at the bottom of the screen and nothing scrolls sideways

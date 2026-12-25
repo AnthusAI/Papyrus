@@ -13,6 +13,7 @@ import yaml
 
 from papyrus_content import monitoring_router as mr
 from papyrus_content.monitoring_cloud import DynamoStore, run_collection
+from papyrus_content.monitoring_router import validate_router_publications
 from papyrus_content.monitoring_router import (
     CyclotronClient, RouterStore, build_decide_request, request_id, run_router, validate_request,
     validate_router_config)
@@ -127,10 +128,11 @@ class FakeTable:
         del self.items[(Key["pk"], Key["sk"])]
 
     def query(self, KeyConditionExpression, ExpressionAttributeValues, IndexName=None, ScanIndexForward=True, Limit=None, **_):
-        if IndexName is None:   # the base table: one partition, sort keys that start with a prefix
-            assert KeyConditionExpression == "pk = :pk AND begins_with(sk, :prefix)"
+        if IndexName is None:   # the base table: one partition, sort keys that start with a prefix (or all of them)
+            assert KeyConditionExpression in ("pk = :pk AND begins_with(sk, :prefix)", "pk = :pk")
+            prefix = ExpressionAttributeValues.get(":prefix", "")
             rows = [deepcopy(v) for k, v in sorted(self.items.items())
-                    if k[0] == ExpressionAttributeValues[":pk"] and k[1].startswith(ExpressionAttributeValues[":prefix"])]
+                    if k[0] == ExpressionAttributeValues[":pk"] and k[1].startswith(prefix)]
             page = getattr(self, "page_size", None)    # a table that answers a few rows at a time, as DynamoDB does at 1 MB
             if page:
                 start = int(_.get("ExclusiveStartKey") or 0)
@@ -203,6 +205,10 @@ class FakeCyclotron:
         self.post_override, self.poll_override = {}, {}
         self.feedback_override = None
         self.status_answers = {}              # pub -> (status, body) for the read-only `status` operation; default is a fresh snapshot
+        self.set_policy_answers = {}          # pub -> (status, body) for `setPolicy`; the default is a lab that does not know the operation yet
+        self.set_policy_bodies = []
+        self.set_item_text_answers = {}       # pub -> (status, body) for `setItemText`; the default is a lab that does not know the operation yet
+        self.set_item_text_bodies = []
         self.report_answers = {}              # pub -> (status, body) for the read-only `report` operation; default is a fresh report
         self.pending_polls = 0
         self.polls_needed = 0                 # each job answers "running" this many times before it completes
@@ -275,6 +281,12 @@ class FakeCyclotron:
                 return self.status_answers.get(pub) or (200, status_answer(pub))
             if data["operation"] == "report":
                 return self.report_answers.get(pub) or (200, report_answer(pub))
+            if data["operation"] == "setPolicy":
+                self.set_policy_bodies.append((pub, data))
+                return self.set_policy_answers.get(pub) or (400, {"detail": "publication contract with a machine request id required"})
+            if data["operation"] == "setItemText":
+                self.set_item_text_bodies.append((pub, data))
+                return self.set_item_text_answers.get(pub) or (400, {"detail": "publication contract with a machine request id required"})
             if data["operation"] == "feedback":
                 return self.feedback_override or (200, {"status": "recorded", "feedbackId": "fb-" + data["requestId"][:8]})
             if pub in self.post_override:
@@ -887,16 +899,23 @@ def test_feedback_is_still_sent_while_decisions_are_held(table):
 
 
 @pytest.mark.parametrize("record", [
-    ref("accepted", "Ryan via TI-c46828 E2E agent", kind="agent"), ref("accepted", "ChatGPT", kind="agent"),
     ref("accepted", "auto:cyclotron", kind="cyclotron"), ref("accepted", "auto:rule", kind="rule"),
     ref("accepted", "biblicus-import", kind="catalog"), ref("accepted", "papyrus-monitoring-worker", kind=None),
     ref("accepted", "auto:linked", kind=None)])
-def test_feedback_skips_votes_a_person_did_not_cast(table, record):
+def test_feedback_skips_votes_a_machine_cast(table, record):
     store, cyclotron = delivered_table(table)
     result = feedback_run(table, store, cyclotron, {"reference-anth-us-101": record})
     assert result["feedback"]["sent"] == 0 and result["feedback"]["failed"] == 0 and result["feedback"]["unclassified"] == 0   # a machine's vote: never a candidate
     assert not [c for c in cyclotron.posts() if c[2]["operation"] == "feedback"]
     assert not [k for k in table.items if k[1].startswith("FB#")]
+
+
+@pytest.mark.parametrize("label", ["Ryan via TI-c46828 E2E agent", "ChatGPT"])
+def test_feedback_sends_an_agents_vote_as_a_label(table, label):
+    store, cyclotron = delivered_table(table)
+    result = feedback_run(table, store, cyclotron, {"reference-anth-us-101": ref("accepted", label, kind="agent")})
+    assert result["feedback"]["sent"] >= 1 and result["feedback"]["unclassified"] == 0   # Ryan, 2026-12-23: an agent's label counts
+    assert [c for c in cyclotron.posts() if c[2]["operation"] == "feedback"]
 
 
 @pytest.mark.parametrize("label", ["Ryan via TI-c46828 E2E agent", "Papyrus content CLI", "ryan@example.com", "ChatGPT"])
@@ -1175,7 +1194,7 @@ def test_router_zip_imports_with_only_the_standard_library(tmp_path):
     assert not [name for name in names if name.split("/")[0] in {"youtube_transcript_api", "defusedxml", "requests", "urllib3", "certifi", "charset_normalizer"}], \
         "the router zip carries no YouTube transcript package, nor the packages only it needed"
     assert any(name.startswith("yaml/") for name in names) and any(name.startswith("idna/") for name in names)
-    assert out.stat().st_size < 6_460_000  # (PPY-dd0653 and PPY-7b05f7: the agent context loader, the runbook generator and the `agents_runbook` row, about 30 KB; PPY-34785c: the neighbour evidence module and its gate in the section selector and the vote's recorded neighbourhood, about 20 KB; PPY-617c64 and PPY-08bb30: the references and knowledge handlers, the review writes and the grammar words net about 1 KB over the CLI commands they replace; PPY-ab68be: announcement hashtags chosen by their activity on X add the candidate proposal, the count through the broadcast function and the choice, measured 6,370,413 bytes; PPY-daf8fc: announcement rules as a list add the operation `announcements_settings_check`, the rule schemas and the rule-flag fields of the operation table, about 5 KB; PPY-45c2ef: monitor stories under the spend ledger bring the spend brake, ledger, unusual-cost flag and agent-policy reader, about 20 KB; the operation table grows with each operation the router carries but never calls: PPY-e4ae3a added three, PPY-51f96f one; PPY-9b8e59's review index and engine wake a few hundred bytes; PPY-97180c's agents_wake_overdue) PyYAML, the drafting modules, and the editorial gate's wheels (Humanus, the Jev client, pydantic-core, rpds); no YouTube transcript package (PPY-d294d8: YouTube refuses cloud addresses)
+    assert out.stat().st_size < 6_750_000  # (12-24: the newsletter and LinkedIn code merged that day add about 3.5 KB, which crossed 6,700,000; batch 12-15 e: the measured related_content step and the automatic Reference links add about 4 KB, which crossed 6,600,000; 6.26: the quality decision, gated-write door, lists handlers and coverage lookup add about 130 KB; PPY-dd0653 and PPY-7b05f7: the agent context loader, the runbook generator and the `agents_runbook` row, about 30 KB; PPY-34785c: the neighbour evidence module and its gate in the section selector and the vote's recorded neighbourhood, about 20 KB; PPY-617c64 and PPY-08bb30: the references and knowledge handlers, the review writes and the grammar words net about 1 KB over the CLI commands they replace; PPY-ab68be: announcement hashtags chosen by their activity on X add the candidate proposal, the count through the broadcast function and the choice, measured 6,370,413 bytes; PPY-daf8fc: announcement rules as a list add the operation `announcements_settings_check`, the rule schemas and the rule-flag fields of the operation table, about 5 KB; PPY-45c2ef: monitor stories under the spend ledger bring the spend brake, ledger, unusual-cost flag and agent-policy reader, about 20 KB; the operation table grows with each operation the router carries but never calls: PPY-e4ae3a added three, PPY-51f96f one; PPY-9b8e59's review index and engine wake a few hundred bytes; PPY-97180c's agents_wake_overdue) PyYAML, the drafting modules, and the editorial gate's wheels (Humanus, the Jev client, pydantic-core, rpds); no YouTube transcript package (PPY-d294d8: YouTube refuses cloud addresses)
     code = (
         "import sys; sys.path.insert(0, sys.argv[1])\n"
         "import papyrus_content.monitoring_router as r, papyrus_content.monitoring_intake as i, papyrus_content.editorial_context as e\n"
@@ -2379,7 +2398,14 @@ def decision_event(**detail):
     return {"source": "cyclotron.lab", "detail-type": "Decision Ready", "detail": base | detail}
 
 
+def enrol(table, *ids):
+    """What `monitors create` and `monitors migrate` do: a roster row (``MONITORS`` / ``MONITOR#<id>``) for each monitor, by default every one that has a router config in the table."""
+    for monitor_id in ids or sorted({k[0].removeprefix("MONITOR#") for k in table.items if k[1] == mr.ROUTER_CONFIG_SK}):
+        table.put_item({"pk": "MONITORS", "sk": f"MONITOR#{monitor_id}", "sourceType": "feed"})
+
+
 def ring(table, event, collected=None):
+    enrol(table)
     calls = []
     outcome = mr.handle_decision_ready(mr.RouterStore(table), event, lambda m, job=None: calls.append(m) or {"status": "checked"})
     return outcome, calls
@@ -2427,11 +2453,13 @@ def test_doorbell_survives_a_failing_delivery(table):
     table.put_item(router_config())
     def boom(m, job=None):
         raise RuntimeError("down")
+    enrol(table)
     assert mr.handle_decision_ready(mr.RouterStore(table), decision_event(), boom)["collected"] == {"hn": "error"}
 
 
 def bell(table, store, cyclotron, job_id, now=2200, deliver=None):
     """The Lambda's wiring: a Decision Ready event for `job_id` delivers that one route."""
+    enrol(table)
     return mr.handle_decision_ready(store, decision_event(jobId=job_id), lambda monitor, job: run_with(
         table, store, cyclotron, now=now, deliver=deliver, task="doorbell", job_id=job))
 
@@ -2624,9 +2652,9 @@ def test_feedback_is_sent_for_ui_editor_actors_with_a_non_pii_subject(table):
 
 def test_feedback_skips_machine_and_missing_actors(table):
     store, cyclotron = delivered_table(table)
-    references = {"reference-anth-us-101": ref("accepted", "ai", kind="agent"),
+    references = {"reference-anth-us-101": ref("accepted", "auto:rule", kind="agent"),
                   "reference-p-apyr-us-101": ref("accepted", "papyrus-monitoring-worker", kind=None),
-                  "reference-threat-intelligence-101": ref("accepted", "Papyrus newsroom", kind="agent")}
+                  "reference-threat-intelligence-101": ref("accepted", "papyrus-monitoring-worker", kind="agent")}
     result = feedback_run(table, store, cyclotron, references)
     assert result["feedback"]["sent"] == 0 and result["feedback"]["skipped"] == 0   # machines' acceptances are not votes: never candidates
     assert not [c for c in cyclotron.posts() if c[2]["operation"] == "feedback"]
@@ -3429,20 +3457,35 @@ def test_the_doorbell_rings_every_monitor_that_can_hold_a_router_config_includin
     assert outcome["status"] == "delivered"
 
 
-def test_the_roster_is_every_monitor_the_stack_schedules_and_names_no_one_twice():
-    template = (Path(__file__).resolve().parents[3] / "infra" / "monitoring" / "papyrus-monitoring.yaml").read_text()
-    scheduled = set(re.findall(r'"monitorId":"([a-z0-9-]+)"', template))
-    roster = mr.monitor_roster()
-    assert scheduled <= set(roster), scheduled - set(roster)
-    assert len(set(roster)) == len(roster)
-    assert not re.search(r"web-(anth-us|shipped|distinctive)", Path(mr.__file__).read_text())   # the code names no site's monitor: the roster file does
+def test_the_roster_is_the_monitors_records_in_the_table_and_the_doorbell_rings_only_those(table):
+    table.put_item(router_config())
+    table.put_item(router_config() | {"pk": "MONITOR#ttab"})
+    table.put_item(router_config() | {"pk": "MONITOR#not-on-the-roster"})
+    enrol(table, "hn", "ttab")
+    assert mr.monitor_roster(mr.RouterStore(table)) == ("hn", "ttab")
+    calls = []
+    mr.handle_decision_ready(mr.RouterStore(table), decision_event(), lambda m, job=None: calls.append(m) or {"status": "checked"})
+    assert calls == ["hn", "ttab"]
 
 
-def test_the_roster_ships_in_the_router_zip():
-    sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "infra" / "monitoring"))
+def test_the_due_job_collect_looks_only_at_the_rostered_monitors(table):
+    table.put_item(router_config() | {"mode": "live"})
+    store = mr.RouterStore(table)
+    store.has_due_job = lambda monitor_id, now: True
+    assert mr.monitors_with_due_jobs(store, 0) == []
+    enrol(table, "hn")
+    assert mr.monitors_with_due_jobs(store, 0) == ["hn"]
+
+
+def test_no_router_config_file_is_read_or_shipped():
+    root = Path(__file__).resolve().parents[3]
+    sys.path.insert(0, str(root / "infra" / "monitoring"))
     import build
-    assert (build.ROUTER_CONFIG / "monitors.txt").is_file()
-    assert "router-config/monitors.txt" in Path(build.__file__).read_text()
+    assert not hasattr(build, "ROUTER_CONFIG") and "monitoring_router_config" not in build.ROUTER_ROOTS
+    assert not (root / "infra" / "monitoring" / "router-config").exists() and not (root / "src" / "papyrus_content" / "monitoring_router_config.py").exists()
+    template = (root / "infra" / "monitoring" / "papyrus-monitoring.yaml").read_text()
+    assert "RouterConfigApplier" not in template and "BookmarkMonitorConfig" not in template and "PAPYRUS_BOOKMARK_MONITORS" not in template
+    assert not re.search(r"web-(anth-us|shipped|distinctive)", Path(mr.__file__).read_text())   # the code names no site's monitor: the roster rows do
 
 
 def test_web_distinctive_with_no_cyclotron_is_unchanged_by_the_settle_path(table3):
@@ -3479,6 +3522,7 @@ def test_the_safety_net_schedule_starts_one_collect_per_live_cyclotron_monitor_w
     blockless = router_config(decisions="hold") | {"pk": "MONITOR#web-distinctive"}
     del blockless["cyclotron"]
     table.put_item(blockless)
+    enrol(table)
     for monitor in ("web-shipped", "papers-arxiv-security", "web-distinctive"):   # one overdue job each; web-anth-us has nothing due
         table.put_item(mr.job_pointer(monitor, f"job-{monitor}", {"sourceId": "1", "revision": 1}, 0, next_poll_at=1000))
     table.put_item(mr.job_pointer("web-anth-us", "job-later", {"sourceId": "2", "revision": 1}, 0, next_poll_at=4_000_000_000))
@@ -3522,3 +3566,243 @@ def test_the_router_config_lists_the_publications_that_read_cluster_context():
     raw["cyclotron"]["contextPublications"] = ["Bad Name"]
     with pytest.raises(ValueError, match="contextPublications"):
         validate_router_config(raw)
+
+
+# --- sending each site's written policy to its classifier ------------------------------------------------------------------
+
+POLICY_SENT_BY_TEST = "Synthetic policy text for tests."
+
+
+def policy_run(table, store, cyclotron, *, texts=None, switched_on=True, now=6000, monitor_id="hn"):
+    config = validate_router_config(table.get_item({"pk": "MONITOR#hn", "sk": "CONFIG#router"})["Item"])
+    client = CyclotronClient(config, sign=lambda m, u, b: {}, http=cyclotron.http, sleep=lambda s: None, clock=lambda: 0)
+    return mr.run_policy_send(store, config, client, monitor_id=monitor_id, now=now,
+                              read_policy_text=lambda publication: (texts or {}).get(publication["publicationId"], POLICY_SENT_BY_TEST),
+                              switched_on=lambda: switched_on)
+
+
+def test_nothing_is_sent_while_the_shared_switch_is_off(table):
+    store, cyclotron = setup_router(table)
+    assert policy_run(table, store, cyclotron, switched_on=False) == {"status": "disabled"}
+    assert cyclotron.set_policy_bodies == []
+
+
+def test_a_sites_own_routing_entry_switch_sends_only_that_sites_policy(table):
+    store, cyclotron = setup_router(table)
+    for publication_id in PUBS:
+        cyclotron.set_policy_answers[publication_id] = (200, {"revision": 1, "status": "saved"})
+    config = validate_router_config(table.get_item({"pk": "MONITOR#hn", "sk": "CONFIG#router"})["Item"])
+    assert all("sendPolicyToCyclotron" not in publication for publication in config["publications"])
+    client = CyclotronClient(config, sign=lambda m, u, b: {}, http=cyclotron.http, sleep=lambda s: None, clock=lambda: 0)
+    read = lambda publication: POLICY_SENT_BY_TEST
+    assert mr.run_policy_send(store, config, client, monitor_id="hn", now=1, read_policy_text=read, switched_on=lambda: False) == {"status": "disabled"}
+    config["publications"][0]["sendPolicyToCyclotron"] = True
+    result = mr.run_policy_send(store, config, client, monitor_id="hn", now=1, read_policy_text=read, switched_on=lambda: False)
+    states = {pub: outcome["state"] for pub, outcome in result["publications"].items()}
+    assert states[config["publications"][0]["publicationId"]] == "sent" and list(states.values()).count("disabled") == len(PUBS) - 1
+
+
+def test_the_routing_entry_switch_survives_validation_and_must_be_true_or_false():
+    entry = {"publicationId": "example-site", "site": "example.test", "appsyncEndpoint": "https://abc.appsync-api.us-east-1.amazonaws.com/graphql"}
+    assert validate_router_publications({"publications": [{**entry, "sendPolicyToCyclotron": True}]})[0]["sendPolicyToCyclotron"] is True
+    assert validate_router_publications({"publications": [{**entry, "sendPolicyToCyclotron": False}]})[0]["sendPolicyToCyclotron"] is False
+    assert "sendPolicyToCyclotron" not in validate_router_publications({"publications": [entry]})[0]
+    with pytest.raises(ValueError, match="sendPolicyToCyclotron must be true or false"):
+        validate_router_publications({"publications": [{**entry, "sendPolicyToCyclotron": "yes"}]})
+
+
+def test_a_lab_without_the_operation_is_not_available_yet_and_leaves_no_record_or_failure(table):
+    store, cyclotron = setup_router(table)
+    result = policy_run(table, store, cyclotron)
+    assert {outcome["state"] for outcome in result["publications"].values()} == {"not_available"}
+    assert not [key for key in table.items if key[1].startswith("POLICY#")]
+
+
+def test_any_other_400_is_a_failure_and_not_a_missing_operation(table):
+    store, cyclotron = setup_router(table)
+    cyclotron.set_policy_answers["anth-us"] = (400, {"detail": "policy is not valid"})
+    outcome = policy_run(table, store, cyclotron)["publications"]["anth-us"]
+    assert outcome["state"] == "failed" and "policy is not valid" in outcome["reason"]
+
+
+def test_each_sites_policy_is_sent_once_to_its_own_output_and_not_again_until_it_changes(table):
+    store, cyclotron = setup_router(table)
+    for publication_id in PUBS:
+        cyclotron.set_policy_answers[publication_id] = (200, {"revision": 4})
+    first = policy_run(table, store, cyclotron)
+    assert {outcome["state"] for outcome in first["publications"].values()} == {"sent"}
+    assert sorted(pub for pub, _ in cyclotron.set_policy_bodies) == sorted(PUBS)
+    for pub, body in cyclotron.set_policy_bodies:
+        assert body["payload"] == {"output": f"{pub}-relevance", "policy": POLICY_SENT_BY_TEST}
+    again = policy_run(table, store, cyclotron, now=7000)
+    assert {outcome["state"] for outcome in again["publications"].values()} == {"unchanged"} and len(cyclotron.set_policy_bodies) == len(PUBS)
+    changed = policy_run(table, store, cyclotron, now=8000, texts={pub: "A changed synthetic policy." for pub in PUBS})
+    assert {outcome["state"] for outcome in changed["publications"].values()} == {"sent"} and len(cyclotron.set_policy_bodies) == 2 * len(PUBS)
+
+
+def test_a_failed_send_is_shown_kept_for_retry_and_never_marks_the_policy_as_sent(table):
+    store, cyclotron = setup_router(table)
+    cyclotron.set_policy_answers["anth-us"] = (503, {"detail": "busy"})
+    first = policy_run(table, store, cyclotron)
+    assert first["publications"]["anth-us"]["state"] == "failed" and "503" in first["publications"]["anth-us"]["reason"]
+    row = table.items[("MONITOR#hn", "POLICY#anth-us")]
+    assert "fingerprint" not in row and row["lastFailureAt"]
+    cyclotron.set_policy_answers["anth-us"] = (200, {"revision": 2})
+    assert policy_run(table, store, cyclotron, now=7000)["publications"]["anth-us"]["state"] == "sent"
+
+
+def test_an_empty_policy_is_never_sent_and_an_unreadable_one_fails_only_its_own_site(table):
+    store, cyclotron = setup_router(table)
+    for publication_id in PUBS:
+        cyclotron.set_policy_answers[publication_id] = (200, {"revision": 1})
+    result = policy_run(table, store, cyclotron, texts={"anth-us": ""})
+    assert result["publications"]["anth-us"]["state"] == "no_policy"
+    assert all(pub != "anth-us" for pub, _ in cyclotron.set_policy_bodies) and len(cyclotron.set_policy_bodies) == len(PUBS) - 1
+
+
+# --- sending fuller captured text of delivered References ---------------------------------------------------------------------
+
+
+def delivered(store, publication_id, reference_id, item_id):
+    store.put_any("hn", {"pk": "MONITOR#hn", "sk": f"DELIV#{publication_id}#{reference_id}", "publicationId": publication_id,
+                         "referenceId": reference_id, "itemId": item_id, "output": f"{publication_id}-relevance"})
+
+
+def text_run(table, store, cyclotron, *, texts, switched_on=True, dry_run=False, limit=200, now=6000, publication_id=None, only_item_ids=frozenset(), only_reference_ids=frozenset()):
+    config = validate_router_config(table.get_item({"pk": "MONITOR#hn", "sk": "CONFIG#router"})["Item"])
+    client = CyclotronClient(config, sign=lambda m, u, b: {}, http=cyclotron.http, sleep=lambda s: None, clock=lambda: 0)
+    return mr.run_item_text_send(store, config, client, monitor_id="hn", now=now, dry_run=dry_run, limit=limit, publication_id=publication_id,
+                                 read_item_text=lambda publication, reference_id: texts.get(reference_id, ""), switched_on=lambda: switched_on,
+                                 only_item_ids=only_item_ids, only_reference_ids=only_reference_ids)
+
+
+def test_no_text_is_sent_while_both_switches_are_off(table):
+    store, cyclotron = setup_router(table)
+    delivered(store, "anth-us", "ref-1", "hn-1")
+    result = text_run(table, store, cyclotron, texts={"ref-1": "Full text."}, switched_on=False)
+    assert {outcome["state"] for outcome in result["publications"].values()} == {"disabled"} and cyclotron.set_item_text_bodies == []
+
+
+def test_a_site_switch_sends_that_sites_delivered_text_once_and_not_again_until_it_changes(table):
+    store, cyclotron = setup_router(table)
+    cyclotron.set_item_text_answers["anth-us"] = (200, {"status": "saved", "itemRevision": 2})
+    delivered(store, "anth-us", "ref-1", "hn-1")
+    first = text_run(table, store, cyclotron, texts={"ref-1": "Full text."}, publication_id="anth-us")
+    assert first["counts"]["sent"] == 1 and cyclotron.set_item_text_bodies[0][1]["payload"] == {"itemId": "hn-1", "text": "Full text."}
+    assert text_run(table, store, cyclotron, texts={"ref-1": "Full text."}, publication_id="anth-us")["counts"]["unchanged"] == 1
+    assert len(cyclotron.set_item_text_bodies) == 1
+    assert text_run(table, store, cyclotron, texts={"ref-1": "Full text, longer."}, publication_id="anth-us")["counts"]["sent"] == 1
+
+
+def test_a_dry_run_counts_what_it_would_send_and_the_limit_bounds_a_run(table):
+    store, cyclotron = setup_router(table)
+    cyclotron.set_item_text_answers["anth-us"] = (200, {"status": "saved", "itemRevision": 2})
+    for number in range(3):
+        delivered(store, "anth-us", f"ref-{number}", f"hn-{number}")
+    texts = {f"ref-{number}": "Full text." for number in range(3)}
+    dry = text_run(table, store, cyclotron, texts=texts, dry_run=True, publication_id="anth-us")
+    assert dry["counts"]["would_send"] == 3 and cyclotron.set_item_text_bodies == [] and not [k for k in table.items if k[1].startswith("ITEMTEXT#")]
+    limited = text_run(table, store, cyclotron, texts=texts, limit=2, publication_id="anth-us")
+    assert limited["counts"]["sent"] == 2 and len(cyclotron.set_item_text_bodies) == 2
+
+
+def test_a_lab_without_the_operation_stops_the_publication_quietly_and_stores_nothing(table):
+    store, cyclotron = setup_router(table)
+    delivered(store, "anth-us", "ref-1", "hn-1")
+    delivered(store, "anth-us", "ref-2", "hn-2")
+    result = text_run(table, store, cyclotron, texts={"ref-1": "A.", "ref-2": "B."}, publication_id="anth-us")
+    assert result["publications"]["anth-us"] == {"state": "not_available"} and len(cyclotron.set_item_text_bodies) == 1
+    assert not [k for k in table.items if k[1].startswith("ITEMTEXT#")]
+
+
+def test_an_item_the_lab_never_received_is_counted_and_not_retried_as_a_failure(table):
+    store, cyclotron = setup_router(table)
+    cyclotron.set_item_text_answers["anth-us"] = (409, {"detail": "source was never submitted to this run"})
+    delivered(store, "anth-us", "ref-1", "hn-1")
+    assert text_run(table, store, cyclotron, texts={"ref-1": "A."}, publication_id="anth-us")["counts"]["item_not_received"] == 1
+
+
+def test_a_409_is_an_item_the_lab_never_received_only_when_the_lab_says_so(table):
+    store, cyclotron = setup_router(table)
+    delivered(store, "anth-us", "ref-0", "hn-0")
+    delivered(store, "anth-us", "ref-1", "hn-1")
+    cyclotron.set_item_text_answers["anth-us"] = (409, {"detail": "source was never submitted to this run"})
+    first = text_run(table, store, cyclotron, texts={"ref-0": "A."}, publication_id="anth-us", only_item_ids=frozenset({"hn-0"}))
+    assert first["counts"] == {"looked_at": 1, "item_not_received": 1}
+    cyclotron.set_item_text_answers["anth-us"] = (409, {"detail": "storage limit reached for this run"})
+    other = text_run(table, store, cyclotron, texts={"ref-1": "B."}, publication_id="anth-us", only_item_ids=frozenset({"hn-1"}))
+    assert other["counts"] == {"looked_at": 1, "refused": 1}
+    row = table.items[("MONITOR#hn", "ITEMTEXT#hn-1")]
+    assert "fingerprint" not in row and "storage limit" in row["lastFailure"]
+    assert ("MONITOR#hn", "ITEMTEXT#hn-0") not in table.items
+
+
+def test_pending_criteria_or_different_text_fields_stop_the_publication_and_are_never_recorded_as_sent(table):
+    store, cyclotron = setup_router(table)
+    for number in range(3):
+        delivered(store, "anth-us", f"ref-{number}", f"hn-{number}")
+    texts = {f"ref-{number}": "Full text." for number in range(3)}
+    for detail, state in (("publication criteria are pending", "criteria_pending"), ("this run's outputs read different text fields", "text_fields_differ")):
+        cyclotron.set_item_text_bodies.clear()
+        cyclotron.set_item_text_answers["anth-us"] = (409, {"detail": detail})
+        result = text_run(table, store, cyclotron, texts=texts, publication_id="anth-us")
+        assert result["publications"]["anth-us"] == {"state": state} and result["counts"] == {"looked_at": 1, state: 1}
+        assert len(cyclotron.set_item_text_bodies) == 1 and not [k for k in table.items if k[1].startswith("ITEMTEXT#")]
+        assert ("MONITOR#hn", "ITEMTEXTCURSOR#anth-us") not in table.items or not table.items[("MONITOR#hn", "ITEMTEXTCURSOR#anth-us")].get("after")
+    cyclotron.set_item_text_answers["anth-us"] = (200, {"status": "saved", "itemRevision": 2})
+    assert text_run(table, store, cyclotron, texts=texts, publication_id="anth-us", now=7000)["counts"]["sent"] == 3
+
+
+def test_a_policy_send_names_pending_criteria_apart_from_a_failure_and_retries_next_run(table):
+    store, cyclotron = setup_router(table)
+    cyclotron.set_policy_answers["anth-us"] = (409, {"detail": "publication criteria are pending"})
+    first = policy_run(table, store, cyclotron)
+    assert first["publications"]["anth-us"] == {"state": "criteria_pending"} and ("MONITOR#hn", "POLICY#anth-us") not in table.items
+    cyclotron.set_policy_answers["anth-us"] = (409, {"detail": "something else"})
+    other = policy_run(table, store, cyclotron, now=6500)
+    assert other["publications"]["anth-us"]["state"] == "failed" and "409" in other["publications"]["anth-us"]["reason"]
+    cyclotron.set_policy_answers["anth-us"] = (200, {"revision": 2})
+    assert policy_run(table, store, cyclotron, now=7000)["publications"]["anth-us"]["state"] == "sent"
+
+
+def test_a_reference_with_no_text_is_not_sent_and_the_routing_switch_must_be_true_or_false():
+    entry = {"publicationId": "example-site", "site": "example.test", "appsyncEndpoint": "https://abc.appsync-api.us-east-1.amazonaws.com/graphql"}
+    assert validate_router_publications({"publications": [{**entry, "sendTextToCyclotron": True}]})[0]["sendTextToCyclotron"] is True
+    with pytest.raises(ValueError, match="sendTextToCyclotron must be true or false"):
+        validate_router_publications({"publications": [{**entry, "sendTextToCyclotron": "yes"}]})
+
+
+def test_the_pass_keeps_its_place_so_failing_items_never_hide_the_rest_and_it_wraps_at_the_end(table):
+    store, cyclotron = setup_router(table)
+    cyclotron.set_item_text_answers["anth-us"] = (409, {"detail": "source was never submitted to this run"})
+    for number in range(5):
+        delivered(store, "anth-us", f"ref-{number}", f"hn-{number}")
+    texts = {f"ref-{number}": "Full text." for number in range(5)}
+    first = text_run(table, store, cyclotron, texts=texts, limit=2, publication_id="anth-us")
+    second = text_run(table, store, cyclotron, texts=texts, limit=2, publication_id="anth-us", now=7000)
+    third = text_run(table, store, cyclotron, texts=texts, limit=2, publication_id="anth-us", now=8000)
+    assert [call[1]["payload"]["itemId"] for call in cyclotron.set_item_text_bodies] == ["hn-0", "hn-1", "hn-2", "hn-3", "hn-4"]
+    assert (first["counts"]["looked_at"], second["counts"]["looked_at"], third["counts"]["looked_at"]) == (2, 2, 1)
+    fourth = text_run(table, store, cyclotron, texts=texts, limit=2, publication_id="anth-us", now=9000)
+    assert [call[1]["payload"]["itemId"] for call in cyclotron.set_item_text_bodies[-2:]] == ["hn-0", "hn-1"] and fourth["counts"]["item_not_received"] == 2
+
+
+def test_a_dry_run_does_not_move_the_place(table):
+    store, cyclotron = setup_router(table)
+    for number in range(3):
+        delivered(store, "anth-us", f"ref-{number}", f"hn-{number}")
+    text_run(table, store, cyclotron, texts={f"ref-{number}": "T." for number in range(3)}, limit=2, dry_run=True, publication_id="anth-us")
+    assert not [key for key in table.items if key[1].startswith("ITEMTEXTCURSOR#")]
+
+
+def test_a_run_that_names_items_sends_only_those_and_leaves_the_hourly_cursor_alone(table):
+    store, cyclotron = setup_router(table)
+    cyclotron.set_item_text_answers["anth-us"] = (200, {"status": "saved", "itemRevision": 2})
+    for number in range(4):
+        delivered(store, "anth-us", f"ref-{number}", f"hn-{number}")
+    texts = {f"ref-{number}": "Full text." for number in range(4)}
+    dry = text_run(table, store, cyclotron, texts=texts, dry_run=True, publication_id="anth-us", only_item_ids=frozenset({"hn-1"}), only_reference_ids=frozenset({"ref-3"}))
+    assert dry["counts"]["would_send"] == 2 and cyclotron.set_item_text_bodies == []
+    named = text_run(table, store, cyclotron, texts=texts, publication_id="anth-us", only_item_ids=frozenset({"hn-1"}), only_reference_ids=frozenset({"ref-3"}))
+    assert named["counts"]["sent"] == 2 and sorted(body["payload"]["itemId"] for _, body in cyclotron.set_item_text_bodies) == ["hn-1", "hn-3"]
+    assert not [key for key in table.items if key[1].startswith("ITEMTEXTCURSOR#")]

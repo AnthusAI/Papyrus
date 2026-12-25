@@ -1,0 +1,60 @@
+{
+  "id": "PPY-f2fde7fa-c125-451f-96dc-ab8e6ac99d51",
+  "title": "Frequency and lookback window per mode",
+  "description": "everyDays and windowHours per mode, last run per mode in state, next run in status, skipped: not due until <date>.",
+  "type": "task",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-596f3523-c50e-493e-85e1-8d24f37a68d0",
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "02f8fb82-fbfd-4749-a43e-349238581cdf",
+      "author": "home",
+      "text": "Board sweep 2026-12-14 (Ryan: close completed issues). Built in #2773 (6.29.0). Not live: MoM on 6.28.0. Close after the bump and a live status showing next run.",
+      "created_at": "2026-12-15T01:19:13.767186Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude-code",
+        "model": "claude-sonnet-5-5",
+        "name": "board-sweep"
+      }
+    },
+    {
+      "id": "403c56df-b594-42d2-8f81-c1e45f67fdb7",
+      "author": "home",
+      "text": "MoM sweep 2026-12-15 (MoM runs Papyrus 6.30.0, deployed 04:20Z). Not closed: MoM has no x-news monitor yet ('papyrus monitors show x-news' says not found; 'monitors list --section feeds' shows only hn, papers-arxiv-ai, papers-arxiv-security, papers-huggingface), and creating or running one is a write, so the live check cannot be made read-only. Also see PPY-42bb4d: monitors status fails for hn and three other monitors on MoM. Needs an x-news monitor created on MoM by a person or an approved write step, then this check.",
+      "created_at": "2026-12-15T05:20:26.042523Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "c55d66a1-40e0-491d-ad7c-5f331753f355",
+      "author": "home",
+      "text": "MoM sweep 2026-12-15 (MoM runs Papyrus 6.30.0, deployed 04:20Z). Not closed: MoM has no x-news monitor yet ('papyrus monitors show x-news' says not found; 'monitors list --section feeds' shows only hn, papers-arxiv-ai, papers-arxiv-security, papers-huggingface), and creating or running one is a write, so the live check cannot be made read-only. Also see PPY-42bb4d: monitors status fails for hn and three other monitors on MoM. Needs an x-news monitor created on MoM by a person or an approved write step, then this check.",
+      "created_at": "2026-12-15T05:20:41.045309Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude-code",
+        "model": "claude-sonnet-5-5",
+        "name": "board-sweep"
+      }
+    }
+  ],
+  "created_at": "2026-12-14T21:25:51.678108Z",
+  "updated_at": "2026-12-15T18:42:03.478751Z",
+  "closed_at": null,
+  "agent": {
+    "platform": "claude-code",
+    "model": "claude-opus-5-5",
+    "name": "coordinator"
+  },
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {
+    "project_label": "PPY",
+    "source": "shared"
+  }
+}

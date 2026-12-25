@@ -1,0 +1,25 @@
+{
+  "id": "PPY-fa7ddfaf-be46-4db2-af92-2ae9df29409d",
+  "title": "Copy-edit initialisms rule warns on English proper names inside a translation",
+  "description": "12-15: the es-419 copy-edit rule 'IA, not AI' fires on 'Open Source AI Definition', a proper name the glossary keeps in English (glossary es-419 v5 exceptIn). The rule must honour the glossary's kept names. Acceptance: no warning on a glossary-kept name; still warns on bare 'AI'.",
+  "type": "bug",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": null,
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-15T16:29:31.875374Z",
+  "updated_at": "2026-12-15T16:29:31.875413Z",
+  "closed_at": null,
+  "agent": {
+    "platform": "claude-code",
+    "model": "claude-opus-5-5",
+    "name": "coordinator"
+  },
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

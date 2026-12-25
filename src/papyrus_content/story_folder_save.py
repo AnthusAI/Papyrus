@@ -61,7 +61,7 @@ def _groups(plan) -> list[list]:
 
 
 def save_from_folder(staff, principal, lineage: str, *, expected: str, body: str, reason: str, images: str | None = None, front_matter: str | None = None,
-                     advance: bool = False, stage: str | None = None, dry_run: bool = False) -> dict:
+                     advance: bool = False, stage: str | None = None, dry_run: bool = False, rewrite: bool = False) -> dict:
     """Plan, upload the new pictures through slots and save once through the image door. Returns what was saved (or, with ``dry_run``, what would be)."""
     from .story_reporting import advance_stage, current_story_version, next_version_record_id, story_versions
 
@@ -77,10 +77,11 @@ def save_from_folder(staff, principal, lineage: str, *, expected: str, body: str
     plan, warnings, lines = None, [], []
     if images:
         from .story_commands import _site_requires_dark_figures
+        from .story_public_id import story_asset_folder
         from .story_images import REQUIRE_DARK_FIGURES_VARIABLE, dark_figures_required, existing_assets, light_only_figure_error, plan_lines, plan_story_images
 
         try:
-            plan = plan_story_images(body, Path(images), slug=latest["slug"], existing=existing_assets(_stored_rows(client, lineage)), front_matter=planned_front)
+            plan = plan_story_images(body, Path(images), asset_folder=story_asset_folder(latest), existing=existing_assets(_stored_rows(client, lineage)), front_matter=planned_front)
         except ValueError as problem:
             raise tools.InvalidArgument(f"Nothing was uploaded or saved. {problem}", field="images") from None
         if plan.light_only_figures:
@@ -120,7 +121,7 @@ def save_from_folder(staff, principal, lineage: str, *, expected: str, body: str
         if front_matter is not None:
             front_matter = paths.sub(lambda found: named[found.group(0)], front_matter)
     arguments = {"target": target, "expectedCurrentVersionId": expected, "body": body, "reason": reason, "pictures": pictures,
-                 **({"frontMatter": front_matter} if front_matter is not None else {}), **({"stage": target_stage} if target_stage else {})}
+                 **({"frontMatter": front_matter} if front_matter is not None else {}), **({"stage": target_stage} if target_stage else {}), **({"rewrite": True} if rewrite else {})}
     saved = staff._run(principal, "image_story_save", arguments)
 
     outcomes: list[str] = []
@@ -140,6 +141,10 @@ def save_from_folder(staff, principal, lineage: str, *, expected: str, body: str
         from .story_triggers import deliver_from_environment
 
         deliver_from_environment(client, lineage)
+    if "::tweet{" in body:   # an embedded X post with no card, or cut short: the snapshot is in the version the site saved
+        from .tweet_snapshot import saved_post_warnings
+
+        warnings += [f"{warning['code']}: {warning['message']}" for warning in saved_post_warnings(current_story_version(client, lineage))]
     from .editorial_commands import check_saved_version_best_effort
     from .story_next_commands import follow_up
 

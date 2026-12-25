@@ -25,6 +25,8 @@ Evaluate existing and proposed associations together. For each, decide whether i
 - A source relationship should reflect actual use or a documented relationship between sources. Preserve accurate citation, consultation, and provenance links. Replacing a related reading suggestion does not change what a story actually used.
 - Rank by relevance and value to the reader first. When candidates serve the same purpose comparably well, prefer the higher editorial quality rating. At equal quality, prefer the more recent item. Give an older primary source its place when it adds something newer material cannot. There is no link quota.
 
+A new Story must not reach publishing without associations: its checklist step `related_content` is measured (at least one linked Story and one linked Reference, unless the suggestions have none of a kind), and a pass over recent Stories should find the ones still short and finish them: `papyrus stories procedure show STORY` names what is missing. Auto-linked References (role `see_also`, added by `auto:related-suggestions`) are suggestions you review like any other: keep the ones that earn their place and unlink the rest.
+
 Collapse duplicate targets, mirrored related links, and redundant coverage. Keep multiple links when each has a distinct purpose. Use published Articles and Posts and accepted References for public recommendations. Draft relationships can be useful for newsroom planning when the user has asked for them.
 
 ## Apply and verify
@@ -35,9 +37,11 @@ Use `papyrus guide curate-references` and each command's `--help` for exact synt
 | --- | --- |
 | Story, Article, or Post → Concept | `papyrus stories concepts link STORY --concept NAME --note WHY` |
 | Reference → Concept | `papyrus references concepts link REFERENCE --concept NAME --note WHY` |
-| Story ↔ Story, Article, Post, or accepted Reference for further reading | `papyrus stories related link STORY --to TARGET --note WHY` |
-| Story → Reference actually used | `papyrus stories references link STORY --reference REFERENCE --role consulted` (or `cited`, `based_on`) |
+| Story ↔ Story, Article or Post for further reading | `papyrus stories related link STORY --to TARGET --note WHY` (also work an inline hyperlink to its public address into the body copy, saved as a new draft version) |
+| Story → Reference (used, cited, or simply goes with the Story) | `papyrus stories references link STORY --reference REFERENCE [--role LABEL]`: the one link for every reason, the same command on the command line and in the connector; `--role` is optional (`consulted`, `cited`, `based_on`, `see_also` or any short label). Every linked, accepted Reference shows on the Story's Related findings rail unless its citations list already has it |
 | Reference → Reference | `papyrus references related link REFERENCE --to OTHER --predicate related_to` (or `cites`, `supports`, `contradicts`) |
+
+A "link" between two Stories is always both: a natural inline hyperlink in the copy (built from the other Story's public address, `story_public_path`, the id address on id-address sites, never a slug) and the stored relation. Flag a relation with no hyperlink in the copy, and a hyperlink with no relation, in the review.
 
 Use stable IDs or lineage keys and a short note that explains the connection. Respect predicate direction. Resolve ambiguous Concepts by key. A citation edge records source use and does not add a citation to the article text.
 

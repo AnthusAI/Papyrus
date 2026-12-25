@@ -59,6 +59,7 @@ skill (`papyrus skills show figures`). For new sources and reporting notes, see
   image layout and section headings.
 - **Links.** Internal links to related Stories, and see-also relations.
 - **Publishing.** Publish the improved version and verify it live.
+- **Showing the draft.** After every saved version, run `papyrus stories preview show LINEAGE`, and again after each later save. In an MCP client that draws app views, it opens the draft beside the chat in the site's own layout and redraws with each new version. In one that draws none, the result is text (title and version), so also give the person the console link or `papyrus stories preview link LINEAGE` to see the layout.
 
 ## What stays the person's call
 

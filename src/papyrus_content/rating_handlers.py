@@ -1,9 +1,10 @@
 """The rating operations on the signed-in lane (PPY-d85860 slice L1, PPY-e61642 slice L2).
 
-``ratings_set`` is a person's rating, the editor's value as ``papyrus stories set-rating`` sets it. A machine never writes a rating: an agent's call is
-refused here at every rung, whatever the gate allows (the hard floor of architecture section 5.4). An agent *suggests* with ``ratings_suggest``: three or
-four stars, or five for a five-star candidate, beside the rating and never in it, and never on a Story somebody rated. ``ratings_confirm`` is a person
-deciding a suggestion: the suggested stars, or others, become that person's rating. ``ratings_suggestions_review`` raises the day's one grouped soft
+``ratings_set`` is the editor's rating, as ``papyrus stories set-rating`` sets it, and so is ``ratings_confirm`` (a suggestion decided: the suggested stars, or
+others). Anyone acting in a signed-in session may do either, a person or an agent working in that person's sign-in (Ryan, 2026-12-14: what the person may do, the
+agent may do). An unattended run under the site's agent policy never writes a rating, at any rung, whatever the gate allows (the hard floor of architecture section
+5.4): the gate answers it first, and this module refuses it again when the caller has no session authority. That run *suggests* with ``ratings_suggest``: three or
+four stars, or five for a five-star candidate, beside the rating and never in it, and never on a Story somebody rated. ``ratings_suggestions_review`` raises the day's one grouped soft
 review of the suggestions (``rating_suggestions.py``).
 """
 from __future__ import annotations
@@ -27,13 +28,22 @@ def set_rating(client: Any, arguments: dict, caller: Caller) -> Outcome:
     from papyrus_content.story_signals import set_story_stars
 
     lineage, stars = arguments["story"], arguments["stars"]
-    if caller.kind == "agent":
-        raise ImageOperationError("not_authorized", "A machine never writes a rating; it suggests one with ratings_suggest, and a person decides.",
+    if not caller.has_session_authority:
+        raise ImageOperationError("not_authorized", "An unattended run never writes a rating; it suggests one with ratings_suggest, and a signed-in editor decides.",
                                   details={"constraint": "machine_never_rates"})
     current = _current(client, lineage)
     previous = item_stars(current)
-    set_story_stars(client, lineage, stars, apply=True)
-    return Outcome({"lineageId": lineage, "previous": previous or 0, "stars": stars, "ratedBy": caller.subject or "an editor"}, _publication(client))
+    set_story_stars(client, lineage, stars, apply=True, agent=_agent_label(caller))
+    return Outcome({"lineageId": lineage, "previous": previous or 0, "stars": stars, "ratedBy": _rated_by(caller)}, _publication(client))
+
+
+def _agent_label(caller: Caller) -> str | None:
+    return (caller.subject or "agent") if caller.kind == "agent" else None
+
+
+def _rated_by(caller: Caller) -> str:
+    """Who rated, as the Story records it: the person, or ``agent:<id>`` for an agent working in a signed-in session."""
+    return f"agent:{caller.subject}" if caller.kind == "agent" and caller.subject else (caller.subject or "an editor")
 
 
 def _current(client: Any, lineage: str) -> dict:
@@ -70,8 +80,8 @@ def confirm_suggestion(client: Any, arguments: dict, caller: Caller) -> Outcome:
     from papyrus_content.story_signals import set_story_stars
 
     lineage = arguments["story"]
-    if caller.kind == "agent":
-        raise ImageOperationError("not_authorized", "Only a person decides a suggested rating.", details={"constraint": "machine_never_rates"})
+    if not caller.has_session_authority:
+        raise ImageOperationError("not_authorized", "Only a signed-in session decides a suggested rating; an unattended run suggests.", details={"constraint": "machine_never_rates"})
     row = rating_suggestions.read_suggestion_row(client, _current(client, lineage)["id"])
     suggestion = rating_suggestions.suggestion_of(row)
     if suggestion is None:
@@ -81,9 +91,9 @@ def confirm_suggestion(client: Any, arguments: dict, caller: Caller) -> Outcome:
         raise ImageOperationError("constraint_conflict", f"{lineage} already has a rating of {rated} stars; rate it again with ratings_set to change it.",
                                   details={"constraint": "already_rated", "stars": rated})
     stars = arguments.get("stars") or suggestion["stars"]
-    set_story_stars(client, lineage, stars, apply=True)
+    set_story_stars(client, lineage, stars, apply=True, agent=_agent_label(caller))
     return Outcome({"lineageId": lineage, "stars": stars, "suggested": suggestion["stars"], "changed": stars != suggestion["stars"],
-                    "ratedBy": caller.subject or "an editor"}, _publication(client))
+                    "ratedBy": _rated_by(caller)}, _publication(client))
 
 
 def suggestions_review(client: Any, arguments: dict, caller: Caller) -> Outcome:

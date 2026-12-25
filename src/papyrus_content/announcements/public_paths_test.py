@@ -33,6 +33,24 @@ def test_a_sitemap_index_is_followed_and_the_sitemap_is_read_once():
     assert calls == ["https://news.example/sitemap.xml", "https://news.example/sitemap-1.xml"]
 
 
+def test_a_site_with_only_a_sitemap_index_is_read_from_it():
+    calls = []
+    def fetch(url):
+        calls.append(url)
+        if url.endswith("/sitemap.xml"):
+            raise ValueError(f"{url} answered 404")
+        return "<sitemapindex><sitemap><loc>https://news.example/sitemap-0.xml</loc></sitemap></sitemapindex>" if url.endswith("/sitemap-index.xml") else SITEMAP
+    assert "/articles/slow-water/" in public_paths.sitemap_paths(ORIGIN, fetch)
+    assert calls == ["https://news.example/sitemap.xml", "https://news.example/sitemap-index.xml", "https://news.example/sitemap-0.xml"]
+
+
+def test_a_site_with_no_sitemap_at_all_still_fails_on_the_sitemap_address():
+    def fetch(url):
+        raise ValueError(f"{url} answered 404")
+    with pytest.raises(ValueError, match="/sitemap.xml answered 404"):
+        public_paths.sitemap_paths(ORIGIN, fetch)
+
+
 def test_a_page_the_sitemap_does_not_list_is_no_address():
     assert public_paths.canonical_published_path(ORIGIN, "missing", "/x/missing/", fetch=site()) is None
 

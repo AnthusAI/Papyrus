@@ -1,0 +1,1 @@
+../../src/papyrus_content/data/procedures/operations_hygiene.tac

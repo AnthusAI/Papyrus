@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "event_id": "ef7a0420-9bd4-4a27-9f8e-d45471902b2e",
+  "issue_id": "PPY-e490d081-f5ac-41d8-afb2-9d1d6d166dca",
+  "event_type": "comment_added",
+  "occurred_at": "2026-12-15T19:36:28.895Z",
+  "actor_id": "home",
+  "payload": {
+    "comment_id": "f48e4870-ce38-4d8c-a696-c70f7a242e73",
+    "comment_author": "home",
+    "agent": {
+      "platform": "claude-code",
+      "model": "claude-opus-5-5",
+      "name": "newsletter-test-emails"
+    }
+  }
+}

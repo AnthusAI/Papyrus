@@ -48,10 +48,15 @@ NOT_PUBLIC_STATUSES = ("rejected", "archived")
 
 PUBLIC_REFERENCE_FIELDS = (
     "key", "status", "title", "authors", "url", "host", "mediaType", "sourceDate", "sourceUpdatedAt", "retrievedAt", "importedAt",
-    "arrivedAt", "acceptedAt", "decidedAt", "section", "reasonCode", "actor", "shareable", "stars", "confidence", "predictedAcceptProbability",
+    "arrivedAt", "acceptedAt", "decidedAt", "section", "reasonCode", "actor", "shareable", "confidence", "predictedAcceptProbability",
     "predictionDecidedAt", "inboundCitationCount", "outboundCitationCount", "versionNumber", "medium", "image", "summary", "siteName",
     RANK_FIELD,
 )
+#: An editor's rating of an accepted Reference. It is never a public field: the public file carries no star count (it is readable by anyone), the private state
+#: keeps it per record (``Standing.rating``) and the projection puts it back on the records it reads (``RATING_BEFORE``: where it sat in a record). A site that lists
+#: it in ``homePage.references.fields`` asks for the pages to size and order by it, not for it to be published.
+RATING_FIELD = "stars"
+RATING_BEFORE = "confidence"   # in a record the rating sat just before this field
 #: ``rank`` is a position in the shared order (``ordering.py``), never a star count. The build orders by it, so every record has it whatever ``homePage.references.fields`` lists.
 ALWAYS_PUBLISHED_FIELDS = (RANK_FIELD,)
 
@@ -93,7 +98,7 @@ EXCLUDED_REFERENCE_FIELDS = {
     "curationSectionActorKind": "editorial provenance: whether a person or the site cyclotron set the Section is private (docs/reference-auto-section.md)",
     "curationSectionReason": "editorial provenance: the machine's evidence for its Section",
     "curationSectionDecisionRelationId": PLUMBING,
-    "starRatedAt": "editorial signal: when an editor rated it is private (the count itself is published as stars on an accepted Reference)",
+    "starRatedAt": "editorial signal: when an editor rated it is private (the count itself is private too: it is kept in the private state, Standing.rating)",
     "starRatedBy": IDENTITY + " (who rated it)",
     "newsroomFeedKey": PLUMBING,
     "reviewedFeedKey": PLUMBING,
@@ -266,9 +271,6 @@ def public_reference(
         "reasonCode": row.get("curationReasonCode"),
         "actor": row.get("curationActorKind"),
         "shareable": row.get("curationShareable"),
-        # An accepted Reference shows the count an editor gave it (1 to 5); who gave it and when stay private. A pending one shows its confidence instead, and a
-        # Reference nobody rated has no count. The rank, which orders the page, is computed from the row in every case.
-        "stars": valid_stars(row.get("starRating")) if accepted else None,
         # Once an editor has accepted a Reference the Cyclotron's confidence no longer matters, so it is not published (the rank, which
         # orders the page, is computed from the row, below). A Reference accepted by a Cyclotron or a rule keeps it, and so does a pending one.
         "confidence": None if accepted and row.get("curationActorKind") == "human" else decimal(live_probability(row, decision)),
@@ -323,8 +325,9 @@ def section_labels_of(client: Any) -> dict[str, str]:
 class Standing:
     """What the shared order (and the run that keeps the snapshot current) remembers about one public Reference besides its public record.
 
-    ``stars`` is an editor's private rating and ``confidence`` the live P(accept) the order reads (a record that an editor accepted does not
-    publish it), so a Standing is never written to a public file: it lives only in the private state the home-page task keeps
+    ``stars`` is what the order ranks by (an editor's rating, else the default for a Reference a person chose), ``rating`` the count an accepted Reference
+    shows on the pages that size by stars (an editor's rating alone, None when nobody rated it or it is pending) and ``confidence`` the live P(accept) the order
+    reads (a record that an editor accepted does not publish it), so a Standing is never written to a public file: it lives only in the private state the home-page task keeps
     (``incremental.py``). ``id`` is the id of the Reference version the record was built from, ``arrived`` its arrival time and ``section`` its
     section id, which the section label is looked up from on every run.
     """
@@ -334,14 +337,16 @@ class Standing:
     confidence: float | None
     arrived: str | None
     section: str | None
+    rating: int | None = None
 
     def to_json(self) -> list[Any]:
-        return [self.id, self.stars, self.confidence, self.arrived, self.section]
+        return [self.id, self.stars, self.confidence, self.arrived, self.section, self.rating]
 
     @classmethod
     def from_json(cls, value: Any) -> Standing:
-        identifier, stars, confidence, arrived, section = value
-        return cls(str(identifier), stars, confidence, arrived, section)
+        # A state written before ratings were kept has five values and reads with no rating; its digest then cannot match its header, so the whole state is refused.
+        identifier, stars, confidence, arrived, section, *rating = value
+        return cls(str(identifier), stars, confidence, arrived, section, rating[0] if rating else None)
 
 
 @dataclass(frozen=True)
@@ -377,6 +382,7 @@ def entry_of(
         confidence=decimal(live_probability(row, decision)),
         arrived=row.get("feedArrivalAt") or row.get("createdAt"),
         section=row.get("curationSectionId") or None,
+        rating=valid_stars(row.get("starRating")) if row.get("curationStatus") == STATUS_ACCEPTED else None,
     )
     return PublicEntry(public_key(str(row["lineageId"])), record, standing)
 

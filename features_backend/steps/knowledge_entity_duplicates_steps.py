@@ -49,6 +49,7 @@ REVIEW_TEXT = "Redwood announced a new alignment programme this week. Pilot Lab 
 def call(context, function, *flags):
     """Run a command against the fake store, with the two site mutations of the Disambiguation tag recorded instead of sent."""
     context.error = None
+    context.client.enable_stream_consumer()
     context.writes_before = len(context.client.writes)
     context.made, context.linked = [], []
     captured = io.StringIO()

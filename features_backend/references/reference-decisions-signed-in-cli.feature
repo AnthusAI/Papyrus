@@ -31,3 +31,26 @@ Feature: A signed-in CLI session decides References as that person
     Given the hosted agent client on a site with a pending Reference
     When the hosted agent client approves the Reference
     Then the site was sent the agent route
+
+  Scenario Outline: An agent on the hosted tools records whose instruction it followed
+    Given the hosted agent client on a site with a pending Reference
+    When the hosted agent runs "<command>" on the Reference for "Ada Editor", who said "Sort the obvious ones."
+    Then the site was sent the agent route "<route>" with the instruction of "Ada Editor", their words "Sort the obvious ones." and the agent "Claude"
+
+    Examples:
+      | command                                          | route                |
+      | references approve --note 'Core topic'           | AgentReviewReference |
+      | references reject --note 'Off topic'             | AgentReviewReference |
+      | references set-rating --stars 4                  | AgentReferenceStars  |
+
+  Scenario: The instruction is an optional record, never a condition
+    Given the hosted agent client on a site with a pending Reference
+    When the hosted agent client approves the Reference
+    Then the site was sent the agent route
+    And nothing about an instruction was sent
+
+  Scenario: An agent in a signed-in session records the instruction beside the person's own decision
+    Given an editor signed in to a site with a pending Reference, run by the agent "Claude"
+    When the signed-in session approves the Reference for "Ada Editor", who said "Accept it."
+    Then the site was sent the person's own approval, naming "Claude" for the via note
+    And the instruction of "Ada Editor", their words "Accept it.", went with it

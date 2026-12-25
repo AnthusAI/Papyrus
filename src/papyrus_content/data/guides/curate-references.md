@@ -25,6 +25,12 @@ papyrus references set-rating ref-123 --version-id v-9 --revision 2026-12-07T10:
 papyrus references clear-rating ref-123 --version-id v-9 --revision 2026-12-07T10:00:00Z
 ```
 
+A decision an agent makes on the hosted tools is the agent's own, and the Cyclotron learns nothing from it. When a person asked for it, say who and give their words, and it counts as that person's, so its reason teaches the Cyclotron. Both flags are optional; quote what the person really said, and leave them off a decision nobody asked for:
+
+```
+papyrus references reject ref-123 --version-id v-9 --revision 2026-12-07T10:00:00Z --note "Off topic" --reason-code out_of_scope --on-instruction-of "Ada Editor" --quote "Reject the obvious ones and say why"
+```
+
 A rejection needs a `--note`. A rating approves the Reference: a star on a pending, rejected or archived Reference accepts it as the person who rated, a star on an acceptance the router or an agent made confirms it as theirs and keeps its section, and a person's own acceptance is left as it was; `clear-rating` never changes the status. A person's rejection wins over an agent's star: a star from an agent on the hosted tools is saved but leaves a Reference a person rejected rejected. `papyrus guide ratings` has every rating rule, Stories included. After a decision the Reference has a new version, so run `show` again before the next write.
 
 File an accepted Reference in a section, and tag it with a Concept that already exists:
@@ -35,7 +41,7 @@ papyrus references concepts link ref-123 --concept "city council"
 papyrus references concepts unlink ref-123 --concept "city council" --note "Not about the council"
 ```
 
-`link-concept` never creates a Concept: find one with `papyrus knowledge concepts search`. `unlink-concept` rejects the tag, so it records who removed it and why.
+`link-concept` never creates a Concept: find one with `papyrus knowledge concepts search`, or make one with `papyrus knowledge concepts create --name NAME`. `unlink-concept` rejects the tag, so it records who removed it and why.
 
 ## File pending References from a list of URLs
 
@@ -78,7 +84,7 @@ papyrus references concepts unlink REFERENCE_ID --concept "License plate readers
 papyrus stories concepts link LINEAGE --concept "License plate readers"
 ```
 
-Edge: `tagged_with`. A concept is found by exact name, alias, `#hashtag` or node key; it **never creates one**. An unknown name lists the closest accepted concepts; a concept already tagged prints `exists` and writes nothing. A name that two concepts share (`prompt injection` is both `topic--prompt-injection` and `editor_concept--prompt-injection`) is refused: pass the node key. A concept with no public wiki page prints a `warning` line (the tag is kept; the page just shows no link until a page exists). Output row: `references concepts link REFERENCE NODEKEY NAME [no public page] dry run|write|exists`.
+Edge: `tagged_with`. A concept is found by exact name, alias, `#hashtag` or node key; it **never creates one** (make it with `papyrus knowledge concepts create`). An unknown name lists the closest accepted concepts; a concept already tagged prints `exists` and writes nothing. A name that two concepts share (`prompt injection` is both `topic--prompt-injection` and `editor_concept--prompt-injection`) is refused: pass the node key. A concept with no public wiki page prints a `warning` line (the tag is kept; the page just shows no link until a page exists). Output row: `references concepts link REFERENCE NODEKEY NAME [no public page] dry run|write|exists`.
 
 ## Create a concept while linking the first Reference
 **Lane:** editor. **Writes:** yes; `--dry-run` previews.
@@ -87,7 +93,7 @@ Edge: `tagged_with`. A concept is found by exact name, alias, `#hashtag` or node
 papyrus references create-concept REFERENCE_ID --concept "License plate readers" --display-name "License plate readers" --dry-run  # (command line only)
 ```
 
-This is the only way an editor makes a concept from the CLI (a command-line command; the hosted tools never create a concept). For later References use `link-concept`, which never creates one and stops an unknown name with `No concept is named 'x'`.
+An editor, or an agent working for one, can also make a Concept on its own with `papyrus knowledge concepts create --name NAME [--aliases "A; B"] [--description TEXT]` (the same on the hosted tools, no AWS login). If the name looks like a Concept the site already has (an acronym and the name it abbreviates, a surname and the one full name that has it, an organization name that starts or ends another's, a leading "The"), the command refuses and names that Concept: add the name to it with `knowledge concepts edit-aliases --key KEY --add NAME` rather than making a second one (`docs/concept-fuzzy-duplicates.md`). If it really is a different thing (two people who share a surname; `Open Source Initiative` beside `Open Source`), repeat the command with `--distinct-from KEY` for each flagged Concept: it is made and the answer recorded. A same-name or alias clash is the same name and stays refused. This command is for a Reference's own Concept. For later References use `link-concept`, which never creates one and stops an unknown name with `No concept is named 'x'`.
 
 ## Link a Reference to another Reference
 **Lane:** editor.
@@ -105,13 +111,13 @@ Predicates: `related_to`, `cites`, `supports`, `contradicts`. There is no comman
 papyrus knowledge concepts link --key CONCEPT_KEY --to OTHER_CONCEPT_KEY --note "Why they relate" --dry-run  # (command line only)
 ```
 
-## Add an entity with its aliases, and merge a duplicate (operators)
-**Lane:** operator (`--auth iam`). **Writes:** yes; `--dry-run` previews.
+## Make a Concept with its aliases (editors), and merge a duplicate (operators)
+**Lane:** `create` is editorial (your sign-in, no AWS; it makes an `editor_concept`; other kinds come from the extractor and `proposals approve`/`concepts adopt`). `list-duplicates` and `merge` are operator (`--auth iam`). **Writes:** yes; `--dry-run` previews the command-line ones.
 
 ```sh
-papyrus knowledge concepts create --kind organization --name "National Transportation Safety Board" --alias NTSB --alias "The NTSB" --actor ai --dry-run  # (command line only)
+papyrus knowledge concepts create --name "Post-quantum cryptography" --aliases "PQC; quantum-safe cryptography" --description "Encryption designed to resist quantum computers."  # an editor, on the sign-in; the hosted tools too
 papyrus knowledge concepts list-duplicates --kind person  # (command line only)
-papyrus knowledge concepts merge person--musk --into person--elon-musk --revision 2026-12-07T10:00:00Z --dry-run  # (command line only)
+papyrus knowledge concepts merge person--musk --into person--elon-musk --revision 2026-12-07T10:00:00Z --dry-run
 ```
 
 `add` creates the accepted entity or finds it, adds every `--alias`, and refuses a name that duplicates an accepted entity of the kind (it names the entity to use). When a name is also the name of an entity of another kind, or of a concept, the command tags the entity and the ones it shares the name with with the **Disambiguation** concept, in code, so do not tag by hand. `duplicates` only reads: it lists the pairs the duplicate rules catch and the `merge` command for each. `merge` supersedes the duplicate (`--from`), keeps its name and aliases on the entity that stays (`--into`) and moves its item mentions and relations; afterwards run `knowledge concepts write-registry`, `knowledge snapshot`, then `knowledge wiki sync` (the duplicate's page is left as it is: the sync never takes a page down). The knowledge run also asks the duplicate rules before it makes or accepts an entity: a candidate that is only another spelling is linked to the entity it duplicates and its name becomes an alias; one that only looks like a duplicate is held back with a proposal for a person.
@@ -122,11 +128,12 @@ papyrus knowledge concepts merge person--musk --into person--elon-musk --revisio
 ```sh
 papyrus stories references link LINEAGE --reference REFERENCE_ID --role cited --citation-key lemley2026
 papyrus stories references link LINEAGE --reference REFERENCE_ID --role consulted --note "Read, not used"
-papyrus stories related link LINEAGE --to OTHER_LINEAGE --note "Earlier coverage"
-papyrus stories references link LINEAGE --reference REFERENCE_ID --role consulted --note "Primary filing"
+papyrus stories related link LINEAGE --to OTHER_LINEAGE --note "Earlier coverage"   # also work an inline hyperlink to the public address of OTHER_LINEAGE into the copy (a Story link is both)
+papyrus stories references link LINEAGE --reference REFERENCE_ID --note "Goes with this Story"   # no role is fine
+papyrus stories references unlink LINEAGE --reference REFERENCE_ID
 ```
 
-Roles: `consulted`, `cited`, `based_on`. `--citation-key KEY` stores the key on the link: `stories show` lists it beside the Reference, and the story-writing drafts cite the Reference by it. Give it when you link a Reference the body cites, using the key the body's citation uses; without it the link carries no key (`stories show` leaves the column empty) and the drafts make one from the Reference's lineage id. `stories create --reference ID` links `based_on` at creation. `stories related link --reference` (see also) needs an **accepted** Reference: a pending one is refused and nothing is written. A link in either direction counts as the same link.
+This is the one link between a Story and a Reference, the same command on the command line and in the connector. `--role` is an optional label: `consulted`, `cited`, `based_on`, `see_also` or any short label (no role is fine; linking again changes it, and `based_on` is never weakened). Every linked, accepted Reference shows on the Story page's Related findings rail, ranked by stars and recency, except one the Story's own citations list already has; the page is re-rendered by the command, so it shows after a refresh within about five minutes. There is no separate see-also link for a Reference. `--citation-key KEY` stores the key on the link: `stories show` lists it beside the Reference, and the story-writing drafts cite the Reference by it. Give it when you link a Reference the body cites, using the key the body's citation uses; without it the link carries no key (`stories show` leaves the column empty) and the drafts make one from the Reference's lineage id. `stories create --reference ID` links `based_on` at creation. `stories related link --reference` (see also) needs an **accepted** Reference: a pending one is refused and nothing is written. A link in either direction counts as the same link.
 
 ## Rate a Reference or a Story
 

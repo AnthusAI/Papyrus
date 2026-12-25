@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "event_id": "607408c4-75b4-4253-a3f0-6dc78c15e93a",
+  "issue_id": "PPY-0c1aac14-b549-479e-8b9d-b1b0dd7c4860",
+  "event_type": "comment_added",
+  "occurred_at": "2026-12-24T02:44:38.079Z",
+  "actor_id": "home",
+  "payload": {
+    "comment_id": "d7e21d9c-4178-4531-9f85-d877a08c59e9",
+    "comment_author": "home",
+    "agent": {
+      "platform": "claude_code",
+      "model": "claude-sonnet-5-5",
+      "name": "thread-fixes"
+    }
+  }
+}

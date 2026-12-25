@@ -21,7 +21,7 @@ from typing import Any, Callable, Mapping
 
 from . import budget as budget_module
 from . import thread
-from .attempts import AccountWorker, HandoffBlocked, NotReleasable
+from .attempts import AccountWorker, HandoffBlocked, NotReleasable, send_unless_taken
 from .deliveries import Deliveries
 from .records import BLOCKED, BUDGET_REACHED_CODE, PAUSED_CODE, RELEASE, RecordError, now_iso
 from .rules import OFF, ON, PAUSE_BUDGET, SYSTEM, post_price, view
@@ -53,7 +53,9 @@ class _GuardedTransport:
                 reason = str(error) if isinstance(error, LinkGuardRejected) else "the published URL and share image could not be verified"
                 raise HandoffBlocked(f"{LINK_BLOCKED_CODE}: {reason}") from error
             # These fields are only attached to this handoff, never written to a Delivery.
-            row = {**row, "shareImage": dict(verified.image), "shareImageRequired": self.require_image()}
+            # A Story with no picture of its own is posted with no image (a plain link card): nothing is attached and none is required.
+            row = {**row, "shareImage": dict(verified.image) if verified.image is not None else None,
+                   "shareImageRequired": verified.image is not None and self.require_image(), "shareTitle": verified.title, "shareDescription": verified.description}
         elif self.require_image():
             raise HandoffBlocked(f"{LINK_BLOCKED_CODE}: no share-image guard is configured")
         self.before_submit(row)
@@ -213,16 +215,18 @@ class XRunner:
     def send_due(self, now: str | None = None) -> list[dict[str, Any]]:
         """Send every X Delivery whose time has come (one read of the sparse due index), the one released first going first: the index orders by due time only, and Deliveries
         held by post spacing all wait for the same time, so without this a later one could take the place of an earlier one. One that may not go yet, or that X is not ready
-        for, is left as it is."""
+        for, is left as it is. One that another runner took first is that runner's (``attempts.send_unless_taken``), not a failure of this one."""
         now = now or now_iso()
         sent = []
         for row in sorted(self.deliveries.due(now), key=_oldest_release_first):
             if row["channel"] != CHANNEL:
                 continue
             try:
-                sent.append(self.send(row["id"], now=now))
+                written = send_unless_taken(self.deliveries, row["id"], lambda: self.send(row["id"], now=now))   # another runner sweeping the same moment may take it first
             except (NotReleasable, NotSendable):
                 continue
+            if written is not None:
+                sent.append(written)
         return sent
 
 
@@ -232,7 +236,7 @@ def _oldest_release_first(row: dict[str, Any]) -> tuple[str, str, str]:
     return (str(row.get("releaseAt") or last), str(row.get("dueAt") or last), str(row.get("id") or last))
 
 
-def resume_blocked(deliveries: Deliveries, control: SpendControl, *, by: str, now: str | None = None) -> list[dict[str, Any]]:
+def resume_blocked(deliveries: Deliveries, control: SpendControl, *, by: str, now: str | None = None, through: Any = None) -> list[dict[str, Any]]:
     """Put back every X Delivery a pause or the budget stopped, now that the guard has lifted: it is ready again and due now, and its next try is the next attempt.
 
     The account's own Deliveries are read newest first, one page at a time (the account index; nothing lists a table). Resuming clears the pause, and with it the time the pause began, so
@@ -241,9 +245,13 @@ def resume_blocked(deliveries: Deliveries, control: SpendControl, *, by: str, no
     settings = control.lift_budget_pause()
     if settings["mode"] == OFF or not settings["accountId"] or settings["paused"]:
         return []
-    resumed = []
-    for row in deliveries.for_account(CHANNEL, settings["accountId"]):
-        if row.get("state") == BLOCKED and row.get("blockedReason") in GUARD_CODES:
-            back = deliveries.resume(row, by=by, now=now)
-            resumed.append(deliveries.wait_until(back, now, RELEASE, by=by, now=now))
-    return resumed
+    blocked = [row for row in deliveries.for_account(CHANNEL, settings["accountId"]) if row.get("state") == BLOCKED and row.get("blockedReason") in GUARD_CODES]
+    if through is not None:   # a person's own token may not write a Delivery: the announcements write door does it with the function's role (PPY-fd1430)
+        return through([row["id"] for row in blocked], by, now) if blocked else []
+    return [resume_one(deliveries, row, by=by, now=now) for row in blocked]
+
+
+def resume_one(deliveries: Deliveries, row: dict[str, Any], *, by: str, now: str) -> dict[str, Any]:
+    """One blocked Delivery back to ready and due now."""
+    back = deliveries.resume(row, by=by, now=now)
+    return deliveries.wait_until(back, now, RELEASE, by=by, now=now)

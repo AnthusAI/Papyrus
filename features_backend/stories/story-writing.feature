@@ -31,7 +31,7 @@ Feature: An editor's outline and a copywriter's draft come from the standard con
     And a new version is saved with the draft as its body and the bibliography at its end
     And its front matter holds the title, deck, blurb and the citation of the accepted Reference
     And the cited Reference is marked as cited with its key
-    And the Story moves to copywriting
+    And the Story moves to reporting
 
   Scenario: A draft that cites a key it was not given is refused
     Given the model answers with a draft citing a key that does not exist

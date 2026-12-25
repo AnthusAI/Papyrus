@@ -1,0 +1,100 @@
+{
+  "id": "PPY-af8974f2-3936-442d-b258-f676cc231e56",
+  "title": "Wiki pages show their title twice: the generated body repeats the front matter title",
+  "description": "Every MoM Concept page (e.g. /wiki/ai-alignment/) shows its name twice. The site header draws the front matter title and the generated body starts with '# name' (knowledge_wiki/pages.py entity_body and topic_page). Evidence: Markus draws <header class=markus-header><h1>title</h1> for a page converted whole, but a page with blocks (every generated wiki page) is converted in pieces without front matter (StandardMarkusProjector._fragment), so the standard front end (Shipped) drew only the body h1; MoM strips the markus-header and draws entry.title itself (web/hooks.py _body_of, _wiki_main), so it drew both. Why: one title per page from one source, the front matter title (no second source, no per-site workaround). Fix: the generator writes no heading; the standard projector adds the front matter title as the Markus header for a wiki page that has none (sites that draw their own heading already strip that header via article_body or the markus-header regex). Rollout: wiki sync is a layout-only change (front matter unchanged), so review stamps are kept; run sync dry-run, then apply, then publish --all-drafts --keep-stamps.",
+  "type": "bug",
+  "status": "closed",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": null,
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "5988b48e-d951-4184-b82c-68e6d62734a4",
+      "author": "home",
+      "text": "Board sweep 2026-12-14 (Ryan: close completed issues). Fix merged in #2763 (batch, 6.29.0). Not live: MoM on 6.28.0 and the rollout step is still pending (wiki sync dry-run, apply, publish --all-drafts --keep-stamps). Close after that and a check that /wiki/ai-alignment/ shows one title.",
+      "created_at": "2026-12-15T01:19:02.798473Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude-code",
+        "model": "claude-sonnet-5-5",
+        "name": "board-sweep"
+      }
+    },
+    {
+      "id": "d58e7d86-9543-4336-b91c-c3b7c3c82f77",
+      "author": "home",
+      "text": "MoM sweep 2026-12-15 (MoM runs Papyrus 6.30.0, deployed 04:20Z). CHECK FAILED on MoM. https://machines-on-machines.anth.us/wiki/ai-alignment/ and /wiki/computer-vision/ show one title, but /wiki/hallucination/, /wiki/organization-privacy-international/ and /wiki/steganography/ still carry two <h1> (the page title plus the generated '# name' body heading). The rollout step (wiki sync dry-run, apply, publish --all-drafts --keep-stamps) has not completed for all pages.",
+      "created_at": "2026-12-15T05:20:23.225143Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "f5075587-56f7-4913-b7ff-fd08fb9c75ef",
+      "author": "home",
+      "text": "MoM sweep 2026-12-15 (MoM runs Papyrus 6.30.0, deployed 04:20Z). CHECK FAILED on MoM. https://machines-on-machines.anth.us/wiki/ai-alignment/ and /wiki/computer-vision/ show one title, but /wiki/hallucination/, /wiki/organization-privacy-international/ and /wiki/steganography/ still carry two h1 (the page title plus the generated '# name' body heading). The rollout step (wiki sync dry-run, apply, publish --all-drafts --keep-stamps) has not completed for all pages.",
+      "created_at": "2026-12-15T05:20:38.523977Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude-code",
+        "model": "claude-sonnet-5-5",
+        "name": "board-sweep"
+      }
+    },
+    {
+      "id": "3fb03369-210b-497a-a612-b75a88ea618e",
+      "author": "home",
+      "text": "MoM rollout attempt 2026-12-15. NOT closed; 3 pages still carry two h1 (/wiki/hallucination/, /wiki/organization-privacy-international/, /wiki/steganography/; ai-alignment and computer-vision show one).\nFindings: the stored Items are already right. 'papyrus knowledge wiki sync --no-topics --public-kinds editor_concept' (dry run) plans 9 creates (policy pages, left alone), 150 unchanged and layout-only: 0; 'knowledge wiki publish --all-drafts --keep-stamps --actor ai' says nothing to publish. So the sync/apply/publish rollout has nothing left to do (do not run the sync without --public-kinds editor_concept: the default kinds plan 10 junk 'sitedecision' pages). The pages are stale in the SITE BUCKET: 'system pages inspect --path /wiki/steganography/' says PUBLISHED BUT NEVER RE-PROJECTED (record v3, stored page rendered from v1; hallucination v2 vs 1; privacy-international v3 vs 2). The fix is 'papyrus --auth iam system pages update-live --story item-wiki-<slug> --run' (dry run planned 2 pages + 15 purge paths, fine).\nBlocked: update-live fails with ProjectionLeaseHeld (Lambda read timeout in the CLI). Since about 05:16Z the projection lease for MoM's site bucket has been held back to back by the deploy's 'drain' (item-pages follow-up, 2,284 AppSync requests and 800+ s per part, re-invoked with a 165 ms gap, so no window opens). Needs: the drain to finish, then run update-live for the three pages (or the drain re-renders them itself); recheck the h1 count then.\n",
+      "created_at": "2026-12-15T06:32:21.487651Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude-code",
+        "model": "claude-sonnet-5-5",
+        "name": "mom-rollout"
+      }
+    },
+    {
+      "id": "b4ebb95b-16da-453a-a940-10bbe7276277",
+      "author": "home",
+      "text": "home (mom-close / claude-code / claude-sonnet-5-5): MoM 6.32.2 rollout 2026-12-15. NOT closed. CLI 6.32.2 update-live --run for item-wiki-steganography, item-wiki-organization-privacy-international and item-wiki-hallucination (PAPYRUS_CONTENT_ACTIONS_FUNCTION = the MoM content-actions function amplify-d260vp72hqglnc-...-Ri8ZqKDPLt2u, needed on this machine). Result now: /wiki/hallucination/ one h1, /wiki/organization-privacy-international/ and /wiki/steganography/ still two h1. Blocker: the deploy's item-pages drain (content-actions 'drain', one part about every 13 min, started 11:43Z) holds the site projection lease back to back, so a single-Story update-live waits 120 s and fails with ProjectionLeaseHeld (CLI shows a 120 s read timeout), and no Story page has been re-rendered since the 6.32.2 deploy (the newest article page is last-modified 12-14). Recheck the two pages when the drain ends, or rerun update-live then.",
+      "created_at": "2026-12-15T12:56:48.236031Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "a8c51e8c-996b-4ef3-a080-a5270ceb75d0",
+      "author": "home",
+      "text": "Check FAILED 2026-12-15 on MoM 6.33.0: 3 update-live --run attempts per page (steganography, organization-privacy-international) with the content-actions function all hit Lambda read timeouts while the post-deploy drain holds the projection lease (back-to-back 11-15 min runs, other waiters 10 s retries). Both live pages still have 2 h1. Needs the drain to finish, then update-live.",
+      "created_at": "2026-12-15T15:56:56.513329Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "d77baf4a-6666-41ac-ba03-0ff867955043",
+      "author": "home",
+      "text": "Update 16:15Z: /wiki/organization-privacy-international/ now has one h1 (a timed-out update-live finished late). /wiki/steganography/ still has two. Left open for steganography.",
+      "created_at": "2026-12-15T16:14:24.319323Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-sonnet-5-5",
+        "name": "mom-close"
+      }
+    },
+    {
+      "id": "85fea1d7-091b-41cf-8b09-d5f9f8af57fe",
+      "author": "home",
+      "text": "Released in Papyrus 6.34.2 and deployed to MoM (deploy run 49621092719 on main 0d728e0). After the deploy, https://machines-on-machines.anth.us/wiki/steganography/ was refreshed with 'papyrus system pages update-live --story item-wiki-steganography --run' while the post-deploy drain was running and now serves exactly one h1 (cache-busting query).",
+      "created_at": "2026-12-15T19:24:34.537264Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-12-14T17:38:05.823157Z",
+  "updated_at": "2026-12-15T19:24:34.789178Z",
+  "closed_at": "2026-12-15T19:24:34.789118Z",
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {
+    "project_label": "PPY",
+    "source": "shared"
+  }
+}

@@ -1,5 +1,5 @@
 import type { AnnouncementsApi } from "./announcements-client";
-import { matchingSavedRule, type AnnouncementRule, type AnnouncementSettings, type XStatus } from "./announcements-model";
+import { matchingSavedRule, type AnnouncementRule, type AnnouncementSettings, type LinkedInStatus, type XStatus } from "./announcements-model";
 
 /** Demo data for `?demo=1` and the local preview only. Nothing here is read by a signed-in site. */
 const DEMO_REDIRECT_HANDLE = "mom_test";
@@ -9,7 +9,6 @@ export function createFixtureApi(initial?: { connected?: boolean }): Announcemen
     mode: "off",
     pause: { paused: false, reason: null, detail: null, by: null, at: null },
     rules: [{ storyTypes: ["article"], sections: [], minStars: 5, effectiveFrom: "2026-11-12T00:00:00Z" }],
-    requireReviewedSource: true,
     budget: null,
     prices: { createPost: 0.015, createPostWithUrl: 0.2, deletePost: 0.01, readPost: 0.005, asOf: "2026-11-12" },
     labelConfirmed: false,
@@ -19,6 +18,10 @@ export function createFixtureApi(initial?: { connected?: boolean }): Announcemen
     connectedAt: null, lastRefreshAt: null, refreshHealth: { healthy: false, error: null },
   };
   if (initial?.connected) status = connectedStatus({ ...status, clientId: "demo-client-id", secretSaved: true, secretSavedAt: "2026-11-13T08:00:00Z" });
+  let professional: LinkedInStatus = {
+    clientId: null, secretSaved: false, secretSavedAt: null, authorType: "organization", authorId: null, authorUrn: null, connection: "not_connected", scopes: [],
+    connectedAt: null, accessExpiresAt: null, accessDaysLeft: null, refreshesItself: false, warning: null, refreshHealth: { healthy: false, error: null },
+  };
   const api = (async (operation: string, input: Record<string, unknown> = {}) => {
     switch (operation) {
       case "announcementsSettings": return { ok: true, settings };
@@ -52,6 +55,20 @@ export function createFixtureApi(initial?: { connected?: boolean }): Announcemen
         settings = { ...settings, ...proposed, rules: checked.rules, pause: settings.pause };
         return { ok: true, settings };
       }
+      case "announcementsLinkedInStatus": return { ok: true, status: professional };
+      case "announcementsLinkedInSaveApp":
+        professional = { ...professional, clientId: String(input.clientId), secretSaved: true, secretSavedAt: "2026-12-24T08:00:00Z" };
+        return { ok: true, status: professional };
+      case "announcementsLinkedInSetAuthor":
+        professional = { ...professional, authorType: input.authorType === "person" ? "person" : "organization", authorId: input.authorType === "person" ? null : String(input.authorId ?? "") };
+        return { ok: true, status: professional };
+      case "announcementsLinkedInBegin": return { ok: true, authorizeUrl: "#demo-linkedin-authorize", state: "demo" };
+      case "announcementsLinkedInComplete":
+        professional = { ...professional, connection: "connected", scopes: ["w_organization_social"], connectedAt: "2026-12-24T08:05:00Z", accessExpiresAt: "2027-02-22T08:05:00Z", accessDaysLeft: 60, refreshHealth: { healthy: true, error: null } };
+        return { ok: true, status: professional };
+      case "announcementsLinkedInDisconnect":
+        professional = { ...professional, connection: "not_connected", scopes: [], connectedAt: null, accessExpiresAt: null, accessDaysLeft: null, refreshHealth: { healthy: false, error: null } };
+        return { ok: true, status: professional };
       default: return { ok: false, error: "unknown_operation" };
     }
   }) as unknown as AnnouncementsApi;

@@ -5,6 +5,7 @@ import { allowFollowUpTimers } from "../../agents/schedule-group";
 import { setModelKeyParameter } from "../../agents/model-key";
 import { connectToSiteApi } from "../../site-api-access";
 import { allowTopicRunsAccess } from "../search-document/wire";
+import siteDocumentGrants from "../agent-policy/site-document-grants.json";
 
 /**
  * What the function reads and writes with its own role, through the site's own API (`allow.resource(imageService)` in the schema grants query and
@@ -61,6 +62,10 @@ export const IMAGE_SERVICE_FUNCTION_FIELDS = [
   // A Story saved with its pictures (`image_story_save`, PPY-beea64): each upload is completed and checked here, and a picture that fails its checks is given back to the upload
   // function, which deletes the file (the function itself deletes nothing).
   "Mutation/fields/abortModelAttachmentUpload",
+  // An issue Story's next version (PPY-2c29e5): the door's change is the site's `issueStorySave` mutation, which content-actions answers, so one function holds the Story tables for it and the runner and this door write the same way.
+  "Mutation/fields/issueStorySave",
+  // The learned rules page lists what the drafter learned with its health (the account's Deliveries newest first) and the active examples (the sparse example index).
+  ...siteDocumentGrants.imageServiceAppsyncFieldsForLearnedRules,
 ];
 
 /**
@@ -153,8 +158,11 @@ export function wireImageService(backend: any, followUps?: ImageServiceFollowUps
     // could not find the Story they were for (PPY-83bba1). A Delivery's follow-up wake names the same tenant.
     lambda.addEnvironment("PAPYRUS_TENANT_ID", followUps.tenantId);
     lambda.addEnvironment("PAPYRUS_SITE_BUCKET", bucket.bucketName);
-    // The agent policy's body (`tenants/<tenant>/site/agents/<version>.json`), read only: the review of a person's X thread of a published Story (PPY-e05b8a).
-    lambda.addToRolePolicy(new PolicyStatement({ effect: Effect.ALLOW, actions: ["s3:GetObject"], resources: [`${bucket.bucketArn}/tenants/${followUps.tenantId}/site/agents/*`] }));
+    // The site documents this function reads and never writes (`tenants/<tenant>/site/<kind>/<version>.json`, kinds in site-document-grants.json): the agent policy, for the review of a person's X thread
+    // of a published Story (PPY-e05b8a); the lists, for a person's `lists assemble` (PPY-dc5d9e); and the learned rules, which the learned rules page lists and whose changes it sends to the agent-policy function (PPY-e705a8).
+    for (const kind of siteDocumentGrants.imageServiceReadOnlySiteDocumentKinds) {
+      lambda.addToRolePolicy(new PolicyStatement({ effect: Effect.ALLOW, actions: ["s3:GetObject"], resources: [`${bucket.bucketArn}/tenants/${followUps.tenantId}/site/${kind}/*`] }));
+    }
     lambda.addEnvironment("PAPYRUS_AWS_ACCOUNT_ID", stack.account);
     lambda.addEnvironment("PAPYRUS_AWS_PARTITION", stack.partition);
   }

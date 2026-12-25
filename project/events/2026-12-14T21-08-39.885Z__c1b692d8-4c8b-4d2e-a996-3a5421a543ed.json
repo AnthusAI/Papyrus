@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "c1b692d8-4c8b-4d2e-a996-3a5421a543ed",
+  "issue_id": "PPY-b2dae6e4-9b68-4a69-8e2f-d06a51381133",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-14T21:08:39.885Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Decide: draft preview default and privacy (Ryan)",
+    "description": "Questions only Ryan can answer: (1) keep decision 12 (previews on by default on id sites) or default off for existing sites; (2) turn urls.draftPreviews and urls.draftIndex on for MoM and Anth.us; (3) is a public drafts list (?drafts) acceptable, or links only. Home story: PPY-afcd94 (see its 2026-12-14 comment for Ryan's words and the design decisions).",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-8b3eb539-a731-4097-ae06-0ce4fb6b12d6",
+    "labels": []
+  }
+}

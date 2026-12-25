@@ -15,6 +15,18 @@ if str(SRC) not in sys.path:
 import pytest  # noqa: E402
 
 
+@pytest.fixture(autouse=True)
+def _no_live_sitemap(monkeypatch):
+    """A test never reads a real site's sitemap: the live address of a published Story (``announcements/public_paths.live_path_by_id``) is answered by the test, or not at all."""
+    from papyrus_content.announcements import public_paths
+
+    def offline(url):
+        raise OSError("offline in tests")
+
+    monkeypatch.setattr(public_paths, "fetch_text", offline)
+    public_paths._cache.clear()
+
+
 @pytest.fixture(scope="session", autouse=True)
 def _checklist_gate_off():
     """Publishing refuses while a required checklist step is open (docs/story-procedure.md). Tests about something else publish Stories freely, so the gate is
@@ -32,6 +44,25 @@ def real_checklist_gate(_checklist_gate_off, monkeypatch):
     from papyrus_content import story_checklist
 
     monkeypatch.setattr(story_checklist, "require_checklist_closed", _checklist_gate_off)
+
+
+@pytest.fixture(scope="session", autouse=True)
+def _development_gate_off():
+    """A Story enters review only once its development steps are closed (docs/story-procedure.md). Tests about something else move Stories into review freely, so
+    the gate is off for the whole session; a test that exercises the rule asks for ``real_development_gate``."""
+    from papyrus_content import story_checklist
+
+    real = story_checklist.require_development_complete
+    story_checklist.require_development_complete = lambda client, lineage: None
+    yield real
+    story_checklist.require_development_complete = real
+
+
+@pytest.fixture
+def real_development_gate(_development_gate_off, monkeypatch):
+    from papyrus_content import story_checklist
+
+    monkeypatch.setattr(story_checklist, "require_development_complete", _development_gate_off)
 
 
 # Variables that choose a GraphQL lane or a signed-in site. A developer's machine often has a real `papyrus login` session in

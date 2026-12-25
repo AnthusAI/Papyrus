@@ -3,17 +3,30 @@
   "title": "papyrus procedures show times out on Distinctive Mark: the automation overview read each run one at a time",
   "description": "Found 2026-12-12 (Ryan's run of the item-7 script): papyrus procedures show on distinctive-mark.com failed with 'Task timed out after 25.00 seconds' (AutomationOverview, RequestId d11c7391-c052-4c45-9035-c2c94f485062). The Lambda log has only the START, the papyrus_unbounded_list line for Automation and the timeout. Reproduced read-only from the CLI against production: automation_history for distinctive.ttab made 40 serial GraphQL requests (~0.55 s each: for each of 10 runs the record, the attachment listing and the download slot, plus one story lookup per run), 24.5 s. Cause: reads one run at a time, grown with the TTAB runs (the history shows ten runs, each with a stored body). Fix (PR): the runs are read 25 to a request (get_many with the cost fields), their attachments listed in one batched index read, the download slots made in one aliased mutation, the stories looked up in one batched index read, and an outside run's attachments listed only for the outside runs shown (all fetched ones were read, then cut). Same history, 6 requests instead of 40: 7.8 s from a laptop against production, in a Lambda far less. No timeout was raised.",
   "type": "bug",
-  "status": "open",
+  "status": "closed",
   "priority": 1,
   "assignee": null,
   "creator": null,
   "parent": null,
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "4d3ddf7e-8b99-4585-80d1-112c2d5db62b",
+      "author": "home",
+      "text": "Closed 2026-12-22 as finished (backlog cleanup Ryan approved; checked against the released code, 6.44.2). The automation overview now reads runs in batches (6 requests instead of 40) so `procedures show` no longer times out, released in 6.17.0 with a spec. Evidence: Commit 4b13ebc13 (v6.17.0). features_backend/agents/automation-overview-reads.feature: runs read in one batched request, outside-run attachments listed only for runs shown, a backend that cannot batch is refused plainly; lib/automation-overview.ts. Description reports 40 serial requests down to 6.",
+      "created_at": "2026-12-23T02:21:46.702469Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-opus-5-6",
+        "name": "Papyrus lead"
+      }
+    }
+  ],
   "created_at": "2026-12-12T13:17:17.901355Z",
-  "updated_at": "2026-12-12T13:17:17.901562Z",
-  "closed_at": null,
+  "updated_at": "2026-12-23T02:21:46.845478Z",
+  "closed_at": "2026-12-23T02:21:46.845454Z",
   "agent": {
     "platform": "claude_code",
     "model": "claude-sonnet-5-5",
@@ -21,5 +34,8 @@
   },
   "right_now_summary": null,
   "right_now_updated_at": null,
-  "custom": {}
+  "custom": {
+    "project_label": "PPY",
+    "source": "shared"
+  }
 }

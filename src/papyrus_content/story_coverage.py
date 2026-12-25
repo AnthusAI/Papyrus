@@ -113,7 +113,7 @@ def hit_row(lineage: str, entry: Mapping[str, Any] | None, state: Mapping[str, A
     stars = entry.get("starRating") if entry else state.get("stars")
     return {"lineageId": lineage, "title": entry.get("headline") or entry.get("title") or state.get("title"), "published": published, "stage": stage, "status": status, "stars": stars,
             "section": entry.get("section"), "type": entry.get("type"), "publishedAt": entry.get("publishedAt"), "updatedAt": entry.get("updatedAt") or state.get("lastChangedAt"),
-            "covers": entry.get("dek") or entry.get("blurb") or entry.get("subtitle"), "evidence": evidence, "evidenceKinds": sorted({item["source"] for item in evidence}),
+            "covers": entry.get("dek") or entry.get("blurb"), "evidence": evidence, "evidenceKinds": sorted({item["source"] for item in evidence}),
             "show": f"papyrus stories show {lineage}"}
 
 

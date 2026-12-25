@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "547db171-756f-4302-b468-c5ba979737bd",
+  "issue_id": "PPY-195625f6-500e-4af4-a2f7-401834ab96b1",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-22T09:52:12.731Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "An issue left as Outcome unknown cannot be resolved",
+    "description": "If a hand-over never reaches the site, the issue stays Outcome unknown for good: no command says 'it did not go, try again' or 'it went'. Give a signed-in editor both, with the evidence shown.",
+    "issue_type": "bug",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": null,
+    "labels": []
+  }
+}

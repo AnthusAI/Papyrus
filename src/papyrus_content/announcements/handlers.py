@@ -73,11 +73,33 @@ class Functions:
         return self._call("announcementsXSpend", {"accountId": account_id, "cycleStart": start.isoformat()})["spent"]
 
     def search_opportunities(self, payload: dict) -> dict:
-        """One search for one Reference through the site's ``opportunitiesXSearch``: the function checks the grant, the Reference and the request id, and keeps the receipt."""
+        """One search for any query through the site's ``opportunitiesXSearch``, the same as the console: the function checks the role, the optional Reference and the request id, and keeps the receipt."""
         return self._call("opportunitiesXSearch", payload, mutation=True)
 
     def save_app(self, client_id: str, client_secret: str) -> dict:
         return self._call("announcementsXSaveApp", {"clientId": client_id, "clientSecret": client_secret}, mutation=True)["status"]
+
+    def linkedin_status(self) -> dict:
+        return self._call("announcementsLinkedInStatus", {})["status"]
+
+    def linkedin_save_app(self, client_id: str, client_secret: str) -> dict:
+        return self._call("announcementsLinkedInSaveApp", {"clientId": client_id, "clientSecret": client_secret}, mutation=True)["status"]
+
+    def linkedin_set_author(self, author_type: str, author_id: str | None) -> dict:
+        return self._call("announcementsLinkedInSetAuthor", {"authorType": author_type, **({"authorId": author_id} if author_id else {})}, mutation=True)["status"]
+
+    def linkedin_set_mode(self, mode: str) -> dict:
+        return self._call("announcementsLinkedInSetMode", {"mode": mode}, mutation=True)["status"]
+
+    def linkedin_begin(self, redirect_uri: str) -> dict:
+        answer = self._call("announcementsLinkedInBegin", {"redirectUri": redirect_uri}, mutation=True)
+        return {"authorizeUrl": answer["authorizeUrl"], "state": answer["state"]}
+
+    def linkedin_complete(self, code: str, state: str, redirect_uri: str) -> dict:
+        return self._call("announcementsLinkedInComplete", {"code": code, "state": state, "redirectUri": redirect_uri}, mutation=True)["status"]
+
+    def linkedin_disconnect(self) -> dict:
+        return self._call("announcementsLinkedInDisconnect", {}, mutation=True)["status"]
 
 
 def _lazy_model() -> tuple[Callable[..., dict], Callable[..., dict]]:
@@ -106,7 +128,7 @@ def _lazy_model() -> tuple[Callable[..., dict], Callable[..., dict]]:
 
 
 def x_services(client: Any, environ: Mapping[str, str] | None = None, *, model: bool = False, llm: Any = None, judge: Any = None, guidelines_text: str | None = None,
-               functions: Any = None) -> "XServices":
+               functions: Any = None, channel: str = "x") -> "XServices":
     """What the X part of the announcement code reaches outside itself for, over one signed-in client. ``model`` says the model may be called (its client is made when a draft first
     needs it); a spec passes ``llm`` and ``judge``."""
     environment = os.environ if environ is None else environ
@@ -122,7 +144,7 @@ def x_services(client: Any, environ: Mapping[str, str] | None = None, *, model: 
     from papyrus_content.guidelines.announcement import announcement_rules, announcement_text
     from papyrus_content.model_defaults import DEFAULT_LLM_MODEL
 
-    from .eligibility import load_story
+    from .eligibility import live_address_from, load_story
     from .x_announce import XServices
 
     guidelines = GuidelineStore(client)
@@ -130,7 +152,7 @@ def x_services(client: Any, environ: Mapping[str, str] | None = None, *, model: 
     def guidelines_for(story) -> str:
         if guidelines_text is not None:
             return guidelines_text
-        writing = resolve_guidelines(guidelines, "writing", story.section, channel="x")
+        writing = resolve_guidelines(guidelines, "writing", story.section, channel=channel)
         parts = [writing_text(writing["document"])] if writing["found"] else []
         parts.append(announcement_text(announcement_rules(client, guidelines)["document"]))
         return "\n\n".join(part for part in parts if part)
@@ -146,13 +168,11 @@ def x_services(client: Any, environ: Mapping[str, str] | None = None, *, model: 
         from .deliveries import Deliveries
         from .post import LINK
 
-        return learned_examples.load(Deliveries(client), channel="x", kind="story_published", words_of=lambda text: LINK.sub("", text).strip())
+        return learned_examples.load(Deliveries(client), channel=channel, kind="story_published", words_of=lambda text: LINK.sub("", text).strip())
 
     def said(story):
         from . import previous_said
-        from .x_announce import CHANNEL
-
-        settings = functions.read()
+        settings = functions.read() if channel == "x" else {"accountId": functions.linkedin_status().get("authorUrn")}
         account = str(settings.get("accountId") or "")
         if not account:
             return None
@@ -160,15 +180,36 @@ def x_services(client: Any, environ: Mapping[str, str] | None = None, *, model: 
             return story_hashtags(client, lineage)
 
         about = {story.lineage_id, *concepts_of(story.lineage_id)}
-        return previous_said.read_previous(Deliveries(client), channel=CHANNEL, account_id=account, about=about, subject_of=previous_said.subject_reader(client, concepts_of))
+        return previous_said.read_previous(Deliveries(client), channel=channel, account_id=account, about=about, subject_of=previous_said.subject_reader(client, concepts_of))
 
     if model and llm is None:
         llm, judge = _lazy_model()
     functions = functions or Functions(client)
     addresses = story_address.from_environment(environment)
-    return XServices(settings=functions.read, connection=functions.status, story=lambda lineage: load_story(client, lineage, addresses=addresses), site_origin=origin,
+    return XServices(settings=functions.read, connection=functions.status, story=lambda lineage: load_story(client, lineage, addresses=addresses, live_address=live_address_from(environment)), site_origin=origin,
                      guidelines_for=guidelines_for, llm=llm, judge=judge, model=DEFAULT_LLM_MODEL, learned=learned, guideline_layers=guideline_layers,
                      hashtags=lambda lineage: story_hashtags(client, lineage), activity=site_activity(environment, functions.status), said=said)
+
+
+def linkedin_services(client: Any, environ: Mapping[str, str] | None = None, *, model: bool = False, llm: Any = None, judge: Any = None, guidelines_text: str | None = None,
+                      functions: Any = None) -> "XServices":
+    """The LinkedIn part of the announce agent: the X part's code under LinkedIn's own mode, connection, pause, post shape and guideline scope. LinkedIn has no budget and no
+    hashtag counts, and the site's announcement rules decide which Stories qualify, the same as on X."""
+    from dataclasses import replace
+
+    from .linkedin_settings import connection_of, settings_of
+    from .post_shape import LINKEDIN_SHAPE
+
+    functions = functions or Functions(client)
+    base = x_services(client, environ, model=model, llm=llm, judge=judge, guidelines_text=guidelines_text, functions=functions, channel=LINKEDIN_SHAPE.channel)
+
+    def settings() -> dict:
+        return settings_of(functions.read(), functions.linkedin_status())
+
+    def connection() -> dict:
+        return connection_of(functions.linkedin_status())
+
+    return replace(base, settings=settings, connection=connection, shape=LINKEDIN_SHAPE, activity=None, hashtags=None)
 
 
 def build_services(client: Any, environ: Mapping[str, str] | None = None, *, model: bool = False, llm: Any = None, judge: Any = None, guidelines_text: str | None = None,
@@ -244,6 +285,49 @@ def account_set_app(client, arguments: dict, caller: Caller, services: Services)
     return Outcome({"status": status, "saved": True}, _publication(client))
 
 
+def linkedin_status(client, arguments: dict, caller: Caller, services: Services) -> Outcome:
+    return Outcome({"status": _refusal(services.control.settings.linkedin_status)}, _publication(client))
+
+
+def linkedin_save_app(client, arguments: dict, caller: Caller, services: Services) -> Outcome:
+    status = _refusal(lambda: services.control.settings.linkedin_save_app(arguments["clientId"], arguments["clientSecret"]))
+    return Outcome({"status": status, "saved": True}, _publication(client))
+
+
+def linkedin_set_author(client, arguments: dict, caller: Caller, services: Services) -> Outcome:
+    return Outcome({"status": _refusal(lambda: services.control.settings.linkedin_set_author(arguments["authorType"], arguments.get("authorId")))}, _publication(client))
+
+
+def linkedin_set_mode(client, arguments: dict, caller: Caller, services: Services) -> Outcome:
+    return Outcome({"status": _refusal(lambda: services.control.settings.linkedin_set_mode(arguments["mode"]))}, _publication(client))
+
+
+def linkedin_redirect_address(arguments: dict) -> str:
+    from .linkedin_account import CALLBACK_PATH
+
+    if arguments.get("redirectUri"):
+        return str(arguments["redirectUri"])
+    try:
+        return console_links.resolve_console_url().rstrip("/") + CALLBACK_PATH
+    except console_links.ConsoleLinkError as unknown:
+        raise ImageOperationError("service_unavailable", str(unknown)) from unknown
+
+
+def linkedin_connect(client, arguments: dict, caller: Caller, services: Services) -> Outcome:
+    redirect = linkedin_redirect_address(arguments)
+    begun = _refusal(lambda: services.control.settings.linkedin_begin(redirect))
+    return Outcome({**begun, "redirectUri": redirect}, _publication(client))
+
+
+def linkedin_complete(client, arguments: dict, caller: Caller, services: Services) -> Outcome:
+    status = _refusal(lambda: services.control.settings.linkedin_complete(arguments["code"], arguments["state"], arguments["redirectUri"]))
+    return Outcome({"status": status}, _publication(client))
+
+
+def linkedin_disconnect(client, arguments: dict, caller: Caller, services: Services) -> Outcome:
+    return Outcome({"status": _refusal(services.control.settings.linkedin_disconnect)}, _publication(client))
+
+
 def hashtags_of(client, arguments: dict, caller: Caller, services: Services) -> Outcome:
     return Outcome({"lineageId": arguments["story"], "hashtags": story_hashtags(client, arguments["story"])}, _publication(client))
 
@@ -254,8 +338,8 @@ def opportunities_search(client, arguments: dict, caller: Caller, services: Serv
 
     functions = services.control.settings
     try:
-        answer = functions.search_opportunities({"query": arguments["query"], "maxResults": 10, "referenceId": arguments["reference"],
-                                                 "requestId": arguments.get("requestId") or str(uuid4())})
+        answer = functions.search_opportunities({"query": arguments["query"], "maxResults": 10, "requestId": arguments.get("requestId") or str(uuid4()),
+                                                 **({"referenceId": arguments["reference"]} if arguments.get("reference") else {})})
     except AnnouncementError as refused:
         raise ImageOperationError("search_refused", refused.message, details={"code": refused.code}) from refused
     query = arguments["query"].strip()
@@ -264,7 +348,7 @@ def opportunities_search(client, arguments: dict, caller: Caller, services: Serv
               **({"conversationId": post["conversation_id"]} if post.get("conversation_id") else {}), **({"createdAt": post["created_at"]} if post.get("created_at") else {}),
               "links": [link for row in (post.get("entities") or {}).get("urls", []) for link in (row.get("unwound_url") or row.get("expanded_url"),) if link]}
              for post in page.get("data", []) if re.fullmatch(r"[0-9]{1,20}", str(post.get("id"))) and isinstance(post.get("text"), str)]
-    return Outcome({"runId": answer["runId"], "query": query, "reference": arguments["reference"], "posts": posts, "moreAvailable": (page.get("meta") or {}).get("more_available") is True,
+    return Outcome({"runId": answer["runId"], "query": query, **({"reference": arguments["reference"]} if arguments.get("reference") else {}), "posts": posts, "moreAvailable": (page.get("meta") or {}).get("more_available") is True,
                     "receipt": {key: answer["receipt"][key] for key in ("publicPosts", "postsReturnedByX", "usersReturnedByX", "reservedUsd", "reservedThisCycleUsd", "estimatedUsd")}},
                    _publication(client))
 
@@ -289,7 +373,9 @@ def retry(client, arguments: dict, caller: Caller, services: Services) -> Outcom
 ANNOUNCEMENT_HANDLERS: dict[str, tuple[Callable[..., Outcome], bool]] = {
     "announcements_dry_run": (dry_run, True), "announcements_pause": (pause, False), "announcements_resume": (resume, False),
     "announcements_settings_show": (settings_show, False), "announcements_settings_set": (settings_set, False), "announcements_settings_check": (settings_check, False), "announcements_account_status": (account_status, False),
-    "announcements_account_connect": (account_connect, False), "announcements_account_set_app": (account_set_app, False), "announcements_hashtags": (hashtags_of, False), "announcements_blocked": (blocked, False), "announcements_opportunities_search": (opportunities_search, False), "announcements_retry": (retry, False),
+    "announcements_account_connect": (account_connect, False), "announcements_account_set_app": (account_set_app, False),
+    "announcements_linkedin_status": (linkedin_status, False), "announcements_linkedin_save_app": (linkedin_save_app, False), "announcements_linkedin_set_author": (linkedin_set_author, False), "announcements_linkedin_set_mode": (linkedin_set_mode, False),
+    "announcements_linkedin_connect": (linkedin_connect, False), "announcements_linkedin_complete": (linkedin_complete, False), "announcements_linkedin_disconnect": (linkedin_disconnect, False), "announcements_hashtags": (hashtags_of, False), "announcements_blocked": (blocked, False), "announcements_opportunities_search": (opportunities_search, False), "announcements_retry": (retry, False),
 }
 
 
@@ -304,12 +390,17 @@ def signed_in_handlers(client_factory: Callable[[], Any] | None = None, environ:
 
     def wrap(name: str, function, drafts: bool):
         def handler(arguments: dict, caller: Caller) -> Outcome:
-            from .review_handlers import through_write_door, uses_write_door
+            from .review_handlers import through_read_door, through_write_door, uses_read_door, uses_write_door
 
             client = factory()
+            if uses_read_door(name, client_factory, door):   # the draft post needs the site's own address, URL settings and model key: the site's function builds it
+                return through_read_door(name, arguments, caller, client)
             if uses_write_door(name, client_factory, door):   # a Delivery is the pipeline's record: a person's retry is written by the announcements write door
                 return through_write_door(name, arguments, caller, client)
-            return function(client, arguments, caller, build_services(client, environ, model=drafts, llm=llm, judge=judge, guidelines_text=guidelines_text, files=files, functions=functions, now=now))
+            services = build_services(client, environ, model=drafts, llm=llm, judge=judge, guidelines_text=guidelines_text, files=files, functions=functions, now=now)
+            if uses_write_door("announcements_resume_deliveries", client_factory, door):   # putting Deliveries back after a pause or a bigger budget writes them: through the door
+                services.resume_through = lambda ids, by, at: through_write_door("announcements_resume_deliveries", {"deliveries": ids, "now": at}, caller, client).result["resumed"]
+            return function(client, arguments, caller, services)
         return handler
 
     return {name: wrap(name, function, drafts) for name, (function, drafts) in ANNOUNCEMENT_HANDLERS.items()}

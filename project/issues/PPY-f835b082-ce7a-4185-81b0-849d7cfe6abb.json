@@ -1,0 +1,28 @@
+{
+  "id": "PPY-f835b082-ce7a-4185-81b0-849d7cfe6abb",
+  "title": "Document Reference links and the Related findings rail on the Papyrus marketing site",
+  "description": "Standing task of every feature epic (Ryan 2026-10-20). The marketing site (p.apyr.us) has no features page yet (PPY-b9b038); no Papyrus-web page covers linking or related findings today, so the engine docs are the home until it does. Add the one-link-any-role rail to the features list when that page exists.",
+  "type": "task",
+  "status": "closed",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-dd24cce6-8945-4b48-8e1f-46130f837ce0",
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "3bb523b8-1318-4070-8b04-865f08e9f07d",
+      "author": "home",
+      "text": "Claude 2026-12-15: AnthusAI/Papyrus-web#91 merged. Live: https://p.apyr.us/reference-links.html (200), on the features list; rail confirmed live on MoM, e.g. https://machines-on-machines.anth.us/posts/edb885c4/openai-riemann-proof-independent-check/.",
+      "created_at": "2026-12-15T19:14:11.217985Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-12-15T02:02:34.723093Z",
+  "updated_at": "2026-12-15T19:14:11.389288Z",
+  "closed_at": "2026-12-15T19:14:11.389253Z",
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

@@ -7,7 +7,7 @@
   "priority": 1,
   "assignee": null,
   "creator": null,
-  "parent": "PPY-a3fceb9c-2a88-4875-8e66-42d33025422f",
+  "parent": "PPY-074e8cce-bdb1-4305-8c69-865aea59941c",
   "labels": [
     "always-on-agents"
   ],
@@ -19,10 +19,17 @@
       "text": "PR #2713 (feat/always-on-catalog) closes the last three children (PPY-dd0653, PPY-7b05f7 and bug PPY-789531). Epic done when merged and released: agent context loader, generated runbooks and inventory. Non-agent processes in automated-processes.md stay hand-written until epic PPY-11b33b makes them definitions.",
       "created_at": "2026-12-13T13:39:01.504480Z",
       "comment_type": "default"
+    },
+    {
+      "id": "619b77ca-374c-4807-ae26-f7968a524f05",
+      "author": "unknown",
+      "text": "Board check 2026-12-24: all children closed except PPY-81bcb9 (runbook on the newsroom rung board, needs Ryan's local design review). PPY-7b05f7 closed with a live check on MoM.",
+      "created_at": "2026-12-24T17:24:38.472247Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-11-16T22:42:24.203217Z",
-  "updated_at": "2026-12-13T13:39:01.504723Z",
+  "updated_at": "2026-12-24T17:24:38.484588Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

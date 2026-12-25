@@ -44,10 +44,15 @@ def rule_list(document: Mapping[str, Any]) -> list[dict[str, Any]]:
 
 
 def view(document: Mapping[str, Any], connection: Mapping[str, Any]) -> dict[str, Any]:
-    """The flat view: mode, the rules (a list; each with Story types, sections, bar and effective-from time), reviewed-only, the connected account, budget, cycle day, prices and the pause."""
+    """The flat view: mode, the rules (a list; each with Story types, sections, bar and effective-from time), the connected account, budget, cycle day, prices and the pause."""
+    from .settings import RETIRED_SETTINGS
+
+    kept = sorted(name for name in RETIRED_SETTINGS if name in document)
+    if kept:
+        raise SettingsIncomplete(f"The announcement settings still carry {', '.join(kept)}, which no longer exists. {RETIRED_SETTINGS[kept[0]]} The site's next deploy rewrites the stored settings without it; nobody needs to save them.")
     pause = document.get("pause") or {}
     return {
-        "mode": document.get("mode", OFF), "rules": rule_list(document), "requireReviewedSource": bool(document.get("requireReviewedSource")),
+        "mode": document.get("mode", OFF), "rules": rule_list(document),
         "requireNativeImage": bool(document.get("requireNativeImage")),
         "accountId": connection.get("accountId"), "accountHandle": connection.get("handle"), "connected": connection.get("connection") == CONNECTED,
         "connectionStatus": connection.get("connection"), "budget": document.get("budget"), "billingCycleDay": document.get("billingCycleDay"),

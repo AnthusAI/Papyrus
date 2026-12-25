@@ -8,8 +8,6 @@ export type OpportunitySettings = {
   budget: string | null;
   postPrice: string | null;
   userPrice: string | null;
-  /** An admin's grant of this search to their own signed-in command line (the one who turned it on); off revokes it. */
-  allowCliSearch?: boolean;
 };
 
 export type StoryTypeChoice = "article" | "post";
@@ -35,8 +33,6 @@ export type AnnouncementSettings = {
   pause: PauseState;
   /** Ordered; may be empty (nothing is announced while it is). Rules are numbered from 1 in this order. */
   rules: AnnouncementRule[];
-  /** Site-wide; the page does not edit it and sends it back unchanged. */
-  requireReviewedSource?: boolean;
   /** Fail closed unless an automated single-Story announcement has a validated native X cover. */
   requireNativeImage?: boolean;
   budget: number | null;
@@ -142,6 +138,51 @@ export function setupSteps(callbackUrl: string): { text: string; copy?: string }
 
 export function callbackUrl(origin: string, newsroomBasePath: string): string {
   return `${origin.replace(/\/$/, "")}${newsroomBasePath.replace(/\/$/, "")}/settings/announcements/x/callback`;
+}
+
+/** The browser keeps the LinkedIn OAuth state here between leaving for LinkedIn and coming back to the callback page. */
+export const LINKEDIN_STATE_STORAGE_KEY = "papyrus.announcements.linkedin.state";
+
+export type LinkedInStatus = {
+  clientId: string | null;
+  secretSaved: boolean;
+  secretSavedAt: string | null;
+  authorType: "organization" | "person";
+  authorId: string | null;
+  authorUrn: string | null;
+  connection: "not_connected" | "connected" | "needs_reconnecting";
+  scopes: string[];
+  connectedAt: string | null;
+  accessExpiresAt: string | null;
+  accessDaysLeft: number | null;
+  refreshesItself: boolean;
+  warning: string | null;
+  refreshHealth: { healthy: boolean; error: string | null };
+};
+
+/** The address LinkedIn sends the owner back to; the same string goes to LinkedIn's app settings, to Begin and to Complete. */
+export function linkedInCallbackUrl(origin: string, newsroomBasePath: string): string {
+  return `${origin.replace(/\/$/, "")}${newsroomBasePath.replace(/\/$/, "")}/settings/announcements/linkedin/callback`;
+}
+
+export function linkedInSetupSteps(callback: string): { text: string; copy?: string }[] {
+  return [
+    { text: "On linkedin.com/developers create an app for this publication (it needs a LinkedIn Company Page to be tied to). Ask for the Community Management API product." },
+    { text: "In the app's Auth tab, under Authorized redirect URLs for your app, add this address exactly:", copy: callback },
+    { text: "Copy the app's Client ID and Client Secret into the boxes below. The secret is stored encrypted and never shown again." },
+    { text: "Choose who posts: a Company Page (give the number in its admin address, linkedin.com/company/<number>/admin) or yourself as a member." },
+    { text: "Choose Connect LinkedIn and approve as that page's administrator." },
+  ];
+}
+
+export function linkedInConnectionWords(status: LinkedInStatus): string {
+  if (status.connection === "connected") {
+    const who = status.authorType === "organization" ? `Company Page ${status.authorId ?? ""}`.trim() : "your member account";
+    const left = status.refreshesItself ? "" : status.accessDaysLeft !== null ? `; sign in again within ${status.accessDaysLeft} days` : "";
+    return `Connected: posting as ${who}${left}`;
+  }
+  if (status.connection === "needs_reconnecting") return "LinkedIn needs you to sign in again.";
+  return "Not connected";
 }
 
 export function formatMoney(amount: number): string {

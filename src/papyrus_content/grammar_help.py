@@ -10,6 +10,7 @@ from importlib import resources
 from typing import Callable
 
 from .command_grammar import CommandLineError, _flag_items, _positional_label, _range, positional_is_optional, usage_line, verb_schema
+from .help_context import Withheld
 from .command_registry import BY_PATH, CLI_ANY, GRAMMAR, GROUPS, GROUPS_BY_NAME, JOBS, OPERATOR_WRITE, Verb
 
 INTRO = "Papyrus: one command per call. Reads run on papyrus, writes on papyrus_write."
@@ -33,10 +34,26 @@ def _layer_1(runnable: Callable[[Verb], bool], surface: str = "mcp") -> str:
             entries += list(SYSTEM)
         if entries:
             lines += ["", job, *(f"  {name.ljust(width)}  {summary}" for name, summary in entries)]
-    return "\n".join([*lines, "", "Next: papyrus <group> --help"])
+    lines += ["", "Next: papyrus <group> --help"]
+    if surface == "mcp":
+        lines += ["New here: papyrus guide getting-started", *(["Skills: papyrus skills list"] if runnable(BY_PATH[("skills", "list")]) else [])]
+    return "\n".join(lines)
 
 
-def _layer_2(path: tuple[str, ...], runnable: Callable[[Verb], bool], surface: str = "mcp") -> str:
+def _under(path: tuple[str, ...]) -> list[Verb]:
+    return [verb for verb in GRAMMAR if verb.noun == path[0] and (len(path) < 2 or verb.sub_noun == path[1])]
+
+
+def _elsewhere(path: tuple[str, ...], runnable: Callable[[Verb], bool], withheld: Callable[[Verb], Withheld]) -> str:
+    """The commands of a group this connection does not run, each with why and what to run here instead."""
+    lines = [f"papyrus {' '.join(path)}: commands not offered on this connection"]
+    for verb in _under(path):
+        if not runnable(verb):
+            lines += [f"  {' '.join(verb.path[len(path):]) or verb.verb}  [{verb.access}]", f"    {verb.summary}", f"    {withheld(verb).words()}"]
+    return "\n".join([*lines, "", f"Usage: papyrus {path[0]} <command> --help"] if len(lines) > 1 else [f"This connection offers every command of papyrus {' '.join(path)}."])
+
+
+def _layer_2(path: tuple[str, ...], runnable: Callable[[Verb], bool], surface: str = "mcp", withheld: Callable[[Verb], Withheld] | None = None) -> str:
     group = GROUPS_BY_NAME[path[0]]
     sub = path[1] if len(path) > 1 else ""
     verbs = [verb for verb in GRAMMAR if verb.noun == group.name and (not sub or verb.sub_noun == sub) and runnable(verb)]
@@ -53,6 +70,9 @@ def _layer_2(path: tuple[str, ...], runnable: Callable[[Verb], bool], surface: s
                                   *(_positional_label(item, positional_is_optional(verb, item)) for item in verb.positionals)])
                 lines += [f"  {words}  [{verb.access}]", f"    {verb.summary}"]
     lines += ["", f"Flags and examples: papyrus {' '.join(path[:1])} <command> --help"]
+    hidden = sum(not runnable(verb) for verb in _under(path)) if withheld else 0
+    if hidden:
+        lines.append(f"{hidden} more {'command is' if hidden == 1 else 'commands are'} not offered on this connection: papyrus {' '.join(path)} --help --elsewhere")
     if group.guide and not sub:
         lines.append(f"Recipe: papyrus guide {group.guide}")
     if not sub:
@@ -79,6 +99,8 @@ def _describe(verb: Verb, name: str, rule: dict, required: bool, surface: str = 
     else:
         kind = {"object": "a JSON object"}.get(rule["type"], "text")
     suffix = (" (or --body-file PATH; - reads standard input)" if surface == "cli" else " (or the tool's body field)") if name == verb.body else ""
+    if name == "frontMatter" and surface == "cli":
+        suffix = " (or --front-matter-file PATH: the YAML in a file, as stories export-files writes it)"
     return f"{kind}{suffix}, {'required' if required else 'optional'}"
 
 
@@ -118,13 +140,17 @@ def _recipe(verb: Verb) -> list[str]:
     return ["", *lines] if lines else []
 
 
-def render_help(path: tuple[str, ...], runnable: Callable[[Verb], bool], *, surface: str = "mcp") -> str:
-    """``surface`` is ``mcp`` (the hosted tools) or ``cli`` (the papyrus command line, which words reads, writes and bodies for a shell)."""
+def render_help(path: tuple[str, ...], runnable: Callable[[Verb], bool], *, surface: str = "mcp", withheld: Callable[[Verb], Withheld] | None = None, elsewhere: bool = False) -> str:
+    """``surface`` is ``mcp`` (the hosted tools) or ``cli`` (the papyrus command line, which words reads, writes and bodies for a shell). With ``withheld`` (the hosted tools:
+    ``help_context.withheld_for``), a command this connection does not offer shows its reference, the same as everywhere, then why it is not offered and what to run instead;
+    ``elsewhere`` lists every such command of a group."""
     if not path:
         return _layer_1(runnable, surface)
     verb = BY_PATH.get(path)
     if verb is None:
-        return _layer_2(path, runnable, surface)
+        return _elsewhere(path, runnable, withheld) if elsewhere and withheld else _layer_2(path, runnable, surface, withheld)
+    if not runnable(verb) and withheld:
+        return "\n".join([_layer_3(verb, "cli"), "", "On this connection:", f"  {withheld(verb).words()}"])
     if not runnable(verb):
         raise CommandLineError("unavailable", f"papyrus {verb.words} is not available on this site.", usage_line(verb, surface == "cli"))
     return _layer_3(verb, surface)

@@ -3,11 +3,11 @@
   "title": "Machines on Machines newsletter launch on the unified system",
   "description": "**Goal.** Machines on Machines launches its newsletter directly on the unified system: weekly cadence, Ryan as the sole approver, and signup opens only after deliverability readiness passes.\n\n**Build.** Enable the notifications plugin on MoM with a public roundup kind (weekly), Story types declared for articles, sole approver Ryan, sending identity `mail.machines-on-machines.anth.us` (PPY-c522bf). The signup placements stay hidden until the readiness check passes; then they appear in one deploy together with the subscribe and manage pages. Outward-facing sends: the first issue and every issue need Ryan's explicit approval; no automated send.\n\n**Specification.**\n```gherkin\nFeature: Machines on Machines newsletter\n  Scenario: Signup closed until ready\n    Given deliverability readiness has not passed\n    Then no signup form or subscribe page link is shown on the site\n\n  Scenario: Signup opens\n    When the readiness check passes\n    Then signup placements appear and a confirmed reader joins the weekly roundup\n\n  Scenario: Living weekly issue\n    When the weekly period begins (Monday 04:00 in the America/New_York publication zone)\n    Then that period's issue Story is created automatically and fills with qualifying three-star articles through the week\n    And Ryan is told when it is ready to approve\n\n  Scenario: Send time across daylight saving\n    Given the weekly send is Monday 04:00 America/New_York\n    When the clocks change in spring or autumn\n    Then the issue still goes out at 04:00 local time on Monday, stored as UTC and shown in the publication zone\n\n  Scenario: Sole approver\n    When anyone but Ryan tries to approve\n    Then it is refused\n\n  Scenario: First send\n    Given Ryan approved the first issue\n    Then it goes to the warm-up cohort only, then widens by the warm-up plan\n```\n\n**Depends on:** public audiences, ownership, issue kind, selection, Analytics events, deliverability readiness.\n**Related:** PPY-31455f.\n\n**Answered (Ryan, 2026-11-12):** (1) The weekly send is Monday 04:00 Eastern for now, and it may change. The zone is America/New_York; the scheduler works in the publication time zone, handles daylight saving there, stores the time as UTC and shows it in the publication zone (umbrella decisions). The send time is list configuration, not code. Still blocked by the DMARC task PPY-6bcae9.\n\n**Open questions for Ryan:** (1) Do the first subscribers come only from the site, or also a list you hold?",
   "type": "story",
-  "status": "open",
+  "status": "in_progress",
   "priority": 2,
   "assignee": null,
   "creator": null,
-  "parent": "PPY-824c144d-8531-404a-8f0e-41dcbfc6ebec",
+  "parent": "PPY-d548b404-39a7-4b86-8a05-fb07cc6baf25",
   "labels": [],
   "dependencies": [
     {
@@ -38,12 +38,60 @@
       "text": "Decision (Ryan, 2026-11-12): MoM weekly send is Monday 04:00 Eastern for now, may change. Zone America/New_York; the scheduler works in the publication time zone and handles daylight saving, stored UTC, shown in the publication zone. Weekly scenario rewritten for the living issue Story (PPY-4108ef). Now also blocked by the DMARC task PPY-6bcae9.",
       "created_at": "2026-11-12T13:04:32.758302Z",
       "comment_type": "default"
+    },
+    {
+      "id": "5d42f719-8be6-4278-9137-98acfb077ce9",
+      "author": "home",
+      "text": "Kept open under PPY-824c14, 2026-12-22, because the launch still needs it. The first daily went out today (PPY-de0b7a: 1 sent, 1 delivered). Left: the first weekly, which needs Ryan's approval and goes Monday December 28, 4:00 AM Eastern; and the readiness items PPY-a85725 and PPY-6bcae9. Open question for Ryan: do the first subscribers come only from the site, or also from a list he holds? Recommended: only the site.",
+      "created_at": "2026-12-22T15:55:14.285204Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-opus-5-6",
+        "name": "Papyrus lead"
+      }
+    },
+    {
+      "id": "7736314a-fcc2-4d61-bb7d-79c81f11d52f",
+      "author": "home",
+      "text": "Ryan's decision, 2026-12-22: the first subscribers come only from the site, not from a list he holds.",
+      "created_at": "2026-12-22T17:43:38.480285Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-opus-5-6",
+        "name": "Papyrus lead"
+      }
+    },
+    {
+      "id": "eba1e801-b171-4a79-be84-b6f86ec0de5d",
+      "author": "claude",
+      "text": "2026-12-24 (Ryan): newsletters are on hold until manual test sends prove the issue assembly. Brought back from the parked group; scheduled sending stays off.",
+      "created_at": "2026-12-24T05:14:46.000000Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "a9193936-2e0f-4e36-912d-b8613bbbdd3a",
+      "author": "unknown",
+      "text": "Ryan, 2026-12-24 (another chat, relayed by the coordinator): \"Yes start regular emails, I don't see anything to fix. And update the board about that.\" He had reviewed the daily and weekly test emails. The launch is under way for Machines on Machines (daily and weekly). Moved to in progress. The first issue's send and the first weekly's send still need to reach subscribers before this closes.",
+      "created_at": "2026-12-24T15:01:33.100987Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-sonnet-5-5",
+        "name": "board-reconcile-2026-12-24"
+      }
     }
   ],
   "created_at": "2026-11-12T12:46:03.801571Z",
-  "updated_at": "2026-11-12T13:04:32.758539Z",
+  "updated_at": "2026-12-24T15:01:33.914874Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
-  "custom": {}
+  "custom": {},
+  "agent": {
+    "platform": "claude_code",
+    "model": "claude-sonnet-5-5",
+    "name": "board-reconcile-2026-12-23"
+  }
 }

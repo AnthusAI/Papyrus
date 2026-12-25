@@ -24,7 +24,7 @@ function previewHost(options: { current?: { version: number; markup: string }; w
   const toolCall = (tool: string, argv: string[]): unknown => {
     asked.push([tool, ...argv]);
     if (tool === "papyrus" && argv.join(" ").startsWith("stories preview show")) return result(version, article(`Text of version ${version}.`));
-    if (tool === "papyrus" && argv.join(" ").startsWith("stories show")) return { structuredContent: { ok: true, result: { story: { id: "story-1-v3", lineageId: "story-1", title: "Fords and Crossings", stage: "copywriting", status: "draft", updatedAt: "2026-12-11T10:00:00Z" } } }, _meta: { papyrus: { view: "story", availableCommands: ["stories show"] } } };
+    if (tool === "papyrus" && argv.join(" ").startsWith("stories show")) return { structuredContent: { ok: true, result: { story: { id: "story-1-v3", lineageId: "story-1", title: "Fords and Crossings", stage: "review", status: "draft", updatedAt: "2026-12-11T10:00:00Z" } } }, _meta: { papyrus: { view: "story", availableCommands: ["stories show"] } } };
     return { isError: true, structuredContent: { ok: false, error: { code: "unexpected", message: "Unexpected", usage: "" } } };
   };
   return { asked, toolCall, setVersion: (next: number) => { version = next; }, hostContext: { availableDisplayModes: ["inline", "fullscreen"], displayMode: options.mode ?? "inline", containerDimensions: { width: options.width ?? 700 } } };
@@ -64,7 +64,7 @@ async function main() {
 
     // The header's link opens the Story's card in the same view, the site's styles are taken off, and Back returns to the preview.
     await frame.getByRole("button", { name: "Story card" }).click();
-    await frame.getByText("Copywriting").or(frame.getByText("copywriting")).first().waitFor();
+    await frame.getByText("Review").or(frame.getByText("review")).first().waitFor();
     assert.equal(await frame.locator("link[data-preview]").count(), 0);
     assert.equal(await frame.locator("body").evaluate(body => body.classList.contains("previewing")), false);
     await frame.getByRole("button", { name: "Back" }).click();

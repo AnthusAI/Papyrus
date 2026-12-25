@@ -1,0 +1,20 @@
+{
+  "id": "PPY-c311ae09-42b3-429d-999c-399dce6cc92a",
+  "title": "Compute suggestions once per version, store them, auto-link confident References as see_also (site threshold)",
+  "description": "",
+  "type": "task",
+  "status": "closed",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-cc6c666c-0597-4377-9e1d-857cb9acbf2a",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-15T03:46:56.045146Z",
+  "updated_at": "2026-12-15T03:47:18.708315Z",
+  "closed_at": "2026-12-15T03:47:18.708281Z",
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

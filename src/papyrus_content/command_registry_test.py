@@ -190,6 +190,45 @@ def test_story_next_gives_every_principal_the_procedure_and_the_commands_that_do
     assert all(step["command"] is None or step["command"].startswith("stories ") for step in view["procedure"]["steps"])
 
 
+def _illustration_view(monkeypatch, item_type, client):
+    from . import newsroom_process
+
+    monkeypatch.setattr(newsroom_process, "procedure_of", lambda c: newsroom_process.DEFAULT_PROCEDURE)
+
+    class Staff(StaffReads):
+        def _story_versions(self, lineage_id):
+            return [{"id": f"{lineage_id}-v1", "versionState": "current", "versionNumber": 1, "stage": "review", "type": item_type, "bodyMarkus": "text", "metadata": "{}", "updatedAt": "2026-12-07T10:00:00Z"}]
+
+        def _story_checklist(self, lineage_id):   # the item the checklist made while the type was not yet chosen: open
+            return [{"stepKey": "illustration", "state": "open", "stepOrder": 6}]
+
+    view = Staff(client=client).story_procedure_show(STAFF_PRINCIPAL, lineageId="story-1")["procedure"]
+    return next(step for step in view["steps"] if step["key"] == "illustration"), view
+
+
+class NoMediaReads:
+    """A client that can read nothing (the hosted connector's role cannot read a Story's media)."""
+
+    def list_by_index(self, *_):
+        raise PermissionError("no media reads")
+
+    def get_record(self, *_):
+        raise PermissionError("no reads")
+
+
+def test_a_story_type_that_needs_no_cover_reads_not_applicable_where_the_media_cannot_be_read(monkeypatch):
+    """PPY-79a510: the hosted ``stories procedure show`` built no cover facts, so the step read unknown, required and blocking while the command line said not applicable."""
+    step, view = _illustration_view(monkeypatch, "release", NoMediaReads())
+    assert step["state"] == "not_applicable"
+    assert "illustration" not in [row["key"] for row in view["openSteps"]]
+
+
+def test_a_story_type_that_needs_a_cover_still_reads_open_until_the_cover_is_read(monkeypatch):
+    step, view = _illustration_view(monkeypatch, "article", NoMediaReads())
+    assert step["state"] == "not_done"
+    assert "illustration" in [row["key"] for row in view["openSteps"]]
+
+
 def test_the_command_line_runs_every_registered_command_as_the_operator(monkeypatch):
     seen = []
 
@@ -374,7 +413,7 @@ NEW_NAMES = {
     "stories:related-link": ["stories related link"], "stories:related-unlink": ["stories related unlink"], "stories:schedule": ["stories schedule"],
     "stories:history-suppress": ["stories history suppress"],
     "stories:clear-schedule": ["stories clear-schedule"], "stories:publish": ["stories publish"], "stories:unpublish": ["stories unpublish"],
-    "stories:page-refresh": ["stories page refresh"], "stories:spike": ["stories spike"], "stories:retire": ["stories retire"], "stories:delete": ["stories delete"],
+    "stories:page-refresh": ["stories page refresh"], "stories:page-status": ["stories page status"], "stories:spike": ["stories spike"], "stories:retire": ["stories retire"], "stories:delete": ["stories delete"],
     "stories:clear-rating": ["stories clear-rating"],
     "stories:notes-create": ["stories notes create"], "stories:links-suggest": ["stories links suggest"], "stories:scheduled-list": ["stories scheduled list"],   # the stories operator commands
     "stories:times-suggest": ["stories times suggest"],
@@ -425,7 +464,7 @@ def test_lane_and_access_are_consistent_and_every_verb_in_step_a_is_editorial():
         assert verb.lane in (EDITORIAL, OPERATOR_WRITE, SYSTEM_READ)   # knowledge concepts merge is an operator write; a system read is for the site's admin group
         assert verb.lane != SYSTEM_READ or (verb.noun == "system" and verb.access == "read")
         assert verb.access == ("read" if verb.command.writes == "reads" else "write")
-    assert {verb.words for verb in GRAMMAR if verb.lane == OPERATOR_WRITE and not verb.cli_function} == {"knowledge concepts merge"}
+    assert {verb.words for verb in GRAMMAR if verb.lane == OPERATOR_WRITE and not verb.cli_function} == set()   # a merge and a kind change are an editor's, on a signed-in session or with AWS credentials
     writes = {verb.words for verb in GRAMMAR if verb.access == "write" and not verb.cli_function}
     assert writes >= {
         "stories save-revision", "references approve", "references reject", "references set-rating", "stories set-rating", "reviews answer", "stories request-publish",
@@ -464,7 +503,7 @@ def test_help_and_summaries_use_the_new_vocabulary():
 
     for verb in GRAMMAR:
         for text in (verb.summary, verb.help):
-            assert not re.search(r"\b(?!based_on\b|not_applicable\b)[a-z]+_[a-z-]+\b", text), (verb.words, text)   # based_on and not_applicable are values a flag takes
+            assert not re.search(r"\b(?!based_on\b|not_applicable\b|see_also\b)[a-z]+_[a-z-]+\b", text), (verb.words, text)   # based_on, not_applicable and see_also are values a flag takes
             assert not re.search(r"\b[a-z]+[A-Z]\w*\b", text), (verb.words, text)
 
 
@@ -670,7 +709,7 @@ def test_operator_write_stories_verbs_are_cli_only():
     staff = StaffReads(client=object())
     operator_only = [verb for verb in GRAMMAR if verb.noun == "stories" and verb.lane == OPERATOR_WRITE]
     assert [verb.words for verb in operator_only] == ["stories backfill-checklists", "stories write-outline", "stories write-draft", "stories fire-triggers",
-                                                      "stories assign-research", "stories repair-versions", "stories repair-image-paths", "stories backfill-reference-links", "stories link-references"]
+                                                      "stories repair-versions", "stories repair-image-paths", "stories quality teach", "stories quality prove", "stories backfill-reference-links", "stories link-references"]
     assert not any(_runnable(verb, staff) for verb in operator_only)
     wrapped = [verb for verb in GRAMMAR if verb.noun == "stories" and verb.lane != OPERATOR_WRITE and verb.cli_function]
     assert not any(_runnable(verb, staff) for verb in wrapped)   # command-line wrappers (raise-rating-review) never run on the hosted tools
@@ -806,15 +845,37 @@ FIELD_VERB = re.compile(r"^(set|clear)-[a-z]+(-[a-z]+)*$")
 
 #: A verb outside the closed set is a real domain action no list, show or create says. Add one only with its reason here.
 DOMAIN_VERBS = {
+    "list-concepts": "reads the core concepts a section lists for every agent working in it: a list of the section's links, not a list of sections or of Concepts (the command's name since before it joined the grammar)",
+    "link-concept": "adds a Concept to a section's core concepts, or changes its note: link is the verb for two records, and a section's core concepts are a field of the section row, not a record of their own",
+    "unlink-concept": "removes a Concept from a section's core concepts: the inverse of link-concept",
+    "describe": "sets a Concept's description: the words its page uses, with who wrote them recorded; neither create nor update of the Concept's identity",
+    "accept-description": "accepts the description a Concept already has so its page uses it; a decision, neither create nor update",
+    "publish-page": "writes and publishes a Concept's wiki page from its current words: a publish of a derived page, not an update of the Concept",
+    "stop": "turns an example off so the next draft does not read it: the example and its history stay, so it is not a delete, and it is not an update of the example's words",
+    "propose": "adds a learned rule in the proposed state, with the Deliveries that show it: it has no effect until an admin accepts it, so it is neither a create of a live rule nor an update",
+    "learn": "runs the learner over the edits people made and the posts they approved: a read of two kinds of records that writes only proposed rules, neither create nor update",
+    "accept": "an admin's decision that makes a proposed learned rule live for the drafter: a state change with a recorded reason, neither create nor update of the rule's words",
+    "retire": "takes an accepted learned rule out of the drafter's reading at any time: the rule and its history stay, so it is not a delete",
+    "enable": "turns a monitor on: a switch on a record's state, neither create nor update of its settings (the same word as disable)",
+    "disable": "turns a monitor off: a switch on a record's state, neither create nor update of its settings",
+    "status": "a monitor's settings, routing and when each part runs next: a read that joins records, neither a list nor a show of one",
     "worklist": "the fact-check step's answer sheet: the sources and passages a version cites, to be answered; a read that is not a list or a show of a record",
     "record": "check the answers of the fact-check step against the text and the sources and record the result only when every one holds: neither create nor update",
+    "convert": "rewrite a Story's <Citation> components as [@key] markers and front matter citations, a dry run unless --apply saves the next version: a transformation, neither create nor update",
     "members": "lists the sampled References that belong to one topic: a membership read, not a list of topics or of one kind of record",
     "context": "places the pending References into a finished topic analysis's clusters and stores the result: a derived record, not a list, show or create (PPY-2a8d9a)",
     "model": "Fits (or, with --dry-run, previews) a topic analysis: neither a list nor a show nor a create, and it is the plan of record's own verb (PPY-2bb2a9).",
     "coverage": "what the newsroom has already published or is drafting about a lead, found by keywords, shared References and topic clusters: a read that is neither a search of one field nor a list of one kind of record (PPY-1ef7bb)",
     "adopt": "make a candidate Concept an accepted one: neither create nor approve",
+    "assemble": "make or refill one list's coming issue now, the assembler's own run: a draft Announcement and email Delivery filled from the Stories that qualify; neither a create nor an update of one record (PPY-dc5d9e)",
     "request": "ask a person for a file the agent could not fetch: it reads and writes nothing",
     "apply": "put a chosen picture on a Story: it changes the Story, not the picture",
+    "check-lenses": "run the four review lenses' checks on a Story's current version: neither a check of one thing nor a list of findings of one kind",
+    "import-translation": "attach finished copy written elsewhere as a Story's translation: neither a create nor an update of the Story",
+    "merge": "retire a duplicate Concept into the one that stays, its names and links moving: neither a create nor an update of one record",
+    "change-kind": "give a Concept another kind, its key and links following: neither an update of its fields nor a create",
+    "assign-research": "open a research assignment on a Story and move an idea to reporting: the Story's research direction, neither a create of an Assignment alone nor an update of the Story",
+    "apply-research-packet": "put a finished research packet on its Assignment's Story as the research step's record: neither a create nor an update of one record",
     "complete": "close a checklist step with a state and a reason: an update that also moves the procedure",
     "confirm": "a person turns an agent's suggestion into the decision",
     "correct": "publish a dated correction of an earlier public version",
@@ -841,8 +902,14 @@ DOMAIN_VERBS = {
     "undo": "take a run's writes back",
     "unapply": "take an applied picture off a Story and put back what it replaced: the opposite of apply",
     "unlock": "let the system choose a pinned block again",
+    "test-send": "mail one test copy of a newsletter issue to the address of the signed-in account (PPY-e490d0): it changes no record and reaches no reader, so it is neither a create nor an update nor a release",
     "wake": "start a waiting run now",
     "withdraw": "pull back a posted Announcement",
+    "author": "chooses who posts on LinkedIn, a company page or a member: a choice that forgets the earlier connection, neither create nor update of a record",
+    "mode": "chooses whether LinkedIn announces: a switch on the connection, neither create nor update of a record",
+    "connect": "starts signing in to LinkedIn and prints the address to open: it changes no record a person edits",
+    "complete": "finishes signing in to LinkedIn with the code LinkedIn gave: the second step of signing in, neither create nor update",
+    "disconnect": "forgets the LinkedIn tokens and pauses LinkedIn announcements: the opposite of connect",
 }
 
 VERBS_OUTSIDE_THE_RULE = {"today"}   # a top-level verb with no sub-word

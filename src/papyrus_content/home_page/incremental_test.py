@@ -328,23 +328,25 @@ def test_the_state_goes_with_the_file_that_was_written(site):
     assert store.state.entries[next(r["key"] for r in document(site)["references"] if r["title"] == "Reference number 1")].stars == 3
 
 
-def test_a_star_only_change_reaches_the_page_in_an_incremental_run_and_who_rated_stays_private(site):
+def test_a_star_only_change_reaches_the_private_state_and_never_the_file(site):
     client, store = CorpusClient(90), MemoryStateStore()
     run(site, client, store)
     accept(client, 1, stars=5)
     first = run(site, client, store, DirtyBatch(ids=frozenset({"reference-1-v1"})))
     assert first["mode"] == "incremental"
     assert any(standing.stars == 5 for standing in store.state.entries.values()), "the private state keeps the count for the order"
-    def shown() -> int | None:
-        return next(record["stars"] for record in json.loads(site.writer.get(REFERENCES_KEY))["references"] if record["title"] == "Reference number 1")
 
-    assert shown() == 5, "the accepted Reference shows its count"
-    # Only the count changes on the row (nothing else, so the status is already accepted): the next incremental run republishes it.
+    def shown() -> int | None:
+        return next(standing.rating for key, standing in store.state.entries.items() if key == next(r["key"] for r in document(site)["references"] if r["title"] == "Reference number 1"))
+
+    assert shown() == 5, "the accepted Reference keeps its count in the private state"
+    # Only the count changes on the row (nothing else, so the status is already accepted): the next incremental run keeps the new count in the state.
     client.rows["reference-1-v1"].update({"starRating": 3})
     second = run(site, client, store, DirtyBatch(ids=frozenset({"reference-1-v1"})))
-    assert second["mode"] == "incremental" and second["written"] == [REFERENCES_KEY]
+    assert second["mode"] == "incremental"
     assert shown() == 3
-    assert all(b"starRating" not in content and b"starRatedBy" not in content and b"starRatedAt" not in content for content in site.tree.values())
+    assert all("stars" not in record for record in document(site)["references"]), "the public file never carries a count"
+    assert all(b"starRating" not in content and b"starRatedBy" not in content and b"starRatedAt" not in content and b'"stars"' not in content for content in site.tree.values())
 
 
 def test_a_dry_run_saves_no_state(site):
@@ -354,7 +356,7 @@ def test_a_dry_run_saves_no_state(site):
 
 
 def test_usable_state_checks_every_condition():
-    settings = type("S", (), {"floor_stars": None, "references": type("R", (), {"fields": ("key",), "recommended_threshold": 0.5, "summary_characters": 240})()})()
+    settings = type("S", (), {"floor_stars": None, "references": type("R", (), {"fields": ("key",), "rated": True, "recommended_threshold": 0.5, "summary_characters": 240})()})()
     fingerprint = fingerprint_of(settings, CORPUS)
     assert fingerprint != fingerprint_of(settings, "another-corpus")
     body = json.dumps({"references": [{"key": "a1"}]}).encode()
@@ -389,3 +391,29 @@ def test_a_reference_tagged_with_a_stored_section_id_publishes_the_sections_titl
     published = sections_published(site)
     assert published["Reference number 9"] == "Articles", "the incremental update names it too"
     assert published["Reference number 12"] is None, "an id that matches no section publishes no section"
+
+
+def test_the_first_run_after_the_count_left_the_file_writes_it_without_though_no_reference_changed(site):
+    client, store = CorpusClient(60), MemoryStateStore()
+    run(site, client, store)
+    legacy = document(site)
+    legacy["fields"] = ["stars", *legacy["fields"]]
+    for record in legacy["references"]:
+        record["stars"] = None
+    body = (json.dumps(legacy, separators=(",", ":")) + "\n").encode("utf-8")
+    site.writer.put(REFERENCES_KEY, body)
+    store.state = dataclasses.replace(store.state, fingerprint="built-before-the-count-left-the-file", snapshot_sha=sha_of(body))
+    report = run(site, client, store, DirtyBatch(ids=frozenset()))
+    assert report["mode"] == "full" and REFERENCES_KEY in report["written"]
+    assert "stars" not in document(site)["fields"] and all("stars" not in record for record in document(site)["references"])
+
+
+def test_the_state_keeps_the_rating_of_an_accepted_reference_and_none_for_one_nobody_rated(site):
+    client, store = CorpusClient(40), MemoryStateStore()
+    run(site, client, store)
+    accept(client, 1)   # nobody rated it
+    accept(client, 2, stars=5)
+    run(site, client, store, DirtyBatch(ids=frozenset({"reference-1-v1", "reference-2-v1"})))
+    by_title = {record["title"]: store.state.entries[record["key"]] for record in document(site)["references"]}
+    assert by_title["Reference number 1"].rating is None
+    assert (by_title["Reference number 2"].stars, by_title["Reference number 2"].rating) == (5, 5)

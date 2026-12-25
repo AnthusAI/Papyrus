@@ -47,6 +47,8 @@ class FakeClient:
     def list_by_index(self, index_name, key_value, *, limit=100):
         if index_name == "referencesByLineageAndVersion":
             return [row for row in self.tables["Reference"].values() if row["lineageId"] == key_value and row["id"] != key_value]
+        if index_name == "semanticNodesByNodeKey":
+            return [row for row in NODES if row.get("nodeKey") == key_value]
         field = {"semanticRelationsBySubjectState": "subjectStateKey", "semanticRelationsByObjectState": "objectStateKey"}[index_name]
         return [row for row in self.tables["SemanticRelation"].values() if row[field] == key_value]
 

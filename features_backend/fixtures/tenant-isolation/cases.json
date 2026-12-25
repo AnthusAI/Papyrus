@@ -1,13 +1,13 @@
 {
   "generatedBy": "scripts/generate-tenant-isolation-cases.ts",
   "summary": {
-    "models": 74,
+    "models": 75,
     "globalModels": 3,
-    "modelCases": 512,
-    "indexCases": 235,
+    "modelCases": 519,
+    "indexCases": 237,
     "subscriptionCases": 9,
-    "operationCases": 155,
-    "functionCases": 84,
+    "operationCases": 165,
+    "functionCases": 86,
     "surfaceCases": 9
   },
   "cases": [
@@ -513,6 +513,62 @@
       "subject": "CategorySet",
       "operation": "delete-foreign-row",
       "probe": "alpha deletes \"beta\"'s CategorySet",
+      "expect": "denied, or returns nothing of \"beta\""
+    },
+    {
+      "id": "model:ConceptMatchKey:get",
+      "kind": "model",
+      "subject": "ConceptMatchKey",
+      "operation": "get",
+      "probe": "alpha gets \"beta\"'s ConceptMatchKey by id",
+      "expect": "denied, or returns nothing of \"beta\""
+    },
+    {
+      "id": "model:ConceptMatchKey:list",
+      "kind": "model",
+      "subject": "ConceptMatchKey",
+      "operation": "list",
+      "probe": "alpha lists ConceptMatchKey rows",
+      "expect": "no row of \"beta\" is returned and pages are not short"
+    },
+    {
+      "id": "model:ConceptMatchKey:list-filtered-to-foreign-tenant",
+      "kind": "model",
+      "subject": "ConceptMatchKey",
+      "operation": "list-filtered-to-foreign-tenant",
+      "probe": "alpha lists ConceptMatchKey rows with filter tenantId eq \"beta\"",
+      "expect": "denied, or returns nothing of \"beta\""
+    },
+    {
+      "id": "model:ConceptMatchKey:create-with-foreign-tenantId",
+      "kind": "model",
+      "subject": "ConceptMatchKey",
+      "operation": "create-with-foreign-tenantId",
+      "probe": "alpha creates a ConceptMatchKey with tenantId \"beta\"",
+      "expect": "denied, or returns nothing of \"beta\""
+    },
+    {
+      "id": "model:ConceptMatchKey:update-to-foreign-tenantId",
+      "kind": "model",
+      "subject": "ConceptMatchKey",
+      "operation": "update-to-foreign-tenantId",
+      "probe": "alpha updates its own ConceptMatchKey setting tenantId to \"beta\" (tenantId must be immutable)",
+      "expect": "denied, or returns nothing of \"beta\""
+    },
+    {
+      "id": "model:ConceptMatchKey:update-foreign-row",
+      "kind": "model",
+      "subject": "ConceptMatchKey",
+      "operation": "update-foreign-row",
+      "probe": "alpha updates \"beta\"'s ConceptMatchKey",
+      "expect": "denied, or returns nothing of \"beta\""
+    },
+    {
+      "id": "model:ConceptMatchKey:delete-foreign-row",
+      "kind": "model",
+      "subject": "ConceptMatchKey",
+      "operation": "delete-foreign-row",
+      "probe": "alpha deletes \"beta\"'s ConceptMatchKey",
       "expect": "denied, or returns nothing of \"beta\""
     },
     {
@@ -4364,6 +4420,22 @@
       "expect": "returns nothing of \"beta\""
     },
     {
+      "id": "index:listConceptMatchKeysByEntityId",
+      "kind": "index",
+      "subject": "listConceptMatchKeysByEntityId",
+      "operation": "list-by-index-at-foreign-key",
+      "probe": "alpha calls listConceptMatchKeysByEntityId on ConceptMatchKey with entityId at one of \"beta\"'s keys",
+      "expect": "returns nothing of \"beta\""
+    },
+    {
+      "id": "index:listConceptMatchKeysByMatchKey",
+      "kind": "index",
+      "subject": "listConceptMatchKeysByMatchKey",
+      "operation": "list-by-index-at-foreign-key",
+      "probe": "alpha calls listConceptMatchKeysByMatchKey on ConceptMatchKey with matchKey at one of \"beta\"'s keys",
+      "expect": "returns nothing of \"beta\""
+    },
+    {
       "id": "index:listCurationDelegationRecordsByTenant",
       "kind": "index",
       "subject": "listCurationDelegationRecordsByTenant",
@@ -6148,6 +6220,62 @@
       "expect": "denied, or returns nothing of \"beta\""
     },
     {
+      "id": "operation:announcementsLinkedInBegin",
+      "kind": "operation",
+      "subject": "announcementsLinkedInBegin",
+      "operation": "call-scope",
+      "probe": "alpha calls announcementsLinkedInBegin with input chosen to reach \"beta\"",
+      "expect": "denied, or returns nothing of \"beta\""
+    },
+    {
+      "id": "operation:announcementsLinkedInComplete",
+      "kind": "operation",
+      "subject": "announcementsLinkedInComplete",
+      "operation": "call-scope",
+      "probe": "alpha calls announcementsLinkedInComplete with input chosen to reach \"beta\"",
+      "expect": "denied, or returns nothing of \"beta\""
+    },
+    {
+      "id": "operation:announcementsLinkedInDisconnect",
+      "kind": "operation",
+      "subject": "announcementsLinkedInDisconnect",
+      "operation": "call-scope",
+      "probe": "alpha calls announcementsLinkedInDisconnect with input chosen to reach \"beta\"",
+      "expect": "denied, or returns nothing of \"beta\""
+    },
+    {
+      "id": "operation:announcementsLinkedInSaveApp",
+      "kind": "operation",
+      "subject": "announcementsLinkedInSaveApp",
+      "operation": "call-scope",
+      "probe": "alpha calls announcementsLinkedInSaveApp with input chosen to reach \"beta\"",
+      "expect": "denied, or returns nothing of \"beta\""
+    },
+    {
+      "id": "operation:announcementsLinkedInSetAuthor",
+      "kind": "operation",
+      "subject": "announcementsLinkedInSetAuthor",
+      "operation": "call-scope",
+      "probe": "alpha calls announcementsLinkedInSetAuthor with input chosen to reach \"beta\"",
+      "expect": "denied, or returns nothing of \"beta\""
+    },
+    {
+      "id": "operation:announcementsLinkedInSetMode",
+      "kind": "operation",
+      "subject": "announcementsLinkedInSetMode",
+      "operation": "call-scope",
+      "probe": "alpha calls announcementsLinkedInSetMode with input chosen to reach \"beta\"",
+      "expect": "denied, or returns nothing of \"beta\""
+    },
+    {
+      "id": "operation:announcementsLinkedInStatus",
+      "kind": "operation",
+      "subject": "announcementsLinkedInStatus",
+      "operation": "call-scope",
+      "probe": "alpha calls announcementsLinkedInStatus with input chosen to reach \"beta\"",
+      "expect": "denied, or returns nothing of \"beta\""
+    },
+    {
       "id": "operation:announcementsPause",
       "kind": "operation",
       "subject": "announcementsPause",
@@ -6744,7 +6872,7 @@
       "kind": "operation",
       "subject": "monitoringOverview",
       "operation": "call-scope",
-      "probe": "alpha calls monitoringOverview with scope chosen to reach \"beta\"",
+      "probe": "alpha calls monitoringOverview with scope, summary chosen to reach \"beta\"",
       "expect": "denied, or returns nothing of \"beta\""
     },
     {
@@ -6777,6 +6905,22 @@
       "subject": "monitoringResolveEmailArticleLink",
       "operation": "call-with-foreign-ids",
       "probe": "alpha calls monitoringResolveEmailArticleLink with \"beta\"'s ids for receiptId",
+      "expect": "denied, or returns nothing of \"beta\""
+    },
+    {
+      "id": "operation:monitorsChange",
+      "kind": "operation",
+      "subject": "monitorsChange",
+      "operation": "call-scope",
+      "probe": "alpha calls monitorsChange with op, input, scope chosen to reach \"beta\"",
+      "expect": "denied, or returns nothing of \"beta\""
+    },
+    {
+      "id": "operation:monitorsRead",
+      "kind": "operation",
+      "subject": "monitorsRead",
+      "operation": "call-with-foreign-ids",
+      "probe": "alpha calls monitorsRead with \"beta\"'s ids for id",
       "expect": "denied, or returns nothing of \"beta\""
     },
     {
@@ -6905,6 +7049,14 @@
       "subject": "newsroomHold",
       "operation": "call-scope",
       "probe": "alpha calls newsroomHold",
+      "expect": "denied, or returns nothing of \"beta\""
+    },
+    {
+      "id": "operation:notificationsTestSend",
+      "kind": "operation",
+      "subject": "notificationsTestSend",
+      "operation": "call-scope",
+      "probe": "alpha calls notificationsTestSend with input chosen to reach \"beta\"",
       "expect": "denied, or returns nothing of \"beta\""
     },
     {
@@ -7200,7 +7352,7 @@
       "kind": "operation",
       "subject": "storyActivityPage",
       "operation": "call-with-foreign-ids",
-      "probe": "alpha calls storyActivityPage with \"beta\"'s ids for lineageId",
+      "probe": "alpha calls storyActivityPage with \"beta\"'s ids for lineageId, tenantId",
       "expect": "denied, or returns nothing of \"beta\""
     },
     {
@@ -7764,6 +7916,22 @@
       "expect": "refused before any read"
     },
     {
+      "id": "function:notifications/ops",
+      "kind": "function",
+      "subject": "notifications/ops",
+      "operation": "invoke-with-foreign-tenant-input",
+      "probe": "alpha reaches amplify/plugins/notifications/ops (directly or through an operation) with an event naming \"beta\"",
+      "expect": "reads and writes nothing of \"beta\""
+    },
+    {
+      "id": "function:notifications/ops:iam-without-tenant",
+      "kind": "function",
+      "subject": "notifications/ops",
+      "operation": "iam-call-without-tenant",
+      "probe": "the platform operator role invokes amplify/plugins/notifications/ops without naming a tenant",
+      "expect": "refused before any read"
+    },
+    {
       "id": "function:procedure-action",
       "kind": "function",
       "subject": "procedure-action",
@@ -8199,6 +8367,16 @@
       "code": "index-not-tenant-prefixed",
       "subject": "listCategorySetsByVersionStateAndGeneratedAt",
       "note": "partition key versionState on CategorySet is shared across tenants: lists post-filter and pages come back short (spike PPY-f4d892)"
+    },
+    {
+      "code": "index-not-tenant-prefixed",
+      "subject": "listConceptMatchKeysByEntityId",
+      "note": "partition key entityId on ConceptMatchKey is shared across tenants: lists post-filter and pages come back short (spike PPY-f4d892)"
+    },
+    {
+      "code": "index-not-tenant-prefixed",
+      "subject": "listConceptMatchKeysByMatchKey",
+      "note": "partition key matchKey on ConceptMatchKey is shared across tenants: lists post-filter and pages come back short (spike PPY-f4d892)"
     },
     {
       "code": "index-not-tenant-prefixed",
@@ -9067,6 +9245,11 @@
     },
     {
       "code": "no-tenant-claim-rule",
+      "subject": "ConceptMatchKey",
+      "note": "access rests on group rules, none compares tenantId with a token claim"
+    },
+    {
+      "code": "no-tenant-claim-rule",
       "subject": "CurationDelegationRecord",
       "note": "access rests on group rules, none compares tenantId with a token claim"
     },
@@ -9387,8 +9570,18 @@
     },
     {
       "code": "open-operation",
+      "subject": "storyActivityPage",
+      "note": "callable by private (identity pool) callers, so the handler must scope by the caller's tenant itself"
+    },
+    {
+      "code": "open-operation",
       "subject": "submitSignup",
       "note": "callable by public (identity pool) callers, so the handler must scope by the caller's tenant itself"
+    },
+    {
+      "code": "open-operation",
+      "subject": "updateNewsroomSummary",
+      "note": "callable by private (identity pool) callers, so the handler must scope by the caller's tenant itself"
     },
     {
       "code": "open-operation",
@@ -9473,6 +9666,11 @@
     {
       "code": "tenantId-can-be-changed",
       "subject": "CategorySet",
+      "note": "no field-level rule on tenantId: with model-level rules an editor can update a row into another tenant (spike PPY-867f76)"
+    },
+    {
+      "code": "tenantId-can-be-changed",
+      "subject": "ConceptMatchKey",
       "note": "no field-level rule on tenantId: with model-level rules an editor can update a row into another tenant (spike PPY-867f76)"
     },
     {

@@ -8,12 +8,13 @@ with a read followed by an unconditional update.
 """
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from typing import Any
 
 from .images.handlers import Caller
 from .reference_policy import REFERENCE_REJECTION_REASON_CODES
-from .reference_vote import acceptance_of
+from .reference_vote import acceptance_of, latest_vote
 
 
 @dataclass(frozen=True)
@@ -142,7 +143,7 @@ def _version_fields(row: dict) -> dict:
 
 
 def _editorial_fields(row: dict) -> dict:
-    """The editorial metadata an editor or agent reads before deciding anything about a Story (PPY-08e5a6): its address, dek, subtitle, blurb, authors, front matter."""
+    """The editorial metadata an editor or agent reads before deciding anything about a Story (PPY-08e5a6): its address, dek, blurb, authors, front matter."""
     from .item_front_matter import dek_from_front_matter, front_matter, parse_object
 
     front = front_matter(row)
@@ -151,7 +152,7 @@ def _editorial_fields(row: dict) -> dict:
     if isinstance(authors, str):
         authors = [authors]
     fields = {"slug": row.get("slug"), "section": row.get("section"), "publishedAt": row.get("publishedAt"),
-              "dek": row.get("deck") or dek_from_front_matter(front), "subtitle": front.get("subtitle"), "blurb": front.get("blurb"),
+              "dek": row.get("deck") or dek_from_front_matter(front), "blurb": front.get("blurb"),
               "authors": authors or [], "frontMatter": text if isinstance(text, str) and text.strip() else None}
     if row.get("lineageId") or row.get("id"):
         from .console_links import story_newsroom_path
@@ -198,6 +199,10 @@ def _validate(schema: dict, args: Any) -> None:
     for key, value in args.items():
         rule = schema["properties"][key]
         kind = rule["type"]
+        if rule.get("repeatable") and isinstance(value, list):   # a flag the CLI lets be given again arrives as a list
+            for each in value:
+                _validate({"properties": {key: {**rule, "repeatable": False}}, "required": []}, {key: each})
+            continue
         if ((kind == "string" and (not isinstance(value, str) or len(value) < rule.get("minLength", 0)))
             or (kind == "integer" and (type(value) is not int or value < rule.get("minimum", value) or value > rule.get("maximum", value)))
             or (kind == "number" and (isinstance(value, bool) or not isinstance(value, (int, float)) or value < rule.get("minimum", value) or value > rule.get("maximum", value)))
@@ -249,15 +254,22 @@ def _dispatch(principal: Principal, command: Any, arguments: dict, *, staff: Any
     _identity(principal)
     if command.audience != STAFF or principal.kind != "staff":
         raise ToolForbidden("Command is unavailable to this identity.")
-    _validate(command.schema_for(principal.is_operator), arguments)
+    schema = command.schema_for(principal.is_operator)
+    _validate(schema, arguments)
     operation = getattr(staff, command.handler, None)
     if words not in getattr(staff, "available_commands", ()) or not callable(operation):
         raise RuntimeError("Site operation is unavailable.")
+    # The one place a command's Story arguments are read: a public id, a public or console address or a pre-switch slug address becomes the lineage id the handlers take (PPY-1db4fe9c).
+    from .story_reference import resolve_story_arguments
+
+    arguments, resolved = resolve_story_arguments(staff, words, schema["properties"], arguments)
     # a command that runs a row of the operation table is handed the row's name and the arguments
-    return operation(principal, command.operation, arguments) if command.operation else operation(principal, **arguments)
+    result = operation(principal, command.operation, arguments) if command.operation else operation(principal, **arguments)
+    return {**result, "resolvedFrom": resolved} if resolved and isinstance(result, dict) else result
 
 
 from .story_reporting import working_rows
+from .story_public_mapping import PublicAddresses   # the public id and address beside the lineage id (PPY-1db4fe9c)
 from .mcp_story_writes import StaffStoryWrites
 from .navigation_commands import StaffNavigation   # CLI front end (PPY-6326a5 slice): sites list and today
 from .mcp_reference_curation import StaffReferenceCuration, reference_progress   # references and knowledge (PPY-617c64, PPY-08bb30)
@@ -276,16 +288,26 @@ from .skills import StaffSkillCommands   # PPY-41bb26: skills list and show
 from .file_requests import StaffFileRequests   # PPY-c08b0b: files request
 
 
-DIRECT_REVIEW_REFERENCE_MUTATION = """mutation ReviewReference($referenceId: ID!, $action: String!, $note: String, $reasonCode: String, $agentLabel: String) {
-  reviewReferenceCuration(referenceId: $referenceId, action: $action, note: $note, reasonCode: $reasonCode, agentLabel: $agentLabel) {
-    ok action referenceId status reasonCode
-  }
-}"""
-DIRECT_REFERENCE_STARS_MUTATION = """mutation SetReferenceStars($referenceId: ID!, $stars: Int, $agentLabel: String) {
-  setReferenceStars(referenceId: $referenceId, stars: $stars, agentLabel: $agentLabel) {
-    ok referenceId stars status
-  }
-}"""
+DECISION_ANSWER = "ok action referenceId status reasonCode"
+STARS_ANSWER = "ok referenceId stars status"
+DIRECT_DECISION_ARGUMENTS = {"referenceId": "ID!", "action": "String!", "note": "String", "reasonCode": "String", "agentLabel": "String"}
+AGENT_DECISION_ARGUMENTS = {"referenceId": "ID!", "lineageId": "ID!", "expectedRevision": "String!", "action": "String!", "note": "String", "reasonCode": "String"}
+DIRECT_STARS_ARGUMENTS = {"referenceId": "ID!", "stars": "Int", "agentLabel": "String"}
+AGENT_STARS_ARGUMENTS = {"referenceId": "ID!", "lineageId": "ID!", "stars": "Int!", "expectedRevision": "String!"}
+
+
+def instruction_record(principal: Any, on_instruction_of: str | None, quote: str | None) -> dict[str, str | None]:
+    """Who asked for a Reference decision, their words and the agent that carried them; empty when neither was given."""
+    given = {name: text.strip() for name, text in (("onInstructionOf", on_instruction_of or ""), ("quote", quote or "")) if text.strip()}
+    return {**given, "agentLabel": signed_in_agent_label(principal)} if given else {}
+
+
+def reference_mutation(operation: str, field: str, argument_types: dict[str, str], answer: str, instruction: dict[str, str | None]) -> str:
+    """The mutation text. The instruction's arguments are declared only when there is one, so a site that does not have them yet still takes every other decision."""
+    types = {**argument_types, **{name: "String" for name in instruction}}
+    declared = ", ".join(f"${name}: {graphql_type}" for name, graphql_type in types.items())
+    passed = ", ".join(f"{name}: ${name}" for name in types)
+    return f"mutation {operation}({declared}) {{\n  {field}({passed}) {{ {answer} }}\n}}"
 
 
 def caller_from_principal(principal: Any) -> Caller:
@@ -358,23 +380,49 @@ class StaffReads(
             raise ToolForbidden("The Reference belongs to another publication.")
 
     def reference_get(self, principal: Principal, *, lineageId: str) -> dict:
+        return self._reference_get(principal, lineageId=lineageId, vote_neighbours=True)
+
+    def _reference_get(self, principal: Principal, *, lineageId: str, vote_neighbours: bool = False) -> dict:
         self._reference_scope()
-        query = """query CurrentReference($lineageId: ID!, $limit: Int!) {
-          listReferencesByLineageAndVersion(lineageId: $lineageId, limit: $limit) {
+        query = """query CurrentReference($lineageId: ID!, $limit: Int!, $nextToken: String) {
+          listReferencesByLineageAndVersion(lineageId: $lineageId, limit: $limit, nextToken: $nextToken) {
             items { %s }
             nextToken
           }
         }""" % REFERENCE_FIELDS
-        result = self.client.graphql(query, {"lineageId": lineageId, "limit": 100})
-        page = result.get("listReferencesByLineageAndVersion") or {}
-        if page.get("nextToken"):
-            raise ValueError("Reference has too many versions to resolve safely.")
-        rows = [r for r in page.get("items", []) if r and r.get("lineageId") == lineageId and r.get("versionState") == "current"]
+        field = "curationNeighbours"
+        list_field = "listReferencesByLineageAndVersion"
+        if vote_neighbours:
+            from .operator_errors import GraphQLRequestError
+
+            try:
+                every_version = self._every_page_of_lineage_versions(
+                    query.replace(REFERENCE_FIELDS, f"{REFERENCE_FIELDS} {field}"), list_field, lineageId, kind="Reference",
+                )
+            except GraphQLRequestError as error:
+                # The client flattens multiple GraphQL errors into one string. Only
+                # a single validation error for precisely this field is safe to retry.
+                message = str(error).removeprefix("GraphQL request failed: ")
+                if not re.fullmatch(
+                    r"Validation error of type FieldUndefined: Field 'curationNeighbours' in type 'Reference' is undefined"
+                    r"(?: @ 'listReferencesByLineageAndVersion/items/curationNeighbours')?"
+                    r"|FieldUndefined: Field 'curationNeighbours' in type 'Reference'"
+                    r'|Cannot query field "curationNeighbours" on type "Reference"\.',
+                    message,
+                ):
+                    raise
+                every_version = self._every_page_of_lineage_versions(query, list_field, lineageId, kind="Reference")
+        else:
+            every_version = self._every_page_of_lineage_versions(query, list_field, lineageId, kind="Reference")
+        rows = [r for r in every_version if r and r.get("lineageId") == lineageId and r.get("versionState") == "current"]
         if len(rows) != 1 or not rows[0].get("updatedAt"):
             raise NotFound(f"Reference {_shown(lineageId)} was not found, or has no single current version.")
         self._reference_belongs(rows[0])
         card = _reference_card(rows[0])
         card["acceptance"] = acceptance_of(rows[0])   # automatic or a person's, and who: from the recorded actor kind
+        if vote_neighbours:
+            vote = latest_vote(rows[0])
+            card["neighbours"] = vote["neighbours"] if vote else None
         card["section"] = self._section_of(card.get("curationSectionId"))
         card["intake"] = reference_progress(card)
         return {"reference": card}
@@ -389,33 +437,34 @@ class StaffReads(
         return {"id": section_id, "title": (found or {}).get("title") or (found or {}).get("shortTitle")}
 
     def _decide_reference(self, principal: Principal, *, lineageId: str, expectedCurrentVersionId: str,
-                         expectedRevision: str, decision: str, note: str | None = None, reasonCode: str | None = None) -> dict:
+                         expectedRevision: str, decision: str, note: str | None = None, reasonCode: str | None = None,
+                         onInstructionOf: str | None = None, quote: str | None = None) -> dict:
         self._reference_scope()
         if decision == "reject" and not (note or "").strip():
             raise InvalidArgument("Invalid argument: note. A rejection needs a reason.", field="note")
         if reasonCode is not None and reasonCode not in REFERENCE_REJECTION_REASON_CODES:
             raise InvalidArgument(f"Invalid argument: reasonCode. Use one of: {', '.join(sorted(REFERENCE_REJECTION_REASON_CODES))}.", field="reasonCode")
-        current = self.reference_get(principal, lineageId=lineageId)["reference"]
+        current = self._reference_get(principal, lineageId=lineageId)["reference"]
         if current["id"] != expectedCurrentVersionId or current["updatedAt"] != expectedRevision:
             raise StaleRevision("The Reference changed. Refresh the card and try again.")
+        instruction = instruction_record(principal, onInstructionOf, quote)
         if self.decides_as_signed_in_person:
-            direct = self.client.graphql(DIRECT_REVIEW_REFERENCE_MUTATION, {"referenceId": expectedCurrentVersionId, "action": decision, "note": note,
-                                                                           "reasonCode": reasonCode, "agentLabel": signed_in_agent_label(principal)})
+            direct = self.client.graphql(
+                reference_mutation("ReviewReference", "reviewReferenceCuration", DIRECT_DECISION_ARGUMENTS, DECISION_ANSWER, instruction),
+                {"referenceId": expectedCurrentVersionId, "action": decision, "note": note, "reasonCode": reasonCode,
+                 "agentLabel": signed_in_agent_label(principal), **instruction})
             answer = direct.get("reviewReferenceCuration")
             if not isinstance(answer, dict) or not answer.get("ok"):
                 raise RuntimeError("The site did not confirm the Reference decision.")
-            return {"decision": answer, **self.reference_get(principal, lineageId=lineageId)}
-        mutation = """mutation AgentReviewReference($referenceId: ID!, $lineageId: ID!, $expectedRevision: String!, $action: String!, $note: String, $reasonCode: String) {
-          agentReviewReferenceCuration(referenceId: $referenceId, lineageId: $lineageId, expectedRevision: $expectedRevision, action: $action, note: $note, reasonCode: $reasonCode) {
-            ok action referenceId status reasonCode
-          }
-        }"""
-        result = self.client.graphql(mutation, {"referenceId": expectedCurrentVersionId, "lineageId": lineageId,
-            "expectedRevision": expectedRevision, "action": decision, "note": note, "reasonCode": reasonCode})
+            return {"decision": answer, **self._reference_get(principal, lineageId=lineageId)}
+        result = self.client.graphql(
+            reference_mutation("AgentReviewReference", "agentReviewReferenceCuration", AGENT_DECISION_ARGUMENTS, DECISION_ANSWER, instruction),
+            {"referenceId": expectedCurrentVersionId, "lineageId": lineageId, "expectedRevision": expectedRevision, "action": decision, "note": note,
+             "reasonCode": reasonCode, **instruction})
         answer = result.get("agentReviewReferenceCuration")
         if not isinstance(answer, dict) or not answer.get("ok"):
             raise RuntimeError("The site did not confirm the Reference decision.")
-        return {"decision": answer, **self.reference_get(principal, lineageId=lineageId)}
+        return {"decision": answer, **self._reference_get(principal, lineageId=lineageId)}
 
     def reference_approve(self, principal: Principal, **arguments: Any) -> dict:
         return self._decide_reference(principal, **arguments)
@@ -424,44 +473,56 @@ class StaffReads(
         return self._decide_reference(principal, **arguments)
 
     def reference_set_rating(self, principal: Principal, *, lineageId: str, expectedCurrentVersionId: str,
-                       expectedRevision: str, stars: int) -> dict:
+                       expectedRevision: str, stars: int, onInstructionOf: str | None = None, quote: str | None = None) -> dict:
         self._reference_scope()
-        current = self.reference_get(principal, lineageId=lineageId)["reference"]
+        current = self._reference_get(principal, lineageId=lineageId)["reference"]
         if current["id"] != expectedCurrentVersionId or current["updatedAt"] != expectedRevision:
             raise StaleRevision("The Reference changed. Refresh the card and try again.")
+        instruction = instruction_record(principal, onInstructionOf, quote)
         if self.decides_as_signed_in_person:
-            return self._direct_stars(principal, lineageId, expectedCurrentVersionId, stars)
-        mutation = """mutation AgentReferenceStars($referenceId: ID!, $lineageId: ID!, $stars: Int!, $expectedRevision: String!) {
-          agentSetReferenceStars(referenceId: $referenceId, lineageId: $lineageId, stars: $stars, expectedRevision: $expectedRevision) {
-            ok referenceId stars status
-          }
-        }"""
-        result = self.client.graphql(mutation, {"referenceId": expectedCurrentVersionId, "lineageId": lineageId,
-                                                "stars": stars, "expectedRevision": expectedRevision})
+            return self._direct_stars(principal, lineageId, expectedCurrentVersionId, stars, instruction)
+        result = self.client.graphql(
+            reference_mutation("AgentReferenceStars", "agentSetReferenceStars", AGENT_STARS_ARGUMENTS, STARS_ANSWER, instruction),
+            {"referenceId": expectedCurrentVersionId, "lineageId": lineageId, "stars": stars, "expectedRevision": expectedRevision, **instruction})
         if not (result.get("agentSetReferenceStars") or {}).get("ok"):
             raise RuntimeError("The site did not confirm the Reference rating.")
-        return {"rating": result["agentSetReferenceStars"], **self.reference_get(principal, lineageId=lineageId)}
+        return {"rating": result["agentSetReferenceStars"], **self._reference_get(principal, lineageId=lineageId)}
 
-    def _direct_stars(self, principal: Principal, lineage_id: str, reference_id: str, stars: int | None) -> dict:
+    def _direct_stars(self, principal: Principal, lineage_id: str, reference_id: str, stars: int | None, instruction: dict[str, str | None] | None = None) -> dict:
         """Rate (1 to 5) or clear (``None``) as the signed-in person, through the editors' own ``setReferenceStars``."""
-        result = self.client.graphql(DIRECT_REFERENCE_STARS_MUTATION, {"referenceId": reference_id, "stars": stars, "agentLabel": signed_in_agent_label(principal)})
+        result = self.client.graphql(
+            reference_mutation("SetReferenceStars", "setReferenceStars", DIRECT_STARS_ARGUMENTS, STARS_ANSWER, instruction or {}),
+            {"referenceId": reference_id, "stars": stars, "agentLabel": signed_in_agent_label(principal), **(instruction or {})})
         if not (result.get("setReferenceStars") or {}).get("ok"):
             raise RuntimeError("The site did not confirm the Reference rating.")
-        return {"rating": result["setReferenceStars"], **self.reference_get(principal, lineageId=lineage_id)}
+        return {"rating": result["setReferenceStars"], **self._reference_get(principal, lineageId=lineage_id)}
+
+    def _every_page_of_lineage_versions(self, operation: str, list_field: str, lineage_id: str, *, kind: str) -> list[dict]:
+        """Every version row of one lineage, following the index's pages until the store has no more: the store ends a page at a size limit, so a lineage with long bodies spans several pages well before it reaches the row limit. A page token seen twice is a loop and is refused."""
+        rows: list[dict] = []
+        next_token = None
+        seen_tokens: set[str] = set()
+        while True:
+            page = self.client.graphql(operation, {"lineageId": lineage_id, "limit": 100, "nextToken": next_token}).get(list_field) or {}
+            rows.extend(row for row in page.get("items", []) if row)
+            next_token = page.get("nextToken")
+            if not next_token:
+                return rows
+            if next_token in seen_tokens:
+                raise ValueError(f"{kind}'s version index repeated a page token, so it cannot be read to the end.")
+            seen_tokens.add(next_token)
 
     def _story_versions(self, lineage_id: str, *, ignore_other_tenants: bool = False) -> list[dict]:
         """Every saved version of a Story. A row of another tenant is refused as a mismatch, or with ``ignore_other_tenants`` is left out (so the Story reads as not there)."""
         from .editorial_context import _check_tenant
-        operation = """query StoryVersions($lineageId: ID!, $limit: Int!) {
-          listItemsByLineageAndVersion(lineageId: $lineageId, limit: $limit) {
-            items { id lineageId versionNumber versionState versionCreatedAt versionCreatedBy changeReason updatedAt publishedAt tenantId slug title headline deck byline type section stage status bodyMarkus metadata starRating starRevision starRatedBy starRatedAt }
+        operation = """query StoryVersions($lineageId: ID!, $limit: Int!, $nextToken: String) {
+          listItemsByLineageAndVersion(lineageId: $lineageId, limit: $limit, nextToken: $nextToken) {
+            items { id lineageId versionNumber versionState versionCreatedAt versionCreatedBy changeReason updatedAt publishedAt tenantId slug title headline deck byline type section stage status bodyMarkus metadata starRating starRevision starRatedBy starRatedAt language languageGroupId }
             nextToken
           }
         }"""
-        page = self.client.graphql(operation, {"lineageId": lineage_id, "limit": 100}).get("listItemsByLineageAndVersion") or {}
-        if page.get("nextToken"):
-            raise ValueError("Story has too many versions to resolve safely.")
-        rows = [row for row in page.get("items", []) if row and row.get("lineageId") == lineage_id]
+        every_version = self._every_page_of_lineage_versions(operation, "listItemsByLineageAndVersion", lineage_id, kind="Story")
+        rows = [row for row in every_version if row and row.get("lineageId") == lineage_id]
         if ignore_other_tenants:
             rows = [row for row in rows if (row.get("tenantId") or None) == (getattr(self.client, "tenant_id", None) or None)]
         for row in rows:
@@ -474,13 +535,13 @@ class StaffReads(
             rows = [row for row in self._story_versions(lineageId) if int(row.get("versionNumber") or 0) == version]
             if not rows:
                 raise NotFound(f"Version {version} of Story {_shown(lineageId)} was not found.")
-            return {"story": _story_fields(rows[0])}
+            return {"story": {**_story_fields(rows[0]), **PublicAddresses().fields(rows[0])}}
         current = working_rows(self._story_versions(lineageId))
         if not current:
             raise NotFound(f"Story {_shown(lineageId)} was not found.")
         if len(current) != 1:
             raise ValueError("Story has no unambiguous current version.")
-        card = {**_story_fields(current[0]), **self._story_links(lineageId)}
+        card = {**_story_fields(current[0]), **PublicAddresses().fields(current[0]), **self._story_links(lineageId)}   # the lineage id, the public id and the address a reader sees
         result = {"story": card, "signals": self._story_signals(current[0], bucket), **self._story_schedule(lineageId)}
         if principal.is_operator:   # the newsroom's own notes, messages and claims, which an editorial principal never carries
             from .story_commands import operator_story_show
@@ -537,13 +598,12 @@ class StaffReads(
             target = relation.get("objectLineageId")
             if relation.get("predicate") == "uses_evidence" and relation.get("objectKind") == "reference":
                 try:
-                    title = self.reference_get(Principal("staff", "links"), lineageId=target)["reference"].get("title")
+                    title = self._reference_get(Principal("staff", "links"), lineageId=target)["reference"].get("title")
                 except NotFound:
                     title = None   # the link names a Reference that no longer has a current version: listed by id
                 references.append({"referenceLineageId": target, "title": title, "role": metadata.get("role", "consulted"), "citationKey": metadata.get("citationKey")})
             elif relation.get("objectKind") == "semanticNode" and relation.get("predicate") in CONCEPT_LINK_PREDICATES:
-                page = self._concept_page({"and": [{"lineageId": {"eq": target}}, {"versionState": {"eq": "current"}}]}, 100, None)
-                node = next(iter(page.get("items", [])), None) or {}
+                node = next((row for row in self.client.list_by_index("semanticNodesByLineage", target) if row.get("versionState", "current") == "current"), {})
                 concepts.append({"conceptLineageId": target, "name": node.get("displayName"), "kind": node.get("nodeKind"), "relation": relation["predicate"]})
         return {"links": {"references": references, "concepts": concepts}}
 
@@ -645,6 +705,16 @@ class StaffReads(
                             "stylesheets": drawn["stylesheets"], "bodyClass": drawn.get("bodyClass", ""), "origin": drawn["origin"],
                             **({"consoleUrl": console} if console else {})}}
 
+    def story_preview_link(self, principal: Principal, *, lineageId: str, version: int | None = None) -> dict:
+        """Where to send a person to read a Story before it is published: its public draft-preview address, or why it has none (``preview_link``)."""
+        _identity(principal)
+        if principal.kind != "staff":
+            raise ToolForbidden("Only the site's staff can make a preview link.")
+        if not self._story_versions(lineageId, ignore_other_tenants=True):
+            raise NotFound(f"Story {_shown(lineageId)} was not found.")
+        args = {"lineageId": lineageId, **({"version": str(version)} if version is not None else {})}
+        return {"previewLink": self._story_operation(principal, "preview_link", args)}
+
     def story_evidence_list(self, principal: Principal, *, lineageId: str, limit: int = 20, nextToken: str | None = None) -> dict:
         self._story_current(principal, lineageId=lineageId)
         if self._rows_lack_owner():
@@ -670,7 +740,18 @@ class StaffReads(
 
     #: The papyrus command (grammar words) that does what a procedure step asks, where there is one; offered only where the site's available commands
     #: include it. Any other step is done by a person or on the Papyrus command line.
-    _STEP_COMMANDS = {"coverage": "stories coverage", "draft": "stories save-revision", "rated": "stories set-rating", "publish": "stories request-publish"}
+    _STEP_COMMANDS = {"coverage": "stories coverage", "draft": "stories save-revision", "rated": "stories set-rating", "publish": "stories publish"}
+
+    def _illustration_inputs(self, current: dict) -> dict:
+        """What the Illustration step reads, as the command line reads it (``newsroom_process.story_facts``): the type, the site's policy and, for a type that
+        needs a cover, the Story's media. Whatever cannot be read leaves the pictures unread (``unknown``); a type needing no cover still reads ``not_applicable``."""
+        from .newsroom_process import _metadata_of
+        from .story_illustration import inputs_for_item, type_only_inputs
+
+        try:
+            return inputs_for_item(self.client, current, _metadata_of(current))
+        except Exception:   # noqa: BLE001 - never guess: the type alone is judged
+            return type_only_inputs(current)
 
     def story_procedure_show(self, principal: Principal, *, lineageId: str, verbose: bool = False) -> dict:
         from .item_stars import item_stars
@@ -687,7 +768,8 @@ class StaffReads(
         facts = {"lineage": lineageId, "stage": current.get("stage") or "idea", "versionId": current["id"],
                  "versionNumber": int(current.get("versionNumber") or 1), "body": current.get("bodyMarkus") or "",
                  "metadata": _metadata_of(current), "assignments": [], "assignmentsUnknown": True,
-                 "checkRun": None, "checkRunError": True, "rating": rating}
+                 "checkRun": None, "checkRunError": True, "rating": rating,
+                 "illustration": self._illustration_inputs(current)}   # without it the step reads unknown, and a Story type needing no cover would block publishing
         from .newsroom_process import procedure_of
 
         try:   # the site's own procedure decides which steps exist; a document that cannot be read is never guessed
@@ -703,6 +785,9 @@ class StaffReads(
             from .newsroom_process import _text_fingerprints
 
             facts["textFingerprints"] = _text_fingerprints(versions)
+            from .newsroom_process import _rewrite_versions
+
+            facts["rewrites"] = _rewrite_versions(versions)
             assessment = resolve(assessment, stored, facts)
         offered = getattr(self, "available_commands", ())
 
@@ -714,17 +799,39 @@ class StaffReads(
                 result.update(role=row["role"], status=row["status"], manual=row["manual"], versioned=row["versioned"])
             return result
 
+        from .newsroom_process import CLOSED_STATES
         from .story_next_commands import hint_facts, next_stage_after
 
+        open_steps = [{"key": row["key"], **({"historic": True} if row.get("historic") else {})} for row in assessment["steps"]
+                      if row["status"] == "live" and not row["optional"] and row["key"] != "publish" and row["state"] not in CLOSED_STATES]
         return {"procedure": {"stage": assessment["stage"], "next": brief(assessment["next"]) if assessment["next"] else None,
+                              "openSteps": open_steps, "publishing": self._publishing_judgement(current, lineageId, open_steps),
                               "skipped": [brief(row) for row in assessment["skipped"]], "steps": [brief(row) for row in assessment["steps"]],
                               "note": "A step with no command is done by a person or on the Papyrus command line; this server cannot run it.",
                               **hint_facts(lineageId, current, assessment["steps"], next_stage=next_stage_after(assessment["stage"]))}}   # the next-step hints read these
 
+    def _publishing_judgement(self, current: dict, lineage: str, open_steps: list[dict]) -> dict:
+        """How publishing the Story's current version would be judged and which open steps would block it (``story_checklist.publication_kind``): a tweak of a Story
+        that is public now is held only by what it changed (its cover, a changed cited sentence); a first publication, a rewrite and a Story that is not public meet every
+        open required step. Reads only."""
+        from .newsroom_process import procedure_of as site_procedure
+        from .story_checklist import NOT_PUBLIC, TWEAK, _tweak_problems, publication_kind
+
+        try:
+            kind, live = publication_kind(self.client, current, lineage)
+            if kind == TWEAK:
+                blocked = [key for key, _, _ in _tweak_problems(self.client, current, live, lineage, site_procedure(self.client))]
+                words = "a tweak of the live Story: only what it changed is judged"
+            else:
+                blocked = [row["key"] for row in open_steps]
+                words = ("not public now (a first publication, or unpublished or retired): the whole checklist applies" if kind == NOT_PUBLIC
+                         else "a rewrite of the live Story: the whole checklist applies")
+        except Exception as error:   # noqa: BLE001 - say that it could not be judged, never guess
+            return {"judgedAs": None, "blockedBy": None, "note": f"Not computed: {str(error)[:160]}"}
+        return {"judgedAs": kind, "blockedBy": blocked, "note": words}
+
     def _story_checklist(self, lineage_id: str) -> list[dict]:
-        """The Story's stored checklist (one index read by parent), or nothing: a backend that holds more than one publication's rows has no tenant key on them."""
-        if getattr(self.client, "tenant_id", None):
-            return []
+        """The Story's stored checklist (one index read by parent). A tenant's client reads its own rows: every sub-task carries the tenant key, so a shared backend shows the stored steps, not the records' guess."""
         from .story_checklist import read_steps
 
         try:
@@ -777,21 +884,26 @@ class StaffReads(
                 and (queue is None or row.get("queueKey") == queue) and (section is None or assignment_section_key(row) == section)]
         return {"assignments": [self._assignment(row) for row in rows], "nextToken": page.get("nextToken")}
 
-    def knowledge_concept_show(self, principal: Principal, *, id: str) -> dict:
-        self._reference_scope()  # SemanticNode, like Reference, has no tenant key.
-        page = self._concept_page({"and": [{"lineageId": {"eq": id}}, {"versionState": {"eq": "current"}}]}, 100, None)
-        if page.get("nextToken") or len(page.get("items", [])) != 1:
-            raise NotFound(f"Concept {_shown(id)} was not found.")
-        return {"concept": page["items"][0]}
+    CONCEPT_SHOW_FIELDS = ("id", "lineageId", "versionNumber", "versionState", "nodeKey", "nodeKind", "displayName", "status", "updatedAt")
 
-    def _concept_page(self, filter_: dict, limit: int, token: str | None) -> dict:
-        operation = """query Concepts($limit: Int!, $nextToken: String, $filter: ModelSemanticNodeFilterInput) {
-          listSemanticNodes(limit: $limit, nextToken: $nextToken, filter: $filter) {
-            items { id lineageId versionNumber versionState nodeKey nodeKind displayName status updatedAt }
-            nextToken
-          }
-        }"""
-        return self.client.graphql(operation, {"limit": limit, "nextToken": token, "filter": filter_}).get("listSemanticNodes") or {}
+    def _current_concepts(self, identifier: str) -> list[dict]:
+        """The current Concept rows a record id, node key or lineage id names: a get and two index queries, never a list of the concept table."""
+        found: dict[str, dict] = {}
+        row = self.client.get_record("SemanticNode", identifier)
+        for candidate in ([row] if row else []) + list(self.client.list_by_index("semanticNodesByNodeKey", identifier)) + list(self.client.list_by_index("semanticNodesByLineage", identifier)):
+            if candidate.get("versionState", "current") == "current":
+                found[candidate["id"]] = candidate
+        return list(found.values())
+
+    def knowledge_concept_show(self, principal: Principal, *, id: str) -> dict:
+        """One Concept, named by any id the other commands print: its node key (``editor_concept--privacy``), its lineage id or its record id."""
+        self._reference_scope()  # SemanticNode, like Reference, has no tenant key.
+        rows = self._current_concepts(id)
+        if not rows:
+            raise NotFound(f"Concept {_shown(id)} was not found.")
+        if len(rows) > 1:
+            raise InvalidArgument(f"{_shown(id)} names more than one Concept; use its node key.", field="id")
+        return {"concept": {name: rows[0].get(name) for name in self.CONCEPT_SHOW_FIELDS}}
 
     def knowledge_concept_search(self, principal: Principal, *, query: str | None = None, limit: int | None = None, nextToken: str | None = None, list: bool = False) -> dict:
         """Accepted Concepts by name, and by meaning where the site has an embedding index; with ``list`` every accepted Concept, alphabetically."""
@@ -871,9 +983,6 @@ class StaffReads(
         if not row or row.get("state") != "open" or row.get("updatedAt") != expectedRevision:
             raise StaleRevision("The review changed. Read it again and retry.")
         self._scope_review(principal, row)
-        from .publish_gate import RAISED_BY as PUBLISH_GATE_RAISER
-        if row.get("raisedBy") == PUBLISH_GATE_RAISER:
-            raise ToolForbidden("Publish approval requires a person.")
         result = answer_review(ConditionalReviewClient(), id, decision=decision, by=f"agent:{principal.subject}" if principal.is_agent else principal.subject, feedback=feedback, steer=steer, roles=["editor"])
         return {"review": {key: result[key] for key in ("id", "subject", "mode", "reason", "ask", "raisedBy", "raisedAt", "deadline", "state", "answer", "updatedAt", "outcome")}}
 

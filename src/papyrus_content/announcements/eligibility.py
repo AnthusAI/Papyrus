@@ -20,7 +20,7 @@ from __future__ import annotations
 import json
 from dataclasses import dataclass
 from datetime import datetime, timezone
-from typing import Any, Mapping
+from typing import Any, Callable, Mapping
 
 from papyrus_content.content_item_lifecycle import RETIRED_INTO_KEY, RETIRED_STAGE, is_story_item_type
 from papyrus_content.item_stars import effective_rating
@@ -66,7 +66,6 @@ class StoryFacts:
     rated_by: str = ""   # who gave the rating (the Story's starRatedBy); a five is counted only from a person (review_policy.floor_refusal)
     rated_at: str = ""   # when the current rating was given (the Story's starRatedAt)
     first_published_at: str = ""   # the earliest time one of the Story's versions went live (server time; ``story_published_dates.recorded_publishes``)
-    reviewed_at: str = ""   # when a person's review of this version was stamped; read only for a site that announces reviewed Stories only (``intake.with_review_time``)
     cover: str = ""   # the Story's own picture (front matter ``image``, the page's og:image), its Night counterpart and its alt text (``imageAlt``): one of the illustrations a thread may carry
     cover_dark: str = ""
     cover_alt: str = ""
@@ -87,11 +86,21 @@ def _line(value: Any) -> str:
     return " ".join(str(value or "").split())
 
 
-def load_story(client: Any, lineage_id: str, *, addresses: SiteAddresses | None) -> StoryFacts:
+def live_address_from(environment: Mapping[str, str]) -> Callable[[str, str], str | None]:
+    """``(public id, slug) -> the path the site's sitemap gives that published Story``, on the origin the function runs under (``SITE_ORIGIN``); nothing when it has none."""
+    from . import public_paths
+
+    origin = (environment.get("SITE_ORIGIN") or "").strip().rstrip("/")
+    return lambda public_id, slug: public_paths.live_path_by_id(origin, public_id, slug) if origin else None
+
+
+def load_story(client: Any, lineage_id: str, *, addresses: SiteAddresses | None, live_address: Callable[[str, str], str | None] | None = None, doubts: bool = True) -> StoryFacts:
     """The facts of one Story: its head (rating, retirement), its live version (text). One lineage query and one get; no table is listed.
 
     Its ``path`` is the address the projector gives its page, worked out from the site's URL settings (``addresses``), the same whether or not the page is
-    up yet; with no settings, or no page under them, it is "" and ``no_path`` says why. It is never rebuilt from the section and the slug (PPY-8086a8)."""
+    up yet; with no settings, or no page under them, it is "" and ``no_path`` says why. It is never rebuilt from the section and the slug (PPY-8086a8).
+
+    ``doubts`` says whether to read the Story's stored editorial check (one more get); a reader that does not use the doubts (the assembler) leaves it off and ``doubts`` is empty."""
     versions = story_versions(client, lineage_id)
     head = current_story_version(client, lineage_id, versions)
     live = published_story_version(client, lineage_id, versions)
@@ -103,6 +112,12 @@ def load_story(client: Any, lineage_id: str, *, addresses: SiteAddresses | None)
     retired = head.get("stage") == RETIRED_STAGE and bool(_metadata(head).get(RETIRED_INTO_KEY))
     slug = str(source.get("slug") or "")
     path, no_path = story_path(addresses, item_type=str(source.get("type") or head.get("type") or ""), section=source.get("section") or None, slug=slug, public_id=public_id)
+    # A published Story is named where the live site names it (``story_public_path.path_by_id`` over the sitemap), because the URL settings a function was deployed with can lag the site's
+    # (the site switched to id addresses, and every post then linked the old address, which the link guard refuses). A Story that is not live yet is named by the settings.
+    if live_address is not None and live is not None and public_id and not retired:
+        found = live_address(public_id, slug)
+        if found:
+            path, no_path = found, ""
     return StoryFacts(
         lineage_id=lineage_id,
         item_id=str(source["id"]),
@@ -126,7 +141,7 @@ def load_story(client: Any, lineage_id: str, *, addresses: SiteAddresses | None)
         cover=_first(front, COVER_FIELDS),
         cover_dark=_first(front, COVER_DARK_FIELDS),
         cover_alt=_line(front.get(COVER_ALT_FIELD) or ""),
-        doubts=tuple(_doubts(client, source)),
+        doubts=tuple(_doubts(client, source)) if doubts else (),
     )
 
 
@@ -192,20 +207,17 @@ def _moment(value: Any) -> datetime | None:
     return moment if moment.tzinfo else moment.replace(tzinfo=timezone.utc)
 
 
-def trigger_moment(story: StoryFacts, *, reviewed_only: bool = False) -> datetime | None:
-    """When the Story became announceable: the latest of its first publication, its rating (the rating reaching the bar) and, on a site that announces reviewed Stories only, the stamp of a
-    person's review of its current version. None when the publication or the rating is unknown. A review that is not stamped yet adds nothing: the Story is not announceable until it is,
-    and ``intake.floor_refusal``'s neighbour, ``story_not_reviewed``, says so."""
+def trigger_moment(story: StoryFacts) -> datetime | None:
+    """When the Story became announceable: the later of its first publication and its rating (the rating reaching the bar). None when the publication or the rating is unknown."""
     published, rated = _moment(story.first_published_at), _moment(story.rated_at)
     if not (published and rated):
         return None
-    reviewed = _moment(story.reviewed_at) if reviewed_only and story.reviewed_at else None
-    return max(published, rated, *([reviewed] if reviewed else []))
+    return max(published, rated)
 
 
-def _came_after(story: StoryFacts, rule: Mapping[str, Any], reviewed_only: bool = False) -> bool | None:
+def _came_after(story: StoryFacts, rule: Mapping[str, Any]) -> bool | None:
     """Whether the Story became announceable at or after the rule took effect; None when the Story's times are not on record."""
-    trigger, since = trigger_moment(story, reviewed_only=reviewed_only), _moment(rule.get("effectiveFrom"))
+    trigger, since = trigger_moment(story), _moment(rule.get("effectiveFrom"))
     if trigger is None or since is None:
         return None
     return trigger >= since
@@ -239,14 +251,13 @@ def verdict(story: StoryFacts, settings: Mapping[str, Any]) -> Verdict:
     if not at_bar:
         number, rule = min(in_section, key=lambda item: (item[1]["minStars"], item[0]))
         return Verdict(False, "below_bar", words=f"Its rating is below the bar of {rule_label(rule)}: {_stars(story.stars)}, and the bar is {rule['minStars']}.")
-    reviewed_only = bool(settings.get("requireReviewedSource"))
-    timed = [(number, rule, _came_after(story, rule, reviewed_only)) for number, rule in at_bar]
+    timed = [(number, rule, _came_after(story, rule)) for number, rule in at_bar]
     on_time = [(number, rule) for number, rule, after in timed if after]
     if not on_time:
         if any(after is None for _, _, after in timed):
             return Verdict(False, "time_unknown", words=VERDICT_WORDS["time_unknown"])
         number, rule = max(at_bar, key=lambda item: (str(item[1]["effectiveFrom"]), -item[0]))
-        return Verdict(False, "before_rule", words=f"It was published, {'rated up to the bar and reviewed' if reviewed_only else 'and rated up to the bar'}, before {rule_label(rule)} took effect ({_when(rule)}), so it is not announced.")
+        return Verdict(False, "before_rule", words=f"It was published, and rated up to the bar, before {rule_label(rule)} took effect ({_when(rule)}), so it is not announced.")
     number, rule = min(on_time, key=lambda item: (item[1]["minStars"], item[0]))
     return Verdict(True, "eligible", rule=number, words=f"Matches rule {number}, {rule_label(rule)}: {rule['minStars']} stars or more.",
                    recorded=f"Matched {rule_label(rule)}: {rule['minStars']} stars or more.")

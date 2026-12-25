@@ -24,6 +24,12 @@ class Caller:
     instruction: str = ""   # an agent acting for an admin: that person's own words (``delegated_by`` is the person), recorded with the version it saves
     gate_run: Any = field(default=None, compare=False)   # an agent's run (agent_gate.GateRun): every call it makes is answered by the one gate
 
+    @property
+    def has_session_authority(self) -> bool:
+        """True for anyone acting in a signed-in session, a person or an agent working in that person's sign-in: what the person may do, the agent may do (Ryan, 2026-12-14). Only an
+        unattended run under the site's agent policy (it has a ``gate_run``) is limited by its rung. Who acted is recorded (``kind``, ``through``); it decides nothing here."""
+        return self.kind == "person" or self.gate_run is None
+
 
 def saved_by_note(caller: Caller) -> dict:
     """The ``savedBy`` note a saved guideline version carries (every kind, the image profile included): who saved it and as what, the person an agent acted for with
@@ -138,8 +144,6 @@ def execute(name: str, arguments: Any, caller: Caller | None = None, handlers: d
             return error_envelope(name, answer.answer, answer.reason, details={"gate": answer.as_record()})
         if not answer.allowed:
             return error_envelope(name, answer.answer, answer.reason, details={"gate": answer.as_record()})
-    elif caller.kind == "agent" and not item.agent_allowed and not item.delegable:
-        return error_envelope(name, item.agent_refusal, f"{name} needs a person; an agent may not call it.")
     problem = check(item.input, arguments if arguments is not None else {})
     if problem:
         return error_envelope(name, "invalid_input", problem[1], details={"path": problem[0]})
@@ -182,7 +186,7 @@ HANDLERS.update(_announcement_handlers())
 
 # Announcement review (PPY-97c0f2): the announce rung and its overrides, and one Delivery's review. They read the site's agent policy and the Delivery records, which the
 # monitoring router and the image service never do, so the module is imported by the call and not by this file (infra/monitoring/build.py leaves it out of the router zip).
-REVIEW_OPERATIONS = ("announcements_release", "announcements_review_show", "announcements_review_set", "announcements_delivery_review_set", "announcements_record_manual", "announcements_correct", "announcements_withdraw")
+REVIEW_OPERATIONS = ("announcements_lists_assemble", "announcements_release", "announcements_review_show", "announcements_review_set", "announcements_delivery_review_set", "announcements_record_manual", "announcements_correct", "announcements_withdraw")
 
 
 def _review_handler(name: str) -> Handler:
@@ -208,6 +212,20 @@ def _list_settings_handler(name: str) -> Handler:
 
 
 HANDLERS.update({name: _list_settings_handler(name) for name in LIST_SETTINGS_OPERATIONS})
+
+# The learned rules (PPY-a7174b): show, propose, accept, reject and retire what the announce drafter learned from people's edits; imported by the call like the lists.
+LEARNED_RULE_OPERATIONS = ("announcements_learned_rules_show", "announcements_learned_rules_propose", "announcements_learned_rules_learn", "announcements_learned_list", "announcements_example_stop", "announcements_learned_rules_accept", "announcements_learned_rules_reject", "announcements_learned_rules_retire")
+
+
+def _learned_rule_handler(name: str) -> Handler:
+    def handler(arguments: dict, caller: Caller) -> Outcome:
+        from papyrus_content.announcements.learned_rule_handlers import signed_in_handlers
+
+        return signed_in_handlers()[name](arguments, caller)
+    return handler
+
+
+HANDLERS.update({name: _learned_rule_handler(name) for name in LEARNED_RULE_OPERATIONS})
 
 # The editing window (PPY-e8ec54): versions, candidates, pinned blocks and unlock of a Delivery, imported by the call for the same reason.
 EDIT_OPERATIONS = ("announcements_draft", "announcements_candidate_choose", "announcements_pinned_change", "announcements_versions", "announcements_preview", "announcements_unlock", "announcements_example", "announcements_preferred",

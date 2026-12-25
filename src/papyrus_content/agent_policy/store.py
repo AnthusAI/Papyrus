@@ -3,7 +3,7 @@
 The document is the ``agents`` kind of the site store, so it keeps that store's guarantees: the body is an S3 object, the catalogue
 holds only pointers, a save that stops half way is never live, and every version stays. This module adds the rules of this document:
 
-* **Only an admin who is a person changes it.** An agent is ``blocked`` at every rung; an editor is ``not_authorized``. Reading is open
+* **Only an admin changes it**, a person or an agent working in that admin's signed-in session (an unattended run is ``blocked`` at every rung); an editor is ``not_authorized``. Reading is open
   to anyone who may read the site, because the runner reads it to decide each wake.
 * **Every change carries a reason**, which is the version's ``note``; the version row holds who and when. A change that leaves the
   document as it is writes nothing.
@@ -33,8 +33,7 @@ AGENT_FIELDS = ("loopLimit", "budgetUsdPerRun")
 
 
 def may_change(caller: Caller) -> None:
-    if caller.kind == "agent":
-        raise PolicyError("blocked", "An agent may never change the agent policy, at any rung.")
+    """Who may change the policy: an admin, a person or an agent in that admin's session alike (Ryan, 2026-12-14)."""
     if not caller.is_admin:
         raise PolicyError("not_authorized", "Only an admin changes the agent policy.")
 

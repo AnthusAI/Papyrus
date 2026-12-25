@@ -1,0 +1,20 @@
+{
+  "id": "PPY-2c3ffb55-8690-416e-8f39-25eb49fa9843",
+  "title": "Docs: full MCP client setup snippets with a complete provenance header, and the rule for hosts that switch models",
+  "description": "From Ryan 2026-12-21 (Antigravity setup on the M3): a session set X-Papyrus-Provenance to actorKind/executionMode/agentVendor/agentProduct with no modelName or modelVersionStatus, because Antigravity lets you switch models; calls failed invalid_provenance and the agent had to pass provenance per call. Ryan: 'pass those tips to the Papyrus implementation session so that it can improve the documentation.' Fix: (1) the provenance guide shows only a CLI example; add a full, working config snippet for each MCP client the docs cover (Antigravity mcp_config.json, Codex ~/.codex/config.toml http_headers, Claude, ChatGPT) with the complete header. (2) Say what the header holds for a host whose model changes (a fixed modelName goes stale after a switch): state the rule the validator actually enforces, e.g. modelVersionStatus unavailable plus per-call provenance naming the real model; if the validator has no valid header for that case, file that as its own issue.",
+  "type": "task",
+  "status": "open",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": null,
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-21T17:54:41.366963Z",
+  "updated_at": "2026-12-21T17:54:41.367066Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

@@ -41,7 +41,8 @@ A release says whether it affects sites, red changes cannot merge, and a deploy 
 - [allowed-changes.json cannot change without a person's recorded word](allowed-changes-need-approval.feature)
 - [A daily record of what ran on delegated authority](authority-digest.feature)
 - [A pull request with no result yet is pending with its queue position, never green](pull-requests-wait-pending-for-a-run.feature)
-- [One suite runs at a time, on whichever machine is in use for coding](one-suite-runs-at-a-time-on-the-coding-machine.feature)
+- [Each machine tests one pull request at a time, and no two machines test the same one](each-machine-tests-another-pull-request.feature)
+- [A stalled run ends and the queue goes on](a-stalled-run-does-not-block-the-queue.feature)
 - [A change to the deploy roles is checked by machine, not by a click](pipeline-role-changes-need-no-approval-click.feature)
 - [A Papyrus site gets a pull request when a new release is out](consumer-bump-automation.feature)
 - [A failed Amplify build is read before anything is retried](amplify-job-log.feature)
@@ -84,3 +85,13 @@ The tools do not quietly take a different path when the right one is missing. Th
 - [A backend that lacks a model is an error, not a reason to skip the work](no-fallbacks-missing-models.feature)
 - [A run writes where it is told to, or stops](no-fallbacks-run-directory.feature)
 - [Web search providers are named in one place](no-fallbacks-web-search.feature)
+
+## Not yet placed in the reading order
+
+Added by scripts/generate_feature_chapters.py. Move each entry into the group it belongs to, and say in your own words what it specifies.
+
+<!-- generated:chapter-features -->
+- [A deploy render that cannot run yet is queued, never reported done](deploy-render-queued.feature)
+- [A page build that waits its turn is not a failure](busy-site-builds.feature)
+- [A person's single-page update gets a fair turn while the post-deploy drain runs](interactive-page-update-during-drain.feature)
+<!-- /generated:chapter-features -->

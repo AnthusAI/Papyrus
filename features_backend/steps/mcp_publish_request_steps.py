@@ -58,17 +58,21 @@ def step(context): checks.test_stale_and_conflicting_requests_never_publish()
 @when("a person approves the version")
 def step(context): pass
 
-@then("the agent is directed to the staff console and nothing is published")
-def step(context): checks.test_gate_opens_and_reuses_exact_version_request_without_publishing()
+@then("the agent is told to run stories publish, and with a publisher the same call publishes")
+def step(context):
+    checks.test_gate_opens_and_reuses_exact_version_request_without_publishing()
+    checks.test_a_required_gate_with_a_publisher_publishes_once_a_signed_in_session_approved()
 
-@then("it receives a staff console handoff and no record is written")
-def step(context): checks.test_no_gate_returns_console_handoff_without_any_write()
+@then("it is told to run stories publish and no record is written, and with a publisher the same call publishes")
+def step(context):
+    checks.test_no_gate_names_stories_publish_without_any_write()
+    checks.test_no_gate_with_a_publisher_publishes_in_the_one_call()
 
 @when("an agent answers a previous approval request")
 def step(context): pass
 
-@then("another person must still approve the version")
-def step(context): checks.test_agent_approval_cannot_satisfy_person_gate()
+@then("that approval lets the version publish")
+def step(context): checks.test_a_signed_in_agents_approval_satisfies_the_gate()
 
 @when("the current draft cannot be published at its placeholder address")
 def step(context): pass

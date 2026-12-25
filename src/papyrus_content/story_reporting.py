@@ -19,12 +19,14 @@ See docs/story-reporting.md for the agent workflow.
 from __future__ import annotations
 
 import json
+import re
 from typing import Any, Callable
 
 from .story_provenance import media_change
-from .content_item_lifecycle import CONTENT_ITEM_STAGES, head_stage_fields, require_content_item_stage
+from .content_item_lifecycle import CONTENT_ITEM_STAGES, REVIEW_STAGE, head_stage_fields, require_content_item_stage
 from .machine_writes import apply_stamp
 from .ids import hash_short, safe_id
+from .item_language import translation_original
 from .item_stars import carry_item_stars
 from .publishing import (
     ItemFields,
@@ -45,12 +47,26 @@ STORY_THREAD_KIND = "story_reporting"
 STORY_MESSAGE_KINDS = ("note", "research_packet", "reporting_context_packet", "draft_note", "editor_note")
 STORY_REFERENCE_PREDICATE = "uses_evidence"
 BASED_ON = "based_on"
-STORY_REFERENCE_ROLES = ("consulted", "cited", BASED_ON)
+SEE_ALSO_ROLE = "see_also"
+#: The labels the guides name. A role is an optional label, not a closed set: any short label is stored (``normalize_role``).
+STORY_REFERENCE_ROLES = ("consulted", "cited", BASED_ON, SEE_ALSO_ROLE)
+MAXIMUM_ROLE_LENGTH = 60
 STORY_REFERENCE_RELATION_FIELDS = {
     "relationTypeId": "semantic-relation-type-uses-evidence",
     "relationTypeKey": STORY_REFERENCE_PREDICATE,
     "relationDomain": "evidence",
 }
+
+
+def normalize_role(role: Any) -> str | None:
+    """The stored form of a role label: lower case, words joined by ``_`` (``See also`` and ``see-also`` are ``see_also``). ``None`` for no role. A label is letters, digits
+    and ``_``, at most ``MAXIMUM_ROLE_LENGTH`` characters; anything else is refused. The route that changes a role (``story-reference-role.ts``) applies the same rule."""
+    text = re.sub(r"[\s\-]+", "_", str(role or "").strip().lower()).strip("_")
+    if not text:
+        return None
+    if len(text) > MAXIMUM_ROLE_LENGTH or not re.fullmatch(r"[a-z0-9_]+", text):
+        raise ValueError(f"A role is a short label of letters and digits (at most {MAXIMUM_ROLE_LENGTH} characters), such as {', '.join(STORY_REFERENCE_ROLES)}.")
+    return text
 
 
 def story_thread_id(lineage_id: str) -> str:
@@ -183,6 +199,8 @@ def save_story_version(
     metadata_updates: dict[str, Any] | None = None,
     expected_current_id: str | None = None,
     atomic_persist: Callable[[str, str, dict[str, Any]], None] | None = None,
+    carry_localization_provenance: bool = True,
+    rewrite: bool = False,
 ) -> dict[str, Any]:
     """Records the next draft version of a story and marks the previous latest version superseded.
 
@@ -190,6 +208,8 @@ def save_story_version(
     ``item_type`` gives the new version another Story type (the type is a field of the version, not of the lineage); the published version keeps the
     type it was published with, so the live address does not move until the new version is published.
     ``measurements`` (``story_measure.story_measurements``) are kept in the new version's metadata; a version saved without them has none, never the previous version's.
+    ``rewrite`` says the saver judges this version a rewrite (the claims, the argument or the structure changed); otherwise it is a tweak, and the
+    copy edit, the review lenses and skips keep their answers (``story_change_kind``). It is stored on the version and never carried to the next one.
     ``overrides`` replaces columns of the new row (``papyrus pods load`` sets the section this way); ``metadata_updates`` replaces keys of the new version's metadata.
 
     When supplied, ``expected_current_id`` requires ``atomic_persist``. The hook must
@@ -219,6 +239,11 @@ def save_story_version(
         body_markus=body_markus,
         aliases=list((overrides or {}).get("aliases", latest.get("aliases")) or []),
     )
+    from .publishing import story_language_for_translation, with_tweet_snapshots
+
+    previous_metadata = json.loads(latest.get("metadata") or "{}") if isinstance(latest.get("metadata"), str) else dict(latest.get("metadata") or {})
+    fields.front_matter_yaml = with_tweet_snapshots(fields.front_matter_yaml, fields.body_markus, previous_metadata.get("frontMatterYaml"),
+                                                   language=story_language_for_translation(client, latest) if "::tweet{" in (fields.body_markus or "") else None)
     envelope = _derive_or_raise(fields.front_matter_yaml, fields.body_markus)
     columns = columns_from_front_matter(_load_front_matter(fields.front_matter_yaml))
     for key in ("title", "headline"):
@@ -229,12 +254,15 @@ def save_story_version(
     metadata = json.loads(latest.get("metadata") or "{}") if isinstance(latest.get("metadata"), str) else dict(latest.get("metadata") or {})
     metadata["frontMatterYaml"] = fields.front_matter_yaml
     metadata.pop("measurements", None)
+    metadata.pop("revisionKind", None)   # what kind of revision a version is belongs to that save alone
+    if rewrite:
+        metadata["revisionKind"] = "rewrite"
     if measurements is not None:
         metadata["measurements"] = measurements
     metadata.update(metadata_updates or {})
     apply_stamp(metadata, machine_write, created=False, now=now)
     record = {
-        **{name: value for name, value in _without_server_fields(latest).items() if name not in SCHEDULE_FIELDS},   # a schedule pins the version it was set on, never the next one
+        **{name: value for name, value in _without_server_fields(latest).items() if name not in SCHEDULE_FIELDS},   # the schedule moves to the new version below (story_schedule.carry_forward), under a claim the run can win
         **compact_dict(columns),
         **(overrides or {}),
         "id": record_id,
@@ -278,6 +306,19 @@ def save_story_version(
         for row in versions:
             if row.get("versionState") == "current" or row["id"] == latest["id"]:
                 client.update_record("Item", superseding_update(row))
+    if carry_localization_provenance and translation_original(record, getattr(client, "tenant_id", None)) is not None:
+        from .localize.record import carry_provenance
+
+        carry_provenance(client, latest, record)   # a translation saved the ordinary way keeps its alignment: the next translation run reads it
+    from .publishing import link_embedded_references
+
+    link_embedded_references(client, record, fields.body_markus, actor=actor)
+    from .story_schedule import carry_forward_quietly
+
+    carry_forward_quietly(client, record)   # the Story's schedule follows its newest version, so a tweak is what publishes at the scheduled time
+    from .story_checklist import reopen_after_save
+
+    reopen_after_save(client, record, versions)   # a text edit reopens the steps that reviewed the old text, once, as the version is saved
     return record
 
 
@@ -380,13 +421,13 @@ def with_claimed_public_id(client, item: dict[str, Any], now: str) -> dict[str, 
 
 def create_story(client, *, title: str, section_key: str | None, stage: str = "idea", summary: str | None = None,
                  actor: str, now: str | None = None, item_type: str | None = None) -> dict[str, Any]:
-    """Records a new story (the first Item of a new lineage) at the idea, assignment or reporting stage. ``item_type`` is the Story type (``article``, ``post``,
+    """Records a new story (the first Item of a new lineage) at the idea or reporting stage. ``item_type`` is the Story type (``article``, ``post``,
     ...); without one the site's default applies, else the story is ``untyped`` and cannot be published until a type is chosen."""
     from .content_item_lifecycle import build_new_content_item_version, content_item_lineage_id_for_first_work
     from .records import apply_record_changes, build_record_changes
 
-    if stage not in ("idea", "assignment", "reporting"):
-        raise ValueError("stage must be idea, assignment or reporting.")
+    if stage not in ("idea", "reporting"):
+        raise ValueError("stage must be idea or reporting.")
     if section_key:
         from .editorial_context import find_section
 
@@ -425,22 +466,29 @@ MAX_STAGE_MOVES = 20
 
 
 def move_story_stage(client, lineage_id: str, stage: str, *, actor: str, reason: str | None = None, now: str | None = None,
-                     persist: Callable[[dict[str, Any]], None] | None = None) -> dict[str, Any]:
+                     persist: Callable[[dict[str, Any]], None] | None = None, wakes_nobody: bool = False) -> dict[str, Any]:
     """Moves a story to a board stage (the Item stage update a card move makes). The move is recorded on the Item version's metadata (``stageMoves``), never as a Message.
 
     ``persist`` receives the one update to write (the row's id and the changed fields) in place of ``client.update_record("Item", ...)``: the stories commands pass a
-    write that is conditional on the version and revision the caller read."""
+    write that is conditional on the version and revision the caller read.
+
+    ``wakes_nobody`` is for a bulk migration of the board itself: the move is recorded with ``bulkMigration`` and the Item change feed makes no stage entry of it, so
+    moving every Story out of a removed stage does not wake the agents of the stages they land in."""
     require_content_item_stage(stage)
     latest = latest_story_version(client, lineage_id)
     previous = latest.get("stage") or "idea"
     if previous == stage:
         return {"changed": False, "stage": stage, "from": previous, "itemId": latest["id"]}
+    if stage == REVIEW_STAGE:   # ready for review only once every development step is closed
+        from .story_checklist import require_development_complete
+
+        require_development_complete(client, lineage_id)
     now = now or utc_now_iso()
     # The stage changes in place on the version, so the version itself keeps who moved it, when and why (`stories show` lists them).
     metadata = json.loads(latest.get("metadata") or "{}") if isinstance(latest.get("metadata"), str) else dict(latest.get("metadata") or {})
     moves = [move for move in metadata.get(STAGE_MOVES_KEY) or [] if isinstance(move, dict)]
     from .story_provenance import version_authorship
-    moves.append({"at": now, "from": previous, "to": stage, "by": actor, "reason": reason, **version_authorship()})
+    moves.append({"at": now, "from": previous, "to": stage, "by": actor, "reason": reason, **version_authorship(), **({"bulkMigration": True} if wakes_nobody else {})})
     metadata[STAGE_MOVES_KEY] = moves[-MAX_STAGE_MOVES:]
     update = {"id": latest["id"], "stage": stage, **head_stage_fields({**latest, "stage": stage}), "updatedAt": now, "metadata": to_aws_json(metadata)}
     if persist is not None:
@@ -464,6 +512,10 @@ def mark_story_outline(client, record: dict[str, Any], *, actor: str, now: str |
     marker = {"versionId": record["id"], "versionNumber": int(record.get("versionNumber") or 1), "at": now, "by": actor}
     metadata[OUTLINE_KEY] = marker
     client.update_record("Item", {"id": record["id"], "metadata": to_aws_json(metadata)})
+    from .story_checklist import sync_quietly
+
+    # The save that wrote the version ran before the marker existed, so the checklist could not yet see the outline: bring it up to date now, so the step closes with the save.
+    sync_quietly(client, record.get("lineageId") or stored.get("lineageId"), story={**stored, "metadata": to_aws_json(metadata)})   # the row just written: the lineage index may not hold it yet
     return marker
 
 
@@ -486,7 +538,7 @@ def link_reference_to_story(
     lineage_id: str,
     reference_id: str,
     *,
-    role: str,
+    role: str | None = None,
     actor: str,
     note: str | None = None,
     citation_key: str | None = None,
@@ -499,8 +551,7 @@ def link_reference_to_story(
     ``story`` is the story's record when the caller has just read or written it by id. Without it the record is found through the ``itemsByLineageAndVersion`` index,
     which is eventually consistent: asked for in the moment after the story was created, it can answer with nothing and raise ``No story found for lineage ...``
     (the idea pipeline hit exactly that when it filed an idea and linked its References in the same breath)."""
-    if role not in STORY_REFERENCE_ROLES:
-        raise ValueError(f"role must be one of {', '.join(STORY_REFERENCE_ROLES)}.")
+    role = normalize_role(role)
     now = now or utc_now_iso()
     story = story or latest_story_version(client, lineage_id)
     reference = current_reference(client, reference_id)
@@ -514,10 +565,14 @@ def link_reference_to_story(
         previous_metadata = json.loads(existing["metadata"] or "{}")
     if previous_metadata.get("role") == BASED_ON:
         role = BASED_ON  # the strongest statement about a reference is never weakened by a later citation
+    role = role or previous_metadata.get("role")   # linking again with no role keeps the one it has
+    if (existing and existing.get("relationState") == "current" and role == previous_metadata.get("role") and not (note and note != previous_metadata.get("note"))
+            and not (citation_key and citation_key != previous_metadata.get("citationKey")) and not (assignment_id and assignment_id != previous_metadata.get("assignmentId"))):
+        return {"relationId": relation_id, "role": role, "outcome": "exists", "referenceLineageId": reference_lineage_id}   # nothing to change: write nothing, render nothing
     metadata = {
         **previous_metadata,
         "kind": "story.reference",
-        "role": role,
+        **({"role": role} if role else {}),
         "addedBy": previous_metadata.get("addedBy") or actor,
         "addedAt": previous_metadata.get("addedAt") or now,
         "updatedBy": actor,
@@ -568,6 +623,8 @@ def link_reference_to_story(
         # A signed-in editor's token may create a SemanticRelation but never update one (the model is append-only for the groups). The refusal
         # is certain (nothing was written), so the role change goes through the site's own route, which changes only a Story source's role,
         # citation key and note. The IAM lane never gets here: its rule allows the update.
+        if role is None:   # no label to change: the link is there and nothing else may be rewritten by an editor's token
+            return {"relationId": relation_id, "role": previous_metadata.get("role"), "outcome": "exists", "referenceLineageId": reference_lineage_id}
         changed = set_story_reference_role(client, relation_id, role=role, citation_key=citation_key, note=note)
         return {"relationId": relation_id, "role": changed.get("role") or role, "outcome": "updated", "referenceLineageId": reference_lineage_id}
     return {"relationId": relation_id, "role": role, "outcome": outcome, "referenceLineageId": reference_lineage_id}
@@ -590,8 +647,9 @@ def set_story_reference_role(client, relation_id: str, *, role: str, citation_ke
     """Changes the role of a source already attached to a Story through the site's ``setStoryReferenceRole`` route (editor and admin groups).
 
     The site stamps who changed it from the sign-in and refuses any relation that is not a Story source, so no other relation can be rewritten this way."""
-    if role not in STORY_REFERENCE_ROLES:
-        raise ValueError(f"role must be one of {', '.join(STORY_REFERENCE_ROLES)}.")
+    role = normalize_role(role)
+    if role is None:
+        raise ValueError("The route changes a role to a label; give one.")
     from .story_provenance import version_authorship
 
     variables = {"relationId": relation_id, "role": role, "citationKey": citation_key, "note": note, **version_authorship()}
@@ -616,7 +674,7 @@ def stories_based_on_reference(client, reference_lineage_id: str) -> list[dict[s
         if relation.get("predicate") != STORY_REFERENCE_PREDICATE or relation.get("subjectKind") != "item":
             continue
         metadata = json.loads(relation["metadata"]) if isinstance(relation.get("metadata"), str) and relation["metadata"] else {}
-        rows.append({"relationId": relation["id"], "storyLineageId": relation.get("subjectLineageId"), "role": metadata.get("role", "consulted"),
+        rows.append({"relationId": relation["id"], "storyLineageId": relation.get("subjectLineageId"), "role": metadata.get("role"),
                      "assignmentId": metadata.get("assignmentId")})
     return rows
 
@@ -632,7 +690,8 @@ def story_references(client, lineage_id: str) -> list[dict[str, Any]]:
         rows.append({
             "relationId": relation["id"],
             "referenceLineageId": relation.get("objectLineageId"),
-            "role": metadata.get("role", "consulted"),
+            "referenceId": relation.get("objectId"),
+            "role": metadata.get("role"),
             "note": metadata.get("note"),
             "citationKey": metadata.get("citationKey"),
             "addedBy": metadata.get("addedBy"),

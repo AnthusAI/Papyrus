@@ -149,9 +149,9 @@ def _not_listed(context):
     assert not [call for call in context.site.calls if call[0] == "list" and call[1] == "SemanticNode"], context.site.calls
 
 
-@then('it warned that "{name}" has no public wiki page yet')
+@then('it warned that "{name}" has no published page')
 def _warned(context, name):
-    assert f"{name} has no public wiki page yet" in context.err, context.err
+    assert f"{name} has no published page" in context.err, context.err
 
 
 @then("no tag was written")
@@ -215,3 +215,29 @@ def _tenant_backend(context, tenant):
     for row in context.site.tables["Item"].values():
         row.setdefault("language", "en")
         row["languageGroupId"] = f"{tenant}#{row.get('languageGroupId') or row['lineageId']}"
+
+
+@given('the site addresses its Stories by id under "{base}", and "A big story" links to "{first}" and "{second}"')
+def _text_links(context, base, first, second):
+    context.urls = {"storyAddress": "id", "style": "directory", "types": {"article": {"base": base}}}
+    row = context.site.tables["Item"]["item-big-v1"]
+    row["bodyMarkus"] = f"Read [one]({first}) and [two]({second}).\n"
+
+
+@when('an editor audits the links in the text of the story "{slug}"')
+def _audit_text(context, slug):
+    from papyrus_content.story_link_check import Target, audit_text_links
+
+    class Lookup:
+        def by_public_id(self, public_id):
+            return None
+
+        def by_slug(self, text):
+            return [Target("item-big", "4e4f510b", "article", None, "a-big-story", True)] if text == "a-big-story" else []
+
+    context.findings = audit_text_links(context.site, [TARGETS[slug][1]], context.urls, lookup=Lookup())
+
+
+@then('the audit has a "{problem}" finding that names the address "{address}"')
+def _problem_naming(context, problem, address):
+    assert any(f["problem"] == problem and address in f["detail"] for f in context.findings), context.findings

@@ -27,7 +27,9 @@ Start from the publication's style. `papyrus images style resolve` says which im
 allowed sources, best first), which one applies, and where every rule came from. Name an image type for anything inside the article; for a cover or social card you may leave it out
 and the publication's default is used and said so. Write a brief about what the picture should show, never about its style: the style comes from the profile. A publication with no
 profile gives a `profile_missing` warning, not an error: say so, and do not make up style rules. You may save profile changes with `papyrus guidelines save-revision --kind image`, but binding constraints
-belong to a person who is an admin: an agent gets `human_required`.
+belong to an admin, a person or an agent in the admin's session.
+
+`papyrus images generate` works the same over the connector as at a command line. It does every refusal first (no approved model, spending not approved, a spending ceiling, the style's rules, an approved model whose provider has no key on this site) and answers at once with the round id and its pictures `running`; the pictures are made in the background. Read the round with `papyrus images candidates list ROUND` until `done` is true: each picture is `ready` or `failed` with a reason, and a round is never left running. Give `--request-id` so that a retry after a lost answer gives the first round back instead of paying twice.
 
 The guidance on when to use stock, when to generate, how to choose, and how review works is written in a later build step. Until then, read the
 reference below, and treat a picture you apply without a person as a suggestion: it is not approved.
@@ -60,7 +62,7 @@ Each command gives the same input and the same JSON result on the command line a
 | `papyrus images examples delete` | Remove an example picture from the profile, as a new version. | from `prepare` | `not_found`, `stale_version` |
 | `papyrus images capabilities show` | Say which image models this site can use and whether spending is approved. | from `observe` | only the common ones |
 | `papyrus images prompt preview` | Show exactly what would be asked of the image model, and what it would cost, without making anything. | from `observe` | `capability_unsupported`, `constraint_conflict`, `generation_not_configured`, `image_type_required`, `image_type_unknown`, `not_found`, `set_needs_person`, `source_not_allowed` |
-| `papyrus images generate` (command line only) | Make pictures from a brief in the publication's style. The pictures arrive later. | from `draft` | `capability_unsupported`, `constraint_conflict`, `generation_not_configured`, `image_type_required`, `image_type_unknown`, `not_found`, `provider_busy`, `set_needs_person`, `source_not_allowed`, `spend_ceiling_exceeded` |
+| `papyrus images generate` | Make pictures from a brief in the publication's style. The pictures arrive later. | from `draft` | `capability_unsupported`, `constraint_conflict`, `generation_not_configured`, `image_type_required`, `image_type_unknown`, `not_found`, `provider_busy`, `set_needs_person`, `source_not_allowed`, `spend_ceiling_exceeded` |
 | `papyrus images candidates create --figure PATH` | Record a figure drawn with the publication's figure system as a picture to preview, review and apply. It draws and generates nothing. | from `draft` | `checks_failed`, `image_type_unknown`, `not_found`, `source_not_allowed` |
 | `papyrus images uploads create` | Ask for an upload address for one picture of a Story or Reference. Put the bytes there, then add the candidate. Nothing is stored yet. | from `draft` | `image_type_unknown`, `not_found`, `source_not_allowed` |
 | `papyrus images candidates create` | Bring a picture in as a candidate for a Story or Reference, with its dark twin and its credit. Put the bytes to an upload address first. | from `draft` | `image_type_unknown`, `not_found` |
@@ -85,10 +87,10 @@ Success: `{"ok": true, "op": "...", "publication": "...", "result": {...}, "warn
 | `unknown_operation` | There is no image operation by that name. | no | operation, or command for the CLI |
 | `not_implemented` | This operation is described but not built yet. | no | operation |
 | `not_authorized` | You are not an editor or admin of this site, or the grant lacks the permission. | no |  |
-| `human_required` | A person has to do this one, or approve it; the agent's rung does not let it through. A review request is raised and the run ends asked. | no |  |
+| `human_required` | An unattended agent run reached something its rung does not let it through. A review request is raised and the run ends asked. A person, or an agent in a signed-in session, is never refused this way. | no |  |
 | `would_do` | The agent is at the rung observe, the dry run: the call did not happen, and the run records it as what it would have done. No review request is raised. | no |  |
 | `blocked` | No agent may do this at any rung: it changes policy, budget or accounts. | no |  |
-| `set_needs_person` | A set of several pictures is for a person choosing. Unattended work gets one picture. | no |  |
+| `set_needs_person` | Unattended work gets one picture; an agent in a signed-in session may ask for a set. | no |  |
 | `not_found` | No such Story, Reference, round or picture in this publication. | no |  |
 | `constraint_conflict` | The request asks for something one of the publication's rules forbids. | no | the constraint |
 | `image_type_required` | This request has to name an image type: an inline picture, or a use with no default, did not. | no | choices lists the publication's image types for that use, with their descriptions |

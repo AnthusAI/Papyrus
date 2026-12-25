@@ -33,7 +33,6 @@ from papyrus_content.announcements.eligibility import load_story  # noqa: E402
 from papyrus_content.announcements.fakes import FakeFunctions, FakeX, StoryRecordsBackend  # noqa: E402
 from papyrus_content.announcements.guard import SpendGuard  # noqa: E402
 from papyrus_content.announcements.handlers import signed_in_handlers  # noqa: E402
-from papyrus_content.announcements.intake import ChecklistReviewStamps  # noqa: E402
 from papyrus_content.announcements.link_reads import StoryRef  # noqa: E402
 from papyrus_content.announcements.records_fakes import MemoryDeliveryFiles  # noqa: E402
 from papyrus_content.announcements.review_policy import RESPONSIBILITY, RUNG_OF  # noqa: E402
@@ -125,31 +124,15 @@ def setup(context):
     context.considered = None
     context.refusal = None
     context.send_refusal = None
-    context.require_reviewed = False
-    context.reviewed_stories = {}   # lineage -> when a person's review of it was stamped
     context.removal_crash = False
     s3, catalogue = FakeS3(), FakeTable()
     clock = iter(f"2026-11-16T00:{minute:02d}:{second:02d}Z" for minute in range(60) for second in range(60))
     context.policy = AgentPolicyStore(SiteStore(s3, "bucket", catalogue, now=lambda: next(clock)))
     context.backend.tenant_id = TENANT
     context.edit_windows = []
-    context.flush_stamps = None
     context.concept = None
     context.concepts_by_story = {}
     context.draft_sequence = []
-
-
-class Stamps:
-    """The human review stamp a spec says a Story has: the reader of ``intake.ReviewStamps``."""
-
-    def __init__(self, context):
-        self.context = context
-
-    def reviewed(self, lineage, version):
-        return lineage in self.context.reviewed_stories
-
-    def reviewed_at(self, lineage, version):
-        return self.context.reviewed_stories.get(lineage)
 
 
 def policy_state(context):
@@ -217,7 +200,7 @@ def read_story(context):
         if not published:
             return None
         head = context.backend.items[f"{lineage}-v1"]
-        return Candidate(StoryRef(lineage, head["id"], int(published.get("versionNumber") or 1)), published.get("section"), published.get("type"), [], int(head.get("starRating") or 0), False)
+        return Candidate(StoryRef(lineage, head["id"], int(published.get("versionNumber") or 1)), published.get("section"), published.get("type"), [], int(head.get("starRating") or 0))
 
     return read
 
@@ -226,12 +209,13 @@ def wake(context, lineage=None, change="stage_entered"):
     """One wake of the announce agent for the Story: the real worker with its X part, over the real records."""
     lineage = lineage or context.lineage
     version = int(context.backend.items[f"{lineage}-v1"].get("versionNumber") or 1)
-    x = RecordingX(xservices(context), context.announcements, policy_state(context), Stamps(context), by="announce")
+    x = RecordingX(xservices(context), context.announcements, policy_state(context), by="announce")
+    other_channels = tuple(RecordingX(services, context.announcements, policy_state(context), by="announce") for services in getattr(context, "other_channel_services", ()))
     request = {"input": {"story": lineage, "version": f"{lineage}-v{version}", "change": change, "stage": "published" if change == "stage_entered" else None}}
     context.failure = None
     try:
         context.last = story_wake.run_story_wake(request, ListState(1, {"schemaVersion": 1, "lists": {}}), context.announcements, read_story=read_story(context),
-                                                 draft=lambda *_: "", policy_rung=lambda _: "off", account_id="site", by="announce", now=context.now, x=x,
+                                                 draft=lambda *_: "", policy_rung=lambda _: "off", account_id="site", by="announce", now=context.now, x=x, also=other_channels,
                                                  edit_settings=context.functions.read())
     except Exception as error:   # noqa: BLE001 - the specs ask what the wake said
         context.failure, context.last = error, None
@@ -313,11 +297,6 @@ def _may_act(context):
 @given('the announce agent is at the rung "{rung}"')
 def _rung(context, rung):
     context.policy.set_rung(TENANT, ADMIN, RESPONSIBILITY, rung, reason="Seed")
-
-
-@given("the publication wants a person's review of a Story before X announces it")
-def _requires_review(context):
-    save(context, requireReviewedSource=True)
 
 
 @given("the site announces Articles rated {stars:d} stars, in Dry run")

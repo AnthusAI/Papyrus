@@ -120,7 +120,7 @@ def site_policy_from_bucket(s3: Any) -> Callable[[Mapping[str, Any], Any], SiteP
             return untenanted_site(str(publication["publicationId"]))
         if missing:
             raise PolicyNotLocated(f"The router publication {publication.get('publicationId')} names no {' and no '.join(missing)}, so its spend cannot be counted "
-                                   "against its site's budget and its monitor stories do not start. Add them to its entry in infra/monitoring/router-config.")
+                                   "against its site's budget and its monitor stories do not start. Add them to its routing entry (`papyrus monitors update <monitor> --routing`).")
         tenant_id = str(publication["tenantId"])
         try:
             state = AgentPolicyStore(SiteStore(s3, publication["siteBucket"], SiteCatalogue(client))).read(tenant_id)

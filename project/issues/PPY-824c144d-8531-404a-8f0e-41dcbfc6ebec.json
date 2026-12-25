@@ -3,7 +3,7 @@
   "title": "One notification system: newsletters and subscriptions go through Caducus",
   "description": "**Decision (Ryan, 2026-11-12).** All notifications, newsletters and subscriptions included, go through ONE Caducus setup (AnthusAI/Caducus, docs/notifications-plan.md; the Papyrus `notifications` plugin is the client). The separate `newsletter` plugin (own subscriber table, roundup issues, approval, send ledger, panel, archive) converges: notifications owns subscribers and consent; the roundup/issue becomes a notification kind. Reusable parts are pushed DOWN into Caducus so every product gets them. Shipped and Distinctive Mark use the newsletter plugin today and must not break; Machines on Machines launches directly on the unified system.\n\n**Goal.** One subscriber directory, one consent record, one send path, one suppression and pause story per site. The newsletter plugin is retired, not kept as a second system, and no shim is left behind.\n\n**Stories.** Public audiences plus subscribe pages end to end; subscriber and consent ownership plus migration; issue/roundup as a notification kind; story-type selection with editor cuts; Analytics events; deliverability readiness; MoM launch. Separate story under PPY-1b83d3: the standardized quality ranking.\n\n**Related, not duplicated:** PPY-4d1143 (notifications rollout), PPY-bbc8e5 (alert-list migration, alert lists only), PPY-c522bf (sending identity), PPY-f361ee (reader pages), PPY-819117 (SES events to EventBridge), PPY-19a098 (M2 issues, built in the newsletter plugin), PPY-99738c (compatibility shims, linked not duplicated).\n\n**Order.** Public audiences, then ownership, then issue kind, then selection; deliverability and Analytics in parallel; MoM launch last.\n\n**Acceptance.** Shipped, Distinctive and MoM send their roundups through Caducus; `src/papyrus_content/newsletter` subscriber, consent and send code is gone; each child story is accepted.",
   "type": "epic",
-  "status": "in_progress",
+  "status": "closed",
   "priority": 2,
   "assignee": null,
   "creator": null,
@@ -24,12 +24,111 @@
       "text": "Progress: PPY-88bed3, 1081ad, 6b2d35 closed; PPY-4108ef and PPY-849bf1 partly delivered (merged to develop). Left: PPY-5a1607, a85725, f4b164, 6bcae9.",
       "created_at": "2026-12-12T14:58:46.430505Z",
       "comment_type": "default"
+    },
+    {
+      "id": "0de0f188-aecf-439e-82fb-844bc2f600a9",
+      "author": "home",
+      "text": "Board sweep 2026-12-14 (Ryan: close completed issues). Open. Children PPY-5a1607, a85725, f4b164 and 6bcae9 still open; PPY-4108ef and PPY-849bf1 partly delivered.",
+      "created_at": "2026-12-15T01:18:58.634826Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude-code",
+        "model": "claude-sonnet-5-5",
+        "name": "board-sweep"
+      }
+    },
+    {
+      "id": "5ce70c0d-a2f6-44f0-a39a-c07c713e4bfc",
+      "author": "home",
+      "text": "WAITING, 2026-12-22. The send path is live (6.42.0). Each open child names what is left: PPY-4108ef and PPY-f4b164, the first real MoM issue (Ryan's approval, PPY-de0b7a); PPY-849bf1, Ryan; PPY-6bcae9, whether a DMARC report has reached Ryan's mailbox; PPY-5a1607, a person watching Google Analytics during a sign-up; PPY-a85725, shared or separate sending account (recommended: shared) and who owns the seed inboxes (recommended: Ryan).",
+      "created_at": "2026-12-22T11:47:53.961525Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-opus-5-6",
+        "name": "Papyrus lead"
+      }
+    },
+    {
+      "id": "cba4b493-589e-460b-bbe6-7a18e59fb792",
+      "author": "home",
+      "text": "WAITING on Ryan, 2026-12-22. The epic closes with its open children, and an agent can finish none of them without him. Recommended answers: approve the first MoM issue (PPY-de0b7a, for PPY-4108ef and PPY-f4b164): yes. Left out view (PPY-849bf1): approve. Sending account for PPY-a85725: shared for now, seed inboxes owned by Ryan; its drills are then an agent's work. DMARC (PPY-6bcae9): look in the mailbox for a first report, then close. Analytics (PPY-5a1607): watch Google Analytics during one sign-up, and keep the list id in kind.",
+      "created_at": "2026-12-22T13:39:25.478147Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-opus-5-6",
+        "name": "Papyrus lead"
+      }
+    },
+    {
+      "id": "46baf2d7-44cc-463b-8128-af36b8d9073d",
+      "author": "home",
+      "text": "2026-12-22, after the first daily was delivered: the six open children stay here because each is needed for the MoM launch; none can move or close. PPY-849bf1: Ryan's look at the Left out view. PPY-4108ef: the December 23, 7:00 AM check, then moving Shipped and Distinctive Mark. PPY-f4b164: the December 28 weekly. PPY-6bcae9: a first DMARC report. PPY-5a1607: Google Analytics during one sign-up. PPY-a85725: Ryan's answer on the sending account, then the drills.",
+      "created_at": "2026-12-22T15:55:14.453424Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-opus-5-6",
+        "name": "Papyrus lead"
+      }
+    },
+    {
+      "id": "7020f6df-59bc-49f8-8e8a-fc2a4793d59e",
+      "author": "home",
+      "text": "WAITING, 2026-12-23. PPY-849bf1 is closed. Open children: PPY-4108ef (event: today's 7:00 AM daily must not repeat yesterday's Stories; then Shipped and Distinctive Mark move their sends), PPY-f4b164 (Ryan approves the December 28 weekly; recommended yes), PPY-6bcae9 (Ryan attaches one DMARC report), PPY-5a1607 (David tests a sign-up while Ryan watches Google Analytics), PPY-a85725 (returned: the deliverability drills, large, before public signup). Close when those five are closed.",
+      "created_at": "2026-12-23T07:44:08.357576Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-opus-5-6",
+        "name": "Papyrus lead"
+      }
+    },
+    {
+      "id": "aa156ce5-f481-461a-ab9d-f80eec28450e",
+      "author": "home",
+      "text": "WAITING, 2026-12-23, on one thing next: Ryan approves the December 28 weekly on Machines on Machines (PPY-f4b164, PPY-de0b7a; recommended: yes, after a look). It is sent Monday at 4:00 AM Eastern; check that it reads sent and delivered. Every other open child carries its own state and next step: PPY-4108ef (event, today 7:00 AM), PPY-6bcae9 and PPY-5a1607 (Ryan), PPY-a85725 (returned). The epic closes when they do.",
+      "created_at": "2026-12-23T07:45:08.985102Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-opus-5-6",
+        "name": "Papyrus lead"
+      }
+    },
+    {
+      "id": "4d28ccf1-4dd0-4a8b-8c63-6b0c83c94c2e",
+      "author": "unknown",
+      "text": "2026-12-23, Ryan (by voice, other chat, 17:21Z): no scheduled newsletter emails on any site until the email technology is built, reviewed and tested; manual sends for development and review first, scheduling after. Earlier notes here that wait for the Dec 28 weekly or the Dec 24 daily are out of date: nothing is approved or scheduled to send. Items are not restructured yet; Ryan is being asked whether the start-sending part moves out.",
+      "created_at": "2026-12-23T23:56:43.386259Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-sonnet-5-5",
+        "name": "board-reconcile-2026-12-23"
+      }
+    },
+    {
+      "id": "fdc2001a-956b-4138-987c-00bb7a771f91",
+      "author": "unknown",
+      "text": "Closing 2026-12-23: its open children moved to PPY-56d9c1 (backlog) on Ryan's word; built children are closed; remaining build work is PPY-0c1aac under PPY-79c915.",
+      "created_at": "2026-12-24T00:00:25.570389Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-sonnet-5-5",
+        "name": "board-reconcile-2026-12-23"
+      }
     }
   ],
   "created_at": "2026-11-12T12:44:57.478234Z",
-  "updated_at": "2026-12-12T14:58:46.603614Z",
-  "closed_at": null,
+  "updated_at": "2026-12-24T00:00:26.032327Z",
+  "closed_at": "2026-12-24T00:00:26.031972Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
-  "custom": {}
+  "custom": {
+    "project_label": "PPY",
+    "source": "shared"
+  }
 }

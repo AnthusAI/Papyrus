@@ -8,7 +8,7 @@ const page = (world) => {
 };
 
 /** The local preview's seeded Story that has no announcement (lib/local-preview-seed.ts, lib/announcements-demo.ts). */
-const STORY_WITH_NO_ANNOUNCEMENT = "preview-item-version-copywriting-0";
+const STORY_WITH_NO_ANNOUNCEMENT = "preview-item-version-review-0";
 
 Given("I open the Story with no X announcement in the editor at {int} by {int}", async function (width, height) {
   await this.openPath(`/newsroom/articles/${STORY_WITH_NO_ANNOUNCEMENT}?demo=1`, width, height);

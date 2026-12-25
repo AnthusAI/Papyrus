@@ -71,7 +71,7 @@ def list_of(context, kind):
 
 def _qualified(row):
     story = row["story"]
-    candidate = Candidate(StoryRef(story, f"{story}-v1", 1), "machines", "article", [], int(row["stars"]), True)
+    candidate = Candidate(StoryRef(story, f"{story}-v1", 1), "machines", "article", [], int(row["stars"]))
     return assembler.Qualified(candidate, story.replace("-", " ").title(), f"About {story}.", "", f"{ORIGIN}/{story}", "The Story's own words.", "2026-11-16T10:00:00Z")
 
 
@@ -306,7 +306,7 @@ def based_on(context, story, reference):
 @given("the issue has been sent and the Stories it carried are announced")
 @when("the issue has been sent and the Stories it carried are announced")
 def sent_and_announced(context):
-    row = {**_delivery(context), "state": "sent"}
+    row = context.deliveries._change(_delivery(context), {"state": "sent", "attempts": json.dumps([{"number": 1, "at": LOCK, "outcome": "sent", "closedAt": LOCK}])}, by="worker", note="sent", now=LOCK)
     assert issue_story.record_sent_stories(context.deliveries, row, now=LOCK)
 
 

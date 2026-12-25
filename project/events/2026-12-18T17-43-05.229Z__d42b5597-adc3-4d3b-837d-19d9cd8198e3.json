@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "event_id": "d42b5597-adc3-4d3b-837d-19d9cd8198e3",
+  "issue_id": "PPY-c5e5e971-78a5-4286-a131-b2206d40e65f",
+  "event_type": "comment_added",
+  "occurred_at": "2026-12-18T17:43:05.229Z",
+  "actor_id": "home",
+  "payload": {
+    "comment_id": "8692e405-5d97-4086-89c8-af567fef277b",
+    "comment_author": "home",
+    "agent": {
+      "platform": "chatgpt",
+      "model": "gpt-6-luna",
+      "name": "Papyrus WIP closeout"
+    }
+  }
+}

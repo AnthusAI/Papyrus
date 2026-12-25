@@ -1,0 +1,73 @@
+{
+  "id": "PPY-326f675d-d439-4169-a287-a8235e626525",
+  "title": "Turn on id Story addresses on Anth.us (today, 12-14)",
+  "description": "Ryan 2026-12-14: the id address format (urls.storyAddress: id) is live and working on MoM; Anth.us still uses slug addresses, and an Anth.us article title changed recently, so its address should stop depending on the slug. Plan at least one Anth.us deployment today to roll it out: bump Anth.us to the current Papyrus release (with today's fixes), set storyAddress id, verify the id addresses, and handle old addresses the same way as MoM. Not a reprioritization: it rides with today's planned release.",
+  "type": "task",
+  "status": "closed",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-8b3eb539-a731-4097-ae06-0ce4fb6b12d6",
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "2870e47d-a780-4c72-a29a-e3e76af35d1f",
+      "author": "home",
+      "text": "Ryan 2026-12-14: set up forwarding pages from every old Anth.us Story address to its id address, the same way as MoM (one-time stubs for the transition, written after the switch and verified; dry run first). Approved for Anth.us.",
+      "created_at": "2026-12-14T13:10:12.179837Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "5ad38e6a-4173-4952-b3eb-4f82b4781fdd",
+      "author": "home",
+      "text": "Also ride with this Anth.us deploy (after the Papyrus release with #2734 and #2761): add \"citations\": {\"inline\": \"author-date\"} to Anth.us-web web/projection.json; then save the converted Same Engine, Different Cars revision from scratchpad/same-engine (dry run first, rebuild if v19 changed) and re-publish it.",
+      "created_at": "2026-12-14T14:15:58.262343Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "4d30c179-9721-4a63-b7bf-db6ead121f02",
+      "author": "home",
+      "text": "home: 2026-12-14 Anth.us deploy status. DONE: PR AnthusAI/Anth.us-web#214 merged (Papyrus 6.28.0 pin in all files + lockfiles, urls.storyAddress id, citations.inline author-date, #212 fixes folded in and #212 closed); public id claims backfilled first (24 written, 0 clashes); Amplify job 124 SUCCEED, CI deploy success. Board stages migration applied: 21 moved to reporting, 0 failed. BLOCKED, needs Ryan approval (AGENTS.md: edge change = CloudFormation change set he approves): the anth.us CloudFront viewer-request function (stack papyrus-edge-anth-us, pure S3 origin) was NOT recompiled by the Amplify deploy, so it has no id route. Live now: /articles/<id>/ answers 200 but /articles/<id>/<slug>/ (the sitemap and canonical address) answers 404. Fix = redeploy the edge stack (papyrus-infra deploy-edge, template infra/edge/anth-us-s3.template.yaml, viewer function compiled from web/projection.json). Also verify-addresses reads /sitemap.xml, which anth.us does not have (it has sitemap-index.xml and sitemap-0.xml), so the tool 404s; my equivalent check on 94 sitemap stories fails only on the slug form. HELD until the edge is fixed: 109 forwarding stubs (list and dry run ready: scratchpad anthus_stub_list.json, write_anthus_stubs.py, 109 old pages found, 11 folded items have no page by design). Same Engine: v20 saved (citations converted, subtitle dropped) but publish is blocked on the fact_check step (needs a citation check recorded for v20); v19 stays live.",
+      "created_at": "2026-12-14T21:59:16.742578Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "3e8b199e-721a-4303-a898-28c2c2982538",
+      "author": "home",
+      "text": "home: 2026-12-14 Anth.us deploy status. DONE: PR AnthusAI/Anth.us-web#214 merged (Papyrus 6.28.0 pins + lockfiles, urls.storyAddress id, citations.inline author-date, #212 fixes folded in, #212 closed); id claims backfilled first (24 written, 0 clashes); Amplify job 124 SUCCEED. Board stages migration applied: 21 moved to reporting, 0 failed. BLOCKED, needs Ryan approval (edge change set): the anth.us CloudFront viewer-request function (stack papyrus-edge-anth-us) was not recompiled by the Amplify deploy, so it has no id route. Live now: /articles/<id>/ is 200 but /articles/<id>/<slug>/ (sitemap and canonical address) is 404. Fix: redeploy the edge stack (papyrus-infra deploy-edge, infra/edge/anth-us-s3.template.yaml). verify-addresses reads /sitemap.xml, which anth.us lacks (sitemap-index.xml, sitemap-0.xml), so it 404s. HELD until the edge is fixed: 109 forwarding stubs (list and dry run ready in scratchpad: anthus_stub_list.json, write_anthus_stubs.py; 11 folded items have no page by design). Same Engine: v20 saved, publish blocked on fact_check re-record for v20; v19 stays live.",
+      "created_at": "2026-12-14T21:59:22.985989Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "f7815ffb-4486-491e-b539-374e1ee732eb",
+      "author": "home",
+      "text": "home: 2026-12-14 later. Ryan: \"The Anth.us site should use the standard Papyrus edge function.\" Edge fixed: stack papyrus-edge-anth-us updated from the Anth.us-web template rendered by bin/render_edge_template.py (the standard redirect-and-index.js compiled with projection.json; change set modified ViewerRequestFunction code and the distribution in place, no Remove/Replace); the Papyrus hand copy I first merged (#2774) was reverted in #2775, which also makes verify-addresses read sitemap-index.xml, and infra/edge/README.md records Ryan's words. Live: 94 sitemap Stories pass my equivalent address check (id, bare id, other slug: 200, one marker, canonical), /blog/x/ still 301. 110 forwarding stubs written (109 + the Pi article's earlier slug /articles/field-guide-to-ai-coding-agents/); 108 verified live, 2 still served from CloudFront cache (no invalidation, will expire). Same Engine v21 (claims reduced to what sources say) fact-check recorded with quotes, published; live page shows (Author, Year) credits and APA References. Board stages: 21 moved. Viewer-response left as is (previous-host header values; differs from standard markdown-content-type function): decide separately.",
+      "created_at": "2026-12-14T22:14:46.380797Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "abf2af72-a545-4b39-a78f-16b0a96eb28b",
+      "author": "home",
+      "text": "home: 2026-12-14 Ryan: switch the Anth.us response function to the standard one too: \"Yes.\" Done: Anth.us-web#215 merged (viewer-response is Papyrus markdown-content-type.js rendered from the pinned package; old header overrides dropped after checking S3 stores sane content types and cache-control; test holds the template to the source). Edge stack papyrus-edge-anth-us updated by change set edge-anthus-standard-response-20261214 (Modify in place only), UPDATE_COMPLETE. Live: HTML text/html;charset=utf-8 s-maxage=3600; sitemaps application/xml (valid XML); .md twin text/plain for Accept text/html, text/markdown for text/markdown and */*, Vary Accept; avif image immutable 1y; 94 id addresses 200. Only visible change: HTML edge cache 3600s stored vs 60 overridden. #215 also triggers a normal Anth.us deploy.",
+      "created_at": "2026-12-14T22:28:53.514368Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "3160c919-825d-408d-9595-1ec3622c3c70",
+      "author": "home",
+      "text": "Board sweep 2026-12-14 (Ryan: close completed issues). Closing: Anth.us id addresses are live. Anth.us-web #214 (6.28.0 pin, urls.storyAddress id, claims backfilled 24/0 clashes) and #215 (standard response function), edge stack papyrus-edge-anth-us UPDATE_COMPLETE with the standard edge function. Live checks 12-14: https://anth.us/articles/08f72530/ 200, https://anth.us/articles/08f72530/sol-coming-out-on-top/ 200 with canonical on the id address, old slug-only address 200 via forwarding stub; 110 stubs written, 108 verified at the time. The bug where stubs are deleted on publish is a follow-up fixed in #2790 (6.30.0 testing), tracked separately.",
+      "created_at": "2026-12-15T01:19:29.736019Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-12-14T13:06:20.804061Z",
+  "updated_at": "2026-12-15T01:19:30.248409Z",
+  "closed_at": "2026-12-15T01:19:30.247140Z",
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {
+    "project_label": "PPY",
+    "source": "shared"
+  }
+}

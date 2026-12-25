@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "event_id": "0814ef36-d69a-4b3c-acfa-27fd01398e42",
+  "issue_id": "PPY-ad356ab9-f023-458b-a1a0-b91eac439095",
+  "event_type": "comment_added",
+  "occurred_at": "2026-12-17T14:35:44.564Z",
+  "actor_id": "home",
+  "payload": {
+    "comment_id": "03e7317a-896c-4a48-b9b0-e4091b1c60fa",
+    "comment_author": "home",
+    "agent": {
+      "platform": "chatgpt",
+      "model": "gpt-6-luna",
+      "name": "Papyrus overnight release"
+    }
+  }
+}

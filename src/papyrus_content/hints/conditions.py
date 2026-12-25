@@ -129,6 +129,10 @@ def rated_step_open(facts: Facts) -> dict | None:
 
 
 def publish_step_open(facts: Facts) -> dict | None:
+    """Publishing is the next step only when it is the one required step left: the hint says every step is closed, so a Story with another required step open is not offered it."""
+    story = _story(facts)
+    if story and any(row["key"] != "publish" and not row.get("optional") for row in story.get("open") or ()):
+        return None
     return _open(facts, "publish")
 
 
@@ -150,7 +154,7 @@ def checklist_step_open(facts: Facts) -> dict | None:
 
 
 def review_step_open(facts: Facts) -> dict | None:
-    """A review a person closes is open: an agent closes it only on a person's instruction."""
+    """A review a signed-in editor closes is open: the editor, or an agent in that editor's session, closes it."""
     return _first_manual(facts, True)
 
 
@@ -219,7 +223,47 @@ def topic_has_new_evidence(facts: Facts) -> dict | None:
     return {"story": evidence[0]["storyLineageId"], "reference": evidence[0]["referenceLineageId"]} if evidence else None
 
 
+def refused_story_named(facts: Facts) -> dict | None:
+    """The refused command names its Story."""
+    story = facts.arguments.get("lineageId")
+    return {"story": story} if isinstance(story, str) and story.strip() else None
+
+
+def _adopted(facts: Facts) -> dict | None:
+    """The answer of an adoption that was saved (never a dry run, nor one that changed nothing)."""
+    return facts.result if isinstance(facts.result, dict) and facts.result.get("applied") else None
+
+
+def adopted_agent_named(facts: Facts) -> dict | None:
+    """The adopted automation holds a registered agent definition, whose id is what procedures set-rung takes."""
+    adopted = _adopted(facts)
+    return {"agent": adopted["agent"]} if adopted and adopted.get("agent") else None
+
+
+def adopted_agent_unnamed(facts: Facts) -> bool:
+    adopted = _adopted(facts)
+    return adopted is not None and not adopted.get("agent")
+
+
+def rung_previewed(facts: Facts) -> dict | None:
+    """A rung change shown and not saved. With a scope the line would need every --scope again, so there is no hint: the line shown must be the whole one."""
+    result = facts.result if isinstance(facts.result, dict) else {}
+    if result.get("action") != "dry-run" or not result.get("changed") or result.get("scope"):
+        return None
+    return {"agent": result["id"], "rung": result["rung"], "reason": result["reason"]}
+
+
+def rung_saved(facts: Facts) -> dict | None:
+    result = facts.result if isinstance(facts.result, dict) else {}
+    return {"agent": result["id"], "rung": result["rung"]} if result.get("applied") else None
+
+
 CONDITIONS: dict[str, Callable[[Facts], Any]] = {
+    "refused_story_named": refused_story_named,
+    "adopted_agent_named": adopted_agent_named,
+    "adopted_agent_unnamed": adopted_agent_unnamed,
+    "rung_previewed": rung_previewed,
+    "rung_saved": rung_saved,
     "leads_listed": leads_listed,
     "no_leads_found": no_leads_found,
     "uncovered_topic_shown": uncovered_topic_shown,

@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "event_id": "b02f7ca6-0c14-4abc-bc70-201356fca0d6",
+  "issue_id": "PPY-ccdba3c7-5ef5-40f1-9acd-68331b36adee",
+  "event_type": "issue_deleted",
+  "occurred_at": "2026-12-13T15:55:22.117Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Concept index: document the feature on the Papyrus marketing site [S]",
+    "issue_type": "task",
+    "status": "open"
+  }
+}

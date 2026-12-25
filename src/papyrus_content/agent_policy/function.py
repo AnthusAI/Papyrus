@@ -1,7 +1,8 @@
 """The agent-policy function's decision: who may change the agent policy, and the change.
 
-The caller must be an admin whose token was issued to a person-only app client (``actor_identity.credential_is_person``), or a person on the site's own CLI client who
-says so (``actor_identity.credential_is_signed_in_cli`` and ``actorKind: person``; the version then records "<who> via cli"). Answers ``{"ok": true, "version", "document"}``
+The caller must be an admin: a person on the console, or an agent working in an admin's session on the command line or the MCP, alike (Ryan, 2026-12-14: no step asks whether
+the actor is a person; a plan for delegated accountability is future work). Setting a rung (``set_rung``, an admin) and changing the lists (``ANNOUNCEMENT_LIST_OPERATIONS``, an
+editor or an admin) are made by whoever holds the role. The version records who and when. Answers ``{"ok": true, "version", "document"}``
 or ``{"ok": false, "error": code, "message": words}``.
 
 It is also the newsroom console's door to the rung board (``agents_rungs``, ``agents_set_rung``: ``console_rungs``) and to the announcement review (``announcements_review_show`` and ``announcements_review_set``, PPY-e2829f): the review is the ``announce``
@@ -13,7 +14,6 @@ from __future__ import annotations
 import json
 from typing import Any, Mapping
 
-from papyrus_content.actor_identity import credential_is_person, credential_is_signed_in_cli
 from papyrus_content.images.handlers import Caller
 from papyrus_content.tenancy import TenantError, validate_tenant_id
 
@@ -37,6 +37,10 @@ ANNOUNCEMENT_REVIEW_SCOPES = ("channel", "kind", "list")
 ANNOUNCEMENT_LIST_OPERATIONS = ("announcements_lists_update", "announcements_lists_delete")
 
 
+#: The changes to the learned rules (``announcements.learned_rules``): an admin's, and never an editor's.
+LEARNED_RULE_OPERATIONS = ("announcements_learned_rules_propose", "announcements_learned_rules_propose_change", "announcements_learned_rules_accept", "announcements_learned_rules_reject", "announcements_learned_rules_retire")
+
+
 def refusal(code: str, message: str) -> dict[str, Any]:
     return {"ok": False, "error": code, "message": message}
 
@@ -56,27 +60,27 @@ def handle(event: dict[str, Any], store: AgentPolicyStore, environ: Mapping[str,
     identity = event.get("identity") or {}
     groups = identity.get("groups") if isinstance(identity.get("groups"), list) else []
     claims = identity.get("claims") or {}
-    if "admin" not in groups:
-        return refusal("not_authorized", "Only an admin changes the agent policy.")
     try:
         raw = (event.get("arguments") or {}).get("input")
         request = json.loads(raw) if isinstance(raw, str) else raw
     except ValueError as error:
         return refusal("invalid_input", str(error))
-    # A person on the console's client is a person. A person on the site's own CLI client is one too, but only when the command line positively says a person typed it
-    # (actor_identity.actor_kind: an interactive terminal and no agent runtime); any other client, an MCP agent's among them, never is.
-    via_cli = not credential_is_person(claims, environ) and isinstance(request, dict) and request.get("actorKind") == "person" and credential_is_signed_in_cli(identity, environ)
-    if not via_cli and not credential_is_person(claims, environ):
-        return refusal("human_required", "Only a person signed in to the console changes the agent policy. This credential is not one. Nothing was saved.")
+    operation = request.get("op") if isinstance(request, dict) else None
+    lists = operation in ANNOUNCEMENT_LIST_OPERATIONS
+    if "admin" not in groups and not (lists and "editor" in groups):
+        return refusal("not_authorized", "Only an editor or an admin changes the lists." if lists else "Only an admin changes the agent policy.")
+    # Who holds the role decides, not who is typing: an agent in an admin's session may do what the admin may (Ryan, 2026-12-14). The version records who and how.
     try:
         if not isinstance(request, dict):
             return refusal("invalid_input", "The request input must be a JSON object.")
         who = str(claims.get("email") or identity.get("username") or "console")[:100]
-        caller = Caller(kind="person", subject=f"{who[:92]} via cli" if via_cli else who, is_admin=True)
+        caller = Caller(kind="person", subject=who, is_admin="admin" in groups)
         if request.get("op") in ANNOUNCEMENT_REVIEW_OPERATIONS:
             return announcement_review(store, site_tenant_id, caller, request)
         if request.get("op") in ANNOUNCEMENT_LIST_OPERATIONS:
             return list_settings_change(store, site_tenant_id, caller, request)
+        if request.get("op") in LEARNED_RULE_OPERATIONS:
+            return learned_rules_change(store, site_tenant_id, caller, request)
         if request.get("op") in POKE_IN_OPERATIONS:
             return poke_in(store, site_tenant_id, caller, request, services)
         if request.get("op") in CONSOLE_RUNG_OPERATIONS:
@@ -99,8 +103,6 @@ def poke_in(store: AgentPolicyStore, site_tenant_id: str, caller: Caller, reques
     who is an admin: the two checks above have passed. Raises ``PolicyError`` or ``ValueError``."""
     from papyrus_content import agent_poke_in
 
-    if request.get("actorKind") == "agent":   # a declaration can only make a call stricter
-        return refusal("blocked", "An agent never pauses or resumes agents. A person signed in to the console does. Nothing was saved.")
     tenant_id = validate_tenant_id(site_tenant_id)
     given = request.get("tenantId")
     if given not in (None, "") and given != tenant_id:
@@ -131,8 +133,6 @@ def announcement_review(store: AgentPolicyStore, site_tenant_id: str, caller: Ca
     """Show or set the announcement review for the caller's own site. ``caller`` is a person: the two checks above have passed. Raises ``PolicyError`` or ``ValueError``."""
     from papyrus_content.announcements.review_handlers import set_review_by_person, show_review
 
-    if request.get("actorKind") == "agent":   # a declaration can only make a call stricter: an agent never changes or reads the review here
-        return refusal("blocked", "An agent does not set the announcement review. A person signed in to the console does. Nothing was saved.")
     tenant_id = validate_tenant_id(site_tenant_id)
     given = request.get("tenantId")
     if given not in (None, "") and given != tenant_id:
@@ -156,12 +156,10 @@ def announcement_review(store: AgentPolicyStore, site_tenant_id: str, caller: Ca
 
 
 def list_settings_change(store: AgentPolicyStore, site_tenant_id: str, caller: Caller, request: Mapping[str, Any]) -> dict[str, Any]:
-    """Set a list or remove one on the caller's own site, with the code the local store runs (``list_cadence.store.apply_request``). ``caller`` is a person who is an admin: the two checks above have passed."""
+    """Set a list or remove one on the caller's own site, with the code the local store runs (``list_cadence.store.apply_request``). ``caller`` is an editor or an admin, a person or not: the role check above has passed."""
     from papyrus_content.list_cadence.settings import ListSettingsError
     from papyrus_content.list_cadence.store import ListSettingsStore, apply_request as apply_list_request
 
-    if request.get("actorKind") == "agent":   # a declaration can only make a call stricter
-        return refusal("blocked", "An agent never changes a list's settings. A person signed in to the console does. Nothing was saved.")
     tenant_id = validate_tenant_id(site_tenant_id)
     given = request.get("tenantId")
     if given not in (None, "") and given != tenant_id:
@@ -171,3 +169,33 @@ def list_settings_change(store: AgentPolicyStore, site_tenant_id: str, caller: C
     except ListSettingsError as error:
         return refusal(error.code, error.message)
     return {"ok": True, "version": state.version, "document": state.document}
+
+
+def learned_rules_change(store: AgentPolicyStore, site_tenant_id: str, caller: Caller, request: Mapping[str, Any]) -> dict[str, Any]:
+    """Propose, accept, reject or retire a learned rule on the caller's own site, with the code the local store runs (``announcements.learned_rules.apply_request``). ``caller`` is an admin: the role check above has passed."""
+    from papyrus_content.announcements.learned_rules import LearnedRuleError, LearnedRulesStore, apply_request as apply_learned_rule_request
+    from papyrus_content.announcements.records import now_iso
+
+    tenant_id = validate_tenant_id(site_tenant_id)
+    given = request.get("tenantId")
+    if given not in (None, "") and given != tenant_id:
+        return refusal("not_authorized", "That tenant is not this site's.")
+    try:
+        rules = apply_learned_rule_request(LearnedRulesStore(store.site_store, now=now_iso), tenant_id, caller.subject, request)
+    except LearnedRuleError as error:
+        return refusal(error.code, error.message)
+    return {"ok": True, "version": rules.version, "rules": rules.rules}
+
+
+def handle_deploy_migration(event: Mapping[str, Any], store: AgentPolicyStore, site_tenant_id: str) -> dict[str, Any]:
+    """A migration the site's own deploy asks for by a direct invocation (never an AppSync call: AppSync fills ``arguments`` and ``identity`` and nothing at the top level of the event, and
+    only the deploy's role may invoke the function). It is a schema migration of a stored document (``list_cadence.store.remove_retired_fields``), idempotent, and asks nothing about a person."""
+    from papyrus_content.list_cadence.store import DEPLOY_MIGRATION, remove_retired_fields
+
+    if event.get("deployMigration") != DEPLOY_MIGRATION:
+        return refusal("invalid_input", f"The deploy migration is {DEPLOY_MIGRATION}.")
+    tenant_id = validate_tenant_id(site_tenant_id)
+    given = event.get("tenantId")
+    if given not in (None, "") and given != tenant_id:
+        return refusal("not_authorized", "That tenant is not this site's.")
+    return {"ok": True, **remove_retired_fields(store.site_store, tenant_id)}

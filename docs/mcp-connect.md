@@ -9,7 +9,7 @@ Once connected, the AI tool can work on your newsroom with your own account and 
 - `papyrus` reads: today's work, stories, references, reviews, concepts.
 - `papyrus_write` changes something: saving a new version of a story, filing or curating a reference, answering a review.
 
-An agent can ask for a publish but cannot approve one. `stories request-publish` runs the site's checks and asks a person. Editors decide what is ready.
+An agent signed in as an editor publishes as that editor does. `stories publish` runs the site's checks and publishes the version; the signed-in session is the approval where the site requires one. `stories request-publish` is the same request in one call: it publishes where no approval is needed and where the session's approval stands. Only an unattended scheduled run, under the site's agent policy, waits for a person.
 
 Ask the tool to run `help` first. It lists the commands your site offers, and the same grammar works in the [command line](operator-cli.md).
 
@@ -171,6 +171,8 @@ A picture behind a sign-in, on your computer or in a chat attachment is a file t
 
 - **In the Papyrus app**, in a host that draws it: an upload view takes the picture you drop or choose, asks who made it (or lets you say it is ours), sends it straight to the site's own storage and tells the agent the candidate's id. The agent opens it by running `files request`.
 - **In a host without Apps**, `files request` answers with one line, and you run it on the command line, where the file is: `papyrus images candidates create --story <story> --image-type <type> --file <path> --ours` (or `--credit "<who made it>"`). The upload view gives you this line itself when your host does not let the app reach the site's storage.
+
+Only pictures are taken this way so far. `files request --accept pdf` and `--accept text` are refused as not built yet (PPY-c08b0b). For a PDF or a transcript, attach it or paste it in the chat itself: the agent works from it there, and Papyrus does not store it.
 
 ## Troubleshooting
 

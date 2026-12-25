@@ -1,0 +1,20 @@
+{
+  "id": "PPY-7a448971-ceaf-4ccb-a300-92d8d901213f",
+  "title": "LinkedIn app connection: keys by command, OAuth sign-in, token refresh and expiry warning",
+  "description": "LinkedInAccounts like XAccounts: save app keys (papyrus announcements save-linkedin-app-keys), authorize URL with redirect, code exchange, organization id, 60-day access token and warning before it ends. Secrets only in SSM.",
+  "type": "task",
+  "status": "closed",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-48030ea7-e64f-4447-921c-727316814182",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-24T05:16:37.567727Z",
+  "updated_at": "2026-12-24T08:40:13.442284Z",
+  "closed_at": "2026-12-24T08:40:13.441295Z",
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

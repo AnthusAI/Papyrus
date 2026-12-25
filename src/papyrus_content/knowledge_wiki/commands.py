@@ -20,13 +20,15 @@ from ..publish_commands import DEFAULT_ACTOR, run_site_triggers
 from ..publishing import ItemFields, PublishError, _parse_json_object, publish_item, published_item_id_for, save_item
 from ..wiki_stamp import ACTORS, REVIEW_KEY, UPDATED_KEY, WIKI_PAGE_ITEM_TYPE, review_mapping, stamp_problems
 from .kinds import public_kinds_of
-from .pages import KIND_BEAT, KIND_ENTITY, KIND_SUBTOPIC, front_matter_yaml
+from .pages import KIND_BEAT, KIND_ENTITY, KIND_SUBTOPIC, comparable, front_matter_yaml
 from .sync import (
     DEFAULT_ITEMS_PER_TOPIC,
     DEFAULT_MINIMUM_SUBTOPIC_ITEMS,
     RETIRED_KEY,
+    SPIKED_STAGE,
     UNCHANGED,
     TopicOptions,
+    WikiSyncIncomplete,
     apply_plan,
     entity_specs,
     front_matter_of,
@@ -86,7 +88,7 @@ def _category_context(client: Any, options: dict[str, Any], data) -> tuple[list[
     return rows, {key: text for key, text in descriptions.items() if text}, children
 
 
-def _print_plan(plan, apply: bool, as_json: bool, written: dict[str, int], run_id: str | None = None) -> None:
+def _print_plan(plan, apply: bool, as_json: bool, written: dict[str, int], run_id: str | None = None, failures: list[dict[str, str]] | None = None) -> None:
     if as_json:
         print(
             json.dumps(
@@ -94,6 +96,7 @@ def _print_plan(plan, apply: bool, as_json: bool, written: dict[str, int], run_i
                     "mode": "apply" if apply else "dry-run",
                     "runId": run_id if apply else None,
                     "counts": plan.counts,
+                    "layoutOnly": plan.layout_only,
                     "pages": [
                         {
                             "action": page.action, "section": page.section, "slug": page.spec.slug, "kind": page.spec.kind, "note": page.note,
@@ -103,6 +106,7 @@ def _print_plan(plan, apply: bool, as_json: bool, written: dict[str, int], run_i
                     ],
                     "warnings": list(plan.warnings),
                     "written": written,
+                    "failures": failures or [],
                 },
                 indent=2,
                 sort_keys=True,
@@ -116,6 +120,7 @@ def _print_plan(plan, apply: bool, as_json: bool, written: dict[str, int], run_i
             print(f"knowledge\twiki-sync\t{page.action}\t{page.spec.kind}\t{page.section}/{page.spec.slug}{note}")
     for name, count in plan.counts.items():
         print(f"knowledge\twiki-sync\tplan\t{name}\t{count}")
+    print(f"knowledge\twiki-sync\tlayout-only: {plan.layout_only}")
     for warning in plan.warnings:
         print(f"knowledge\twiki-sync\twarning\t{warning}")
     print("knowledge\twiki-sync\tpublish\tnever: pages stay drafts until `papyrus knowledge wiki publish`")
@@ -155,7 +160,13 @@ def knowledge_wiki_sync(flags: list[str]) -> None:
     plan = plan_sync(specs, section_of, rows, live_sources(client, lineages))
     written: dict[str, int] = {}
     if apply:
-        written = apply_plan(client, plan, actor=normalize_string((claims or {}).get("sub")) or SYNC_ACTOR, run_id=run_id)
+        try:
+            written = apply_plan(client, plan, actor=normalize_string((claims or {}).get("sub")) or SYNC_ACTOR, run_id=run_id)
+        except WikiSyncIncomplete as incomplete:
+            _print_plan(plan, apply, bool(options.get("json")), incomplete.written, run_id, incomplete.failures)
+            for failure in incomplete.failures:
+                print(f"knowledge\twiki-sync\tFAILED\t{failure['page']}\t{failure['error']}", file=sys.stderr)
+            sys.exit(1)
     _print_plan(plan, apply, bool(options.get("json")), written, run_id)
 
 
@@ -185,11 +196,23 @@ def _needs_publishing(client: Any, working: dict) -> bool:
     return _parse_json_object(live.get("metadata")).get("sourceContentHash") != working.get("contentHash")
 
 
+def _stamp_still_attests(client: Any, working: dict, front: dict) -> bool:
+    """True when the draft carries a valid review stamp and the words it would put live are the words of the live page (same front matter but for the stamp: only the
+    layout changed), so the stamp that attests the live words attests these. A page that was never live, or whose words changed, is stamped as the command says."""
+    if stamp_problems(front):
+        return False
+    live = client.get_record("PublishedItem", published_item_id_for(str(working.get("lineageId") or working["id"])))
+    return live is not None and comparable(front_matter_of(live)) == comparable(front)
+
+
 def knowledge_wiki_publish(flags: list[str]) -> None:
     identifier, rest = _split_positional(flags)
     options = parse_options(rest)
     apply = options.get("apply") is True
     all_drafts = options.get("all-drafts") is True
+    keep_stamps = options.get("keep-stamps") is True
+    if keep_stamps and not all_drafts:
+        raise ValueError("--keep-stamps goes with --all-drafts: a page you name is stamped as the command says.")
     if bool(identifier) == all_drafts:
         raise ValueError("Pass one wiki page (an item id or slug) or --all-drafts.")
     actor = normalize_string(options.get("actor"))
@@ -215,14 +238,15 @@ def knowledge_wiki_publish(flags: list[str]) -> None:
         current = (working_version(group) for _lineage, group in sorted(lineages.items()))
         targets = [
             working for working in current
-            if front_matter_of(working).get(RETIRED_KEY) is not True and working.get("stage") != RETIRED_STAGE and _needs_publishing(client, working)
+            if front_matter_of(working).get(RETIRED_KEY) is not True and working.get("stage") not in (RETIRED_STAGE, SPIKED_STAGE) and _needs_publishing(client, working)
         ]
     outcomes: Counter = Counter()
     report: list[dict[str, Any]] = []
     failed = False
     for working in targets:
         front = front_matter_of(working)
-        stamped = {**front, REVIEW_KEY: review, UPDATED_KEY: on}
+        kept = keep_stamps and _stamp_still_attests(client, working, front)
+        stamped = front if kept else {**front, REVIEW_KEY: review, UPDATED_KEY: on}
         label = f"{working.get('section')}/{working.get('slug')}"
         problems = stamp_problems(stamped)
         if problems:

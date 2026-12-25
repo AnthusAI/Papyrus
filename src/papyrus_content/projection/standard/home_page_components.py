@@ -13,6 +13,7 @@ import re
 from collections.abc import Mapping
 from datetime import datetime
 
+from ...markus_renderer.external_links import attach, ending, external_link_icon, leaves_site
 from .knowledge_components import esc, safe_href
 
 METER_SEGMENTS = 5
@@ -113,10 +114,30 @@ def row_confidence_markup(reference: Mapping) -> str:
     )
 
 
+READ_ORIGINAL = "Read the original"
+#: A record key a caller sets (never the snapshot) when the site has its own page for the Reference (``StandardMarkusProjector.reference_page_path``): the headline links there
+#: and a "Read the original" link goes to the source. Without it the headline is the link out, as it always was.
+PAGE_PATH = "pagePath"
+
+
 def _link(reference: Mapping) -> str:
     title = esc(reference.get("title") or reference.get("url") or "Untitled")
+    own = safe_href(reference.get(PAGE_PATH))
+    if own:
+        return f'<a href="{esc(own)}">{title}</a>'
     href = safe_href(reference.get("url"))
-    return f'<a href="{esc(href)}" rel="noopener">{title}</a>' if href else title
+    if not href:
+        return title
+    # A headline that leaves the site ends with the icon (it opens in the same tab, as it always has, so there is no spoken note); one that stays does not.
+    return f'<a href="{esc(href)}" rel="noopener">{attach(title, external_link_icon("home-page-icon")) if leaves_site(href) else title}</a>'
+
+
+def _read_original(reference: Mapping) -> str:
+    """The "Read the original" link of a Reference that has a page of its own; nothing for one whose headline already goes to the source."""
+    href = safe_href(reference.get("url"))
+    if not (safe_href(reference.get(PAGE_PATH)) and href):
+        return ""
+    return f'<p class="home-page-original"><a href="{esc(href)}" rel="noopener" target="_blank">{attach(html.escape(READ_ORIGINAL), ending(new_tab=True, extra_class="home-page-icon")) if leaves_site(href) else html.escape(READ_ORIGINAL)}</a></p>'
 
 
 def _dates(reference: Mapping) -> str:
@@ -176,7 +197,7 @@ def front_card(reference: Mapping, tier: str, *, show_medium: bool = True) -> st
         drawn = tile(reference, show_medium=show_medium)
         drawn = drawn.replace('<article class="home-page-tile"', f'<article class="home-page-tile home-page-tile--{tier}" data-tier="{tier}"', 1)
         drawn = drawn.replace(">", f"{_key_attribute(reference)}>", 1)
-        return drawn.replace("</h3>", "</h3>" + blurb, 1)
+        return drawn.replace("</h3>", "</h3>" + blurb + _read_original(reference), 1)
     image_source = safe_href(reference.get("image"))
     media = f'<span class="home-page-brief-media"><img class="home-page-image" src="{esc(image_source)}" alt="" loading="lazy"></span>' if image_source else ""
     host = f'<p class="home-page-eyebrow">{esc(reference["host"])}</p>' if reference.get("host") else ""
@@ -186,7 +207,7 @@ def front_card(reference: Mapping, tier: str, *, show_medium: bool = True) -> st
     return (
         f'<article class="home-page-brief" data-status="{status}" data-tier="minimum"{_key_attribute(reference)}>{media}'
         f'<div class="home-page-brief-text">{host}<h3 class="home-page-title">{_link(reference)}</h3>{chips}{_dates(reference)}'
-        f'{blurb}</div></article>'
+        f'{blurb}{_read_original(reference)}</div></article>'
     )
 
 

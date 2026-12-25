@@ -130,8 +130,8 @@ def record_manual(client: Any, arguments: dict, caller: Caller, policy: AgentPol
     from .deliveries import Deliveries
     from .records import RecordError, attempt_log
 
-    if caller.kind != "person" or not caller.subject:
-        raise ImageOperationError("human_required", "A manual post is recorded by the signed-in person who posted it.")
+    if not caller.subject:
+        raise ImageOperationError("not_authorized", "Nobody is signed in, so the manual post cannot record who posted it.")
     deliveries = Deliveries(client, files)
     if deliveries.get(arguments["delivery"]) is None:
         raise ImageOperationError("not_found", f"No Delivery {arguments['delivery']!r} on this site.")
@@ -191,21 +191,9 @@ def correct(client: Any, arguments: dict, caller: Caller, policy: AgentPolicySto
     return Outcome({"id": written["id"], "generation": int(written["generation"]), "supersedes": written["supersedes"], "state": written["state"], "approval": written["approval"],
                     "checks": [{"name": check["name"], "passed": check["passed"]} for check in checks]}, _publication(client))
 
-
-def _retired(client: Any, announcement: str, environ: Mapping[str, str] | None) -> bool:
-    """Whether every Story the Announcement is about was retired (and there is at least one)."""
-    from . import link_reads
-    from .eligibility import load_story
-
-    environment = os.environ if environ is None else environ
-    lineages = sorted({link["objectLineageId"] for link in link_reads.stories_of_announcement(client, announcement)})
-    return bool(lineages) and all(load_story(client, lineage, addresses=story_address.from_environment(environment)).retired for lineage in lineages)
-
-
 def withdraw(client: Any, arguments: dict, caller: Caller, policy: AgentPolicyStore, files: Any = None, removers: Callable[[Mapping[str, Any]], Any] | None = None,
              environ: Mapping[str, str] | None = None, timers: Any = None) -> Outcome:
-    """Withdraw a Delivery and record who. A person always may. An agent may only when every Story the Announcement is about was retired; otherwise it is told ``human_required`` and
-    nothing is changed. What has not gone is stopped; a post on X is deleted through the site's own X channel (``removers``), which this lane may not hold."""
+    """Withdraw a Delivery and record who. An agent in a signed-in session may, as the person may. What has not gone is stopped; a post on X is deleted through the site's own X channel (``removers``), which this lane may not hold."""
     from .decisions import Announcements
     from .deliveries import Deliveries
     from .records import RecordError
@@ -217,8 +205,6 @@ def withdraw(client: Any, arguments: dict, caller: Caller, policy: AgentPolicySt
     if row is None:
         raise ImageOperationError("not_found", f"No Delivery {arguments['delivery']!r} on this site.")
     by = caller.subject or "papyrus-cli"
-    if caller.kind != "person" and not _retired(client, row["announcementId"], environ):
-        raise ImageOperationError("human_required", "An agent withdraws a Delivery only when the Story it announces was retired. This Story was not, so a person decides: nothing was changed.")
     try:
         written = Withdrawals(deliveries, announcements, removers or (lambda row: None)).withdraw(row["id"], by=by)
     except ChannelUnavailable as unavailable:
@@ -248,8 +234,46 @@ def release(client: Any, arguments: dict, caller: Caller, policy: AgentPolicySto
     return Outcome({"id": changed["id"]}, _publication(client))
 
 
+def lists_assemble(client: Any, arguments: dict, caller: Caller, policy: AgentPolicyStore | None = None, files: Any = None, timers: Any = None,
+                   environ: Mapping[str, str] | None = None, lists: Callable[[Any], tuple[str, Any]] | None = None, settings: Callable[[Any], dict] | None = None, now: str | None = None) -> Outcome:
+    """Make or refill the coming issue of one list now (PPY-dc5d9e): the assembler's own run (``list_cadence.assembler.assemble_now``) at the rung draft, so the Announcement and a draft email
+    Delivery are written and nothing is approved or sent. A person asks for it, so the site's agent policy does not decide whether it runs; the list's own rung can still narrow it.
+    The run reads the Stories and the lists as the site's function does (its ``SITE_ORIGIN`` and ``SITE_URLS_JSON`` name the Story pages), so it goes through the write door on the signed-in lane."""
+    from papyrus_content.agent_definitions.cli import list_settings_store_for_site
+    from papyrus_content.list_cadence import assembler
+
+    from .deliveries import Deliveries
+    from .records import RecordError
+
+    environment = os.environ if environ is None else environ
+    if lists is not None:   # a spec's stand-in for the site's lists store
+        tenant, store = lists(client)
+    else:
+        tenant = (environment.get("PAPYRUS_TENANT_ID") or "").strip() or getattr(client, "tenant_id", None)   # the function's own tenant, or the signed-in site's
+        if not tenant:
+            raise ImageOperationError("service_unavailable", "The site's tenant is not known: sign in to the site so the lists of one site are read.")
+        store = list_settings_store_for_site(client)
+    try:
+        services = assembler.services_for(client, environment, settings=store, tenant=str(tenant), deliveries=Deliveries(client, files, timers),
+                                          edit_settings=(lambda: settings(client)) if settings is not None else None)
+        run = assembler.assemble_now(services, arguments["list"], now=now, dry_run=bool(arguments.get("dryRun")))
+    except assembler.AssemblerError as refused:
+        raise ImageOperationError("invalid_input", str(refused)) from refused
+    except RecordError as refused:
+        raise ImageOperationError("constraint_conflict", str(refused)) from refused
+    answer = run.as_dict()
+    answer.setdefault("entries", [])
+    answer["leftOut"] = answer.pop("left_out", {})
+    answer["wouldAdd"] = answer.pop("would_add", None)
+    answer["wouldTrim"] = answer.pop("would_trim", None)
+    answer["wouldKeep"] = answer.pop("would_keep", None)
+    answer["sent"] = False
+    return Outcome({key: value for key, value in answer.items() if value is not None}, _publication(client))
+
+
 REVIEW_HANDLERS: dict[str, Callable[..., Outcome]] = {"announcements_release": release, "announcements_review_show": review_show, "announcements_review_set": review_set, "announcements_delivery_review_set": delivery_review_set,
-                                                 "announcements_record_manual": record_manual, "announcements_correct": correct, "announcements_withdraw": withdraw}
+                                                 "announcements_record_manual": record_manual, "announcements_correct": correct, "announcements_withdraw": withdraw,
+                                                 "announcements_lists_assemble": lists_assemble}
 
 
 def signed_in_handlers(client_factory: Callable[[], Any] | None = None, policy_factory: Callable[[Any], AgentPolicyStore] | None = None, files: Any = None, *, judge: Any = None, story: Any = None,
@@ -280,15 +304,17 @@ def signed_in_handlers(client_factory: Callable[[], Any] | None = None, policy_f
         return handler
 
     extras = {record_manual: {"files": files}, correct: {"files": files, "judge": judge, "story": story, "environ": environ, "removers": removers},
-              withdraw: {"files": files, "removers": removers, "environ": environ}}
+              withdraw: {"files": files, "removers": removers, "environ": environ}, lists_assemble: {"files": files, "environ": environ}}
     return {name: wrap(partial(function, **extras[function]) if function in extras else function, name) for name, function in REVIEW_HANDLERS.items()}
 
 
 #: What the announcements write door (``announcementsWrite``) serves: a person's decision about one Delivery, and the edits of its words (PPY-e7a232). The person's own credential may not write Delivery records,
 #: so the door checks who is asking and the image service function writes with its own role.
 DOOR_WRITE_OPERATIONS = ("announcements_delivery_review_set", "announcements_release", "announcements_draft", "announcements_candidate_choose", "announcements_pinned_change", "announcements_unlock", "announcements_thread_start", "announcements_thread_save", "announcements_schedule",
-                         "announcements_withdraw", "announcements_retry", "announcements_record_manual", "announcements_correct")
+                         "announcements_withdraw", "announcements_retry", "announcements_record_manual", "announcements_correct", "announcements_lists_assemble",
+                         "announcements_resume_deliveries", "announcements_issue_remove", "announcements_issue_restore", "announcements_issue_rewrite", "announcements_issue_approve")
 WRITE_DOOR = "announcementsWrite"
+PERSON_SESSION = "person-session"   # ``door`` value: the caller's client holds a person's own token, whatever lane the host runs in
 WRITE_DOOR_MUTATION = ("mutation AnnouncementsWrite($op: String!, $input: AWSJSON, $requestId: ID!, $actorKind: String) "
                        "{ announcementsWrite(op: $op, input: $input, requestId: $requestId, actorKind: $actorKind) }")
 
@@ -296,6 +322,8 @@ WRITE_DOOR_MUTATION = ("mutation AnnouncementsWrite($op: String!, $input: AWSJSO
 def uses_write_door(name: str, client_factory: Callable[[], Any] | None, door: bool | None) -> bool:
     """Whether a person's call of ``name`` goes through the write door instead of writing with their own credential. A lane that opens the person's client itself (no ``client_factory``) does;
     a spec that hands in a fake client does not; the unified command and tool hand in the person's session client and pass ``door=True``. Never on the AWS lane (``--auth iam``), which writes with its own role."""
+    if door == PERSON_SESSION:   # the client carries a person's own token (the hosted tools): the function's AWS lane setting says nothing about who signed this call
+        return name in DOOR_WRITE_OPERATIONS
     return name in DOOR_WRITE_OPERATIONS and (client_factory is None if door is None else door) and signed_in_lane()
 
 
@@ -315,8 +343,26 @@ def retry_delivery(client: Any, arguments: dict, caller: Caller, policy: AgentPo
     return Outcome({"id": written["id"], "state": written["state"]}, _publication(client))
 
 
+def resume_deliveries(client: Any, arguments: dict, caller: Caller, policy: Any = None, files: Any = None, timers: Any = None) -> Outcome:
+    """A person's resume or bigger budget lifted the guard: each Delivery named that is still blocked on a pause or the budget goes back to ready and due now (``x_runner.resume_one``).
+    The door's own form of the release step, because a person's token may not write a Delivery; it names Deliveries the person's side read, and re-checks each one here."""
+    from .deliveries import Deliveries
+    from .x_runner import GUARD_CODES, resume_one
+    from .records import BLOCKED
+
+    deliveries = Deliveries(client, files, timers)
+    now = arguments.get("now")
+    resumed = []
+    for delivery_id in arguments.get("deliveries") or []:
+        row = deliveries.get(delivery_id)
+        if row is not None and row.get("state") == BLOCKED and row.get("blockedReason") in GUARD_CODES:
+            resumed.append(resume_one(deliveries, row, by=caller.subject or "an editor", now=now))
+    return Outcome({"resumed": resumed}, _publication(client))
+
+
 def door_write_handlers(client: Any, files: Any = None, timers: Any = None, environ: Mapping[str, str] | None = None, settings: Callable[[Any], dict] | None = None,
-                        account: Callable[[Any], str | None] | None = None) -> dict[str, Handler]:
+                        account: Callable[[Any], str | None] | None = None, issue_persist: Callable[..., None] | None = None,
+                        lists: Callable[[Any], tuple[str, Any]] | None = None) -> dict[str, Handler]:
     """The door's handlers over the service function's own client. None of them reads the agent policy, so no policy store is opened; a Delivery's words are its own
     attachments (``deliveries.AttachmentFiles``), uploaded through presigned slots. ``timers`` are the site's follow-up timers for its Deliveries
     (``delivery_timers.DeliveryTimers``): a review change, a release, an edit or an unlock that moves a Delivery's due time moves its timer, so it is sent at its time."""
@@ -330,6 +376,15 @@ def door_write_handlers(client: Any, files: Any = None, timers: Any = None, envi
     # A correction's words are checked here, where the function's own model key and ``SITE_ORIGIN`` are (``environ``); the old post is not deleted (the door holds no X channel): the deliver side does it before it sends the new one.
     handlers["announcements_correct"] = lambda arguments, caller: correct(client, arguments, caller, None, files, environ=environ)
     handlers["announcements_retry"] = lambda arguments, caller: retry_delivery(client, arguments, caller, None, files, timers)
+    handlers["announcements_resume_deliveries"] = lambda arguments, caller: resume_deliveries(client, arguments, caller, None, files, timers)
+    # The assembler's run for one list, on demand: it reads the Stories and writes the draft issue with this function's own role, on this function's SITE_ORIGIN and SITE_URLS_JSON.
+    handlers["announcements_lists_assemble"] = lambda arguments, caller: lists_assemble(client, arguments, caller, None, files, timers, environ, lists, settings)
+    # A newsletter issue, an issue Story or a Delivery (PPY-2c29e5, PPY-849bf1): the same operations as a person's and an agent's, over the function's own client; its write is the one atomic write of the Story's next version.
+    from . import issue_ops, issue_story_door
+
+    issue = issue_ops.handlers(lambda built: issue_persist or issue_story_door.through_graphql(built), files)   # one write path: the site's ``issueStorySave`` mutation (``issue_persist`` is a spec's in-memory stand-in for it)
+    for name in ("announcements_issue_remove", "announcements_issue_restore", "announcements_issue_rewrite", "announcements_issue_approve"):
+        handlers[name] = (lambda function: lambda arguments, caller: function(client, arguments, caller, None, files, timers_=timers))(issue[name])
     for name in DOOR_EDIT_OPERATIONS:
         function = partial(EDIT_HANDLERS[name], settings=settings) if name == "announcements_schedule" else EDIT_HANDLERS[name]   # the post spacing a schedule reads is the site's settings
         if name == "announcements_thread_start":
@@ -338,6 +393,31 @@ def door_write_handlers(client: Any, files: Any = None, timers: Any = None, envi
             function = partial(EDIT_HANDLERS[name], environ=environ)   # the link a saved thread must carry is the Story's address on the same origin
         handlers[name] = (lambda function: lambda arguments, caller: function(client, arguments, caller, None, files, timers=timers))(function)
     return handlers
+
+
+READ_DOOR_QUERY = "query AnnouncementsRead($op: String!, $input: AWSJSON, $actorKind: String) { announcementsRead(op: $op, input: $input, actorKind: $actorKind) }"
+#: What the announcements read door runs for the command line and the hosted tools, beyond the console's reads: the draft post of a Story. It needs the site's public address and URL settings
+#: (``SITE_ORIGIN``, ``SITE_URLS_JSON``) and a model key, which only the site's functions hold.
+DOOR_READ_OPERATIONS = ("announcements_dry_run",)
+
+
+def uses_read_door(name: str, client_factory: Callable[[], Any] | None, door: bool | None) -> bool:
+    """Whether ``name`` is answered by the site's ``announcementsRead`` door (the same rule as ``uses_write_door``, so the hosted tools, whose function runs on the AWS lane but whose client holds a person's own token, use it too)."""
+    if door == PERSON_SESSION:
+        return name in DOOR_READ_OPERATIONS
+    return name in DOOR_READ_OPERATIONS and (client_factory is None if door is None else door) and signed_in_lane()
+
+
+def through_read_door(name: str, arguments: dict, caller: Caller, client: Any) -> Outcome:
+    """On the signed-in lane: ask the site's ``announcementsRead`` door, declaring an agent as one, and read its envelope back as the local handler's answer."""
+    import json
+
+    raw = client.graphql(READ_DOOR_QUERY, {"op": name, "input": json.dumps(arguments), "actorKind": "agent" if caller.kind == "agent" else None})["announcementsRead"]
+    envelope = json.loads(raw) if isinstance(raw, str) else raw
+    if not envelope.get("ok"):
+        error = envelope.get("error") or {}
+        raise ImageOperationError(str(error.get("code") or "service_unavailable"), str(error.get("message") or "The announcements door refused the request."))
+    return Outcome(envelope.get("result"), str(envelope.get("publication") or _publication(client)))
 
 
 def through_write_door(name: str, arguments: dict, caller: Caller, client: Any) -> Outcome:

@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "6f4b97e3-5baa-496c-a7be-9c46b3078f21",
+  "issue_id": "PPY-602a3b80-9712-48e0-8884-c7226619d940",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-15T03:51:37.782Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Direction, research packet and outline proofs on the signed-in editor lane",
+    "description": "",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-986dd0da-7665-4c25-bf4e-0e9fc5cc46b1",
+    "labels": []
+  }
+}

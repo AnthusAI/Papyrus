@@ -46,7 +46,8 @@ import { cliLoginBrokerCode, cliLoginPagesCode } from "./cli-login/bundle";
 import { addCliRemoteLogin, planCliEnrollment, planCliRemoteLogin } from "./cli-login/remote-login";
 import { addMcpOAuth, planMcpOAuth } from "./mcp-oauth/resource";
 import { addMcpStaffClient, assertDistinctMcpClients, planMcpStaffClient } from "./auth/mcp-staff-client";
-import { addMcpTools, mcpToolsOutput, readerPublication, storageUploadOrigin } from "./mcp-tools/resource";
+import { wireImageRounds } from "./mcp-tools/image-rounds";
+import { addMcpTools, mcpSiteSettingsFiles, mcpToolsOutput, readerPublication, storageUploadOrigin } from "./mcp-tools/resource";
 import { papyrusVersion } from "./functions/shared/python-bundle";
 import { storyPublicationRequestsAvailable, wireMcpStoryTables } from "./mcp-tools/story-availability";
 import { cognitoAuthorizeEndpoint, cognitoTokenEndpoint } from "./cli-login/cognito-endpoint";
@@ -318,6 +319,7 @@ export function defineSiteBackend(papyrusSite: PapyrusSite, options: DefineSiteB
     publicationName: (activeBrand?.publicationName ?? "").trim() || undefined,
     storyPublishRequests: storyPublicationRequestsAvailable(backend.data.resources.tables),
     storyDrafts: Boolean(backend.data.resources.tables.Item),
+    siteFiles: mcpSiteSettingsFiles(publication?.staticDir),   // the site's projection.json, in the bundle: the story checks judge a Story against it (PPY-4b669e)
     systemReads: {
       cmsAppId: amplifyAppId,
       cmsBranch: amplifyBranch,
@@ -761,6 +763,7 @@ export function defineSiteBackend(papyrusSite: PapyrusSite, options: DefineSiteB
           sharedTier: sharedTier !== undefined,
           environment: process.env,
         });
+        contentActionsLambda.addEnvironment("PAPYRUS_RENDER_VERSION", fingerprint);
         addReprojectOnDeploy(backend.createStack("reproject-on-deploy"), contentActionsLambda, reprojectDeployToken(process.env, fingerprint), { after: [s3ProjectionPublication.redirectFunction] });
       }
     }
@@ -1021,12 +1024,19 @@ export function defineSiteBackend(papyrusSite: PapyrusSite, options: DefineSiteB
   const referenceWordIndex = wireReferenceWordIndex(backend, knowledgeQueryLambda);
 
   // `papyrus topics model --dry-run` (PPY-5e07e7) reads the metadata of Reference summary vectors by key, in batches, from the tools function: the index and GetVectors on it, no data and no query.
+  const imageKeyParameter = `/amplify/shared/${amplifyAppId || "papyrus"}/OPENAI_API_KEY`;
+  // A save of a Story with an embedded X post translates the post (`tweet_translation.py`), so every function that saves a Story reads the site's model key from the one shared parameter.
+  contentActionsLambda.addEnvironment("PAPYRUS_OPENAI_KEY_PARAMETER", imageKeyParameter);
+  contentActionsLambda.addToRolePolicy(new PolicyStatement({
+    actions: ["ssm:GetParameter"],
+    resources: [`arn:aws:ssm:${knowledgeVectorsStack.region}:${knowledgeVectorsStack.account}:parameter${imageKeyParameter}`],
+  }));
   if (mcpTools) {
     mcpTools.fn.addEnvironment("PAPYRUS_S3_VECTOR_INDEX_ARN", knowledgeVectorIndex.attrIndexArn);
     mcpTools.fn.addToRolePolicy(new PolicyStatement({ actions: ["s3vectors:GetVectors"], resources: [knowledgeVectorIndex.attrIndexArn] }));
     // `papyrus stories coverage` embeds a free-text lead with the model the summary vectors use, so the tools function reads the site's OpenAI key itself (PPY-1ef7bb):
     // the one shared parameter, named in the environment; the same one the knowledge-query function is granted. Nothing else of the key's path is granted.
-    const coverageKeyParameter = `/amplify/shared/${amplifyAppId || "papyrus"}/OPENAI_API_KEY`;
+    const coverageKeyParameter = imageKeyParameter;
     mcpTools.fn.addEnvironment("PAPYRUS_OPENAI_KEY_PARAMETER", coverageKeyParameter);
     mcpTools.fn.addEnvironment("PAPYRUS_EMBEDDING_MODEL", knowledgeEmbeddingModel);
     mcpTools.fn.addToRolePolicy(new PolicyStatement({
@@ -1154,13 +1164,15 @@ export function defineSiteBackend(papyrusSite: PapyrusSite, options: DefineSiteB
     });
   wireProposalActions(backend);
   // Announcements are off until the owner turns them on; the parameters and the lease are per site (the brand id names the site).
-  wireAnnouncements(backend, siteBackendIdentity.brandId, [backend.auth.resources.userPoolClient.userPoolClientId], tenancyMode !== "shared" && Boolean(backendTenantId),
-    prospectusGoogleOnlyClient && featureFlags.cliOnFederationClient ? prospectusGoogleOnlyClient.ref : undefined);
+  wireAnnouncements(backend, siteBackendIdentity.brandId, tenancyMode !== "shared" && Boolean(backendTenantId));
   // Every always-on agent resource is in the one `agents` stack, which the first deploy of a new site leaves out (amplify/agents/stack.ts).
   // The Item change feed (slice B2) reads the Item table's stream, so the stream is switched on with the stack that reads it, never in the first deploy. A dedicated site
   // with a tenant id only: a shared stack's rows carry tenants it does not act for, and the listener index is one site's document.
   const bootstrapStage = isBootstrapStage(process.env);
   const agentsEnabled = featureFlags.agents;
+  // `papyrus images generate` over the connector (PPY-8ea845): the tools function records the round and puts one wake on the site's wake queue; the runner makes the pictures with the key it reads itself.
+  // The function gets permission to send to its own site's queue and the NAME of each provider's key parameter, never a key. A site with agents off or on a shared stack has no queue, so it is not offered.
+  if (mcpTools && agentsEnabled && tenancyMode !== "shared") wireImageRounds(mcpTools.fn, siteBackendIdentity.brandId, { openai: imageKeyParameter });
   const { feedsRun, itemStream: itemStreamWanted } = itemStreamPlan({ agentsEnabled, tenancyMode, tenantId: backendTenantId, bootstrapStage });
   const itemStreamArn = itemStreamWanted ? enableItemStream(backend) : undefined;
   // The change feeds of the other tables (slice B3) follow the same rule, and no table gets a third stream reader: the readers that exist on each stream are counted
@@ -1220,6 +1232,7 @@ export function defineSiteBackend(papyrusSite: PapyrusSite, options: DefineSiteB
               bucketName: storageBucket.bucketName,
               bucketArn: storageBucket.bucketArn,
               openAiKeyParameter: site.agents?.openAiKeyParameter,
+              siteUrls: readSiteUrls(publication?.staticDir),
               draftPreviewFunction: readDraftPreviews(publication?.staticDir) ? { name: contentActionsLambda.functionName, arn: contentActionsLambda.functionArn } : undefined,
             },
       changeFeeds:
@@ -1241,6 +1254,7 @@ export function defineSiteBackend(papyrusSite: PapyrusSite, options: DefineSiteB
               bucketName: storageBucket.bucketName,
               bucketArn: storageBucket.bucketArn,
               openAiKeyParameter: site.agents?.openAiKeyParameter,
+              siteUrls: readSiteUrls(publication?.staticDir),
             },
       // The unknown-run check and the budget alarm read this one site's own runs and metric; a shared stack acts for no one tenant, so it has neither (`feedsRun`).
       health: !feedsRun
@@ -1291,11 +1305,17 @@ export function defineSiteBackend(papyrusSite: PapyrusSite, options: DefineSiteB
       backend.auth.resources.groups[ADMIN_AGENT_POLICY_GROUP].role,
       storageBucket.bucketArn,
     );
-    wireAgentPolicy(backend, storageBucket.bucketName, storageBucket.bucketArn, [backend.auth.resources.userPoolClient.userPoolClientId], siteBackendIdentity.brandId, {
-      web: backend.auth.resources.userPoolClient.userPoolClientId,
-      cli: prospectusGoogleOnlyClient && featureFlags.cliOnFederationClient ? prospectusGoogleOnlyClient.ref : undefined,
-      mcp: mcpStaffClient?.ref,
-    });
+    wireAgentPolicy(backend, storageBucket.bucketName, storageBucket.bucketArn, siteBackendIdentity.brandId);
+    // The deploy asks the agent-policy function (the only writer of the lists) to take a removed field out of the stored lists (list_cadence/store.py `remove_retired_fields`), by a direct
+    // invocation: its role alone may make it, and nothing of a signed-in person's reaches this event shape. The name is the one variable this adds to the function nearest the 4 KB cap.
+    const agentPolicyLambda = backend.agentPolicy.resources.lambda as LambdaFunction;
+    contentActionsLambda.addEnvironment("PAPYRUS_AGENT_POLICY_FUNCTION", agentPolicyLambda.functionName);
+    contentActionsLambda.addToRolePolicy(new PolicyStatement({ actions: ["lambda:InvokeFunction"], resources: [agentPolicyLambda.functionArn] }));
+    // The learned rules page changes the rules through the image service function's announcements door, which sends each change to the agent-policy function with the identity it was called with
+    // (announcements/learned_door.py): the function may invoke that one function and nothing else, and the function still checks the admin group on the identity it is given.
+    const imageServiceLambda = backend.imageService.resources.lambda as LambdaFunction;
+    imageServiceLambda.addEnvironment("PAPYRUS_AGENT_POLICY_FUNCTION", agentPolicyLambda.functionName);
+    imageServiceLambda.addToRolePolicy(new PolicyStatement({ actions: ["lambda:InvokeFunction"], resources: [agentPolicyLambda.functionArn] }));
   }
   wirePlugins(backend, plugins, contentActionsLambda, s3ProjectionPublication !== undefined);
   if (feedStreams !== undefined) {

@@ -277,9 +277,8 @@ paths in `papyrus`; do not hand-edit
    Procedure output is dry-run by default. Persist a vetted packet explicitly:
 
    ```bash
-   poetry run papyrus assignments apply-research-packet \
-     --assignment <assignment-id> \
-     --research-json <packet.json> \
+   poetry run papyrus assignments apply-research-packet <assignment-id> \
+     --body-file <packet.json> \
 
    ```
 

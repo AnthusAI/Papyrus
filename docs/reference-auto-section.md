@@ -114,7 +114,7 @@ decision cannot be told from a machine's there (the backtest used person-decided
 decision times; what is recorded is what was known at the vote. A Reference keeps only its latest vote, so the field is the latest person vote's; a later vote of any other kind clears it.
 
 If the lookup fails, times out (the vote waits for it at most 4 seconds, a latency budget, not a measurement), or the site has no index, the vote records `available: false` with the reason (and still the
-confidence) and is never blocked. The numbers are read by `references show` as the vote's `neighbours` (`reference_vote.latest_vote`).
+confidence) and is never blocked. The numbers are read by `references show` as `reference.neighbours` for that Reference only. A missing record (or an older backend without the field) is `null`; a recorded lookup failure remains an object with `available: false` and its reason. The list and search outputs do not include it.
 
 ## What is recorded
 

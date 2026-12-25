@@ -32,10 +32,11 @@ def patch(context, owner, name, value):
 
 def answer_by_field(context, answers):
     """Make the site API answer each field of its GraphQL as these JSON values, and remember what was asked."""
-    context.asked = []
+    context.asked, context.asked_queries = [], []
 
     def fetch(self, query, field, variables, noun):
         context.asked.append((field, variables))
+        context.asked_queries.append(query)
         return answers[field]
 
     patch(context, StaffReads, "_fetch", fetch)
@@ -180,8 +181,60 @@ def research_created(context, story, direction):
     assert context.answer["result"]["assignment"]["itemLineageId"] == story, context.answer
 
 
-@then("the help of the procedures group does not list list-pauses")
-def no_list_pauses(context):
-    call(context, "papyrus", command="procedures --help")
-    text = context.answer["result"]["text"]
-    assert "runs list" in text and "pauses list" not in text, text
+@given('the site builds the draft post of the Story "{story}" from its own address')
+def draft_post(context, story):
+    operations(context, announcements_dry_run=lambda arguments, caller: Outcome({"lineageId": arguments["story"], "eligible": True, "text": "A draft.", "post": "A draft. https://news.example/a/1/slow/", "link": "https://news.example/a/1/slow/",
+                                                                                   "passed": True, "failures": [], "sent": False}, "pub"))
+
+
+@then('the answer is the draft post of "{story}" with its link on the site\'s address and sent false')
+def draft_post_answer(context, story):
+    result = context.answer["result"]
+    assert result["lineageId"] == story and result["link"].startswith("https://news.example/") and result["sent"] is False and result["post"], context.answer
+
+
+@then("the help of the announcements group lists preview")
+def lists_preview(context):
+    call(context, "papyrus", command="announcements --help")
+    assert "Build the exact post a Story would get" in context.answer["result"]["text"], context.answer
+
+
+@then("the site was asked once, for the summary")
+def asked_for_the_summary(context):
+    assert len(context.asked) == 1, context.asked
+    from papyrus_content.automations_signed_in import SUMMARY_QUERY
+
+    assert context.asked_queries == [SUMMARY_QUERY]
+
+
+@given("the site takes longer to answer than the connector may wait")
+def slow_site(context):
+    context.waited = []
+
+    class Slow:
+        def open(self, request, timeout):
+            context.waited.append(timeout)
+            raise TimeoutError("timed out")
+
+    patch(context, context.handler.urllib.request, "build_opener", lambda *handlers: Slow())
+
+
+@when('the editor runs "{command}" on papyrus with {seconds:d} seconds left')
+def runs_with_seconds_left(context, command, seconds):
+    class Limit:
+        def get_remaining_time_in_millis(self):
+            return seconds * 1000
+
+    context.result = context.handler.handler({"operation": "call", "principal": EDITOR, "name": "papyrus", "arguments": connection_arguments({"command": command})}, Limit())
+    context.answer = context.result["structuredContent"]
+
+
+@then("the answer is a documented error that says the site did not answer in time")
+def documented_timeout(context):
+    refused = error(context)
+    assert refused["code"] and "did not answer in time" in refused["message"] and "usage" in refused, refused
+
+
+@then("the connector stopped waiting before its own limit")
+def stopped_in_time(context):
+    assert context.waited and all(0 < waited <= 1 for waited in context.waited), context.waited

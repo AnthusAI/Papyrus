@@ -2,6 +2,17 @@
 
 Search, list and read References, Stories, concepts and the other records of the newsroom, and get the console link of any of them.
 
+### Open a Story from its link or public id
+**Lane:** editor. Read only.
+
+```sh
+papyrus stories show https://site.example/articles/0b7f8be0/
+papyrus stories show 0b7f8be0
+papyrus stories search https://site.example/articles/0b7f8be0/the-slug/
+```
+
+A person who gives you a link to a Story means that Story. Pass the link straight in, wherever a command takes a Story `<id>`, reads and writes alike (the second Story of `stories related link --to` too). Accepted: the Story's eight-character public id; its public page address with or without the slug, a language prefix, a query or a trailing slash; the older slug-only address of a Story published before its site switched to id addresses; and a newsroom console address (`/stories/<public id>`, with a language or `/versions/N`). An address on another site's host is refused and says which site. `stories show`, `list` and `search` print the public id and the public address beside the lineage id. A write still needs the `--version-id` and `--revision` that `stories show` prints. If the answer says no Story has that public id, the Story may have been made before public ids were recorded; say so, and an operator can run `papyrus --auth iam system content backfill-public-id-claims` (command line only).
+
 ### Search and list References
 **Lane:** editor. Read only.
 
@@ -85,7 +96,7 @@ papyrus stories links suggest LINEAGE --kinds articles,posts,references --limit 
 papyrus stories links suggest LINEAGE --include-linked --json
 ```
 
-Ranks published articles and posts and accepted References that share the Story's concepts (rare concepts count most), shows the shared concepts and the path, and prints the exact command that would link each one. Already linked items are left out unless `--include-linked`. It writes nothing: run the printed `stories related link` command yourself.
+Ranks published articles and posts and accepted References that share the Story's concepts (rare concepts count most), shows the shared concepts and the path, and prints the exact command that would link each one. Already linked items are left out unless `--include-linked`. It writes nothing: run the printed `stories related link` or `stories references link` command yourself, and for a Story target also work an inline hyperlink to its public address into the body copy (a link is both).
 
 ### Suggested links for a Reference (operator only)
 **Lane:** operator.

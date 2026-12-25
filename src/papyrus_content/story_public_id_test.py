@@ -76,3 +76,18 @@ def test_an_id_that_is_the_slug_of_another_story_is_refused() -> None:
 )
 def test_the_shape_of_a_key_that_the_edge_would_take_for_a_story(key: str, found: bool) -> None:
     assert ID_SEGMENT_KEY_SHAPE(key) is found
+
+
+def test_a_storys_picture_folder_is_its_id_never_its_slug():
+    """Gherkin: Given a Story whose pictures are stored under assets/<id>/; When its slug changes; Then new pictures go in the same folder, and a new Story with the old slug gets another."""
+    from papyrus_content.story_images import src_path_for
+    from papyrus_content.story_public_id import computed_public_id, story_asset_folder
+
+    story = {"lineageId": "content-item-a-1", "slug": "field-guide"}
+    renamed = {**story, "slug": "pi-oh-my-pi-and-pi-durable"}
+    other = {"lineageId": "content-item-b-2", "slug": "field-guide"}
+    assert story_asset_folder(story) == story_asset_folder(renamed) == computed_public_id("content-item-a-1")
+    assert story_asset_folder(other) != story_asset_folder(story)
+    assert src_path_for(story_asset_folder(renamed), "cover.png") == f"assets/{computed_public_id('content-item-a-1')}/cover.png"
+    assert story_asset_folder({**story, "metadata": '{"publicId": "0a1b2c3d"}'}) == story_asset_folder(story)   # a pinned id may change; the folder must not
+    assert story_asset_folder({**story, "languageGroupId": "content-item-g-9"}) == story_asset_folder(story)   # the folder follows the lineage, as the console's does

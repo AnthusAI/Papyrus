@@ -105,7 +105,7 @@ def sent_again(wake: Mapping[str, Any], *, marker: str, poke: str, by: str, reas
         raise PokeInError("constraint_conflict", f"{key} is not a change wake, so it is not sent again: a timer's tick or a person's run is never repeated.")
     owner, subject, version, what = parts
     trigger = dict(wake.get("trigger") or {})
-    verb = {RESUMED: "resumed", REDIRECTED: "redirected it"}.get(poke, "woke it now")
+    verb = {RESUMED: "resumed", REDIRECTED: "redirected it", "recover": "sent it again after its run failed"}.get(poke, "woke it now")
     why = f" ({reason.strip()})" if poke != REDIRECTED else ""
     summary = f"{by} {verb}{why}; this repeats: {trigger.get('summary') or key}"
     trigger.pop(STEERING, None)   # an earlier redirect's words never ride along on a later poke
@@ -207,8 +207,6 @@ def stopped_wakes(ledger: RunLedger, automation_id: str, since: str) -> list[dic
 def wake(ledger: RunLedger, send: Callable[..., Any], caller: Caller, *, agent: str, subject: str, reason: str, request_id: str | None = None,
          at: str | None = None) -> dict[str, Any]:
     """Send the agent's latest wake for the subject again, once, through the site's wake queue."""
-    if caller.kind != "person":
-        raise PolicyError("human_required", "Wake now is a person's request; an agent asks another agent with a handoff.")
     if not reason.strip():
         raise PolicyError("invalid_input", "Say why the agent is woken now.")
     latest = next((found for found in (kept_wake(row) for row in ledger.newest_first(agent)) if found is not None and subject_of(found) == subject), None)
@@ -226,8 +224,6 @@ def wake(ledger: RunLedger, send: Callable[..., Any], caller: Caller, *, agent: 
 def redirect(ledger: RunLedger, send: Callable[..., Any], caller: Caller, *, agent: str, subject: str, say: str, request_id: str | None = None,
              at: str | None = None) -> dict[str, Any]:
     """Send the agent's latest wake for the subject again, once, carrying the person's instruction as the run's steering."""
-    if caller.kind != "person":
-        raise PolicyError("human_required", "A redirect is a person's request; an agent asks another agent with a handoff.")
     if not say.strip():
         raise PolicyError("invalid_input", "Say what the agent should do differently.")
     latest = next((found for found in (kept_wake(row) for row in ledger.newest_first(agent)) if found is not None and subject_of(found) == subject), None)

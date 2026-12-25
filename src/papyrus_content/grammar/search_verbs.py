@@ -22,10 +22,10 @@ _FOUND = "Every word must appear; each row says whether it matched in the title 
 
 VERBS: tuple[Verb, ...] = (
     Verb("stories:list", "stories", "list", "Discover", "List Stories newest first.",
-         "List Stories newest first, read from the table indexes. " + STORY_LIST_HELP + " --since takes today (from the start of the site's day), a date (2026-12-01) or a span (7d, 36h, 2w). " + PAGE_HELP,
+         "List Stories newest first, read from the table indexes. Each row carries the public id and public address beside the lineage id. " + STORY_LIST_HELP + " --since takes today (from the start of the site's day), a date (2026-12-01) or a span (7d, 36h, 2w). " + PAGE_HELP,
          ("papyrus stories list --stage reporting --since 7d", "papyrus stories list --type post --status published", "papyrus stories list --include-translations")),
     Verb("stories:search", "stories", "search", "Discover", "Find Stories by the words in any text field, best first.",
-         "Find Stories by the words in their title, headline, dek, subtitle, blurb, address or text, best first. " + _FOUND + _STORY_HELP,
+         "Find Stories by the words in their title, headline, dek, blurb, address or text, best first. Given one public id or one link to a Story instead of words, it returns that Story. Each row carries the public id and public address beside the lineage id. " + _FOUND + _STORY_HELP,
          ("papyrus stories search budget --sort recent", 'papyrus stories search "school board" --include-archived --language es-419'),
          positionals=(QUERY,)),
     Verb("stories:coverage", "stories", "coverage", "Discover", "Check what the newsroom already covers about a lead, before pitching it.",
@@ -78,7 +78,8 @@ def _day(value) -> str:
 
 def _story_lines(result: dict, arguments: dict) -> list[str]:
     lines = ["\t".join([str(row["starRating"] or "-"), str(row["stage"] or ""), str(row["status"] or ""), _day(row["publishedAt"] or row["updatedAt"]),
-                        str(row["title"] or row["headline"] or ""), str(row["lineageId"]), ",".join(row.get("matchedIn") or [])]) for row in result.get("stories") or []]
+                        str(row["title"] or row["headline"] or ""), str(row["lineageId"]), str(row.get("publicId") or "-"), str(row.get("publicUrl") or row.get("publicPath") or "-"),
+                        ",".join(row.get("matchedIn") or [])]) for row in result.get("stories") or []]
     return [*lines, _footer(result, len(lines))]
 
 

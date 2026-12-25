@@ -32,12 +32,13 @@ The inventory has two parts. The **agents** are generated: every agent definitio
 
 <!-- generated:agent-inventory -->
 
-5 agent definitions, from `src/papyrus_content/agent_definitions/core/`. Each states the 11 lines of the template. Do not edit this block by hand: `python3 scripts/generate_agent_inventory.py` rewrites it, and a test fails when it differs from the definitions.
+6 agent definitions, from `src/papyrus_content/agent_definitions/core/`. Each states the 11 lines of the template. Do not edit this block by hand: `python3 scripts/generate_agent_inventory.py` rewrites it, and a test fails when it differs from the definitions.
 
 | Agent | Responsibility | Procedure | Wakes | Paid | Safe to repeat | Highest rung it uses |
 | --- | --- | --- | --- | --- | --- | --- |
 | announce | announce | announce_story | Item stage entered; Item rated; Delivery approved | no | yes | draft |
 | assembler | newsletter | assemble_issue | Item stage entered; Item rated; Item stage entered | yes | yes | draft |
+| hygiene | hygiene | operations_hygiene | timer 0 6 * * * America/New_York | no | yes | none |
 | rate | rate | rate_items | Item stage entered; Reference accepted; timer 30 3 * * * America/New_York | yes | yes | propose |
 | section | section | assign_section | Reference accepted | yes | yes | publish_soft |
 | translate | translate | story.localize | dispatcher localization | yes | yes | draft |
@@ -45,11 +46,11 @@ The inventory has two parts. The **agents** are generated: every agent definitio
 #### announce
 
 - **Trigger.** A Story's page goes live (its Item record enters the published stage) or a published Story's rating is set, changed or cleared, both from the Item change feed; or a person approves a version of a Delivery, from the Delivery change feed, and then the run only sends what is due. All arrive through the site's wake queue; nothing a publish does calls this agent, so a missed call cannot lose one.
-- **Inputs.** The Story as it is now, re-read at the start of the run (its published copy, its rating, its section, type and tags, and whether a person reviewed its source), the site's list settings, and the site policy's rung for each list. The wake says only which of the two things happened.
+- **Inputs.** The Story as it is now, re-read at the start of the run (its published copy, its rating, its section, type and tags), the site's list settings, and the site policy's rung for each list. The wake says only which of the two things happened.
 - **The decision.** For every every-item list, whether the Story qualifies now (the list's rule and a person's rating of at least three stars) and at which rung the site lets the agent go; and whether the Story qualifies on X (the site's X rules and bar, the same floors, a connected account and the rung). A Story that qualifies on at least one channel gets one Announcement, keyed story-published:<Story>, with one email Delivery for all of the lists that carry it and an X Delivery; a channel that qualifies later, a rating that reached the X bar, adds its Delivery to that Announcement. A Story that qualifies on none gets nothing. An X draft that fails a check is a blocked Delivery with one review request, and is drafted again only when the Story or the guidelines change.
 - **May write.**
   - The run record, which at observe lists what it would announce and why
-  - One Announcement for a Story, with its email Delivery and its X Delivery, only at the rung prepare or above, and only once for each Story and channel however many wakes arrive
+  - One Announcement for a Story, with its email Delivery (from the rung draft up) and its X Delivery (from the rung prepare up), and only once for each Story and channel however many wakes arrive
   - One review request for an X draft that failed a check
 - **Must never.**
   - Announce a Story whose page is not live now, or one rated under three stars
@@ -68,45 +69,70 @@ The inventory has two parts. The **agents** are generated: every agent definitio
 
 - **Trigger.** A Story's page goes live (its Item record enters the published stage) a published Story's rating is set, changed or cleared, or a Story is retired (its Item record enters the retired stage), all from the Item change feed, through the site's wake queue and after the site's quiet window. Every such wake of the agent waits on ONE timer, whichever Story it is about, so ten Stories that qualify in a minute are one run. Nothing a publish does calls this agent.
 - **Inputs.** The site's list settings; for each periodic list whose working document is the Delivery, the list's last sent issue and the Stories that qualified since it (the published head rows newest first, by the site's head stage index, read until a row older than that issue), each as it is when the run starts; the coming issue's Delivery, its slots, pins and removed-Story records; the site policy's rung for the newsletter responsibility. The wake says only that a Story changed; the run decides from what the records say now.
-- **The decision.** For each such list, the coming issue is the one for the list's next send time. A Story the list carries (its rule, a person's rating of at least three stars, a reviewed source where the list requires it) and the issue does not already hold, did not drop, and did not repeat from the last issue, is added as one slot, best rated first, with its blurb (the Story's title as a link to its own page, its dek and its first paragraph). A slot an editor rewrote, swapped in or pinned is never changed, and a Story an editor removed is never added back. A slot whose Story is now rated under three stars, or was retired, leaves, even a pinned one. A list whose working document is an issue Story on the board is named and left alone.
+- **The decision.** For each such list, the coming issue is the one for the list's next send time. A Story the list carries (its rule, a person's rating of at least three stars) and the issue does not already hold, did not drop, and did not repeat from the last issue, is added as one slot, best rated first, with its blurb (the Story's title as a link to its own page, its dek and its first paragraph). A slot an editor rewrote, swapped in or pinned is never changed, and a Story an editor removed is never added back. A slot whose Story is now rated under three stars, or was retired, leaves, even a pinned one. A list whose working document is an issue Story on the board is named and left alone.
 - **May write.**
   - The run record, which at observe lists the slots it would add, with each Story it left out and why
-  - The coming issue's Announcement and its empty email draft, once for each list and period (the once-only key roundup:<list>:<period>), only at the rung prepare or above
-  - One new version of the coming issue's Delivery for each run, naming the version it replaced, only at the rung prepare or above and only while the Delivery can be edited
+  - The coming issue's Announcement and its empty email draft, once for each list and period (the once-only key roundup:<list>:<period>), from the rung draft up
+  - The cancelling of an earlier issue of the list that nobody released before the list's next send time came, with the reason; its Stories are in the coming issue
+  - One new version of the coming issue's Delivery for each run, naming the version it replaced, from the rung draft up and only while the Delivery can be edited
 - **Must never.**
   - Change or remove a slot a person rewrote, swapped in or pinned, or add back a Story an editor removed
   - Put a Story rated under three stars in an issue
   - Write a link into a blurb that is neither the Story's own page nor in the Story
+  - Cancel an issue that a person moved to a later time, or that is approved and about to go
   - Approve, lock, release or send an issue; the lock time and the approval are a person's and the policy's
   - Overwrite a version a person saved after the run read the Delivery; a save that finds a newer version is dropped and says so
 - **Seen and reversed.** In the Announcements list and on the issue's own editor, where each slot shows who owns it, whether it is pinned and which Stories were removed; the run record names each Story it added, left out or took out. An editor drops, rewrites, swaps, reorders or pins any slot, and each is the next version of the Delivery, so the version before it is kept.
 - **Records.** One run record per wake, with the policy version and rung it ran under, and for each list the issue, the Stories added, the Stories left out with the reason, and the slots taken out.
 - **Fails.** Closed. A run that cannot read the lists, the Stories or the Delivery writes nothing and ends failed, and the same wake runs again; the once-only key of the issue and the check of each Story already in a slot keep a retry from adding anything twice.
-- **Cost and bound.** No model call. One read of the list settings, one read of the head stage index (newest first, stopping at the last sent issue), one read of each Story that qualified, and for each list one Delivery version. No count limits the Stories read, and the read ends at the last sent issue.
+- **Cost and bound.** No model call. One read of the list settings, one read of the head stage index (newest first, stopping at the last sent issue), the Stories that qualified read together, a batch of 25 to one request (their published copies, their versions and the Reference each is based on; a translation and a Story rated under the floor are passed over from the head row alone, with no read), and for each list one Delivery version. No count limits the Stories read, and the read ends at the last sent issue.
 - **Measured.** How many slots a person rewrites, swaps or drops before the issue goes, and how many a person pins. The measure is a later task and has no spec yet.
 - **Gherkin.** newsletter-assembler-agent.feature; newsletter-assembly.feature; coalescing-window.feature
+
+#### hygiene
+
+- **Trigger.** Once a day by its schedule, before the morning's Today is read.
+- **Inputs.** The site's due indexes (Deliveries and soft reviews with a due time), the site's wake dead-letter queue, the newest deploy job of the site's app and branch, and the runs whose outcome is unknown, each read once by an index or a status call. Nothing is scanned.
+- **The decision.** For each overdue record whose wake ran no run, the wake is sent again with the key its own timer used; a hard-review Delivery that ran and waits for a person is left alone. A dead-letter queue that holds a wake, and a newest deploy that failed, each get one flag. Runs with an unknown outcome are counted.
+- **May write.**
+  - The run record, with the one line it ends on (clean, or what needs a person)
+  - One flag for each overdue record and the due time it missed, one for each dead-letter queue for each day it holds a wake, and one for each failed deploy job
+  - The wake of an overdue record put on the site's queue again, with the key its own timer used, so the runner does the work once
+- **Must never.**
+  - Retry a deploy, purge a cache, delete a message, or change any AWS resource; it only reads them
+  - Do the work of the record it wakes, answer a review, release or send a Delivery
+  - Raise a second flag for the same record and due time, queue and day, or deploy job
+  - Skip a reader it cannot reach, which it says it could not check
+- **Seen and reversed.** Each morning's Today has a hygiene line (clean, or what needs a person, or that the sweep did not run), the flags it raised are open in Needs attention, and its run record lists each finding. A flag is closed by whoever handles what it names.
+- **Records.** One run record a day, with what it found, what it flagged and which wakes it sent again.
+- **Fails.** Closed. A sweep that cannot read the due indexes writes nothing and ends failed, and Today says the sweep failed; a reader of the queue or the deploy that cannot be reached is a finding, not a failure.
+- **Cost and bound.** No model call. One query for each kind of due record, one read of each named queue's attributes, one read of the newest deploy job, one query of the attention index.
+- **Measured.** How many flags a morning's sweep raises, and how many are closed by someone the same day.
+- **Gherkin.** operations-hygiene.feature; overdue.feature
 
 #### rate
 
 - **Trigger.** Once a day by its schedule; when a Story's page goes live (its Item record enters the published stage, from the Item change feed, after the site's quiet window); and when a Reference is accepted (from the Reference change feed). All arrive through the site's wake queue; nothing a publish or an acceptance does calls this agent.
-- **Inputs.** On its schedule, the published Stories that have no rating, read newest first from the site's head stage index one page at a time. On a Story's wake, that one Story as it is when the run starts. On a Reference's wake, the Stories whose sources name that Reference (the Story's uses_evidence links, read by the relation index), each as it is when the run starts; a suggestion sits beside a Story's rating, so the Reference itself is given none. Always the site's writing guidelines. The wake says only which Story or Reference it is about; the run re-reads each Story and decides from what it finds.
-- **The decision.** For each published, unrated Story with no suggestion yet (a Story a person rated before the run, or one with a suggestion waiting, is skipped and listed), three stars (the default), four stars (clearly better than the usual item), or a five-star candidate. Every answer is a suggestion for a person; none is ever a rating.
+- **Inputs.** On its schedule, the published Stories that have no rating, read newest first from the site's head stage index one page at a time. On a Story's wake, that one Story as it is when the run starts. On a Reference's wake, the Stories whose sources name that Reference (the Story's uses_evidence links, read by the relation index), each as it is when the run starts; a suggestion sits beside a Story's rating, so the Reference itself is given none. For each Story's type, the site's quality rubric for that type (else its site-wide one), the publication's mission and policy, the site's writing guidelines, the Story's Section with its mission, policy, assignment guidance and kill criteria when it has one, and the type's quality proof and taught cyclotron store, both in the site's own bucket. The wake says only which Story or Reference it is about; the run re-reads each Story and decides from what it finds.
+- **The decision.** For each published, unrated Story with no suggestion yet (a Story a person rated before the run, or one with a suggestion waiting, is skipped and listed), the quality decision of the site's cyclotron for the Story's type, which answers three stars (the default), four stars (clearly better than the usual item), or a five-star candidate. It is a learned decision for each site and Story type, taught only from the star ratings and comments of that site's people (never an agent's rating or its own suggestions), judged against the site's writing guidelines and its own quality rubric for the type (alignment with the guidelines is a key factor), with the Story's Section and that Section's guidelines. It always suggests, and the reason carries the type's track record from its proof against held-out person ratings (agreed with your ratings 7 of 10 times so far, or no track record yet). A proof measures and never decides whether a suggestion is made. Only a Story the decision cannot judge (no type, or a rating taught and since cleared) gets no suggestion, and the run lists it with the reason. Every answer is a suggestion for a person; none is ever a rating.
 - **May write.**
   - The run record, which lists each Story it looked at, the stars it suggested and why
-  - A suggestion of three or four stars, or five for a five-star candidate, beside the rating of a Story nobody has rated, only at a rung that allows suggestions (propose)
+  - A suggestion of three or four stars, or five for a five-star candidate, with its track record in the reason, beside the rating of a Story nobody has rated, only at a rung that allows suggestions (propose)
+  - The type's cyclotron decisions and its saved store in the site's bucket, only at a rung that allows suggestions (propose); at observe it decides in a throwaway copy and keeps nothing
   - One soft review per day, "N ratings suggested, M five-star candidates", linking each Story, only at a rung that allows suggestions; a wake later that day adds its Story to that review instead of raising another
 - **Must never.**
   - Assign five stars, or write any rating; a rating is a person's alone
   - Suggest anything but three, four, or five as a candidate
   - Change or replace a rating a person gave, or suggest stars for a Story a person rated
+  - Learn from a rating an agent wrote or from its own suggestions; rewrite the site's quality rubric
   - Publish, unpublish, accept or reject a Story or a Reference
   - Write a suggestion or raise a review at a rung that does not allow it; at observe it writes nothing but its run record
 - **Seen and reversed.** Beside each Story's rating in its editor, on the day's one soft review, and in the run record, which lists every Story with the stars and the reason. A person confirms a suggestion (it becomes their rating), rates other stars, or ignores it.
 - **Records.** One run record per wake, with the policy version and rung it ran under, what woke it, the items it looked at, the Stories it skipped and why, and what it decided for each.
 - **Fails.** Closed. A failed run rates nothing and ends failed; a run that finds nothing unrated (on a wake, a Story already rated, already suggested, not published now or a translation) ends nothing with the reason nothing_unrated.
-- **Cost and bound.** One call to the bulk-tier model for each unrated Story the run reads (one on a Story's wake; one for each unrated Story based on the Reference on a Reference's wake), inside the site's monthly budget ($10 when the site sets none). No limit on the number of Stories; the run's own deadline ends the reading, and the run says so.
-- **Measured.** How often a person confirms a suggestion and how often they change it, and in which direction. The measure is a later task and has no spec yet.
-- **Gherkin.** rating-agent-definition.feature; rating-agent.feature; rating-suggestions.feature; rating-suggestion-triggers.feature
+- **Cost and bound.** One decision of the type's cyclotron for each unrated Story the run reads (one on a Story's wake; one for each unrated Story based on the Reference on a Reference's wake), the cyclotron keeping and never repeating the decision of an unchanged Story, inside the site's monthly budget ($10 when the site sets none). No limit on the number of Stories; the run's own deadline ends the reading, and the run says so.
+- **Measured.** How often a person confirms a suggestion and how often they change it, and in which direction, by Story type and by Section (rating-agreement.feature); and, before any suggestion, each type's proof against held-out person ratings (story-quality-cyclotron.feature).
+- **Gherkin.** rating-agent-definition.feature; rating-agent.feature; rating-suggestions.feature; rating-suggestion-triggers.feature; story-quality-cyclotron.feature
 
 #### section
 

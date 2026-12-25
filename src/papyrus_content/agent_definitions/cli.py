@@ -2,7 +2,7 @@
 ``apply`` applies the definitions to a site as its deploy does (slice D2, PPY-df3e74, ``release.py``); ``schedules`` makes the site's schedule group
 agree with the applied definitions (slice C1, PPY-2a53cd, ``schedules.py``).
 
-``evidence`` shows what a person sees before raising a rung (slice E6, PPY-994ff6, ``agent_evidence.py``; the rating agent's agreement, slice L4, ``rating_agreement.py``). ``set-rung`` sets an agent's rung in the site's policy document (slice H3, PPY-e6f31e, ``agent_policy/set_rung.py``). ``set-budget`` sets the site's AI budget
+``evidence`` shows what a person sees before raising a rung (slice E6, PPY-994ff6, ``agent_evidence.py``; the rating agent's agreement, slice L4, ``rating_agreement.py``). ``procedures set-rung`` is a registered command (``mcp_automation_commands.procedure_set_rung``). ``set-budget`` sets the site's AI budget
 and releases the paid wakes that waited for it (slice G2, PPY-9376f8, ``spend_stop.py``). ``pause``, ``resume``, ``pauses``, ``wake`` and ``redirect`` are rows of the one
 operation table (group ``agents``; ``agent_poke_in.py``), run by the table's adapter so the newsroom and the command line share their names and answers.
 Later slices add the other ``papyrus agents`` commands (redirect, undo, runbook, explain) to this group.
@@ -16,11 +16,11 @@ from pathlib import Path
 from typing import TextIO
 
 from papyrus_content.actor_identity import actor_kind
-from papyrus_content.agent_rungs import RUNGS
 from papyrus_content.images.cli import ERROR_EXIT_CODE
 from papyrus_content.images.handlers import error_envelope
 
 from .. import agent_listeners as listeners
+from .. import site_origin as public_origin
 from . import definition, release, schedules
 
 GROUP = "agents"
@@ -56,51 +56,41 @@ LISTENERS_WRITTEN_BY_THE_DEPLOY = ("A signed-in session reads the listener index
                                    "The deploy writes it as its own role (PAPYRUS_GRAPHQL_AUTH=iam papyrus procedures write-listeners); --dry-run and --check read it here.")
 
 
-SCHEDULES_USAGE = ("Usage: papyrus procedures sync-schedules --brand BRAND [--dry-run | --check]\n"
+SCHEDULES_USAGE = ("Usage: papyrus procedures sync-schedules --brand BRAND [--entry NAME [--as-if-enabled]] [--dry-run | --check]\n"
                    "  Make the site's EventBridge Scheduler group (papyrus-<site>-agent-schedules) agree with the agents' registered definitions, as the deploy does\n"
                    "  right after `papyrus procedures apply-definitions`. Each agent that names a schedule, is not retired and is switched on gets one entry named agent-<id>: the\n"
                    "  definition's cron expression in its time zone, with the site's wake queue as its only target. An entry that no agent names is deleted. A timer\n"
                    "  only raises a wake; the run that follows re-checks the policy and the pause. Entries whose names do not start agent- are never touched.\n"
                    "  --brand is the site's brand id (the name the wake queue is built from; --site names a signed-in site, so it is not used here). The agent must name its router publication\n"
-                   "  (papyrus procedures update-automation <id> --monitor M --publication P). --dry-run reads and says what would change; --check also exits 2 when anything\n"
-                   "  differs. Run it as the operator (PAPYRUS_GRAPHQL_AUTH=iam); running it again with nothing changed writes nothing.")
-
-
-SET_RUNG_USAGE = ("Usage: papyrus --site SITE procedures set-rung --id AGENT --rung RUNG --reason TEXT [--scope DIMENSION=VALUE ...] [--apply]\n"
-                  "  [--on-instruction-of PERSON --quote WORDS --agent NAME]  (an agent, on the instruction of the person whose admin session it runs in, up to rung prepare; recorded as theirs, entered by the agent)\n"
-                  "  Set how far one agent may go on this site: write its rung into the agent policy document as a new version that records who, when and why.\n"
-                  "  Admin only, and only a person: sign in with `papyrus login` as an admin. A dry run unless --apply: it prints the agent's policy entry before and after and\n"
-                  "  the version it would be, and writes nothing. --apply saves it; the old version stays in the history. Raising and lowering are the same command.\n"
-                  f"  RUNG is one of: {', '.join(RUNGS)}. AGENT is the id of an agent definition (`papyrus procedures validate-definitions --dir DIR` lists them). It is refused when the rung is above\n"
-                  "  the highest rung the definition's operations need, when it is publish_auto while a hard floor forbids it, and when the reason is missing.\n"
-                  "  --scope narrows the change to the override for one scope (list, channel, kind, storyType or section), for example --scope channel=linkedin; repeat it to name more than one.\n"
-                  "  --dir and --core name the definition folders as `papyrus procedures apply-definitions` does (default ./papyrus-site-agents when it exists, then the core definitions).\n"
-                  "  The policy body is written to tenants/<tenant>/site/agents/ in the site's media bucket, which the signed-in role must be allowed to write.")
+                   "  (papyrus procedures update-automation <id> --monitor M --publication P). --dry-run reads and says what would change, and for each entry that would be\n"
+                   "  updated, each field that would change from what to what; --check also exits 2 when anything differs. --entry NAME limits all of it to one entry (an entry's name\n"
+                   "  as the group holds it, such as agent-list-daily, or an agent's id): only that entry is created, updated or deleted, and a problem of another entry does not stop it. --as-if-enabled (with --entry and --dry-run or --check) counts that agent as switched on, so the preview says what switching\n"
+                   "  it on would create, or what would refuse it. A write that would erase the site's public address or URL settings from a stored wake (this shell lacks the build's environment) is refused.\n"
+                   "   Run it as the operator (PAPYRUS_GRAPHQL_AUTH=iam); running it again with nothing changed writes nothing.")
 
 
 SET_BUDGET_USAGE = ("Usage: papyrus --site SITE procedures set-budget --amount USD --period day|week|month --reason TEXT [--apply]\n"
                     "  Set the site's AI budget: what paid agent work may spend in each cycle (a day, a week from Monday, or a month, in UTC). At the budget a paid wake\n"
                     "  does not run: its run record waits for the next cycle and one flag a cycle tells the admins; free checks, reading, editing and serving continue.\n"
-                    "  Admin only, and only a person. A person sets the site's budget in the newsroom console (Administration, Automation, AI budget): a CLI login is not a person's\n"
-                    "  console sign-in, so the agent-policy function refuses `--apply` from it (human_required) and a dry run only previews. A dry run unless --apply: it prints\n"
+                    "  Admin only: a person or an agent in an admin's session. A dry run unless --apply: it prints\n"
                     "  the budget before and after, the version it would be and the wakes that wait now, and writes nothing. --apply saves it as a new version of the\n"
-                    "  agent policy (who, when and why; signed in, the site's agent-policy function saves it, and refuses a token that is not a person's) and then puts every waiting wake back on the site's queue, oldest first; each re-checks the new budget when it\n"
+                    "  agent policy (who, when and why; signed in, the site's agent-policy function saves it) and then puts every waiting wake back on the site's queue, oldest first; each re-checks the new budget when it\n"
                     "  arrives, so a budget still too small leaves it waiting. Releasing the wakes needs the operator's AWS credentials for the site's wake queue.\n"
                     "Usage: papyrus --site SITE procedures set-budget --agent RESPONSIBILITY --per-run USD --reason TEXT [--apply]\n"
                     "  Set one agent's budget for a single run (RESPONSIBILITY is the agent's key in the agent policy, as the spend ledger names it). A run over it is never\n"
-                    "  stopped: it raises one flag with the figures, as a run far above the agent's own cost history does. Admin who is a person only; a dry run unless --apply.")
+                    "  stopped: it raises one flag with the figures, as a run far above the agent's own cost history does. Admin only, a person or an agent in an admin's session; a dry run unless --apply.")
 
 
 def route_tree() -> dict:
     from papyrus_content.images import cli as images_cli
 
-    return {"validate": {}, "apply": {}, "schedules": {}, "listeners": {}, "set-rung": {}, "set-budget": {}, **images_cli.route_tree(GROUP)}
+    return {"validate": {}, "apply": {}, "schedules": {}, "listeners": {}, "set-budget": {}, **images_cli.route_tree(GROUP)}
 
 
 def usage_for(words: list[str]) -> str | None:
     from papyrus_content.images import cli as images_cli
 
-    return {"validate": VALIDATE_USAGE, "apply": APPLY_USAGE, "schedules": SCHEDULES_USAGE, "listeners": LISTENERS_USAGE, "set-rung": SET_RUNG_USAGE,
+    return {"validate": VALIDATE_USAGE, "apply": APPLY_USAGE, "schedules": SCHEDULES_USAGE, "listeners": LISTENERS_USAGE,
             "set-budget": SET_BUDGET_USAGE}.get(" ".join(words)) or images_cli.usage_for(words, GROUP)
 
 
@@ -199,6 +189,14 @@ def _aws_clients():
     return boto3.client("sqs"), boto3.client("scheduler")
 
 
+def _story_urls(environ) -> dict | None:
+    """The site's URL settings for the wake of each schedule: those the function was handed, or, in the deploy's build, the ``urls`` of the checkout's own projection.json. Without them a
+    scheduled run cannot name a Story's page."""
+    from papyrus_content.story_types import site_urls
+
+    return public_origin.urls_from_environment(environ) or site_urls(environ) or None
+
+
 def schedules_command(argv: list[str], stdout: TextIO | None = None, client_factory=None, aws_factory=None, reader_factory=None, site_store_factory=None) -> int:
     out = stdout or sys.stdout
     if argv in (["--help"], ["-h"]):
@@ -212,7 +210,7 @@ def schedules_command(argv: list[str], stdout: TextIO | None = None, client_fact
     def refuse(message: str, code: str = "invalid_input", **details) -> int:
         return finish(error_envelope("agents_schedules", code, message, details=details), ERROR_EXIT_CODE)
 
-    site, dry_run, check, rest = None, False, False, list(argv)
+    site, dry_run, check, entry, as_if_enabled, rest = None, False, False, None, False, list(argv)
     while rest:
         word = rest.pop(0)
         if word == "--dry-run":
@@ -221,12 +219,18 @@ def schedules_command(argv: list[str], stdout: TextIO | None = None, client_fact
             check = True
         elif word in ("--brand", "--site") and rest:   # --brand is the word on the command line: --site there names a signed-in site (PPY-50ce3b)
             site = rest.pop(0)
+        elif word == "--as-if-enabled":
+            as_if_enabled = True
+        elif word == "--entry" and rest:
+            entry = rest.pop(0)
         else:
             return refuse(f"{word} is not a flag of procedures sync-schedules, or has no value.", path=word)
     if dry_run and check:
         return refuse("agents schedules takes --check or --dry-run, not both: both read only, --check also fails on a difference.")
     if not site:
         return refuse("Give --brand with the site's brand id.", path="--brand")
+    if as_if_enabled and not (entry and (dry_run or check)):
+        return refuse("--as-if-enabled previews one entry: give --entry NAME with --dry-run or --check.", path="--as-if-enabled")
     try:
         from papyrus_content.automations import monitoring_reader_from_environment
         from papyrus_content.graphql_authoring import AUTOMATION_FIELDS
@@ -236,7 +240,9 @@ def schedules_command(argv: list[str], stdout: TextIO | None = None, client_fact
         lists = _lists_for_site(client, site_store_factory)
         sqs, scheduler = (aws_factory or _aws_clients)()
         result = schedules.reconcile_site(sqs, scheduler, rows, site, reader=(reader_factory or monitoring_reader_from_environment)(),
-                                          endpoint=os.environ.get("PAPYRUS_GRAPHQL_ENDPOINT") or None, apply=not (dry_run or check), lists=lists)
+                                          endpoint=os.environ.get("PAPYRUS_GRAPHQL_ENDPOINT") or None, apply=not (dry_run or check), lists=lists,
+                                          site_origin=public_origin.from_environment(os.environ), site_urls=_story_urls(os.environ),
+                                          only_entry=(entry if entry.startswith(schedules.ENTRY_PREFIX) else schedules.entry_name(entry)) if entry else None, as_if_enabled=as_if_enabled)
     except (schedules.ScheduleError, schedules.CronError, ValueError) as error:
         return refuse(str(error))
     action = "check" if check else "dry-run" if dry_run else "apply"
@@ -294,14 +300,19 @@ def listeners_command(argv: list[str], stdout: TextIO | None = None, client_fact
             # An untenanted site (Shipped, Pilobol.us) has no change feed reading an index: the feed needs PAPYRUS_TENANT_ID to find who listens.
             return finish({"ok": True, "op": "agents_listeners", "result": {"action": "skipped", "index": None},
                            "warnings": [UNTENANTED_LISTENERS]}, 0)
-        result = listeners.publish((site_store_factory or _site_store_for)(client), tenant_id, definitions, actor=release.ACTOR, apply=not (dry_run or check))
+        from papyrus_content.graphql_authoring import AUTOMATION_FIELDS
+
+        automation_ids, unregistered = release.registered_automation_ids(client.list_tenant_rows("Automation", AUTOMATION_FIELDS), definitions)
+        result = listeners.publish((site_store_factory or _site_store_for)(client), tenant_id, [item for item in definitions if item.id in automation_ids], actor=release.ACTOR,
+                                   apply=not (dry_run or check), automation_ids=automation_ids)
     except release.ReleaseError as error:
         return refuse(str(error))
     except ValueError as error:
         return refuse(str(error))
     if check and result["action"] != "unchanged":
         return refuse(f"The listener index differs from the definitions in Git ({result['action']}). The deploy writes it (papyrus procedures write-listeners).", "constraint_conflict")
-    return finish({"ok": True, "op": "agents_listeners", "result": {"action": "check" if check else "dry-run" if dry_run else "apply", "index": result}, "warnings": []}, 0)
+    warnings = [f"No automation carries the definition {name} yet, so it is left out of the listener index and nothing wakes it. Apply the definitions (papyrus procedures apply-definitions)." for name in unregistered]
+    return finish({"ok": True, "op": "agents_listeners", "result": {"action": "check" if check else "dry-run" if dry_run else "apply", "index": result}, "warnings": warnings}, 0)
 
 
 def _site_store_for(client):
@@ -329,9 +340,17 @@ def _site_store_for(client):
     return SiteStore(s3, bucket, SiteCatalogueTable(client))
 
 
+def changes_go_through_policy_function(client) -> bool:
+    """Whether a change to the site's lists or agent policy is sent to the site's agent-policy function, which alone holds the write: on the signed-in command line, and on the hosted tools,
+    whose function runs on the AWS lane but whose client holds a person's own token and whose role may only read those documents."""
+    from papyrus_content.user_auth_mode import user_auth_requested
+
+    return user_auth_requested() or bool(getattr(client, "person_session", False))
+
+
 def _policy_function_sender(client):
     def send(request: dict) -> dict:
-        request = {"actorKind": actor_kind(), **request}   # the function admits a CLI token only when a person typed the command (actor_identity.actor_kind)
+        request = {"actorKind": actor_kind(), **request}   # recorded with the change; it decides nothing
         answer = client.graphql("mutation AgentPolicyChange($input: AWSJSON) { agentPolicyChange(input: $input) }", {"input": json.dumps(request)})["agentPolicyChange"]
         return json.loads(answer) if isinstance(answer, str) else answer
 
@@ -341,23 +360,32 @@ def _policy_function_sender(client):
 def _policy_store_for_site(client):
     from papyrus_content.agent_policy import AgentPolicyStore
     from papyrus_content.agent_policy.remote import RemoteAgentPolicyStore
-    from papyrus_content.user_auth_mode import user_auth_requested
 
     site_store = _site_store_for(client)
-    if user_auth_requested():
+    if changes_go_through_policy_function(client):
         return RemoteAgentPolicyStore(site_store, _policy_function_sender(client))
     return AgentPolicyStore(site_store)
 
 
 def list_settings_store_for_site(client):
-    """The site's list settings: read from the site store, and on the signed-in lane every change sent to the site's agent-policy function, which writes with its own role."""
+    """The site's list settings: read from the site store, and wherever the caller is a person (the command line signed in, the hosted tools) every change sent to the site's agent-policy function, which writes with its own role."""
     from papyrus_content.list_cadence.store import ListSettingsStore, RemoteListSettingsStore
-    from papyrus_content.user_auth_mode import user_auth_requested
 
     site_store = _site_store_for(client)
-    if user_auth_requested():
+    if changes_go_through_policy_function(client):
         return RemoteListSettingsStore(site_store, _policy_function_sender(client))
     return ListSettingsStore(site_store)
+
+
+def learned_rules_store_for_site(client):
+    """The site's learned rules: read from the site store, and wherever the caller is a person (the command line signed in, the hosted tools) every change sent to the site's agent-policy function, which writes with its own role."""
+    from papyrus_content.announcements.learned_rules import LearnedRulesStore, RemoteLearnedRulesStore
+    from papyrus_content.announcements.records import now_iso
+
+    site_store = _site_store_for(client)
+    if changes_go_through_policy_function(client):
+        return RemoteLearnedRulesStore(site_store, _policy_function_sender(client), now=now_iso)
+    return LearnedRulesStore(site_store, now=now_iso)
 
 
 def _lists_for_site(client, site_store_for=None) -> dict:
@@ -370,78 +398,9 @@ def _lists_for_site(client, site_store_for=None) -> dict:
     tenant_id = getattr(client, "tenant_id", None)
     if not tenant_id:
         return {}
-    return list_schedule.wanted(ListSettingsStore((site_store_for or _site_store_for)(client)).read(tenant_id).document)
-
-
-def set_rung_command(argv: list[str], stdout: TextIO | None = None, client_factory=None, policy_factory=None, caller_factory=None,
-                     operator_lane: bool | None = None) -> int:
-    out = stdout or sys.stdout
-    if argv in (["--help"], ["-h"]):
-        out.write(SET_RUNG_USAGE + "\n")
-        return 0
-
-    def finish(envelope: dict, code: int) -> int:
-        out.write(json.dumps(envelope, indent=2) + "\n")
-        return code
-
-    def refuse(message: str, code: str = "invalid_input", **details) -> int:
-        return finish(error_envelope("agents_set_rung", code, message, details=details), ERROR_EXIT_CODE)
-
-    values: dict[str, str] = {}
-    scope: dict[str, str] = {}
-    apply = False
-    rest = list(argv)
-    while rest:
-        word = rest.pop(0)
-        if word == "--apply":
-            apply = True
-        elif word == "--scope" and rest:
-            dimension, _, value = rest.pop(0).partition("=")
-            if not value:
-                return refuse("--scope takes DIMENSION=VALUE, for example --scope channel=linkedin.", path="--scope")
-            scope[dimension] = value
-        elif word in ("--id", "--rung", "--reason", "--dir", "--core", "--on-instruction-of", "--quote", "--agent") and rest:
-            values[word] = rest.pop(0)
-        else:
-            return refuse(f"{word} is not a flag of agents set-rung, or has no value.", path=word)
-    for flag in ("--id", "--rung", "--reason"):
-        if not values.get(flag, "").strip():
-            return refuse(f"Give {flag}.", path=flag)
-    from papyrus_content.agent_policy import PolicyError, set_rung
-    from papyrus_content.images.handlers import Caller
-    from papyrus_content.images.profile_handlers import identify_with_operator as identify
-
-    try:
-        site_folder = Path(values["--dir"]) if "--dir" in values else Path(release.SITE_FOLDER)
-        if "--dir" in values and not site_folder.is_dir():
-            return refuse(f"The folder of definitions {site_folder} is not there.", path="--dir")
-        core = Path(values["--core"]) if "--core" in values else definition.CORE_DIRECTORY
-        definitions = release.load(site_folder if site_folder.is_dir() else None, core)
-        client = (client_factory or _client)()
-        kind = actor_kind()
-        caller = (caller_factory or identify)(client, Caller(kind=kind))
-        if caller.kind == "agent":
-            from papyrus_content.agent_policy.delegation import delegated_caller
-
-            from papyrus_content.user_auth_mode import iam_requested
-
-            caller, delegated = delegated_caller(caller, person=values.get("--on-instruction-of", ""), quote=values.get("--quote", ""), agent=values.get("--agent", ""),
-                                                 rung=values.get("--rung", ""), operator=iam_requested() if operator_lane is None else operator_lane)
-            values["--reason"] = f"{values['--reason'].strip()} {delegated}"
-        tenant_id = getattr(client, "tenant_id", None)
-        if not tenant_id:
-            return refuse("The site's tenant is not known: pass --site, or sign in to the site, so the policy of one site is changed.", path="--site")
-        policy = (policy_factory or _policy_store_for_site)(client)
-        act = set_rung.apply if apply else set_rung.plan
-        change = act(policy, tenant_id, caller, definitions, values["--id"], values["--rung"], reason=values["--reason"], scope=scope or None)
-    except release.ReleaseError as error:
-        return refuse(str(error))
-    except PolicyError as error:
-        return refuse(error.message, error.code)
-    except ValueError as error:
-        return refuse(str(error))
-    warnings = [] if change.changed else [f"{change.responsibility} is already as asked; nothing was written."]
-    return finish({"ok": True, "op": "agents_set_rung", "result": {"action": "apply" if apply else "dry-run", **change.as_dict()}, "warnings": warnings}, 0)
+    # Only each list's cadence, time and zone are read here, which a removed field does not touch: the deploy's schedule reconcile must not stop for a document that still carries one.
+    # What decides a Story (the tick, the sends) reads the lists strictly and refuses it until a ``lists update`` has rewritten the document.
+    return list_schedule.wanted(ListSettingsStore((site_store_for or _site_store_for)(client)).read(tenant_id, rewriting=True).document)
 
 
 def set_budget_command(argv: list[str], stdout: TextIO | None = None, client_factory=None, policy_factory=None, caller_factory=None,
@@ -569,8 +528,6 @@ def command(argv: list[str], stdout: TextIO | None = None) -> int:
         return images_cli.command(argv, group=GROUP, stdout=stdout, previews=PREVIEWS)
     if argv[:1] == ["set-budget"]:
         return set_budget_command(argv[1:], stdout)
-    if argv[:1] == ["set-rung"]:
-        return set_rung_command(argv[1:], stdout)
     if argv[:1] == ["validate"]:
         return validate_command(argv[1:], stdout)
     if argv[:1] == ["apply"]:
@@ -580,5 +537,5 @@ def command(argv: list[str], stdout: TextIO | None = None) -> int:
     if argv[:1] == ["listeners"]:
         return listeners_command(argv[1:], stdout)
     out = stdout or sys.stdout
-    out.write(json.dumps(error_envelope("agents", "unknown_operation", f"{' '.join(argv) or '(nothing)'} is not an agents command; try: validate, apply, schedules, listeners, set-rung, set-budget, pause, resume, pauses, wake, redirect, wake-overdue.", details={"command": " ".join(argv)}), indent=2) + "\n")
+    out.write(json.dumps(error_envelope("agents", "unknown_operation", f"{' '.join(argv) or '(nothing)'} is not an agents command; try: validate, apply, schedules, listeners, set-budget, pause, resume, pauses, wake, redirect, wake-overdue.", details={"command": " ".join(argv)}), indent=2) + "\n")
     return ERROR_EXIT_CODE

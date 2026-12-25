@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "4c62a62c-e079-405f-8c96-201f5b92c53b",
+  "issue_id": "PPY-e5ccc7d4-5481-4dd8-ad78-3d2e202d2154",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-21T19:22:41.382Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Standard prominence tier cards in core (factor out of MoM hooks)",
+    "description": "Ryan 2026-12-21: 'If there is stuff in the Machines On Machines layouts facilitating those sophisticated layouts that isn't in Papyrus then we can factor out that critical feature and make it a standard Papyrus feature.' Core already picks each Story's tier (lead/feature/minimum) from stars and age, with dwell windows and section order by recent content; but how a tier is drawn (big lead card, large feature card beside its picture, newspaper-style minimum brief; post cover/featured/line variants) lives only in MoM web/hooks.py (_tier_card, TIER_CARD_CLASSES, POST_TIER_VARIANTS, _brief_card, _large_card_classes) and MoM's theme CSS. Why core: TI and Shipped need the same layout in their own themes with no copied site code (TI epic PPY-8f0710: layout from core, no MoM code copy). Scope: tier-aware default cards plus token-driven CSS in core; no empty picture box without a picture; site hooks can still override (MoM unchanged); no stars or auto labels on public pages; docs section 'Prominence tier cards'. Then TI (PR #180) and Shipped (PR #205) switch to it.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": "PPY-1286fa84-bf7c-4562-abb2-43f919c0a000",
+    "labels": []
+  }
+}

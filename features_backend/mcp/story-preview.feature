@@ -47,3 +47,28 @@ Feature: A Story draft in the site's layout
     When the command "papyrus stories preview show <id>" runs on the command line
     Then it prints the title and version
     And with "--full" it prints the same markup the MCP result holds
+
+  # The address a draft is shared at before it is published: the Story's id address, served as a DRAFT. A site that addresses Stories by slug has none.
+  Scenario: A Story that is already live gives its public address and no preview
+    When the agent runs the command "stories preview link <id>"
+    Then the preview link has the state "published" and the address "https://news.example/essays/fords/"
+    And the preview link note distinguishes the live address from an exact editorial review
+    And nothing was written to the site's store
+
+  Scenario: A reader cannot ask for a preview link
+    Given a signed-in reader
+    When the command "stories preview link <id>" is called
+    Then it is refused as forbidden and no markup is returned
+
+  Scenario: An exact pending version gets an editorial link, never the live address
+    When the agent runs the command "stories preview link <id> --version 3"
+    Then the pending link is pinned to draft version 3 on the publication
+    And nothing was written to the site's store
+
+  Scenario: The CLI accepts the same exact revision flag
+    When the command "papyrus stories preview link <id> --version 3" runs on the command line
+    Then it prints the same editorial link as MCP
+
+  Scenario: The pending form never falls back to the live page for a published revision
+    When the agent runs the command "stories preview link <id> --version 1"
+    Then the preview link is refused and no address is returned

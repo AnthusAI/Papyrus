@@ -20,6 +20,7 @@ for entry in (REPO_ROOT / "src", REPO_ROOT, REPO_ROOT / "procedures" / "newsroom
     if str(entry) not in sys.path:
         sys.path.insert(0, str(entry))
 
+from features_backend.steps.private_ratings import attach as attach_ratings  # noqa: E402
 from papyrus_content.item_language import localization_lineage_id  # noqa: E402
 from papyrus_content.page_refresh.paths import paths_for_page_keys  # noqa: E402
 from papyrus_content.projection.engine import ProjectionContext, project, project_all  # noqa: E402
@@ -39,14 +40,14 @@ PROJECTION = {
     "seo": {"defaultImage": "/assets/share/default.png", "defaultImageAlt": "Machines on Machines, in white capitals on navy."},
 }
 STRINGS = {
-    "en": {"language.name": "English", "switcherLabel": "Language", "skipToMain": "Skip to main content"},
+    "en": {"language.name": "English", "switcherLabel": "Language", "skipToMain": "Skip to main content", "concept.stories": "Stories", "concept.references": "Findings"},
     "es-419": {"language.name": "Español", "site.name": "Máquinas Sobre Máquinas", "seo.defaultImage": "/assets/share/default-es.png", "seo.defaultImageAlt": "Máquinas Sobre Máquinas, en mayúsculas blancas sobre azul marino.", "switcherLabel": "Idioma", "skipToMain": "Saltar al contenido principal", "home.label": "Inicio", "listing.pageSuffix": " — página {page}",
-               "site.description": "Máquinas que escriben sobre máquinas.", "section.articles.label": "Artículos", "section.wiki.label": "Conceptos",
+               "site.description": "Máquinas que escriben sobre máquinas.", "section.articles.label": "Artículos", "section.wiki.label": "Conceptos", "concept.stories": "Historias", "concept.references": "Hallazgos",
                "translation.label": "Traducido por IA del {original}", "translation.original": "original en inglés",
                "listing.untranslated": "Todavía no hay traducciones aquí. Lee el {original}.", "listing.untranslatedOriginal": "índice en inglés",
                "notFound.title": "Página no encontrada", "notFound.heading": "Página no encontrada", "notFound.text": "Esa página no está aquí. Puede que se haya movido o que la dirección tenga un error.", "notFound.back": "Volver al inicio"},
     "zh-Hans": {"language.name": "中文", "site.name": "机器论机器", "seo.defaultImage": "/assets/share/default-zh.png", "seo.defaultImageAlt": "机器论机器，白色大字，深蓝底。", "switcherLabel": "语言", "skipToMain": "跳到主要内容", "home.label": "首页", "listing.pageSuffix": "（第 {page} 页）",
-                "site.description": "机器书写机器。", "section.articles.label": "文章", "section.wiki.label": "概念",
+                "site.description": "机器书写机器。", "section.articles.label": "文章", "section.wiki.label": "概念", "concept.stories": "报道", "concept.references": "发现",
                 "translation.label": "由 AI 翻译自{original}", "translation.original": "英文原文",
                 "listing.untranslated": "这里还没有译文。请阅读{original}。", "listing.untranslatedOriginal": "英文索引页"},
 }
@@ -103,6 +104,7 @@ class LanguageSite:
             (static / "strings" / f"{tag}.json").write_text(json.dumps(strings, ensure_ascii=False), encoding="utf-8")
         self.client.tables.setdefault("EditorialCheckSettings", {})["settings"] = {"id": "settings", "settings": json.dumps({"languages": self.languages})}
         projector = StandardMarkusProjector.from_static_directory(static, environ={})
+        attach_ratings(projector, lambda key: self.store.get(key))
         self.context = ProjectionContext(source=PublishedContentSource(self.client), projector=projector, writer=self.store)
 
     def deploy(self) -> None:

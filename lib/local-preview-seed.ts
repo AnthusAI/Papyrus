@@ -9,6 +9,7 @@ import { EMPTY_STORY_REPORTING_TRAIL, type ReferenceStory, type StoryReportingTr
 import { contentItemHeadStageKey, contentItemStageKeys, type ContentItemVersionRecord } from "./content-item-lifecycle";
 import { getContentItemStageDefinitions } from "./site-brand";
 import { noteProblem, stepChangeProblem, summarizeStoryChecklist, type StoryStepNote, type StoryStepRecord } from "./story-checklist";
+import { localPreviewStoryFixture } from "./local-preview-story-fixture";
 import { LOCAL_PREVIEW_TENANTS, getLocalPreviewTenantId } from "./local-preview-tenant";
 import { resolveWallTime, wallTimeOf, type ScheduleFields } from "./story-schedule";
 import type { PublishedStoryRow } from "./story-schedule-query";
@@ -55,11 +56,11 @@ function slugFromHeadline(headline: string): string {
 /** Sample ratings the preview Stories already carry (a Story's private 1-5 stars), so the board, the drawer and the editor show some. */
 /** The rating agent's suggestion on one unrated sample Story (PPY-e61642): shown under its rating in the editor until a person decides. */
 const PREVIEW_STORY_SUGGESTIONS: Readonly<Record<string, { stars: number; by: string }>> = {
-  "preview-item-lineage-copywriting-1": { stars: 4, by: "agent:rate" },
+  "preview-item-lineage-review-1": { stars: 4, by: "agent:rate" },
 };
 
 const PREVIEW_STORY_STARS: Readonly<Record<string, number>> = {
-  "copywriting-0": 4,
+  "review-0": 4,
   "published-0": 5,
   "idea-1": 2,
 };
@@ -68,24 +69,24 @@ const PREVIEW_STORY_STARS: Readonly<Record<string, number>> = {
 export const PREVIEW_CHECKLIST_TEMPLATE: readonly { key: string; title: string; command: string; required: boolean }[] = [
   { key: "coverage", title: "Check existing coverage", command: "papyrus stories coverage --story {story}", required: false },
   { key: "choose", title: "Choose the idea", command: "papyrus ideas choose-for-sections --section <section>", required: true },
-  { key: "direction", title: "Give the research direction", command: "papyrus stories assign-research --story {story} --direction-file direction.md", required: true },
+  { key: "direction", title: "Give the research direction", command: "papyrus stories assign-research {story} --body-file direction.md", required: true },
   { key: "research", title: "Research the Story", command: "papyrus assignments research-multi <assignment id>", required: true },
   { key: "outline", title: "Write the outline after the research", command: "papyrus stories write-outline --story {story}", required: true },
   { key: "draft", title: "Write the draft", command: "papyrus stories write-draft --story {story}", required: true },
-  { key: "fact_check", title: "Fact-check the draft", command: "papyrus stories citations worklist {story}", required: true },
   { key: "copy_edit", title: "Copy-edit the draft", command: "papyrus guidelines versions check <current version id>", required: true },
+  { key: "illustration", title: "Illustrate", command: "papyrus stories save-revision-from-files {story} --version-id <version-id> --body-file draft.md --images ./pictures", required: true },
+  { key: "fact_check", title: "Fact-check the draft", command: "papyrus stories citations worklist {story}", required: true },
   { key: "review_people", title: "Reviewed for readers", command: "papyrus stories steps complete {story} --step review_people --state done --note <findings>", required: true },
   { key: "review_reader_agents", title: "Reviewed for AI reader agents", command: "papyrus stories steps complete {story} --step review_reader_agents --state done --note <findings>", required: true },
   { key: "review_search", title: "Reviewed for search", command: "papyrus stories steps complete {story} --step review_search --state done --note <findings>", required: true },
   { key: "review_social", title: "Reviewed for social previews", command: "papyrus stories steps complete {story} --step review_social --state done --note <findings>", required: true },
   { key: "concepts", title: "Associate with relevant Concepts", command: "papyrus stories concepts link {story} --concept \"Name\" --note <why>", required: true },
   { key: "related_content", title: "Add related associations", command: "papyrus stories links suggest {story}", required: true },
-  { key: "illustration", title: "Illustrate", command: "papyrus stories save-revision-from-files {story} --version-id <version-id> --body-file draft.md --images ./pictures", required: true },
   { key: "rated", title: "Rate the Story", command: "papyrus stories set-rating {story} --version-id <version-id> --revision <revision> --stars <1-5>", required: true },
   { key: "publish", title: "Publish the Story", command: "papyrus stories publish --id <item id>", required: false },
 ];
 /** Mirrors TEMPLATE_VERSION in src/papyrus_content/newsroom_process.py; scripts/test-story-checklist.ts checks the two agree. */
-export const PREVIEW_CHECKLIST_TEMPLATE_VERSION = 8;
+export const PREVIEW_CHECKLIST_TEMPLATE_VERSION = 10;
 const PREVIEW_CHECKLIST_EVIDENCE_SOURCES: Record<string, string> = {
   choose: "the Story's stage", direction: "the research direction", research: "the research packet", outline: "the outline", draft: "the draft version",
   fact_check: "the citation check", copy_edit: "the copy-edit check", illustration: "the approved cover", rated: "the editor's star rating", publish: "publishing",
@@ -93,7 +94,7 @@ const PREVIEW_CHECKLIST_EVIDENCE_SOURCES: Record<string, string> = {
 
 /** Notes the preview steps already carry, so the panel shows an open, a closed and a crowded step: the log is newest last. */
 function previewNotesFor(lineageId: string, key: string): StoryStepNote[] {
-  if (lineageId !== "preview-item-lineage-copywriting-0") return [];
+  if (lineageId !== "preview-item-lineage-review-0") return [];
   if (key === "review_people") return [
     { at: "2026-10-01T05:30:00.000Z", actorKind: "agent", actorLabel: "AI", text: "Headline and dek agree with the opening paragraph." },
     { at: "2026-10-01T06:10:00.000Z", actorKind: "person", actorLabel: "Preview editor", text: "The second section is long. Leave it for now, but trim it if the Story runs again.\nThe quotation in the fourth paragraph needs its source named." },
@@ -107,9 +108,9 @@ function previewNotesFor(lineageId: string, key: string): StoryStepNote[] {
 
 /** How far each preview Story's checklist has got, so a card and a panel show open, done, skipped and not-applicable steps. */
 function previewChecklistFor(stageKey: string, headlineIndex: number, lineageId: string): StoryStepRecord[] {
-  const stageOrder = ["idea", "assignment", "reporting", "copywriting", "illustration", "typesetting", "published"];
+  const stageOrder = ["idea", "reporting", "review", "published"];
   const reached = Math.max(0, stageOrder.indexOf(stageKey));
-  const doneBy = (key: string): number => ({ coverage: 1, choose: 1, direction: 1, research: 2, outline: 2, draft: 3, fact_check: 3, copy_edit: 3, concepts: 6, related_content: 6, illustration: 6, rated: 6, publish: 6 } as Record<string, number>)[key] ?? 99;
+  const doneBy = (key: string): number => ({ coverage: 1, choose: 1, direction: 1, research: 2, outline: 2, draft: 2, copy_edit: 2, illustration: 2, fact_check: 3, concepts: 3, related_content: 3, rated: 3, publish: 3 } as Record<string, number>)[key] ?? 99;
   return PREVIEW_CHECKLIST_TEMPLATE.filter((entry) => entry.key !== "coverage" || stageKey === "idea").map((entry, index): StoryStepRecord => {   // the coverage step is about the pitch: only a Story at the idea stage has it
     const base = {
       id: `step-${lineageId}-${entry.key}`, storyLineageId: lineageId, stepKey: entry.key, stepOrder: index, templateVersion: PREVIEW_CHECKLIST_TEMPLATE_VERSION,
@@ -121,10 +122,10 @@ function previewChecklistFor(stageKey: string, headlineIndex: number, lineageId:
         ? { ...base, state: "not_applicable", actorKind: "person", actorLabel: "Preview editor", changedAt, reason: "This Story has no image to preview." }
         : { ...base, state: "done", actorKind: "agent", actorLabel: "Reviewing agent", changedAt, note: "Read as a reader would: the headline, deck and first paragraph hold up." };
     }
-    if (entry.key === "outline" && reached >= 3 && headlineIndex === 0) {
+    if (entry.key === "outline" && reached >= 2 && headlineIndex === 0) {
       return { ...base, state: "skipped", actorKind: "person", actorLabel: "Preview editor", changedAt, reason: "The editor wrote the draft straight from the reporting notes." };
     }
-    if (entry.key === "review_people" && reached === 3 && headlineIndex === 0) {
+    if (entry.key === "review_people" && reached === 2 && headlineIndex === 0) {
       return { ...base, state: "done", actorKind: "person", actorLabel: "Preview editor", changedAt, note: "Reads clearly; the second section is long but earns its length." };
     }
     if (reached >= doneBy(entry.key) && !entry.key.startsWith("review_")) {
@@ -140,6 +141,8 @@ const previewChecklistChanges = new Map<string, StoryStepRecord[]>();
 function previewChecklistOf(lineageId: string): StoryStepRecord[] {
   const changed = previewChecklistChanges.get(lineageId);
   if (changed) return changed;
+  const fixtureStory = localPreviewStoryFixture()?.stories.find(story => story.lineageId === lineageId);
+  if (fixtureStory) return previewChecklistFor(fixtureStory.stage, 1, lineageId);
   const match = /^preview-item-lineage-(.+)-(\d+)$/.exec(lineageId.split("--")[0]);   // a sample localization (`{original}--{language}`) has its original's checklist
   return match ? previewChecklistFor(match[1], Number(match[2]), lineageId) : [];
 }
@@ -182,17 +185,17 @@ const DAY = 24 * HOUR;
 
 /**
  * Fake schedules for the sample Stories, placed relative to the start of today (UTC) so the board and the Schedule page always have something this week:
- * scheduled, overdue (a scheduled time that has passed) and blocked (superseded by a newer version), and several Stories in one week. The sample people are fictional.
+ * scheduled, overdue (a scheduled time that has passed) and blocked (the newest version could not be published at its time), and several Stories in one week. The sample people are fictional.
  */
 function seededScheduleFields(now: Date = new Date()): Record<string, ScheduleFields> {
   const today = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
   const at = (days: number, hours: number) => new Date(today + days * DAY + hours * HOUR).toISOString();
   const by = "Preview editor";
   return {
-    "preview-item-lineage-copywriting-0": { scheduledPublishAt: at(1, 14), scheduleState: "scheduled", scheduledBy: by, scheduledAt: at(0, 1) },
-    "preview-item-lineage-copywriting-1": { scheduledPublishAt: at(2, 18), scheduleState: "scheduled", scheduledBy: by, scheduledAt: at(0, 1) },
-    "preview-item-lineage-illustration-0": { scheduledPublishAt: at(0, -6), scheduleState: "scheduled", scheduledBy: by, scheduledAt: at(-2, 1) },
-    "preview-item-lineage-illustration-1": { scheduledPublishAt: at(3, 13), scheduleState: "blocked", scheduledBy: by, scheduledAt: at(-1, 1) },
+    "preview-item-lineage-review-0": { scheduledPublishAt: at(1, 14), scheduleState: "scheduled", scheduledBy: by, scheduledAt: at(0, 1) },
+    "preview-item-lineage-review-1": { scheduledPublishAt: at(2, 18), scheduleState: "scheduled", scheduledBy: by, scheduledAt: at(0, 1) },
+    "preview-item-lineage-review-2": { scheduledPublishAt: at(0, -6), scheduleState: "scheduled", scheduledBy: by, scheduledAt: at(-2, 1) },
+    "preview-item-lineage-review-3": { scheduledPublishAt: at(3, 13), scheduleState: "blocked", scheduledBy: by, scheduledAt: at(-1, 1) },
   };
 }
 
@@ -293,18 +296,36 @@ function createLocalPreviewLocalizationVersions(): ContentItemVersionRecord[] {
 
 /** The localizations of one sample Story's language group, as the language-group index returns them (lib/story-localizations.ts). */
 export function createLocalPreviewLocalizationRows(languageGroupId: string): ContentItemVersionRecord[] {
+  const fixtureStory = localPreviewStoryFixture()?.stories.find(story => story.lineageId === languageGroupId);
+  if (fixtureStory) return (fixtureStory.translations ?? []).map(translation => ({
+    id: `${translation.lineageId}-v${translation.versionNumber}`, lineageId: translation.lineageId, versionNumber: translation.versionNumber, stage: translation.stage,
+    headStageKey: contentItemHeadStageKey({ stage: translation.stage, versionState: "current" }), type: fixtureStory.type, status: translation.status, title: fixtureStory.title,
+    headline: fixtureStory.title, slug: translation.lineageId, section: fixtureStory.section, updatedAt: translation.updatedAt, versionCreatedBy: "AI", versionState: "current",
+    language: translation.language, languageGroupId, syncState: "current", metadata: {},
+  }));
   return createLocalPreviewLocalizationVersions().filter(version => version.languageGroupId === languageGroupId);
 }
 
 export function createLocalPreviewContentItemVersions(): ContentItemVersionRecord[] {
+  const fixture = localPreviewStoryFixture();
+  if (fixture) return fixture.stories.map(story => ({
+    id: story.id, lineageId: story.lineageId, versionNumber: Number(/-v(\d+)$/.exec(story.id)?.[1] ?? 1),
+    stage: story.stage, headStageKey: contentItemHeadStageKey({ stage: story.stage, versionState: "current" }), type: story.type,
+    language: story.language ?? "en", languageGroupId: story.lineageId, status: story.status, title: story.title, headline: story.headline ?? story.title,
+    slug: story.slug, section: story.section, updatedAt: story.updatedAt, versionCreatedBy: "AI", starRating: story.starRating ?? null,
+    metadata: { checklist: summarizeStoryChecklist(previewChecklistOf(story.lineageId), PREVIEW_CHECKLIST_TEMPLATE.filter(entry => entry.required).map(entry => entry.key), PREVIEW_CHECKLIST_TEMPLATE_VERSION) },
+  }));
   return [...createLocalPreviewOriginalVersions(), ...createLocalPreviewLocalizationVersions()];
 }
+
+/** Which positions of the sample headlines each stage shows, so a stage keeps its sample Stories when the stages change: review shows the two pairs that were once copywriting and illustration. */
+const SEED_HEADLINE_POSITIONS: Readonly<Record<string, readonly number[]>> = { idea: [0], reporting: [1], review: [2, 3], spiked: [5], held: [6], published: [7] };
 
 function createLocalPreviewOriginalVersions(): ContentItemVersionRecord[] {
   const stageKeys = contentItemStageKeys(getContentItemStageDefinitions());
   return stageKeys.flatMap((stageKey, stageIndex) => {
     const tenantHeadlines = headlinesForSelectedTenant();
-    const headlines = tenantHeadlines[stageIndex % tenantHeadlines.length];
+    const headlines = (SEED_HEADLINE_POSITIONS[stageKey] ?? [stageIndex]).flatMap(position => tenantHeadlines[position % tenantHeadlines.length]);
     return headlines.map((headline, headlineIndex) => {
       const slug = slugFromHeadline(headline);
       return {
@@ -440,14 +461,19 @@ export function createLocalPreviewEditableArticle(id: string): EditableArticle |
   const version = createLocalPreviewContentItemVersions().find(candidate => candidate.id === id);
   if (!version) return null;
   const headline = version.headline || version.title || version.slug;
+  const fixture = localPreviewStoryFixture();
+  const written = fixture?.articles.find(article => article.id === id);
+  const dek = fixture?.stories.find(story => story.id === id)?.dek;
   return {
     id: version.id,
     lineageId: version.lineageId,
     type: version.type,
     section: version.section ?? null,
     slug: version.slug,
-    frontMatterYaml: `title: ${headline}\nsection: ${version.section ?? ""}`,
-    bodyMarkus: `# ${headline}\n\nThe local preview shows this story's record. Its full body text is loaded from the live backend.`,
+    frontMatterYaml: written?.frontMatter ?? (fixture
+      ? `title: ${JSON.stringify(headline)}\nsection: ${version.section ?? ""}${dek ? `\ndek: ${JSON.stringify(dek)}` : ""}`
+      : `title: ${headline}\nsection: ${version.section ?? ""}`),
+    bodyMarkus: written?.bodyMarkus ?? `# ${headline}\n\nThe local preview shows this story's record. Its full body text is loaded from the live backend.`,
     contentHash: null,
     status: version.status === "published" ? "published" : "draft",
     versionNumber: version.versionNumber,
@@ -560,7 +586,12 @@ function previewResearchAssignments(): TrailAssignment[] {
 
 export function createLocalPreviewReportingTrail(lineageId: string): StoryReportingTrail {
   const saved = previewSavedVersions.get(lineageId) ?? [];
-  const references = lineageId === PREVIEW_BASED_ON.storyLineageId ? [previewBasedOnReference()] : [];
+  const fixtureReferences = localPreviewStoryFixture()?.articles.find(article => article.lineageId === lineageId)?.links?.references ?? [];
+  const references = lineageId === PREVIEW_BASED_ON.storyLineageId ? [previewBasedOnReference()] : fixtureReferences.flatMap((reference): TrailReference[] =>
+    reference.role === "based_on" || reference.role === "consulted" || reference.role === "cited" ? [{
+      relationId: `preview-${reference.referenceLineageId}`, predicate: "uses_evidence", referenceId: reference.referenceLineageId, referenceLineageId: reference.referenceLineageId,
+      title: reference.title, sourceUri: null, siteName: null, previewImageUrl: null, role: reference.role, note: null, citationKey: reference.citationKey, addedBy: null, addedAt: null,
+    }] : []);
   const assignments = [...(previewAssignments.get(lineageId) ?? []), ...(lineageId === PREVIEW_BASED_ON.storyLineageId ? previewResearchAssignments() : [])];
   const basedOn = lineageId === PREVIEW_BASED_ON.storyLineageId;
   return { ...EMPTY_STORY_REPORTING_TRAIL, versions: saved, references, assignments, threads: basedOn ? [previewStoryThread()] : [], agentNotes: basedOn ? previewAgentNotes() : [] };
@@ -582,7 +613,7 @@ function previewAgentNotes(): TrailAgentNote[] {
 
 export function createLocalPreviewStoriesForReference(referenceLineageId: string): ReferenceStory[] {
   if (referenceLineageId !== PREVIEW_BASED_ON.referenceLineageId) return [];
-  return [{ relationId: "preview-story-reference-relation", itemId: PREVIEW_BASED_ON.storyLineageId, lineageId: PREVIEW_BASED_ON.storyLineageId, title: PREVIEW_BASED_ON.storyTitle, stage: "copywriting", role: "based_on" }];
+  return [{ relationId: "preview-story-reference-relation", itemId: PREVIEW_BASED_ON.storyLineageId, lineageId: PREVIEW_BASED_ON.storyLineageId, title: PREVIEW_BASED_ON.storyTitle, stage: "reporting", role: "based_on" }];
 }
 
 export function createLocalPreviewMediaAssets(_itemId: string): MediaAssetRecord[] {

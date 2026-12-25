@@ -1,6 +1,6 @@
 # Reporting on a story: drafts, references and messages
 
-After copywriting come the illustration and typesetting stages, which have no agent or command of their own: see [story-illustration-typesetting.md](story-illustration-typesetting.md). The whole sequence is in [story-procedure.md](story-procedure.md).
+Illustration and typesetting are development steps at the reporting stage, and typesetting has no agent or command of its own: see [story-illustration-typesetting.md](story-illustration-typesetting.md). The whole sequence is in [story-procedure.md](story-procedure.md).
 
 A story is an `Item` lineage (see `content-item-lifecycle.md`). Everything an agent or editor records while reporting
 it hangs off the story's **lineage id**. A story’s spime brings these changes together for editors and supplies the published timeline that readers can inspect. [Story spimes](story-spimes.md)
@@ -66,7 +66,7 @@ What counts as a picture:
 - the card pictures in the front matter (`image`, `cover`, `ogImage`, `thumbnail` and their Night counterparts `imageDark`, `coverDark`, `thumbnailDark`): a file name found in the folder is stored and replaced by its stored path (`imageDark: cover.dark.png` goes with `image: cover.png` as its dark twin), and a stored path whose picture was numbered (`assets/<slug>/chart.png` became `chart-2.png` because the folder now holds a different `chart.png`) is moved to the new path, so the card and the social image name the file that was just stored. A web address and a rendition path are left alone. A dry run lists each move as `front-matter`. Spec: `features_backend/stories/story-version-images.feature`.
 - on the site, a card, a hero or any `<img>` whose address is a stored picture with renditions shows the rendition the article page shows (`features_backend/site/card-rendition-images.feature`), so a card never depends on the original file being in the site store; the social image tags keep the picture as written.
 
-A text change to a Story that already has pictures needs no `--images`: `stories save-revision` and `stories update` (title, subtitle, blurb, slug, section, type), from the hosted tools or the command line, give the new version a `MediaAsset` row for every stored picture the body and front matter still name, in the same DynamoDB transaction that writes the version, and a picture the text no longer names is not carried. `stories save-revision-from-files` without `--images` saves through the same transaction. A picture the Story does not store is refused by path before anything is written; a text that names more pictures than one transaction holds (97) is refused in words. Spec: `features_backend/stories/story-save-keeps-pictures.feature`.
+A text change to a Story that already has pictures needs no `--images`: `stories save-revision` and `stories update` (title, dek, blurb, slug, section, type), from the hosted tools or the command line, give the new version a `MediaAsset` row for every stored picture the body and front matter still name, in the same DynamoDB transaction that writes the version, and a picture the text no longer names is not carried. `stories save-revision-from-files` without `--images` saves through the same transaction. A picture the Story does not store is refused by path before anything is written; a text that names more pictures than one transaction holds (97) is refused in words. Spec: `features_backend/stories/story-save-keeps-pictures.feature`.
 
 Everything is checked before any upload: at most 10 MB per file; a PNG, JPEG, GIF, WebP, AVIF or SVG picture; and a dark
 version whose width-to-height ratio is within 0.5% of the light one's. A rejection names each bad file and uploads and
@@ -185,7 +185,7 @@ publish. The republished page's source-version marker restarts at 1, because unp
 
 The `write` line prints only after the move was saved (a failed move prints no `write` line); `--dry-run` prints its `dry run` line. `stories create`, `stories save-revision`, `stories references link` and `stories update` follow the same rule.
 
-This is the same `Item.stage` update a card move makes. The stage must be one of the content item stages (`idea`, `assignment`, `reporting`, `copywriting`, `illustration`, `typesetting`, `published`, `held`, `spiked`). The move is recorded on the latest version's `metadata.stageMoves` (who, when, from, to and why), which `stories show` lists and the Reporting trail shows under Stage moves; it posts no Message. The `moveStoryStage` GraphQL mutation (input `{ lineageId, stage, reason }`, editor groups) does the same for browser and agent clients.
+This is the same `Item.stage` update a card move makes. The stage must be one of the content item stages (`idea`, `reporting`, `review`, `published`, `held`, `spiked`; `review` is refused while a development step is open). The move is recorded on the latest version's `metadata.stageMoves` (who, when, from, to and why), which `stories show` lists and the Reporting trail shows under Stage moves; it posts no Message. The `moveStoryStage` GraphQL mutation (input `{ lineageId, stage, reason }`, editor groups) does the same for browser and agent clients.
 
 The new `Item` row gets `versionNumber` n+1, `previousVersionId`, `versionCreatedBy`, `versionCreatedAt` and
 `changeReason`; the previous latest version becomes `superseded`. The editor preview always shows the **latest**
@@ -234,16 +234,23 @@ offered here).
 
 The command line has no `--undo`: `retire` takes only `--version-id`, `--revision`, `--reason` and `--dry-run`. `plan_retire(..., undo=True)` in `src/papyrus_content/story_retire.py` can clear `retiredInto`, move the story out of the retired stage and publish the retired version again, but no command calls it.
 
-## References: consulted versus cited
+## References: one link, an optional role
 
-Attach a reference as soon as you read it. One link exists per story and reference. Its `role` says what the reference
-became:
+Attach a reference as soon as you read it, or whenever it belongs with the story. This is the one story-to-Reference link (PPY-dd24cc, Ryan 2026-12-14): the command line and the
+connector (`papyrus` and `papyrus_write` over MCP) run the same `stories references link` and `stories references unlink`, from one definition in `command_registry.py`, and
+both store the same `uses_evidence` relation. There is no second link for "read this source too": the older story-to-Reference `see_also` relation and the `see_also_references`
+field of `papyrus_link_stories` are gone, with no alias. One link exists per story and reference. Its `role` is an **optional label**: the ones this page names, or any short
+label of letters and digits (`See also` and `see-also` are stored as `see_also`); a link with no role has none. Linking again changes the role, and linking again with no role keeps it.
+A link, like an unlink, asks the site to render the published page again with no purge, so a Reference linked by either tool shows on the page after a refresh within about five minutes.
+Every linked, accepted Reference shows on the Story page's Related findings rail whatever its role; see [what the rail shows](surfable-site.md#the-related-findings-rail).
 
 * `consulted`: found or reviewed during reporting. It may or may not appear in the article.
 * `cited`: it is a citation in the article. Give the Markus citation key so the link and the text agree.
 * `based_on`: the story is made from this Reference. Every path that makes a story from a Reference writes it, and a later `consulted` or `cited` link never replaces it ([core rules](reference-curation-pipeline.md#6a-stories-based-on-a-reference-core-rules)).
+* `see_also`, or any other label: a Reference that goes with the story without being part of the reporting trail ("read this source too"). The migration `papyrus system content migrate-reference-links` gave the old see-also links this role.
 
 ```bash
+papyrus stories references link <lineage> --reference <reference id>
 papyrus stories references link <lineage> --reference <reference id> \
   --role consulted --note "primary source, sandbox escape write-up"
 papyrus stories references link <lineage> --reference <reference id> \
@@ -290,23 +297,12 @@ Agents use the same code through `papyrus_link_stories(story, see_also_stories[]
 `papyrus_newsroom/tactus_tools.py`, available to every procedure that loads the `papyrus` toolset) and the MCP-shaped `papyrus_link_stories`
 (`story_signals_mcp.py`, `additionalProperties: false`, no relation field). Neither has any field for a relation type. No server registers the MCP-shaped table today.
 
-**Linking a story to a Reference ("read this source too").** The same `see_also` also runs from a story to a Reference: a looser association than citing or consulting
-(`uses_evidence` stays the reporting trail and is never shown as a related Reference). It is directional, story to Reference, one `SemanticRelation` written by
-`reference_links.link_item_reference_see_also` (metadata `kind: item.reference-link`, deterministic id from the predicate, the story lineage and the Reference lineage,
-`relationState` `current`, the same provenance, `addedBy`, `addedAt` and `note`). It is idempotent (an existing edge writes nothing), never flips a rejected edge back,
-and refuses a Reference that is not accepted, because only accepted References are shown on the page.
-
-```bash
-papyrus stories related link <lineage-or-slug> --reference <reference-id> [--reference <...>] [--to <lineage-or-slug>] [--note TEXT] [--dry-run] [--json]
-```
-
-All Reference ids are checked before anything is written; if one does not exist or is not accepted the command stops with a plain message naming it and writes nothing (no
-override). Each line prints the Reference's title, host and curation status. `stories show` lists them (`see-also-reference` lines; `--json` as `relatedReferences`). Agents
-pass `see_also_references[]` to `papyrus_link_stories` (Tactus and the MCP-shaped table). The site build reads these edges into `page.related_references`
-([surfable site](surfable-site.md)). `stories list-link-problems` treats a current edge to an accepted Reference as official and flags a state that is not `current`, a wrong kind, a
-Reference that is missing or not accepted, and any other story-to-Reference predicate than `uses_evidence` and `see_also`.
-
-**Deploy.** `see_also` is a new seeded relation type. A site accepts the row without it (`relationTypeId` is a plain id and `predicate` a free string; the seed now also allows a Reference object), but its relation-type table should hold it: on each site run `papyrus knowledge concepts import-relation-types --config corpora/papyrus-semantic-relation-types.yml` (an idempotent upsert of the seeds; the CLI must be the release that carries the new seed). No schema change, no backfill (no `see_also` row exists yet).
+**Moving the old see-also links (PPY-dd24cc).** `papyrus system content migrate-reference-links` (operator lane, `papyrus --auth iam`) is a dry run unless `--apply` is given. It finds
+every current story-to-Reference `see_also` edge (kind `item.reference-link`) through the reference-link feed index, writes the same pair as the `uses_evidence` link with the role
+`see_also` (the note, who added it and when carry over), and retires the old edge as `superseded` (nothing is deleted). A pair that already has a link keeps its role. It prints the
+counts first: old edges, how many it would link, how many Stories, and the evidence links by role. It is idempotent and resumable. Cited and consulted links need no change; project the
+site again afterwards (`papyrus system pages project --reconcile`, dry run first) so every rail shows what it should. `stories list-link-problems` flags a leftover see-also edge to a
+Reference as a `wrong predicate`. Spec: `features_backend/stories/story-reference-links.feature`.
 
 **Removing a link is not a command.** The editor and administrator groups can create a `SemanticRelation` but never update or delete one, so removal
 needs a backend change: a `status` (or `relationState: retired`) field written through a new route like `setStoryReferenceRole`
@@ -358,7 +354,7 @@ writes `tagged_with` through the site's `createReferenceLink`, which also accept
 
 `papyrus stories list-link-problems [--story ...] [--json]` and `papyrus references list-link-problems (--reference ID | --corpus-id ID) [--json]` are read only audits. They list every
 story-to-story, story-to-concept and Reference-to-concept relation that is not the official shape: a wrong predicate or kind, a state that is not `current`, a concept that
-is missing, not accepted or without a public page, a story target that is not published, a legacy `related_to` tag (`--legacy-only` lists only those and counts them; a `superseded` row is not reported), and duplicate pairs. `mentions` to an accepted
+is missing, not accepted or without a public page, a story target that is not published, a link in the Story's text to one of the site's own Stories that has no id or whose id names no published Story (a `text link:` row with the id address when one Story clearly matches; it needs the site's `projection.json`, `PAPYRUS_SITE_STATIC_DIR`, and a site addressed by id, and reads each Story's text once), a legacy `related_to` tag (`--legacy-only` lists only those and counts them; a `superseded` row is not reported), and duplicate pairs. `mentions` to an accepted
 concept is an accepted shape. Fixing is out of scope. Cost: the stories audit reads the published-story summaries once, then three index reads per story (25 keys to a
 request) and one batched concept read; the References audit reads the corpus's accepted References through `referencesByCurationStatusKey` and the same three index reads
 per Reference (827 References: about 100 relation requests), with no table scan. Specs: `features_backend/knowledge/concept-tags.feature`.
@@ -380,10 +376,10 @@ concepts add: a confirmed concept link (`related_to`, `same_as`, `alias_of` betw
 together with one of the story's on the newest 60 published stories and accepted References that carry it about 0.3 times a lift-based strength (so hubs do not dominate;
 at least 2 shared carriers and lift 1.5). Then every published article, post and accepted Reference that carries any of those concepts is scored: the sum of the concept's
 weight times its rarity (`ln((N+1)/(df+1))`), a mention counting 0.6 of a tag, with up to 10% more for recent content. A concept carried by more than 25% of the published
-stories counts at a low weight. Left out: the story itself, stories already linked by `see_also` in either direction, References already linked by `uses_evidence` (any role)
-or a `see_also` edge from the story, unpublished stories, References that are not accepted, and concepts that are not accepted. Output is grouped **See also**
+stories counts at a low weight. Left out: the story itself, stories already linked by `see_also` in either direction, References already linked by `uses_evidence` (any role),
+unpublished stories, References that are not accepted, and concepts that are not accepted. Output is grouped **See also**
 (articles), **Posts** and **Related findings** (References), top 5 each by default: score, title, type, date or host, the shared concepts by readable name, the path
-(`direct` or `via A, then B`), and the exact ready command (`papyrus stories related link <lineage> --to <lineage>` or `--reference <id>`). A story with no accepted
+(`direct` or `via A, then B`), and the exact ready command (`papyrus stories related link <lineage> --to <lineage>` or `papyrus stories references link <lineage> --reference <id>`). A story with no accepted
 concept says so; tag it first with `link-concept`. The last line is the request count (about 20 to 35 for one story on the live Machines on Machines site; no table is
 scanned: indexes and 25-key batched gets only).
 
@@ -401,7 +397,7 @@ signed-in editor lane has no embedding key (unlike `references search`, which em
 that explanation instead of a raw HTTP 401. A server-side lane (a new query field next to `searchReferences`) is a follow-up. Name matches, `--list`, `concepts related` and
 `suggest-links` need no key. It says plainly when the index has no concept vectors or is missing some accepted concepts, and prints the `knowledge-vector-index --action sync` command that
 repairs it. `--list` prints every accepted concept alphabetically. Agent tools (read only, closed argument lists): `papyrus_suggest_links`, `papyrus_related_concepts`,
-`papyrus_search_concepts` (Tactus `tactus_tools.py` and `story_signals_mcp.py`). The story checklist has a **Related content** step (`related_content`, not required) that
+`papyrus_search_concepts` (Tactus `tactus_tools.py` and `story_signals_mcp.py`). The story checklist has a **Related content** step (`related_content`, measured from the Story's links; see docs/story-procedure.md) that
 points here. Code: `src/papyrus_content/link_suggestions.py`, `concept_search.py`; specs: `features_backend/knowledge/suggest-links.feature`.
 
 **`suggest-associations` (no search phrases to invent).** `suggest-links` needs concepts the story already carries. `papyrus stories suggest-associations --story X` (or
@@ -411,9 +407,20 @@ ranked by rarity and position (title over summary over body); no model, no embed
 vector index, the concepts nearest the text by meaning are added, otherwise one `NOTE` line says it matched by name only (a server-side concept query is still the follow-up above).
 (2) The top concepts seed the `suggest-links` graph pass (weight 0.4 to 0.8, below a curated tag), so related articles, posts and References are ranked even for an untagged
 item. Every concept and candidate prints its exact `link-concept` / `link-story` command; a concept the item already carries is marked `already tagged`. For a Reference the
-related stories carry `papyrus stories related link <candidate> --reference <id>`, and its own text comes from the curation card and stored text (title alone if those
+related stories carry `papyrus stories references link <candidate> --reference <id>`, and its own text comes from the curation card and stored text (title alone if those
 cannot be read). Read only: it never writes a relation (it does not use `references suggest-links`). Code: `src/papyrus_content/association_suggestions.py`; specs:
 `features_backend/knowledge/suggest-associations.feature`.
+
+## The dek and the blurb are different fields
+
+A Story's front matter has two descriptive lines on purpose (Ryan, 2026-11-10), and there is no `subtitle` field.
+
+| Field | What it is | Where readers see it | How to write it |
+| --- | --- | --- | --- |
+| `dek` | The subtitle: the line under the headline | The article page, as part of the article, flowing from the headline into the opening paragraph; also feeds, boards and announcements through the Item's `deck` | Continues the headline; never repeats it or the opening |
+| `blurb` | The standalone summary | Cards, index pages, the board and search results, out of context | Stands alone: a reader who has not seen the headline still understands it |
+
+Never copy one into the other. The console's article editor has a Dek field and a Blurb field; `papyrus stories update --dek` and `--blurb` (and the MCP `story_update`) write the same two keys, so what an editor changes is what the page draws. A site's templates draw `dek` under the headline and `blurb` on cards (Anth.us does, from its Papyrus-native Stories). The older spellings `deck`, `standfirst` and `description` are still read as the dek when `dek` is absent; saving a dek removes a leftover `deck` so one key remains. Writing guidance for authors and agents: `papyrus guide write-story`, "Write the dek and the blurb differently".
 
 ## Notes: people write Messages, agents write agent notes
 
@@ -485,11 +492,12 @@ papyrus assignments show --assignment <id>
 An editor can attach a research assignment, with their own direction, to a Story. The assignment works on the Story's lineage, in the Story's section.
 
 ```bash
-papyrus stories assign-research --story <lineage> --direction "Find the court rulings on model output" \
-  [--direction-file direction.md] [--type research.multi] [--title "..."] [--dry-run]
+papyrus stories assign-research <lineage> --body-file direction.md [--type research.multi] [--title "..."]
 ```
 
-The run opens and reads the sources it finds; its packet lists any it could not open ([what a run reads](automated-publication-research-workflow.md#multi-search-research-researchmulti)). The assignment is open, its type defaults to `research.multi`, its title to the Story's title, its `instructions` and `metadata.direction` hold the direction, and its `metadata.contextProfile` is `reporter`. An `AssignmentEvent` records the creation. A Story at the `idea` stage moves to `assignment` through the recorded stage move (`stories show` lists it); a Story at any other stage stays where it is. The command does not fire stage-entry triggers; run `papyrus stories fire-triggers` if the stage should start one. `--dry-run` writes nothing.
+An editor's sign-in is enough, a person's or an agent's in that session, on the command line and on the hosted tools (the direction is the `direction` argument there). A finished research packet goes onto the Story the same way: `papyrus assignments apply-research-packet <assignment> --body-file packet.json [--research-mode MODE] [--dry-run]`.
+
+The run opens and reads the sources it finds; its packet lists any it could not open ([what a run reads](automated-publication-research-workflow.md#multi-search-research-researchmulti)). The assignment is open, its type defaults to `research.multi`, its title to the Story's title, its `instructions` and `metadata.direction` hold the direction, and its `metadata.contextProfile` is `reporter`. An `AssignmentEvent` records the creation. A Story at the `idea` stage moves to `assignment` through the recorded stage move (`stories show` lists it); a Story at any other stage stays where it is. The command does not fire stage-entry triggers; run `papyrus stories fire-triggers` if the stage should start one. 
 
 ### Assigning research in the newsroom
 

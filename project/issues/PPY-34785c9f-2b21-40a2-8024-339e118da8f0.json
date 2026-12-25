@@ -3,17 +3,114 @@
   "title": "Section decisions use editor-filed neighbours as evidence and as the gate",
   "description": "Ryan approved 2026-12-13 from the backtest PPY-f41e27 (10 nearest editor-filed References, similarity-weighted majority Section: 84.6% leave-one-out; 96% when the share is at least 70%; 100% unanimous; about 50% below 70%).\n\nDesign (docs/reference-auto-section.md, 'Neighbour evidence'): one shared module src/papyrus_content/reference_neighbours.py. For a Reference with a summary vector, one S3 Vectors query (the 100 nearest accepted References in its corpus, the most one query returns), then point reads of the candidates' rows, nearest first, until 10 have a Section a PERSON set (actor kind human, or none recorded; never cyclotron/agent/rule, so the selector never learns from itself). Returns each neighbour's Section and similarity and the similarity-weighted share per Section. No vector, or fewer than 10 editor-filed neighbours: 'not available' with the code and reason, never an empty result. Callers outside the site function ask through a new referenceNeighbours mutation of the site's data API, answered by content-actions (which already holds the index and grants), so no runner or CLI IAM change.\n\nSelector: the neighbour sentence ('8 of the 10 closest editor-filed References are in Security, 2 in Music.') is added to the Reference text of each Section decision. A Section is set automatically only when the selector's choice clears its learned threshold AND equals the neighbours' majority with a share of at least 70% (SECTION_AGREEMENT_SHARE, the measured cut). Otherwise left for an editor with the reason (run reason neighbours_disagree); a machine tag the neighbours no longer support is cleared. Where evidence is unavailable the current behaviour stands and the Section's reason records the neighbour check was not available. The Section proof reports selector.neighbourAgreement (overall, at/above and below the cut, unanimous, not-available by reason).\n\nNo numbers beyond the measured k=10 and 70%; documented with the backtest as their source.",
   "type": "story",
-  "status": "in_progress",
+  "status": "closed",
   "priority": 2,
   "assignee": null,
   "creator": null,
   "parent": "PPY-2bb2a998-1ac7-45ae-b0b0-83b96f1369c4",
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "7c4ca6db-616b-4e2c-84b5-ffbbd8304c75",
+      "author": "home",
+      "text": "Board sweep 2026-12-14 (Ryan: close completed issues). Open. No merged PR or live check recorded in this sweep for the neighbour-evidence module; nothing verified.",
+      "created_at": "2026-12-15T01:19:11.736623Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude-code",
+        "model": "claude-sonnet-5-5",
+        "name": "board-sweep"
+      }
+    },
+    {
+      "id": "d3872f27-305d-4dfe-bc4b-ffa9cb4b63e4",
+      "author": "home",
+      "text": "Checked 2026-12-15. Code: merged as PR #2705 (feature/PPY-f41e27-section-neighbours, commit 88dacbe8d: reference_neighbours.py, the referenceNeighbours mutation on content-actions, the selector gate, selector.neighbourAgreement in the Section proof), first released in 6.25.0 (v6.25.0, 12-13 07:56 ET); it reached MoM with 6.26.0 (release #557, 12-13 14:31 ET), so it is in 6.34.1. Specs: features_backend/references/section-neighbours.feature, reference_neighbours_test.py.\nLive check NOT possible yet: of the 163 References accepted on MoM since 12-13 with section data, 43 have a Section set by an agent (via 'references create'; no curationSectionReason, no decision relation) and none by the cyclotron selector, so there is no selector decision whose evidence sentence ('8 of the 10 closest editor-filed References...') can be read. The selector only sets a Section after an approved Section proof gives a threshold; no proof-based decision has happened since the deploy. Remaining: run the Section proof (papyrus references prove-site-sections --apply, an operator-lane write) so neighbourAgreement is reported, and read the first selector decision's evidence. Leaving open for that.\n",
+      "created_at": "2026-12-15T19:20:58.741948Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude-code",
+        "model": "claude-sonnet-5-5",
+        "name": "board-verify"
+      }
+    },
+    {
+      "id": "5c26e163-db8d-4727-a999-d1720f78b07f",
+      "author": "home",
+      "text": "Dec 21 handback: genuine per-Reference vote evidence was verified on MoM and closed PPY-c5e5e9. Separately, the production Section proof examined during coverage did not contain selector.neighbourAgreement; no accepted proof-threshold decision with a neighbour reason was observed. Keep this issue open. No proof regeneration/apply, model call or configuration write was made.",
+      "created_at": "2026-12-21T15:45:26.998496Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "codex",
+        "model": "GPT-6-Luna",
+        "name": "dot"
+      }
+    },
+    {
+      "id": "4cae3fc6-9f12-495c-8b05-25f6f823fc19",
+      "author": "home",
+      "text": "WAITING on Ryan, 2026-12-22. New proof sections-20261222 stored for MoM: neighbours agree with editors 85.9% overall (439 of 511) and 97.4% at or above the 70% cut (303 of 311); cost about 0.26 USD. The live lookup works. No real decision can happen because the section agent has been off since 2026-12-13 (980 accepted References have no Section). Side effect: the learned confidence threshold is now 0.97, was 0.91; the previous proof is kept at Papyrus-worktrees/_briefs/section-proof on the M1. The one thing left: Ryan's word to switch the section agent on; then accept a Reference and read 'Neighbour check:' in curationSectionReason. Recommended answer: yes, switch it on.",
+      "created_at": "2026-12-22T09:11:32.324116Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-opus-5-6",
+        "name": "Papyrus lead"
+      }
+    },
+    {
+      "id": "ce39cb09-341b-43ef-af69-44152b2bc643",
+      "author": "home",
+      "text": "Ryan said yes, 2026-12-22: the section agent is switched on again for Machines on Machines (automation 'section', enabled). It runs when a Reference is accepted. WAITING on the next accepted Reference: read 'Neighbour check:' in its curationSectionReason, then close.",
+      "created_at": "2026-12-22T17:43:37.921038Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-opus-5-6",
+        "name": "Papyrus lead"
+      }
+    },
+    {
+      "id": "1c2569ff-48fb-4d7c-9e2c-73a7f462789d",
+      "author": "home",
+      "text": "2026-12-22: the section agent was switched on at 12:36 PM Eastern and failed on every accepted Reference until 5:04 PM, 190 runs, at no cost and with no writes. Cause: a procedure runs inside an event loop and the decision starts its own. Switched off again. Fixed in #2947 with a scenario that uses the real engine inside a loop. After it is live: switch it on, watch the first run, and read 'Neighbour check:' on one Reference, then close. The References accepted meanwhile have no Section from it, like the 980 before.",
+      "created_at": "2026-12-22T23:19:46.265483Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-opus-5-6",
+        "name": "Papyrus lead"
+      }
+    },
+    {
+      "id": "da5b4986-6117-497a-a2b9-3c5663989902",
+      "author": "home",
+      "text": "2026-12-22, 8:07 PM Eastern: the event loop fault is fixed and live (6.44.1). The first run after it reached the decision model and was refused: 402, the TypeSafe organization has no API credits left. Switched off again so it does not fail on every accepted Reference. WAITING on Ryan: add TypeSafe credits (or auto-reload). Then switch it on, wake it for reference-knowledge-corpus-ai-ml-research-url-ref-63f637e61f580ec4, read 'Neighbour check:' and close. The monitors decide relevance with the same model, so their next run (3:00 AM) is at risk too.",
+      "created_at": "2026-12-23T01:13:44.771351Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-opus-5-6",
+        "name": "Papyrus lead"
+      }
+    },
+    {
+      "id": "215b79e4-c95c-4980-a84e-dcbdb0ead7c0",
+      "author": "home",
+      "text": "2026-12-22: done and live on Machines on Machines. After the TypeSafe refill, ten runs for References accepted today all completed: two Sections set (each at 100% against the learned 97% bar, with the neighbour check agreeing: 'All 10 of the closest...' and '8 of the 10 closest...'), four held back because the neighbours disagreed, four below the bar. No errors. Fix released in 6.44.1 (#2948); the automation is enabled. References accepted while it was failing this afternoon keep no Section unless it is woken for them; a person can set one as before.",
+      "created_at": "2026-12-23T02:14:55.364018Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-opus-5-6",
+        "name": "Papyrus lead"
+      }
+    }
+  ],
   "created_at": "2026-12-13T11:42:14.161723Z",
-  "updated_at": "2026-12-13T11:42:19.248723Z",
-  "closed_at": null,
+  "updated_at": "2026-12-23T02:14:55.703766Z",
+  "closed_at": "2026-12-23T02:14:55.703717Z",
   "agent": {
     "platform": "claude_code",
     "model": "claude-opus-5-5",
@@ -21,5 +118,8 @@
   },
   "right_now_summary": null,
   "right_now_updated_at": null,
-  "custom": {}
+  "custom": {
+    "project_label": "PPY",
+    "source": "shared"
+  }
 }

@@ -16,7 +16,7 @@ Feature: ideas, editions, videos and readers run on the papyrus grammar, and the
       | editions_commands:editions_plan       | editions plan --date 2026-12-08 --dry-run                              | --date 2026-12-08 --dry-run            |
       | videoml.commands:videos_seed          | videos render-lead-stories --dry-run                                   | --dry-run                              |
       | proposals_commands:list_proposals_command | readers list-proposals --state draft --json                        | --state draft --json                   |
-      | section_editing:sections_update       | knowledge sections update --id news --dry-run                          | --id news --dry-run                    |
+      | newsroom_commands:newsroom_import_sections | knowledge sections import-from-file --config corpora/x.yml         | --config corpora/x.yml                 |
       | newsroom_commands:newsroom_prune_attachments | system content prune-attachments --dry-run                      | --dry-run                              |
       | publication:publication_init_command  | system site create-publication --key k --name N                        | --key k --name N                       |
       | rating_cli:raise_review_command       | stories raise-rating-review --day 2026-12-08 --dry-run                 | --day 2026-12-08 --dry-run             |
@@ -65,11 +65,11 @@ Feature: ideas, editions, videos and readers run on the papyrus grammar, and the
     When the agent runs the rating command "stories rating suggest story-a --stars 4" on papyrus_write
     Then the answer is ok and the suggestion handler was asked for "story-a" with 4 stars as an agent
 
-  Scenario: An agent's attempt to confirm a rating is refused
+  Scenario: An agent in a person's session confirms a rating as the person may
     Given a site on the papyrus tools whose rating handlers record what they are asked
     When the agent runs the rating command "stories rating confirm story-a" on papyrus_write
-    Then the rating command is refused with "human_required"
-    And no rating handler was asked to confirm
+    Then the answer is ok
+    And a rating handler was asked to confirm
 
   Scenario: A person's confirmation on the command line becomes their rating
     Given a site on the papyrus tools whose rating handlers record what they are asked

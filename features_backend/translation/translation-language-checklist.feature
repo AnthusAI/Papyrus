@@ -5,7 +5,7 @@ Feature: Each language of a Story has its own checklist, and publishing a transl
   are not rows of the translation. The translation run that saves a version, a person's imported copy and a person's correction each write the rows they
   can prove: translate, faithfulness and copy edit are recorded for that version, done where the run's records say so. Human review is a person's step.
   It is required where the site's procedure requires the review of readers (`review_people`), which the default procedure does, and a site that makes
-  that review optional does not ask for it on a translation either. A review is done against one version of the translation: an edit afterwards drops it.
+  that review optional does not ask for it on a translation either. A review is done against one version of the translation: a new translation run or an imported copy (a rewrite) afterwards drops it, but a person's small correction keeps it (Ryan, 2026-12-15: "we should be able to make little tweaks to articles without redoing the whole entire checklist").
   Publishing a translation checks the checklist of the lineage being published, at its current version, and refuses with `checklist-open` naming each open
   step and the command that closes it, the same refusal a Story gets. Nothing publishes a translation by itself while a required step is open, so an
   automatic translation stays a ready draft until a person has reviewed it. A translation that has no rows at all (one saved before language checklists)
@@ -82,16 +82,14 @@ Feature: Each language of a Story has its own checklist, and publishing a transl
     And a person publishes the translation
     Then the translation is published as "story-waymo--es-419" at "es/articles/bajan-los-choques-de-waymo/index.html"
 
-  Scenario: A review recorded for an earlier version does not count after a person's correction
+  Scenario: A review recorded for an earlier version still counts after a small correction
     Given the translation run for "es-419" has finished
     And a person records the review of the translation with the note "Read it against the English; it reads naturally"
     When a person named "Pat Editor" corrects "abarca" to "cubre" in the "es-419" translation because "the verb reads better"
     Then the translation's checklist item "translate" is "done" for version 2
     And the translation's checklist item "copy_edit" is "done" for version 2
+    And the translation's checklist item "human_review" is "done"
     When a person publishes the translation
-    Then publishing is refused as "checklist-open" naming "done for version 1, this is version 2"
-    When a person records the review of the translation with the note "Read the corrected wording"
-    And a person publishes the translation
     Then the translation is published as "story-waymo--es-419" at "es/articles/bajan-los-choques-de-waymo/index.html"
 
   Scenario: Finished copy a person imported gets its own rows and waits for a person's review
@@ -119,3 +117,48 @@ Feature: Each language of a Story has its own checklist, and publishing a transl
     When a person marks the translation's step "human_review" done with the note "Read it against the English; it reads naturally"
     Then the translation's checklist item "human_review" is "done"
     And the translation's checklist item "human_review" was changed by the person "An Editor"
+
+  Scenario: An agent signed in as an editor closes every step of a translation's checklist, then publishes
+    Given the translation run for "es-419" has finished
+    And the translation's checklist rows are removed, as for a translation saved before language checklists
+    When an agent marks the translation's step "translate" done with the note "Checked against the English; no correction needed"
+    And an agent marks the translation's step "faithfulness" done with the note "Numbers, names and quotes match the original"
+    And an agent marks the translation's step "copy_edit" skipped because "Read in Spanish; nothing to edit"
+    And an agent marks the translation's step "human_review" done with the note "Read it against the English; it reads naturally"
+    Then the step change is accepted
+    And the translation's checklist item "translate" is "done"
+    And the translation's checklist item "translate" was changed by the agent "AI agent"
+    And the translation's checklist item "faithfulness" is "done"
+    And the translation's checklist item "copy_edit" is "skipped"
+    And the translation's checklist item "human_review" is "done"
+    When a person publishes the translation
+    Then the translation is published as "story-waymo--es-419" at "es/articles/bajan-los-choques-de-waymo/index.html"
+
+  Scenario: A step the original has and the language checklist does not is refused, naming the language's steps
+    Given the translation run for "es-419" has finished
+    When an agent marks the translation's step "research" done with the note "x"
+    Then the step change is refused naming "translate, faithfulness, copy_edit, human_review, publish"
+
+  Scenario: A step needs the same words on a translation as on a Story: a reason to skip or set aside, and a note to review
+    Given the translation run for "es-419" has finished
+    When an agent marks the translation's step "translate" not applicable because "Independently written in Spanish, not translated"
+    Then the step change is accepted
+    And the translation's checklist item "translate" is "not_applicable"
+    When an agent marks the translation's step "human_review" done with no note
+    Then the step change is refused naming "needs a short findings note"
+
+  Scenario: A small correction to a live translation is published without its review again
+    Given the translation run for "es-419" has finished
+    And a person records the review of the translation with the note "Read it against the English; it reads naturally"
+    And a person publishes the translation
+    When a person named "Pat Editor" corrects "abarca" to "cubre" in the "es-419" translation because "the verb reads better"
+    And a person publishes the translation
+    Then the translation is published as "story-waymo--es-419" at "es/articles/bajan-los-choques-de-waymo/index.html"
+    And the translation's checklist item "copy_edit" is "done" for version 2
+
+  Scenario: A review an agent recorded also survives a small correction
+    Given the translation run for "es-419" has finished
+    And an agent marks the translation's step "human_review" done with the note "Read it against the English; it reads naturally"
+    When a person named "Pat Editor" corrects "abarca" to "cubre" in the "es-419" translation because "the verb reads better"
+    And a person publishes the translation
+    Then the translation is published as "story-waymo--es-419" at "es/articles/bajan-los-choques-de-waymo/index.html"

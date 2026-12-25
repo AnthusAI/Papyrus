@@ -19,6 +19,8 @@ index. Nothing here writes; acknowledging and settling are `run_attention.acknow
 """
 from __future__ import annotations
 
+import re
+
 from datetime import datetime, timezone
 from typing import Any, Iterable, Mapping
 from zoneinfo import ZoneInfo
@@ -294,3 +296,42 @@ def _going_out_line(client: Any, row: Mapping[str, Any], goes_at: Any, time_zone
         "mark": "hourglass", "words": f"{channel}{about} goes at {local} unless you stop it",
         "action": {**STOP, "deliveryId": row["id"], "command": f"papyrus announcements withdraw {row['id']}"},
     }
+
+
+# --- repeated failures, grouped by cause ---------------------------------------------------------------------------------------------------------------
+
+#: What changes from one failed run to the next without being the cause: record ids of the announcement kind, long hex strings, and run ids.
+_VOLATILE = ((re.compile(r"announcement-[0-9a-f]{8,}[^\s:,)]*"), "<delivery>"), (re.compile(r"\b[0-9a-f]{12,}(?:#\d+)?\b"), "<id>"),
+             (re.compile(r"procedure-run-[A-Za-z0-9-]+"), "<run>"))
+
+
+def failure_cause(run: Mapping[str, Any]) -> str:
+    """The cause a failed run states, with the ids that differ from run to run replaced, so the same cause groups however many records it hit."""
+    text = str(run.get("errorSummary") or run.get("outcomeReason") or "no error recorded")
+    for pattern, replacement in _VOLATILE:
+        text = pattern.sub(replacement, text)
+    return " ".join(text.split())[:300]
+
+
+def failure_groups(attention_runs: Iterable[Mapping[str, Any]], time_zone: str, day: str) -> list[dict[str, Any]]:
+    """The failed runs that still need a person, grouped by what failed and why (responsibility or procedure, outcome reason, cause), with how many, the first and the last
+    time, and the newest run to look at. Most-repeated first, so a broken agent that fails on every wake reads as one line with a count, not as pages of runs."""
+    found: dict[tuple[str, str, str], dict[str, Any]] = {}
+    for run in attention_runs:
+        if run.get("outcome") != "failed":
+            continue
+        title = _responsibility_title(run)
+        key = (title, str(run.get("outcomeReason") or ""), failure_cause(run))
+        at = run.get("finishedAt") or run.get("dueAt") or run.get("requestedAt")
+        group = found.setdefault(key, {"title": title, "procedureKey": run.get("procedureKey"), "reason": run.get("outcomeReason") or None, "cause": key[2], "count": 0,
+                                       "firstAt": at, "lastAt": at, "lastRunId": run["id"], "runIds": []})
+        group["count"] += 1
+        group["runIds"].append(run["id"])
+        if at and (not group["firstAt"] or str(at) < str(group["firstAt"])):
+            group["firstAt"] = at
+        if at and (not group["lastAt"] or str(at) >= str(group["lastAt"])):
+            group["lastAt"], group["lastRunId"] = at, run["id"]
+    for group in found.values():
+        group["firstLocal"], group["lastLocal"] = local_time(group["firstAt"], time_zone, day), local_time(group["lastAt"], time_zone, day)
+        group["command"] = f"papyrus procedures runs show {group['lastRunId']}"
+    return sorted(found.values(), key=lambda group: (-group["count"], str(group["title"]), group["cause"]))

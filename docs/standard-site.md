@@ -543,6 +543,10 @@ Every key is optional and a missing key takes the value shown. `mode: "position"
 
 Featured Stories are chosen from every Story of the block and removed from the stream before it is paged, so a Story is on one page of a listing, never two, and page 2 and later are the plain grid. On a paged block (`sectionFront`, `listing`) page 1 holds the page size or the block kind's `briefs`, whichever is smaller, and page 2 starts with the next Story, so none is skipped; `streamRows` does not apply; on `home` and `group` blocks `perSection`, `homeCount` and `per` set the size. A section with `sort: "order"` or `groupBy`, and a collection that is not date-sorted, are not planned. Where a page draws a front the old featured slot (`listings.featuredCount`, `markus-featured`) and the section's `index.lead` give way to the lead and features the stars chose.
 
+#### Concept page index
+
+A Concept page lists the Stories tagged with its Concept with the `knowledge-concept-index` block (`::include{kind="block" name="knowledge-concept-index" key=<entityKey>}`, on a wiki page only; [public wiki](public-wiki.md#the-index-of-a-concept-page)). The Stories use the block kind `listing`, so `listings.prominence.slots.listing` sets the lead and feature counts, but with **every Story as a brief candidate** (no `briefs` cap and no stream rows: the browser shows as many whole briefs as fit beside the main column). The ranking is the news index's, the card is the site's `card` hook (told its `tier`), and the layout rules ride once with the first block on the page that draws a front.
+
 #### The newspaper front (Ryan, 2026-12-10)
 
 A block that features a Story is drawn as a newspaper front (`prominence_blocks.front_html`; `features_backend/site/standard-newspaper-fronts.feature`). The lead and the features go in a main column two thirds wide; every minimum Story is a brief (a small picture, the headline, the date and the blurb) in a side column beside it, in the ranked order. Nothing is set below the main column: small items under large ones read as part of them. Copy lengths vary, so the server does not decide how many briefs fit: it sends `briefs` candidates, the side column is exactly as tall as the main column (`contain: size`, stretched to the row, `flex-wrap: wrap`, `overflow: hidden`) and shows as many whole briefs as fit, hiding the rest whole. A brief's blurb shows three lines at most; a small script (`assets/papyrus-front.js`) shows a shown brief's blurb whole where every shown brief still fits, so the room left is filled with words, not space. A block with no lead and no feature on a rated site is a grid of briefs. On a phone everything is one column, featured cards first, and the side column shows its first six briefs. Blurbs are one colour at every size (19.5px on the lead, 18px on a feature, 16.5px on a brief), and no text is set below 14px.
@@ -561,6 +565,66 @@ A block that features a Story is drawn as a newspaper front (`prominence_blocks.
 The default card of a `minimum` slot is a brief: `<article class="markus-card markus-card--minimum markus-brief" data-tier="minimum">` holding `<span class="markus-brief-media">` (the picture, when the Story has one) and `<div class="markus-brief-text">` with the `markus-card-title` heading, a `markus-byline` with the date only, and the blurb `<p class="markus-card-summary papyrus-brief-blurb">`. A site's `card` hook that takes `tier` draws its own card for every slot, briefs included; to get the three-line clamp and the fill script on its own brief, it gives the blurb the class `papyrus-brief-blurb`. Theme the front with `--papyrus-rows-gap` and `--papyrus-front-panel` (the panel a feature sits on in the main column).
 
 **A site with no ratings, `mode: "position"` or `prominence="none"` renders exactly as it did.** On a site whose Stories are rated, a listing or group include that asks for prominence is always drawn in the front, even when no Story is inside its dwell window: then every Story is a minimum card, so a three-star Story is never drawn larger than the stars allow (`features_backend/site/story-prominence-pages.feature`).  The page has no front markup, no tier, no layout rules, no script and the same digest, so no page is rewritten when the feature is released. The layout rules are not in `markus-components.css` or `papyrus-section-fronts.css` (that would change the stylesheet version every page links); they are `assets/papyrus-prominence.css` and `assets/papyrus-front.js`, carried in a `<style data-papyrus="prominence">` and a `<script data-papyrus="prominence">` element, once, by the pages that draw a front. A hook that calls `page.prominent` still gets the plan's rows (`Placement`: tier, row pattern, row, slot, columns, mirrored).
+
+#### Prominence tier cards (Ryan, 2026-12-21)
+
+A site gets the Machines on Machines home and index layout, in its own theme, from `home.md` alone: no `card` hook, no CSS. The include chooses the tier (five-star Stories in their dwell window lead, four-star ones are features, the rest are minimum; a five-star Story stays on the page longer and larger than a three-star one), and the standard front end draws it (`components.card`, `assets/papyrus-prominence.css`; scenarios in `features_backend/site/standard-tier-cards.feature`):
+
+```
+::include{kind="listing" type="article" count="1" card="lead" layout="bare" unique="true"}
+
+::include{kind="listing" type="post" count="12" bucket="none" card="cover" layout="bare" tag="div"}
+
+::include{kind="listing" type="article" sections="10" per="17" prominence="group" streamRows="4" card="large" heading="true" unique="true"}
+```
+
+| Tier | The card |
+| --- | --- |
+| lead | The largest headline and blurb, over a picture that loads eagerly (`loading="eager" fetchpriority="high"`; only the first lead of a block). |
+| feature | A large card with its picture beside its words on a panel (from 56rem; one column on a phone). |
+| minimum | A brief: a small square picture, the headline, the date and the blurb, like a newspaper's short items. |
+
+`card` names the built-in cards a site with no hook can use: `lead`, `large` (a group's card: the first is larger, a card alone sits beside its picture) and `small` for Stories; `post`, `cover`, `featured`, `brief` and `line` for posts, which have no blurb. In a prominence block the tier decides the size, and a post is drawn as a cover (lead), a featured card (feature) or a line (minimum). A Story with no picture draws no picture box, and a feature with no picture takes the whole panel. The rules use the theme's tokens (`--papyrus-radius-md`, `--papyrus-radius-xl`, `--papyrus-front-panel`, the fonts and colours the cards inherit), so each site's theme applies. The markup carries layout names only: no star value and no "accepted automatically" label reaches a public page. A site's `card` hook still takes over every card (it is called exactly as before, told its `tier` if it takes one), so a site keeps its own branding (halftone, stickers) in its hook and theme; an unknown `card` name with no hook is refused at projection and the error lists the built-in names.
+
+#### The front layout (Ryan, 2026-12-21)
+
+The tier cards above are the cards of the Machines on Machines index pages. The front layout is the page around them, factored out of that site's own code, so any site gets the whole composition from its page files and its theme (`front_layout.py`, `assets/papyrus-front-layout.css`; scenarios in `features_backend/site/standard-front-layout.feature`). A home page is two includes:
+
+```
+::include{kind="top" type="article" fallback="post" heading="Top articles" more="/articles/" moreLabel="All articles" side="about" posts="post" postsMore="/posts/" depends="*"}
+
+::include{kind="listing" type="article" sections="10" per="17" prominence="group" briefs="15" card="large" layout="front" heading="true" more="More {section}" unique="true"}
+```
+
+**The top** (`kind="top"`) is the head of the page:
+
+| Part | What it is | Attributes |
+| --- | --- | --- |
+| Lead | The best Story in the ranking, on two thirds of the width: a large picture loaded at once, a label, the largest headline, the date and the blurb. It always shows, whatever the Story's age and rating; a dwell window decides what a section features, never whether the page has a lead. | `type` (required), `fallback`, `section`, `by`, `tags`, `notTags`, `bucket`; `heading`, `more`, `moreLabel` for the line over it |
+| Side column | The site's own blocks beside the lead, top to bottom, by the names its `block` hook draws. The last one takes the height the lead leaves, so the column ends level with it. | `side="about,links"`, and `depends` for what the blocks read |
+| Latest posts | A panel under both: small 16:9 pictures beside headlines, newest first, in whole rows (three on a phone, four, six, eight). | `posts` (the type), `postsCount` (8), `postsHeading`, `postsMore`, `postsMoreLabel` |
+
+The top claims its Stories in the page ledger, so a later listing with `unique="true"` does not repeat them. A part with nothing to show is not drawn: with no side block the lead takes the width with its picture beside its words, and with no posts there is no panel. `data-shape` names what is left (`lead-side`, `lead`, `side`).
+
+**The sections** (`layout="front"` on a listing with `prominence`) are drawn as newspaper fronts under large headings: the section's name linked to its page, the lead and features beside the briefs, then the `more` link. Sections come in the order of their best recent Story. A front listing always draws the front, so a section whose Stories are all old, and every section of a site that has rated nothing, is a grid of briefs with pictures. Nothing leaves a hole: a front with no briefs takes the width, one or two briefs share it and draw larger pictures, and one or two briefs beside a tall lead grow to fill the column. Each group has the id `section-<name>`, for a table of contents in the side column. Without `sections="N"` the listing is one front with no heading, for a section's own page.
+
+`by="field:<name>"` reads a Story's section from a front matter field, for a site that stores its editorial Stories in one section and names the beat each is about in a field. It applies to `sections="N"` and to `section="<value>"`.
+
+The other index pages use the same includes: point `urls.types.<type>.index.source` or `urls.sections.<name>.index.source` at a page file.
+
+**A site's own picture, label and date.** A Story's stored cover is the card's picture. For a Story with none, the `card_picture(entry, page)` hook returns the site's own drawing (inline SVG, say), framed like a stored picture and hidden from assistive technology. `card_kicker(entry, page)` returns the label over the lead (the section's label without the hook). The date follows `site.dateFormat`. A `card` hook that returns `None` leaves that entry to the standard card, so a site can draw one kind of entry itself.
+
+**Theming.** Set these on `:root` or any ancestor of the content; every one has a default from the site's tokens:
+
+| Property | What it sets |
+| --- | --- |
+| `--papyrus-layout-gap`, `--papyrus-layout-section-gap` | The space between columns, and above each section |
+| `--papyrus-layout-heading-font`, `-heading-size`, `-heading-weight`, `--papyrus-layout-panel-heading-size` | Section headings (the font also draws the top's headline) and the posts panel's heading |
+| `--papyrus-layout-top-size`, `-lead-size`, `-feature-size`, `-brief-size` | The headline of the top, and of each tier in a section |
+| `--papyrus-layout-picture-ratio`, `-picture-radius`, `--papyrus-layout-brief-picture`, `-brief-ratio` | The shape of pictures, and the width and shape of a brief's |
+| `--papyrus-layout-quiet`, `--papyrus-layout-kicker`, `--papyrus-front-panel` | The colour of dates, of the label, and of the panels |
+
+The rules ride in one `<style data-papyrus="front-layout">` element on the pages that use the layout, after the prominence rules. A page that does not use it carries nothing and renders byte for byte as before. The markup names layouts only: no star value, dwell or review label.
 
 #### Moving a site that drew its own front
 
@@ -592,13 +656,13 @@ References get the Stories' rule (epic PPY-fb6150, successor of PPY-3c4b68): ran
 
 **A hook.** `page.prominent_references(references, block="group", *, lead=None, feature=None, briefs=None)` takes Reference keys, source addresses (the link a stock tile carries, so a hook that redraws stock tiles can name them) or snapshot records, in the block's ranked order, and returns `Placement` records (as `page.prominent` does for Stories), whose `entry` is the Reference's public snapshot record; one the snapshot does not hold is left out and one named twice is placed once. Stock tiles are unchanged (no new attribute), so a site that does not use prominence is byte for byte what it was. When something is featured, `briefs` (else the block kind's `briefs`) caps the minimum References that follow; with nothing featured every Reference comes back as `minimum`. A page whose include asks for prominence, or whose hooks see the site, carries the in-window References it shows (key and tier) in its digest, so the day a window ends redraws it.
 
-**Privacy.** The front adds layout names only: no star value and no window is in its markup. (A Reference card shows its stars by the 2026-11-04 decision in `home-page-reference-stars.feature`, and `references.json` publishes `stars`; prominence adds nothing to that.)
+**Privacy.** The front adds layout names only: no star value and no window is in its markup. (No Reference card prints its stars, `home-page-reference-stars.feature`, and `references.json` carries none: prominence reads the private rating the projection puts back on each record in memory.)
 
 ### Images and citations
 
 Every site has `::image{...}` (responsive pictures from renditions), `[@key]` and `::citations` without declaring anything in
 `web/projection.json`. A site opts out with `"images": false` or `"citations": false`, sets `"citations": {"links": "external" | "internal" | "none"}` to change how
-the bibliography links a source (default `external`; see [markus-content-markup.md](markus-content-markup.md#how-the-bibliography-links-a-source)), and configures pictures by declaring
+the bibliography links a source (default `external`; see [markus-content-markup.md](markus-content-markup.md#how-the-bibliography-links-a-source)), shows every marker as a superscript number under a References heading and ends every outside link with the external-link icon, with no setting (see [markus-content-markup.md](markus-content-markup.md#how-a-marker-reads-in-the-text) and [the icon](markus-content-markup.md#the-external-link-icon); the settings `citations.inline` and `citations.externalIcon` were removed), and configures pictures by declaring
 `"images": { ... }` (`widths`, `formats`, `quality`, `layouts`, `gatsby_parity`, `listing_max_width`; Anth.us declares
 `gatsby_parity`, `placeholder` and `listing_max_width` only to match its earlier Gatsby site). With nothing declared the
 renditions are the pipeline defaults: widths 480, 768, 1024, 1366 and 1920, WebP, a 1024 px fallback, lazy loading, no

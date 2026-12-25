@@ -10,9 +10,22 @@
   "parent": "PPY-0111742e-e604-4ae1-a134-38b86c1a1fd4",
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "332f5b22-d31b-4671-b17a-23cf34b0540a",
+      "author": "home",
+      "text": "Ryan, 2026-12-22: do not start Gemini yet, there is too much work in progress. Stays open. When it starts it needs a Gemini key from him, stored for each site that uses it, and his approval of the model and the spending.",
+      "created_at": "2026-12-22T21:25:44.717702Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-opus-5-6",
+        "name": "Papyrus lead"
+      }
+    }
+  ],
   "created_at": "2026-11-07T18:39:03.981617Z",
-  "updated_at": "2026-11-07T18:39:03.981650Z",
+  "updated_at": "2026-12-22T21:25:44.718082Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

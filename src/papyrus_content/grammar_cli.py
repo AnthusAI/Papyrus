@@ -49,6 +49,32 @@ def _strip_cli_flags(args: list[str]) -> tuple[list[str], bool, str | None]:
     return kept, as_json, body
 
 
+def _take_front_matter_file(tokens: list[str]) -> tuple[list[str], str | None]:
+    """The line without ``--front-matter-file PATH`` (read before any ``--``) and the path. The command line reads the file and gives its text as ``--front-matter``:
+    the file ``stories export-files`` writes is the file a save takes back."""
+    kept: list[str] = []
+    path = None
+    index = 0
+    while index < len(tokens):
+        token = tokens[index]
+        if token == "--":
+            kept.extend(tokens[index:])
+            break
+        if token == "--front-matter-file" or token.startswith("--front-matter-file="):
+            if token == "--front-matter-file":
+                if index + 1 >= len(tokens):
+                    raise CommandLineError("invalid_argument", "--front-matter-file needs a path.", "papyrus help")
+                path, index = tokens[index + 1], index + 1
+            else:
+                path = token.split("=", 1)[1]
+            if not path:
+                raise CommandLineError("invalid_argument", "--front-matter-file needs a path.", "papyrus help")
+        else:
+            kept.append(token)
+        index += 1
+    return kept, path
+
+
 def claims(args: list[str]) -> bool:
     """True when the grammar owns this line: no words, help, --help, -h, guide or a group."""
     try:
@@ -212,6 +238,15 @@ def _staff(client, verb: Verb):
     return staff
 
 
+def _signed_in_hosts(choice) -> frozenset[str]:
+    """The hosts of the site this run works on (its public host and its newsroom host); none when no site was chosen (a test's client)."""
+    if choice is None:
+        return frozenset()
+    from .cli_user_auth import site_aliases
+
+    return frozenset(origin.split("://", 1)[-1] for origin in site_aliases(choice.config.publication))
+
+
 def _signed_in_admin(client) -> bool:
     """True when the signed-in session's token names the ``admin`` group. It describes what to expect and grants nothing: the site checks the real token on every request."""
     from .images.handlers import Caller
@@ -316,8 +351,11 @@ def _run_verb(parsed: Run, args: list[str], tokens: list[str], *, enforce_root_g
     try:
         with editing_as(actor), request_meter.run(f"cli:{verb.words}", units=request_meter.cli_units(tokens), emit="stderr"):
             staff = _staff(client, verb)
+            staff.site_hosts = _signed_in_hosts(choice)   # which host's addresses are this site's, for a Story given by its web address
             staff.local_inputs = {name: parsed.arguments.pop(name) for name in verb.local_inputs if name in parsed.arguments}
+            outputs = {name: staff.local_inputs.pop(name) for name in verb.local_outputs if name in staff.local_inputs}
             result = run_command(principal, verb, parsed.arguments, staff=staff)
+            result = _write_outputs(verb, result, outputs)
     except ToolForbidden as error:
         raise _failure("forbidden", str(error), verb) from None
     except ToolError as error:
@@ -326,9 +364,13 @@ def _run_verb(parsed: Run, args: list[str], tokens: list[str], *, enforce_root_g
             from .hints import Facts, select
 
             failure.hints = select(Facts(verb.words, parsed.arguments, result=error.finding, error=error.code, surface="cli", is_agent=principal.is_agent))
+        else:
+            failure.hints = _refusal_hints(error, verb, parsed.arguments, principal)
         raise failure from None
     except GraphQLRequestError as error:
-        raise _failure("site_error", (str(error).splitlines() or ["The site could not complete the request."])[0], verb, exit_code=1) from None
+        failure = _failure("site_error", (str(error).splitlines() or ["The site could not complete the request."])[0], verb, exit_code=1)
+        failure.hints = _refusal_hints(error, verb, parsed.arguments, principal)
+        raise failure from None
     from .hints import Facts, select
 
     try:
@@ -337,6 +379,30 @@ def _run_verb(parsed: Run, args: list[str], tokens: list[str], *, enforce_root_g
         hints = []
     _print_result(verb, result, parsed.arguments, as_json, out, hints)
     return 1 if isinstance(result, dict) and result.get("ok") is False else 0   # a check that found problems (figures check, figures render) exits 1
+
+
+def _refusal_hints(error: BaseException, verb: Verb, arguments: dict, principal) -> list[dict]:
+    from .hints import Facts, for_refusal
+
+    return for_refusal(error, Facts(verb.words, arguments, surface="cli", is_agent=principal.is_agent))
+
+
+def _write_outputs(verb: Verb, result: Any, outputs: dict[str, str]) -> Any:
+    """Write each file a verb's local output flag named from the answer (``Verb.local_outputs``), and say where it went: ``written`` on the answer."""
+    from pathlib import Path
+
+    if not outputs:
+        return result
+    written = {}
+    for name, target in outputs.items():
+        content: Any = result
+        for word in verb.local_outputs[name].split("."):
+            content = content.get(word) if isinstance(content, dict) else None
+        if not isinstance(content, str):
+            raise _failure("nothing_to_write", f"The answer has no {verb.local_outputs[name]} to write to {target}: this command writes it only for an issue of a roundup list, given --email-settings.", verb)
+        Path(target).write_text(content, encoding="utf-8")
+        written[name] = str(target)
+    return {**result, "written": written}
 
 
 class _Failure(Exception):
@@ -360,6 +426,8 @@ def _print_result(verb: Verb, result: dict, arguments: dict, as_json: bool, out:
         return
     render = TEXT_RENDERERS.get(verb.words)
     lines = [json.dumps(result, indent=2, ensure_ascii=False, default=str)] if render is None else list(render(result, arguments))
+    if render is not None and isinstance(result, dict):   # a Story given by its address or public id: say which lineage it was
+        lines = [*(f"resolved\t{found['given']}\t{found['form']}\tlineage {found['lineageId']}\tpublic id {found['publicId']}" for found in result.get("resolvedFrom") or []), *lines]
     for line in [*lines, *text_lines(hints or [])]:
         print(line, file=out)
 
@@ -381,6 +449,14 @@ def run(args: list[str], *, enforce_root_guard: Callable[[list[str]], None] | No
             status = answer_help(legacy)
             return 0 if status is None else status
         body = _read_body(body_path, sys.stdin) if body_path is not None else None
+        if not wrapped:
+            tokens, front_matter_path = _take_front_matter_file(tokens)
+            if front_matter_path is not None:
+                try:
+                    with open(front_matter_path, encoding="utf-8") as handle:
+                        tokens = [*tokens, "--front-matter", handle.read()]
+                except (OSError, UnicodeDecodeError):
+                    raise CommandLineError("invalid_argument", f"Could not read the front matter from {front_matter_path}.", "papyrus help") from None
         parsed = parse_command(tokens, body=body, site=os.environ.get("PAPYRUS_SITE") or None, runnable=cli_runnable, cli=True)
         if isinstance(parsed, Help):
             text = _top_help() if not parsed.path else render_help(parsed.path, cli_runnable, surface="cli")

@@ -148,6 +148,7 @@ def step_fire(context):
     Loader.add_multi_constructor("!", lambda loader, suffix, node: None)
     resources = yaml.load(template.read_text(), Loader=Loader)["Resources"]
     event = json.loads(resources["HeldRouterCollectSchedule"]["Properties"]["Target"]["Input"])
+    tr.enrol(context.fleet)   # the roster in the table: every monitor with a config is registered, as `monitors create` does
     store, started = mr.RouterStore(context.fleet), []
     original_store, original_invoke = mr.RouterStore, mr.invoke_self
     boto3 = sys.modules.get("boto3")

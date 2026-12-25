@@ -41,6 +41,8 @@ Read `papyrus skills show editorial-copyedit-cycle --file references/the-cycle.m
 
 **Required:** after each `papyrus stories save-revision`, show the editor the console link of the version you saved (the `console ... story` row, or `papyrus links --story LINEAGE --version N`) before you ask to publish. Say so if the link is unavailable or unopened; never guess one.
 
+**Show the draft.** After every saved version, run `papyrus stories preview show LINEAGE`, and again after each later save. In an MCP client that draws app views, it opens the draft beside the chat in the site's own layout and redraws with each new version. In one that draws none, the result is text (title and version), so also give the person the console link or `papyrus stories preview link LINEAGE` to see the layout.
+
 - **Save** each edited article as a new version. The original version is kept,
   and the front matter carries over:
 
@@ -60,10 +62,10 @@ Read `papyrus skills show editorial-copyedit-cycle --file references/the-cycle.m
   papyrus stories publish <lineage> --version-id <version id of vN>
   ```
 
-  The Story is already live, so an agent's publish answers `approval-required`
-  and files a review request instead of publishing: a person approves it in the
-  Notification Center, which publishes that version. Do not publish again;
-  report the request id. Publishing re-renders the site's pages for that item. `image-missing` means
+  Where the site requires a person's approval, the publish answers
+  `approval-required` and files a review request instead of publishing: a person
+  approves it in the Notification Center, which publishes that version. Do not
+  publish again; report the request id. Publishing re-renders the site's pages for that item. `image-missing` means
   the version has no media row for an image its body uses. Report it; do not
   hand-edit `MediaAsset` rows.
 - **Verify**: fetch the live page and look for an edited sentence. Check the

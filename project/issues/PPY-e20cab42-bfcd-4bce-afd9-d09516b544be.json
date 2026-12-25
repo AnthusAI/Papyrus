@@ -3,7 +3,7 @@
   "title": "P5-09: Copy the real data (22 tables, 10.6 GB of S3, vector index) to the new backend and prove fidelity",
   "description": "## Goal\nThe real data of the old backend is copied to the new backend, and an automated fidelity check proves it equal. Old data is not modified.\n\n## Context (FACT, read-only 2026-10-07, old main backend AppSync s4sclnevjjbzpmj4vhallzvw3e, 39 tables)\n- Rows (scan COUNT): SemanticNode 771, Assignment 395, CategoryKeyword 391, AssignmentEvent 413, Message 213, Reference 202, KnowledgeImportRun 199, KnowledgeArtifact 175, MessageThread 99, ProcedureRun 75, Category 46, SemanticRelationType 38, ReferenceAttachment 33, NewsroomSection 23, ProcedureDefinition 8, ProcedureVersion 8, KnowledgeCorpus 3, UserIdentity 3, UserRoleAssignment 3, CategorySet 2, UserProfile 2, SemanticRelation 1. All other tables (including Item, PublishedItem, Edition, PublishedEdition, EditionItem, Tag, ItemTag, MediaAsset, PublishedMediaAsset) are 0: THE NEWSPAPER HAS NO ARTICLES TO MIGRATE, so `convert-bodies` does not apply.\n- Codex-branch backend (hfkkuckznzc47ch3ffcs2joy2m): all 39 tables 0 rows, pool us-east-1_GxxvFqQTQ 0 users: nothing to migrate; retired in P5-12.\n- S3 media bucket `amplify-dbsyytcm9drqa-mai-papyrusmediabucket0dab24-4hstaautjdqo`: 53,183 objects, 10,606,928,317 bytes: `corpora/` 45,188 objects 10.5 GB (ai-ml-history, ai-ml-journalism, ai-ml-research in two letter cases, knowledge-index, and `pilobol-us/`, a misplaced Pilobolus prefix per the site-hosting anti-pattern), `newsroom/` 7,884 (payloads), `media/` 75 (38 MB), `inbound-email-archived/` 29, `inbound-email/` 7.\n- S3 Vectors: bucket `...papyrusknowledgevectorbu-62gho8vanqsa`, index `papyrus-knowledge`.\n- TI plans a generic one-off copy tool (PPY-301b12 context, \"P4-08 one-off content copy tool (old backend to new)\"). Reuse it; extend only if it does not cover these models. UserIdentity, UserProfile, UserRoleAssignment are excluded (new Cognito subjects, Q6).\n\n## Exact steps\n1. Dry run of the copy tool against the new backend: per-model counts, no writes.\n2. Ryan yes: apply with the authoring role. Order: KnowledgeCorpus, CategorySet, Category, CategoryKeyword, NewsroomSection, Procedure*, KnowledgeArtifact, Reference, Semantic*, Assignment*, MessageThread, Message. Idempotent (re-run = zero changes).\n3. `aws s3 sync` bucket to bucket (same region) for `corpora/`, `newsroom/`, `media/`, `inbound-email-archived/`; `corpora/pilobol-us/` is skipped (belongs to Pilobol.us, confirm with Ryan).\n4. S3 Vectors: rebuild the index in the new backend from KnowledgeArtifact with the existing knowledge-index command (if the embedding cost is acceptable, state it first), else copy vectors with `list-vectors` and `put-vectors`.\n5. Write the result table into this ticket.\n\n## Acceptance checks\n- Row count per model equals the list above (except the three user models, which are 0); checksum of row JSON excluding createdAt, updatedAt, owner and identity fields equal old vs new for every model.\n- S3: object count and total bytes per prefix equal; key plus size manifest equal; 50 random objects byte-compared.\n- Vector index: vector count equals the old index (or the re-embed count equals KnowledgeArtifact chunks, recorded), and 5 sample queries return the same top-3 ids old vs new.\n- Re-run apply reports zero changes. Old backend row counts unchanged before and after.\n\n## Rollback\nNew backend only: Ryan deletes the copied rows/objects or the new stack and redeploys empty. The old backend is read-only throughout.\n\n## Risks\nWrites between copy and cutover are lost: freeze editing in the old /newsroom during P5-09 to P5-11 (two to four editors, announce) and run a delta copy at cutover; cross-owner fields; copy tool gaps; sync time (about 10.6 GB, estimate under an hour).\n\n## Needs Ryan\nYes for the apply (data writes), the corpora/pilobol-us decision, the freeze.",
   "type": "sub-task",
-  "status": "open",
+  "status": "closed",
   "priority": 1,
   "assignee": null,
   "creator": null,
@@ -80,12 +80,27 @@
       "text": "P5-09 FIDELITY 2026-10-10T17:06:23Z. Vectors: copy re-run completed (10 min); target 9,810 = source 9,810 (full pagination), keys equal, per-key sha256 of data+metadata: 0 mismatches, index 1536 cosine float32. 5 same-vector queries top-5: top-1 identical in 5/5 (self), key sets fully equal in 3/5 and 4 of 5 in 2/5 (approximate-NN variation between two indexes holding identical data; target stable on repeat). The CLI knowledge-vector-index audit cannot run read-only from a shell (it needs a caller Authorization header for AppSync, supplied only inside the Lambda event), so the audit was replaced by the direct checks above. Rows: 19 models, per-model counts source=target, identity tables 0 on target; per-row hash manifests identical except 2,531 Message rows (the documented responseStatus=COMPLETED default; the only difference). Re-run dry run: 0 create / 0 update / 0 invalid. S3: key+size manifest equal for the copied selection (53,106 objects / 10,606,771,427 B, includes papyrus-steering.yml), 0 missing/different, 0 ETag warnings, target-only objects 0 except SES inbound-email notification (1); 50 random objects (incl. steering file and largest) sha256 equal 50/50. /information 200, /newsroom 200. Earlier timings: rows 52 min, Message fix 6.5 min, S3 80 min.",
       "created_at": "2026-10-10T17:06:24.003900Z",
       "comment_type": "default"
+    },
+    {
+      "id": "815e021e-8326-4595-b9d4-023b777201ca",
+      "author": "home",
+      "text": "Closed 2026-12-22 on Ryan's yes. The October move is over: Threat Intelligence, Anth.us, Pilobol.us and p.apyr.us each have their CMS app and backend in the new Papyrus account and are served through their own edge (checked 2026-12-22: apps, stacks and all three public sites answering). This step was not checked line by line.",
+      "created_at": "2026-12-23T02:50:19.445918Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-opus-5-6",
+        "name": "Papyrus lead"
+      }
     }
   ],
   "created_at": "2026-10-07T12:32:40.792989Z",
-  "updated_at": "2026-10-10T17:06:24.003942Z",
-  "closed_at": null,
+  "updated_at": "2026-12-23T02:50:19.731188Z",
+  "closed_at": "2026-12-23T02:50:19.731150Z",
   "right_now_summary": "Data, vectors, and S3 files match; fidelity checks passed with only expected Message defaults differing.",
   "right_now_updated_at": "2026-10-10T17:06:25.473910Z",
-  "custom": {}
+  "custom": {
+    "project_label": "PPY",
+    "source": "shared"
+  }
 }

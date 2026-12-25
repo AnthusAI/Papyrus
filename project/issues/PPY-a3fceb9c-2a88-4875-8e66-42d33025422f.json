@@ -102,10 +102,94 @@
       "text": "Ryan 2026-12-13: non-critical work moved to PPY-074e8c (Always-on: later) so this initiative can finish sooner. Audit: Papyrus-worktrees/always-on-audit.md.",
       "created_at": "2026-12-13T13:10:05.495661Z",
       "comment_type": "default"
+    },
+    {
+      "id": "21b2a8f3-5127-400b-91ee-815411c65f61",
+      "author": "home",
+      "text": "Board sweep 2026-12-14 (Ryan: close completed issues). Open initiative. Remaining children not all closed; non-critical work moved to PPY-074e8c on 12-13.",
+      "created_at": "2026-12-15T01:19:00.847356Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude-code",
+        "model": "claude-sonnet-5-5",
+        "name": "board-sweep"
+      }
+    },
+    {
+      "id": "d790b51b-933b-4679-8791-dcc268e7da47",
+      "author": "home",
+      "text": "WAITING on Ryan, 2026-12-22; left in progress. On 2026-11-22 Ryan moved it back to in progress because opening it only changed how the board looked, so an agent does not move it. PPY-789531 and PPY-881cbb closed today. 18 children stay open, mostly large epics. Recommended answer: keep the initiative in progress as the umbrella and steer by its milestones (M3 PPY-550349, M4 PPY-f36bb9, M5 PPY-d548b4), and move the rest to PPY-074e8c (Always-on: later).",
+      "created_at": "2026-12-22T08:51:27.244213Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-opus-5-6",
+        "name": "Papyrus lead"
+      }
+    },
+    {
+      "id": "cd74904a-2a46-45a3-befc-40cb949e6c50",
+      "author": "home",
+      "text": "WAITING on Ryan, 2026-12-22. The one thing left on this initiative now: does it stay in progress as the umbrella for Always-on? Recommended answer: yes, steered by its milestones PPY-550349, PPY-f36bb9 and PPY-d548b4, with its other open children moved to PPY-074e8c (Always-on: later). An agent does the moving once he says yes. Its open children are separate work and were not on the 2026-12-22 list.",
+      "created_at": "2026-12-22T13:57:16.366704Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-opus-5-6",
+        "name": "Papyrus lead"
+      }
+    },
+    {
+      "id": "de2de6c9-f133-4918-8ce6-36279de6d05f",
+      "author": "home",
+      "text": "Ryan said yes, 2026-12-22: this initiative stays in progress as the umbrella for Always-on, steered by its milestones PPY-550349, PPY-f36bb9 and PPY-d548b4. PPY-79c915 stays here while its weekly is pending. Its 14 other open children moved to PPY-074e8c (Always-on: later).",
+      "created_at": "2026-12-22T17:43:54.523496Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-opus-5-6",
+        "name": "Papyrus lead"
+      }
+    },
+    {
+      "id": "983d5709-d0d2-4f0a-9731-6bc8a0a86d6c",
+      "author": "home",
+      "text": "WAITING, 2026-12-23: kept open on Ryan's word as the umbrella for Always-on. The one thing it holds for now is PPY-79c915, the December 28 weekly. Its milestones PPY-550349, PPY-f36bb9 and PPY-d548b4 are open in the queue; nobody is working on them. No agent work is in progress.",
+      "created_at": "2026-12-23T07:44:40.820646Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-opus-5-6",
+        "name": "Papyrus lead"
+      }
+    },
+    {
+      "id": "74db6ffe-26c8-48cd-a472-84c65f4a4627",
+      "author": "unknown",
+      "text": "2026-12-23, Ryan (by voice, other chat, 17:21Z): no scheduled newsletter emails on any site until the email technology is built, reviewed and tested; manual sends for development and review first, scheduling after. Earlier notes here that wait for the Dec 28 weekly or the Dec 24 daily are out of date: nothing is approved or scheduled to send. Items are not restructured yet; Ryan is being asked whether the start-sending part moves out.",
+      "created_at": "2026-12-23T23:56:44.635266Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-sonnet-5-5",
+        "name": "board-reconcile-2026-12-23"
+      }
+    },
+    {
+      "id": "1e124cdb-4d1b-4507-86fc-2460a4119d66",
+      "author": "unknown",
+      "text": "Ryan, 2026-12-24 17:04Z: \"Yes we need to continue the always-on agents architecture.\" (answering the coordinator's question about restarting it.) November's freeze is lifted for three steps only, in this order: (1) the cleanup (hygiene) agent, (2) the old start paths, (3) source intake and auto-accept. One shared piece of logic for every site, only settings differ; no change to an agreed design without asking; no web frontend work in the cloud. This replaces the 2026-12-23 note that no agent work is in progress: step 1 is under way (PPY-12e3ce). The newsletter work under PPY-79c915 is live separately for Machines on Machines.",
+      "created_at": "2026-12-24T17:05:38.907245Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-sonnet-5-5",
+        "name": "board-reconcile-2026-12-24"
+      }
     }
   ],
   "created_at": "2026-11-16T22:42:23.490946Z",
-  "updated_at": "2026-12-13T13:10:05.495929Z",
+  "updated_at": "2026-12-24T17:05:38.922936Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

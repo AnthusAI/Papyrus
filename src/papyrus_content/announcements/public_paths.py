@@ -39,7 +39,14 @@ def sitemap_paths(origin: str, fetch: Callable[[str], str] = fetch_text) -> tupl
         return (parts.scheme == root_parts.scheme and parts.netloc.lower() == root_parts.netloc.lower()
                 and not parts.username and not parts.password)
 
-    text = fetch(f"{root}/sitemap.xml")
+    try:
+        text = fetch(f"{root}/sitemap.xml")
+    except Exception:
+        # A site served from its own bucket (Anth.us) publishes its sitemap index at /sitemap-index.xml and has no /sitemap.xml.
+        try:
+            text = fetch(f"{root}/sitemap-index.xml")
+        except Exception:
+            text = fetch(f"{root}/sitemap.xml")
     locations = LOC.findall(text)
     if "<sitemapindex" in text:
         children = [location for location in locations if on_site(location)][:MAX_CHILD_SITEMAPS]
@@ -50,6 +57,23 @@ def sitemap_paths(origin: str, fetch: Callable[[str], str] = fetch_text) -> tupl
 def slug_of(path: str) -> str:
     last = path.rstrip("/").rsplit("/", 1)[-1]
     return last[:-5] if last.endswith(".html") else last
+
+
+def live_path_by_id(origin: str, public_id: str, slug: str, *, fetch: Callable[[str], str] | None = None, now: Callable[[], float] = time.monotonic) -> str | None:
+    """The path the site's sitemap gives the Story with ``public_id`` (``story_public_path.path_by_id``), or ``None`` when the sitemap cannot be read or does not hold it.
+
+    This is how a function that has no projector asks where a published Story's page is (``story_public_path``): the page that is live, whatever the URL settings the function
+    was deployed with say. A Story that is not live yet is not in the sitemap, and its address is the one the URL settings give."""
+    if not origin or not public_id:
+        return None
+    try:
+        cached = _cache.get(origin)
+        if cached is None or now() - cached[0] > CACHE_SECONDS:
+            cached = (now(), sitemap_paths(origin, fetch or fetch_text))
+            _cache[origin] = cached
+    except Exception:
+        return None
+    return path_by_id(cached[1], public_id, slug)
 
 
 def canonical_published_path(origin: str, slug: str, rebuilt: str, *, fetch: Callable[[str], str] = fetch_text,

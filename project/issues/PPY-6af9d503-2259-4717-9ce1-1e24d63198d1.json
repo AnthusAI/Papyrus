@@ -1,0 +1,28 @@
+{
+  "id": "PPY-6af9d503-2259-4717-9ce1-1e24d63198d1",
+  "title": "Story reads refuse lineages whose version index spans several pages",
+  "description": "_story_versions and reference_get raise 'too many versions to resolve safely' whenever listItemsByLineageAndVersion returns a nextToken. DynamoDB ends a page at 1 MB, so a Story with long bodies (17 versions of a long article) hits it, and stories show, procedure show, versions list, steps complete and citations record all fail on that Story. Fix: follow nextToken up to a fixed page cap (50 pages).",
+  "type": "bug",
+  "status": "closed",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": null,
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "a6010a10-e21f-436e-992d-0dee11013b29",
+      "author": "home",
+      "text": "Shipped in Papyrus 6.28.0 (release #2770, batch #2768, 2026-12-14); MoM is live on 6.28.0.",
+      "created_at": "2026-12-14T21:54:46.946639Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-12-13T16:52:39.548426Z",
+  "updated_at": "2026-12-14T21:54:47.326235Z",
+  "closed_at": "2026-12-14T21:54:47.326205Z",
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

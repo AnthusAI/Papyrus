@@ -78,6 +78,15 @@ Feature: Bring a picture in with sign-in only
     And the command line runs "papyrus images candidates create --story story-1 --image-type cover-illustration --file cover.png --ours"
     Then there is one stored file and one candidate for story-1
 
+  Scenario: Saying whose a picture is replaces what was said the first time it was brought in
+    Given a picture file "cover.png" and its dark twin "cover.dark.png"
+    When the command line runs "papyrus images candidates create --story story-1 --image-type cover-illustration --file cover.png --credit 'Photo: Pat'"
+    And the command line runs "papyrus images candidates create --story story-1 --image-type cover-illustration --file cover.png --ours"
+    Then there is one stored file and one candidate for story-1
+    And that candidate is ours with no credit, and keeps who added it and who said so
+    When the command line runs "papyrus images candidates create --story story-1 --image-type cover-illustration --file cover.png --credit 'Photo: Pat'"
+    Then the candidate records the credit "Photo: Pat" and that it is not ours
+
   Scenario: An agent reads the candidate with its provenance and a preview address
     Given a picture file "cover.png" of 2 MB
     When an agent brings "cover.png" in on the hosted tools and runs "images candidates show" for it

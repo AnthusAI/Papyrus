@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import io
 import json
+import os
 import shlex
 import sys
 import tempfile
@@ -35,7 +36,7 @@ DEFAULT_FRONT = "title: Board refuses\n"
 
 def state(context) -> dict:
     if not hasattr(context, "lens"):
-        context.lens = {"front": DEFAULT_FRONT, "body": "", "stage": "copywriting", "site": None, "settings": None, "environ": {}, "fault": False, "title": None, "fetch_image": None}
+        context.lens = {"front": DEFAULT_FRONT, "body": "", "stage": "copywriting", "site": None, "settings": None, "environ": {}, "fault": False, "title": None, "fetch_image": None, "lookup": None}
     return context.lens
 
 
@@ -55,7 +56,7 @@ def set_site(context, mapping: dict, environ: dict | None = None) -> None:
     lens = state(context)
     lens["settings"], lens["environ"] = mapping, environ or {}
     standard = standard_settings_from_mapping(mapping)
-    lens["site"] = evidence.LensSite(standard, resolve_environment(standard, lens["environ"]))
+    lens["site"] = evidence.LensSite(standard, resolve_environment(standard, lens["environ"]), mapping.get("urls"))
 
 
 LIVE = {"site": {"name": "Example", "productionUrl": ORIGIN}, "seo": {"publisherName": "Example"}}
@@ -128,6 +129,20 @@ def cli_story(context, stage):
     context.client = FakeAuthoringClient({"Item": [row_of(lens)]})
 
 
+@given('the Story\'s rows belong to the publication "{tenant}"')
+def story_of_a_publication(context, tenant):
+    row = {**row_of(state(context)), "tenantId": tenant, "languageGroupId": f"{tenant}#{LINEAGE}", "language": "en"}
+    context.client = FakeAuthoringClient({"Item": [row]})
+
+
+@then('the finding "{check}" names the address built from the Story\'s own id')
+def finding_names_own_address(context, check):
+    from papyrus_content.story_public_id import computed_public_id
+
+    found = next(each for each in context.findings if each["check"] == check)
+    assert f"/articles/{computed_public_id(LINEAGE)}/" in found["message"], found
+
+
 def run_checks(context, lens_name=None):
     lens = state(context)
     story = evidence.story_from_row(row_of(lens))
@@ -140,7 +155,7 @@ def run_checks(context, lens_name=None):
                 return text.rstrip("\n").rsplit("\n\n", 1)[0] + "\n"
 
             stack.enter_context(patch.object(evidence, "item_markdown", lossy))
-        context.findings = evidence.run_checks(story, lens["site"], lens=lens_name, fetch_image=lens["fetch_image"])
+        context.findings = evidence.run_checks(story, lens["site"], lens=lens_name, fetch_image=lens["fetch_image"], story_lookup=lens["lookup"])
 
 
 @given('the share picture answers with status {status:d}, type "{content_type}" and a {image_format} of {width:d} by {height:d} pixels')
@@ -256,6 +271,22 @@ def web_directory(context, origin):
     state(context)["environ"] = {"PAPYRUS_SITE_PUBLIC_URL": origin}
 
 
+def settings_place(context) -> ExitStack:
+    """Where the run is: in the site's checkout (``context.checkout``), or in a place with no checkout, no PAPYRUS_SITE_STATIC_DIR and the bundle the scenario gave it (or none)."""
+    from papyrus_content import site_settings
+
+    stack = ExitStack()
+    stack.enter_context(patch.object(site_settings, "BUNDLE_ROOT", Path(getattr(context, "bundle_root", None) or tempfile.mkdtemp(prefix="lens-nobundle-"))))
+    stack.enter_context(patch.dict("os.environ", {"PAPYRUS_SITE_STATIC_DIR": ""}))
+    here = Path(getattr(context, "checkout", None) or tempfile.mkdtemp(prefix="lens-nowhere-"))
+    previous = Path.cwd()
+    os.chdir(here)
+    stack.callback(os.chdir, previous)
+    if state(context)["lookup"] is not None:   # the site's records, as the link check reads them
+        stack.enter_context(patch("papyrus_content.story_link_check.ClientLookup", lambda client, lookup=state(context)["lookup"]: lookup))
+    return stack
+
+
 def run_command(context, flags: str) -> None:
     client = context.client
     out, err = io.StringIO(), io.StringIO()
@@ -264,6 +295,7 @@ def run_command(context, flags: str) -> None:
     with ExitStack() as stack:
         stack.enter_context(patch.object(story_commands, "create_authoring_client", lambda: (client, None)))
         stack.enter_context(patch.dict("os.environ", {"PAPYRUS_SITE_PUBLIC_URL": state(context)["environ"].get("PAPYRUS_SITE_PUBLIC_URL", "")}))
+        stack.enter_context(settings_place(context))
         stack.enter_context(redirect_stdout(out))
         stack.enter_context(redirect_stderr(err))
         try:
@@ -348,3 +380,128 @@ def json_no_settings(context):
 @then('the lens-check command failed saying "{text}"')
 def command_failed(context, text):
     assert not context.succeeded and text in str(context.error), repr(context.error)
+
+
+# --- links to the site's own Stories (P19) -------------------------------------------------------------------------------------------------
+
+class Stories:
+    """The Stories a site holds, as the link check reads them (``story_link_check.Lookup``)."""
+
+    def __init__(self) -> None:
+        self.rows: list = []
+
+    def by_public_id(self, public_id):
+        return next((row for row in self.rows if row.public_id == public_id), None)
+
+    def by_slug(self, slug):
+        return [row for row in self.rows if row.slug == slug]
+
+
+@given('the site addresses its Stories by id under "{base}"')
+def site_by_id(context, base):
+    set_site(context, {**LIVE, "urls": {"storyAddress": "id", "style": "directory", "types": {"article": {"base": base}}}}, {"PAPYRUS_SITE_PUBLIC_URL": ORIGIN})
+    state(context)["lookup"] = Stories()
+
+
+@given('the site has a published Story with the id "{public_id}" and the slug "{slug}"')
+def site_has_story(context, public_id, slug):
+    from papyrus_content.story_link_check import Target
+
+    state(context)["lookup"].rows.append(Target(f"lineage-{public_id}", public_id, "article", None, slug, True))
+
+
+@given('the site has an unpublished Story with the id "{public_id}" and the slug "{slug}"')
+def site_has_unpublished_story(context, public_id, slug):
+    from papyrus_content.story_link_check import Target
+
+    state(context)["lookup"].rows.append(Target(f"lineage-{public_id}", public_id, "article", None, slug, False))
+
+
+@given("the lens checks have no record of the site's Stories")
+def no_lookup(context):
+    state(context)["lookup"] = None
+
+
+@then('the finding "{key}" names the address "{address}"')
+def finding_names_address(context, key, address):
+    rows = finding(context, key)["evidence"]["links"]
+    assert any(row["right"] == address for row in rows), rows
+
+
+# --- where the checks find the site's settings (PPY-4b669e) ---------------------------------------------------------------------------------
+
+def site_settings_document(base: str) -> str:
+    return json.dumps({**LIVE, "urls": {"storyAddress": "id", "style": "directory", "types": {"article": {"base": base}}}})
+
+
+@given('the site'"'"'s checkout has a web/projection.json that addresses its Stories by id under "{base}"')
+def site_checkout(context, base):
+    directory = tempfile.mkdtemp(prefix="lens-checkout-")
+    context.add_cleanup(lambda: __import__("shutil").rmtree(directory, ignore_errors=True))
+    Path(directory, "web").mkdir()
+    Path(directory, "web", "projection.json").write_text(site_settings_document(base), encoding="utf-8")
+    context.checkout = directory
+    state(context)["lookup"] = Stories()
+    state(context)["environ"] = {"PAPYRUS_SITE_PUBLIC_URL": ORIGIN}
+
+
+@given('the deploy bundled the site'"'"'s projection.json into the hosted function, addressing its Stories by id under "{base}"')
+def deploy_bundled_settings(context, base):
+    directory = tempfile.mkdtemp(prefix="lens-bundle-")
+    context.add_cleanup(lambda: __import__("shutil").rmtree(directory, ignore_errors=True))
+    Path(directory, "site_static").mkdir()
+    Path(directory, "site_static", "projection.json").write_text(site_settings_document(base), encoding="utf-8")
+    context.bundle_root = directory
+    state(context)["lookup"] = Stories()
+
+
+@given("the deploy bundled no settings for the site")
+def deploy_bundled_nothing(context):
+    context.bundle_root = tempfile.mkdtemp(prefix="lens-bundle-")
+    context.add_cleanup(lambda: __import__("shutil").rmtree(context.bundle_root, ignore_errors=True))
+
+
+@when("the hosted tool checks the Story's lenses")
+def hosted_tool(context):
+    from papyrus_content.command_runner import Principal, StaffReads
+
+    with settings_place(context):
+        answer = StaffReads(context.client).story_check_lenses(Principal("staff", "someone", is_agent=True), lineageId=LINEAGE, noNetwork=True)
+    context.hosted_answer, context.findings = answer, answer["findings"]
+
+
+@then("the hosted answer says the site's settings were read")
+def hosted_read_settings(context):
+    assert context.hosted_answer["siteSettingsRead"] is True
+
+
+@then("the hosted answer says the site's settings were not read")
+def hosted_not_read_settings(context):
+    assert context.hosted_answer["siteSettingsRead"] is False
+
+
+@then("the hosted answer blocks no lens step")
+def hosted_blocks_nothing(context):
+    assert context.hosted_answer["problems"] == [], context.hosted_answer["problems"]
+
+
+@then('the finding "{key}" is only a warning')
+def finding_is_warning(context, key):
+    assert finding(context, key)["severity"] == "warn", finding(context, key)
+
+
+@then('the lens-check output says "{text}" for "{key}"')
+def output_says_for(context, text, key):
+    line = next(line for line in lines_of(context) if line[:1] == ["finding"] and line[2] == key)
+    assert text in line[5], line
+
+
+@then('the lens-check output does not say "{text}" for "{key}"')
+def output_does_not_say_for(context, text, key):
+    line = next(line for line in lines_of(context) if line[:1] == ["finding"] and line[2] == key)
+    assert text not in line[5], line
+
+
+@then('the lens-check output has no "blocked" line for "{key}"')
+def output_has_no_blocked(context, key):
+    assert not [line for line in lines_of(context) if line[:1] == ["blocked"] and line[2] == key], context.output

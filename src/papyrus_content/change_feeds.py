@@ -312,10 +312,11 @@ def wakes_for(change: Change, index: Mapping[str, Any] | None, site: Site, *, th
 
 
 def handle(records: list[Mapping[str, Any]], *, streams: Streams, decode: Callable[[Any], Any], listeners: Callable[[], Mapping[str, Any]],
-           send: Callable[[dict], Any], site: Site, thread_of: Callable[[str], Mapping[str, Any] | None]) -> dict[str, Any]:
+           send: Callable[[dict], Any], site: Site, thread_of: Callable[[str], Mapping[str, Any] | None],
+           enabled: Callable[[str], bool] | None = None) -> dict[str, Any]:
     """Process one batch of stream records of any of the feed's tables, in order, with the Item feed's own loop (tenant guard, one read of the index, retry of a
     failed record from itself). A record from a stream the feed was not given raises: that is a wiring error, not a change."""
     return item_change_feed.handle(
-        records, decode=decode, listeners=listeners, send=send, site=site, feed="change",
+        records, decode=decode, listeners=listeners, send=send, site=site, feed="change", enabled=enabled,
         normalize=lambda record, old, new: changes_of(streams.table_of(record), old, new, record.get("eventName") or ""),
         wakes=lambda change, index, which: wakes_for(change, index, which, thread_of=thread_of))

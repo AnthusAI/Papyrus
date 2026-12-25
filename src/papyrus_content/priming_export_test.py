@@ -41,12 +41,19 @@ def test_accepted_and_rejected_references_carry_the_editor_label():
 
 def test_a_machine_curation_is_marked_model_made_with_no_explanation():
     site = fx.FakeSite(references=[fx.reference("m", "accepted", by="papyrus-monitoring-worker", reason="Discovered by the monitor"),
-                                   fx.reference("g", "rejected", by="agent:TTAB ruling analyst (Tactus)", reason="because")])
+                                   fx.reference("c", "rejected", by="auto:cyclotron", reason="because")])
     rows = by_id(export(site))
     for item in rows.values():
         assert item["provenance"]["modelMade"] is True
         assert item["provenance"]["labeledBy"] == "automation"
         assert item["labels"]["distinctive-relevance"]["explanation"] == ""
+
+
+def test_an_agent_s_label_counts_with_its_reason_and_says_an_agent_made_it():
+    site = fx.FakeSite(references=[fx.reference("g", "rejected", by="agent:TTAB ruling analyst (Tactus)", reason="because")])
+    item = by_id(export(site))["ref-g"]
+    assert item["labels"]["distinctive-relevance"] == {"label": "exclude", "explanation": "because"}
+    assert (item["provenance"]["labeledBy"], item["provenance"]["modelMade"]) == ("agent", True)
 
 
 def test_pending_references_are_exported_without_labels_only_when_asked():

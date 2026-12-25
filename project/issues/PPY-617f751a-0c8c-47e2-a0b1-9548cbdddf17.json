@@ -24,10 +24,17 @@
       "text": "2026-12-13: AWS outbound identity federation enabled in papyrus-production and cyclotron-production (Ryan: 'get it ready to try'). Each account's issuer URL comes from: aws iam get-outbound-web-identity-federation-info (per profile). First workload: the Cyclotron retraining task role (cyclotron-retraining-task). Cyclotron code/IAM PR in progress; stored-key mode stays the default until the OpenAI IDs exist.",
       "created_at": "2026-12-13T11:57:24.936496Z",
       "comment_type": "default"
+    },
+    {
+      "id": "4d759abb-1b59-4fbb-83a3-07da135375bf",
+      "author": "home",
+      "text": "2026-12-13 Ryan created the OpenAI Workload Identity Provider for cyclotron-production: provider id idp_539ddd94ae92bfb8ac3d0dd7, service account id user-6e16ed513903df821523d01a, mapping sub = the cyclotron-retraining-task role. Next: merge Cyclotron #216, then after the 12-13 14:51 retrain deploy the lab stack with OpenAIAuthMode=workload_identity and these two ids; verify the image's botocore has get_web_identity_token first.",
+      "created_at": "2026-12-13T14:31:48.880562Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-13T11:45:20.922871Z",
-  "updated_at": "2026-12-13T11:57:33.549176Z",
+  "updated_at": "2026-12-13T14:31:48.881239Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

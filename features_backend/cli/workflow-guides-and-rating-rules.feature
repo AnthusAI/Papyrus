@@ -19,7 +19,6 @@ Feature: The workflow guides teach the whole job, and the help carries the rules
     And the printed text contains "Three stars is the default"
     And the printed text contains "never overrides a rejection a person made"
     And the printed text contains "A person's rating always wins"
-    And the printed text contains "Only a person may confirm"
 
   Scenario: Rating a Reference approves it, and a person's rejection wins over an agent's star
     When an agent runs "papyrus references set-rating --help"

@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "event_id": "c8926e3a-eb8e-4ff5-b3ea-228ea92de01f",
+  "issue_id": "PPY-2eb09ebe-5a4f-4634-924d-5b214f27c140",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-13T15:54:04.383Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Roundup assembly rules: first-issue window, reviewed-source requirement, and what the list settings should own",
+    "description": "Found 2026-12-13 by a read-only what-if over MoM (777 published head rows; 341 readable non-translation Stories with a page): with no sent issue the window is the whole archive (no recency window, no cap), 107 are under three stars, and 233 of the 234 at three stars or more have no reviewed-source stamp, so with requireReviewedSource the first weekly and daily issue would each hold ONE Story (OpenAI gives its always-on agents identities of their own, 5 stars); without the requirement the first issue would hold 234. Questions for Ryan: (a) may a first issue cover the whole archive, or does a list need a start date or a one-time seed marking older Stories as sent; (b) is requireReviewedSource right for MoM, given the stamp is a person's checklist step per version and few Stories have it; (c) which rules should be list settings instead of code: a cap on entries, the order (today stars descending, then earliest eligible, then id), subject and intro template, section headings, and overlap between daily and weekly (only 'sent by an earlier issue of the same list' is checked, not across lists). In code today: the three-star floor, dedupe by Reference group, the repeats-last-issue check, the blurb (title link, dek, first paragraph up to 600 characters).",
+    "issue_type": "story",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-79c915eb-2aff-4c77-9d00-042848ad6fa3",
+    "labels": [
+      "always-on-agents"
+    ],
+    "agent": {
+      "platform": "claude_code",
+      "model": "claude-opus-5-5",
+      "name": "claude"
+    }
+  }
+}

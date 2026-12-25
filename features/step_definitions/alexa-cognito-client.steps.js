@@ -1,15 +1,14 @@
 const assert = require("node:assert/strict");
 const path = require("node:path");
-const { execFile } = require("node:child_process");
-const { promisify } = require("node:util");
+const { runOwned, stepDeadline } = require("./alexa-fixture.cjs");
 const { When, Then } = require("@cucumber/cucumber");
 
 // Each behaviour runs scripts/test-alexa-cognito-client.ts, which asserts internally and prints the behaviour's name when it passes.
-async function behaviours(...names) {
+async function behaviours(deadline, ...names) {
   const passed = [];
   for (const name of names) {
-    const result = await promisify(execFile)(process.execPath, ["--import", "tsx", "scripts/test-alexa-cognito-client.ts", name], {
-      cwd: path.resolve(__dirname, "../.."),
+    const result = await runOwned(process.execPath, ["--import", "tsx", "scripts/test-alexa-cognito-client.ts", name], {
+      deadline, cwd: path.resolve(__dirname, "../.."),
       maxBuffer: 8 * 1024 * 1024,
     });
     passed.push(JSON.parse(result.stdout.trim().split("\n").pop()).behaviour);
@@ -19,7 +18,7 @@ async function behaviours(...names) {
 
 function step(text, ...names) {
   When(text, { timeout: 120_000 }, async function () {
-    this.passed = [...(this.passed ?? []), ...(await behaviours(...names))];
+    this.passed = [...(this.passed ?? []), ...(await behaviours(stepDeadline(), ...names))];
   });
 }
 

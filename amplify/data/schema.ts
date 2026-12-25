@@ -49,7 +49,7 @@ const realtimeModel = <Fields extends Parameters<typeof a.model>[0]>(fields: Fie
 export const OPTIONAL_MODEL_GROUPS = {
   editions: ["Edition", "EditionItem", "PublishedEdition", "PublishedEditionItem"],
   knowledge: ["KnowledgeArtifact", "KnowledgeCorpus", "KnowledgeImportRun", "KnowledgeRawPayload"],
-  semantic: ["SemanticNode", "SemanticRelation", "SemanticRelationType", "EntityLabel"],
+  semantic: ["SemanticNode", "SemanticRelation", "SemanticRelationType", "EntityLabel", "ConceptMatchKey"],
   review: ["ReviewRequest", "ReviewRecipientRule", "ReviewReadMark"],
   procedures: ["ProcedureDefinition", "ProcedureRun", "ProcedureVersion"],
   editorial: ["EditorialCheckRun", "EditorialFeedback", "EditorialPolicy", "EditorialCheckSettings"],
@@ -414,6 +414,8 @@ const definitions = {
       actorSub: a.string(),
       actorLabel: a.string(),
       agentLabel: a.string(),
+      onInstructionOf: a.string(),
+      quote: a.string(),
       note: a.string(),
       reasonCode: a.string(),
       decisionRelationId: a.id(),
@@ -436,6 +438,9 @@ const definitions = {
       action: a.string().required(),
       note: a.string(),
       reasonCode: a.string(),
+      agentLabel: a.string(),
+      onInstructionOf: a.string(),
+      quote: a.string(),
     })
     .returns(a.ref("ReferenceCurationActionResult"))
     .authorization((allow) => [allow.groups(categoryWriteGroups)])
@@ -590,6 +595,8 @@ const definitions = {
       actorSub: a.string(),
       actorLabel: a.string(),
       agentLabel: a.string(),
+      onInstructionOf: a.string(),
+      quote: a.string(),
     })
     .returns(a.ref("ReferenceStarsActionResult"))
     .authorization((allow) => [
@@ -603,6 +610,7 @@ const definitions = {
       referenceId: a.id().required(), lineageId: a.id().required(), expectedRevision: a.string().required(),
       // 1 to 5 sets the rating; `clear: true` (with no stars) removes it (papyrus references clear-rating).
       stars: a.integer(), clear: a.boolean(),
+      agentLabel: a.string(), onInstructionOf: a.string(), quote: a.string(),
     })
     .returns(a.ref("ReferenceStarsActionResult"))
     .authorization((allow) => [allow.groups(categoryWriteGroups)])
@@ -978,7 +986,7 @@ const definitions = {
     citationKey: a.string(),
   }),
 
-  /** An editor changes a Story source's role (consulted, cited, based_on). SemanticRelation stays append-only for the groups; this route changes only that one kind of row (story-reference-role.ts). */
+  /** An editor changes a Story source's role label (consulted, cited, based_on, see_also or any short label). SemanticRelation stays append-only for the groups; this route changes only that one kind of row (story-reference-role.ts). */
   setStoryReferenceRole: a
     .mutation()
     .arguments({
@@ -1024,11 +1032,12 @@ const definitions = {
     .handler(functionHandler("contentActions", contentActions)),
 
   StoryActorProvenance: storyActorProvenance,
+  // Read by a signed-in editor, and by the platform operator's IAM profile (the command line's projection reads the story history as the Lambda's does); the function refuses any other principal.
   storyActivityPage: a
     .query()
-    .arguments({ lineageId: a.id().required(), limit: a.integer(), cursor: a.string() })
+    .arguments({ lineageId: a.id().required(), limit: a.integer(), cursor: a.string(), tenantId: a.string() })
     .returns(a.json())
-    .authorization((allow) => [allow.groups(contentWriteGroups)])
+    .authorization((allow) => [allow.groups(contentWriteGroups), allow.authenticated("identityPool")])
     .handler(functionHandler("contentActions", contentActions)),
 
   // The newsroom write hold (docs/site-hosting.md#holding-a-newsroom-for-a-move): whether it is on and since when, read from the Item table's policy. The console shows a banner from it.
@@ -1086,7 +1095,7 @@ const definitions = {
       reason: a.string(),
     })
     .returns(a.ref("NewsroomSummary"))
-    .authorization((allow) => [allow.groups(categoryWriteGroups)])
+    .authorization((allow) => [allow.groups(categoryWriteGroups), allow.authenticated("identityPool")])
     .handler(functionHandler("newsroomSummary", newsroomSummary)),
 
   ModelAttachmentUploadSlot: a.customType({
@@ -2387,6 +2396,27 @@ const definitions = {
       index("entityKey").sortKeys(["sortKey"]).queryField("listEntityLabelsByEntityAndSortKey"),
       index("nameKey").queryField("listEntityLabelsByNameKey"),
       index("workKey").sortKeys(["updatedAt"]).queryField("listEntityLabelsByWorkKeyAndUpdatedAt"),
+    ])
+    .authorization((allow) => [
+      allow.groups(contentWriteGroups),
+    ]),
+
+  /** One filing of a Concept name for the fuzzy duplicate rules (acronym, surname, containment; src/papyrus_content/concept_match_keys.py). The stream consumer
+   *  of the SemanticNode table writes a row for every key each name of an accepted, current Concept is filed under; a create reads the rows under the keys its own
+   *  name looks under, so a near-duplicate is found with a few index queries, never by comparing with every Concept of the kind. `matchKey` is
+   *  `{kind}#{check}#{side}#{value}` (tenant in front on a shared stack); `entityId` is the Concept's lineage id, the key of the rows to bring true when it changes. */
+  ConceptMatchKey: modelWithoutSubscriptions({
+      id: a.id().required(),
+      tenantId: a.string(),
+      entityId: a.id().required(),
+      nodeKind: a.string().required(),
+      matchKey: a.string().required(),
+      createdAt: a.datetime(),
+      updatedAt: a.datetime(),
+    })
+    .secondaryIndexes((index) => [
+      index("matchKey").queryField("listConceptMatchKeysByMatchKey"),
+      index("entityId").queryField("listConceptMatchKeysByEntityId"),
     ])
     .authorization((allow) => [
       allow.groups(contentWriteGroups),

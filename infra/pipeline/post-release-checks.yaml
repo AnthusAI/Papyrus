@@ -67,7 +67,7 @@ checks:
     proves: ["#2588"]
     kind: manual
     command: papyrus ideas leads list
-    pass: ideas/leads/current.json exists and its producedAt is after the release; the router has run since. Read the leads list shown, run against the site you are verifying (--site S).
+    pass: ideas/leads/current.json exists and its producedAt is after the release; the router's daily 3:30 AM run has started the story-leads task since. Read the leads list shown, run against the site you are verifying (--site S). A site with no file has an open story-leads flag that says why.
 
   - id: item-url-style-builds
     site: all

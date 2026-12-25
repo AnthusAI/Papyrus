@@ -34,11 +34,12 @@ CLOSED_STATES = (DONE, SKIPPED, NOT_APPLICABLE)
 
 COVERAGE_KEY = "coverage"
 #: The stages a Story moves to when its pitch is committed: leaving the idea stage for one of these needs the coverage step closed (story_checklist.require_coverage_recorded).
-PITCH_COMMITTED_STAGES = ("assignment", "reporting", "copywriting", "illustration", "typesetting")
+PITCH_COMMITTED_STAGES = ("reporting", "review")
 OUTLINE_KEY = "outline"
 EDITOR_REVIEW_KEY = "editorReview"
-STAGES_AT_OR_AFTER_COPYWRITING = ("copywriting", "illustration", "typesetting", "published")
-EARLY_STAGES = ("idea", "assignment", "reporting")
+STAGES_WITH_A_DRAFT = ("review", "published")
+#: Stages before any cover or rating can exist: the cover and rating evidence is read only from reporting on, where illustration is a development step.
+EARLY_STAGES = ("idea",)
 STAGES_WITHOUT_NEXT_STEP = ("spiked", "held", "published")
 
 #: Steps added after Stories were already published. A published Story that has no item for one is a record of what happened before the step existed, so it is
@@ -46,7 +47,7 @@ STAGES_WITHOUT_NEXT_STEP = ("spiked", "held", "published")
 ADDED_AFTER_PUBLISH_KEYS = ("fact_check", "illustration", "rated")
 
 #: The version of this template. Raise it whenever a step is added, removed or changes its status, so each checklist item records the template it came from.
-TEMPLATE_VERSION = 8
+TEMPLATE_VERSION = 10
 
 
 @dataclass(frozen=True)
@@ -73,19 +74,34 @@ STEPS: tuple[Step, ...] = (
          "(papyrus stories steps complete {story} --step coverage --state done --note <findings>), or skipped with a reason. If the lookup fails with an error, the step cannot be completed from it: fix the error and run it again. Only a Story at the idea stage has this step, and it cannot leave the idea stage until the step is closed; it never blocks publishing.", True),
     Step("choose", "idea", "Editor agent or a person", "Choose the idea", "papyrus ideas choose-for-sections --section <section>", LIVE, False,
          "The editor agent picks few, under a rate limit. A person can pick by hand with stories assign-research, or undo a pick by moving the Story back."),
-    Step("direction", "assignment", "Editor", "Give the research direction",
-         "papyrus stories assign-research --story {story} --direction-file direction.md", LIVE, False,
-         "The direction is the Assignment's instructions."),
-    Step("research", "reporting", "Reporter", "Research the Story",
-         "papyrus assignments research-multi <assignment id>", LIVE, False,
-         "The research packet is stored on the Assignment."),
-    Step("outline", "reporting", "Editor agent", "Write the outline after the research",
-         "papyrus stories write-outline --story {story}", LIVE, False,
-         "A person can save their own with papyrus stories save-revision. A later version counts as the draft."),
-    Step("draft", "copywriting", "Copywriter", "Write the draft",
+    Step("direction", "idea", "An editor, or an agent in an editor's session", "Give the research direction",
+         "papyrus stories assign-research {story} --body-file direction.md", LIVE, False,
+         "The direction is the Assignment's instructions. An editor's sign-in is enough, on the command line and on the hosted tools: assign-research opens the assignment "
+         "(an idea needs its coverage check recorded first) and moves an idea to reporting."),
+    Step("research", "reporting", "A reporter, or an editor's session", "Research the Story",
+         "papyrus assignments apply-research-packet <assignment id> --body-file packet.json", LIVE, False,
+         "The research packet is stored on the Assignment. An editor's sign-in is enough, on the command line and on the hosted tools: apply-research-packet puts a finished "
+         "packet on the Assignment's Story. The multi-search run (papyrus assignments research-multi) makes one with AWS credentials."),
+    Step("outline", "reporting", "Editor agent, or an editor's session", "Write the outline after the research",
+         "papyrus stories save-revision {story} --version-id <version-id> --reason Outline --outline", LIVE, False,
+         "Done when a saved version is marked as the outline: papyrus stories save-revision {story} --version-id <version-id> --reason Outline --outline saves the outline and marks it in one call "
+         "(an editor, or an agent in an editor's session); a plain save-revision does not mark it. A later version counts as the draft."),
+    Step("draft", "reporting", "Copywriter", "Write the draft",
          "papyrus stories write-draft --story {story}", LIVE, False,
-         "A version newer than the outline; a person can save their own with papyrus stories save-revision. Share a review link: after each save, show the editor the Story's console link, which opens its current version (the story console row of stories save-revision, or papyrus links --story LINEAGE on the command line), before asking for anything."),
-    Step("fact_check", "copywriting", "Fact-check agent", "Fact-check the draft",
+         "A version newer than the outline, saved with papyrus stories save-revision (a save with --outline is the outline, not the draft). Share a review link: after each save, show the editor the Story's console link, which opens its current version (the story console row of stories save-revision, or papyrus links --story LINEAGE on the command line), before asking for anything."),
+    Step("copy_edit", "reporting", "Copywriter with Humanus", "Copy-edit the draft",
+         "papyrus guidelines versions check --item <current version id>", LIVE, False,
+         "A finished editorial check of the current version with no error-level violation. Share a review link: show the editor the Story's console link, which opens its current version, before asking to publish.",
+         versioned=True),
+    Step("illustration", "reporting", "Editor, or an agent following the figures skill", "Illustrate",
+         "papyrus stories save-revision-from-files {story} --version-id <version-id> --body-file draft.md --images ./pictures", LIVE, False,
+         "Required for the Story types the site lists in its design-system setting illustrationRequiredTypes (articles by default). Done only when the records prove it: the current version has a cover "
+         "(front matter image) that is a stored asset (no approval is required; an approval is recorded as metadata in the front matter coverImage record, never as a credit line; papyrus skills show figures and papyrus guide add-a-picture), "
+         "with its dark picture where the site requires dark figures. Before drawing a figure, read the figures skill with the site's "
+         "design system: papyrus skills show figures --with-design-system. It cannot be marked done by hand. A person can record an exception instead: "
+         "papyrus stories steps complete {story} --step illustration --state skipped --reason <why>.", versioned=True),
+    Step("typesetting", "reporting", "Editor", "Typeset", "", NOT_BUILT, True, "Not built yet."),
+    Step("fact_check", "review", "Fact-check agent", "Fact-check the draft",
          "papyrus stories citations worklist {story}", LIVE, False,
          "Every citation, by an agent following the citation-check skill (papyrus skills show citation-check), proved by code: confirm each cited source exists, quote the line in it that "
          "supports each passage citing it, and replace a blog or news write-up with the most primary source there is (official transcript, government record, "
@@ -93,53 +109,46 @@ STEPS: tuple[Step, ...] = (
          "worklist; `papyrus stories citations record {story}` (the filled-in answers are its body) checks them against the text and the sources and closes the step only when every one holds. It cannot be "
          "marked done by hand; a person can record an exception with a reason.",
          versioned=True),
-    Step("copy_edit", "copywriting", "Copywriter with Humanus", "Copy-edit the draft",
-         "papyrus guidelines versions check --item <current version id>", LIVE, False,
-         "A finished editorial check of the current version with no error-level violation. Share a review link: show the editor the Story's console link, which opens its current version, before asking to publish.",
-         versioned=True),
-    Step("editor_review", "copywriting", "Editor agent", "Editor review", "", OFF, False,
+    Step("editor_review", "review", "Editor agent", "Editor review", "", OFF, False,
          "Off: needs the editor_review.tac procedure, which no site has on."),
-    Step("review_people", "copywriting", "A person, or an agent on a person's instruction", "Reviewed for readers",
+    Step("review_people", "review", "An editor, or an agent in an editor's session", "Reviewed for readers",
          "papyrus stories steps complete {story} --step review_people --state done --note <findings>", LIVE, False,
-         "Human readers: a person reads the Story as a reader would and records the findings; this is the Story's human review stamp. An agent records it only on a "
-         "person's instruction (--on-instruction-of and --quote). What each lens checks is a later design (PPY-59c772df).", True, versioned=True),
-    Step("review_reader_agents", "copywriting", "Editor or reviewing agent", "Reviewed for AI reader agents",
+         "Human readers: a person reads the Story as a reader would and records the findings; this is the Story's human review stamp. An agent in a signed-in session records it "
+         "as that session's editor may; --on-instruction-of and --quote name the person and their words when it has them, and are optional. What each lens checks is a later design (PPY-59c772df).", True, versioned=True),
+    Step("review_reader_agents", "review", "Editor or reviewing agent", "Reviewed for AI reader agents",
          "papyrus stories steps complete {story} --step review_reader_agents --state done --note <findings>", LIVE, False,
          "AI agents that read the page for a person. Findings are recorded by hand for now (PPY-59c772df).", True, versioned=True),
-    Step("review_search", "copywriting", "Editor or reviewing agent", "Reviewed for search",
+    Step("review_search", "review", "Editor or reviewing agent", "Reviewed for search",
          "papyrus stories steps complete {story} --step review_search --state done --note <findings>", LIVE, False,
          "Search crawlers. Findings are recorded by hand for now (PPY-59c772df).", True, versioned=True),
-    Step("review_social", "copywriting", "Editor or reviewing agent", "Reviewed for social previews",
+    Step("review_social", "review", "Editor or reviewing agent", "Reviewed for social previews",
          "papyrus stories steps complete {story} --step review_social --state done --note <findings>", LIVE, False,
-         "Social previews (link cards). Run `papyrus stories check-lenses --story {story} --lens social --static web`: it fetches the planned og:image (absolute HTTPS, status, Content-Type, format, size, shape). "
+         "Social previews (link cards). Run `papyrus stories check-lenses {story} --lens social` (the site's settings are read from web/projection.json in the checkout, or the directory in PAPYRUS_SITE_STATIC_DIR, or the copy the hosted tool has): it fetches the planned og:image (absolute HTTPS, status, Content-Type, format, size, shape). "
          "A WebP or AVIF, a small or oddly shaped picture, a missing, invalid or unreachable one is a warning or not verified, never a pass; make a JPEG or PNG share rendition and keep the modern format for the page. "
          "Also read title, description and picture together for relevance, legibility, alt text and misleading context. The findings note records the tested URL, format, dimensions and result, and any platform uncertainty "
          "(no result is proof a platform shows the card). After publishing, fetch the live page and check its og:image and twitter:image and the public picture; report CDN or platform cache staleness separately.", True, versioned=True),
-    Step("concepts", "copywriting", "Editor or reviewing agent", "Associate with relevant Concepts",
+    Step("concepts", "review", "Editor or reviewing agent", "Associate with relevant Concepts",
          "papyrus stories concepts link {story} --concept \"Name\" --note <why>", LIVE, False,
-         "Tag the Story with the existing accepted Concepts it is about (stories concepts link: exact names, never creates one). No Story command creates a Concept: make a missing one from a Reference "
-         "or in the newsroom. Then mark this step done with a findings note that names the Concepts added and any considered and left out "
+         "Tag the Story with the accepted Concepts it is about (stories concepts link: exact names). Make a missing one with `papyrus knowledge concepts create --name NAME`; tagging a Concept that has no page publishes its page, "
+         "unless an editor set it to have none. The step is done only when at least one tag shows on the live page (the Concept is accepted and its page is published); it names the tags that will not show and the command that fixes each. "
+         "Then mark this step done with a findings note that names the Concepts added and any considered and left out "
          "(papyrus stories steps complete {story} --step concepts --state done --note <findings>), or skipped with a reason.", True),
-    Step("related_content", "copywriting", "Editor or reviewing agent", "Add related associations",
+    Step("related_content", "review", "Editor or reviewing agent", "Add related associations",
          "papyrus stories links suggest {story}", LIVE, False,
-         "Read only: ranked related articles, posts and References from the Story's concepts, other than what the Story already links or cites. Add the good ones as see-also associations "
-         "(papyrus stories related link <lineage> --to <lineage or Reference id>). Then mark this step done with a findings note that says what was linked and what was left out and why "
-         "(papyrus stories steps complete {story} --step related_content --state done --note <findings>), or skipped with a reason.", True),
-    Step("illustration", "illustration", "Editor, or an agent following the figures skill", "Illustrate",
-         "papyrus stories save-revision-from-files {story} --version-id <version-id> --body-file draft.md --images ./pictures", LIVE, False,
-         "Required for the Story types the site lists in its design-system setting illustrationRequiredTypes (articles by default). Done only when the records prove it: the current version has a cover "
-         "(front matter image) that is a stored asset (no approval is required; an approval is recorded as metadata in the front matter coverImage record, never as a credit line; papyrus skills show figures and papyrus guide add-a-picture), "
-         "with its dark picture where the site requires dark figures. Before drawing a figure, read the figures skill with the site's "
-         "design system: papyrus skills show figures --with-design-system. It cannot be marked done by hand. A person can record an exception instead: "
-         "papyrus stories steps complete {story} --step illustration --state skipped --reason <why>.", versioned=True),
-    Step("rated", "illustration", "An editor", "Rate the Story",
+         "Measured, not marked: done when the records show at least one linked Story (article or post) and at least one linked Reference (any role), unless `papyrus stories links suggest` has no candidate of that kind, "
+         "which meets that kind by itself. \"At least one\" is the floor, not a target. The suggestions are computed once when the draft exists and stored on the Story, and References that match well are linked for you "
+         "(role see_also; unlink one that does not belong). A link to a Story always does both: work a natural inline hyperlink to the other Story into the body copy, built from its public address "
+         "(the id address on id-address sites, never a slug), saved as a new draft version, and store the relation with `papyrus stories related link <lineage> --to <lineage>`; add a Reference with "
+         "`papyrus stories references link <lineage> --reference <id> --role see_also`. The step's state says what is missing and the exact command. It cannot be marked done by hand; "
+         "a person or agent can record an exception: `papyrus stories steps complete {story} --step related_content --state skipped --reason <why>`. The reason is kept and shown in the status and when the Story publishes."),
+    Step("rated", "review", "An editor", "Rate the Story",
          "papyrus stories set-rating {story} --version-id <version-id> --revision <revision> --stars <1-5>", LIVE, False,
          "Required only for a site that turns on the design-system setting publishRequiresRating (off by default; a site without it has no item for this step). Done only when the records prove it: "
          "the Story has an editor's star rating of 1 to 5 recorded by a person (a rating of 0 or a model's prediction does not count). It cannot be marked done, skipped or not applicable by hand; "
          "an editor rates the Story with papyrus stories set-rating."),
-    Step("typesetting", "typesetting", "Editor", "Typeset", "", NOT_BUILT, True, "Not built yet."),
-    Step("publish", "published", "A person", "Publish the Story", "papyrus stories publish --id <item id>", LIVE, False,
-         "The only hard gate."),
+    Step("publish", "published", "An editor, or an agent in an editor's session", "Publish the Story", "papyrus stories publish {story} --version-id <version-id>", LIVE, False,
+         "The only hard gate. A signed-in editor's publish, a person's or their agent's, is the site's approval: where the site requires approval, an editor in a signed-in session publishes "
+         "directly, and a run with no session files a review request for one."),
 )
 
 
@@ -157,6 +166,9 @@ class Procedure:
     #: Whether a translation needs a person's review before it publishes: True or False as the site's document says (``translationHumanReview``), or None
     #: to follow the review of readers (``review_people``) of an original. A site with nobody to read a language sets False and relies on the run's checks.
     translation_human_review: bool | None = None
+    #: The match score from which a suggested Reference is linked by itself (``autoLinkReferenceScore`` of the site's document), ``False`` to link none, or None for the default
+    #: (story_related_content.DEFAULT_AUTO_LINK_SCORE).
+    auto_link_reference_score: float | bool | None = None
 
     @property
     def by_key(self) -> dict[str, Step]:
@@ -164,13 +176,14 @@ class Procedure:
 
     def spec(self) -> dict[str, Any] | None:
         """Plain data, so the facts of a Story stay JSON: None for the default."""
-        return None if self.source == "default" else {"source": self.source, "version": self.version, "steps": [dataclasses.asdict(step) for step in self.steps]}
+        return None if self.source == "default" else {"source": self.source, "version": self.version, "steps": [dataclasses.asdict(step) for step in self.steps],
+                                                       "autoLinkReferenceScore": self.auto_link_reference_score}
 
     @staticmethod
     def from_spec(spec: dict[str, Any] | None) -> "Procedure":
         if not spec:
             return DEFAULT_PROCEDURE
-        return Procedure(tuple(Step(**row) for row in spec["steps"]), spec.get("source", "site"), spec.get("version"))
+        return Procedure(tuple(Step(**row) for row in spec["steps"]), spec.get("source", "site"), spec.get("version"), auto_link_reference_score=spec.get("autoLinkReferenceScore"))
 
 
 DEFAULT_PROCEDURE = Procedure(STEPS)
@@ -181,6 +194,14 @@ PUBLISH_STEP_KEY = "publish"
 
 #: The procedure document's switch for a translation's review by a person (``Procedure.translation_human_review``).
 TRANSLATION_HUMAN_REVIEW_FIELD = "translationHumanReview"
+#: The procedure document's threshold for linking a suggested Reference by itself (``Procedure.auto_link_reference_score``): a number above zero, or false for none.
+AUTO_LINK_FIELD = "autoLinkReferenceScore"
+
+
+def auto_link_problem(value: Any) -> str | None:
+    if value is False or (isinstance(value, (int, float)) and not isinstance(value, bool) and value > 0):
+        return None
+    return "must be a number above zero (the match score from which a Reference is linked by itself) or false"
 
 
 def procedure_problems(document: Any) -> list[tuple[str, str]]:
@@ -190,6 +211,8 @@ def procedure_problems(document: Any) -> list[tuple[str, str]]:
     problems, seen = [], set()
     if TRANSLATION_HUMAN_REVIEW_FIELD in document and not isinstance(document[TRANSLATION_HUMAN_REVIEW_FIELD], bool):
         problems.append((TRANSLATION_HUMAN_REVIEW_FIELD, "must be true or false"))
+    if AUTO_LINK_FIELD in document and (message := auto_link_problem(document[AUTO_LINK_FIELD])):
+        problems.append((AUTO_LINK_FIELD, message))
     for index, entry in enumerate(document["steps"]):
         where = f"steps[{index}]"
         key = entry.get("key") if isinstance(entry, dict) else None
@@ -234,7 +257,8 @@ def procedure_from_document(document: dict[str, Any], version: int | None = None
         else:
             steps.append(Step(entry["key"], entry["stage"], entry.get("role", "Editor or reviewing agent"), entry["title"], entry.get("command", ""), LIVE, bool(entry.get("optional", False)),
                               entry.get("note", ""), manual=True, versioned=bool(entry.get("versioned", False))))
-    return Procedure(tuple(steps), "site", version, translation_human_review=document.get(TRANSLATION_HUMAN_REVIEW_FIELD))
+    return Procedure(tuple(steps), "site", version, translation_human_review=document.get(TRANSLATION_HUMAN_REVIEW_FIELD),
+                     auto_link_reference_score=document.get(AUTO_LINK_FIELD))
 
 
 def procedure_of(client) -> Procedure:
@@ -269,12 +293,14 @@ def _metadata_of(row: dict[str, Any]) -> dict[str, Any]:
 
 
 def story_facts(client, lineage: str, read_check_run: Callable[[str], dict[str, Any] | None] | None = None, *, read_cover: bool = True,
-                versions: list[dict[str, Any]] | None = None) -> dict[str, Any]:
+                skip_early_cover: bool = False, versions: list[dict[str, Any]] | None = None) -> dict[str, Any]:
     """Reads the records once: the current version, the lineage's Assignments with their direction and research packets, and the stored check run.
 
-    The cover evidence (the version's media and the site's design-system settings) is read only from the copywriting stage on (``read_cover=False`` skips it
-    anywhere): before a draft there is no cover to find, and the router and the research worker, which work on Stories then, run under roles that cannot read media.
-    Until then the cover reads as missing, and the next change to the Story (an editor's, past that stage) reads the records.
+    The cover evidence (the version's media and the site's design-system settings), the rating and the links are read at every stage, because a Story at the
+    idea stage can already hold a full draft and a cover. ``read_cover=False`` skips them (the router and the research worker run under roles that cannot read media).
+    ``skip_early_cover=True`` is the saving for the reads that run on every change and do not report the cover (the checklist sync, a board-wide read): it
+    leaves them unread for a Story at an early stage. Unread is never missing: the evidence then reads ``unknown`` ("not read"), and the next read that needs
+    it (completing the step, ``stories procedure show``, ``stories next``) reads the records.
 
     ``versions`` are the Story's rows when the caller has just written them: the lineage index is eventually consistent and may not hold them yet."""
     from .assignments import assignment_metadata
@@ -297,21 +323,28 @@ def story_facts(client, lineage: str, read_check_run: Callable[[str], dict[str, 
         assignments.append({"id": assignment["id"], "hasDirection": bool(str(direction or "").strip()), "hasResearchPacket": has_packet})
     illustration = None
     try:
-        from .story_illustration import default_policy, inputs_for_item
+        from .story_illustration import inputs_for_item, type_only_inputs
 
-        if read_cover and (current.get("stage") or "idea") not in EARLY_STAGES:
+        if read_cover and not (skip_early_cover and (current.get("stage") or "idea") in EARLY_STAGES):
             illustration = inputs_for_item(client, current, _metadata_of(current))
         else:
-            illustration = {"type": current.get("type"), "frontMatter": {}, "body": "", "mediaPaths": [], "policy": default_policy()}
+            illustration = type_only_inputs(current)
     except Exception:  # noqa: BLE001 - the step then reads unknown instead of the Story failing to load
         illustration = None
     rating = None
     try:
         from .story_rating import inputs_for_item as rating_inputs, not_required
 
-        rating = rating_inputs(client, current) if read_cover and (current.get("stage") or "idea") not in EARLY_STAGES else not_required()
+        rating = (
+            rating_inputs(client, current) if read_cover and not (skip_early_cover and (current.get("stage") or "idea") in EARLY_STAGES) else {**not_required(), "unread": True}
+        )
     except Exception:  # noqa: BLE001 - the step then reads unknown instead of the Story failing to load
         rating = None
+    related = None
+    try:
+        related = _related_inputs(client, lineage, current, read_cover=read_cover, skip_early=skip_early_cover)
+    except Exception:  # noqa: BLE001 - the step then reads unknown instead of the Story failing to load
+        related = None
     check_run, check_run_error = None, False
     try:
         if read_check_run is None:
@@ -333,9 +366,36 @@ def story_facts(client, lineage: str, read_check_run: Callable[[str], dict[str, 
         "checkRunError": check_run_error,
         "illustration": illustration,
         "rating": rating,
+        "related": related,
         "versionTimes": {int(row.get("versionNumber") or 0): row.get("versionCreatedAt") for row in versions},
         "textFingerprints": _text_fingerprints(versions),
+        "rewrites": _rewrite_versions(versions),
     }
+
+
+def _related_inputs(client, lineage: str, current: dict[str, Any], *, read_cover: bool, skip_early: bool = False) -> dict[str, Any] | None:
+    """The links and stored suggestions the step ``related_content`` reads (story_related_content). Before the draft, or where the cover and rating are not read
+    (a role that cannot read the graph), the Story's links are not read at all."""
+    from .story_related_content import inputs_for
+
+    stage = current.get("stage") or "idea"
+    body = bool(str(current.get("bodyMarkus") or "").strip())
+    if not read_cover or (skip_early and stage in EARLY_STAGES):
+        return {"lineage": lineage, "early": True, "unread": True, "linkedStories": 0, "linkedReferences": 0, "candidateStories": None, "candidateReferences": None,
+                "stories": [], "references": [], "needsRefresh": False}
+    outline = _metadata_of(current).get(OUTLINE_KEY)
+    if isinstance(outline, dict) and outline.get("versionNumber") is not None:   # a version newer than the outline is the draft (as the draft step reads it)
+        draft = int(current.get("versionNumber") or 1) > int(outline["versionNumber"])
+    else:
+        draft = stage in STAGES_WITH_A_DRAFT
+    return inputs_for(client, lineage, current, draft_exists=body and draft)
+
+
+def _rewrite_versions(versions: list[dict[str, Any]]) -> list[int]:
+    """The numbers of the versions saved as a rewrite (``story_change_kind.is_rewrite``): only a rewrite makes a step done for an earlier text stale."""
+    from .story_change_kind import is_rewrite
+
+    return sorted(int(row.get("versionNumber") or 0) for row in versions if is_rewrite(row))
 
 
 def _text_fingerprints(versions: list[dict[str, Any]]) -> dict[int, str]:
@@ -379,7 +439,9 @@ def _state_of(step: Step, facts: dict[str, Any]) -> str:
     if step.key == "draft":
         if isinstance(outline, dict) and outline.get("versionNumber") is not None:
             return DONE if facts["versionNumber"] > int(outline["versionNumber"]) else NOT_DONE
-        return DONE if facts["body"].strip() and stage in STAGES_AT_OR_AFTER_COPYWRITING else NOT_DONE
+        # No outline: a body counts as the draft only from the review stage on. A Story at reporting with a body (an idea's pitch text, a Reference's seeded start) has no draft
+        # yet; a person or agent closes the step by hand when the text is the draft.
+        return DONE if facts["body"].strip() and stage in STAGES_WITH_A_DRAFT else NOT_DONE
     if step.key == "copy_edit":
         # A check of an idea or an outline is not a copy edit of the draft.
         if _state_of(STEP_BY_KEY["draft"], facts) != DONE:
@@ -408,6 +470,10 @@ def _state_of(step: Step, facts: dict[str, Any]) -> str:
         from .story_rating import rating_evidence
 
         return rating_evidence(facts.get("rating"))[0]
+    if step.key == "related_content":
+        from .story_related_content import related_evidence
+
+        return related_evidence(facts.get("related"))[0]
     if step.key == "publish":
         return DONE if stage == "published" else NOT_DONE
     if step.key == COVERAGE_KEY:
@@ -428,6 +494,10 @@ def assess(facts: dict[str, Any], procedure: Procedure | None = None) -> dict[st
             "state": _state_of(step, facts), "command": step.command.replace("{story}", str(facts["lineage"])), "note": step.note,
             "optional": step.optional, "manual": step.manual, "versioned": step.versioned,
         })
+        if step.key == "related_content":
+            from .story_related_content import related_evidence
+
+            rows[-1]["detail"] = related_evidence(facts.get("related"))[1]   # what is missing and the exact commands, or what proves it
     return _conclude(facts["stage"], rows)
 
 
@@ -486,6 +556,9 @@ def resolve(assessment: dict[str, Any], stored: list[dict[str, Any]], facts: dic
                 if (row["key"] not in PICTURE_STEPS and number is not None
                         and fingerprints.get(number) and fingerprints.get(number) == fingerprints.get(current)):
                     row["freshness"] = f"carried: done on v{number}; the text is unchanged in v{current} (only pictures differ)"   # PPY-a2c230
+                elif (row["key"] not in PICTURE_STEPS and number is not None and "rewrites" in facts
+                      and not any(number < rewrite <= current for rewrite in facts["rewrites"])):
+                    row["freshness"] = f"carried: done on v{number}; the versions since are tweaks, and only a rewrite reopens it"   # Ryan, 2026-12-15
                 elif not row["manual"] and row["evidence"] == DONE:   # the records prove this step for the current version itself (a passing copy-edit check)
                     row["freshness"] = f"current (recorded against {recorded}; the records prove it for v{current})"
                 else:
@@ -506,6 +579,12 @@ def resolve(assessment: dict[str, Any], stored: list[dict[str, Any]], facts: dic
                     row["hint"] = "the records show this is done; the next write to the Story records it on the checklist"
                 elif row["evidence"] == NOT_DONE and row["state"] == STALE:
                     row["hint"] = "the records do not show it for the current version either"
+        if row["key"] == "related_content":
+            if row["state"] in (NOT_DONE, STALE):
+                row["hint"] = row.get("detail")   # the step's state names what is missing and the exact command
+            elif row["state"] == SKIPPED and item is not None:
+                row["skipReason"] = item.get("reason")
+                row["hint"] = f"skipped with a reason: {item.get('reason')}. The records show: {row.get('detail')}"
         if row["evidence"] == NOT_APPLICABLE and row["state"] == NOT_DONE:   # the Story's type does not need this step (the type changed after the item was made)
             row["state"] = NOT_APPLICABLE
         row["historic"] = bool(
@@ -528,6 +607,11 @@ def resolve(assessment: dict[str, Any], stored: list[dict[str, Any]], facts: dic
 def status_text(resolved: dict[str, Any]) -> str:
     remaining, blocking, stale = resolved["remaining"], resolved["blocking"], resolved["stale"]
     names = lambda items: ", ".join(row["key"] for row in items)  # noqa: E731
+    skipped = "".join(f"; skipped with a reason: {row['key']} ({row.get('skipReason')})" for row in resolved["steps"] if row.get("skipReason") and row["state"] == SKIPPED)
+    return _status_core(resolved, remaining, blocking, stale, names) + skipped
+
+
+def _status_core(resolved, remaining, blocking, stale, names) -> str:
     if resolved["status"] == "complete":
         return "nothing remains"
     if resolved["status"] == "blocked":
@@ -602,13 +686,17 @@ def step_lines(assessment: dict[str, Any]) -> list[str]:
     return ["\t".join(["step", row["key"], row["state"], row["status"], row["stage"], row["role"], row["title"]]) for row in assessment["steps"]]
 
 
-def reminder_assessment(client, lineage: str, read_check_run=None, *, sync_checklist: bool = False) -> dict[str, Any] | None:
+def reminder_assessment(client, lineage: str, read_check_run=None, *, sync_checklist: bool = False, read_cover: bool = True,
+                        skip_early_cover: bool = False) -> dict[str, Any] | None:
     """The assessment for a reminder after a write; a failure prints one line to stderr and returns None, never raises.
 
     ``sync_checklist`` is for a reminder printed after a write: the same facts then bring the Story's stored checklist up to date once
-    (new template steps open, evidence marks steps done). It never fails the write either; a problem prints one line to stderr."""
+    (new template steps open, evidence marks steps done). It never fails the write either; a problem prints one line to stderr.
+
+    ``read_cover=False`` leaves the cover and rating records unread (the Story's stored checklist still answers for those steps): a context pack is built under roles that cannot read media.
+    ``skip_early_cover=True`` leaves them unread for a Story at the idea stage (the reminder after every write); those steps then read ``unknown``, never missing."""
     try:
-        facts = story_facts(client, lineage, read_check_run)
+        facts = story_facts(client, lineage, read_check_run, read_cover=read_cover, skip_early_cover=skip_early_cover)
         assessment = assess(facts)
     except Exception as error:
         print(f"next\tnot computed\t{type(error).__name__}: {str(error)[:160]}", file=sys.stderr)
@@ -626,7 +714,7 @@ def reminder_assessment(client, lineage: str, read_check_run=None, *, sync_check
 
 
 def print_reminder(client, lineage: str, read_check_run=None) -> dict[str, Any] | None:
-    assessment = reminder_assessment(client, lineage, read_check_run, sync_checklist=True)
+    assessment = reminder_assessment(client, lineage, read_check_run, sync_checklist=True, skip_early_cover=True)
     print_next_lines(assessment)
     return assessment
 

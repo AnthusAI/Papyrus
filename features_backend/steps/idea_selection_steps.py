@@ -181,9 +181,9 @@ def step_assignment(context):
     assert context.assigned[0]["content-item"] == "second" and context.assigned[0]["context-profile"] == "reporter", context.assigned
 
 
-@then("the picked idea moved to the assignment stage as the editor agent")
+@then("the picked idea moved to the reporting stage as the editor agent")
 def step_moved(context):
-    assert context.moves == [("second", "assignment", selection.ACTOR)], context.moves
+    assert context.moves == [("second", "reporting", selection.ACTOR)], context.moves
 
 
 @then("the picked idea records its reason, the pack and the settings")

@@ -74,7 +74,7 @@ Feature: Site tools act with the authority of the person behind them
     Given a staff identity connected to the private site-tools service of a tenant-scoped site without the declaration
     When the editor lists the site's tools
     Then no Reference command is offered
-    And no assignment, review, evidence, Concept, knowledge or Story link command is offered, and the help and guides stop naming them
+    And no assignment, review, evidence, site-wide knowledge or Story link command is offered, and the help and guides stop naming them
 
   Scenario: An editor reads an Assignment on a backend that declares one publication
     Given an editor connected to a tenant-scoped site that declares one publication with an Assignment for its own Story
@@ -141,7 +141,7 @@ Feature: Site tools act with the authority of the person behind them
   Scenario: A Story card carries its editorial metadata and links
     Given an editor connected to a site with a published Story that has front matter and a linked Reference and Concept
     When the editor opens the Story
-    Then the card shows the slug, address, subtitle, blurb, authors, publication time, front matter, Reference and Concept
+    Then the card shows the slug, address, dek, blurb, authors, publication time, front matter, Reference and Concept
 
   Scenario: A Story's versions are listed without their text and one version's text is read on demand
     Given an editor connected to a site with a Story saved in two versions
@@ -175,10 +175,10 @@ Feature: Site tools act with the authority of the person behind them
     When the agent answers an outdated review
     Then the review answer is refused as stale
 
-  Scenario: A publish approval remains open for a person
+  Scenario: An agent in an editor's session answers a publish approval request as the editor may
     Given an editor connected to a site with a publish approval request
     When the agent tries to approve the publish request
-    Then the request remains open for a person
+    Then the request is answered
 
   Scenario: A concurrent review answer wins the storage race
     Given an editor connected to a site with an open review

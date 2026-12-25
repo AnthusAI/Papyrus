@@ -73,7 +73,7 @@ import { isStoryItemType, legacyStageKeysToLoad, type ContentItemVersionRecord }
 import { readPublishedRange, readScheduledRange, SCHEDULE_PAGE_STATES, type PublishedQueryFetch, type PublishedStoryRow, type ScheduleQueryFetch } from "../lib/story-schedule-query";
 import { ALWAYS_PROJECTED, siteStoryTypes } from "../lib/site-story-types";
 import { isTranslationRow } from "../lib/story-localizations";
-import { readStoryStageChangesSince, readStoryStagePage, STORY_STAGE_PAGE_LIMIT, type StageQueryFetch } from "../lib/story-stage-query";
+import { readStoryByLineage, readStoryStageChangesSince, readStoryStagePage, STORY_STAGE_PAGE_LIMIT, type StageQueryFetch } from "../lib/story-stage-query";
 import { readWithStoryStageIndex } from "../lib/story-stage-mode";
 import { getContentItemStageDefinitions } from "../lib/site-brand";
 import { DOCTRINE_DEFINITIONS, getCategoryDoctrineDefinitions, type DoctrineCategory } from "../lib/doctrine";
@@ -2555,6 +2555,12 @@ export async function loadNewsroomContentItemsChangedSince(stage: string, since:
   }
   const fetch = contentItemStageFetch();
   return readWithStoryStageIndex(mode => readStoryStageChangesSince(fetch, mode, stage, since));
+}
+
+/** The current version of one Story by its lineage, whatever its stage or age; null when the board has no such Story. */
+export async function loadNewsroomStoryByLineage(lineageId: string): Promise<ContentItemVersionRecord | null> {
+  if (isLocalPreviewEnabled()) return createLocalPreviewContentItemVersions().find(version => version.lineageId === lineageId && isStoryItemType(version.type) && !isTranslationRow(version)) ?? null;
+  return readStoryByLineage(contentItemStageFetch(), lineageId);
 }
 
 /** Every Story version scheduled between two UTC instants, in any state the Schedule page shows, read from the schedule index (lib/story-schedule-query.ts). */

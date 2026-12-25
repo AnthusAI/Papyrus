@@ -73,6 +73,13 @@ test("an editor cannot change any other relation through this route", async () =
   assert.equal(writes.length, 0);
 });
 
+test("a role is any short label, stored in one form", async () => {
+  const { store } = fakeStore([storySource()]);
+  const result = await setStoryReferenceRole(store, { ...editor, relationId: SOURCE_ID, role: "See also" });
+  assert.equal(result.role, "see_also");
+  assert.equal((await setStoryReferenceRole(store, { ...editor, relationId: SOURCE_ID, role: "background-reading" })).role, "background_reading");
+});
+
 test("a viewer or a token in no group cannot change a source's role", async () => {
   const { store, writes } = fakeStore([storySource()]);
   for (const callerGroups of [["viewer"], [], ["Google_123"]]) {
@@ -83,7 +90,8 @@ test("a viewer or a token in no group cannot change a source's role", async () =
 
 test("bad input is refused in words and writes nothing", async () => {
   const { store, writes } = fakeStore([storySource()]);
-  await assert.rejects(setStoryReferenceRole(store, { ...editor, relationId: SOURCE_ID, role: "quoted" }), /role must be one of consulted, cited, based_on/);
+  await assert.rejects(setStoryReferenceRole(store, { ...editor, relationId: SOURCE_ID, role: "not a label!" }), /A role is a short label/);
+  await assert.rejects(setStoryReferenceRole(store, { ...editor, relationId: SOURCE_ID, role: "  " }), /give one/);
   await assert.rejects(setStoryReferenceRole(store, { ...editor, relationId: "missing", role: "cited" }), /Story source not found/);
   await assert.rejects(setStoryReferenceRole(store, { ...editor, relationId: SOURCE_ID, role: "cited", citationKey: "k".repeat(201) }), /citationKey is at most 200/);
   await assert.rejects(setStoryReferenceRole(store, { ...editor, actor: " ", relationId: SOURCE_ID, role: "cited" }), /Sign in/);

@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "b87362f4-7504-493b-a936-9ff1eeac5661",
+  "issue_id": "PPY-b9a66575-1ec5-4618-8918-4aeef5a097f1",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-14T22:12:44.854Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Retired announcement settings are migrated by the deploy",
+    "description": "Done in PR fix/announcements-retired-fields-migrate: rules_migration.ensure_retired_settings_removed, idempotent, in the deploy render. Supersedes the 12-13 'a person re-saves' path for announcement settings.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": "PPY-fb809ae7-26de-41d5-976c-c2cd72245b18",
+    "labels": []
+  }
+}

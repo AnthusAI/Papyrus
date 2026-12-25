@@ -10,9 +10,9 @@ import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const origin = "http://story-stars.test";
-/** Seeds of lib/local-preview-seed.ts: copywriting-0 carries 4 stars, published-0 carries 5, idea-1 carries 2, the rest are unrated; copywriting-1 has 4 stars suggested by the rating agent. */
-const RATED = { lineage: "preview-item-lineage-copywriting-0", version: "preview-item-version-copywriting-0" };
-const UNRATED = { lineage: "preview-item-lineage-copywriting-1", version: "preview-item-version-copywriting-1" };
+/** Seeds of lib/local-preview-seed.ts: review-0 carries 4 stars, published-0 carries 5, idea-1 carries 2, the rest are unrated; review-1 has 4 stars suggested by the rating agent. */
+const RATED = { lineage: "preview-item-lineage-review-0", version: "preview-item-version-review-0" };
+const UNRATED = { lineage: "preview-item-lineage-review-1", version: "preview-item-version-review-1" };
 const PUBLISHED = { lineage: "preview-item-lineage-published-0", version: "preview-item-version-published-0" };
 const shots = process.env.PAPYRUS_STORY_STARS_SHOTS;
 let bundle: Promise<string> | undefined;
@@ -47,6 +47,7 @@ const BOARD_CLIENT = `
 import { createLocalPreviewContentItemVersions } from ${JSON.stringify(root + "lib/local-preview-seed")};
 export const CONTENT_ITEM_COLUMN_PAGE_LIMIT = 25;
 export const loadNewsroomContentItemStagePage = async (stage) => ({ versions: createLocalPreviewContentItemVersions().filter((version) => version.stage === stage), nextToken: null });
+export const loadNewsroomStoryByLineage = async (lineageId) => createLocalPreviewContentItemVersions().find((version) => version.lineageId === lineageId) ?? null;
 export const loadNewsroomContentItemsChangedSince = async () => [];
 export const loadNewsroomAssignmentPage = async () => ({ items: [], nextToken: null });
 export const loadEditorNewsroomSections = async () => [];
@@ -67,7 +68,7 @@ function browserBundle(): Promise<string> {
     banner: { js: 'window.process = { env: { NODE_ENV: "development", NEXT_PUBLIC_PAPYRUS_LOCAL_PREVIEW: "1" } };' },
     plugins: [{ name: "fixture-boundaries", setup(builder) {
       builder.onResolve({ filter: /^next\/navigation$/ }, () => ({ path: "navigation", namespace: "fixture" }));
-      builder.onResolve({ filter: /news-desk-taxonomy-client$/ }, (args) => /newsroom-board-view|use-paged-content-item-versions|use-newsroom-desk-sections/.test(args.importer) ? { path: "board-client", namespace: "fixture" } : undefined);
+      builder.onResolve({ filter: /news-desk-taxonomy-client$/ }, (args) => /newsroom-board-view|use-linked-story|use-paged-content-item-versions|use-newsroom-desk-sections/.test(args.importer) ? { path: "board-client", namespace: "fixture" } : undefined);
       builder.onResolve({ filter: new RegExp(`/(${Object.keys(STUBS).join("|")})$`) }, (args) => ({ path: args.path.split("/").pop()!, namespace: "fixture-stub" }));
       builder.onLoad({ filter: /.*/, namespace: "fixture" }, ({ path }) => ({ contents: path === "navigation" ? NAVIGATION : BOARD_CLIENT, loader: "js", resolveDir: root }));
       builder.onLoad({ filter: /.*/, namespace: "fixture-stub" }, ({ path }) => ({ contents: STUBS[path], loader: "jsx", resolveDir: root }));

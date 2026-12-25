@@ -70,9 +70,16 @@ def test_a_spent_hash_cannot_be_written_twice_and_leaves_the_grant_unchanged(sto
 
 
 def test_concurrent_rotation_at_one_version_has_one_winner(store):
-    grants, _ = store
+    grants, client = store
     from concurrent.futures import ThreadPoolExecutor
+    from threading import Lock
     assert grants.create("g", row(0))
+    # DynamoDB applies each transaction as a whole. moto does not: it copies the table while another thread writes to it, and raises. The callers still race.
+    transact, one_at_a_time = client.transact_write_items, Lock()
+    def whole_transaction(**request):
+        with one_at_a_time:
+            return transact(**request)
+    client.transact_write_items = whole_transaction
     with ThreadPoolExecutor(max_workers=4) as pool:
         results = list(pool.map(lambda n: grants.rotate("g", 0, row(1), f"h{n}"), range(4)))
     assert sum(results) == 1

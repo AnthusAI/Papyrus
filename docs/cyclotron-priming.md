@@ -597,7 +597,7 @@ Reference itself (`curationActorKind`, `curationReasonCode`, `curationSectionId`
 `curationStatusReason`). The Newsroom's curation Lambda records
 `curationActorKind: "human"` only when AppSync supplied a user-pool subject claim
 for the caller; request arguments cannot claim it, and IAM-signed service callers
-and agents record `agent`. The Cyclotron's own accept or reject records `cyclotron`,
+and agents record `agent` (with the person's name and words in `curationDelegation` when one asked for it, which makes the vote that person's). The Cyclotron's own accept or reject records `cyclotron`,
 a monitor rule `rule`, and a catalog registration `catalog`. A Reference keeps only
 its latest vote; the history of earlier votes lives in the Cyclotron's feedback.
 A Reference with no recorded actor kind never teaches. The helpers are in
@@ -705,6 +705,9 @@ Withdrawing a person's review of a Reference the cyclotron never decided now
 retracts its priming example too (`retract_priming_examples`, Cyclotron PR 49).
 
 ## Site cyclotron: a classifier per Section
+
+The rating agent's star suggestion uses the same pattern for Stories, one cyclotron for each site and Story type, with its store and proof in the site's own bucket and a proof against
+held-out person ratings whose agreement is shown beside each suggestion: [story quality suggestions](story-quality-suggestions.md).
 
 One shared cyclotron for the whole site (`siteCyclotron` in the steering config,
 built by `papyrus_content.site_cyclotron`). Every enabled newsroom Section gets a

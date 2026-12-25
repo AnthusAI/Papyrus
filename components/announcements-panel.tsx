@@ -10,6 +10,7 @@ import { readDoor } from "../lib/announcement-lines";
 import type { AnnouncementsAccountStatusResult } from "../lib/images/operations.generated";
 import { createDemoAnnouncementsDoor } from "../lib/announcements-demo";
 import { createFixtureApi } from "../lib/announcements-fixture";
+import { LinkedInSection } from "./announcements-linkedin";
 import { createDemoReviewApi, type AnnouncementReviewApi } from "../lib/announcement-review-client";
 import { callAnnouncementReview } from "../lib/announcement-review-door";
 import {
@@ -229,7 +230,7 @@ export function AnnouncementsPanel({ isAdmin, isDemo, sections }: { isAdmin: boo
     captureInFlight.current = true;
     try {
       await act("opportunities", async () => {
-        const result = await api<OpportunityCapture>("opportunitiesXSearch", { query: opportunityQuery.trim(), maxResults: 10, ...(opportunityBrief ? { brief: opportunityBrief } : {}) });
+        const result = await api<OpportunityCapture>("opportunitiesXSearch", { query: opportunityQuery.trim(), maxResults: 10, requestId: crypto.randomUUID(), ...(opportunityBrief ? { brief: opportunityBrief } : {}) });
         if (live.current) setHistoryRevision((value) => value + 1);
         if (isFailure(result)) {
           const run = result.runId ? ` Search run: ${result.runId}.` : "";
@@ -374,6 +375,8 @@ export function AnnouncementsPanel({ isAdmin, isDemo, sections }: { isAdmin: boo
         </div>
       </Card>
 
+      <LinkedInSection api={api} isAdmin={isAdmin} isDemo={isDemo} />
+
       {!isDemo ? <Card title="Opportunities search" note="Find public X conversations using the connected account. A person runs each search; nothing posts." id="opportunities">
         {isAdmin ? <div className="announcements__fields">
           <label className="announcements__field">
@@ -381,11 +384,6 @@ export function AnnouncementsPanel({ isAdmin, isDemo, sections }: { isAdmin: boo
             <input type="checkbox" checked={draftOpportunities.enabled} disabled={disabled} onChange={(event) => patchOpportunities({ enabled: event.target.checked })} />
           </label>
           {draftOpportunities.enabled ? <>
-            <label className="announcements__field">
-              <span>Allow my signed-in command line to run this search</span>
-              <input type="checkbox" checked={draftOpportunities.allowCliSearch ?? false} disabled={disabled} onChange={(event) => patchOpportunities({ allowCliSearch: event.target.checked })} />
-            </label>
-            <p className="announcements__quiet">It admits only the command line of the admin who turns this on, for one search at a time on an accepted Reference rated 4 or 5 stars, and uses this same allowance. It is never given an X credential and cannot post. Turn it off to revoke it.</p>
             <label className="announcements__field"><span>Search budget per X billing cycle (USD)</span>
               <input type="number" min="0.000001" step="0.000001" value={draftOpportunities.budget ?? ""} disabled={disabled}
                 onChange={(event) => patchOpportunities({ budget: event.target.value || null })} />

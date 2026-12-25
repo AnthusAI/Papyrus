@@ -97,6 +97,59 @@ def test_complete_step_refuses_an_unknown_step_and_lists_valid_names():
     assert "Unknown step 'nonsense'" in refused.value.message and "draft" in refused.value.message and not [r for r in site.requests if "setStoryStep" in r[0]]
 
 
+class TranslationStaff(Staff):
+    """The staff adapter over a Spanish translation of ``story-1``: its newest version names the original it translates."""
+
+    def __init__(self, site, **row):
+        super().__init__(site)
+        self.row = {**CURRENT, "id": "story-1--es-419-v2", "lineageId": "story-1--es-419", "versionNumber": 2, "stage": "copywriting", "language": "es-419", "languageGroupId": "story-1", **row}
+
+    def _story_versions(self, lineage_id):
+        return [dict(self.row)]
+
+
+def _translation_site(monkeypatch, **row):
+    from . import story_checklist
+    from .newsroom_process import DEFAULT_PROCEDURE
+
+    monkeypatch.setattr(story_checklist, "procedure_of", lambda client: DEFAULT_PROCEDURE)
+    sent_steps = []
+
+    def record(variables):
+        sent_steps.append(json.loads(variables["input"]))
+        return json.dumps({"ok": True, "step": {"stepKey": sent_steps[-1]["stepKey"], "state": sent_steps[-1]["state"]}})
+
+    site = Site(setStoryStep=record)
+    return TranslationStaff(site, **row), site, sent_steps
+
+
+@pytest.mark.parametrize("step, state, extra", [("translate", "done", {"note": "Checked against the English, no correction needed"}),
+                                                ("faithfulness", "done", {"note": "Numbers, names and quotes match"}),
+                                                ("copy_edit", "skipped", {"reason": "Read in Spanish, nothing to edit"}),
+                                                ("translate", "not_applicable", {"reason": "Independently written, not translated"}),
+                                                ("human_review", "done", {"note": "Read against the English"})])
+def test_complete_step_on_a_translation_accepts_the_language_checklist_steps(monkeypatch, step, state, extra):
+    adapter, site, sent_steps = _translation_site(monkeypatch)
+    answer = adapter.story_complete_step(EDITOR, lineageId="story-1--es-419", step=step, state=state, **extra)
+    assert answer["step"] == {"stepKey": step, "state": state}
+    assert sent_steps[0]["lineageId"] == "story-1--es-419" and sent_steps[0]["stepKey"] == step and sent_steps[0]["state"] == state
+
+
+def test_complete_step_on_a_translation_refuses_an_original_only_step_and_lists_the_language_steps(monkeypatch):
+    adapter, site, sent_steps = _translation_site(monkeypatch)
+    with pytest.raises(InvalidArgument) as refused:
+        adapter.story_complete_step(EDITOR, lineageId="story-1--es-419", step="research", note="x")
+    assert "Unknown step 'research'" in refused.value.message
+    assert "translate, faithfulness, copy_edit, human_review, publish" in refused.value.message and not sent_steps
+
+
+def test_complete_step_on_an_authored_edition_keeps_the_sites_own_steps(monkeypatch):
+    adapter, site, sent_steps = _translation_site(monkeypatch, metadata=json.dumps({"authoredEdition": {"kind": "independent"}}))
+    with pytest.raises(InvalidArgument, match="Unknown step 'translate'"):
+        adapter.story_complete_step(EDITOR, lineageId="story-1--es-419", step="translate", note="x")
+    assert not sent_steps
+
+
 def test_complete_step_sends_the_step_to_the_site_and_marks_an_agent():
     site = Site(setStoryStep=lambda variables: json.dumps({"ok": True, "step": {"stepKey": "review_search", "state": "done"}}))
     answer = staff(site).story_complete_step(EDITOR, lineageId="story-1", step="review_search", note="Reads well")
@@ -124,7 +177,7 @@ def test_a_long_complete_step_refusal_is_shown_whole_and_only_text_past_the_safe
     assert len(cut.value.message) == REMOTE_MESSAGE_LIMIT and cut.value.message.endswith("…")
 
 
-def test_schedule_publish_pins_the_quoted_version():
+def test_schedule_publish_sends_the_quoted_version_as_a_check_only():
     site = Site(scheduleItem=json.dumps({"ok": True, "scheduledPublishAt": "2026-12-09T14:00:00Z"}))
     staff(site).story_schedule_publish(EDITOR, lineageId="story-1", expectedCurrentVersionId="story-1-v1", at="2026-12-09 09:00")
     assert json.loads(site.requests[-1][1]["input"]) == {"operation": "schedule", "arguments": {"storyLineageId": "story-1", "itemId": "story-1-v1", "at": "2026-12-09 09:00"}}
@@ -309,3 +362,129 @@ def test_save_revision_from_files_checks_the_checklist_and_names_the_next_step(m
 
     lines = _save_from_files_lines(answer, {})
     assert any(line.startswith("next\t") for line in lines) and not any(line.startswith("suggest\t") for line in lines)
+
+
+def test_assign_research_opens_the_assignment_and_moves_an_idea_to_reporting_as_the_signed_in_session(monkeypatch):
+    from . import story_commands
+
+    class IdeaStaff(Staff):
+        def _story_versions(self, lineage_id):
+            return [{**CURRENT, "stage": "idea"}]
+
+    site = Site(answer={"ok": True, "changed": True})
+    seen = []
+    monkeypatch.setattr(story_commands, "assign_research", lambda client, lineage, direction, **kwargs: seen.append((lineage, direction, kwargs)) or
+                        {"assignmentId": "assignment-1", "assignmentTypeKey": "research.multi", "queueKey": "q", "status": "open", "story": {"stage": "idea"}})
+    answer = IdeaStaff(site).story_assign_research(EDITOR, lineageId="story-1", direction="Find the rulings", type="research.multi")
+    assert answer["assignmentId"] == "assignment-1" and answer["movedToReporting"] is True
+    assert seen == [("story-1", "Find the rulings", {"actor": "agent:someone", "title": None, "kind": "research.multi"})]
+    moved = json.loads(site.requests[-1][1]["input"])
+    assert moved["operation"] == "move_stage" and moved["arguments"]["stage"] == "reporting"
+
+
+def test_assign_research_leaves_a_story_past_the_idea_stage_where_it_is(monkeypatch):
+    from . import story_commands
+
+    site = Site()
+    monkeypatch.setattr(story_commands, "assign_research", lambda client, lineage, direction, **kwargs:
+                        {"assignmentId": "assignment-1", "assignmentTypeKey": "research.multi", "queueKey": "q", "status": "open", "story": {"stage": "reporting"}})
+    synced = []
+    from . import story_checklist
+
+    monkeypatch.setattr(story_checklist, "sync_quietly", lambda client, lineage, **kwargs: synced.append(lineage))
+    answer = staff(site).story_assign_research(EDITOR, lineageId="story-1", direction="Find the rulings")
+    assert answer["movedToReporting"] is False and not site.requests
+    assert synced == ["story-1"]   # the Assignment is the evidence that closes the direction step: the checklist catches up with the command, as after the command line's
+
+
+def test_check_lenses_is_a_read_on_the_hosted_tools_with_no_network_fetch(monkeypatch, tmp_path):
+    from . import lens_evidence, site_settings, story_reporting
+
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.delenv("PAPYRUS_SITE_STATIC_DIR", raising=False)
+    monkeypatch.setattr(site_settings, "BUNDLE_ROOT", tmp_path / "no-bundle")
+    seen = {}
+    monkeypatch.setattr(story_reporting, "current_story_version", lambda client, lineage: {**CURRENT, "lineageId": lineage})
+    monkeypatch.setattr(lens_evidence, "run_checks", lambda story, site, *, lens=None, fetch_image=None, story_lookup=None: seen.update(lens=lens, fetch=fetch_image, site=site, lookup=story_lookup) or [])
+    answer = staff(Site()).story_check_lenses(EDITOR, lineageId="story-1", lens="people", noNetwork=True)
+    assert answer["lineageId"] == "story-1" and answer["findings"] == [] and answer["siteSettingsRead"] is False
+    assert seen["lens"] == "people" and seen["fetch"] is None   # --no-network skips the share-picture fetch
+    assert seen["lookup"] is not None   # the links to the site's own Stories (P19) are answered from the site's records
+
+
+def test_check_lenses_reads_the_settings_the_deploy_bundled_into_the_hosted_function(monkeypatch, tmp_path):
+    from . import site_settings, story_reporting
+
+    bundled = tmp_path / "bundle" / "site_static"
+    bundled.mkdir(parents=True)
+    (bundled / "projection.json").write_text(json.dumps({"site": {"name": "Example", "productionUrl": "https://example.test"}, "urls": {"storyAddress": "id", "basePath": "/articles"}}))
+    monkeypatch.chdir(tmp_path)   # no checkout and no PAPYRUS_SITE_STATIC_DIR: the hosted function has neither
+    monkeypatch.delenv("PAPYRUS_SITE_STATIC_DIR", raising=False)
+    monkeypatch.setattr(site_settings, "BUNDLE_ROOT", tmp_path / "bundle")
+    body = "Read [the gap](/articles/the-comprehension-gap/)."
+
+    class NoStories:   # the site's records: no Story has this slug
+        def __init__(self, client): pass
+        def by_slug(self, slug): return []
+        def by_public_id(self, public_id): return None
+
+    monkeypatch.setattr("papyrus_content.story_link_check.ClientLookup", NoStories)
+    monkeypatch.setattr(story_reporting, "current_story_version", lambda client, lineage: {**CURRENT, "lineageId": lineage, "bodyMarkus": body})
+    answer = staff(Site()).story_check_lenses(EDITOR, lineageId="story-1", noNetwork=True)
+    p19 = next(row for row in answer["findings"] if row["check"] == "P19")
+    assert answer["siteSettingsRead"] is True
+    assert p19["state"] != "not_assessable" and "cannot read this site's settings" not in p19["message"]
+    assert p19["severity"] != "error" and "P19" not in answer["problems"]   # a warning only: it blocks nothing
+    assert not [row for row in answer["findings"] if row["state"] == "not_assessable" and "cannot read this site's settings" in row["message"]]
+
+
+def test_import_translation_attaches_the_copy_as_the_signed_in_session_and_never_publishes(monkeypatch):
+    from .localize import import_copy
+
+    seen = {}
+
+    def imported(client, **kwargs):
+        seen.update(kwargs)
+        return import_copy.Imported(lineage="story-1--es-419", language="es-419", run_key="r", pairs=[{"block": 1}], record={"id": "story-1--es-419-v1"})
+
+    monkeypatch.setattr(import_copy, "import_translation", imported)
+    answer = staff(Site()).story_import_translation(EDITOR, lineageId="story-1", language="es-419", body="Texto.", writtenBy="Pat", reason="Translation")
+    assert answer["versionId"] == "story-1--es-419-v1" and answer["published"] is False and answer["blocks"] == [{"block": 1}]
+    assert seen["applied_by"] == "agent:someone" and seen["apply"] is True and seen["story"] == "story-1" and seen["drafting_by_ai"] is False
+
+    def refused(client, **kwargs):
+        raise ValueError("The copy does not line up with the English.")
+
+    monkeypatch.setattr(import_copy, "import_translation", refused)
+    with pytest.raises(InvalidArgument, match="line up"):
+        staff(Site()).story_import_translation(EDITOR, lineageId="story-1", language="es-419", body="x", writtenBy="Pat", reason="r")
+
+
+def _scheduled_answer():
+    job = {"jobId": "job-1", "state": "queued"}
+    return json.dumps({"ok": True, "operation": "site_rerender_pages", "scheduled": True, "jobKey": "rerender#story#story-1#purge#", "job": job})
+
+
+def test_refresh_page_starts_the_job_and_answers_at_once_without_asking_how_it_ended():
+    site = Site(refreshSitePages=_scheduled_answer())
+    answer = staff(site).story_refresh_page(EDITOR, lineageId="story-1", confirm=True)
+    payloads = [json.loads(variables["input"]) for query, variables in site.requests if "refreshSitePages(" in query]
+    assert len(payloads) == 1 and payloads[0]["async"] is True and "jobStatus" not in payloads[0]   # the connector's function is stopped after 25 s: it never waits for the job
+    assert answer["jobKey"] == "rerender#story#story-1#purge#"
+    assert answer["check"] == "papyrus stories page status story-1 --job-key 'rerender#story#story-1#purge#'"
+
+
+def test_page_status_says_how_the_job_ended_with_the_failure_reason():
+    ended = {"ok": True, "operation": "site_rerender_pages", "jobKey": "k#", "job": {"state": "failed", "jobId": "job-1", "error": "Projection lease is held",
+                                                                                      "rendered": {"ok": False, "count": 0, "errors": ["Projection lease is held"]}}}
+    site = Site(refreshSitePages=json.dumps(ended))
+    answer = staff(site).story_page_status(EDITOR, lineageId="story-1", jobKey="k#")
+    payload = json.loads(site.requests[-1][1]["input"])
+    assert payload["jobStatus"] is True and payload["jobKey"] == "k#"
+    assert answer["state"] == "failed" and "lease" in answer["reason"]
+
+
+@pytest.mark.parametrize("job,state", [({"state": "done", "rendered": {"ok": True, "count": 1, "errors": []}}, "done"), ({"state": "running"}, "running"), ({"state": "unknown", "reason": "no records"}, "unknown")])
+def test_page_status_reports_done_running_and_unknown(job, state):
+    site = Site(refreshSitePages=json.dumps({"ok": True, "operation": "site_rerender_pages", "jobKey": "k#", "job": job}))
+    assert staff(site).story_page_status(EDITOR, lineageId="story-1")["state"] == state

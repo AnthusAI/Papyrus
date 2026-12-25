@@ -2,7 +2,7 @@ import { getAmplifyDataClientConfig } from "@aws-amplify/backend/function/runtim
 import { Amplify } from "aws-amplify";
 import { generateClient } from "aws-amplify/data";
 import type { Schema } from "../../data/resource";
-import { actingFor, buildEventTenantContext, currentTenantContext } from "../shared/tenant-context";
+import { actingFor, buildEventTenantContext, currentTenantContext, isIamIdentity } from "../shared/tenant-context";
 import { newsroomSummaryPayloadId, tenantScopedClient } from "../shared/tenant-scoped-client";
 import { putJsonModelPayload, readJsonModelPayload } from "../shared/model-payloads";
 
@@ -13,9 +13,18 @@ const NEWSROOM_SUMMARY_PAYLOAD_OWNER_KIND = "knowledgeRawPayload";
 const SUMMARY_STALE_AFTER_MS = 15 * 60 * 1000;
 let clientPromise: Promise<DataClient> | null = null;
 
+export function assertMayChangeSummaryCounts(identity: unknown): void {
+  if (!isIamIdentity(identity as Record<string, unknown> | null)) return;
+  const caller = identity as Record<string, unknown>;
+  if (caller.cognitoIdentityId || caller.cognitoIdentityPoolId || caller.cognitoIdentityAuthType) {
+    throw new Error("Only an editor or admin, or a worker of this account running with its own IAM role, may change the Newsroom summary counts.");
+  }
+}
+
 export const handler = async (
   event: Parameters<Schema["getNewsroomSummary"]["functionHandler"]>[0] | Parameters<Schema["updateNewsroomSummary"]["functionHandler"]>[0],
 ) => {
+  if (event.info?.fieldName === "updateNewsroomSummary" || "delta" in (event.arguments ?? {})) assertMayChangeSummaryCounts(event.identity);
   const context = buildEventTenantContext(event);   // one context per call; a shared stack refuses before any read
   return actingFor(context, () => {
     const fieldName = typeof event.info?.fieldName === "string" ? event.info.fieldName : "getNewsroomSummary";

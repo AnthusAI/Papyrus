@@ -29,7 +29,7 @@ class Client:
 
 def daily(time="07:00", stars=3) -> dict:
     return {"name": "Daily summary", "cadence": "daily", "sendAt": {"time": time}, "timeZone": "America/New_York", "rule": {"sections": [], "types": ["article"], "tags": [], "minStars": stars},
-            "requireReviewedSource": True, "workingDocument": "delivery", "template": "roundup", "agent": "assembler", "rung": "prepare"}
+            "workingDocument": "delivery", "template": "roundup", "agent": "assembler", "rung": "prepare"}
 
 
 def run(context, function, arguments, who):
@@ -130,9 +130,52 @@ def through_function(context, who, list_id, reason):
 
 
 @when('the admin "{who}" sets the list "{list_id}" through the site\'s function with a credential that is not a person\'s')
-def through_function_refused(context, who, list_id):
+def through_function_other_credential(context, who, list_id):
     context.store = _function(context, claims_client="cli-client")
     run(context, handlers.lists_update, {"list": list_id, "entry": daily(), "reason": "x"}, who)
+    assert context.error is None, context.error
+
+
+@when('someone with no role sets the list "{list_id}" through the site\'s function')
+def through_function_no_role(context, list_id):
+    def send(request):
+        answer = handle(event(request, groups=("reader",)), context.policy, ENVIRONMENT, "alpha")
+        context.answered.append(answer)
+        return answer
+
+    context.answered = []
+    context.store = RemoteListSettingsStore(context.policy.site_store, send)
+    run(context, handlers.lists_update, {"list": list_id, "entry": daily(), "reason": "x"}, "ryan")
+
+
+@given('the stored lists still carry the removed reviewed-only field on "{first}" and "{second}"')
+def stored_with_removed_field(context, first, second):
+    entry = {**daily(), "requireReviewedSource": True}
+    context.policy.site_store.save("alpha", "lists", {"schemaVersion": 1, "lists": {first: entry, second: {**entry, "cadence": "weekly", "sendAt": {"day": "monday", "time": "04:00"}}}}, "someone", note="before")
+
+
+@then('the tick that reads the lists refuses in words that they still carry "{words}"')
+def tick_refuses(context, words):
+    from papyrus_content.list_cadence.settings import ListSettingsError
+
+    try:
+        ListSettingsStore(context.policy.site_store).read("alpha")
+    except ListSettingsError as error:
+        assert words in error.message and "lists update" in error.message, error.message
+    else:
+        raise AssertionError("the lists were read in spite of the removed field")
+
+
+@then('the answer says the lists "{first}" and "{second}" still carry "{field}" and shows them without it')
+def answer_says_retired(context, first, second, field):
+    assert context.error is None, context.error
+    assert context.answer["retired"] == {field: [first, second]} and all(field not in entry for entry in context.answer["lists"].values()), context.answer
+
+
+@then("no stored list carries the removed reviewed-only field")
+def none_carry_it(context):
+    state = ListSettingsStore(context.policy.site_store).read("alpha")
+    assert state.document["lists"] and all("requireReviewedSource" not in entry for entry in state.document["lists"].values()), state.document
 
 
 @then("the lists are at version {version:d} and there are none")
@@ -187,3 +230,32 @@ def refused_with(context, code):
 @then('the function answers the lists change with "{code}"')
 def function_answers(context, code):
     assert context.answered and context.answered[-1].get("error") == code, context.answered
+
+
+@then("the command line and the hosted tools serve every list settings operation")
+def served_by_the_command_runner(context):
+    from papyrus_content.command_runner import StaffReads
+
+    served = StaffReads(Client())._operation_handlers()   # the real merge, not a stand-in: the command line answered "not built yet" when this module was left out of it
+    missing = [name for name in handlers.LIST_SETTINGS_HANDLERS if name not in served]
+    assert not missing, missing
+
+
+@when("the site's deploy asks the function to remove the retired list fields")
+@when("the site's deploy asks the function to remove the retired list fields again")
+def deploy_asks(context):
+    from papyrus_content.agent_policy.function import handle_deploy_migration
+    from papyrus_content.list_cadence.store import DEPLOY_MIGRATION
+
+    context.versions_before = context.policy.site_store.current_version("alpha", "lists")
+    context.migration = handle_deploy_migration({"deployMigration": DEPLOY_MIGRATION, "tenantId": "alpha"}, context.policy, "alpha")
+
+
+@then('the function says the retired list fields were "{summary}" on "{first}" and "{second}"')
+def migration_removed(context, summary, first, second):
+    assert context.migration["ok"] and context.migration["listRetired"] == summary and context.migration["removed"] == {"requireReviewedSource": [first, second]}, context.migration
+
+
+@then('the function says the retired list fields are "{summary}" and nothing was written')
+def migration_none(context, summary):
+    assert context.migration["listRetired"] == summary and context.policy.site_store.current_version("alpha", "lists") == context.versions_before, context.migration
