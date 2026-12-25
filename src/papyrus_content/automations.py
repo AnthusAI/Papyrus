@@ -335,10 +335,20 @@ def run_now_availability(info: dict[str, Any]) -> dict[str, Any]:
     return {"available": True, "reason": None, "needsInput": bool(placeholders), "inputNames": sorted(template)}
 
 
+def refuse_a_row_the_site_deploy_would_not_list(client) -> None:
+    from .site_tenancy import SiteTenancyMismatch, refuse_a_write_that_disagrees_with_the_site
+
+    try:
+        refuse_a_write_that_disagrees_with_the_site(client)
+    except SiteTenancyMismatch as error:
+        raise AutomationError(str(error)) from error
+
+
 def create_automation(client, fields: dict[str, Any], *, actor: str, now: str | None = None) -> dict[str, Any]:
     record = build_record(fields, actor=actor, now=now)
     if client.get_record("Automation", record["id"]):
         raise AutomationError(f"automation {record['id']} already exists; use update.")
+    refuse_a_row_the_site_deploy_would_not_list(client)
     client.create_record("Automation", stored_payload(record))
     return read_record(stored_payload(record))
 
@@ -351,6 +361,7 @@ def update_automation(client, record_id: str, fields: dict[str, Any], *, actor: 
     if fields.get("id") not in (None, record_id):
         raise AutomationError("an automation's id cannot change.")
     record = build_record({**fields, "id": record_id}, existing=existing, actor=actor, now=now)
+    refuse_a_row_the_site_deploy_would_not_list(client)
     client.update_record("Automation", stored_payload(record))
     return read_record(stored_payload(record))
 
