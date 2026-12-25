@@ -45,8 +45,8 @@ APPLY_USAGE = ("Usage: papyrus procedures apply-definitions [--dir DIR] [--core 
                "  would change; --check also exits 2 when anything differs from Git. Run it as the operator (PAPYRUS_GRAPHQL_AUTH=iam).")
 
 
-UNTENANTED_LISTENERS = ("The site has no tenant, so no change feed reads a listener index and none is written: "
-                        "agents that listen for changes run on a tenanted site (PAPYRUS_TENANT_ID).")
+UNTENANTED_LISTENERS = ("The site has no tenant, so no change feed reads a listener index and none is written. Agents woken by a schedule (the cleanup agent) are not affected; "
+                        "agents that listen for changes need the feed, which a site with no tenant does not have yet (PPY-12e3ce).")
 LISTENERS_USAGE = ("Usage: papyrus procedures write-listeners [--dir DIR] [--core DIR] [--root DIR] [--dry-run | --check]\n"
                    "  Write the site's listener index: one small document, derived from the agent definitions in Git, that says which agents listen for which\n"
                    "  change (slice B2, PPY-8a374e). The Item change feed reads it to put a wake on the queue for each agent that listens, so it never lists the\n"
