@@ -1,4 +1,4 @@
-"""Steps for features_backend/agents/parity-A02.feature: the moved assignment verbs on a fake site. No network, login or AWS."""
+"""Steps for features_backend/agents/parity-a02.feature: the moved assignment verbs on a fake site. No network, login or AWS."""
 from behave import given, then, when
 
 from papyrus_content.command_registry import PARITY

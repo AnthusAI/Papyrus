@@ -1,4 +1,4 @@
-"""Steps for features_backend/knowledge/parity-A13.feature: the topic-set verbs on a fake site that enforces the group rules, with AWS made unreachable."""
+"""Steps for features_backend/knowledge/parity-a13.feature: the topic-set verbs on a fake site that enforces the group rules, with AWS made unreachable."""
 from behave import given, then, when
 
 from papyrus_content.command_registry import BY_PATH

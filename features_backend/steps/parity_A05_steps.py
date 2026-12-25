@@ -1,4 +1,4 @@
-"""Steps for features_backend/references/parity-A05.feature: references retire-citation-stubs on a fake site. No network, login or AWS."""
+"""Steps for features_backend/references/parity-a05.feature: references retire-citation-stubs on a fake site. No network, login or AWS."""
 import copy
 
 from behave import given, then, when

@@ -1,4 +1,4 @@
-"""Steps for features_backend/agents/parity-A18.feature: the two moved assignment reads with fake clients. No network, login or AWS."""
+"""Steps for features_backend/agents/parity-a18.feature: the two moved assignment reads with fake clients. No network, login or AWS."""
 import io
 import json
 

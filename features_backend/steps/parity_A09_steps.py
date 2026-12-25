@@ -1,4 +1,4 @@
-"""Steps for features_backend/ideas/parity-A09.feature: the edition verbs moved by work item A09, with a fake site client and AWS made unreachable."""
+"""Steps for features_backend/ideas/parity-a09.feature: the edition verbs moved by work item A09, with a fake site client and AWS made unreachable."""
 import os
 import types
 

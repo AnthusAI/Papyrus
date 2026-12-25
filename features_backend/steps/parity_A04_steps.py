@@ -1,4 +1,4 @@
-"""Steps for features_backend/references/parity-A04.feature: the A04 verbs on a fake signed-in site. No network, login or AWS."""
+"""Steps for features_backend/references/parity-a04.feature: the A04 verbs on a fake signed-in site. No network, login or AWS."""
 import json
 import types
 

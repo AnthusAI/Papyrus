@@ -1,4 +1,4 @@
-"""Steps for features_backend/agents/parity-A01.feature: the review verbs run through run_command on a fake site that enforces the group rules, with no AWS."""
+"""Steps for features_backend/agents/parity-a01.feature: the review verbs run through run_command on a fake site that enforces the group rules, with no AWS."""
 import sys
 
 from behave import given, then, when

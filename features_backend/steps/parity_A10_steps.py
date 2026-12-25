@@ -1,4 +1,4 @@
-"""Steps for features_backend/guidelines/parity-A10.feature: the A10 verbs through run_command with a fake site that enforces the group rules. No network, login or AWS."""
+"""Steps for features_backend/guidelines/parity-a10.feature: the A10 verbs through run_command with a fake site that enforces the group rules. No network, login or AWS."""
 import json
 
 import boto3

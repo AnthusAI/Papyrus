@@ -1,4 +1,4 @@
-"""Steps for features_backend/stories/parity-A08.feature: the Story tools moved by work item A08, with a fake site client and AWS made unreachable."""
+"""Steps for features_backend/stories/parity-a08.feature: the Story tools moved by work item A08, with a fake site client and AWS made unreachable."""
 import types
 
 from behave import given, then, when
