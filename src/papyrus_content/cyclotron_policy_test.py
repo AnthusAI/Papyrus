@@ -1,4 +1,4 @@
-from papyrus_content.cyclotron_policy import (FAILED, NO_POLICY, NOT_AVAILABLE, SENT, SWITCH_ENVIRONMENT_VARIABLE, UNCHANGED, PolicyOperationNotAvailable,
+from papyrus_content.cyclotron_policy import (CRITERIA_PENDING, CriteriaPending, answer_says_criteria_are_pending, FAILED, NO_POLICY, NOT_AVAILABLE, SENT, SWITCH_ENVIRONMENT_VARIABLE, UNCHANGED, PolicyOperationNotAvailable,
                                               policy_fingerprint, policy_text_from_context, send_policy_for_publication, sending_is_switched_on,
                                               set_policy_request_body)
 
@@ -68,3 +68,13 @@ def test_a_policy_over_the_limit_fails_with_a_clear_message_without_being_sent()
 def test_the_labs_saved_or_unchanged_status_is_kept_with_the_revision():
     outcome, row = send_with(lambda body: {"status": "unchanged", "revision": 7})
     assert outcome == {"state": SENT, "revision": 7, "labStatus": "unchanged"} and row["labStatus"] == "unchanged"
+
+
+def test_the_labs_pending_criteria_answer_is_told_apart_and_stores_nothing():
+    assert answer_says_criteria_are_pending(409, {"detail": "publication criteria are pending"})
+    assert not answer_says_criteria_are_pending(409, {"detail": "other"}) and not answer_says_criteria_are_pending(400, {"detail": "publication criteria are pending"})
+    def pending(body):
+        raise CriteriaPending()
+    outcome, row = send_policy_for_publication(publication={"output": "out"}, policy_text="Synthetic policy.", stored_row=None, send=pending,
+                                               contract_version="c", sent_at="2026-12-24T00:00:00Z")
+    assert outcome == {"state": CRITERIA_PENDING} and row is None
