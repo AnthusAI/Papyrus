@@ -45,9 +45,16 @@ class RungChange:
                 "after": {"policyVersion": self.after_version, "entry": self.after}}
 
 
+CEILING_OF_AN_AGENT_WITH_NO_GATED_OPERATIONS = "propose"
+
+
 def ceiling_of(definition: Any) -> str:
-    """The highest rung any operation the definition uses asks for: the most the agent can do."""
-    return max(definition.data["operations"].values(), key=RUNGS.index)
+    """The highest rung any operation the definition uses asks for: the most the agent can do. An agent that uses no gated operation (the hygiene sweep reads,
+    raises flags and sends wakes again) has nothing to climb past ``propose``, the first rung that raises a flag; ``observe`` only lists what it would do."""
+    operations = definition.data["operations"]
+    if not operations:
+        return CEILING_OF_AN_AGENT_WITH_NO_GATED_OPERATIONS
+    return max(operations.values(), key=RUNGS.index)
 
 
 def _definition(definitions: Sequence[Any], agent_id: str) -> Any:
