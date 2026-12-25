@@ -4,14 +4,14 @@ import pytest
 
 from papyrus_content.door_ops.describe import describe_doors
 from papyrus_content.door_ops.door import ADMIN_DOOR, DoorCall, DoorCaller, run_door
-from papyrus_content.door_ops.door_fakes import DoorWorld, door_event, person
+from papyrus_content.door_ops.door_fakes import DoorWorld, door_event, person, set_shared_stack
 from papyrus_content.tenant_context import TenantContext, build_event_tenant_context
 
 
 @pytest.fixture(autouse=True)
 def dedicated_site_without_a_tenant(monkeypatch):
-    for name in ("PAPYRUS_TENANT_ID", "PAPYRUS_TENANCY_MODE"):
-        monkeypatch.delenv(name, raising=False)
+    monkeypatch.delenv("PAPYRUS_TENANT_ID", raising=False)
+    set_shared_stack(monkeypatch, False)
 
 
 def describe(identity):

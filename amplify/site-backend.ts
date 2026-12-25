@@ -210,9 +210,11 @@ export function defineSiteBackend(papyrusSite: PapyrusSite, options: DefineSiteB
     throw new Error("The CLI signs in on the Prospectus federation client, which is Google-only, so it cannot be enabled when Google sign-in is disabled.");
   }
   const cliFederationCallbackUrls = cliFederationClientCallbackUrls(featureFlags.cliOnFederationClient, process.env);
+  const excludedModelGroups = resolveExcludedModelGroups(site.excludeModelGroups, process.env);
+  const serverDoorsIncluded = !excludedModelGroups.includes("serverDoors");
   const backend = defineBackend({
     ...pluginFunctions,
-    adminOperations,
+    ...(serverDoorsIncluded ? { adminOperations, staffOperations } : {}),
     agentPolicy,
     announcements,
     assignmentAction,
@@ -222,7 +224,7 @@ export function defineSiteBackend(papyrusSite: PapyrusSite, options: DefineSiteB
     contentActions,
     editorialChecks,
     imageService,
-    data: defineSiteData(pluginDefinitions, resolveExcludedModelGroups(site.excludeModelGroups, process.env)),
+    data: defineSiteData(pluginDefinitions, excludedModelGroups),
     knowledgeQuery,
     manageUserRole,
     monitoringView,
@@ -236,7 +238,6 @@ export function defineSiteBackend(papyrusSite: PapyrusSite, options: DefineSiteB
     sesInboundReceive,
     slackEvents,
     slackDelivery,
-    staffOperations,
     storage,
     tenantClaims,
   });
@@ -1170,7 +1171,7 @@ export function defineSiteBackend(papyrusSite: PapyrusSite, options: DefineSiteB
     });
   wireProposalActions(backend);
   // The two server doors, with the rights amplify/staff-operations/grants lists and nothing else. A shared stack's doors are left without any and answer that they are not available.
-  if (tenancyMode !== "shared") {
+  if (serverDoorsIncluded && tenancyMode !== "shared") {
     wireStaffOperations(backend, { brandId: siteBackendIdentity.brandId, tenantId: backendTenantId, bucketName: storageBucket.bucketName, bucketArn: storageBucket.bucketArn });
   }
   // Announcements are off until the owner turns them on; the parameters and the lease are per site (the brand id names the site).

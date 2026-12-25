@@ -5,11 +5,12 @@ import json
 import os
 from unittest import mock
 
+import pytest
 from behave import given, then, when
 
 from papyrus_content.door_ops import discovered_operations
 from papyrus_content.door_ops.door import ADMIN_DOOR, EDITOR, READ, STAFF_DOOR, DoorOperation, run_door
-from papyrus_content.door_ops.door_fakes import RUNNER_IDENTITY, DoorWorld, door_event, person
+from papyrus_content.door_ops.door_fakes import RUNNER_IDENTITY, DoorWorld, door_event, person, set_shared_stack
 from papyrus_content.tenant_context import build_event_tenant_context
 
 NOTE = "Answered by phone on Tuesday"
@@ -23,13 +24,12 @@ IDENTITIES = {
 
 
 def _send(context, door, operation, input_fields, identity, **arguments):
-    kept = {name: value for name, value in os.environ.items() if name not in ("PAPYRUS_TENANT_ID", "PAPYRUS_TENANCY_MODE", "PAPYRUS_SINGLE_PUBLICATION_BACKEND")}
-    if getattr(context, "shared_stack", False):
-        kept["PAPYRUS_TENANCY_MODE"] = "shared"
+    kept = {name: value for name, value in os.environ.items() if name not in ("PAPYRUS_TENANT_ID", "PAPYRUS_SINGLE_PUBLICATION_BACKEND")}
     event = door_event(door, operation, input_fields, identity=identity, **arguments)
     context.last_request = (door, operation, input_fields, identity, arguments)
     operations = {**discovered_operations(), **getattr(context, "test_operations", {})}
-    with mock.patch.dict(os.environ, kept, clear=True):
+    with mock.patch.dict(os.environ, kept, clear=True), pytest.MonkeyPatch.context() as patched_tenancy:
+        set_shared_stack(patched_tenancy, getattr(context, "shared_stack", False))
         context.door_answer = run_door(door, event, build_event_tenant_context(event), operations=operations, services=context.door_world.services,
                                        log=context.door_world.logged.append)
 

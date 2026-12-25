@@ -87,7 +87,7 @@ assert.deepEqual([...firstDeploy.statementsOf("StaffDoor"), ...firstDeploy.state
 assert.throws(() => wired({ tenantId: "al*ha" }), /audit folder/);
 
 const backendSource = fs.readFileSync(new URL("../amplify/site-backend.ts", import.meta.url), "utf8");
-assert.match(backendSource, /if \(tenancyMode !== "shared"\) \{\n\s+wireStaffOperations\(/, "a shared stack's doors are given no right");
+assert.match(backendSource, /if \(serverDoorsIncluded && tenancyMode !== "shared"\) \{\n\s+wireStaffOperations\(/, "a shared stack's doors are given no right");
 
 assert.deepEqual(readDoorGrants().map((grant) => grant.line).sort((left, right) => left - right), [1, 2, 3, 12, 13], "the approved lines and no other");
 const directory = fs.mkdtempSync(path.join(os.tmpdir(), "papyrus-door-grants-"));
