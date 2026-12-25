@@ -26,7 +26,7 @@ MINIMUM_WORDS_IN_A_REASON = 8
 
 
 def ledger_files() -> list[Path]:
-    return sorted(LEDGER_DIRECTORY.glob("*.json"))
+    return sorted(path for path in LEDGER_DIRECTORY.glob("*.json") if not path.name.startswith("_"))
 
 
 def load_ledger_files() -> dict[str, dict[str, Any]]:
