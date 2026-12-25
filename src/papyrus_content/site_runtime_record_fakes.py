@@ -30,7 +30,7 @@ class ParameterStore:
 
 
 def site_record(site, **fields):
-    return {"version": RECORD_VERSION, "site": site, "appsyncEndpoint": "https://abc123.appsync-api.us-east-1.amazonaws.com/graphql", "tenantId": site, "siteBucket": f"{site}-bucket",
+    return {"version": RECORD_VERSION, "site": site, "appsyncEndpoint": "https://abc123.appsync-api.us-east-1.amazonaws.com/graphql", "tenantId": site, "policyOwner": None, "siteBucket": f"{site}-bucket",
             "openaiKeyParameter": "/amplify/shared/app/OPENAI_API_KEY", PROVIDER_KEYS: {"openai": "/amplify/shared/app/OPENAI_API_KEY"}, **fields}
 
 

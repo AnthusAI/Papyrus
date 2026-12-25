@@ -101,7 +101,7 @@ def test_a_site_without_a_record_runs_on_its_message_with_a_warning_until_record
     place = {"tenantId": QUEUE_SITE, "siteBucket": "distinctive-bucket", "openaiKeyParameter": "/amplify/shared/app/OPENAI_API_KEY"}
     assert procedure_runner.handler(wake_event({**REQUEST, **place}), None)["runStatus"] == "completed"
     ran = runner.run.call_args.args[0]
-    assert {name: ran[name] for name in site_runtime_record.SITE_FIELDS} == {"appsyncEndpoint": REQUEST["appsyncEndpoint"], **place}
+    assert {name: ran[name] for name in site_runtime_record.SITE_FIELDS if ran[name] is not None} == {"appsyncEndpoint": REQUEST["appsyncEndpoint"], **place}
     warning = json.loads(capsys.readouterr().out.splitlines()[0])
     assert warning["level"] == "WARNING" and warning["parameter"] == "/papyrus/sites/distinctive/runtime"
 
