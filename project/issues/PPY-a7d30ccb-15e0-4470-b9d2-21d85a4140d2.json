@@ -1,0 +1,22 @@
+{
+  "id": "PPY-a7d30ccb-15e0-4470-b9d2-21d85a4140d2",
+  "title": "Group 5: readers, guidelines, announcements, videos, figures, topics without AWS",
+  "description": "Reader proposals, policy packs, app keys, video attach, design system publish, topic drafts.",
+  "type": "task",
+  "status": "open",
+  "priority": 3,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-fd60dc4e-c3c0-4d62-9dbb-83b760f61c2a",
+  "labels": [
+    "cli-mcp-parity"
+  ],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-25T15:41:49.164232Z",
+  "updated_at": "2026-12-25T15:41:49.164809Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}
