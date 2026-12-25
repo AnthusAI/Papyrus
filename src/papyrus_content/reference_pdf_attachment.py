@@ -170,7 +170,7 @@ class StaffReferencePdfCommands:
         note = f"Full text read from the PDF {slot.filename}, attached by {'an agent' if getattr(principal, 'is_agent', False) else 'a person'}."
         try:
             answer = lane.fetch(self.client, CORRECT_MUTATION, "correctReferenceCapture",
-                                {"input": json.dumps({"referenceId": reference["id"], "pdfAttachmentId": attachment_id, "note": note})},
+                                {"input": json.dumps({"referenceId": reference["id"], "pdfAttachmentId": attachment_id, "assessment": "incomplete", "note": note})},
                                 noun="Reading the PDF", forbidden=lambda: lane.Refusal("Attaching a PDF is for editors and admins; this sign-in does not have that access."),
                                 keep_refusals=True)
         except lane.Refusal as refusal:

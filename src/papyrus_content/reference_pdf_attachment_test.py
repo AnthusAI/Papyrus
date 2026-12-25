@@ -79,7 +79,7 @@ def test_attaching_by_upload_id_completes_the_upload_and_has_the_server_read_the
     staff = StaffReads(site)
     upload = staff.reference_upload_create(EDITOR, lineageId="ref", filename="report.pdf", byteSize=len(PDF_BYTES), sha256=PDF_SHA256)["uploadId"]
     answer = staff.reference_attach_pdf(EDITOR, lineageId="ref", upload=upload)
-    assert site.corrections == [{"referenceId": "ref-v1", "pdfAttachmentId": "attachment-1", "note": site.corrections[0]["note"]}]
+    assert site.corrections == [{"referenceId": "ref-v1", "pdfAttachmentId": "attachment-1", "assessment": "incomplete", "note": site.corrections[0]["note"]}]
     assert (answer["attachmentId"], answer["captureState"], answer["textSortKey"]) == ("attachment-1", "full", "curation-edit-0001-text")
     assert site.aborted == []
 
