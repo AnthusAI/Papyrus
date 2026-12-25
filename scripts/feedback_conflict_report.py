@@ -51,13 +51,26 @@ def receipts_for_reference(table, monitor_id, reference_id, except_request_id):
             return found
 
 
+def receipts_in_other_monitors(table, monitor_id, reference_id):
+    found, start = [], None
+    while True:
+        arguments = {"FilterExpression": Attr("sk").begins_with("FB#") & Attr("referenceId").eq(reference_id) & Attr("pk").ne(f"MONITOR#{monitor_id}")}
+        if start:
+            arguments["ExclusiveStartKey"] = start
+        page = table.scan(**arguments)
+        found += [{key: item.get(key) for key in ("pk", "requestId", "outcome", "label", "itemId", "itemRevision", "sentAt")} for item in page["Items"]]
+        start = page.get("LastEvaluatedKey")
+        if not start:
+            return found
+
+
 def known_difference(earlier, key, now):
     if earlier is None or key not in earlier:
         return None
     return earlier[key] != now
 
 
-def report_one(table, monitor_id, router_config, receipt):
+def report_one(table, monitor_id, router_config, receipt, look_in_other_monitors=False):
     delivery = table.get_item(Key={"pk": f"MONITOR#{monitor_id}", "sk": f"DELIV#{receipt['publicationId']}#{receipt['referenceId']}"}).get("Item") or {}
     earlier_id = delivery.get("feedbackRequestId")
     earlier = table.get_item(Key={"pk": f"MONITOR#{monitor_id}", "sk": f"FB#{earlier_id}"}).get("Item") if earlier_id else None
@@ -71,6 +84,7 @@ def report_one(table, monitor_id, router_config, receipt):
             "classifierRevisionChanged": str(delivery.get("bindingRevision")) != current_binding if delivery.get("bindingRevision") is not None else None,
             "deliveryRowFeedbackState": delivery.get("feedback"), "deliveryRowFeedbackAt": delivery.get("feedbackAt"),
             "otherReceiptsForThisReference": receipts_for_reference(table, monitor_id, receipt["referenceId"], receipt["requestId"]),
+            **({"receiptsForThisReferenceInOtherMonitors": receipts_in_other_monitors(table, monitor_id, receipt["referenceId"])} if look_in_other_monitors else {}),
             "decidedUnderClassifierRevision": delivery.get("bindingRevision"), "classifierRevisionNow": current_binding}
 
 
@@ -78,12 +92,13 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--monitor-id", action="append", required=True)
     parser.add_argument("--table")
+    parser.add_argument("--look-in-other-monitors", action="store_true", help="also scan the whole table, once per refused vote, for receipts of the same Reference under other monitors")
     arguments = parser.parse_args()
     table = boto3.resource("dynamodb").Table(resolve_table_name(arguments.table))
     for monitor_id in arguments.monitor_id:
         router_config = table.get_item(Key={"pk": f"MONITOR#{monitor_id}", "sk": "CONFIG#router"}).get("Item") or {}
         for receipt in refused_vote_receipts(table, monitor_id):
-            print(json.dumps(report_one(table, monitor_id, router_config, receipt), default=str))
+            print(json.dumps(report_one(table, monitor_id, router_config, receipt, arguments.look_in_other_monitors), default=str))
 
 
 if __name__ == "__main__":

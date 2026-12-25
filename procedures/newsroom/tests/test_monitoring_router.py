@@ -4119,3 +4119,15 @@ def test_a_vote_whose_only_difference_is_a_revision_is_one_conflict_and_never_se
     assert len(feedback_posts(cyclotron)) == 2
     assert table.items[receipt_key]["outcome"] == "conflict" and table.items[receipt_key]["changed"]["itemRevision"] is True
     assert table.items[receipt_key]["changed"]["label"] is False and table.items[receipt_key]["changed"]["comment"] is False
+
+
+def test_every_retry_of_an_unrecorded_vote_sends_exactly_the_same_body_even_after_the_item_text_was_resent(table):
+    store, cyclotron = delivered_table(table)
+    refs = {"reference-anth-us-101": ref("accepted", "user:s")}
+    cyclotron.feedback_override = (500, {})
+    assert feedback_run(table, store, cyclotron, refs, now=6000)["feedback"]["pending"] == 1
+    delivery_key = next(key for key in table.items if key[1].startswith("DELIV#anth-us#"))
+    cyclotron.feedback_override = None
+    assert feedback_run(table, store, cyclotron, refs, now=7000)["feedback"]["sent"] == 1
+    bodies = [call[2] for call in feedback_posts(cyclotron)]
+    assert len(bodies) == 2 and bodies[0] == bodies[1]
