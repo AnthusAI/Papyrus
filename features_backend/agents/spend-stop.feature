@@ -52,6 +52,41 @@ Feature: At the budget, paid agent work waits and says so
     And 1 run record is waiting for "budget cycle"
     And 0.10 dollars are set aside in the ledger for the week of 2026-11-16
 
+  Scenario Outline: However a run ends, only what it used stays counted
+    Given the site's budget is raised so that 1.00 dollars of it are left
+    When the paid wake "rate|schedule|2026-11-18T08:30:00Z" arrives and its run "<ending>"
+    Then the ledger's week of 2026-11-16 holds <spent> dollars spent and 0 dollars set aside
+
+    Examples:
+      | ending                                      | spent |
+      | succeeds and used 0.03 dollars              | 5.03  |
+      | succeeds and used no model                  | 5     |
+      | succeeds and does not say what it used      | 5.10  |
+      | fails after it used 0.03 dollars            | 5.03  |
+      | fails before it used anything               | 5     |
+      | runs out of time after it used 0.03 dollars | 5.03  |
+
+  Scenario: A second delivery of a wake whose run is under way leaves the money with that run
+    Given the site's budget is raised so that 1.00 dollars of it are left
+    When the paid wake "rate|schedule|2026-11-18T08:30:00Z" arrives
+    And the queue delivers the wake "rate|schedule|2026-11-18T08:30:00Z" once more while its run is under way
+    Then the ledger's week of 2026-11-16 holds 5 dollars spent and 0.10 dollars set aside
+
+  Scenario: Money set aside for a run that never ended is given back at the next check
+    Given the site's budget is raised so that 0.15 dollars of it are left
+    When the paid wake "rate|schedule|2026-11-18T08:30:00Z" arrives
+    And the runner's clock reads "2026-11-18T18:00:00Z"
+    And the paid wake "rate|schedule|2026-11-18T17:59:00Z" arrives
+    Then the rate procedure ran 2 times
+    And the ledger's week of 2026-11-16 holds 5 dollars spent and 0.10 dollars set aside
+
+  Scenario: Before the check goes live, a person reads what it would change and whether a normal week fits
+    Given the "rate" agent's registered definition says it is free
+    And the "rate" agent ran 140 times in the 14 days before "2026-11-18T09:00:00Z" and each run cost 0.01 dollars
+    When the budget report for the site is asked for at "2026-11-18T09:00:00Z"
+    Then it names "rate" as changing from free to paid, with 70 runs a week and 7.0 dollars a week at the estimate
+    And its result is "estimates do not fit"
+
   Scenario: A Delivery's scheduled send is free work and goes at the budget
     Given the ledger holds 5 dollars of spend for the month of 2026-11-01
     And the budget the site gets when the policy names none is 5 dollars

@@ -82,6 +82,18 @@ class FakeLedgerTable:
             raise ClientError({"Error": {"Code": "ConditionalCheckFailedException", "Message": "The conditional request failed"}}, "PutItem")
         self.rows[key] = dict(Item)
 
+    def query(self, KeyConditionExpression, FilterExpression, ExpressionAttributeNames, ExpressionAttributeValues, ConsistentRead=False, ExclusiveStartKey=None):
+        """The one query the ledger makes, for reservations nobody closed. Each row is a page of its own, so a reader that stops at the first page is caught."""
+        assert KeyConditionExpression == "pk = :pk AND begins_with(sk, :prefix)" and FilterExpression == "#state = :held AND reservedAt < :before"
+        values = ExpressionAttributeValues
+        rows = sorted((sk, row) for (pk, sk), row in self.rows.items() if pk == values[":pk"] and sk.startswith(values[":prefix"]))
+        rows = [(sk, row) for sk, row in rows if ExclusiveStartKey is None or sk > ExclusiveStartKey["sk"]]
+        if not rows:
+            return {"Items": []}
+        sk, row = rows[0]
+        held = row[ExpressionAttributeNames["#state"]] == values[":held"] and row["reservedAt"] < values[":before"]
+        return {"Items": [dict(row)] if held else [], **({"LastEvaluatedKey": {"pk": values[":pk"], "sk": sk}} if len(rows) > 1 else {})}
+
     def get_item(self, Key, ConsistentRead=False):
         row = self.rows.get((Key["pk"], Key["sk"]))
         return {"Item": dict(row)} if row else {}

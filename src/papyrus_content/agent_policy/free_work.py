@@ -8,9 +8,11 @@ A definition states ``paid``. That it is paid needs no confirming. That it is fr
   admin group (and the site's own deploy, by its role) write that field, so a value there is an admin's. A changed procedure or definition no longer matches and
   is approved again: the deploy does it for a site's definitions in Git (``agent_definitions/release.py``), an admin with ``approve`` below.
 
-``counted_as_paid`` lists the automations whose definition says free and that nothing confirms. From a site's checkout, signed in::
+``counted_as_paid`` lists the automations whose definition says free and that nothing confirms. ``report`` adds what that would mean for the site's budget, from its
+recent runs (``usage_impact.py``). Both only read. Signed in, or with ``--auth iam``::
 
-    python -m papyrus_content.agent_policy.free_work list
+    python -m papyrus_content.agent_policy.free_work [--site <site>] list
+    python -m papyrus_content.agent_policy.free_work [--site <site>] report [--json]
     python -m papyrus_content.agent_policy.free_work approve <automation id> [--apply]
 """
 from __future__ import annotations
@@ -18,6 +20,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import sys
 from functools import lru_cache
 from typing import Any, Mapping
@@ -103,19 +106,45 @@ def approve_definition(client: Any, automation_id: str, *, procedure: str, defin
     return "approved"
 
 
-def main(argv: list[str], *, client: Any = None, out: Any = None) -> int:
+def _client_for(site: str | None, lane: str | None) -> Any:
+    """The client every operator command uses, for the site and lane named here or the ones ``papyrus`` itself would choose."""
+    from .. import site_selection
+    from ..agent_definitions.cli import _client
+    from ..user_auth_mode import LANE_VARIABLE
+
+    if site:
+        os.environ[site_selection.SITE_VARIABLE] = site
+    if lane:
+        os.environ[LANE_VARIABLE] = lane
+    site_selection.install()
+    return _client()
+
+
+def _read_policy(client: Any) -> Any:
+    from ..agent_definitions.cli import _policy_store_for_site
+
+    return _policy_store_for_site(client).read(client.tenant_id)
+
+
+def main(argv: list[str], *, client: Any = None, out: Any = None, read_policy: Any = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m papyrus_content.agent_policy.free_work", description="Agents whose definition says their work is free.")
+    parser.add_argument("--site", help="one of your signed-in sites, such as newsroom.example.com")
+    parser.add_argument("--auth", choices=("user", "iam"), help="the lane: your sign-in (the default) or the operator's AWS role")
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("list", help="the automations that count as paid until an admin approves them")
+    reporting = commands.add_parser("report", help="which automations would count as paid, and whether a normal week fits in the site's budget (reads only)")
+    reporting.add_argument("--json", action="store_true")
     approving = commands.add_parser("approve", help="approve one automation's work as free (admins)")
     approving.add_argument("automation_id")
     approving.add_argument("--apply", action="store_true")
     options = parser.parse_args(argv)
-    if client is None:
-        from ..graphql_authoring import PapyrusGraphQLAuthoringClient
-
-        client = PapyrusGraphQLAuthoringClient()
     try:
+        client = client or _client_for(options.site, options.auth)
+        if options.command == "report":
+            from .usage_impact import write_report
+
+            write_report(client, read_policy or _read_policy, out or sys.stdout, as_json=options.json)
+            return 0
         result = {"countedAsPaid": counted_as_paid(client)} if options.command == "list" else approve(client, options.automation_id, apply=options.apply)
     except ValueError as error:
         print(str(error), file=sys.stderr)

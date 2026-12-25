@@ -51,7 +51,7 @@ KNOWLEDGE_QUERY_EXCLUDED = frozenset({"cli.py", "lambda_handler.py"})
 # brings list_cadence/*): images/handlers imports them inside a function, for the console's list-settings operations.
 # The monitoring workers neither publish reader-facing stories nor render their history. These
 # lazy imports are needed only by the publishing and projection Lambdas, where S3 retains snapshots.
-ROUTER_EXCLUDED = frozenset({"projection/standard/projector", "projection/spime_source", "spime_media", "biblicus_runner", "agent_definitions/cli", "agent_policy/__init__", "agent_policy/free_work", "announcements/review_handlers", "announcements/review_policy", "announcements/deliveries", "announcements/records",
+ROUTER_EXCLUDED = frozenset({"projection/standard/projector", "projection/spime_source", "spime_media", "biblicus_runner", "agent_definitions/cli", "agent_policy/__init__", "agent_policy/free_work", "agent_policy/usage_impact", "announcements/review_handlers", "announcements/review_policy", "announcements/deliveries", "announcements/records",
                          "announcements/list_handlers", "announcements/lines", "announcements/explain", "announcements/blocked_drafts",
                          "announcements/edit_handlers", "announcements/delivery_versions", "announcements/delivery_lock", "announcements/delivery_timers", "announcements/delivery_text", "announcements/list_settings_handlers"})
 # Pure-Python packages copied into the worker zips (the Lambda runtime has boto3/botocore only): PyYAML and idna. (youtube-transcript-api and the

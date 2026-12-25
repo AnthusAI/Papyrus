@@ -1,12 +1,12 @@
 """Money set aside before a job starts, and every way it is settled (spend_ledger.reserve, spend_brake.SpendBrake.reserve, procedure_runner.settle_reservation)."""
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 
 import pytest
 
-from papyrus_content import procedure_runner, spend_ledger
+from papyrus_content import automation_gate, procedure_runner, spend_ledger
 from papyrus_content.agent_policy import PolicyUnreadable
 from papyrus_content.agent_policy.resolve import PolicyState
 from papyrus_content.images.round_budget import RoundBudget, cost_of, run_id_of
@@ -120,7 +120,10 @@ def test_the_real_cost_replaces_what_was_set_aside_even_when_the_cycle_turned():
 
 @pytest.mark.parametrize("result,receive_count,spent_micro,reserved_micro", [
     ({"runStatus": "notRunnable"}, 1, 0, 0),                 # it never ran: the money goes back
-    ({"runStatus": "completed", "versionId": "v"}, 1, 0, 0),   # it ran and called no model
+    ({"runStatus": "completed", "versionId": "v", "usageReported": True}, 1, 0, 0),   # it ran and called no model
+    ({"runStatus": "completed", "versionId": "v", "usageReported": False}, 1, 100_000, 0),   # it succeeded and never said what it used
+    ({"runStatus": "failed", "outcome": "failed", "spend": None}, 1, 0, 0),   # it failed, or ran out of time, before it used anything
+    ({"runStatus": "completed", "outcome": "nothing", "skipped": True}, 2, 0, 0),   # a pause or a disabled agent refused it
     ({"settled": True, "outcome": "unknown"}, 2, 100_000, 0),  # it died: what it spent is not known
     ({"duplicate": True}, 2, 100_000, 0),                      # it ended, and its cost could not be counted
     ({"duplicate": True}, 1, 0, 100_000),                      # another delivery has the run
@@ -131,6 +134,84 @@ def test_nothing_stays_set_aside_for_a_wake_that_is_dealt_with(result, receive_c
     procedure_runner.settle_reservation(table, REQUEST, {**result, "runId": "run-1"}, receive_count=receive_count, moment=MOMENT)
     total = held(table)
     assert (total.microUsd, total.reservedMicroUsd) == (spent_micro, reserved_micro) and total.partial is bool(spent_micro)
+
+
+class RunRecords:
+    def __init__(self, **run):
+        self.run = run
+
+    def get_record_with_fields(self, model, record_id, fields):
+        assert (model, record_id) == ("ProcedureRun", "run-1")
+        return self.run
+
+
+@pytest.mark.parametrize("result", [{"duplicate": True}, {"settled": True, "outcome": "acted"}])
+def test_a_later_delivery_counts_the_real_cost_an_earlier_one_recorded(result):
+    table = HaltableTable()
+    assert reserve(table, "run-1") is None
+    records = RunRecords(costUsd=0.02, responsibility="rate", usage='{"calls": 3, "unpricedCalls": 1, "estimatedUsd": 0.01}')
+    for _ in range(2):
+        procedure_runner.settle_reservation(table, REQUEST, {**result, "runId": "run-1"}, receive_count=2, moment=MOMENT, client=records)
+        assert (held(table).microUsd, held(table).reservedMicroUsd, held(table).calls, held(table).unpricedCalls) == (30_000, 0, 3, 1)
+
+
+@pytest.mark.parametrize("seconds,cost_usd", [(1, "0.04"), (840, "0.04")])
+def test_a_run_that_fails_or_is_stopped_at_its_time_limit_keeps_only_the_cost_it_reported(seconds, cost_usd):
+    table = HaltableTable()
+    assert reserve(table, "run-1") is None
+    result = {"runId": "run-1", "runStatus": "failed", "outcome": "failed", "seconds": seconds, "usageReported": True,
+              "spend": {"tenantId": "alpha", "responsibility": "rate", "period": "month", "costUsd": float(cost_usd), "estimatedUsd": 0, "calls": 2, "unpricedCalls": 0}}
+    procedure_runner.record_spend(table, None, result, moment=MOMENT)
+    procedure_runner.settle_reservation(table, REQUEST, result, receive_count=1, moment=MOMENT)
+    assert (held(table).microUsd, held(table).reservedMicroUsd) == (40_000, 0)
+
+
+LONGEST_RUN = timedelta(seconds=automation_gate.expiry_seconds({}))
+
+
+def test_a_reservation_nobody_closed_is_given_back_at_the_next_check():
+    table = HaltableTable()
+    for run_id in ("run-1", "run-2"):
+        assert reserve(table, run_id, Decimal("2.45")) is None
+    for age, committed in ((LONGEST_RUN, 4_900_000), (LONGEST_RUN + timedelta(seconds=1), 0)):
+        brake = SpendBrake(table, clock=lambda: MOMENT + age)
+        stop = brake.stop_for(REQUEST, decision_with(FIVE_A_MONTH), estimate_usd=Decimal("0.20"))
+        assert (stop is None) is (committed == 0) and held(table).reservedMicroUsd == committed
+    assert held(table).microUsd == 0
+
+
+def test_a_run_that_reports_its_cost_after_its_reservation_was_given_back_is_still_counted():
+    table, later = HaltableTable(), MOMENT + LONGEST_RUN + timedelta(minutes=1)
+    assert reserve(table, "run-1") is None
+    assert spend_ledger.release_stale_reservations(table, tenant_id="alpha", set_aside_before=later, moment=later) == ["run-1"]
+    assert spend_ledger.record_run(table, tenant_id="alpha", responsibility="rate", run_id="run-1", period="month", cost_usd="0.03", calls=1, unpriced_calls=0, moment=later)
+    assert (held(table).microUsd, held(table).reservedMicroUsd) == (30_000, 0)
+
+
+def test_only_the_stale_reservation_is_given_back_when_the_run_begins_again_meanwhile():
+    table, later = HaltableTable(), MOMENT + LONGEST_RUN + timedelta(minutes=1)
+    assert reserve(table, "run-1") is None
+
+    def the_run_begins_again():
+        table.before_write = lambda: None
+        spend_ledger.charge_reservation(table, tenant_id="alpha", run_id="run-1", moment=later)
+        assert SpendBrake(table, clock=lambda: later).reserve(REQUEST, decision_with(FIVE_A_MONTH), "run-1", estimate_usd=TEN_CENTS) is None
+
+    table.before_write = the_run_begins_again
+    assert spend_ledger.release_stale_reservations(table, tenant_id="alpha", set_aside_before=later, moment=later) == []
+    assert (held(table).microUsd, held(table).reservedMicroUsd) == (100_000, 100_000)
+
+
+def test_stale_money_that_cannot_be_given_back_stays_set_aside_and_stops_no_other_check():
+    table = HaltableTable()
+    assert reserve(table, "run-1") is None
+
+    def refused(**_):
+        raise RuntimeError("AccessDenied")
+
+    table.query = refused
+    assert SpendBrake(table, clock=lambda: MOMENT + 2 * LONGEST_RUN).stop_for(REQUEST, decision_with(FIVE_A_MONTH)) is None
+    assert held(table).reservedMicroUsd == 100_000
 
 
 def test_a_repeated_attempt_counts_the_one_that_died_and_sets_its_own_aside():
@@ -172,6 +253,15 @@ def test_a_picture_with_no_known_cost_counts_at_its_estimate_and_a_refused_reque
     assert budget.refusal("r1", 5) is None and held(table).reservedMicroUsd == 1_250_000
     budget.count("r1", [known, no_tokens, died, turned_away, not_begun])
     assert (held(table).microUsd, held(table).reservedMicroUsd) == (530_000, 0)
+
+
+def test_the_second_delivery_of_a_round_uses_the_money_the_first_set_aside():
+    table = HaltableTable()
+    spend(table, "3.00")
+    budget = round_budget(table)
+    assert budget.refusal("r1", 5) is None and budget.refusal("r1", 5) is None and held(table).reservedMicroUsd == 1_250_000
+    budget.count("r1", [{"startedAt": "t", "status": "failed"}])
+    assert (held(table).microUsd, held(table).reservedMicroUsd) == (3_250_000, 0)
 
 
 def test_a_round_that_made_nothing_gives_back_what_was_set_aside():

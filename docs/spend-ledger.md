@@ -8,7 +8,7 @@ The shared monitoring table, because the procedure runner is one stack for every
 
 - `pk = SPEND#<tenant>#<scope>#<cycle start>`, `sk = TOTAL`: `microUsd`, `reservedMicroUsd`, `calls`, `unpricedCalls`, `updatedAt`.
 - `pk` as above, `sk = RUN#<run id>`: a marker that the run was counted in this scope (ttl 30 days).
-- `pk = SPEND#<tenant>#reservations`, `sk = RESERVED#<run id>`: what was set aside for a run before it started, and in which cycle (`held`, then `settled`).
+- `pk = SPEND#<tenant>#reservations`, `sk = RESERVED#<run id>`: what was set aside for a run before it started, when, and in which cycle (`held`, then `settled`; a settled row expires after a day).
 
 Scopes: `ai` (a site's model spend), `ai:<responsibility>` (one agent), `x:<accountId>` (an X account).
 
@@ -29,7 +29,18 @@ AI spend counts in the budget period of the site's agent policy (`day`, `week` f
 
 ## Set aside before a job starts
 
-A paid job starts only when spent + set aside + its own estimate fits in the budget. The amount is set aside with a conditional transaction: the total must still be what was read, or the runner reads and decides again, so jobs that start at the same time are counted one after the other. When the job ends its real cost replaces the amount set aside; a job that never ran gives it back; a job that died, so nobody knows what it spent, is counted at its estimate.
+A paid job starts only when spent + set aside + its own estimate fits in the budget. The amount is set aside with a conditional transaction: the total must still be what was read, or the runner reads and decides again, so jobs that start at the same time are counted one after the other.
+
+Every ending settles the amount, once:
+
+| How the job ended | What stays counted |
+| --- | --- |
+| It said what it used, whether it succeeded, failed or was stopped at its time limit | The real cost |
+| It ended and used nothing, or was refused, paused or disabled before it ran | Nothing |
+| It succeeded and did not say what it used | The estimate |
+| It died, and the wake's second delivery finds it | The cost on its run record; the estimate when the record has none |
+| Another delivery of the same wake has the run | That delivery settles it |
+| Nobody closed it | Nothing: the next budget check gives back what was set aside longer ago than any run can last (32 minutes). A cost reported later is still counted |
 
 ## Estimates and partial totals
 

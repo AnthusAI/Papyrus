@@ -16,6 +16,7 @@ import sys
 import tempfile
 import time
 from datetime import datetime, timezone
+from decimal import Decimal
 from pathlib import Path, PurePosixPath
 from typing import Any, Callable
 
@@ -275,20 +276,42 @@ def record_spend(table, client, result: dict, *, moment: datetime | None = None)
     return unusual_cost.watch_run(table, client, result, moment=moment)
 
 
-def settle_reservation(table, request: dict, result: dict, *, receive_count: int, moment: datetime | None = None) -> None:
+def settle_reservation(table, request: dict, result: dict, *, receive_count: int, moment: datetime | None = None, client=None) -> None:
     """After a wake is dealt with: nothing stays set aside for it. A run that was counted gave its reservation back with its cost (``spend_ledger.record_run``). One
-    that ended with nothing to count gets it back here. One that died, or whose end could not be counted, is charged what was set aside, because what it spent
-    is not known. A ledger that cannot be written leaves the money set aside, which can only stop work, never start it."""
+    that ended with nothing to count gets it back here, whether it succeeded, failed, was stopped at its time limit or was refused. One whose end an earlier
+    delivery recorded is counted at the cost on its run record. One that says nothing about its cost is charged what was set aside, because what it spent is not
+    known. A ledger that cannot be written leaves the money set aside, which can only stop work, until the brake gives it back as stale."""
     tenant_id, run_id = request.get("tenantId"), result.get("runId")
     if table is None or not tenant_id or not run_id or result.get("waiting") or result.get("released"):
         return
     if result.get("duplicate") and receive_count < run_settle.SETTLING_RECEIPT:
         return   # another delivery of this wake has the run
-    close = spend_ledger.charge_reservation if result.get("duplicate") or result.get("settled") else spend_ledger.release_reservation
+    moment = moment or datetime.now(timezone.utc)
+    ended_before = result.get("duplicate") or result.get("settled")
+    close = spend_ledger.charge_reservation if ended_before or result.get("usageReported") is False else spend_ledger.release_reservation
     try:
-        close(table, tenant_id=tenant_id, run_id=str(run_id), moment=moment or datetime.now(timezone.utc))
+        if ended_before and count_from_run_record(table, client, tenant_id, str(run_id), moment=moment):
+            return
+        close(table, tenant_id=tenant_id, run_id=str(run_id), moment=moment)
     except Exception as error:
         print(json.dumps({"reservationNotSettled": str(run_id), "tenantId": tenant_id, "error": type(error).__name__}))
+
+
+def count_from_run_record(table, client, tenant_id: str, run_id: str, *, moment: datetime) -> bool:
+    """Replace a reservation that is still held with the real cost an earlier delivery wrote on the run record. False when there is no such cost to count."""
+    held = spend_ledger.held_reservation(table, tenant_id=tenant_id, run_id=run_id)
+    if held is None or client is None:
+        return False
+    try:
+        run = client.get_record_with_fields(run_settle.RUN_MODEL, run_id, "usage costUsd responsibility") or {}
+    except Exception:
+        return False   # a site whose API has no usage fields yet, or cannot be asked
+    usage = normalize_graphql_json_value(run.get("usage"))
+    if not isinstance(usage, dict) or not usage.get("calls"):
+        return False
+    return spend_ledger.record_run(table, tenant_id=tenant_id, responsibility=run.get("responsibility"), run_id=run_id, period=held.period,
+                                   cost_usd=Decimal(str(run.get("costUsd") or 0)) + Decimal(str(usage.get("estimatedUsd") or 0)), calls=int(usage["calls"]),
+                                   unpriced_calls=int(usage.get("unpricedCalls") or 0), moment=moment)
 
 
 def kept_wake(request: dict) -> dict[str, Any]:
@@ -396,6 +419,8 @@ def run_procedure_request(request: dict, *, client, policy: Gate, execute: Calla
         if not run_settle.safe_to_repeat(request):
             return run_settle.record_unknown(client, run_id, existing_run, request, now=now)
         attempt = run_settle.REPEAT_ATTEMPT
+        if spend_brake is not None:
+            spend_brake.charge_unfinished(request, run_id)   # the attempt that died may have spent what was set aside for it; this one sets aside its own
     try:
         decision = policy.decide(request)   # the site's policy is read here, before anything is loaded or run
     except PolicyUnreadable as error:
@@ -424,8 +449,6 @@ def run_procedure_request(request: dict, *, client, policy: Gate, execute: Calla
     if decision.state is not None and decision.responsibility:   # a person's redirect reaches the run that it woke as steering (PPY-e6f31e)
         request = steering_input(request)
     estimate_usd = spend_estimates.estimated_usd(spend_estimates.PROCEDURE_RUN)
-    if spend_brake is not None and attempt > 1:
-        spend_brake.charge_unfinished(request, run_id)   # the attempt that died may have spent what was set aside for it; this one sets aside its own
     stop = spend_brake.stop_for(request, decision, estimate_usd=estimate_usd) if spend_brake is not None else None
     held = spend_stop.settle(client, run_id, request, decision, stop, waiting=waiting) if spend_stop is not None else None
     if held is None and stop is None and spend_brake is not None:
@@ -533,6 +556,7 @@ def run_procedure_request(request: dict, *, client, policy: Gate, execute: Calla
                                  summary=record["resultSummary"], error=None if succeeded else ended["error"], now=record["finishedAt"])
     return {"runId": run_id, "procedureKey": request["procedureKey"], "wakeKey": request["wakeKey"], "versionId": procedure["version"]["id"],
             **decision.run_fields(), "responsibility": decision.responsibility, "spend": spend_of(request, decision, usage, cost_usd),
+            "usageReported": "usage" in outcome or not outcome.get("success"),
             "runStatus": ended["runStatus"], "outcome": ended["outcome"], "outcomeReason": ended["outcomeReason"],
             "seconds": outcome.get("seconds"),
             "error": None if succeeded else ended["error"], "costUsd": cost_usd, "costRecorded": cost_recorded and "calls" in (usage or {}),
@@ -772,11 +796,11 @@ def run_wake(event, context):
             raise
     print(json.dumps(result, default=str))
     if result.get("duplicate"):
-        settle_reservation(table, request, result, receive_count=agent_wakes.receive_count(event))
+        settle_reservation(table, request, result, receive_count=agent_wakes.receive_count(event), client=client)
         return result   # the first delivery of this wake already recorded its trigger row and ran what follows a run
     record_trigger_outcome(table, trigger, result)
     record_spend(table, client, result)   # after the trigger row, so a ledger error never leaves a finished run's row looking unfinished
-    settle_reservation(table, request, result, receive_count=agent_wakes.receive_count(event))
+    settle_reservation(table, request, result, receive_count=agent_wakes.receive_count(event), client=client)
     if frees_a_slot(result):
         start_next_deferred(table, client, trigger, send=agent_wakes.wake_sender())
     if result.get("skipped") or result.get("settled") or result.get("waiting") or result.get("released"):

@@ -18,10 +18,11 @@ at the set estimate of its kind (``spend_estimates.py``), and the total of a cyc
 while the total still says what was read, so of two jobs that both see room for one, one write fails, reads again and finds no room. The reservation is a row of
 its own, so the end of the job finds it whatever cycle it was made in::
 
-    pk = SPEND#<tenant>#reservations                  sk = RESERVED#<run id>   state (held or settled), microUsd, cycleStart
+    pk = SPEND#<tenant>#reservations                  sk = RESERVED#<run id>   state (held or settled), microUsd, cycleStart, period, reservedAt
 
 ``record_run`` replaces the reservation with the real cost in the same transaction that counts the run. A job that ended without a cost gives its reservation back
-(``release_reservation``), and one that died without saying what it spent is charged it (``charge_reservation``).
+(``release_reservation``), and one that ended or died without saying what it spent is charged it (``charge_reservation``). A reservation nobody closed is given back
+once it is older than any run can last (``release_stale_reservations``, which the brake asks for at its next check). A run that reports its cost after that is still counted.
 
 An agent's **cost history** (PPY-eef85d, slice G3) is three running sums over the natural logarithm of each fully priced run's cost in millionths of a dollar:
 how many runs, the sum of the logarithms and the sum of their squares. They are added in the same transaction as the run's markers, so a redelivered wake adds
@@ -42,6 +43,7 @@ TOTAL_SORT_KEY = "TOTAL"
 MARKER_SORT_PREFIX = "RUN#"
 MARKER_LIFETIME = timedelta(days=30)   # longer than the queue keeps a message, so no redelivery meets a missing marker
 RESERVATION_LIFETIME = timedelta(days=60)   # longer than the longest cycle, so a reservation outlives the total it is part of
+SETTLED_RESERVATION_LIFETIME = timedelta(days=1)   # a settled one has no more use, and the search for stale ones reads past it until it is gone
 MICRO = Decimal(1_000_000)
 HISTORY_CYCLE = "history"
 HISTORY_SORT_KEY = "RUNS"
@@ -174,7 +176,7 @@ def record_run(table: Any, *, tenant_id: str, responsibility: str | None, run_id
             given_back = totals.setdefault(partition_key(tenant_id, "ai", held.cycle_start), {})
             given_back["reservedMicroUsd"] = -held.microUsd
         items = [*markers, *(_add_to_total(table, key, amounts, stamp) for key, amounts in totals.items()), *history,
-                 *([_settle_row(table, tenant_id, run_id, stamp)] if held is not None else [])]
+                 *([_settle_row(table, tenant_id, held, moment)] if held is not None else [])]
         refused = _transact(table, items)
         if refused is None:
             return True
@@ -216,8 +218,11 @@ def _add_to_total(table: Any, key: str, amounts: Mapping[str, int], stamp: str) 
 
 @dataclass(frozen=True)
 class Reservation:
+    run_id: str
     microUsd: int
     cycle_start: date
+    period: str
+    reserved_at: str
 
 
 def _reservation_key(tenant_id: str, run_id: str) -> dict[str, str]:
@@ -227,13 +232,20 @@ def _reservation_key(tenant_id: str, run_id: str) -> dict[str, str]:
 def held_reservation(table: Any, *, tenant_id: str, run_id: str) -> Reservation | None:
     """What is set aside for this run now, or None when nothing is (it never was, or the run has ended)."""
     row = table.get_item(Key=_reservation_key(tenant_id, run_id), ConsistentRead=True).get("Item")
-    return Reservation(int(row["microUsd"]), date.fromisoformat(row["cycleStart"])) if row and row.get("state") == HELD else None
+    return _reservation_of(row) if row and row.get("state") == HELD else None
 
 
-def _settle_row(table: Any, tenant_id: str, run_id: str, stamp: str) -> dict[str, Any]:
-    return {"Update": {"TableName": table.name, "Key": _reservation_key(tenant_id, run_id), "UpdateExpression": "SET #state = :settled, settledAt = :stamp",
-                       "ConditionExpression": "#state = :held", "ExpressionAttributeNames": {"#state": "state"},
-                       "ExpressionAttributeValues": {":settled": SETTLED, ":held": HELD, ":stamp": stamp}}}
+def _reservation_of(row: Mapping[str, Any]) -> Reservation:
+    return Reservation(str(row["sk"])[len(RESERVATION_SORT_PREFIX):], int(row["microUsd"]), date.fromisoformat(row["cycleStart"]), str(row.get("period") or "month"),
+                       str(row["reservedAt"]))
+
+
+def _settle_row(table: Any, tenant_id: str, held: Reservation, moment: datetime) -> dict[str, Any]:
+    """The end of one reservation. It names when the money was set aside, so it never ends one a later attempt of the same run made since."""
+    return {"Update": {"TableName": table.name, "Key": _reservation_key(tenant_id, held.run_id), "UpdateExpression": "SET #state = :settled, settledAt = :stamp, #ttl = :ttl",
+                       "ConditionExpression": "#state = :held AND reservedAt = :reservedAt", "ExpressionAttributeNames": {"#state": "state", "#ttl": "ttl"},
+                       "ExpressionAttributeValues": {":settled": SETTLED, ":held": HELD, ":stamp": moment.astimezone(timezone.utc).isoformat(),
+                                                     ":reservedAt": held.reserved_at, ":ttl": int((moment + SETTLED_RESERVATION_LIFETIME).timestamp())}}}
 
 
 def reserve(table: Any, *, tenant_id: str, run_id: str, period: str, estimate_usd: Any, budget_usd: Any, moment: datetime) -> Spent | None:
@@ -255,7 +267,7 @@ def reserve(table: Any, *, tenant_id: str, run_id: str, period: str, estimate_us
         unchanged = [f"{field} = :seen_{field}" if field in row else f"attribute_not_exists({field})" for field in ("microUsd", "reservedMicroUsd")]
         total["Update"]["ConditionExpression"] = " AND ".join(unchanged)
         total["Update"]["ExpressionAttributeValues"].update({f":seen_{field}": row[field] for field in ("microUsd", "reservedMicroUsd") if field in row})
-        reservation = {"Put": {"TableName": table.name, "Item": {**_reservation_key(tenant_id, run_id), "state": HELD, "microUsd": amount, "cycleStart": start.isoformat(),
+        reservation = {"Put": {"TableName": table.name, "Item": {**_reservation_key(tenant_id, run_id), "state": HELD, "microUsd": amount, "cycleStart": start.isoformat(), "period": period,
                                                                  "reservedAt": stamp, "ttl": int((moment + RESERVATION_LIFETIME).timestamp())},
                                "ConditionExpression": "attribute_not_exists(pk) OR #state <> :held", "ExpressionAttributeNames": {"#state": "state"},
                                "ExpressionAttributeValues": {":held": HELD}}}
@@ -265,14 +277,14 @@ def reserve(table: Any, *, tenant_id: str, run_id: str, period: str, estimate_us
     raise SpendError("No room could be set aside in the site's budget: other work kept changing the total.")
 
 
-def _close_reservation(table: Any, *, tenant_id: str, run_id: str, moment: datetime, charge: bool) -> bool:
+def _close_reservation(table: Any, *, tenant_id: str, run_id: str, moment: datetime, charge: bool, only: Reservation | None = None) -> bool:
     stamp = moment.astimezone(timezone.utc).isoformat()
     for attempt in range(WRITE_ATTEMPTS):
         held = held_reservation(table, tenant_id=tenant_id, run_id=run_id)
-        if held is None:
+        if held is None or (only is not None and held != only):
             return False
         amounts = {"reservedMicroUsd": -held.microUsd, **({"microUsd": held.microUsd, "calls": 1, "unpricedCalls": 1} if charge else {})}
-        if _transact(table, [_settle_row(table, tenant_id, run_id, stamp), _add_to_total(table, partition_key(tenant_id, "ai", held.cycle_start), amounts, stamp)]) is None:
+        if _transact(table, [_settle_row(table, tenant_id, held, moment), _add_to_total(table, partition_key(tenant_id, "ai", held.cycle_start), amounts, stamp)]) is None:
             return True
         _pause(attempt)
     raise SpendError(f"The money set aside for run {run_id} could not be settled: other work kept changing the total.")
@@ -284,8 +296,24 @@ def release_reservation(table: Any, *, tenant_id: str, run_id: str, moment: date
 
 
 def charge_reservation(table: Any, *, tenant_id: str, run_id: str, moment: datetime) -> bool:
-    """Count what was set aside as spent, for a job that died before it said what it cost. False when nothing was held for it."""
+    """Count what was set aside as spent, for a job that ended or died without saying what it cost. False when nothing was held for it."""
     return _close_reservation(table, tenant_id=tenant_id, run_id=run_id, moment=moment, charge=True)
+
+
+def release_stale_reservations(table: Any, *, tenant_id: str, set_aside_before: datetime, moment: datetime) -> list[str]:
+    """Give back every reservation of the site made before ``set_aside_before`` that nobody closed, and return their runs. Whoever closes one first ends it."""
+    question = {"KeyConditionExpression": "pk = :pk AND begins_with(sk, :prefix)", "FilterExpression": "#state = :held AND reservedAt < :before",
+                "ExpressionAttributeNames": {"#state": "state"}, "ConsistentRead": True,
+                "ExpressionAttributeValues": {":pk": f"{KEY_PREFIX}{tenant_id}#{RESERVATIONS}", ":prefix": RESERVATION_SORT_PREFIX, ":held": HELD,
+                                              ":before": set_aside_before.astimezone(timezone.utc).isoformat()}}
+    stale: list[Reservation] = []
+    while True:
+        page = table.query(**question)
+        stale.extend(_reservation_of(row) for row in page.get("Items") or [])
+        if not page.get("LastEvaluatedKey"):
+            break
+        question["ExclusiveStartKey"] = page["LastEvaluatedKey"]
+    return [held.run_id for held in stale if _close_reservation(table, tenant_id=tenant_id, run_id=held.run_id, moment=moment, charge=False, only=held)]
 
 
 def spent(table: Any, *, tenant_id: str, scope: str, period: str, moment: datetime) -> Spent:

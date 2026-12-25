@@ -424,7 +424,10 @@ Spend is checked before a run, not only counted after it (`src/papyrus_content/s
 ```
 python -m papyrus_content.agent_policy.free_work list                  # agents that say paid: false and count as paid
 python -m papyrus_content.agent_policy.free_work approve <id> [--apply]
+python -m papyrus_content.agent_policy.free_work --site <site> report [--json]
 ```
+
+`report` only reads. It names each automation that would change from free to paid and why, its runs in the last 14 days, a normal week at the estimate and as recorded, and whether that week fits in the site's budget. It prints to the terminal.
 
 **Release order:** the site backend (which carries the field) goes out before `apply-definitions` writes approvals. Until both are done a site's own free agents count as paid, and `list` names them.
 

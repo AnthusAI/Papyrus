@@ -967,7 +967,7 @@ Resources:
               # marker that says the step was counted, in one transaction (each item is checked as the put or the update it is). Only keys that start with `SPEND#`.
               - Sid: SpendLedger
                 Effect: Allow
-                Action: [dynamodb:UpdateItem, dynamodb:PutItem, dynamodb:GetItem]
+                Action: [dynamodb:UpdateItem, dynamodb:PutItem, dynamodb:GetItem, dynamodb:Query]
                 Resource: !GetAtt MonitoringTable.Arn
                 Condition:
                   ForAllValues:StringLike:

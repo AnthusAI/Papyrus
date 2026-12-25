@@ -13,17 +13,20 @@ The question is asked with the job's estimate (``spend_estimates.py``), so a job
 aside for jobs under way counts as spent. The answer is then made to hold: ``reserve`` sets the estimate aside in one conditional write (``spend_ledger.reserve``),
 so two jobs that arrive together cannot both take the last of a budget. A run may still cost more than its estimate; the difference is what a budget can be
 passed by, and the next job is judged against the real cost.
+
+Money set aside for a job that never came to an end is not lost to the budget: before a site's room is judged, what was set aside longer ago than any run can
+last (``automation_gate.expiry_seconds``: the longest run, the grace and the queue's settling delivery) is given back.
 """
 from __future__ import annotations
 
 import json
 import os
 from dataclasses import dataclass
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 from typing import Any, Callable
 
-from . import spend_ledger
+from . import automation_gate, spend_ledger
 
 HALTED, BUDGET_REACHED, SPEND_UNREADABLE = "halted", "budget_reached", "spend_unreadable"
 DEFAULT_BUDGET_USD = Decimal("10")   # Ryan 2026-11-22: a site with no budget gets $10 a month
@@ -56,7 +59,7 @@ class SpendBrake:
         self.default_budget = default_budget_usd() if default_budget is None else default_budget
 
     def stop_for(self, request: dict, decision: Any, *, estimate_usd: Decimal = Decimal(0)) -> Stop | None:
-        """Why this run may not start, or None. Reads only: ``reserve`` is what holds the room for it."""
+        """Why this run may not start, or None. ``reserve`` is what holds the room for it; the only thing written here gives back what no running job holds."""
         tenant_id = request.get("tenantId") or None
         if self.table is None:
             return Stop(SPEND_UNREADABLE, "The spend ledger is not configured for this runner, so no run starts: a run is not started without a way to count and limit its cost.")
@@ -72,11 +75,32 @@ class SpendBrake:
             period, moment = budget["period"], self.clock()
             start = spend_ledger.cycle_start(period, moment)
             held = spend_ledger.spent_in(self.table, tenant_id=tenant_id, scope="ai", start=start)
+            if held.reservedMicroUsd and self._give_back_stale(tenant_id, moment):
+                held = spend_ledger.spent_in(self.table, tenant_id=tenant_id, scope="ai", start=start)
         except Exception as error:
             return Stop(SPEND_UNREADABLE, f"The spend ledger could not be read ({type(error).__name__}), so no run starts.")
         if held.committed_usd >= budget["amountUsd"] or held.committed_usd + estimate_usd > budget["amountUsd"]:
             return self._no_room(held, budget, moment, estimate_usd)
         return None
+
+    def _give_back_stale(self, tenant_id: str, moment: datetime) -> list[str]:
+        """The runs whose reservation was given back because they cannot be running any more. A failure leaves the money set aside, which can only stop work."""
+        try:
+            runs = spend_ledger.release_stale_reservations(self.table, tenant_id=tenant_id, moment=moment,
+                                                           set_aside_before=moment - timedelta(seconds=automation_gate.expiry_seconds({})))
+        except Exception as error:
+            print(json.dumps({"staleReservationsNotReleased": type(error).__name__, "tenantId": tenant_id}))
+            return []
+        if runs:
+            print(json.dumps({"staleReservationsReleased": runs, "tenantId": tenant_id}))
+        return runs
+
+    def holds(self, request: dict, run_id: str) -> bool:
+        """Whether money is set aside for this run already, by an earlier delivery of its wake."""
+        try:
+            return bool(request.get("tenantId")) and spend_ledger.held_reservation(self.table, tenant_id=request["tenantId"], run_id=run_id) is not None
+        except Exception:
+            return False   # the brake is asked next, and it says that the ledger cannot be read
 
     def reserve(self, request: dict, decision: Any, run_id: str, *, estimate_usd: Decimal) -> Stop | None:
         """Set the run's estimate aside, or say why it may not start after all (another job took the room since ``stop_for`` looked). A run that is free, or names

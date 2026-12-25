@@ -58,6 +58,8 @@ class RoundBudget:
         except PolicyUnreadable as error:
             return f"The site's AI budget could not be read, so no picture was made and nothing was spent. {error}"
         request, decision = {"tenantId": site.tenant_id}, RunDecision(True, state=site.state, paid=True)
+        if self.brake.holds(request, run_id_of(round_id)):
+            return None   # the first delivery of this wake set the round's estimate aside and died: the money is still there for it
         estimate = spend_estimates.estimated_usd(spend_estimates.PICTURE) * pictures
         stop = self.brake.stop_for(request, decision, estimate_usd=estimate) or self.brake.reserve(request, decision, run_id_of(round_id), estimate_usd=estimate)
         if stop is None:
