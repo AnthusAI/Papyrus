@@ -711,3 +711,31 @@ def test_the_download_slots_of_many_attachments_are_asked_for_side_by_side():
     assert list(slots) == ["a-1", "a-2"] and slots["a-2"]["downloadUrl"] == "u-a-2"
     assert sorted(asked) == ["a-1", "a-2"], "each attachment once"
     assert client.create_model_attachment_downloads([]) == {}
+
+
+SCHEDULED_DEFINITION = {"wakes": {"schedule": {"cron": "0 6 * * *", "timeZone": "America/New_York"}}}
+
+
+def scheduled_agent_row(enabled, config):
+    row = fx.automation_row()
+    row.update(id="hygiene", title="hygiene", procedureKey="operations_hygiene", enabled=enabled, trigger=json.dumps({"kind": "schedule", "config": config}),
+               definition=json.dumps(SCHEDULED_DEFINITION), inputTemplate=json.dumps({}))
+    return row
+
+
+def test_a_schedule_agent_cannot_be_switched_on_without_a_router_publication():
+    client = FakeAuthoringClient({"Automation": [scheduled_agent_row(False, {})]})
+    with pytest.raises(AutomationError, match="names no router publication"):
+        au.update_automation(client, "hygiene", {"enabled": True}, actor="a")
+    assert client.write_calls() == []
+
+
+def test_a_schedule_agent_is_switched_on_in_the_same_change_that_names_its_publication():
+    client = FakeAuthoringClient({"Automation": [scheduled_agent_row(False, {})]})
+    updated = au.update_automation(client, "hygiene", {"enabled": True, "trigger": {"kind": "schedule", "config": {"monitorId": "hn", "publicationId": "site"}}}, actor="a")
+    assert updated["enabled"] is True and updated["trigger"]["config"] == {"monitorId": "hn", "publicationId": "site"}
+
+
+def test_a_switched_off_schedule_agent_without_a_publication_can_still_be_changed():
+    client = FakeAuthoringClient({"Automation": [scheduled_agent_row(False, {})]})
+    assert au.update_automation(client, "hygiene", {"title": "Sweep"}, actor="a")["enabled"] is False

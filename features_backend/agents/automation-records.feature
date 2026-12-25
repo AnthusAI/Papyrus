@@ -161,3 +161,12 @@ Feature: Automation records describe what starts a procedure by itself
     When an operator runs "automations update --id distinctive.ttab --budget-usd 3"
     Then the command is refused, saying an agent's budget per run is set with "papyrus procedures set-budget --agent"
     And the automation "distinctive.ttab" keeps its limits
+
+  Scenario: A schedule agent is not switched on until it names the router publication its schedule runs for
+    Given a site backend with a switched-off schedule agent "hygiene" that names no router publication
+    When an operator switches on the automation "hygiene" without naming a router publication
+    Then the switch-on is refused because the agent names no router publication
+    And no automation is changed
+    When an operator switches on the automation "hygiene" naming the monitor "hn" and the publication "site"
+    Then the automation "hygiene" is switched on and names that publication
+

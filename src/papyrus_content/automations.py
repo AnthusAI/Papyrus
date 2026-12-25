@@ -242,7 +242,17 @@ def build_record(fields: dict[str, Any], *, existing: dict[str, Any] | None = No
         record["createdBy"], record["createdAt"] = base.get("createdBy"), base.get("createdAt")
     else:
         record["createdBy"], record["createdAt"] = actor, now
+    refuse_a_switched_on_schedule_with_no_router_publication(record)
     return record
+
+
+def refuse_a_switched_on_schedule_with_no_router_publication(record: dict[str, Any]) -> None:
+    """A schedule agent that is switched on must name the router publication its tick carries the site's endpoint, model key and policy location from. Without one the site's schedule
+    sync refuses to write any entry of the site, and a deploy that runs it fails, so the switch-on is refused here, where it is made."""
+    config = record["trigger"].get("config") or {}
+    if record["enabled"] and record["trigger"]["kind"] == "schedule" and registered_schedule(record) and not (config.get("monitorId") and config.get("publicationId")):
+        raise AutomationError(f"{record['id']} is switched on with a schedule but names no router publication, so its schedule has nowhere to run and the site's next deploy would stop at the schedule sync. "
+                              f"Give it one in the same command: papyrus procedures update-automation --id {record['id']} --monitor <monitor> --publication <publication>.")
 
 
 def stored_payload(record: dict[str, Any]) -> dict[str, Any]:

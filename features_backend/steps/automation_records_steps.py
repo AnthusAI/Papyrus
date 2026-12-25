@@ -398,3 +398,42 @@ def supported_event(context):
 @then("Run now is not offered because a change starts it, not a person")
 def no_run_now_change(context):
     assert context.created["runNow"] == {"available": False, "reason": "starts when a change it listens for happens, not by hand", "needsInput": False, "inputNames": []}
+
+
+@given('a site backend with a switched-off schedule agent "{automation_id}" that names no router publication')
+def switched_off_schedule_agent(context, automation_id):
+    row = fx.automation_row()
+    row.update(id=automation_id, title=automation_id, procedureKey="operations_hygiene", enabled=False, inputTemplate=json.dumps({}),
+               trigger=json.dumps({"kind": "schedule", "config": {}}),
+               definition=json.dumps({"wakes": {"schedule": {"cron": "0 6 * * *", "timeZone": "America/New_York"}}}))
+    context.client = FakeAuthoringClient({"Automation": [row]})
+
+
+@when('an operator switches on the automation "{automation_id}" without naming a router publication')
+def switch_on_without_publication(context, automation_id):
+    context.error = None
+    try:
+        au.update_automation(context.client, automation_id, {"enabled": True}, actor="operator")
+    except au.AutomationError as error:
+        context.error = str(error)
+
+
+@when('an operator switches on the automation "{automation_id}" naming the monitor "{monitor}" and the publication "{publication}"')
+def switch_on_with_publication(context, automation_id, monitor, publication):
+    context.updated = au.update_automation(context.client, automation_id, {"enabled": True, "trigger": {"kind": "schedule", "config": {"monitorId": monitor, "publicationId": publication}}},
+                                           actor="operator")
+
+
+@then("the switch-on is refused because the agent names no router publication")
+def switch_on_refused(context):
+    assert context.error and "names no router publication" in context.error
+
+
+@then("no automation is changed")
+def nothing_changed(context):
+    assert context.client.write_calls() == []
+
+
+@then('the automation "{automation_id}" is switched on and names that publication')
+def switched_on(context, automation_id):
+    assert context.updated["enabled"] is True and context.updated["trigger"]["config"]["publicationId"] == "site"
