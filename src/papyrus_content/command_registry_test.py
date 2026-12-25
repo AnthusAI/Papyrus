@@ -660,7 +660,7 @@ def test_system_read_verbs_are_reads_and_operator_verbs_are_cli_only():
     from .command_registry import GRAMMAR, OPERATOR_WRITE, SYSTEM_READ
 
     reads = [verb for verb in GRAMMAR if verb.lane == SYSTEM_READ]
-    assert {verb.words for verb in reads} == {"system deployments show", "system costs show", "system corpora show", "system config show"}
+    assert {verb.words for verb in reads} == {"system deployments show", "system costs show", "system costs impact", "system corpora show", "system config show"}
     assert all(verb.access == "read" and verb.command.writes == "reads" for verb in reads)
     operators = [verb for verb in GRAMMAR if verb.cli_function.startswith("system_cli:")]
     assert len(operators) == 28 and all(verb.lane == OPERATOR_WRITE and not verb.route and verb.noun == "system" for verb in operators)
@@ -845,6 +845,7 @@ FIELD_VERB = re.compile(r"^(set|clear)-[a-z]+(-[a-z]+)*$")
 
 #: A verb outside the closed set is a real domain action no list, show or create says. Add one only with its reason here.
 DOMAIN_VERBS = {
+    "impact": "reads what the budget check would mean for the site: which agents count as paid and whether a normal week fits (the report of agent_policy.free_work, for a site whose sign-in is not an operator's)",
     "list-concepts": "reads the core concepts a section lists for every agent working in it: a list of the section's links, not a list of sections or of Concepts (the command's name since before it joined the grammar)",
     "link-concept": "adds a Concept to a section's core concepts, or changes its note: link is the verb for two records, and a section's core concepts are a field of the section row, not a record of their own",
     "unlink-concept": "removes a Concept from a section's core concepts: the inverse of link-concept",

@@ -154,6 +154,9 @@ VERBS: tuple[Verb, ...] = OPERATOR_AND_SESSION_VERBS + (
     Verb("system:costs-show", "system", "show", "Inspect", "Show what the site's AI work has cost this day, week and month.",
          f"Show the AI spend of the site in the current budget cycles: dollars, calls, calls with no price on file (a total with any is partial) and whether runs are halted and why. --period shows one cycle; "
          f"--responsibility shows one agent's spend. {ADMIN}", ("papyrus system costs show", "papyrus system costs show --period week --responsibility rating"), sub_noun="costs", lane=SYSTEM_READ),
+    Verb("system:costs-impact", "system", "impact", "Inspect", "Show which agents count as paid and whether a week fits the budget.",
+         f"Show, from the last 14 days of runs, which automations count as paid, what a normal week of each costs as recorded and at the estimate set aside while a run is under way, "
+         f"and the site's real budget with what is spent this period. Reads only. {ADMIN}", ("papyrus system costs impact",), sub_noun="costs", lane=SYSTEM_READ),
     Verb("system:corpora-show", "system", "show", "Inspect", "Show each corpus, its catalog file and whether it matches the records.",
          f"Show the site's corpora: role, item count, the catalog file in storage (exists, size, when it changed) and any issue (a catalog file that is missing, cannot be read, or lists a different number of items than the records). "
          f"--corpus-key shows one. {ADMIN}", ("papyrus system corpora show", "papyrus system corpora show --corpus-key mom"), sub_noun="corpora", lane=SYSTEM_READ),

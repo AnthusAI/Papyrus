@@ -15,6 +15,7 @@ def _command(command: str, handler: str, optional: dict | None = None) -> Regist
 COMMANDS: tuple[RegisteredCommand, ...] = (
     _command("deployments-show", "system_deployments_status", {"limit": {"type": "integer", "minimum": 1, "maximum": 20}}),
     _command("costs-show", "system_costs_summary", {"period": {"type": "string", "enum": ["day", "week", "month"]}, "responsibility": STRING}),
+    _command("costs-impact", "system_costs_impact"),
     _command("corpora-show", "system_corpora_status", {"corpusKey": STRING}),
     _command("config-show", "system_config_show"),
 )
