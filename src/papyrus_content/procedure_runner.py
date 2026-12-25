@@ -63,6 +63,9 @@ def validate_request(request: dict) -> dict:
         raise ProcedureNotRunnable("procedureKey is required")
     if parameter and not SSM_PARAMETER.match(parameter):
         raise ProcedureNotRunnable("openaiKeyParameter must be an SSM parameter name")
+    if not parameter and isinstance(request.get("trigger"), dict) and request["trigger"].get("paid"):
+        raise ProcedureNotRunnable("A paid agent's run needs a model key, and this wake names none. Set agents.openAiKeyParameter in the site's backend configuration (the name of the SSM parameter "
+                                   "that holds the key) and deploy, then wake the agent again. There is no fallback key.")
     try:
         wake_key = wake_keys.checked(request.get("wakeKey"))
     except wake_keys.InvalidWakeKey as invalid:
