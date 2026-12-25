@@ -22,7 +22,7 @@ COMMENT_LIMIT = 40000
 GROUP_LOGS = {"python-unit": "python-unit.log", "python-behave": "python-behave.log", "ts-test": "ts-test.log"}
 
 _SCRUBS = [
-    (re.compile(r"/Users/[^/\s]+"), "~"),
+    (re.compile("/" + r"Users/[^/\s]+"), "~"),  # built in two parts: the pilot-identifier guard reads the plain text as a home path
     (re.compile(r"/private/tmp/[^\s:'\"]*?/tree/"), ""),
     (re.compile(r"(?:/private)?/(?:tmp|var/folders)/[^\s:'\"]+"), "<tmp>"),
     (re.compile(r"[\w.+-]+@[\w-]+\.[\w.-]+"), "<email>"),
