@@ -205,3 +205,16 @@ def test_a_deploy_that_knows_no_bucket_still_refuses_the_tick_and_says_who_lacke
     with patched, pytest.raises(schedules.ScheduleError, match="neither the router publication anth-us nor the deploy names siteBucket"):
         schedules.desired_entries([{"id": "hygiene"}], schedules.names_for("anth-us"), publication_for=lambda _record: {},
                                   deploy_site={key: value for key, value in DEPLOY_SITE.items() if key != "siteBucket"}, **QUEUE_AND_ROLE)
+
+
+def test_the_site_reconcile_takes_the_deploy_site_and_needs_no_monitoring_table_for_an_agent_that_names_no_router_publication():
+    from unittest import mock
+
+    record, schedule, patched = _site_wide_sweep_row_with_no_router_publication()
+    sqs = mock.Mock()
+    sqs.get_queue_url.return_value = {"QueueUrl": "https://sqs.us-east-1.amazonaws.com/123456789012/" + schedules.names_for("anth-us").queue}
+    scheduler = mock.Mock()
+    scheduler.list_schedules.return_value = {"Schedules": []}
+    with patched:
+        result = schedules.reconcile_site(sqs, scheduler, [{"id": "hygiene"}], "anth-us", reader=None, endpoint=DEPLOY_SITE["appsyncEndpoint"], apply=False, deploy_site=DEPLOY_SITE)
+    assert result["created"] == ["agent-hygiene"]

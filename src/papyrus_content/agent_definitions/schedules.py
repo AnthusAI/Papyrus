@@ -339,6 +339,8 @@ def queue_facts(sqs, names: Names) -> tuple[str, str]:
 
 def router_publication(reader, config: dict) -> dict:
     """The router publication an agent's trigger names: where the tick finds the site's endpoint, model key and policy location."""
+    if reader is None:
+        raise ScheduleError("The schedules need the monitoring table (the router publication of each agent), which is not connected to this account.")
     router = reader.router_config(config["monitorId"])
     publication = next((entry for entry in (router or {}).get("publications") or [] if entry.get("publicationId") == config["publicationId"]), None)
     if publication is None:
@@ -348,7 +350,7 @@ def router_publication(reader, config: dict) -> dict:
 
 def reconcile_site(sqs, scheduler, rows: Iterable[dict[str, Any]], site: str, *, reader, endpoint: str | None, apply: bool,
                    lists: Mapping[str, Mapping[str, Any]] | None = None, site_origin: str | None = None, site_urls: Mapping[str, Any] | None = None,
-                   only_entry: str | None = None, as_if_enabled: bool = False) -> dict[str, Any]:
+                   only_entry: str | None = None, as_if_enabled: bool = False, deploy_site: Mapping[str, Any] | None = None) -> dict[str, Any]:
     """Everything the deploy step does: find the site's queue, work out the entries from the records (and from the site's list settings, ``lists``), make the group agree.
     ``only_entry`` limits all of it to one entry of the group; with ``as_if_enabled`` (a preview only) the agent of that entry counts as switched on, so the answer says what
     switching it on would create, or what would refuse it."""
@@ -357,8 +359,6 @@ def reconcile_site(sqs, scheduler, rows: Iterable[dict[str, Any]], site: str, *,
     names = names_for(site)
     rows = list(rows)
     live = {**live_schedules(rows), **{f"list:{list_id}": value for list_id, value in (lists or {}).items()}}
-    if reader is None and any(record["trigger"]["config"].get("monitorId") and record["trigger"]["config"].get("publicationId") for record, _ in live_schedules(rows).values()):
-        raise ScheduleError("The schedules need the monitoring table (the router publication of each agent), which is not connected to this account.")
     queue_arn, role_arn = queue_facts(sqs, names) if live else ("", "")
     desired = desired_entries(rows, names, publication_for=lambda record: router_publication(reader, record["trigger"]["config"]),
                               queue_arn=queue_arn, role_arn=role_arn, endpoint=endpoint, lists=lists, site_origin=site_origin, site_urls=site_urls,

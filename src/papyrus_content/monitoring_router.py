@@ -3811,8 +3811,8 @@ def write_rubric_from_site(publication: dict) -> str:
     endpoint = publication["appsyncEndpoint"]
     pack = resolve_editorial_context(make_appsync_client(endpoint, None), endpoint=endpoint,
                                      publication_key=publication["corpusKey"], optional_publication_doctrine=True)
-    rows = make_appsync_client(endpoint, publication.get("tenantId")).safe_list_records("NewsroomSection")
-    sections = sorted((row for row in rows if row.get("enabled") is True), key=lambda row: (int(row.get("sortOrder") or 0), str(row["id"])))
+    rows = make_appsync_client(endpoint, publication.get("tenantId")).list_by_index("newsroomSectionsByEnabledStatus", "enabled")
+    sections = sorted((row for row in rows if row.get("enabled") is not False), key=lambda row: (int(row.get("sortOrder") or 0), str(row["id"])))
     return rubric_from_sources(doctrine=doctrine_from_context(pack), sections=sections)
 
 

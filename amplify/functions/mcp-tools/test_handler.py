@@ -120,7 +120,7 @@ def test_tenant_backend_that_declares_one_publication_offers_the_reference_and_u
     names = _tenant_tools(monkeypatch, decisions=True, declared=True)
     assert REFERENCE_COMMANDS <= names
     reference_words = {"references show", "references search", "references list", "references approve", "references reject", "references set-rating",
-                       "references create", "references clear-rating", "references set-section", "references concepts link", "references concepts unlink", "references related link", "references text show"}
+                       "references create", "references clear-rating", "references set-section", "references concepts link", "references concepts unlink", "references related link", "references text show", "references attach-pdf", "references uploads create"}
     assert not {name for name in names if name.startswith("references ")} - reference_words
     assert {"assignments list", "assignments show", "reviews list", "reviews show", "reviews answer", "knowledge concepts show", "knowledge concepts search", "stories evidence list"} <= names
     undeclared = _tenant_tools(monkeypatch, decisions=True, declared=False)
