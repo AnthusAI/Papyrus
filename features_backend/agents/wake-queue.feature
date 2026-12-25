@@ -110,9 +110,28 @@ Feature: Every site has one wake queue, and the procedure runner consumes it
       | siteBucket         |
       | openaiKeyParameter |
 
-  Scenario: A site whose deploy has written no record runs nothing
+  Scenario: While records are not required yet, a site whose deploy has written none runs as before, with a warning
+    Given a wake on this site's queue that names the site's endpoint, tenant, bucket and key parameter
+    And the site's deploy has written no record of where the site is
+    And the runner does not require a site's record yet
+    When the runner takes the message
+    Then the run used the endpoint, tenant, bucket and key that the message names
+    And the runner's log warns that the site has no record and names the missing parameter
+    And the message is deleted
+
+  Scenario: A site whose record is malformed runs nothing, even while records are not required yet
+    Given a wake on the queue
+    And the site's record is malformed
+    And the runner does not require a site's record yet
+    When the runner takes the message
+    Then the runner refuses it and makes no run record
+    And the procedure did not run
+    And the message is not deleted
+
+  Scenario: Once records are required, a site whose deploy has written none runs nothing
     Given a wake on the queue
     And the site's deploy has written no record of where the site is
+    And the runner requires a site's record
     When the runner takes the message
     Then the runner refuses it and makes no run record
     And the procedure did not run

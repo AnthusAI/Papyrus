@@ -68,7 +68,7 @@ SCHEDULES_USAGE = ("Usage: papyrus procedures sync-schedules --brand BRAND [--en
                    "  as the group holds it, such as agent-list-daily, or an agent's id): only that entry is created, updated or deleted, and a problem of another entry does not stop it. --as-if-enabled (with --entry and --dry-run or --check) counts that agent as switched on, so the preview says what switching\n"
                    "  it on would create, or what would refuse it. A write that would erase the site's public address or URL settings from a stored wake (this shell lacks the build's environment) is refused.\n"
                    "  Before the schedules it writes the site's record for the shared procedure runner, the SSM parameter /papyrus/sites/<site>/runtime: the site's endpoint, tenant, bucket and\n"
-                   "  the names of its key parameters, never a key. The runner reads where a site is from this record alone. --dry-run says what would change in it; --entry leaves it alone.\n"
+                   "  the names of its key parameters, never a key. The runner takes where a site is from this record and refuses a wake that disagrees with it. --dry-run says what would change in it; --entry leaves it alone.\n"
                    "   Run it as the operator (PAPYRUS_GRAPHQL_AUTH=iam); running it again with nothing changed writes nothing.")
 
 

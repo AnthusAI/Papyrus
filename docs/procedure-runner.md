@@ -23,7 +23,8 @@ The runner receives one queue message (below), whose request is:
 }
 ```
 
-The site's endpoint, tenant, bucket and key parameter come from [the site's own record](#the-sites-own-record), never from the message.
+The site's endpoint, tenant, bucket and key parameter come from [the site's own record](#the-sites-own-record). A message may still carry them, and must
+then agree with the record. Until [release 2](#the-two-releases), a site that has no record yet runs on what its message carries.
 
 `timeoutSeconds` and `trigger.automationId` are present only when an Automation record governs the start
 (`docs/automations.md`); a run started by hand has `trigger.kind` `manual` and a `MANUAL#...` sort key.
@@ -82,7 +83,7 @@ For each request, the runner does these steps:
 7. **Before anything is loaded, the runner reads the site's agent policy** (PPY-c8175e; `agent_policy/run_gate.py`). It reads the
    automation named by the request's trigger and its `responsibility`, then the site's policy document (the live version only: the
    `SiteDocument` row, the live `SiteDocumentVersion` row, and the version's body from S3, all by key), and asks `decide_start`.
-   The site's own record says where the policy is (`tenantId`, `siteBucket`); a site whose record names no tenant is refused and starts nothing. The router's validator refuses a publication that has procedure triggers without them, so a router config file that names a trigger and no policy location fails its tests and its deploy. Run now refuses a publication without them up front, and a wake without them that reaches the runner anyway has its run record made, failed with the reason `no_site_policy` and the automation's id, so the automation's run list shows it (not only the monitoring row).
+   The site's own record says where the policy is (`tenantId`, `siteBucket`), or the message while the site has no record; a request with no tenant is refused and starts nothing. The router's validator refuses a publication that has procedure triggers without them, so a router config file that names a trigger and no policy location fails its tests and its deploy. Run now refuses a publication without them up front, and a wake without them that reaches the runner anyway has its run record made, failed with the reason `no_site_policy` and the automation's id, so the automation's run list shows it (not only the monitoring row).
    * No automation named, or an automation with no `responsibility` (not yet adopted with `papyrus procedures adopt`): the run
      record is finished as `nothing` with the reason `not_adopted`.
    * The responsibility is `off` (including a responsibility the policy does not name, and a site with no policy document) or
@@ -176,8 +177,7 @@ record could be made (the site refused the start, or the runner died first), it 
 queue's ARN from the record (`eventSourceARN`, set by SQS), takes `<site>` from the queue name `papyrus-<site>-agent-wakes.fifo`, and compares it with the
 request's `publicationId` in the form queue names use. If they differ, or the record names no wake queue, the runner logs a failed outcome with the reason
 `wake_site_rejected`, makes no run record, runs nothing and raises, so the message goes to the dead-letter queue and its alarm. The trigger row is marked failed
-only when it belongs to the queue's own site. The endpoint, tenant,
-bucket and key parameter do not come from the message at all (next section).
+only when it belongs to the queue's own site. The endpoint, tenant, bucket and key parameter are checked against the site's own record (next section).
 
 ## The site's own record
 
@@ -193,8 +193,9 @@ Each site has one SSM parameter, `/papyrus/sites/<site>/runtime` (type `String`;
   writes nothing when it is unchanged. The endpoint and bucket are the build's own. The key parameters are `agents.openAiKeyParameter` and the image provider's key, which
   the backend puts in `amplify_outputs.json` (`custom.agentRuntime`). A tenant or model key the build does not name is taken from the site's router publication. The step stops when
   the backend or the router publication is another site's, and refuses to take a tenant or key out of the record where the backend's output is missing. `--dry-run` and `--check` report a difference.
-* **The runner reads it** for the site the queue's ARN names, and keeps it for a minute in the container. When the record is missing, malformed or cannot be read, the
-  wake is refused with `wake_site_rejected`, as above: nothing runs and the message goes to the dead-letter queue after its second delivery.
+* **The runner reads it** for the site the queue's ARN names, and keeps it for a minute in the container. When the record is malformed or cannot be read, the
+  wake is refused with `wake_site_rejected`, as above: nothing runs and the message goes to the dead-letter queue after its second delivery. A site with no record is the subject of
+  [the two releases](#the-two-releases).
 * **A message that still carries** `appsyncEndpoint`, `tenantId`, `siteBucket`, `openaiKeyParameter` or `providerKeyParameter` runs only if each equals the record
   (compared again with a fresh read first); otherwise it is refused in the same way. So a router publication must name the same key parameter as the record; the deploy step warns when one does not.
 * `siteOrigin`, `siteUrls`, `deployApp` and `deployBranch` still come from the message.
@@ -208,10 +209,36 @@ Each site has one SSM parameter, `/papyrus/sites/<site>/runtime` (type `String`;
 
 A build role that is still `administrator` already holds both actions on every parameter, so there the record is only as separate as that role is.
 
-**Release order.** Every site needs its record before this runner is released, because a site without one runs nothing. A scoped build role needs its app-shell stack
-updated before the first build that writes the record. For a site not yet on a release that writes it, an operator runs the new
-`papyrus procedures sync-schedules --brand <brand>` as the site's operator from the site's checkout, first with `--dry-run`, and resolves every warning.
+### The two releases
 
+One constant, `SITE_RECORD_REQUIRED` in `src/papyrus_content/site_runtime_record.py`, says what the runner does with a wake of a site that has no record.
+
+| Release | `SITE_RECORD_REQUIRED` | A site with a record | A site with no record |
+| --- | --- | --- | --- |
+| 1 (now) | `False` | The record is used; a message that disagrees is refused | Runs as before, on the endpoint, tenant, bucket and key parameter of its message, and the runner logs a warning |
+| 2 | `True` | The same | Refused with `wake_site_rejected`; nothing runs |
+
+In both, the queue must be the declared site's own, and a record that is malformed or cannot be read refuses the wake. Until a site has its record, its endpoint, tenant, bucket and key
+parameter are as trustworthy as whoever may put a message on its queue, so release 2 is what closes that gap for every site.
+
+The warning is one JSON line in the runner's log (`/aws/lambda/papyrus-procedure-runner`, and the AgentCore runtime's own log for a switched site) with `"level": "WARNING"`,
+`"warning": "site_record_missing"`, the `site` and the missing `parameter`.
+
+**Seeding the records (between the two releases).**
+
+1. Release 1 updates the runner stack, which gives the runner's role its read grant with the code that uses it.
+2. For each site whose build role is `scoped`, update its app-shell stack before the first build on release 1, so the build may write the record. Without the grant the build's
+   `sync-schedules` step fails.
+3. Bump each site to release 1. Its production build writes the record. For a site that is not bumped yet, an operator runs release 1's
+   `papyrus procedures sync-schedules --brand <brand>` as the site's operator from the site's checkout, first with `--dry-run`. This also reconciles the site's schedules, as its build does.
+4. Resolve every warning the step prints. From the moment a site has a record, a router publication that names another key parameter has its wakes refused.
+5. Check that each site has its record: `aws ssm get-parameter --name /papyrus/sites/<site>/runtime`. Then watch the runner's log until no `site_record_missing` line has appeared
+   for as long as the least frequent agent takes to run. A quiet site logs nothing, so the log alone does not prove that every site is seeded.
+
+**Release 2.** Set `SITE_RECORD_REQUIRED = True` and change `test_this_release_does_not_require_a_record` to expect it. Tests cover both values already. To go back, set it to `False`.
+
+**Run now on a site-wide agent** (one that names no monitor) no longer sends a key parameter from release 1, because the sender's own key can differ from the site's. Between the site's backend
+deploy and the `sync-schedules` step of the same build there is no record either, so such a run has no model key and fails closed. Start it again after the build.
 
 **Settling an interrupted run (slice A3, `run_settle.py`).** On the message's second delivery (`ApproximateReceiveCount` 2) the runner finds its wake's run record already there. A
 record still `started` with no outcome is a run whose first attempt died. If the wake's trigger carries `safeToRepeat: true` (copied from the agent definition by the change feed), the runner runs it once more under the same key,

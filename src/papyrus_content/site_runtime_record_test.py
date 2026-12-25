@@ -56,22 +56,49 @@ def test_an_image_rounds_key_parameter_is_the_records_for_its_provider():
             known.request_at_its_site(wrong, SITE)
 
 
+@pytest.mark.parametrize("record_required", [False, True])
 @pytest.mark.parametrize("stored", [
     "", "not json", "[]", "{}", json.dumps({**RECORD, "version": 2}), json.dumps({**RECORD, "site": "another"}), json.dumps({**RECORD, "appsyncEndpoint": "https://evil.example/graphql"}),
     json.dumps({**RECORD, "appsyncEndpoint": None}), json.dumps({**RECORD, "siteBucket": None}), json.dumps({**RECORD, "siteBucket": "No Bucket"}), json.dumps({**RECORD, "tenantId": "not a tenant!"}),
     json.dumps({**RECORD, "tenantId": 7}), json.dumps({**RECORD, "openaiKeyParameter": "key"}), json.dumps({**RECORD, "providerKeyParameters": ["x"]}), json.dumps({**RECORD, "extra": 1})])
-def test_a_malformed_record_refuses_every_wake(stored):
+def test_a_malformed_record_refuses_every_wake_whether_or_not_a_record_is_required(stored, record_required, monkeypatch):
+    monkeypatch.setattr(records, "SITE_RECORD_REQUIRED", record_required)
     with pytest.raises(WakeSiteRejected, match="is refused"):
         reader(ParameterStore({records.parameter_name(SITE): stored})).request_at_its_site({"publicationId": SITE, **CARRIED}, SITE)
 
 
-def test_a_missing_or_unreadable_record_refuses_every_wake_and_is_not_kept():
+def test_this_release_does_not_require_a_record():
+    assert records.SITE_RECORD_REQUIRED is False
+
+
+def test_while_no_record_is_required_a_site_without_one_runs_on_its_message_with_a_warning(monkeypatch, capsys):
+    monkeypatch.setattr(records, "SITE_RECORD_REQUIRED", False)
+    store = ParameterStore()
+    known = reader(store)
+    request = {"publicationId": SITE, **OTHER, "imageRound": {"provider": "openai"}, "providerKeyParameter": "/other/key"}
+    assert known.request_at_its_site(request, SITE) == request
+    warning = json.loads(capsys.readouterr().out)
+    assert (warning["level"], warning["warning"], warning["site"], warning["parameter"]) == ("WARNING", "site_record_missing", SITE, "/papyrus/sites/distinctive/runtime")
+    assert "'distinctive'" in warning["message"] and "/papyrus/sites/distinctive/runtime" in warning["message"]
+    store.hold(RECORD)
+    with pytest.raises(WakeSiteRejected, match="appsyncEndpoint"):
+        known.request_at_its_site(request, SITE)
+    assert known.request_at_its_site({}, SITE) == CARRIED and capsys.readouterr().out == ""
+
+
+def test_once_a_record_is_required_a_site_without_one_runs_nothing_and_the_miss_is_not_kept(monkeypatch):
+    monkeypatch.setattr(records, "SITE_RECORD_REQUIRED", True)
     store = ParameterStore()
     known = reader(store)
     with pytest.raises(WakeSiteRejected, match="has no record"):
         known.request_at_its_site({"publicationId": SITE, **CARRIED}, SITE)
     store.hold(RECORD)
     assert known.request_at_its_site({}, SITE) == CARRIED
+
+
+@pytest.mark.parametrize("record_required", [False, True])
+def test_a_record_that_cannot_be_read_refuses_the_wake_whether_or_not_a_record_is_required(record_required, monkeypatch):
+    monkeypatch.setattr(records, "SITE_RECORD_REQUIRED", record_required)
 
     def denied(site):
         raise PermissionError("denied")

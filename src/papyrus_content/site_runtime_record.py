@@ -1,7 +1,10 @@
 """Where a site is, as its own deploy says: one SSM parameter for each site, `/papyrus/sites/<site>/runtime` (docs/procedure-runner.md, "The site's own record").
 
 The shared procedure runner serves every site in the account. It takes the site from the queue that delivered a wake (agent_wakes.py) and the site's endpoint,
-tenant, bucket and key parameter names from this record. A wake names none of them: one that still carries them must agree with the record.
+tenant, bucket and key parameter names from this record. A wake that still carries any of them must agree with the record.
+
+The record arrives in two releases, told apart by `SITE_RECORD_REQUIRED`. In the first, a site whose deploy has not written its record yet runs on what the wake
+carries, with a warning in the runner's log. In the second, such a site runs nothing. A record that is malformed or cannot be read refuses the wake in both.
 
 The site's deploy writes the record (`papyrus procedures sync-schedules`), with a role that may write this one parameter. The runner only reads it.
 The record holds names and addresses, never a key.
@@ -26,6 +29,8 @@ PROVIDER_KEYS = "providerKeyParameters"        # image rounds: the name of each 
 MESSAGE_PROVIDER_KEY = "providerKeyParameter"  # the one of them an image round wake may still carry
 BACKEND_OUTPUT = "agentRuntime"                # amplify/agents/runtime-output.ts: what the backend adds to amplify_outputs.json for this record
 SECONDS_A_RECORD_IS_KEPT = 60
+MISSING_RECORD_WARNING = "site_record_missing"
+SITE_RECORD_REQUIRED = False                   # release 2 of the rollout (docs/procedure-runner.md, "The two releases") makes this True, once every site has its record
 
 
 class SiteRecordError(ValueError):
@@ -100,18 +105,21 @@ def read_from_parameter_store(site: str) -> str | None:
 
 class SiteRecords:
     """The records of the sites this container has served, each kept for a minute. A record that is missing, malformed or unreadable is never kept
-    and never replaced by an older one: the wake is refused."""
+    and never replaced by an older one."""
 
     def __init__(self, read: Callable[[str], str | None] = read_from_parameter_store, now: Callable[[], float] = time.time):
         self._read, self._now, self._kept = read, now, {}
 
-    def fresh(self, site: str) -> dict[str, Any]:
+    def fresh(self, site: str) -> dict[str, Any] | None:
+        """The site's record as stored now, or None when it has none and none is required yet."""
         self._kept.pop(site, None)
         try:
             text = self._read(site)
         except Exception as unreadable:
             raise WakeSiteRejected(f"the record of the site {site!r} ({parameter_name(site)}) could not be read ({type(unreadable).__name__}); nothing was run", site) from unreadable
         if text is None:
+            if not SITE_RECORD_REQUIRED:
+                return None
             raise WakeSiteRejected(f"the site {site!r} has no record at {parameter_name(site)}; its deploy writes it (papyrus procedures sync-schedules); nothing was run", site)
         try:
             record = parsed_record(site, text)
@@ -122,15 +130,25 @@ class SiteRecords:
 
     def request_at_its_site(self, request: dict, site: str) -> dict:
         """The request with its site's endpoint, tenant, bucket and key parameter from the record of the site the queue names. A request that disagrees with a
-        kept record is compared once more with the stored one, because a deploy may have changed it since."""
+        kept record is compared once more with the stored one, because a deploy may have changed it since. While no record is required, the request of a site
+        without one is returned as it came, and the runner's log says so."""
         kept = self._kept.get(site)
         if kept and self._now() - kept[0] < SECONDS_A_RECORD_IS_KEPT and not disagreements(request, kept[1]):
             return placed(request, kept[1])
         record = self.fresh(site)
+        if record is None:
+            warn_of_a_missing_record(site)
+            return request
         wrong = disagreements(request, record)
         if wrong:
             raise WakeSiteRejected(f"the message's {', '.join(wrong)} is not what the record of the site {site!r} says; nothing was run", site)
         return placed(request, record)
+
+
+def warn_of_a_missing_record(site: str) -> None:
+    print(json.dumps({"level": "WARNING", "warning": MISSING_RECORD_WARNING, "site": site, "parameter": parameter_name(site),
+                      "message": f"WARNING: the site {site!r} has no record at {parameter_name(site)}, so this wake runs with the endpoint, tenant, bucket and key parameter "
+                                 "of its message. The site's deploy writes the record (papyrus procedures sync-schedules); a later release refuses a site without one."}))
 
 
 def expected_fields(request: dict, record: dict) -> dict[str, Any]:

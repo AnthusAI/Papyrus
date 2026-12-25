@@ -123,7 +123,7 @@ Resources:
                   # The decision model's key (TYPESAFE_API_KEY) the section agent's site cyclotron decides with (PPY-fa51b5): the one shared key every routed site uses.
                   - !Sub "arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/papyrus/shared/typesafe-api-key"
               # Where each site is: its endpoint, tenant, bucket and key parameter names, written by the site's own deploy (site_runtime_record.py). The runner
-              # reads the record of the site whose queue delivered the wake, and takes none of these from the message.
+              # reads the record of the site whose queue delivered the wake, and refuses a message that disagrees with it.
               - Sid: SiteRuntimeRecords
                 Effect: Allow
                 Action: ssm:GetParameter

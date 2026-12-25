@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import contextlib
+import io
 import json
 import os
 import sys
@@ -216,13 +218,16 @@ def event_for(message, site):
 def run_and_settle(context, message):
     """The runner runs the held message. Returning deletes it; raising leaves it on the queue, hidden until its visibility timeout ends."""
     context.taken, context.error, context.answer = message, None, None
+    log = io.StringIO()
     try:
-        context.answer = pr.handler(event_for(message, context.site), Lambda())
+        with contextlib.redirect_stdout(log):
+            context.answer = pr.handler(event_for(message, context.site), Lambda())
         context.queue.delete(message)
         context.deleted.append(message)
     except Exception as error:
         context.error = error
         context.queue.release(message)
+    context.runner_log = log.getvalue()
     context.history = getattr(context, "history", []) + [(message, context.answer, context.error)]
 
 
@@ -436,6 +441,11 @@ def wake_that_names_no_place(context):
     context.sender({name: value for name, value in one_wake_request(context).items() if name not in site_runtime_record.SITE_FIELDS})
 
 
+@given("a wake on this site's queue that names the site's endpoint, tenant, bucket and key parameter")
+def wake_that_names_its_place(context):
+    context.sender({**one_wake_request(context), **SITE_PLACE})
+
+
 @given('a wake on this site\'s queue that names another newsroom\'s "{field}"')
 def wake_that_names_another_place(context, field):
     context.sender({**one_wake_request(context), field: ANOTHER_NEWSROOM[field]})
@@ -444,6 +454,37 @@ def wake_that_names_another_place(context, field):
 @given("the site's deploy has written no record of where the site is")
 def no_site_record(context):
     del context.parameters.values[site_runtime_record.parameter_name(context.site)]
+
+
+@given("the site's record is malformed")
+def malformed_site_record(context):
+    context.parameters.values[site_runtime_record.parameter_name(context.site)] = "not a record"
+
+
+@given("the runner does not require a site's record yet")
+def record_not_required(context):
+    patch(context, site_runtime_record, "SITE_RECORD_REQUIRED", False)
+
+
+@given("the runner requires a site's record")
+def record_required(context):
+    patch(context, site_runtime_record, "SITE_RECORD_REQUIRED", True)
+
+
+@then("the run used the endpoint, tenant, bucket and key that the message names")
+def run_used_the_message(context):
+    request = json.loads(context.taken.body)["request"]
+    assert context.error is None, context.error
+    assert context.run_environment["PAPYRUS_GRAPHQL_ENDPOINT"] == request["appsyncEndpoint"], context.run_environment
+    assert context.run_environment["PAPYRUS_TENANT_ID"] == request["tenantId"] and context.run_environment["PAPYRUS_SITE_BUCKET"] == request["siteBucket"]
+    assert request["openaiKeyParameter"] in context.parameters.reads and context.run_environment["OPENAI_API_KEY"] == "test-key"
+
+
+@then("the runner's log warns that the site has no record and names the missing parameter")
+def log_warns_of_no_record(context):
+    parameter = site_runtime_record.parameter_name(context.site)
+    warnings = [json.loads(line) for line in context.runner_log.splitlines() if site_runtime_record.MISSING_RECORD_WARNING in line]
+    assert [(warning["level"], warning["site"], warning["parameter"]) for warning in warnings] == [("WARNING", context.site, parameter)], context.runner_log
 
 
 @then("the run used the endpoint, tenant, bucket and key of the site's own record")

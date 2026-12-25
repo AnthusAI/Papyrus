@@ -136,6 +136,14 @@ The release that carries this adds one field to Item, `expiresAt` (epoch seconds
 
 What a deploy cannot show, and a person checks once on a real site: `aws dynamodb describe-time-to-live` on the site's Item table reads `ENABLED` on `expiresAt` (an operator read), and the row of a slot asked for and never used is gone from the table a few days after its expiry.
 
+## The site's own record, in two releases (R3)
+
+The procedure runner takes a site's endpoint, tenant, bucket and key parameter from [the record the site's deploy writes](procedure-runner.md#the-sites-own-record), and refuses a wake that disagrees with it.
+
+- **Release 1** writes each site's record in its production build. A site with no record yet runs as before, and the runner logs `site_record_missing` with the site and the parameter. Nothing has to be seeded first.
+  Two grants are added: a scoped build role may write its own site's record (its app-shell stack goes out before the site's first build on the release), and the runner's role may read the records.
+- **Release 2** sets `SITE_RECORD_REQUIRED` to `True`: a site with no record runs nothing. It goes out only when every site has its record. The [seeding steps and checks](procedure-runner.md#the-two-releases) come first.
+
 ## The agents' model key: the parameter a site names (PPY-8a374e, PPY-6af46b)
 
 A run an agent's wake starts needs a model key, and [the site's own record](procedure-runner.md#the-sites-own-record) carries the NAME of the SSM parameter that holds it. A site sets the name in its backend configuration (a name is not a secret; the deploy never reads, prints or stores the key):
@@ -144,7 +152,7 @@ A run an agent's wake starts needs a model key, and [the site's own record](proc
 defineSiteBackend({ /* ... */ agents: { openAiKeyParameter: "/papyrus/shipped/openai-api-key" } });
 ```
 
-- **What it does.** The Item change feed and the change feed set `PAPYRUS_OPENAI_KEY_PARAMETER` to the name, and each wake they send carries it as `openaiKeyParameter`, which the runner accepts only when it equals the record. Nothing is added to the `agents` stack (no resource, no permission on the feeds), so `npm run test:agents-stack` and the first-stage budget do not move.
+- **What it does.** The Item change feed and the change feed set `PAPYRUS_OPENAI_KEY_PARAMETER` to the name, and each wake they send carries it as `openaiKeyParameter`, which the runner accepts only when it equals the record (a site with no record yet runs on the name in its wake until [release 2](procedure-runner.md#the-two-releases)). Nothing is added to the `agents` stack (no resource, no permission on the feeds), so `npm run test:agents-stack` and the first-stage budget do not move.
 - **Who reads the key.** The procedure runner (`infra/procedures/papyrus-procedure-runner.yaml`), with its own role: statement `AgentModelKeyParameters` gives it `ssm:GetParameter` on `/papyrus/shipped/openai-api-key` and nothing else under `/papyrus/`. The key is a SecureString under the AWS-managed `alias/aws/ssm` key, so no `kms:Decrypt` is granted. A site that names another parameter is a change to that statement, through Git and the release pipeline; nothing is granted by hand.
 - **With no name set** (or a key that has expired), a feed's wakes carry none, the run has no model key and fails closed with `The run has no model key`. There is no fallback key.
 - **Rotation is a separate job.** This setting only names where the key is; rotating it is PPY-6af46b (Ryan rotates the current key).

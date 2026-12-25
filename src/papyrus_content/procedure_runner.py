@@ -1,7 +1,8 @@
 """The cloud procedure runner: executes a newsroom's published Tactus procedure for one request.
 
 A request names the publication, the procedure key and the input. The queue that delivered it says which site it is for, and the site's
-own record (site_runtime_record.py) says where that site is: its AppSync endpoint, tenant, bucket and the SSM parameter holding its OpenAI key. The runner loads the published version with its code and skill attachments,
+own record (site_runtime_record.py) says where that site is: its AppSync endpoint, tenant, bucket and the SSM parameter holding its OpenAI key. While
+records are not required yet, a site without one runs on what the request carries. The runner loads the published version with its code and skill attachments,
 records a ProcedureRun through the newsroom's external-execution path, runs the procedure in a child process
 with a deadline inside the Lambda's own, and records the outcome. See docs/procedure-runner.md.
 """
@@ -720,7 +721,7 @@ def run_wake(event, context):
 
     try:
         queue_site = agent_wakes.require_the_queues_site(event, request)   # before anything of the request is used: the runner serves every site in the account
-        request = site_runtime_record.RECORDS.request_at_its_site(request, queue_site)   # where the site is comes from its own record, never from the message
+        request = site_runtime_record.RECORDS.request_at_its_site(request, queue_site)   # where the site is comes from its own record when it has one
     except agent_wakes.WakeSiteRejected as rejected:
         record_rejected_site(open_table, request, rejected)
         raise
