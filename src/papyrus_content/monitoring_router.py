@@ -3816,21 +3816,12 @@ def write_rubric_from_site(publication: dict) -> str:
     return rubric_from_sources(doctrine=doctrine_from_context(pack), sections=sections)
 
 
-def read_live_rubric(cyclotron: CyclotronClient, publication: dict) -> str | None:
-    code, payload = read_lab(cyclotron, publication["publicationId"], "report")
-    report = report_of_output(payload, publication["output"]) if code == 200 else None
-    if report is None:
-        return None
-    return str((report.get("classifier") or {}).get("rubric") or "")
-
-
 def run_rubric_priming(store, config: dict, cyclotron: CyclotronClient, *, monitor_id: str, now: float,
                        write_rubric: Callable[[dict], str] = write_rubric_from_site,
-                       read_rubric_in_use: Callable[[CyclotronClient, dict], str | None] = read_live_rubric,
                        switched_on: Callable[[], bool] | None = None,
                        time_left: Callable[[], float] = lambda: 1e9) -> dict:
     """The `cyclotron-status` task's second job: prime each publication's classifier with a rubric written from its own editorial texts.
-    Off unless a switch is on, quiet while the lab lacks the operation, and never replacing a rubric votes have improved. A failure here never touches
+    Off unless a switch is on, quiet while the lab lacks the operation; the lab itself never replaces a rubric a retrain wrote. A failure here never touches
     the status reads: the row keeps the failure and the next run tries again."""
     shared_switch_on = switched_on() if switched_on is not None else priming_is_switched_on()
     if not shared_switch_on and not any(publication.get("primeCyclotronRubric") is True for publication in config["publications"]):
@@ -3851,13 +3842,9 @@ def run_rubric_priming(store, config: dict, cyclotron: CyclotronClient, *, monit
         except Exception as error:
             outcomes[publication_id] = {"state": FAILED, "reason": f"rubric could not be written: {type(error).__name__}"}
             continue
-        rubric_in_use = read_rubric_in_use(cyclotron, publication)
-        if rubric_in_use is None:
-            outcomes[publication_id] = {"state": FAILED, "reason": "the live rubric could not be read, so nothing was sent"}
-            continue
         row_key = rubric_row_sort_key(publication_id)
         outcome, new_row = prime_rubric_for_publication(
-            publication=publication, rubric=rubric, live_rubric=rubric_in_use, stored_row=store.get_any(monitor_id, row_key),
+            publication=publication, rubric=rubric, stored_row=store.get_any(monitor_id, row_key),
             send=prime_rubric_through(cyclotron, publication_id), contract_version=CONTRACT_VERSION, sent_at=_iso(now))
         outcomes[publication_id] = outcome
         if new_row is not None:

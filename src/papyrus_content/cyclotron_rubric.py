@@ -1,8 +1,8 @@
 """Priming each site's hosted Cyclotron classifier with a rubric written from the site's own editorial texts.
 
 Papyrus reads the site's mission, policies and section guidance, writes one rubric from them, and hands the lab only that rubric.
-The policy text itself never leaves Papyrus. A rubric the lab has since improved from votes is never replaced: Papyrus sends a new
-rubric only when the live one is empty or is still exactly the one Papyrus last primed. One implementation serves every site; a site
+The policy text itself never leaves Papyrus. A rubric the lab has since improved from votes is never replaced: Cyclotron decides what a primed rubric does: it never
+replaces a rubric a retrain wrote, and keeps the text only as a hint. One implementation serves every site; a site
 contributes only its endpoint, corpus and classifier output. Nothing is sent unless a switch is on.
 """
 from __future__ import annotations
@@ -26,7 +26,8 @@ NO_RUBRIC = "no_rubric"
 LEARNED = "rubric_learned"
 NOT_AVAILABLE = "not_available"
 FAILED = "failed"
-LAB_REFUSED_LEARNED_STATUS = "refused_learned"
+LAB_SETTLED_STATUSES = ("saved", "unchanged")
+LAB_HINT_OUTCOME = "hint"
 
 
 def rubric_row_sort_key(publication_id: str) -> str:
@@ -76,32 +77,30 @@ def section_block(section: Mapping[str, Any]) -> str:
     return "\n".join(lines)
 
 
-def prime_rubric_request_body(contract_version: str, output: str, rubric: str, expected_fingerprint: str | None) -> dict[str, Any]:
-    identity = "\n".join((PRIME_RUBRIC_OPERATION, output, text_fingerprint(rubric), expected_fingerprint or ""))
+def prime_rubric_request_body(contract_version: str, output: str, rubric: str) -> dict[str, Any]:
+    identity = "\n".join((PRIME_RUBRIC_OPERATION, output, text_fingerprint(rubric)))
     return {"contractVersion": contract_version, "operation": PRIME_RUBRIC_OPERATION,
             "requestId": hashlib.sha256(identity.encode("utf-8")).hexdigest(),
-            "payload": {"output": output, "rubric": rubric, "expectedFingerprint": expected_fingerprint}}
+            "payload": {"output": output, "rubric": rubric}}
 
 
-def prime_rubric_for_publication(*, publication: Mapping[str, Any], rubric: str, live_rubric: str, stored_row: Mapping[str, Any] | None,
+def prime_rubric_for_publication(*, publication: Mapping[str, Any], rubric: str, stored_row: Mapping[str, Any] | None,
                                  send: Callable[[dict[str, Any]], Mapping[str, Any]], contract_version: str,
                                  sent_at: str) -> tuple[dict[str, Any], dict[str, Any] | None]:
-    """The outcome for one publication and the row to store (None to store nothing)."""
+    """The outcome for one publication and the row to store (None to store nothing). Cyclotron decides whether the text fills,
+    replaces, is kept as a hint or is already primed; Papyrus only sends the same request again until an answer settles it."""
     output = publication["output"]
     if not rubric:
         return {"state": NO_RUBRIC}, None
     new_fingerprint = text_fingerprint(rubric)
-    live_fingerprint = text_fingerprint(live_rubric) if live_rubric.strip() else None
-    primed_fingerprint = (stored_row or {}).get("primedFingerprint") if (stored_row or {}).get("output") == output else None
-    if live_fingerprint == new_fingerprint:
-        return {"state": UNCHANGED}, ({"output": output, "primedFingerprint": new_fingerprint, "sentAt": sent_at} if primed_fingerprint != new_fingerprint else None)
-    if live_fingerprint is not None and live_fingerprint != primed_fingerprint:
-        return {"state": LEARNED}, None
+    stored_for_output = stored_row if (stored_row or {}).get("output") == output else None
+    if stored_for_output and stored_for_output.get("primedFingerprint") == new_fingerprint:
+        return {"state": UNCHANGED}, None
     if len(rubric) > MAXIMUM_RUBRIC_CHARACTERS:
         failure = f"rubric is {len(rubric)} characters; Cyclotron accepts at most {MAXIMUM_RUBRIC_CHARACTERS}, so it was not sent"
         return {"state": FAILED, "reason": failure}, {**(stored_row or {}), "output": output, "lastFailure": failure, "lastFailureAt": sent_at}
     try:
-        answer = send(prime_rubric_request_body(contract_version, output, rubric, live_fingerprint))
+        answer = send(prime_rubric_request_body(contract_version, output, rubric))
     except OperationNotAvailable:
         return {"state": NOT_AVAILABLE}, None
     except CriteriaPending:
@@ -109,7 +108,13 @@ def prime_rubric_for_publication(*, publication: Mapping[str, Any], rubric: str,
     except Exception as error:
         failure = f"{type(error).__name__}: {error}"[:300]
         return {"state": FAILED, "reason": failure}, {**(stored_row or {}), "output": output, "lastFailure": failure, "lastFailureAt": sent_at}
-    if answer.get("status") == LAB_REFUSED_LEARNED_STATUS:
-        return {"state": LEARNED}, None
-    row = {"output": output, "primedFingerprint": new_fingerprint, "sentAt": sent_at, "revision": answer.get("revision"), "labStatus": answer.get("status")}
-    return {"state": SENT, "revision": answer.get("revision"), "labStatus": answer.get("status")}, row
+    lab_status, lab_outcome = answer.get("status"), answer.get("outcome")
+    if lab_status not in LAB_SETTLED_STATUSES:
+        failure = f"Cyclotron answered with an unknown status {lab_status!r}"
+        return {"state": FAILED, "reason": failure}, {**(stored_row or {}), "output": output, "lastFailure": failure, "lastFailureAt": sent_at}
+    row = {"output": output, "primedFingerprint": new_fingerprint, "sentAt": sent_at, "revision": answer.get("revision"),
+           "labStatus": lab_status, "labOutcome": lab_outcome, "liveDecisionsChanged": answer.get("liveDecisionsChanged")}
+    if lab_outcome == LAB_HINT_OUTCOME:
+        return {"state": LEARNED, "revision": answer.get("revision"), "labStatus": lab_status, "labOutcome": lab_outcome}, row
+    state = UNCHANGED if lab_status == "unchanged" else SENT
+    return {"state": state, "revision": answer.get("revision"), "labStatus": lab_status, "labOutcome": lab_outcome}, row
