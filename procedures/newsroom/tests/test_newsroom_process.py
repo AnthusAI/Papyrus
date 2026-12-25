@@ -82,3 +82,15 @@ def test_an_unknown_version_of_a_done_review_is_stale_and_a_skipped_one_is_not()
     assert rows["review_search"]["state"] == "skipped"
     assert [row["key"] for row in resolved["stale"]] == ["review_people"]
     assert resolved["status"] == "blocked"   # other required steps are open
+
+
+def test_a_copy_edit_step_already_done_on_the_checklist_stays_done_and_an_open_one_says_which_flags_are_open():
+    warning = {"id": "f-1", "status": "violation", "severity": "warn", "policyId": "no-hype", "excerpt": "game-changing"}
+    run = {"lanes": {"rules": {"status": "ran"}}, "findings": [warning]}
+    story = facts(stage="copywriting", body="text", versionNumber=1, metadata={"outline": {"versionNumber": 0}}, checkRun=run)
+    assessment = process.assess(story)
+    closed = process.resolve(assessment, [{"stepKey": "copy_edit", "state": "done", "storyVersion": 1}], story)
+    assert next(row for row in closed["steps"] if row["key"] == "copy_edit")["state"] == "done"
+    opened = process.resolve(assessment, [], story)
+    row = next(row for row in opened["steps"] if row["key"] == "copy_edit")
+    assert row["state"] == "not_done" and "1 open flag: f-1" in row["hint"]

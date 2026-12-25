@@ -584,6 +584,8 @@ def resolve(assessment: dict[str, Any], stored: list[dict[str, Any]], facts: dic
                     row["hint"] = "the records show this is done; the next write to the Story records it on the checklist"
                 elif row["evidence"] == NOT_DONE and row["state"] == STALE:
                     row["hint"] = "the records do not show it for the current version either"
+        if row["key"] == "copy_edit" and row.get("detail") and row["state"] in (NOT_DONE, STALE):
+            row["hint"] = row["detail"]
         if row["key"] == "related_content":
             if row["state"] in (NOT_DONE, STALE):
                 row["hint"] = row.get("detail")   # the step's state names what is missing and the exact command
