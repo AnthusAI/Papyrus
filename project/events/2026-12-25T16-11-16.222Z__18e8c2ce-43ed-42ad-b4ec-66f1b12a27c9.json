@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "event_id": "18e8c2ce-43ed-42ad-b4ec-66f1b12a27c9",
+  "issue_id": "PPY-d87b618b-aa7f-4307-895d-f7ca0844b51e",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-25T16:11:16.222Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "[B05] Knowledge runs: list, start, undo, restore, snapshot, archive",
+    "description": "Plan: /mnt/project-files/cli-mcp-parity/plan-v2.md. Key B05, phase 3, kind group, parallel group P3.\n\nVerbs (5): knowledge runs list, knowledge runs undo, knowledge runs restore, knowledge snapshot write, knowledge snapshot archive\n\nMay touch: src/papyrus_content/parity/B05.py; src/papyrus_content/parity/B05_test.py; src/papyrus_content/data/cli_only/B05.json; features_backend/knowledge/parity-B05.feature; features_backend/steps/parity_B05_steps.py; src/papyrus_content/job_kinds/B05.py\nMust not touch: src/papyrus_content/command_registry.py; src/papyrus_content/command_runner.py; src/papyrus_content/grammar_cli.py; src/papyrus_content/mcp_tools.py; src/papyrus_content/hosted_commands.py; src/papyrus_content/registry_automation.py; src/papyrus_content/images/operations.py; src/papyrus_content/grammar/*.py (existing group modules); src/papyrus_content/data/cli_only/* of other items; amplify/data/schema.ts; amplify/data/resource.ts; amplify/site-backend.ts; amplify/functions/content-actions/handler.py; docs/operator-cli.md and every generated region; AGENTS.md; features_backend/*/README.md; project/ (the board); app/, components/, lib/ (web front end); the implementation modules of its verbs, except through a shim in its own parity file (a needed change is listed in the hand-off for the integrator)\n\nAcceptance: Starting the job from the CLI (signed in) and from papyrus_write returns a run id at once; the run is listed by procedures runs list/show on both; it runs under the runner's role with the site's AI budget checked before any paid call; a second start while one runs is refused; a caller below the stated role is refused. boto3 is poisoned in the caller's process for the whole test.\n\nRisk: undo and restore change many Concepts: admin, dry run unless --apply. Starting a run spends on models: admin until the tenant ceiling exists.\nDepends on: GW4, GW6",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-fd60dc4e-c3c0-4d62-9dbb-83b760f61c2a",
+    "labels": [
+      "cli-mcp-parity",
+      "phase-3"
+    ]
+  }
+}

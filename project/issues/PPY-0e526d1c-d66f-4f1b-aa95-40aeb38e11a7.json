@@ -1,0 +1,23 @@
+{
+  "id": "PPY-0e526d1c-d66f-4f1b-aa95-40aeb38e11a7",
+  "title": "[GW6] Jobs: a long or paid command is started as a run of the site's own runner and read back as a run",
+  "description": "Plan: /mnt/project-files/cli-mcp-parity/plan-v2.md. Key GW6, phase 0, kind groundwork, parallel group P0-c.\n\nVerbs (0): \n\nMay touch: src/papyrus_content/job_kinds/__init__.py; src/papyrus_content/job_kinds/runner.py; src/papyrus_content/door_ops/jobs.py; amplify/staff-operations/grants/jobs.json; infra/procedures/ (runner entry for a command job, if the runner needs one); features_backend/agents/parity-jobs.feature; docs/procedure-runner.md\nMust not touch: amplify/data/schema.ts; src/papyrus_content/command_registry.py\n\nAcceptance: A job kind is one file: the command it runs (the existing function and a fixed argument template), least role, whether it spends on models, its time class (runner function up to 15 minutes, or container). Starting one goes through adminOperation or staffOperation, records an Automation run with the starter's identity, and hands it to the runner through the existing wake queue (the grant automation-view already has); nothing new holds a model key. The run shows in procedures runs list and runs show on both surfaces, counts against the site's AI budget before any paid call, cannot be started twice at once, and can be cancelled. A design note in the PR says which of the three existing runners (runner function, knowledge pipeline, monitor worker) each time class uses and why; this item is done by a senior agent, not split.\n\nRisk: A job runs with the runner's role, which is broader than any editor's. A job kind may only run the fixed command it names; no argument reaches a shell; spending kinds are admin-only until the per-tenant spend ceiling (PPY-889ab5) is in.\nDepends on: GW5",
+  "type": "task",
+  "status": "open",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-fd60dc4e-c3c0-4d62-9dbb-83b760f61c2a",
+  "labels": [
+    "cli-mcp-parity",
+    "phase-0"
+  ],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-25T16:10:54.495270Z",
+  "updated_at": "2026-12-25T16:10:54.495914Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

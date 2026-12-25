@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "event_id": "3a60a13e-f028-4f6c-aeaa-c20bf424c78f",
+  "issue_id": "PPY-324fde79-7463-4782-a757-bdc126c138b9",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-25T15:41:47.791Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "Group 3: assignments, Story operations, ideas and editions without AWS",
+    "description": "assignments claim/release/complete/cancel/reopen, stories fire-triggers/repair-versions/link-references, ideas, editions.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-fd60dc4e-c3c0-4d62-9dbb-83b760f61c2a",
+    "labels": [
+      "cli-mcp-parity"
+    ]
+  }
+}
