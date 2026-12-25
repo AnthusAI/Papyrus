@@ -29,6 +29,11 @@ Feature: One daily hygiene sweep makes a silent failure loud, and Today says in 
     When Today is read
     Then Today's hygiene line reads "Hygiene: clean."
 
+  Scenario: Today says when the sweep is switched off instead of calling the day clean
+    Given a "hygiene" run that found nothing and ended with "rung_off"
+    When Today is read
+    Then Today's hygiene line reads "Hygiene: the sweep is switched off, so it checked nothing."
+
   Scenario: Today says when the sweep did not run
     When Today is read
     Then Today's hygiene line reads "Hygiene: the sweep has not run in this day."
