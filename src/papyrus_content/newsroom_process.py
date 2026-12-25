@@ -15,6 +15,7 @@ from dataclasses import dataclass
 from typing import Any, Callable
 
 from .content_item_lifecycle import CONTENT_ITEM_STAGES
+from .finding_dismissals import describe_open_findings, open_findings
 
 LIVE = "live"
 OFF = "off"
@@ -449,7 +450,7 @@ def _state_of(step: Step, facts: dict[str, Any]) -> str:
         if facts["checkRunError"]:
             return UNKNOWN
         run = facts["checkRun"]
-        if run and _check_run_finished(run) and not _has_error_violation(run):
+        if run and _check_run_finished(run) and not _has_error_violation(run) and not open_findings(run, facts["metadata"]):
             return DONE
         return NOT_DONE
     if step.key == "fact_check":
@@ -494,6 +495,10 @@ def assess(facts: dict[str, Any], procedure: Procedure | None = None) -> dict[st
             "state": _state_of(step, facts), "command": step.command.replace("{story}", str(facts["lineage"])), "note": step.note,
             "optional": step.optional, "manual": step.manual, "versioned": step.versioned,
         })
+        if step.key == "copy_edit" and rows[-1]["state"] == NOT_DONE and facts.get("checkRun"):
+            flags = open_findings(facts["checkRun"], facts["metadata"])
+            if flags:
+                rows[-1]["detail"] = describe_open_findings(flags, facts["versionId"])
         if step.key == "related_content":
             from .story_related_content import related_evidence
 

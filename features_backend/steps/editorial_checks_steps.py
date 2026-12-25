@@ -782,6 +782,12 @@ def step_other_story_closing(context, slug):
     _site_story(context, slug, f"Something unique about {slug} goes here and nowhere else.\n\n{CLOSING}.")
 
 
+@given('the site has a current newsletter issue "{slug}" that ends with the standard closing')
+def step_newsletter_issue_closing(context, slug):
+    _site_story(context, slug, f"Something unique about {slug} goes here and nowhere else.\n\n{CLOSING}.")
+    context.store.story_versions[-1]["metadata"] = json.dumps({"issueKey": f"roundup:{slug}:2026-12-25"})
+
+
 @given('the site has a current story "{slug}" that says "{body}"')
 def step_other_story_says(context, slug, body):
     _site_story(context, slug, body)

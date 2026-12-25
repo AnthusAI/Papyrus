@@ -35,6 +35,24 @@ def test_fact_check_is_done_only_by_a_passing_check_recorded_for_the_current_tex
     assert state_of(metadata={"outline": {"versionNumber": 2}, CITATION_CHECK_METADATA_KEY: {**record, "passed": False}}) == "not_done"
 
 
+def test_copy_edit_is_done_only_when_every_flag_is_fixed_or_dismissed_with_a_reason():
+    from papyrus_content.finding_dismissals import DISMISSALS_METADATA_KEY
+
+    warning = {"id": "f-1", "status": "violation", "severity": "warn", "policyId": "no-hype", "excerpt": "game-changing"}
+    run = {"lanes": {"rules": {"status": "ran"}}, "findings": [warning]}
+    drafted = {"stage": "copywriting", "body": "text", "versionNumber": 3, "metadata": {"outline": {"versionNumber": 2}}, "checkRun": run}
+
+    def copy_edit(**changes):
+        steps = process.assess(facts(**{**drafted, **changes}))["steps"]
+        return next(row for row in steps if row["key"] == "copy_edit")
+
+    open_row = copy_edit()
+    assert open_row["state"] == "not_done" and "1 open flag: f-1 (no-hype, warn)" in open_row["detail"]
+    dismissed = copy_edit(metadata={"outline": {"versionNumber": 2}, DISMISSALS_METADATA_KEY: {"f-1": {"reason": "quoted on purpose"}}})
+    assert dismissed["state"] == "done"
+    assert copy_edit(checkRun={**run, "findings": []})["state"] == "done"
+
+
 def test_held_and_spiked_have_no_next_step():
     assert process.assess(facts("held"))["next"] is None
     assert process.assess(facts("spiked"))["next"] is None

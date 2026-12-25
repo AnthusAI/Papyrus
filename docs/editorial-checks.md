@@ -165,7 +165,7 @@ slug and lineage. It exists because a closing section pasted into seven articles
 It lives in Papyrus, not Humanus, because it needs the site's other stories; it is string matching with no model
 call. The other stories' windows are built once per check. Rules:
 
-- Compared: the latest current or draft version of every other story. A story's own earlier versions never count.
+- Compared: the latest current or draft version of every other story. A story's own earlier versions never count. Newsletter issues and their landing pages (any Story made with an `issueKey`) are never compared, in either direction: an issue copies the openings of the stories it carries by design.
 - Not compared: front matter, code, directive lines such as `::citations{}`, `[@key]` citation markers, link and
   image addresses, block quotes, and quoted text (inside straight or curly double quotes).
 - Runs do not cross those excluded spans, so a quotation in the middle of a paragraph splits it.
