@@ -7,6 +7,7 @@ import pytest
 from .. import grammar_cli, graphql_authoring, proposals_commands, reader_commands
 from ..command_registry import BY_PATH, PARITY
 from ..command_runner import ToolForbidden
+from ..operator_errors import GraphQLRequestError
 from .roles import ADMIN, ParityDeclaration, UnsettledSite, enforce_role_gate
 
 MOVED_WORDS = sorted(PARITY.declarations)
@@ -106,6 +107,20 @@ class SiteWithNoProposals:
 def test_json_is_what_the_function_prints_with_no_envelope():
     code, printed, _ = run("readers", "list-proposals", "--json", client=SiteWithNoProposals())
     assert code == 0 and json.loads(printed)["proposals"] == []
+
+
+def test_a_refusal_of_a_line_that_asks_for_json_still_names_the_usage_on_standard_error():
+    code, printed, error = run("readers", "pin-proposal", "--json")
+    assert code == 2 and not printed and "Missing <proposal-id>." in error and "Usage: papyrus readers pin-proposal" in error
+
+
+def test_a_rejected_sign_in_reaches_the_entry_point_that_explains_how_to_renew_it():
+    class SiteWithAnExpiredSignIn(SiteWithNoProposals):
+        def graphql(self, query, variables=None):
+            raise GraphQLRequestError("GraphQL request failed: 401 Unauthorized")
+
+    with pytest.raises(GraphQLRequestError, match="401"):
+        run("readers", "list-proposals", client=SiteWithAnExpiredSignIn())
 
 
 def test_the_function_writes_the_file_the_person_named(monkeypatch, tmp_path):

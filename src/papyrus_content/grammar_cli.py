@@ -102,6 +102,14 @@ def _wrapped_words(args: list[str]) -> bool:
     return any(BY_PATH.get(tuple(words[:size])) is not None and BY_PATH[tuple(words[:size])].cli_function for size in (3, 2, 1) if len(words) >= size)
 
 
+def _prints_its_own_json(words: list[str]) -> bool:
+    """True when the line names a verb that moved from a wrapped function with a ``--json`` of its own, so the flag is the function's and not the envelope's."""
+    from .command_registry import BY_PATH
+
+    verb = next((BY_PATH[tuple(words[:size])] for size in (3, 2, 1) if tuple(words[:size]) in BY_PATH), None)
+    return verb is not None and _was_wrapped(verb) and "json" in verb.command.optional
+
+
 def _read_body(path: str, stdin: TextIO) -> str:
     try:
         return stdin.read() if path == "-" else open(path, encoding="utf-8").read()
@@ -379,8 +387,6 @@ def _run_verb(parsed: Run, args: list[str], tokens: list[str], *, enforce_root_g
     if "backend" in verb.cli_flags and client is None and _list_from_operator_backend(parsed.arguments, verb.noun):
         return 0
     # --- PPY-7f1d9e: a local verb needs no site (a wrapped command already settles none: see _site_for) ---
-    if as_json and _was_wrapped(verb) and "json" in verb.command.optional:
-        parsed.arguments["json"] = True
     if client is None and _was_wrapped(verb):
         if not verb.before_site_checks:
             _name_the_site(parsed.site)
@@ -428,6 +434,8 @@ def _run_verb(parsed: Run, args: list[str], tokens: list[str], *, enforce_root_g
             raise _not_signed_in(error, verb) from None
         raise
     except GraphQLRequestError as error:
+        if _was_wrapped(verb):   # the entry point explains the site's refusal, sign-in recovery included, and exits as it always did for these commands
+            raise
         failure = _failure("site_error", (str(error).splitlines() or ["The site could not complete the request."])[0], verb, exit_code=1)
         failure.hints = _refusal_hints(error, verb, parsed.arguments, principal)
         raise failure from None
@@ -483,7 +491,7 @@ def _print_result(verb: Verb, result: dict, arguments: dict, as_json: bool, out:
     """The result, then one ``hint`` line a hint (in JSON, the envelope's ``hints`` beside ``result``; absent when there are none)."""
     from .hints import text_lines
 
-    if as_json and arguments.get("json") and _was_wrapped(verb) and isinstance(result, dict) and "text" in result:   # the JSON its function always printed, unwrapped
+    if arguments.get("json") and _was_wrapped(verb) and isinstance(result, dict) and "text" in result:   # the JSON its function always printed, with nothing around it
         print(result["text"], end="", file=out)
         return
     if as_json:
@@ -506,6 +514,9 @@ def run(args: list[str], *, enforce_root_guard: Callable[[list[str]], None] | No
         # --- PPY-7f1d9e: an operator verb that wraps a CLI function gets every word after it unchanged, --json and --body-file included (they are that command's own flags) ---
         wrapped = _wrapped_words(list(args))
         tokens, as_json, body_path = (list(args), False, None) if wrapped else _strip_cli_flags(list(args))
+        if as_json and _prints_its_own_json(tokens):
+            end_of_flags = tokens.index("--") if "--" in tokens else len(tokens)
+            tokens, as_json = [*tokens[:end_of_flags], "--json", *tokens[end_of_flags:]], False
         # --- end PPY-7f1d9e ---
         legacy = _legacy_help_words(tokens)
         if legacy is not None:
