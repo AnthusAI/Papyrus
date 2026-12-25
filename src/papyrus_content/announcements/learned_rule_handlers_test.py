@@ -342,3 +342,23 @@ def test_a_change_proposal_that_was_accepted_is_not_pulled_back_to_proposed_by_a
     with pytest.raises(LearnedRuleError, match="only an accepted rule|already"):
         store.propose_change("alpha", "learner", target=old, change="narrow", guidance="Narrower still.", reason="again", evidence=["e9"])
     assert store.read("alpha").rules[proposal_id]["state"] == "accepted"
+
+
+def test_the_list_and_the_learner_read_the_connected_account_from_the_connections_status_not_the_settings(monkeypatch):
+    from papyrus_content.announcements import handlers as announcement_functions
+
+    monkeypatch.setattr(announcement_functions.Functions, "status", lambda self: {"connection": "connected", "handle": "@mom_test", "accountId": "mom"})
+    monkeypatch.setattr(announcement_functions.Functions, "read", lambda self: {"mode": "on"})
+    assert handlers.connected_account_id(Client()) == "mom"
+    store = LearnedRulesStore(SiteStore(Bucket(), "bucket", Catalogue()), now=clock())
+    answer = handlers.learned_list(Client(), {"channel": "x"}, ADMIN, store, deliveries=FakeDeliveries([])).result
+    assert answer["rules"] == []
+
+
+def test_a_site_with_no_connected_account_is_told_so(monkeypatch):
+    from papyrus_content.announcements import handlers as announcement_functions
+
+    monkeypatch.setattr(announcement_functions.Functions, "status", lambda self: {"connection": "not_connected"})
+    store = LearnedRulesStore(SiteStore(Bucket(), "bucket", Catalogue()), now=clock())
+    with pytest.raises(ImageOperationError, match="no X account connected"):
+        handlers.learned_list(Client(), {"channel": "x"}, ADMIN, store, deliveries=FakeDeliveries([]))
