@@ -76,7 +76,6 @@
    "system cyclotron export-priming",
    "system deployments upload-preview",
    "system messages import-legacy-comments",
-   "system pages update-live",
    "system pages write-home-page-snapshot",
    "system site check-google-secrets",
    "system site copy",
@@ -91,19 +90,19 @@
   ]
  },
  "summary": {
-  "could_not_run_offline": 222,
+  "could_not_run_offline": 219,
   "could_not_run_offline_by_cause": {
    "ended_with_a_failure_exit_code": 1,
    "needs_a_file_the_example_does_not_supply": 3,
    "raised_an_error": 29,
-   "refused_before_running_operator_lane_needs_aws_credentials": 139,
-   "stopped_with_exit_code_2_on_arguments_or_sign_in": 47,
+   "refused_before_running_operator_lane_needs_aws_credentials": 137,
+   "stopped_with_exit_code_2_on_arguments_or_sign_in": 46,
    "tried_a_network_connection": 2,
    "tried_to_start_a_program": 1
   },
   "no_external_calls": 4,
   "operator_lane_run_of_the_refused": {
-   "could_not_run_offline": 86,
+   "could_not_run_offline": 84,
    "no_external_calls": 1,
    "reached_aws": 7,
    "site_api_only": 45
@@ -3231,23 +3230,6 @@
    "outcome": "could_not_run_offline",
    "site_requests": 0
   },
-  "system pages inspect": {
-   "cause": "refused_before_running_operator_lane_needs_aws_credentials",
-   "example": "papyrus system pages inspect",
-   "expected_on_the_callers_token": false,
-   "ledger_category": "move",
-   "ledger_lane": "operator-write",
-   "operator_lane_run": {
-    "cause": "raised_an_error",
-    "error": "ValueError",
-    "example": "papyrus system pages inspect",
-    "exit_code": null,
-    "outcome": "could_not_run_offline",
-    "site_requests": 0
-   },
-   "outcome": "could_not_run_offline",
-   "site_requests": 0
-  },
   "system pages project": {
    "cause": "refused_before_running_operator_lane_needs_aws_credentials",
    "example": "papyrus system pages project",
@@ -3262,34 +3244,6 @@
     "outcome": "could_not_run_offline",
     "site_requests": 0
    },
-   "outcome": "could_not_run_offline",
-   "site_requests": 0
-  },
-  "system pages rerender": {
-   "cause": "refused_before_running_operator_lane_needs_aws_credentials",
-   "example": "papyrus system pages rerender",
-   "expected_on_the_callers_token": false,
-   "ledger_category": "move",
-   "ledger_lane": "operator-write",
-   "operator_lane_run": {
-    "cause": "raised_an_error",
-    "error": "ValueError",
-    "example": "papyrus system pages rerender",
-    "exit_code": null,
-    "outcome": "could_not_run_offline",
-    "site_requests": 0
-   },
-   "outcome": "could_not_run_offline",
-   "site_requests": 0
-  },
-  "system pages update-live": {
-   "cause": "stopped_with_exit_code_2_on_arguments_or_sign_in",
-   "example": "papyrus system pages update-live",
-   "exit_code": 2,
-   "expected_on_the_callers_token": false,
-   "first_stderr_line": "Missing --story.",
-   "ledger_category": "move",
-   "ledger_lane": "operator-write",
    "outcome": "could_not_run_offline",
    "site_requests": 0
   },

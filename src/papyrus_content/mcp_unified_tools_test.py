@@ -245,12 +245,12 @@ def test_system_group_shows_an_editor_only_the_parity_verbs_declared_for_editors
     admin = Recorder()
     assert "  system " in run(admin, "papyrus", command="help")["result"]["text"]
     text = run(admin, "papyrus", command="system --help")["result"]["text"]
-    assert "deployments show" in text and "pages rerender" not in text   # the operator commands are never offered over the tools
+    assert "deployments show" in text and "site copy" not in text   # the operator commands are never offered over the tools
 
 
 def test_operator_verbs_are_cli_only():
     staff = Recorder()
-    answer = run(staff, "papyrus_write", command="system pages rerender --all")
+    answer = run(staff, "papyrus_write", command="system site copy --all")
     assert answer["ok"] is False and answer["error"]["code"] == "unavailable"
     shown = run(staff, "papyrus", command="system site copy --help")["result"]   # its help says why it is not offered here (help_context.py)
     assert shown["context"][0]["code"] == "command_line_only"
