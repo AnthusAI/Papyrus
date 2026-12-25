@@ -151,9 +151,9 @@ MOVES = (
                      "what would change; --check fails when anything differs. For the site's admin. The site's deploy runs it too. On your sign-in, a core procedure the site replaced with its "
                      "own file, or whose defaults come from the site's steering file, is left alone and named when that file is not at hand.",
            examples=("papyrus procedures seed-required --dry-run", "papyrus procedures seed-required --check")),
-    _moved(REGISTER_WORDS, register_procedure_file, ParityDeclaration(least_role=ADMIN, file_inputs={"file": "file"}, person_only=True, offered_on_hosted_tools=False),
+    _moved(REGISTER_WORDS, register_procedure_file, ParityDeclaration(least_role=ADMIN, file_inputs={"file": "file"}, offered_on_hosted_tools=False),
            help_text="Check a Tactus procedure file and publish it, with the skill folders its agents name (under --root), as a new version of the procedure --key. The same files write nothing. "
-                     "For the site's admin, and a person only: the procedure runner executes what is registered.",
+                     "For the site's admin; an agent names the person who instructed it and quotes them: the procedure runner executes what is registered.",
            examples=("papyrus procedures register --file procedures/digest.tac --key digest --dry-run", "papyrus procedures register --file procedures/digest.tac --key digest")),
 )
 

@@ -108,13 +108,13 @@ def replace_a_core_procedure_with_the_sites_own_file(site, monkeypatch, tmp_path
     return plan["versionId"]
 
 
-def test_two_verbs_move_for_admins_and_registering_code_is_for_a_person_on_the_command_line():
+def test_two_verbs_move_for_admins_and_registering_code_is_on_the_command_line_only():
     assert set(B02.MOVED) == {B02.SEED_REQUIRED_WORDS, B02.REGISTER_WORDS}
     assert {declaration.least_role for declaration in B02.MOVED.values()} == {ADMIN}
     assert all(BY_ROUTE[BY_PATH[tuple(words.split())].route].writes == "writes" for words in B02.MOVED)
     withheld = PARITY.withheld_words(shared_stack=False, tenant=None, single_publication=True)
     assert B02.REGISTER_WORDS in withheld and B02.SEED_REQUIRED_WORDS not in withheld
-    assert B02.MOVED[B02.REGISTER_WORDS].person_only and not B02.MOVED[B02.SEED_REQUIRED_WORDS].person_only
+    assert not any(declaration.person_only for declaration in B02.MOVED.values())
 
 
 def test_the_two_verbs_that_stay_say_why_and_the_build_still_names_the_listeners():
@@ -222,11 +222,15 @@ def test_the_command_line_registers_a_file_once_and_names_the_person(monkeypatch
     assert site.uploads == [(version["id"], "code", b"Procedure {}\n")]
 
 
-def test_an_agent_may_not_register_code_even_for_an_admin():
+def test_an_agent_registers_code_only_on_the_quoted_instruction_of_a_named_person(monkeypatch):
+    monkeypatch.setattr(site_procedures, "tactus_registry", lambda source: SimpleNamespace(input_schema={}, agents={}, description="Daily digest"))
     site = SiteThatLetsOnlyAdminsTouchProcedures()
-    with pytest.raises(ToolForbidden, match="only by a person"):
-        run(B02.REGISTER_WORDS, ADMIN_AGENT, site, through="cli", key="digest", fileText="Procedure {}", **INSTRUCTION)
+    with pytest.raises(InvalidArgument, match="on-instruction-of"):
+        run(B02.REGISTER_WORDS, ADMIN_AGENT, site, through="cli", key="digest", fileText="Procedure {}")
     assert site.writes == 0
+    run(B02.REGISTER_WORDS, ADMIN_AGENT, site, through="cli", key="digest", fileText="Procedure {}", **INSTRUCTION)
+    assert site.writes > 0
+    assert site.published("digest")[0]["createdBy"] == "ada@example.test (through the agent agent-1)"
 
 
 def test_the_site_build_still_registers_the_core_procedures(monkeypatch):
