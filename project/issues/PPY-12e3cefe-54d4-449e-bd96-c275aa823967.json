@@ -70,10 +70,22 @@
         "model": "claude-sonnet-5-5",
         "name": "board-reconcile-2026-12-25"
       }
+    },
+    {
+      "id": "9a4868e8-da4f-44c0-8f32-6293948db1de",
+      "author": "unknown",
+      "text": "Update 2026-12-25 (live read by the M1): no agent has ever run on Anth.us or Threat Intelligence. All six Automations are disabled on both sites and carry no tenantId. Anth.us has no ProcedureRun rows; Threat Intelligence has two failed ones from October 19. Neither site has an item change feed function or any schedule entry. Their router entries name no tenantId or siteBucket on any monitor. Nothing live can break while this is built.\n\nPlan item 5 is therefore answered (they do not run today), and the untenanted support must also cover: the router's trigger check (validate_procedure_triggers refuses wakes with no tenantId or siteBucket), and the item change feed for a site with no tenant. Work list, in two draft PRs: part 1 (PR 3148) names the site as its own policyOwner in the schedule, the wake, the runner's policy gate, spend ledger and spend-stop timer, and Run now; part 2 covers the budget, rung and listener commands (an --owner flag when the client has no tenant), the spend brake, the router check and the feed. Only hygiene is switched on under Ryan's yes; the other five stay off unless he asks.\n",
+      "created_at": "2026-12-25T19:40:36.538784Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-sonnet-5-5",
+        "name": "board-reconcile-2026-12-25"
+      }
     }
   ],
   "created_at": "2026-12-24T05:36:56.784150Z",
-  "updated_at": "2026-12-25T19:36:54.140697Z",
+  "updated_at": "2026-12-25T19:40:36.554353Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
