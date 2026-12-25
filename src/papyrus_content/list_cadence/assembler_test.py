@@ -308,3 +308,48 @@ def test_the_next_issue_does_not_start_while_an_approved_one_is_about_to_go():
     site.deliveries.approve(issue(site), version=1, by="ryan", now=NOW)
     (done,) = site.run(now="2026-11-23T09:00:00Z")   # the list's tick, at the moment the approved issue goes
     assert done.code == "earlier_issue_going" and site.announcements.by_dedupe_key(NEXT_KEY) is None and issue(site)["state"] == "ready"
+
+
+# --- who decides how an issue is approved ----------------------------------------------------------------------------------------------------------------
+
+
+def run_with_announce_rung(site, announce_rung, newsletter_rung="draft"):
+    return assembler.assemble(site.services, policy_rung=lambda list_id: newsletter_rung, announce_rung=lambda list_id: announce_rung, now=NOW)
+
+
+def approval_of_issue(list_rung, announce_rung, newsletter_rung="draft"):
+    site = Site(lists=document(rung=list_rung) if list_rung else document_without_rung(), qualified=[story("tide-tables")])
+    run_with_announce_rung(site, announce_rung, newsletter_rung)
+    return issue(site)["approval"]
+
+
+def document_without_rung():
+    entry = {"name": "Weekly", "cadence": "weekly", "sendAt": {"day": "monday", "time": "04:00"}, "timeZone": "America/New_York",
+             "rule": {"sections": [], "types": [], "tags": [], "minStars": 3}, "workingDocument": "delivery", "template": "roundup", "agent": "assembler"}
+    return validate_document({"schemaVersion": 1, "lists": {"weekly": entry}})
+
+
+def test_an_issue_goes_on_its_own_when_the_sites_announce_review_allows_it_and_a_person_set_the_lists_rung_even_though_the_assembler_only_drafts():
+    assert approval_of_issue("publish_soft", "publish_soft", newsletter_rung="draft") == records.SOFT
+
+
+def test_a_list_can_only_narrow_the_sites_review_never_widen_it():
+    assert approval_of_issue("publish_soft", "prepare") == records.HARD
+    assert approval_of_issue("prepare", "publish_soft") == records.HARD
+
+
+def test_a_list_that_names_no_rung_is_released_by_a_person_whatever_the_site_allows():
+    assert approval_of_issue(None, "publish_soft") == records.HARD
+    assert approval_of_issue(None, "publish_auto") == records.HARD
+
+
+def test_without_a_site_review_given_an_issue_is_released_by_a_person():
+    site = Site(lists=document(rung="publish_soft"), qualified=[story("tide-tables")])
+    site.run(rung="draft")
+    assert issue(site)["approval"] == records.HARD
+
+
+def test_the_assemblers_own_rung_still_decides_whether_it_writes_anything():
+    site = Site(lists=document(rung="publish_soft"), qualified=[story("tide-tables")])
+    (done,) = run_with_announce_rung(site, "publish_soft", newsletter_rung="propose")
+    assert done.code == "rung_below_draft" and site.announcements.by_dedupe_key(KEY) is None
