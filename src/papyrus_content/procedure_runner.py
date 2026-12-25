@@ -617,6 +617,18 @@ def record_trigger_outcome(table, trigger: dict | None, result: dict) -> None:
                                                  ":o": result["outcome"], ":w": result.get("outcomeReason")})
 
 
+def record_rejected_site(open_table: Callable[[], Any], request: dict, rejected: agent_wakes.WakeSiteRejected) -> None:
+    """The failed outcome of a wake refused for its site: always in the runner's log, and on the trigger row when that row is the queue's own site's.
+    Nothing is written to the site the message declares, and no other row the message names is touched, because the message is not trusted."""
+    result = {"runStatus": "notRunnable", "runId": None, "outcome": "failed", "outcomeReason": run_outcomes.WAKE_SITE_REJECTED, "error": str(rejected)}
+    print(json.dumps({**result, "wakeKey": request.get("wakeKey"), "queueSite": rejected.queue_site}))
+    trigger = request.get("trigger") if isinstance(request.get("trigger"), dict) else {}
+    row_kind, _, rest = str(trigger.get("sk") or "").partition("#")
+    row_publication = rest.partition("#")[0]
+    if rejected.queue_site and row_kind == "TRIGGER" and re.search("[A-Za-z0-9]", row_publication) and agent_wakes.site_id(row_publication) == rejected.queue_site:
+        record_trigger_outcome(open_table(), trigger, result)
+
+
 def frees_a_slot(result: dict) -> bool:
     """A run that started has ended (it loaded its procedure, whatever came of it), or a dead run was closed (`expired`). A wake the policy skipped or
     refused, a duplicate, or a run waiting for its budget frees nothing: the next deferred item would meet the same answer."""
@@ -704,12 +716,21 @@ def run_wake(event, context):
     from .graphql_authoring import PapyrusGraphQLAuthoringClient
 
     request = agent_wakes.request_from_event(event)   # a message that is not a well-formed wake raises, and nothing is recorded
+    table_name = os.environ.get("TRIGGER_TABLE_NAME")
+
+    def open_table():
+        return boto3.resource("dynamodb").Table(table_name) if table_name else None
+
+    try:
+        agent_wakes.require_the_queues_site(event, request)   # before anything of the request is used: the runner serves every site in the account
+    except agent_wakes.WakeSiteRejected as rejected:
+        record_rejected_site(open_table, request, rejected)
+        raise
     if isinstance(request.get("imageRound"), dict):   # a recorded round of pictures to make (images/round_wake.py): no procedure, no run record, the round is the record
         from .images import round_wake
 
         return round_wake.run_wake(request, event, context)
-    table_name = os.environ.get("TRIGGER_TABLE_NAME")
-    table = boto3.resource("dynamodb").Table(table_name) if table_name else None
+    table = open_table()
     trigger = request.get("trigger") if isinstance(request.get("trigger"), dict) else None
     client = None   # a run that spent anything had a client; a wake refused before one existed has no spend to record
     try:
