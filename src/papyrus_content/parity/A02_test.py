@@ -9,14 +9,19 @@ from ..command_registry import BY_PATH, BY_ROUTE, GRAMMAR, PARITY
 from ..command_runner import InvalidArgument, Principal, StaffReads, ToolForbidden, run_command
 from .A02 import MOVED, VERBS
 from .audit import audit_captured
-from .roles import EDITOR
+from .roles import ADMIN, EDITOR
 
 EDITOR_PERSON = Principal("staff", "ed@example.test")
+ADMIN_PERSON = Principal("staff", "ada@example.test")
+ADMIN_AGENT = Principal("staff", "agent-2", is_agent=True, delegated_by="ada@example.test")
 EDITOR_AGENT = Principal("staff", "agent-1", is_agent=True, delegated_by="ed@example.test")
 ACTION_VERBS = ("claim", "release", "complete", "cancel", "reopen")
 MUTATION_FIELDS = {"claim": "claimAssignment", "release": "releaseAssignment", "complete": "completeAssignment", "cancel": "cancelAssignment", "reopen": "reopenAssignment"}
 STATUS_AFTER = {"claim": "claimed", "release": "open", "complete": "completed", "cancel": "canceled", "reopen": "open"}
 ALL_WORDS = {f"assignments {verb}" for verb in (*ACTION_VERBS, "for-object", "events", "research-packets", "copywriting-output", "apply-reporting-packet")}
+ADMIN_WORDS = {"assignments apply-reporting-packet"}
+EDITOR_WORDS = ALL_WORDS - ADMIN_WORDS
+REPORTING_PACKET = json.dumps({"summary": "The mill sold in 1962.", "editorRecommendation": "hold", "section_key": "news", "knowledge_blocked_reason": "no knowledge on the fake site"})
 
 
 class FakeSite:
@@ -94,9 +99,10 @@ def run_on_the_command_line(monkeypatch, line, site):
     return code, out.getvalue()
 
 
-def test_the_module_moves_the_ten_assignment_verbs_with_an_editor_role_and_no_tenant_or_shared_stack_offer():
+def test_the_module_moves_the_ten_assignment_verbs_with_the_role_the_site_already_gives_and_no_tenant_or_shared_stack_offer():
     assert set(MOVED) == ALL_WORDS and {verb.words for verb in VERBS} == ALL_WORDS
-    assert {declaration.least_role for declaration in MOVED.values()} == {EDITOR}
+    assert {words for words, declaration in MOVED.items() if declaration.least_role == ADMIN} == ADMIN_WORDS
+    assert {words for words, declaration in MOVED.items() if declaration.least_role == EDITOR} == EDITOR_WORDS
     assert not any(declaration.offered_on_shared_stack or declaration.offered_on_tenant_backend_without_owned_rows for declaration in MOVED.values())
     assert ALL_WORDS <= PARITY.withheld_words(shared_stack=True, tenant=None, single_publication=False)
     assert ALL_WORDS <= PARITY.withheld_words(shared_stack=False, tenant="acme", single_publication=False)
@@ -160,11 +166,24 @@ def test_the_packet_and_copywriting_reads_answer_with_no_rows_on_an_assignment_w
 
 def test_a_reporting_packet_arrives_as_the_body_and_a_dry_run_writes_nothing():
     site = FakeSite()
-    packet = json.dumps({"summary": "The mill sold in 1962.", "editorRecommendation": "hold", "section_key": "news", "knowledge_blocked_reason": "no knowledge on the fake site"})
-    answer = run_command(EDITOR_PERSON, verb_of("assignments apply-reporting-packet"), {"assignment": "assignment-7", "dryRun": True, "body": packet}, staff=staff_for(site))
+    arguments = {"assignment": "assignment-7", "dryRun": True, "body": REPORTING_PACKET}
+    answer = run_command(ADMIN_PERSON, verb_of("assignments apply-reporting-packet"), arguments, staff=staff_for(site, site_admin=True))
     assert answer["exitCode"] == 0 and "dry-run" in answer["text"] and site.requests == []
     with pytest.raises(InvalidArgument, match="reporting-json"):
-        run_hosted("assignments apply-reporting-packet", assignment="assignment-7", dryRun=True)
+        run_command(ADMIN_PERSON, verb_of("assignments apply-reporting-packet"), {"assignment": "assignment-7", "dryRun": True}, staff=staff_for(site, site_admin=True))
+
+
+def test_a_reporting_packet_is_refused_for_an_editor_and_an_admins_agent_quotes_its_instruction():
+    site = FakeSite()
+    verb = verb_of("assignments apply-reporting-packet")
+    arguments = {"assignment": "assignment-7", "dryRun": True, "body": REPORTING_PACKET}
+    with audit_captured() as records, pytest.raises(ToolForbidden, match="admin group"):
+        run_command(EDITOR_PERSON, verb, arguments, staff=staff_for(site))
+    assert records[-1]["outcome"] == "refused" and site.requests == []
+    with pytest.raises(InvalidArgument, match="on-instruction-of"):
+        run_command(ADMIN_AGENT, verb, arguments, staff=staff_for(site, site_admin=True))
+    instructed = {**arguments, "onInstructionOf": "Ada", "quote": "file the packet"}
+    assert run_command(ADMIN_AGENT, verb, instructed, staff=staff_for(site, site_admin=True))["exitCode"] == 0
 
 
 def test_the_hosted_tools_take_no_flag_that_chooses_a_sign_in_or_a_backend():
@@ -173,8 +192,8 @@ def test_the_hosted_tools_take_no_flag_that_chooses_a_sign_in_or_a_backend():
             run_hosted("assignments claim", assignment="assignment-7", **{flag: "x"})
 
 
-def test_a_caller_below_the_stated_role_is_not_offered_what_an_editor_may_run_and_an_editor_is_not_refused():
-    for words in ALL_WORDS:
+def test_an_editor_is_not_refused_a_verb_the_site_already_lets_an_editor_run():
+    for words in EDITOR_WORDS:
         assert PARITY.declarations[words].least_role == EDITOR
     assert run_hosted("assignments release", assignment="assignment-7")["exitCode"] == 0
 

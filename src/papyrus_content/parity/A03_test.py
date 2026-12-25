@@ -10,7 +10,7 @@ from ..command_registry import BY_PATH, EDITORIAL
 from ..command_runner import InvalidArgument, Principal, StaffReads, ToolForbidden, run_command
 from . import A03
 from .audit import audit_captured
-from .roles import EDITOR
+from .roles import ADMIN, EDITOR
 
 PERSON = Principal("staff", "ed@example.test")
 AGENT = Principal("staff", "agent-1", is_agent=True, delegated_by="ed@example.test")
@@ -76,15 +76,16 @@ def seeded_site(name="alice"):
     return site
 
 
-def staff_for(site, *, through=None):
+def staff_for(site, *, through=None, site_admin=False):
     staff = StaffReads(client=site)
+    staff.site_admin = site_admin
     if through:
         staff.through = through
     return staff
 
 
-def run_hosted(words, arguments, site, principal=PERSON):
-    return run_command(principal, words, arguments, staff=staff_for(site))
+def run_hosted(words, arguments, site, principal=PERSON, site_admin=False):
+    return run_command(principal, words, arguments, staff=staff_for(site, site_admin=site_admin))
 
 
 def run_on_the_command_line(words, arguments, site, principal=PERSON):
@@ -99,12 +100,12 @@ def no_aws(monkeypatch):
         monkeypatch.delenv(name, raising=False)
 
 
-def test_the_seven_verbs_are_editorial_registered_commands_that_an_editor_may_run():
+def test_the_seven_verbs_are_editorial_registered_commands_with_the_role_the_site_already_gives():
     assert set(A03.MOVED) == MOVED_WORDS and set(A03.HANDLERS) == {command.handler for command in A03.COMMANDS}
     for words in MOVED_WORDS:
         verb = BY_PATH[tuple(words.split())]
         assert verb.lane == EDITORIAL and verb.route and not verb.cli_function, words
-        assert A03.MOVED[words].least_role == EDITOR
+        assert A03.MOVED[words].least_role == (ADMIN if words == "references remove-label" else EDITOR), words
         assert words in StaffReads.available_commands
     assert "references suggest-links" not in MOVED_WORDS and BY_PATH[("references", "suggest-links")].cli_function
 
@@ -154,9 +155,23 @@ def test_remove_label_deletes_the_relation_and_refuses_one_that_is_not_a_label()
                                   "subjectId": "ref-1", "objectId": "cat-1", "metadata": "{}"})
     site.put("SemanticRelation", {"id": "rel-2", "predicate": "related_to", "relationTypeKey": "related_to", "subjectKind": "reference", "objectKind": "reference"})
     with pytest.raises(InvalidArgument, match="not an authoritative_label"):
-        run_hosted("references remove-label", {"relation": "rel-2"}, site)
-    answer = run_hosted("references remove-label", {"relation": "rel-1"}, site)
+        run_hosted("references remove-label", {"relation": "rel-2"}, site, site_admin=True)
+    answer = run_hosted("references remove-label", {"relation": "rel-1"}, site, site_admin=True)
     assert answer["exitCode"] == 0 and site.deleted == [("SemanticRelation", "rel-1")]
+
+
+def test_remove_label_is_refused_for_an_editor_and_an_admins_agent_quotes_its_instruction():
+    site = seeded_site()
+    site.put("SemanticRelation", {"id": "rel-1", "predicate": "authoritative_label", "relationTypeKey": "authoritative_label", "subjectKind": "reference", "objectKind": "category",
+                                  "subjectId": "ref-1", "objectId": "cat-1", "metadata": "{}"})
+    with audit_captured() as records, pytest.raises(ToolForbidden, match="admin group"):
+        run_hosted("references remove-label", {"relation": "rel-1"}, site)
+    assert records[-1]["outcome"] == "refused"
+    with pytest.raises(InvalidArgument, match="on-instruction-of"):
+        run_hosted("references remove-label", {"relation": "rel-1"}, site, principal=AGENT, site_admin=True)
+    assert site.deleted == []
+    instructed = {"relation": "rel-1", "onInstructionOf": "Ada", "quote": "take that label off"}
+    assert run_hosted("references remove-label", instructed, site, principal=AGENT, site_admin=True)["exitCode"] == 0 and len(site.deleted) == 1
 
 
 def test_list_link_problems_names_the_reference_it_audited_on_both_surfaces():

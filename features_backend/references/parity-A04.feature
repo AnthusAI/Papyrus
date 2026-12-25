@@ -1,6 +1,6 @@
 Feature: Reference duplicates, predictions and reviews of curation run on the caller's own sign-in
   Eight references verbs run from the command line and from the hosted papyrus tools with no AWS login. Both go through the same function and answer the same.
-  An editor reads and reviews; an admin merges, retires and queues; an agent doing an admin write names whose instruction it followed.
+  An editor reads and reviews curation; an admin settles a classification prediction, retires and queues; an agent doing an admin write names whose instruction it followed.
 
   Scenario: An editor lists duplicates and both surfaces answer the same
     Given a signed-in editor on a site with two References that share an address

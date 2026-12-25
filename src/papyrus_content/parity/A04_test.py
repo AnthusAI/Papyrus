@@ -66,10 +66,10 @@ def test_the_module_moves_eight_verbs_and_leaves_merge_duplicate_identifiers_in_
     assert BY_PATH[("references", "merge-duplicate-identifiers")].cli_function
 
 
-def test_each_verb_declares_the_least_role_the_work_item_names():
+def test_each_verb_declares_the_least_role_the_site_already_gives():
     assert {words: declaration.least_role for words, declaration in MOVED.items()} == LEAST_ROLE_OF_VERB
     assert {words for words, role in LEAST_ROLE_OF_VERB.items() if role == ADMIN} == {
-        "references retire-junk-suggestions", "references queue-predictions", "references queue-enrichment"}
+        "references review-classification", "references retire-junk-suggestions", "references queue-predictions", "references queue-enrichment"}
 
 
 def test_an_editor_reads_duplicates_and_the_answer_is_the_same_from_the_command_line_and_the_hosted_tools(staff_class):
@@ -123,11 +123,15 @@ def test_listing_predictions_works_for_an_editor_and_refuses_a_local_steering_fl
     assert refused.value.field == "corpusKey"
 
 
-def test_the_relevance_audit_and_the_classification_review_are_offered_to_editors(staff_class):
+def test_the_relevance_audit_is_offered_to_editors_and_the_classification_review_to_admins_only(staff_class):
     audit = run_command(PERSON, verb_of(staff_class, "references audit-relevance"), {"json": True}, staff=staff_for(staff_class, admin=False))
     assert audit["exitCode"] == 0 and "json" in audit
-    with pytest.raises(InvalidArgument):
-        run_command(PERSON, verb_of(staff_class, "references review-classification"), {"relation": "x"}, staff=staff_for(staff_class, admin=False))
+    verb = verb_of(staff_class, "references review-classification")
+    with audit_captured() as records, pytest.raises(ToolForbidden, match="admin group"):
+        run_command(PERSON, verb, {"relation": "x", "action": "reject"}, staff=staff_for(staff_class, admin=False))
+    assert records[-1]["outcome"] == "refused"
+    with pytest.raises(InvalidArgument, match="action"):
+        run_command(PERSON, verb, {"relation": "x", "action": "defer"}, staff=staff_for(staff_class, admin=True))
 
 
 def test_a_flag_that_chooses_a_backend_is_not_accepted_by_a_verb_that_does_not_declare_it(staff_class):

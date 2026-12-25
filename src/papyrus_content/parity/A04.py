@@ -6,6 +6,9 @@ Each verb runs the function it always ran, through the adapter, on the caller's 
   Reference directly under a fixed label).
 * ``references list-predictions`` reads a local steering config when asked for a corpus key; a hosted call has none, so it is refused rather than answered for every corpus.
 
+An editor may run each verb whose reads and mutations the site already admits editors to. ``references review-classification`` deletes a rejected prediction's
+``SemanticRelation`` row directly, which the site admits no editor to, so it is for the admin group.
+
 ``references merge-duplicate-identifiers`` stays in the ledger: its function always loads the local steering config, which a hosted call cannot have.
 """
 from __future__ import annotations
@@ -23,7 +26,7 @@ LEAST_ROLE_OF_VERB = {
     "references list-predictions": EDITOR,
     "references audit-relevance": EDITOR,
     "references review-curation": EDITOR,
-    "references review-classification": EDITOR,
+    "references review-classification": ADMIN,
     "references retire-junk-suggestions": ADMIN,
     "references queue-predictions": ADMIN,
     "references queue-enrichment": ADMIN,

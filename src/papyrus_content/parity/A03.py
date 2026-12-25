@@ -1,8 +1,9 @@
 """Work item A03: reference curation, moved onto the caller's own site sign-in.
 
 Seven verbs of the ``references`` group run their existing command-line function unchanged on the caller's token through the parity adapter, so a signed-in person, an
-agent and the hosted tools all get the same answer with no AWS credentials. Each is single-record or single-corpus curation, so the least role is editor. A bulk
-acceptance is capped by the number of corpora one call may name.
+agent and the hosted tools all get the same answer with no AWS credentials. An editor may run each verb whose reads and mutations the site already admits editors to.
+``remove-label`` deletes a ``SemanticRelation`` row directly, which the site admits no editor to, so it is for the admin group. A bulk acceptance is capped by the number
+of corpora one call may name.
 
 ``references suggest-links`` is not moved: its function builds its own S3 Vectors provider from AWS credentials and a vector index ARN, which the caller's token cannot
 supply, so it stays in the ledger.
@@ -11,7 +12,7 @@ from __future__ import annotations
 
 from ..grammar.references import VERBS as REFERENCE_VERBS
 from .adapter import module_parts, move_wrapped_verb
-from .roles import EDITOR, ParityDeclaration
+from .roles import ADMIN, EDITOR, ParityDeclaration
 
 MOVED_WORDS = (
     "references create-concept",
@@ -24,6 +25,7 @@ MOVED_WORDS = (
 )
 MOST_CORPORA_IN_ONE_ACCEPT_LINKED_CALL = 3
 ACCEPT_LINKED_WORDS = "references accept-linked"
+WORDS_FOR_THE_ADMIN_GROUP = frozenset({"references remove-label"})
 
 
 def _wrapped_verb(words: str):
@@ -47,8 +49,7 @@ def _capped_accept_linked(move):
 
 
 def _moves():
-    declaration = ParityDeclaration(least_role=EDITOR)
-    moves = [move_wrapped_verb(_wrapped_verb(words), declaration) for words in MOVED_WORDS]
+    moves = [move_wrapped_verb(_wrapped_verb(words), ParityDeclaration(least_role=ADMIN if words in WORDS_FOR_THE_ADMIN_GROUP else EDITOR)) for words in MOVED_WORDS]
     return [_capped_accept_linked(move) if move.words == ACCEPT_LINKED_WORDS else move for move in moves]
 
 
