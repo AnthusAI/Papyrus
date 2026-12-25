@@ -651,6 +651,21 @@ class AsynchronousPublishTest(LockTableCase):
             handler.handler({"projectionTask": {"task": "freshness-check"}}, None)
         self.assertEqual(invoked, [{"projectionTask": {"task": "drain"}}])
 
+    def test_on_a_shared_stack_the_freshness_check_schedules_nothing_and_says_so_loudly(self) -> None:
+        job, _joined = self.jobs.request("__item-pages__", None)
+        self.jobs.start("__item-pages__", job["jobId"])
+        self.jobs.pause("__item-pages__", job["jobId"], "story-5")
+        paused_at = self.jobs.clock()
+        real_check = handler.freshness_check
+        printed: list[str] = []
+        asked_before = len(self.scheduled)
+        with mock.patch.dict("os.environ", {"PAPYRUS_TENANCY_MODE": "shared"}), \
+                mock.patch("builtins.print", side_effect=lambda *args, **kwargs: printed.append(" ".join(map(str, args)))), \
+                mock.patch.object(handler, "freshness_check", side_effect=lambda jobs: real_check(jobs, clock=lambda: paused_at + 3 * 60)):
+            handler.handler({"projectionTask": {"task": "freshness-check"}}, None)
+        self.assertEqual(len(self.scheduled), asked_before)
+        self.assertTrue([line for line in printed if "papyrus_freshness_sweep_cannot_schedule_on_shared_stack" in line])
+
     def test_a_build_task_that_still_raises_names_its_task_in_the_failure(self) -> None:
         with mock.patch.object(handler, "_run_projection_task", side_effect=self.busy_site()):
             with self.assertRaises(handler.ProjectionTaskFailed) as raised:

@@ -9,7 +9,7 @@ from typing import Any
 from papyrus_content import request_meter
 from papyrus_content.edge_invalidation import distribution_ids_from_environment, invalidate_revalidated_paths
 from papyrus_content.graphql_authoring import create_authoring_client
-from papyrus_content.tenant_context import TenantContextRefusal, acting_for, build_event_tenant_context, build_invocation_tenant_context, current_tenant_context
+from papyrus_content.tenant_context import acting_for, build_event_tenant_context, build_invocation_tenant_context, current_tenant_context
 from papyrus_content.markus_renderer.body_features import install_body_features
 from papyrus_content.markus_renderer.derive import derive_body
 from papyrus_content.projection.deploy_render import deploy_render_shell, drift_metric_line, queued_metric_line
@@ -200,10 +200,7 @@ def send_to_projection_dead_letter_queue(task: dict, error: str) -> None:
 
 def stamped_with_tenant(task: dict) -> dict:
     """A task carries the tenant of the call that scheduled it, so a shared stack's later invocation names it (a dedicated stack with no tenant adds nothing)."""
-    try:
-        tenant_id = current_tenant_context().tenant_id
-    except TenantContextRefusal:
-        return task   # the scheduled freshness check acts for no tenant, and still has to ask for the drain it finds waiting
+    tenant_id = current_tenant_context().tenant_id
     return {**task, "tenantId": tenant_id} if tenant_id else task
 
 
@@ -771,7 +768,7 @@ def pass_paused_too_long(jobs, result: dict) -> bool:
     return paused_for is not None and paused_for >= PAUSED_PASS_SWEEP_MINUTES and bool((jobs.status(ITEM_PAGES_JOB) or {}).get(RESUME_AFTER))
 
 
-def run_freshness_check() -> dict:
+def run_freshness_check(*, may_schedule: bool = True) -> dict:
     """The scheduled freshness check (PPY-2d24fe): how long the site's oldest unfinished build has waited, as the metric its alarm watches.
     Reads the lock table by key only. A failure raises, so the invocation is dead-lettered and the dead-letter alarm says so."""
     jobs = publish_jobs_from_environment()
@@ -780,7 +777,10 @@ def run_freshness_check() -> dict:
     result = freshness_check(jobs)
     print(freshness_metric_line(result))
     if result["oldestMinutes"] >= SWEEP_AFTER_MINUTES or pass_paused_too_long(jobs, result):
-        after_release(jobs)   # whatever is waiting this long lost its holder, or was deferred as the holder let go: ask for it again
+        if may_schedule:
+            after_release(jobs)
+        else:
+            print(json.dumps({"event": "papyrus_freshness_sweep_cannot_schedule_on_shared_stack", "oldestMinutes": result["oldestMinutes"], "waiting": result["waiting"][:10]}))   # whatever is waiting this long lost its holder, or was deferred as the holder let go: ask for it again
     return {"ok": True, **result}
 
 
@@ -1967,8 +1967,13 @@ def _handle(event, context=None):
                                           schedule=schedule_projection_task, projects=projection_configured, previews=draft_previews_on)
     if PROJECTION_TASK_KEY in event:   # a task the platform invoked: on a shared stack it names its tenant, like any IAM-signed call
         task = event[PROJECTION_TASK_KEY]
-        if task.get("task") == FRESHNESS_TASK:   # the scheduled freshness check reads only the lock table, for no tenant
-            return run_freshness_check()
+        if task.get("task") == FRESHNESS_TASK:   # the scheduled freshness check reads only the lock table
+            from papyrus_content.tenancy import is_shared_stack
+
+            if is_shared_stack():   # no tenant is named, so it must never drain as one: it measures, and says so loudly when it would have asked for a drain
+                return run_freshness_check(may_schedule=False)
+            with acting_for(build_invocation_tenant_context(None)):   # a dedicated stack acts for its one tenant, as every other task does
+                return run_freshness_check()
         with acting_for(build_invocation_tenant_context(task.get("tenantId"))):
             return run_projection_task(task, context)
     if "referenceNeighbours" in event:   # asked by the vote's own function (category-action), which signs no GraphQL call: the neighbourhood the vote records
