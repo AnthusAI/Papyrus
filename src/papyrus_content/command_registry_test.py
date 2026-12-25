@@ -678,7 +678,7 @@ def test_system_read_verbs_are_reads_and_operator_verbs_are_cli_only():
     moved_system_operator_verbs = [words for words in words_of_verbs_moved_by_parity_modules() if words.startswith("system ")]
     assert len(operators) + len(moved_system_operator_verbs) >= 27 and len(operators) <= 27
     assert all(verb.lane == OPERATOR_WRITE and not verb.route and verb.noun == "system" for verb in operators)
-    assert {verb.words for verb in GRAMMAR if verb.noun == "system" and verb.lane == OPERATOR_WRITE} - {verb.words for verb in operators} == {"system search-document rebuild", "system config start-spime-history", "system config set-spime-mode", "system authority digest", "system release verify", *ANALYSIS_WRITES}
+    assert {verb.words for verb in GRAMMAR if verb.noun == "system" and verb.lane == OPERATOR_WRITE} - {verb.words for verb in operators} == {"system search-document rebuild", "system authority digest", "system release verify", *ANALYSIS_WRITES} - frozenset(words_of_verbs_moved_by_parity_modules())
 
 
 # --- the remaining editorial groups (PPY-e509d3) -----------------------------------------------------------------------------------------------------

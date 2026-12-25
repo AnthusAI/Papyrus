@@ -16,11 +16,14 @@ SESSION_VERBS_MOVED_ONTO_BOTH_SURFACES = tuple(name for name in SESSION if name 
 SESSION_VERBS_STILL_WRAPPING_A_COMMAND_LINE_FUNCTION = tuple(name for name in SESSION if name not in PARITY.declarations)
 
 
+def _belongs_to_this_slice(noun: str, words: str) -> bool:
+    groups = {*SESSION_VERBS_STILL_WRAPPING_A_COMMAND_LINE_FUNCTION, "pods"}
+    return noun in groups or words.startswith(("system analysis", "system cyclotron", "system account", "system site", "figures download", "figures publish"))
+
+
 def _wrapped() -> list:
     """Every verb of this slice that wraps a command-line function."""
-    groups = {*SESSION_VERBS_STILL_WRAPPING_A_COMMAND_LINE_FUNCTION, "pods"}
-    return [verb for verb in GRAMMAR if verb.cli_function and (verb.noun in groups or verb.words.startswith(("system analysis", "system cyclotron", "system account", "system site",
-                                                                                                                 "figures download", "figures publish")))]
+    return [verb for verb in GRAMMAR if verb.cli_function and _belongs_to_this_slice(verb.noun, verb.words)]
 
 
 @pytest.fixture(autouse=True)
@@ -55,7 +58,8 @@ def test_the_wrapped_verbs_answer_help_with_lane_and_writes_and_never_run(monkey
 
     monkeypatch.setattr(grammar_cli, "_call_function", boom)
     verbs = _wrapped()
-    assert len(verbs) >= 32 - len(SESSION_VERBS_MOVED_ONTO_BOTH_SURFACES)
+    words_moved_out_of_this_slice = [words for words in PARITY.declarations if _belongs_to_this_slice(words.split()[0], words) and words not in SESSION_VERBS_MOVED_ONTO_BOTH_SURFACES]
+    assert len(verbs) >= 32 - len(SESSION_VERBS_MOVED_ONTO_BOTH_SURFACES) - len(words_moved_out_of_this_slice)
     for verb in verbs:
         status, out, err = run(*verb.path, "--help", enforce_root_guard=lambda args: (_ for _ in ()).throw(AssertionError("root guard")))
         assert status == 0 and "Lane:" in out and ("Writes:" in out or "Reads only" in out or "Changes the site" in out) and out.startswith("Usage: papyrus "), (verb.words, out, err)

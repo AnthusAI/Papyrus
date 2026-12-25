@@ -50,3 +50,11 @@ Trend stories come from the weekly snapshot and need real news and new evidence.
 ## The editor agent selects the best ideas
 
 - [The editor agent picks only the best ideas under a rate limit](idea-selection.feature)
+
+## Not yet placed in the reading order
+
+Added by scripts/generate_feature_chapters.py. Move each entry into the group it belongs to, and say in your own words what it specifies.
+
+<!-- generated:chapter-features -->
+- [Edition planning, dispatch and purge and the idea decision export run from the command line and the hosted tools on the caller's own sign-in](parity-A09.feature)
+<!-- /generated:chapter-features -->

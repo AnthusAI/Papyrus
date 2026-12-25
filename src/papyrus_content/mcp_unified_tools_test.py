@@ -181,7 +181,7 @@ def test_a_failure_from_the_site_carries_the_commands_usage_line():
 def test_tool_descriptions_stay_within_the_layer_0_budget():
     for tool in list_tools(PRINCIPAL, staff=Recorder()):
         if tool["name"] in ("papyrus", "papyrus_write"):
-            assert len(tool["description"].split()) <= 245, tool["name"]   # each group adds a summary to the description: 200 words fitted the first ten groups, the four visual and system groups add about 28, and files about 11
+            assert len(tool["description"].split()) <= 270, tool["name"]   # each group adds a summary to the description: 200 words fitted the first ten groups, the four visual and system groups add about 28, files about 11, and the session, editions and readers groups about 21
     papyrus = next(tool for tool in list_tools(PRINCIPAL, staff=Recorder()) if tool["name"] == "papyrus")
     assert "knowledge (Concepts, sections, doctrine and relations)" in papyrus["description"]
 

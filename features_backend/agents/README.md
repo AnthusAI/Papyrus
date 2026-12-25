@@ -158,4 +158,7 @@ Added by scripts/generate_feature_chapters.py. Move each entry into the group it
 - [Editors and their agents raise, withdraw and follow review requests on their own sign-in](parity-A01.feature)
 - [Assignment verbs a person works run on the caller's own sign-in from the command line and the hosted tools](parity-A02.feature)
 - [The assignment reads an agent makes run on the caller's own sign-in from both surfaces](parity-A18.feature)
+- [Editors and their agents raise, withdraw and follow review requests on their own sign-in](parity-A01.feature)
+- [Assignment verbs a person works run on the caller's own sign-in from the command line and the hosted tools](parity-A02.feature)
+- [The assignment reads an agent makes run on the caller's own sign-in from both surfaces](parity-A18.feature)
 <!-- /generated:chapter-features -->
