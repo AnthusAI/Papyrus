@@ -1,4 +1,4 @@
-"""In-memory services for the doors' tests and Gherkin steps: a hold, a create-only audit store and a site API holding Messages."""
+"""In-memory services for the doors' tests and Gherkin steps: a hold, a create-only audit store and a site API holding Messages, References and their attachments."""
 from __future__ import annotations
 
 import copy
@@ -18,6 +18,9 @@ class DoorWorld:
         self.hold: Any = {"held": False, "since": None}
         self.records: dict[str, dict[str, Any]] = {}
         self.messages: dict[str, dict[str, Any]] = {}
+        self.references: dict[str, dict[str, Any]] = {}
+        self.attachments: dict[str, dict[str, Any]] = {}
+        self.attachment_writes: list[tuple[str, dict[str, Any]]] = []
         self.updates: list[dict[str, Any]] = []
         self.logged: list[dict[str, Any]] = []
         self.record_failure: Exception | None = None
@@ -26,6 +29,10 @@ class DoorWorld:
     def add_submission(self, message_id: str, **fields: Any) -> None:
         self.messages[message_id] = {"id": message_id, "messageKind": "form_submission", "status": "active", "summary": "A question", "content": "Hello",
                                      "metadata": json.dumps({"formId": "contact"}), "updatedAt": "2026-12-01T00:00:00Z", **fields}
+
+    def add_reference(self, reference_id: str, **fields: Any) -> None:
+        self.references[reference_id] = {"id": reference_id, "lineageId": reference_id, "versionNumber": 1, "versionState": "current", "title": "A page",
+                                         "sourceUri": f"https://{reference_id}.example.org/page", **fields}
 
     def read_hold(self) -> Any:
         if isinstance(self.hold, Exception):
@@ -40,8 +47,21 @@ class DoorWorld:
         self.records[key] = copy.deepcopy(record)
 
     def get_record(self, model: str, record_id: str) -> dict[str, Any] | None:
-        assert model == "Message"
-        return copy.deepcopy(self.messages.get(record_id))
+        rows = {"Message": self.messages, "Reference": self.references, "ReferenceAttachment": self.attachments}[model]
+        return copy.deepcopy(rows.get(record_id))
+
+    def create_record_if_absent(self, model: str, payload: dict[str, Any]) -> bool:
+        assert model == "ReferenceAttachment"
+        if self.concurrent_change or payload["id"] in self.attachments:
+            return False
+        self.attachments[payload["id"]] = copy.deepcopy(payload)
+        self.attachment_writes.append(("create", copy.deepcopy(payload)))
+        return True
+
+    def update_record(self, model: str, payload: dict[str, Any]) -> None:
+        assert model == "ReferenceAttachment"
+        self.attachments[payload["id"]].update(copy.deepcopy(payload))
+        self.attachment_writes.append(("update", copy.deepcopy(payload)))
 
     def update_record_if(self, model: str, payload: dict[str, Any], condition: dict[str, Any]) -> bool:
         assert model == "Message"

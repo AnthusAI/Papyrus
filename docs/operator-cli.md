@@ -398,7 +398,7 @@ Sources the newsroom has collected, to accept or reject.
 | `papyrus references refresh-summary --reference VALUE [--max-tokens N] [--summary-text VALUE] [--source-text VALUE] [--source-text-file VALUE] [--model VALUE] [--dry-run] [--refresh]` | Write a new summary for one Reference. | operator | CLI only |
 | `papyrus references summarize-corpus --corpus-key VALUE [--budgets VALUE] [--only-missing VALUE] [--max-count N] [--max-parallel N] [--scan-limit N] [--model VALUE] [--dry-run] [--refresh]` | Write summaries for every Reference that has none. | operator | CLI only |
 | `papyrus references delete-legacy-summaries --reference VALUE [--dry-run]` | Delete summaries written in the old format. | operator | CLI only |
-| `papyrus references enrich-images [--corpus VALUE] [--limit N] [--refresh] [--dry-run]` | Find an image for each Reference that has none. | operator | CLI only |
+| `papyrus references enrich-images [--corpus VALUE] [--limit N] [--refresh] [--dry-run]` | Find an image for each Reference that has none. | editorial | MCP and CLI |
 | `papyrus references queue-enrichment [--site VALUE] [--corpus-key VALUE] [--dry-run] [--on-instruction-of VALUE] [--quote VALUE]` | Queue image enrichment for References that need it. | editorial | MCP and CLI |
 | `papyrus references accept-linked --corpus-key VALUE [--agent VALUE] [--dry-run] [--json]` | Accept every pending Reference already linked to a Story or Concept. | editorial | MCP and CLI |
 | `papyrus references promote-to-article [<reference>] --section VALUE [--actor-label VALUE] [--dry-run]` | Save a draft article from a monitor record's Reference. | editorial | MCP and CLI |

@@ -7,12 +7,6 @@
       "lane": "cli",
       "tracked": "PPY-d1e3bf"
     },
-    "references enrich-images": {
-      "category": "move",
-      "reason": "Not moved: it writes the preview ReferenceAttachment (createReferenceAttachment and updateReferenceAttachment), a model the site gives editors read access to only, and it fetches each Reference's page for its image. To move it needs the staff door operation reference.preview with four new AppSync grants (Query/getReference, Query/getReferenceAttachment, Mutation/createReferenceAttachment, Mutation/updateReferenceAttachment: grant 5 of the GW5 design), which this item may not add.",
-      "lane": "operator-write",
-      "tracked": "PPY-d1e3bf"
-    },
     "reviews mark-submission-handled": {
       "category": "move",
       "reason": "Not moved: it updates a Message row (status, handledAt, handledBy, handledNote), and the site gives editors and admins read access to Message only, so no person's token can do it. To move it needs the staff door operation submission.mark_handled with two new AppSync grants (Query/getMessage and Mutation/updateMessage: grant 3 of the GW5 design), writing only those four columns and taking handledBy from the token; this item may not add them.",

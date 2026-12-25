@@ -66,10 +66,16 @@ const siteFields = {
   Effect: "Allow",
   Resource: ["Query/fields/getMessage", "Mutation/fields/updateMessage"].map((field) => `arn:aws:appsync:us-east-1:123456789012:apis/api123/types/${field}`),
 };
+const previewFields = {
+  Action: "appsync:GraphQL",
+  Effect: "Allow",
+  Resource: ["Query/fields/getReference", "Query/fields/getReferenceAttachment", "Mutation/fields/createReferenceAttachment", "Mutation/fields/updateReferenceAttachment"]
+    .map((field) => `arn:aws:appsync:us-east-1:123456789012:apis/api123/types/${field}`),
+};
 const byAction = (statements: Record<string, unknown>[]) => [...statements].sort((left, right) => String(left.Action).localeCompare(String(right.Action)));
 
 const site = wired();
-assert.deepEqual(byAction(site.statementsOf("StaffDoor")), [siteFields, holdRead, auditPut("example-site")], "the staff door holds lines 1, 2 and 3 and nothing else");
+assert.deepEqual(byAction(site.statementsOf("StaffDoor")), [siteFields, previewFields, holdRead, auditPut("example-site")], "the staff door holds lines 1, 2, 3 and 5 and nothing else");
 assert.deepEqual(byAction(site.statementsOf("AdminDoor")), [holdRead, auditPut("example-site")], "the admin door holds lines 12 and 13 and nothing else");
 assert.equal(site.environmentOf("StaffDoor").PAPYRUS_GRAPHQL_ENDPOINT, "https://example.test/graphql");
 assert.equal(site.environmentOf("AdminDoor").PAPYRUS_GRAPHQL_ENDPOINT, undefined, "the admin door is not told of an API it may not call");
@@ -89,7 +95,7 @@ assert.throws(() => wired({ tenantId: "al*ha" }), /audit folder/);
 const backendSource = fs.readFileSync(new URL("../amplify/site-backend.ts", import.meta.url), "utf8");
 assert.match(backendSource, /if \(tenancyMode !== "shared"\) \{\n\s+wireStaffOperations\(/, "a shared stack's doors are given no right");
 
-assert.deepEqual(readDoorGrants().map((grant) => grant.line).sort((left, right) => left - right), [1, 2, 3, 12, 13], "the approved lines and no other");
+assert.deepEqual(readDoorGrants().map((grant) => grant.line).sort((left, right) => left - right), [1, 2, 3, 5, 12, 13], "the approved lines and no other");
 const directory = fs.mkdtempSync(path.join(os.tmpdir(), "papyrus-door-grants-"));
 try {
   const file = path.join(directory, "X01.json");
