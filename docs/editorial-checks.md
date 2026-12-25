@@ -109,6 +109,17 @@ judgment") and listed beside the editor, grouped by policy. An editor can apply 
 deterministic fix, ask for rewrite options for a finding or for any selected text
 (with an optional note), mark an unsure finding as a real problem, or dismiss it
 with a reason. Publishing is never blocked: open findings only produce a warning.
+
+**The copy-edit step's flags.** On a Story's checklist the copy-edit step lists the
+flags it waits on: each open violation or review finding of warning or error severity
+of the working version, with a Dismiss that asks for a reason, and the dismissed ones
+with their reason, who dismissed them and when. When the step cannot close, the panel
+says which flags are open. The panel reads them with the `copyEditFlags` query and
+dismisses with the `dismissFinding` mutation of the site's content function; both run
+the same `dismiss_on_version` as `papyrus guidelines findings dismiss`, so the reason
+lands in the version's `findingDismissals` metadata the same way. The person's name
+comes from their own profile, never from the request
+(`features_backend/stories/copy-edit-flags.feature`).
 Administration has an Editorial checks panel for policies (including the
 AI-writing tells starter pack, a "try it" box and drafted judgment questions),
 settings and recalibration.
