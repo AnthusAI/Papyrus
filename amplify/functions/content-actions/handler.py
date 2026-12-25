@@ -9,7 +9,7 @@ from typing import Any
 from papyrus_content import request_meter
 from papyrus_content.edge_invalidation import distribution_ids_from_environment, invalidate_revalidated_paths
 from papyrus_content.graphql_authoring import create_authoring_client
-from papyrus_content.tenant_context import acting_for, build_event_tenant_context, build_invocation_tenant_context, current_tenant_context
+from papyrus_content.tenant_context import TenantContextRefusal, acting_for, build_event_tenant_context, build_invocation_tenant_context, current_tenant_context
 from papyrus_content.markus_renderer.body_features import install_body_features
 from papyrus_content.markus_renderer.derive import derive_body
 from papyrus_content.projection.deploy_render import deploy_render_shell, drift_metric_line, queued_metric_line
@@ -200,7 +200,10 @@ def send_to_projection_dead_letter_queue(task: dict, error: str) -> None:
 
 def stamped_with_tenant(task: dict) -> dict:
     """A task carries the tenant of the call that scheduled it, so a shared stack's later invocation names it (a dedicated stack with no tenant adds nothing)."""
-    tenant_id = current_tenant_context().tenant_id
+    try:
+        tenant_id = current_tenant_context().tenant_id
+    except TenantContextRefusal:
+        return task   # the scheduled freshness check acts for no tenant, and still has to ask for the drain it finds waiting
     return {**task, "tenantId": tenant_id} if tenant_id else task
 
 
