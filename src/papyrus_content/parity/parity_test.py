@@ -58,10 +58,9 @@ def staff_of(staff_class, *, admin):
 
 
 def test_with_no_parity_module_in_the_package_the_registry_and_grammar_are_the_ones_given():
-    assert discover() == ()
-    assert command_registry.PARITY.module_names == () and command_registry.PARITY.handlers == {}
     unchanged = merge((), registry=REGISTRY, grammar=GRAMMAR, groups=GROUPS)
     assert unchanged.registry is REGISTRY and unchanged.grammar is GRAMMAR
+    assert unchanged.module_names == () and unchanged.handlers == {} and unchanged.new_commands == ()
 
 
 def test_discovery_finds_each_module_of_a_package_and_skips_packages_support_and_private_modules(tmp_path, monkeypatch):
