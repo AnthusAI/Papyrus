@@ -14,9 +14,17 @@
       "type": "relates-to"
     }
   ],
-  "comments": [],
+  "comments": [
+    {
+      "id": "0c4e8a52-3b7d-4f19-8e6a-5d1f9b2c7a30",
+      "author": "claude",
+      "text": "First live attach on Machines on Machines (2026-12-25): a 1.8 MB, 57-page PDF attached on the first try, 165,286 characters through page 57. The upload address was reachable from the session, so the send-in-parts follow-up is dropped. It found that references text show still described the replaced web capture (truncated, html, no page count); fixed so replaced text is described by its own source.",
+      "created_at": "2026-12-25T19:19:55.482725Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-25T15:47:06.447862Z",
-  "updated_at": "2026-12-25T15:47:06.447862Z",
+  "updated_at": "2026-12-25T19:19:55.482725Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

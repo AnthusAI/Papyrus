@@ -115,6 +115,7 @@ def request_for(context, trigger):
 def start(context, request, policy=None):
     def execute(*args, **kwargs):
         context.executed.append(request["wakeKey"])
+        context.record_while_the_procedure_ran = dict(context.client.records["run-for-" + request["wakeKey"]])
         return {"success": True, "output": {"title": "x"}, "seconds": 1}
 
     context.s3.reads.clear(), context.client.queries.clear()
@@ -227,3 +228,9 @@ def refused_no_location(context):
 @then("the run record belongs to the automation")
 def belongs_to_automation(context):
     assert record(context)["automationId"] == context.automation_id, record(context)
+
+
+@then('the run record named the responsibility "{responsibility}" and policy version {version:d} while the procedure ran')
+def named_while_running(context, responsibility, version):
+    named = context.record_while_the_procedure_ran
+    assert (named.get("responsibility"), named.get("policyVersion")) == (responsibility, version), named

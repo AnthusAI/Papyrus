@@ -79,7 +79,7 @@ from .markus_export_commands import content_export_published
 from .backend_copy_commands import content_copy_backend
 from .markus_import_commands import content_import_markus
 from .tenant_adoption_commands import content_adopt_tenant_data
-from .tenant_field_backfill_commands import content_backfill_tenant_id
+from .tenant_field_backfill_commands import content_backfill_tenant_id, content_clear_tenant_id
 from .preview_upload_commands import content_upload_preview
 from .project_commands import content_project
 from .command_registry import GENERATED_CLI_ROUTES
@@ -101,6 +101,7 @@ PORTED_COMMANDS = GENERATED_CLI_ROUTES | frozenset(
         "content:import-markus",
         "content:adopt-tenant-data",
         "content:backfill-tenant-id",
+        "content:clear-tenant-id",
         "content:publish",
         "content:publish-gate",
         "content:unpublish",
@@ -189,6 +190,8 @@ def dispatch(group: str, command: str, flags: list[str]) -> None:
         content_adopt_tenant_data(flags)
     elif route == "content:backfill-tenant-id":
         content_backfill_tenant_id(flags)
+    elif route == "content:clear-tenant-id":
+        content_clear_tenant_id(flags)
     elif route == "content:publish":
         content_publish(flags)
     elif route == "content:publish-gate":
@@ -880,6 +883,7 @@ def print_usage() -> None:
     print("  content renditions (--backfill | --source <srcPath>) [--dry-run] [--media-bucket B] [--function-name F] [--workers N] [--json]  (signed in with `papyrus login` and no --function-name it needs no AWS login: it asks the site's image function through the editor's own bucket access),")
     print("  content markus-derive (--file article.md | --stdin) [--emit-ir],")
     print("  content adopt-tenant-data --tenant ID [--models A,B] [--apply] [--json]  (dry run unless --apply; adopts pre-tenant rows),")
+    print("  content clear-tenant-id --ids A,B [--model Automation] [--apply] [--json]  (dry run unless --apply; on a site with no tenant, removes only the tenantId of the named rows),")
     print("  content backfill-tenant-id --tenant ID [--models A,B] [--apply] [--json]  (dry run unless --apply; stamps tenantId on rows written without one, so the tenantId indexes list them),")
     print("  content import-markus --content-dir DIR [--article-dirs a,b] [--draft-dirs drafts=articles] [--aliases-file F] [--image-source-dir D] [--bucket B] [--tenant ID] [--no-publish] [--force] [--dry-run] [--rebuild-app-id ID] [--json],")
     print("  content publish-gate show | set --approval required|not_required [--dry-run] [--json]  (the site's publish approval setting; default not_required),")
