@@ -242,6 +242,7 @@ def schedules_command(argv: list[str], stdout: TextIO | None = None, client_fact
         result = schedules.reconcile_site(sqs, scheduler, rows, site, reader=(reader_factory or monitoring_reader_from_environment)(),
                                           endpoint=os.environ.get("PAPYRUS_GRAPHQL_ENDPOINT") or None, apply=not (dry_run or check), lists=lists,
                                           site_origin=public_origin.from_environment(os.environ), site_urls=_story_urls(os.environ),
+                                          deploy_site=_deploy_site(site, os.environ),
                                           only_entry=(entry if entry.startswith(schedules.ENTRY_PREFIX) else schedules.entry_name(entry)) if entry else None, as_if_enabled=as_if_enabled)
     except (schedules.ScheduleError, schedules.CronError, ValueError) as error:
         return refuse(str(error))
@@ -253,6 +254,16 @@ def schedules_command(argv: list[str], stdout: TextIO | None = None, client_fact
                       + ". The deploy reconciles them (papyrus procedures sync-schedules).", "constraint_conflict")
     warnings = [] if result["groupDeployed"] else [f"The schedule group {result['group']} is not deployed yet, and no agent needs one."]
     return finish({"ok": True, "op": "agents_schedules", "result": {"action": action, **result}, "warnings": warnings}, 0)
+
+
+def _deploy_site(site: str, environment) -> dict[str, str]:
+    """What the site's own deploy knows that a site-wide agent's tick needs: the site's publication id, its endpoint, its tenant and its bucket (the same the site's change feeds are
+    given), and the model key parameter when the deploy names one. Nothing here depends on a monitor's router entry."""
+    from papyrus_content.env import storage_bucket_from_amplify_outputs
+
+    facts = {"publicationId": site, "appsyncEndpoint": environment.get("PAPYRUS_GRAPHQL_ENDPOINT"), "tenantId": environment.get("PAPYRUS_TENANT_ID"),
+             "siteBucket": storage_bucket_from_amplify_outputs(), "openaiKeyParameter": environment.get("PAPYRUS_OPENAI_KEY_PARAMETER")}
+    return {name: str(value).strip() for name, value in facts.items() if value and str(value).strip()}
 
 
 def listeners_command(argv: list[str], stdout: TextIO | None = None, client_factory=None, site_store_factory=None) -> int:
