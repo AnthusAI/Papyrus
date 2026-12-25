@@ -1572,9 +1572,9 @@ class PapyrusGraphQLAuthoringClient:
 
     def list_by_index(
         self, index_name: str, key_value: str, *, limit: int = 100, sort_eq: str | None = None, sort_condition: dict[str, Any] | None = None,
-        max_items: int | None = None
+        max_items: int | None = None, fields: str | None = None
     ) -> list[dict[str, Any]]:
-        """Every row of one index partition. ``sort_eq`` (for an index whose definition names a ``sortKey``) keeps only the rows with that sort value;
+        """Every row of one index partition. ``fields`` names the columns to read instead of the index's whole selection, for a reader of a big partition that needs a few. ``sort_eq`` (for an index whose definition names a ``sortKey``) keeps only the rows with that sort value;
         ``sort_condition`` keeps the rows whose sort value meets one key condition (``{"le": value}``, ``{"between": [low, high]}``): a key condition, so only
         those rows are read. ``max_items`` stops the read once that many rows are in hand (the first ones in sort order, oldest first), so a bounded
         reader never pages through a whole partition."""
@@ -1589,7 +1589,7 @@ class PapyrusGraphQLAuthoringClient:
         query = _index_query(
             definition["field"],
             definition["partitionKey"],
-            definition["fields"],
+            fields or definition["fields"],
             definition.get("partitionType", "String"),
             sort_key,
         )

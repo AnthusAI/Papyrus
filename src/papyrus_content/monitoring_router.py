@@ -147,6 +147,7 @@ RECEIPT_TTL_SECONDS = 30 * 86400
 STALE_FINAL_REASON = "job pending longer than the allowed time; reconcile manually"   # an old limit's finals, reopened by hand
 AWAITING = "awaiting"
 NEW_REFERENCE = AUTOMATION_NEW_REFERENCE   # what a monitor wake is about, in its wake key (one definition, in automation_gate)
+FEEDBACK_VOTE_FIELDS = "id versionState corpusId curationStatus curationStatusUpdatedAt curationStatusUpdatedBy curationStatusReason curationActorKind curationDelegation updatedAt"
 MIN_REMAINING_SECONDS = 120            # do not start another item with less time than this
 AUTOMATION_READ_ATTEMPTS = 3           # tries at reading the site's Automation records before an item waits for them
 AUTOMATION_READ_RETRY_SECONDS = 1.0    # the pause before the second try; the third waits twice as long
@@ -3282,7 +3283,7 @@ class Router:
         so the pass starts from the votes (a few dozen to a few hundred a publication) and never walks the deliveries (thousands)."""
         client = self.client(publication)
         rows = [row for status in ("accepted", "rejected")
-                for row in client.list_by_index("referencesByCurationStatusKey", f"{publication['corpusId']}#{status}")]
+                for row in client.list_by_index("referencesByCurationStatusKey", f"{publication['corpusId']}#{status}", fields=FEEDBACK_VOTE_FIELDS)]
         people, unclassified = tally_votes(row for row in rows if row and row.get("versionState", "current") == "current")
         return list(people), unclassified
 
