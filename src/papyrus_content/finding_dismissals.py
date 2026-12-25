@@ -72,3 +72,50 @@ def dismiss_finding(client: Any, run: Mapping[str, Any] | None, version: Mapping
     client.update_record("Item", {"id": version["id"], "metadata": to_aws_json(metadata)})
     remaining = open_findings(run, metadata)
     return {"itemId": version["id"], "findingId": finding_id, "dismissed": True, "reason": reason, "openFlags": len(remaining), "open": [item.get("id") for item in remaining]}
+
+
+class UnknownVersion(ValueError):
+    """The saved version a dismissal or a flag list names does not exist."""
+
+
+def dismiss_on_version(client: Any, item_id: str, *, finding_id: str, reason: str, by: str, kind: str, at: str) -> dict[str, Any]:
+    """Dismisses one flag of a saved version's stored check and brings the Story's checklist up to date. The one path the command line, the connector and the newsroom
+    screen all take, so a dismissal means the same wherever it is made."""
+    from .editorial_commands import read_item_check_run, sync_checklist_of_version
+
+    version = client.get_record("Item", item_id)
+    if version is None:
+        raise UnknownVersion(f"No saved version {item_id}.")
+    run = read_item_check_run(item_id, client.graphql)
+    outcome = dismiss_finding(client, run, version, finding_id=finding_id, reason=reason, by=by, kind=kind, at=at)
+    sync_checklist_of_version(item_id, client)
+    return outcome
+
+
+FLAG_FIELDS = ("id", "policyId", "severity", "status", "message", "excerpt")
+
+
+def _flag(finding: Mapping[str, Any]) -> dict[str, Any]:
+    return {key: finding.get(key) for key in FLAG_FIELDS if finding.get(key) is not None}
+
+
+def copy_edit_flags(client: Any, lineage_id: str) -> dict[str, Any]:
+    """What the copy-edit step of a Story waits on: the flags of the working version's stored check that still ask for a decision, and the ones already dismissed
+    with their reason, who dismissed them and when. ``checked`` is false while the version has no stored check."""
+    from .editorial_commands import read_item_check_run
+    from .story_reporting import _current_of, story_versions
+
+    versions = story_versions(client, lineage_id)
+    if not versions:
+        raise UnknownVersion(f"No story found for lineage {lineage_id}.")
+    current = _current_of(versions)
+    run = read_item_check_run(current["id"], client.graphql)
+    metadata = metadata_of(current)
+    recorded = dismissals_of(metadata)
+    findings = [finding for finding in (run or {}).get("findings") or [] if needs_decision(finding)]
+    return {
+        "lineageId": lineage_id, "versionId": current["id"], "versionNumber": int(current.get("versionNumber") or 1), "checked": run is not None,
+        "open": [_flag(finding) for finding in findings if finding.get("id") not in recorded],
+        "dismissed": [{**_flag(finding), **{key: recorded[finding["id"]].get(key) for key in ("reason", "by", "actorKind", "at") if recorded[finding["id"]].get(key)}}
+                      for finding in findings if finding.get("id") in recorded],
+    }

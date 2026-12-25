@@ -159,20 +159,15 @@ class StaffGuidelineCommands(_Operations):
     def guideline_dismiss_finding(self, principal, *, itemId: str, findingId: str, reason: str) -> dict:
         from datetime import datetime, timezone
 
-        from .editorial_commands import read_item_check_run, sync_checklist_of_version
-        from .finding_dismissals import dismiss_finding
+        from .finding_dismissals import UnknownVersion, dismiss_on_version
 
-        version = self.client.get_record("Item", itemId)
-        if version is None:
-            raise _errors().InvalidArgument(f"No saved version {itemId}.", field="itemId")
-        run = read_item_check_run(itemId, self.client.graphql)
         try:
-            outcome = dismiss_finding(self.client, run, version, finding_id=findingId, reason=reason, by=principal.subject,
-                                      kind="agent" if principal.is_agent else "person", at=datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"))
+            return dismiss_on_version(self.client, itemId, finding_id=findingId, reason=reason, by=principal.subject, kind="agent" if principal.is_agent else "person",
+                                      at=datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"))
+        except UnknownVersion as error:
+            raise _errors().InvalidArgument(str(error), field="itemId") from error
         except ValueError as error:
             raise _errors().InvalidArgument(str(error), field="findingId") from error
-        sync_checklist_of_version(itemId, self.client)
-        return outcome
 
     def guideline_list_languages(self, principal) -> dict:
         from .editorial_checks import settings_from
