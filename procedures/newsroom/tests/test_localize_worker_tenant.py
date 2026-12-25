@@ -75,7 +75,8 @@ def test_invalid_explicit_tenant_is_not_runnable(tenant):
 
 def wake_event(request):
     from papyrus_content import agent_wakes
-    return {"Records": [{"eventSource": "aws:sqs", "messageId": "m-1", "body": agent_wakes.message_body(request)}]}
+    return {"Records": [{"eventSource": "aws:sqs", "messageId": "m-1", "body": agent_wakes.message_body(request),
+                         "eventSourceARN": f"arn:aws:sqs:us-east-1:123456789012:{agent_wakes.queue_name(request['publicationId'])}"}]}
 
 
 def test_handler_scopes_parent_and_child_and_clears_warm_tenant(monkeypatch):

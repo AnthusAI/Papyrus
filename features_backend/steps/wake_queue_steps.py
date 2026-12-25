@@ -197,15 +197,16 @@ def deliver_again(context):
                                            context_receipt=lambda client, publication: {"contextHash": "h", "reason": None})
 
 
-def event_for(message):
-    return {"Records": [{"eventSource": "aws:sqs", "messageId": message.id, "body": message.body}]}
+def event_for(message, site):
+    return {"Records": [{"eventSource": "aws:sqs", "messageId": message.id, "body": message.body,
+                         "eventSourceARN": f"arn:aws:sqs:us-east-1:123456789012:{agent_wakes.queue_name(site)}"}]}
 
 
 def run_and_settle(context, message):
     """The runner runs the held message. Returning deletes it; raising leaves it on the queue, hidden until its visibility timeout ends."""
     context.taken, context.error, context.answer = message, None, None
     try:
-        context.answer = pr.handler(event_for(message), Lambda())
+        context.answer = pr.handler(event_for(message, context.site), Lambda())
         context.queue.delete(message)
         context.deleted.append(message)
     except Exception as error:
@@ -411,6 +412,17 @@ def lying_wake(context):
     body = json.loads(agent_wakes.message_body(one_wake_request(context)))
     body["wake"]["agent"] = "someone.else"
     context.queue.send(json.dumps(body), agent_wakes.digest("a"), agent_wakes.digest("b"))
+
+
+@given('a wake on this site\'s queue that declares the site "{declared_site}"')
+def wake_for_another_site(context, declared_site):
+    body = agent_wakes.message_body({**one_wake_request(context), "publicationId": declared_site})
+    context.queue.send(body, agent_wakes.digest("a"), agent_wakes.digest("b"))
+
+
+@then("the procedure did not run")
+def procedure_did_not_run(context):
+    assert context.executed == [], context.executed
 
 
 @then("the runner refuses it and makes no run record")

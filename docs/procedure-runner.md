@@ -173,6 +173,12 @@ leaves out and its second deploy adds. The procedure runner is the queue's consu
 (`not_runnable`, `policy_unreadable`, `no_site_policy`), skipped by the policy, or the record of an earlier delivery of the same wake. If the message is not a well-formed wake, or no
 record could be made (the site refused the start, or the runner died first), it raises, so the message stays and the queue delivers it again.
 
+**The queue says which site a wake is for.** The runner serves every site in the account, so it does not take the site from the message alone. It reads the
+queue's ARN from the record (`eventSourceARN`, set by SQS), takes `<site>` from the queue name `papyrus-<site>-agent-wakes.fifo`, and compares it with the
+request's `publicationId` in the form queue names use. If they differ, or the record names no wake queue, the runner logs a failed outcome with the reason
+`wake_site_rejected`, makes no run record, runs nothing and raises, so the message goes to the dead-letter queue and its alarm. The trigger row is marked failed
+only when it belongs to the queue's own site. This check covers `publicationId`; the endpoint, tenant, bucket and key parameter still come from the message.
+
 **Settling an interrupted run (slice A3, `run_settle.py`).** On the message's second delivery (`ApproximateReceiveCount` 2) the runner finds its wake's run record already there. A
 record still `started` with no outcome is a run whose first attempt died. If the wake's trigger carries `safeToRepeat: true` (copied from the agent definition by the change feed), the runner runs it once more under the same key,
 on attempt 2, and the run ends with its own outcome. If the trigger says `false` or says nothing, the runner records `failed` with the outcome `unknown` and the reason `interrupted`, which puts the run on the attention list that

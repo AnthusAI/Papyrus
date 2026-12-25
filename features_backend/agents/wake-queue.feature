@@ -81,6 +81,15 @@ Feature: Every site has one wake queue, and the procedure runner consumes it
     When the runner takes the message
     Then the runner refuses it and makes no run record
 
+  Scenario: A wake that declares another site than its queue's is refused
+    Given a wake on this site's queue that declares the site "another-newsroom"
+    When the runner takes the message
+    Then the runner refuses it and makes no run record
+    And the procedure did not run
+    And the message is not deleted
+    When the runner takes the message once more
+    Then the next delivery moves the message to the dead-letter queue
+
   Scenario: The dead-letter queue is empty when every wake ran
     When a monitor delivers two new decisions and the router puts their wakes on the queue
     And the runner takes and finishes every message
