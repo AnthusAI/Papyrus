@@ -96,7 +96,7 @@ def _flag_items(verb: Verb, cli: bool = False) -> tuple[list[str], list[str]]:
     schema = verb_schema(verb, cli)
     positional = {item.name for item in verb.positionals}
     names = [name for name in schema["properties"] if name not in positional and name not in verb.fixed]
-    required = [name for name in names if name in schema["required"] or name in verb.required]
+    required = [name for name in names if name in schema["required"] or name in verb.required or (cli and name in verb.required_files)]
     fragments = {}
     for name in names:
         rule = schema["properties"][name]
@@ -411,4 +411,7 @@ def _arguments(verb: Verb, tokens: list[str], body: str | None, cli: bool = Fals
         if (name in schema["required"] or name in verb.required) and name not in given:
             label = next((f"<{item.label}>" for item in verb.positionals if item.name == name), f"--{verb.flag_name(name)}")
             raise CommandLineError("missing_argument", f"Missing {label}.", usage)
+    for name in verb.required_files if cli else ():
+        if not ({name} if name in verb.local_outputs else {name, f"{name}Text", verb.body}) & set(given):
+            raise CommandLineError("missing_argument", f"Missing --{verb.cli_flags[name]}.", usage)
     return given

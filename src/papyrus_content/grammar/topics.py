@@ -3,7 +3,7 @@ from ..command_registry import PAGE_HELP, RID, OPERATOR_WRITE, Group, Verb
 from ._flag_types import TEXT
 from ._wrapped import wrapped
 
-GROUP = Group("topics", "Daily & Discovery", "Topic analyses of the References, by Section and period.", ("Analyse", "Read"), cli_migrated=True)
+GROUP = Group("topics", "Daily & Discovery", "Topic analyses by Section and period.", ("Analyse", "Read"), cli_migrated=True)
 
 VERBS: tuple[Verb, ...] = (
     Verb("topics:model", "topics", "model", "Analyse", "Start a topic analysis of a scope and period, or preview it.",

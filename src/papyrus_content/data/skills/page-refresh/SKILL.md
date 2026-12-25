@@ -18,8 +18,8 @@ On the command line, with AWS credentials, the operator commands reach further:
 
 | Need | Command |
 | --- | --- |
-| Re-project one Story, purge exactly its pages and the index pages that list it (both URL forms), and check the live page shows the new version | `papyrus system pages update-live --story LINEAGE` (command line only); the first call is a dry run that lists the paths, then repeat with `--run` |
-| A template or hook change is deployed but existing pages still have the old markup | `papyrus system pages rerender --story LINEAGE` (command line only), `--indexes` (optionally `--under /PREFIX/`, repeatable, to rebuild only the index pages under that URL path) or `--all` |
+| Re-project one Story, purge exactly its pages and the index pages that list it (both URL forms), and check the live page shows the new version | `papyrus system pages update-live --story LINEAGE`; the first call is a dry run that lists the paths, then repeat with `--run` |
+| A template or hook change is deployed but existing pages still have the old markup | `papyrus system pages rerender --story LINEAGE`, `--indexes` (optionally `--under /PREFIX/`, repeatable, to rebuild only the index pages under that URL path) or `--all` |
 
 Pick the smallest command that covers the edit, and look before you purge.
 

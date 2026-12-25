@@ -3,8 +3,9 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 import pytest
-from papyrus_content import procedure_runner as pr
+from papyrus_content import procedure_runner as pr, site_runtime_record
 from papyrus_content.localize import record
+from papyrus_content.site_runtime_record_fakes import records_of, site_record
 from test_automation_run_now import WritableTable, start
 
 TENANT = "machines-on-machines"
@@ -75,7 +76,8 @@ def test_invalid_explicit_tenant_is_not_runnable(tenant):
 
 def wake_event(request):
     from papyrus_content import agent_wakes
-    return {"Records": [{"eventSource": "aws:sqs", "messageId": "m-1", "body": agent_wakes.message_body(request)}]}
+    return {"Records": [{"eventSource": "aws:sqs", "messageId": "m-1", "body": agent_wakes.message_body(request),
+                         "eventSourceARN": f"arn:aws:sqs:us-east-1:123456789012:{agent_wakes.queue_name(request['publicationId'])}"}]}
 
 
 def test_handler_scopes_parent_and_child_and_clears_warm_tenant(monkeypatch):
@@ -96,6 +98,8 @@ def test_handler_scopes_parent_and_child_and_clears_warm_tenant(monkeypatch):
             request.pop("openaiKeyParameter", None)
             if tenant is None:
                 request.pop("tenantId")
+            place = site_record(request["publicationId"], appsyncEndpoint=request["appsyncEndpoint"], tenantId=tenant, siteBucket=request.get("siteBucket") or "site-bucket", openaiKeyParameter=None)
+            monkeypatch.setattr(site_runtime_record, "RECORDS", records_of(place))
             pr.handler(wake_event(request), None)
             assert run.call_args.kwargs["environment"].get("PAPYRUS_TENANT_ID") == tenant
     assert observed == [TENANT, None]

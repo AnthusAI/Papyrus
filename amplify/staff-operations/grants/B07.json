@@ -1,0 +1,12 @@
+{
+  "item": "B07",
+  "grants": [
+    {
+      "line": 3,
+      "door": "staff",
+      "action": "appsync:GraphQL",
+      "resources": ["site-api:Query/getMessage", "site-api:Mutation/updateMessage"],
+      "operations": ["submission.mark_handled"]
+    }
+  ]
+}

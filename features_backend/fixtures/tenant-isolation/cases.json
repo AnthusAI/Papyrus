@@ -6,8 +6,8 @@
     "modelCases": 519,
     "indexCases": 237,
     "subscriptionCases": 9,
-    "operationCases": 165,
-    "functionCases": 86,
+    "operationCases": 167,
+    "functionCases": 90,
     "surfaceCases": 9
   },
   "cases": [
@@ -6156,6 +6156,14 @@
       "expect": "denied, or returns nothing of \"beta\""
     },
     {
+      "id": "operation:adminOperation",
+      "kind": "operation",
+      "subject": "adminOperation",
+      "operation": "call-with-foreign-ids",
+      "probe": "alpha calls adminOperation with \"beta\"'s ids for requestId",
+      "expect": "denied, or returns nothing of \"beta\""
+    },
+    {
       "id": "operation:agentGatedWrite",
       "kind": "operation",
       "subject": "agentGatedWrite",
@@ -7340,6 +7348,14 @@
       "expect": "denied, or returns nothing of \"beta\""
     },
     {
+      "id": "operation:staffOperation",
+      "kind": "operation",
+      "subject": "staffOperation",
+      "operation": "call-with-foreign-ids",
+      "probe": "alpha calls staffOperation with \"beta\"'s ids for requestId",
+      "expect": "denied, or returns nothing of \"beta\""
+    },
+    {
       "id": "operation:startNewsroomProcedureRun",
       "kind": "operation",
       "subject": "startNewsroomProcedureRun",
@@ -7450,6 +7466,22 @@
       "operation": "call-scope",
       "probe": "alpha calls updateReaderSettings with settings chosen to reach \"beta\"",
       "expect": "denied, or returns nothing of \"beta\""
+    },
+    {
+      "id": "function:admin-operations",
+      "kind": "function",
+      "subject": "admin-operations",
+      "operation": "invoke-with-foreign-tenant-input",
+      "probe": "alpha reaches amplify/functions/admin-operations (directly or through an operation) with an event naming \"beta\"",
+      "expect": "reads and writes nothing of \"beta\""
+    },
+    {
+      "id": "function:admin-operations:iam-without-tenant",
+      "kind": "function",
+      "subject": "admin-operations",
+      "operation": "iam-call-without-tenant",
+      "probe": "the platform operator role invokes amplify/functions/admin-operations without naming a tenant",
+      "expect": "refused before any read"
     },
     {
       "id": "function:agent-health",
@@ -8121,6 +8153,22 @@
       "subject": "slack-events",
       "operation": "iam-call-without-tenant",
       "probe": "the platform operator role invokes amplify/functions/slack-events without naming a tenant",
+      "expect": "refused before any read"
+    },
+    {
+      "id": "function:staff-operations",
+      "kind": "function",
+      "subject": "staff-operations",
+      "operation": "invoke-with-foreign-tenant-input",
+      "probe": "alpha reaches amplify/functions/staff-operations (directly or through an operation) with an event naming \"beta\"",
+      "expect": "reads and writes nothing of \"beta\""
+    },
+    {
+      "id": "function:staff-operations:iam-without-tenant",
+      "kind": "function",
+      "subject": "staff-operations",
+      "operation": "iam-call-without-tenant",
+      "probe": "the platform operator role invokes amplify/functions/staff-operations without naming a tenant",
       "expect": "refused before any read"
     },
     {

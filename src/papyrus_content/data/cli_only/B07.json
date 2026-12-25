@@ -1,0 +1,29 @@
+{
+ "item": "B07",
+ "verbs": {
+  "references capture-thumbnails": {
+   "category": "local",
+   "reason": "Drives a local browser to capture page thumbnails into files on this machine before they are uploaded, so it reaches no AWS.",
+   "lane": "cli",
+   "tracked": "PPY-d1e3bf"
+  },
+  "references enrich-images": {
+   "category": "move",
+   "reason": "Not moved yet: work item B07 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
+   "lane": "operator-write",
+   "tracked": "PPY-d1e3bf"
+  },
+  "references repair-titles": {
+   "category": "move",
+   "reason": "Not moved yet: work item B07 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
+   "lane": "cli",
+   "tracked": "PPY-d1e3bf"
+  },
+  "reviews mark-submission-handled": {
+   "category": "move",
+   "reason": "Not moved yet: work item B07 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
+   "lane": "operator-write",
+   "tracked": "PPY-d1e3bf"
+  }
+ }
+}

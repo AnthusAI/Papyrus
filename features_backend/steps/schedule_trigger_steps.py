@@ -28,12 +28,13 @@ from papyrus_content import agent_wakes, automations as au, model_attachments, p
 from papyrus_content.agent_definitions import cli as agents_cli, definition as agent_definition, release, schedules  # noqa: E402
 from papyrus_content.agent_policy import AgentPolicyStore, PersonStart, PolicyGate  # noqa: E402
 from papyrus_content.images.handlers import Caller  # noqa: E402
+from papyrus_content.site_runtime_record_fakes import ParameterStore  # noqa: E402
 from papyrus_content.site_store import SiteStore  # noqa: E402
 from papyrus_content.site_store_test import FakeS3, FakeTable  # noqa: E402
 
 if str(Path(__file__).resolve().parent) not in sys.path:
     sys.path.insert(0, str(Path(__file__).resolve().parent))
-from schedule_fakes import ACCOUNT, ADMIN, ENDPOINT, KEY_PARAMETER, MONITOR, PROCEDURES, REGION, Backend, FakeScheduler, FakeSqs, Reader, Site, WakeQueue  # noqa: E402
+from schedule_fakes import ACCOUNT, ADMIN, ENDPOINT, KEY_PARAMETER, MONITOR, PROCEDURES, REGION, Backend, FakeScheduler, FakeSqs, Reader, Site, WakeQueue, deploy_environment  # noqa: E402
 
 
 def patch(context, target, name, value):
@@ -48,6 +49,7 @@ def background(context, site):
     context.site_id, context.names = site, names
     context.api, context.backend = Site(site), Backend()
     context.scheduler, context.sqs, context.queue = FakeScheduler(names.group), FakeSqs(names.queue), WakeQueue()
+    context.parameters = ParameterStore()
     context.reader, context.executed, context.error, context.preview = Reader(site), [], None, None
     context.work = Path(tempfile.mkdtemp(prefix="schedule-trigger-"))
     context.core_dir, context.site_dir = context.work / "core", context.work / "site"
@@ -401,11 +403,30 @@ def tpr_stdout(context):
     import io
 
     buffer = io.StringIO()
-    code = agents_cli.schedules_command(["--site", context.site_id], buffer, client_factory=lambda: context.api,
-                                        aws_factory=lambda: (context.sqs, context.scheduler), reader_factory=lambda: context.reader,
-                                        site_store_factory=lambda client: context.api.site_store)
+    names, bucket = deploy_environment(context.site_id)
+    with names, bucket:
+        code = agents_cli.schedules_command(["--site", context.site_id], buffer, client_factory=lambda: context.api,
+                                            aws_factory=lambda: (context.sqs, context.scheduler), reader_factory=lambda: context.reader,
+                                            site_store_factory=lambda client: context.api.site_store, parameters_factory=lambda: context.parameters)
     assert code == 0, buffer.getvalue()
     return buffer.getvalue()
+
+
+@when("the site's build runs the deploy step twice")
+def deploy_step_twice(context):
+    context.step_results = [json.loads(tpr_stdout(context))["result"]["siteRecord"] for _ in range(2)]
+
+
+@then('the parameter "{name}" holds the site\'s endpoint, tenant, bucket and key parameter name')
+def parameter_holds(context, name):
+    stored = json.loads(context.parameters.values[name])
+    assert (stored["site"], stored["appsyncEndpoint"], stored["tenantId"], stored["siteBucket"], stored["openaiKeyParameter"]) == (
+        context.site_id, ENDPOINT, context.site_id, f"{context.site_id}-site-bucket", KEY_PARAMETER), stored
+
+
+@then("the second step wrote no parameter")
+def second_step_wrote_nothing(context):
+    assert [result["action"] for result in context.step_results] == ["created", "unchanged"] and len(context.parameters.writes) == 1, context.step_results
 
 
 @then("the deploy step stops with a message that says the schedule group is not deployed yet")

@@ -863,6 +863,7 @@ Feature: Every way tenant A could reach tenant B is a generated case, and a gap 
       | abortModelAttachmentUpload           | denied, or returns nothing of "beta" |
       | acknowledgeRun                       | denied, or returns nothing of "beta" |
       | addStoryAgentNote                    | denied, or returns nothing of "beta" |
+      | adminOperation                       | denied, or returns nothing of "beta" |
       | agentGatedWrite                      | denied, or returns nothing of "beta" |
       | agentPolicyChange                    | denied, or returns nothing of "beta" |
       | agentRequestStoryPublish             | denied, or returns nothing of "beta" |
@@ -1011,6 +1012,7 @@ Feature: Every way tenant A could reach tenant B is a generated case, and a gap 
       | setReferenceStars                    | denied, or returns nothing of "beta" |
       | setStoryReferenceRole                | denied, or returns nothing of "beta" |
       | setStoryStep                         | denied, or returns nothing of "beta" |
+      | staffOperation                       | denied, or returns nothing of "beta" |
       | startNewsroomProcedureRun            | denied, or returns nothing of "beta" |
       | storyActivityPage                    | denied, or returns nothing of "beta" |
       | storyCommand                         | denied, or returns nothing of "beta" |
@@ -1034,6 +1036,8 @@ Feature: Every way tenant A could reach tenant B is a generated case, and a gap 
 
     Examples: generated from the schema
       | function                    | call                             | outcome                            |
+      | admin-operations            | invoke-with-foreign-tenant-input | reads and writes nothing of "beta" |
+      | admin-operations            | iam-call-without-tenant          | refused before any read            |
       | agent-health                | invoke-with-foreign-tenant-input | reads and writes nothing of "beta" |
       | agent-health                | iam-call-without-tenant          | refused before any read            |
       | agent-policy                | invoke-with-foreign-tenant-input | reads and writes nothing of "beta" |
@@ -1118,6 +1122,8 @@ Feature: Every way tenant A could reach tenant B is a generated case, and a gap 
       | slack-delivery              | iam-call-without-tenant          | refused before any read            |
       | slack-events                | invoke-with-foreign-tenant-input | reads and writes nothing of "beta" |
       | slack-events                | iam-call-without-tenant          | refused before any read            |
+      | staff-operations            | invoke-with-foreign-tenant-input | reads and writes nothing of "beta" |
+      | staff-operations            | iam-call-without-tenant          | refused before any read            |
       | tenant-claims               | invoke-with-foreign-tenant-input | reads and writes nothing of "beta" |
       | tenant-claims               | iam-call-without-tenant          | refused before any read            |
 

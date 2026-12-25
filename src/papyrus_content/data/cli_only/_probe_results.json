@@ -1,0 +1,3398 @@
+{
+ "accepted": {
+  "inconclusive": [
+   "announcements save-linkedin-app-keys",
+   "announcements save-x-app-keys",
+   "doctor",
+   "figures download-design-system",
+   "figures publish-design-system",
+   "guidelines apply-copy-edits",
+   "ideas choose-for-sections",
+   "ideas generate-from-digest",
+   "ideas generate-from-monitors",
+   "ideas generate-from-trends",
+   "ideas write-digest",
+   "knowledge corpus export",
+   "knowledge corpus query",
+   "knowledge runs extract-concepts",
+   "knowledge runs list",
+   "knowledge runs restore",
+   "knowledge runs run-cloud-stage",
+   "knowledge runs undo",
+   "knowledge signals report-concepts",
+   "knowledge signals report-trends",
+   "knowledge topics export-classifier-seed-manifest",
+   "knowledge topics import-projection",
+   "knowledge topics promote-rebuilt-roots",
+   "knowledge topics rebuild-roots",
+   "knowledge topics reset",
+   "knowledge topics write-config",
+   "knowledge topics write-sandbox-steering-config",
+   "knowledge wiki publish",
+   "login",
+   "logout",
+   "monitors run-worker",
+   "pods build",
+   "pods check",
+   "pods generate-ids",
+   "pods load",
+   "procedures convert-run-bodies",
+   "procedures set-budget",
+   "procedures validate-definitions",
+   "readers publish-proposals",
+   "references add-to-local-pod",
+   "references assign-sections-automatically",
+   "references capture-thumbnails",
+   "references capture-transcripts",
+   "references make-catalog",
+   "references prove-priming",
+   "references repair-titles",
+   "stories export-files",
+   "stories localize-all",
+   "stories suggest-associations",
+   "system account apply",
+   "system account plan",
+   "system account write-stacks-file",
+   "system analysis check-entity-graph-run",
+   "system analysis create-reindex-assignment",
+   "system analysis import-graph-artifact",
+   "system analysis preview-reindex",
+   "system analysis publish-graph-snapshot",
+   "system analysis run-assignment",
+   "system content adopt-tenant-data",
+   "system content backfill-operational-indexes",
+   "system content backfill-tenant-id",
+   "system content clear-tenant-id",
+   "system content copy-backend",
+   "system content export-published",
+   "system content import-markus",
+   "system content migrate-board-stages",
+   "system content migrate-reference-links",
+   "system content prune-attachments",
+   "system corpora enrich-references-in-batches",
+   "system corpora register-catalog-in-batches",
+   "system corpora sync-from-cloud",
+   "system corpora sync-to-cloud",
+   "system cyclotron evaluate-promotion",
+   "system cyclotron export-priming",
+   "system deployments upload-preview",
+   "system messages import-legacy-comments",
+   "system pages write-home-page-snapshot",
+   "system site check-google-secrets",
+   "system site copy",
+   "system site set-google-secrets",
+   "videos attach",
+   "videos render",
+   "videos render-lead-stories"
+  ],
+  "reached_aws_on_the_callers_token": [
+   "procedures skip-trigger",
+   "system newsroom hold"
+  ]
+ },
+ "summary": {
+  "could_not_run_offline": 220,
+  "could_not_run_offline_by_cause": {
+   "ended_with_a_failure_exit_code": 1,
+   "needs_a_file_the_example_does_not_supply": 3,
+   "raised_an_error": 29,
+   "refused_before_running_operator_lane_needs_aws_credentials": 137,
+   "stopped_with_exit_code_2_on_arguments_or_sign_in": 47,
+   "tried_a_network_connection": 2,
+   "tried_to_start_a_program": 1
+  },
+  "no_external_calls": 4,
+  "operator_lane_run_of_the_refused": {
+   "could_not_run_offline": 84,
+   "no_external_calls": 1,
+   "reached_aws": 7,
+   "site_api_only": 45
+  },
+  "reached_aws": 2,
+  "site_api_only": 17
+ },
+ "verbs": {
+  "announcements save-linkedin-app-keys": {
+   "cause": "stopped_with_exit_code_2_on_arguments_or_sign_in",
+   "example": "papyrus announcements save-linkedin-app-keys",
+   "exit_code": 2,
+   "expected_on_the_callers_token": true,
+   "ledger_category": "move",
+   "ledger_lane": "cli",
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "announcements save-x-app-keys": {
+   "cause": "stopped_with_exit_code_2_on_arguments_or_sign_in",
+   "example": "papyrus announcements save-x-app-keys",
+   "exit_code": 2,
+   "expected_on_the_callers_token": true,
+   "ledger_category": "move",
+   "ledger_lane": "cli",
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "assignments backfill-content-items": {
+   "cause": "refused_before_running_operator_lane_needs_aws_credentials",
+   "example": "papyrus assignments backfill-content-items --dry-run",
+   "expected_on_the_callers_token": false,
+   "ledger_category": "delete",
+   "ledger_lane": "operator-write",
+   "operator_lane_run": {
+    "example": "papyrus assignments backfill-content-items --dry-run",
+    "outcome": "site_api_only",
+    "site_requests": 2
+   },
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "assignments backfill-section-indexes": {
+   "cause": "refused_before_running_operator_lane_needs_aws_credentials",
+   "example": "papyrus assignments backfill-section-indexes --dry-run",
+   "expected_on_the_callers_token": false,
+   "ledger_category": "delete",
+   "ledger_lane": "operator-write",
+   "operator_lane_run": {
+    "example": "papyrus assignments backfill-section-indexes --dry-run",
+    "outcome": "site_api_only",
+    "site_requests": 2
+   },
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "assignments build-assignment-agent-context": {
+   "cause": "refused_before_running_operator_lane_needs_aws_credentials",
+   "example": "papyrus assignments build-assignment-agent-context --assignment-id assignment-7",
+   "expected_on_the_callers_token": false,
+   "ledger_category": "move",
+   "ledger_lane": "operator-write",
+   "operator_lane_run": {
+    "cause": "stopped_with_exit_code_2_on_arguments_or_sign_in",
+    "example": "papyrus assignments build-assignment-agent-context --assignment-id assignment-7",
+    "exit_code": 2,
+    "first_stderr_line": "No site is selected and there is no amplify_outputs.json. Sign in to a deployed site with `papyrus login <site>` (then name it with `papyrus",
+    "outcome": "could_not_run_offline",
+    "site_requests": 0
+   },
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "assignments build-context": {
+   "cause": "refused_before_running_operator_lane_needs_aws_credentials",
+   "example": "papyrus assignments build-context --assignment assignment-7",
+   "expected_on_the_callers_token": false,
+   "ledger_category": "move",
+   "ledger_lane": "operator-write",
+   "operator_lane_run": {
+    "cause": "tried_to_start_a_program",
+    "error": "ProgramRefused",
+    "example": "papyrus assignments build-context --assignment assignment-7",
+    "exit_code": null,
+    "outcome": "could_not_run_offline",
+    "site_requests": 0
+   },
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "assignments cleanup-automatic": {
+   "cause": "refused_before_running_operator_lane_needs_aws_credentials",
+   "example": "papyrus assignments cleanup-automatic --dry-run",
+   "expected_on_the_callers_token": false,
+   "ledger_category": "delete",
+   "ledger_lane": "operator-write",
+   "operator_lane_run": {
+    "example": "papyrus assignments cleanup-automatic --dry-run",
+    "outcome": "site_api_only",
+    "site_requests": 3
+   },
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "assignments demote-undrafted-content-items": {
+   "cause": "refused_before_running_operator_lane_needs_aws_credentials",
+   "example": "papyrus assignments demote-undrafted-content-items --dry-run",
+   "expected_on_the_callers_token": false,
+   "ledger_category": "delete",
+   "ledger_lane": "operator-write",
+   "operator_lane_run": {
+    "example": "papyrus assignments demote-undrafted-content-items --dry-run",
+    "outcome": "site_api_only",
+    "site_requests": 2
+   },
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "assignments fact-check": {
+   "cause": "refused_before_running_operator_lane_needs_aws_credentials",
+   "example": "papyrus assignments fact-check --message message-3 --format text",
+   "expected_on_the_callers_token": false,
+   "ledger_category": "move",
+   "ledger_lane": "operator-write",
+   "operator_lane_run": {
+    "cause": "raised_an_error",
+    "error": "ValueError",
+    "example": "papyrus assignments fact-check --message message-3 --format text",
+    "exit_code": null,
+    "outcome": "could_not_run_offline",
+    "site_requests": 1
+   },
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "assignments migrate-content-item-stages": {
+   "cause": "refused_before_running_operator_lane_needs_aws_credentials",
+   "example": "papyrus assignments migrate-content-item-stages --dry-run",
+   "expected_on_the_callers_token": false,
+   "ledger_category": "delete",
+   "ledger_lane": "operator-write",
+   "operator_lane_run": {
+    "example": "papyrus assignments migrate-content-item-stages --dry-run",
+    "outcome": "site_api_only",
+    "site_requests": 1
+   },
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "assignments poll-tavily-deep-research": {
+   "cause": "refused_before_running_operator_lane_needs_aws_credentials",
+   "example": "papyrus assignments poll-tavily-deep-research --assignment assignment-7",
+   "expected_on_the_callers_token": false,
+   "ledger_category": "move",
+   "ledger_lane": "operator-write",
+   "operator_lane_run": {
+    "cause": "raised_an_error",
+    "error": "ValueError",
+    "example": "papyrus assignments poll-tavily-deep-research --assignment assignment-7",
+    "exit_code": null,
+    "outcome": "could_not_run_offline",
+    "site_requests": 1
+   },
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "assignments process-proposals": {
+   "cause": "refused_before_running_operator_lane_needs_aws_credentials",
+   "example": "papyrus assignments process-proposals --assignment assignment-7 --dry-run",
+   "expected_on_the_callers_token": false,
+   "ledger_category": "move",
+   "ledger_lane": "operator-write",
+   "operator_lane_run": {
+    "cause": "raised_an_error",
+    "error": "ValueError",
+    "example": "papyrus assignments process-proposals --assignment assignment-7 --dry-run",
+    "exit_code": null,
+    "outcome": "could_not_run_offline",
+    "site_requests": 2
+   },
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "assignments process-queue": {
+   "cause": "refused_before_running_operator_lane_needs_aws_credentials",
+   "example": "papyrus assignments process-queue --queue research:news:exploratory",
+   "expected_on_the_callers_token": false,
+   "ledger_category": "move",
+   "ledger_lane": "operator-write",
+   "operator_lane_run": {
+    "cause": "raised_an_error",
+    "error": "ValueError",
+    "example": "papyrus assignments process-queue --queue research:news:exploratory",
+    "exit_code": null,
+    "outcome": "could_not_run_offline",
+    "site_requests": 0
+   },
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "assignments process-research-now": {
+   "cause": "refused_before_running_operator_lane_needs_aws_credentials",
+   "example": "papyrus assignments process-research-now --assignment assignment-7 --config corpora/papyrus-steering.yml --corpus-key news --dry-run",
+   "expected_on_the_callers_token": false,
+   "ledger_category": "move",
+   "ledger_lane": "operator-write",
+   "operator_lane_run": {
+    "cause": "raised_an_error",
+    "error": "ValueError",
+    "example": "papyrus assignments process-research-now --assignment assignment-7 --config corpora/papyrus-steering.yml --corpus-key news --dry-run",
+    "exit_code": null,
+    "outcome": "could_not_run_offline",
+    "site_requests": 0
+   },
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "assignments research-multi": {
+   "cause": "refused_before_running_operator_lane_needs_aws_credentials",
+   "example": "papyrus assignments research-multi assignment-7 --dry-run",
+   "expected_on_the_callers_token": false,
+   "ledger_category": "move",
+   "ledger_lane": "operator-write",
+   "operator_lane_run": {
+    "cause": "raised_an_error",
+    "error": "ValueError",
+    "example": "papyrus assignments research-multi assignment-7 --dry-run",
+    "exit_code": null,
+    "outcome": "could_not_run_offline",
+    "site_requests": 1
+   },
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "assignments review-reporting-packet": {
+   "cause": "refused_before_running_operator_lane_needs_aws_credentials",
+   "example": "papyrus assignments review-reporting-packet --assignment assignment-7 --message message-3 --decision approve",
+   "expected_on_the_callers_token": false,
+   "ledger_category": "move",
+   "ledger_lane": "operator-write",
+   "operator_lane_run": {
+    "cause": "raised_an_error",
+    "error": "ValueError",
+    "example": "papyrus assignments review-reporting-packet --assignment assignment-7 --message message-3 --decision approve",
+    "exit_code": null,
+    "outcome": "could_not_run_offline",
+    "site_requests": 2
+   },
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "assignments run": {
+   "cause": "refused_before_running_operator_lane_needs_aws_credentials",
+   "example": "papyrus assignments run assignment-7",
+   "expected_on_the_callers_token": false,
+   "ledger_category": "move",
+   "ledger_lane": "operator-write",
+   "operator_lane_run": {
+    "cause": "raised_an_error",
+    "error": "ValueError",
+    "example": "papyrus assignments run assignment-7",
+    "exit_code": null,
+    "outcome": "could_not_run_offline",
+    "site_requests": 1
+   },
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "assignments run-copywriting": {
+   "cause": "refused_before_running_operator_lane_needs_aws_credentials",
+   "example": "papyrus assignments run-copywriting --assignment assignment-7",
+   "expected_on_the_callers_token": false,
+   "ledger_category": "move",
+   "ledger_lane": "operator-write",
+   "operator_lane_run": {
+    "cause": "raised_an_error",
+    "error": "ValueError",
+    "example": "papyrus assignments run-copywriting --assignment assignment-7",
+    "exit_code": null,
+    "outcome": "could_not_run_offline",
+    "site_requests": 1
+   },
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "assignments run-story-cycle": {
+   "cause": "refused_before_running_operator_lane_needs_aws_credentials",
+   "example": "papyrus assignments run-story-cycle --date 2026-12-08 --topic the old mill --dry-run",
+   "expected_on_the_callers_token": false,
+   "ledger_category": "move",
+   "ledger_lane": "operator-write",
+   "operator_lane_run": {
+    "cause": "stopped_with_exit_code_2_on_arguments_or_sign_in",
+    "example": "papyrus assignments run-story-cycle --date 2026-12-08 --topic the old mill --dry-run",
+    "exit_code": 2,
+    "first_stderr_line": "No site is selected and there is no amplify_outputs.json. Sign in to a deployed site with `papyrus login <site>` (then name it with `papyrus",
+    "outcome": "could_not_run_offline",
+    "site_requests": 0
+   },
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "assignments run-tavily-deep-research": {
+   "cause": "refused_before_running_operator_lane_needs_aws_credentials",
+   "example": "papyrus assignments run-tavily-deep-research --assignment assignment-7 --corpus-key news --wait",
+   "expected_on_the_callers_token": false,
+   "ledger_category": "move",
+   "ledger_lane": "operator-write",
+   "operator_lane_run": {
+    "cause": "raised_an_error",
+    "error": "ValueError",
+    "example": "papyrus assignments run-tavily-deep-research --assignment assignment-7 --corpus-key news --wait",
+    "exit_code": null,
+    "outcome": "could_not_run_offline",
+    "site_requests": 1
+   },
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "assignments story-cycle-output": {
+   "cause": "refused_before_running_operator_lane_needs_aws_credentials",
+   "example": "papyrus assignments story-cycle-output --run-id run-1",
+   "expected_on_the_callers_token": false,
+   "ledger_category": "move",
+   "ledger_lane": "operator-write",
+   "operator_lane_run": {
+    "cause": "stopped_with_exit_code_2_on_arguments_or_sign_in",
+    "example": "papyrus assignments story-cycle-output --run-id run-1",
+    "exit_code": 2,
+    "first_stderr_line": "No site is selected and there is no amplify_outputs.json. Sign in to a deployed site with `papyrus login <site>` (then name it with `papyrus",
+    "outcome": "could_not_run_offline",
+    "site_requests": 0
+   },
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "doctor": {
+   "cause": "tried_a_network_connection",
+   "example": "papyrus doctor",
+   "exit_code": 0,
+   "expected_on_the_callers_token": true,
+   "ledger_category": "local",
+   "ledger_lane": "cli",
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "figures download-design-system": {
+   "cause": "ended_with_a_failure_exit_code",
+   "example": "papyrus figures download-design-system ./design-system",
+   "exit_code": 1,
+   "expected_on_the_callers_token": true,
+   "ledger_category": "local",
+   "ledger_lane": "cli",
+   "outcome": "could_not_run_offline",
+   "site_requests": 1
+  },
+  "figures publish-design-system": {
+   "cause": "raised_an_error",
+   "error": "ValueError",
+   "example": "papyrus figures publish-design-system ./design-system --reason New display font --dry-run",
+   "exit_code": null,
+   "expected_on_the_callers_token": true,
+   "ledger_category": "move",
+   "ledger_lane": "cli",
+   "outcome": "could_not_run_offline",
+   "site_requests": 1
+  },
+  "guidelines apply-copy-edits": {
+   "cause": "raised_an_error",
+   "error": "ValueError",
+   "example": "papyrus guidelines apply-copy-edits --story story-1 --dry-run",
+   "exit_code": null,
+   "expected_on_the_callers_token": true,
+   "ledger_category": "move",
+   "ledger_lane": "cli",
+   "outcome": "could_not_run_offline",
+   "site_requests": 1
+  },
+  "guidelines check-unchecked-drafts": {
+   "cause": "refused_before_running_operator_lane_needs_aws_credentials",
+   "example": "papyrus guidelines check-unchecked-drafts --limit 20 --dry-run",
+   "expected_on_the_callers_token": false,
+   "ledger_category": "move",
+   "ledger_lane": "operator-write",
+   "operator_lane_run": {
+    "cause": "raised_an_error",
+    "error": "ValueError",
+    "example": "papyrus guidelines check-unchecked-drafts --limit 20 --dry-run",
+    "exit_code": null,
+    "outcome": "could_not_run_offline",
+    "site_requests": 0
+   },
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "ideas choose-for-sections": {
+   "cause": "stopped_with_exit_code_2_on_arguments_or_sign_in",
+   "example": "papyrus ideas choose-for-sections",
+   "exit_code": 2,
+   "expected_on_the_callers_token": true,
+   "first_stderr_line": "usage: papyrus ideas choose-for-sections [-h] (--section SECTION |",
+   "ledger_category": "move",
+   "ledger_lane": "cli",
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "ideas convert-old-proposals": {
+   "example": "papyrus ideas convert-old-proposals --json",
+   "expected_on_the_callers_token": true,
+   "ledger_category": "delete",
+   "ledger_lane": "cli",
+   "outcome": "site_api_only",
+   "site_requests": 1
+  },
+  "ideas generate-from-digest": {
+   "cause": "raised_an_error",
+   "error": "ValueError",
+   "example": "papyrus ideas generate-from-digest --publication shipped --since 7d --max 5",
+   "exit_code": null,
+   "expected_on_the_callers_token": true,
+   "ledger_category": "move",
+   "ledger_lane": "cli",
+   "outcome": "could_not_run_offline",
+   "site_requests": 1
+  },
+  "ideas generate-from-monitors": {
+   "cause": "raised_an_error",
+   "error": "ValueError",
+   "example": "papyrus ideas generate-from-monitors --site shipped --limit 3 --dry-run",
+   "exit_code": null,
+   "expected_on_the_callers_token": true,
+   "ledger_category": "move",
+   "ledger_lane": "cli",
+   "outcome": "could_not_run_offline",
+   "site_requests": 4
+  },
+  "ideas generate-from-trends": {
+   "cause": "needs_a_file_the_example_does_not_supply",
+   "error": "FileNotFoundError",
+   "example": "papyrus ideas generate-from-trends --site shipped --snapshot knowledge/index.json --dry-run",
+   "exit_code": null,
+   "expected_on_the_callers_token": true,
+   "ledger_category": "move",
+   "ledger_lane": "cli",
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "ideas write-digest": {
+   "cause": "raised_an_error",
+   "error": "ValueError",
+   "example": "papyrus ideas write-digest --publication shipped --since 7d",
+   "exit_code": null,
+   "expected_on_the_callers_token": true,
+   "ledger_category": "move",
+   "ledger_lane": "cli",
+   "outcome": "could_not_run_offline",
+   "site_requests": 1
+  },
+  "knowledge concepts backfill-labels": {
+   "cause": "refused_before_running_operator_lane_needs_aws_credentials",
+   "example": "papyrus knowledge concepts backfill-labels",
+   "expected_on_the_callers_token": false,
+   "ledger_category": "delete",
+   "ledger_lane": "operator-write",
+   "operator_lane_run": {
+    "example": "papyrus knowledge concepts backfill-labels",
+    "outcome": "site_api_only",
+    "site_requests": 2
+   },
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "knowledge concepts backfill-relations": {
+   "cause": "refused_before_running_operator_lane_needs_aws_credentials",
+   "example": "papyrus knowledge concepts backfill-relations",
+   "expected_on_the_callers_token": false,
+   "ledger_category": "delete",
+   "ledger_lane": "operator-write",
+   "operator_lane_run": {
+    "example": "papyrus knowledge concepts backfill-relations",
+    "outcome": "site_api_only",
+    "site_requests": 1
+   },
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "knowledge concepts localize-labels": {
+   "cause": "refused_before_running_operator_lane_needs_aws_credentials",
+   "example": "papyrus knowledge concepts localize-labels",
+   "expected_on_the_callers_token": false,
+   "ledger_category": "move",
+   "ledger_lane": "operator-write",
+   "operator_lane_run": {
+    "cause": "raised_an_error",
+    "error": "ValueError",
+    "example": "papyrus knowledge concepts localize-labels",
+    "exit_code": null,
+    "outcome": "could_not_run_offline",
+    "site_requests": 0
+   },
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "knowledge concepts migrate-tags": {
+   "cause": "refused_before_running_operator_lane_needs_aws_credentials",
+   "example": "papyrus knowledge concepts migrate-tags",
+   "expected_on_the_callers_token": false,
+   "ledger_category": "delete",
+   "ledger_lane": "operator-write",
+   "operator_lane_run": {
+    "example": "papyrus knowledge concepts migrate-tags",
+    "outcome": "site_api_only",
+    "site_requests": 1
+   },
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "knowledge corpus export": {
+   "cause": "stopped_with_exit_code_2_on_arguments_or_sign_in",
+   "example": "papyrus knowledge corpus export",
+   "exit_code": 2,
+   "expected_on_the_callers_token": false,
+   "first_stderr_line": "Missing --out.",
+   "ledger_category": "machine",
+   "ledger_lane": "operator-write",
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "knowledge corpus query": {
+   "cause": "stopped_with_exit_code_2_on_arguments_or_sign_in",
+   "example": "papyrus knowledge corpus query",
+   "exit_code": 2,
+   "expected_on_the_callers_token": true,
+   "first_stderr_line": "Not signed in or session unusable: No valid native OAuth configuration. Ask the publication owner to configure a native client; use `papyrus",
+   "ledger_category": "move",
+   "ledger_lane": "cli",
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "knowledge corpus update-vector-index": {
+   "cause": "refused_before_running_operator_lane_needs_aws_credentials",
+   "example": "papyrus knowledge corpus update-vector-index",
+   "expected_on_the_callers_token": false,
+   "ledger_category": "move",
+   "ledger_lane": "operator-write",
+   "operator_lane_run": {
+    "cause": "ended_with_a_failure_exit_code",
+    "example": "papyrus knowledge corpus update-vector-index",
+    "exit_code": 1,
+    "first_stderr_line": "knowledge vector indexing requires an AppSync GraphQL provider",
+    "outcome": "could_not_run_offline",
+    "site_requests": 0
+   },
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "knowledge ontology associate": {
+   "cause": "refused_before_running_operator_lane_needs_aws_credentials",
+   "example": "papyrus knowledge ontology associate",
+   "expected_on_the_callers_token": false,
+   "ledger_category": "move",
+   "ledger_lane": "operator-write",
+   "operator_lane_run": {
+    "example": "papyrus knowledge ontology associate",
+    "outcome": "site_api_only",
+    "site_requests": 14
+   },
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "knowledge ontology check-ready": {
+   "cause": "refused_before_running_operator_lane_needs_aws_credentials",
+   "example": "papyrus knowledge ontology check-ready",
+   "expected_on_the_callers_token": false,
+   "ledger_category": "move",
+   "ledger_lane": "operator-write",
+   "operator_lane_run": {
+    "cause": "raised_an_error",
+    "error": "RuntimeError",
+    "example": "papyrus knowledge ontology check-ready",
+    "exit_code": null,
+    "outcome": "could_not_run_offline",
+    "site_requests": 1
+   },
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "knowledge ontology diagnose": {
+   "cause": "refused_before_running_operator_lane_needs_aws_credentials",
+   "example": "papyrus knowledge ontology diagnose",
+   "expected_on_the_callers_token": false,
+   "ledger_category": "move",
+   "ledger_lane": "operator-write",
+   "operator_lane_run": {
+    "example": "papyrus knowledge ontology diagnose",
+    "outcome": "site_api_only",
+    "site_requests": 4
+   },
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "knowledge ontology explain": {
+   "cause": "refused_before_running_operator_lane_needs_aws_credentials",
+   "example": "papyrus knowledge ontology explain",
+   "expected_on_the_callers_token": false,
+   "ledger_category": "move",
+   "ledger_lane": "operator-write",
+   "operator_lane_run": {
+    "example": "papyrus knowledge ontology explain",
+    "outcome": "site_api_only",
+    "site_requests": 14
+   },
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "knowledge ontology profile": {
+   "cause": "refused_before_running_operator_lane_needs_aws_credentials",
+   "example": "papyrus knowledge ontology profile",
+   "expected_on_the_callers_token": false,
+   "ledger_category": "move",
+   "ledger_lane": "operator-write",
+   "operator_lane_run": {
+    "example": "papyrus knowledge ontology profile",
+    "outcome": "site_api_only",
+    "site_requests": 14
+   },
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "knowledge ontology rank": {
+   "cause": "refused_before_running_operator_lane_needs_aws_credentials",
+   "example": "papyrus knowledge ontology rank",
+   "expected_on_the_callers_token": false,
+   "ledger_category": "move",
+   "ledger_lane": "operator-write",
+   "operator_lane_run": {
+    "example": "papyrus knowledge ontology rank",
+    "outcome": "site_api_only",
+    "site_requests": 4
+   },
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "knowledge ontology recompute-authority": {
+   "cause": "refused_before_running_operator_lane_needs_aws_credentials",
+   "example": "papyrus knowledge ontology recompute-authority",
+   "expected_on_the_callers_token": false,
+   "ledger_category": "move",
+   "ledger_lane": "operator-write",
+   "operator_lane_run": {
+    "example": "papyrus knowledge ontology recompute-authority",
+    "outcome": "site_api_only",
+    "site_requests": 4
+   },
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "knowledge ontology remove-duplicates": {
+   "cause": "refused_before_running_operator_lane_needs_aws_credentials",
+   "example": "papyrus knowledge ontology remove-duplicates",
+   "expected_on_the_callers_token": false,
+   "ledger_category": "move",
+   "ledger_lane": "operator-write",
+   "operator_lane_run": {
+    "example": "papyrus knowledge ontology remove-duplicates",
+    "outcome": "site_api_only",
+    "site_requests": 14
+   },
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "knowledge ontology show-status": {
+   "cause": "refused_before_running_operator_lane_needs_aws_credentials",
+   "example": "papyrus knowledge ontology show-status",
+   "expected_on_the_callers_token": false,
+   "ledger_category": "move",
+   "ledger_lane": "operator-write",
+   "operator_lane_run": {
+    "example": "papyrus knowledge ontology show-status",
+    "outcome": "site_api_only",
+    "site_requests": 4
+   },
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "knowledge runs extract-concepts": {
+   "cause": "stopped_with_exit_code_2_on_arguments_or_sign_in",
+   "example": "papyrus knowledge runs extract-concepts",
+   "exit_code": 2,
+   "expected_on_the_callers_token": false,
+   "first_stderr_line": "Missing --corpus.",
+   "ledger_category": "machine",
+   "ledger_lane": "operator-write",
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "knowledge runs list": {
+   "cause": "stopped_with_exit_code_2_on_arguments_or_sign_in",
+   "example": "papyrus knowledge runs list",
+   "exit_code": 2,
+   "expected_on_the_callers_token": false,
+   "first_stderr_line": "Missing --site.",
+   "ledger_category": "move",
+   "ledger_lane": "operator-write",
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "knowledge runs publish": {
+   "cause": "refused_before_running_operator_lane_needs_aws_credentials",
+   "example": "papyrus knowledge runs publish",
+   "expected_on_the_callers_token": false,
+   "ledger_category": "move",
+   "ledger_lane": "operator-write",
+   "operator_lane_run": {
+    "example": "papyrus knowledge runs publish",
+    "outcome": "site_api_only",
+    "site_requests": 2
+   },
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "knowledge runs restore": {
+   "cause": "stopped_with_exit_code_2_on_arguments_or_sign_in",
+   "example": "papyrus knowledge runs restore",
+   "exit_code": 2,
+   "expected_on_the_callers_token": false,
+   "first_stderr_line": "Missing --run-id.",
+   "ledger_category": "move",
+   "ledger_lane": "operator-write",
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "knowledge runs run-cloud-stage": {
+   "cause": "stopped_with_exit_code_2_on_arguments_or_sign_in",
+   "example": "papyrus knowledge runs run-cloud-stage",
+   "exit_code": 2,
+   "expected_on_the_callers_token": false,
+   "first_stderr_line": "Missing --stage.",
+   "ledger_category": "machine",
+   "ledger_lane": "operator-write",
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "knowledge runs undo": {
+   "cause": "stopped_with_exit_code_2_on_arguments_or_sign_in",
+   "example": "papyrus knowledge runs undo",
+   "exit_code": 2,
+   "expected_on_the_callers_token": false,
+   "first_stderr_line": "Missing --run-id.",
+   "ledger_category": "move",
+   "ledger_lane": "operator-write",
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "knowledge sections translate-labels": {
+   "cause": "refused_before_running_operator_lane_needs_aws_credentials",
+   "example": "papyrus knowledge sections translate-labels --language es-419 --dry-run",
+   "expected_on_the_callers_token": false,
+   "ledger_category": "move",
+   "ledger_lane": "operator-write",
+   "operator_lane_run": {
+    "cause": "raised_an_error",
+    "error": "ValueError",
+    "example": "papyrus knowledge sections translate-labels --language es-419 --dry-run",
+    "exit_code": null,
+    "outcome": "could_not_run_offline",
+    "site_requests": 0
+   },
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "knowledge signals report-concepts": {
+   "cause": "stopped_with_exit_code_2_on_arguments_or_sign_in",
+   "example": "papyrus knowledge signals report-concepts",
+   "exit_code": 2,
+   "expected_on_the_callers_token": false,
+   "first_stderr_line": "Missing --corpus-key.",
+   "ledger_category": "move",
+   "ledger_lane": "operator-write",
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "knowledge signals report-trends": {
+   "cause": "stopped_with_exit_code_2_on_arguments_or_sign_in",
+   "example": "papyrus knowledge signals report-trends",
+   "exit_code": 2,
+   "expected_on_the_callers_token": false,
+   "first_stderr_line": "Missing --corpus-key.",
+   "ledger_category": "move",
+   "ledger_lane": "operator-write",
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "knowledge snapshot archive": {
+   "cause": "refused_before_running_operator_lane_needs_aws_credentials",
+   "example": "papyrus knowledge snapshot archive",
+   "expected_on_the_callers_token": false,
+   "ledger_category": "move",
+   "ledger_lane": "operator-write",
+   "operator_lane_run": {
+    "cause": "raised_an_error",
+    "error": "ValueError",
+    "example": "papyrus knowledge snapshot archive",
+    "exit_code": null,
+    "outcome": "could_not_run_offline",
+    "site_requests": 0
+   },
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "knowledge snapshot write": {
+   "cause": "refused_before_running_operator_lane_needs_aws_credentials",
+   "example": "papyrus knowledge snapshot write",
+   "expected_on_the_callers_token": false,
+   "ledger_category": "move",
+   "ledger_lane": "operator-write",
+   "operator_lane_run": {
+    "cause": "raised_an_error",
+    "error": "ValueError",
+    "example": "papyrus knowledge snapshot write",
+    "exit_code": null,
+    "outcome": "could_not_run_offline",
+    "site_requests": 0
+   },
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "knowledge topics export-classifier-seed-manifest": {
+   "cause": "stopped_with_exit_code_2_on_arguments_or_sign_in",
+   "example": "papyrus knowledge topics export-classifier-seed-manifest",
+   "exit_code": 2,
+   "expected_on_the_callers_token": false,
+   "first_stderr_line": "Missing --category-set.",
+   "ledger_category": "move",
+   "ledger_lane": "operator-write",
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "knowledge topics import-config": {
+   "cause": "refused_before_running_operator_lane_needs_aws_credentials",
+   "example": "papyrus knowledge topics import-config",
+   "expected_on_the_callers_token": false,
+   "ledger_category": "move",
+   "ledger_lane": "operator-write",
+   "operator_lane_run": {
+    "example": "papyrus knowledge topics import-config",
+    "outcome": "site_api_only",
+    "site_requests": 40
+   },
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "knowledge topics import-projection": {
+   "cause": "stopped_with_exit_code_2_on_arguments_or_sign_in",
+   "example": "papyrus knowledge topics import-projection",
+   "exit_code": 2,
+   "expected_on_the_callers_token": false,
+   "first_stderr_line": "Missing --bundle.",
+   "ledger_category": "move",
+   "ledger_lane": "operator-write",
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "knowledge topics import-steering": {
+   "cause": "refused_before_running_operator_lane_needs_aws_credentials",
+   "example": "papyrus knowledge topics import-steering",
+   "expected_on_the_callers_token": false,
+   "ledger_category": "move",
+   "ledger_lane": "operator-write",
+   "operator_lane_run": {
+    "cause": "raised_an_error",
+    "error": "ModuleNotFoundError",
+    "example": "papyrus knowledge topics import-steering",
+    "exit_code": null,
+    "outcome": "could_not_run_offline",
+    "site_requests": 0
+   },
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "knowledge topics promote-rebuilt-roots": {
+   "cause": "stopped_with_exit_code_2_on_arguments_or_sign_in",
+   "example": "papyrus knowledge topics promote-rebuilt-roots",
+   "exit_code": 2,
+   "expected_on_the_callers_token": false,
+   "first_stderr_line": "Missing --category-set.",
+   "ledger_category": "move",
+   "ledger_lane": "operator-write",
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "knowledge topics rebuild-roots": {
+   "cause": "stopped_with_exit_code_2_on_arguments_or_sign_in",
+   "example": "papyrus knowledge topics rebuild-roots",
+   "exit_code": 2,
+   "expected_on_the_callers_token": false,
+   "first_stderr_line": "Missing --yes.",
+   "ledger_category": "move",
+   "ledger_lane": "operator-write",
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "knowledge topics reset": {
+   "cause": "stopped_with_exit_code_2_on_arguments_or_sign_in",
+   "example": "papyrus knowledge topics reset",
+   "exit_code": 2,
+   "expected_on_the_callers_token": false,
+   "first_stderr_line": "Missing --yes.",
+   "ledger_category": "move",
+   "ledger_lane": "operator-write",
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "knowledge topics run-curation-cycle": {
+   "cause": "refused_before_running_operator_lane_needs_aws_credentials",
+   "example": "papyrus knowledge topics run-curation-cycle",
+   "expected_on_the_callers_token": false,
+   "ledger_category": "move",
+   "ledger_lane": "operator-write",
+   "operator_lane_run": {
+    "cause": "raised_an_error",
+    "error": "BiblicusWorkdirError",
+    "example": "papyrus knowledge topics run-curation-cycle",
+    "exit_code": null,
+    "outcome": "could_not_run_offline",
+    "site_requests": 0
+   },
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "knowledge topics write-config": {
+   "cause": "stopped_with_exit_code_2_on_arguments_or_sign_in",
+   "example": "papyrus knowledge topics write-config",
+   "exit_code": 2,
+   "expected_on_the_callers_token": true,
+   "first_stderr_line": "Missing --out.",
+   "ledger_category": "local",
+   "ledger_lane": "operator-write",
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "knowledge topics write-sandbox-steering-config": {
+   "cause": "stopped_with_exit_code_2_on_arguments_or_sign_in",
+   "example": "papyrus knowledge topics write-sandbox-steering-config",
+   "exit_code": 2,
+   "expected_on_the_callers_token": true,
+   "first_stderr_line": "Missing --output.",
+   "ledger_category": "local",
+   "ledger_lane": "operator-write",
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "knowledge wiki publish": {
+   "cause": "stopped_with_exit_code_2_on_arguments_or_sign_in",
+   "example": "papyrus knowledge wiki publish",
+   "exit_code": 2,
+   "expected_on_the_callers_token": false,
+   "first_stderr_line": "Missing --actor.",
+   "ledger_category": "move",
+   "ledger_lane": "operator-write",
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "knowledge wiki sync": {
+   "cause": "refused_before_running_operator_lane_needs_aws_credentials",
+   "example": "papyrus knowledge wiki sync",
+   "expected_on_the_callers_token": false,
+   "ledger_category": "move",
+   "ledger_lane": "operator-write",
+   "operator_lane_run": {
+    "example": "papyrus knowledge wiki sync",
+    "outcome": "site_api_only",
+    "site_requests": 4
+   },
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "login": {
+   "cause": "tried_a_network_connection",
+   "error": "AuthError",
+   "example": "papyrus login newsroom.shipped.anth.us",
+   "exit_code": null,
+   "expected_on_the_callers_token": true,
+   "ledger_category": "local",
+   "ledger_lane": "cli",
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "logout": {
+   "cause": "raised_an_error",
+   "error": "AuthError",
+   "example": "papyrus logout newsroom.shipped.anth.us",
+   "exit_code": null,
+   "expected_on_the_callers_token": true,
+   "ledger_category": "local",
+   "ledger_lane": "cli",
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "monitors backfill-decision-relations": {
+   "cause": "refused_before_running_operator_lane_needs_aws_credentials",
+   "example": "papyrus monitors backfill-decision-relations --monitor hn",
+   "expected_on_the_callers_token": false,
+   "ledger_category": "delete",
+   "ledger_lane": "operator-write",
+   "operator_lane_run": {
+    "aws_calls": [
+     "boto3.client at papyrus_content/monitoring_backfill.py:153 open_table"
+    ],
+    "example": "papyrus monitors backfill-decision-relations --monitor hn",
+    "outcome": "reached_aws",
+    "site_requests": 0
+   },
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "monitors backfill-history": {
+   "cause": "refused_before_running_operator_lane_needs_aws_credentials",
+   "example": "papyrus monitors backfill-history --monitor hf --since 2026-01-01T00:00:00Z",
+   "expected_on_the_callers_token": false,
+   "ledger_category": "move",
+   "ledger_lane": "operator-write",
+   "operator_lane_run": {
+    "aws_calls": [
+     "boto3.client at papyrus_content/monitoring_backfill.py:153 open_table"
+    ],
+    "example": "papyrus monitors backfill-history --monitor hf --since 2026-01-01T00:00:00Z",
+    "outcome": "reached_aws",
+    "site_requests": 0
+   },
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "monitors collect-local": {
+   "cause": "refused_before_running_operator_lane_needs_aws_credentials",
+   "example": "papyrus monitors collect-local --directory ~/hn-queue",
+   "expected_on_the_callers_token": true,
+   "ledger_category": "local",
+   "ledger_lane": "operator-write",
+   "operator_lane_run": {
+    "cause": "tried_a_network_connection",
+    "example": "papyrus monitors collect-local --directory ~/hn-queue",
+    "exit_code": 1,
+    "outcome": "could_not_run_offline",
+    "site_requests": 0
+   },
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "monitors draft-web-queries": {
+   "cause": "refused_before_running_operator_lane_needs_aws_credentials",
+   "example": "papyrus monitors draft-web-queries --publication anth-us",
+   "expected_on_the_callers_token": false,
+   "ledger_category": "move",
+   "ledger_lane": "operator-write",
+   "operator_lane_run": {
+    "aws_calls": [
+     "boto3.client at papyrus_content/monitoring_web_queries.py:270 monitoring_table"
+    ],
+    "example": "papyrus monitors draft-web-queries --publication anth-us",
+    "outcome": "reached_aws",
+    "site_requests": 0
+   },
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "monitors migrate": {
+   "cause": "refused_before_running_operator_lane_needs_aws_credentials",
+   "example": "papyrus monitors migrate --monitors-file monitors.txt",
+   "expected_on_the_callers_token": false,
+   "ledger_category": "delete",
+   "ledger_lane": "operator-write",
+   "operator_lane_run": {
+    "aws_calls": [
+     "boto3.client at papyrus_content/monitoring_web_queries.py:270 monitoring_table"
+    ],
+    "example": "papyrus monitors migrate --monitors-file monitors.txt",
+    "outcome": "reached_aws",
+    "site_requests": 0
+   },
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "monitors run-worker": {
+   "cause": "stopped_with_exit_code_2_on_arguments_or_sign_in",
+   "example": "papyrus monitors run-worker --config monitors/hn.json",
+   "exit_code": 2,
+   "expected_on_the_callers_token": false,
+   "first_stderr_line": "Missing --auth.",
+   "ledger_category": "machine",
+   "ledger_lane": "operator-write",
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "monitors show-checkpoint": {
+   "cause": "refused_before_running_operator_lane_needs_aws_credentials",
+   "example": "papyrus monitors show-checkpoint --config monitors/hn.json",
+   "expected_on_the_callers_token": true,
+   "ledger_category": "local",
+   "ledger_lane": "operator-write",
+   "operator_lane_run": {
+    "cause": "needs_a_file_the_example_does_not_supply",
+    "error": "FileNotFoundError",
+    "example": "papyrus monitors show-checkpoint --config monitors/hn.json",
+    "exit_code": null,
+    "outcome": "could_not_run_offline",
+    "site_requests": 0
+   },
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "pods build": {
+   "cause": "raised_an_error",
+   "error": "OperatorError",
+   "example": "papyrus pods build ./notes",
+   "exit_code": null,
+   "expected_on_the_callers_token": true,
+   "ledger_category": "local",
+   "ledger_lane": "cli",
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "pods check": {
+   "cause": "raised_an_error",
+   "error": "OperatorError",
+   "example": "papyrus pods check ./notes",
+   "exit_code": null,
+   "expected_on_the_callers_token": true,
+   "ledger_category": "local",
+   "ledger_lane": "cli",
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "pods create": {
+   "example": "papyrus pods create ./notes --id-base https://example.org/id/",
+   "expected_on_the_callers_token": true,
+   "ledger_category": "local",
+   "ledger_lane": "cli",
+   "outcome": "no_external_calls",
+   "site_requests": 0
+  },
+  "pods generate-ids": {
+   "cause": "raised_an_error",
+   "error": "OperatorError",
+   "example": "papyrus pods generate-ids ./notes 3",
+   "exit_code": null,
+   "expected_on_the_callers_token": true,
+   "ledger_category": "local",
+   "ledger_lane": "cli",
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "pods load": {
+   "cause": "raised_an_error",
+   "error": "OperatorError",
+   "example": "papyrus pods load ./notes --dry-run",
+   "exit_code": null,
+   "expected_on_the_callers_token": true,
+   "ledger_category": "local",
+   "ledger_lane": "cli",
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "procedures acknowledge-run": {
+   "example": "papyrus procedures acknowledge-run --run run-123 --dry-run",
+   "expected_on_the_callers_token": true,
+   "ledger_category": "move",
+   "ledger_lane": "cli",
+   "outcome": "no_external_calls",
+   "site_requests": 0
+  },
+  "procedures apply-definitions": {
+   "cause": "refused_before_running_operator_lane_needs_aws_credentials",
+   "example": "papyrus procedures apply-definitions --dry-run",
+   "expected_on_the_callers_token": false,
+   "ledger_category": "machine",
+   "ledger_lane": "operator-write",
+   "operator_lane_run": {
+    "example": "papyrus procedures apply-definitions --dry-run",
+    "outcome": "site_api_only",
+    "site_requests": 7
+   },
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "procedures catch-up": {
+   "cause": "refused_before_running_operator_lane_needs_aws_credentials",
+   "example": "papyrus procedures catch-up --agent copy-edit --subject story-1 --monitor hn --publication site",
+   "expected_on_the_callers_token": false,
+   "ledger_category": "move",
+   "ledger_lane": "operator-write",
+   "operator_lane_run": {
+    "aws_calls": [
+     "boto3.client at papyrus_content/monitoring_view.py:797 factory"
+    ],
+    "example": "papyrus procedures catch-up --agent copy-edit --subject story-1 --monitor hn --publication site",
+    "outcome": "reached_aws",
+    "site_requests": 0
+   },
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "procedures check-backend-node-scripts": {
+   "cause": "refused_before_running_operator_lane_needs_aws_credentials",
+   "example": "papyrus procedures check-backend-node-scripts",
+   "expected_on_the_callers_token": true,
+   "ledger_category": "local",
+   "ledger_lane": "operator-write",
+   "operator_lane_run": {
+    "cause": "raised_an_error",
+    "error": "RuntimeError",
+    "example": "papyrus procedures check-backend-node-scripts",
+    "exit_code": null,
+    "outcome": "could_not_run_offline",
+    "site_requests": 0
+   },
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "procedures convert-run-bodies": {
+   "cause": "stopped_with_exit_code_2_on_arguments_or_sign_in",
+   "example": "papyrus procedures convert-run-bodies --dry-run",
+   "exit_code": 2,
+   "expected_on_the_callers_token": false,
+   "first_stderr_line": "Unknown flag '--dry-run'.",
+   "ledger_category": "delete",
+   "ledger_lane": "operator-write",
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "procedures create-automation": {
+   "cause": "refused_before_running_operator_lane_needs_aws_credentials",
+   "example": "papyrus procedures create-automation --title Daily digest --procedure digest --dry-run",
+   "expected_on_the_callers_token": false,
+   "ledger_category": "move",
+   "ledger_lane": "operator-write",
+   "operator_lane_run": {
+    "cause": "raised_an_error",
+    "error": "AutomationError",
+    "example": "papyrus procedures create-automation --title Daily digest --procedure digest --dry-run",
+    "exit_code": null,
+    "outcome": "could_not_run_offline",
+    "site_requests": 0
+   },
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "procedures execute-tactus": {
+   "cause": "refused_before_running_operator_lane_needs_aws_credentials",
+   "example": "papyrus procedures execute-tactus --file digest.tac",
+   "expected_on_the_callers_token": true,
+   "ledger_category": "local",
+   "ledger_lane": "operator-write",
+   "operator_lane_run": {
+    "cause": "ended_with_a_failure_exit_code",
+    "example": "papyrus procedures execute-tactus --file digest.tac",
+    "exit_code": 1,
+    "first_stderr_line": "[Errno 2] No such file or directory: 'digest.tac'",
+    "outcome": "could_not_run_offline",
+    "site_requests": 0
+   },
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "procedures list-attention": {
+   "example": "papyrus procedures list-attention",
+   "expected_on_the_callers_token": true,
+   "ledger_category": "move",
+   "ledger_lane": "cli",
+   "outcome": "site_api_only",
+   "site_requests": 1
+  },
+  "procedures register": {
+   "cause": "refused_before_running_operator_lane_needs_aws_credentials",
+   "example": "papyrus procedures register --file procedures/digest.tac --key digest --dry-run",
+   "expected_on_the_callers_token": false,
+   "ledger_category": "move",
+   "ledger_lane": "operator-write",
+   "operator_lane_run": {
+    "cause": "needs_a_file_the_example_does_not_supply",
+    "error": "FileNotFoundError",
+    "example": "papyrus procedures register --file procedures/digest.tac --key digest --dry-run",
+    "exit_code": null,
+    "outcome": "could_not_run_offline",
+    "site_requests": 0
+   },
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "procedures seed-required": {
+   "cause": "refused_before_running_operator_lane_needs_aws_credentials",
+   "example": "papyrus procedures seed-required --dry-run",
+   "expected_on_the_callers_token": false,
+   "ledger_category": "move",
+   "ledger_lane": "operator-write",
+   "operator_lane_run": {
+    "example": "papyrus procedures seed-required --dry-run",
+    "outcome": "site_api_only",
+    "site_requests": 21
+   },
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "procedures set-budget": {
+   "cause": "stopped_with_exit_code_2_on_arguments_or_sign_in",
+   "example": "papyrus procedures set-budget --amount 25 --period week --reason Busy month",
+   "exit_code": 2,
+   "expected_on_the_callers_token": true,
+   "ledger_category": "move",
+   "ledger_lane": "cli",
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "procedures skip-trigger": {
+   "aws_calls": [
+    "boto3.client at papyrus_content/monitoring_view.py:797 factory"
+   ],
+   "example": "papyrus procedures skip-trigger --monitor ttab --source 98956100-EXA_13 --reason Analyzed by a hand-started run --dry-run",
+   "expected_on_the_callers_token": true,
+   "ledger_category": "move",
+   "ledger_lane": "cli",
+   "outcome": "reached_aws",
+   "site_requests": 0
+  },
+  "procedures sync-schedules": {
+   "cause": "refused_before_running_operator_lane_needs_aws_credentials",
+   "example": "papyrus procedures sync-schedules --brand shipped --dry-run",
+   "expected_on_the_callers_token": false,
+   "ledger_category": "move",
+   "ledger_lane": "operator-write",
+   "operator_lane_run": {
+    "aws_calls": [
+     "boto3.client at papyrus_content/agent_definitions/cli.py:192 _aws_clients"
+    ],
+    "example": "papyrus procedures sync-schedules --brand shipped --dry-run",
+    "outcome": "reached_aws",
+    "site_requests": 1
+   },
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "procedures update-automation": {
+   "cause": "refused_before_running_operator_lane_needs_aws_credentials",
+   "example": "papyrus procedures update-automation --id daily-digest --enabled false --dry-run",
+   "expected_on_the_callers_token": false,
+   "ledger_category": "move",
+   "ledger_lane": "operator-write",
+   "operator_lane_run": {
+    "cause": "raised_an_error",
+    "error": "AutomationError",
+    "example": "papyrus procedures update-automation --id daily-digest --enabled false --dry-run",
+    "exit_code": null,
+    "outcome": "could_not_run_offline",
+    "site_requests": 1
+   },
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "procedures validate-definitions": {
+   "cause": "stopped_with_exit_code_2_on_arguments_or_sign_in",
+   "example": "papyrus procedures validate-definitions --dir papyrus-site-agents",
+   "exit_code": 2,
+   "expected_on_the_callers_token": true,
+   "ledger_category": "local",
+   "ledger_lane": "cli",
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "procedures write-listeners": {
+   "cause": "refused_before_running_operator_lane_needs_aws_credentials",
+   "example": "papyrus procedures write-listeners --dry-run",
+   "expected_on_the_callers_token": false,
+   "ledger_category": "move",
+   "ledger_lane": "operator-write",
+   "operator_lane_run": {
+    "example": "papyrus procedures write-listeners --dry-run",
+    "outcome": "no_external_calls",
+    "site_requests": 0
+   },
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "readers publish-proposals": {
+   "cause": "raised_an_error",
+   "error": "ValueError",
+   "example": "papyrus readers publish-proposals",
+   "exit_code": null,
+   "expected_on_the_callers_token": true,
+   "ledger_category": "move",
+   "ledger_lane": "cli",
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "references accept-automatically": {
+   "cause": "refused_before_running_operator_lane_needs_aws_credentials",
+   "example": "papyrus references accept-automatically --site probe-value",
+   "expected_on_the_callers_token": false,
+   "ledger_category": "move",
+   "ledger_lane": "operator-write",
+   "operator_lane_run": {
+    "example": "papyrus references accept-automatically --site probe-value",
+    "outcome": "site_api_only",
+    "site_requests": 4
+   },
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "references add-to-local-pod": {
+   "cause": "raised_an_error",
+   "error": "OperatorError",
+   "example": "papyrus references add-to-local-pod --url probe-value --title probe-value",
+   "exit_code": null,
+   "expected_on_the_callers_token": true,
+   "ledger_category": "local",
+   "ledger_lane": "cli",
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "references assign-sections-automatically": {
+   "cause": "raised_an_error",
+   "error": "ValueError",
+   "example": "papyrus references assign-sections-automatically",
+   "exit_code": null,
+   "expected_on_the_callers_token": true,
+   "ledger_category": "move",
+   "ledger_lane": "cli",
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "references attach-extracted-text": {
+   "cause": "refused_before_running_operator_lane_needs_aws_credentials",
+   "example": "papyrus references attach-extracted-text --corpus-key probe-value",
+   "expected_on_the_callers_token": false,
+   "ledger_category": "move",
+   "ledger_lane": "operator-write",
+   "operator_lane_run": {
+    "cause": "raised_an_error",
+    "error": "ValueError",
+    "example": "papyrus references attach-extracted-text --corpus-key probe-value",
+    "exit_code": null,
+    "outcome": "could_not_run_offline",
+    "site_requests": 0
+   },
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "references backfill-corpus-storage-paths": {
+   "cause": "refused_before_running_operator_lane_needs_aws_credentials",
+   "example": "papyrus references backfill-corpus-storage-paths",
+   "expected_on_the_callers_token": false,
+   "ledger_category": "delete",
+   "ledger_lane": "operator-write",
+   "operator_lane_run": {
+    "example": "papyrus references backfill-corpus-storage-paths",
+    "outcome": "site_api_only",
+    "site_requests": 2
+   },
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "references backfill-doi-now": {
+   "cause": "refused_before_running_operator_lane_needs_aws_credentials",
+   "example": "papyrus references backfill-doi-now --corpus-key probe-value",
+   "expected_on_the_callers_token": false,
+   "ledger_category": "move",
+   "ledger_lane": "operator-write",
+   "operator_lane_run": {
+    "cause": "raised_an_error",
+    "error": "ValueError",
+    "example": "papyrus references backfill-doi-now --corpus-key probe-value",
+    "exit_code": null,
+    "outcome": "could_not_run_offline",
+    "site_requests": 0
+   },
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "references backfill-feed-keys": {
+   "cause": "refused_before_running_operator_lane_needs_aws_credentials",
+   "example": "papyrus references backfill-feed-keys",
+   "expected_on_the_callers_token": false,
+   "ledger_category": "delete",
+   "ledger_lane": "operator-write",
+   "operator_lane_run": {
+    "cause": "raised_an_error",
+    "error": "ValueError",
+    "example": "papyrus references backfill-feed-keys",
+    "exit_code": null,
+    "outcome": "could_not_run_offline",
+    "site_requests": 0
+   },
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "references backfill-identifiers-now": {
+   "cause": "refused_before_running_operator_lane_needs_aws_credentials",
+   "example": "papyrus references backfill-identifiers-now --corpus-key probe-value",
+   "expected_on_the_callers_token": false,
+   "ledger_category": "move",
+   "ledger_lane": "operator-write",
+   "operator_lane_run": {
+    "cause": "raised_an_error",
+    "error": "ValueError",
+    "example": "papyrus references backfill-identifiers-now --corpus-key probe-value",
+    "exit_code": null,
+    "outcome": "could_not_run_offline",
+    "site_requests": 0
+   },
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "references backfill-medium": {
+   "cause": "refused_before_running_operator_lane_needs_aws_credentials",
+   "example": "papyrus references backfill-medium",
+   "expected_on_the_callers_token": false,
+   "ledger_category": "delete",
+   "ledger_lane": "operator-write",
+   "operator_lane_run": {
+    "cause": "raised_an_error",
+    "error": "ValueError",
+    "example": "papyrus references backfill-medium",
+    "exit_code": null,
+    "outcome": "could_not_run_offline",
+    "site_requests": 0
+   },
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "references backfill-monitor-deliveries": {
+   "cause": "refused_before_running_operator_lane_needs_aws_credentials",
+   "example": "papyrus references backfill-monitor-deliveries",
+   "expected_on_the_callers_token": false,
+   "ledger_category": "delete",
+   "ledger_lane": "operator-write",
+   "operator_lane_run": {
+    "example": "papyrus references backfill-monitor-deliveries",
+    "outcome": "site_api_only",
+    "site_requests": 1
+   },
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "references backfill-public-fields": {
+   "cause": "refused_before_running_operator_lane_needs_aws_credentials",
+   "example": "papyrus references backfill-public-fields",
+   "expected_on_the_callers_token": false,
+   "ledger_category": "delete",
+   "ledger_lane": "operator-write",
+   "operator_lane_run": {
+    "cause": "raised_an_error",
+    "error": "ValueError",
+    "example": "papyrus references backfill-public-fields",
+    "exit_code": null,
+    "outcome": "could_not_run_offline",
+    "site_requests": 0
+   },
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "references backfill-publication-dates": {
+   "cause": "refused_before_running_operator_lane_needs_aws_credentials",
+   "example": "papyrus references backfill-publication-dates",
+   "expected_on_the_callers_token": false,
+   "ledger_category": "delete",
+   "ledger_lane": "operator-write",
+   "operator_lane_run": {
+    "cause": "raised_an_error",
+    "error": "ValueError",
+    "example": "papyrus references backfill-publication-dates",
+    "exit_code": null,
+    "outcome": "could_not_run_offline",
+    "site_requests": 0
+   },
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "references backfill-reviewed-feed-key": {
+   "cause": "refused_before_running_operator_lane_needs_aws_credentials",
+   "example": "papyrus references backfill-reviewed-feed-key",
+   "expected_on_the_callers_token": false,
+   "ledger_category": "delete",
+   "ledger_lane": "operator-write",
+   "operator_lane_run": {
+    "example": "papyrus references backfill-reviewed-feed-key",
+    "outcome": "site_api_only",
+    "site_requests": 1
+   },
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "references backfill-vote-details": {
+   "cause": "refused_before_running_operator_lane_needs_aws_credentials",
+   "example": "papyrus references backfill-vote-details",
+   "expected_on_the_callers_token": false,
+   "ledger_category": "delete",
+   "ledger_lane": "operator-write",
+   "operator_lane_run": {
+    "example": "papyrus references backfill-vote-details",
+    "outcome": "site_api_only",
+    "site_requests": 1
+   },
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "references backfill-word-index": {
+   "cause": "refused_before_running_operator_lane_needs_aws_credentials",
+   "example": "papyrus references backfill-word-index",
+   "expected_on_the_callers_token": false,
+   "ledger_category": "delete",
+   "ledger_lane": "operator-write",
+   "operator_lane_run": {
+    "cause": "raised_an_error",
+    "error": "ValueError",
+    "example": "papyrus references backfill-word-index",
+    "exit_code": null,
+    "outcome": "could_not_run_offline",
+    "site_requests": 0
+   },
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "references capture-thumbnails": {
+   "cause": "stopped_with_exit_code_2_on_arguments_or_sign_in",
+   "example": "papyrus references capture-thumbnails",
+   "exit_code": 2,
+   "expected_on_the_callers_token": true,
+   "first_stderr_line": "Not signed in or session unusable: No valid native OAuth configuration. Ask the publication owner to configure a native client; use `papyrus",
+   "ledger_category": "local",
+   "ledger_lane": "cli",
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "references capture-transcripts": {
+   "cause": "stopped_with_exit_code_2_on_arguments_or_sign_in",
+   "example": "papyrus references capture-transcripts",
+   "exit_code": 2,
+   "expected_on_the_callers_token": true,
+   "first_stderr_line": "Reading transcripts needs the youtube-transcript-api package, which a base install does not carry. Install the optional extra (`poetry insta",
+   "ledger_category": "local",
+   "ledger_lane": "cli",
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "references create-accession-assignments": {
+   "cause": "refused_before_running_operator_lane_needs_aws_credentials",
+   "example": "papyrus references create-accession-assignments --corpus-key probe-value",
+   "expected_on_the_callers_token": false,
+   "ledger_category": "move",
+   "ledger_lane": "operator-write",
+   "operator_lane_run": {
+    "cause": "raised_an_error",
+    "error": "ValueError",
+    "example": "papyrus references create-accession-assignments --corpus-key probe-value",
+    "exit_code": null,
+    "outcome": "could_not_run_offline",
+    "site_requests": 0
+   },
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "references create-doi-backfill-assignment": {
+   "cause": "refused_before_running_operator_lane_needs_aws_credentials",
+   "example": "papyrus references create-doi-backfill-assignment --corpus-key probe-value",
+   "expected_on_the_callers_token": false,
+   "ledger_category": "move",
+   "ledger_lane": "operator-write",
+   "operator_lane_run": {
+    "cause": "raised_an_error",
+    "error": "ValueError",
+    "example": "papyrus references create-doi-backfill-assignment --corpus-key probe-value",
+    "exit_code": null,
+    "outcome": "could_not_run_offline",
+    "site_requests": 0
+   },
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "references create-from-catalog-split": {
+   "cause": "refused_before_running_operator_lane_needs_aws_credentials",
+   "example": "papyrus references create-from-catalog-split --catalog probe-value",
+   "expected_on_the_callers_token": false,
+   "ledger_category": "move",
+   "ledger_lane": "operator-write",
+   "operator_lane_run": {
+    "cause": "needs_a_file_the_example_does_not_supply",
+    "error": "FileNotFoundError",
+    "example": "papyrus references create-from-catalog-split --catalog probe-value",
+    "exit_code": null,
+    "outcome": "could_not_run_offline",
+    "site_requests": 0
+   },
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "references create-identifier-backfill-assignment": {
+   "cause": "refused_before_running_operator_lane_needs_aws_credentials",
+   "example": "papyrus references create-identifier-backfill-assignment --corpus-key probe-value",
+   "expected_on_the_callers_token": false,
+   "ledger_category": "move",
+   "ledger_lane": "operator-write",
+   "operator_lane_run": {
+    "cause": "raised_an_error",
+    "error": "ValueError",
+    "example": "papyrus references create-identifier-backfill-assignment --corpus-key probe-value",
+    "exit_code": null,
+    "outcome": "could_not_run_offline",
+    "site_requests": 0
+   },
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "references curate": {
+   "cause": "refused_before_running_operator_lane_needs_aws_credentials",
+   "example": "papyrus references curate --corpus probe-value",
+   "expected_on_the_callers_token": false,
+   "ledger_category": "move",
+   "ledger_lane": "operator-write",
+   "operator_lane_run": {
+    "example": "papyrus references curate --corpus probe-value",
+    "outcome": "site_api_only",
+    "site_requests": 2
+   },
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "references curate-quality": {
+   "cause": "refused_before_running_operator_lane_needs_aws_credentials",
+   "example": "papyrus references curate-quality set",
+   "expected_on_the_callers_token": false,
+   "ledger_category": "move",
+   "ledger_lane": "operator-write",
+   "operator_lane_run": {
+    "cause": "stopped_with_exit_code_2_on_arguments_or_sign_in",
+    "example": "papyrus references curate-quality set",
+    "exit_code": 2,
+    "first_stderr_line": "usage: papyrus references quality set [-h] --reference REFERENCE",
+    "outcome": "could_not_run_offline",
+    "site_requests": 0
+   },
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "references curate-recent": {
+   "cause": "refused_before_running_operator_lane_needs_aws_credentials",
+   "example": "papyrus references curate-recent --corpus-key probe-value",
+   "expected_on_the_callers_token": false,
+   "ledger_category": "move",
+   "ledger_lane": "operator-write",
+   "operator_lane_run": {
+    "cause": "stopped_with_exit_code_2_on_arguments_or_sign_in",
+    "example": "papyrus references curate-recent --corpus-key probe-value",
+    "exit_code": 2,
+    "first_stderr_line": "No site is selected and there is no amplify_outputs.json. Sign in to a deployed site with `papyrus login <site>` (then name it with `papyrus",
+    "outcome": "could_not_run_offline",
+    "site_requests": 0
+   },
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "references decide-relevance": {
+   "cause": "refused_before_running_operator_lane_needs_aws_credentials",
+   "example": "papyrus references decide-relevance",
+   "expected_on_the_callers_token": false,
+   "ledger_category": "move",
+   "ledger_lane": "operator-write",
+   "operator_lane_run": {
+    "cause": "raised_an_error",
+    "error": "ModuleNotFoundError",
+    "example": "papyrus references decide-relevance",
+    "exit_code": null,
+    "outcome": "could_not_run_offline",
+    "site_requests": 0
+   },
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "references decide-site-sections": {
+   "cause": "refused_before_running_operator_lane_needs_aws_credentials",
+   "example": "papyrus references decide-site-sections",
+   "expected_on_the_callers_token": false,
+   "ledger_category": "move",
+   "ledger_lane": "operator-write",
+   "operator_lane_run": {
+    "cause": "raised_an_error",
+    "error": "ValueError",
+    "example": "papyrus references decide-site-sections",
+    "exit_code": null,
+    "outcome": "could_not_run_offline",
+    "site_requests": 0
+   },
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "references delete-legacy-summaries": {
+   "cause": "refused_before_running_operator_lane_needs_aws_credentials",
+   "example": "papyrus references delete-legacy-summaries --reference probe-value",
+   "expected_on_the_callers_token": false,
+   "ledger_category": "delete",
+   "ledger_lane": "operator-write",
+   "operator_lane_run": {
+    "cause": "stopped_with_exit_code_2_on_arguments_or_sign_in",
+    "example": "papyrus references delete-legacy-summaries --reference probe-value",
+    "exit_code": 2,
+    "first_stderr_line": "No site is selected and there is no amplify_outputs.json. Sign in to a deployed site with `papyrus login <site>` (then name it with `papyrus",
+    "outcome": "could_not_run_offline",
+    "site_requests": 0
+   },
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "references discover-cited-sources": {
+   "cause": "refused_before_running_operator_lane_needs_aws_credentials",
+   "example": "papyrus references discover-cited-sources",
+   "expected_on_the_callers_token": false,
+   "ledger_category": "move",
+   "ledger_lane": "operator-write",
+   "operator_lane_run": {
+    "example": "papyrus references discover-cited-sources",
+    "outcome": "site_api_only",
+    "site_requests": 1
+   },
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "references enrich-images": {
+   "cause": "refused_before_running_operator_lane_needs_aws_credentials",
+   "example": "papyrus references enrich-images",
+   "expected_on_the_callers_token": false,
+   "ledger_category": "move",
+   "ledger_lane": "operator-write",
+   "operator_lane_run": {
+    "example": "papyrus references enrich-images",
+    "outcome": "site_api_only",
+    "site_requests": 2
+   },
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "references execute-doi-backfill": {
+   "cause": "refused_before_running_operator_lane_needs_aws_credentials",
+   "example": "papyrus references execute-doi-backfill --assignment probe-value",
+   "expected_on_the_callers_token": false,
+   "ledger_category": "move",
+   "ledger_lane": "operator-write",
+   "operator_lane_run": {
+    "cause": "raised_an_error",
+    "error": "ValueError",
+    "example": "papyrus references execute-doi-backfill --assignment probe-value",
+    "exit_code": null,
+    "outcome": "could_not_run_offline",
+    "site_requests": 1
+   },
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "references execute-identifier-backfill": {
+   "cause": "refused_before_running_operator_lane_needs_aws_credentials",
+   "example": "papyrus references execute-identifier-backfill --assignment probe-value",
+   "expected_on_the_callers_token": false,
+   "ledger_category": "move",
+   "ledger_lane": "operator-write",
+   "operator_lane_run": {
+    "cause": "raised_an_error",
+    "error": "ValueError",
+    "example": "papyrus references execute-identifier-backfill --assignment probe-value",
+    "exit_code": null,
+    "outcome": "could_not_run_offline",
+    "site_requests": 1
+   },
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "references export-analysis-manifest": {
+   "cause": "refused_before_running_operator_lane_needs_aws_credentials",
+   "example": "papyrus references export-analysis-manifest --output probe-value --corpus-key probe-value",
+   "expected_on_the_callers_token": false,
+   "ledger_category": "move",
+   "ledger_lane": "operator-write",
+   "operator_lane_run": {
+    "cause": "raised_an_error",
+    "error": "ValueError",
+    "example": "papyrus references export-analysis-manifest --output probe-value --corpus-key probe-value",
+    "exit_code": null,
+    "outcome": "could_not_run_offline",
+    "site_requests": 0
+   },
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "references export-relevance-recording": {
+   "cause": "refused_before_running_operator_lane_needs_aws_credentials",
+   "example": "papyrus references export-relevance-recording --output probe-value",
+   "expected_on_the_callers_token": false,
+   "ledger_category": "move",
+   "ledger_lane": "operator-write",
+   "operator_lane_run": {
+    "cause": "raised_an_error",
+    "error": "ModuleNotFoundError",
+    "example": "papyrus references export-relevance-recording --output probe-value",
+    "exit_code": null,
+    "outcome": "could_not_run_offline",
+    "site_requests": 0
+   },
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "references export-scope-training": {
+   "cause": "refused_before_running_operator_lane_needs_aws_credentials",
+   "example": "papyrus references export-scope-training --output probe-value --corpus-key probe-value",
+   "expected_on_the_callers_token": false,
+   "ledger_category": "move",
+   "ledger_lane": "operator-write",
+   "operator_lane_run": {
+    "cause": "raised_an_error",
+    "error": "ValueError",
+    "example": "papyrus references export-scope-training --output probe-value --corpus-key probe-value",
+    "exit_code": null,
+    "outcome": "could_not_run_offline",
+    "site_requests": 0
+   },
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "references extract-queued-pdf-text": {
+   "cause": "refused_before_running_operator_lane_needs_aws_credentials",
+   "example": "papyrus references extract-queued-pdf-text",
+   "expected_on_the_callers_token": false,
+   "ledger_category": "move",
+   "ledger_lane": "operator-write",
+   "operator_lane_run": {
+    "cause": "raised_an_error",
+    "error": "ModuleNotFoundError",
+    "example": "papyrus references extract-queued-pdf-text",
+    "exit_code": null,
+    "outcome": "could_not_run_offline",
+    "site_requests": 0
+   },
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "references extract-text": {
+   "cause": "refused_before_running_operator_lane_needs_aws_credentials",
+   "example": "papyrus references extract-text",
+   "expected_on_the_callers_token": false,
+   "ledger_category": "move",
+   "ledger_lane": "operator-write",
+   "operator_lane_run": {
+    "cause": "raised_an_error",
+    "error": "ModuleNotFoundError",
+    "example": "papyrus references extract-text",
+    "exit_code": null,
+    "outcome": "could_not_run_offline",
+    "site_requests": 0
+   },
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "references extract-text-now": {
+   "cause": "refused_before_running_operator_lane_needs_aws_credentials",
+   "example": "papyrus references extract-text-now --corpus-key probe-value",
+   "expected_on_the_callers_token": false,
+   "ledger_category": "move",
+   "ledger_lane": "operator-write",
+   "operator_lane_run": {
+    "cause": "raised_an_error",
+    "error": "ValueError",
+    "example": "papyrus references extract-text-now --corpus-key probe-value",
+    "exit_code": null,
+    "outcome": "could_not_run_offline",
+    "site_requests": 0
+   },
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "references fetch-queued-pdf-sources": {
+   "cause": "refused_before_running_operator_lane_needs_aws_credentials",
+   "example": "papyrus references fetch-queued-pdf-sources",
+   "expected_on_the_callers_token": false,
+   "ledger_category": "move",
+   "ledger_lane": "operator-write",
+   "operator_lane_run": {
+    "example": "papyrus references fetch-queued-pdf-sources",
+    "outcome": "site_api_only",
+    "site_requests": 2
+   },
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "references fetch-source-documents": {
+   "cause": "refused_before_running_operator_lane_needs_aws_credentials",
+   "example": "papyrus references fetch-source-documents",
+   "expected_on_the_callers_token": false,
+   "ledger_category": "move",
+   "ledger_lane": "operator-write",
+   "operator_lane_run": {
+    "example": "papyrus references fetch-source-documents",
+    "outcome": "site_api_only",
+    "site_requests": 2
+   },
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "references filter-extracted-text": {
+   "cause": "refused_before_running_operator_lane_needs_aws_credentials",
+   "example": "papyrus references filter-extracted-text",
+   "expected_on_the_callers_token": false,
+   "ledger_category": "move",
+   "ledger_lane": "operator-write",
+   "operator_lane_run": {
+    "example": "papyrus references filter-extracted-text",
+    "outcome": "site_api_only",
+    "site_requests": 2
+   },
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "references freeze-priming-cross-validation": {
+   "cause": "refused_before_running_operator_lane_needs_aws_credentials",
+   "example": "papyrus references freeze-priming-cross-validation --proof-id probe-value --output probe-value",
+   "expected_on_the_callers_token": false,
+   "ledger_category": "move",
+   "ledger_lane": "operator-write",
+   "operator_lane_run": {
+    "cause": "raised_an_error",
+    "error": "ModuleNotFoundError",
+    "example": "papyrus references freeze-priming-cross-validation --proof-id probe-value --output probe-value",
+    "exit_code": null,
+    "outcome": "could_not_run_offline",
+    "site_requests": 0
+   },
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "references freeze-priming-held-out": {
+   "cause": "refused_before_running_operator_lane_needs_aws_credentials",
+   "example": "papyrus references freeze-priming-held-out --proof-id probe-value --output probe-value",
+   "expected_on_the_callers_token": false,
+   "ledger_category": "move",
+   "ledger_lane": "operator-write",
+   "operator_lane_run": {
+    "cause": "raised_an_error",
+    "error": "ModuleNotFoundError",
+    "example": "papyrus references freeze-priming-held-out --proof-id probe-value --output probe-value",
+    "exit_code": null,
+    "outcome": "could_not_run_offline",
+    "site_requests": 0
+   },
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "references generate-metadata-from-text": {
+   "cause": "refused_before_running_operator_lane_needs_aws_credentials",
+   "example": "papyrus references generate-metadata-from-text",
+   "expected_on_the_callers_token": false,
+   "ledger_category": "move",
+   "ledger_lane": "operator-write",
+   "operator_lane_run": {
+    "example": "papyrus references generate-metadata-from-text",
+    "outcome": "site_api_only",
+    "site_requests": 2
+   },
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "references make-catalog": {
+   "cause": "needs_a_file_the_example_does_not_supply",
+   "error": "FileNotFoundError",
+   "example": "papyrus references make-catalog --input probe-value --output probe-value",
+   "exit_code": null,
+   "expected_on_the_callers_token": true,
+   "ledger_category": "local",
+   "ledger_lane": "cli",
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "references merge-duplicate-identifiers": {
+   "cause": "refused_before_running_operator_lane_needs_aws_credentials",
+   "example": "papyrus references merge-duplicate-identifiers",
+   "expected_on_the_callers_token": false,
+   "ledger_category": "move",
+   "ledger_lane": "operator-write",
+   "operator_lane_run": {
+    "example": "papyrus references merge-duplicate-identifiers",
+    "outcome": "site_api_only",
+    "site_requests": 3
+   },
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "references prepare-catalog": {
+   "cause": "refused_before_running_operator_lane_needs_aws_credentials",
+   "example": "papyrus references prepare-catalog --catalog probe-value --output probe-value --corpus-key probe-value",
+   "expected_on_the_callers_token": true,
+   "ledger_category": "local",
+   "ledger_lane": "operator-write",
+   "operator_lane_run": {
+    "cause": "raised_an_error",
+    "error": "ValueError",
+    "example": "papyrus references prepare-catalog --catalog probe-value --output probe-value --corpus-key probe-value",
+    "exit_code": null,
+    "outcome": "could_not_run_offline",
+    "site_requests": 0
+   },
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "references prove-priming": {
+   "cause": "stopped_with_exit_code_2_on_arguments_or_sign_in",
+   "example": "papyrus references prove-priming --held-out probe-value --teach-from probe-value --output probe-value",
+   "exit_code": 2,
+   "expected_on_the_callers_token": false,
+   "first_stderr_line": "--teach-from must be one of reviews, catalog, both.",
+   "ledger_category": "move",
+   "ledger_lane": "operator-write",
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "references prove-priming-cross-validated": {
+   "cause": "refused_before_running_operator_lane_needs_aws_credentials",
+   "example": "papyrus references prove-priming-cross-validated --folds-file probe-value --output probe-value",
+   "expected_on_the_callers_token": false,
+   "ledger_category": "move",
+   "ledger_lane": "operator-write",
+   "operator_lane_run": {
+    "cause": "raised_an_error",
+    "error": "ModuleNotFoundError",
+    "example": "papyrus references prove-priming-cross-validated --folds-file probe-value --output probe-value",
+    "exit_code": null,
+    "outcome": "could_not_run_offline",
+    "site_requests": 0
+   },
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "references prove-site-sections": {
+   "cause": "refused_before_running_operator_lane_needs_aws_credentials",
+   "example": "papyrus references prove-site-sections --proof-id probe-value",
+   "expected_on_the_callers_token": false,
+   "ledger_category": "move",
+   "ledger_lane": "operator-write",
+   "operator_lane_run": {
+    "cause": "raised_an_error",
+    "error": "ValueError",
+    "example": "papyrus references prove-site-sections --proof-id probe-value",
+    "exit_code": null,
+    "outcome": "could_not_run_offline",
+    "site_requests": 0
+   },
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "references recount-citations": {
+   "cause": "refused_before_running_operator_lane_needs_aws_credentials",
+   "example": "papyrus references recount-citations",
+   "expected_on_the_callers_token": false,
+   "ledger_category": "move",
+   "ledger_lane": "operator-write",
+   "operator_lane_run": {
+    "example": "papyrus references recount-citations",
+    "outcome": "site_api_only",
+    "site_requests": 2
+   },
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "references refresh-summary": {
+   "cause": "refused_before_running_operator_lane_needs_aws_credentials",
+   "example": "papyrus references refresh-summary --reference probe-value",
+   "expected_on_the_callers_token": false,
+   "ledger_category": "move",
+   "ledger_lane": "operator-write",
+   "operator_lane_run": {
+    "cause": "stopped_with_exit_code_2_on_arguments_or_sign_in",
+    "example": "papyrus references refresh-summary --reference probe-value",
+    "exit_code": 2,
+    "first_stderr_line": "No site is selected and there is no amplify_outputs.json. Sign in to a deployed site with `papyrus login <site>` (then name it with `papyrus",
+    "outcome": "could_not_run_offline",
+    "site_requests": 0
+   },
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "references repair-titles": {
+   "cause": "stopped_with_exit_code_2_on_arguments_or_sign_in",
+   "example": "papyrus references repair-titles",
+   "exit_code": 2,
+   "expected_on_the_callers_token": true,
+   "first_stderr_line": "Not signed in or session unusable: No valid native OAuth configuration. Ask the publication owner to configure a native client; use `papyrus",
+   "ledger_category": "move",
+   "ledger_lane": "cli",
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "references resolve-citation-stubs": {
+   "cause": "refused_before_running_operator_lane_needs_aws_credentials",
+   "example": "papyrus references resolve-citation-stubs",
+   "expected_on_the_callers_token": false,
+   "ledger_category": "move",
+   "ledger_lane": "operator-write",
+   "operator_lane_run": {
+    "example": "papyrus references resolve-citation-stubs",
+    "outcome": "site_api_only",
+    "site_requests": 1
+   },
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "references resolve-subtitles": {
+   "cause": "refused_before_running_operator_lane_needs_aws_credentials",
+   "example": "papyrus references resolve-subtitles resolve",
+   "expected_on_the_callers_token": false,
+   "ledger_category": "move",
+   "ledger_lane": "operator-write",
+   "operator_lane_run": {
+    "cause": "stopped_with_exit_code_2_on_arguments_or_sign_in",
+    "example": "papyrus references resolve-subtitles resolve",
+    "exit_code": 2,
+    "first_stderr_line": "usage: papyrus references title-subtitle resolve [-h] --reference REFERENCE",
+    "outcome": "could_not_run_offline",
+    "site_requests": 0
+   },
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "references run-accession-now": {
+   "cause": "refused_before_running_operator_lane_needs_aws_credentials",
+   "example": "papyrus references run-accession-now --reference probe-value",
+   "expected_on_the_callers_token": false,
+   "ledger_category": "move",
+   "ledger_lane": "operator-write",
+   "operator_lane_run": {
+    "cause": "raised_an_error",
+    "error": "ValueError",
+    "example": "papyrus references run-accession-now --reference probe-value",
+    "exit_code": null,
+    "outcome": "could_not_run_offline",
+    "site_requests": 3
+   },
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "references show-process-status": {
+   "cause": "refused_before_running_operator_lane_needs_aws_credentials",
+   "example": "papyrus references show-process-status --corpus-key probe-value",
+   "expected_on_the_callers_token": false,
+   "ledger_category": "move",
+   "ledger_lane": "operator-write",
+   "operator_lane_run": {
+    "cause": "raised_an_error",
+    "error": "ValueError",
+    "example": "papyrus references show-process-status --corpus-key probe-value",
+    "exit_code": null,
+    "outcome": "could_not_run_offline",
+    "site_requests": 0
+   },
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "references show-summary": {
+   "cause": "refused_before_running_operator_lane_needs_aws_credentials",
+   "example": "papyrus references show-summary --reference probe-value",
+   "expected_on_the_callers_token": false,
+   "ledger_category": "move",
+   "ledger_lane": "operator-write",
+   "operator_lane_run": {
+    "cause": "stopped_with_exit_code_2_on_arguments_or_sign_in",
+    "example": "papyrus references show-summary --reference probe-value",
+    "exit_code": 2,
+    "first_stderr_line": "No site is selected and there is no amplify_outputs.json. Sign in to a deployed site with `papyrus login <site>` (then name it with `papyrus",
+    "outcome": "could_not_run_offline",
+    "site_requests": 0
+   },
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "references suggest-links": {
+   "cause": "refused_before_running_operator_lane_needs_aws_credentials",
+   "example": "papyrus references suggest-links --corpus-id probe-value --reference-id probe-value",
+   "expected_on_the_callers_token": false,
+   "ledger_category": "move",
+   "ledger_lane": "operator-write",
+   "operator_lane_run": {
+    "cause": "raised_an_error",
+    "error": "RuntimeError",
+    "example": "papyrus references suggest-links --corpus-id probe-value --reference-id probe-value",
+    "exit_code": null,
+    "outcome": "could_not_run_offline",
+    "site_requests": 0
+   },
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "references summarize-corpus": {
+   "cause": "refused_before_running_operator_lane_needs_aws_credentials",
+   "example": "papyrus references summarize-corpus --corpus-key probe-value",
+   "expected_on_the_callers_token": false,
+   "ledger_category": "move",
+   "ledger_lane": "operator-write",
+   "operator_lane_run": {
+    "example": "papyrus references summarize-corpus --corpus-key probe-value",
+    "outcome": "site_api_only",
+    "site_requests": 1
+   },
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "references teach-site-sections": {
+   "cause": "refused_before_running_operator_lane_needs_aws_credentials",
+   "example": "papyrus references teach-site-sections --corpus-key probe-value",
+   "expected_on_the_callers_token": false,
+   "ledger_category": "move",
+   "ledger_lane": "operator-write",
+   "operator_lane_run": {
+    "cause": "raised_an_error",
+    "error": "ValueError",
+    "example": "papyrus references teach-site-sections --corpus-key probe-value",
+    "exit_code": null,
+    "outcome": "could_not_run_offline",
+    "site_requests": 0
+   },
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "reviews backfill-state-index": {
+   "cause": "refused_before_running_operator_lane_needs_aws_credentials",
+   "example": "papyrus reviews backfill-state-index",
+   "expected_on_the_callers_token": false,
+   "ledger_category": "delete",
+   "ledger_lane": "operator-write",
+   "operator_lane_run": {
+    "example": "papyrus reviews backfill-state-index",
+    "outcome": "site_api_only",
+    "site_requests": 1
+   },
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "reviews mark-submission-handled": {
+   "cause": "refused_before_running_operator_lane_needs_aws_credentials",
+   "example": "papyrus reviews mark-submission-handled --message-id message-3 --dry-run",
+   "expected_on_the_callers_token": false,
+   "ledger_category": "move",
+   "ledger_lane": "operator-write",
+   "operator_lane_run": {
+    "cause": "raised_an_error",
+    "error": "ValueError",
+    "example": "papyrus reviews mark-submission-handled --message-id message-3 --dry-run",
+    "exit_code": null,
+    "outcome": "could_not_run_offline",
+    "site_requests": 1
+   },
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "stories backfill-checklists": {
+   "cause": "refused_before_running_operator_lane_needs_aws_credentials",
+   "example": "papyrus stories backfill-checklists --dry-run",
+   "expected_on_the_callers_token": false,
+   "ledger_category": "delete",
+   "ledger_lane": "operator-write",
+   "operator_lane_run": {
+    "example": "papyrus stories backfill-checklists --dry-run",
+    "outcome": "site_api_only",
+    "site_requests": 6
+   },
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "stories backfill-decks": {
+   "example": "papyrus stories backfill-decks --dry-run",
+   "expected_on_the_callers_token": true,
+   "ledger_category": "delete",
+   "ledger_lane": "cli",
+   "outcome": "site_api_only",
+   "site_requests": 4
+  },
+  "stories backfill-head-index": {
+   "example": "papyrus stories backfill-head-index --dry-run",
+   "expected_on_the_callers_token": true,
+   "ledger_category": "delete",
+   "ledger_lane": "cli",
+   "outcome": "site_api_only",
+   "site_requests": 8
+  },
+  "stories backfill-languages": {
+   "example": "papyrus stories backfill-languages --dry-run",
+   "expected_on_the_callers_token": true,
+   "ledger_category": "delete",
+   "ledger_lane": "cli",
+   "outcome": "site_api_only",
+   "site_requests": 5
+  },
+  "stories backfill-published-dates": {
+   "example": "papyrus stories backfill-published-dates --dry-run",
+   "expected_on_the_callers_token": true,
+   "ledger_category": "delete",
+   "ledger_lane": "cli",
+   "outcome": "site_api_only",
+   "site_requests": 1
+  },
+  "stories backfill-reference-links": {
+   "cause": "refused_before_running_operator_lane_needs_aws_credentials",
+   "example": "papyrus stories backfill-reference-links --site shipped --dry-run",
+   "expected_on_the_callers_token": false,
+   "ledger_category": "delete",
+   "ledger_lane": "operator-write",
+   "operator_lane_run": {
+    "example": "papyrus stories backfill-reference-links --site shipped --dry-run",
+    "outcome": "site_api_only",
+    "site_requests": 2
+   },
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "stories export-files": {
+   "cause": "raised_an_error",
+   "error": "ValueError",
+   "example": "papyrus stories export-files --story story-1 --body-file body.md --front-matter-file front.yml",
+   "exit_code": null,
+   "expected_on_the_callers_token": true,
+   "ledger_category": "move",
+   "ledger_lane": "cli",
+   "outcome": "could_not_run_offline",
+   "site_requests": 1
+  },
+  "stories fire-triggers": {
+   "cause": "refused_before_running_operator_lane_needs_aws_credentials",
+   "example": "papyrus stories fire-triggers --story story-1",
+   "expected_on_the_callers_token": false,
+   "ledger_category": "move",
+   "ledger_lane": "operator-write",
+   "operator_lane_run": {
+    "example": "papyrus stories fire-triggers --story story-1",
+    "outcome": "site_api_only",
+    "site_requests": 1
+   },
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "stories localize-all": {
+   "cause": "raised_an_error",
+   "error": "LanguageNotEnabled",
+   "example": "papyrus stories localize-all --language es-419 --dry-run",
+   "exit_code": null,
+   "expected_on_the_callers_token": true,
+   "ledger_category": "move",
+   "ledger_lane": "cli",
+   "outcome": "could_not_run_offline",
+   "site_requests": 1
+  },
+  "stories quality prove": {
+   "cause": "refused_before_running_operator_lane_needs_aws_credentials",
+   "example": "papyrus stories quality prove --proof-id q-2026-12 --type release --apply",
+   "expected_on_the_callers_token": false,
+   "ledger_category": "move",
+   "ledger_lane": "operator-write",
+   "operator_lane_run": {
+    "cause": "raised_an_error",
+    "error": "ValueError",
+    "example": "papyrus stories quality prove --proof-id q-2026-12 --type release --apply",
+    "exit_code": null,
+    "outcome": "could_not_run_offline",
+    "site_requests": 0
+   },
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "stories quality teach": {
+   "cause": "refused_before_running_operator_lane_needs_aws_credentials",
+   "example": "papyrus stories quality teach --type release",
+   "expected_on_the_callers_token": false,
+   "ledger_category": "move",
+   "ledger_lane": "operator-write",
+   "operator_lane_run": {
+    "cause": "raised_an_error",
+    "error": "ValueError",
+    "example": "papyrus stories quality teach --type release",
+    "exit_code": null,
+    "outcome": "could_not_run_offline",
+    "site_requests": 0
+   },
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "stories repair-image-paths": {
+   "cause": "refused_before_running_operator_lane_needs_aws_credentials",
+   "example": "papyrus stories repair-image-paths --story story-1",
+   "expected_on_the_callers_token": false,
+   "ledger_category": "move",
+   "ledger_lane": "operator-write",
+   "operator_lane_run": {
+    "example": "papyrus stories repair-image-paths --story story-1",
+    "outcome": "site_api_only",
+    "site_requests": 2
+   },
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "stories suggest-associations": {
+   "cause": "raised_an_error",
+   "error": "ValueError",
+   "example": "papyrus stories suggest-associations --story story-1",
+   "exit_code": null,
+   "expected_on_the_callers_token": true,
+   "ledger_category": "move",
+   "ledger_lane": "cli",
+   "outcome": "could_not_run_offline",
+   "site_requests": 2
+  },
+  "stories write-draft": {
+   "cause": "refused_before_running_operator_lane_needs_aws_credentials",
+   "example": "papyrus stories write-draft --story story-1 --dry-run",
+   "expected_on_the_callers_token": false,
+   "ledger_category": "move",
+   "ledger_lane": "operator-write",
+   "operator_lane_run": {
+    "cause": "raised_an_error",
+    "error": "ValueError",
+    "example": "papyrus stories write-draft --story story-1 --dry-run",
+    "exit_code": null,
+    "outcome": "could_not_run_offline",
+    "site_requests": 1
+   },
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "stories write-outline": {
+   "cause": "refused_before_running_operator_lane_needs_aws_credentials",
+   "example": "papyrus stories write-outline --story story-1 --dry-run",
+   "expected_on_the_callers_token": false,
+   "ledger_category": "move",
+   "ledger_lane": "operator-write",
+   "operator_lane_run": {
+    "cause": "raised_an_error",
+    "error": "ValueError",
+    "example": "papyrus stories write-outline --story story-1 --dry-run",
+    "exit_code": null,
+    "outcome": "could_not_run_offline",
+    "site_requests": 1
+   },
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "system account apply": {
+   "cause": "stopped_with_exit_code_2_on_arguments_or_sign_in",
+   "example": "papyrus system account apply",
+   "exit_code": 2,
+   "expected_on_the_callers_token": true,
+   "ledger_category": "machine",
+   "ledger_lane": "cli",
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "system account plan": {
+   "cause": "stopped_with_exit_code_2_on_arguments_or_sign_in",
+   "example": "papyrus system account plan",
+   "exit_code": 2,
+   "expected_on_the_callers_token": true,
+   "ledger_category": "machine",
+   "ledger_lane": "cli",
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "system account write-stacks-file": {
+   "cause": "stopped_with_exit_code_2_on_arguments_or_sign_in",
+   "example": "papyrus system account write-stacks-file",
+   "exit_code": 2,
+   "expected_on_the_callers_token": true,
+   "ledger_category": "local",
+   "ledger_lane": "cli",
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "system analysis check-entity-graph-run": {
+   "cause": "raised_an_error",
+   "error": "BiblicusWorkdirError",
+   "example": "papyrus system analysis check-entity-graph-run",
+   "exit_code": null,
+   "expected_on_the_callers_token": true,
+   "ledger_category": "move",
+   "ledger_lane": "cli",
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "system analysis create-reindex-assignment": {
+   "cause": "stopped_with_exit_code_2_on_arguments_or_sign_in",
+   "example": "papyrus system analysis create-reindex-assignment",
+   "exit_code": 2,
+   "expected_on_the_callers_token": false,
+   "first_stderr_line": "Missing --profile.",
+   "ledger_category": "move",
+   "ledger_lane": "operator-write",
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "system analysis import-graph-artifact": {
+   "cause": "stopped_with_exit_code_2_on_arguments_or_sign_in",
+   "example": "papyrus system analysis import-graph-artifact",
+   "exit_code": 2,
+   "expected_on_the_callers_token": false,
+   "first_stderr_line": "Missing --import-run.",
+   "ledger_category": "move",
+   "ledger_lane": "operator-write",
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "system analysis list-profiles": {
+   "example": "papyrus system analysis list-profiles --json",
+   "expected_on_the_callers_token": true,
+   "ledger_category": "move",
+   "ledger_lane": "cli",
+   "outcome": "no_external_calls",
+   "site_requests": 0
+  },
+  "system analysis preview-reindex": {
+   "cause": "raised_an_error",
+   "error": "ValueError",
+   "example": "papyrus system analysis preview-reindex --profile reference-entity-graph --corpus-key news",
+   "exit_code": null,
+   "expected_on_the_callers_token": true,
+   "ledger_category": "move",
+   "ledger_lane": "cli",
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "system analysis publish-graph-snapshot": {
+   "cause": "stopped_with_exit_code_2_on_arguments_or_sign_in",
+   "example": "papyrus system analysis publish-graph-snapshot",
+   "exit_code": 2,
+   "expected_on_the_callers_token": false,
+   "first_stderr_line": "Missing --corpus-key.",
+   "ledger_category": "move",
+   "ledger_lane": "operator-write",
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "system analysis run-assignment": {
+   "cause": "stopped_with_exit_code_2_on_arguments_or_sign_in",
+   "example": "papyrus system analysis run-assignment",
+   "exit_code": 2,
+   "expected_on_the_callers_token": false,
+   "first_stderr_line": "Missing --assignment.",
+   "ledger_category": "move",
+   "ledger_lane": "operator-write",
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "system analysis run-profile": {
+   "cause": "refused_before_running_operator_lane_needs_aws_credentials",
+   "example": "papyrus system analysis run-profile --profile reference-entity-graph",
+   "expected_on_the_callers_token": false,
+   "ledger_category": "move",
+   "ledger_lane": "operator-write",
+   "operator_lane_run": {
+    "cause": "raised_an_error",
+    "error": "BiblicusWorkdirError",
+    "example": "papyrus system analysis run-profile --profile reference-entity-graph",
+    "exit_code": null,
+    "outcome": "could_not_run_offline",
+    "site_requests": 0
+   },
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "system analysis validate-profiles": {
+   "example": "papyrus system analysis validate-profiles",
+   "expected_on_the_callers_token": true,
+   "ledger_category": "move",
+   "ledger_lane": "cli",
+   "outcome": "no_external_calls",
+   "site_requests": 0
+  },
+  "system authority digest": {
+   "cause": "refused_before_running_operator_lane_needs_aws_credentials",
+   "example": "papyrus system authority digest --since 24h",
+   "expected_on_the_callers_token": false,
+   "ledger_category": "machine",
+   "ledger_lane": "operator-write",
+   "operator_lane_run": {
+    "cause": "tried_to_start_a_program",
+    "example": "papyrus system authority digest --since 24h",
+    "exit_code": 0,
+    "outcome": "could_not_run_offline",
+    "site_requests": 0
+   },
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "system content adopt-tenant-data": {
+   "cause": "stopped_with_exit_code_2_on_arguments_or_sign_in",
+   "example": "papyrus system content adopt-tenant-data",
+   "exit_code": 2,
+   "expected_on_the_callers_token": false,
+   "first_stderr_line": "Missing --tenant.",
+   "ledger_category": "move",
+   "ledger_lane": "operator-write",
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "system content backfill-body-attachments": {
+   "cause": "refused_before_running_operator_lane_needs_aws_credentials",
+   "example": "papyrus system content backfill-body-attachments",
+   "expected_on_the_callers_token": false,
+   "ledger_category": "delete",
+   "ledger_lane": "operator-write",
+   "operator_lane_run": {
+    "example": "papyrus system content backfill-body-attachments",
+    "outcome": "site_api_only",
+    "site_requests": 2
+   },
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "system content backfill-feed-fields": {
+   "example": "papyrus system content backfill-feed-fields --dry-run",
+   "expected_on_the_callers_token": true,
+   "ledger_category": "delete",
+   "ledger_lane": "cli",
+   "outcome": "site_api_only",
+   "site_requests": 5
+  },
+  "system content backfill-operational-indexes": {
+   "cause": "raised_an_error",
+   "error": "ValueError",
+   "example": "papyrus system content backfill-operational-indexes --dry-run",
+   "exit_code": null,
+   "expected_on_the_callers_token": true,
+   "ledger_category": "delete",
+   "ledger_lane": "cli",
+   "outcome": "could_not_run_offline",
+   "site_requests": 1
+  },
+  "system content backfill-public-id-claims": {
+   "example": "papyrus system content backfill-public-id-claims --dry-run",
+   "expected_on_the_callers_token": true,
+   "ledger_category": "delete",
+   "ledger_lane": "cli",
+   "outcome": "site_api_only",
+   "site_requests": 6
+  },
+  "system content backfill-tenant-id": {
+   "cause": "stopped_with_exit_code_2_on_arguments_or_sign_in",
+   "example": "papyrus system content backfill-tenant-id",
+   "exit_code": 2,
+   "expected_on_the_callers_token": false,
+   "first_stderr_line": "Missing --tenant.",
+   "ledger_category": "move",
+   "ledger_lane": "operator-write",
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "system content clear-tenant-id": {
+   "cause": "stopped_with_exit_code_2_on_arguments_or_sign_in",
+   "example": "papyrus system content clear-tenant-id",
+   "exit_code": 2,
+   "expected_on_the_callers_token": false,
+   "first_stderr_line": "Missing --ids.",
+   "ledger_category": "move",
+   "ledger_lane": "operator-write",
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "system content convert-bodies": {
+   "cause": "refused_before_running_operator_lane_needs_aws_credentials",
+   "example": "papyrus system content convert-bodies",
+   "expected_on_the_callers_token": false,
+   "ledger_category": "delete",
+   "ledger_lane": "operator-write",
+   "operator_lane_run": {
+    "example": "papyrus system content convert-bodies",
+    "outcome": "site_api_only",
+    "site_requests": 2
+   },
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "system content convert-guideline-files": {
+   "cause": "refused_before_running_operator_lane_needs_aws_credentials",
+   "example": "papyrus system content convert-guideline-files",
+   "expected_on_the_callers_token": false,
+   "ledger_category": "delete",
+   "ledger_lane": "operator-write",
+   "operator_lane_run": {
+    "cause": "raised_an_error",
+    "error": "AuthError",
+    "example": "papyrus system content convert-guideline-files",
+    "exit_code": null,
+    "outcome": "could_not_run_offline",
+    "site_requests": 0
+   },
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "system content copy-backend": {
+   "cause": "stopped_with_exit_code_2_on_arguments_or_sign_in",
+   "example": "papyrus system content copy-backend",
+   "exit_code": 2,
+   "expected_on_the_callers_token": false,
+   "first_stderr_line": "Missing --source-outputs.",
+   "ledger_category": "move",
+   "ledger_lane": "operator-write",
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "system content derive-markus": {
+   "cause": "refused_before_running_operator_lane_needs_aws_credentials",
+   "example": "papyrus system content derive-markus",
+   "expected_on_the_callers_token": true,
+   "ledger_category": "local",
+   "ledger_lane": "operator-write",
+   "operator_lane_run": {
+    "cause": "raised_an_error",
+    "error": "ValueError",
+    "example": "papyrus system content derive-markus",
+    "exit_code": null,
+    "outcome": "could_not_run_offline",
+    "site_requests": 0
+   },
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "system content export-published": {
+   "cause": "stopped_with_exit_code_2_on_arguments_or_sign_in",
+   "example": "papyrus system content export-published",
+   "exit_code": 2,
+   "expected_on_the_callers_token": false,
+   "first_stderr_line": "Missing --out.",
+   "ledger_category": "move",
+   "ledger_lane": "operator-write",
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "system content import-markus": {
+   "cause": "stopped_with_exit_code_2_on_arguments_or_sign_in",
+   "example": "papyrus system content import-markus",
+   "exit_code": 2,
+   "expected_on_the_callers_token": false,
+   "first_stderr_line": "Missing --content-dir.",
+   "ledger_category": "move",
+   "ledger_lane": "operator-write",
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "system content migrate-board-stages": {
+   "cause": "raised_an_error",
+   "error": "OperatorError",
+   "example": "papyrus system content migrate-board-stages --apply",
+   "exit_code": null,
+   "expected_on_the_callers_token": true,
+   "ledger_category": "delete",
+   "ledger_lane": "cli",
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "system content migrate-reference-links": {
+   "cause": "raised_an_error",
+   "error": "OperatorError",
+   "example": "papyrus system content migrate-reference-links --apply",
+   "exit_code": null,
+   "expected_on_the_callers_token": true,
+   "ledger_category": "delete",
+   "ledger_lane": "cli",
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "system content prune-attachments": {
+   "cause": "raised_an_error",
+   "error": "ValueError",
+   "example": "papyrus system content prune-attachments --dry-run",
+   "exit_code": null,
+   "expected_on_the_callers_token": true,
+   "ledger_category": "move",
+   "ledger_lane": "cli",
+   "outcome": "could_not_run_offline",
+   "site_requests": 1
+  },
+  "system content record-pre-switch-addresses": {
+   "example": "papyrus system content record-pre-switch-addresses --dry-run",
+   "expected_on_the_callers_token": true,
+   "ledger_category": "delete",
+   "ledger_lane": "cli",
+   "outcome": "site_api_only",
+   "site_requests": 1
+  },
+  "system content recount-newsroom-summary": {
+   "example": "papyrus system content recount-newsroom-summary --dry-run",
+   "expected_on_the_callers_token": true,
+   "ledger_category": "move",
+   "ledger_lane": "cli",
+   "outcome": "site_api_only",
+   "site_requests": 16
+  },
+  "system content scrub-inline-bodies": {
+   "cause": "refused_before_running_operator_lane_needs_aws_credentials",
+   "example": "papyrus system content scrub-inline-bodies",
+   "expected_on_the_callers_token": false,
+   "ledger_category": "delete",
+   "ledger_lane": "operator-write",
+   "operator_lane_run": {
+    "example": "papyrus system content scrub-inline-bodies",
+    "outcome": "site_api_only",
+    "site_requests": 2
+   },
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "system content seed-edition": {
+   "cause": "refused_before_running_operator_lane_needs_aws_credentials",
+   "example": "papyrus system content seed-edition",
+   "expected_on_the_callers_token": false,
+   "ledger_category": "machine",
+   "ledger_lane": "operator-write",
+   "operator_lane_run": {
+    "cause": "raised_an_error",
+    "error": "ValueError",
+    "example": "papyrus system content seed-edition",
+    "exit_code": null,
+    "outcome": "could_not_run_offline",
+    "site_requests": 0
+   },
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "system corpora bootstrap-worker": {
+   "cause": "refused_before_running_operator_lane_needs_aws_credentials",
+   "example": "papyrus system corpora bootstrap-worker",
+   "expected_on_the_callers_token": false,
+   "ledger_category": "move",
+   "ledger_lane": "operator-write",
+   "operator_lane_run": {
+    "cause": "raised_an_error",
+    "error": "ValueError",
+    "example": "papyrus system corpora bootstrap-worker",
+    "exit_code": null,
+    "outcome": "could_not_run_offline",
+    "site_requests": 4
+   },
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "system corpora check-local": {
+   "cause": "refused_before_running_operator_lane_needs_aws_credentials",
+   "example": "papyrus system corpora check-local",
+   "expected_on_the_callers_token": false,
+   "ledger_category": "move",
+   "ledger_lane": "operator-write",
+   "operator_lane_run": {
+    "cause": "raised_an_error",
+    "error": "ValueError",
+    "example": "papyrus system corpora check-local",
+    "exit_code": null,
+    "outcome": "could_not_run_offline",
+    "site_requests": 4
+   },
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "system corpora enrich-references-in-batches": {
+   "cause": "tried_to_start_a_program",
+   "error": "ProgramRefused",
+   "example": "papyrus system corpora enrich-references-in-batches --corpus-key mom --dry-run",
+   "exit_code": null,
+   "expected_on_the_callers_token": true,
+   "ledger_category": "move",
+   "ledger_lane": "cli",
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "system corpora register-catalog-in-batches": {
+   "cause": "raised_an_error",
+   "error": "ValueError",
+   "example": "papyrus system corpora register-catalog-in-batches --corpus-key mom --dry-run",
+   "exit_code": null,
+   "expected_on_the_callers_token": true,
+   "ledger_category": "move",
+   "ledger_lane": "cli",
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "system corpora sync-from-cloud": {
+   "cause": "stopped_with_exit_code_2_on_arguments_or_sign_in",
+   "example": "papyrus system corpora sync-from-cloud",
+   "exit_code": 2,
+   "expected_on_the_callers_token": false,
+   "first_stderr_line": "Missing --corpus-key.",
+   "ledger_category": "move",
+   "ledger_lane": "operator-write",
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "system corpora sync-to-cloud": {
+   "cause": "stopped_with_exit_code_2_on_arguments_or_sign_in",
+   "example": "papyrus system corpora sync-to-cloud",
+   "exit_code": 2,
+   "expected_on_the_callers_token": false,
+   "first_stderr_line": "Missing --corpus-key.",
+   "ledger_category": "move",
+   "ledger_lane": "operator-write",
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "system cyclotron evaluate-promotion": {
+   "cause": "stopped_with_exit_code_2_on_arguments_or_sign_in",
+   "example": "papyrus system cyclotron evaluate-promotion",
+   "exit_code": 2,
+   "expected_on_the_callers_token": true,
+   "first_stderr_line": "Missing --classifier.",
+   "ledger_category": "move",
+   "ledger_lane": "cli",
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "system cyclotron export-priming": {
+   "cause": "stopped_with_exit_code_2_on_arguments_or_sign_in",
+   "example": "papyrus system cyclotron export-priming",
+   "exit_code": 2,
+   "expected_on_the_callers_token": true,
+   "first_stderr_line": "Missing --publication.",
+   "ledger_category": "move",
+   "ledger_lane": "cli",
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "system deployments start-rebuild": {
+   "cause": "refused_before_running_operator_lane_needs_aws_credentials",
+   "example": "papyrus system deployments start-rebuild",
+   "expected_on_the_callers_token": false,
+   "ledger_category": "move",
+   "ledger_lane": "operator-write",
+   "operator_lane_run": {
+    "cause": "raised_an_error",
+    "error": "ValueError",
+    "example": "papyrus system deployments start-rebuild",
+    "exit_code": null,
+    "outcome": "could_not_run_offline",
+    "site_requests": 0
+   },
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "system deployments upload-preview": {
+   "cause": "stopped_with_exit_code_2_on_arguments_or_sign_in",
+   "example": "papyrus system deployments upload-preview",
+   "exit_code": 2,
+   "expected_on_the_callers_token": false,
+   "first_stderr_line": "Missing --dir.",
+   "ledger_category": "machine",
+   "ledger_lane": "operator-write",
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "system messages backfill-bodies": {
+   "example": "papyrus system messages backfill-bodies --dry-run",
+   "expected_on_the_callers_token": true,
+   "ledger_category": "delete",
+   "ledger_lane": "cli",
+   "outcome": "site_api_only",
+   "site_requests": 1
+  },
+  "system messages backfill-note-bodies": {
+   "example": "papyrus system messages backfill-note-bodies --dry-run",
+   "expected_on_the_callers_token": true,
+   "ledger_category": "delete",
+   "ledger_lane": "cli",
+   "outcome": "site_api_only",
+   "site_requests": 1
+  },
+  "system messages convert-insights-to-notes": {
+   "example": "papyrus system messages convert-insights-to-notes --dry-run",
+   "expected_on_the_callers_token": true,
+   "ledger_category": "delete",
+   "ledger_lane": "cli",
+   "outcome": "site_api_only",
+   "site_requests": 2
+  },
+  "system messages export-legacy-comments": {
+   "example": "papyrus system messages export-legacy-comments --output legacy-comments.json",
+   "expected_on_the_callers_token": true,
+   "ledger_category": "delete",
+   "ledger_lane": "cli",
+   "outcome": "site_api_only",
+   "site_requests": 1
+  },
+  "system messages import-legacy-comments": {
+   "cause": "needs_a_file_the_example_does_not_supply",
+   "error": "FileNotFoundError",
+   "example": "papyrus system messages import-legacy-comments --input legacy-comments.json --dry-run",
+   "exit_code": null,
+   "expected_on_the_callers_token": true,
+   "ledger_category": "delete",
+   "ledger_lane": "cli",
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "system messages repair-status": {
+   "example": "papyrus system messages repair-status --dry-run",
+   "expected_on_the_callers_token": true,
+   "ledger_category": "move",
+   "ledger_lane": "cli",
+   "outcome": "site_api_only",
+   "site_requests": 1
+  },
+  "system messages scrub-inline-content": {
+   "example": "papyrus system messages scrub-inline-content --dry-run",
+   "expected_on_the_callers_token": true,
+   "ledger_category": "delete",
+   "ledger_lane": "cli",
+   "outcome": "site_api_only",
+   "site_requests": 1
+  },
+  "system newsroom hold": {
+   "aws_calls": [
+    "boto3.Session at papyrus_content/newsroom_hold_commands.py:55 make_boto3_session"
+   ],
+   "example": "papyrus system newsroom hold status --outputs stack:amplify-example-main-branch --expect-account ACCOUNT",
+   "expected_on_the_callers_token": true,
+   "ledger_category": "move",
+   "ledger_lane": "cli",
+   "outcome": "reached_aws",
+   "site_requests": 0
+  },
+  "system pages create-renditions": {
+   "cause": "refused_before_running_operator_lane_needs_aws_credentials",
+   "example": "papyrus system pages create-renditions",
+   "expected_on_the_callers_token": false,
+   "ledger_category": "move",
+   "ledger_lane": "operator-write",
+   "operator_lane_run": {
+    "cause": "raised_an_error",
+    "error": "ValueError",
+    "example": "papyrus system pages create-renditions",
+    "exit_code": null,
+    "outcome": "could_not_run_offline",
+    "site_requests": 0
+   },
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "system pages project": {
+   "cause": "refused_before_running_operator_lane_needs_aws_credentials",
+   "example": "papyrus system pages project",
+   "expected_on_the_callers_token": false,
+   "ledger_category": "move",
+   "ledger_lane": "operator-write",
+   "operator_lane_run": {
+    "cause": "raised_an_error",
+    "error": "ValueError",
+    "example": "papyrus system pages project",
+    "exit_code": null,
+    "outcome": "could_not_run_offline",
+    "site_requests": 0
+   },
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "system pages write-home-page-snapshot": {
+   "cause": "raised_an_error",
+   "error": "ValueError",
+   "example": "papyrus system pages write-home-page-snapshot --static-dir web/static --dry-run",
+   "exit_code": null,
+   "expected_on_the_callers_token": true,
+   "ledger_category": "move",
+   "ledger_lane": "cli",
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "system release verify": {
+   "cause": "refused_before_running_operator_lane_needs_aws_credentials",
+   "example": "papyrus system release verify --site newsroom.machines-on-machines.anth.us",
+   "expected_on_the_callers_token": false,
+   "ledger_category": "machine",
+   "ledger_lane": "operator-write",
+   "operator_lane_run": {
+    "aws_calls": [
+     "boto3.client at papyrus/operator/release_verify.py:223 default_logs_factory"
+    ],
+    "example": "papyrus system release verify --site newsroom.machines-on-machines.anth.us",
+    "outcome": "reached_aws",
+    "site_requests": 0
+   },
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "system search-document rebuild": {
+   "cause": "refused_before_running_operator_lane_needs_aws_credentials",
+   "example": "papyrus system search-document rebuild",
+   "expected_on_the_callers_token": false,
+   "ledger_category": "move",
+   "ledger_lane": "operator-write",
+   "operator_lane_run": {
+    "cause": "ended_with_a_failure_exit_code",
+    "example": "papyrus system search-document rebuild",
+    "exit_code": 1,
+    "outcome": "could_not_run_offline",
+    "site_requests": 0
+   },
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "system site check-google-secrets": {
+   "cause": "raised_an_error",
+   "error": "OperatorError",
+   "example": "papyrus system site check-google-secrets",
+   "exit_code": null,
+   "expected_on_the_callers_token": true,
+   "ledger_category": "move",
+   "ledger_lane": "cli",
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "system site copy": {
+   "cause": "stopped_with_exit_code_2_on_arguments_or_sign_in",
+   "example": "papyrus system site copy",
+   "exit_code": 2,
+   "expected_on_the_callers_token": false,
+   "first_stderr_line": "Missing --from-api.",
+   "ledger_category": "move",
+   "ledger_lane": "operator-write",
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "system site create-publication": {
+   "example": "papyrus system site create-publication --key my-publication --name My Publication",
+   "expected_on_the_callers_token": true,
+   "ledger_category": "move",
+   "ledger_lane": "cli",
+   "outcome": "site_api_only",
+   "site_requests": 3
+  },
+  "system site set-google-secrets": {
+   "cause": "raised_an_error",
+   "error": "OperatorError",
+   "example": "papyrus system site set-google-secrets",
+   "exit_code": null,
+   "expected_on_the_callers_token": true,
+   "ledger_category": "move",
+   "ledger_lane": "cli",
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "topics fit": {
+   "cause": "refused_before_running_operator_lane_needs_aws_credentials",
+   "example": "papyrus topics fit --run topics-0123456789abcdef",
+   "expected_on_the_callers_token": false,
+   "ledger_category": "move",
+   "ledger_lane": "operator-write",
+   "operator_lane_run": {
+    "cause": "raised_an_error",
+    "error": "ValueError",
+    "example": "papyrus topics fit --run topics-0123456789abcdef",
+    "exit_code": null,
+    "outcome": "could_not_run_offline",
+    "site_requests": 0
+   },
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "videos attach": {
+   "cause": "raised_an_error",
+   "error": "ValueError",
+   "example": "papyrus videos attach --article the-balance-of-power-is-shifting",
+   "exit_code": null,
+   "expected_on_the_callers_token": true,
+   "ledger_category": "move",
+   "ledger_lane": "cli",
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "videos render": {
+   "cause": "raised_an_error",
+   "error": "ValueError",
+   "example": "papyrus videos render --article the-balance-of-power-is-shifting --theme both",
+   "exit_code": null,
+   "expected_on_the_callers_token": true,
+   "ledger_category": "local",
+   "ledger_lane": "cli",
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "videos render-lead-stories": {
+   "cause": "raised_an_error",
+   "error": "ValueError",
+   "example": "papyrus videos render-lead-stories --dry-run",
+   "exit_code": null,
+   "expected_on_the_callers_token": true,
+   "ledger_category": "local",
+   "ledger_lane": "cli",
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  }
+ }
+}
