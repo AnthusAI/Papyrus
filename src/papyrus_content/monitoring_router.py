@@ -83,8 +83,8 @@ from .email_submission_authorization import (
 from .policy_location import policy_location
 from .cyclotron_contract_names import answer_says_binding_changed
 from .cyclotron_machine_answers import CriteriaPending, OperationNotAvailable, answer_says_criteria_are_pending, answer_says_operation_is_unknown
-from .cyclotron_rubric import (FAILED, doctrine_from_context, prime_rubric_for_publication, priming_is_switched_on, rubric_from_sources,
-                               rubric_row_sort_key)
+from .cyclotron_rubric import (FAILED, NO_RUBRIC, UNCHANGED, doctrine_from_context, prime_rubric_for_publication, priming_is_switched_on, rubric_from_sources,
+                               rubric_row_sort_key, text_fingerprint)
 from .cyclotron_item_text import (DEFAULT_SENDS_PER_RUN, FAILED as TEXT_FAILED, ITEM_NOT_RECEIVED_DETAIL, ITEM_NOT_RECEIVED_STATUS, TEXT_FIELDS_DIFFER_DETAIL, ItemNotReceived, LabRefused, TextFieldsDiffer, item_text_row_sort_key,
                                   send_item_text, sending_is_switched_on as text_sending_is_switched_on)
 from . import agent_wakes, request_meter, wake_keys
@@ -3851,6 +3851,53 @@ def run_rubric_priming(store, config: dict, cyclotron: CyclotronClient, *, monit
         if new_row is not None:
             store.put_any(monitor_id, {**new_row, "pk": pk(monitor_id), "sk": row_key})
     return {"status": "complete", "publications": outcomes}
+
+
+def prepare_rubric_for_publication(store, config: dict, cyclotron: CyclotronClient | None, *, monitor_id: str, publication_id: str, send: bool, now: float,
+                                   write_rubric: Callable[[dict], str] = write_rubric_from_site) -> dict:
+    """One publication's rubric, by hand: without ``send`` the exact text that would go (no Cyclotron call at all), with ``send`` one `primeRubric` call that ignores the hourly switches.
+    The publication is found in the monitor's own config, so the caller can only name one the monitor routes to."""
+    publication = next((entry for entry in config["publications"] if entry["publicationId"] == publication_id), None)
+    if publication is None:
+        return {"error": f"monitor {monitor_id} does not route to {publication_id}"}
+    try:
+        rubric = write_rubric(publication)
+    except Exception as error:
+        return {"error": f"the rubric could not be written: {type(error).__name__}"}
+    row_key = rubric_row_sort_key(publication_id)
+    stored_row = store.get_any(monitor_id, row_key)
+    already_primed = bool(stored_row and stored_row.get("output") == publication["output"] and stored_row.get("primedFingerprint") == text_fingerprint(rubric))
+    answer = {"rubric": rubric, "characters": len(rubric), "fingerprint": text_fingerprint(rubric), "wouldSend": bool(rubric) and not already_primed,
+              "state": NO_RUBRIC if not rubric else UNCHANGED if already_primed else "ready"}
+    if not send:
+        return answer
+    if cyclotron is None or config["mode"] != "live" or config["decisions"] != "cyclotron":
+        return {"error": f"monitor {monitor_id} is not a live Cyclotron monitor, so nothing was sent"}
+    outcome, new_row = prime_rubric_for_publication(
+        publication=publication, rubric=rubric, stored_row=stored_row, send=prime_rubric_through(cyclotron, publication_id),
+        contract_version=CONTRACT_VERSION, sent_at=_iso(now))
+    if new_row is not None:
+        store.put_any(monitor_id, {**new_row, "pk": pk(monitor_id), "sk": row_key})
+    return {**answer, "state": outcome["state"], **{key: outcome[key] for key in ("revision", "labOutcome", "reason") if key in outcome},
+            **({"outcome": outcome["labOutcome"]} if "labOutcome" in outcome else {})}
+
+
+def prime_rubric_handler(event, context):
+    """Entry point of the narrow `papyrus-monitoring-prime-rubric` function, the only router code the data API may invoke. It runs nothing but one publication's rubric, preview or send."""
+    import boto3  # provided by the Lambda runtime
+
+    event = event if isinstance(event, dict) else {}
+    monitor_id, publication_id = str(event.get("monitorId") or ""), str(event.get("publicationId") or "")
+    if not monitor_id or not publication_id:
+        return {"error": "monitorId and publicationId are needed"}
+    store = RouterStore(boto3.resource("dynamodb").Table(os.environ["TABLE_NAME"]))
+    raw = store.get_any(monitor_id, "CONFIG#router")
+    if raw is None:
+        return {"error": f"there is no router config for monitor {monitor_id}"}
+    config = validate_router_config(raw)
+    send = event.get("send") is True
+    cyclotron = CyclotronClient(config, sign=sigv4_signer(config, assume_invoker(config))) if send and config.get("cyclotron") is not None else None
+    return prepare_rubric_for_publication(store, config, cyclotron, monitor_id=monitor_id, publication_id=publication_id, send=send, now=time.time())
 
 
 def send_item_text_through(cyclotron: CyclotronClient, publication_id: str):

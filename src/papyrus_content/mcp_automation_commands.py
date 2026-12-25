@@ -492,6 +492,10 @@ class StaffAutomationCommands:
     def monitor_disable(self, principal, *, id: str, reason: str | None = None, scope: str | None = None) -> dict:
         return self._monitor_change(principal, "disable", scope, {"id": id, "reason": reason})
 
+    def monitor_prime_rubric(self, principal, *, id: str, send: bool | None = None, reason: str | None = None) -> dict:
+        """The rubric that would prime this site's classifier, exactly as it would be sent (no Cyclotron call); with ``send`` an admin sends it."""
+        return self._monitor_change(principal, "prime-rubric", None, {"id": id, "send": send, "reason": reason})
+
     def monitor_pause_site(self, principal, *, publication: str, monitor: str | None = None, dryRun: bool | None = None, reason: str | None = None, scope: str | None = None) -> dict:
         return self._monitor_change(principal, "pause-site", scope, {"publication": publication, "monitor": monitor, "dryRun": dryRun, "reason": reason})
 

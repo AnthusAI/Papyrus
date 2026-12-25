@@ -36,9 +36,26 @@ def test_the_rubric_is_written_from_mission_policy_and_section_guidance_and_neve
     sections = [{"id": "alpha", "title": "Alpha", "editorialMission": "Alpha mission.", "editorialPolicy": "Alpha policy.", "killCriteria": "Alpha kill."},
                 {"id": "beta", "title": "Beta", "editorialMission": "", "editorialPolicy": ""}]
     rubric = rubric_from_sources(doctrine=doctrine_from_context(pack), sections=sections)
-    assert "Synthetic mission." in rubric and "Synthetic policy two." in rubric and "Section: Alpha" in rubric and "Reject when: Alpha kill." in rubric
+    assert "Synthetic mission." in rubric and "Synthetic policy two." in rubric and "Category: Alpha" in rubric and "Reject when: Alpha kill." in rubric
     assert "Beta" not in rubric
     assert rubric_from_sources(doctrine=doctrine_from_context(pack), sections=[], write=lambda draft: f"  finished from {len(draft)}  ").startswith("finished from")
+
+
+NEWSROOM_WORDS = ("policy", "policies", "mission", "publication", "section", "story", "stories", "editor", "newsroom", "papyrus")
+
+
+def test_the_rubric_holds_only_classification_terms_around_the_sites_own_text_and_never_copies_policy_wording_in_labels():
+    pack = {"entries": [{"scope": "publication", "kind": "mission", "text": "Synthetic purpose text."},
+                        {"scope": "publication", "kind": "policy", "text": "Synthetic rule one.\n\nSynthetic rule two."}]}
+    sections = [{"id": "alpha", "title": "Alpha", "editorialMission": "Alpha purpose.", "editorialPolicy": "Alpha rule.",
+                 "assignmentGuidance": "Alpha guidance.", "killCriteria": "Alpha kill."}]
+    rubric = rubric_from_sources(doctrine=doctrine_from_context(pack), sections=sections)
+    own_text = ("Synthetic purpose text.", "Synthetic rule one.", "Synthetic rule two.", "Alpha", "Alpha purpose.", "Alpha rule.", "Alpha guidance.", "Alpha kill.")
+    scaffolding = rubric
+    for text in own_text:
+        scaffolding = scaffolding.replace(text, "")
+    assert not [word for word in NEWSROOM_WORDS if word in scaffolding.lower()]
+    assert {line.split(":")[0] for line in scaffolding.splitlines() if ":" in line} == {"Purpose", "Rules", "Categories", "Category", "Guidance", "Reject when"}
 
 
 def test_a_site_with_no_mission_or_policy_has_an_empty_rubric_and_nothing_is_sent():

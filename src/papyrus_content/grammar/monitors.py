@@ -37,6 +37,11 @@ VERBS: tuple[Verb, ...] = (
          ("papyrus monitors enable news-mom",), positionals=(RID,)),
     Verb("monitors:disable", "monitors", "disable", "Operate", "Stop a monitor from running.", "Disables the monitor: it is skipped, even by a manual run, until it is enabled again.",
          ("papyrus monitors disable news-mom",), positionals=(RID,)),
+    Verb("monitors:prime-rubric", "monitors", "prime-rubric", "Operate", "Show, or send, the rubric that primes your site's classifier.",
+         "Without --send it only shows: the exact text that would be sent to the classifier (written from your site's mission, policies and section guidance), its length in characters and its fingerprint, "
+         "and whether it would be sent (not if the same text was already primed). It makes no Cyclotron call and changes nothing. With --send (a site admin's, with --reason) it sends that text for this one monitor and "
+         "your site's publication, ignoring the hourly priming switch, and answers Cyclotron's outcome (filled, replaced, primed or hint) and revision. It never replaces a rubric a retrain wrote.",
+         ("papyrus monitors prime-rubric web-machines-on-machines", 'papyrus monitors prime-rubric web-machines-on-machines --send --reason "first priming"'), positionals=(RID,)),
     Verb("monitors:pause", "monitors", "pause", "Operate", "Stop one site's deliveries from a monitor, or from every monitor.",
          "Sets only `paused` on that publication's routing entry, on the monitor named by --monitor or on every monitor that routes to it. Every other site's entry is left exactly as it is. "
          "--dry-run lists what would change and writes nothing; otherwise --reason is required and is recorded with who made the change. Nothing already stored is deleted: deliveries still waiting stay "

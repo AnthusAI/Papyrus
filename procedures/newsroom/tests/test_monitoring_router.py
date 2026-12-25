@@ -4015,3 +4015,46 @@ def test_a_paused_site_is_not_tried_again_and_its_waiting_deliveries_carry_on_wh
     go(table, store, cyclotron, now=6000, deliver=failing)
     go(table, store, cyclotron, now=6100, deliver=failing, task="collect")
     assert [key for key in table.items if key[1].startswith("DELIV#threat-intelligence#")]
+
+
+def prepare(table, store, cyclotron, *, send, publication_id="anth-us", rubric=RUBRIC_WRITTEN_BY_TEST, now=6000):
+    config = validate_router_config(table.get_item({"pk": "MONITOR#hn", "sk": "CONFIG#router"})["Item"])
+    client = CyclotronClient(config, sign=lambda m, u, b: {}, http=cyclotron.http, sleep=lambda s: None, clock=lambda: 0)
+    return mr.prepare_rubric_for_publication(store, config, client, monitor_id="hn", publication_id=publication_id, send=send, now=now, write_rubric=lambda publication: rubric)
+
+
+def test_a_preview_shows_the_exact_text_its_length_and_fingerprint_and_calls_cyclotron_never(table):
+    from papyrus_content.cyclotron_rubric import text_fingerprint
+    store, cyclotron = setup_router(table)
+    calls_before = len(cyclotron.calls) if hasattr(cyclotron, "calls") else 0
+    answer = prepare(table, store, cyclotron, send=False)
+    assert answer == {"rubric": RUBRIC_WRITTEN_BY_TEST, "characters": len(RUBRIC_WRITTEN_BY_TEST), "fingerprint": text_fingerprint(RUBRIC_WRITTEN_BY_TEST),
+                      "wouldSend": True, "state": "ready"}
+    assert cyclotron.prime_rubric_bodies == [] and (not hasattr(cyclotron, "calls") or len(cyclotron.calls) == calls_before)
+
+
+def test_a_send_sends_one_publication_the_exact_previewed_text_once_and_ignores_the_hourly_switch(table):
+    store, cyclotron = setup_router(table)
+    cyclotron.prime_rubric_answers["anth-us"] = (200, LAB_FILLED_ANSWER)
+    previewed = prepare(table, store, cyclotron, send=False)
+    sent = prepare(table, store, cyclotron, send=True)
+    assert [pub for pub, _ in cyclotron.prime_rubric_bodies] == ["anth-us"]
+    assert cyclotron.prime_rubric_bodies[0][1]["payload"] == {"output": "anth-us-relevance", "rubric": previewed["rubric"]}
+    assert sent["state"] == "sent" and sent["revision"] == 4 and sent["outcome"] == "filled"
+    again = prepare(table, store, cyclotron, send=False, now=7000)
+    assert again["state"] == "unchanged" and again["wouldSend"] is False
+
+
+def test_a_publication_the_monitor_does_not_route_to_is_refused_without_a_call(table):
+    store, cyclotron = setup_router(table)
+    assert "error" in prepare(table, store, cyclotron, send=True, publication_id="another-site") and cyclotron.prime_rubric_bodies == []
+
+
+def test_the_narrow_handler_answers_for_the_one_publication_and_nothing_else(table, monkeypatch):
+    monkeypatch.setenv("AWS_DEFAULT_REGION", "us-east-1")
+    monkeypatch.setenv("TABLE_NAME", "unused")
+    store, cyclotron = setup_router(table)
+    monkeypatch.setattr(mr, "RouterStore", lambda _table: store)
+    monkeypatch.setattr(mr, "write_rubric_from_site", lambda publication: RUBRIC_WRITTEN_BY_TEST)
+    assert mr.prime_rubric_handler({"monitorId": "hn"}, None) == {"error": "monitorId and publicationId are needed"}
+    assert mr.prime_rubric_handler({"monitorId": "missing", "publicationId": "anth-us"}, None)["error"].startswith("there is no router config")

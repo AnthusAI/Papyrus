@@ -51,27 +51,28 @@ def doctrine_from_context(context_pack: Mapping[str, Any]) -> list[dict[str, Any
 
 def rubric_from_sources(*, doctrine: Sequence[Mapping[str, Any]], sections: Sequence[Mapping[str, Any]],
                         write: Callable[[str], str] | None = None) -> str:
-    """The first rubric from the site's own texts; ``write`` may turn that draft into a finished rubric. Empty when the site has no mission or policy."""
-    titles = {"mission": "Publication mission", "policy": "Publication policies"}
+    """The first rubric from the site's own texts, in classification terms only (purpose, rules, categories, reject when); ``write`` may turn
+    that draft into a finished rubric. Empty when the site has no mission or policy. No newsroom word is added by Papyrus: only the site's own text varies."""
+    labels = {"mission": "Purpose", "policy": "Rules"}
     parts = []
     for kind in ("mission", "policy"):
         lines = [line.strip() for entry in doctrine if entry.get("kind") == kind
                  for line in (entry.get("body") or []) if isinstance(line, str) and line.strip()]
         if lines:
-            parts.append(titles[kind] + ":\n" + "\n".join(f"- {line}" for line in lines))
+            parts.append(labels[kind] + ":\n" + "\n".join(f"- {line}" for line in lines))
     if not parts:
         return ""
-    section_blocks = [section_block(section) for section in sections if section.get("editorialMission") and section.get("editorialPolicy")]
-    if section_blocks:
-        parts.append("Sections:\n\n" + "\n\n".join(section_blocks))
+    category_blocks = [category_block(section) for section in sections if section.get("editorialMission") and section.get("editorialPolicy")]
+    if category_blocks:
+        parts.append("Categories:\n\n" + "\n\n".join(category_blocks))
     draft = "\n\n".join(parts)
     return (write(draft) if write is not None else draft).strip()
 
 
-def section_block(section: Mapping[str, Any]) -> str:
-    lines = [f"Section: {section['title']}", f"Mission: {section['editorialMission']}", f"Policy: {section['editorialPolicy']}"]
+def category_block(section: Mapping[str, Any]) -> str:
+    lines = [f"Category: {section['title']}", f"Purpose: {section['editorialMission']}", f"Rules: {section['editorialPolicy']}"]
     if section.get("assignmentGuidance"):
-        lines.append(f"Assignment guidance: {section['assignmentGuidance']}")
+        lines.append(f"Guidance: {section['assignmentGuidance']}")
     if section.get("killCriteria"):
         lines.append(f"Reject when: {section['killCriteria']}")
     return "\n".join(lines)
