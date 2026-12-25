@@ -7,7 +7,7 @@ from ..command_registry import CLI_ANY, PAGE_HELP, RID, Group, Verb
 from ._flag_types import NUMBER, POSITIVE_COUNT, REPEATED_TEXT, SWITCH, TEXT, WHOLE_NUMBER
 from ._wrapped import wrapped
 
-GROUP = Group("ideas", "Automation", "Generate story ideas and export what editors decided.", ("Generate", "Review & Export"), cli_migrated=True, sub_nouns={"leads": "The story leads the newsroom's signals found."})
+GROUP = Group("ideas", "Automation", "Story ideas and what editors decided.", ("Generate", "Review & Export"), cli_migrated=True, sub_nouns={"leads": "The story leads the newsroom's signals found."})
 
 _IDEAS = "ideas.commands:"
 _MODEL = "Needs a model key (OPENAI_API_KEY)."

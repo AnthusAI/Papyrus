@@ -9,14 +9,16 @@ import pytest
 
 from . import grammar_cli, command_runner
 from .command_grammar import parse_command
-from .command_registry import BY_PATH, CLI_ANY, GRAMMAR, OPERATOR_WRITE, REGISTRY
+from .command_registry import BY_PATH, CLI_ANY, GRAMMAR, OPERATOR_WRITE, PARITY, REGISTRY
 
 SESSION = ("login", "logout", "whoami", "doctor", "links")
+SESSION_VERBS_MOVED_ONTO_BOTH_SURFACES = tuple(name for name in SESSION if name in PARITY.declarations)   # run through the parity adapter; parity/A15_test.py covers them
+SESSION_VERBS_STILL_WRAPPING_A_COMMAND_LINE_FUNCTION = tuple(name for name in SESSION if name not in PARITY.declarations)
 
 
 def _wrapped() -> list:
     """Every verb of this slice that wraps a command-line function."""
-    groups = {"login", "logout", "whoami", "doctor", "links", "pods"}
+    groups = {*SESSION_VERBS_STILL_WRAPPING_A_COMMAND_LINE_FUNCTION, "pods"}
     return [verb for verb in GRAMMAR if verb.cli_function and (verb.noun in groups or verb.words.startswith(("system analysis", "system cyclotron", "system account", "system site",
                                                                                                                  "figures download", "figures publish")))]
 
@@ -41,7 +43,7 @@ def test_a_removed_word_is_refused_like_any_unknown_word():
 
 
 def test_the_session_verbs_are_top_level_words_that_run_ahead_of_the_site_checks():
-    for name in SESSION:
+    for name in SESSION_VERBS_STILL_WRAPPING_A_COMMAND_LINE_FUNCTION:
         verb = BY_PATH[(name,)]
         assert verb.lane == CLI_ANY and verb.before_site_checks and verb.cli_function and len(verb.summary) <= 72
         assert verb.noun == name and verb.verb == ""
@@ -53,13 +55,13 @@ def test_the_wrapped_verbs_answer_help_with_lane_and_writes_and_never_run(monkey
 
     monkeypatch.setattr(grammar_cli, "_call_function", boom)
     verbs = _wrapped()
-    assert len(verbs) >= 32
+    assert len(verbs) >= 32 - len(SESSION_VERBS_MOVED_ONTO_BOTH_SURFACES)
     for verb in verbs:
         status, out, err = run(*verb.path, "--help", enforce_root_guard=lambda args: (_ for _ in ()).throw(AssertionError("root guard")))
         assert status == 0 and "Lane:" in out and ("Writes:" in out or "Reads only" in out or "Changes the site" in out) and out.startswith("Usage: papyrus "), (verb.words, out, err)
 
 
-@pytest.mark.parametrize("name", SESSION)
+@pytest.mark.parametrize("name", SESSION_VERBS_STILL_WRAPPING_A_COMMAND_LINE_FUNCTION)
 def test_a_session_verb_runs_before_the_root_guard_and_the_site_check(monkeypatch, name):
     seen = []
     monkeypatch.setattr(grammar_cli, "_call_function", lambda verb, argv: seen.append((verb.words, argv)) or 0)

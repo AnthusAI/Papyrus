@@ -35,10 +35,12 @@ def test_describing_no_file_reports_the_default_and_its_first_mission_line():
     assert choice["firstMissionLine"].startswith("An example publication")
 
 
-def test_import_doctrine_without_a_config_file_exits_before_any_write(capsys):
+def test_import_doctrine_without_a_usable_site_sign_in_exits_before_any_write(capsys):
+    """The verb now runs as the caller's token (parity/A07.py), so with no usable site sign-in it is refused at the sign-in or the role gate; the missing seed file is refused by the handler (parity/A07_test.py)."""
     with mock.patch("papyrus_content.newsroom_commands.create_authoring_client") as client:
         exit_code = cli.main(["--allow-cross-root", "knowledge", "doctrine", "import-from-file"])
 
     assert exit_code != 0
-    assert "--config" in capsys.readouterr().err
+    error_text = capsys.readouterr().err
+    assert "papyrus login" in error_text or "knowledge doctrine import-from-file" in error_text
     client.assert_not_called()

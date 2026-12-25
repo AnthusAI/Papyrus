@@ -121,4 +121,7 @@ Added by scripts/generate_feature_chapters.py. Move each entry into the group it
 - [A Reference with no source date is placed by its arrival date](topic-date.feature)
 - [The Section decide path asks the engine for the Section selector alone, so a site with many Sections decides within the engine's request budget](section-decide-request-budget.feature)
 - [The router sends the Cyclotron only the votes a person cast, decided by the recorded actor kind](router-feedback-by-actor-kind.feature)
+- [Reference curation runs on the caller's own sign-in from the command line and from the hosted tools](parity-A03.feature)
+- [Reference duplicates, predictions and reviews of curation run on the caller's own sign-in](parity-A04.feature)
+- [Retiring citation stubs runs on the caller's own sign-in](parity-A05.feature)
 <!-- /generated:chapter-features -->
