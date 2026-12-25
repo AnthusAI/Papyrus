@@ -1,69 +1,27 @@
 {
  "item": "A08",
  "verbs": {
-  "stories correct-translation": {
-   "category": "move",
-   "reason": "Not moved yet: work item A08 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
-   "lane": "cli",
-   "tracked": "PPY-324fde"
-  },
   "stories export-files": {
    "category": "move",
-   "reason": "Not moved yet: work item A08 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
+   "reason": "Left for a later change: its output flag is named --body-file, a name grammar_cli.py reserves for the body text the command line reads itself, so it cannot be a registered command until that reservation changes.",
    "lane": "cli",
    "tracked": "PPY-324fde"
   },
   "stories fire-triggers": {
    "category": "move",
-   "reason": "Not moved yet: work item A08 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
+   "reason": "Left for a later change: the function starts each trigger through the site's queue and monitoring table with its own AWS client, so it cannot run on the caller's token without a change to story_triggers.",
    "lane": "operator-write",
-   "tracked": "PPY-324fde"
-  },
-  "stories import-edition": {
-   "category": "move",
-   "reason": "Not moved yet: work item A08 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
-   "lane": "cli",
-   "tracked": "PPY-324fde"
-  },
-  "stories link-references": {
-   "category": "move",
-   "reason": "Not moved yet: work item A08 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
-   "lane": "operator-write",
-   "tracked": "PPY-324fde"
-  },
-  "stories list-link-problems": {
-   "category": "move",
-   "reason": "Not moved yet: work item A08 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
-   "lane": "cli",
-   "tracked": "PPY-324fde"
-  },
-  "stories measure-text": {
-   "category": "move",
-   "reason": "Not moved yet: work item A08 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
-   "lane": "cli",
-   "tracked": "PPY-324fde"
-  },
-  "stories raise-rating-review": {
-   "category": "move",
-   "reason": "Not moved yet: work item A08 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
-   "lane": "cli",
    "tracked": "PPY-324fde"
   },
   "stories repair-image-paths": {
    "category": "move",
-   "reason": "Not moved yet: work item A08 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
-   "lane": "operator-write",
-   "tracked": "PPY-324fde"
-  },
-  "stories repair-versions": {
-   "category": "move",
-   "reason": "Not moved yet: work item A08 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
+   "reason": "Left for a later change: the function copies picture objects in the site's bucket through its own S3 media store, so it cannot run on the caller's token without a change to story_images.",
    "lane": "operator-write",
    "tracked": "PPY-324fde"
   },
   "stories suggest-associations": {
    "category": "move",
-   "reason": "Not moved yet: work item A08 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
+   "reason": "Left for J06: when the site has an embedding key the function calls a model to find concepts by meaning, so it moves with the verbs that call a model.",
    "lane": "cli",
    "tracked": "PPY-324fde"
   }
