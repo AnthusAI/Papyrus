@@ -47,6 +47,7 @@ import { addCliRemoteLogin, planCliEnrollment, planCliRemoteLogin } from "./cli-
 import { addMcpOAuth, planMcpOAuth } from "./mcp-oauth/resource";
 import { addMcpStaffClient, assertDistinctMcpClients, planMcpStaffClient } from "./auth/mcp-staff-client";
 import { wireImageRounds } from "./mcp-tools/image-rounds";
+import { nameProcedureChecker } from "./mcp-tools/procedure-check";
 import { addMcpTools, mcpSiteSettingsFiles, mcpToolsOutput, readerPublication, storageUploadOrigin } from "./mcp-tools/resource";
 import { papyrusVersion } from "./functions/shared/python-bundle";
 import { storyPublicationRequestsAvailable, wireMcpStoryTables } from "./mcp-tools/story-availability";
@@ -1186,6 +1187,7 @@ export function defineSiteBackend(papyrusSite: PapyrusSite, options: DefineSiteB
   // `papyrus images generate` over the connector (PPY-8ea845): the tools function records the round and puts one wake on the site's wake queue; the runner makes the pictures with the key it reads itself.
   // The function gets permission to send to its own site's queue and the NAME of each provider's key parameter, never a key. A site with agents off or on a shared stack has no queue, so it is not offered.
   if (mcpTools && agentsEnabled && tenancyMode !== "shared") wireImageRounds(mcpTools.fn, siteBackendIdentity.brandId, { openai: imageKeyParameter });
+  if (mcpTools && agentsEnabled && tenancyMode !== "shared") nameProcedureChecker(mcpTools.fn);
   const { feedsRun, itemStream: itemStreamWanted } = itemStreamPlan({ agentsEnabled, tenancyMode, tenantId: backendTenantId, bootstrapStage });
   const itemStreamArn = itemStreamWanted ? enableItemStream(backend) : undefined;
   // The change feeds of the other tables (slice B3) follow the same rule, and no table gets a third stream reader: the readers that exist on each stream are counted

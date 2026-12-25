@@ -14,11 +14,5 @@
    "lane": "operator-write",
    "tracked": "PPY-586928"
   }
- },
- "hosted_withheld": {
-  "procedures register": {
-   "reason": "Registering stores code the procedure runner executes, so only a person runs it, and the hosted tools function has no Tactus package to check the source with.",
-   "tracked": "PPY-586928"
-  }
  }
 }

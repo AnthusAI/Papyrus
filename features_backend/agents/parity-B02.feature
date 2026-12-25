@@ -1,6 +1,6 @@
 Feature: Procedures are registered on an admin's own sign-in
   The core procedures are registered from the command line and the hosted tools on the caller's own sign-in, with no AWS call. Registering a procedure file stores code the
-  procedure runner executes, so it is for a person at the command line. Schedules and the listener index stay with the site's deploy.
+  procedure runner executes, so an agent quotes the admin who instructed it. Schedules and the listener index stay with the site's deploy.
 
   Scenario: Both surfaces say the same about what registering would change
     Given a B02 site with no procedures registered
@@ -19,8 +19,8 @@ Feature: Procedures are registered on an admin's own sign-in
     Then the B02 call is refused mentioning "admin group"
     And the B02 site was not written to
 
-  Scenario: An agent may not register procedure code
+  Scenario: An agent may not register procedure code without quoting its person
     Given a B02 site with no procedures registered
-    When a B02 agent of an admin registers a procedure file
-    Then the B02 call is refused mentioning "only by a person"
+    When a B02 agent of an admin registers a procedure file without quoting anyone
+    Then the B02 call is refused mentioning "on-instruction-of"
     And the B02 site was not written to

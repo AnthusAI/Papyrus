@@ -108,12 +108,12 @@ def replace_a_core_procedure_with_the_sites_own_file(site, monkeypatch, tmp_path
     return plan["versionId"]
 
 
-def test_two_verbs_move_for_admins_and_registering_code_is_on_the_command_line_only():
+def test_two_verbs_move_for_admins_and_both_are_on_the_hosted_tools():
     assert set(B02.MOVED) == {B02.SEED_REQUIRED_WORDS, B02.REGISTER_WORDS}
     assert {declaration.least_role for declaration in B02.MOVED.values()} == {ADMIN}
     assert all(BY_ROUTE[BY_PATH[tuple(words.split())].route].writes == "writes" for words in B02.MOVED)
     withheld = PARITY.withheld_words(shared_stack=False, tenant=None, single_publication=True)
-    assert B02.REGISTER_WORDS in withheld and B02.SEED_REQUIRED_WORDS not in withheld
+    assert not withheld & set(B02.MOVED)
     assert not any(declaration.person_only for declaration in B02.MOVED.values())
 
 
