@@ -14,6 +14,8 @@ from contextlib import redirect_stdout
 from pathlib import Path
 from unittest import mock
 
+from papyrus_content.localize import run as run_module
+
 from behave import given, then, when
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -252,7 +254,9 @@ def _run(context):
     context.models.agent_requests.clear()
     context.client.calls.clear()
     context.error = None
+    save_refusal = getattr(context, "save_refusal", None)
     with mock.patch("papyrus_content.localize.run.collect", _collect(context)), \
+            mock.patch("papyrus_content.localize.run.save", **({"side_effect": RuntimeError(save_refusal)} if save_refusal else {"wraps": run_module.save})), \
             mock.patch("papyrus_content.model_attachments.upload_attachment_body", _upload(context)), \
             mock.patch("papyrus_content.model_attachments.download_attachment_buffer", lambda client, row: context.files.get(row["storagePath"])):
         try:
@@ -1349,3 +1353,19 @@ def step_other_open(context):
     from papyrus_content.review_requests import get_review
 
     assert get_review(context.client, "localize-elsewhere")["state"] == "open"
+
+
+@given('the site refuses to save the translation with "{message}"')
+def step_site_refuses_save(context, message):
+    context.save_refusal = message
+
+
+@then("the run failed")
+def step_run_failed(context):
+    assert context.output is None and context.error is not None, (context.output, context.error)
+
+
+@then('the request "{request_id}" is failed and says "{message}"')
+def step_request_failed_with_reason(context, request_id, message):
+    row = context.client.tables["LocalizationRequest"][request_id]
+    assert row["state"] == "failed" and message in row["reason"], row

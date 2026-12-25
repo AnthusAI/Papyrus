@@ -62,3 +62,9 @@ def test_the_doors_refusal_text_is_the_text_the_run_outcome_reads(monkeypatch):
         assert run_outcomes.door_refusal_reason(str(error)) == "door_unknown_run"
     else:
         raise AssertionError("the door's refusal was not raised")
+
+
+def test_a_translation_run_names_the_translation_story_it_is_for_so_its_language_is_on_the_run():
+    trigger = {"kind": "manual", "localization": {"lineage": "content-item-a--es-419", "version": 13}}
+
+    assert ro.run_subject(trigger) == {"subjectKind": "Story", "subjectId": "content-item-a--es-419", "subjectVersion": "13"}
