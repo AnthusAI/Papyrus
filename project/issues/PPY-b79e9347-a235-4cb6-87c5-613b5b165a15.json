@@ -14,9 +14,17 @@
       "type": "relates-to"
     }
   ],
-  "comments": [],
+  "comments": [
+    {
+      "id": "7d3f2b1c-5a0e-4c64-9c1e-2b7a6e0d9f11",
+      "author": "claude",
+      "text": "Released in 6.57.0 and live on Machines on Machines (2026-12-25). Waiting for the first real attach: it will show whether the upload address is reachable from a chat session and how long a long PDF takes to read. Follow-ups above become the next job if either fails.",
+      "created_at": "2026-12-25T19:10:28.814287Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-25T15:47:06.447862Z",
-  "updated_at": "2026-12-25T15:47:06.447862Z",
+  "updated_at": "2026-12-25T19:10:28.814287Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
