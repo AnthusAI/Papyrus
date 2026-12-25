@@ -17,12 +17,13 @@ export type DoorGrant = { line: number; door: Door; action: string; resources: s
 
 const ITEM_TABLE = "item-table";
 const AUDIT_RECORDS = "audit-records";
+const REFERENCE_THUMBNAILS = "reference-thumbnails";
 const SITE_API_FIELD = /^site-api:(Query|Mutation)\/([A-Za-z][A-Za-z0-9]*)$/;
 const GRANT_KEYS = ["action", "door", "line", "operations", "resources"];
 
 function actionOf(resource: string): string | undefined {
   if (resource === ITEM_TABLE) return "dynamodb:GetResourcePolicy";
-  if (resource === AUDIT_RECORDS) return "s3:PutObject";
+  if (resource === AUDIT_RECORDS || resource === REFERENCE_THUMBNAILS) return "s3:PutObject";
   return SITE_API_FIELD.test(resource) ? "appsync:GraphQL" : undefined;
 }
 
@@ -51,7 +52,8 @@ export type DoorSite = { brandId: string; tenantId: string; bucketName: string; 
 
 /**
  * Environment and IAM for both doors of a dedicated site. The audit records are create-only: the role may put an object under the site's own folder only with an
- * `If-None-Match` header, so it cannot replace a record, and it can neither read nor delete one. A first deploy leaves the Item table out; the doors then have nothing to
+ * `If-None-Match` header, so it cannot replace a record, and it can neither read nor delete one. The staff door may also put, and overwrite, a Reference's thumbnail in the
+ * media folder of those copies, with no right to read, list or delete there. A first deploy leaves the Item table out; the doors then have nothing to
  * read the hold from and answer that they are not available. A shared stack is not wired: its one role would need every tenant's audit folder, which is not an approved right.
  */
 export function wireStaffOperations(backend: any, site: DoorSite, grants: DoorGrant[] = readDoorGrants()): void {
@@ -68,6 +70,7 @@ export function wireStaffOperations(backend: any, site: DoorSite, grants: DoorGr
     const resourceArn = (resource: string): string => {
       if (resource === ITEM_TABLE) return itemTable.tableArn;
       if (resource === AUDIT_RECORDS) return `${site.bucketArn}/audit/operations/${auditFolder}/*`;
+      if (resource === REFERENCE_THUMBNAILS) return `${site.bucketArn}/media/assets/reference-thumbnails/*`;
       const [, type, field] = SITE_API_FIELD.exec(resource)!;
       return `arn:aws:appsync:${stack.region}:${stack.account}:apis/${apiId}/types/${type}/fields/${field}`;
     };

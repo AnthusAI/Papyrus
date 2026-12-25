@@ -42,7 +42,6 @@
    "readers publish-proposals",
    "references add-to-local-pod",
    "references assign-sections-automatically",
-   "references capture-thumbnails",
    "references capture-transcripts",
    "references make-catalog",
    "references prove-priming",
@@ -89,13 +88,13 @@
   ]
  },
  "summary": {
-  "could_not_run_offline": 215,
+  "could_not_run_offline": 213,
   "could_not_run_offline_by_cause": {
    "ended_with_a_failure_exit_code": 1,
    "needs_a_file_the_example_does_not_supply": 3,
    "raised_an_error": 29,
-   "refused_before_running_operator_lane_needs_aws_credentials": 134,
-   "stopped_with_exit_code_2_on_arguments_or_sign_in": 45,
+   "refused_before_running_operator_lane_needs_aws_credentials": 133,
+   "stopped_with_exit_code_2_on_arguments_or_sign_in": 44,
    "tried_a_network_connection": 2,
    "tried_to_start_a_program": 1
   },
@@ -1689,17 +1688,6 @@
     "outcome": "could_not_run_offline",
     "site_requests": 0
    },
-   "outcome": "could_not_run_offline",
-   "site_requests": 0
-  },
-  "references capture-thumbnails": {
-   "cause": "stopped_with_exit_code_2_on_arguments_or_sign_in",
-   "example": "papyrus references capture-thumbnails",
-   "exit_code": 2,
-   "expected_on_the_callers_token": true,
-   "first_stderr_line": "Not signed in or session unusable: No valid native OAuth configuration. Ask the publication owner to configure a native client; use `papyrus",
-   "ledger_category": "local",
-   "ledger_lane": "cli",
    "outcome": "could_not_run_offline",
    "site_requests": 0
   },

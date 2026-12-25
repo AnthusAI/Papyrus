@@ -5,6 +5,7 @@ from types import SimpleNamespace
 import boto3
 import pytest
 
+from .. import parity_ledger
 from ..command_registry import BY_PATH, BY_ROUTE
 from ..command_runner import InvalidArgument, Principal, StaffReads, ToolForbidden, run_command
 from ..reference_images import preview_attachment_id
@@ -140,7 +141,6 @@ def test_a_site_that_refuses_the_editor_is_one_plain_refusal():
     assert answer["exitCode"] == 2 and "does not have that access" in answer["errorText"]
 
 
-def test_the_two_other_verbs_stay_in_the_ledger_with_their_reasons():
-    ledger = json.load(open(os.path.join(os.path.dirname(__file__), "..", "data", "cli_only", "B07.json")))["verbs"]
-    assert set(ledger) == {"references capture-thumbnails"}
-    assert all(len(entry["reason"]) > 80 for entry in ledger.values())
+def test_no_verb_of_the_item_is_left_in_the_ledger():
+    assert {WORDS, B07.ENRICH_IMAGES_WORDS, B07.CAPTURE_THUMBNAILS_WORDS} == set(B07.MOVED)
+    assert not ({*B07.MOVED, "reviews mark-submission-handled"} & set(parity_ledger.entries_of("verbs")))

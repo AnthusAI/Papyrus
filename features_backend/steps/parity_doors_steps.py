@@ -120,10 +120,12 @@ def step_refused(context, code):
     assert context.door_world.updates == [] and context.door_world.records == {}
 
 
-@then("every operation is listed with the least role that may run it")
+@then("every operation is listed, with only the preview and the thumbnail capture open to editors")
 def step_listed(context):
     operations = context.door_answer["result"]["operations"]
-    assert {entry["name"]: entry["leastRole"] for entry in operations} == {name: operation.least_role for name, operation in discovered_operations().items()}
+    assert {entry["name"]: entry["leastRole"] for entry in operations} == {
+        "door.describe": "admin", "reference.capture_thumbnail": "editor", "reference.preview": "editor", "submission.mark_handled": "admin"}
+    assert {entry["name"] for entry in operations} == set(discovered_operations())
 
 
 @then("the door says the request was already received")
