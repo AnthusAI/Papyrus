@@ -6,8 +6,9 @@ from unittest import mock
 
 import pytest
 
-from papyrus_content import agent_wakes, agentcore_host, graphql_authoring, procedure_runner
+from papyrus_content import agent_wakes, agentcore_host, graphql_authoring, procedure_runner, site_runtime_record
 from papyrus_content.images import round_wake
+from papyrus_content.site_runtime_record_fakes import records_of, site_record
 
 QUEUE_SITE = "distinctive"
 QUEUE_ARN = f"arn:aws:sqs:us-east-1:123456789012:papyrus-{QUEUE_SITE}-agent-wakes.fifo"
@@ -31,6 +32,7 @@ def runner(monkeypatch):
     site_client = mock.Mock()
     run = mock.Mock(return_value={"runStatus": "completed", "runId": "run-1", "outcome": "acted", "skipped": True})
     make_image_round = mock.Mock(return_value={"runStatus": "made"})
+    monkeypatch.setattr(site_runtime_record, "RECORDS", records_of(site_record(QUEUE_SITE, appsyncEndpoint=REQUEST["appsyncEndpoint"], openaiKeyParameter=None)))
     monkeypatch.setattr(graphql_authoring, "PapyrusGraphQLAuthoringClient", site_client)
     monkeypatch.setattr(procedure_runner, "run_procedure_request", run)
     monkeypatch.setattr(procedure_runner, "policy_for", mock.Mock())

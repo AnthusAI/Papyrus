@@ -58,6 +58,7 @@ import { enableItemStream } from "./agents/item-change-feed";
 import { allowChangeFeedRelay, enableFeedStreams, STORY_SOURCE_TABLES } from "./agents/change-feeds";
 import { FEED_STREAM_VIEW, planFeeds, tableStream, type FeedTable, type StreamReaderId } from "./agents/stream-readers";
 import { addAgentsStack } from "./agents/stack";
+import { AGENT_RUNTIME_OUTPUT, agentRuntimeOutput } from "./agents/runtime-output";
 import { isBootstrapStage, resolveExcludedModelGroups } from "./data/schema";
 import { editorialChecks } from "./functions/editorial-checks/resource";
 import { automationView } from "./functions/automation-view/resource";
@@ -1087,6 +1088,7 @@ export function defineSiteBackend(papyrusSite: PapyrusSite, options: DefineSiteB
   backend.addOutput({
     custom: {
       publicForms: { endpoint: publicFormsEndpoint },
+      ...(featureFlags.agents && tenancyMode !== "shared" ? { [AGENT_RUNTIME_OUTPUT]: agentRuntimeOutput(siteBackendIdentity.brandId, site.agents?.openAiKeyParameter, { openai: imageKeyParameter }) } : {}),
       ...(mcpOAuth ? { mcpOAuth: { ...mcpOAuth, ...(mcpStaffProvider && mcpStaffClient ? { staff: { clientId: mcpStaffProvider.clientId, redirectUri: mcpStaffProvider.redirectUri, authorizeEndpoint: cognitoAuthorizeEndpoint(backend.auth.stack) } } : {}) } } : {}),
       // The draft preview loads the site's stylesheets, fonts and pictures from the site's public origin, and pictures not yet public from the storage bucket's preview addresses.
       ...(mcpTools ? { mcpTools: mcpToolsOutput(mcpTools, process.env, storageUploadOrigin(storageBucket.bucketName, Stack.of(storageBucket).region, Stack.of(storageBucket).urlSuffix), [...(s3ProjectionPublication?.environment.PAPYRUS_SITE_PUBLIC_URL ? [s3ProjectionPublication.environment.PAPYRUS_SITE_PUBLIC_URL] : []), storageUploadOrigin(storageBucket.bucketName, Stack.of(storageBucket).region, Stack.of(storageBucket).urlSuffix)]) } : {}),

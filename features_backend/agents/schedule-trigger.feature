@@ -194,6 +194,13 @@ Feature: An agent runs on a clock that comes from its definition
     When the site deploys
     Then the deploy step stops with a message that says the schedule group is not deployed yet
 
+  Scenario: The deploy records where the site is for the procedure runner, and writes nothing when it has not changed
+    Given the definition of "rate-daily" says to run at "0 6 * * *" in "America/New_York"
+    And the site deploys
+    When the site's build runs the deploy step twice
+    Then the parameter "/papyrus/sites/distinctive/runtime" holds the site's endpoint, tenant, bucket and key parameter name
+    And the second step wrote no parameter
+
   Scenario: A schedule the scheduler cannot express is refused when the definition is checked
     When a definition says to run at "0 6 15 * 1" in "America/New_York"
     Then the definition is refused with a message that says a day of the month and a day of the week cannot both be named

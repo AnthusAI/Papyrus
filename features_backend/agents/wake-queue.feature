@@ -90,6 +90,34 @@ Feature: Every site has one wake queue, and the procedure runner consumes it
     When the runner takes the message once more
     Then the next delivery moves the message to the dead-letter queue
 
+  Scenario: The runner reads where the site is from the site's own record, not from the message
+    Given a wake on this site's queue that names no endpoint, tenant, bucket or key parameter
+    When the runner takes the message
+    Then the run used the endpoint, tenant, bucket and key of the site's own record
+    And the message is deleted
+
+  Scenario Outline: A message that names another newsroom's place is refused
+    Given a wake on this site's queue that names another newsroom's "<field>"
+    When the runner takes the message
+    Then the runner refuses it and makes no run record
+    And the procedure did not run
+    And the message is not deleted
+
+    Examples:
+      | field              |
+      | appsyncEndpoint    |
+      | tenantId           |
+      | siteBucket         |
+      | openaiKeyParameter |
+
+  Scenario: A site whose deploy has written no record runs nothing
+    Given a wake on the queue
+    And the site's deploy has written no record of where the site is
+    When the runner takes the message
+    Then the runner refuses it and makes no run record
+    And the procedure did not run
+    And the message is not deleted
+
   Scenario: The dead-letter queue is empty when every wake ran
     When a monitor delivers two new decisions and the router puts their wakes on the queue
     And the runner takes and finishes every message

@@ -15,11 +15,19 @@ import automation_fixture as fx  # noqa: E402
 import test_automation_run_now as run_now_tests  # noqa: E402
 import test_procedure_runner as tpr  # noqa: E402
 import test_story_triggers as stage_tests  # noqa: E402
-from papyrus_content import agent_wakes, automations, graphql_authoring, model_attachments, procedure_runner as pr, wake_keys  # noqa: E402
+from papyrus_content import agent_wakes, automations, graphql_authoring, model_attachments, procedure_runner as pr, site_runtime_record, wake_keys  # noqa: E402
+from papyrus_content.site_runtime_record_fakes import ParameterStore, site_record  # noqa: E402
 from papyrus_content.agent_policy import PersonStart  # noqa: E402
 from papyrus_content.automations import MonitoringReader, MonitoringWriter  # noqa: E402
 
 MAXIMUM_RECEIVES = 2   # amplify/agents/wake-queue.ts: a wake is delivered at most twice, then the dead-letter queue takes it
+
+
+SITE_PLACE = {"tenantId": tpr.SITE_POLICY["tenantId"], "siteBucket": tpr.SITE_POLICY["siteBucket"]}
+
+
+ANOTHER_NEWSROOM = {"appsyncEndpoint": "https://othernewsroom.appsync-api.us-east-1.amazonaws.com/graphql", "tenantId": "another-newsroom",
+                    "siteBucket": "another-newsroom-bucket", "openaiKeyParameter": "/amplify/shared/another/OPENAI_API_KEY"}
 
 
 class Message:
@@ -111,12 +119,11 @@ class Lambda:
 
 
 class FakeBoto3:
-    class _Ssm:
-        def get_parameter(self, **_):
-            return {"Parameter": {"Value": "test-key"}}
+    def __init__(self, parameters):
+        self.parameters = parameters
 
     def client(self, name):
-        return self._Ssm() if name == "ssm" else object()
+        return self.parameters if name == "ssm" else object()
 
     def resource(self, name):
         raise AssertionError("the monitoring table is not part of these scenarios")
@@ -142,8 +149,9 @@ def open_site(context, site, *, with_queue=True):
     context.executed, context.dies, context.taken, context.error, context.answer = [], False, None, None, None
     context.deleted, context.invoked_directly = [], []
 
-    def execute(workdir, source_path, inputs, **_):
+    def execute(workdir, source_path, inputs, *, environment=None, **_):
         context.executed.append(inputs)
+        context.run_environment = environment
         return {"success": True, "output": {"title": "x"}, "seconds": 1}
 
     def policy_for(request, client, s3):
@@ -157,7 +165,10 @@ def open_site(context, site, *, with_queue=True):
     patch(context, pr, "execute_in_child", execute)
     patch(context, pr, "policy_for", policy_for)
     patch(context, pr, "SpendBrake", lambda table: type("SpendBrakeWithRoom", (), {"stop_for": lambda self, request, decision: None})())
-    context.boto3 = FakeBoto3()
+    context.parameters = ParameterStore({tpr.KEY_PARAMETER: "test-key"})
+    context.parameters.hold(site_record(site, appsyncEndpoint=tpr.ENDPOINT, openaiKeyParameter=tpr.KEY_PARAMETER, **SITE_PLACE))
+    patch(context, site_runtime_record, "RECORDS", site_runtime_record.SiteRecords())
+    context.boto3 = FakeBoto3(context.parameters)
     patch_dict(context, sys.modules, {"boto3": context.boto3})
     patch_dict(context, os.environ, {})
     os.environ.pop("TRIGGER_TABLE_NAME", None)   # no monitoring table: the trigger rows are not part of these scenarios
@@ -418,6 +429,30 @@ def lying_wake(context):
 def wake_for_another_site(context, declared_site):
     body = agent_wakes.message_body({**one_wake_request(context), "publicationId": declared_site})
     context.queue.send(body, agent_wakes.digest("a"), agent_wakes.digest("b"))
+
+
+@given("a wake on this site's queue that names no endpoint, tenant, bucket or key parameter")
+def wake_that_names_no_place(context):
+    context.sender({name: value for name, value in one_wake_request(context).items() if name not in site_runtime_record.SITE_FIELDS})
+
+
+@given('a wake on this site\'s queue that names another newsroom\'s "{field}"')
+def wake_that_names_another_place(context, field):
+    context.sender({**one_wake_request(context), field: ANOTHER_NEWSROOM[field]})
+
+
+@given("the site's deploy has written no record of where the site is")
+def no_site_record(context):
+    del context.parameters.values[site_runtime_record.parameter_name(context.site)]
+
+
+@then("the run used the endpoint, tenant, bucket and key of the site's own record")
+def run_used_the_record(context):
+    record = json.loads(context.parameters.values[site_runtime_record.parameter_name(context.site)])
+    assert context.error is None, context.error
+    assert context.run_environment["PAPYRUS_GRAPHQL_ENDPOINT"] == record["appsyncEndpoint"], context.run_environment
+    assert context.run_environment["PAPYRUS_TENANT_ID"] == record["tenantId"] and context.run_environment["PAPYRUS_SITE_BUCKET"] == record["siteBucket"]
+    assert context.run_environment["OPENAI_API_KEY"] == "test-key"
 
 
 @then("the procedure did not run")

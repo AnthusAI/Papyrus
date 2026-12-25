@@ -115,13 +115,19 @@ Resources:
               - Sid: AgentModelKeyParameters
                 Effect: Allow
                 Action: ssm:GetParameter
-                # The model key of runs a site's change feeds start (PPY-8a374e): the parameter a site names in `agents.openAiKeyParameter`, carried on the wake. Each parameter the
+                # The model key of runs a site's change feeds start (PPY-8a374e): the parameter a site names in `agents.openAiKeyParameter`, named in the site's record. Each parameter the
                 # runner may read is named here, one ARN each, and nothing else under /papyrus/. The key is a SecureString under the AWS-managed alias/aws/ssm key,
                 # which needs no kms:Decrypt grant. A site that names another parameter is a change to this list, through Git and the release.
                 Resource:
                   - !Sub "arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/papyrus/shipped/openai-api-key"
                   # The decision model's key (TYPESAFE_API_KEY) the section agent's site cyclotron decides with (PPY-fa51b5): the one shared key every routed site uses.
                   - !Sub "arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/papyrus/shared/typesafe-api-key"
+              # Where each site is: its endpoint, tenant, bucket and key parameter names, written by the site's own deploy (site_runtime_record.py). The runner
+              # reads the record of the site whose queue delivered the wake, and takes none of these from the message.
+              - Sid: SiteRuntimeRecords
+                Effect: Allow
+                Action: ssm:GetParameter
+                Resource: !Sub "arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/papyrus/sites/*/runtime"
               - Sid: SiteAgentPolicyBody
                 Effect: Allow
                 Action: s3:GetObject

@@ -1,7 +1,7 @@
 """The cloud procedure runner: executes a newsroom's published Tactus procedure for one request.
 
-A request names the publication (its AppSync endpoint and the SSM parameter holding its OpenAI key), the
-procedure key and the input. The runner loads the published version with its code and skill attachments,
+A request names the publication, the procedure key and the input. The queue that delivered it says which site it is for, and the site's
+own record (site_runtime_record.py) says where that site is: its AppSync endpoint, tenant, bucket and the SSM parameter holding its OpenAI key. The runner loads the published version with its code and skill attachments,
 records a ProcedureRun through the newsroom's external-execution path, runs the procedure in a child process
 with a deadline inside the Lambda's own, and records the outcome. See docs/procedure-runner.md.
 """
@@ -19,7 +19,7 @@ from datetime import datetime, timezone
 from pathlib import Path, PurePosixPath
 from typing import Any, Callable
 
-from . import agent_context, agent_wakes, model_usage, request_meter, run_continuation, run_outcomes, run_settle, run_sweep, unusual_cost, wake_keys
+from . import agent_context, agent_wakes, model_usage, request_meter, run_continuation, run_outcomes, run_settle, run_sweep, site_runtime_record, unusual_cost, wake_keys
 from .agent_gate import review_answers, run_context, run_end, story_write_gate
 from .cloud_procedures import (
     START_PROCEDURE_RUN_MUTATION, current_cloud_procedure_version, get_cloud_procedure_definition_by_key,
@@ -722,7 +722,8 @@ def run_wake(event, context):
         return boto3.resource("dynamodb").Table(table_name) if table_name else None
 
     try:
-        agent_wakes.require_the_queues_site(event, request)   # before anything of the request is used: the runner serves every site in the account
+        queue_site = agent_wakes.require_the_queues_site(event, request)   # before anything of the request is used: the runner serves every site in the account
+        request = site_runtime_record.RECORDS.request_at_its_site(request, queue_site)   # where the site is comes from its own record, never from the message
     except agent_wakes.WakeSiteRejected as rejected:
         record_rejected_site(open_table, request, rejected)
         raise
