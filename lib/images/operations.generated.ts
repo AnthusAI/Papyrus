@@ -2462,6 +2462,16 @@ export type AnnouncementsExplainResult = {
     /** The matching rule in words, such as Matched the rule for posts: 4 stars or more. */
     ruleWords?: string;
   }[];
+  /** The Story's announce or newsletter runs that failed and still need a person, newest first. A Story that qualifies and has none announced may have one of these. */
+  runsThatNeedAPerson?: ({
+    runId: string;
+    responsibility: string;
+    outcome: string;
+    reason?: string | null;
+    at?: string | null;
+    error?: string | null;
+    command: string;
+  })[];
   /** The Delivery asked about. */
   delivery?: string;
   recorded?: boolean;

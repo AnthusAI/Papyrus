@@ -51,6 +51,19 @@ def scheduled(client: Any, arguments: dict, caller: Caller, policy: AgentPolicyS
     return Outcome(read_scheduled(client, clock(), limit=limit, before=arguments.get("before") or None, after=arguments.get("after") or None), _publication(client))
 
 
+def runs_that_need_a_person_for(client: Any, lineage_id: str) -> list[dict[str, Any]]:
+    """The announce or newsletter runs for this Story that failed and still need a person, newest first, read from the attention index. An agent whose run failed has announced nothing:
+    without these the answer for a qualifying Story would read as if the agent had simply not run yet."""
+    from papyrus_content import run_attention
+
+    found = [run for run in run_attention.list_attention(client)
+             if run_attention.needs_attention(run) and run.get("subjectId") == lineage_id and run.get("responsibility") in ("announce", "newsletter")]
+    found.sort(key=lambda run: str(run.get("dueAt") or ""), reverse=True)
+    return [{"runId": run["id"], "responsibility": run.get("responsibility"), "outcome": run.get("outcome"), "reason": run.get("outcomeReason"),
+             "at": run.get("finishedAt") or run.get("dueAt"), "error": str(run.get("errorSummary") or "")[:300] or None,
+             "command": f"papyrus procedures runs show {run['id']}"} for run in found]
+
+
 def explain(client: Any, arguments: dict, caller: Caller, policy: AgentPolicyStore | None, clock: Callable[[], str], functions: Any) -> Outcome:
     """Why a Story was or was not announced, for each channel. Reads the rules and writes nothing."""
     from . import rules
@@ -82,6 +95,7 @@ def explain(client: Any, arguments: dict, caller: Caller, policy: AgentPolicySto
     functions = functions or Functions(client)
     settings = rules.view(functions.read(), functions.status())
     answer = explain_story(story, settings, policy.read(str(tenant)), story_entries(client, story.lineage_id, clock()))
+    answer["runsThatNeedAPerson"] = runs_that_need_a_person_for(client, story.lineage_id)
     return Outcome(answer, _publication(client))
 
 
