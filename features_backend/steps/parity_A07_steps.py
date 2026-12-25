@@ -91,7 +91,7 @@ def step_same(context):
     assert strip(first) == strip(second), (first, second)
 
 
-@then("the call is refused as for the admin group")
+@then("the A07 call is refused as for the admin group")
 def step_refused(context):
     assert context.refusal and "admin group" in context.refusal
 

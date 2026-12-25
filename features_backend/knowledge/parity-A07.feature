@@ -18,7 +18,7 @@ Feature: The section seed and doctrine verbs run on the caller's own sign-in fro
   Scenario Outline: An editor is refused with one plain message
     Given a fake site with no sections and AWS poisoned
     When an editor person runs "<words>"
-    Then the call is refused as for the admin group
+    Then the A07 call is refused as for the admin group
     And nothing was written to the fake site
 
     Examples:

@@ -67,7 +67,7 @@ def step_admin_verb(context, words):
         context.refusal = str(error)
 
 
-@then("the call is refused as for the admin group")
+@then("the A04 call is refused as for the admin group")
 def step_refused(context):
     assert context.refusal and "admin group" in context.refusal
 

@@ -21,9 +21,9 @@ def _verb(context, words):
     return next(verb for verb in _merged(context).grammar if verb.words == words)
 
 
-@given("the package of parity modules holds none")
+@given("a list of parity modules that holds none")
 def step_none(context):
-    context.found = discover()
+    context.found = ()
 
 
 @then("the merged registry and grammar are the ones given")

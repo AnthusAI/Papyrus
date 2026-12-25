@@ -4,7 +4,7 @@ Feature: A verb that moved onto the caller's token is one new file
   record. With no module present nothing changes.
 
   Scenario: With no parity module the registry and grammar are untouched
-    Given the package of parity modules holds none
+    Given a list of parity modules that holds none
     Then the merged registry and grammar are the ones given
 
   Scenario: A dropped module is found and its verbs join the grammar

@@ -10,7 +10,7 @@ Feature: Reference duplicates, predictions and reviews of curation run on the ca
   Scenario: An editor is refused an admin verb
     Given a signed-in editor on a site with two References that share an address
     When the A04 editor tries "references queue-predictions" on the hosted tool
-    Then the call is refused as for the admin group
+    Then the A04 call is refused as for the admin group
 
   Scenario: An editor's review of curation names the signed-in person
     Given a signed-in editor on a site with two References that share an address
