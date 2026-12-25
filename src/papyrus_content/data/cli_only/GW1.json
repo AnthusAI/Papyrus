@@ -42,6 +42,10 @@
   "papyrus_content/staff_visuals.py": {
    "count": 1,
    "reason": "One line treats an operator as a site admin for the picture commands; work item B11 maps it to the admin role."
+  },
+  "papyrus_content/parity/roles.py": {
+   "count": 1,
+   "reason": "The role gate of moved commands treats an operator principal as an admin, so the AWS lane and the signed-in admin lane see the same rule; GW3 removes the lane distinction."
   }
  }
 }
