@@ -81,9 +81,9 @@ from .email_submission_authorization import (
     publication_ids_for_editor,
 )
 from .policy_location import policy_location
-from .cyclotron_policy import (FAILED, PolicyOperationNotAvailable, answer_says_operation_is_unknown, policy_row_sort_key, policy_text_from_context,
+from .cyclotron_policy import (FAILED, CriteriaPending, PolicyOperationNotAvailable, answer_says_criteria_are_pending, answer_says_operation_is_unknown, policy_row_sort_key, policy_text_from_context,
                                send_policy_for_publication, sending_is_switched_on)
-from .cyclotron_item_text import (DEFAULT_SENDS_PER_RUN, FAILED as TEXT_FAILED, ITEM_NOT_RECEIVED_STATUS, ItemNotReceived, item_text_row_sort_key,
+from .cyclotron_item_text import (DEFAULT_SENDS_PER_RUN, FAILED as TEXT_FAILED, ITEM_NOT_RECEIVED_DETAIL, ITEM_NOT_RECEIVED_STATUS, TEXT_FIELDS_DIFFER_DETAIL, ItemNotReceived, LabRefused, TextFieldsDiffer, item_text_row_sort_key,
                                   send_item_text, sending_is_switched_on as text_sending_is_switched_on)
 from . import agent_wakes, request_meter, wake_keys
 from .reference_vote import WORKER_ACTOR, is_person_vote, person_of_vote, tally_votes
@@ -3775,6 +3775,8 @@ def send_policy_through(cyclotron: CyclotronClient, publication_id: str):
         status, payload = cyclotron._call("POST", f"/machine/bindings/{quote(publication_id)}/operations", body)
         if answer_says_operation_is_unknown(status, payload):
             raise PolicyOperationNotAvailable()
+        if answer_says_criteria_are_pending(status, payload):
+            raise CriteriaPending()
         if not 200 <= status < 300:
             raise RuntimeError(body_excerpt(status, payload))
         return payload
@@ -3831,8 +3833,15 @@ def send_item_text_through(cyclotron: CyclotronClient, publication_id: str):
         status, payload = cyclotron._call("POST", f"/machine/bindings/{quote(publication_id)}/operations", body)
         if answer_says_operation_is_unknown(status, payload):
             raise PolicyOperationNotAvailable()
-        if status == ITEM_NOT_RECEIVED_STATUS:
-            raise ItemNotReceived()
+        if answer_says_criteria_are_pending(status, payload):
+            raise CriteriaPending()
+        if status == ITEM_NOT_RECEIVED_STATUS:   # a 409 is only an item the lab never received when it says so
+            detail = str(payload.get("detail") or "")
+            if detail == ITEM_NOT_RECEIVED_DETAIL:
+                raise ItemNotReceived()
+            if detail == TEXT_FIELDS_DIFFER_DETAIL:
+                raise TextFieldsDiffer()
+            raise LabRefused(body_excerpt(status, payload))
         if not 200 <= status < 300:
             raise RuntimeError(body_excerpt(status, payload))
         return payload
@@ -3910,12 +3919,17 @@ def run_item_text_send(store, config: dict, cyclotron: CyclotronClient, *, monit
             counts[outcome["state"]] = counts.get(outcome["state"], 0) + 1
             if new_row is not None:
                 store.put_any(monitor_id, {**new_row, "pk": pk(monitor_id), "sk": row_key, "publicationId": pid})
+            if outcome["state"] in ("criteria_pending", "text_fields_differ"):   # true of the whole publication: stop, keep the place, try next run
+                publications_done[pid] = {"state": outcome["state"]}
+                last_done = cursor
+                reached_end = False
+                break
             if outcome["state"] == "not_available":
                 publications_done[pid] = {"state": "not_available"}
                 last_done = cursor
                 reached_end = False
                 break
-        if not dry_run and not named_only and publications_done.get(pid, {}).get("state") != "not_available":
+        if not dry_run and not named_only and publications_done.get(pid, {}).get("state") not in ("not_available", "criteria_pending", "text_fields_differ"):
             store.put_any(monitor_id, {"pk": pk(monitor_id), "sk": cursor_key, "after": "" if reached_end else last_done, "updatedAt": _iso(now)})
         publications_done.setdefault(pid, {"state": "complete"})
     return {"status": "complete", "dryRun": dry_run, "counts": counts, "publications": publications_done}

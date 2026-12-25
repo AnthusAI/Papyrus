@@ -17,16 +17,27 @@ MAXIMUM_POLICY_CHARACTERS = 200_000
 UNKNOWN_OPERATION_STATUS = 400
 UNKNOWN_OPERATION_DETAIL = "publication contract with a machine request id required"
 POLICY_ROW_PREFIX = "POLICY#"
+CONFLICT_STATUS = 409
+CRITERIA_PENDING_DETAIL = "publication criteria are pending"
 
 SENT = "sent"
 UNCHANGED = "unchanged"
 NO_POLICY = "no_policy"
 NOT_AVAILABLE = "not_available"
+CRITERIA_PENDING = "criteria_pending"
 FAILED = "failed"
 
 
 class PolicyOperationNotAvailable(Exception):
     pass
+
+
+class CriteriaPending(Exception):
+    """The lab holds the publication's criteria as pending, so it refuses every operation until they are applied; the item is not at fault."""
+
+
+def answer_says_criteria_are_pending(status: int, payload: Mapping[str, Any]) -> bool:
+    return status == CONFLICT_STATUS and payload.get("detail") == CRITERIA_PENDING_DETAIL
 
 
 def answer_says_operation_is_unknown(status: int, payload: Mapping[str, Any]) -> bool:
@@ -78,6 +89,8 @@ def send_policy_for_publication(*, publication: Mapping[str, Any], policy_text: 
         answer = send(set_policy_request_body(contract_version, output, policy_text))
     except PolicyOperationNotAvailable:
         return {"state": NOT_AVAILABLE}, None
+    except CriteriaPending:
+        return {"state": CRITERIA_PENDING}, None   # nothing is recorded as sent; the next run tries again
     except Exception as error:
         failure = f"{type(error).__name__}: {error}"[:300]
         return {"state": FAILED, "reason": failure}, {**(stored_row or {}), "output": output, "lastFailure": failure, "lastFailureAt": sent_at}

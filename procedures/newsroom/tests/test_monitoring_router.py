@@ -3717,9 +3717,52 @@ def test_a_lab_without_the_operation_stops_the_publication_quietly_and_stores_no
 
 def test_an_item_the_lab_never_received_is_counted_and_not_retried_as_a_failure(table):
     store, cyclotron = setup_router(table)
-    cyclotron.set_item_text_answers["anth-us"] = (409, {"detail": "unknown item"})
+    cyclotron.set_item_text_answers["anth-us"] = (409, {"detail": "source was never submitted to this run"})
     delivered(store, "anth-us", "ref-1", "hn-1")
     assert text_run(table, store, cyclotron, texts={"ref-1": "A."}, publication_id="anth-us")["counts"]["item_not_received"] == 1
+
+
+def test_a_409_is_an_item_the_lab_never_received_only_when_the_lab_says_so(table):
+    store, cyclotron = setup_router(table)
+    delivered(store, "anth-us", "ref-0", "hn-0")
+    delivered(store, "anth-us", "ref-1", "hn-1")
+    cyclotron.set_item_text_answers["anth-us"] = (409, {"detail": "source was never submitted to this run"})
+    first = text_run(table, store, cyclotron, texts={"ref-0": "A."}, publication_id="anth-us", only_item_ids=frozenset({"hn-0"}))
+    assert first["counts"] == {"looked_at": 1, "item_not_received": 1}
+    cyclotron.set_item_text_answers["anth-us"] = (409, {"detail": "storage limit reached for this run"})
+    other = text_run(table, store, cyclotron, texts={"ref-1": "B."}, publication_id="anth-us", only_item_ids=frozenset({"hn-1"}))
+    assert other["counts"] == {"looked_at": 1, "refused": 1}
+    row = table.items[("MONITOR#hn", "ITEMTEXT#hn-1")]
+    assert "fingerprint" not in row and "storage limit" in row["lastFailure"]
+    assert ("MONITOR#hn", "ITEMTEXT#hn-0") not in table.items
+
+
+def test_pending_criteria_or_different_text_fields_stop_the_publication_and_are_never_recorded_as_sent(table):
+    store, cyclotron = setup_router(table)
+    for number in range(3):
+        delivered(store, "anth-us", f"ref-{number}", f"hn-{number}")
+    texts = {f"ref-{number}": "Full text." for number in range(3)}
+    for detail, state in (("publication criteria are pending", "criteria_pending"), ("this run's outputs read different text fields", "text_fields_differ")):
+        cyclotron.set_item_text_bodies.clear()
+        cyclotron.set_item_text_answers["anth-us"] = (409, {"detail": detail})
+        result = text_run(table, store, cyclotron, texts=texts, publication_id="anth-us")
+        assert result["publications"]["anth-us"] == {"state": state} and result["counts"] == {"looked_at": 1, state: 1}
+        assert len(cyclotron.set_item_text_bodies) == 1 and not [k for k in table.items if k[1].startswith("ITEMTEXT#")]
+        assert ("MONITOR#hn", "ITEMTEXTCURSOR#anth-us") not in table.items or not table.items[("MONITOR#hn", "ITEMTEXTCURSOR#anth-us")].get("after")
+    cyclotron.set_item_text_answers["anth-us"] = (200, {"status": "saved", "itemRevision": 2})
+    assert text_run(table, store, cyclotron, texts=texts, publication_id="anth-us", now=7000)["counts"]["sent"] == 3
+
+
+def test_a_policy_send_names_pending_criteria_apart_from_a_failure_and_retries_next_run(table):
+    store, cyclotron = setup_router(table)
+    cyclotron.set_policy_answers["anth-us"] = (409, {"detail": "publication criteria are pending"})
+    first = policy_run(table, store, cyclotron)
+    assert first["publications"]["anth-us"] == {"state": "criteria_pending"} and ("MONITOR#hn", "POLICY#anth-us") not in table.items
+    cyclotron.set_policy_answers["anth-us"] = (409, {"detail": "something else"})
+    other = policy_run(table, store, cyclotron, now=6500)
+    assert other["publications"]["anth-us"]["state"] == "failed" and "409" in other["publications"]["anth-us"]["reason"]
+    cyclotron.set_policy_answers["anth-us"] = (200, {"revision": 2})
+    assert policy_run(table, store, cyclotron, now=7000)["publications"]["anth-us"]["state"] == "sent"
 
 
 def test_a_reference_with_no_text_is_not_sent_and_the_routing_switch_must_be_true_or_false():
@@ -3731,7 +3774,7 @@ def test_a_reference_with_no_text_is_not_sent_and_the_routing_switch_must_be_tru
 
 def test_the_pass_keeps_its_place_so_failing_items_never_hide_the_rest_and_it_wraps_at_the_end(table):
     store, cyclotron = setup_router(table)
-    cyclotron.set_item_text_answers["anth-us"] = (409, {"detail": "unknown item"})
+    cyclotron.set_item_text_answers["anth-us"] = (409, {"detail": "source was never submitted to this run"})
     for number in range(5):
         delivered(store, "anth-us", f"ref-{number}", f"hn-{number}")
     texts = {f"ref-{number}": "Full text." for number in range(5)}

@@ -1,6 +1,6 @@
 from papyrus_content.cyclotron_item_text import (FAILED, ITEM_NOT_RECEIVED, NO_TEXT, NOT_AVAILABLE, SENT, SWITCH_ENVIRONMENT_VARIABLE, UNCHANGED, WOULD_SEND,
-                                                 ItemNotReceived, send_item_text, sending_is_switched_on, set_item_text_request_body, text_fingerprint)
-from papyrus_content.cyclotron_policy import PolicyOperationNotAvailable
+                                                 ItemNotReceived, LabRefused, REFUSED, TEXT_FIELDS_DIFFER, TextFieldsDiffer, send_item_text, sending_is_switched_on, set_item_text_request_body, text_fingerprint)
+from papyrus_content.cyclotron_policy import CRITERIA_PENDING, CriteriaPending, PolicyOperationNotAvailable
 
 SYNTHETIC_TEXT = "Synthetic title\nhttps://example.test/a\n\nA synthetic body."
 CONTRACT = "test-contract"
@@ -56,3 +56,20 @@ def test_a_failure_keeps_the_earlier_fingerprint_so_the_next_run_tries_again():
 def test_no_text_is_never_sent_and_a_dry_run_sends_and_stores_nothing():
     assert send_with(lambda body: 1 / 0, text="") == ({"state": NO_TEXT}, None)
     assert send_with(lambda body: 1 / 0, dry_run=True) == ({"state": WOULD_SEND, "characters": len(SYNTHETIC_TEXT)}, None)
+
+
+def test_pending_criteria_and_different_text_fields_are_their_own_outcomes_and_store_nothing():
+    def pending(body):
+        raise CriteriaPending()
+    def differ(body):
+        raise TextFieldsDiffer()
+    assert send_with(pending) == ({"state": CRITERIA_PENDING}, None)
+    assert send_with(differ) == ({"state": TEXT_FIELDS_DIFFER}, None)
+
+
+def test_another_refusal_is_kept_in_the_labs_words_and_never_marks_the_text_as_sent():
+    _, earlier = send_with(lambda body: {"status": "saved"})
+    def refused(body):
+        raise LabRefused("409: storage limit reached")
+    outcome, row = send_with(refused, text=SYNTHETIC_TEXT + " Changed.", stored=earlier)
+    assert outcome == {"state": REFUSED, "reason": "409: storage limit reached"} and row["fingerprint"] == earlier["fingerprint"] and "storage limit" in row["lastFailure"]

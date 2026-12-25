@@ -10,13 +10,15 @@ import hashlib
 import os
 from typing import Any, Callable, Mapping
 
-from .cyclotron_policy import PolicyOperationNotAvailable
+from .cyclotron_policy import CRITERIA_PENDING, CriteriaPending, PolicyOperationNotAvailable
 
 SWITCH_ENVIRONMENT_VARIABLE = "PAPYRUS_SEND_TEXT_TO_CYCLOTRON"
 SWITCH_ON_VALUES = ("1", "true", "on", "yes")
 SET_ITEM_TEXT_OPERATION = "setItemText"
 ITEM_TEXT_ROW_PREFIX = "ITEMTEXT#"
 ITEM_NOT_RECEIVED_STATUS = 409
+ITEM_NOT_RECEIVED_DETAIL = "source was never submitted to this run"
+TEXT_FIELDS_DIFFER_DETAIL = "this run's outputs read different text fields"
 DEFAULT_SENDS_PER_RUN = 200
 
 SENT = "sent"
@@ -24,12 +26,22 @@ UNCHANGED = "unchanged"
 NO_TEXT = "no_text"
 NOT_AVAILABLE = "not_available"
 ITEM_NOT_RECEIVED = "item_not_received"
+TEXT_FIELDS_DIFFER = "text_fields_differ"
+REFUSED = "refused"
 FAILED = "failed"
 WOULD_SEND = "would_send"
 
 
 class ItemNotReceived(Exception):
     pass
+
+
+class TextFieldsDiffer(Exception):
+    """The run's outputs read different text fields, so the lab cannot say which field the new text belongs in; nothing about the item is wrong."""
+
+
+class LabRefused(Exception):
+    """A 409 the lab gave for another reason (a storage limit, for one); the lab's own words are kept."""
 
 
 def item_text_row_sort_key(item_id: str) -> str:
@@ -68,6 +80,13 @@ def send_item_text(*, item_id: str, text: str, stored_row: Mapping[str, Any] | N
         return {"state": NOT_AVAILABLE}, None
     except ItemNotReceived:
         return {"state": ITEM_NOT_RECEIVED}, None
+    except CriteriaPending:
+        return {"state": CRITERIA_PENDING}, None   # not recorded as sent: the next run tries again
+    except TextFieldsDiffer:
+        return {"state": TEXT_FIELDS_DIFFER}, None
+    except LabRefused as error:
+        reason = str(error)[:300]
+        return {"state": REFUSED, "reason": reason}, {**(stored_row or {}), "lastFailure": reason, "lastFailureAt": sent_at}
     except Exception as error:
         failure = f"{type(error).__name__}: {error}"[:300]
         return {"state": FAILED, "reason": failure}, {**(stored_row or {}), "lastFailure": failure, "lastFailureAt": sent_at}
