@@ -1195,7 +1195,7 @@ def test_router_zip_imports_with_only_the_standard_library(tmp_path):
     assert not [name for name in names if name.split("/")[0] in {"youtube_transcript_api", "defusedxml", "requests", "urllib3", "certifi", "charset_normalizer"}], \
         "the router zip carries no YouTube transcript package, nor the packages only it needed"
     assert any(name.startswith("yaml/") for name in names) and any(name.startswith("idna/") for name in names)
-    assert out.stat().st_size < 6_750_000  # (12-24: the newsletter and LinkedIn code merged that day add about 3.5 KB, which crossed 6,700,000; batch 12-15 e: the measured related_content step and the automatic Reference links add about 4 KB, which crossed 6,600,000; 6.26: the quality decision, gated-write door, lists handlers and coverage lookup add about 130 KB; PPY-dd0653 and PPY-7b05f7: the agent context loader, the runbook generator and the `agents_runbook` row, about 30 KB; PPY-34785c: the neighbour evidence module and its gate in the section selector and the vote's recorded neighbourhood, about 20 KB; PPY-617c64 and PPY-08bb30: the references and knowledge handlers, the review writes and the grammar words net about 1 KB over the CLI commands they replace; PPY-ab68be: announcement hashtags chosen by their activity on X add the candidate proposal, the count through the broadcast function and the choice, measured 6,370,413 bytes; PPY-daf8fc: announcement rules as a list add the operation `announcements_settings_check`, the rule schemas and the rule-flag fields of the operation table, about 5 KB; PPY-45c2ef: monitor stories under the spend ledger bring the spend brake, ledger, unusual-cost flag and agent-policy reader, about 20 KB; the operation table grows with each operation the router carries but never calls: PPY-e4ae3a added three, PPY-51f96f one; PPY-9b8e59's review index and engine wake a few hundred bytes; PPY-97180c's agents_wake_overdue) PyYAML, the drafting modules, and the editorial gate's wheels (Humanus, the Jev client, pydantic-core, rpds); no YouTube transcript package (PPY-d294d8: YouTube refuses cloud addresses)
+    assert out.stat().st_size < 6_760_000  # (12-25: the feedback pass's per-site counts, conflict outcome and waiting snapshot, and the site-by-site feedback commands, about 6 KB, which crossed 6,750,000; 12-24: the newsletter and LinkedIn code merged that day add about 3.5 KB, which crossed 6,700,000; batch 12-15 e: the measured related_content step and the automatic Reference links add about 4 KB, which crossed 6,600,000; 6.26: the quality decision, gated-write door, lists handlers and coverage lookup add about 130 KB; PPY-dd0653 and PPY-7b05f7: the agent context loader, the runbook generator and the `agents_runbook` row, about 30 KB; PPY-34785c: the neighbour evidence module and its gate in the section selector and the vote's recorded neighbourhood, about 20 KB; PPY-617c64 and PPY-08bb30: the references and knowledge handlers, the review writes and the grammar words net about 1 KB over the CLI commands they replace; PPY-ab68be: announcement hashtags chosen by their activity on X add the candidate proposal, the count through the broadcast function and the choice, measured 6,370,413 bytes; PPY-daf8fc: announcement rules as a list add the operation `announcements_settings_check`, the rule schemas and the rule-flag fields of the operation table, about 5 KB; PPY-45c2ef: monitor stories under the spend ledger bring the spend brake, ledger, unusual-cost flag and agent-policy reader, about 20 KB; the operation table grows with each operation the router carries but never calls: PPY-e4ae3a added three, PPY-51f96f one; PPY-9b8e59's review index and engine wake a few hundred bytes; PPY-97180c's agents_wake_overdue) PyYAML, the drafting modules, and the editorial gate's wheels (Humanus, the Jev client, pydantic-core, rpds); no YouTube transcript package (PPY-d294d8: YouTube refuses cloud addresses)
     code = (
         "import sys; sys.path.insert(0, sys.argv[1])\n"
         "import papyrus_content.monitoring_router as r, papyrus_content.monitoring_intake as i, papyrus_content.editorial_context as e\n"
@@ -4004,3 +4004,79 @@ def test_a_paused_site_is_not_tried_again_and_its_waiting_deliveries_carry_on_wh
     go(table, store, cyclotron, now=6000, deliver=failing)
     go(table, store, cyclotron, now=6100, deliver=failing, task="collect")
     assert [key for key in table.items if key[1].startswith("DELIV#threat-intelligence#")]
+
+
+FEEDBACK_CONFLICT = (409, {"detail": "feedback identity has different content"})
+
+
+def test_a_vote_the_lab_holds_with_other_content_is_recorded_once_as_a_conflict_and_not_asked_again(table, capsys):
+    store, cyclotron = delivered_table(table)
+    refs = {"reference-anth-us-101": ref("accepted", "user:s")}
+    cyclotron.feedback_override = FEEDBACK_CONFLICT
+    first = feedback_run(table, store, cyclotron, refs)["feedback"]
+    assert first["conflict"] == 1 and first["sent"] == 0 and first["failed"] == 0 and first["sites"]["anth-us"]["conflict"] == 1
+    receipts = [value for key, value in table.items.items() if key[1].startswith("FB#")]
+    assert [receipt["outcome"] for receipt in receipts] == ["conflict"] and "different content" in receipts[0]["code"]
+    posts = len(feedback_posts(cyclotron))
+    again = feedback_run(table, store, cyclotron, refs, now=5100)["feedback"]
+    assert again["unchanged"] == 1 and again["conflict"] == 0 and len(feedback_posts(cyclotron)) == posts
+    assert again["sites"]["anth-us"]["conflict"] == 1
+    assert any('"feedback": "conflict"' in line for line in capsys.readouterr().out.splitlines())
+
+
+def test_a_conflict_receipt_says_what_the_earlier_vote_was(table):
+    store, cyclotron = delivered_table(table)
+    first = feedback_run(table, store, cyclotron, {"reference-anth-us-101": ref("accepted", "user:s")})["feedback"]
+    assert first["sent"] == 1
+    cyclotron.feedback_override = FEEDBACK_CONFLICT
+    changed = {"reference-anth-us-101": ref("rejected", "user:s", at="2026-10-22T01:00:00Z")}
+    again = feedback_run(table, store, cyclotron, changed, now=5100)["feedback"]
+    assert again["conflict"] == 1
+    receipt = next(value for key, value in table.items.items() if key[1].startswith("FB#") and value["outcome"] == "conflict")
+    assert receipt["earlier"]["label"] != receipt["label"] and receipt["earlier"]["sentAt"]
+
+
+def test_each_site_reports_its_own_counts_and_keeps_a_waiting_snapshot(table, capsys):
+    store, cyclotron = delivered_table(table)
+    refs = {"reference-anth-us-101": ref("accepted", "user:s"), "reference-p-apyr-us-101": ref("rejected", "user:t")}
+    capsys.readouterr()
+    feedback_run(table, store, cyclotron, refs)
+    lines = [json.loads(line) for line in capsys.readouterr().out.splitlines() if line.startswith("{") and '"feedback": "site"' in line]
+    anth = next(line for line in lines if line["publicationId"] == "anth-us")
+    assert anth["sent"] == 1 and anth["waiting"] == 0 and anth["leftOver"] == 0 and anth["skipped"]["no_delivery_row"] == 1
+    snapshot = table.items[("MONITOR#hn", "FBWAITING#anth-us")]
+    assert snapshot["waiting"] == 0 and snapshot["complete"] is True and snapshot["noDeliveryRow"] == 1 and snapshot["asOf"]
+
+
+def test_votes_that_could_not_be_sent_stay_in_the_waiting_count(table):
+    store, cyclotron = delivered_table(table)
+    cyclotron.feedback_override = (503, {"code": "provider_key_unavailable"})
+    feedback_run(table, store, cyclotron, {"reference-anth-us-101": ref("accepted", "user:s")})
+    assert table.items[("MONITOR#hn", "FBWAITING#anth-us")]["waiting"] == 1
+
+
+def test_the_site_looked_at_longest_ago_goes_first_and_a_big_site_leaves_time_for_the_others(table):
+    store, cyclotron = delivered_table(table)
+    for pub, when in (("anth-us", "2026-12-25T10:00:00Z"), ("p-apyr-us", "2026-12-25T08:00:00Z"), ("threat-intelligence", "2026-12-25T09:00:00Z")):
+        store.put_any("hn", {"pk": "MONITOR#hn", "sk": f"FBWAITING#{pub}", "publicationId": pub, "asOf": when, "waiting": 0})
+    config = validate_router_config(table.get_item({"pk": "MONITOR#hn", "sk": "CONFIG#router"})["Item"])
+    client = CyclotronClient(config, sign=lambda m, u, b: {}, http=cyclotron.http, sleep=lambda s: None, clock=lambda: 0)
+    router = mr.Router(store, config, monitor_id="hn", now=5000, run_id="r", cyclotron=client, appsync=lambda e: FakeAppSync({}), deliver=Delivery(), time_left=lambda: 600)
+    assert [publication["publicationId"] for publication in router.feedback_site_order()] == ["p-apyr-us", "threat-intelligence", "anth-us"]
+
+
+def test_a_site_with_many_votes_stops_at_its_share_so_the_next_site_is_reached(table):
+    store, cyclotron = delivered_table(table)
+    refs = {"reference-p-apyr-us-101": ref("accepted", "user:t")}
+    for number in range(200, 260):
+        refs[f"reference-anth-us-{number}"] = ref("accepted", "user:s")
+        delivered(store, "anth-us", f"reference-anth-us-{number}", f"hn-big-{number}")
+        table.items[("MONITOR#hn", f"DELIV#anth-us#reference-anth-us-{number}")].update(source={"revision": 1}, bindingRevision="1")
+    ticks = iter(range(10**6))
+    config = validate_router_config(table.get_item({"pk": "MONITOR#hn", "sk": "CONFIG#router"})["Item"])
+    client = CyclotronClient(config, sign=lambda m, u, b: {}, http=cyclotron.http, sleep=lambda s: None, clock=lambda: 0)
+    result = run_router(store, "hn", now=5000, task="feedback", cyclotron=client, appsync=lambda e: FakeAppSync(refs), deliver=Delivery(),
+                        time_left=lambda: 600 - next(ticks) * 2.0)["feedback"]
+    sites = result["sites"]
+    assert sites["anth-us"]["leftOver"] > 0 and sites["anth-us"]["stoppedBy"] == "site_share"
+    assert sites["p-apyr-us"]["sent"] == 1 and result["status"] in ("partial", "stopped")

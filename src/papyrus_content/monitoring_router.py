@@ -150,6 +150,8 @@ RECEIPT_TTL_SECONDS = 30 * 86400
 STALE_FINAL_REASON = "job pending longer than the allowed time; reconcile manually"   # an old limit's finals, reopened by hand
 AWAITING = "awaiting"
 NEW_REFERENCE = AUTOMATION_NEW_REFERENCE   # what a monitor wake is about, in its wake key (one definition, in automation_gate)
+FINAL_FEEDBACK_OUTCOMES = ("sent", "stale", "refused", "invalid", "conflict")
+FEEDBACK_RECEIPT_COUNTS = {"sent": "alreadySent", "stale": "stale", "refused": "invalid", "invalid": "invalid", "conflict": "conflict"}
 FEEDBACK_VOTE_FIELDS = "id versionState corpusId curationStatus curationStatusUpdatedAt curationStatusUpdatedBy curationStatusReason curationActorKind curationDelegation updatedAt"
 MIN_REMAINING_SECONDS = 120            # do not start another item with less time than this
 AUTOMATION_READ_ATTEMPTS = 3           # tries at reading the site's Automation records before an item waits for them
@@ -194,6 +196,7 @@ NOT_READY_CODE = "criteria_pending"   # typed form of the 409 below, accepted if
 NOT_READY_DETAIL = "publication criteria are pending"
 REQUEST_CONFLICT_CODE = "request_conflict"   # 409: the requestId was already used for a job with different content
 RECONCILIATION_CODE = "reconciliation_required"   # 409 on a job poll: the lab ended the job failed (operator reconcile), no refusal code
+FEEDBACK_CONFLICT_DETAIL = "feedback identity has different content"   # 409 from a feedback POST: the reviewer already voted on this item with other content
 BINDING_CHANGED_DETAIL = "publication binding changed"   # 409 from POST /machine/decisions: a key is no longer a standing binding
 LOG = logging.getLogger(__name__)
 PARK_PREFIX = "PARK#"
@@ -340,6 +343,11 @@ class ItemInvalid(Exception):
 class ItemRetryLater(ItemInvalid):
     """The lab refused this story's request for a reason that is not explicitly permanent (an unknown 409, another
     4xx the contract does not name). Nothing ran at the lab, so the story backs off and is asked again on a later run."""
+
+
+class FeedbackConflict(ItemInvalid):
+    """409 "feedback identity has different content": the lab already holds a vote of this reviewer on this item with other content. It will not change by asking
+    again, so the vote is recorded once as a conflict and left."""
 
 
 class RequestConflict(ItemRetryLater):
@@ -967,6 +975,8 @@ class CyclotronClient:
             return ItemRefused(code)
         if status == 409 and code == REQUEST_CONFLICT_CODE:
             return RequestConflict(body_excerpt(status, payload))
+        if status == 409 and FEEDBACK_CONFLICT_DETAIL in str(payload.get("detail") or ""):
+            return FeedbackConflict(body_excerpt(status, payload))
         if status == 409 and payload.get("detail") == BINDING_CHANGED_DETAIL:
             return StopSweep("binding_changed", "http 409")
         if status == 409 and (code == NOT_READY_CODE or payload.get("detail") == NOT_READY_DETAIL):
@@ -3293,49 +3303,114 @@ class Router:
     def feedback(self) -> dict:
         """Send every editor's vote on a Reference this monitor delivered to the Cyclotron, with the editor's explanation. A vote that changed
         (another status, a new time or a new explanation) is a new request, so a changed mind reaches the Cyclotron as a correction; a vote
-        already sent, or finally refused, is recognised by its receipt and costs one read. Bounded only by the run's remaining time."""
-        result = {"status": "complete", "sent": 0, "pending": 0, "skipped": 0, "failed": 0, "unchanged": 0, "unclassified": 0, "stoppedBy": None,
-                  "skippedByReason": {}}
+        already sent, or finally refused, is recognised by its receipt and costs one read. A vote the lab holds with other content (409) is
+        recorded once as a conflict, with what was sent before, and left.
+
+        Sites are taken in turn, the one whose votes were looked at longest ago first, and each gets an equal share of what time is left (a site that
+        finishes early leaves its share to the next), so a site with many votes cannot starve the others. Each site's counts are logged and kept as its
+        waiting snapshot (``FBWAITING#<publication>``), which ``monitors feedback-waiting`` reads."""
+        result = {"status": "complete", "sent": 0, "pending": 0, "skipped": 0, "failed": 0, "unchanged": 0, "invalid": 0, "conflict": 0, "unclassified": 0, "stoppedBy": None,
+                  "skippedByReason": {}, "sites": {}}
         if self.config["mode"] != "live" or not self.config["feedback"]:
             return {**result, "status": "off"}
         if self.lab_paused():
             return {**result, "status": "stopped", "stoppedBy": "lab_backoff"}
-        for publication in self.publications.values():
+        for position, publication in enumerate(self.feedback_site_order()):
             if self.time_left() < MIN_REMAINING_SECONDS:
                 result.update(status="stopped", stoppedBy="time_budget")
                 break
+            sites_left = len(self.publications) - position
+            slice_ends_at = self.time_left() - max(self.time_left() - MIN_REMAINING_SECONDS, 0) / sites_left
+            site = self.new_feedback_site()
+            result["sites"][publication["publicationId"]] = site
             try:
                 votes, unclassified = self.human_votes(publication)
                 result["unclassified"] += unclassified
             except Exception as error:  # noqa: BLE001 - one publication's unreadable votes must not stop the others
                 result["failed"] += 1
                 self.count_feedback_skip(result, "votes_unreadable")
+                site["unreadable"] = True
                 print(json.dumps({"feedback": "votes_unreadable", "publicationId": publication["publicationId"], "reason": short(error)}))
+                self.log_feedback_site(publication, site)
                 continue
             request_meter.add_units(len(votes))
+            site["votes"] = len(votes)
+            stopped = None
             for reference in votes:
                 if self.time_left() < MIN_REMAINING_SECONDS:
                     result.update(status="stopped", stoppedBy="time_budget")
-                    return result
+                    stopped = "time_budget"
+                    break
+                if self.time_left() < slice_ends_at and sites_left > 1:
+                    stopped = "site_share"
+                    break
+                site["examined"] += 1
                 row = self.store.get_any(self.monitor_id, f"DELIV#{publication['publicationId']}#{reference['id']}")
                 if row is None:
                     self.count_feedback_skip(result, "no_delivery_row")   # another monitor delivered it, or nobody did; counted so a pile of them is visible
+                    self.count_feedback_skip_into(site, "no_delivery_row")
                     continue
                 try:
-                    outcome = self.feedback_one(publication, row, reference, result["skippedByReason"])
+                    outcome = self.feedback_one(publication, row, reference, site)
                 except StopSweep as stop:
                     result.update(status="stopped", stoppedBy=stop.code)
-                    return result
+                    stopped = stop.code
+                    break
                 except Exception as error:  # noqa: BLE001
                     result["failed"] += 1
+                    site["failed"] += 1
                     print(json.dumps({"feedback": "failed", "publicationId": publication["publicationId"], "referenceId": row["referenceId"], "reason": short(error)}))
                     continue
                 result[outcome] += 1
+                if outcome in ("sent", "pending", "invalid", "conflict"):
+                    site[outcome] += 1
+            site["leftOver"] = len(votes) - site["examined"]
+            site["stoppedBy"] = stopped
+            for reason, count in site["skippedByReason"].items():
+                if reason != "no_delivery_row":
+                    self.count_feedback_skip(result, reason)
+            self.log_feedback_site(publication, site)
+            self.keep_feedback_waiting(publication, site)
+            if result["stoppedBy"]:
+                break
         if result["status"] == "complete" and any(result["skippedByReason"].get(reason) for reason in FEEDBACK_SKIPS_THAT_LEAVE_VOTES_UNSENT):
             result["status"] = "partial"
-        if result["status"] == "complete" and result["failed"]:
+        if result["status"] == "complete" and (result["failed"] or any(site["leftOver"] for site in result["sites"].values())):
             result["status"] = "partial"
         return result
+
+    def feedback_site_order(self) -> list[dict]:
+        """The publications with the one whose votes were looked at longest ago first (never looked at counts as longest ago)."""
+        def looked_at(publication: dict) -> str:
+            return str((self.store.get_any(self.monitor_id, f"FBWAITING#{publication['publicationId']}") or {}).get("asOf") or "")
+
+        return sorted(self.publications.values(), key=looked_at)
+
+    @staticmethod
+    def new_feedback_site() -> dict:
+        return {"votes": 0, "examined": 0, "sent": 0, "alreadySent": 0, "invalid": 0, "conflict": 0, "stale": 0, "pending": 0, "failed": 0, "leftOver": 0,
+                "skippedByReason": {}, "stoppedBy": None, "unreadable": False}
+
+    @staticmethod
+    def feedback_waiting_of(site: dict) -> int:
+        """The votes of this site that still have no final receipt: its votes less the ones with a final receipt and the ones this monitor never delivered. When
+        the site was not looked at to the end this counts the unexamined ones too, so it is the most that can be waiting."""
+        done = site["alreadySent"] + site["sent"] + site["invalid"] + site["conflict"] + site["stale"] + site["skippedByReason"].get("criteria_changed", 0)
+        return max(site["votes"] - done - site["skippedByReason"].get("no_delivery_row", 0), 0)
+
+    def log_feedback_site(self, publication: dict, site: dict) -> None:
+        print(json.dumps({"feedback": "site", "publicationId": publication["publicationId"], "votes": site["votes"], "examined": site["examined"], "sent": site["sent"],
+                          "alreadySent": site["alreadySent"], "invalid": site["invalid"], "conflict": site["conflict"], "stale": site["stale"], "pending": site["pending"],
+                          "failed": site["failed"], "leftOver": site["leftOver"], "waiting": self.feedback_waiting_of(site), "skipped": site["skippedByReason"],
+                          "stoppedBy": site["stoppedBy"]}, sort_keys=True))
+
+    def keep_feedback_waiting(self, publication: dict, site: dict) -> None:
+        self.store.put_any(self.monitor_id, {
+            "pk": pk(self.monitor_id), "sk": f"FBWAITING#{publication['publicationId']}", "publicationId": publication["publicationId"], "asOf": _iso(self.now),
+            "votes": site["votes"], "waiting": self.feedback_waiting_of(site), "complete": site["leftOver"] == 0, "examined": site["examined"],
+            "alreadySent": site["alreadySent"], "sent": site["sent"], "invalid": site["invalid"], "conflict": site["conflict"], "stale": site["stale"],
+            "noDeliveryRow": site["skippedByReason"].get("no_delivery_row", 0), "noItemRevision": site["skippedByReason"].get("no_item_revision", 0),
+            "runId": self.run_id})
 
     @staticmethod
     def count_feedback_skip(result: dict, reason: str) -> None:
@@ -3619,7 +3694,7 @@ class Router:
                "gsi1sk": f"{_iso(self.now)}#{row['publicationId']}#{row['referenceId']}"}
         self.store.put_any(self.monitor_id, row)
 
-    def feedback_one(self, publication: dict, row: dict, reference: dict, skipped_by_reason: dict | None = None) -> str:
+    def feedback_one(self, publication: dict, row: dict, reference: dict, site: dict | None = None) -> str:
         """Send one editor's vote on one delivered Reference. Returns the pass's outcome word: sent, unchanged (this vote already has a final
         receipt), skipped (it cannot be sent), failed or pending (try again next run: the request id stays the same).
 
@@ -3629,7 +3704,7 @@ class Router:
         and a vote without an explanation keeps the id it has always had."""
         status = reference.get("curationStatus")
         if status not in ("accepted", "rejected") or not is_person_vote(reference):
-            self.count_feedback_skip_into(skipped_by_reason, "not_a_counted_vote")
+            self.count_feedback_skip_into(site, "not_a_counted_vote")
             return "skipped"
         actor = person_of_vote(reference)
         updated_at = str(reference.get("curationStatusUpdatedAt") or reference.get("updatedAt") or "")
@@ -3645,11 +3720,12 @@ class Router:
                             "reviewer": editor_subject(publication["publicationId"], actor),
                             **({"comment": explanation} if explanation else {})}}
         done = self.store.get_any(self.monitor_id, f"FB#{body['requestId']}")
-        if done and done.get("outcome") in ("sent", "stale", "refused", "invalid"):
+        if done and done.get("outcome") in FINAL_FEEDBACK_OUTCOMES:
+            self.count_feedback_receipt_into(site, done["outcome"])
             return "unchanged"   # this exact vote has its final receipt
         if body["payload"]["itemRevision"] is None:
             print(json.dumps({"feedback": "no_item_revision", "publicationId": publication["publicationId"], "referenceId": row["referenceId"]}))
-            self.count_feedback_skip_into(skipped_by_reason, "no_item_revision")
+            self.count_feedback_skip_into(site, "no_item_revision")
             return "skipped"
         validate_request(body)
         current = str(self.config["cyclotron"]["bindingRevision"])
@@ -3667,22 +3743,30 @@ class Router:
                 "outcome": "stale", "code": "criteria changed since this vote", "votedUnder": str(row.get("bindingRevision")),
                 **basis, "sentAt": _iso(self.now), "runId": self.run_id})
             self.store.put_any(self.monitor_id, self.settled(row, "stale"))
-            self.count_feedback_skip_into(skipped_by_reason, "criteria_changed")
+            self.count_feedback_skip_into(site, "criteria_changed")
             return "skipped"
         receipt = {"pk": pk(self.monitor_id), "sk": f"FB#{body['requestId']}", "requestId": body["requestId"],
                    "publicationId": publication["publicationId"], "referenceId": row["referenceId"],
                    "curationStatus": status, "label": label, "output": row["output"], "itemId": row["itemId"],
-                   "explained": bool(explanation), "sentAt": _iso(self.now), "runId": self.run_id}
+                   "explained": bool(explanation), "itemRevision": body["payload"]["itemRevision"], "sentAt": _iso(self.now), "runId": self.run_id}
         try:
             response = self.cyclotron.feedback(publication["publicationId"], body)
         except ItemRefused as error:
             self.store.put_any(self.monitor_id, {**receipt, "outcome": "refused", "code": str(error)})
             self.store.put_any(self.monitor_id, self.settled(row, "refused"))
-            return "failed"
+            return "invalid"
+        except FeedbackConflict as error:
+            earlier = self.store.get_any(self.monitor_id, f"FB#{row['feedbackRequestId']}") if row.get("feedbackRequestId") else None
+            before = {key: earlier[key] for key in ("requestId", "curationStatus", "label", "explained", "itemRevision", "sentAt") if earlier and key in earlier}
+            print(json.dumps({"feedback": "conflict", "publicationId": publication["publicationId"], "referenceId": row["referenceId"], "reason": short(error),
+                              "now": {"label": label, "explained": bool(explanation), "itemRevision": body["payload"]["itemRevision"]}, "before": before}))
+            self.store.put_any(self.monitor_id, {**receipt, "outcome": "conflict", "code": str(error), **({"earlier": before} if before else {})})
+            self.store.put_any(self.monitor_id, self.settled(row, "conflict"))
+            return "conflict"
         except ItemInvalid as error:
             self.store.put_any(self.monitor_id, {**receipt, "outcome": "invalid", "code": str(error)})
             self.store.put_any(self.monitor_id, self.settled(row, "invalid"))
-            return "failed"
+            return "invalid"
         except ItemUncertain as error:   # safe to retry later: same requestId
             print(json.dumps({"feedback": "uncertain", "publicationId": publication["publicationId"], "referenceId": row["referenceId"], "reason": short(error)}))
             return "pending"
@@ -3700,9 +3784,15 @@ class Router:
         return "sent"
 
     @staticmethod
-    def count_feedback_skip_into(skipped_by_reason: dict | None, reason: str) -> None:
-        if skipped_by_reason is not None:
-            skipped_by_reason[reason] = skipped_by_reason.get(reason, 0) + 1
+    def count_feedback_skip_into(site: dict | None, reason: str) -> None:
+        if site is not None:
+            site["skippedByReason"][reason] = site["skippedByReason"].get(reason, 0) + 1
+
+    @staticmethod
+    def count_feedback_receipt_into(site: dict | None, receipt_outcome: str) -> None:
+        if site is not None:
+            counted = FEEDBACK_RECEIPT_COUNTS[receipt_outcome]
+            site[counted] += 1
 
     @staticmethod
     def settled(row: dict, state: str) -> dict:

@@ -651,7 +651,7 @@ What monitors collect.
 
 | Command | What it does | Lane | Where |
 | --- | --- | --- | --- |
-| `papyrus monitors list [--section feeds|runs|router-runs|items|email-submissions|classifier-status] [--cursor VALUE] [--held] [--scope publication|all]` | List the site's monitoring feeds, or one page of a monitoring list. | editorial | MCP and CLI |
+| `papyrus monitors list [--section feeds|runs|router-runs|items|email-submissions|classifier-status|feedback-waiting] [--cursor VALUE] [--held] [--scope publication|all]` | List the site's monitoring feeds, or one page of a monitoring list. | editorial | MCP and CLI |
 | `papyrus monitors status <id> [--scope publication|all]` | Read a monitor's settings, routing and when it runs next. | editorial | MCP and CLI |
 | `papyrus monitors create <id> --type VALUE [--settings JSON] [--routing JSON] [--reason VALUE] [--scope publication|all]` | Create a monitor of any type, as data. | editorial | MCP and CLI |
 | `papyrus monitors update <id> [--settings JSON] [--routing JSON] [--reason VALUE] [--scope publication|all]` | Change a monitor's settings or your site's routing to it. | editorial | MCP and CLI |

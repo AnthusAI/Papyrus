@@ -97,7 +97,7 @@ AUTOMATION_COMMANDS: tuple[RegisteredCommand, ...] = (
     _cmd("assignments", "apply-research-packet", "assignment_apply_research_packet", {"assignment": STRING, "research": STRING}, {"researchMode": STRING, "dryRun": {"type": "boolean"}}, writes="writes"),
     *_procedures(),
     _cmd("monitors", "list", "monitors_list", {},
-         {"section": {"type": "string", "enum": ["feeds", "runs", "router-runs", "items", "email-submissions", "classifier-status"]}, "cursor": STRING,
+         {"section": {"type": "string", "enum": ["feeds", "runs", "router-runs", "items", "email-submissions", "classifier-status", "feedback-waiting"]}, "cursor": STRING,
           "held": {"type": "boolean"}, "scope": {"type": "string", "enum": ["publication", "all"]}}),
     _cmd("monitors", "show", "monitor_get", {"id": STRING}),
     # The data API of monitors (PPY-596f35): the definition of any monitor type as data. A site changes its own; a shared monitor's source is an admin's (--scope all).
