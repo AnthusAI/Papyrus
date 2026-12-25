@@ -15,10 +15,7 @@
    "knowledge corpus export",
    "knowledge corpus query",
    "knowledge runs extract-concepts",
-   "knowledge runs list",
-   "knowledge runs restore",
    "knowledge runs run-cloud-stage",
-   "knowledge runs undo",
    "knowledge signals report-concepts",
    "knowledge signals report-trends",
    "knowledge topics export-classifier-seed-manifest",
@@ -88,13 +85,13 @@
   ]
  },
  "summary": {
-  "could_not_run_offline": 213,
+  "could_not_run_offline": 210,
   "could_not_run_offline_by_cause": {
    "ended_with_a_failure_exit_code": 1,
    "needs_a_file_the_example_does_not_supply": 3,
    "raised_an_error": 29,
    "refused_before_running_operator_lane_needs_aws_credentials": 132,
-   "stopped_with_exit_code_2_on_arguments_or_sign_in": 45,
+   "stopped_with_exit_code_2_on_arguments_or_sign_in": 42,
    "tried_a_network_connection": 2,
    "tried_to_start_a_program": 1
   },
@@ -797,17 +794,6 @@
    "outcome": "could_not_run_offline",
    "site_requests": 0
   },
-  "knowledge runs list": {
-   "cause": "stopped_with_exit_code_2_on_arguments_or_sign_in",
-   "example": "papyrus knowledge runs list",
-   "exit_code": 2,
-   "expected_on_the_callers_token": false,
-   "first_stderr_line": "Missing --site.",
-   "ledger_category": "move",
-   "ledger_lane": "operator-write",
-   "outcome": "could_not_run_offline",
-   "site_requests": 0
-  },
   "knowledge runs publish": {
    "cause": "refused_before_running_operator_lane_needs_aws_credentials",
    "example": "papyrus knowledge runs publish",
@@ -822,17 +808,6 @@
    "outcome": "could_not_run_offline",
    "site_requests": 0
   },
-  "knowledge runs restore": {
-   "cause": "stopped_with_exit_code_2_on_arguments_or_sign_in",
-   "example": "papyrus knowledge runs restore",
-   "exit_code": 2,
-   "expected_on_the_callers_token": false,
-   "first_stderr_line": "Missing --run-id.",
-   "ledger_category": "move",
-   "ledger_lane": "operator-write",
-   "outcome": "could_not_run_offline",
-   "site_requests": 0
-  },
   "knowledge runs run-cloud-stage": {
    "cause": "stopped_with_exit_code_2_on_arguments_or_sign_in",
    "example": "papyrus knowledge runs run-cloud-stage",
@@ -840,17 +815,6 @@
    "expected_on_the_callers_token": false,
    "first_stderr_line": "Missing --stage.",
    "ledger_category": "machine",
-   "ledger_lane": "operator-write",
-   "outcome": "could_not_run_offline",
-   "site_requests": 0
-  },
-  "knowledge runs undo": {
-   "cause": "stopped_with_exit_code_2_on_arguments_or_sign_in",
-   "example": "papyrus knowledge runs undo",
-   "exit_code": 2,
-   "expected_on_the_callers_token": false,
-   "first_stderr_line": "Missing --run-id.",
-   "ledger_category": "move",
    "ledger_lane": "operator-write",
    "outcome": "could_not_run_offline",
    "site_requests": 0

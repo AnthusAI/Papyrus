@@ -344,12 +344,16 @@ Every run records what it cost, from the run itself, so the bill is not a guess.
 **Reading it.**
 
 ```bash
-export AWS_PROFILE=papyrus-production
+papyrus login shipped.anth.us                            # once; an editor's or an admin's own sign-in, no AWS login
 papyrus knowledge runs list --site shipped --last 3      # per run: status, duration, total, compute and model; per stage: time and cost
 papyrus knowledge runs list --site shipped --json        # the same as JSON
 ```
 
-It reads the ledger table named by the `LedgerTableName` output of the stack `KnowledgeRun-<site>` (`--table` names it directly, `--region` defaults to `us-east-1`). Runs from before this accounting show `-` for the figures they lack and are marked partial. The console has no knowledge-run status view, so there is no console panel for this yet.
+On a sign-in, and on the hosted tools, the site's staff door reads the ledger and shows its own publication's runs only. The door knows the table only when the site names it: copy the
+`LedgerTableName` output of the stack `papyrus-scheduled-job-knowledge-run-<site>` into `cms.environment.PAPYRUS_KNOWLEDGE_RUN_LEDGER_TABLE` of the site's `infra/site.json`, then deploy the
+app shell and the backend. That gives the door's function `dynamodb:Query` on that one table and nothing else. Until then the command says that the backend has not been told of a ledger.
+
+With AWS credentials (`papyrus --auth iam knowledge runs list ...`) the command reads the table itself. It reads the ledger table named by the `LedgerTableName` output of the stack `KnowledgeRun-<site>` (`--table` names it directly, `--region` defaults to `us-east-1`). Runs from before this accounting show `-` for the figures they lack and are marked partial. The console has no knowledge-run status view, so there is no console panel for this yet.
 
 ## Cost
 

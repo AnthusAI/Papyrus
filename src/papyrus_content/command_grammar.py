@@ -258,6 +258,12 @@ def _take_site(tokens: list[str], site: str | None) -> tuple[list[str], str | No
     return kept, found if found is not None else site
 
 
+def _names_a_publication_with_site(tokens: list[str]) -> bool:
+    """True for a command that requires ``--site``: there the flag is the command's own and names a publication, so it is never taken for the choice of a signed-in site."""
+    verb = next((BY_PATH[tuple(tokens[:size])] for size in (3, 2, 1) if len(tokens) >= size and tuple(tokens[:size]) in BY_PATH), None)
+    return verb is not None and "site" in verb.required
+
+
 def _guide(tokens: list[str], site: str | None) -> Guide:
     rest = tokens[1:]
     if not rest or rest == ["--list"]:
@@ -290,7 +296,8 @@ def parse_command(tokens: list[str], *, body: str | None = None, site: str | Non
                 raise CommandLineError("unavailable", f"papyrus {early.words} is not available here.", usage_line(early))
             return Run(early, {"argv": _checked_words(early, tokens[len(early.path):])}, site)
     # --- end PPY-e509d3 ---
-    tokens, site = _take_site(tokens, site)
+    if not _names_a_publication_with_site(tokens):
+        tokens, site = _take_site(tokens, site)
     if not tokens or tokens in (["help"], ["--help"], ["-h"]):
         return Help((), site)
     if tokens[0] == "help":

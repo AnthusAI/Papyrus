@@ -99,4 +99,5 @@ Added by scripts/generate_feature_chapters.py. Move each entry into the group it
 - [The section seed and doctrine verbs run on the caller's own sign-in from both surfaces](parity-a07.feature)
 - [Topic sets as drafts run on the caller's own sign-in from the command line and the connector](parity-a13.feature)
 - [The graph artifact reads and the classifier example export run on the caller's own sign-in from both surfaces](parity-a17.feature)
+- [Editors see what the knowledge runs cost on their own sign-in](parity-b05-runs.feature)
 <!-- /generated:chapter-features -->

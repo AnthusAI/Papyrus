@@ -253,8 +253,8 @@ def test_a_bad_declaration_is_refused_when_it_is_read(bad):
 
 def test_only_the_operations_approved_for_editors_are_open_to_them():
     roles = {name: operation.least_role for name, operation in discovered_operations().items()}
-    assert roles == {"catch_up.listeners": EDITOR, "catch_up.quiet_window": EDITOR, "catch_up.start": EDITOR, "door.describe": ADMIN, "packet.apply": EDITOR, "reference.capture_thumbnail": EDITOR,
-                     "reference.preview": EDITOR, "submission.mark_handled": EDITOR, "trigger.skip": EDITOR}
+    assert roles == {"catch_up.listeners": EDITOR, "catch_up.quiet_window": EDITOR, "catch_up.start": EDITOR, "door.describe": ADMIN, "knowledge.runs": EDITOR, "packet.apply": EDITOR,
+                     "reference.capture_thumbnail": EDITOR, "reference.preview": EDITOR, "submission.mark_handled": EDITOR, "trigger.skip": EDITOR}
 
 
 GRANTS = SOURCE.parent / "amplify/staff-operations/grants"
@@ -279,7 +279,7 @@ def test_every_granted_right_is_declared_by_an_operation_and_every_declared_righ
 
 def test_the_approved_lines_are_the_only_grants():
     lines = sorted(grant["line"] for file in GRANTS.glob("*.json") for grant in json.loads(file.read_text())["grants"])
-    assert lines == [1, 2, 3, 4, 5, 9, 10, 11, 12, 13, 34]
+    assert lines == [1, 2, 3, 4, 5, 8, 9, 10, 11, 12, 13, 34]
 
 
 FUNCTION_PROBE = r'''
@@ -300,13 +300,18 @@ from papyrus_content.door_ops import b07
 SafeFetcher()
 b07.read_page = lambda address: Exploration(True, address, metadata=PageMetadata("https://pictures.example.org/a.png", "A dek"))
 b07.picture_type_at = lambda address: "image/png"
+import os
+from papyrus_content.door_ops import b05
+os.environ.update({"PAPYRUS_KNOWLEDGE_RUN_LEDGER_TABLE": "ledger", "PAPYRUS_KNOWLEDGE_RUN_PUBLICATION": "example-site"})
+b05.run_ledger_table = lambda name: type("Ledger", (), {"query": lambda self, **condition: {"Items": []}})()
 world = DoorWorld()
 world.add_submission("form-1")
 world.add_reference("ref-1")
 world.add_assignment("assignment-1")
 answers = []
 for door, name, fields in (("staff", "submission.mark_handled", {"messageId": "form-1"}), ("staff", "reference.preview", {"referenceId": "ref-1"}),
-                           ("staff", "packet.apply", {"assignmentId": "assignment-1", "messageId": "packet-1", "summary": "Done"}), ("admin", "door.describe", {})):
+                           ("staff", "packet.apply", {"assignmentId": "assignment-1", "messageId": "packet-1", "summary": "Done"}),
+                           ("staff", "knowledge.runs", {"site": "example-site", "last": "5"}), ("admin", "door.describe", {})):
     event = door_event(door, name, fields, identity=person("ada", "admin"), request_id=f"request-{len(answers):04}", actorKind="person")
     answers.append(run_door(door, event, build_event_tenant_context(event), services=world.services, log=lambda entry: None)["ok"])
 print("answers", answers)
@@ -315,4 +320,4 @@ print("answers", answers)
 
 def test_both_functions_run_with_only_what_their_bundle_carries():
     completed = subprocess.run([sys.executable, "-I", "-c", f"import sys; sys.path.insert(0, {str(SOURCE)!r}); exec({FUNCTION_PROBE!r})"], capture_output=True, text=True, timeout=60)
-    assert "answers [True, True, True, True]" in completed.stdout, completed.stdout + completed.stderr
+    assert "answers [True, True, True, True, True]" in completed.stdout, completed.stdout + completed.stderr
