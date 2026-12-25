@@ -23,6 +23,7 @@ import {
   notificationsOperatorsParameterName,
   notificationsPlugin,
   overrideNotificationsCodeForTests,
+  X_SETTLE_FIELDS,
 } from "../amplify/plugins/notifications/papyrus.plugin";
 import { announcementsRequirements } from "../amplify/functions/announcements/resource";
 import { pipInstallSteps } from "../amplify/functions/shared/python-bundle";
@@ -127,7 +128,7 @@ refuses({ ...base, extra: 1 }, /unknown settings: extra/);
 }
 
 // Caducus is pinned exactly; the requirement file the bundler installs says the same.
-assert.equal(CADUCUS_REQUIREMENT, "caducus[notify]==0.7.0");
+assert.equal(CADUCUS_REQUIREMENT, "caducus[notify]==0.8.0");
 assert.ok(NOTIFICATIONS_REQUIREMENTS.includes(CADUCUS_REQUIREMENT));
 const requirements = readFileSync(new URL("../amplify/plugins/notifications/function/requirements.txt", import.meta.url), "utf8").split("\n");
 assert.ok(requirements.includes(CADUCUS_REQUIREMENT), "requirements.txt pins the same Caducus");
@@ -307,7 +308,7 @@ template.hasResourceProperties("AWS::SQS::Queue", {
 });
 template.hasResourceProperties("AWS::Lambda::Function", {
   FunctionName: notificationsLinkedInName("example"),
-  Environment: { Variables: Match.objectLike({ LINKEDIN_QUEUE_URL: Match.anyValue(), X_CONNECTION_TABLE: Match.anyValue(), PAPYRUS_TENANT_ID: "example-tenant" }) },
+  Environment: { Variables: Match.objectLike({ LINKEDIN_QUEUE_URL: Match.anyValue(), LINKEDIN_CONNECTION_TABLE: Match.anyValue(), LINKEDIN_REFRESH_LEASE_SECONDS: Match.anyValue(), PAPYRUS_TENANT_ID: "example-tenant" }) },
 });
 for (const name of [notificationsFunctionName("example"), notificationsEmailName("example"), "papyrus-notifications-flush-example", "papyrus-notifications-ses-example"]) {
   const [fn] = Object.values(template.findResources("AWS::Lambda::Function", { Properties: { FunctionName: name } })) as Array<{ Properties: { Environment: { Variables: Record<string, string> } } }>;
@@ -315,6 +316,35 @@ for (const name of [notificationsFunctionName("example"), notificationsEmailName
 }
 assert.match(JSON.stringify(template.findResources("AWS::IAM::Policy")), /parameter\/papyrus\/example\/announcements\/linkedin\/\*/, "the author's token parameters");
 template.hasResourceProperties("AWS::SSM::Parameter", { Name: "/papyrus/example/announcements/linkedin/sender", Value: "installed" });
+
+// Everything the LinkedIn function touches from start to a finished post has a grant, and nothing it does not touch has one: the runtime's start (the notifications table, the recipient key),
+// the connection's row, its token parameters, the Delivery's close through the site's API, and its own queue. It reads no operators' list, no spend ledger, no announcement settings.
+const policyOfFunction = (functionId: string) => JSON.stringify(Object.entries(template.findResources("AWS::IAM::Policy")).filter(([id]) => id.startsWith(functionId)).map(([, entry]) => entry));
+const linkedInPolicy = policyOfFunction("LinkedInFunction");
+assert.match(linkedInPolicy, /parameter\/papyrus\/example\/notifications\/recipient-key/, "the runtime reads the recipient key at start");
+assert.doesNotMatch(linkedInPolicy, /notifications\/operators/, "the LinkedIn function never reads the operators' list");
+assert.match(linkedInPolicy, /dynamodb:PutItem/, "the notifications table's delivery log");
+assert.ok(linkedInPolicy.includes("NotificationsTable"), "the notifications table is granted");
+assert.ok(linkedInPolicy.includes("XConnection") || /announcements/.test(linkedInPolicy), "the connection's row is granted");
+assert.match(linkedInPolicy, /ssm:PutParameter/, "a refresh saves the next token");
+assert.match(linkedInPolicy, /sqs:ReceiveMessage/, "the consumer reads its own queue");
+assert.ok(linkedInPolicy.includes("LinkedInQueue"), "its own queue only");
+for (const field of X_SETTLE_FIELDS) assert.ok(linkedInPolicy.includes(`types/${field}"`), `the LinkedIn function may call ${field}`);
+assert.ok(!linkedInPolicy.includes("SES") && !/ses:/.test(linkedInPolicy), "the LinkedIn function mails nothing");
+assert.ok(!linkedInPolicy.includes("SPEND#") && !linkedInPolicy.includes("AnnouncementSettings"), "no spend ledger and no announcement settings");
+assert.ok(!linkedInPolicy.includes("announcements/x/"), "not the X account's token parameters");
+const variablesOfFunction = (name: string): Record<string, string> =>
+  (Object.values(template.findResources("AWS::Lambda::Function", { Properties: { FunctionName: name } })) as Array<{ Properties: { Environment: { Variables: Record<string, string> } } }>)[0].Properties.Environment.Variables;
+const routerVariableNames = new Set(Object.keys(variablesOfFunction(notificationsFunctionName("example"))));
+const linkedInOwnVariableNames = Object.keys(variablesOfFunction(notificationsLinkedInName("example"))).filter((name) => !routerVariableNames.has(name)).sort();
+const linkedInGrants = JSON.parse(readFileSync("amplify/plugins/notifications/linkedin-function-grants.json", "utf8")) as { parametersRead: string[]; parametersReadAndWritePrefixes: string[]; environmentNamesBeyondTheRouters: string[] };
+assert.deepEqual(linkedInOwnVariableNames, [...linkedInGrants.environmentNamesBeyondTheRouters].sort(), "the LinkedIn function is wired to exactly the stores its role covers (no X settings, spend ledger or X endpoints)");
+const linkedInParameterResources = [...new Set(linkedInPolicy.match(/parameter\/papyrus\/example\/[A-Za-z0-9/*_-]+/g) ?? [])].sort();
+assert.deepEqual(
+  linkedInParameterResources,
+  [...linkedInGrants.parametersRead.map((name) => `parameter/papyrus/example/${name}`), ...linkedInGrants.parametersReadAndWritePrefixes.map((prefix) => `parameter/papyrus/example/${prefix}*`)].sort(),
+  "the parameters the LinkedIn role grants are exactly the ones the grants file lists, which function_grants_test.py runs the real handler against",
+);
 
 // Queues: the email queue, the x queue and the dead letter queues, each dead letter queue watched by an alarm with no action.
 template.resourceCountIs("AWS::SQS::Queue", 7);

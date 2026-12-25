@@ -305,9 +305,29 @@ class PublishedContentSource:
         mode, rollout = self._spime_policy
         return load_public_spime(self, self._client, summary, mode=mode, rollout=rollout)
 
+    def hold_site_index(self) -> None:
+        """Until :meth:`release_site_index`, the first site index read is kept and handed to every later :meth:`site_index` (an operation on one Story reads the site
+        once, not once for finding the Story and again for drawing it). :meth:`fresh_site_index` still reads anew: it is the check that nothing was published meanwhile."""
+        self._site_index_held = True
+        self._held_site_index = None
+
+    def release_site_index(self) -> None:
+        self._site_index_held, self._held_site_index = False, None
+
+    def is_published(self, ident: str) -> bool:
+        """Is there a published version of the Story with this lineage id (or the item with this id)? One read by key, no listing."""
+        ident = str(ident or "").strip()
+        if not ident:
+            return False
+        for candidate in dict.fromkeys([published_item_id_for(ident), ident]):
+            if self._client.get_record("PublishedItem", candidate) is not None:
+                return True
+        return False
+
     def fresh_site_index(self) -> SiteIndex:
         """The site index from a new read of the listing, whatever was remembered: the check that no publish landed while a page was drawn."""
         self.listing_memo = None
+        self._held_site_index = None
         return self.site_index()
 
     def _listing_rows(self) -> list[dict]:
@@ -322,6 +342,13 @@ class PublishedContentSource:
         return rows
 
     def site_index(self) -> SiteIndex:
+        if getattr(self, "_site_index_held", False):
+            if getattr(self, "_held_site_index", None) is None:
+                self._held_site_index = self._read_site_index()
+            return self._held_site_index
+        return self._read_site_index()
+
+    def _read_site_index(self) -> SiteIndex:
         indexed: dict[str, tuple[ItemSummary, str | None]] = {}
         for row in self._listing_rows():
             if is_projectable(row, self.extra_types):

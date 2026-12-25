@@ -83,3 +83,78 @@ def test_a_list_tick_is_refused_when_the_deploy_gave_the_step_no_public_address(
         [entry] = schedules.desired_entries([row], names, site_origin="https://machines.example", **arguments).values()
     body = entry["Target"]["Input"].replace(schedules.SCHEDULED_TIME, "2026-12-14T09:00:00Z")
     assert agent_wakes.request_from_event({"Records": [{"eventSource": "aws:sqs", "body": body}]})["siteOrigin"] == "https://machines.example"
+
+
+def _entry(expression: str, wake_input: dict | None = None, state: str = "ENABLED") -> dict:
+    return {"ScheduleExpression": expression, "ScheduleExpressionTimezone": "America/New_York", "FlexibleTimeWindow": {"Mode": "OFF"}, "State": state,
+            "Target": {"Arn": "arn:queue", "RoleArn": "arn:role", "Input": json.dumps(wake_input or {"wake": {"key": "k"}}), "SqsParameters": {"MessageGroupId": "g"}}}
+
+
+def test_a_changed_entry_names_each_field_that_changes_and_the_key_inside_its_message():
+    stored = _entry("cron(0 6 * * ? *)", {"wake": {"key": "k"}, "siteOrigin": "https://site.example"}, state="DISABLED")
+    wanted = _entry("cron(0 7 * * ? *)", {"wake": {"key": "k"}})
+    assert schedules.field_changes(stored, wanted) == [
+        {"field": "ScheduleExpression", "from": "cron(0 6 * * ? *)", "to": "cron(0 7 * * ? *)"},
+        {"field": "State", "from": "DISABLED", "to": "ENABLED"},
+        {"field": "Target.Input.siteOrigin", "from": "https://site.example", "to": None}]
+    assert schedules.field_changes(wanted, wanted) == []
+
+
+class _SchedulerWithEntries:
+    def __init__(self, stored):
+        self.stored, self.written = dict(stored), []
+
+    def list_schedules(self, **_):
+        return {"Schedules": [{"Name": name} for name in self.stored]}
+
+    def get_schedule(self, Name, GroupName):
+        return self.stored[Name]
+
+    def update_schedule(self, **entry):
+        self.written.append(("update", entry["Name"]))
+
+    def delete_schedule(self, Name, GroupName):
+        self.written.append(("delete", Name))
+
+    def create_schedule(self, **entry):
+        self.written.append(("create", entry["Name"]))
+
+
+def test_syncing_one_entry_leaves_every_other_entry_alone_and_says_what_changes_in_it():
+    names = schedules.names_for("distinctive")
+    scheduler = _SchedulerWithEntries({"agent-rate": _entry("cron(0 6 * * ? *)"), "agent-list-daily": _entry("cron(0 5 * * ? *)"), "agent-stray": _entry("cron(0 1 * * ? *)")})
+    desired = {"agent-rate": _entry("cron(0 7 * * ? *)") | {"Name": "agent-rate"}, "agent-list-daily": _entry("cron(0 9 * * ? *)") | {"Name": "agent-list-daily"}}
+    result = schedules.reconcile(scheduler, names, desired, apply=True, only_entry="agent-rate")
+    assert (result["updated"], result["created"], result["deleted"]) == (["agent-rate"], [], []) and scheduler.written == [("update", "agent-rate")]
+    assert result["changes"]["agent-rate"] == [{"field": "ScheduleExpression", "from": "cron(0 6 * * ? *)", "to": "cron(0 7 * * ? *)"}]
+    scheduler.written.clear()
+    assert schedules.reconcile(scheduler, names, {}, apply=True, only_entry="agent-stray")["deleted"] == ["agent-stray"] and scheduler.written == [("delete", "agent-stray")]
+
+
+def test_an_entry_that_neither_a_live_agent_nor_the_group_has_is_refused_by_name():
+    with pytest.raises(schedules.ScheduleError, match="agent-nothing"):
+        schedules.reconcile(_SchedulerWithEntries({"agent-rate": _entry("cron(0 6 * * ? *)")}), schedules.names_for("distinctive"), {}, apply=False, only_entry="agent-nothing")
+
+
+def test_a_list_tick_that_needs_the_public_address_does_not_stop_the_sync_of_another_entry():
+    record, publication = _record_and_publication()
+    names = schedules.names_for("machines-on-machines")
+    lists = {"weekly": {"agent": "assembler", "cron": "0 4 * * 1", "timeZone": "America/New_York"}}
+    from unittest import mock
+
+    with mock.patch.object(schedules, "read_record", lambda _row: {**record, "enabled": True}), mock.patch.object(schedules, "registered_schedules", lambda rows: {"assembler": {"cron": "0 5 * * *", "timeZone": "America/New_York"}}):
+        arguments = dict(publication_for=lambda _record: publication, queue_arn="arn:aws:sqs:us-east-1:123456789012:q.fifo", role_arn="arn:aws:iam::123456789012:role/r", lists=lists)
+        with pytest.raises(schedules.ScheduleError, match="PAPYRUS_SITE_ORIGIN"):
+            schedules.desired_entries([{"id": "assembler"}], names, **arguments)
+        assert list(schedules.desired_entries([{"id": "assembler"}], names, only_entry="agent-assembler", **arguments)) == ["agent-assembler"]
+
+
+def test_a_write_that_would_erase_the_site_settings_from_a_stored_wake_is_refused_before_anything_is_written():
+    stored = _entry("cron(0 6 * * ? *)", {"wake": {"key": "k"}, "request": {"siteOrigin": "https://site.example", "siteUrls": {"storyAddress": "id"}}})
+    wanted = _entry("cron(0 7 * * ? *)", {"wake": {"key": "k"}, "request": {}}) | {"Name": "agent-rate"}
+    assert schedules.settings_a_write_would_erase(stored, wanted) == ["PAPYRUS_SITE_ORIGIN", "SITE_URLS_JSON or the site's projection.json"]
+    scheduler = _SchedulerWithEntries({"agent-rate": stored})
+    with pytest.raises(schedules.ScheduleError, match="Nothing was written.*PAPYRUS_SITE_ORIGIN"):
+        schedules.reconcile(scheduler, schedules.names_for("distinctive"), {"agent-rate": wanted}, apply=True)
+    assert scheduler.written == []
+    assert schedules.settings_a_write_would_erase(_entry("x", {"wake": {}}), wanted) == []

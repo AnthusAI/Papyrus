@@ -171,6 +171,12 @@ def kept_within_limit(context, limit):
     assert context.filled.trimmed and context.filled.trimmed[0] == context.picks[-1].story, context.filled.trimmed
 
 
+@step('the page of the Story "{story}" has moved, so its address is no longer the one its slot links to')
+def story_page_moved(context, story):
+    context.picks = [Pick(pick.story, pick.url + "-moved" if pick.story == story else pick.url, pick.blurb.replace(pick.url, pick.url + "-moved") if pick.story == story else pick.blurb,
+                          pick.stars, pick.source, pick.links) for pick in context.picks]
+
+
 @step("the issue's email has room for exactly the first {count:d} of these Stories")
 def email_room(context, count):
     from papyrus_content.list_cadence import issue_size

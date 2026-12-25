@@ -15,10 +15,9 @@ from typing import Callable, Mapping
 from caducus.notify.audience import AudienceDirectory, AudienceKeys, DnsDomainChecker, DomainChecker, PublicAudience
 from caducus.notify.catalog import Catalog, load_host_catalog
 from caducus.notify.channels.email import EmailChannel, Mailer, Pacer, SesMailer
-from caducus.notify.channels.linkedin import LinkedInChannel
 from caducus.notify.channels.x import Guard, Http, PriceTable, TokenProvider, UrllibHttp, XChannel
 from caducus.notify.delivery_log import DeliveryLog
-from caducus.notify.directory import Directory, SsmDirectory
+from caducus.notify.directory import Directory
 from caducus.notify.grouping import Dispatcher
 from caducus.notify.incidents import IncidentTracker
 from caducus.notify.kinds import load_registry
@@ -30,6 +29,7 @@ from caducus.notify.triage import TriageSettings
 from papyrus_content.announcements.caducus_linkedin import CaducusLinkedInBroadcaster, LinkedInDirectory, LinkedInGuard, LinkedInTokens
 from papyrus_content.announcements.caducus_x import RECENT_POSTS_READ, CaducusBroadcaster, SettingsPrices, SiteAccounts
 from papyrus_content.newsletter.postal import PostalAddress
+from papyrus_content.notifications.lazy_directory import LazyOperatorDirectory
 
 from .legacy_links import LegacyLinks
 from .public import audience_settings
@@ -96,7 +96,7 @@ class Runtime:
     x: XChannel | None = None
     broadcaster: CaducusBroadcaster | None = None
     #: Caducus's ``linkedin`` channel and the broadcaster over it, only where the site is wired for LinkedIn (``LinkedInWiring``).
-    linkedin: LinkedInChannel | None = None
+    linkedin: "LinkedInChannel | None" = None
     linkedin_broadcaster: CaducusLinkedInBroadcaster | None = None
 
 
@@ -173,6 +173,8 @@ def assemble(
         broadcaster = CaducusBroadcaster(router, log, x_channel, settings.site_id, clock)
     linkedin_channel = linkedin_broadcaster = None
     if linkedin is not None:
+        from caducus.notify.channels.linkedin import LinkedInChannel   # only a site wired for LinkedIn needs the release that has it
+
         linkedin_channel = LinkedInChannel(store, log, readers, tokens=linkedin.tokens, guard=linkedin.guard, clock=clock, http=linkedin.http, api_version=linkedin.api_version, base_url=linkedin.base_url)
         linkedin_broadcaster = CaducusLinkedInBroadcaster(router, log, linkedin_channel, settings.site_id, clock)
     return Runtime(
@@ -221,7 +223,7 @@ def build_runtime(environment: Mapping[str, str] = os.environ) -> Runtime:
         store=DynamoStore(boto3.resource("dynamodb").Table(environment["TABLE_NAME"])),
         queues=SqsQueues(boto3.client("sqs"), {"email": environment["EMAIL_QUEUE_URL"], **({"x": environment["X_QUEUE_URL"]} if environment.get("X_QUEUE_URL") else {}),
                                                               **({"linkedin": environment["LINKEDIN_QUEUE_URL"]} if environment.get("LINKEDIN_QUEUE_URL") else {})}),
-        directory=SsmDirectory(ssm, environment["OPERATORS_PARAMETER"], environment["RECIPIENT_KEY_PARAMETER"]),
+        directory=LazyOperatorDirectory(ssm, environment["OPERATORS_PARAMETER"], key_secret),
         mailer=mailer,
         once_mailer=once_mailer,
         retention_days=int(environment.get("RETENTION_DAYS", "90")),
@@ -243,8 +245,8 @@ def wired_for_x(environment: Mapping[str, str]) -> bool:
 
 
 def wired_for_linkedin(environment: Mapping[str, str]) -> bool:
-    """Only a function provisioned with the announcements stores and the LinkedIn queue builds the LinkedIn channel, for the same reason as X's."""
-    return bool(environment.get("LINKEDIN_QUEUE_URL") and environment.get("X_CONNECTION_TABLE"))
+    """Only a function provisioned with the LinkedIn connection table builds the LinkedIn channel. It has its own variables (not X's), so a LinkedIn function is never wired for X, whose settings, spend ledger and token parameters its role does not hold."""
+    return bool(environment.get("LINKEDIN_QUEUE_URL") and environment.get("LINKEDIN_CONNECTION_TABLE"))
 
 
 def linkedin_wiring(environment: Mapping[str, str], ssm: Any) -> LinkedInWiring:
@@ -256,9 +258,9 @@ def linkedin_wiring(environment: Mapping[str, str], ssm: Any) -> LinkedInWiring:
     from papyrus_content.announcements.linkedin_account import ConnectionRowPauses, LinkedInAccounts, LinkedInEndpoints
     from papyrus_content.announcements.stores import DynamoConnection, SsmParameters
 
-    connection = DynamoConnection(boto3.resource("dynamodb").Table(environment["X_CONNECTION_TABLE"]), time.time, connection_id="linkedin")
+    connection = DynamoConnection(boto3.resource("dynamodb").Table(environment["LINKEDIN_CONNECTION_TABLE"]), time.time, connection_id="linkedin")
     accounts = LinkedInAccounts(site_id=environment["SITE_ID"], endpoints=LinkedInEndpoints(), parameters=SsmParameters(ssm), connection=connection, pauses=ConnectionRowPauses(connection),
-                                lease_seconds=float(environment["X_REFRESH_LEASE_SECONDS"]))
+                                lease_seconds=float(environment["LINKEDIN_REFRESH_LEASE_SECONDS"]))
     return LinkedInWiring(status=accounts.status, tokens=LinkedInTokens(accounts), guard=LinkedInGuard(accounts.status), http=UrllibHttp(timeout=X_HTTP_TIMEOUT_SECONDS))
 
 

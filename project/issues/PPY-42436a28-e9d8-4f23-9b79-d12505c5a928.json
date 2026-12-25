@@ -29,10 +29,31 @@
         "model": "claude-sonnet-5-5",
         "name": "board-reconcile-2026-12-23"
       }
+    },
+    {
+      "id": "8dea952d-dcd4-4a3b-b8d5-329a45470850",
+      "author": "unknown",
+      "text": "Board check 2026-12-24: the live check on a current release is the only thing missing. Needed: on MoM 6.54.2, 'stories page refresh <published story> --confirm' returns a job key (not 'Internal error'), and 'stories page status' then shows how it ended. One timing taken for PPY-ba8aca settles this too; the tag re-render message (started, not confirmed, or refused with a reason) can be read from the next 'stories concepts link' on a live Story. Left open.",
+      "created_at": "2026-12-24T17:24:39.214544Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "4c051405-8ef2-4914-b610-c2c2ab6ac42d",
+      "author": "unknown",
+      "text": "Board note 2026-12-24: on 6.54.3 a confirmed refresh on Machines on Machines still failed, for two reasons. (1) The request read the whole site before it answered; fixed in PR #3079 (answers a confirmed refresh at once). (2) A good render (301 unchanged pages) was then failed by the purge cap, 435 paths against 25, although edge purging is off there; fixed in PR #3081 (a refresh ends done when only the purge was off or refused). Closes only after a timed live refresh on a release that holds both PRs. Left open. The same timed refresh settles this item.",
+      "created_at": "2026-12-24T19:19:02.671688Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "d0069f7d-861d-4675-ba4f-d22331d5792d",
+      "author": "unknown",
+      "text": "Part 1 met 2026-12-24 on Machines on Machines, 6.55.0 (M1 session): the confirmed refresh of Story 48276fdb answered in 21 seconds with a job key and stories page status reported it done (job 21:25:39Z to 21:28:13Z, no errors); it had timed out at 71 to 97 seconds before. NOT yet shown: part 2, the tag path. Missing: one tag re-render (stories concepts link on a live Story) read on a release from 6.55.0 on, showing the plain 'started, not confirmed (job key)' or 'refused (reason)' answer, and no ProjectionTaskFailed from a held lease. No live Story is tagged only to test; take it from the next real tagging. Left open for that.",
+      "created_at": "2026-12-24T21:29:11.533756Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-15T04:15:18.952172Z",
-  "updated_at": "2026-12-24T00:09:10.586350Z",
+  "updated_at": "2026-12-24T21:29:11.546406Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

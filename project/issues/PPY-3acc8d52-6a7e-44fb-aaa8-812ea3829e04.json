@@ -19,10 +19,17 @@
       "text": "Closed in the in-progress sweep: merged to develop in #1310; no remaining work recorded.",
       "created_at": "2026-11-20T13:52:20.000000Z",
       "comment_type": "default"
+    },
+    {
+      "id": "57326d5f-15de-4167-9cd2-3be445984c0b",
+      "author": "unknown",
+      "text": "Board note 2026-12-24 from PR #3081: an explicit re-render purges the pages it wrote or deleted, plus the requested Story's own pages in each language even when unchanged, because a person refreshes by hand when the edge may hold a stale copy. Unchanged index pages and other Stories are not purged, so the purge cap applies to the shorter list. Where cache.invalidation is off, the purge and its cap are skipped and the job ends done, saying readers see the page within the edge life (300 s).",
+      "created_at": "2026-12-24T19:19:03.233935Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-11-08T22:14:09.254075Z",
-  "updated_at": "2026-11-20T13:52:20.000000Z",
+  "updated_at": "2026-12-24T19:19:03.252793Z",
   "closed_at": "2026-11-20T13:52:20.000000Z",
   "right_now_summary": null,
   "right_now_updated_at": null,

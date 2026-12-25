@@ -512,6 +512,32 @@ class AsynchronousPublishTest(LockTableCase):
         self.assertEqual(parts, [None, "story-5"])
         self.assertEqual(self.jobs_status("__item-pages__")["state"], DONE)
 
+    def test_a_deferred_task_waiting_in_the_queue_does_not_stop_a_part_of_the_pass(self) -> None:
+        clock = SimpleNamespace(now=0.0)
+        fake_time = SimpleNamespace(monotonic=lambda: clock.now, time=time.time, sleep=time.sleep)
+        parts_that_stopped: list[bool] = []
+
+        def pass_with_a_deferred_task_waiting(context, *, except_item_id=None, after=None, out_of_time=None, finish=True):
+            handler.publish_jobs_from_environment().defer_task({"task": "home-page-snapshot"})
+            clock.now += handler.PASS_GUARANTEED_SECONDS + 1
+            parts_that_stopped.append(out_of_time())
+            return ProjectionReport()
+
+        handler.schedule_item_pages(None)
+        with mock.patch.object(handler, "time", fake_time), mock.patch.object(handler, "project_item_pages", side_effect=pass_with_a_deferred_task_waiting):
+            handler.handler({"projectionTask": self.scheduled[0]}, self.invocation(900))
+        self.assertEqual(parts_that_stopped, [False])
+        self.assertEqual(self.jobs_status("__item-pages__")["state"], DONE)
+
+    def test_the_last_part_of_the_pass_logs_one_line_saying_the_pass_finished(self) -> None:
+        handler.schedule_item_pages(None)
+        with mock.patch.object(handler, "project_item_pages", side_effect=lambda *_arguments, **_keywords: ProjectionReport()), mock.patch("builtins.print") as printed:
+            handler.handler({"projectionTask": self.scheduled[0]}, self.invocation(900))
+        lines = [json.loads(call.args[0]) for call in printed.call_args_list if call.args and str(call.args[0]).startswith("{")]
+        finished = [line for line in lines if line.get("event") == "papyrus_item_pages_finished"]
+        self.assertEqual(len(finished), 1)
+        self.assertIsNotNone(finished[0]["requestedAt"])
+
     def test_a_pass_on_a_site_that_publishes_steadily_still_finishes_because_each_part_gets_its_guaranteed_time_and_saves_its_progress(self) -> None:
         clock = SimpleNamespace(now=0.0)
         fake_time = SimpleNamespace(monotonic=lambda: clock.now, time=time.time, sleep=time.sleep)
@@ -592,11 +618,75 @@ class AsynchronousPublishTest(LockTableCase):
         self.assertGreaterEqual(result["oldestMinutes"], 10)
         self.assertIn(task, [{key: value for key, value in asked.items() if key != "tenantId"} for asked in self.scheduled[asked_before:]])
 
+    def test_a_pass_paused_between_parts_is_asked_for_again_by_the_sweep_after_two_minutes_not_ten(self) -> None:
+        job, _joined = self.jobs.request("__item-pages__", None)
+        self.jobs.start("__item-pages__", job["jobId"])
+        self.jobs.pause("__item-pages__", job["jobId"], "story-5")
+        asked_before = len(self.scheduled)
+        real_check = handler.freshness_check
+        paused_at = self.jobs.clock()
+        with mock.patch.object(handler, "freshness_check", side_effect=lambda jobs: real_check(jobs, clock=lambda: paused_at + 30)):
+            handler.run_freshness_check()
+        self.assertEqual(len(self.scheduled), asked_before)
+        with mock.patch.object(handler, "freshness_check", side_effect=lambda jobs: real_check(jobs, clock=lambda: paused_at + 3 * 60)):
+            result = handler.run_freshness_check()
+        self.assertLess(result["oldestMinutes"], 10)
+        self.assertEqual(self.scheduled[asked_before:], [{"task": "drain"}])
+
     def test_a_build_task_that_still_raises_names_its_task_in_the_failure(self) -> None:
         with mock.patch.object(handler, "_run_projection_task", side_effect=self.busy_site()):
             with self.assertRaises(handler.ProjectionTaskFailed) as raised:
                 handler.run_projection_task({"task": "item", "itemId": "story-1"}, None)
         self.assertIn("item:", str(raised.exception))
+
+    def test_a_drain_that_came_while_another_task_held_the_lease_is_answered_when_that_task_finishes(self) -> None:
+        self.publish()
+        self.lease.held_by_other = True
+        handler.handler({"projectionTask": self.scheduled[0]}, None)   # the build met the busy site and was turned away
+        self.lease.held_by_other = False
+        with mock.patch.object(handler, "_run_projection_task", return_value={"ok": True}):
+            handler.run_projection_task({"task": "home-page-snapshot"}, None)
+        self.assertEqual(self.scheduled[-1], {"task": "drain"})
+
+    def test_work_nobody_turned_away_has_its_own_task_coming_so_no_drain_is_asked_for_too(self) -> None:
+        self.publish()
+        asked_before = len(self.scheduled)
+        with mock.patch.object(handler, "_run_projection_task", return_value={"ok": True}):
+            handler.run_projection_task({"task": "home-page-snapshot"}, None)
+        self.assertEqual(len(self.scheduled), asked_before)
+
+    def test_a_pass_stopped_part_way_always_leaves_a_drain_coming(self) -> None:
+        self.fake_item_pages(stop_at="story-5")
+        handler.schedule_item_pages(None)
+        handler.handler({"projectionTask": self.scheduled[0]}, self.invocation(handler.DRAIN_RESERVE_SECONDS))
+        self.assertEqual(self.jobs_status("__item-pages__")["state"], QUEUED)
+        self.assertEqual(self.scheduled[-1], {"task": "drain"})
+
+    def test_handing_on_never_loops_an_empty_queue_asks_for_nothing_and_a_drain_that_finds_nothing_asks_for_nothing(self) -> None:
+        asked_before = len(self.scheduled)
+        with mock.patch.object(handler, "_run_projection_task", return_value={"ok": True}):
+            handler.run_projection_task({"task": "home-page-snapshot"}, None)
+        handler.after_release(self.jobs)
+        handler.handler({"projectionTask": {"task": "drain"}}, None)
+        self.assertEqual(len(self.scheduled), asked_before)
+
+    def test_a_drain_that_builds_what_was_queued_asks_for_nothing_after(self) -> None:
+        self.publish()
+        asked_before = len(self.scheduled)
+        handler.handler({"projectionTask": self.scheduled[0]}, None)
+        handler.handler({"projectionTask": {"task": "drain"}}, None)
+        self.assertEqual(len(self.scheduled), asked_before)
+
+    def test_each_story_build_logs_when_it_was_asked_for_and_when_its_pages_were_written(self) -> None:
+        self.publish()
+        printed: list[str] = []
+        with mock.patch("builtins.print", side_effect=lambda *args, **kwargs: printed.append(" ".join(map(str, args)))):
+            handler.handler({"projectionTask": self.scheduled[0]}, None)
+        built = [json.loads(line) for line in printed if "papyrus_story_pages_built" in line]
+        self.assertEqual(len(built), 1)
+        self.assertEqual(built[0]["itemId"], "story-1")
+        self.assertGreaterEqual(built[0]["writtenAt"], built[0]["requestedAt"])
+        self.assertIn("waitSeconds", built[0])
 
     def test_every_invocation_is_one_metered_run_named_after_what_it_does(self) -> None:
         self.assertEqual(handler.metered_caller({"fieldName": "publishItem"}), ("lambda:content-actions:publishItem", False))

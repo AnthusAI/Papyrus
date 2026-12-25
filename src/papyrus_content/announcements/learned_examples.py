@@ -28,6 +28,7 @@ class Example:
     before: str
     after: str
     reason: str | None = None
+    at: str | None = None   # when it was recorded as an example (``exampleAt``)
 
 
 @dataclass
@@ -81,7 +82,7 @@ def _example(deliveries: Deliveries, row: Mapping[str, Any], words_of: Callable[
     after = deliveries.files.get(row["id"], dt.version_file(final))
     if before is None or after is None:
         return None
-    return Example(delivery=row["id"], scope=str(row.get("exampleScope")), before=words_of(before), after=words_of(after), reason=deliveries.files.get(row["id"], REASON_FILE))
+    return Example(delivery=row["id"], scope=str(row.get("exampleScope")), before=words_of(before), after=words_of(after), reason=deliveries.files.get(row["id"], REASON_FILE), at=row.get("exampleAt"))
 
 
 def recorded(read: Read) -> dict[str, Any]:

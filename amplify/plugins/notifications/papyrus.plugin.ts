@@ -299,6 +299,10 @@ export const notificationsPlugin: PapyrusPlugin<NotificationsConfig, { notificat
       X_CONNECTION_TABLE: announcementTables.XConnection.tableName,
       X_REFRESH_LEASE_SECONDS: String(ANNOUNCEMENTS_TIMEOUT_SECONDS),
     };
+    const linkedInWiringEnvironment = {
+      LINKEDIN_CONNECTION_TABLE: announcementTables.XConnection.tableName,
+      LINKEDIN_REFRESH_LEASE_SECONDS: String(ANNOUNCEMENTS_TIMEOUT_SECONDS),
+    };
     const common = { runtime: Runtime.PYTHON_3_12, architecture: Architecture.ARM_64, code, environment };
     const router = new LambdaFunction(stack, "RouterFunction", {
       ...common,
@@ -343,7 +347,7 @@ export const notificationsPlugin: PapyrusPlugin<NotificationsConfig, { notificat
       reservedConcurrentExecutions: 1,
       description: `Posts queued announcements for ${config.siteId} to its connected LinkedIn author`,
     });
-    for (const [name, value] of Object.entries(xWiringEnvironment)) linkedIn.addEnvironment(name, value);
+    for (const [name, value] of Object.entries(linkedInWiringEnvironment)) linkedIn.addEnvironment(name, value);
     linkedIn.addEventSource(new SqsEventSource(linkedInQueue, { batchSize: 1, reportBatchItemFailures: true }));
     // The marker the announcements function reads before it lets the owner turn LinkedIn On: this site has a sender, so a Delivery cannot wait with nobody to send it.
     new StringParameter(stack, "LinkedInSenderInstalledParameter", { parameterName: `${linkedInParameterPrefix(config.siteId)}/sender`, stringValue: "installed" });
@@ -365,7 +369,7 @@ export const notificationsPlugin: PapyrusPlugin<NotificationsConfig, { notificat
       memorySize: 512,
       description: `Submits, reads or withdraws ${config.siteId} X announcements and hands over email issues for the procedure runner`,
     });
-    for (const [name, value] of Object.entries(xWiringEnvironment)) broadcast.addEnvironment(name, value);
+    for (const [name, value] of Object.entries({ ...xWiringEnvironment, ...linkedInWiringEnvironment })) broadcast.addEnvironment(name, value);
     new Rule(stack, "FlushSchedule", {
       description: `Every minute: send ${config.siteId} notification groups that are due`,
       schedule: Schedule.rate(Duration.minutes(1)),
@@ -426,6 +430,9 @@ export const notificationsPlugin: PapyrusPlugin<NotificationsConfig, { notificat
       }),
     );
     // The LinkedIn consumer reads the connection's row and its token parameters (a refresh saves the next one), and nothing else of the site's.
+    // The runtime it builds opens the site's notifications table (Caducus's delivery log) and reads the recipient key (and the old newsletter key, where the site has one) at start; it never reads the operators' list.
+    table.grantReadWriteData(linkedIn);
+    linkedIn.addToRolePolicy(new PolicyStatement({ effect: Effect.ALLOW, actions: ["ssm:GetParameter"], resources: parameterArns.filter((arn) => !arn.endsWith(operatorsParameter)) }));
     announcementTables.XConnection.grantReadWriteData(linkedIn);
     linkedIn.addToRolePolicy(
       new PolicyStatement({

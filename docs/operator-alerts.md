@@ -35,7 +35,8 @@ On 2026-12-11 Machines on Machines' listing rebuilds failed for about five and a
 
 | Alarm (construct name in the site stack) | Fires when | Clears when |
 | --- | --- | --- |
-| `PublishedPagesBehindAlarm` | the site's oldest unfinished build has waited 60 minutes or more without progress | the next check, every 15 minutes, finds it built or moving |
+| `PublishedPagesBehindAlarm` | the site's oldest waiting Story has waited 60 minutes or more since it was requested | the next check, every 15 minutes, finds no Story that late |
+| `ItemPagesPassBehindAlarm` | the redraw of every page has been unfinished for 6 hours or more | the next check finds it finished |
 | `ProjectionDeadLetterGrowthAlarm` | a projection task was sent to the site's projection dead-letter queue in the last hour (messages arriving, not the depth, so an old backlog does not hold it in ALARM) | an hour with no new dead letter |
 | `ScheduledPublishingDeadLetterAlarm` (existing) | a scheduled publish is waiting in the scheduled-publishing dead-letter queue | the queue is empty |
 

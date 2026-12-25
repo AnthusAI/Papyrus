@@ -47,3 +47,8 @@ def test_a_write_hands_on_its_receipts_and_keeps_the_rest_of_its_arguments():
     rest, parts = take_guidance("images apply", {"candidateId": "c-1", "guidance": ["figure-rules@4+design@3", "style@7:news:cover-photo"]})
     assert rest == {"candidateId": "c-1"} and parts == [Part("figure-rules", "4"), Part("design", "3"), Part("style", "7", "news", "cover-photo")]
     assert take_guidance("images apply", {"candidateId": "c-1"}) == ({"candidateId": "c-1"}, [])
+
+
+def test_a_command_that_is_not_a_picture_write_keeps_its_own_guidance_argument():
+    arguments = {"guidance": "Open with what changed.", "channel": "x"}
+    assert take_guidance("announcements learned propose", arguments) == (arguments, [])

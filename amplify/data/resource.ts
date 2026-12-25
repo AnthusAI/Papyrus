@@ -1111,7 +1111,7 @@ const schema = a.schema({
       reason: a.string(),
     })
     .returns(a.ref("NewsroomSummary"))
-    .authorization((allow) => [allow.groups(categoryWriteGroups)])
+    .authorization((allow) => [allow.groups(categoryWriteGroups), allow.authenticated("identityPool")])
     .handler(functionHandler("newsroomSummary", newsroomSummary)),
 
   ModelAttachmentUploadSlot: a.customType({

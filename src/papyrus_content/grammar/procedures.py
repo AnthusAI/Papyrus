@@ -82,7 +82,7 @@ VERBS: tuple[Verb, ...] = (
 _EXAMPLE_FLAGS = {
     "validate-definitions": "--dir papyrus-site-agents", "apply-definitions": "--dry-run", "sync-schedules": "--brand shipped --dry-run", "write-listeners": "--dry-run",
     "set-budget": "--amount 25 --period week --reason \"Busy month\"",
-    "seed-required": "--dry-run", "register": "--file procedures/digest.tac --key digest --dry-run", "check-wake-guard": "", "convert-run-bodies": "--dry-run", "execute-tactus": "--file digest.tac",
+    "catch-up": "--agent copy-edit --subject story-1 --monitor hn --publication site", "seed-required": "--dry-run", "register": "--file procedures/digest.tac --key digest --dry-run", "check-wake-guard": "", "convert-run-bodies": "--dry-run", "execute-tactus": "--file digest.tac",
     "check-backend-node-scripts": "", "check-reference-action-contract": "", "create-automation": "--title \"Daily digest\" --procedure digest --dry-run",
     "update-automation": "--id daily-digest --enabled false --dry-run", "list-attention": "", "acknowledge-run": "--run run-123 --dry-run", "skip-trigger": "--monitor ttab --source 98956100-EXA_13 --reason \"Analyzed by a hand-started run\" --dry-run",
 }
@@ -104,12 +104,16 @@ VERBS += (
              "Usage: [--dir DIR] [--core DIR] [--root DIR] [--site-registry FILE] [--dry-run | --check]. Each definition becomes the registered copy on an automation named for it (created "
              "disabled when the site has none); one gone from Git is retired. It never writes the agent policy. --check exits 2 when anything differs from Git.", lane=OPERATOR_WRITE, writes=True, options=_options(text="dir core root site-registry", switch="dry-run check")),
     _wrapped("sync-schedules", f"{_DEFINITIONS}schedules_command", "Make the site's schedule group agree with the applied definitions.",
-             "Usage: --brand BRAND [--dry-run | --check]. One scheduler entry for each switched-on agent that names a schedule, and none that no agent names. --check exits 2 on any difference.", lane=OPERATOR_WRITE, writes=True, options=_options(text="brand", switch="dry-run check"), required=("brand",)),
+             "Usage: --brand BRAND [--entry NAME [--as-if-enabled]] [--dry-run | --check]. One scheduler entry for each switched-on agent that names a schedule, and none that no agent names. --check exits 2 on any difference.", lane=OPERATOR_WRITE, writes=True, options=_options(text="brand entry", switch="dry-run check as-if-enabled"), required=("brand",)),
     _wrapped("write-listeners", f"{_DEFINITIONS}listeners_command", "Write the site's listener index from the agent definitions.",
              "Usage: [--dir DIR] [--core DIR] [--root DIR] [--dry-run | --check]. One small document that says which agents listen for which change; the deploy writes it right after sync-schedules.", lane=OPERATOR_WRITE, writes=True, options=_options(text="dir core root", switch="dry-run check")),
     _wrapped("set-budget", f"{_DEFINITIONS}set_budget_command", "Set the site's AI budget, or one agent's budget for a run.",
              "Usage: --amount USD --period day|week|month --reason TEXT [--apply]; or --agent RESPONSIBILITY --per-run USD --reason TEXT [--apply]. Admin only, a person or an agent in an admin's session. A dry run unless --apply.",
              lane=CLI_ANY, writes=True, options=_options(text="period reason agent", number="amount per-run", switch="apply"), required=("reason",)),
+    _wrapped("catch-up", "agent_catch_up:catch_up_command", "Send an agent the wakes it missed for one Story.",
+             "Usage: --agent AGENT --subject STORY --monitor MONITOR --publication PUBLICATION [--send]. Builds the wakes the Item change feed would have sent for the Story as it stands now (its stage and each "
+             "checklist step's state), keeps those the agent listens for, and with --send puts them on the wake queue under the feed's own keys, so a wake the agent already ran for is reported and not sent again. "
+             "A dry run unless --send. A switched-off agent is refused.", lane=OPERATOR_WRITE, writes=True, options=_options(text="agent subject monitor publication", switch="send"), required=("agent", "subject", "monitor", "publication")),
     _wrapped("seed-required", "newsroom_commands:newsroom_seed_required_procedures", "Register the procedures every site needs.", "Takes the flags it always took.", lane=OPERATOR_WRITE, writes=True, options=_options(text="site-registry root", switch="dry-run check json")),
     _wrapped("register", "site_procedures:procedures_register", "Register a Tactus procedure file on the site.",
              "Usage: --file PATH.tac --key PROCEDURE_KEY [--root DIR] [--title TEXT] [--description TEXT] [--dry-run] [--json].", lane=OPERATOR_WRITE, writes=True, options=_options(text="file key root title description", switch="dry-run json"), required=("file", "key")),

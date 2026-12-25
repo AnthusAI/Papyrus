@@ -55,6 +55,7 @@ class Gate:
     reason: str | None = None
     automation_id: str | None = None
     timeout_seconds: int | None = None
+    unreadable: bool = False
 
     @property
     def status(self) -> str | None:
@@ -62,6 +63,12 @@ class Gate:
 
 
 START_AS_BEFORE = Gate("start")
+
+
+def unreadable_gate(error: BaseException) -> Gate:
+    """The site's Automation records could not be read, so nothing is known about whether this start is allowed: it waits, as a deferred item does,
+    and starts when a later sweep can read them. A site that has no record for the trigger is not this: that is START_AS_BEFORE."""
+    return Gate("defer", f"the site's automations could not be read ({type(error).__name__}: {str(error)[:200]})", unreadable=True)
 
 
 def parse_json(value: Any, default: Any) -> Any:

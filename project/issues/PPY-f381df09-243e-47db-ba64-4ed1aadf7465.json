@@ -1,0 +1,25 @@
+{
+  "id": "PPY-f381df09-243e-47db-ba64-4ed1aadf7465",
+  "title": "The router cannot read votes for the data-parade publication: its backend predates Reference.tenantId",
+  "description": "At 3:30 and 3:53 AM ET on 2026-12-24 the monitoring router logged votes_unreadable for the data-parade publication, with GraphQL 'Field tenantId in type Reference is undefined' on listReferencesByCurationStatusKeyAndUpdatedAt (monitoring_router.py reads votes). Cause from the code: the Reference model got an optional tenantId in PR 1370 (2026-11-10, first released in v5.104.0), and the references list has asked for tenantId since PR for PPY-27f8fb (ece8aba02, 2026-12-10). That site's deployed backend schema is older than v5.104.0. What the site needs: its backend redeployed through its own pipeline at the current Papyrus release (6.51.0 or later), so the schema carries Reference.tenantId; nothing is changed by hand in AWS. Recorded 2026-12-24 on the coordinator's word; nothing on that site was changed. Related: DataParade M2 PPY-1f63e8 (newsroom on the current release in the new account).",
+  "type": "bug",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": null,
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-24T10:13:49.096348Z",
+  "updated_at": "2026-12-24T10:13:49.099016Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {},
+  "agent": {
+    "platform": "claude_code",
+    "model": "claude-sonnet-5-5",
+    "name": "board-reconcile-2026-12-23"
+  }
+}

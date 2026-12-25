@@ -112,7 +112,9 @@ assert.match(python, /DeliveryTimers\.from_environment/, "the write door builds 
 
 // A person's X thread of a published Story goes out under the publication's review (PPY-e05b8a): the door reads the agent policy, its catalogue rows and its body, and nothing else of the site store.
 for (const field of ["Query/fields/getSiteDocument", "Query/fields/getSiteDocumentVersion"]) assert.ok(IMAGE_SERVICE_FUNCTION_FIELDS.includes(field), `the function may read ${field}`);
-assert.match(wire, /actions: \["s3:GetObject"\], resources: \[`\$\{bucket\.bucketArn\}\/tenants\/\$\{followUps\.tenantId\}\/site\/agents\/\*`\]/, "it reads the agent policy's body of its own tenant only");
-assert.match(wire, /actions: \["s3:GetObject"\], resources: \[`\$\{bucket\.bucketArn\}\/tenants\/\$\{followUps\.tenantId\}\/site\/lists\/\*`\]/, "it reads the lists document of its own tenant only, for lists assemble (PPY-dc5d9e)");
+const siteDocumentGrants = JSON.parse(readFileSync(join(process.cwd(), "amplify/functions/agent-policy/site-document-grants.json"), "utf8"));
+assert.deepEqual([...siteDocumentGrants.imageServiceReadOnlySiteDocumentKinds].sort(), ["agents", "learned_rules", "lists"], "it reads exactly the agent policy, the lists and the learned rules of the site store (PPY-e05b8a, PPY-dc5d9e, PPY-e705a8)");
+assert.match(wire, /for \(const kind of siteDocumentGrants\.imageServiceReadOnlySiteDocumentKinds\) \{\s*lambda\.addToRolePolicy\(new PolicyStatement\(\{ effect: Effect\.ALLOW, actions: \["s3:GetObject"\], resources: \[`\$\{bucket\.bucketArn\}\/tenants\/\$\{followUps\.tenantId\}\/site\/\$\{kind\}\/\*`\] \}\)\);\s*\}/, "each of those is read only (s3:GetObject), under its own tenant's site documents and nothing else");
+assert.ok(!/site\/\$\{kind\}[^\n]*s3:(Put|Delete)/.test(wire), "the function never writes a site document: the agent-policy function is their only writer");
 
 console.log("image service backend: ok");

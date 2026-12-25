@@ -32,7 +32,7 @@ import type { AgentPiece } from "./stack";
  * by scan or list, receives and deletes no wake, and calls no model.
  */
 
-export const CHANGE_FEED_API_FIELDS = ["Query/fields/getSiteDocument", "Query/fields/getMessageThread"];
+export const CHANGE_FEED_API_FIELDS = ["Query/fields/getSiteDocument", "Query/fields/getMessageThread", "Query/fields/getAutomation"];
 export const CHANGE_FEED_STREAMS_ENV = "PAPYRUS_CHANGE_FEED_STREAMS";
 export const CHANGE_FEED_FUNCTION_ENV = "PAPYRUS_CHANGE_FEED_FUNCTION";
 export const CHANGE_FEED_RELAY_STREAMS_ENV = "PAPYRUS_CHANGE_FEED_RELAY_STREAMS";

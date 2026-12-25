@@ -17,16 +17,34 @@ IN_EMAIL = "In your email"
 LEFT_OUT = "Also this issue, with no room in the email"
 
 
-def _line(title: str, url: str) -> str:
-    return f"1. [{markus_text(title)}]({url})"
+def _picture_line(picture: Mapping[str, object]) -> str:
+    alt = " ".join(str(picture.get("alt") or "").replace("[", "").replace("]", "").split())
+    return f"![{alt}]({picture['src']})"
 
 
-def page_markus(intro: str, in_email: Sequence[Mapping[str, str]], left_out: Sequence[Mapping[str, str]]) -> str:
-    """The page's body: the issue's intro, the Stories in the email, then the ones left out. Each entry has ``title`` and ``url``. A list with none left out has no second section."""
-    parts = [intro.strip()] if intro.strip() else []
-    parts.append(f"## {IN_EMAIL}\n\n" + "\n".join(_line(item["title"], item["url"]) for item in in_email))
+def _story_section(item: Mapping[str, object], *, with_picture: bool = True) -> str:
+    """One Story as the page shows it, in the form of the email's entry: its headline linked to its own page, its picture when it has one, then its summary."""
+    parts = [f"### [{markus_text(str(item['title']))}]({item['url']})"]
+    picture = item.get("picture")
+    if with_picture and isinstance(picture, Mapping) and picture.get("src"):
+        parts.append(_picture_line(picture))
+    if str(item.get("text") or "").strip():
+        parts.append(str(item["text"]).strip())
+    return "\n\n".join(parts)
+
+
+def page_markus(intro: str, in_email: Sequence[Mapping[str, object]], left_out: Sequence[Mapping[str, object]]) -> str:
+    """The page's body: the lead Story's picture when it has one, the issue's intro (the email's own words), the Stories in the email, then the ones left out for size, each in the form of
+    the email's entry. Each entry has ``title`` and ``url``, and may have ``text`` and a ``picture`` (``src`` and ``alt``). A list with none left out has no second section."""
+    lead = in_email[0].get("picture") if in_email else None
+    lead_shown = isinstance(lead, Mapping) and bool(lead.get("src"))
+    parts = [_picture_line(lead)] if lead_shown else []
+    if intro.strip():
+        parts.append(intro.strip())
+    in_email_sections = [_story_section(item, with_picture=not (index == 0 and lead_shown)) for index, item in enumerate(in_email)]
+    parts.append(f"## {IN_EMAIL}\n\n" + "\n\n".join(in_email_sections))
     if left_out:
-        parts.append(f"## {LEFT_OUT}\n\n" + "\n".join(_line(item["title"], item["url"]) for item in left_out))
+        parts.append(f"## {LEFT_OUT}\n\n" + "\n\n".join(_story_section(item) for item in left_out))
     return "\n\n".join(parts) + "\n"
 
 

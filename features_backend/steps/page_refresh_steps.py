@@ -518,6 +518,11 @@ def distribution_asked(context, paths: str) -> None:
     assert not any("*" in path for path in sent), sent
 
 
+@then("the edge distribution was not asked to invalidate anything")
+def distribution_not_asked(context) -> None:
+    assert context.cloudfront.invalidations == [], context.cloudfront.invalidations
+
+
 @then("the page refresh command output lists the CloudFront invalidation id with its status")
 def command_lists_id(context) -> None:
     assert re.search(r"CloudFront invalidation INV\d+: InProgress", context.command_out), context.command_out
