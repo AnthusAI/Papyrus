@@ -198,6 +198,11 @@ Resources:
             Effect: Allow
             Action: [lambda:CreateFunction, lambda:DeleteFunction, lambda:GetFunction, lambda:GetFunctionConfiguration, lambda:UpdateFunctionCode, lambda:UpdateFunctionConfiguration, lambda:PutFunctionConcurrency, lambda:DeleteFunctionConcurrency, lambda:PutFunctionEventInvokeConfig, lambda:UpdateFunctionEventInvokeConfig, lambda:DeleteFunctionEventInvokeConfig, lambda:GetFunctionEventInvokeConfig, lambda:AddPermission, lambda:RemovePermission, lambda:TagResource, lambda:UntagResource, lambda:ListTags, lambda:GetPolicy]
             Resource: !Sub arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:papyrus-*
+          # The alias under which the procedure runner only checks a procedure's source. Aliases of no other function.
+          - Sid: TheRunnersCheckAlias
+            Effect: Allow
+            Action: [lambda:CreateAlias, lambda:GetAlias, lambda:UpdateAlias, lambda:DeleteAlias]
+            Resource: !Sub arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:papyrus-procedure-runner
           # CloudFormation runs a stack's custom resources with this role. Only the functions that back them, so this role cannot start the others.
           - Sid: RunTheCustomResources
             Effect: Allow
