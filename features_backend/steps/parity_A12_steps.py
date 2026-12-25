@@ -1,4 +1,4 @@
-"""Steps for features_backend/readers/parity-A12.feature: the reader proposal verbs on a fake site that enforces the group rules, with AWS made unreachable."""
+"""Steps for features_backend/readers/parity-a12.feature: the reader proposal verbs on a fake site that enforces the group rules, with AWS made unreachable."""
 import json
 
 from behave import given, then, when

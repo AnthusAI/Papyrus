@@ -106,12 +106,12 @@ class RelationsCommandsTests(unittest.TestCase):
         self.assertEqual(relation["objectVersionNumber"], 2)
 
     def test_relations_routes_moved_to_knowledge_concepts_and_the_messages_commands_are_system_verbs(self):
-        from papyrus_content.command_registry import BY_PATH
+        from papyrus_content.command_registry import BY_PATH, PARITY
 
         # The relation commands moved to `papyrus knowledge concepts` (legacy-routes slice): the content dispatcher no longer serves them.
         self.assertFalse(papyrus_content_cli.is_ported_command("relations", "import-types"))
         self.assertFalse(papyrus_content_cli.is_ported_command("relations", "backfill"))
-        self.assertTrue(BY_PATH[("knowledge", "concepts", "import-relation-types")].cli_function)
+        self.assertTrue(PARITY.handlers[BY_PATH[("knowledge", "concepts", "import-relation-types")].command.handler].plan.function)   # moved onto the caller's token (parity/A06.py)
         self.assertTrue(BY_PATH[("knowledge", "concepts", "backfill-relations")].cli_function)
         self.assertFalse(papyrus_content_cli.is_ported_command("messages", "export-legacy-comments"))
         self.assertEqual(BY_PATH[("system", "messages", "export-legacy-comments")].cli_function, "messages_commands:messages_export_legacy_comments")

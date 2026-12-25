@@ -1,4 +1,4 @@
-"""Steps for features_backend/readers/parity-A11.feature: the A11 verbs through run_command with a fake proposal site. No network, login or AWS."""
+"""Steps for features_backend/readers/parity-a11.feature: the A11 verbs through run_command with a fake proposal site. No network, login or AWS."""
 import json
 
 from behave import given, then, when

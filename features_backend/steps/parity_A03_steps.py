@@ -1,4 +1,4 @@
-"""Steps for features_backend/references/parity-A03.feature: the reference curation verbs on a fake site, with the AWS libraries poisoned. No network, login or AWS."""
+"""Steps for features_backend/references/parity-a03.feature: the reference curation verbs on a fake site, with the AWS libraries poisoned. No network, login or AWS."""
 import json
 import sys
 

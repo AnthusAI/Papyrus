@@ -102,6 +102,14 @@ def _wrapped_words(args: list[str]) -> bool:
     return any(BY_PATH.get(tuple(words[:size])) is not None and BY_PATH[tuple(words[:size])].cli_function for size in (3, 2, 1) if len(words) >= size)
 
 
+def _prints_its_own_json(words: list[str]) -> bool:
+    """True when the line names a verb that moved from a wrapped function with a ``--json`` of its own, so the flag is the function's and not the envelope's."""
+    from .command_registry import BY_PATH
+
+    verb = next((BY_PATH[tuple(words[:size])] for size in (3, 2, 1) if tuple(words[:size]) in BY_PATH), None)
+    return verb is not None and _was_wrapped(verb) and "json" in verb.command.optional
+
+
 def _read_body(path: str, stdin: TextIO) -> str:
     try:
         return stdin.read() if path == "-" else open(path, encoding="utf-8").read()
@@ -148,11 +156,40 @@ def _guide_text(topic: str | None, as_json: bool) -> tuple[Any, str]:
     return found, found["text"]
 
 
-def _site_for(verb: Verb, site: str | None):
-    """Map a named site onto PAPYRUS_SITE and, for a verb that works on a site, settle which one now. Returns the choice (or None)."""
-    from . import site_selection
-    from .cli_user_auth import AuthError, SiteRequired, load_registry, site_host
+def _was_wrapped(verb: Verb) -> bool:
+    """True for a verb that moved from a wrapped command-line function onto the caller's token."""
+    from .command_registry import PARITY
 
+    return verb.words in PARITY.declarations
+
+
+def _site_and_client_if_settled(verb: Verb):
+    """The site and the signed-in client of a moved verb when this machine settles them, else no site and a client that says why. The verb's function checks its
+    flags before it asks for a site, so a run with a wrong flag answers with the usage error whether or not a site is settled. A verb that runs before the site
+    checks asks for one here only when its role gate has to know who is signed in."""
+    from . import graphql_authoring, site_selection
+    from .cli_user_auth import AuthError
+    from .command_registry import PARITY
+    from .parity.roles import ADMIN, UnsettledSite
+
+    if verb.before_site_checks and PARITY.declarations[verb.words].least_role != ADMIN:
+        return None, UnsettledSite(ValueError(f"papyrus {verb.words} runs without a site."))
+    try:
+        choice = site_selection.choose()
+    except AuthError:
+        choice = None
+    try:
+        return choice, graphql_authoring.create_authoring_client()[0]
+    except (AuthError, ValueError) as error:
+        return None, UnsettledSite(error)
+
+
+def _not_signed_in(error: ValueError, verb: Verb) -> "_Failure":
+    return _failure("not_signed_in", str(error).splitlines()[0], verb, exit_code=2, usage="papyrus login <site>")
+
+
+def _name_the_site(site: str | None) -> None:
+    """Map a named site onto PAPYRUS_SITE."""
     if site:
         from .navigation_commands import cli_site_entries
 
@@ -164,6 +201,14 @@ def _site_for(verb: Verb, site: str | None):
             signed = ", ".join(entry.domain for entry in entries) or "none"
             raise CommandLineError("unknown_site", f"You are not signed in to {site}. Signed in: {signed}. Run papyrus login {site}.", "papyrus sites list")
         os.environ["PAPYRUS_SITE"] = match.domain
+
+
+def _site_for(verb: Verb, site: str | None):
+    """Name the site and, for a verb that works on a site, settle which one now. Returns the choice (or None)."""
+    from . import site_selection
+    from .cli_user_auth import AuthError, SiteRequired
+
+    _name_the_site(site)
     if verb.route == "sites:list":
         return None
     # --- PPY-50ce3b: a command-line command that wraps an old function settles its own site, lazily, as it always did (validate-definitions needs none) ---
@@ -202,9 +247,7 @@ def _principal(verb: Verb, choice, arguments: dict[str, Any]):
     # An editorial verb never takes an operator branch, so the CLI and the hosted tool give the same result; only the operator-only flags a verb lists
     # in cli_flags (checked against the operator schema) make the principal an operator's.
     uses_operator_flags = bool(arguments) and any(name in arguments for name in verb.cli_flags if name not in verb.local_inputs)
-    from .command_registry import PARITY
-
-    operator_lane_is_kept = verb.lane != EDITORIAL or verb.words in PARITY.declarations
+    operator_lane_is_kept = verb.lane != EDITORIAL or _was_wrapped(verb)
     return Principal("staff", subject or "cli", is_operator=(operator and operator_lane_is_kept) or uses_operator_flags)
 
 
@@ -298,6 +341,14 @@ def _wrapped_help(verb: Verb) -> str:
     return "Usage: " + render_help(verb.path, cli_runnable, surface="cli")
 
 
+def _command_help(path: tuple[str, ...]) -> str:
+    """The help of a group or command. A command that wraps a function, or did before it moved onto the caller's token, opens with ``Usage:``."""
+    from .command_registry import BY_PATH
+
+    verb = BY_PATH.get(path)
+    return _wrapped_help(verb) if verb is not None and _was_wrapped(verb) else render_help(path, cli_runnable, surface="cli")
+
+
 def _is_session_verb(verb: Verb) -> bool:
     """login, logout, whoami, doctor and links: the session group, which touches no content."""
     from .grammar.session import VERBS
@@ -309,6 +360,7 @@ def _run_verb(parsed: Run, args: list[str], tokens: list[str], *, enforce_root_g
     from . import graphql_authoring, request_meter
     from .command_runner import ToolError, ToolForbidden, run_command
     from .operator_errors import GraphQLRequestError
+    from .parity.roles import site_is_unsettled
 
     verb = parsed.verb
     # --- PPY-50ce3b: --help never reaches a wrapped function (mutations write by default and most of them do not read --help), and it answers before sign-in and the root guard ---
@@ -335,7 +387,12 @@ def _run_verb(parsed: Run, args: list[str], tokens: list[str], *, enforce_root_g
     if "backend" in verb.cli_flags and client is None and _list_from_operator_backend(parsed.arguments, verb.noun):
         return 0
     # --- PPY-7f1d9e: a local verb needs no site (a wrapped command already settles none: see _site_for) ---
-    choice = None if (client is not None or verb.local or verb.before_site_checks) else _site_for(verb, parsed.site)
+    if client is None and _was_wrapped(verb):
+        if not verb.before_site_checks:
+            _name_the_site(parsed.site)
+        choice, client = _site_and_client_if_settled(verb)
+    else:
+        choice = None if (client is not None or verb.local or verb.before_site_checks) else _site_for(verb, parsed.site)
     # --- end PPY-7f1d9e ---
     principal = _principal(verb, choice, parsed.arguments)
     if actor and actor["actorKind"] == "agent":
@@ -350,13 +407,15 @@ def _run_verb(parsed: Run, args: list[str], tokens: list[str], *, enforce_root_g
     except ValueError as error:   # no site selected and nothing to sign in through: the refusal says how to sign in
         if "papyrus login" not in str(error):
             raise
-        raise _failure("not_signed_in", str(error).splitlines()[0], verb, exit_code=2, usage="papyrus login <site>") from None
+        raise _not_signed_in(error, verb) from None
     try:
         with editing_as(actor), request_meter.run(f"cli:{verb.words}", units=request_meter.cli_units(tokens), emit="stderr"):
             staff = _staff(client, verb)
             staff.site_hosts = _signed_in_hosts(choice)   # which host's addresses are this site's, for a Story given by its web address
             staff.local_inputs = {name: parsed.arguments.pop(name) for name in verb.local_inputs if name in parsed.arguments}
             outputs = {name: staff.local_inputs.pop(name) for name in verb.local_outputs if name in staff.local_inputs}
+            if _was_wrapped(verb):   # the wrapped function writes the files it was given itself, as it always did
+                staff.local_outputs, outputs = outputs, {}
             result = run_command(principal, verb, parsed.arguments, staff=staff)
             result = _write_outputs(verb, result, outputs)
     except ToolForbidden as error:
@@ -370,7 +429,13 @@ def _run_verb(parsed: Run, args: list[str], tokens: list[str], *, enforce_root_g
         else:
             failure.hints = _refusal_hints(error, verb, parsed.arguments, principal)
         raise failure from None
+    except ValueError as error:
+        if site_is_unsettled(staff) and "papyrus login" in str(error):
+            raise _not_signed_in(error, verb) from None
+        raise
     except GraphQLRequestError as error:
+        if _was_wrapped(verb):   # the entry point explains the site's refusal, sign-in recovery included, and exits as it always did for these commands
+            raise
         failure = _failure("site_error", (str(error).splitlines() or ["The site could not complete the request."])[0], verb, exit_code=1)
         failure.hints = _refusal_hints(error, verb, parsed.arguments, principal)
         raise failure from None
@@ -426,6 +491,9 @@ def _print_result(verb: Verb, result: dict, arguments: dict, as_json: bool, out:
     """The result, then one ``hint`` line a hint (in JSON, the envelope's ``hints`` beside ``result``; absent when there are none)."""
     from .hints import text_lines
 
+    if arguments.get("json") and _was_wrapped(verb) and isinstance(result, dict) and "text" in result:   # the JSON its function always printed, with nothing around it
+        print(result["text"], end="", file=out)
+        return
     if as_json:
         print(json.dumps({"ok": True, "result": result, **({"hints": hints} if hints else {})}, indent=2, ensure_ascii=False, default=str), file=out)
         return
@@ -446,6 +514,9 @@ def run(args: list[str], *, enforce_root_guard: Callable[[list[str]], None] | No
         # --- PPY-7f1d9e: an operator verb that wraps a CLI function gets every word after it unchanged, --json and --body-file included (they are that command's own flags) ---
         wrapped = _wrapped_words(list(args))
         tokens, as_json, body_path = (list(args), False, None) if wrapped else _strip_cli_flags(list(args))
+        if as_json and _prints_its_own_json(tokens):
+            end_of_flags = tokens.index("--") if "--" in tokens else len(tokens)
+            tokens, as_json = [*tokens[:end_of_flags], "--json", *tokens[end_of_flags:]], False
         # --- end PPY-7f1d9e ---
         legacy = _legacy_help_words(tokens)
         if legacy is not None:
@@ -464,7 +535,7 @@ def run(args: list[str], *, enforce_root_guard: Callable[[list[str]], None] | No
                     raise CommandLineError("invalid_argument", f"Could not read the front matter from {front_matter_path}.", "papyrus help") from None
         parsed = parse_command(tokens, body=body, site=os.environ.get("PAPYRUS_SITE") or None, runnable=cli_runnable, cli=True)
         if isinstance(parsed, Help):
-            text = _top_help() if not parsed.path else render_help(parsed.path, cli_runnable, surface="cli")
+            text = _top_help() if not parsed.path else _command_help(parsed.path)
             print(json.dumps({"ok": True, "result": {"text": text}}, indent=2, ensure_ascii=False) if as_json else text, file=out)
             return 0
         if isinstance(parsed, Guide):

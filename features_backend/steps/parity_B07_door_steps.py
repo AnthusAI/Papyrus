@@ -1,4 +1,4 @@
-"""Steps for features_backend/references/parity-B07-door.feature: the verb through run_command, against the staff door's real frame on in-memory services. No network, login or AWS."""
+"""Steps for features_backend/references/parity-b07-door.feature: the verb through run_command, against the staff door's real frame on in-memory services. No network, login or AWS."""
 import json
 import os
 from unittest import mock

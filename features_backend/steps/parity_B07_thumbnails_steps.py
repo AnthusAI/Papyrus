@@ -1,4 +1,4 @@
-"""Steps for features_backend/references/parity-B07-thumbnails.feature: the real verb, the real door frame and the real record rules on an in-memory site. No network, login or AWS."""
+"""Steps for features_backend/references/parity-b07-thumbnails.feature: the real verb, the real door frame and the real record rules on an in-memory site. No network, login or AWS."""
 import os
 from unittest import mock
 

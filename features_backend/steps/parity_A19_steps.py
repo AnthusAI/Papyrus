@@ -1,4 +1,4 @@
-"""Steps for features_backend/references/parity-A19.feature: the moved catalog filing with a fake site client. No network, login or AWS."""
+"""Steps for features_backend/references/parity-a19.feature: the moved catalog filing with a fake site client. No network, login or AWS."""
 import json
 
 from behave import given, then, when

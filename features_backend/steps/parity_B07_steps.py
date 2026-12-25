@@ -1,4 +1,4 @@
-"""Steps for features_backend/references/parity-B07.feature: references repair-titles through run_command with a fake site that holds References and answers correctReferenceCapture. No network, login or AWS."""
+"""Steps for features_backend/references/parity-b07.feature: references repair-titles through run_command with a fake site that holds References and answers correctReferenceCapture. No network, login or AWS."""
 import json
 from unittest import mock
 

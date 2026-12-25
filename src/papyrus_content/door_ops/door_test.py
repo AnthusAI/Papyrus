@@ -15,7 +15,7 @@ from papyrus_content.door_ops.door import (
     ADMIN, ADMIN_DOOR, EDITOR, READ, STAFF_DOOR, DeclaredGrant, DoorDeclarationError, DoorOperation, DoorRefusal, RequestAlreadyRecorded, TextField, create_only_recorder, run_door,
     site_services, DoorNotConfigured,
 )
-from papyrus_content.door_ops.door_fakes import RUNNER_IDENTITY, DoorWorld, door_event, person
+from papyrus_content.door_ops.door_fakes import RUNNER_IDENTITY, DoorWorld, door_event, person, set_shared_stack
 from papyrus_content.tenant_context import TenantContextRefusal, build_event_tenant_context
 
 SOURCE = Path(__file__).resolve().parents[2]
@@ -24,8 +24,9 @@ SECRET_TEXT = "a-very-private-value"
 
 @pytest.fixture(autouse=True)
 def dedicated_site_without_a_tenant(monkeypatch):
-    for name in ("PAPYRUS_TENANT_ID", "PAPYRUS_TENANCY_MODE", "PAPYRUS_SINGLE_PUBLICATION_BACKEND"):
+    for name in ("PAPYRUS_TENANT_ID", "PAPYRUS_SINGLE_PUBLICATION_BACKEND"):
         monkeypatch.delenv(name, raising=False)
+    set_shared_stack(monkeypatch, False)
 
 
 def example_operations(calls, **options):
@@ -184,7 +185,7 @@ def test_a_person_only_operation_refuses_an_agent():
 
 
 def test_on_a_shared_stack_the_role_is_the_tenant_claims_and_an_unsafe_operation_is_refused(monkeypatch):
-    monkeypatch.setenv("PAPYRUS_TENANCY_MODE", "shared")
+    set_shared_stack(monkeypatch, True)
     editor_here_admin_group = person("edie", "admin", papyrus_tenant_editor="alpha")
     assert call_door(DoorWorld(), editor_here_admin_group, example_operations([], least_role=ADMIN, tenant_safe=True))["error"] == "not_authorized"
     assert call_door(DoorWorld(), editor_here_admin_group, example_operations([]))["error"] == "not_available"
@@ -199,7 +200,7 @@ def test_the_shared_tenant_vectors_admit_only_a_token_with_one_tenant(monkeypatc
     for case in vectors:
         if case["mode"] != "shared" or case["explicitTenant"] is not None:
             continue
-        monkeypatch.setenv("PAPYRUS_TENANCY_MODE", "shared")
+        set_shared_stack(monkeypatch, True)
         world, calls = DoorWorld(), []
         operations = example_operations(calls, tenant_safe=True)
         roles = case["expect"].get("roles") or []

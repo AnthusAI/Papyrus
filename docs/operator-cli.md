@@ -366,7 +366,7 @@ Sources the newsroom has collected, to accept or reject.
 | `papyrus references add-to-local-pod --url VALUE --title VALUE [--status VALUE] [--why VALUE] [--story VALUE] [--corpus-key VALUE] [--id VALUE] [--backend VALUE]` | Register a Reference in the local pod; no site is touched. | cli | CLI only |
 | `papyrus references make-catalog --input VALUE --output VALUE` | Turn a text file of URLs into a catalog file. | cli | CLI only |
 | `papyrus references prepare-catalog --catalog VALUE --output VALUE --corpus-key VALUE [--config VALUE]` | Add steering-config defaults to a catalog. | operator | CLI only |
-| `papyrus references create-from-catalog [--corpus-key VALUE] [--ingestion-rationale VALUE] [--dry-run] [--limit N] [--next-token VALUE] [--catalog-text VALUE] [--body TEXT] [--after VALUE]` | File a catalog's sources as pending References. | editorial | MCP and CLI |
+| `papyrus references create-from-catalog [--corpus-key VALUE] [--status VALUE] [--ingestion-rationale VALUE] [--dry-run] [--limit N] [--next-token VALUE] [--catalog-text VALUE] [--body TEXT] [--after VALUE]` | File a catalog's sources as pending References. | editorial | MCP and CLI |
 | `papyrus references create-from-catalog-split --catalog VALUE [--config VALUE] [--status VALUE] [--reason-code VALUE] [--ingestion-rationale VALUE] [--note VALUE] [--actor VALUE] [--classifier VALUE] [--skip-existing VALUE] [--title-subtitle-enrichment VALUE] [--dry-run] [--corpus-key VALUE] [--research-corpus-key VALUE] [--news-corpus-key VALUE]` | Split a catalog into research and news corpora and file each. | operator | CLI only |
 | `papyrus references capture-transcripts [--site VALUE] [--corpus-key VALUE] [--status VALUE] [--limit N] [--pace N] [--dry-run] [--operator]` | Capture the transcripts of video References. | cli | CLI only |
 | `papyrus references capture-thumbnails [--corpus-key VALUE] [--status VALUE] [--limit N] [--pace N] [--bucket VALUE] [--identity-pool-id VALUE] [--write]` | Capture thumbnails for References that have none. | editorial | MCP and CLI |
@@ -1099,6 +1099,7 @@ Deployments, costs and site settings.
 | `papyrus system content convert-bodies [--models VALUE] [--dry-run] [--apply] [--json]` | Convert stored bodies to the current format. | operator | CLI only |
 | `papyrus system content adopt-tenant-data --tenant VALUE [--models VALUE] [--apply] [--json]` | Adopt rows written before tenants into a tenant. | operator | CLI only |
 | `papyrus system content backfill-tenant-id --tenant VALUE [--models VALUE] [--apply] [--json]` | Stamp the tenant id on rows written without one. | operator | CLI only |
+| `papyrus system content clear-tenant-id --ids VALUE [--model VALUE] [--apply] [--json]` | Clear the tenant id of named rows on a site that has no tenant. | operator | CLI only |
 | `papyrus system content convert-guideline-files [--apply] [--section VALUE] [--language VALUE]` | Convert the writing guidelines to guideline files, once. | operator | CLI only |
 | `papyrus system corpora check-local [--corpus-key VALUE] [--config VALUE] [--force] [--json]` | Check a corpus's local folder and storage against the steering config. | operator | CLI only |
 | `papyrus system corpora bootstrap-worker [--corpus-key VALUE] [--config VALUE] [--force] [--json]` | Print what a worker needs to start on a corpus. | operator | CLI only |

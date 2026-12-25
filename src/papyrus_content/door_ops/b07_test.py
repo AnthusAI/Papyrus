@@ -5,7 +5,7 @@ import json
 import pytest
 
 from papyrus_content.door_ops.door import STAFF_DOOR, run_door
-from papyrus_content.door_ops.door_fakes import DoorWorld, door_event, person
+from papyrus_content.door_ops.door_fakes import DoorWorld, door_event, person, set_shared_stack
 from papyrus_content.tenant_context import build_event_tenant_context
 
 ADMIN_PERSON = person("ada", "admin")
@@ -13,8 +13,9 @@ ADMIN_PERSON = person("ada", "admin")
 
 @pytest.fixture(autouse=True)
 def dedicated_site_without_a_tenant(monkeypatch):
-    for name in ("PAPYRUS_TENANT_ID", "PAPYRUS_TENANCY_MODE", "PAPYRUS_SINGLE_PUBLICATION_BACKEND"):
+    for name in ("PAPYRUS_TENANT_ID", "PAPYRUS_SINGLE_PUBLICATION_BACKEND"):
         monkeypatch.delenv(name, raising=False)
+    set_shared_stack(monkeypatch, False)
 
 
 @pytest.fixture()
@@ -66,7 +67,7 @@ def test_a_change_made_meanwhile_is_not_overwritten(world):
 
 
 def test_two_tenants_of_one_shared_stack_never_reach_each_others_submission(monkeypatch):
-    monkeypatch.setenv("PAPYRUS_TENANCY_MODE", "shared")
+    set_shared_stack(monkeypatch, True)
     world = DoorWorld()
     world.add_submission("form-alpha", tenantId="alpha")
     world.add_submission("form-beta", tenantId="beta")

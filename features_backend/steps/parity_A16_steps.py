@@ -1,4 +1,4 @@
-"""Steps for features_backend/site/parity-A16.feature: the A16 verbs through run_command with a fake site that enforces the group rules. No network, login or AWS."""
+"""Steps for features_backend/site/parity-a16.feature: the A16 verbs through run_command with a fake site that enforces the group rules. No network, login or AWS."""
 import boto3
 from behave import given, then, when
 

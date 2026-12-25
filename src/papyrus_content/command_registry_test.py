@@ -676,7 +676,7 @@ def test_system_read_verbs_are_reads_and_operator_verbs_are_cli_only():
     assert all(verb.access == "read" and verb.command.writes == "reads" for verb in reads)
     operators = [verb for verb in GRAMMAR if verb.cli_function.startswith("system_cli:")]
     moved_system_operator_verbs = [words for words in words_of_verbs_moved_by_parity_modules() if words.startswith("system ")]
-    assert len(operators) + len(moved_system_operator_verbs) >= 27 and len(operators) <= 27
+    assert len(operators) + len(moved_system_operator_verbs) >= 28 and len(operators) <= 28
     assert all(verb.lane == OPERATOR_WRITE and not verb.route and verb.noun == "system" for verb in operators)
     assert {verb.words for verb in GRAMMAR if verb.noun == "system" and verb.lane == OPERATOR_WRITE} - {verb.words for verb in operators} == {"system search-document rebuild", "system authority digest", "system release verify", *ANALYSIS_WRITES} - frozenset(words_of_verbs_moved_by_parity_modules())
 

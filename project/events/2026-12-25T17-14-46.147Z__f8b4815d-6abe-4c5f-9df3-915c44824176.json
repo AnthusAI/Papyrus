@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "f8b4815d-6abe-4c5f-9df3-915c44824176",
+  "issue_id": "PPY-bc8dd9db-cb78-4c4c-a7fe-3752ae1089ad",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-25T17:14:46.147Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "Skip rendering pages that cannot have changed in a refresh",
+    "description": "A Story refresh runs project(), which renders about 300 listing pages before it can tell nothing changed (four refreshes took 186 to 598 s and wrote no pages). A shortcut needs a fingerprint of what feeds each page (the Story version plus its tags, links and the versions of its translations) stored with the page and compared before rendering. Warning: a wrong or incomplete fingerprint leaves a stale page that looks current, so build it only if real build times after PRs 3127, 3128 and 3130 are live still justify it.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 3,
+    "assignee": null,
+    "parent": "PPY-5e1d47",
+    "labels": [],
+    "agent": {
+      "platform": "claude_code",
+      "model": "claude-sonnet-5-5",
+      "name": "story-wait-thread"
+    }
+  }
+}

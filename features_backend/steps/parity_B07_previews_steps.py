@@ -1,4 +1,4 @@
-"""Steps for features_backend/references/parity-B07-previews.feature: the command, the staff door's real frame and its operation on in-memory services. No network, login or AWS."""
+"""Steps for features_backend/references/parity-b07-previews.feature: the command, the staff door's real frame and its operation on in-memory services. No network, login or AWS."""
 import json
 import os
 from unittest import mock

@@ -11,6 +11,12 @@ from .door import DoorServices, RequestAlreadyRecorded
 NOW = "2026-12-25T12:00:00Z"
 SITE = "example-site"
 RUNNER_IDENTITY = {"accountId": "000000000000", "userArn": "arn:aws:sts::000000000000:assumed-role/papyrus-procedure-runner/run", "username": "AROAEXAMPLE:run"}
+SHARED_STACK_CHECKS = ("papyrus_content.tenancy.is_shared_stack", "papyrus_content.tenant_context.is_shared_stack")
+
+
+def set_shared_stack(monkeypatch: Any, shared: bool) -> None:
+    for shared_stack_check in SHARED_STACK_CHECKS:
+        monkeypatch.setattr(shared_stack_check, lambda: shared)
 
 
 class DoorWorld:

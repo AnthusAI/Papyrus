@@ -81,6 +81,6 @@ Feature: Knowledge proposals, Concepts and sections on the papyrus grammar
     Then the MCP answer succeeds and the MCP session reads "knowledge sections list-concepts --section security" naming "Some Lab"
     And the section "security" has no core concepts when the MCP session writes "knowledge sections unlink-concept --section security --concept maker--lab"
 
-  Scenario: The section commands are offered over MCP but a section seed file is not
-    Then the hosted tools offer "knowledge sections update, knowledge sections list-concepts, knowledge sections link-concept, knowledge sections unlink-concept"
-    And the hosted tools do not offer "knowledge sections import-from-file"
+  Scenario: The section commands are offered over MCP, and a section seed file goes as its text
+    Then the hosted tools offer "knowledge sections update, knowledge sections list-concepts, knowledge sections link-concept, knowledge sections unlink-concept, knowledge sections import-from-file"
+    And the hosted tools take the text of the file for "knowledge sections import-from-file" and no path

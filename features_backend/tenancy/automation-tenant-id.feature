@@ -23,6 +23,12 @@ Feature: Every automation carries its site's tenant, and rows written without on
     When the build applies the definition "rate"
     Then the build reports "rate" as unchanged and sent no write
 
+  Scenario: An operator who acts for no tenant cannot create a row the site's next deploy would stop on
+    Given the site holds the automation "digest" owned by the tenant "machines-on-machines"
+    When an operator who acts for no tenant creates the automation "hygiene"
+    Then the create is refused naming "machines-on-machines" and "PAPYRUS_TENANT_ID"
+    And no write was sent
+
   Scenario: Updating an automation that was written without a tenant stamps it
     Given the site holds the automation "digest" written without a tenant
     When an operator switches off the automation "digest"
@@ -33,6 +39,14 @@ Feature: Every automation carries its site's tenant, and rows written without on
     Given the site holds the automation "rate" written without a tenant
     When the build applies the definition "rate"
     Then the build is refused naming "rate" and "content backfill-tenant-id"
+    And no write was sent
+
+  Scenario: The deploy of a site with no tenant refuses an agent whose automation carries one, and does not send the operator to the backfill
+    Given an untenanted site backend
+    And the site holds the automation "rate" owned by the tenant "anth-us"
+    When the build applies the definition "rate"
+    Then the build is refused naming "rate" and "clear-tenant-id"
+    And the build's refusal does not name "backfill-tenant-id"
     And no write was sent
 
   Scenario: The backfill dry run reports what it would stamp and writes nothing

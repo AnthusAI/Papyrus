@@ -1,4 +1,4 @@
-"""Steps for features_backend/cli/parity-A15.feature: the A15 verbs through run_command with a fake signed-in client. No network, login or AWS."""
+"""Steps for features_backend/cli/parity-a15.feature: the A15 verbs through run_command with a fake signed-in client. No network, login or AWS."""
 import boto3
 from behave import given, then, when
 

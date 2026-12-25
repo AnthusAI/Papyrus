@@ -1,4 +1,4 @@
-"""Steps for features_backend/agents/parity-B02-hosted.feature: `procedures register` as the hosted tools run it, with a fake site and a fake checker. No network, login or AWS."""
+"""Steps for features_backend/agents/parity-b02-hosted.feature: `procedures register` as the hosted tools run it, with a fake site and a fake checker. No network, login or AWS."""
 import io
 import json
 from unittest import mock

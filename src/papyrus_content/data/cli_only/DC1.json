@@ -13,6 +13,12 @@
    "lane": "operator-write",
    "tracked": "PPY-cc018d"
   },
+  "system content clear-tenant-id": {
+   "category": "move",
+   "reason": "It counts as move until the owner makes decision DC1, and then this entry is rewritten with the outcome.",
+   "lane": "operator-write",
+   "tracked": "PPY-cc018d"
+  },
   "system content copy-backend": {
    "category": "move",
    "reason": "It counts as move until the owner makes decision DC1, and then this entry is rewritten with the outcome.",

@@ -56,5 +56,5 @@ Trend stories come from the weekly snapshot and need real news and new evidence.
 Added by scripts/generate_feature_chapters.py. Move each entry into the group it belongs to, and say in your own words what it specifies.
 
 <!-- generated:chapter-features -->
-- [Edition planning, dispatch and purge and the idea decision export run from the command line and the hosted tools on the caller's own sign-in](parity-A09.feature)
+- [Edition planning, dispatch and purge and the idea decision export run from the command line and the hosted tools on the caller's own sign-in](parity-a09.feature)
 <!-- /generated:chapter-features -->

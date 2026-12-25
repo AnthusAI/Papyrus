@@ -6,7 +6,7 @@ Feature: Every video Reference shows the video's own thumbnail, kept in our stor
   into the site's own media storage and only that copy is ever published, so a reader's browser never contacts the video platform (before or after
   the cookie banner is answered) and a takedown on the platform does not break the card. YouTube refuses cloud addresses for transcripts and
   nothing has shown that its picture host answers them, so a person signed in with "papyrus login" runs "papyrus references capture-thumbnails" on a
-  connection the platforms answer; a hosted call asks the site's staff door instead (parity-B07-thumbnails.feature). The first run is the backfill. It previews by default, finds the
+  connection the platforms answer; a hosted call asks the site's staff door instead (parity-b07-thumbnails.feature). The first run is the backfill. It previews by default, finds the
   videos through the medium index and not by scanning, does the work once for each video, records "none" for a video the platform has no picture
   for so nobody asks again, and never replaces an image an editor chose. Nothing here touches production: the site, the storage and the
   platforms are all in memory.

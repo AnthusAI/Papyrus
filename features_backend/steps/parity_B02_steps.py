@@ -1,4 +1,4 @@
-"""Steps for features_backend/agents/parity-B02.feature: the B02 verbs through run_command with a fake site that keeps procedure rows in memory. No network, login or AWS."""
+"""Steps for features_backend/agents/parity-b02.feature: the B02 verbs through run_command with a fake site that keeps procedure rows in memory. No network, login or AWS."""
 from unittest import mock
 
 import boto3

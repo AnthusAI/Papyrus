@@ -329,7 +329,8 @@ def apply_editor_correction(
             card["paper"] = paper
         from .reference_capture import completeness_signals
 
-        card["editedSignals"] = {**completeness_signals(text), "editedAt": stamp}
+        page_facts = {key: text_source[key] for key in ("pdfPageCount", "pdfEmptyPageCount") if text_source and key in text_source}
+        card["editedSignals"] = {**completeness_signals(text, pdf=page_facts or None), "editedAt": stamp}
         summary = card.get("summary") or {}
         if summary.get("text"):
             card["summary"] = {**summary, "stale": True, "staleSince": stamp}
