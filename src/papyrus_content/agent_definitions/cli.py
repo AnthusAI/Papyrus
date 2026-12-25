@@ -300,14 +300,19 @@ def listeners_command(argv: list[str], stdout: TextIO | None = None, client_fact
             # An untenanted site (Shipped, Pilobol.us) has no change feed reading an index: the feed needs PAPYRUS_TENANT_ID to find who listens.
             return finish({"ok": True, "op": "agents_listeners", "result": {"action": "skipped", "index": None},
                            "warnings": [UNTENANTED_LISTENERS]}, 0)
-        result = listeners.publish((site_store_factory or _site_store_for)(client), tenant_id, definitions, actor=release.ACTOR, apply=not (dry_run or check))
+        from papyrus_content.graphql_authoring import AUTOMATION_FIELDS
+
+        automation_ids, unregistered = release.registered_automation_ids(client.list_tenant_rows("Automation", AUTOMATION_FIELDS), definitions)
+        result = listeners.publish((site_store_factory or _site_store_for)(client), tenant_id, [item for item in definitions if item.id in automation_ids], actor=release.ACTOR,
+                                   apply=not (dry_run or check), automation_ids=automation_ids)
     except release.ReleaseError as error:
         return refuse(str(error))
     except ValueError as error:
         return refuse(str(error))
     if check and result["action"] != "unchanged":
         return refuse(f"The listener index differs from the definitions in Git ({result['action']}). The deploy writes it (papyrus procedures write-listeners).", "constraint_conflict")
-    return finish({"ok": True, "op": "agents_listeners", "result": {"action": "check" if check else "dry-run" if dry_run else "apply", "index": result}, "warnings": []}, 0)
+    warnings = [f"No automation carries the definition {name} yet, so it is left out of the listener index and nothing wakes it. Apply the definitions (papyrus procedures apply-definitions)." for name in unregistered]
+    return finish({"ok": True, "op": "agents_listeners", "result": {"action": "check" if check else "dry-run" if dry_run else "apply", "index": result}, "warnings": warnings}, 0)
 
 
 def _site_store_for(client):

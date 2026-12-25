@@ -125,10 +125,22 @@
         "model": "claude-sonnet-5-5",
         "name": "board-reconcile-2026-12-23"
       }
+    },
+    {
+      "id": "82e628ac-fefa-4528-9c90-d05e3a973570",
+      "author": "unknown",
+      "text": "2026-12-25: still blocked, and for a second reason found on Dec 24: the listener index named distinctive-ruling-copy-edit while the automation is distinctive.ruling.copy-edit, so copy-edit would not have woken for a new ruling (fixed in PR 3093, merged; the next release's deploy rewrites the index). Needs: the release, then the next TTAB ruling checked, and the six Dec 21 rulings caught up with procedures catch-up after Ryan's yes.",
+      "created_at": "2026-12-25T09:45:36.994261Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-sonnet-5-5",
+        "name": "board-reconcile-2026-12-25"
+      }
     }
   ],
   "created_at": "2026-12-12T06:24:51.666199Z",
-  "updated_at": "2026-12-23T23:56:45.067971Z",
+  "updated_at": "2026-12-25T09:45:37.010689Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
