@@ -205,6 +205,8 @@ class FakeCyclotron:
         self.confidence = {}                  # (itemId, pub) -> confidence the machine API reports
         self.post_override, self.poll_override = {}, {}
         self.feedback_override = None
+        self.feedback_conflict_request_ids = set()
+        self.feedback_conflicts_next = 0
         self.status_answers = {}              # pub -> (status, body) for the read-only `status` operation; default is a fresh snapshot
         self.prime_rubric_answers = {}          # pub -> (status, body) for `primeRubric`; the default is a lab that does not know the operation yet
         self.prime_rubric_bodies = []
@@ -289,6 +291,9 @@ class FakeCyclotron:
                 self.set_item_text_bodies.append((pub, data))
                 return self.set_item_text_answers.get(pub) or (400, {"detail": "publication contract with a machine request id required"})
             if data["operation"] == "feedback":
+                if data["requestId"] in self.feedback_conflict_request_ids or self.feedback_conflicts_next > 0:
+                    self.feedback_conflicts_next = max(self.feedback_conflicts_next - 1, 0)
+                    return FEEDBACK_CONFLICT
                 return self.feedback_override or (200, {"status": "recorded", "feedbackId": "fb-" + data["requestId"][:8]})
             if pub in self.post_override:
                 return self.post_override[pub]
@@ -4080,3 +4085,37 @@ def test_a_site_with_many_votes_stops_at_its_share_so_the_next_site_is_reached(t
     sites = result["sites"]
     assert sites["anth-us"]["leftOver"] > 0 and sites["anth-us"]["stoppedBy"] == "site_share"
     assert sites["p-apyr-us"]["sent"] == 1 and result["status"] in ("partial", "stopped")
+
+
+def test_a_changed_label_the_lab_holds_otherwise_is_sent_again_as_a_correction_under_an_id_derived_from_the_new_vote(table):
+    from papyrus_content.monitoring_router import correction_request_id
+    store, cyclotron = delivered_table(table)
+    assert feedback_run(table, store, cyclotron, {"reference-anth-us-101": ref("accepted", "user:s")})["feedback"]["sent"] == 1
+    changed = {"reference-anth-us-101": ref("rejected", "user:s", at="2026-10-22T01:00:00Z")}
+    cyclotron.feedback_conflicts_next = 1
+    corrected = feedback_run(table, store, cyclotron, changed, now=5100)["feedback"]
+    assert corrected["sent"] == 1 and corrected["conflict"] == 0 and corrected["sites"]["anth-us"]["corrected"] == 1
+    refused, correction = feedback_posts(cyclotron)[-2][2], feedback_posts(cyclotron)[-1][2]
+    assert correction["requestId"] == correction_request_id(refused["requestId"], correction["payload"]["label"], None)
+    assert correction["requestId"] != refused["requestId"] and correction["payload"]["label"] == refused["payload"]["label"]
+    receipts = {value["requestId"]: value for key, value in table.items.items() if key[1].startswith("FB#")}
+    assert receipts[refused["requestId"]]["outcome"] == "conflict" and receipts[refused["requestId"]]["correctedBy"] == correction["requestId"]
+    assert receipts[correction["requestId"]]["outcome"] == "sent" and receipts[correction["requestId"]]["correctionOf"] == refused["requestId"]
+    posts = len(feedback_posts(cyclotron))
+    again = feedback_run(table, store, cyclotron, changed, now=5200)["feedback"]
+    assert again["sent"] == 0 and again["unchanged"] == 1 and len(feedback_posts(cyclotron)) == posts
+
+
+def test_a_vote_whose_only_difference_is_a_revision_is_one_conflict_and_never_sent_again_as_a_correction(table):
+    store, cyclotron = delivered_table(table)
+    refs = {"reference-anth-us-101": ref("accepted", "user:s")}
+    assert feedback_run(table, store, cyclotron, refs)["feedback"]["sent"] == 1
+    request_id = feedback_posts(cyclotron)[0][2]["requestId"]
+    cyclotron.feedback_conflict_request_ids.add(request_id)
+    receipt_key = next(key for key in table.items if key[1] == f"FB#{request_id}")
+    table.items[receipt_key] = {**table.items[receipt_key], "outcome": "pending", "itemRevision": 99}
+    result = feedback_run(table, store, cyclotron, refs, now=5100)["feedback"]
+    assert result["conflict"] == 1 and result["sent"] == 0 and result["sites"]["anth-us"]["corrected"] == 0
+    assert len(feedback_posts(cyclotron)) == 2
+    assert table.items[receipt_key]["outcome"] == "conflict" and table.items[receipt_key]["changed"]["itemRevision"] is True
+    assert table.items[receipt_key]["changed"]["label"] is False and table.items[receipt_key]["changed"]["comment"] is False

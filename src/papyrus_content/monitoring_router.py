@@ -345,6 +345,26 @@ class ItemRetryLater(ItemInvalid):
     4xx the contract does not name). Nothing ran at the lab, so the story backs off and is asked again on a later run."""
 
 
+
+def comment_digest(explanation: str) -> str | None:
+    return sha256(explanation.encode()).hexdigest() if explanation else None
+
+
+def correction_request_id(original_request_id: str, label: str, digest: str | None) -> str:
+    return sha256("\n".join([original_request_id, "correction", label, digest or ""]).encode()).hexdigest()
+
+
+def changed_vote_fields(before: dict, now: dict) -> dict:
+    """Which parts of the vote differ from the one this row last sent. A part the earlier receipt did not record is not counted as changed."""
+    if not before:
+        return {"label": False, "comment": False, "itemRevision": False, "bindingRevision": False}
+    comment_changed = (before["commentDigest"] != now["commentDigest"]) if "commentDigest" in before else (
+        "explained" in before and bool(before["explained"]) != bool(now["explained"]))
+    return {"label": "label" in before and before["label"] != now["label"], "comment": comment_changed,
+            "itemRevision": "itemRevision" in before and before["itemRevision"] != now["itemRevision"],
+            "bindingRevision": "bindingRevision" in before and before["bindingRevision"] != now["bindingRevision"]}
+
+
 class FeedbackConflict(ItemInvalid):
     """409 "feedback identity has different content": the lab already holds a vote of this reviewer on this item with other content. It will not change by asking
     again, so the vote is recorded once as a conflict and left."""
@@ -3388,7 +3408,7 @@ class Router:
 
     @staticmethod
     def new_feedback_site() -> dict:
-        return {"votes": 0, "examined": 0, "sent": 0, "alreadySent": 0, "invalid": 0, "conflict": 0, "stale": 0, "pending": 0, "failed": 0, "leftOver": 0,
+        return {"votes": 0, "examined": 0, "sent": 0, "alreadySent": 0, "invalid": 0, "conflict": 0, "corrected": 0, "stale": 0, "pending": 0, "failed": 0, "leftOver": 0,
                 "skippedByReason": {}, "stoppedBy": None, "unreadable": False}
 
     @staticmethod
@@ -3400,7 +3420,7 @@ class Router:
 
     def log_feedback_site(self, publication: dict, site: dict) -> None:
         print(json.dumps({"feedback": "site", "publicationId": publication["publicationId"], "votes": site["votes"], "examined": site["examined"], "sent": site["sent"],
-                          "alreadySent": site["alreadySent"], "invalid": site["invalid"], "conflict": site["conflict"], "stale": site["stale"], "pending": site["pending"],
+                          "alreadySent": site["alreadySent"], "invalid": site["invalid"], "conflict": site["conflict"], "corrected": site["corrected"], "stale": site["stale"], "pending": site["pending"],
                           "failed": site["failed"], "leftOver": site["leftOver"], "waiting": self.feedback_waiting_of(site), "skipped": site["skippedByReason"],
                           "stoppedBy": site["stoppedBy"]}, sort_keys=True))
 
@@ -3748,7 +3768,8 @@ class Router:
         receipt = {"pk": pk(self.monitor_id), "sk": f"FB#{body['requestId']}", "requestId": body["requestId"],
                    "publicationId": publication["publicationId"], "referenceId": row["referenceId"],
                    "curationStatus": status, "label": label, "output": row["output"], "itemId": row["itemId"],
-                   "explained": bool(explanation), "itemRevision": body["payload"]["itemRevision"], "sentAt": _iso(self.now), "runId": self.run_id}
+                   "explained": bool(explanation), "itemRevision": body["payload"]["itemRevision"], "sentAt": _iso(self.now), "runId": self.run_id,
+                   "commentDigest": comment_digest(explanation), "bindingRevision": str(body["payload"]["bindingRevision"])}
         try:
             response = self.cyclotron.feedback(publication["publicationId"], body)
         except ItemRefused as error:
@@ -3756,13 +3777,7 @@ class Router:
             self.store.put_any(self.monitor_id, self.settled(row, "refused"))
             return "invalid"
         except FeedbackConflict as error:
-            earlier = self.store.get_any(self.monitor_id, f"FB#{row['feedbackRequestId']}") if row.get("feedbackRequestId") else None
-            before = {key: earlier[key] for key in ("requestId", "curationStatus", "label", "explained", "itemRevision", "sentAt") if earlier and key in earlier}
-            print(json.dumps({"feedback": "conflict", "publicationId": publication["publicationId"], "referenceId": row["referenceId"], "reason": short(error),
-                              "now": {"label": label, "explained": bool(explanation), "itemRevision": body["payload"]["itemRevision"]}, "before": before}))
-            self.store.put_any(self.monitor_id, {**receipt, "outcome": "conflict", "code": str(error), **({"earlier": before} if before else {})})
-            self.store.put_any(self.monitor_id, self.settled(row, "conflict"))
-            return "conflict"
+            return self.feedback_after_conflict(publication, row, body, receipt, error, site)
         except ItemInvalid as error:
             self.store.put_any(self.monitor_id, {**receipt, "outcome": "invalid", "code": str(error)})
             self.store.put_any(self.monitor_id, self.settled(row, "invalid"))
@@ -3782,6 +3797,42 @@ class Router:
                                                           and isinstance(response[k], (str, bool, int))}})
         self.store.put_any(self.monitor_id, self.settled(row, "sent") | {"feedbackRequestId": body["requestId"], "feedbackAt": _iso(self.now)})
         return "sent"
+
+    def feedback_after_conflict(self, publication: dict, row: dict, body: dict, receipt: dict, error: Exception, site: dict | None) -> str:
+        """The lab holds a vote under this request id with other content. When the label or the comment really differs from the vote this row last
+        sent, the editor changed their mind and the new vote goes as a correction under its own request id (derived from the corrected content, so a
+        retry of the same correction is the same request). When only a revision differs the lab keeps the vote it has: one conflict receipt, nothing more."""
+        earlier = self.store.get_any(self.monitor_id, f"FB#{row['feedbackRequestId']}") if row.get("feedbackRequestId") else None
+        before = {key: earlier[key] for key in ("requestId", "curationStatus", "label", "explained", "commentDigest", "itemRevision", "bindingRevision", "sentAt") if earlier and key in earlier}
+        now = {"label": body["payload"]["label"], "explained": "comment" in body["payload"], "commentDigest": receipt["commentDigest"],
+               "itemRevision": body["payload"]["itemRevision"], "bindingRevision": str(body["payload"]["bindingRevision"])}
+        differs = changed_vote_fields(before, now)
+        print(json.dumps({"feedback": "conflict", "publicationId": publication["publicationId"], "referenceId": row["referenceId"], "reason": short(error),
+                          "now": now, "before": before, "changed": differs}))
+        if differs["label"] or differs["comment"]:
+            correction = {**body, "requestId": correction_request_id(body["requestId"], now["label"], now["commentDigest"])}
+            validate_request(correction)
+            corrected_receipt = {**receipt, "sk": f"FB#{correction['requestId']}", "requestId": correction["requestId"], "correctionOf": body["requestId"]}
+            try:
+                response = self.cyclotron.feedback(publication["publicationId"], correction)
+            except ItemUncertain as uncertain:
+                print(json.dumps({"feedback": "uncertain", "publicationId": publication["publicationId"], "referenceId": row["referenceId"], "reason": short(uncertain)}))
+                return "pending"
+            except ItemInvalid as refusal:
+                self.store.put_any(self.monitor_id, {**receipt, "outcome": "conflict", "code": str(error), "correctionRefused": str(refusal)[:300], "earlier": before, "changed": differs})
+                self.store.put_any(self.monitor_id, self.settled(row, "conflict"))
+                return "conflict"
+            self.store.put_any(self.monitor_id, {**corrected_receipt, "outcome": "sent",
+                                                 "response": {k: response[k] for k in ("status", "feedbackId", "accepted") if k in response and isinstance(response[k], (str, bool, int))}})
+            self.store.put_any(self.monitor_id, {**receipt, "outcome": "conflict", "code": str(error), "correctedBy": correction["requestId"], "earlier": before, "changed": differs})
+            self.store.put_any(self.monitor_id, self.settled(row, "sent") | {"feedbackRequestId": correction["requestId"], "feedbackAt": _iso(self.now)})
+            if site is not None:
+                site["corrected"] += 1
+            print(json.dumps({"feedback": "corrected", "publicationId": publication["publicationId"], "referenceId": row["referenceId"], "changed": differs}))
+            return "sent"
+        self.store.put_any(self.monitor_id, {**receipt, "outcome": "conflict", "code": str(error), "earlier": before, "changed": differs})
+        self.store.put_any(self.monitor_id, self.settled(row, "conflict"))
+        return "conflict"
 
     @staticmethod
     def count_feedback_skip_into(site: dict | None, reason: str) -> None:
