@@ -659,7 +659,7 @@ class AsynchronousPublishTest(LockTableCase):
         real_check = handler.freshness_check
         printed: list[str] = []
         asked_before = len(self.scheduled)
-        with mock.patch.dict("os.environ", {"PAPYRUS_TENANCY_MODE": "shared"}), \
+        with mock.patch("papyrus_content.tenancy.is_shared_stack", return_value=True), \
                 mock.patch("builtins.print", side_effect=lambda *args, **kwargs: printed.append(" ".join(map(str, args)))), \
                 mock.patch.object(handler, "freshness_check", side_effect=lambda jobs: real_check(jobs, clock=lambda: paused_at + 3 * 60)):
             handler.handler({"projectionTask": {"task": "freshness-check"}}, None)
