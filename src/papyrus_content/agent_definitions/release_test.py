@@ -17,6 +17,9 @@ class Site:
     def list_tenant_rows(self, model, fields):
         return list(self.rows.values())
 
+    def list_row_owners(self, model, **ignored):
+        return [{"id": row["id"], "tenantId": row.get("tenantId")} for row in self.rows.values()]
+
     def get_record(self, model, record_id):
         return self.rows.get(record_id)
 

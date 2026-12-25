@@ -21,6 +21,19 @@ def record(**changes):
     return au.read_record(fx.automation_row(**changes))
 
 
+def test_a_client_for_no_tenant_refuses_to_create_a_row_on_a_site_whose_automations_belong_to_a_tenant():
+    client = FakeAuthoringClient({"Automation": [{**fx.automation_row(id="hygiene"), "tenantId": "anthus"}]})
+    with pytest.raises(AutomationError, match="belong to the tenant anthus.*PAPYRUS_TENANT_ID"):
+        au.create_automation(client, FIELDS, actor="a")
+    assert client.write_calls() == []
+
+
+def test_a_client_for_no_tenant_still_creates_a_row_on_a_site_with_no_tenant():
+    client = FakeAuthoringClient({"Automation": [fx.automation_row(id="hygiene")]})
+    au.create_automation(client, FIELDS, actor="a")
+    assert [c for c in client.write_calls()] == [("create", "Automation", "distinctive.ttab")]
+
+
 # --- the record rules ------------------------------------------------------------------------------------
 
 

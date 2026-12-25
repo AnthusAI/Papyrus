@@ -23,6 +23,12 @@ Feature: Every automation carries its site's tenant, and rows written without on
     When the build applies the definition "rate"
     Then the build reports "rate" as unchanged and sent no write
 
+  Scenario: An operator who acts for no tenant cannot create a row the site's next deploy would stop on
+    Given the site holds the automation "digest" owned by the tenant "machines-on-machines"
+    When an operator who acts for no tenant creates the automation "hygiene"
+    Then the create is refused naming "machines-on-machines" and "PAPYRUS_TENANT_ID"
+    And no write was sent
+
   Scenario: Updating an automation that was written without a tenant stamps it
     Given the site holds the automation "digest" written without a tenant
     When an operator switches off the automation "digest"

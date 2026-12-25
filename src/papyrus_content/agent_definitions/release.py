@@ -27,7 +27,7 @@ from pathlib import Path
 from typing import Iterable, Any
 
 from ..graphql_authoring import AUTOMATION_FIELDS
-from ..automations import AutomationError, build_record, read_record, stored_payload
+from ..automations import AutomationError, build_record, read_record, refuse_unstamped_row_on_a_tenanted_site, stored_payload
 from ..procedure_deploy import ProcedureDeployError, load_site_registry
 from ..procedure_registry import registered_kinds
 from . import definition as agent_definition
@@ -169,6 +169,7 @@ def apply_release(client, definitions: list[Definition], procedures: set[str], *
         if entry.status == "new":
             record = build_record({"id": item.id, "title": item.id, "enabled": False, "trigger": _trigger(item), "procedureKey": item.data["procedure"]},
                                   actor=ACTOR, now=now)
+            refuse_unstamped_row_on_a_tenanted_site(client)
             client.create_record("Automation", stored_payload(record))
         if entry.status in ("new", "changed"):
             register(client, entry.target, item, actor=ACTOR, apply=True, now=now)
