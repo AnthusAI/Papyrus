@@ -1,0 +1,30 @@
+{
+  "id": "PPY-e6359682-d633-419e-88ef-2dad2cb0543f",
+  "title": "Group 4: page refresh, pages inspect and publishing health without AWS",
+  "description": "system pages rerender/inspect/update-live/project and search-document rebuild for editors and the page-refresh skill.",
+  "type": "task",
+  "status": "closed",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-fd60dc4e-c3c0-4d62-9dbb-83b760f61c2a",
+  "labels": [
+    "cli-mcp-parity"
+  ],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "05123430-103b-4b47-91c7-cdcc4a4966e4",
+      "author": "unknown",
+      "text": "Replaced by the 59 work items of plan-v2 under PPY-fd60dc.",
+      "created_at": "2026-12-25T16:11:55.700125Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-12-25T15:41:48.489917Z",
+  "updated_at": "2026-12-25T16:11:55.885134Z",
+  "closed_at": "2026-12-25T16:11:55.884777Z",
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

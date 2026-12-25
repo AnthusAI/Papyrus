@@ -5,7 +5,7 @@ words after them, unparsed, to the function they always ran; ``--help`` on one p
 """
 from ._flag_types import POSITIVE_COUNT, REPEATED_TEXT, SWITCH, TEXT, TRUE_OR_FALSE, WHOLE_NUMBER
 from ._wrapped import wrapped
-from ..command_registry import OPERATOR_WRITE, Group, Verb, RID
+from ..command_registry import OPERATOR_WRITE, Group, Positional, Verb, RID
 
 GROUP = Group("monitors", "Automation", "What monitors collect.", ("Discover", "Operate"), cli_migrated=True)
 
@@ -37,6 +37,15 @@ VERBS: tuple[Verb, ...] = (
          ("papyrus monitors enable news-mom",), positionals=(RID,)),
     Verb("monitors:disable", "monitors", "disable", "Operate", "Stop a monitor from running.", "Disables the monitor: it is skipped, even by a manual run, until it is enabled again.",
          ("papyrus monitors disable news-mom",), positionals=(RID,)),
+    Verb("monitors:pause", "monitors", "pause", "Operate", "Stop one site's deliveries from a monitor, or from every monitor.",
+         "Sets only `paused` on that publication's routing entry, on the monitor named by --monitor or on every monitor that routes to it. Every other site's entry is left exactly as it is. "
+         "--dry-run lists what would change and writes nothing; otherwise --reason is required and is recorded with who made the change. Nothing already stored is deleted: deliveries still waiting stay "
+         "as they are and carry on after `monitors resume`. A site admin pauses their own site; any other site needs an admin with --scope all.",
+         ("papyrus monitors pause data-parade --dry-run", 'papyrus monitors pause data-parade --monitor web-data-parade --reason "the old site is gone" --scope all'),
+         positionals=(Positional("publication", "publication"),)),
+    Verb("monitors:resume", "monitors", "resume", "Operate", "Let a site receive deliveries from a monitor again.",
+         "The reverse of `monitors pause`: sets only `paused` back to false on that publication's routing entry, on one monitor or every monitor that holds it, with the same dry run, reason and rights.",
+         ("papyrus monitors resume data-parade --dry-run",), positionals=(Positional("publication", "publication"),)),
     Verb("monitors:show", "monitors", "show", "Discover", "Read one monitoring feed.", "Read one monitoring feed by its id, as monitors list shows it.", ("papyrus monitors show hn",), positionals=(RID,)),
 )
 

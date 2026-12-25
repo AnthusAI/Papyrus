@@ -6,6 +6,10 @@ One page for the whole Cyclotron integration. It replaces the former
 verification log lives in
 [archive/priming-acceptance-evidence-2026-10.md](archive/priming-acceptance-evidence-2026-10.md).
 
+## The boundary: Cyclotron classifies, Papyrus is a caller
+
+Cyclotron decides about items and learns from reviews; it knows nothing about newsrooms. Papyrus is one caller among others (email filtering and lead scoring are the next), so everything Papyrus sends is in classification terms: an item with text, a label, a rubric, a review from a reviewer at a caller, on a binding's output. Mission, policy, Story, Section and editor stay inside Papyrus, which turns them into a question, a rubric or a label before they leave. A rubric written from a site's texts only primes an empty rubric or one still exactly as primed; once votes have changed it, new text is a hint to the next retrain and never replaces it. Cyclotron's side of this is in its `docs/general-decision-engine.md`; Papyrus moving to the neutral names (contract `cyclotron-decision/v1`, `bindingId`, `caller` and `reviewer`) is step 3 there. The board: epic PPY-be8bc5.
+
 Engine guide: [Cyclotron docs/embedding.md](https://github.com/AnthusAI/Cyclotron/blob/main/docs/embedding.md).
 Plan: `project/wiki/cyclotron-integration.md`, epic PPY-b0396fee. Priming
 stories: PPY-7227acea (priming), PPY-200acd (proof, under epic PPY-7a0ac8).

@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "event_id": "22e02404-1245-4e73-983c-f73f92243812",
+  "issue_id": "PPY-be8bc5b7-9d36-42e1-bcc8-acf0a5aaab0c",
+  "event_type": "field_updated",
+  "occurred_at": "2026-12-25T15:37:21.702Z",
+  "actor_id": "unknown",
+  "payload": {
+    "changes": {
+      "description": {
+        "from": "Ryan, 2026-12-25: Cyclotron is about classification; Papyrus is one example of how to use it. Accepted boundary: Cyclotron's docs/general-decision-engine.md (2026-10-29). Each move below keeps live sites working while both sides change, and the moves that can change a trained classifier's decisions come last. Cyclotron must keep accepting meanwhile: contract cyclotron-publication/v1 beside cyclotron-decision/v1; /machine/publications routes beside /machine/bindings; publicationId beside bindingId; the old editor feedback field beside caller and reviewer; the Python publication_lab names (PublicationAccess, PublicationError, HTTPPublicationClient, create_publication_host, CAPABILITIES) as aliases; the 'publication binding changed' error text; the X-Papyrus-Publication and X-Papyrus-Binding headers and /api/newsroom/curation/priming; and the item field 'source' and today's question texts, until Papyrus's replay shows no change in decisions.",
+        "to": "Ryan, 2026-12-25: Cyclotron is about classification; Papyrus is one example of how to use it. Accepted boundary: Cyclotron's docs/general-decision-engine.md (2026-10-29). Each move below keeps live sites working while both sides change; the one that can change trained classifiers (question texts) comes last. Item field renames (source, text, title, summary) are off the plan: they could force new decisions and retraining; a neutral name, if ever wanted, is translated by the Papyrus adapter while the old field names keep being sent. Cyclotron has confirmed it keeps accepting, until our priming path has moved and is live on every site and then for one more release: contract cyclotron-publication/v1 beside cyclotron-decision/v1, /machine/publications routes, publicationId beside bindingId, the old editor feedback field, the decision_flywheel.publication_lab Python names, the 'publication binding changed' text, the X-Papyrus-Publication and X-Papyrus-Binding headers and /api/newsroom/curation/priming, and today's question texts."
+      }
+    }
+  }
+}

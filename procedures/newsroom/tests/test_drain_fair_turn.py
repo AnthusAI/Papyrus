@@ -89,6 +89,31 @@ def test_a_background_lease_defers_for_a_standing_marker_then_goes_on_when_it_ex
     assert world.owner() == "other" and world.now > 1_000_003   # it waited for the marker's own wait to run out, not for ever
 
 
+def test_a_background_lease_does_not_defer_to_a_marker_when_a_story_has_waited_too_long(world):
+    world.lease("update", interactive=True, wait_seconds=60)._mark_waiting(world.now)
+    story_build = world.lease("story", wait_seconds=20)
+    story_build.outranks_waiting_marker = lambda: True
+    story_build.acquire()
+    assert world.owner() == "story" and world.now == 1_000_000.0   # it took the free lease at once, with the marker standing
+
+
+def test_a_drain_does_not_yield_to_a_waiting_refresh_while_a_story_has_waited_too_long(world):
+    drain = world.lease("drain")
+    drain.acquire()
+    world.lease("update", interactive=True, wait_seconds=25)._mark_waiting(world.now)
+    drain.outranks_waiting_marker = lambda: True
+    assert drain.yield_to_interactive() is False and world.owner() == "drain"
+
+
+def test_the_oldest_queued_story_is_what_decides_a_story_has_waited_too_long():
+    import time as real_time
+
+    asked = {"story-1": real_time.time() - 400, "story-2": real_time.time() - 10}
+    jobs = SimpleNamespace(queued_items=lambda: {"story-1", "story-2", "__item-pages__", "__task__abc"}, requested_at=lambda items: {item: asked[item] for item in items})
+    assert handler.oldest_story_wait_seconds(jobs) >= 400
+    assert handler.oldest_story_wait_seconds(SimpleNamespace(queued_items=lambda: {"__item-pages__"}, requested_at=lambda items: {})) == 0.0
+
+
 def test_yield_to_interactive_lets_the_waiting_task_have_its_turn_first(world):
     drain = world.lease("drain")
     drain.acquire()

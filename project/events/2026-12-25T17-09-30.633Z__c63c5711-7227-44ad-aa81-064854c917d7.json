@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "c63c5711-7227-44ad-aa81-064854c917d7",
+  "issue_id": "PPY-0a8f90cf-1a84-463e-b820-ba0051dc7764",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-25T17:09:30.633Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "Alarm on the lost-follow-up log lines",
+    "description": "The log line papyrus_publish_drain_not_scheduled hid the 2026-12-25 stall: the freshness sweep could not ask for a drain (TenantContextRefusal) and nothing paged. Add a log-metric alarm on papyrus_publish_drain_not_scheduled and on papyrus_freshness_sweep_cannot_schedule_on_shared_stack, so a waiting list that nobody acts on is paged.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-5e1d47",
+    "labels": [],
+    "agent": {
+      "platform": "claude_code",
+      "model": "claude-sonnet-5-5",
+      "name": "story-wait-thread"
+    }
+  }
+}

@@ -117,12 +117,15 @@ def help_says(context):
         assert "sign-in only (papyrus login)" in lane, (verb.route, lane)
 
 
-@then("no other command is marked sign-in only")
-def others_not(context):
+@then("every other command marked sign-in only says so in its help too")
+def others_say_so(context):
     from papyrus_content.command_registry import GRAMMAR
+    from papyrus_content.grammar_help import _cli_lane
 
-    marked = {verb.route for verb in GRAMMAR if verb.sign_in_only}
-    assert marked == context.picture_routes, sorted(marked ^ context.picture_routes)
+    marked = {verb.route: verb for verb in GRAMMAR if verb.sign_in_only}
+    assert context.picture_routes <= set(marked), sorted(context.picture_routes - set(marked))
+    for route, verb in marked.items():
+        assert "sign-in only (papyrus login)" in _cli_lane(verb), (route, _cli_lane(verb))
 
 
 @then("the answer is not the AWS lane refusal")

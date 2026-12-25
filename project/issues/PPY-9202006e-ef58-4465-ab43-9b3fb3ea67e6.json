@@ -1,0 +1,23 @@
+{
+  "id": "PPY-9202006e-ef58-4465-ab43-9b3fb3ea67e6",
+  "title": "[DC3] Confirm the one-off migrations ran everywhere, without AWS",
+  "description": "Plan: /mnt/project-files/cli-mcp-parity/plan-v2.md. Key DC3, phase 2, kind decision, parallel group P2.\n\nVerbs (0): \n\nMay touch: project files: cli-mcp-parity/migrations-confirmed.md (not in the repository)\nMust not touch: src/\n\nAcceptance: For every verb of D01 to D04: its dry run (through the adapter, as a site admin, on each of the five sites) reports nothing left to do, each site's pinned version is at or past the release that needed it, and no guide or skill still tells anyone to run it. The table (verb, site, date, result) is posted on the board item. A verb that still has work on a site is run there first (as admin, through the adapter) or leaves the delete item for a group item.\n\nRisk: The dry runs read whole tables: admin only, one site at a time.\nDepends on: GW3",
+  "type": "task",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-fd60dc4e-c3c0-4d62-9dbb-83b760f61c2a",
+  "labels": [
+    "cli-mcp-parity",
+    "phase-2"
+  ],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-25T16:11:33.763875Z",
+  "updated_at": "2026-12-25T16:11:33.764720Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

@@ -245,6 +245,16 @@ def test_monitors_list_pages_each_section_and_show_finds_one_feed(monkeypatch):
         as_tool(IAM_OPERATOR, "monitors_list", {}, adapter)
 
 
+def test_monitors_pause_and_resume_send_only_the_named_change_through_the_data_api():
+    sent = []
+    client = Client(MonitorsChange=lambda variables: sent.append(variables) or answered("monitorsChange", {"publication": "old", "changed": []}))
+    adapter = staff(client)
+    as_tool(PERSON, "monitors_pause", {"publication": "old", "dryRun": True, "scope": "all"}, adapter)
+    as_tool(PERSON, "monitors_resume", {"publication": "old", "monitor": "m1", "reason": "back"}, adapter)
+    assert [(v["op"], json.loads(v["input"]), v["scope"]) for v in sent] == [
+        ("pause-site", {"publication": "old", "dryRun": True}, "all"), ("resume-site", {"publication": "old", "monitor": "m1", "reason": "back"}, "publication")]
+
+
 # --- assignments -----------------------------------------------------------------------------------------------------------------------------
 
 def test_assignment_create_research_reporting_and_handoff(monkeypatch):

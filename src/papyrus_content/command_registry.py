@@ -206,6 +206,8 @@ REGISTRY: tuple[RegisteredCommand, ...] = (
              {"offset": {"type": "integer", "minimum": 0}, "length": {"type": "integer", "minimum": 1, "maximum": 50000}}),
     _command("references", "create", STAFF, "reference_add", {"url": {**STRING, "maxLength": 4096}, "title": {**STRING, "maxLength": 1000}, "rationale": {**STRING, "maxLength": 4000}},
              {"stars": STARS, "section": STRING}, writes="writes"),
+    _command("references", "uploads-create", STAFF, "reference_upload_create", {**LINEAGE, "filename": STRING, "byteSize": {"type": "integer", "minimum": 1}, "sha256": STRING}, writes="writes"),
+    _command("references", "attach-pdf", STAFF, "reference_attach_pdf", LINEAGE, {"upload": STRING, "dryRun": {"type": "boolean"}}, writes="writes", operator_extra={"file": STRING}),
     _command("references", "clear-rating", STAFF, "reference_clear_rating", REVISION, writes="writes"),
     _command("references", "set-section", STAFF, "reference_set_section", REVISION,
              {"section": STRING, "clear": {"type": "boolean"}}, writes="writes"),

@@ -393,3 +393,71 @@ def test_a_link_a_person_pointed_somewhere_else_is_not_repointed():
     site.qualified = [dataclasses.replace(story("tide-tables", 5), url=f"{ORIGIN}/posts/a1b2c3d4/proper-title")]
     site.run()
     assert "[Their pick](https://elsewhere.example/their-page) Words." in site.deliveries.text(issue(site))
+
+# --- who decides how an issue is approved ----------------------------------------------------------------------------------------------------------------
+
+
+def run_with_announce_rung(site, announce_rung, newsletter_rung="draft"):
+    return assembler.assemble(site.services, policy_rung=lambda list_id: newsletter_rung, announce_rung=lambda list_id: announce_rung, now=NOW)
+
+
+def approval_of_issue(list_rung, announce_rung, newsletter_rung="draft"):
+    site = Site(lists=document(rung=list_rung) if list_rung else document_without_rung(), qualified=[story("tide-tables")])
+    run_with_announce_rung(site, announce_rung, newsletter_rung)
+    return issue(site)["approval"]
+
+
+def document_without_rung():
+    entry = {"name": "Weekly", "cadence": "weekly", "sendAt": {"day": "monday", "time": "04:00"}, "timeZone": "America/New_York",
+             "rule": {"sections": [], "types": [], "tags": [], "minStars": 3}, "workingDocument": "delivery", "template": "roundup", "agent": "assembler"}
+    return validate_document({"schemaVersion": 1, "lists": {"weekly": entry}})
+
+
+def test_an_issue_goes_on_its_own_when_the_sites_announce_review_allows_it_and_a_person_set_the_lists_rung_even_though_the_assembler_only_drafts():
+    assert approval_of_issue("publish_soft", "publish_soft", newsletter_rung="draft") == records.SOFT
+
+
+def test_a_list_can_only_narrow_the_sites_review_never_widen_it():
+    assert approval_of_issue("publish_soft", "prepare") == records.HARD
+    assert approval_of_issue("prepare", "publish_soft") == records.HARD
+
+
+def test_a_list_that_names_no_rung_is_released_by_a_person_whatever_the_site_allows():
+    assert approval_of_issue(None, "publish_soft") == records.HARD
+    assert approval_of_issue(None, "publish_auto") == records.HARD
+
+
+def test_without_a_site_review_given_an_issue_is_released_by_a_person():
+    site = Site(lists=document(rung="publish_soft"), qualified=[story("tide-tables")])
+    site.run(rung="draft")
+    assert issue(site)["approval"] == records.HARD
+
+
+def test_the_assemblers_own_rung_still_decides_whether_it_writes_anything():
+    site = Site(lists=document(rung="publish_soft"), qualified=[story("tide-tables")])
+    (done,) = run_with_announce_rung(site, "publish_soft", newsletter_rung="propose")
+    assert done.code == "rung_below_draft" and site.announcements.by_dedupe_key(KEY) is None
+
+
+def announce_rung_under(entry):
+    from papyrus_content.agent_policy.resolve import PolicyState
+
+    run = SimpleNamespace(policy=PolicyState(3, {"schemaVersion": 1, "site": {}, "agents": {"announce": entry}}))
+    return assembler.announce_rung_of(run)("weekly")
+
+
+def test_the_sites_review_is_read_from_the_announce_responsibility_for_the_lists_email():
+    assert announce_rung_under({"rung": "publish_soft"}) == "publish_soft"
+    assert announce_rung_under({"rung": "prepare"}) == "prepare"
+
+
+def test_when_announcing_is_off_or_paused_an_issue_is_released_by_a_person():
+    assert announce_rung_under({"rung": "off"}) == "prepare"
+    assert announce_rung_under({"rung": "publish_soft", "paused": True, "pausedReason": "Checking"}) == "prepare"
+
+
+def test_a_site_with_no_announce_policy_at_all_releases_issues_by_a_person():
+    from papyrus_content.agent_policy.resolve import PolicyState
+
+    run = SimpleNamespace(policy=PolicyState(0, {"schemaVersion": 1, "site": {}, "agents": {}}))
+    assert assembler.announce_rung_of(run)("weekly") == "prepare"

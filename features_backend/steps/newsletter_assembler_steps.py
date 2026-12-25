@@ -122,9 +122,9 @@ def _open(context, rung, working, *, list_id="weekly", cadence="weekly", send_at
     context.deliveries = Deliveries(backend, MemoryDeliveryFiles(backend))
     context.announcements = Announcements(backend, context.deliveries)
     entry = {"name": list_id.title(), "cadence": cadence, "sendAt": send_at or {"day": "monday", "time": "04:00"}, "timeZone": "America/New_York", "rule": {"sections": [], "types": [], "tags": [], "minStars": 3},
-             "workingDocument": working, "template": "roundup", "agent": "assembler", **({"issueType": "roundup_issue"} if working == "story" else {})}
+             "workingDocument": working, "template": "roundup", "agent": "assembler", "rung": rung, **({"issueType": "roundup_issue"} if working == "story" else {})}
     context.asm_lists = validate_document({"schemaVersion": 1, "lists": {list_id: entry}})
-    context.asm_policy = {"schemaVersion": 1, "agents": {"newsletter": {"rung": rung}}}
+    context.asm_policy = {"schemaVersion": 1, "agents": {"newsletter": {"rung": rung}, "announce": {"rung": rung}}}
     context.asm_qualified, context.asm_asked, context.asm_answers, context.asm_decisions = [], [], [], []
     context.asm_list_id, context.asm_key = list_id, key
     context.now = now

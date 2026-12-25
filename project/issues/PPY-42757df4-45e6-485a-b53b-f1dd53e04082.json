@@ -1,0 +1,22 @@
+{
+  "id": "PPY-42757df4-45e6-485a-b53b-f1dd53e04082",
+  "title": "Find out why Pilobolus and p.apyr.us have no connector, and what turning it on needs",
+  "description": "Ryan's rule: every feature works from the CLI and the connector. A live read (2026-12-25) found no connector function on the Pilobolus app, p.apyr.us (Papyrus's own newsroom) or the DataParade app. Skip DataParade (that copy is being retired). Find the cause (older Papyrus version or a setting) and what turning it on needs. Raised by the coordinator.",
+  "type": "task",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-fd60dc4e-c3c0-4d62-9dbb-83b760f61c2a",
+  "labels": [
+    "cli-mcp-parity"
+  ],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-25T17:18:32.737721Z",
+  "updated_at": "2026-12-25T17:18:32.738731Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

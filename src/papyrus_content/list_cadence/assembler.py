@@ -11,12 +11,12 @@ every Story that qualified by the time it starts, not the one that woke it.
    tick finds the issue the assembler made and does not draft a second one whole.
 2. The Stories that qualified are the published head rows newest first, read from the site's head stage index until a row older than the list's last SENT issue (eligibility is "qualified
    since the last sent Delivery", ``periods.py``), then checked against the list's own rule and the three-star floor (``announce.qualifies``).
-3. With none qualified and no issue yet, nothing is made. Otherwise the issue is made once (an Announcement and an email draft with no words, at the rung's approval) and ``Assembly.fill``
+3. With none qualified and no issue yet, nothing is made. Otherwise the issue is made once (an Announcement and an email draft with no words, made with the approval the site's announce review and the list's own rung give: ``review_rung``) and ``Assembly.fill``
    adds what is new: best rated first, each with its blurb (the Story's title as a link to its own page, its dek, its first paragraph; a template, not a model). A person's slots, a
    removed Story, a Story already in a slot, a Story under the floor, a link that is not the Story's own and a blurb that repeats the last issue's sentences are all left out and said.
 4. An earlier issue of the list that nobody released before its next send time came is cancelled with the reason and its Stories are in this one (``periods.carry_forward``); a Story an
    earlier issue sent (one approved late, while this one was already open) leaves this one, unless a person pinned it.
-5. A draft that now has words is ready. Nothing is approved, locked or sent here: the approval is the rung's and the lock time is the list's.
+5. A draft that now has words is ready. Nothing is approved, locked or sent here: the approval is the site's announce review narrowed by the list's rung (the assembler's own rung only says what it may write) and the lock time is the list's.
 
 Below the rung ``draft`` nothing is written: the run says what it would add. A list whose working document is an issue Story (PPY-2c29e5) is filled the same way over the Story's versions (``issue_story.StoryVersions``); its Delivery is rendered from the Story.
 The site's pause and rung are the agent policy, checked by the runner before any of this starts; a paused agent starts no run.
@@ -175,7 +175,15 @@ def _make_issue(services: Services, entry: Mapping[str, Any], key: str, list_id:
     return outcome.announcement
 
 
-def assemble(services: Services, *, policy_rung: Callable[[str], str], now: str, by: str = AGENT, only: str | None = None, detail: bool = False, dry_run: bool = False) -> list[ListRun]:
+def review_rung(entry: Mapping[str, Any], announce_rung: str) -> str:
+    """The rung whose approval a new issue is made with: the lower of the site's ``announce`` review for this list and the list's own rung, and a list that names none is ``prepare`` (a
+    person releases it). The assembler's own rung says what it may write (``draft`` is all its definition uses) and never approves; a list goes without a person only when the
+    site's review allows it and a person has set that list's rung."""
+    return effective_rung({"rung": entry.get("rung") or "prepare"}, announce_rung)
+
+
+def assemble(services: Services, *, policy_rung: Callable[[str], str], now: str, by: str = AGENT, only: str | None = None, detail: bool = False, dry_run: bool = False,
+             announce_rung: Callable[[str], str] = lambda list_id: "prepare") -> list[ListRun]:
     """One wake: fill the coming issue of each list. Nothing here reads which Story woke the run. ``only`` makes it one list (``assemble_now``), and ``detail`` has each run say the
     entries the issue holds when it ends. With ``dry_run`` nothing is written: the run says what the issue would keep and leave out, and an issue that does not exist yet is not made."""
     assembly = Assembly(services.announcements.deliveries)
@@ -209,7 +217,7 @@ def assemble(services: Services, *, policy_rung: Callable[[str], str], now: str,
             if not qualified and entry.get("workingDocument") != "story":
                 done.append(ListRun(list_id, issue=key, note=NO_ITEMS, code=NO_ISSUE_CODE))
                 continue
-            announcement = _make_issue(services, entry, key, list_id, rung, send_at, by=by, now=now)
+            announcement = _make_issue(services, entry, key, list_id, review_rung(entry, announce_rung(list_id)), send_at, by=by, now=now)
         # An issue nobody released stays open until the list's next send time has come, so a person can still approve it late; then it is cancelled and its Stories are this issue's.
         cancelled = [] if dry_run else list(carry_forward(services.announcements, history, key, _utc(period_start(entry, next_period_start(entry, moment))), by=by, now=now))
         if entry.get("workingDocument") == "story":
@@ -583,6 +591,17 @@ def policy_rung_of(run: Any) -> Callable[[str], str]:
     return rung
 
 
+def announce_rung_of(run: Any) -> Callable[[str], str]:
+    """The site's review of an issue, as the ``announce`` responsibility says it for the list's email (``review_policy.choose``): its rung, or ``prepare`` when announcing is off or paused."""
+    from papyrus_content.announcements import review_policy
+
+    def rung(list_id: str) -> str:
+        choice = review_policy.choose(run.policy, channel=EMAIL, kind=ROUNDUP, list_id=list_id)
+        return choice.rung if choice.prepares else "prepare"
+
+    return rung
+
+
 def assemble_issue(story: str = "", version: str = "", change: str = "", what: str = "", stage: str = "", environ: Mapping[str, str] | None = None, services: Services | None = None,
                    now: str | None = None) -> dict[str, Any]:
     """The procedure's work for one wake. The Story that woke it is named in the summary and nothing else: the run fills the coming issue from every Story that qualified.
@@ -597,7 +616,7 @@ def assemble_issue(story: str = "", version: str = "", change: str = "", what: s
         raise AssemblerError(f"The assembler is woken when a Story enters the published stage or its rating changes; this wake is {change!r} ({what!r}).")
     services = services or default_services(environment)
     try:
-        done = assemble(services, policy_rung=policy_rung_of(run), now=now or records.now_iso())
+        done = assemble(services, policy_rung=policy_rung_of(run), announce_rung=announce_rung_of(run), now=now or records.now_iso())
     except RecordError as error:
         raise AssemblerError(str(error)) from error
     return {"story": story, "lists": [item.as_dict() for item in done], "summary": summary_of(done), writes.KEY: run_writes(done), **declaration(done)}

@@ -126,6 +126,8 @@ class ProjectionLease:
         self.clock, self.sleep, self.jitter = clock, sleep, jitter
         self.depth = 0
         self.interactive = interactive
+        #: Asked before deferring to a waiting marker or yielding to one: true when work that has waited too long must go first (a Story queued for minutes).
+        self.outranks_waiting_marker: Callable[[], bool] | None = None
         self.waiting_key = f"{key}{WAITING_SUFFIX}"
         self._renewed_at = 0.0
         #: An epoch time the lease never outlives, however it is renewed: a holder that can be stopped without running its ``finally`` (a Lambda
@@ -162,6 +164,9 @@ class ProjectionLease:
         item = self.table.get_item(Key={"publication": self.waiting_key}, ConsistentRead=True).get("Item")
         return bool(item) and item.get("owner") != self.owner and float(item.get("expiresAt", 0)) >= self.clock()
 
+    def _outranks_marker(self) -> bool:
+        return self.outranks_waiting_marker is not None and bool(self.outranks_waiting_marker())
+
     def interactive_waiting(self) -> bool:
         """For a long holder to ask between builds: is an interactive task waiting for this lease?"""
         return self.depth > 0 and self._interactive_ahead()
@@ -193,7 +198,7 @@ class ProjectionLease:
         try:
             while True:
                 # Anyone but an interactive task lets one that is already waiting go first.
-                if not (not self.interactive and self._interactive_ahead()) and self._try_put():
+                if not (not self.interactive and self._interactive_ahead() and not self._outranks_marker()) and self._try_put():
                     break
                 waited = self.clock() - started
                 if self.interactive:
@@ -212,7 +217,7 @@ class ProjectionLease:
     def yield_to_interactive(self) -> bool:
         """Let go of the outermost hold and take it again, if an interactive task is waiting; the waiting task takes its turn in between, because taking
         the lease again defers to its marker. Returns whether it yielded. Does nothing inside a nested hold (the outer holder is the one to yield)."""
-        if self.depth != 1 or not self._interactive_ahead():
+        if self.depth != 1 or self._outranks_marker() or not self._interactive_ahead():
             return False
         self.release()
         self.acquire()
