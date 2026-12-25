@@ -8,7 +8,7 @@ from dataclasses import replace
 import pytest
 
 from .. import grammar_cli, proposals_commands
-from ..command_registry import BY_PATH, BY_ROUTE, GRAMMAR, GROUPS, REGISTRY, TEXT_RENDERERS
+from ..command_registry import BY_PATH, BY_ROUTE, CLI_ANY, GRAMMAR, GROUPS, REGISTRY, TEXT_RENDERERS, Positional
 from ..command_runner import InvalidArgument, Principal, StaffReads, ToolForbidden, run_command
 from ..grammar._wrapped import wrapped
 from ..grammar.knowledge import _options
@@ -74,6 +74,21 @@ def fake_verb(name, options, **fields):
     return wrapped("fakegroup", name, f"{FAKE_FUNCTIONS}:{name.replace('-', '_')}", "work", "Summary.", "Help.", lane="cli", writes=False, options=options, **fields)
 
 
+PROPOSALS_FUNCTIONS = "papyrus_content.proposals_commands"
+FIXTURE_WORD = {"list": "fixture-list-proposals", "show": "fixture-show-proposal", "move": "fixture-move-proposal"}
+PROPOSAL_POSITIONAL = (Positional("proposal", "proposal-id"),)
+
+
+def proposal_fixture_verb(name):
+    """A wrapped verb built here over the real proposal functions, under a name no real verb has, so it stays wrapped however the real verbs move."""
+    function = {"list": "list_proposals_command", "show": "show_proposal", "move": "move_proposal"}[name]
+    options = {"list": _options(text="state", switch="json"), "show": _options(text="proposal", switch="json"),
+               "move": _options(text="proposal to reason result", switch="json")}[name]
+    positionals, required = ((), ()) if name == "list" else (PROPOSAL_POSITIONAL, ("proposal",) if name == "show" else ("proposal", "to"))
+    return wrapped("readers", FIXTURE_WORD[name], f"{PROPOSALS_FUNCTIONS}:{function}", "Proposals", "Fixture.", "Usage: fixture.", lane=CLI_ANY,
+                   writes=name == "move", options=options, positionals=positionals, required=required, note="")
+
+
 def hosted_staff(client=None):
     return types.SimpleNamespace(client=client)
 
@@ -87,13 +102,13 @@ def run_move(move, staff, **arguments):
 
 
 def test_the_registered_command_is_built_from_the_options_positionals_and_required_of_the_wrapped_verb():
-    original = BY_PATH[("readers", "show-proposal")]
+    original = proposal_fixture_verb("show")
     move = move_wrapped_verb(original, ParityDeclaration(least_role=EDITOR))
-    assert move.command.route == "readers:show-proposal" and move.command.handler == "parity_wrapped_readers_show_proposal"
+    assert move.command.route == "readers:fixture-show-proposal" and move.command.handler == "parity_wrapped_readers_fixture_show_proposal"
     assert set(move.command.required) == {"proposal"} and set(move.command.optional) == {"json"}
-    assert move.command.writes == "reads" and move.verb.route == "readers:show-proposal" and not move.verb.cli_function
+    assert move.command.writes == "reads" and move.verb.route == "readers:fixture-show-proposal" and not move.verb.cli_function
     assert [item.name for item in move.verb.positionals] == ["proposal"] and move.verb.required == ("proposal",)
-    writes = move_wrapped_verb(BY_PATH[("readers", "move-proposal")])
+    writes = move_wrapped_verb(proposal_fixture_verb("move"))
     assert writes.command.writes == "writes" and set(writes.command.required) == {"proposal", "to"}
     assert set(writes.command.optional) == {"reason", "result", "json"}
 
@@ -107,18 +122,18 @@ def test_a_flag_with_dashes_becomes_a_camel_case_argument_and_keeps_its_spelling
 
 
 def test_a_moved_verb_replaces_the_wrapped_verb_and_runs_on_the_hosted_tools_with_the_callers_client(monkeypatch):
-    original = BY_PATH[("readers", "list-proposals")]
+    original = proposal_fixture_verb("list")
     move = move_wrapped_verb(original, ParityDeclaration(least_role=EDITOR))
     module = ParityModule("fixture", *module_parts([move]))
-    merged = merge((module,), registry=REGISTRY, grammar=GRAMMAR, groups=GROUPS)
-    placed = next(verb for verb in merged.grammar if verb.words == "readers list-proposals")
-    assert not placed.cli_function and placed.route == "readers:list-proposals" and placed.guide == original.guide
-    assert sum(verb.words == "readers list-proposals" for verb in merged.grammar) == 1
+    merged = merge((module,), registry=REGISTRY, grammar=(*GRAMMAR, original), groups=GROUPS)
+    placed = next(verb for verb in merged.grammar if verb.words == "readers fixture-list-proposals")
+    assert not placed.cli_function and placed.route == "readers:fixture-list-proposals" and placed.guide == original.guide
+    assert sum(verb.words == "readers fixture-list-proposals" for verb in merged.grammar) == 1
     for command in merged.new_commands:
         monkeypatch.setitem(BY_ROUTE, command.route, command)
 
     class FixtureStaff(StaffReads):
-        available_commands = frozenset({"readers list-proposals"})
+        available_commands = frozenset({"readers fixture-list-proposals"})
 
     install_handlers(FixtureStaff, merged)
     staff = FixtureStaff(client=SignedInClient("alice", ROWS))
@@ -129,7 +144,7 @@ def test_a_moved_verb_replaces_the_wrapped_verb_and_runs_on_the_hosted_tools_wit
 
 
 def test_the_command_line_prints_the_same_bytes_as_the_function_did_before_the_move(monkeypatch, capsys):
-    original = BY_PATH[("readers", "list-proposals")]
+    original = proposal_fixture_verb("list")
     before = SignedInClient("alice", ROWS)
     monkeypatch.setattr(proposals_commands, "create_authoring_client", lambda *a, **k: (before, {}))
     proposals_commands.list_proposals_command(["--state", "editor_review"])
@@ -138,10 +153,10 @@ def test_the_command_line_prints_the_same_bytes_as_the_function_did_before_the_m
 
     move = move_wrapped_verb(original, ParityDeclaration(least_role=EDITOR))
     module = ParityModule("fixture", *module_parts([move]))
-    merged = merge((module,), registry=REGISTRY, grammar=GRAMMAR, groups=GROUPS)
+    merged = merge((module,), registry=REGISTRY, grammar=(*GRAMMAR, original), groups=GROUPS)
     for command in merged.new_commands:
         monkeypatch.setitem(BY_ROUTE, command.route, command)
-    placed = next(verb for verb in merged.grammar if verb.words == "readers list-proposals")
+    placed = next(verb for verb in merged.grammar if verb.words == "readers fixture-list-proposals")
     monkeypatch.setattr(grammar_cli, "cli_runnable", lambda verb: True)
     monkeypatch.setattr(grammar_cli, "_site_for", lambda verb, site: None)
     monkeypatch.setattr(grammar_cli, "_principal", lambda verb, choice, arguments: PERSON)
@@ -150,11 +165,11 @@ def test_the_command_line_prints_the_same_bytes_as_the_function_did_before_the_m
     monkeypatch.setattr("papyrus_content.command_registry.GRAMMAR", merged.grammar, raising=False)
     for name, handler in merged.handlers.items():
         monkeypatch.setattr(StaffReads, name, handler, raising=False)
-    monkeypatch.setattr(StaffReads, "available_commands", StaffReads.available_commands | {"readers list-proposals"})
+    monkeypatch.setattr(StaffReads, "available_commands", StaffReads.available_commands | {"readers fixture-list-proposals"})
     out = io.StringIO()
-    code = grammar_cli.run(["readers", "list-proposals", "--state", "editor_review"], client=SignedInClient("alice", ROWS), out=out)
+    code = grammar_cli.run(["readers", "fixture-list-proposals", "--state", "editor_review"], client=SignedInClient("alice", ROWS), out=out)
     assert code == 0 and out.getvalue() == printed_before
-    assert "readers list-proposals" in TEXT_RENDERERS
+    assert "readers fixture-list-proposals" in TEXT_RENDERERS
 
 
 def test_the_function_gets_the_caller_client_and_two_callers_never_share_one(fake_functions):
@@ -265,10 +280,11 @@ def test_an_instruction_quote_is_never_handed_to_the_function(fake_functions):
 
 
 def test_an_admin_default_gate_still_applies_to_a_moved_verb(monkeypatch):
-    move = move_wrapped_verb(BY_PATH[("readers", "list-proposals")])
+    original = proposal_fixture_verb("list")
+    move = move_wrapped_verb(original)
     module = ParityModule("fixture", *module_parts([move]))
-    merged = merge((module,), registry=REGISTRY, grammar=GRAMMAR, groups=GROUPS)
-    assert merged.declarations["readers list-proposals"].least_role == ADMIN
+    merged = merge((module,), registry=REGISTRY, grammar=(*GRAMMAR, original), groups=GROUPS)
+    assert merged.declarations["readers fixture-list-proposals"].least_role == ADMIN
     gated = merged.handlers[move.handler_name]
     with pytest.raises(ToolForbidden, match="admin group"):
         gated(types.SimpleNamespace(site_admin=False, client=None), PERSON)

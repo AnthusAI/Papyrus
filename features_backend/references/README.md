@@ -124,4 +124,8 @@ Added by scripts/generate_feature_chapters.py. Move each entry into the group it
 - [Reference curation runs on the caller's own sign-in from the command line and from the hosted tools](parity-A03.feature)
 - [Reference duplicates, predictions and reviews of curation run on the caller's own sign-in](parity-A04.feature)
 - [Retiring citation stubs runs on the caller's own sign-in](parity-A05.feature)
+- [Reference curation runs on the caller's own sign-in from the command line and from the hosted tools](parity-A03.feature)
+- [Reference duplicates, predictions and reviews of curation run on the caller's own sign-in](parity-A04.feature)
+- [Retiring citation stubs runs on the caller's own sign-in](parity-A05.feature)
+- [A catalog's sources are filed as pending References on the caller's own sign-in from both surfaces](parity-A19.feature)
 <!-- /generated:chapter-features -->

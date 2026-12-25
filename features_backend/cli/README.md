@@ -75,4 +75,5 @@ Added by scripts/generate_feature_chapters.py. Move each entry into the group it
 - [A wrapped command runs unchanged on the caller's own sign-in](parity-adapter.feature)
 - [A verb that moved onto the caller's token is one new file](parity-discovery.feature)
 - [The session and system reads run on the caller's own sign-in from the command line and the hosted tools](parity-A15.feature)
+- [The session and system reads run on the caller's own sign-in from the command line and the hosted tools](parity-A15.feature)
 <!-- /generated:chapter-features -->

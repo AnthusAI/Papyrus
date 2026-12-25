@@ -1,45 +1,15 @@
 {
  "item": "A09",
  "verbs": {
-  "editions dispatch-reporting": {
-   "category": "move",
-   "reason": "Not moved yet: work item A09 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
-   "lane": "cli",
-   "tracked": "PPY-324fde"
-  },
-  "editions dispatch-research": {
-   "category": "move",
-   "reason": "Not moved yet: work item A09 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
-   "lane": "cli",
-   "tracked": "PPY-324fde"
-  },
-  "editions plan": {
-   "category": "local",
-   "reason": "Reads a local edition layout file and prints the plan without touching a site, so it reaches no AWS.",
-   "lane": "cli",
-   "tracked": "PPY-324fde"
-  },
-  "editions purge": {
-   "category": "move",
-   "reason": "Not moved yet: work item A09 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
-   "lane": "cli",
-   "tracked": "PPY-324fde"
-  },
   "ideas choose-for-sections": {
    "category": "move",
-   "reason": "Not moved yet: work item A09 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
-   "lane": "cli",
-   "tracked": "PPY-324fde"
-  },
-  "ideas export-decisions": {
-   "category": "move",
-   "reason": "Not moved yet: work item A09 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
+   "reason": "Builds its own model client from a model key (openai_llm) and sends the section's ideas to that model, so it cannot run on the caller's token alone; it belongs with the model-calling verbs.",
    "lane": "cli",
    "tracked": "PPY-324fde"
   },
   "ideas write-digest": {
    "category": "move",
-   "reason": "Not moved yet: work item A09 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
+   "reason": "Saves the digest into the private ideas folder of whoever runs it (default ~/.papyrus/ideas/<publication>), a local store a hosted call has no counterpart for; it stays on the command line until the store lives on the site.",
    "lane": "cli",
    "tracked": "PPY-324fde"
   }

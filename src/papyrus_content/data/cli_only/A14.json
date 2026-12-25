@@ -3,37 +3,37 @@
  "verbs": {
   "knowledge topics export-classifier-seed-manifest": {
    "category": "move",
-   "reason": "Not moved yet: work item A14 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
+   "reason": "Not moved: it requires the steering file of this checkout to resolve the corpus and writes its manifest to a local file, so it waits for steering to be stored on the site.",
    "lane": "operator-write",
    "tracked": "PPY-70a8bd"
   },
   "knowledge topics import-config": {
    "category": "move",
-   "reason": "Not moved yet: work item A14 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
+   "reason": "Not moved: its whole input is the steering file and lexical-steering file of this checkout, which the hosted tools cannot read, so it waits for steering to be stored on the site.",
    "lane": "operator-write",
    "tracked": "PPY-70a8bd"
   },
   "knowledge topics import-projection": {
    "category": "move",
-   "reason": "Not moved yet: work item A14 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
+   "reason": "Not moved: it reads a projection bundle file and the steering file of this checkout to resolve its corpora, so it waits for steering to be stored on the site.",
    "lane": "operator-write",
    "tracked": "PPY-70a8bd"
   },
   "knowledge topics import-steering": {
    "category": "move",
-   "reason": "Not moved yet: work item A14 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
+   "reason": "Not moved: it reads the steering and lexical-steering files of this checkout (and a bundle from a local Biblicus corpus) before it writes, so it cannot run on a hosted caller until steering is stored on the site.",
    "lane": "operator-write",
    "tracked": "PPY-70a8bd"
   },
   "knowledge topics promote-rebuilt-roots": {
    "category": "move",
-   "reason": "Not moved yet: work item A14 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
+   "reason": "Not moved: after promoting the draft it reads the steering file and runs Biblicus on a local corpus path to discover child topics, so it needs local files and tools.",
    "lane": "operator-write",
    "tracked": "PPY-70a8bd"
   },
   "knowledge topics reset": {
    "category": "move",
-   "reason": "Not moved yet: work item A14 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
+   "reason": "Not moved: it requires the steering file of this checkout to resolve the corpus, deletes many rows that the site's schema gives editors no right to delete, and is destructive, so it needs steering on the site and an admin door.",
    "lane": "operator-write",
    "tracked": "PPY-70a8bd"
   }

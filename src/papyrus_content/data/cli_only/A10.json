@@ -1,51 +1,9 @@
 {
  "item": "A10",
  "verbs": {
-  "guidelines add-policies": {
-   "category": "move",
-   "reason": "Not moved yet: work item A10 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
-   "lane": "cli",
-   "tracked": "PPY-a7d30c"
-  },
   "guidelines apply-copy-edits": {
    "category": "move",
-   "reason": "Not moved yet: work item A10 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
-   "lane": "cli",
-   "tracked": "PPY-a7d30c"
-  },
-  "guidelines ensure-default-policies": {
-   "category": "move",
-   "reason": "Not moved yet: work item A10 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
-   "lane": "cli",
-   "tracked": "PPY-a7d30c"
-  },
-  "guidelines export-policies": {
-   "category": "move",
-   "reason": "Not moved yet: work item A10 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
-   "lane": "cli",
-   "tracked": "PPY-a7d30c"
-  },
-  "guidelines import-starter-policies": {
-   "category": "move",
-   "reason": "Not moved yet: work item A10 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
-   "lane": "cli",
-   "tracked": "PPY-a7d30c"
-  },
-  "guidelines import-style-profile": {
-   "category": "move",
-   "reason": "Not moved yet: work item A10 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
-   "lane": "cli",
-   "tracked": "PPY-a7d30c"
-  },
-  "guidelines list-policies": {
-   "category": "move",
-   "reason": "Not moved yet: work item A10 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
-   "lane": "cli",
-   "tracked": "PPY-a7d30c"
-  },
-  "guidelines show-policy-pack": {
-   "category": "move",
-   "reason": "Not moved yet: work item A10 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
+   "reason": "Not moved: it runs the classifier lane and the rewrite options, which call a paid model with a key the hosted tools do not hold (the check itself needs the paid-run route); it moves with that route, not the caller's token.",
    "lane": "cli",
    "tracked": "PPY-a7d30c"
   }
