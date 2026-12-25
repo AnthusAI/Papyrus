@@ -497,7 +497,7 @@ def test_the_runner_never_retries_and_stops_inside_its_lambda_timeout():
     assert pr.SECONDS_KEPT_FOR_RECORDING < function["Timeout"]
     statements = resources["RunnerRole"]["Properties"]["Policies"][0]["PolicyDocument"]["Statement"]
     assert {statement["Sid"] for statement in statements} == {
-        "Logs", "FailedInvocations", "PublicationOpenAiKeys", "AgentModelKeyParameters", "TriggerOutcomes", "StageTriggerRows",
+        "Logs", "FailedInvocations", "PublicationOpenAiKeys", "AgentModelKeyParameters", "TriggerOutcomes", "StageTriggerRows", "SiteDeployJobsRead",
         "ReadWakeQueues", "PutWakes", "PublicationNewsrooms", "SiteAgentPolicyBody", "SpendLedger", "ContinuationTimers", "PassSchedulerRole", "SiteBroadcastFunctions",
         "AgentRuntimeLogs", "AgentRuntimeSwitch", "RunWakesOnTheAgentRuntime", "SiteCyclotronStore", "ListSiteCyclotronStore", "SiteListsDocument", "WakeDeadLetterQueuesRead"}
     assert all("*" != statement["Resource"] for statement in statements)

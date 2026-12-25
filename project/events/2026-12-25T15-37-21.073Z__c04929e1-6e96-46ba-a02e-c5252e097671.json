@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "event_id": "c04929e1-6e96-46ba-a02e-c5252e097671",
+  "issue_id": "PPY-f3224472-bc58-4f77-8113-2bfbf896d5ea",
+  "event_type": "field_updated",
+  "occurred_at": "2026-12-25T15:37:21.073Z",
+  "actor_id": "unknown",
+  "payload": {
+    "changes": {
+      "title": {
+        "from": "6. Last: neutral item fields (source to origin) and questions in classification terms",
+        "to": "6. Last: question texts in classification terms (field renames are off the plan)"
+      },
+      "description": {
+        "from": "These can shift trained classifiers. Do them after every route and contract move is live. Prove first on a copy: replay a fixed sample of voted items per site through old and new fields and questions; compare labels, confidence and agreement with held-out votes; change nothing live unless agreement is equal or better, and only with Ryan's yes. Cyclotron must keep reading 'source' and the old questions until then.",
+        "to": "Ryan and Cyclotron, 2026-12-25: item field renames are off the plan for now. Renaming 'source' would not change what was learned, but resending an item already decided makes a new revision and a new paid decision, and Cyclotron reads text, title and summary directly, so renaming those would probably force retraining. If a neutral name is ever wanted, the Papyrus adapter translates it and keeps sending the old field names. What remains here, still last: question texts in classification terms. They can shift trained classifiers. Prove first on a copy: replay a fixed sample of voted items per site through old and new questions; compare labels, confidence and agreement with held-out votes; change nothing live unless agreement is equal or better, and only with Ryan's yes. Cyclotron keeps accepting the old questions until then."
+      }
+    }
+  }
+}

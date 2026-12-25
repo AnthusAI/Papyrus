@@ -26,6 +26,11 @@ class Api:
         self.calls.append("update")
         self.entries[entry["Name"]] = entry
 
+    def get_schedule(self, **entry) -> dict:
+        if entry["Name"] not in self.entries:
+            raise self.exceptions.ResourceNotFoundException()
+        return self.entries[entry["Name"]]
+
     def delete_schedule(self, **entry) -> None:
         self.calls.append("delete")
         self.last_delete = entry
@@ -124,3 +129,11 @@ def test_a_wake_carries_the_sites_url_settings_so_a_later_run_names_a_page_befor
     assert base["siteUrls"] == {"style": "directory"}
     _, none = fu.site_follow_ups(SITE, appsync_endpoint="https://api.example/graphql", procedure_key="deliver_due", actor_label="Papyrus", needed_for="x", client=object())
     assert "siteUrls" not in none
+
+
+def test_a_pending_follow_up_says_when_it_fires_and_none_waiting_says_none() -> None:
+    api = Api()
+    assert timers(api).pending_due_at("quiet:finish", "story-1") is None
+    timers(api).sync("quiet:finish", "story-1", "2026-12-25T15:36:00Z", owner="finish", base=BASE, waiting_for="quiet window")
+    assert timers(api).pending_due_at("quiet:finish", "story-1") == "2026-12-25T15:36:00Z"
+    assert timers(api).pending_due_at("quiet:finish", "story-2") is None

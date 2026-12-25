@@ -97,7 +97,7 @@ def test_the_command_takes_the_tenant_from_the_router_publication_and_a_public_i
     out = io.StringIO()
     code = catching_up.catch_up_command(["--agent", "copy-edit", "--subject", "5c62aece", "--monitor", "m", "--publication", "site"], out,
                                         client_factory=lambda tenant: tenants.append(tenant) or CommandClient(), reader_factory=lambda: RouterReader(),
-                                        site_store_factory=lambda client: Store())
+                                        site_store_factory=lambda client: Store(), timers_factory=lambda publication: type("NoTimers", (), {"pending_due_at": staticmethod(lambda kind, subject: None)})())
     answer = json.loads(out.getvalue())
     assert code == 0 and tenants == ["tenant-1"] and asked == ["5c62aece"]
     assert answer["result"]["wakes"][0]["sent"] is False
@@ -111,3 +111,31 @@ def test_an_index_with_no_listener_of_the_agent_says_so():
 def test_an_index_with_listeners_the_story_does_not_stand_in_says_what_both_are():
     answer = catching_up.catch_up(client=SiteClient(), story=STORY, steps=[{**FACT_CHECK_DONE_BY_AGENT, "state": "open"}], agent="copy-edit", index=INDEX, site=SITE, send=None)
     assert "The index holds these listeners of copy-edit" in answer["note"] and '"state": "open"' in answer["note"]
+
+
+PAID_INDEX = {"changes": {"Item/step_changed": [{"agent": "finish", "responsibility": "finish", "procedure": "ruling_finish", "paid": True, "serialBy": "subject",
+                                                 "filter": {"step": "fact_check", "state": "done"}}]}}
+
+
+def test_a_paid_agent_with_a_pending_quiet_window_is_not_sent_a_second_start_and_the_dry_run_says_when_it_fires():
+    sent = []
+    client = SiteClient()
+    client.automation = {"id": "finish", "enabled": True}
+    asked = []
+
+    def pending_timer(kind, subject):
+        asked.append((kind, subject))
+        return "2026-12-25T15:36:00Z"
+
+    answer = catching_up.catch_up(client=client, story=STORY, steps=[FACT_CHECK_DONE_BY_AGENT], agent="finish", index=PAID_INDEX, site=SITE, send=sent.append, pending_timer=pending_timer)
+    wake = answer["wakes"][0]
+    assert sent == [] and wake["sent"] is False and wake["waitingForQuietWindowUntil"] == "2026-12-25T15:36:00Z"
+    assert asked == [("quiet:finish", "story-1")]
+
+
+def test_a_paid_agent_with_no_pending_quiet_window_is_sent_its_wake():
+    sent = []
+    client = SiteClient()
+    client.automation = {"id": "finish", "enabled": True}
+    answer = catching_up.catch_up(client=client, story=STORY, steps=[FACT_CHECK_DONE_BY_AGENT], agent="finish", index=PAID_INDEX, site=SITE, send=sent.append, pending_timer=lambda kind, subject: None)
+    assert answer["wakes"][0]["sent"] is True and len(sent) == 1

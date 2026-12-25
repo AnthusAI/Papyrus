@@ -711,3 +711,46 @@ def test_the_download_slots_of_many_attachments_are_asked_for_side_by_side():
     assert list(slots) == ["a-1", "a-2"] and slots["a-2"]["downloadUrl"] == "u-a-2"
     assert sorted(asked) == ["a-1", "a-2"], "each attachment once"
     assert client.create_model_attachment_downloads([]) == {}
+
+
+SITE_ENVIRONMENT = {"PAPYRUS_AGENT_PUBLICATION_ID": "anth-us", "PAPYRUS_GRAPHQL_ENDPOINT": "https://abcdefghijklmnopqrstuvwxyz.appsync-api.us-east-1.amazonaws.com/graphql",
+                    "PAPYRUS_TENANT_ID": "anth-us", "PAPYRUS_SITE_BUCKET": "anth-us-bucket"}
+
+
+def hygiene_record(enabled=True):
+    return au.read_record(scheduled_agent_row(enabled, {}))
+
+
+def test_run_now_is_offered_for_a_site_wide_agent_with_a_schedule_and_no_monitor():
+    assert hygiene_record()["runNow"]["available"] is True
+
+
+def test_run_now_of_a_site_wide_agent_starts_the_run_from_the_deploys_site_and_writes_no_monitor_row(monkeypatch):
+    for name, value in SITE_ENVIRONMENT.items():
+        monkeypatch.setenv(name, value)
+    started = []
+    result = au.run_now(hygiene_record(), reader=None, writer=None, invoke=started.append, actor="operator")
+    [request] = started
+    assert result["started"] is True
+    assert (request["publicationId"], request["tenantId"], request["siteBucket"]) == ("anth-us", "anth-us", "anth-us-bucket")
+    assert request["trigger"]["kind"] == "manual" and request["trigger"]["automationId"] == "hygiene" and "monitorId" not in request["trigger"]
+
+
+def test_run_now_of_a_site_wide_agent_says_what_the_deploy_does_not_name(monkeypatch):
+    for name in SITE_ENVIRONMENT:
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("PAPYRUS_AGENT_PUBLICATION_ID", "anth-us")
+    with pytest.raises(AutomationError, match="does not name appsyncEndpoint, tenantId, siteBucket"):
+        au.run_now(hygiene_record(), reader=None, writer=None, invoke=lambda request: None, actor="operator")
+
+
+def test_run_now_of_a_switched_off_site_wide_agent_is_refused():
+    with pytest.raises(AutomationError, match="disabled"):
+        au.run_now(hygiene_record(enabled=False), reader=None, writer=None, invoke=lambda request: None, actor="operator")
+
+
+def scheduled_agent_row(enabled, config):
+    row = fx.automation_row()
+    row.update(id="hygiene", title="hygiene", procedureKey="operations_hygiene", enabled=enabled, trigger=json.dumps({"kind": "schedule", "config": config}),
+               definition=json.dumps({"wakes": {"schedule": {"cron": "0 6 * * *", "timeZone": "America/New_York"}}}), inputTemplate=json.dumps({}))
+    return row

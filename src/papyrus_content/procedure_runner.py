@@ -63,6 +63,9 @@ def validate_request(request: dict) -> dict:
         raise ProcedureNotRunnable("procedureKey is required")
     if parameter and not SSM_PARAMETER.match(parameter):
         raise ProcedureNotRunnable("openaiKeyParameter must be an SSM parameter name")
+    if not parameter and isinstance(request.get("trigger"), dict) and request["trigger"].get("paid"):
+        raise ProcedureNotRunnable("A paid agent's run needs a model key, and this wake names none. Set agents.openAiKeyParameter in the site's backend configuration (the name of the SSM parameter "
+                                   "that holds the key) and deploy, then wake the agent again. There is no fallback key.")
     try:
         wake_key = wake_keys.checked(request.get("wakeKey"))
     except wake_keys.InvalidWakeKey as invalid:
@@ -79,6 +82,9 @@ def validate_request(request: dict) -> dict:
             raise ProcedureNotRunnable("tenantId must be a valid publication tenant id") from invalid
     if site_bucket and not S3_BUCKET.match(site_bucket):
         raise ProcedureNotRunnable("siteBucket must be an S3 bucket name")
+    deploy_app, deploy_branch = str(request.get("deployApp") or ""), str(request.get("deployBranch") or "")
+    if (deploy_app and not re.fullmatch(r"[a-z0-9]{1,40}", deploy_app)) or (deploy_branch and not re.fullmatch(r"[A-Za-z0-9._/-]{1,255}", deploy_branch)):
+        raise ProcedureNotRunnable("deployApp must be an Amplify app id and deployBranch a branch name")
     site_origin = request.get("siteOrigin")
     if site_origin is not None and not is_plain_https_origin(site_origin):
         raise ProcedureNotRunnable("siteOrigin must be a plain https origin")
@@ -91,7 +97,7 @@ def validate_request(request: dict) -> dict:
     return {"appsyncEndpoint": endpoint, "procedureKey": key, "wakeKey": wake_key, "openaiKeyParameter": parameter or None,
             "timeoutSeconds": None if timeout is None else min(timeout, MAX_TIMEOUT_SECONDS),
             "input": dict(request.get("input") or {}), "publicationId": str(request.get("publicationId") or ""),
-            "tenantId": tenant_id or None, "siteBucket": site_bucket or None, "siteOrigin": site_origin or None, "siteUrls": site_urls or None,
+            "tenantId": tenant_id or None, "siteBucket": site_bucket or None, "deployApp": deploy_app or None, "deployBranch": deploy_branch or None, "siteOrigin": site_origin or None, "siteUrls": site_urls or None,
             "actorLabel": str(request.get("actorLabel") or "Papyrus procedure runner"),
             "trigger": request.get("trigger") if isinstance(request.get("trigger"), dict) else None,
             **({"settle": run_settle.EXPIRED} if settle_of(request) else {})}
@@ -565,6 +571,10 @@ def child_environment(request: dict, openai_api_key: str | None) -> dict:
     environment.pop("PAPYRUS_AGENT_PUBLICATION_ID", None)
     if re.fullmatch(r"[A-Za-z0-9._-]{1,64}", publication):
         environment["PAPYRUS_AGENT_PUBLICATION_ID"] = publication
+    environment.pop("PAPYRUS_CMS_AMPLIFY_APP_ID", None)
+    environment.pop("PAPYRUS_CMS_BRANCH", None)
+    if request.get("deployApp") and request.get("deployBranch"):   # the site's own deploy app, for the hygiene sweep's read of its newest deploy; never the runner's own
+        environment.update(PAPYRUS_CMS_AMPLIFY_APP_ID=request["deployApp"], PAPYRUS_CMS_BRANCH=request["deployBranch"])
     environment.pop("SITE_ORIGIN", None)
     if is_plain_https_origin(request.get("siteOrigin")):
         environment["SITE_ORIGIN"] = request["siteOrigin"]

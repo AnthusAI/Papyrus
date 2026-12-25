@@ -16,6 +16,8 @@ silent skip: the sweep says it could not check.
 """
 from __future__ import annotations
 
+import re
+
 from datetime import datetime, timezone
 from typing import Any, Callable, Mapping, Sequence
 
@@ -64,6 +66,14 @@ def unknown_runs(attention_runs: Sequence[Mapping[str, Any]]) -> list[dict[str, 
     return [{"kind": "unknown_run", "runId": run["id"], "since": run.get("dueAt") or run.get("finishedAt")} for run in attention_runs if run.get("outcome") == "unknown"]
 
 
+def raise_could_not_check_flag(client: Any, what: str, why: str, now: datetime) -> str:
+    """One flag for each thing the sweep could not check, for each day: a sweep that ends asking a person says what it needs and puts it where a person looks (Today)."""
+    slug = re.sub(r"[^a-z0-9]+", "-", what.lower()).strip("-")
+    return _flag(client, subject_id=f"could-not-check:{slug}", request_id=f"hygiene-could-not-check-{slug}-{now.strftime('%Y%m%d')}"[:128],
+                 reason=f"Hygiene could not check {what}: {why}.",
+                 ask="Give the sweep what it lacks (the setting or the read right named here); until then this check does not happen, and the sweep says so each day.", now=now)
+
+
 def sweep(client: Any, *, now: datetime | None = None, recover: Callable[[datetime], list[dict[str, Any]]], dead_letters: Callable[[], Mapping[str, int]] | None,
           newest_deploy: Callable[[], Mapping[str, Any] | None] | None, attention_runs: Sequence[Mapping[str, Any]],
           recover_announces: Callable[[datetime], list[dict[str, Any]]] | None = None) -> dict[str, Any]:
@@ -74,15 +84,18 @@ def sweep(client: Any, *, now: datetime | None = None, recover: Callable[[dateti
     could_not: list[str] = []
     resent = recover(moment)
     findings += [{**entry, "record": entry.get("kind"), "kind": "overdue"} for entry in resent]
-    for name, reader, make in (("dead-letter queues", dead_letters, lambda: dead_letter_findings(client, dead_letters, moment)),
-                               ("the newest deploy", newest_deploy, lambda: failed_deploy_findings(client, newest_deploy, moment))):
+    for name, reader, make, setting in (("dead-letter queues", dead_letters, lambda: dead_letter_findings(client, dead_letters, moment), "the site's publication id (PAPYRUS_AGENT_PUBLICATION_ID)"),
+                                        ("the newest deploy", newest_deploy, lambda: failed_deploy_findings(client, newest_deploy, moment),
+                                         f"the site's Amplify app and branch ({DEPLOY_APP_ENV}, {DEPLOY_BRANCH_ENV}), which the schedule's wake carries from the deploy")):
         if reader is None:
             could_not.append(f"{name} (this site names nothing to read)")
+            raise_could_not_check_flag(client, name, f"this run was given no {setting}", moment)
             continue
         try:
             findings += make()
         except Exception as error:   # noqa: BLE001 - a reader that fails is a finding, with its reason
             could_not.append(f"{name} ({type(error).__name__}: {str(error)[:120]})")
+            raise_could_not_check_flag(client, name, f"the read failed with {type(error).__name__}: {str(error)[:200]}", moment)
     recovered: list[dict[str, Any]] = []
     if recover_announces is not None:
         try:

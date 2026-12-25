@@ -26,7 +26,7 @@ import uuid
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from decimal import Decimal
-from typing import Any
+from typing import Any, Mapping
 
 from .automation_gate import (
     MANUAL_PREFIX, decide, limits_of, manual_prefix, query_prefix, trigger_prefix)
@@ -302,7 +302,7 @@ def read_record(row: dict[str, Any]) -> dict[str, Any]:
         "limitsNote": LIMITS_NOTE,
         "runNow": run_now_availability({"enabled": row.get("enabled") is not False, "kind": kind, "stageTrigger": is_stage_trigger(trigger), "onChanges": on_changes,
                                         "linked": bool((trigger.get("config") or {}).get("monitorId") and (trigger.get("config") or {}).get("publicationId")),
-                                        "template": _parse(row.get("inputTemplate"), {})}),
+                                        "scheduled": bool(registered_schedule(row)), "template": _parse(row.get("inputTemplate"), {})}),
         "createdBy": row.get("createdBy"), "createdAt": row.get("createdAt"),
         "updatedBy": row.get("updatedBy"), "updatedAt": row.get("updatedAt"),
     }
@@ -330,7 +330,7 @@ def run_now_availability(info: dict[str, Any]) -> dict[str, Any]:
         return {"available": False, "reason": NOT_SUPPORTED, "needsInput": False, "inputNames": []}
     if not info["enabled"]:
         return {"available": False, "reason": "disabled", "needsInput": False, "inputNames": []}
-    if info["kind"] == "schedule" and not info.get("linked"):
+    if info["kind"] == "schedule" and not info.get("linked") and not info.get("scheduled"):
         return {"available": False, "reason": "not linked to a router publication", "needsInput": False, "inputNames": []}
     return {"available": True, "reason": None, "needsInput": bool(placeholders), "inputNames": sorted(template)}
 
@@ -807,8 +807,8 @@ def run_now(automation: dict[str, Any], *, reader: MonitoringReader | None, writ
     if automation["trigger"]["kind"] not in ACTIVE_KINDS:
         raise AutomationError(f"only monitor and schedule automations can be run now; this one is {NOT_SUPPORTED}.")
     if not automation["trigger"]["config"].get("monitorId"):
-        raise AutomationError("this automation names no router publication yet, so there is nothing to run it with: "
-                              "papyrus procedures update-automation <id> --monitor <monitor> --publication <publication>.")
+        return run_now_for_the_site_itself(automation, invoke=invoke, actor=actor, supplied_input=supplied_input, site_endpoint=site_endpoint, now=now, dry_run=dry_run,
+                                           site_origin=site_origin)
     if not automation["enabled"]:
         raise AutomationError("this automation is disabled; enable it before running it.")
     if reader is None or (writer is None and not dry_run):
@@ -865,6 +865,55 @@ def run_now(automation: dict[str, Any], *, reader: MonitoringReader | None, writ
         invoke(request)
     except Exception as error:   # nothing started: the row says so, and the person is told
         writer.put({**row, "status": "startFailed", "error": f"{type(error).__name__}"})
+        raise AutomationError(f"the procedure runner could not be started ({type(error).__name__}).") from error
+    return result
+
+
+def site_publication_from_environment(environment: Mapping[str, str]) -> dict[str, str]:
+    """What the site's own deploy names for a site-wide agent's run: the publication id, endpoint, tenant, bucket and model key name. What it does not name is left out."""
+    from .env import storage_bucket_from_amplify_outputs
+
+    facts = {"publicationId": environment.get("PAPYRUS_AGENT_PUBLICATION_ID"), "appsyncEndpoint": environment.get("PAPYRUS_GRAPHQL_ENDPOINT"),
+             "tenantId": environment.get("PAPYRUS_TENANT_ID"), "siteBucket": environment.get("PAPYRUS_SITE_BUCKET") or storage_bucket_from_amplify_outputs(),
+             "openaiKeyParameter": environment.get("PAPYRUS_OPENAI_KEY_PARAMETER"),
+             "deployApp": environment.get("PAPYRUS_CMS_AMPLIFY_APP_ID") or environment.get("AWS_APP_ID"), "deployBranch": environment.get("PAPYRUS_CMS_BRANCH") or environment.get("AWS_BRANCH")}
+    return {name: str(value).strip() for name, value in facts.items() if value and str(value).strip()}
+
+
+def run_now_for_the_site_itself(automation: dict[str, Any], *, invoke, actor: str, supplied_input: Any = None, site_endpoint: str | None = None, now: str | None = None,
+                                dry_run: bool = False, site_origin: str | None = None) -> dict[str, Any]:
+    """Run now for a site-wide agent that names no monitor: the wake carries the site as its deploy names it, and no monitoring row is written, so nothing waits on a monitor's
+    partition. The run is recorded as any run is, and the automation's history lists it by the automation it names."""
+    if automation["trigger"]["kind"] != "schedule" or not automation.get("schedule"):
+        raise AutomationError("this automation names no router publication yet, so there is nothing to run it with: "
+                              "papyrus procedures update-automation <id> --monitor <monitor> --publication <publication>.")
+    if not automation["enabled"]:
+        raise AutomationError("this automation is disabled; enable it before running it.")
+    site = site_publication_from_environment(os.environ)
+    unnamed = [name for name in ("publicationId", "appsyncEndpoint", "tenantId", "siteBucket") if not site.get(name)]
+    if unnamed:
+        raise AutomationError(f"the site's deploy does not name {', '.join(unnamed)}, so the runner would refuse the run; give the router publication of a monitor with "
+                              "papyrus procedures update-automation <id> --monitor <monitor> --publication <publication>.")
+    if site_endpoint is not None and site["appsyncEndpoint"] != site_endpoint:
+        raise AutomationError("this site's publication belongs to another site.")
+    input_values = resolve_manual_input(automation, supplied_input)
+    stamp = now or _now()
+    gate = decide({"id": automation["id"], "enabled": True, "limits": limits_of({"limits": automation["limits"]})}, [], now=datetime.fromisoformat(stamp.replace("Z", "+00:00")).timestamp())
+    key = f"{MANUAL_PREFIX}{automation['id']}#{stamp}"
+    result = {"started": not dry_run, "dryRun": dry_run, "automationId": automation["id"], "procedureKey": automation["procedureKey"],
+              "input": input_values, "timeoutSeconds": gate.timeout_seconds, "requestedBy": actor, "key": key}
+    if dry_run:
+        return result
+    request = {"wakeKey": wake_keys.manual_key(wake_keys.owner(automation["id"], automation["procedureKey"]), uuid.uuid4().hex), **site, "procedureKey": automation["procedureKey"],
+               "input": input_values, "actorLabel": f"{actor} (run now)"[:200], "timeoutSeconds": gate.timeout_seconds,
+               "trigger": {"kind": "manual", "automationId": automation["id"], "title": f"{automation['procedureKey']}: run now by {actor}"[:200],
+                           "summary": f"Started by {actor} with Run now on automation {automation['id']}"[:500]}}
+    origin = site_origin or public_origin.from_environment(os.environ)
+    if origin:
+        request["siteOrigin"] = origin
+    try:
+        invoke(request)
+    except Exception as error:
         raise AutomationError(f"the procedure runner could not be started ({type(error).__name__}).") from error
     return result
 

@@ -110,5 +110,9 @@ AUTOMATION_COMMANDS: tuple[RegisteredCommand, ...] = (
                                                           "scope": {"type": "string", "enum": ["publication", "all"]}}, writes="writes"),
     _cmd("monitors", "enable", "monitor_enable", {"id": STRING}, {"reason": STRING, "scope": {"type": "string", "enum": ["publication", "all"]}}, writes="writes"),
     _cmd("monitors", "disable", "monitor_disable", {"id": STRING}, {"reason": STRING, "scope": {"type": "string", "enum": ["publication", "all"]}}, writes="writes"),
+    _cmd("monitors", "pause", "monitor_pause_site", {"publication": STRING}, {"monitor": STRING, "dryRun": {"type": "boolean"}, "reason": STRING,
+                                                                                  "scope": {"type": "string", "enum": ["publication", "all"]}}, writes="writes"),
+    _cmd("monitors", "resume", "monitor_resume_site", {"publication": STRING}, {"monitor": STRING, "dryRun": {"type": "boolean"}, "reason": STRING,
+                                                                                    "scope": {"type": "string", "enum": ["publication", "all"]}}, writes="writes"),
     *_announcements(),
 )
