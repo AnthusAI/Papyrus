@@ -521,6 +521,15 @@ from .guide_pointers import GUIDE_GROUPS as _GUIDE_GROUPS, GUIDE_OF_COMMAND as _
 GROUPS = tuple(_replace(group, guide=group.guide or _GUIDE_GROUPS.get(group.name, "")) for group in GROUPS)
 GRAMMAR: tuple[Verb, ...] = tuple(_replace(verb, guide=verb.guide or _GUIDE_OF_COMMAND.get(verb.words, "")) for module in _GROUP_MODULES for verb in module.VERBS)
 # --- end workflow guide pointers ---
+# --- parity modules (papyrus_content/parity): a verb moved onto the caller's token is declared in its own file there and found here, so a move edits nothing shared ---
+from . import parity as _parity  # noqa: E402
+
+PARITY = _parity.merge(_parity.discover(), registry=REGISTRY, grammar=GRAMMAR, groups=GROUPS)
+REGISTRY, GRAMMAR = PARITY.registry, PARITY.grammar
+BY_ROUTE.update({command.route: command for command in PARITY.new_commands})
+CLI_NATIVE_ROUTES_OUTSIDE_THE_REGISTRY_SCHEMA = frozenset(command.route for command in REGISTRY if command.cli_native)
+COMMANDS_THAT_ARE_NOT_OPERATOR_COMMANDS = frozenset(command.route for command in REGISTRY if not command.cli_available)
+# --- end parity modules ---
 
 GROUPS_BY_NAME = {group.name: group for group in GROUPS}
 BY_PATH = {verb.path: verb for verb in GRAMMAR}
