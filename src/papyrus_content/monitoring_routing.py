@@ -8,7 +8,6 @@ from hashlib import sha256
 import json
 
 from decision_flywheel.publication_lab import HTTPPublicationClient
-from .cyclotron_contract_names import answer_matches_scope
 from .curation_host import EmbeddedPublicationTransport, RemotePublicationTransport
 from .publication_bff import PublicationSelection, resolved
 
@@ -41,8 +40,9 @@ class RoutingFailure(ValueError):
 
 
 def checked_prediction(response, selection, outputs, item):
-    if not isinstance(response, dict) or not answer_matches_scope(response, account_id=selection.account_id, binding_id=selection.publication_id,
-                                                                   binding_revision=selection.binding_revision):
+    expected = {'contractVersion': 'cyclotron-publication/v1', 'accountId': selection.account_id,
+                'publicationId': selection.publication_id, 'bindingRevision': selection.binding_revision}
+    if not isinstance(response, dict) or any(response.get(k) != v for k, v in expected.items()):
         raise ValueError('Publication prediction account/publication/binding mismatch')
     decision = response.get('decision') or {}
     declarations = response.get('outputs') or []
