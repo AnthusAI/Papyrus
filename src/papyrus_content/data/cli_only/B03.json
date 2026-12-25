@@ -1,0 +1,23 @@
+{
+ "item": "B03",
+ "verbs": {
+  "system pages inspect": {
+   "category": "move",
+   "reason": "Not moved yet: work item B03 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
+   "lane": "operator-write",
+   "tracked": "PPY-e63596"
+  },
+  "system pages rerender": {
+   "category": "move",
+   "reason": "Not moved yet: work item B03 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
+   "lane": "operator-write",
+   "tracked": "PPY-e63596"
+  },
+  "system pages update-live": {
+   "category": "move",
+   "reason": "Not moved yet: work item B03 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
+   "lane": "operator-write",
+   "tracked": "PPY-e63596"
+  }
+ }
+}

@@ -1,0 +1,23 @@
+{
+ "item": "A07",
+ "verbs": {
+  "knowledge doctrine import-from-file": {
+   "category": "move",
+   "reason": "Not moved yet: work item A07 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
+   "lane": "cli",
+   "tracked": "PPY-70a8bd"
+  },
+  "knowledge doctrine update": {
+   "category": "move",
+   "reason": "Not moved yet: work item A07 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
+   "lane": "cli",
+   "tracked": "PPY-70a8bd"
+  },
+  "knowledge sections import-from-file": {
+   "category": "move",
+   "reason": "Not moved yet: work item A07 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
+   "lane": "cli",
+   "tracked": "PPY-70a8bd"
+  }
+ }
+}

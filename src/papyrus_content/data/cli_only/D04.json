@@ -1,0 +1,53 @@
+{
+ "item": "D04",
+ "verbs": {
+  "ideas convert-old-proposals": {
+   "category": "delete",
+   "reason": "A one-off backfill or migration that work item D04 removes once decision DC3 confirms it ran on every site.",
+   "lane": "cli",
+   "tracked": "PPY-cc018d"
+  },
+  "knowledge concepts backfill-labels": {
+   "category": "delete",
+   "reason": "A one-off backfill or migration that work item D04 removes once decision DC3 confirms it ran on every site.",
+   "lane": "operator-write",
+   "tracked": "PPY-cc018d"
+  },
+  "knowledge concepts backfill-relations": {
+   "category": "delete",
+   "reason": "A one-off backfill or migration that work item D04 removes once decision DC3 confirms it ran on every site.",
+   "lane": "operator-write",
+   "tracked": "PPY-cc018d"
+  },
+  "knowledge concepts migrate-tags": {
+   "category": "delete",
+   "reason": "A one-off backfill or migration that work item D04 removes once decision DC3 confirms it ran on every site.",
+   "lane": "operator-write",
+   "tracked": "PPY-cc018d"
+  },
+  "monitors backfill-decision-relations": {
+   "category": "delete",
+   "reason": "A one-off backfill or migration that work item D04 removes once decision DC3 confirms it ran on every site.",
+   "lane": "operator-write",
+   "tracked": "PPY-cc018d"
+  },
+  "monitors migrate": {
+   "category": "delete",
+   "reason": "A one-off backfill or migration that work item D04 removes once decision DC3 confirms it ran on every site.",
+   "lane": "operator-write",
+   "tracked": "PPY-cc018d"
+  },
+  "procedures convert-run-bodies": {
+   "category": "delete",
+   "reason": "A one-off backfill or migration that work item D04 removes once decision DC3 confirms it ran on every site.",
+   "lane": "operator-write",
+   "tracked": "PPY-cc018d"
+  },
+  "reviews backfill-state-index": {
+   "category": "delete",
+   "reason": "A one-off backfill or migration that work item D04 removes once decision DC3 confirms it ran on every site.",
+   "lane": "operator-write",
+   "tracked": "PPY-cc018d"
+  }
+ }
+}

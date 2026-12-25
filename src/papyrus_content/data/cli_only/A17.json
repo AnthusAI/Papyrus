@@ -1,0 +1,59 @@
+{
+ "item": "A17",
+ "verbs": {
+  "system analysis check-entity-graph": {
+   "category": "move",
+   "reason": "Not moved yet: work item A17 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
+   "lane": "cli",
+   "tracked": "PPY-e63596"
+  },
+  "system analysis check-entity-graph-run": {
+   "category": "move",
+   "reason": "Not moved yet: work item A17 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
+   "lane": "cli",
+   "tracked": "PPY-e63596"
+  },
+  "system analysis create-reindex-assignment": {
+   "category": "move",
+   "reason": "Not moved yet: work item A17 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
+   "lane": "operator-write",
+   "tracked": "PPY-e63596"
+  },
+  "system analysis list-graph-artifacts": {
+   "category": "move",
+   "reason": "Not moved yet: work item A17 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
+   "lane": "cli",
+   "tracked": "PPY-e63596"
+  },
+  "system analysis list-profiles": {
+   "category": "move",
+   "reason": "Not moved yet: work item A17 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
+   "lane": "cli",
+   "tracked": "PPY-e63596"
+  },
+  "system analysis preview-reindex": {
+   "category": "move",
+   "reason": "Not moved yet: work item A17 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
+   "lane": "cli",
+   "tracked": "PPY-e63596"
+  },
+  "system analysis validate-profiles": {
+   "category": "move",
+   "reason": "Not moved yet: work item A17 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
+   "lane": "cli",
+   "tracked": "PPY-e63596"
+  },
+  "system cyclotron evaluate-promotion": {
+   "category": "move",
+   "reason": "Not moved yet: work item A17 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
+   "lane": "cli",
+   "tracked": "PPY-e63596"
+  },
+  "system cyclotron export-examples": {
+   "category": "move",
+   "reason": "Not moved yet: work item A17 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
+   "lane": "cli",
+   "tracked": "PPY-e63596"
+  }
+ }
+}

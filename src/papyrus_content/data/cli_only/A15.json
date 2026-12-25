@@ -1,0 +1,53 @@
+{
+ "item": "A15",
+ "verbs": {
+  "links": {
+   "category": "local",
+   "reason": "Prints the addresses and local setup of this checkout, so it reads only files on this machine.",
+   "lane": "cli",
+   "tracked": "PPY-e63596"
+  },
+  "procedures check-reference-action-contract": {
+   "category": "move",
+   "reason": "Not moved yet: work item A15 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
+   "lane": "operator-write",
+   "tracked": "PPY-e63596"
+  },
+  "procedures check-wake-guard": {
+   "category": "move",
+   "reason": "Not moved yet: work item A15 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
+   "lane": "operator-write",
+   "tracked": "PPY-e63596"
+  },
+  "system config check-access": {
+   "category": "move",
+   "reason": "Not moved yet: work item A15 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
+   "lane": "operator-write",
+   "tracked": "PPY-e63596"
+  },
+  "system config check-schema": {
+   "category": "move",
+   "reason": "Not moved yet: work item A15 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
+   "lane": "operator-write",
+   "tracked": "PPY-e63596"
+  },
+  "system content list-published": {
+   "category": "move",
+   "reason": "Not moved yet: work item A15 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
+   "lane": "operator-write",
+   "tracked": "PPY-e63596"
+  },
+  "system pages verify-addresses": {
+   "category": "move",
+   "reason": "Not moved yet: work item A15 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
+   "lane": "cli",
+   "tracked": "PPY-e63596"
+  },
+  "whoami": {
+   "category": "local",
+   "reason": "Prints the sign-in stored on this machine and decodes its claims, so it reaches no AWS.",
+   "lane": "cli",
+   "tracked": "PPY-e63596"
+  }
+ }
+}

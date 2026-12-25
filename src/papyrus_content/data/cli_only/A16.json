@@ -1,0 +1,47 @@
+{
+ "item": "A16",
+ "verbs": {
+  "system config set-publish-approval": {
+   "category": "move",
+   "reason": "Not moved yet: work item A16 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
+   "lane": "operator-write",
+   "tracked": "PPY-e63596"
+  },
+  "system config set-spime-mode": {
+   "category": "move",
+   "reason": "Not moved yet: work item A16 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
+   "lane": "operator-write",
+   "tracked": "PPY-e63596"
+  },
+  "system config start-spime-history": {
+   "category": "move",
+   "reason": "Not moved yet: work item A16 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
+   "lane": "operator-write",
+   "tracked": "PPY-e63596"
+  },
+  "system content prune-attachments": {
+   "category": "move",
+   "reason": "Not moved yet: work item A16 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
+   "lane": "cli",
+   "tracked": "PPY-e63596"
+  },
+  "system content recount-newsroom-summary": {
+   "category": "move",
+   "reason": "Not moved yet: work item A16 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
+   "lane": "cli",
+   "tracked": "PPY-e63596"
+  },
+  "system messages repair-status": {
+   "category": "move",
+   "reason": "Not moved yet: work item A16 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
+   "lane": "cli",
+   "tracked": "PPY-e63596"
+  },
+  "system site create-publication": {
+   "category": "move",
+   "reason": "Not moved yet: work item A16 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
+   "lane": "cli",
+   "tracked": "PPY-e63596"
+  }
+ }
+}

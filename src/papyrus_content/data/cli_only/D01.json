@@ -1,0 +1,65 @@
+{
+ "item": "D01",
+ "verbs": {
+  "references backfill-corpus-storage-paths": {
+   "category": "delete",
+   "reason": "A one-off backfill or migration that work item D01 removes once decision DC3 confirms it ran on every site.",
+   "lane": "operator-write",
+   "tracked": "PPY-cc018d"
+  },
+  "references backfill-feed-keys": {
+   "category": "delete",
+   "reason": "A one-off backfill or migration that work item D01 removes once decision DC3 confirms it ran on every site.",
+   "lane": "operator-write",
+   "tracked": "PPY-cc018d"
+  },
+  "references backfill-medium": {
+   "category": "delete",
+   "reason": "A one-off backfill or migration that work item D01 removes once decision DC3 confirms it ran on every site.",
+   "lane": "operator-write",
+   "tracked": "PPY-cc018d"
+  },
+  "references backfill-monitor-deliveries": {
+   "category": "delete",
+   "reason": "A one-off backfill or migration that work item D01 removes once decision DC3 confirms it ran on every site.",
+   "lane": "operator-write",
+   "tracked": "PPY-cc018d"
+  },
+  "references backfill-public-fields": {
+   "category": "delete",
+   "reason": "A one-off backfill or migration that work item D01 removes once decision DC3 confirms it ran on every site.",
+   "lane": "operator-write",
+   "tracked": "PPY-cc018d"
+  },
+  "references backfill-publication-dates": {
+   "category": "delete",
+   "reason": "A one-off backfill or migration that work item D01 removes once decision DC3 confirms it ran on every site.",
+   "lane": "operator-write",
+   "tracked": "PPY-cc018d"
+  },
+  "references backfill-reviewed-feed-key": {
+   "category": "delete",
+   "reason": "A one-off backfill or migration that work item D01 removes once decision DC3 confirms it ran on every site.",
+   "lane": "operator-write",
+   "tracked": "PPY-cc018d"
+  },
+  "references backfill-vote-details": {
+   "category": "delete",
+   "reason": "A one-off backfill or migration that work item D01 removes once decision DC3 confirms it ran on every site.",
+   "lane": "operator-write",
+   "tracked": "PPY-cc018d"
+  },
+  "references backfill-word-index": {
+   "category": "delete",
+   "reason": "A one-off backfill or migration that work item D01 removes once decision DC3 confirms it ran on every site.",
+   "lane": "operator-write",
+   "tracked": "PPY-cc018d"
+  },
+  "references delete-legacy-summaries": {
+   "category": "delete",
+   "reason": "A one-off backfill or migration that work item D01 removes once decision DC3 confirms it ran on every site.",
+   "lane": "operator-write",
+   "tracked": "PPY-cc018d"
+  }
+ }
+}

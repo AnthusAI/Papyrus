@@ -1,0 +1,71 @@
+{
+ "item": "A08",
+ "verbs": {
+  "stories correct-translation": {
+   "category": "move",
+   "reason": "Not moved yet: work item A08 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
+   "lane": "cli",
+   "tracked": "PPY-324fde"
+  },
+  "stories export-files": {
+   "category": "move",
+   "reason": "Not moved yet: work item A08 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
+   "lane": "cli",
+   "tracked": "PPY-324fde"
+  },
+  "stories fire-triggers": {
+   "category": "move",
+   "reason": "Not moved yet: work item A08 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
+   "lane": "operator-write",
+   "tracked": "PPY-324fde"
+  },
+  "stories import-edition": {
+   "category": "move",
+   "reason": "Not moved yet: work item A08 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
+   "lane": "cli",
+   "tracked": "PPY-324fde"
+  },
+  "stories link-references": {
+   "category": "move",
+   "reason": "Not moved yet: work item A08 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
+   "lane": "operator-write",
+   "tracked": "PPY-324fde"
+  },
+  "stories list-link-problems": {
+   "category": "move",
+   "reason": "Not moved yet: work item A08 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
+   "lane": "cli",
+   "tracked": "PPY-324fde"
+  },
+  "stories measure-text": {
+   "category": "move",
+   "reason": "Not moved yet: work item A08 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
+   "lane": "cli",
+   "tracked": "PPY-324fde"
+  },
+  "stories raise-rating-review": {
+   "category": "move",
+   "reason": "Not moved yet: work item A08 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
+   "lane": "cli",
+   "tracked": "PPY-324fde"
+  },
+  "stories repair-image-paths": {
+   "category": "move",
+   "reason": "Not moved yet: work item A08 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
+   "lane": "operator-write",
+   "tracked": "PPY-324fde"
+  },
+  "stories repair-versions": {
+   "category": "move",
+   "reason": "Not moved yet: work item A08 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
+   "lane": "operator-write",
+   "tracked": "PPY-324fde"
+  },
+  "stories suggest-associations": {
+   "category": "move",
+   "reason": "Not moved yet: work item A08 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
+   "lane": "cli",
+   "tracked": "PPY-324fde"
+  }
+ }
+}

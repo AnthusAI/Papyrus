@@ -1,0 +1,62 @@
+{
+ "item": "A01",
+ "verbs": {
+  "reviews list-steering": {
+   "category": "move",
+   "reason": "Not moved yet: work item A01 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
+   "lane": "operator-write",
+   "tracked": "PPY-586928"
+  },
+  "reviews list-submissions": {
+   "category": "move",
+   "reason": "Not moved yet: work item A01 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
+   "lane": "operator-write",
+   "tracked": "PPY-586928"
+  },
+  "reviews mark-applied": {
+   "category": "move",
+   "reason": "Not moved yet: work item A01 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
+   "lane": "operator-write",
+   "tracked": "PPY-586928"
+  },
+  "reviews raise": {
+   "category": "move",
+   "reason": "Not moved yet: work item A01 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
+   "lane": "operator-write",
+   "tracked": "PPY-586928"
+  },
+  "reviews set-recipients": {
+   "category": "move",
+   "reason": "Not moved yet: work item A01 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
+   "lane": "operator-write",
+   "tracked": "PPY-586928"
+  },
+  "reviews show-recipients": {
+   "category": "move",
+   "reason": "Not moved yet: work item A01 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
+   "lane": "operator-write",
+   "tracked": "PPY-586928"
+  },
+  "reviews wait": {
+   "category": "move",
+   "reason": "Not moved yet: work item A01 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
+   "lane": "operator-write",
+   "tracked": "PPY-586928"
+  },
+  "reviews withdraw": {
+   "category": "move",
+   "reason": "Not moved yet: work item A01 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
+   "lane": "operator-write",
+   "tracked": "PPY-586928"
+  }
+ },
+ "non_local_cli_flags": {
+  "reviews list": {
+   "flags": [
+    "raisedBy"
+   ],
+   "reason": "These flags are accepted on the command line only and are not files of this machine (raisedBy lists the reviews one person raised.) Work item A01 gives the connector the same inputs.",
+   "tracked": "PPY-586928"
+  }
+ }
+}

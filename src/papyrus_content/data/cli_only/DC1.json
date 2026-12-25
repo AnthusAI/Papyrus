@@ -1,0 +1,35 @@
+{
+ "item": "DC1",
+ "verbs": {
+  "system content adopt-tenant-data": {
+   "category": "move",
+   "reason": "It counts as move until the owner makes decision DC1, and then this entry is rewritten with the outcome.",
+   "lane": "operator-write",
+   "tracked": "PPY-cc018d"
+  },
+  "system content backfill-tenant-id": {
+   "category": "move",
+   "reason": "It counts as move until the owner makes decision DC1, and then this entry is rewritten with the outcome.",
+   "lane": "operator-write",
+   "tracked": "PPY-cc018d"
+  },
+  "system content copy-backend": {
+   "category": "move",
+   "reason": "It counts as move until the owner makes decision DC1, and then this entry is rewritten with the outcome.",
+   "lane": "operator-write",
+   "tracked": "PPY-cc018d"
+  },
+  "system newsroom hold": {
+   "category": "move",
+   "reason": "It counts as move until the owner makes decision DC1, and then this entry is rewritten with the outcome.",
+   "lane": "cli",
+   "tracked": "PPY-cc018d"
+  },
+  "system site copy": {
+   "category": "move",
+   "reason": "It counts as move until the owner makes decision DC1, and then this entry is rewritten with the outcome.",
+   "lane": "operator-write",
+   "tracked": "PPY-cc018d"
+  }
+ }
+}

@@ -1,0 +1,41 @@
+{
+ "item": "A14",
+ "verbs": {
+  "knowledge topics export-classifier-seed-manifest": {
+   "category": "move",
+   "reason": "Not moved yet: work item A14 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
+   "lane": "operator-write",
+   "tracked": "PPY-70a8bd"
+  },
+  "knowledge topics import-config": {
+   "category": "move",
+   "reason": "Not moved yet: work item A14 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
+   "lane": "operator-write",
+   "tracked": "PPY-70a8bd"
+  },
+  "knowledge topics import-projection": {
+   "category": "move",
+   "reason": "Not moved yet: work item A14 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
+   "lane": "operator-write",
+   "tracked": "PPY-70a8bd"
+  },
+  "knowledge topics import-steering": {
+   "category": "move",
+   "reason": "Not moved yet: work item A14 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
+   "lane": "operator-write",
+   "tracked": "PPY-70a8bd"
+  },
+  "knowledge topics promote-rebuilt-roots": {
+   "category": "move",
+   "reason": "Not moved yet: work item A14 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
+   "lane": "operator-write",
+   "tracked": "PPY-70a8bd"
+  },
+  "knowledge topics reset": {
+   "category": "move",
+   "reason": "Not moved yet: work item A14 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
+   "lane": "operator-write",
+   "tracked": "PPY-70a8bd"
+  }
+ }
+}

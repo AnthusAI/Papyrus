@@ -1,0 +1,53 @@
+{
+ "item": "A05",
+ "verbs": {
+  "references attach-extracted-text": {
+   "category": "move",
+   "reason": "Not moved yet: work item A05 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
+   "lane": "operator-write",
+   "tracked": "PPY-70a8bd"
+  },
+  "references extract-text-now": {
+   "category": "move",
+   "reason": "Not moved yet: work item A05 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
+   "lane": "operator-write",
+   "tracked": "PPY-70a8bd"
+  },
+  "references filter-extracted-text": {
+   "category": "move",
+   "reason": "Not moved yet: work item A05 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
+   "lane": "operator-write",
+   "tracked": "PPY-70a8bd"
+  },
+  "references generate-metadata-from-text": {
+   "category": "move",
+   "reason": "Not moved yet: work item A05 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
+   "lane": "operator-write",
+   "tracked": "PPY-70a8bd"
+  },
+  "references recount-citations": {
+   "category": "move",
+   "reason": "Not moved yet: work item A05 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
+   "lane": "operator-write",
+   "tracked": "PPY-70a8bd"
+  },
+  "references resolve-citation-stubs": {
+   "category": "move",
+   "reason": "Not moved yet: work item A05 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
+   "lane": "operator-write",
+   "tracked": "PPY-70a8bd"
+  },
+  "references retire-citation-stubs": {
+   "category": "move",
+   "reason": "Not moved yet: work item A05 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
+   "lane": "operator-write",
+   "tracked": "PPY-70a8bd"
+  },
+  "references show-process-status": {
+   "category": "move",
+   "reason": "Not moved yet: work item A05 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
+   "lane": "operator-write",
+   "tracked": "PPY-70a8bd"
+  }
+ }
+}
