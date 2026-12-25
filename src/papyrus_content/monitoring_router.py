@@ -627,6 +627,10 @@ def validate_procedure_triggers(publication_id: str, entry: dict) -> list[dict]:
     # The runner reads the site's agent policy from <siteBucket>/tenants/<tenantId>/ before every run and refuses a wake that does not say
     # where it is (no_site_policy). A trigger on a publication that names neither would only ever be refused, so the config is refused instead.
     missing = [name for name in ("tenantId", "siteBucket") if not entry.get(name)]
+    if entry.get("policyOwner") and "tenantId" in missing and not entry.get("tenantId"):
+        missing.remove("tenantId")   # a site with no tenant names itself as the owner of its policy instead
+    if entry.get("policyOwner") and entry.get("tenantId"):
+        raise ValueError(f"router publication {publication_id} names both a tenantId and a policyOwner: only a site with no tenant names an owner")
     if triggers and missing:
         raise ValueError(f"router publication {publication_id} has procedure triggers but no {' or '.join(missing)}: "
                          "the procedure runner refuses every wake that does not say where the site's agent policy is (no_site_policy)")

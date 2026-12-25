@@ -771,3 +771,17 @@ def test_a_reason_can_only_be_recorded_on_a_video():
     client = MemoryClient([reference()])
     with pytest.raises(CurationError, match="only be recorded on a video"):
         correct_reference_capture(client, {"referenceId": "r1-v1", "captureReason": "no_transcript"}, {"username": "e"}, store=services(client).store)
+
+
+def test_a_router_trigger_for_a_site_with_no_tenant_validates_with_its_policy_owner_and_not_without_one():
+    import pytest
+
+    from papyrus_content.monitoring_router import validate_procedure_triggers
+
+    entry = {"openaiKeyParameter": "/amplify/shared/x/OPENAI_API_KEY", "siteBucket": "anth-us-storage-bucket",
+             "procedureTriggers": [{"procedureKey": "papyrus.reference.curate", "input": {"reference_id": "{referenceId}"}}]}
+    assert validate_procedure_triggers("anth-us", {**entry, "policyOwner": "anth-us"})[0]["procedureKey"] == "papyrus.reference.curate"
+    with pytest.raises(ValueError, match="tenantId"):
+        validate_procedure_triggers("anth-us", entry)
+    with pytest.raises(ValueError, match="both a tenantId and a policyOwner"):
+        validate_procedure_triggers("anth-us", {**entry, "tenantId": "anth-us", "policyOwner": "anth-us"})
