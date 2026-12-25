@@ -160,13 +160,11 @@ def test_a_write_that_would_erase_the_site_settings_from_a_stored_wake_is_refuse
     assert schedules.settings_a_write_would_erase(_entry("x", {"wake": {}}), wanted) == []
 
 
-<<<<<<< HEAD
 def test_a_tick_carries_the_deploys_amplify_app_and_branch_for_the_hygiene_sweep():
     record, publication = _record_and_publication()
     schedule = {"cron": "0 6 * * *", "timeZone": "America/New_York"}
     request = schedules.wake_request(record, schedule, {**publication, "deployApp": "d2xke8ygmrzqpp", "deployBranch": "main"})
     assert (request["deployApp"], request["deployBranch"]) == ("d2xke8ygmrzqpp", "main")
-=======
 QUEUE_AND_ROLE = dict(queue_arn="arn:aws:sqs:us-east-1:123456789012:q.fifo", role_arn="arn:aws:iam::123456789012:role/r")
 DEPLOY_SITE = {"publicationId": "anth-us", "appsyncEndpoint": "https://abcdefghijklmnopqrstuvwxyz.appsync-api.us-east-1.amazonaws.com/graphql",
                "tenantId": "anth-us", "siteBucket": "anth-us-bucket"}
@@ -207,4 +205,3 @@ def test_a_deploy_that_knows_no_bucket_still_refuses_the_tick_and_says_who_lacke
     with patched, pytest.raises(schedules.ScheduleError, match="neither the router publication anth-us nor the deploy names siteBucket"):
         schedules.desired_entries([{"id": "hygiene"}], schedules.names_for("anth-us"), publication_for=lambda _record: {},
                                   deploy_site={key: value for key, value in DEPLOY_SITE.items() if key != "siteBucket"}, **QUEUE_AND_ROLE)
->>>>>>> b8bcfe2e50ae9e7e8f98dd34f44788d174717f77
