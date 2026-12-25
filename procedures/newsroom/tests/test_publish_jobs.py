@@ -648,6 +648,7 @@ class AsynchronousPublishTest(LockTableCase):
         with mock.patch.object(handler, "schedule_projection_task", REAL_SCHEDULE_PROJECTION_TASK), \
                 mock.patch.dict("os.environ", {"AWS_LAMBDA_FUNCTION_NAME": "content-actions", **environment}), \
                 mock.patch.object(handler, "current_tenant_context", return_value=SimpleNamespace(tenant_id=tenant_acted_for)), \
+                mock.patch("papyrus_content.tenancy.is_shared_stack", return_value=False), mock.patch("papyrus_content.tenant_context.is_shared_stack", return_value=False), \
                 mock.patch("boto3.client", return_value=lambda_client), \
                 mock.patch.object(handler, "freshness_check", side_effect=lambda jobs: real_check(jobs, clock=lambda: paused_at + 3 * 60)):
             for name in unset:
@@ -656,11 +657,11 @@ class AsynchronousPublishTest(LockTableCase):
         return invoked
 
     def test_the_scheduled_freshness_check_on_a_dedicated_stack_asks_for_the_drain_it_finds_waiting_as_the_stacks_fixed_tenant(self) -> None:
-        invoked = self._drain_the_scheduled_freshness_check_asks_for({"PAPYRUS_TENANT_ID": "dedicated-tenant", "PAPYRUS_TENANCY_MODE": "dedicated"}, "dedicated-tenant")
+        invoked = self._drain_the_scheduled_freshness_check_asks_for({"PAPYRUS_TENANT_ID": "dedicated-tenant"}, "dedicated-tenant")
         self.assertEqual(invoked, [{"projectionTask": {"task": "drain", "tenantId": "dedicated-tenant"}}])
 
     def test_the_scheduled_freshness_check_on_a_stack_with_no_tenant_asks_for_the_drain_with_none_named(self) -> None:
-        invoked = self._drain_the_scheduled_freshness_check_asks_for({}, None, unset=("PAPYRUS_TENANT_ID", "PAPYRUS_TENANCY_MODE"))
+        invoked = self._drain_the_scheduled_freshness_check_asks_for({}, None, unset=("PAPYRUS_TENANT_ID",))
         self.assertEqual(invoked, [{"projectionTask": {"task": "drain"}}])
 
     def test_on_a_shared_stack_the_freshness_check_schedules_nothing_and_says_so_loudly(self) -> None:
@@ -763,9 +764,9 @@ class RealFreshnessSweepTest(LockTableCase):
         real_check = handler.freshness_check
         with mock.patch.object(handler, "schedule_projection_task", REAL_SCHEDULE_PROJECTION_TASK), \
                 mock.patch.dict("os.environ", {"AWS_LAMBDA_FUNCTION_NAME": "content-actions", "PAPYRUS_TENANT_ID": "dedicated-tenant"}), \
+                mock.patch("papyrus_content.tenancy.is_shared_stack", return_value=False), mock.patch("papyrus_content.tenant_context.is_shared_stack", return_value=False), \
                 mock.patch("boto3.client", return_value=lambda_client), \
                 mock.patch.object(handler, "freshness_check", side_effect=lambda jobs: real_check(jobs, clock=lambda: paused_at + 3 * 60)):
-            os.environ.pop("PAPYRUS_TENANCY_MODE", None)
             handler.handler({"projectionTask": {"task": "freshness-check"}}, None)
         self.assertEqual(invoked, [{"projectionTask": {"task": "drain", "tenantId": "dedicated-tenant"}}])
 
