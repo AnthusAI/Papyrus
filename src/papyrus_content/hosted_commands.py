@@ -54,6 +54,13 @@ ALL_SETS = (REFERENCE_READS, REFERENCE_DECISIONS, TENANT_UNKEYED, KNOWLEDGE_COMM
             SYSTEM_READ_COMMANDS)
 
 
+def moved_reference_writes() -> frozenset[str]:
+    """The Reference verbs a parity module moved that write: they follow the same switch as the other Reference writes (PAPYRUS_MCP_REFERENCE_SINGLE_TENANT)."""
+    from .command_registry import BY_PATH
+
+    return frozenset(words for words in PARITY.declarations if words.startswith("references ") and BY_PATH[tuple(words.split())].access == "write")
+
+
 def hosted_commands(environ: Mapping[str, str], *, tenant: str | None, single_publication: bool, shared_stack: bool | None = None) -> frozenset[str]:
     """The words of the verbs this site's tools function runs. ``tenant`` is the backend's tenant key (None when it has none), or on a shared stack the
     caller's tenant; ``single_publication`` is its own declaration that it serves one publication (docs/multi-tenancy.md). ``shared_stack`` defaults to
@@ -81,7 +88,7 @@ def hosted_commands(environ: Mapping[str, str], *, tenant: str | None, single_pu
     if tenant and not single_publication:
         available -= KNOWLEDGE_COMMANDS | READ_TEXT | REFERENCE_WRITES
     if not reference_decisions:
-        available -= REFERENCE_WRITES
+        available -= REFERENCE_WRITES | moved_reference_writes()
     elif tenant:
         available |= REFERENCE_WRITES
     if tenant:
