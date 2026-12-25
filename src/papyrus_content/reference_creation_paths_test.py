@@ -41,7 +41,7 @@ class Memory:
         self.corpus_id = corpus_id
         self.rows: dict[tuple[str, str], dict[str, Any]] = {}
 
-    def list_records(self, model: str) -> list[dict[str, Any]]:
+    def list_records(self, model: str, fields: str | None = None) -> list[dict[str, Any]]:
         if model == "KnowledgeCorpus":
             return [{"id": self.corpus_id, "role": "canonical", "name": "Publication"}]
         return [copy.deepcopy(row) for (name, _), row in self.rows.items() if name == model]

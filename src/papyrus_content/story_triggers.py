@@ -35,6 +35,7 @@ import re
 from datetime import datetime, timezone
 from typing import Any
 
+from .agent_gate.door_client import writing_for
 from .item_front_matter import metadata_to_change
 from .policy_location import policy_location
 from . import wake_keys
@@ -235,7 +236,8 @@ def finish_stage_run(client, trigger: dict[str, Any], result: dict[str, Any], *,
     unchanged = version == trigger.get("version")
     version_row = None if unchanged else client.get_record("Item", version)   # the entering version is not the bot's to label
     if version_row:
-        _write_metadata(client, version_row, **{BOT_ACTION_KEY: {"automationId": automation_id, "at": now or _now(), "runKey": key}})
+        with writing_for("stories_save_version"):   # the label on the bot's own version: the write the bot's save was made under
+            _write_metadata(client, version_row, **{BOT_ACTION_KEY: {"automationId": automation_id, "at": now or _now(), "runKey": key}})
     target = automation.get("nextStage")
     extra = {"noChanges": True} if unchanged else {}
     if not target:
@@ -255,12 +257,13 @@ def finish_stage_run(client, trigger: dict[str, Any], result: dict[str, Any], *,
     from .story_checklist import ChecklistError
 
     try:
-        move_story_stage(client, story, target, actor=bot_label(automation_id), reason=f"moved to {target} by {bot_label(automation_id)} ({outcome})", now=now)
+        with writing_for("stories_set_stage"):   # the engine's own move, and the hop it counts, go through the site's gated write door under the rung the run was decided under
+            move_story_stage(client, story, target, actor=bot_label(automation_id), reason=f"moved to {target} by {bot_label(automation_id)} ({outcome})", now=now)
+            chained = deliver_stage_entered(client, story=story, reader=reader, writer=writer, invoke=invoke, now=now)
     except ChecklistError as error:   # the review stage is gated by the checklist: the story stays and a person is told what is open
         raise_run_flag(client, story=story, automation_id=automation_id, key=key,
                        reason=f"{automation_id} finished on {stage} but the story was not moved to {target}: {str(error)[:600]}")
         return {"status": "stayed", "version": version, "reason": str(error), **extra}
-    chained = deliver_stage_entered(client, story=story, reader=reader, writer=writer, invoke=invoke, now=now)
     return {"status": "moved", "version": version, "stage": target, "next": chained, **extra}
 
 

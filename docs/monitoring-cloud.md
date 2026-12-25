@@ -606,14 +606,20 @@ publication. It runs on its own schedule `cron(7/15 * * * ? *)` (minutes 7, 22, 
 52), offset from the collector's `rate(15 minutes)`. Independent schedules keep the
 failure domains apart (a Cyclotron outage never touches collection, and collector
 code is not redeployed with the router); the cost is up to 15 minutes of latency.
-Feedback runs in the same invocation after routing (one lock, one schedule); a
-failed feedback pass never fails routing, and `{"task":"route"}`, `{"task":"collect"}` or `{"task":"feedback"}`
+A scheduled run starts feedback in an invocation of its own, before it routes: it invokes the router function asynchronously with `{"task": "feedback"}`
+(the self-invoke the fan-out tasks already use, so no schedule, permission or stack change), so a route pass that takes all of its time, fails or times out cannot
+starve the votes, and the feedback pass has its own full time budget. The pass has its own lock, `LOCK#feedback`, so two passes of one monitor never overlap and
+send a vote twice; a scheduled run that cannot start the invocation does the pass itself after routing (under the same lock), and a run by hand (`{"task": null}`
+from an operator, without a starter) does too, so a pass runs once per scheduled run. With the template's default `RouterReservedConcurrency` of 1 the new
+invocation waits (Lambda retries a throttled asynchronous call for up to `MaximumEventAgeInSeconds`, 900) until the route run has finished, then runs with its own
+600 seconds; with 2 or more it runs beside it. A failed feedback pass never fails routing, and `{"task":"route"}`, `{"task":"collect"}` or `{"task":"feedback"}`
 limits an operator-invoked run. [Automatic acceptance](#automatic-acceptance) is not part of a routing run: it has its own hourly schedules
 and runs once per publication. A second schedule runs `{"task":"collect"}` every 2 minutes as the safety net for jobs that
 were still running when the route run ended and whose Decision Ready bell never came ([post first, then collect](#post-first-then-collect);
 it asks only about overdue jobs). That schedule and the
 decision-ready doorbell follow their own stack parameter, `DecisionCollectionState`, not `ScheduleState`: collect posts nothing
 new, so the decisions on jobs already posted are delivered even while the monitors' schedules are off.
+The pass counts every vote it does not send, by reason, in `skippedByReason`: `no_delivery_row` (no delivery of this monitor for the Reference), `no_item_revision` (the delivery has no item revision to vote on), `not_a_counted_vote`, `criteria_changed` (a stale receipt is written) and `votes_unreadable` (a publication's votes could not be read). Its status is `complete` only when it was not stopped and nothing failed, was unreadable or lacked an item revision; otherwise `partial` or `stopped`.
 
 ## Hold settles what was already posted
 
@@ -1271,7 +1277,7 @@ recording client. `updateReferenceAttachment` is there because a second HN item 
 existing URL re-points the shared source attachment. There are no deletes, and the only Reference updates are the automatic acceptance in `RouterAutoAcceptPolicy` and, when a delivery finds a Reference no monitor delivered yet, the three discovery fields (`listReferencesByCurationStatusKeyAndUpdatedAt`, `updateReference` per API), the daily [monitor stories](#monitor-stories-daily) read and file through `RouterMonitorStoriesPolicy`, `RouterMonitorStoriesSharedSitesPolicy` and `RouterMonitorStoriesDistinctivePolicy` (eleven fields on each of seven APIs, listed there), no wildcard resources, no admin. The provenance upload uses the
 presigned URL AppSync returns, so the role needs no S3 permission.
 
-Limits: Python 3.13 arm64, 512 MB, 600 s timeout, retry 0 on async invocation, dead-letter queue,
+Limits: Python 3.13 arm64, 1024 MB (raised from 512 after invocations hit the memory limit), 600 s timeout, retry 0 on async invocation, dead-letter queue,
 logs kept 30 days, reserved concurrency parameter `RouterReservedConcurrency` (0 where the
 account quota cannot reserve any; the table lease serializes runs anyway). Alarms:
 `papyrus-monitoring-router-errors` and `papyrus-monitoring-router-dead-letters`.
@@ -1597,3 +1603,24 @@ Ryan 2026-12-12: a pending item in a cluster of our accepted References that hol
 - **Deploy needs.** The router role reads `topics/context/*` from each site's storage bucket (read on the bucket prefix: an infra grant) and the router config adds `contextPublications` with the new `bindingRevision`.
 
 Spec: `features_backend/monitoring/monitoring-combined-decisions.feature` and `features_backend/references/topic-cluster-context.feature`.
+
+## Sending the site's written policy to its classifier
+
+The hourly `cyclotron-status` task also hands each publication's current editorial policy (the publication-scope policy doctrine) to its hosted classifier with the lab's `setPolicy` operation (`{output, policy}`), so a retrain can turn it into decision elements. The logic is shared by every site (`cyclotron_policy.py`); a site contributes only its endpoint, corpus and output.
+
+- Off unless the site's own routing entry has `"sendPolicyToCyclotron": true` or the environment variable `PAPYRUS_SEND_POLICY_TO_CYCLOTRON` is `on` (every site, needs a deploy). The entry switch is stored data, set by a site admin without a deploy: `papyrus monitors update <monitorId> --routing '{"sendPolicyToCyclotron": true}'` (`false` turns it off). `--routing` merges over the site's existing entry, so the rest of it is kept. The lab answers `status` `saved` or `unchanged` with the classifier `revision`; both count as sent. A policy over 200,000 characters fails with a message and is not sent; a 403 (output outside the binding) is a shown failure.
+- Sent once per change: the row `POLICY#<publication>` keeps the fingerprint of the text last sent, so an unchanged policy is never sent again. The first run after the switch goes on sends every site's current policy without waiting for an edit.
+- A lab that answers 400 with `publication contract with a machine request id required` (what the machine API sends for an operation it does not know) does not have the operation yet: the outcome is `not_available`. It shows in the task result without a failure record. Any other 400 is a failure.
+- Any other failure is shown in the task result and kept on the row (`lastFailure`, `lastFailureAt`) without moving the fingerprint, so the next hourly run tries again. A policy edit never waits for the send and never fails because of it.
+- An empty policy is never sent.
+
+## Sending fuller captured text to the lab (`setItemText`)
+
+A Reference is decided on the text it had when the router first posted it; votes attach to that item. When the Reference later has fuller captured text, the lab's text-only `setItemText` (`{itemId, text}`, no model decision) stores it as a new revision of the same item and keeps the votes. One implementation serves every site (`cyclotron_item_text.py`).
+
+- Off unless the site's routing entry has `"sendTextToCyclotron": true` (`papyrus monitors update <monitorId> --routing '{"sendTextToCyclotron": true}'`, a site admin's switch, no deploy) or `PAPYRUS_SEND_TEXT_TO_CYCLOTRON` is `on` (every site, needs a deploy).
+- The hourly `cyclotron-status` task reads up to 200 delivered References a run and keeps its place (`ITEMTEXTCURSOR#<publication>`), so the next run carries on after it and wraps at the end; failing items cannot hide the rest. The text is built as the router built it (title and address, summary, captured body). The row `ITEMTEXT#<itemId>` keeps the fingerprint of the text last sent, so a text is sent once per change; the lab's own `unchanged` answer is kept the same way.
+- A lab without the operation (400 `publication contract with a machine request id required`) stops that site's pass quietly and stores nothing. A 409 is read by the lab's own words: `source was never submitted to this run` is counted as `item_not_received`; `publication criteria are pending` is `criteria_pending` and `this run's outputs read different text fields` is `text_fields_differ` (both are true of the whole publication, so its pass stops there, keeps its place and tries again next run); any other 409 (a storage limit, for one) is `refused`, with the lab's words kept. None of them is ever recorded as sent. The policy send reads `publication criteria are pending` the same way (`criteria_pending`, stored nothing, retried next run). Any other failure is shown and retried next run.
+- The one-time pass for References captured earlier is the router task `send-item-text` (event `{"task": "send-item-text", "monitorId": ..., "publicationId": ..., "dryRun": true, "limit": 200}`). It ignores the switches (naming it is the choice), matches References to items by the `itemId` of their `DELIV#` row, and answers with counts: `would_send` or `sent`, `unchanged`, `no_text`, `item_not_received`, `criteria_pending`, `text_fields_differ`, `refused`, `failed`, `text_unreadable`. Run it with `dryRun` first. To send a list first, add `"itemIds": [...]` and/or `"referenceIds": [...]` (at most 1000 in all): only the deliveries of those are looked at, and the hourly pass's place is neither read nor moved.
+- Once `ITEMTEXT#<itemId>` exists, `redecide` skips that story (`newerTextHeld`) and a re-post of the same item after a request conflict is refused, so older, shorter text never becomes the newest revision again.
+- Cost: `setItemText` makes no model decision, so the call costs nothing in model spend; it costs a read of each Reference's text from the site and one lab request per changed text.

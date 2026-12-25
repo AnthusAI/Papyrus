@@ -99,7 +99,7 @@ def step_revision(context, revision):
 
 @then("the feedback stays waiting for the next run")
 def step_queued(context):
-    assert context.result["feedback"]["failed"] == 1 and context.result["feedback"]["status"] == "complete"
+    assert context.result["feedback"]["failed"] == 1 and context.result["feedback"]["status"] == "partial"
     assert not [key for key in context.table_.items if key[1].startswith("FB#")]   # no final receipt: the vote is asked for again
 
 

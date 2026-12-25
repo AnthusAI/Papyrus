@@ -40,10 +40,34 @@
         "model": "claude-sonnet-5-5",
         "name": "board-reconcile-2026-12-24"
       }
+    },
+    {
+      "id": "12355be8-2f46-439c-b77a-2c47e147d8f6",
+      "author": "unknown",
+      "text": "Step A (PR 3066): records that cannot be read now start nothing, one flag, retried until readable. Open question for step D: a trigger that no Automation record governs still starts as before, and Distinctive's TTAB analysis may depend on that. Decide in D whether such a trigger needs a record (or an agent definition) first; check Distinctive's procedures list before refusing it.",
+      "created_at": "2026-12-24T17:17:19.200235Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-sonnet-5-5",
+        "name": "board-reconcile-2026-12-24"
+      }
+    },
+    {
+      "id": "87dc17f1-ac1f-4425-aad1-08c50dbab13f",
+      "author": "unknown",
+      "text": "Backfill check (PR 3069): in-place backfills that keep the stage are no change; the board stage migration would have woken agents, so its moves now carry an explicit bulkMigration marker the feed ignores. Bulk Story creation has no marker: a first version created at a stage is a stage entry. Add a marker when an import needs one.",
+      "created_at": "2026-12-24T17:21:17.658259Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-sonnet-5-5",
+        "name": "board-reconcile-2026-12-24"
+      }
     }
   ],
   "created_at": "2026-11-16T22:43:02.945337Z",
-  "updated_at": "2026-12-24T17:05:40.999056Z",
+  "updated_at": "2026-12-24T17:21:17.680537Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
