@@ -25,7 +25,7 @@ from .roles import ADMIN, EDITOR, ParityDeclaration, role_of_caller
 SOURCES_PER_CALL = 20
 CREATE_FROM_CATALOG_WORDS = "references create-from-catalog"
 SHIM_FUNCTION = "papyrus_content.parity.A19:file_catalog_sources_as_pending_on_callers_token"
-KEPT_OPTIONS = ("catalog", "corpus-key", "ingestion-rationale", "dry-run")
+KEPT_OPTIONS = ("catalog", "corpus-key", "status", "ingestion-rationale", "dry-run")
 PAGING = PagingRule(token_flag="next-token", batch_flag="limit", batch_size=SOURCES_PER_CALL, token_pattern=r"next-token\W+(\d+)")
 
 
