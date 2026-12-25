@@ -1,45 +1,27 @@
 {
  "item": "A16",
  "verbs": {
-  "system config set-publish-approval": {
-   "category": "move",
-   "reason": "Not moved yet: work item A16 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
-   "lane": "operator-write",
-   "tracked": "PPY-e63596"
-  },
-  "system config set-spime-mode": {
-   "category": "move",
-   "reason": "Not moved yet: work item A16 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
-   "lane": "operator-write",
-   "tracked": "PPY-e63596"
-  },
-  "system config start-spime-history": {
-   "category": "move",
-   "reason": "Not moved yet: work item A16 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
-   "lane": "operator-write",
-   "tracked": "PPY-e63596"
-  },
   "system content prune-attachments": {
    "category": "move",
-   "reason": "Not moved yet: work item A16 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
+   "reason": "Not moved yet: it lists and deletes bucket objects with the aws command line, so it needs an admin door function (work item GW5) before it can run on a signed-in token; when it moves it runs as a dry run unless told to apply.",
    "lane": "cli",
    "tracked": "PPY-e63596"
   },
   "system content recount-newsroom-summary": {
    "category": "move",
-   "reason": "Not moved yet: work item A16 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
+   "reason": "Not moved yet: it rewrites the newsroom summary payload, and the site's data API lets no signed-in group write that row (only updateNewsroomSummary deltas), so it needs a server route that sets the recounted summary.",
    "lane": "cli",
    "tracked": "PPY-e63596"
   },
   "system messages repair-status": {
    "category": "move",
-   "reason": "Not moved yet: work item A16 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
+   "reason": "Not moved yet: it updates Message rows, and the site's data API lets no signed-in group write a Message (only the message actions do), so it needs a server route.",
    "lane": "cli",
    "tracked": "PPY-e63596"
   },
   "system site create-publication": {
    "category": "move",
-   "reason": "Not moved yet: work item A16 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
+   "reason": "Not moved yet: it creates the publication's KnowledgeCorpus row, and the site's data API lets no signed-in group create one, so it needs a server route or an admin door function.",
    "lane": "cli",
    "tracked": "PPY-e63596"
   }
