@@ -128,6 +128,19 @@ assert.equal(knowledgeRunLedgerTableNamePattern("example"), `${knowledgeRunStack
 const ownLedgers = new RegExp(`^${knowledgeRunLedgerTableNamePattern("example").replace("*", ".*")}$`);
 for (const other of ["another", "exam", "example-two", "my-example"]) assert.doesNotMatch(`${knowledgeRunStackName(other)}-JobLedgerTable0A1B2C3D-1ABCDEF2GHIJ`, ownLedgers, `the right does not reach the ledger of ${other}`);
 
+/** IAM's resource wildcard: `*` stands for any run of characters, `?` for one, and everything else stands for itself. */
+function iamGlobMatches(pattern: string, value: string): boolean {
+  const escaped = pattern.replace(/[.+^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*").replace(/\?/g, ".");
+  return new RegExp(`^${escaped}$`).test(value);
+}
+const ledgerTableNameOf = (site: string) => `${knowledgeRunStackName(site)}-JobLedgerTable0A1B2C3D-1ABCDEF2GHIJ`;
+for (const [shorterSite, longerSite] of [["shipped", "shipped-news"], ["a", "a-b"], ["example", "example-two"]]) {
+  assert.ok(iamGlobMatches(knowledgeRunLedgerTableNamePattern(shorterSite), ledgerTableNameOf(shorterSite)), `the right of ${shorterSite} reaches its own ledger`);
+  assert.ok(iamGlobMatches(knowledgeRunLedgerTableNamePattern(longerSite), ledgerTableNameOf(longerSite)), `the right of ${longerSite} reaches its own ledger`);
+  assert.ok(!iamGlobMatches(knowledgeRunLedgerTableNamePattern(shorterSite), ledgerTableNameOf(longerSite)), `the right of ${shorterSite} does not reach the ledger of ${longerSite}, whose name starts with it`);
+  assert.ok(!iamGlobMatches(knowledgeRunLedgerTableNamePattern(longerSite), ledgerTableNameOf(shorterSite)), `the right of ${longerSite} does not reach the ledger of ${shorterSite}`);
+}
+
 const noSiteFile = os.tmpdir();
 assert.deepEqual(resolveKnowledgeRunLedger({ PAPYRUS_SITE_ID: "example" }, noSiteFile), { publication: "example" });
 for (const siteId of [undefined, " ", "exam*", "a/b", "Example"]) assert.equal(resolveKnowledgeRunLedger({ PAPYRUS_SITE_ID: siteId }, noSiteFile), undefined, `${siteId} gives no right and stops no deploy`);
