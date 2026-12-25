@@ -160,8 +160,51 @@ def test_a_write_that_would_erase_the_site_settings_from_a_stored_wake_is_refuse
     assert schedules.settings_a_write_would_erase(_entry("x", {"wake": {}}), wanted) == []
 
 
+<<<<<<< HEAD
 def test_a_tick_carries_the_deploys_amplify_app_and_branch_for_the_hygiene_sweep():
     record, publication = _record_and_publication()
     schedule = {"cron": "0 6 * * *", "timeZone": "America/New_York"}
     request = schedules.wake_request(record, schedule, {**publication, "deployApp": "d2xke8ygmrzqpp", "deployBranch": "main"})
     assert (request["deployApp"], request["deployBranch"]) == ("d2xke8ygmrzqpp", "main")
+=======
+QUEUE_AND_ROLE = dict(queue_arn="arn:aws:sqs:us-east-1:123456789012:q.fifo", role_arn="arn:aws:iam::123456789012:role/r")
+DEPLOY_SITE = {"publicationId": "anth-us", "appsyncEndpoint": "https://abcdefghijklmnopqrstuvwxyz.appsync-api.us-east-1.amazonaws.com/graphql",
+               "tenantId": "anth-us", "siteBucket": "anth-us-bucket"}
+
+
+def _site_wide_sweep_row_with_no_router_publication():
+    from unittest import mock
+
+    record = {"id": "hygiene", "procedureKey": "operations_hygiene", "limits": {}, "inputTemplate": {}, "enabled": True,
+              "trigger": {"kind": "schedule", "config": {}}}
+    schedule = {"cron": "0 6 * * *", "timeZone": "America/New_York"}
+    return record, schedule, mock.patch.multiple(schedules, read_record=lambda _row: record, registered_schedules=lambda rows: {"hygiene": schedule})
+
+
+def test_a_site_wide_sweep_of_a_site_with_no_monitors_takes_its_site_from_the_deploy():
+    record, schedule, patched = _site_wide_sweep_row_with_no_router_publication()
+    with patched:
+        [entry] = schedules.desired_entries([{"id": "hygiene"}], schedules.names_for("anth-us"), publication_for=lambda _record: pytest.fail("no router was asked"),
+                                            deploy_site=DEPLOY_SITE, endpoint=DEPLOY_SITE["appsyncEndpoint"], **QUEUE_AND_ROLE).values()
+    request = agent_wakes.request_from_event({"Records": [{"eventSource": "aws:sqs", "body": entry["Target"]["Input"].replace(schedules.SCHEDULED_TIME, "2026-12-26T11:00:00Z")}]})
+    assert (request["publicationId"], request["tenantId"], request["siteBucket"]) == ("anth-us", "anth-us", "anth-us-bucket")
+    assert "monitorId" not in request["trigger"]
+
+
+def test_a_router_publication_that_names_no_tenant_or_bucket_gets_them_from_the_deploy():
+    record, schedule, patched = _site_wide_sweep_row_with_no_router_publication()
+    record["trigger"]["config"] = {"monitorId": "hn", "publicationId": "anth-us"}
+    router_entry = {"publicationId": "anth-us", "appsyncEndpoint": DEPLOY_SITE["appsyncEndpoint"], "openaiKeyParameter": "/amplify/shared/app/OPENAI_API_KEY"}
+    with patched:
+        [entry] = schedules.desired_entries([{"id": "hygiene"}], schedules.names_for("anth-us"), publication_for=lambda _record: router_entry,
+                                            deploy_site=DEPLOY_SITE, **QUEUE_AND_ROLE).values()
+    request = agent_wakes.request_from_event({"Records": [{"eventSource": "aws:sqs", "body": entry["Target"]["Input"].replace(schedules.SCHEDULED_TIME, "2026-12-26T11:00:00Z")}]})
+    assert (request["tenantId"], request["siteBucket"], request["openaiKeyParameter"]) == ("anth-us", "anth-us-bucket", "/amplify/shared/app/OPENAI_API_KEY")
+
+
+def test_a_deploy_that_knows_no_bucket_still_refuses_the_tick_and_says_who_lacked_it():
+    record, schedule, patched = _site_wide_sweep_row_with_no_router_publication()
+    with patched, pytest.raises(schedules.ScheduleError, match="neither the router publication anth-us nor the deploy names siteBucket"):
+        schedules.desired_entries([{"id": "hygiene"}], schedules.names_for("anth-us"), publication_for=lambda _record: {},
+                                  deploy_site={key: value for key, value in DEPLOY_SITE.items() if key != "siteBucket"}, **QUEUE_AND_ROLE)
+>>>>>>> b8bcfe2e50ae9e7e8f98dd34f44788d174717f77

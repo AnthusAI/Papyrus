@@ -94,7 +94,7 @@ def wake_request(record: dict, schedule: dict, publication: dict, *, list_id: st
         "appsyncEndpoint": publication["appsyncEndpoint"], "procedureKey": record["procedureKey"],
         **policy_location(publication), "input": {**dict(record.get("inputTemplate") or {}), **({"listId": list_id} if list_id else {})},
         "actorLabel": f"{what} (schedule)"[:200],
-        "trigger": {"kind": "schedule", "automationId": automation_id, "monitorId": record["trigger"]["config"]["monitorId"],
+        "trigger": {"kind": "schedule", "automationId": automation_id, **({"monitorId": record["trigger"]["config"]["monitorId"]} if record["trigger"]["config"].get("monitorId") else {}),
                     "title": f"{record['procedureKey']}: scheduled run of {what}"[:200],
                     "summary": f"Scheduled run of {what} ({cron_words})"[:500]}}
     if publication.get("openaiKeyParameter"):
@@ -158,7 +158,7 @@ def live_list_agents(rows: Iterable[dict[str, Any]], lists: Mapping[str, Mapping
 def desired_entries(rows: Iterable[dict[str, Any]], names: Names, *, publication_for: Callable[[dict], dict], queue_arn: str, role_arn: str,
                     endpoint: str | None = None, lists: Mapping[str, Mapping[str, Any]] | None = None,
                     site_origin: str | None = None, site_urls: Mapping[str, Any] | None = None, only_entry: str | None = None,
-                    as_if_enabled: bool = False) -> dict[str, dict[str, Any]]:
+                    as_if_enabled: bool = False, deploy_site: Mapping[str, Any] | None = None) -> dict[str, dict[str, Any]]:
     """The entry each live agent needs, by entry name, and, from ``lists`` (``list_cadence.schedule.wanted``), the entry each periodic list needs. Raises one
     ``ScheduleError`` naming every agent or list that cannot have one. With ``only_entry`` (an entry's name) only that entry is worked out, so a problem of another
     entry, such as a list tick that needs the site's public address, does not stop it."""
@@ -174,20 +174,22 @@ def desired_entries(rows: Iterable[dict[str, Any]], names: Names, *, publication
     wakes += [(f"the list {list_id} (agent {record['id']})", record, schedule, list_id) for list_id, (record, schedule) in sorted(list_agents.items())]
     for agent, record, schedule, list_id in wakes:
         config = record["trigger"]["config"]
-        if not (config.get("monitorId") and config.get("publicationId")):
-            problems.append(f"{agent} is switched on with a schedule but names no router publication: give it one with papyrus procedures update-automation {record['id']} --monitor <monitor> --publication <publication>, "
+        names_a_router_publication = bool(config.get("monitorId") and config.get("publicationId"))
+        if not names_a_router_publication and not deploy_site:
+            problems.append(f"{agent} is switched on with a schedule but names no router publication, and the deploy gave this step nothing to stand in for one: give it one with papyrus procedures update-automation {record['id']} --monitor <monitor> --publication <publication>, "
                             "so the tick carries the site's endpoint, model key and policy location.")
             continue
-        if agent_wakes.site_id(config["publicationId"]) != names.site:
-            problems.append(f"{agent} belongs to another site: it names the publication {config['publicationId']}, and this deploy is for {names.site}.")
+        publication_id = config["publicationId"] if names_a_router_publication else names.site
+        if agent_wakes.site_id(publication_id) != names.site:
+            problems.append(f"{agent} belongs to another site: it names the publication {publication_id}, and this deploy is for {names.site}.")
             continue
         try:
-            publication = publication_for(record)
+            publication = {**dict(deploy_site or {}), **publication_for(record)} if names_a_router_publication else dict(deploy_site or {})
             if endpoint and publication.get("appsyncEndpoint") != endpoint:
                 raise ScheduleError(f"{agent} belongs to another site: its router publication delivers to a different endpoint.")
             missing = [field for field in ("appsyncEndpoint", "tenantId", "siteBucket") if not publication.get(field)]
             if missing:
-                raise ScheduleError(f"{agent}: the router publication {config['publicationId']} names no {', '.join(missing)}, so the runner would refuse every tick.")
+                raise ScheduleError(f"{agent}: neither the router publication {publication_id} nor the deploy names {', '.join(missing)}, so the runner would refuse every tick.")
             if list_id and not site_origin:
                 raise ScheduleError(f"the tick of the list {list_id} links Stories, and the deploy gave this step no public address for the site ({public_origin.ENVIRONMENT} is unset or not a plain https origin), "
                                     "so every tick would stop at once.")
@@ -355,10 +357,10 @@ def reconcile_site(sqs, scheduler, rows: Iterable[dict[str, Any]], site: str, *,
     names = names_for(site)
     rows = list(rows)
     live = {**live_schedules(rows), **{f"list:{list_id}": value for list_id, value in (lists or {}).items()}}
-    if live and reader is None:
+    if reader is None and any(record["trigger"]["config"].get("monitorId") and record["trigger"]["config"].get("publicationId") for record, _ in live_schedules(rows).values()):
         raise ScheduleError("The schedules need the monitoring table (the router publication of each agent), which is not connected to this account.")
     queue_arn, role_arn = queue_facts(sqs, names) if live else ("", "")
     desired = desired_entries(rows, names, publication_for=lambda record: router_publication(reader, record["trigger"]["config"]),
                               queue_arn=queue_arn, role_arn=role_arn, endpoint=endpoint, lists=lists, site_origin=site_origin, site_urls=site_urls,
-                              only_entry=only_entry, as_if_enabled=as_if_enabled)
+                              only_entry=only_entry, as_if_enabled=as_if_enabled, deploy_site=deploy_site)
     return reconcile(scheduler, names, desired, apply=apply, only_entry=only_entry)
