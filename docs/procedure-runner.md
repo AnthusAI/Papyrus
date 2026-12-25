@@ -237,8 +237,9 @@ The warning is one JSON line in the runner's log (`/aws/lambda/papyrus-procedure
 
 **Release 2.** Set `SITE_RECORD_REQUIRED = True` and change `test_this_release_does_not_require_a_record` to expect it. Tests cover both values already. To go back, set it to `False`.
 
-**Run now on a site-wide agent** (one that names no monitor) no longer sends a key parameter from release 1, because the sender's own key can differ from the site's. Between the site's backend
-deploy and the `sync-schedules` step of the same build there is no record either, so such a run has no model key and fails closed. Start it again after the build.
+**Run now on a site-wide agent** (one that names no monitor) keeps sending the site's model key parameter (`openaiKeyParameter`, from `PAPYRUS_OPENAI_KEY_PARAMETER`) in release 1, so a site that has
+no record yet still has a model key and the runner logs `site_record_missing` and runs as before. A site with a record accepts it only when it equals the record's; one that differs is refused. Release 2 may stop sending it,
+because the record then always has it.
 
 **Settling an interrupted run (slice A3, `run_settle.py`).** On the message's second delivery (`ApproximateReceiveCount` 2) the runner finds its wake's run record already there. A
 record still `started` with no outcome is a run whose first attempt died. If the wake's trigger carries `safeToRepeat: true` (copied from the agent definition by the change feed), the runner runs it once more under the same key,

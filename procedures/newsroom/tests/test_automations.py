@@ -736,6 +736,15 @@ def test_run_now_of_a_site_wide_agent_starts_the_run_from_the_deploys_site_and_w
     assert request["trigger"]["kind"] == "manual" and request["trigger"]["automationId"] == "hygiene" and "monitorId" not in request["trigger"]
 
 
+def test_run_now_of_a_site_wide_agent_still_sends_the_sites_model_key_parameter_until_the_site_record_is_required(monkeypatch):
+    for name, value in SITE_ENVIRONMENT.items():
+        monkeypatch.setenv(name, value)
+    monkeypatch.setenv("PAPYRUS_OPENAI_KEY_PARAMETER", "/amplify/shared/app/OPENAI_API_KEY")
+    started = []
+    au.run_now(hygiene_record(), reader=None, writer=None, invoke=started.append, actor="operator")
+    assert started[0]["openaiKeyParameter"] == "/amplify/shared/app/OPENAI_API_KEY"
+
+
 def test_run_now_of_a_site_wide_agent_says_what_the_deploy_does_not_name(monkeypatch):
     for name in SITE_ENVIRONMENT:
         monkeypatch.delenv(name, raising=False)

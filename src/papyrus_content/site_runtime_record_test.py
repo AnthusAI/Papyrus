@@ -67,6 +67,17 @@ def test_a_malformed_record_refuses_every_wake_whether_or_not_a_record_is_requir
         reader(ParameterStore({records.parameter_name(SITE): stored})).request_at_its_site({"publicationId": SITE, **CARRIED}, SITE)
 
 
+def test_a_message_that_carries_only_the_model_key_parameter_is_accepted_when_it_equals_the_record_or_there_is_no_record(monkeypatch):
+    monkeypatch.setattr(records, "SITE_RECORD_REQUIRED", False)
+    key_only = {"publicationId": SITE, "openaiKeyParameter": RECORD["openaiKeyParameter"]}
+    assert reader(ParameterStore()).request_at_its_site(key_only, SITE) == key_only
+    store = ParameterStore()
+    store.hold(RECORD)
+    assert reader(store).request_at_its_site(key_only, SITE)["openaiKeyParameter"] == RECORD["openaiKeyParameter"]
+    with pytest.raises(WakeSiteRejected, match="openaiKeyParameter"):
+        reader(store).request_at_its_site({**key_only, "openaiKeyParameter": "/other/key"}, SITE)
+
+
 def test_this_release_does_not_require_a_record():
     assert records.SITE_RECORD_REQUIRED is False
 

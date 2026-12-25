@@ -870,12 +870,13 @@ def run_now(automation: dict[str, Any], *, reader: MonitoringReader | None, writ
 
 
 def site_publication_from_environment(environment: Mapping[str, str]) -> dict[str, str]:
-    """What the site's own deploy names for a site-wide agent's run: the publication id, endpoint, tenant and bucket. What it does not name is left out.
-    The model key's parameter is not among them: the runner takes it from the site's own record (site_runtime_record.py)."""
+    """What the site's own deploy names for a site-wide agent's run: the publication id, endpoint, tenant, bucket and model key name. What it does not name is left out.
+    The key's parameter is still sent until release 2 requires every site's own record (site_runtime_record.py), so a site with no record yet has a model key."""
     from .env import storage_bucket_from_amplify_outputs
 
     facts = {"publicationId": environment.get("PAPYRUS_AGENT_PUBLICATION_ID"), "appsyncEndpoint": environment.get("PAPYRUS_GRAPHQL_ENDPOINT"),
              "tenantId": environment.get("PAPYRUS_TENANT_ID"), "siteBucket": environment.get("PAPYRUS_SITE_BUCKET") or storage_bucket_from_amplify_outputs(),
+             "openaiKeyParameter": environment.get("PAPYRUS_OPENAI_KEY_PARAMETER"),
              "deployApp": environment.get("PAPYRUS_CMS_AMPLIFY_APP_ID") or environment.get("AWS_APP_ID"), "deployBranch": environment.get("PAPYRUS_CMS_BRANCH") or environment.get("AWS_BRANCH")}
     return {name: str(value).strip() for name, value in facts.items() if value and str(value).strip()}
 
