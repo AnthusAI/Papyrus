@@ -63,3 +63,17 @@ def test_an_empty_or_incomplete_answer_and_oversized_sources_are_refused_without
     huge = sources_bundle([{"kind": "mission", "body": ["x " * 40_000]}], [])
     with pytest.raises(RubricNotWritten, match="longer than"):
         write_with_model(huge, lambda *a: model_answer(FRESH_RUBRIC))
+
+
+def test_a_refused_first_answer_is_retried_once_with_what_was_wrong_and_a_second_refusal_stops_with_both_calls_counted():
+    sent = []
+
+    def transport(url, headers, payload):
+        sent.append(payload)
+        return model_answer("Relevant: Never rely on a single anonymous account when describing lamps.")
+    with pytest.raises(RubricNotWritten) as stopped:
+        write_with_model(BUNDLE, transport)
+    assert len(sent) == 2 and "yourLastAnswerWasRefused" in sent[1]["input"] and stopped.value.refused and stopped.value.usage["calls"] == 2
+    answers = iter(["Relevant: Never rely on a single anonymous account when describing lamps.", FRESH_RUBRIC])
+    rubric, usage = write_with_model(BUNDLE, lambda *a: model_answer(next(answers)))
+    assert rubric == FRESH_RUBRIC and usage["calls"] == 2

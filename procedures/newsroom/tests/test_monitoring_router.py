@@ -4120,10 +4120,6 @@ def test_a_budget_stop_a_missing_key_and_a_copied_answer_store_and_send_nothing(
     keyless, _, _ = stored_writer(table, store, monkeypatch, sources=lambda: SOURCES_FOR_TEST, answers=[], transport_available=False)
     with pytest.raises(mr.RubricNotWritten, match="no model key"):
         keyless(publication)
-    copying, calls, spend = stored_writer(table, store, monkeypatch, sources=lambda: SOURCES_FOR_TEST, answers=["Relevant: Prefer primary maintenance logs over rumours."])
-    with pytest.raises(mr.RubricNotWritten, match="repeats wording"):
-        copying(publication)
-    assert ("MONITOR#hn", "RUBRICTEXT#anth-us") not in table.items and spend.counted == []
 
 
 def test_the_preview_and_the_send_use_the_same_saved_text_and_request_id(table, monkeypatch):
@@ -4147,3 +4143,29 @@ def test_a_rubric_that_could_not_be_written_is_a_shown_preview_error_and_the_hou
     assert "no model key" in answer["error"]
     hourly = mr.run_rubric_priming(store, config, client, monitor_id="hn", now=6000, write_rubric=keyless, switched_on=lambda: True)
     assert {outcome["state"] for outcome in hourly["publications"].values()} == {"failed"} and "no model key" in hourly["publications"]["anth-us"]["reason"]
+
+
+COPIED_FOR_TEST = "Relevant: Prefer primary maintenance logs over rumours."
+
+
+def test_a_copied_answer_gets_one_retry_that_says_what_was_copied_and_a_good_second_answer_is_kept(table, monkeypatch):
+    store, cyclotron = setup_router(table)
+    writer, calls, spend = stored_writer(table, store, monkeypatch, sources=lambda: SOURCES_FOR_TEST, answers=[COPIED_FOR_TEST, REWRITTEN_FOR_TEST])
+    assert writer({"publicationId": "anth-us", "appsyncEndpoint": "https://x"}) == REWRITTEN_FOR_TEST and len(calls) == 2
+    assert "yourLastAnswerWasRefused" not in calls[0]["input"] and "yourLastAnswerWasRefused" in calls[1]["input"] and "prefer primary maintenance logs" in calls[1]["input"]
+    assert len(spend.counted) == 1 and spend.counted[0].calls == 2
+
+
+def test_two_refusals_stop_store_the_refusal_and_the_hourly_pass_does_not_try_again_but_a_preview_does(table, monkeypatch):
+    store, cyclotron = setup_router(table)
+    publication = {"publicationId": "anth-us", "appsyncEndpoint": "https://x"}
+    writer, calls, spend = stored_writer(table, store, monkeypatch, sources=lambda: SOURCES_FOR_TEST, answers=[COPIED_FOR_TEST, COPIED_FOR_TEST])
+    with pytest.raises(mr.RubricNotWritten, match="repeats wording"):
+        writer(publication)
+    assert len(calls) == 2 and spend.counted[0].calls == 2 and "rubric" not in table.items[("MONITOR#hn", "RUBRICTEXT#anth-us")]
+    with pytest.raises(mr.RubricNotWritten, match="not tried again"):
+        writer(publication)
+    assert len(calls) == 2
+    previewing = mr.stored_model_rubric_writer(store, "hn", now=7000, read_sources=lambda p: SOURCES_FOR_TEST, transport_factory=lambda: lambda u, h, p: calls.append(p) or {
+        "status": "completed", "output_text": REWRITTEN_FOR_TEST, "usage": {"input_tokens": 10, "output_tokens": 10}}, spend_factory=lambda: spend, retry_refused=True)
+    assert previewing(publication) == REWRITTEN_FOR_TEST and len(calls) == 3

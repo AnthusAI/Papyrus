@@ -28,7 +28,12 @@ Do not mention the background texts, publications, editors, editorial work, news
 
 
 class RubricNotWritten(Exception):
-    """The rubric could not be written, or was refused; the message says why and nothing was stored or sent."""
+    """The rubric could not be written, or was refused; the message says why and nothing was stored or sent.
+    ``refused`` marks an answer the checks rejected (a property of these source texts, not a passing failure); ``usage`` is what the calls made so far cost."""
+
+    def __init__(self, message: str, *, refused: bool = False, usage: Mapping[str, Any] | None = None):
+        super().__init__(message)
+        self.refused, self.usage = refused, usage
 
 
 def sources_bundle(doctrine: Sequence[Mapping[str, Any]], sections: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
@@ -48,8 +53,11 @@ def sources_fingerprint(bundle: Mapping[str, Any]) -> str:
     return hashlib.sha256(json.dumps(bundle, sort_keys=True, ensure_ascii=False).encode("utf-8")).hexdigest()
 
 
-def request_payload(bundle: Mapping[str, Any]) -> dict[str, Any]:
-    return {"model": MODEL, "instructions": INSTRUCTIONS, "input": json.dumps(bundle, ensure_ascii=False, separators=(",", ":")),
+def request_payload(bundle: Mapping[str, Any], refused_attempt: str | None = None) -> dict[str, Any]:
+    model_input: dict[str, Any] = {"texts": bundle} if refused_attempt else dict(bundle)
+    if refused_attempt:
+        model_input["yourLastAnswerWasRefused"] = refused_attempt
+    return {"model": MODEL, "instructions": INSTRUCTIONS, "input": json.dumps(model_input, ensure_ascii=False, separators=(",", ":")),
             "max_output_tokens": MAXIMUM_OUTPUT_TOKENS, "store": False}
 
 
@@ -90,26 +98,45 @@ def forbidden_words_in(rubric: str) -> list[str]:
 def checked_rubric(rubric: str, bundle: Mapping[str, Any]) -> str:
     text = rubric.strip()
     if not text:
-        raise RubricNotWritten("the model wrote no rubric")
+        raise RubricNotWritten("the model wrote no rubric", refused=True)
     if forbidden_words_in(text):
-        raise RubricNotWritten(f"the written rubric uses newsroom words ({', '.join(forbidden_words_in(text))}), so it was not stored or sent")
+        raise RubricNotWritten(f"the written rubric uses newsroom words ({', '.join(forbidden_words_in(text))}), so it was not stored or sent", refused=True)
     if copied_from_sources(text, bundle):
-        raise RubricNotWritten("the written rubric repeats wording of the site's own texts, so it was not stored or sent")
+        raise RubricNotWritten("the written rubric repeats wording of the site's own texts, so it was not stored or sent", refused=True)
     return text
 
 
+def what_was_wrong_with(text: str, bundle: Mapping[str, Any]) -> str:
+    words, copied = forbidden_words_in(text), copied_from_sources(text, bundle)
+    return "; ".join(part for part in (f"it used the words {', '.join(words)}" if words else "", f"it repeated these phrases of the texts: {' | '.join(copied[:5])}" if copied else "") if part) or "it was empty"
+
+
 def write_with_model(bundle: Mapping[str, Any], transport: Callable[[str, dict[str, str], dict[str, Any]], dict[str, Any]]) -> tuple[str, dict[str, Any]]:
-    """One model call. Returns the checked rubric and the call's usage (model, tokens, cost) for the spend ledger."""
+    """The checked rubric and the calls' usage (cost, calls) for the spend ledger. An answer the checks refuse gets one retry that says what was wrong; a second refusal stops."""
     from .ideas import synthesis
 
     if sum(len(text) for text in _source_strings(bundle)) > MAXIMUM_SOURCE_CHARACTERS:
         raise RubricNotWritten(f"the site's texts are longer than {MAXIMUM_SOURCE_CHARACTERS} characters, so no rubric was written")
-    try:
-        body = transport(RESPONSES_URL, {"Content-Type": "application/json"}, request_payload(bundle))
-    except synthesis.SynthesisError as error:
-        raise RubricNotWritten(str(error)) from None
-    text = synthesis.response_text(body)
-    if body.get("status") == "incomplete" or text is None:
-        raise RubricNotWritten("the model returned no complete answer")
-    usage = synthesis.usage_of(body, MODEL)
-    return checked_rubric(text, bundle), {"costUsd": usage.cost_usd, "calls": 1, "unpricedCalls": 0 if usage.cost_usd is not None else 1}
+    cost, priced, calls, refused_attempt = 0.0, True, 0, None
+    for attempt in range(2):
+        try:
+            body = transport(RESPONSES_URL, {"Content-Type": "application/json"}, request_payload(bundle, refused_attempt))
+        except synthesis.SynthesisError as error:
+            raise RubricNotWritten(str(error), usage=_usage(cost, priced, calls)) from None
+        calls += 1
+        text = synthesis.response_text(body)
+        usage = synthesis.usage_of(body, MODEL)
+        cost, priced = cost + (usage.cost_usd or 0.0), priced and usage.cost_usd is not None
+        if body.get("status") == "incomplete" or text is None:
+            raise RubricNotWritten("the model returned no complete answer", usage=_usage(cost, priced, calls))
+        try:
+            return checked_rubric(text, bundle), _usage(cost, priced, calls)
+        except RubricNotWritten as refusal:
+            if attempt:
+                raise RubricNotWritten(str(refusal), refused=True, usage=_usage(cost, priced, calls)) from None
+            refused_attempt = what_was_wrong_with(text, bundle)
+    raise AssertionError("unreachable")
+
+
+def _usage(cost: float, priced: bool, calls: int) -> dict[str, Any]:
+    return {"costUsd": cost if priced else None, "calls": calls, "unpricedCalls": 0 if priced else calls}

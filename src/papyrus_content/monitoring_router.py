@@ -3822,7 +3822,7 @@ def read_rubric_sources_from_site(publication: dict) -> dict:
 
 def stored_model_rubric_writer(store, monitor_id: str, *, now: float, read_sources: Callable[[dict], dict] = read_rubric_sources_from_site,
                                transport_factory: Callable[[], Callable | None] = lambda: lambda_story_transport(),
-                               spend_factory: Callable[[], Any] | None = None) -> Callable[[dict], str]:
+                               spend_factory: Callable[[], Any] | None = None, retry_refused: bool = False) -> Callable[[dict], str]:
     """The rubric of a publication: the stored one while the site's source texts are unchanged, otherwise one model call, checked, stored and counted against the site's budget.
     Preview, send and the hourly pass all read this one saved text, so the request id stays the same until the sources change."""
     def write(publication: dict) -> str:
@@ -3834,6 +3834,8 @@ def stored_model_rubric_writer(store, monitor_id: str, *, now: float, read_sourc
         row = store.get_any(monitor_id, row_key)
         if row and row.get("sourceFingerprint") == fingerprint and row.get("rubric"):
             return str(row["rubric"])
+        if row and row.get("sourceFingerprint") == fingerprint and row.get("refusedReason") and not retry_refused:
+            raise RubricNotWritten(f"{row['refusedReason']} (not tried again until the site's texts change, or a person runs `monitors prime-rubric`)", refused=True)
         transport = transport_factory()
         if transport is None:
             raise RubricNotWritten("no model key is configured for the router, so no rubric was written")
@@ -3843,13 +3845,22 @@ def stored_model_rubric_writer(store, monitor_id: str, *, now: float, read_sourc
         stop, site = spend.stop_before_paid_work(publication, client, RUBRIC_RESPONSIBILITY)
         if stop is not None:
             raise RubricNotWritten(f"paid work is stopped for this site ({stop.reason_code}): {stop.reason}")
-        rubric, usage = write_rubric_with_model(bundle, transport)
+        def count(usage: dict) -> None:
+            try:
+                spend.count(client, site, RunSpend(f"rubric-{fingerprint[:12]}-{int(now)}", RUBRIC_RESPONSIBILITY, usage["costUsd"], usage["calls"], usage["unpricedCalls"]))
+            except Exception as error:  # noqa: BLE001 - the stored rubric stays; the failure to count is on the log
+                LOG.error("rubric spend not counted: %s", type(error).__name__)
+        try:
+            rubric, usage = write_rubric_with_model(bundle, transport)
+        except RubricNotWritten as error:
+            if error.usage and error.usage.get("calls"):
+                count(error.usage)
+            if error.refused:
+                store.put_any(monitor_id, {"pk": pk(monitor_id), "sk": row_key, "sourceFingerprint": fingerprint, "refusedReason": str(error), "refusedAt": _iso(now)})
+            raise
         store.put_any(monitor_id, {"pk": pk(monitor_id), "sk": row_key, "sourceFingerprint": fingerprint, "rubric": rubric, "model": RUBRIC_MODEL,
                                    "writtenAt": _iso(now), "costUsd": usage["costUsd"]})
-        try:
-            spend.count(client, site, RunSpend(f"rubric-{fingerprint[:12]}-{int(now)}", RUBRIC_RESPONSIBILITY, usage["costUsd"], usage["calls"], usage["unpricedCalls"]))
-        except Exception as error:  # noqa: BLE001 - the stored rubric stays; the failure to count is shown on the answer
-            LOG.error("rubric spend not counted: %s", type(error).__name__)
+        count(usage)
         return rubric
     return write
 
@@ -3898,7 +3909,7 @@ def prepare_rubric_for_publication(store, config: dict, cyclotron: CyclotronClie
     publication = next((entry for entry in config["publications"] if entry["publicationId"] == publication_id), None)
     if publication is None:
         return {"error": f"monitor {monitor_id} does not route to {publication_id}"}
-    write_rubric = write_rubric or stored_model_rubric_writer(store, monitor_id, now=now)
+    write_rubric = write_rubric or stored_model_rubric_writer(store, monitor_id, now=now, retry_refused=True)
     try:
         rubric = write_rubric(publication)
     except RubricNotWritten as error:
