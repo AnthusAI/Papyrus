@@ -253,10 +253,24 @@ def run_reference_preview_task(client, task: dict, lambda_context=None) -> dict:
     return {"ok": True, "referenceId": task["referenceId"], "preview": outcome}
 
 
+STORY_OUTRANKS_REFRESH_SECONDS = 300.0   # a published Story that has waited this long for its pages goes before any page refresh standing in line
+
+
+def oldest_story_wait_seconds(jobs) -> float:
+    """How long the oldest queued Story has waited for its pages (0 with none queued): the pass, deferred tasks and a deploy's render are not Stories."""
+    stories = [item for item in jobs.queued_items() if not item.startswith("__")]
+    asked = jobs.requested_at(stories) if stories else {}
+    return max((time.time() - float(moment) for moment in asked.values()), default=0.0)
+
+
 def projection_context(client):
     context = context_from_environment(client)
     context.defer_follow_up = True
     bound_lease_to_invocation(context)
+    jobs = publish_jobs_from_environment()
+    lease = getattr(context, "lease", None)
+    if jobs is not None and lease is not None and hasattr(lease, "outranks_waiting_marker"):
+        lease.outranks_waiting_marker = lambda: oldest_story_wait_seconds(jobs) >= STORY_OUTRANKS_REFRESH_SECONDS
     return context
 
 
