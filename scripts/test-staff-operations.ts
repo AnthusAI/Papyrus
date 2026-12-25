@@ -12,7 +12,9 @@ import { Template } from "aws-cdk-lib/assertions";
 import { Code, Function as LambdaFunction, Runtime } from "aws-cdk-lib/aws-lambda";
 import { schema } from "../amplify/data/schema";
 import { lambdaEnvironmentBudgetErrors } from "../amplify/lambda-environment-budget";
+import { knowledgeRunStackName } from "../infra/scheduled-jobs/lib/knowledge-pipeline";
 import { DOOR_TIMEOUT_SECONDS } from "../amplify/staff-operations/resource";
+import { KNOWLEDGE_RUN_LEDGER_TABLE_ENV, knowledgeRunLedgerNamePrefix, resolveKnowledgeRunLedger, type KnowledgeRunLedger } from "../amplify/staff-operations/knowledge-run-ledger";
 import { readDoorGrants, wireStaffOperations, type DoorGrant } from "../amplify/staff-operations/wire";
 
 const text = schema.transform().schema;
@@ -35,7 +37,7 @@ assert.ok(!/staffOperations|adminOperations/.test(functionGrants), "no door is o
 const TABLE_ARN = "arn:aws:dynamodb:us-east-1:123456789012:table/Item-api123-NONE";
 const BUCKET_ARN = "arn:aws:s3:::example-media-bucket";
 
-function wired(options: { tenantId?: string; withItemTable?: boolean; grants?: DoorGrant[] } = {}) {
+function wired(options: { tenantId?: string; withItemTable?: boolean; grants?: DoorGrant[]; knowledgeRunLedger?: KnowledgeRunLedger } = {}) {
   const stack = new Stack(new App(), "data", { env: { account: "123456789012", region: "us-east-1" } });
   const door = (id: string) => new LambdaFunction(stack, id, { runtime: Runtime.PYTHON_3_12, handler: "handler.handler", code: Code.fromInline("def handler(e, c): pass") });
   const backend = {
@@ -49,7 +51,7 @@ function wired(options: { tenantId?: string; withItemTable?: boolean; grants?: D
       },
     },
   };
-  const site = { brandId: "example-site", tenantId: options.tenantId ?? "", bucketName: "example-media-bucket", bucketArn: BUCKET_ARN };
+  const site = { brandId: "example-site", tenantId: options.tenantId ?? "", bucketName: "example-media-bucket", bucketArn: BUCKET_ARN, knowledgeRunLedger: options.knowledgeRunLedger };
   if (options.grants) wireStaffOperations(backend, site, options.grants);
   else wireStaffOperations(backend, site);
   const template = Template.fromStack(stack);
@@ -76,12 +78,33 @@ const thumbnailPut = { Action: "s3:PutObject", Effect: "Allow", Resource: `${BUC
 const byAction = (statements: Record<string, unknown>[]) => [...statements].sort((left, right) => String(left.Action).localeCompare(String(right.Action)));
 
 const site = wired();
-assert.deepEqual(byAction(site.statementsOf("StaffDoor")), [siteFields, previewFields, holdRead, thumbnailPut, auditPut("example-site")], "the staff door holds lines 1, 2, 3, 5 and 34 and nothing else");
+assert.deepEqual(byAction(site.statementsOf("StaffDoor")), [siteFields, previewFields, holdRead, thumbnailPut, auditPut("example-site")], "with no ledger named, the staff door holds lines 1, 2, 3, 5 and 34 and nothing else");
 assert.deepEqual(byAction(site.statementsOf("AdminDoor")), [holdRead, auditPut("example-site")], "the admin door holds lines 12 and 13 and nothing else");
 assert.equal(site.environmentOf("StaffDoor").PAPYRUS_GRAPHQL_ENDPOINT, "https://example.test/graphql");
 assert.equal(site.environmentOf("AdminDoor").PAPYRUS_GRAPHQL_ENDPOINT, undefined, "the admin door is not told of an API it may not call");
 assert.equal(site.environmentOf("StaffDoor").PAPYRUS_TENANT_ID, undefined);
 assert.deepEqual(lambdaEnvironmentBudgetErrors(site.stack), []);
+
+const LEDGER_TABLE = `${knowledgeRunLedgerNamePrefix("example")}0A1B2C3D-1ABCDEF2GHIJ`;
+const ledgerQuery = { Action: "dynamodb:Query", Effect: "Allow", Resource: `arn:aws:dynamodb:us-east-1:123456789012:table/${LEDGER_TABLE}` };
+const siteWithLedger = wired({ knowledgeRunLedger: { tableName: LEDGER_TABLE, publication: "example" } });
+assert.deepEqual(byAction(siteWithLedger.statementsOf("StaffDoor")), [siteFields, previewFields, holdRead, ledgerQuery, thumbnailPut, auditPut("example-site")], "a named ledger adds line 8, one action on one table");
+assert.deepEqual(byAction(siteWithLedger.statementsOf("AdminDoor")), [holdRead, auditPut("example-site")], "the admin door has no right on the ledger");
+assert.equal(siteWithLedger.environmentOf("StaffDoor").PAPYRUS_KNOWLEDGE_RUN_LEDGER_TABLE, LEDGER_TABLE);
+assert.equal(siteWithLedger.environmentOf("StaffDoor").PAPYRUS_KNOWLEDGE_RUN_PUBLICATION, "example");
+assert.equal(siteWithLedger.environmentOf("AdminDoor").PAPYRUS_KNOWLEDGE_RUN_LEDGER_TABLE, undefined);
+assert.equal(site.environmentOf("StaffDoor").PAPYRUS_KNOWLEDGE_RUN_LEDGER_TABLE, undefined);
+assert.deepEqual(lambdaEnvironmentBudgetErrors(siteWithLedger.stack), []);
+
+const noSiteFile = os.tmpdir();
+const ledgerOf = (tableName?: string, siteId?: string) => resolveKnowledgeRunLedger({ [KNOWLEDGE_RUN_LEDGER_TABLE_ENV]: tableName, PAPYRUS_SITE_ID: siteId }, noSiteFile);
+assert.ok(LEDGER_TABLE.startsWith(`${knowledgeRunStackName("example")}-`), "the name is checked against the stack that makes the table");
+assert.deepEqual(ledgerOf(LEDGER_TABLE, "example"), { tableName: LEDGER_TABLE, publication: "example" });
+assert.equal(ledgerOf(undefined, "example"), undefined);
+assert.equal(ledgerOf(" ", "example"), undefined);
+for (const [tableName, siteId] of [[LEDGER_TABLE, "another"], [LEDGER_TABLE, "exam"], [LEDGER_TABLE, undefined], ["Item-api123-NONE", "example"], [`${LEDGER_TABLE}/index/*`, "example"], [`${knowledgeRunLedgerNamePrefix("example")}*`, "example"]]) {
+  assert.throws(() => ledgerOf(tableName, siteId), /PAPYRUS_KNOWLEDGE_RUN_LEDGER_TABLE/, `${tableName} for ${siteId}`);
+}
 
 const tenantSite = wired({ tenantId: "alpha" });
 for (const id of ["StaffDoor", "AdminDoor"]) {
@@ -96,7 +119,7 @@ assert.throws(() => wired({ tenantId: "al*ha" }), /audit folder/);
 const backendSource = fs.readFileSync(new URL("../amplify/site-backend.ts", import.meta.url), "utf8");
 assert.match(backendSource, /if \(serverDoorsIncluded && tenancyMode !== "shared"\) \{\n\s+wireStaffOperations\(/, "a shared stack's doors are given no right");
 
-assert.deepEqual(readDoorGrants().map((grant) => grant.line).sort((left, right) => left - right), [1, 2, 3, 5, 12, 13, 34], "the approved lines and no other");
+assert.deepEqual(readDoorGrants().map((grant) => grant.line).sort((left, right) => left - right), [1, 2, 3, 5, 8, 12, 13, 34], "the approved lines and no other");
 const directory = fs.mkdtempSync(path.join(os.tmpdir(), "papyrus-door-grants-"));
 try {
   const file = path.join(directory, "X01.json");
@@ -112,6 +135,9 @@ try {
     { ...line, resources: ["reference-thumbnails"], action: "s3:DeleteObject" },
     { ...line, resources: ["reference-thumbnails"], action: "s3:GetObject" },
     { ...line, resources: ["media/*"], action: "s3:PutObject" },
+    { ...line, resources: ["knowledge-run-ledger"], action: "dynamodb:GetItem" },
+    { ...line, resources: ["knowledge-run-ledger"], action: "dynamodb:PutItem" },
+    { ...line, resources: ["item-table"], action: "dynamodb:Query" },
     { ...line, resources: [] },
     { ...line, operations: [] },
     { ...line, door: "side" },

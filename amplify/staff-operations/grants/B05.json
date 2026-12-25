@@ -1,0 +1,12 @@
+{
+  "item": "B05",
+  "grants": [
+    {
+      "line": 8,
+      "door": "staff",
+      "action": "dynamodb:Query",
+      "resources": ["knowledge-run-ledger"],
+      "operations": ["knowledge.runs"]
+    }
+  ]
+}

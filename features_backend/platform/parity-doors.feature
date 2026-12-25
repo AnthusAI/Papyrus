@@ -30,7 +30,7 @@ Feature: Two server doors do what used to need an AWS login
 
   Scenario: An admin asks what the doors can do here
     When an admin asks the admin door what it can do
-    Then every operation is listed, with only the preview and the thumbnail capture open to editors
+    Then every operation is listed, with only the preview, the thumbnail capture and the knowledge run costs open to editors
 
   Scenario Outline: A hold, or a hold that cannot be read, stops the door
     Given <hold>

@@ -19,7 +19,7 @@ Feature: Help says why a command is not offered here and what to run instead
       | guidelines checks run            | command_line_only   | calls a model with the publication's own key | papyrus guidelines versions check |
       | images generate                  | feature_off         | background runner                            | none                             |
       | figures publish-design-system    | command_line_only   | runs on the Papyrus command line only        | none                             |
-      | knowledge runs undo              | command_line_only   | AWS credentials                              | none                             |
+      | knowledge snapshot archive       | command_line_only   | AWS credentials                              | none                             |
       | references approve               | feature_off         | not switched on for this site                | none                             |
 
   Scenario: A system read is for the site's admins
