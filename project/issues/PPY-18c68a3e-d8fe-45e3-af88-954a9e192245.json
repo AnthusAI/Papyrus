@@ -1,0 +1,27 @@
+{
+  "id": "PPY-18c68a3e-d8fe-45e3-af88-954a9e192245",
+  "title": "Agents that listen for changes run on a site with no tenant",
+  "description": "Follow-up to PPY-12e3ce, to be built when an agent that needs the item change feed is wanted on a site with no tenant (Threat Intelligence, Anth.us). Hygiene needs none of it. (1) agents listeners should read the owner from the site's runtime record (the record whose appsyncEndpoint matches), not skip. (2) The feed Lambda's index read (handler.py demands PAPYRUS_TENANT_ID), catch-up and poke-in key the listener index by tenant and need the policy owner. (3) itemStreamPlan in amplify/functions/search-document/wire.ts creates no feed for a site with no tenant; adding it adds a Lambda and a DynamoDB stream mapping on those sites at their next deploy, so it needs its own release step.",
+  "type": "task",
+  "status": "open",
+  "priority": 3,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-11b33b19-565a-48e3-ad90-d72a156e8104",
+  "labels": [
+    "always-on-agents"
+  ],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-25T20:43:18.818227Z",
+  "updated_at": "2026-12-25T20:43:18.819805Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {},
+  "agent": {
+    "platform": "claude_code",
+    "model": "claude-sonnet-5-5",
+    "name": "board-reconcile-2026-12-25"
+  }
+}

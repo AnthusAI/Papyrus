@@ -669,7 +669,7 @@ def test_a_run_above_its_rung_ends_asked_and_the_refusal_is_on_the_run_record(tm
     answers = result["output"]["gate"]["gate"]
     assert [(answer["operation"], answer["answer"], answer["neededRung"]) for answer in answers] == [("stories_save_version", "human_required", "draft")]
     assert result["output"]["gate"]["reviewRequestId"] == "rr-gate-1"
-    assert client.updates[0]["outcomeReason"] == "human_required"
+    assert client.updates[-1]["outcomeReason"] == "human_required"
 
 
 def test_a_run_at_observe_is_the_dry_run_it_is_not_asked_and_its_would_do_is_on_the_run_record(tmp_path, monkeypatch):
@@ -677,7 +677,7 @@ def test_a_run_at_observe_is_the_dry_run_it_is_not_asked_and_its_would_do_is_on_
     assert result["output"]["saved"] is False
     assert result["outcome"] == "acted" and "gate" not in result["output"], "a dry run raises no review request and is not asked"
     assert [(entry["operation"], entry["answer"]) for entry in result["output"]["conduct"]["asked"]] == [("stories_save_version", "would_do")]
-    assert client.updates[0]["outcomeReason"] != "human_required"
+    assert client.updates[-1]["outcomeReason"] != "human_required"
 
 
 def test_a_run_whose_agent_is_off_fails_blocked_and_says_so_on_the_run_record(tmp_path, monkeypatch):

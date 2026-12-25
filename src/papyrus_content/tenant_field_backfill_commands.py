@@ -27,6 +27,11 @@ def content_backfill_tenant_id(flags: list[str]) -> None:
     tenant_id = backfill_tenant_from_options(options)
     models = [name for name in (normalize_string(options.get("models")) or "").split(",") if name] or None
     client, _claims = create_authoring_client(None, site_tenant=False)
+    from .site_tenancy import SiteTenancyMismatch, refuse_a_backfill_for_a_site_with_no_tenant
+    try:
+        refuse_a_backfill_for_a_site_with_no_tenant(client, tenant_id)
+    except SiteTenancyMismatch as error:
+        raise ValueError(f"content backfill-tenant-id refused: {error}") from error
     plan = plan_tenant_id_backfill(client, tenant_id, models)
     payload = plan.to_dict()
     payload["mode"] = "applied" if apply else "dry run"
@@ -48,3 +53,26 @@ def content_backfill_tenant_id(flags: list[str]) -> None:
         print(f"  written: {payload['written']}")
     else:
         print("  nothing was written; rerun with --apply to perform it.")
+
+
+def content_clear_tenant_id(flags: list[str]) -> None:
+    from .tenant_field_clear import apply_tenant_id_clear, plan_tenant_id_clear
+
+    options = parse_options(flags)
+    apply = bool(options.get("apply"))
+    model_name = normalize_string(options.get("model")) or "Automation"
+    row_ids = [name for name in (normalize_string(options.get("ids")) or "").split(",") if name]
+    client, _claims = create_authoring_client(None, site_tenant=False)
+    plan = plan_tenant_id_clear(client, model_name, row_ids)
+    payload = {"model": model_name, "mode": "applied" if apply else "dry run", **plan.to_dict()}
+    if apply:
+        payload["written"] = apply_tenant_id_clear(client, plan)
+    if options.get("json"):
+        print(json.dumps(payload, indent=2))
+        return
+    print(f"content clear-tenant-id for {model_name} ({payload['mode']}): clear {', '.join(plan.clear) or 'nothing'}")
+    if plan.already_without:
+        print(f"  already without a tenantId: {', '.join(plan.already_without)}")
+    if plan.not_found:
+        print(f"  not found: {', '.join(plan.not_found)}")
+    print(f"  written: {payload['written']}" if apply else "  nothing was written; rerun with --apply to perform it.")
