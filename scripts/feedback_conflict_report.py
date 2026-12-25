@@ -37,6 +37,20 @@ def refused_vote_receipts(table, monitor_id):
             return receipts
 
 
+def receipts_for_reference(table, monitor_id, reference_id, except_request_id):
+    found, start = [], None
+    while True:
+        arguments = {"KeyConditionExpression": Key("pk").eq(f"MONITOR#{monitor_id}") & Key("sk").begins_with("FB#"),
+                     "FilterExpression": Attr("referenceId").eq(reference_id) & Attr("requestId").ne(except_request_id)}
+        if start:
+            arguments["ExclusiveStartKey"] = start
+        page = table.query(**arguments)
+        found += [{key: item.get(key) for key in ("requestId", "outcome", "label", "curationStatus", "sentAt")} for item in page["Items"]]
+        start = page.get("LastEvaluatedKey")
+        if not start:
+            return found
+
+
 def known_difference(earlier, key, now):
     if earlier is None or key not in earlier:
         return None
@@ -55,6 +69,8 @@ def report_one(table, monitor_id, router_config, receipt):
                                else known_difference(earlier, "explained", receipt.get("explained"))),
             "itemRevisionChanged": known_difference(earlier, "itemRevision", (delivery.get("source") or {}).get("revision")),
             "classifierRevisionChanged": str(delivery.get("bindingRevision")) != current_binding if delivery.get("bindingRevision") is not None else None,
+            "deliveryRowFeedbackState": delivery.get("feedback"), "deliveryRowFeedbackAt": delivery.get("feedbackAt"),
+            "otherReceiptsForThisReference": receipts_for_reference(table, monitor_id, receipt["referenceId"], receipt["requestId"]),
             "decidedUnderClassifierRevision": delivery.get("bindingRevision"), "classifierRevisionNow": current_binding}
 
 
