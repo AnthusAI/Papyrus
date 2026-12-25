@@ -270,3 +270,44 @@ def test_a_round_that_made_nothing_gives_back_what_was_set_aside():
     assert budget.refusal("r1", 1) is None and spend_ledger.held_reservation(table, tenant_id="alpha", run_id=run_id_of("r1"))
     budget.count("r1", [{"status": "failed"}])
     assert (held(table).microUsd, held(table).reservedMicroUsd) == (0, 0)
+
+
+AGENTS_THAT_OFTEN_FIND_NOTHING_TO_DO = ["announce", "rate", "section", "hygiene", "newsletter", "translate"]
+
+
+@pytest.mark.parametrize("responsibility", AGENTS_THAT_OFTEN_FIND_NOTHING_TO_DO)
+def test_a_nothing_to_do_run_of_each_agent_is_charged_nothing(responsibility):
+    table = HaltableTable()
+    assert reserve(table, "run-1") is None
+    nothing_to_do = {"runId": "run-1", "runStatus": "completed", "outcome": "nothing", "usageReported": True, "responsibility": responsibility, "spend": None}
+    procedure_runner.record_spend(table, None, nothing_to_do, moment=MOMENT)
+    procedure_runner.settle_reservation(table, REQUEST, nothing_to_do, receive_count=1, moment=MOMENT)
+    total = held(table)
+    assert (total.microUsd, total.reservedMicroUsd, total.calls) == (0, 0, 0)
+
+
+def test_many_cheap_runs_in_one_week_are_all_allowed_and_cost_what_they_really_cost():
+    table = HaltableTable()
+    week_budget = {"amountUsd": "2.30", "period": "week"}
+    runs = [("cheap", "0.01")] * 30 + [("no model call", None)] * 8 + [("no usage report", None)] * 4
+    for number, (kind, cost) in enumerate(runs):
+        run_id = f"run-{number}"
+        assert brake_over(table).reserve(REQUEST, decision_with(week_budget), run_id, estimate_usd=TEN_CENTS) is None, f"run {number} ({kind}) was refused"
+        if cost:
+            assert spend_ledger.record_run(table, tenant_id="alpha", responsibility="translate", run_id=run_id, period="week", cost_usd=cost, calls=1, unpriced_calls=0, moment=MOMENT)
+        else:
+            reported = kind == "no model call"
+            procedure_runner.settle_reservation(table, REQUEST, {"runId": run_id, "runStatus": "completed", "usageReported": reported}, receive_count=1, moment=MOMENT)
+    total = spend_ledger.spent(table, tenant_id="alpha", scope="ai", period="week", moment=MOMENT)
+    assert (total.microUsd, total.reservedMicroUsd) == (30 * 10_000 + 4 * 100_000, 0)
+
+
+def test_only_the_runner_and_the_unusual_cost_watch_ever_count_spend_against_the_agents_budget():
+    from pathlib import Path
+
+    package = Path(procedure_runner.__file__).parent
+    counting_calls = ("spend_ledger.record_run(", "spend_ledger.reserve(", "spend_ledger.charge_reservation(")
+    modules_that_count = {path.name for path in package.rglob("*.py") if not path.name.endswith("_test.py") and any(call in path.read_text(encoding="utf-8") for call in counting_calls)}
+    assert modules_that_count <= {"procedure_runner.py", "unusual_cost.py", "spend_brake.py", "spend_ledger.py"}, modules_that_count
+    router_text = (package / "monitoring_router.py").read_text(encoding="utf-8")
+    assert not any(call in router_text for call in counting_calls)
