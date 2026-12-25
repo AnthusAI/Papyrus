@@ -771,3 +771,49 @@ def test_a_reason_can_only_be_recorded_on_a_video():
     client = MemoryClient([reference()])
     with pytest.raises(CurationError, match="only be recorded on a video"):
         correct_reference_capture(client, {"referenceId": "r1-v1", "captureReason": "no_transcript"}, {"username": "e"}, store=services(client).store)
+
+
+# --- replaced text is described by its own source, never the capture it replaced -------------------------------------------------------
+
+
+def a_reference_whose_web_capture_was_cut_off():
+    from papyrus_content.reference_curation_store import new_card, write_card
+
+    client = MemoryClient([reference()])
+    store = services(client).store
+    stored = client.get_record("Reference", "r1-v1")
+    card = new_card(stored)
+    card["capture"] = {"status": "completed", "sourceKind": "html", "capturedAt": "2026-12-24T08:07:20Z", "textVia": "direct"}
+    card["signals"] = {"responseTruncated": True, "endingPattern": "no_terminal_punctuation", "wordCount": 7000}
+    card["current"] = {"textSortKey": "curation-text"}
+    write_card(client, stored, card, NOW)
+    store.write(stored, "curation-text", "curation-text.md", "text/markdown", "Cut off in the middle of a", NOW)
+    return client, store
+
+
+def test_text_read_after_a_pdf_replaces_a_cut_off_capture_describes_the_pdf_not_the_page(monkeypatch):
+    from papyrus_content.reference_text_read import read_reference_text
+
+    client, store = a_reference_whose_web_capture_was_cut_off()
+    monkeypatch.setattr("papyrus_content.reference_text_read.current_reference", lambda client, lineage: client.get_record("Reference", "r1-v1"))
+    monkeypatch.setattr("papyrus_content.reference_text_read.current_text", lambda card, reference, _store: store.text(reference, card["current"]["textSortKey"]))
+    before = read_reference_text(client, "r1", limit=None)
+    assert before["truncated"] is True and before["sourceKind"] == "html"
+    attachment_id = store.upload("r1-v1", paper_pdf())
+    correct_reference_capture(client, {"referenceId": "r1-v1", "pdfAttachmentId": attachment_id, "assessment": "incomplete"}, {"username": "editor-1"}, now=lambda: NOW, store=store)
+    after = read_reference_text(client, "r1", limit=None)
+    assert after["truncated"] is False
+    assert (after["sourceKind"], after["pdfPageCount"], after["capturedAt"]) == ("pdf", 4, after["capturedAt"]) and after["capturedAt"] != "2026-12-24T08:07:20Z"
+    assert "The page was larger than we read and was cut." not in after["flags"]
+
+
+def test_text_read_after_pasted_text_describes_the_pasted_text_not_the_page(monkeypatch):
+    from papyrus_content.reference_text_read import read_reference_text
+
+    client, store = a_reference_whose_web_capture_was_cut_off()
+    monkeypatch.setattr("papyrus_content.reference_text_read.current_reference", lambda client, lineage: client.get_record("Reference", "r1-v1"))
+    monkeypatch.setattr("papyrus_content.reference_text_read.current_text", lambda card, reference, _store: store.text(reference, card["current"]["textSortKey"]))
+    correct_reference_capture(client, {"referenceId": "r1-v1", "text": "A whole article, typed by hand.", "assessment": "incomplete"}, {"username": "editor-1"}, now=lambda: NOW, store=store)
+    after = read_reference_text(client, "r1", limit=None)
+    assert (after["truncated"], after["sourceKind"], after["pdfPageCount"]) == (False, "editor_text", None)
+    assert after["flags"] == []

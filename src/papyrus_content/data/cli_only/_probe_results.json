@@ -62,6 +62,7 @@
    "system content adopt-tenant-data",
    "system content backfill-operational-indexes",
    "system content backfill-tenant-id",
+   "system content clear-tenant-id",
    "system content copy-backend",
    "system content export-published",
    "system content import-markus",
@@ -90,13 +91,13 @@
   ]
  },
  "summary": {
-  "could_not_run_offline": 219,
+  "could_not_run_offline": 220,
   "could_not_run_offline_by_cause": {
    "ended_with_a_failure_exit_code": 1,
    "needs_a_file_the_example_does_not_supply": 3,
    "raised_an_error": 29,
    "refused_before_running_operator_lane_needs_aws_credentials": 137,
-   "stopped_with_exit_code_2_on_arguments_or_sign_in": 46,
+   "stopped_with_exit_code_2_on_arguments_or_sign_in": 47,
    "tried_a_network_connection": 2,
    "tried_to_start_a_program": 1
   },
@@ -2849,6 +2850,17 @@
    "exit_code": 2,
    "expected_on_the_callers_token": false,
    "first_stderr_line": "Missing --tenant.",
+   "ledger_category": "move",
+   "ledger_lane": "operator-write",
+   "outcome": "could_not_run_offline",
+   "site_requests": 0
+  },
+  "system content clear-tenant-id": {
+   "cause": "stopped_with_exit_code_2_on_arguments_or_sign_in",
+   "example": "papyrus system content clear-tenant-id",
+   "exit_code": 2,
+   "expected_on_the_callers_token": false,
+   "first_stderr_line": "Missing --ids.",
    "ledger_category": "move",
    "ledger_lane": "operator-write",
    "outcome": "could_not_run_offline",

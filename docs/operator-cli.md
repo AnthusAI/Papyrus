@@ -1099,6 +1099,7 @@ Deployments, costs and site settings.
 | `papyrus system content convert-bodies [--models VALUE] [--dry-run] [--apply] [--json]` | Convert stored bodies to the current format. | operator | CLI only |
 | `papyrus system content adopt-tenant-data --tenant VALUE [--models VALUE] [--apply] [--json]` | Adopt rows written before tenants into a tenant. | operator | CLI only |
 | `papyrus system content backfill-tenant-id --tenant VALUE [--models VALUE] [--apply] [--json]` | Stamp the tenant id on rows written without one. | operator | CLI only |
+| `papyrus system content clear-tenant-id --ids VALUE [--model VALUE] [--apply] [--json]` | Clear the tenant id of named rows on a site that has no tenant. | operator | CLI only |
 | `papyrus system content convert-guideline-files [--apply] [--section VALUE] [--language VALUE]` | Convert the writing guidelines to guideline files, once. | operator | CLI only |
 | `papyrus system corpora check-local [--corpus-key VALUE] [--config VALUE] [--force] [--json]` | Check a corpus's local folder and storage against the steering config. | operator | CLI only |
 | `papyrus system corpora bootstrap-worker [--corpus-key VALUE] [--config VALUE] [--force] [--json]` | Print what a worker needs to start on a corpus. | operator | CLI only |

@@ -31,6 +31,7 @@ CONTENT_COMMANDS: dict[str, tuple[str, str, str, tuple[str, ...]]] = {
     "content_convert_bodies": ("system content convert-bodies", "content", "convert-bodies", ()),
     "content_adopt_tenant_data": ("system content adopt-tenant-data", "content", "adopt-tenant-data", ()),
     "content_backfill_tenant_id": ("system content backfill-tenant-id", "content", "backfill-tenant-id", ()),
+    "content_clear_tenant_id": ("system content clear-tenant-id", "content", "clear-tenant-id", ()),
     "corpora_check_local": ("system corpora check-local", "corpora", "status", ()),
     "corpora_bootstrap_worker": ("system corpora bootstrap-worker", "corpora", "worker-bootstrap", ()),
     "corpora_sync_from_cloud": ("system corpora sync-from-cloud", "corpora", "sync-from-cloud", ()),
