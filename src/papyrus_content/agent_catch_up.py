@@ -56,13 +56,24 @@ def requests_for(agent: str, story: Mapping[str, Any], steps: list[Mapping[str, 
     return [request for change in standing_changes(story, steps) for request in feed.wakes_for(change, index, site) if request["trigger"]["automationId"] == agent]
 
 
-def _summary(request: Mapping[str, Any], already_ran: bool, sent: bool) -> dict[str, Any]:
+def _summary(request: Mapping[str, Any], already_ran: bool, sent: bool, waiting_until: str | None = None) -> dict[str, Any]:
     return {"wakeKey": request["wakeKey"], "change": request["input"]["change"], "what": request["input"]["what"], "reason": request["trigger"]["summary"],
-            "alreadyRan": already_ran, "sent": sent}
+            "alreadyRan": already_ran, "sent": sent,
+            **({"waitingForQuietWindowUntil": waiting_until, "note": "the feed already holds this wake for the paid agent's quiet window: it starts by itself at that time, so nothing was sent"}
+               if waiting_until else {})}
+
+
+def quiet_window_due_at(request: Mapping[str, Any], pending_timer: Callable[[str, str], str | None] | None) -> str | None:
+    """When the feed's own quiet-window timer for this wake fires, if the agent is paid and one is waiting. A wake sent now would be a second start, with another key."""
+    if pending_timer is None or not request["trigger"].get("paid"):
+        return None
+    from .wake_gate import quiet_timer_of
+
+    return pending_timer(*quiet_timer_of(request))
 
 
 def catch_up(*, client: Any, story: Mapping[str, Any], steps: list[Mapping[str, Any]], agent: str, index: Mapping[str, Any], site: feed.Site,
-             send: Callable[[dict], Any] | None, tenant_id: str | None = None) -> dict[str, Any]:
+             send: Callable[[dict], Any] | None, tenant_id: str | None = None, pending_timer: Callable[[str, str], str | None] | None = None) -> dict[str, Any]:
     """What the feed would have sent for the Story, with each wake marked as already run or not, sent when ``send`` is given."""
     automation = client.get_record("Automation", agent)
     if automation is None:
@@ -77,9 +88,11 @@ def catch_up(*, client: Any, story: Mapping[str, Any], steps: list[Mapping[str, 
     answers = []
     for request in requests:
         ran = request["wakeKey"] in recorded
-        if send is not None and not ran:
+        waiting_until = None if ran else quiet_window_due_at(request, pending_timer)
+        will_send = send is not None and not ran and waiting_until is None
+        if will_send:
             send(request)
-        answers.append(_summary(request, ran, send is not None and not ran))
+        answers.append(_summary(request, ran, will_send, waiting_until))
     return {"agent": agent, "wakes": answers}
 
 
@@ -89,7 +102,18 @@ def _client_of_tenant(tenant_id: str):
     return create_authoring_client(tenant_id)[0]
 
 
-def catch_up_command(argv: list[str], stdout: TextIO | None = None, client_factory=None, reader_factory=None, site_store_factory=None, sender_factory=None) -> int:
+def _timers_of_site(publication_id: str):
+    import boto3
+
+    from .follow_up_timers import FollowUpTimers
+
+    session = boto3.session.Session()
+    account = boto3.client("sts").get_caller_identity()["Account"]
+    return FollowUpTimers.for_site(publication_id, account=account, region=session.region_name or os.environ.get("AWS_REGION", "us-east-1"))
+
+
+def catch_up_command(argv: list[str], stdout: TextIO | None = None, client_factory=None, reader_factory=None, site_store_factory=None, sender_factory=None,
+                     timers_factory=None) -> int:
     from .images.handlers import error_envelope
 
     out = stdout or sys.stdout
@@ -147,7 +171,8 @@ def catch_up_command(argv: list[str], stdout: TextIO | None = None, client_facto
         index = ListenerIndex((site_store_factory or _site_store_for)(client), tenant_id).document()
         steps = read_steps(client, story.get("lineageId") or story["id"])
         result = catch_up(client=client, story=story, steps=steps, agent=values["--agent"], index=index, site=site,
-                          send=(sender_factory or wake_sender)() if send_requested else None, tenant_id=tenant_id)
+                          send=(sender_factory or wake_sender)() if send_requested else None, tenant_id=tenant_id,
+                          pending_timer=(timers_factory or _timers_of_site)(publication["publicationId"]).pending_due_at)
     except CatchUpError as error:
         return refuse(error.message, error.code)
     except ValueError as error:

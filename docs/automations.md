@@ -679,6 +679,10 @@ The change feed wakes an agent when a change happens, and never sends an earlier
 have made from the Story's records as they stand now (its stage and each checklist step's state) and keeps the ones the agent's filters match. They carry the feed's own keys, so a wake
 the agent already ran for is reported as run and not sent. It is a dry run unless `--send` is given, and a switched-off agent is refused. A rating or a new version is not caught up.
 
+A paid agent does not start at once when the feed wakes it: it waits for its quiet window (30 minutes after an agent's change by default) in one timer for the Story. Catch-up reads that timer: where one is
+pending it sends nothing, because a second wake with another key would start the agent twice, and the dry run says when the timer fires (`waitingForQuietWindowUntil`). Ten minutes of silence from a paid agent
+after a change is the window, not a missed wake.
+
 ## The listener index names the registered automation
 
 A wake carries the id of the agent's Automation record, and the runner and the policy gate read that record by it. `papyrus procedures write-listeners` therefore lists each definition under the
