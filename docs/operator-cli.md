@@ -627,7 +627,7 @@ Procedures, their runs and agents.
 | `papyrus procedures sync-schedules --brand VALUE [--entry VALUE] [--dry-run] [--check] [--as-if-enabled]` | Make the site's schedule group agree with the applied definitions. | operator | CLI only |
 | `papyrus procedures write-listeners [--dir VALUE] [--core VALUE] [--root VALUE] [--dry-run] [--check]` | Write the site's listener index from the agent definitions. | operator | CLI only |
 | `papyrus procedures set-budget --reason VALUE [--period VALUE] [--agent VALUE] [--apply] [--amount N] [--per-run N]` | Set the site's AI budget, or one agent's budget for a run. | cli | CLI only |
-| `papyrus procedures catch-up --agent VALUE --subject VALUE --monitor VALUE --publication VALUE [--send]` | Send an agent the wakes it missed for one Story. | operator | CLI only |
+| `papyrus procedures catch-up --agent VALUE --subject VALUE --monitor VALUE --publication VALUE [--send]` | Send an agent the wakes it missed for one Story. | editorial | MCP and CLI |
 | `papyrus procedures seed-required [--site-registry VALUE] [--root VALUE] [--dry-run] [--check] [--json] [--on-instruction-of VALUE] [--quote VALUE]` | Register the procedures every site needs. | editorial | MCP and CLI |
 | `papyrus procedures register --key VALUE [--root VALUE] [--title VALUE] [--description VALUE] [--dry-run] [--json] [--file-text VALUE] [--body TEXT] [--on-instruction-of VALUE] [--quote VALUE]` | Register a Tactus procedure file on the site. | editorial | MCP and CLI |
 | `papyrus procedures check-wake-guard --procedure-key VALUE [--request-id VALUE] [--dry-run] [--json] [--on-instruction-of VALUE] [--quote VALUE]` | Check that every procedure that wakes an agent has its wake guard. | editorial | MCP and CLI |
@@ -639,7 +639,7 @@ Procedures, their runs and agents.
 | `papyrus procedures update-automation --id VALUE [--title VALUE] [--description VALUE] [--procedure VALUE] [--enabled VALUE] [--input VALUE] [--kind VALUE] [--monitor VALUE] [--publication VALUE] [--config VALUE] [--on-stage VALUE] [--next-stage VALUE] [--timeout-seconds VALUE] [--max-concurrent VALUE] [--max-hops VALUE] [--dry-run] [--json]` | Change an automation record. | operator | CLI only |
 | `papyrus procedures list-attention [--json]` | List the runs that need a person. | cli | CLI only |
 | `papyrus procedures acknowledge-run --run VALUE [--dry-run] [--json]` | Take one run off the attention list. | cli | CLI only |
-| `papyrus procedures skip-trigger --monitor VALUE --source VALUE --reason VALUE [--procedure VALUE] [--dry-run] [--json]` | Close a monitor's waiting item so it is never started. | cli | CLI only |
+| `papyrus procedures skip-trigger --monitor VALUE --source VALUE --reason VALUE [--procedure VALUE] [--dry-run] [--json]` | Close a monitor's waiting item so it is never started. | editorial | MCP and CLI |
 <!-- /generated:commands:procedures -->
 
 ### monitors

@@ -4,6 +4,8 @@ import type { Function as LambdaFunction } from "aws-cdk-lib/aws-lambda";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { FOLLOW_UP_ENTRY_PREFIX, scheduleNames } from "../agents/schedule-group";
+import { monitoringViewTableArns } from "../functions/monitoring-view/wire";
 import { connectToSiteApi } from "../site-api-access";
 
 /**
@@ -18,12 +20,19 @@ export type DoorGrant = { line: number; door: Door; action: string; resources: s
 const ITEM_TABLE = "item-table";
 const AUDIT_RECORDS = "audit-records";
 const REFERENCE_THUMBNAILS = "reference-thumbnails";
+const MONITOR_ROWS = "monitor-rows";
+const LISTENER_INDEX = "listener-index";
+const FOLLOW_UP_TIMERS = "follow-up-timers";
+const MONITOR_ROW_KEYS = ["MONITOR#*"];
 const SITE_API_FIELD = /^site-api:(Query|Mutation)\/([A-Za-z][A-Za-z0-9]*)$/;
 const GRANT_KEYS = ["action", "door", "line", "operations", "resources"];
 
 function actionOf(resource: string): string | undefined {
   if (resource === ITEM_TABLE) return "dynamodb:GetResourcePolicy";
   if (resource === AUDIT_RECORDS || resource === REFERENCE_THUMBNAILS) return "s3:PutObject";
+  if (resource === MONITOR_ROWS) return "dynamodb:UpdateItem";
+  if (resource === LISTENER_INDEX) return "s3:GetObject";
+  if (resource === FOLLOW_UP_TIMERS) return "scheduler:GetSchedule";
   return SITE_API_FIELD.test(resource) ? "appsync:GraphQL" : undefined;
 }
 
@@ -48,12 +57,14 @@ export function readDoorGrants(directory: string = GRANTS_DIRECTORY): DoorGrant[
   return grants;
 }
 
-export type DoorSite = { brandId: string; tenantId: string; bucketName: string; bucketArn: string };
+export type DoorSite = { brandId: string; tenantId: string; bucketName: string; bucketArn: string; monitoringTableName?: string };
 
 /**
  * Environment and IAM for both doors of a dedicated site. The audit records are create-only: the role may put an object under the site's own folder only with an
  * `If-None-Match` header, so it cannot replace a record, and it can neither read nor delete one. The staff door may also put, and overwrite, a Reference's thumbnail in the
- * media folder of those copies, with no right to read, list or delete there. A first deploy leaves the Item table out; the doors then have nothing to
+ * media folder of those copies, with no right to read, list or delete there. It may update, and not read, a monitor's row in the monitoring table (its code names
+ * only this site's publication), read the site's listener index when the site has a tenant, and read the site's follow-up timers. It may not read the parameter that holds the
+ * monitoring table's name, so the build passes the name (`PAPYRUS_MONITORING_TABLE_NAME`). A first deploy leaves the Item table out; the doors then have nothing to
  * read the hold from and answer that they are not available. A shared stack is not wired: its one role would need every tenant's audit folder, which is not an approved right.
  */
 export function wireStaffOperations(backend: any, site: DoorSite, grants: DoorGrant[] = readDoorGrants()): void {
@@ -71,10 +82,13 @@ export function wireStaffOperations(backend: any, site: DoorSite, grants: DoorGr
       if (resource === ITEM_TABLE) return itemTable.tableArn;
       if (resource === AUDIT_RECORDS) return `${site.bucketArn}/audit/operations/${auditFolder}/*`;
       if (resource === REFERENCE_THUMBNAILS) return `${site.bucketArn}/media/assets/reference-thumbnails/*`;
+      if (resource === MONITOR_ROWS) return monitoringViewTableArns(stack.region, stack.account)[0];
+      if (resource === LISTENER_INDEX) return `${site.bucketArn}/tenants/${site.tenantId}/site/listeners/*`;
+      if (resource === FOLLOW_UP_TIMERS) return `arn:${stack.partition}:scheduler:${stack.region}:${stack.account}:schedule/${scheduleNames(site.brandId).group}/${FOLLOW_UP_ENTRY_PREFIX}*`;
       const [, type, field] = SITE_API_FIELD.exec(resource)!;
       return `arn:aws:appsync:${stack.region}:${stack.account}:apis/${apiId}/types/${type}/fields/${field}`;
     };
-    const ownGrants = grants.filter((grant) => grant.door === door);
+    const ownGrants = grants.filter((grant) => grant.door === door && !(site.tenantId === "" && grant.resources.includes(LISTENER_INDEX)));
     for (const grant of ownGrants) {
       lambda.addToRolePolicy(
         new PolicyStatement({
@@ -82,11 +96,15 @@ export function wireStaffOperations(backend: any, site: DoorSite, grants: DoorGr
           actions: [grant.action],
           resources: grant.resources.map(resourceArn),
           ...(grant.resources.includes(AUDIT_RECORDS) ? { conditions: { Null: { "s3:if-none-match": "false" } } } : {}),
+          ...(grant.resources.includes(MONITOR_ROWS) ? { conditions: { "ForAllValues:StringLike": { "dynamodb:LeadingKeys": MONITOR_ROW_KEYS } } } : {}),
         }),
       );
     }
     if (ownGrants.some((grant) => grant.action === "appsync:GraphQL")) {
       connectToSiteApi(lambda, backend.data.resources.cfnResources.cfnGraphqlApi.attrGraphQlUrl as string);
+    }
+    if (site.monitoringTableName && ownGrants.some((grant) => grant.resources.includes(MONITOR_ROWS))) {
+      lambda.addEnvironment("PAPYRUS_MONITORING_TABLE_NAME", site.monitoringTableName);
     }
     lambda.addEnvironment("PAPYRUS_ITEM_TABLE_ARN", itemTable.tableArn);
     lambda.addEnvironment("PAPYRUS_DOOR_AUDIT_BUCKET", site.bucketName);

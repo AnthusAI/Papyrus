@@ -35,7 +35,7 @@ assert.ok(!/staffOperations|adminOperations/.test(functionGrants), "no door is o
 const TABLE_ARN = "arn:aws:dynamodb:us-east-1:123456789012:table/Item-api123-NONE";
 const BUCKET_ARN = "arn:aws:s3:::example-media-bucket";
 
-function wired(options: { tenantId?: string; withItemTable?: boolean; grants?: DoorGrant[] } = {}) {
+function wired(options: { tenantId?: string; withItemTable?: boolean; monitoringTableName?: string; grants?: DoorGrant[] } = {}) {
   const stack = new Stack(new App(), "data", { env: { account: "123456789012", region: "us-east-1" } });
   const door = (id: string) => new LambdaFunction(stack, id, { runtime: Runtime.PYTHON_3_12, handler: "handler.handler", code: Code.fromInline("def handler(e, c): pass") });
   const backend = {
@@ -49,7 +49,7 @@ function wired(options: { tenantId?: string; withItemTable?: boolean; grants?: D
       },
     },
   };
-  const site = { brandId: "example-site", tenantId: options.tenantId ?? "", bucketName: "example-media-bucket", bucketArn: BUCKET_ARN };
+  const site = { brandId: "example-site", tenantId: options.tenantId ?? "", bucketName: "example-media-bucket", bucketArn: BUCKET_ARN, monitoringTableName: options.monitoringTableName };
   if (options.grants) wireStaffOperations(backend, site, options.grants);
   else wireStaffOperations(backend, site);
   const template = Template.fromStack(stack);
@@ -79,10 +79,23 @@ const previewFields = {
     .map((field) => `arn:aws:appsync:us-east-1:123456789012:apis/api123/types/${field}`),
 };
 const thumbnailPut = { Action: "s3:PutObject", Effect: "Allow", Resource: `${BUCKET_ARN}/media/assets/reference-thumbnails/*` };
+const monitorRowUpdate = {
+  Action: "dynamodb:UpdateItem",
+  Condition: { "ForAllValues:StringLike": { "dynamodb:LeadingKeys": ["MONITOR#*"] } },
+  Effect: "Allow",
+  Resource: "arn:aws:dynamodb:us-east-1:123456789012:table/papyrus-monitoring-MonitoringTable-*",
+};
+const listenerIndexRead = { Action: "s3:GetObject", Effect: "Allow", Resource: `${BUCKET_ARN}/tenants/alpha/site/listeners/*` };
 const byAction = (statements: Record<string, unknown>[]) => [...statements].sort((left, right) => String(left.Action).localeCompare(String(right.Action)));
 
+const timerReadOf = (stack: Stack) => ({
+  Action: "scheduler:GetSchedule",
+  Effect: "Allow",
+  Resource: stack.resolve(`arn:${stack.partition}:scheduler:us-east-1:123456789012:schedule/papyrus-example-site-agent-schedules/follow-up-*`),
+});
+
 const site = wired();
-assert.deepEqual(byAction(site.statementsOf("StaffDoor")), [packetFields, siteFields, previewFields, holdRead, thumbnailPut, auditPut("example-site")], "the staff door holds lines 1, 2, 3, 4, 5 and 34 and nothing else");
+assert.deepEqual(byAction(site.statementsOf("StaffDoor")), [packetFields, siteFields, previewFields, holdRead, monitorRowUpdate, thumbnailPut, auditPut("example-site"), timerReadOf(site.stack)], "without a tenant the staff door holds lines 1, 2, 3, 4, 5, 9, 11 and 34 and nothing else");
 assert.deepEqual(byAction(site.statementsOf("AdminDoor")), [holdRead, auditPut("example-site")], "the admin door holds lines 12 and 13 and nothing else");
 assert.equal(site.environmentOf("StaffDoor").PAPYRUS_GRAPHQL_ENDPOINT, "https://example.test/graphql");
 assert.equal(site.environmentOf("AdminDoor").PAPYRUS_GRAPHQL_ENDPOINT, undefined, "the admin door is not told of an API it may not call");
@@ -95,6 +108,13 @@ for (const id of ["StaffDoor", "AdminDoor"]) {
   assert.equal(tenantSite.environmentOf(id).PAPYRUS_TENANT_ID, "alpha");
 }
 
+assert.deepEqual(byAction(tenantSite.statementsOf("StaffDoor")), [packetFields, siteFields, previewFields, holdRead, monitorRowUpdate, listenerIndexRead, thumbnailPut, auditPut("alpha"), timerReadOf(tenantSite.stack)],
+  "with a tenant the staff door also holds line 10, on its own tenant's listener index");
+assert.equal(site.environmentOf("StaffDoor").PAPYRUS_MONITORING_TABLE_NAME, undefined);
+const siteWithAMonitoringTable = wired({ monitoringTableName: "papyrus-monitoring-MonitoringTable-EXAMPLE" });
+assert.equal(siteWithAMonitoringTable.environmentOf("StaffDoor").PAPYRUS_MONITORING_TABLE_NAME, "papyrus-monitoring-MonitoringTable-EXAMPLE");
+assert.equal(siteWithAMonitoringTable.environmentOf("AdminDoor").PAPYRUS_MONITORING_TABLE_NAME, undefined);
+
 const firstDeploy = wired({ withItemTable: false });
 assert.deepEqual([...firstDeploy.statementsOf("StaffDoor"), ...firstDeploy.statementsOf("AdminDoor")], [], "with no Item table there is nothing to wire");
 assert.throws(() => wired({ tenantId: "al*ha" }), /audit folder/);
@@ -102,7 +122,7 @@ assert.throws(() => wired({ tenantId: "al*ha" }), /audit folder/);
 const backendSource = fs.readFileSync(new URL("../amplify/site-backend.ts", import.meta.url), "utf8");
 assert.match(backendSource, /if \(serverDoorsIncluded && tenancyMode !== "shared"\) \{\n\s+wireStaffOperations\(/, "a shared stack's doors are given no right");
 
-assert.deepEqual(readDoorGrants().map((grant) => grant.line).sort((left, right) => left - right), [1, 2, 3, 4, 5, 12, 13, 34], "the approved lines and no other");
+assert.deepEqual(readDoorGrants().map((grant) => grant.line).sort((left, right) => left - right), [1, 2, 3, 4, 5, 9, 10, 11, 12, 13, 34], "the approved lines and no other");
 const directory = fs.mkdtempSync(path.join(os.tmpdir(), "papyrus-door-grants-"));
 try {
   const file = path.join(directory, "X01.json");
@@ -117,6 +137,10 @@ try {
     { ...line, resources: ["item-table"], action: "dynamodb:*" },
     { ...line, resources: ["reference-thumbnails"], action: "s3:DeleteObject" },
     { ...line, resources: ["reference-thumbnails"], action: "s3:GetObject" },
+    { ...line, resources: ["monitor-rows"], action: "dynamodb:PutItem" },
+    { ...line, resources: ["monitor-rows"], action: "dynamodb:DeleteItem" },
+    { ...line, resources: ["listener-index"], action: "s3:PutObject" },
+    { ...line, resources: ["follow-up-timers"], action: "scheduler:DeleteSchedule" },
     { ...line, resources: ["media/*"], action: "s3:PutObject" },
     { ...line, resources: [] },
     { ...line, operations: [] },

@@ -161,4 +161,5 @@ Added by scripts/generate_feature_chapters.py. Move each entry into the group it
 - [A procedure file is registered from the hosted tools](parity-b02-hosted.feature)
 - [Procedures are registered on an admin's own sign-in](parity-b02.feature)
 - [A reporting packet is applied on an editor's or an admin's own sign-in](parity-a02-packet.feature)
+- [Editors skip a waiting item and catch an agent up on their own sign-in](parity-b01-skip-catch-up.feature)
 <!-- /generated:chapter-features -->

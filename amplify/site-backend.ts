@@ -1175,7 +1175,7 @@ export function defineSiteBackend(papyrusSite: PapyrusSite, options: DefineSiteB
   wireProposalActions(backend);
   // The two server doors, with the rights amplify/staff-operations/grants lists and nothing else. A shared stack's doors are left without any and answer that they are not available.
   if (serverDoorsIncluded && tenancyMode !== "shared") {
-    wireStaffOperations(backend, { brandId: siteBackendIdentity.brandId, tenantId: backendTenantId, bucketName: storageBucket.bucketName, bucketArn: storageBucket.bucketArn });
+    wireStaffOperations(backend, { brandId: siteBackendIdentity.brandId, tenantId: backendTenantId, bucketName: storageBucket.bucketName, bucketArn: storageBucket.bucketArn, monitoringTableName: (process.env.PAPYRUS_MONITORING_TABLE_NAME ?? "").trim() });
   }
   // Announcements are off until the owner turns them on; the parameters and the lease are per site (the brand id names the site).
   wireAnnouncements(backend, siteBackendIdentity.brandId, tenancyMode !== "shared" && Boolean(backendTenantId));

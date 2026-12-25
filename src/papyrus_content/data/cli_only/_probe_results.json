@@ -84,17 +84,16 @@
    "videos render-lead-stories"
   ],
   "reached_aws_on_the_callers_token": [
-   "procedures skip-trigger",
    "system newsroom hold"
   ]
  },
  "summary": {
-  "could_not_run_offline": 214,
+  "could_not_run_offline": 213,
   "could_not_run_offline_by_cause": {
    "ended_with_a_failure_exit_code": 1,
    "needs_a_file_the_example_does_not_supply": 3,
    "raised_an_error": 29,
-   "refused_before_running_operator_lane_needs_aws_credentials": 133,
+   "refused_before_running_operator_lane_needs_aws_credentials": 132,
    "stopped_with_exit_code_2_on_arguments_or_sign_in": 45,
    "tried_a_network_connection": 2,
    "tried_to_start_a_program": 1
@@ -103,10 +102,10 @@
   "operator_lane_run_of_the_refused": {
    "could_not_run_offline": 82,
    "no_external_calls": 1,
-   "reached_aws": 7,
+   "reached_aws": 6,
    "site_api_only": 43
   },
-  "reached_aws": 2,
+  "reached_aws": 1,
   "site_api_only": 17
  },
  "verbs": {
@@ -1287,23 +1286,6 @@
    "outcome": "could_not_run_offline",
    "site_requests": 0
   },
-  "procedures catch-up": {
-   "cause": "refused_before_running_operator_lane_needs_aws_credentials",
-   "example": "papyrus procedures catch-up --agent copy-edit --subject story-1 --monitor hn --publication site",
-   "expected_on_the_callers_token": false,
-   "ledger_category": "move",
-   "ledger_lane": "operator-write",
-   "operator_lane_run": {
-    "aws_calls": [
-     "boto3.client at papyrus_content/monitoring_view.py:797 factory"
-    ],
-    "example": "papyrus procedures catch-up --agent copy-edit --subject story-1 --monitor hn --publication site",
-    "outcome": "reached_aws",
-    "site_requests": 0
-   },
-   "outcome": "could_not_run_offline",
-   "site_requests": 0
-  },
   "procedures check-backend-node-scripts": {
    "cause": "refused_before_running_operator_lane_needs_aws_credentials",
    "example": "papyrus procedures check-backend-node-scripts",
@@ -1382,17 +1364,6 @@
    "ledger_category": "move",
    "ledger_lane": "cli",
    "outcome": "could_not_run_offline",
-   "site_requests": 0
-  },
-  "procedures skip-trigger": {
-   "aws_calls": [
-    "boto3.client at papyrus_content/monitoring_view.py:797 factory"
-   ],
-   "example": "papyrus procedures skip-trigger --monitor ttab --source 98956100-EXA_13 --reason Analyzed by a hand-started run --dry-run",
-   "expected_on_the_callers_token": true,
-   "ledger_category": "move",
-   "ledger_lane": "cli",
-   "outcome": "reached_aws",
    "site_requests": 0
   },
   "procedures sync-schedules": {

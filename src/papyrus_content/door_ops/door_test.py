@@ -253,7 +253,8 @@ def test_a_bad_declaration_is_refused_when_it_is_read(bad):
 
 def test_only_the_operations_approved_for_editors_are_open_to_them():
     roles = {name: operation.least_role for name, operation in discovered_operations().items()}
-    assert roles == {"door.describe": ADMIN, "packet.apply": EDITOR, "reference.capture_thumbnail": EDITOR, "reference.preview": EDITOR, "submission.mark_handled": EDITOR}
+    assert roles == {"catch_up.listeners": EDITOR, "catch_up.quiet_window": EDITOR, "catch_up.start": EDITOR, "door.describe": ADMIN, "packet.apply": EDITOR, "reference.capture_thumbnail": EDITOR,
+                     "reference.preview": EDITOR, "submission.mark_handled": EDITOR, "trigger.skip": EDITOR}
 
 
 GRANTS = SOURCE.parent / "amplify/staff-operations/grants"
@@ -278,7 +279,7 @@ def test_every_granted_right_is_declared_by_an_operation_and_every_declared_righ
 
 def test_the_approved_lines_are_the_only_grants():
     lines = sorted(grant["line"] for file in GRANTS.glob("*.json") for grant in json.loads(file.read_text())["grants"])
-    assert lines == [1, 2, 3, 4, 5, 12, 13, 34]
+    assert lines == [1, 2, 3, 4, 5, 9, 10, 11, 12, 13, 34]
 
 
 FUNCTION_PROBE = r'''
