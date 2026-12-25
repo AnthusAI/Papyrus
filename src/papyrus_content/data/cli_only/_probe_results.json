@@ -1435,7 +1435,7 @@
    "ledger_lane": "operator-write",
    "operator_lane_run": {
     "aws_calls": [
-     "boto3.client at papyrus_content/agent_definitions/cli.py:189 _aws_clients"
+     "boto3.client at papyrus_content/agent_definitions/cli.py:192 _aws_clients"
     ],
     "example": "papyrus procedures sync-schedules --brand shipped --dry-run",
     "outcome": "reached_aws",

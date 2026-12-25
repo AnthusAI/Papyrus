@@ -8,7 +8,7 @@ from ._wrapped import wrapped
 INSTRUCTION_HELP = ("When a person asked for this, --on-instruction-of names them and --quote gives their words: with both, the decision counts as that person's, so it teaches the Cyclotron. "
                     "Both are optional; without them an agent's decision on the hosted tools is its own and teaches nothing.")
 
-GROUP = Group("references", "Daily & Discovery", "Sources to accept or reject.", ("Discover", "Curate", "Links", "Intake", "Text & metadata", "Classify & prove", "Maintain"), cli_migrated=True, sub_nouns={"text": "A Reference's captured text.", "concepts": "The Concepts a Reference is tagged with.", "related": "The References a Reference is linked to.", "uploads": "Upload addresses for a Reference's PDF."})
+GROUP = Group("references", "Daily & Discovery", "Sources the newsroom has collected, to accept or reject.", ("Discover", "Curate", "Links", "Intake", "Text & metadata", "Classify & prove", "Maintain"), cli_migrated=True, sub_nouns={"text": "A Reference's captured text.", "concepts": "The Concepts a Reference is tagged with.", "related": "The References a Reference is linked to.", "uploads": "Upload addresses for a Reference's PDF."})
 
 VERBS: tuple[Verb, ...] = (
     Verb("references:show", "references", "show", "Discover", "Read one Reference with its version-id and revision.",

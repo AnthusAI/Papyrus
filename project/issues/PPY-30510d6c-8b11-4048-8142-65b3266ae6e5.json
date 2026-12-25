@@ -3,7 +3,7 @@
   "title": "Guard: a new CLI-only or AWS-only command needs a written reason",
   "description": "Baseline file of every CLI-only verb with its reason; test fails when a verb is added without one or a moved verb stays listed. Also change the AGENTS.md auth rule.",
   "type": "task",
-  "status": "open",
+  "status": "closed",
   "priority": 1,
   "assignee": null,
   "creator": null,
@@ -12,10 +12,18 @@
     "cli-mcp-parity"
   ],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "c9c19354-0907-4add-9e56-e357c6964dc9",
+      "author": "unknown",
+      "text": "Replaced by the 59 work items of plan-v2 under PPY-fd60dc.",
+      "created_at": "2026-12-25T16:11:52.608533Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-25T15:41:45.745843Z",
-  "updated_at": "2026-12-25T15:41:45.746481Z",
-  "closed_at": null,
+  "updated_at": "2026-12-25T16:11:52.861301Z",
+  "closed_at": "2026-12-25T16:11:52.860927Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {}

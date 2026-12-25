@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "event_id": "0f1f7b93-f5b6-49c1-bb65-42e14c491353",
+  "issue_id": "PPY-c21c3361-2ef7-4012-924a-3980c6e901d2",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-25T16:11:00.738Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "[A06] Concept curation: rename, aliases, link two Concepts, duplicates, names, registry, relation types, name a cluster",
+    "description": "Plan: /mnt/project-files/cli-mcp-parity/plan-v2.md. Key A06, phase 1, kind group, parallel group P1.\n\nVerbs (10): knowledge concepts rename, knowledge concepts edit-aliases, knowledge concepts link, knowledge concepts list-duplicates, knowledge concepts list-labels, knowledge concepts write-registry, knowledge concepts import-relation-types, knowledge proposals name-cluster, knowledge proposals list, knowledge relations list\n\nMay touch: src/papyrus_content/parity/A06.py; src/papyrus_content/parity/A06_test.py; src/papyrus_content/data/cli_only/A06.json; features_backend/knowledge/parity-A06.feature; features_backend/steps/parity_A06_steps.py\nMust not touch: src/papyrus_content/command_registry.py; src/papyrus_content/command_runner.py; src/papyrus_content/grammar_cli.py; src/papyrus_content/mcp_tools.py; src/papyrus_content/hosted_commands.py; src/papyrus_content/registry_automation.py; src/papyrus_content/images/operations.py; src/papyrus_content/grammar/*.py (existing group modules); src/papyrus_content/data/cli_only/* of other items; amplify/data/schema.ts; amplify/data/resource.ts; amplify/site-backend.ts; amplify/functions/content-actions/handler.py; docs/operator-cli.md and every generated region; AGENTS.md; features_backend/*/README.md; project/ (the board); app/, components/, lib/ (web front end); the implementation modules of its verbs, except through a shim in its own parity file (a needed change is listed in the hand-off for the integrator)\n\nAcceptance: On a fake site that enforces the schema's group rules, with boto3 poisoned: each verb runs from the CLI signed in (no --auth iam) and from the papyrus/papyrus_write tool, both through run_command and the same function; the answer is the same on both; a caller below the stated role is refused with one plain message; the record of who acted names the person (and the agent, with onInstructionOf when given). The item's ledger file is deleted and cli_only_commands_test passes.\n\nRisk: --all on proposals list and relations list (operator-only today) opens to editors: it only lists. rename changes a public page's title: editor, as the console allows.\nDepends on: GW3, GW4",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": "PPY-fd60dc4e-c3c0-4d62-9dbb-83b760f61c2a",
+    "labels": [
+      "cli-mcp-parity",
+      "phase-1"
+    ]
+  }
+}

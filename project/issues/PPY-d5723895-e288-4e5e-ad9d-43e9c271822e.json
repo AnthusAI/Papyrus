@@ -1,0 +1,23 @@
+{
+  "id": "PPY-d5723895-e288-4e5e-ad9d-43e9c271822e",
+  "title": "[GF1] Close the rule: the temporary categories go, the old lanes go, the manuals say sign-in",
+  "description": "Plan: /mnt/project-files/cli-mcp-parity/plan-v2.md. Key GF1, phase 5, kind guard, parallel group P5.\n\nVerbs (0): \n\nMay touch: src/papyrus_content/cli_only_commands_test.py; src/papyrus_content/parity_ledger.py; src/papyrus_content/command_registry.py (OPERATOR_WRITE and CLI_ANY lanes removed or narrowed to machine); src/papyrus_content/grammar_cli.py; src/papyrus_content/mcp_tools.py; AGENTS.md; docs/operating-without-aws.md; docs/operator-cli.md (generated)\nMust not touch: amplify/data/schema.ts\n\nAcceptance: move and delete are no longer categories; the ceiling is 0. A wrapped verb can only be local or machine. mcp_tools no longer answers 'CLI-only command.' for anything but a local or machine verb, and then it names the reason from the ledger. The principal.is_operator branches left are listed with the machine that uses each. The manuals no longer tell a person to run aws sso login for site work (PPY-ba1f31 then proposes smaller operator permissions, which is the owner's decision).\n\nRisk: None.\nDepends on: every group, delete and decision item",
+  "type": "task",
+  "status": "open",
+  "priority": 3,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-fd60dc4e-c3c0-4d62-9dbb-83b760f61c2a",
+  "labels": [
+    "cli-mcp-parity",
+    "phase-5"
+  ],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-25T16:11:37.953449Z",
+  "updated_at": "2026-12-25T16:11:37.954433Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

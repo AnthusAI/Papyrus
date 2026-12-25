@@ -3,7 +3,7 @@
   "title": "Group 1: procedures, monitors and reviews without AWS (adopt, update-automation, sync-schedules, catch-up, reviews raise)",
   "description": "Agents and admins steer automations. Move onto the hosted route with the site sign-in; keep role checks, tenant limits and actor records.",
   "type": "task",
-  "status": "open",
+  "status": "closed",
   "priority": 1,
   "assignee": null,
   "creator": null,
@@ -12,10 +12,18 @@
     "cli-mcp-parity"
   ],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "64b04173-7937-44f6-9573-0fa071471327",
+      "author": "unknown",
+      "text": "Replaced by the 59 work items of plan-v2 under PPY-fd60dc.",
+      "created_at": "2026-12-25T16:11:53.519193Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-25T15:41:46.438156Z",
-  "updated_at": "2026-12-25T15:41:46.438710Z",
-  "closed_at": null,
+  "updated_at": "2026-12-25T16:11:53.741986Z",
+  "closed_at": "2026-12-25T16:11:53.741605Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {}

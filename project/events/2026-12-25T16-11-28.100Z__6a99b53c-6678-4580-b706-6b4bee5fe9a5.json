@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "event_id": "6a99b53c-6678-4580-b706-6b4bee5fe9a5",
+  "issue_id": "PPY-5fe4795d-1323-4ba9-a00a-837572187b7a",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-25T16:11:28.100Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "[J07] Writing and translation jobs: outline, draft, translate all, labels in other languages, unchecked drafts",
+    "description": "Plan: /mnt/project-files/cli-mcp-parity/plan-v2.md. Key J07, phase 3, kind group, parallel group P3.\n\nVerbs (6): stories write-outline, stories write-draft, stories localize-all, knowledge sections translate-labels, knowledge concepts localize-labels, guidelines check-unchecked-drafts\n\nMay touch: src/papyrus_content/parity/J07.py; src/papyrus_content/parity/J07_test.py; src/papyrus_content/data/cli_only/J07.json; features_backend/stories/parity-J07.feature; features_backend/steps/parity_J07_steps.py; src/papyrus_content/job_kinds/J07.py\nMust not touch: src/papyrus_content/command_registry.py; src/papyrus_content/command_runner.py; src/papyrus_content/grammar_cli.py; src/papyrus_content/mcp_tools.py; src/papyrus_content/hosted_commands.py; src/papyrus_content/registry_automation.py; src/papyrus_content/images/operations.py; src/papyrus_content/grammar/*.py (existing group modules); src/papyrus_content/data/cli_only/* of other items; amplify/data/schema.ts; amplify/data/resource.ts; amplify/site-backend.ts; amplify/functions/content-actions/handler.py; docs/operator-cli.md and every generated region; AGENTS.md; features_backend/*/README.md; project/ (the board); app/, components/, lib/ (web front end); the implementation modules of its verbs, except through a shim in its own parity file (a needed change is listed in the hand-off for the integrator)\n\nAcceptance: Starting the job from the CLI (signed in) and from papyrus_write returns a run id at once; the run is listed by procedures runs list/show on both; it runs under the runner's role with the site's AI budget checked before any paid call; a second start while one runs is refused; a caller below the stated role is refused. boto3 is poisoned in the caller's process for the whole test.\n\nRisk: localize-all can publish translations (PPY-142fd7 says it needs two lanes today): as a job it follows the site's publish-approval setting like a person's change.\nDepends on: GW4, GW6",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-fd60dc4e-c3c0-4d62-9dbb-83b760f61c2a",
+    "labels": [
+      "cli-mcp-parity",
+      "phase-3"
+    ]
+  }
+}

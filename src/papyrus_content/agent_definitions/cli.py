@@ -300,6 +300,17 @@ def _deploy_site(site: str, environment) -> dict[str, str]:
     return {name: str(value).strip() for name, value in facts.items() if value and str(value).strip()}
 
 
+def _deploy_site(site: str, environment) -> dict[str, str]:
+    """What the site's own deploy knows that a site-wide agent's tick needs: the site's publication id, its endpoint, its tenant and its bucket (the same the site's change feeds are
+    given), and the model key parameter when the deploy names one. Nothing here depends on a monitor's router entry."""
+    from papyrus_content.env import storage_bucket_from_amplify_outputs
+
+    facts = {"publicationId": site, "appsyncEndpoint": environment.get("PAPYRUS_GRAPHQL_ENDPOINT"), "tenantId": environment.get("PAPYRUS_TENANT_ID"),
+             "siteBucket": storage_bucket_from_amplify_outputs(), "openaiKeyParameter": environment.get("PAPYRUS_OPENAI_KEY_PARAMETER"),
+             "deployApp": environment.get("AWS_APP_ID"), "deployBranch": environment.get("AWS_BRANCH")}
+    return {name: str(value).strip() for name, value in facts.items() if value and str(value).strip()}
+
+
 def listeners_command(argv: list[str], stdout: TextIO | None = None, client_factory=None, site_store_factory=None) -> int:
     out = stdout or sys.stdout
     if argv in (["--help"], ["-h"]):
