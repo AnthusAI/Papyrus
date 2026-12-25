@@ -19,7 +19,8 @@ from datetime import datetime, timezone
 from pathlib import Path, PurePosixPath
 from typing import Any, Callable
 
-from . import agent_context, agent_wakes, model_usage, request_meter, run_continuation, run_outcomes, run_settle, run_sweep, unusual_cost, wake_keys
+from . import (agent_context, agent_wakes, model_usage, request_meter, run_continuation, run_outcomes, run_settle, run_sweep, spend_estimates, spend_ledger, unusual_cost,
+               wake_keys)
 from .agent_gate import review_answers, run_context, run_end, story_write_gate
 from .cloud_procedures import (
     START_PROCEDURE_RUN_MUTATION, current_cloud_procedure_version, get_cloud_procedure_definition_by_key,
@@ -175,7 +176,10 @@ def execute_in_child(workdir: Path, source_path: Path, inputs: dict, *, timeout_
     print(completed.stdout[-20000:])
     print(completed.stderr[-20000:], file=sys.stderr)
     if result_path.is_file():
-        return {**json.loads(result_path.read_text(encoding="utf-8")), "seconds": seconds}
+        result, logged = json.loads(result_path.read_text(encoding="utf-8")), model_usage.read_log(str(usage_log))
+        if len(logged) > len(result.get("usage") or []):   # a process the child started made calls of its own: only the log has them
+            result["usage"] = logged
+        return {**result, "seconds": seconds}
     return {"success": False, "error": f"the procedure process exited {completed.returncode} without a result", "usage": model_usage.read_log(str(usage_log)),
             "logTail": completed.stderr[-4000:], "seconds": seconds}
 
@@ -248,6 +252,8 @@ def usage_record(outcome: dict) -> tuple[dict | None, float | None]:
     for call in calls:
         if call.get("tier"):
             tiers[str(call["tier"])] = tiers.get(str(call["tier"]), 0) + 1
+    if estimate["estimatedUsd"]:
+        summary["estimatedUsd"] = estimate["estimatedUsd"]   # what the calls with no price count as against the budget; never part of the cost shown
     if tiers:
         summary["tiers"] = tiers   # the tier each model call was made for; the model is in `models` and on every call in `perCall`
     return {**summary, "perCall": calls[:MAX_RECORDED_CALLS], **extra}, estimate["costUsd"]
@@ -259,13 +265,30 @@ def spend_of(request: dict, decision, usage: dict | None, cost_usd: float | None
         return None
     return unusual_cost.spend_for_run(tenant_id=request["tenantId"], responsibility=decision.responsibility,
                                       document=decision.state.document if decision.state is not None else {}, cost_usd=cost_usd,
-                                      calls=usage.get("calls") or 0, unpriced_calls=usage.get("unpricedCalls", 0))
+                                      calls=usage.get("calls") or 0, unpriced_calls=usage.get("unpricedCalls", 0),
+                                      estimated_usd=usage.get("estimatedUsd", 0))
 
 
 def record_spend(table, client, result: dict, *, moment: datetime | None = None) -> dict | None:
     """Add a finished run's cost to the spend ledger, once, after judging it against its agent's history: an unusual cost, or one over the owner's per-run
     budget, raises one flag and stops nothing (unusual_cost.py). A run that made no model call adds nothing."""
     return unusual_cost.watch_run(table, client, result, moment=moment)
+
+
+def settle_reservation(table, request: dict, result: dict, *, receive_count: int, moment: datetime | None = None) -> None:
+    """After a wake is dealt with: nothing stays set aside for it. A run that was counted gave its reservation back with its cost (``spend_ledger.record_run``). One
+    that ended with nothing to count gets it back here. One that died, or whose end could not be counted, is charged what was set aside, because what it spent
+    is not known. A ledger that cannot be written leaves the money set aside, which can only stop work, never start it."""
+    tenant_id, run_id = request.get("tenantId"), result.get("runId")
+    if table is None or not tenant_id or not run_id or result.get("waiting") or result.get("released"):
+        return
+    if result.get("duplicate") and receive_count < run_settle.SETTLING_RECEIPT:
+        return   # another delivery of this wake has the run
+    close = spend_ledger.charge_reservation if result.get("duplicate") or result.get("settled") else spend_ledger.release_reservation
+    try:
+        close(table, tenant_id=tenant_id, run_id=str(run_id), moment=moment or datetime.now(timezone.utc))
+    except Exception as error:
+        print(json.dumps({"reservationNotSettled": str(run_id), "tenantId": tenant_id, "error": type(error).__name__}))
 
 
 def kept_wake(request: dict) -> dict[str, Any]:
@@ -400,8 +423,14 @@ def run_procedure_request(request: dict, *, client, policy: Gate, execute: Calla
             request = {**request, "input": {**request["input"], review_answers.REVIEW_INPUT_KEY: answer.as_input()}}
     if decision.state is not None and decision.responsibility:   # a person's redirect reaches the run that it woke as steering (PPY-e6f31e)
         request = steering_input(request)
-    stop = spend_brake.stop_for(request, decision) if spend_brake is not None else None
+    estimate_usd = spend_estimates.estimated_usd(spend_estimates.PROCEDURE_RUN)
+    if spend_brake is not None and attempt > 1:
+        spend_brake.charge_unfinished(request, run_id)   # the attempt that died may have spent what was set aside for it; this one sets aside its own
+    stop = spend_brake.stop_for(request, decision, estimate_usd=estimate_usd) if spend_brake is not None else None
     held = spend_stop.settle(client, run_id, request, decision, stop, waiting=waiting) if spend_stop is not None else None
+    if held is None and stop is None and spend_brake is not None:
+        stop = spend_brake.reserve(request, decision, run_id, estimate_usd=estimate_usd)
+        held = spend_stop.settle(client, run_id, request, decision, stop, waiting=False) if stop is not None and spend_stop is not None else None
     if held is not None:   # at the budget a paid wake waits for the next cycle, or this wake released the waiting ones
         return held
     if stop is not None:
@@ -743,9 +772,11 @@ def run_wake(event, context):
             raise
     print(json.dumps(result, default=str))
     if result.get("duplicate"):
+        settle_reservation(table, request, result, receive_count=agent_wakes.receive_count(event))
         return result   # the first delivery of this wake already recorded its trigger row and ran what follows a run
     record_trigger_outcome(table, trigger, result)
     record_spend(table, client, result)   # after the trigger row, so a ledger error never leaves a finished run's row looking unfinished
+    settle_reservation(table, request, result, receive_count=agent_wakes.receive_count(event))
     if frees_a_slot(result):
         start_next_deferred(table, client, trigger, send=agent_wakes.wake_sender())
     if result.get("skipped") or result.get("settled") or result.get("waiting") or result.get("released"):

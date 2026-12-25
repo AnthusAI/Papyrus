@@ -2,8 +2,9 @@
 
 `procedure_runner_child` reports one usage entry per model call. This turns them into dollars with a small
 price table kept as data (`data/model_prices.json`), so adding or correcting a model never needs a code change.
-A call whose model has no price is listed as unpriced and left out of the total: the estimate then says it is
-partial. Nothing here is a bill.
+A call whose cost cannot be worked out (its model has no price, or it reported no tokens) is listed as unpriced and left
+out of `costUsd`: the estimate then says it is partial, and `estimatedUsd` holds what those calls count as in the budget
+(`spend_estimates.py`). A call that states its own `costUsd`, such as a web search, is that cost. Nothing here is a bill.
 
 A request whose input exceeds a model's `aboveInputTokens` is billed whole at that model's above-tier rates.
 Cached input tokens are billed at the cached rate; the rest of the input at the input rate.
@@ -13,6 +14,8 @@ from __future__ import annotations
 import json
 from importlib import resources
 from typing import Any
+
+from .spend_estimates import estimated_usd
 
 PRICE_FILE = "model_prices.json"
 TOKENS_PER_PRICE = 1_000_000
@@ -53,25 +56,37 @@ def call_cost(call: dict[str, Any], price: dict[str, Any]) -> float:
     return ((prompt - cached) * input_rate + cached * cached_rate + output * output_rate) / TOKENS_PER_PRICE
 
 
+def known_cost(call: dict[str, Any], prices: dict[str, dict[str, Any]]) -> float | None:
+    """What one call cost, or None when that cannot be worked out: no price for its model, or no tokens reported for it."""
+    stated = call.get("costUsd")
+    if isinstance(stated, (int, float)) and not isinstance(stated, bool) and stated >= 0:
+        return float(stated)
+    price = price_for(call.get("model"), prices)
+    if price is None or not (_tokens(call.get("promptTokens")) or _tokens(call.get("completionTokens"))):
+        return None
+    return call_cost(call, price)
+
+
 def estimate_cost(calls: list[dict[str, Any]] | None, prices: dict[str, dict[str, Any]] | None = None) -> dict[str, Any]:
-    """`{costUsd, complete, unpricedModels, calls, promptTokens, completionTokens, models}` for the reported calls.
+    """`{costUsd, estimatedUsd, complete, unpricedModels, calls, promptTokens, completionTokens, models}` for the reported calls.
 
     `costUsd` is None when nothing was reported or no call could be priced."""
     prices = load_prices() if prices is None else prices
     calls = [call for call in (calls or []) if isinstance(call, dict)]
-    total, priced, unpriced, models, unpriced_calls = 0.0, 0, set(), {}, 0
+    total, priced, unpriced, models, unpriced_calls, estimated = 0.0, 0, set(), {}, 0, 0.0
     for call in calls:
         model = str(call.get("model") or "unknown")
         models[model] = models.get(model, 0) + 1
-        price = price_for(model, prices)
-        if price is None:
+        cost = known_cost(call, prices)
+        if cost is None:
             unpriced.add(model)
             unpriced_calls += 1
+            estimated += float(estimated_usd(call.get("kind")))
             continue
-        total += call_cost(call, price)
+        total += cost
         priced += 1
     return {"costUsd": round(total, 6) if priced else None, "complete": bool(calls) and not unpriced,
             "unpricedModels": sorted(unpriced), "unpricedCalls": unpriced_calls, "calls": len(calls),
-            "promptTokens": sum(_tokens(call.get("promptTokens")) for call in calls),
+            "estimatedUsd": round(estimated, 6), "promptTokens": sum(_tokens(call.get("promptTokens")) for call in calls),
             "completionTokens": sum(_tokens(call.get("completionTokens")) for call in calls),
             "models": models}

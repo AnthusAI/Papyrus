@@ -18,7 +18,7 @@ sys.path.insert(0, str(TESTS))
 import test_procedure_runner as tpr  # noqa: E402
 from papyrus_content import agent_wakes, graphql_authoring, model_attachments, procedure_runner as pr, run_outcomes, spend_ledger, spend_stop  # noqa: E402
 from papyrus_content.agent_definitions import cli as agents_cli  # noqa: E402
-from papyrus_content.agent_policy import AgentPolicyStore, PolicyGate  # noqa: E402
+from papyrus_content.agent_policy import AgentPolicyStore, PolicyGate, free_work  # noqa: E402
 from papyrus_content.images.handlers import Caller  # noqa: E402
 from papyrus_content.site_store import SiteStore  # noqa: E402
 from papyrus_content.site_store_test import FakeS3, FakeTable  # noqa: E402
@@ -67,6 +67,13 @@ class BudgetSiteBackend(tpr.NewsroomClient):
             return self.reviews.get(record_id)
         assert model == "ProcedureRun", model
         return self.records.get(record_id)
+
+    def get_record_with_fields(self, model, record_id, extra_fields):
+        return self.get_record(model, record_id)
+
+    def list_tenant_rows(self, model, fields):
+        assert model == "Automation"
+        return [self.automation]
 
     def create_record(self, model, record):
         assert model == "ReviewRequest"
@@ -147,6 +154,45 @@ def clock(context, moment):
 @given('the "{agent}" agent\'s registered definition says it is free')
 def free(context, agent):
     context.client.automation["definition"] = json.dumps({"id": agent, "paid": False})
+
+
+@given('an admin approved the "{agent}" agent\'s work as free')
+def approved_as_free(context, agent):
+    context.client.automation[free_work.APPROVAL_FIELD] = free_work.approval_of(context.client.automation)
+
+
+@then('the list of agents that count as paid until an admin approves them names "{agent}"')
+def listed_as_paid(context, agent):
+    assert [row["automationId"] for row in free_work.counted_as_paid(context.client)] == [agent]
+
+
+@given("the site's budget is raised so that {left} dollars of it are left")
+def budget_left(context, left):
+    held = spend_ledger.spent(context.ledger, tenant_id=TENANT, scope="ai", period="week", moment=utc(context.clock))
+    context.policy.set_value(TENANT, PEOPLE["admin"], "budget", {"amountUsd": float(held.usd + Decimal(left)), "period": "week"}, reason="Seed")
+
+
+@when('the paid wakes "{first}" and "{second}" arrive at the same moment')
+def arrive_together(context, first, second):
+    """The second wake is dealt with between the first one's read of the total and its write."""
+    def the_other_runner():
+        context.ledger.before_write = lambda: None
+        arrives(context, second)
+
+    context.ledger.before_write = the_other_runner
+    arrives(context, first)
+
+
+@then("{amount} dollars are set aside in the ledger for the week of {start}")
+def set_aside(context, amount, start):
+    held = spend_ledger.spent(context.ledger, tenant_id=TENANT, scope="ai", period="week", moment=utc(f"{start}T12:00:00Z"))
+    assert held.reserved_usd == Decimal(amount), held
+
+
+@then('its summary says "{one}" and "{other}"')
+def summary_says(context, one, other):
+    (run,) = context.client.records.values()
+    assert one in run["resultSummary"] and other in run["resultSummary"], run["resultSummary"]
 
 
 @when('the paid wake "{key}" arrives')
@@ -309,6 +355,7 @@ def one_flag(context, request_id, due):
     assert "budget for this week is reached" in flag["reason"] and "Free checks" in flag["reason"], flag
 
 
+@then('{count:d} run record is waiting for "{waiting_for}"')
 @then('{count:d} run records are waiting for "{waiting_for}"')
 def count_waiting(context, count, waiting_for):
     assert [run["waitingFor"] for run in context.client.records.values() if run["runStatus"] == "waiting"] == [waiting_for] * count, context.client.records

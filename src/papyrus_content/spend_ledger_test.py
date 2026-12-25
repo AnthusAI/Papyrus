@@ -17,24 +17,46 @@ class FakeLedgerTable:
 
     def transact_write_items(self, TransactItems):
         self.transactions += 1
-        for item in TransactItems:
-            put = item.get("Put")
-            if put and (put["Item"]["pk"], put["Item"]["sk"]) in self.rows:
-                raise ClientError({"Error": {"Code": "TransactionCanceledException", "Message": "cancelled"},
-                                   "CancellationReasons": [{"Code": "ConditionalCheckFailed"}]}, "TransactWriteItems")
+        self.before_write()
+        writes = [item.get("Put") or item["Update"] for item in TransactItems]
+        keys = [(write.get("Item") or write["Key"])["pk"] + "|" + (write.get("Item") or write["Key"])["sk"] for write in writes]
+        assert len(set(keys)) == len(keys), "a transaction names each row once"
+        reasons = [{"Code": "None" if self._holds(write) else "ConditionalCheckFailed"} for write in writes]
+        if any(reason["Code"] != "None" for reason in reasons):
+            raise ClientError({"Error": {"Code": "TransactionCanceledException", "Message": "cancelled"}, "CancellationReasons": reasons}, "TransactWriteItems")
         for item in TransactItems:
             if "Put" in item:
                 self.rows[(item["Put"]["Item"]["pk"], item["Put"]["Item"]["sk"])] = dict(item["Put"]["Item"])
             else:
                 update = item["Update"]
                 row = self.rows.setdefault((update["Key"]["pk"], update["Key"]["sk"]), dict(update["Key"]))
-                values = update["ExpressionAttributeValues"]
-                additions, setting = update["UpdateExpression"].removeprefix("ADD ").split(" SET ")
-                for addition in additions.split(", "):
+                values, names = update["ExpressionAttributeValues"], update.get("ExpressionAttributeNames") or {}
+                additions, _, settings = update["UpdateExpression"].rpartition("SET ")
+                for addition in filter(None, additions.strip().removeprefix("ADD ").split(", ")):
                     field, name = addition.split()
                     row[field] = row.get(field, 0) + values[name]
-                field, name = setting.split(" = ")
-                row[field] = values[name]
+                for setting in settings.split(", "):
+                    field, name = setting.split(" = ")
+                    row[names.get(field, field)] = values[name]
+
+    def before_write(self):
+        """Another writer's moment: a test replaces it to change the table between a read and the write that depends on it."""
+
+    def _holds(self, write):
+        condition = write.get("ConditionExpression")
+        if not condition:
+            return True
+        key = write.get("Item") or write["Key"]
+        row, names, values = self.rows.get((key["pk"], key["sk"])) or {}, write.get("ExpressionAttributeNames") or {}, write.get("ExpressionAttributeValues") or {}
+
+        def true(term):
+            if term.startswith("attribute_not_exists("):
+                return term[len("attribute_not_exists("):-1] not in row
+            field, operator, name = term.split()
+            held = row.get(names.get(field, field))
+            return held is not None and (held == values[name] if operator == "=" else held != values[name])
+
+        return any(all(true(term) for term in option.split(" AND ")) for option in condition.split(" OR "))
 
     def update_item(self, Key, UpdateExpression, ExpressionAttributeValues, ReturnValues=None):
         """The one update the X counter makes: ADD microUsd :cost, calls :one SET updatedAt = :stamp."""

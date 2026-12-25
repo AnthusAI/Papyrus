@@ -35,6 +35,22 @@ Feature: An agent with only the connector makes a picture
     Then the agent is refused with "spend_ceiling_exceeded"
     And nothing was recorded and no wake was sent
 
+  Scenario: The site's AI budget has no room for the round, so no picture is made and each says why
+    Given a site whose tools hand image rounds to the runner and approve spending on "gpt-image-2.5-flare"
+    And the site's AI budget is 5 dollars a month and 4.90 dollars of it are spent
+    When the agent asks to generate a cover picture with the brief "A flooded street"
+    And the site's runner picks up the wake
+    Then no provider was asked for a picture
+    And every picture of the round failed with "spend_ceiling_exceeded", saying "would be exceeded" and "nothing was spent"
+
+  Scenario: A round's cost is added to the site's AI budget once
+    Given a site whose tools hand image rounds to the runner and approve spending on "gpt-image-2.5-flare"
+    And the site's AI budget is 5 dollars a month and 1.00 dollars of it are spent
+    When the agent asks to generate a cover picture with the brief "A flooded street"
+    And the site's runner picks up the wake
+    And the queue delivers the wake a second time
+    Then the site's AI budget shows 1.03032 dollars spent and nothing set aside
+
   Scenario: A model whose provider has no key on the site is refused before anything is queued
     Given a site whose tools hand image rounds to the runner and approve spending on a "gemini" model "gemini-image"
     When the agent asks to generate a cover picture with the brief "A locked filing cabinet"

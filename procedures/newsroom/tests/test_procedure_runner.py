@@ -575,7 +575,7 @@ def test_a_run_the_spend_brake_stops_is_recorded_as_nothing_and_never_executed(t
     from papyrus_content.spend_brake import BUDGET_REACHED, Stop
 
     class Brake:
-        def stop_for(self, request, decision):
+        def stop_for(self, request, decision, *, estimate_usd):
             return Stop(BUDGET_REACHED, "The site's budget for this month is reached.")
 
     def never_executed(*arguments, **keywords):
