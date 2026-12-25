@@ -311,3 +311,14 @@ def test_only_the_runner_and_the_unusual_cost_watch_ever_count_spend_against_the
     assert modules_that_count <= {"procedure_runner.py", "unusual_cost.py", "spend_brake.py", "spend_ledger.py"}, modules_that_count
     router_text = (package / "monitoring_router.py").read_text(encoding="utf-8")
     assert not any(call in router_text for call in counting_calls)
+
+
+def test_a_burst_of_runs_starting_together_is_not_refused_for_reservations_alone():
+    table = HaltableTable()
+    fifty_a_month = {"amountUsd": 50, "period": "month"}
+    spend(table, 15)
+    for number in range(100):
+        assert brake_over(table).reserve(REQUEST, decision_with(fifty_a_month), f"burst-{number}", estimate_usd=TEN_CENTS) is None, f"run {number} was refused"
+    assert held(table).reservedMicroUsd == 100 * 100_000
+    stop = brake_over(table).reserve(REQUEST, decision_with(fifty_a_month), "burst-too-many", estimate_usd=Decimal("26"))
+    assert stop is not None and stop.reason_code == BUDGET_REACHED

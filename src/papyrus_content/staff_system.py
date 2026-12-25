@@ -133,7 +133,8 @@ class StaffSystemReads:
             start = spend_ledger.cycle_start(name, now)
             held = spend_ledger.spent_in(table, tenant_id=tenant, scope=scope, start=start)
             cycles.append({"period": name, "cycleStart": start.isoformat(), "usd": str(held.usd), "calls": held.calls, "unpricedCalls": held.unpricedCalls, "partial": held.partial})
-        return {"tenant": tenant, "scope": scope, "cycles": cycles, "halted": spend_ledger.halt_reason(table, tenant)}
+        return {"tenant": tenant, "scope": scope, "cycles": cycles, "halted": spend_ledger.halt_reason(table, tenant),
+                "note": "The ledger counts only the cycle of the site's budget period. The other cycles read zero because nothing is added to them, not because nothing was spent."}
 
     def system_costs_impact(self, principal, *, now: datetime | None = None) -> dict:
         from .agent_definitions.cli import _policy_store_for_site

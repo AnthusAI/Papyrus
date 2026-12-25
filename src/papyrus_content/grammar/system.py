@@ -321,6 +321,8 @@ def _costs(result: dict, arguments: dict) -> list[str]:
     lines = [f"{result['scope']} for {result['tenant']}"]
     lines += [f"  {cycle['period']:5} since {cycle['cycleStart']}  ${cycle['usd']}  {cycle['calls']} calls" + (f"  partial: {cycle['unpricedCalls']} calls have no price" if cycle["partial"] else "") for cycle in result["cycles"]]
     lines.append(f"halted: {result['halted']}" if result["halted"] else "not halted")
+    if result.get("note"):
+        lines.append(result["note"])
     return lines
 
 
