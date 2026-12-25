@@ -92,6 +92,13 @@ export function resolveExcludedModelGroups(
   return groups;
 }
 
+export const FIRST_DEPLOY_DOORS_NOTICE =
+  "First deploy: the staff and admin doors (the connector's server-side actions) arrive with the next deploy.";
+
+export function firstDeployDoorsNotice(excludedGroups: readonly string[]): string | undefined {
+  return excludedGroups.includes("serverDoors") ? FIRST_DEPLOY_DOORS_NOTICE : undefined;
+}
+
 export function assertKnownModelGroups(groups: readonly string[]): asserts groups is readonly OptionalModelGroup[] {
   for (const group of groups) {
     if (!(group in OPTIONAL_MODEL_GROUPS)) {

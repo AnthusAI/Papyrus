@@ -60,7 +60,7 @@ import { allowChangeFeedRelay, enableFeedStreams, STORY_SOURCE_TABLES } from "./
 import { FEED_STREAM_VIEW, planFeeds, tableStream, type FeedTable, type StreamReaderId } from "./agents/stream-readers";
 import { addAgentsStack } from "./agents/stack";
 import { AGENT_RUNTIME_OUTPUT, agentRuntimeOutput } from "./agents/runtime-output";
-import { isBootstrapStage, resolveExcludedModelGroups } from "./data/schema";
+import { firstDeployDoorsNotice, isBootstrapStage, resolveExcludedModelGroups } from "./data/schema";
 import { editorialChecks } from "./functions/editorial-checks/resource";
 import { automationView } from "./functions/automation-view/resource";
 import { imageService, setSiteFilesForImageServiceBundle } from "./functions/image-service/resource";
@@ -212,6 +212,8 @@ export function defineSiteBackend(papyrusSite: PapyrusSite, options: DefineSiteB
   }
   const cliFederationCallbackUrls = cliFederationClientCallbackUrls(featureFlags.cliOnFederationClient, process.env);
   const excludedModelGroups = resolveExcludedModelGroups(site.excludeModelGroups, process.env);
+  const firstDeployDoorsNoticeLine = firstDeployDoorsNotice(excludedModelGroups);
+  if (firstDeployDoorsNoticeLine) console.log(firstDeployDoorsNoticeLine);
   const serverDoorsIncluded = !excludedModelGroups.includes("serverDoors");
   const backend = defineBackend({
     ...pluginFunctions,

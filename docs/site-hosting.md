@@ -922,6 +922,11 @@ A new site therefore deploys its backend twice:
 2. **Second deploy, normal.** Remove the variable and deploy again. This is an ordinary update that adds the deferred
    models (about 1,000 resources, created in the one update).
 
+The staff and admin doors (`staffOperation`, `adminOperation`, the connector's server-side actions) arrive with the second
+deploy. The first deploy prints "First deploy: the staff and admin doors (the connector's server-side actions) arrive with
+the next deploy." in its build log. Until the second deploy, a hosted command that needs a door answers that it is
+unavailable; run the second deploy before using such commands.
+
 ```bash
 # Before the first build (the site's Amplify app id and branch):
 aws amplify update-branch --app-id <appId> --branch-name main \
