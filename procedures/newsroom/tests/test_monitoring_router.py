@@ -3940,3 +3940,33 @@ def test_the_feedback_pass_reads_only_the_vote_columns_of_the_corpus_not_whole_r
     run_router(store, "hn", now=5000, task="feedback", cyclotron=client, appsync=lambda e: RecordingAppSync(refs), deliver=Delivery())
     assert asked and all(fields == mr.FEEDBACK_VOTE_FIELDS for fields in asked)
     assert "discoveryDetails" not in mr.FEEDBACK_VOTE_FIELDS and "curationDelegation" in mr.FEEDBACK_VOTE_FIELDS
+
+
+def test_a_paused_site_is_not_tried_again_and_its_waiting_deliveries_carry_on_when_it_resumes(table):
+    store, cyclotron = setup_router(table)
+    failing = Delivery()
+    failing.fail = {"threat-intelligence"}
+    go(table, store, cyclotron, now=2000, deliver=failing)
+    tried_before_pause = [call for call in failing.calls if call[0] == "threat-intelligence"]
+    assert tried_before_pause
+    routed_before = {key: value.get("routing") for key, value in table.items.items() if key[1].startswith("DISC#")}
+
+    def set_paused(value):
+        stored = table.get_item({"pk": "MONITOR#hn", "sk": "CONFIG#router"})["Item"]
+        stored["publications"][2]["paused"] = value
+        table.put_item(stored)
+
+    set_paused(True)
+    failing.calls.clear()
+    for later in (3000, 4000, 5000):
+        go(table, store, cyclotron, now=later, deliver=failing)
+        go(table, store, cyclotron, now=later + 1, deliver=failing, task="collect")
+    assert [call for call in failing.calls if call[0] == "threat-intelligence"] == []
+    assert not [key for key in table.items if key[1].startswith("DELIV#threat-intelligence#")]
+    assert {key: value.get("routing") for key, value in table.items.items() if key[1].startswith("DISC#")} == routed_before
+
+    set_paused(False)
+    failing.fail = set()
+    go(table, store, cyclotron, now=6000, deliver=failing)
+    go(table, store, cyclotron, now=6100, deliver=failing, task="collect")
+    assert [key for key in table.items if key[1].startswith("DELIV#threat-intelligence#")]

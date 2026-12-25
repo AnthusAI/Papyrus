@@ -656,6 +656,8 @@ What monitors collect.
 | `papyrus monitors run <id> [--mode VALUE] [--reason VALUE] [--scope publication|all]` | Run a monitor now, in the background. | editorial | MCP and CLI |
 | `papyrus monitors enable <id> [--reason VALUE] [--scope publication|all]` | Let a monitor run. | editorial | MCP and CLI |
 | `papyrus monitors disable <id> [--reason VALUE] [--scope publication|all]` | Stop a monitor from running. | editorial | MCP and CLI |
+| `papyrus monitors pause <publication> [--monitor VALUE] [--dry-run] [--reason VALUE] [--scope publication|all]` | Stop one site's deliveries from a monitor, or from every monitor. | editorial | MCP and CLI |
+| `papyrus monitors resume <publication> [--monitor VALUE] [--dry-run] [--reason VALUE] [--scope publication|all]` | Let a site receive deliveries from a monitor again. | editorial | MCP and CLI |
 | `papyrus monitors show <id>` | Read one monitoring feed. | editorial | MCP and CLI |
 | `papyrus monitors run-worker --config VALUE --auth iam [--watch] [--max-runs N] [--force]` | Collect one due Hacker News batch through the worker intake. | operator | CLI only |
 | `papyrus monitors show-checkpoint --config VALUE` | Read the worker's local checkpoint. | operator | CLI only |
