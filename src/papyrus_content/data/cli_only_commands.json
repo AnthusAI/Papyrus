@@ -1502,6 +1502,11 @@
    "lane": "cli",
    "tracked": "PPY-cc018d"
   },
+  "system content clear-tenant-id": {
+   "category": "delete",
+   "lane": "operator-write",
+   "tracked": "PPY-cc018d"
+  },
   "system content backfill-tenant-id": {
    "category": "delete",
    "lane": "operator-write",

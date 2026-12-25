@@ -131,8 +131,8 @@ def plan(client, definitions: list[Definition], procedures: set[str]) -> tuple[l
                                     f"Stamp it first: papyrus content backfill-tenant-id --tenant {client.tenant_id} --models Automation (a dry run unless --apply).")
                 else:
                     problems.append(f"{item.id}: the automation {item.id} exists but carries a tenantId, and this site has no tenant: its deploy lists only rows with none, so it does not list it, "
-                                    "and creating it again would fail. Do not stamp anything. The row was written by a command that acted for a tenant (PAPYRUS_TENANT_ID set); delete it, "
-                                    "and the deploy creates it again with no tenantId.")
+                                    "and creating it again would fail. Do not stamp anything and do not delete the row: it keeps its settings, schedule and history. Clear only its tenantId: "
+                                    f"papyrus system content clear-tenant-id --model Automation --ids {item.id} (a dry run unless --apply).")
                 continue
             entries.append(Entry(item.id, "new", 1, digest(item.data)))
             continue

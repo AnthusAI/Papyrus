@@ -117,7 +117,7 @@ def test_an_automation_that_carries_a_tenant_id_on_a_site_with_no_tenant_stops_t
     code, body = run([], site, core, tmp_path)
     message = body["error"]["message"]
     assert code == 2 and "rate" in message and "carries a tenantId" in message and "this site has no tenant" in message
-    assert "delete it" in message and "backfill-tenant-id" not in message and site.writes == 0
+    assert "clear-tenant-id" in message and "delete the row" in message and "backfill-tenant-id" not in message and site.writes == 0
 
 
 def test_an_automation_that_exists_without_a_tenant_id_stops_the_apply_and_names_the_backfill(core, tmp_path):

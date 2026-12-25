@@ -45,7 +45,7 @@ Feature: Every automation carries its site's tenant, and rows written without on
     Given an untenanted site backend
     And the site holds the automation "rate" owned by the tenant "anth-us"
     When the build applies the definition "rate"
-    Then the build is refused naming "rate" and "delete it"
+    Then the build is refused naming "rate" and "clear-tenant-id"
     And the build's refusal does not name "backfill-tenant-id"
     And no write was sent
 
