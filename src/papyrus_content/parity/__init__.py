@@ -74,7 +74,7 @@ class ParityMerge:
         for words, declaration in self.declarations.items():
             if (not declaration.offered_on_hosted_tools
                     or (shared_stack and not declaration.offered_on_shared_stack)
-                    or (tenant and not single_publication and not declaration.offered_on_tenant_backend_without_owned_rows)):
+                    or (tenant and not declaration.offered_on_tenant_backend_without_owned_rows)):
                 withheld.add(words)
         return frozenset(withheld)
 

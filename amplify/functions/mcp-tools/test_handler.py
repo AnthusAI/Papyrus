@@ -419,7 +419,8 @@ def test_the_rating_commands_are_offered(monkeypatch):
     monkeypatch.delenv("PAPYRUS_TENANT_ID", raising=False)
     stories = unified_call("papyrus", command="stories --help")["structuredContent"]["result"]["text"]
     assert "rating suggest" in stories and "rating confirm" in stories
-    assert "backfill-reference-links" not in stories and "raise-rating-review" not in stories
+    assert "backfill-reference-links" not in stories
+    assert "raise-rating-review" in stories
 
 
 def test_assignment_create_is_not_offered_on_a_tenant_site(monkeypatch):
