@@ -814,7 +814,7 @@ def test_feedback_maps_accepted_and_rejected_to_labels_with_deterministic_reques
                                           "caller": "anth-us.example", "reviewer": "user:sub-1"}
     assert sent["p-apyr-us"]["payload"]["label"] == "exclude"
     from hashlib import sha256
-    assert sent["anth-us"]["requestId"] == sha256("\n".join(["reference-anth-us-101", "accepted", "2026-10-21T01:00:00Z"]).encode()).hexdigest()
+    assert sent["anth-us"]["requestId"] == sha256("\n".join(["reference-anth-us-101", "accepted", "2026-10-21T01:00:00Z", "item:hn:hn-101"]).encode()).hexdigest()
     fb = [v for k, v in table.items.items() if k[1].startswith("FB#")]
     assert {f["outcome"] for f in fb} == {"sent"} and len(fb) == 2
     done = table.items[("MONITOR#hn", "DELIV#anth-us#reference-anth-us-101")]
@@ -1052,9 +1052,9 @@ def test_feedback_sends_the_editors_explanation_as_the_comment(table):
     assert sent["anth-us"]["payload"]["comment"] == "Just a product announcement."
     assert "comment" not in sent["p-apyr-us"]["payload"]                   # no explanation: the field is left out, never sent empty
     from hashlib import sha256
-    plain = sha256("\n".join(["reference-p-apyr-us-101", "accepted", "2026-10-21T01:00:00Z"]).encode()).hexdigest()
-    assert sent["p-apyr-us"]["requestId"] == plain                         # a vote without an explanation keeps the id it always had
-    withwhy = sha256("\n".join(["reference-anth-us-101", "rejected", "2026-10-21T01:00:00Z", "Just a product announcement."]).encode()).hexdigest()
+    plain = sha256("\n".join(["reference-p-apyr-us-101", "accepted", "2026-10-21T01:00:00Z", f"item:hn:{sent['p-apyr-us']['payload']['itemId']}"]).encode()).hexdigest()
+    assert sent["p-apyr-us"]["requestId"] == plain                         # a vote without an explanation leaves the explanation out of its id
+    withwhy = sha256("\n".join(["reference-anth-us-101", "rejected", "2026-10-21T01:00:00Z", "Just a product announcement.", "item:hn:hn-101"]).encode()).hexdigest()
     assert sent["anth-us"]["requestId"] == withwhy
     receipts = {v["publicationId"]: v for k, v in table.items.items() if k[1].startswith("FB#")}
     assert receipts["anth-us"]["explained"] is True and receipts["p-apyr-us"]["explained"] is False
@@ -4131,3 +4131,45 @@ def test_every_retry_of_an_unrecorded_vote_sends_exactly_the_same_body_even_afte
     assert feedback_run(table, store, cyclotron, refs, now=7000)["feedback"]["sent"] == 1
     bodies = [call[2] for call in feedback_posts(cyclotron)]
     assert len(bodies) == 2 and bodies[0] == bodies[1]
+
+
+LEGACY_IDENTITY = ["reference-anth-us-101", "accepted", "2026-10-21T01:00:00Z"]
+
+
+def legacy_receipt_key():
+    from hashlib import sha256
+    return ("MONITOR#hn", f"FB#{sha256(chr(10).join(LEGACY_IDENTITY).encode()).hexdigest()}")
+
+
+def test_a_vote_sent_under_the_id_without_the_item_is_not_sent_again(table):
+    store, cyclotron = delivered_table(table)
+    key = legacy_receipt_key()
+    table.items[key] = {"pk": key[0], "sk": key[1], "requestId": key[1][3:], "publicationId": "anth-us", "referenceId": "reference-anth-us-101", "outcome": "sent", "label": "include"}
+    result = feedback_run(table, store, cyclotron, {"reference-anth-us-101": ref("accepted", "user:s")})["feedback"]
+    assert result["sent"] == 0 and result["unchanged"] == 1 and result["sites"]["anth-us"]["alreadySent"] == 1 and not feedback_posts(cyclotron)
+
+
+def test_a_vote_refused_because_another_monitors_item_held_its_id_goes_once_under_the_id_naming_its_own_item(table):
+    store, cyclotron = delivered_table(table)
+    key = legacy_receipt_key()
+    table.items[key] = {"pk": key[0], "sk": key[1], "requestId": key[1][3:], "publicationId": "anth-us", "referenceId": "reference-anth-us-101", "outcome": "invalid",
+                        "code": "409: feedback identity has different content"}
+    refs = {"reference-anth-us-101": ref("accepted", "user:s")}
+    result = feedback_run(table, store, cyclotron, refs)["feedback"]
+    assert result["sent"] == 1 and result["conflict"] == 0 and result["invalid"] == 0
+    request_id = feedback_posts(cyclotron)[0][2]["requestId"]
+    assert request_id != key[1][3:] and table.items[("MONITOR#hn", f"FB#{request_id}")]["outcome"] == "sent"
+    again = feedback_run(table, store, cyclotron, refs, now=5100)["feedback"]
+    assert again["sent"] == 0 and again["unchanged"] == 1 and len(feedback_posts(cyclotron)) == 1
+
+
+def test_the_waiting_count_leaves_out_a_refused_vote_that_has_not_been_sent_under_its_new_id_yet(table):
+    store, cyclotron = delivered_table(table)
+    key = legacy_receipt_key()
+    table.items[key] = {"pk": key[0], "sk": key[1], "requestId": key[1][3:], "publicationId": "anth-us", "referenceId": "reference-anth-us-101", "outcome": "invalid",
+                        "code": "409: feedback identity has different content"}
+    cyclotron.feedback_override = (500, {})
+    result = feedback_run(table, store, cyclotron, {"reference-anth-us-101": ref("accepted", "user:s")})["feedback"]
+    assert result["pending"] == 1
+    snapshot = table.items[("MONITOR#hn", "FBWAITING#anth-us")]
+    assert snapshot["waiting"] == 1 and snapshot["alreadySent"] == 0

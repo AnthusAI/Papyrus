@@ -346,6 +346,16 @@ class ItemRetryLater(ItemInvalid):
 
 
 
+def legacy_receipt_still_decides(receipt: dict | None) -> bool:
+    """Votes recorded before the request id named the monitor's item keep the id they were sent under, so their receipts keep stopping a second send. The
+    one receipt that does not decide is a refusal for "feedback identity has different content": the id was already held by another monitor's item
+    (the id left the item out), so that vote goes once under the id that names its own item."""
+    if not receipt or receipt.get("outcome") not in FINAL_FEEDBACK_OUTCOMES:
+        return False
+    refused_for_other_monitors_item = receipt.get("outcome") in ("invalid", "conflict") and FEEDBACK_CONFLICT_DETAIL in str(receipt.get("code") or "")
+    return not refused_for_other_monitors_item
+
+
 def comment_digest(explanation: str) -> str | None:
     return sha256(explanation.encode()).hexdigest() if explanation else None
 
@@ -3732,8 +3742,12 @@ class Router:
         label = publication["positiveLabel"] if status == "accepted" else publication["negativeLabel"]
         identity = [row["referenceId"], status, updated_at] + ([explanation] if explanation else []) \
             + ([f"redecided:{row['redecidedRunId']}"] if row.get("redecidedRunId") else [])   # a decision sent again under a newer run: the vote goes again, against it
+        legacy_request_id = sha256("\n".join(identity).encode()).hexdigest()
+        item_request_id = sha256("\n".join(identity + [f"item:{self.monitor_id}:{row['itemId']}"]).encode()).hexdigest()
+        legacy_receipt = self.store.get_any(self.monitor_id, f"FB#{legacy_request_id}")
+        request_id = legacy_request_id if legacy_receipt_still_decides(legacy_receipt) else item_request_id
         body = {"contractVersion": CONTRACT_VERSION, "operation": "feedback",
-                "requestId": sha256("\n".join(identity).encode()).hexdigest(),
+                "requestId": request_id,
                 "payload": {"bindingRevision": self.config["cyclotron"]["bindingRevision"], "itemId": row["itemId"],
                             "itemRevision": (row.get("source") or {}).get("revision"), "output": row["output"],
                             "label": label, "caller": publication["site"],
