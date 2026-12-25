@@ -103,10 +103,10 @@
   },
   "no_external_calls": 4,
   "operator_lane_run_of_the_refused": {
-   "could_not_run_offline": 87,
+   "could_not_run_offline": 86,
    "no_external_calls": 1,
    "reached_aws": 7,
-   "site_api_only": 44
+   "site_api_only": 45
   },
   "reached_aws": 2,
   "site_api_only": 17
@@ -949,12 +949,9 @@
    "ledger_category": "move",
    "ledger_lane": "operator-write",
    "operator_lane_run": {
-    "cause": "raised_an_error",
-    "error": "KeyError",
     "example": "papyrus knowledge topics import-config",
-    "exit_code": null,
-    "outcome": "could_not_run_offline",
-    "site_requests": 2
+    "outcome": "site_api_only",
+    "site_requests": 40
    },
    "outcome": "could_not_run_offline",
    "site_requests": 0

@@ -65,6 +65,9 @@ PROPOSAL_FIELDS = (
     "evidenceItemIds suggestedSeedItemIds suggestedHoldoutItemIds sourceSnapshotId proposedAt "
     "reviewedAt reviewedBy updatedAt"
 )
+LEXICAL_STEERING_RULE_FIELDS = (
+    "id tenantId ruleKind term normalizedTerm scope status corpusId classifierId categorySetId categoryKey note source createdBy createdAt updatedAt metadata"
+)
 DECISION_FIELDS = "id proposalId categorySetId action actorSub actorLabel note selectedCategoryKey createdAt"
 SEMANTIC_RELATION_TYPE_FIELDS = (
     "id key label inverseLabel description domain status allowedSubjectKinds allowedObjectKinds "
@@ -244,6 +247,7 @@ LIST_DEFINITIONS: dict[str, dict[str, str]] = {
     "CategoryKeyword": {"field": "listCategoryKeywords", "fields": CATEGORY_KEYWORD_FIELDS},
     "SteeringProposal": {"field": "listSteeringProposals", "fields": PROPOSAL_FIELDS},
     "SteeringDecision": {"field": "listSteeringDecisions", "fields": DECISION_FIELDS},
+    "LexicalSteeringRule": {"field": "listLexicalSteeringRules", "fields": LEXICAL_STEERING_RULE_FIELDS},
     "SemanticRelationType": {"field": "listSemanticRelationTypes", "fields": SEMANTIC_RELATION_TYPE_FIELDS},
     "SemanticRelation": {"field": "listSemanticRelations", "fields": SEMANTIC_RELATION_FIELDS},
     "Message": {"field": "listMessages", "fields": MESSAGE_FIELDS},
