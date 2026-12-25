@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "event_id": "eed7a5ea-8ddf-4807-a081-5deca8d2c903",
+  "issue_id": "PPY-58692851-e420-47df-9c1e-f7121b84ee8c",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-25T15:41:46.438Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "Group 1: procedures, monitors and reviews without AWS (adopt, update-automation, sync-schedules, catch-up, reviews raise)",
+    "description": "Agents and admins steer automations. Move onto the hosted route with the site sign-in; keep role checks, tenant limits and actor records.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": "PPY-fd60dc4e-c3c0-4d62-9dbb-83b760f61c2a",
+    "labels": [
+      "cli-mcp-parity"
+    ]
+  }
+}
