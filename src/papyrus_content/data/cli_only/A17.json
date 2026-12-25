@@ -1,57 +1,39 @@
 {
  "item": "A17",
  "verbs": {
-  "system analysis check-entity-graph": {
-   "category": "move",
-   "reason": "Not moved yet: work item A17 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
-   "lane": "cli",
-   "tracked": "PPY-e63596"
-  },
   "system analysis check-entity-graph-run": {
    "category": "move",
-   "reason": "Not moved yet: work item A17 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
+   "reason": "Not moved: it reads the steering file of the machine, runs Biblicus in a subprocess and builds its own client.",
    "lane": "cli",
    "tracked": "PPY-e63596"
   },
   "system analysis create-reindex-assignment": {
    "category": "move",
-   "reason": "Not moved yet: work item A17 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
+   "reason": "Not moved: it reads the analysis profiles file and the steering file of the machine, and the verb is admin-level; it moves once those files have a site-side home.",
    "lane": "operator-write",
-   "tracked": "PPY-e63596"
-  },
-  "system analysis list-graph-artifacts": {
-   "category": "move",
-   "reason": "Not moved yet: work item A17 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
-   "lane": "cli",
    "tracked": "PPY-e63596"
   },
   "system analysis list-profiles": {
    "category": "move",
-   "reason": "Not moved yet: work item A17 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
+   "reason": "Not moved: it reads the analysis profiles file of the machine, which a hosted call does not have.",
    "lane": "cli",
    "tracked": "PPY-e63596"
   },
   "system analysis preview-reindex": {
    "category": "move",
-   "reason": "Not moved yet: work item A17 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
+   "reason": "Not moved: it reads the analysis profiles file and the steering file of the machine, which a hosted call does not have.",
    "lane": "cli",
    "tracked": "PPY-e63596"
   },
   "system analysis validate-profiles": {
    "category": "move",
-   "reason": "Not moved yet: work item A17 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
+   "reason": "Not moved: it checks the analysis profiles file of the machine, which a hosted call does not have.",
    "lane": "cli",
    "tracked": "PPY-e63596"
   },
   "system cyclotron evaluate-promotion": {
    "category": "move",
-   "reason": "Not moved yet: work item A17 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
-   "lane": "cli",
-   "tracked": "PPY-e63596"
-  },
-  "system cyclotron export-examples": {
-   "category": "move",
-   "reason": "Not moved yet: work item A17 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
+   "reason": "Not moved: it reads a predictions file and writes a store directory of the machine, which a hosted call cannot reach.",
    "lane": "cli",
    "tracked": "PPY-e63596"
   }
