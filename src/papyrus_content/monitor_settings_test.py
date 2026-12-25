@@ -254,3 +254,16 @@ def test_the_whole_pipeline_never_writes_the_callers_own_entry_under_another_sit
     old = next(p for p in after["publications"] if p["publicationId"] == "old")
     assert old["appsyncEndpoint"] == OTHER and old["site"] == "old.example.test" and old["corpusId"] == "knowledge-corpus-old" and old["paused"] is True
     assert next(p for p in after["publications"] if p["publicationId"] == "mine") == before["publications"][0]
+
+
+def test_a_publication_with_no_stored_entry_gets_only_what_the_whole_pipeline_request_names(roster):
+    routed(roster, "m1", sites=("mine",))
+    before = stored_router(roster, "m1")
+    admin = who(("admin",), scope="all")
+    incomplete = handle(roster, admin, "update", {"id": "m1", "routing": {"publicationId": "old", "paused": True}})
+    assert incomplete["error"] == "invalid" and stored_router(roster, "m1") == before
+    whole = {"publicationId": "old", "site": "old.example.test", "corpusId": "knowledge-corpus-old", "appsyncEndpoint": OTHER}
+    assert "error" not in handle(roster, admin, "update", {"id": "m1", "routing": whole})
+    added = next(p for p in stored_router(roster, "m1")["publications"] if p["publicationId"] == "old")
+    assert all(added[key] == value for key, value in whole.items()) and "mode" not in added and "weight" not in added and "extra" not in added
+    assert stored_router(roster, "m1")["publications"][0] == before["publications"][0]
