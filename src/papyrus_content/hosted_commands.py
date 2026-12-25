@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from typing import Mapping
 
-from .command_registry import STAFF_COMMAND_WORDS, verb_words
+from .command_registry import PARITY, STAFF_COMMAND_WORDS, verb_words
 from .tenancy import is_shared_stack
 from .staff_system import SYSTEM_READ_COMMANDS, configured_system_commands
 from .images import round_wake
@@ -94,6 +94,8 @@ def hosted_commands(environ: Mapping[str, str], *, tenant: str | None, single_pu
     if tenant and not single_publication:
         available -= VISUAL_COMMANDS   # guideline and candidate rows need a one-publication backend
     available -= SYSTEM_READ_COMMANDS - configured_system_commands(environ)
-    if (is_shared_stack() if shared_stack is None else shared_stack) and tenant and environ.get("PAPYRUS_SEARCH_DOCUMENT_BUCKET"):
+    on_shared_stack = is_shared_stack() if shared_stack is None else shared_stack
+    if on_shared_stack and tenant and environ.get("PAPYRUS_SEARCH_DOCUMENT_BUCKET"):
         available |= TENANT_DOCUMENT_SEARCH   # the caller's tenant's own document
+    available -= PARITY.withheld_words(shared_stack=on_shared_stack, tenant=tenant, single_publication=single_publication)   # a moved verb's own declaration of where it is offered
     return frozenset(available)
