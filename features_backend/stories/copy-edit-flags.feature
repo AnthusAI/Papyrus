@@ -1,6 +1,6 @@
 Feature: The newsroom screen lists the flags the copy-edit step waits on, and dismisses one with a reason
   The copy-edit step closes only when every flag of the working version's check that asks for a decision (a violation or a review finding of warning or
-  error severity) is fixed in a newer checked version or dismissed with a reason (PPY-40e228, PPY-4551d5). The Story's checklist panel shows that list on the
+  error severity) is fixed in a newer checked version or dismissed with a reason. The Story's checklist panel shows that list on the
   copy-edit step: the open flags, each with a Dismiss that asks for the reason, and the dismissed flags with their reason, who dismissed them and when. The
   panel reads the flags and dismisses one through the site's content function, which runs the same dismissal as `papyrus guidelines findings dismiss`; the
   person's name comes from their own profile, never from the request. The browser side is checked by `scripts/test-story-checklist-ui.ts copy_edit_flags`
