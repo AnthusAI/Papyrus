@@ -5,7 +5,7 @@ import boto3
 from behave import given, then, when
 
 from papyrus_content import model_attachments, steering
-from papyrus_content.command_runner import Principal, StaffReads, ToolForbidden, run_command
+from papyrus_content.command_runner import Principal, StaffReads, ToolError, ToolForbidden, run_command
 
 EDITOR_PERSON = Principal("staff", "ed@example.test")
 ADMIN_PERSON = Principal("staff", "ada@example.test")
@@ -43,7 +43,7 @@ def _run(context, principal, words, *, admin=True, through=None, **arguments):
         staff.through = through
     try:
         return run_command(principal, words, arguments, staff=staff)
-    except ToolForbidden as error:
+    except (ToolError, ToolForbidden) as error:
         context.b02_refusal = str(error)
 
 
@@ -76,9 +76,9 @@ def step_b02_editor_registers(context):
     _run(context, EDITOR_PERSON, SEED_REQUIRED, admin=False)
 
 
-@when("a B02 agent of an admin registers a procedure file")
+@when("a B02 agent of an admin registers a procedure file without quoting anyone")
 def step_b02_agent_registers_code(context):
-    _run(context, ADMIN_AGENT, REGISTER, through="cli", key="digest", fileText="Procedure {}", **INSTRUCTION)
+    _run(context, ADMIN_AGENT, REGISTER, through="cli", key="digest", fileText="Procedure {}")
 
 
 @then("both B02 answers are the same and name {count:d} new procedures")
