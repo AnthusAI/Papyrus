@@ -23,7 +23,7 @@ def record(**changes):
 
 def test_a_client_for_no_tenant_refuses_to_create_a_row_on_a_site_whose_automations_belong_to_a_tenant():
     client = FakeAuthoringClient({"Automation": [{**fx.automation_row(id="hygiene"), "tenantId": "anthus"}]})
-    with pytest.raises(AutomationError, match="belong to the tenant anthus.*PAPYRUS_TENANT_ID"):
+    with pytest.raises(AutomationError, match="belong to the tenant anthus.*PAPYRUS_TENANT_ID=anthus"):
         au.create_automation(client, FIELDS, actor="a")
     assert client.write_calls() == []
 

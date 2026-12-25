@@ -335,26 +335,20 @@ def run_now_availability(info: dict[str, Any]) -> dict[str, Any]:
     return {"available": True, "reason": None, "needsInput": bool(placeholders), "inputNames": sorted(template)}
 
 
-def refuse_unstamped_row_on_a_tenanted_site(client) -> None:
-    """A client that acts for no tenant writes a row with no ``tenantId``, and the deploy of a tenanted site reads its automations through the tenantId
-    index, which never lists that row: the next deploy stops. A site whose automations already carry a tenant is tenanted, so such a client is refused
-    here, with the setting that names the tenant, instead of breaking a later deploy."""
-    if getattr(client, "tenant_id", None):
-        return
-    from .graphql_authoring import UNTENANTED_SWEEP_NAME
-    from . import request_meter
-    with request_meter.sweep(UNTENANTED_SWEEP_NAME):
-        tenants_with_rows = {row.get("tenantId") for row in client.list_row_owners("Automation") if row.get("tenantId")}
-    if tenants_with_rows:
-        raise AutomationError(f"this site's automations belong to the tenant {', '.join(sorted(tenants_with_rows))}, but this command acts for no tenant, so the row it writes would carry no "
-                              "tenantId and the site's next deploy would stop on it. Set PAPYRUS_TENANT_ID to that tenant and run it again.")
+def refuse_a_row_the_site_deploy_would_not_list(client) -> None:
+    from .site_tenancy import SiteTenancyMismatch, refuse_a_write_that_disagrees_with_the_site
+
+    try:
+        refuse_a_write_that_disagrees_with_the_site(client)
+    except SiteTenancyMismatch as error:
+        raise AutomationError(str(error)) from error
 
 
 def create_automation(client, fields: dict[str, Any], *, actor: str, now: str | None = None) -> dict[str, Any]:
     record = build_record(fields, actor=actor, now=now)
     if client.get_record("Automation", record["id"]):
         raise AutomationError(f"automation {record['id']} already exists; use update.")
-    refuse_unstamped_row_on_a_tenanted_site(client)
+    refuse_a_row_the_site_deploy_would_not_list(client)
     client.create_record("Automation", stored_payload(record))
     return read_record(stored_payload(record))
 
@@ -367,6 +361,7 @@ def update_automation(client, record_id: str, fields: dict[str, Any], *, actor: 
     if fields.get("id") not in (None, record_id):
         raise AutomationError("an automation's id cannot change.")
     record = build_record({**fields, "id": record_id}, existing=existing, actor=actor, now=now)
+    refuse_a_row_the_site_deploy_would_not_list(client)
     client.update_record("Automation", stored_payload(record))
     return read_record(stored_payload(record))
 

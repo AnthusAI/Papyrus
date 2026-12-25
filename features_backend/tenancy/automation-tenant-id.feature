@@ -41,6 +41,14 @@ Feature: Every automation carries its site's tenant, and rows written without on
     Then the build is refused naming "rate" and "content backfill-tenant-id"
     And no write was sent
 
+  Scenario: The deploy of a site with no tenant refuses an agent whose automation carries one, and does not send the operator to the backfill
+    Given an untenanted site backend
+    And the site holds the automation "rate" owned by the tenant "anth-us"
+    When the build applies the definition "rate"
+    Then the build is refused naming "rate" and "delete it"
+    And the build's refusal does not name "backfill-tenant-id"
+    And no write was sent
+
   Scenario: The backfill dry run reports what it would stamp and writes nothing
     Given the site holds the automation "rate" written without a tenant
     And the site holds the message "m-1" written without a tenant

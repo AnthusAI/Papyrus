@@ -27,7 +27,7 @@ from pathlib import Path
 from typing import Iterable, Any
 
 from ..graphql_authoring import AUTOMATION_FIELDS
-from ..automations import AutomationError, build_record, read_record, refuse_unstamped_row_on_a_tenanted_site, stored_payload
+from ..automations import AutomationError, build_record, read_record, stored_payload
 from ..procedure_deploy import ProcedureDeployError, load_site_registry
 from ..procedure_registry import registered_kinds
 from . import definition as agent_definition
@@ -126,8 +126,13 @@ def plan(client, definitions: list[Definition], procedures: set[str]) -> tuple[l
                 row = rows[adopted[0]]
         if row is None:
             if client.get_record("Automation", item.id) is not None:   # a point read: the row exists, so the tenantId index does not list it
-                problems.append(f"{item.id}: the automation {item.id} exists but carries no tenantId, so the site's tenantId index does not list it, and creating it again would fail. "
-                                "Stamp it first: papyrus content backfill-tenant-id --tenant <the site's tenant id> --models Automation (a dry run unless --apply).")
+                if getattr(client, "tenant_id", None):
+                    problems.append(f"{item.id}: the automation {item.id} exists but carries no tenantId, so this site's tenantId index does not list it, and creating it again would fail. "
+                                    f"Stamp it first: papyrus content backfill-tenant-id --tenant {client.tenant_id} --models Automation (a dry run unless --apply).")
+                else:
+                    problems.append(f"{item.id}: the automation {item.id} exists but carries a tenantId, and this site has no tenant: its deploy lists only rows with none, so it does not list it, "
+                                    "and creating it again would fail. Do not stamp anything. The row was written by a command that acted for a tenant (PAPYRUS_TENANT_ID set); delete it, "
+                                    "and the deploy creates it again with no tenantId.")
                 continue
             entries.append(Entry(item.id, "new", 1, digest(item.data)))
             continue
@@ -169,7 +174,6 @@ def apply_release(client, definitions: list[Definition], procedures: set[str], *
         if entry.status == "new":
             record = build_record({"id": item.id, "title": item.id, "enabled": False, "trigger": _trigger(item), "procedureKey": item.data["procedure"]},
                                   actor=ACTOR, now=now)
-            refuse_unstamped_row_on_a_tenanted_site(client)
             client.create_record("Automation", stored_payload(record))
         if entry.status in ("new", "changed"):
             register(client, entry.target, item, actor=ACTOR, apply=True, now=now)

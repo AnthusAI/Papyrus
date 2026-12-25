@@ -256,6 +256,11 @@ def deploy_refused(context, name, command):
     assert name in str(context.error) and command in str(context.error), str(context.error)
 
 
+@then('the build\'s refusal does not name "{command}"')
+def deploy_refusal_does_not_name(context, command):
+    assert command not in str(context.error), str(context.error)
+
+
 @then("no write was sent")
 def nothing_written(context):
     assert context.api.mutations == context.mutations_before, f"{context.api.mutations - context.mutations_before} write(s)"

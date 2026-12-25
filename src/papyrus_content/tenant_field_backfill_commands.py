@@ -27,6 +27,11 @@ def content_backfill_tenant_id(flags: list[str]) -> None:
     tenant_id = backfill_tenant_from_options(options)
     models = [name for name in (normalize_string(options.get("models")) or "").split(",") if name] or None
     client, _claims = create_authoring_client(None, site_tenant=False)
+    from .site_tenancy import SiteTenancyMismatch, refuse_a_backfill_for_a_site_with_no_tenant
+    try:
+        refuse_a_backfill_for_a_site_with_no_tenant(client, tenant_id)
+    except SiteTenancyMismatch as error:
+        raise ValueError(f"content backfill-tenant-id refused: {error}") from error
     plan = plan_tenant_id_backfill(client, tenant_id, models)
     payload = plan.to_dict()
     payload["mode"] = "applied" if apply else "dry run"
