@@ -353,3 +353,27 @@ def test_the_assemblers_own_rung_still_decides_whether_it_writes_anything():
     site = Site(lists=document(rung="publish_soft"), qualified=[story("tide-tables")])
     (done,) = run_with_announce_rung(site, "publish_soft", newsletter_rung="propose")
     assert done.code == "rung_below_draft" and site.announcements.by_dedupe_key(KEY) is None
+
+
+def announce_rung_under(entry):
+    from papyrus_content.agent_policy.resolve import PolicyState
+
+    run = SimpleNamespace(policy=PolicyState(3, {"schemaVersion": 1, "site": {}, "agents": {"announce": entry}}))
+    return assembler.announce_rung_of(run)("weekly")
+
+
+def test_the_sites_review_is_read_from_the_announce_responsibility_for_the_lists_email():
+    assert announce_rung_under({"rung": "publish_soft"}) == "publish_soft"
+    assert announce_rung_under({"rung": "prepare"}) == "prepare"
+
+
+def test_when_announcing_is_off_or_paused_an_issue_is_released_by_a_person():
+    assert announce_rung_under({"rung": "off"}) == "prepare"
+    assert announce_rung_under({"rung": "publish_soft", "paused": True, "pausedReason": "Checking"}) == "prepare"
+
+
+def test_a_site_with_no_announce_policy_at_all_releases_issues_by_a_person():
+    from papyrus_content.agent_policy.resolve import PolicyState
+
+    run = SimpleNamespace(policy=PolicyState(0, {"schemaVersion": 1, "site": {}, "agents": {}}))
+    assert assembler.announce_rung_of(run)("weekly") == "prepare"
