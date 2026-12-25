@@ -4,7 +4,8 @@ The hosted tools function is close to Lambda's size limit, so it does not bundle
 back what registering needs: the input schema, the description and the skill folders the agents name.
 
 The runner answers checks under the alias ``check`` and nothing else there, so a role allowed to invoke only the alias can start no procedure and forge no site's wake. The
-source is checked in a process of its own with a time limit and none of the runner's credentials: it is code a caller sent.
+source is checked in a process of its own with a time limit and none of the runner's credentials: it is code a caller sent. That process validates the source and never
+runs the procedure, and it can neither reach the network nor start another program.
 """
 from __future__ import annotations
 
@@ -25,9 +26,25 @@ SECONDS_TO_WAIT_FOR_AN_ANSWER = 18
 ENVIRONMENT_OF_THE_CHECKING_PROCESS = ("PATH", "PYTHONPATH", "LD_LIBRARY_PATH", "LAMBDA_TASK_ROOT", "HOME", "LANG")
 
 
+REFUSED_IN_THE_CHECKING_PROCESS = frozenset({
+    "socket.connect", "socket.bind", "socket.sendto", "socket.sendmsg", "socket.getaddrinfo", "socket.gethostbyname", "socket.gethostbyaddr", "socket.getnameinfo",
+    "subprocess.Popen", "os.system", "os.exec", "os.posix_spawn", "os.spawn", "os.fork", "os.forkpty", "pty.spawn",
+})
+
+
 def is_check_invocation(context: Any) -> bool:
+    """Whether the runner was invoked under the check alias: read from the ARN Lambda says it was invoked by, never from the message."""
     qualifier = str(getattr(context, "invoked_function_arn", "") or "").split(":")[7:]
     return qualifier == [CHECK_ALIAS]
+
+
+def close_the_network_to_this_process() -> None:
+    """From here on this process can open no connection and start no program, which could open one for it. It cannot be undone."""
+    def refuse(event: str, _arguments: tuple) -> None:
+        if event in REFUSED_IN_THE_CHECKING_PROCESS:
+            raise PermissionError(f"The check of a procedure's source may not use {event}.")
+
+    sys.addaudithook(refuse)
 
 
 def check_result(source: str) -> dict[str, Any]:
@@ -92,4 +109,5 @@ def registry_from_the_checker(source: str, *, environ: Mapping[str, str] | None 
 
 
 if __name__ == "__main__":
+    close_the_network_to_this_process()
     Path(sys.argv[2]).write_text(json.dumps(check_result(Path(sys.argv[1]).read_text(encoding="utf-8"))), encoding="utf-8")

@@ -427,9 +427,10 @@ papyrus procedures register --file procedures/ttab_ruling_analysis.tac --key dis
 Use `--dry-run --json` there to see the schema and skill files without writing anything.
 
 The hosted tools run the same command for the site's admin, with the file sent as `fileText`. They carry no Tactus, so they send the source to
-this Lambda under its `check` alias, where it checks a procedure's source in a separate process, with none of its own credentials, and answers no
-wake. It needs the alias `check` on `papyrus-procedure-runner` and `lambda:InvokeFunction` on that alias for the tools function's role; until
-both exist the command says the check is not available and registers nothing. A procedure whose agents name skill folders is registered from the
+this Lambda under its `check` alias, where it checks a procedure's source in a separate process, with no credentials and no network, never runs
+the procedure, and answers no wake. The runner decides this from the ARN it was invoked by, never from the message. The tools function's role may
+invoke that alias and nothing else of the runner. Where the alias does not exist yet, the command says the check could not be made and registers
+nothing. A procedure whose agents name skill folders is registered from the
 command line, in the checkout that holds them.
 
 ## Starting a procedure from a monitor
