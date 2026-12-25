@@ -1171,7 +1171,7 @@ export function defineSiteBackend(papyrusSite: PapyrusSite, options: DefineSiteB
   const bootstrapStage = isBootstrapStage(process.env);
   const agentsEnabled = featureFlags.agents;
   if (agentsEnabled && !site.agents?.openAiKeyParameter) {
-    console.warn("WARNING: agents are on and agents.openAiKeyParameter is not set in the site's backend configuration, so every paid agent's wake carries no model key and the runner refuses it. Set it to the name of the SSM parameter that holds the site's model key.");
+    console.warn("WARNING: agents are on and agents.openAiKeyParameter is not set in the site's backend configuration, so the wakes the feeds send carry no model key, and an agent that calls the OpenAI model (copy-edit, finish, a site's own agents) will fail with an invalid key. Set it to the name of the SSM parameter that holds the site's model key.");
   }
   // `papyrus images generate` over the connector (PPY-8ea845): the tools function records the round and puts one wake on the site's wake queue; the runner makes the pictures with the key it reads itself.
   // The function gets permission to send to its own site's queue and the NAME of each provider's key parameter, never a key. A site with agents off or on a shared stack has no queue, so it is not offered.
