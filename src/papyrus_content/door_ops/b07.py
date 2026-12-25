@@ -8,7 +8,8 @@ is always the one of role ``preview`` and sort key ``002-preview``, and its colu
 fetched and judged with ``images.safe_fetch``: public addresses only, a size limit, and a type read from the bytes. The picture is not kept; its address is, as before.
 A picture an editor chose is never replaced, and one that already works is not lost because its host refused a fetch.
 
-The Reference row itself is outside this function's rights, so its card copies are not written here; the answer says when they no longer match the preview.
+The Reference row itself is outside this function's rights, so its card copies are not written here; the answer says when they no longer match the preview,
+and the command then asks ``correctReferenceCapture`` to refresh them.
 """
 from __future__ import annotations
 

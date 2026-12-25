@@ -18,23 +18,30 @@ WORDS = B07.ENRICH_IMAGES_WORDS
 
 
 class SiteWithAStaffDoor:
-    """A fake site: the two listings an editor may read, the staff door and the title correction. Any other write is an error."""
+    """A fake site: the two listings an editor may read, the staff door, the title correction and the card refresh. Any other write is an error."""
 
     endpoint = "https://api.example.test/graphql"
     tenant_id = None
 
-    def __init__(self, count=1, previewed=(), answers=None):
+    def __init__(self, count=1, previewed=(), answers=None, refresh_answer=None):
         self.references = [{"id": f"ref-{number}", "lineageId": f"ref-{number}", "versionState": "current", "corpusId": "papers", "title": f"https://example.test/{number}",
                             "sourceUri": f"https://example.test/{number}"} for number in range(1, count + 1)]
         self.previewed, self.answers = previewed, answers or {}
-        self.door_calls, self.titles = [], []
+        self.door_calls, self.titles, self.card_refreshes = [], [], []
+        self.refresh_answer = refresh_answer or {"ok": True, "changed": ["cardImage"]}
 
     def list_records(self, model, *, fields, page_size):
         return list(self.references) if model == "Reference" else [{"role": "preview", "referenceVersionKey": f"reference#{name}"} for name in self.previewed]
 
     def graphql(self, query, variables=None):
         if "correctReferenceCapture(" in query:
-            self.titles.append(json.loads(variables["input"]))
+            request = json.loads(variables["input"])
+            if "refreshCard" in request:
+                self.card_refreshes.append(request)
+                if isinstance(self.refresh_answer, Exception):
+                    raise self.refresh_answer
+                return {"correctReferenceCapture": json.dumps(self.refresh_answer)}
+            self.titles.append(request)
             return {"correctReferenceCapture": json.dumps({"ok": True, "changed": True})}
         assert "staffOperation(" in query, query
         fields = json.loads(variables["input"])
@@ -124,10 +131,35 @@ def test_a_refusal_that_covers_every_reference_stops_the_run_and_is_passed_on(co
     assert len(site.door_calls) == 1
 
 
-def test_cards_that_no_longer_match_are_said_so():
-    behind = {"ok": True, "result": {"action": "written", "withImage": True, "pageTitle": None, "cardCopiesDiffer": True}}
-    answer = run(EDITOR_PERSON, SiteWithAStaffDoor(answers={"ref-1": behind}))
+CARD_IS_BEHIND = {"ok": True, "result": {"action": "written", "withImage": True, "pageTitle": None, "cardCopiesDiffer": True}}
+
+
+@pytest.mark.parametrize("through", ["cli", None])
+def test_a_card_that_no_longer_matches_is_refreshed_and_nothing_is_said(through, capsys):
+    site = SiteWithAStaffDoor(2, answers={"ref-1": CARD_IS_BEHIND})
+    answer = run(EDITOR_PERSON, site, through=through)
+    assert site.card_refreshes == [{"referenceId": "ref-1", "refreshCard": True}]
+    assert not answer.get("errorText") and capsys.readouterr().err == "" and answer["exitCode"] == 0
+
+
+def test_the_command_line_says_on_stderr_that_a_card_refresh_failed(capsys):
+    answer = run(EDITOR_PERSON, SiteWithAStaffDoor(answers={"ref-1": CARD_IS_BEHIND}, refresh_answer={"ok": False}), through="cli")
+    assert "backfill-public-fields" in capsys.readouterr().err and answer["exitCode"] == 0
+
+
+def test_a_dry_run_refreshes_no_card():
+    would_differ = {"ok": True, "result": {**CARD_IS_BEHIND["result"], "action": "would-write"}}
+    site = SiteWithAStaffDoor(answers={"ref-1": would_differ})
+    run(EDITOR_PERSON, site, dryRun=True)
+    assert site.card_refreshes == []
+
+
+@pytest.mark.parametrize("refresh_answer", [{"ok": False, "errors": [{"code": "correction-rejected", "message": "Unsupported correction fields"}]},
+                                            GraphQLRequestError("Not Authorized"), GraphQLTimeoutError("no answer")])
+def test_a_card_refresh_that_fails_is_said_so_and_changes_neither_the_counts_nor_the_exit_code(refresh_answer):
+    answer = run(EDITOR_PERSON, SiteWithAStaffDoor(answers={"ref-1": CARD_IS_BEHIND}, refresh_answer=refresh_answer))
     assert answer["errorText"].startswith("1 References") and "backfill-public-fields" in answer["errorText"]
+    assert answer["exitCode"] == 0 and "failed=0\twritten=1" in answer["text"]
 
 
 def test_a_hosted_call_is_bounded_and_the_command_line_is_not():

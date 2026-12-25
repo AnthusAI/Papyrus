@@ -33,3 +33,35 @@ Feature: Reference previews are stored through the staff door on the caller's ow
   Scenario: An agent acts for a named person
     When a B07 preview is asked for by an agent of an editor
     Then the B07 preview records name "ed@example.test" and say an agent asked
+
+  Scenario Outline: The public card follows the new preview
+    When a B07 preview is asked for by an editor from <surface>
+    Then the B07 card shows the picture and description of the stored preview
+    And the B07 card refresh wrote no other field of the Reference
+    And the B07 card note is absent
+
+    Examples:
+      | surface          |
+      | the command line |
+      | the hosted tools |
+
+  Scenario: A dry run leaves the card alone
+    When a B07 preview dry run is asked for by an editor
+    Then the B07 card was not written
+
+  Scenario: A refresh that fails is said so and the preview stays
+    Given the B07 card refresh fails on the site
+    When a B07 preview is asked for by an editor from the hosted tools
+    Then the B07 card note says "backfill-public-fields"
+    And the B07 preview site stored one attachment with role "preview" and sort key "002-preview"
+
+  Scenario Outline: A card refresh carries no other change and is for editors
+    When a B07 card refresh is sent by a "<group>" together with "<extra>"
+    Then the B07 card request is refused mentioning "<reason>"
+    And the B07 card was not written
+
+    Examples:
+      | group  | extra        | reason             |
+      | editor | pageTitle    | sent alone         |
+      | admin  | text         | sent alone         |
+      | reader | nothing else | editors and admins |

@@ -12,11 +12,29 @@ from papyrus_content.door_ops.door_fakes import DoorWorld, door_event, person
 from papyrus_content.images.safe_fetch import FetchRefused
 from papyrus_content.link_exploration import Exploration, PageMetadata
 from papyrus_content.parity.audit import audit_captured
+from papyrus_content.reference_curation_store import CurationError, correct_reference_capture
+from papyrus_content.reference_feed_keys import CARD_FIELDS
 from papyrus_content.tenant_context import build_event_tenant_context
 
 WORDS = "references enrich-images"
 EDITOR_PERSON = Principal("staff", "ed@example.test")
 EDITOR_AGENT = Principal("staff", "agent-1", is_agent=True, delegated_by="ed@example.test")
+
+
+class ContentActionsRights:
+    """The site's own function's client: it reads the door world's rows and records what it writes on a Reference."""
+
+    def __init__(self, world):
+        self.world, self.reference_updates = world, []
+        self.get_record = world.get_record
+
+    def list_reference_attachments_by_lineage(self, lineage_id):
+        return [dict(row) for row in self.world.attachments.values() if row["referenceLineageId"] == lineage_id]
+
+    def update_record(self, model, payload):
+        assert model == "Reference", model
+        self.reference_updates.append(dict(payload))
+        self.world.references[payload["id"]].update(payload)
 
 
 class SiteBehindTheStaffDoor:
@@ -25,14 +43,25 @@ class SiteBehindTheStaffDoor:
 
     def __init__(self, world):
         self.world, self.identity = world, person("ed", "editor")
+        self.content_actions, self.card_refresh_fails = ContentActionsRights(world), False
 
     def list_records(self, model, **_):
         return list((self.world.references if model == "Reference" else self.world.attachments).values())
 
     def graphql(self, query, variables=None):
+        if "correctReferenceCapture(" in query:
+            return {"correctReferenceCapture": json.dumps(self.correct(json.loads(variables["input"])))}
         assert "staffOperation(" in query, query
         event = door_event(STAFF_DOOR, variables["op"], variables["input"], identity=self.identity, request_id=variables["requestId"], actorKind=variables["actorKind"])
         return {"staffOperation": json.dumps(run_door(STAFF_DOOR, event, build_event_tenant_context(event), services=self.world.services, log=self.world.logged.append))}
+
+    def correct(self, request):
+        if self.card_refresh_fails:
+            return {"ok": False, "errors": [{"message": "Unsupported correction fields"}]}
+        try:
+            return correct_reference_capture(self.content_actions, request, self.identity)
+        except CurationError as error:
+            return {"ok": False, "errors": [{"message": str(error)}]}
 
 
 def _ask(context, principal, through=None, **arguments):
@@ -114,3 +143,47 @@ def step_preview_call_refused(context, text):
 def step_preview_records(context, name):
     assert context.b07_preview_records[0]["person"] == name and context.b07_preview_records[0]["actorKind"] == "agent"
     assert {record["actorKind"] for record in context.b07_preview_world.records.values()} == {"agent"}
+
+
+@given("the B07 card refresh fails on the site")
+def step_card_refresh_fails(context):
+    context.b07_preview_site.card_refresh_fails = True
+
+
+@when('a B07 card refresh is sent by a "{group}" together with "{extra}"')
+def step_card_refresh_sent(context, group, extra):
+    context.b07_preview_site.identity = person("sam", group)
+    request = {"referenceId": "ref-1", "refreshCard": True, **({} if extra == "nothing else" else {extra: "Chosen by the caller"})}
+    context.b07_card_answer = context.b07_preview_site.correct(request)
+
+
+@then("the B07 card shows the picture and description of the stored preview")
+def step_card_shows(context):
+    row = context.b07_preview_world.references["ref-1"]
+    assert (row["cardImage"], row["cardSummary"], row["cardSiteName"]) == ("https://pictures.example.org/a.png", "A dek", "Example News"), row
+
+
+@then("the B07 card refresh wrote no other field of the Reference")
+def step_card_only(context):
+    [update] = context.b07_preview_site.content_actions.reference_updates
+    assert update.keys() <= {"id", *CARD_FIELDS}, update
+
+
+@then("the B07 card was not written")
+def step_card_not_written(context):
+    assert context.b07_preview_site.content_actions.reference_updates == []
+
+
+@then('the B07 card request is refused mentioning "{text}"')
+def step_card_refused(context, text):
+    assert context.b07_card_answer["ok"] is False and text in context.b07_card_answer["errors"][0]["message"], context.b07_card_answer
+
+
+@then('the B07 card note says "{text}"')
+def step_card_note(context, text):
+    assert text in context.b07_preview_answer["errorText"], context.b07_preview_answer
+
+
+@then("the B07 card note is absent")
+def step_card_no_note(context):
+    assert not context.b07_preview_answer.get("errorText"), context.b07_preview_answer

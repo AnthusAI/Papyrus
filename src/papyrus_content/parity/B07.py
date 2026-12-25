@@ -18,7 +18,8 @@ What this module decides:
 
 * The least role is editor: grant 5 is approved for editors and admins, and the door checks the token again.
 * A title that is still an address takes the page's title through ``correctReferenceCapture``, as ``repair-titles`` does.
-* The copies of a preview that the Reference row holds for public cards are outside the approved right. The command says when some no longer match, and which command fills them in.
+* The copies of a preview that the Reference row holds for public cards are outside the door's right. When they no longer match, the command asks ``correctReferenceCapture``
+  to refresh that Reference's card; the site works the values out from the stored preview. Only a refresh that fails is reported, on stderr.
 * A command line that names the AWS lane runs the function it always ran, because a door admits only a person's token.
 
 ``capture-thumbnails`` fetches in one of two places, and records the result with the caller's own ``correctReferenceCapture`` in both. The command line fetches on the caller's
@@ -124,6 +125,18 @@ def _give_an_address_titled_reference_its_pages_title(client, reference: dict, p
         client.graphql(CORRECT_MUTATION, {"input": json.dumps({"referenceId": reference["id"], "pageTitle": title})})
 
 
+def _refresh_the_public_card(client, reference: dict) -> bool:
+    from .. import signed_in_lane as lane
+    from ..references_titles import CORRECT_MUTATION
+
+    try:
+        answer = lane.fetch(client, CORRECT_MUTATION, "correctReferenceCapture", {"input": json.dumps({"referenceId": reference["id"], "refreshCard": True})},
+                            noun="Refreshing the public card", forbidden=lambda: lane.Refusal("Refused: refreshing a public card is for editors and admins."))
+    except lane.Refusal:
+        return False
+    return isinstance(answer, dict) and answer.get("ok") is True
+
+
 def references_enrich_images(flags: list[str]) -> None:
     from .. import reference_images
     from ..graphql_authoring import create_authoring_client
@@ -135,7 +148,7 @@ def references_enrich_images(flags: list[str]) -> None:
         return reference_images.references_enrich_images(flags)
     options = reference_images.enrichment_options(flags)
     client, _claims = create_authoring_client()
-    references_with_older_card_copies: list[str] = []
+    references_whose_card_was_not_refreshed: list[str] = []
 
     def preview_through_the_door(reference: dict) -> str:
         fields = {"referenceId": reference["id"], **({"refresh": "true"} if options["refresh"] else {}), **({"dryRun": "true"} if options["dry_run"] else {})}
@@ -151,14 +164,14 @@ def references_enrich_images(flags: list[str]) -> None:
             return "failed"
         if found["action"] == "written":
             _give_an_address_titled_reference_its_pages_title(client, reference, found.get("pageTitle"))
-            if found.get("cardCopiesDiffer"):
-                references_with_older_card_copies.append(reference["id"])
+            if found.get("cardCopiesDiffer") and not _refresh_the_public_card(client, reference):
+                references_whose_card_was_not_refreshed.append(reference["id"])
         return "withImage" if found.get("withImage") else "withoutImage"
 
     counts = reference_images.enrich_reference_previews(client, **options, preview_one=preview_through_the_door, listing_options=PREVIEW_LISTING)
     reference_images.print_enrichment_counts(counts, dry_run=options["dry_run"])
-    if references_with_older_card_copies:
-        print(f"{len(references_with_older_card_copies)} References have a new preview that their public cards do not show yet: an operator runs "
+    if references_whose_card_was_not_refreshed:
+        print(f"{len(references_whose_card_was_not_refreshed)} References have a new preview, but refreshing their public cards failed: an operator runs "
               "papyrus references backfill-public-fields to copy it.", file=sys.stderr)
 
 
