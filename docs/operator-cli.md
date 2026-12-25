@@ -464,7 +464,7 @@ Requests for a person's judgment, and the answers.
 | `papyrus reviews set-recipients --scope VALUE [--key VALUE] [--roles VALUE] [--emails VALUE] [--json] [--on-instruction-of VALUE] [--quote VALUE]` | Set who is told about reviews. | editorial | MCP and CLI |
 | `papyrus reviews backfill-state-index [--apply] [--json]` | Write the state key on review requests that predate the state index. | operator | CLI only |
 | `papyrus reviews list-submissions --kind VALUE [--form VALUE] [--json] [--limit N] [--status open|handled|all]` | List the form submissions readers sent. | editorial | MCP and CLI |
-| `papyrus reviews mark-submission-handled --message-id VALUE [--note VALUE] [--author-label VALUE] [--dry-run] [--json]` | Mark a form submission handled. | operator | CLI only |
+| `papyrus reviews mark-submission-handled --message-id VALUE [--note VALUE] [--author-label VALUE] [--dry-run] [--json] [--on-instruction-of VALUE] [--quote VALUE]` | Mark a form submission handled. | editorial | MCP and CLI |
 <!-- /generated:commands:reviews -->
 
 ### stories

@@ -1,4 +1,4 @@
-"""Work item B07: ``references repair-titles`` moved onto the caller's own site sign-in. The other three verbs of the item stay in the ledger (see ``data/cli_only/B07.json``).
+"""Work item B07: ``references repair-titles`` moved onto the caller's own site sign-in. ``reviews mark-submission-handled`` is in ``B07_door``, and the other two verbs of the item stay in the ledger (see ``data/cli_only/B07.json``).
 
 ``repair-titles`` reads References through the site's own indexes and records each title with the ``correctReferenceCapture`` mutation, which admits editors and admins and checks
 the title again on the server. With ``--fetch`` it also reads a page, but only through ``link_exploration.explore``, the one safe fetch: public addresses only, a size cap, no
