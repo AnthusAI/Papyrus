@@ -19,10 +19,17 @@
       "text": "Coordinator decisions, 2026-12-25 (not Ryan's approval; Ryan can change any): DC1 site/backend copy, tenant adoption, newsroom hold: aim for an operations pipeline started through the admin door with a dry run and a named person's instruction, built last, design first, exact rights to the coordinator before anything granting them is merged. Secrets: settable from both CLI and connector; the connector command returns a one-time entry link, the CLI takes the value; the page is built on the M1. Least role: admin by default, editor for single-record work. Unused verbs and the ontology nine: move, schedule last; delete only finished one-off migrations. DC3: a clean dry run on all five sites plus every pin past the release is enough to delete a migration. Shared stack: door and job commands stay off there until checked for tenant safety. GW5 needing a site release is fine.",
       "created_at": "2026-12-25T17:18:41.419987Z",
       "comment_type": "default"
+    },
+    {
+      "id": "2f57a706-b95e-426a-8d5f-13b971cf7d8f",
+      "author": "unknown",
+      "text": "Coordinator decisions, 2026-12-25 (not Ryan's approval; Ryan can change any): DC1 site/backend copy, tenant adoption, newsroom hold: aim for an operations pipeline started through the admin door with a dry run and a named person's instruction, built last, design first, exact rights to the coordinator before anything granting them is merged. Secrets: settable from both CLI and connector; the connector command returns a one-time entry link, the CLI takes the value; the page is built on the M1. Least role: admin by default, editor for single-record work. Unused verbs and the ontology nine: move, schedule last; delete only finished one-off migrations. DC3: a clean dry run on all five sites plus every pin past the release is enough to delete a migration. Shared stack: door and job commands stay off there until checked for tenant safety. GW5 needing a site release is fine.",
+      "created_at": "2026-12-25T17:19:17.591218Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-25T15:41:45.067632Z",
-  "updated_at": "2026-12-25T17:18:41.429852Z",
+  "updated_at": "2026-12-25T17:19:17.603023Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
