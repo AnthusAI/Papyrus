@@ -51,6 +51,24 @@ def coerced_declaration(value: Any, words: str) -> ParityDeclaration:
     raise ParityDeclarationError(f"The MOVED entry for {words!r} is a ParityDeclaration or a mapping of its fields.")
 
 
+class UnsettledSite:
+    """The client of a command-line run that has settled no site yet, with the reason. Nothing can be read or written through it: any use raises that reason.
+    A wrapped function never sees it. It parses its flags first and settles its own site when it needs one, so its usage errors need no site."""
+
+    tenant_id = None
+    endpoint = None
+
+    def __init__(self, reason: Exception):
+        self._reason = reason
+
+    def __getattr__(self, name: str):
+        raise self._reason
+
+
+def site_is_unsettled(staff: Any) -> bool:
+    return isinstance(getattr(staff, "client", None), UnsettledSite)
+
+
 def role_of_caller(principal: Any, staff: Any) -> str:
     """The role of the person behind the call. An operator on the AWS lane and a member of the site's admin group are admins; any other staff identity is an editor.
     An agent is not asked for a role of its own: it carries its person's token, and the staff adapter describes that token."""
@@ -65,14 +83,15 @@ def _quoted(arguments: Mapping[str, Any], name: str) -> bool:
 
 
 def enforce_role_gate(principal: Any, staff: Any, declaration: ParityDeclaration, arguments: Mapping[str, Any], *, words: str, writes: bool) -> str:
-    """Refuse a call the declaration does not allow, before the handler runs; return the caller's role for the audit record."""
+    """Refuse a call the declaration does not allow, before the handler runs; return the caller's role for the audit record.
+    With no site settled there is no token to read a role from and no site to change, so an admin verb goes on to its own argument checks and its own sign-in refusal."""
     from ..command_runner import InvalidArgument, ToolForbidden
 
     role = role_of_caller(principal, staff)
     is_agent = bool(getattr(principal, "is_agent", False))
     if declaration.person_only and is_agent:
         raise ToolForbidden(f"papyrus {words} can be run only by a person, not by an agent. Ask the person to run it.")
-    if declaration.least_role == ADMIN and role != ADMIN:
+    if declaration.least_role == ADMIN and role != ADMIN and not site_is_unsettled(staff):
         raise ToolForbidden(f"papyrus {words} is for the site's admin group (admin). Ask an admin to run it.")
     if declaration.least_role == ADMIN and writes and is_agent:
         missing = [name for name in INSTRUCTION_ARGUMENTS if not _quoted(arguments, name)]

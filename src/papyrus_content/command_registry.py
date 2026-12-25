@@ -374,6 +374,8 @@ class Verb:
     # Names in local_inputs that name a file the command line WRITES from the answer: name -> the answer's path, as dotted words ("rendering.html"). The hosted tools answer with the
     # content itself, so they have no such flag; the command line writes the file and the answer says where.
     local_outputs: dict[str, str] = field(default_factory=dict)
+    # Names in local_inputs the command line must be given: as the file's path or, for a file it reads, as the text the hosted tools take instead (``<name>Text`` or the verb's body).
+    required_files: tuple[str, ...] = ()
     # An operator CLI-only verb that wraps an existing CLI function, "package.module:function" (relative to papyrus_content, or absolute). It has route="" (no
     # registered command) and lane OPERATOR_WRITE. The CLI passes the words after the verb, unparsed, to the function as a list; it returns an int or None.
     cli_function: str = ""

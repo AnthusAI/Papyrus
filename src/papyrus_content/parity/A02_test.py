@@ -126,11 +126,10 @@ def test_a_status_verb_asks_the_data_api_on_the_callers_client_and_the_command_l
 
 
 def test_a_status_verb_answers_the_same_result_on_both_surfaces_when_json_is_asked_for(monkeypatch):
-    hosted = run_hosted("assignments complete", assignment="assignment-7")
     code, printed = run_on_the_command_line(monkeypatch, ["assignments", "complete", "--assignment", "assignment-7", "--json"], FakeSite())
-    assert code == 0 and json.loads(printed)["result"] == hosted
     asked = run_hosted("assignments complete", assignment="assignment-7", json=True)
     assert asked["json"] == {"ok": True, "command": "assignments complete", "assignmentId": "assignment-7", "previousStatus": "open", "status": "completed"}
+    assert code == 0 and json.loads(printed) == asked["json"]
 
 
 def test_a_claim_names_no_assignee_so_the_server_records_the_signed_in_person_from_the_token():
