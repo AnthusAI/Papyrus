@@ -224,6 +224,8 @@ def hygiene_line(rows: list[dict[str, Any]], open_requests: list[dict[str, Any]]
     last = max(runs, key=lambda run: str(run.get("requestedAt")))
     if last["outcome"] == "failed":
         return {"state": "failed", "words": f"Hygiene: the sweep failed ({last.get('error') or last.get('outcomeReason') or 'no reason recorded'}).", "openFlags": len(flags)}
+    if last["outcome"] == "nothing" and last.get("outcomeReason") == "rung_off":
+        return {"state": "switched_off", "words": "Hygiene: the sweep is switched off, so it checked nothing.", "openFlags": len(flags)}
     if last["outcome"] == "nothing" and not flags:
         return {"state": "clean", "words": "Hygiene: clean.", "openFlags": 0}
     count = len(flags)
