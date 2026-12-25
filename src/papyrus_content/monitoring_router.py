@@ -3857,11 +3857,14 @@ def read_item_text_from_site(publication: dict, reference_id: str) -> str:
 def run_item_text_send(store, config: dict, cyclotron: CyclotronClient, *, monitor_id: str, now: float, dry_run: bool = False,
                        limit: int = DEFAULT_SENDS_PER_RUN, publication_id: str | None = None,
                        read_item_text: Callable[[dict, str], str] = read_item_text_from_site,
-                       switched_on: Callable[[], bool] | None = None, time_left: Callable[[], float] = lambda: 1e9) -> dict:
+                       switched_on: Callable[[], bool] | None = None, time_left: Callable[[], float] = lambda: 1e9,
+                       only_item_ids: frozenset[str] = frozenset(), only_reference_ids: frozenset[str] = frozenset()) -> dict:
     """Hand the lab the fuller text of delivered References, once per change of text, through its text-only `setItemText` (no model decision).
     Off unless the shared switch or the site's `sendTextToCyclotron` is on. At most `limit` deliveries are read in one run. The place reached is kept
     (`ITEMTEXTCURSOR#<publication>`), so the next run carries on after it and wraps to the start at the end, whatever the earlier outcomes were.
-    A dry run reads and counts and sends and stores nothing, cursor included."""
+    A dry run reads and counts and sends and stores nothing, cursor included. A run that names item ids or Reference ids looks only at the deliveries
+    of those and neither reads nor moves the cursor, so a list sent by hand never disturbs the hourly pass."""
+    named_only = bool(only_item_ids or only_reference_ids)
     shared_switch_on = switched_on() if switched_on is not None else text_sending_is_switched_on()
     if config["mode"] != "live" or config["decisions"] != "cyclotron":
         return {"status": "skipped", "reason": "not a live Cyclotron monitor"}
@@ -3876,9 +3879,10 @@ def run_item_text_send(store, config: dict, cyclotron: CyclotronClient, *, monit
             continue
         send = send_item_text_through(cyclotron, pid)
         cursor_key = f"ITEMTEXTCURSOR#{pid}"
-        cursor = str((store.get_any(monitor_id, cursor_key) or {}).get("after") or "")
+        cursor = "" if named_only else str((store.get_any(monitor_id, cursor_key) or {}).get("after") or "")
         deliveries = sorted(store.query_prefix(monitor_id, f"DELIV#{pid}#"), key=lambda row: row["sk"])
-        waiting = [row for row in deliveries if row["sk"] > cursor]
+        waiting = [row for row in deliveries if row["sk"] > cursor
+                   and (not named_only or row.get("itemId") in only_item_ids or row.get("referenceId") in only_reference_ids)]
         reached_end = True
         last_done = cursor
         for delivery in waiting:
@@ -3911,7 +3915,7 @@ def run_item_text_send(store, config: dict, cyclotron: CyclotronClient, *, monit
                 last_done = cursor
                 reached_end = False
                 break
-        if not dry_run and publications_done.get(pid, {}).get("state") != "not_available":
+        if not dry_run and not named_only and publications_done.get(pid, {}).get("state") != "not_available":
             store.put_any(monitor_id, {"pk": pk(monitor_id), "sk": cursor_key, "after": "" if reached_end else last_done, "updatedAt": _iso(now)})
         publications_done.setdefault(pid, {"state": "complete"})
     return {"status": "complete", "dryRun": dry_run, "counts": counts, "publications": publications_done}
@@ -4005,7 +4009,8 @@ def run_router(store, monitor_id: str = "hn", *, now: float | None = None, owner
                suggest_queue: tuple[Any, str] | None = None, write: bool = False, predict=None, story_queue: tuple[Any, str] | None = None,
                story_planner: Callable[..., dict] = plan_publication_stories, monitor_stories_spend: Any = None,
                job_id: str | None = None, plan_id: str | None = None, start_story_leads: Callable[[str], None] | None = None,
-               dry_run: bool = False, limit: int | None = None) -> dict:
+               dry_run: bool = False, limit: int | None = None,
+               item_ids: list[str] | None = None, reference_ids: list[str] | None = None) -> dict:
     now = time.time() if now is None else now
     owner, run_id = owner or uuid.uuid4().hex, run_id or uuid.uuid4().hex
     raw = store.get_router_config(monitor_id)
@@ -4052,6 +4057,9 @@ def run_router(store, monitor_id: str = "hn", *, now: float | None = None, owner
     elif task == "send-item-text":
         if publication_id is not None and publication_id not in {p["publicationId"] for p in config["publications"]}:
             return {"monitorId": monitor_id, "runId": run_id, "status": "error", "reason": f"unknown publicationId {publication_id!r} for monitor {monitor_id}"}
+        named = [*(item_ids or []), *(reference_ids or [])]
+        if any(not isinstance(name, str) or not name for name in named) or len(named) > 1000:
+            return {"monitorId": monitor_id, "runId": run_id, "status": "error", "reason": "itemIds and referenceIds are lists of at most 1000 ids in all"}
         lock_sk = "LOCK#send-item-text"
     elif publication_id is not None:
         # One publication of a per-publication task (the daily monitor-stories, the hourly auto-accept): validated against the monitor's config, and
@@ -4081,7 +4089,8 @@ def run_router(store, monitor_id: str = "hn", *, now: float | None = None, owner
             if cyclotron is None:
                 return {"monitorId": monitor_id, "runId": run_id, "status": "skipped", "reason": "not a live Cyclotron monitor"}
             done = run_item_text_send(store, config, cyclotron, monitor_id=monitor_id, now=now, dry_run=dry_run, limit=limit or DEFAULT_SENDS_PER_RUN,
-                                      publication_id=publication_id, switched_on=lambda: True, time_left=time_left)
+                                      publication_id=publication_id, switched_on=lambda: True, time_left=time_left,
+                                      only_item_ids=frozenset(item_ids or ()), only_reference_ids=frozenset(reference_ids or ()))
             return {"monitorId": monitor_id, "runId": run_id, **done}
         if task == "backfill-job-pointers":
             return {"monitorId": monitor_id, "runId": run_id, "status": "complete", **backfill_job_pointers(store, monitor_id, now)}
@@ -4397,6 +4406,7 @@ def handler(event, context):
                         publication_id=event.get("publicationId"), plan_id=event.get("planId"),
                         suggest_queue=suggest_queue_from_environment(), story_queue=story_queue_from_environment() if event.get("task") == "monitor-stories" else None,
                         write=event.get("write") is True, dry_run=event.get("dryRun") is True,
+                        item_ids=event.get("itemIds"), reference_ids=event.get("referenceIds"),
                         limit=event.get("limit") if isinstance(event.get("limit"), int) and event.get("limit") > 0 else None, monitor_stories_spend=monitor_stories_spend_for(store, event),
                         start_story_leads=lambda pid: invoke_self(context, {"task": "story-leads", "monitorId": str(event.get("monitorId") or "hn"), "publicationId": pid}),
                         fan_out=lambda pid: invoke_self(context, {**event, "publicationId": pid}))   # only false lifts the hold, and only for this invocation

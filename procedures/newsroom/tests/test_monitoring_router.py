@@ -3668,11 +3668,12 @@ def delivered(store, publication_id, reference_id, item_id):
                          "referenceId": reference_id, "itemId": item_id, "output": f"{publication_id}-relevance"})
 
 
-def text_run(table, store, cyclotron, *, texts, switched_on=True, dry_run=False, limit=200, now=6000, publication_id=None):
+def text_run(table, store, cyclotron, *, texts, switched_on=True, dry_run=False, limit=200, now=6000, publication_id=None, only_item_ids=frozenset(), only_reference_ids=frozenset()):
     config = validate_router_config(table.get_item({"pk": "MONITOR#hn", "sk": "CONFIG#router"})["Item"])
     client = CyclotronClient(config, sign=lambda m, u, b: {}, http=cyclotron.http, sleep=lambda s: None, clock=lambda: 0)
     return mr.run_item_text_send(store, config, client, monitor_id="hn", now=now, dry_run=dry_run, limit=limit, publication_id=publication_id,
-                                 read_item_text=lambda publication, reference_id: texts.get(reference_id, ""), switched_on=lambda: switched_on)
+                                 read_item_text=lambda publication, reference_id: texts.get(reference_id, ""), switched_on=lambda: switched_on,
+                                 only_item_ids=only_item_ids, only_reference_ids=only_reference_ids)
 
 
 def test_no_text_is_sent_while_both_switches_are_off(table):
@@ -3748,4 +3749,17 @@ def test_a_dry_run_does_not_move_the_place(table):
     for number in range(3):
         delivered(store, "anth-us", f"ref-{number}", f"hn-{number}")
     text_run(table, store, cyclotron, texts={f"ref-{number}": "T." for number in range(3)}, limit=2, dry_run=True, publication_id="anth-us")
+    assert not [key for key in table.items if key[1].startswith("ITEMTEXTCURSOR#")]
+
+
+def test_a_run_that_names_items_sends_only_those_and_leaves_the_hourly_cursor_alone(table):
+    store, cyclotron = setup_router(table)
+    cyclotron.set_item_text_answers["anth-us"] = (200, {"status": "saved", "itemRevision": 2})
+    for number in range(4):
+        delivered(store, "anth-us", f"ref-{number}", f"hn-{number}")
+    texts = {f"ref-{number}": "Full text." for number in range(4)}
+    dry = text_run(table, store, cyclotron, texts=texts, dry_run=True, publication_id="anth-us", only_item_ids=frozenset({"hn-1"}), only_reference_ids=frozenset({"ref-3"}))
+    assert dry["counts"]["would_send"] == 2 and cyclotron.set_item_text_bodies == []
+    named = text_run(table, store, cyclotron, texts=texts, publication_id="anth-us", only_item_ids=frozenset({"hn-1"}), only_reference_ids=frozenset({"ref-3"}))
+    assert named["counts"]["sent"] == 2 and sorted(body["payload"]["itemId"] for _, body in cyclotron.set_item_text_bodies) == ["hn-1", "hn-3"]
     assert not [key for key in table.items if key[1].startswith("ITEMTEXTCURSOR#")]
