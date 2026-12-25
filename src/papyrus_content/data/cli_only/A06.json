@@ -1,69 +1,19 @@
 {
- "item": "A06",
- "verbs": {
-  "knowledge concepts edit-aliases": {
-   "category": "move",
-   "reason": "Not moved yet: work item A06 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
-   "lane": "cli",
-   "tracked": "PPY-70a8bd"
-  },
-  "knowledge concepts import-relation-types": {
-   "category": "move",
-   "reason": "Not moved yet: work item A06 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
-   "lane": "operator-write",
-   "tracked": "PPY-70a8bd"
-  },
-  "knowledge concepts link": {
-   "category": "move",
-   "reason": "Not moved yet: work item A06 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
-   "lane": "cli",
-   "tracked": "PPY-70a8bd"
-  },
-  "knowledge concepts list-duplicates": {
-   "category": "move",
-   "reason": "Not moved yet: work item A06 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
-   "lane": "operator-write",
-   "tracked": "PPY-70a8bd"
-  },
-  "knowledge concepts list-labels": {
-   "category": "move",
-   "reason": "Not moved yet: work item A06 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
-   "lane": "cli",
-   "tracked": "PPY-70a8bd"
-  },
-  "knowledge concepts rename": {
-   "category": "move",
-   "reason": "Not moved yet: work item A06 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
-   "lane": "cli",
-   "tracked": "PPY-70a8bd"
-  },
-  "knowledge concepts write-registry": {
-   "category": "move",
-   "reason": "Not moved yet: work item A06 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
-   "lane": "operator-write",
-   "tracked": "PPY-70a8bd"
-  },
-  "knowledge proposals name-cluster": {
-   "category": "move",
-   "reason": "Not moved yet: work item A06 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
-   "lane": "operator-write",
-   "tracked": "PPY-70a8bd"
+  "item": "A06",
+  "non_local_cli_flags": {
+    "knowledge proposals list": {
+      "flags": [
+        "all"
+      ],
+      "reason": "These flags are accepted on the command line only and are not files of this machine (all lists proposals of every state.) Work item A06 gives the connector the same inputs.",
+      "tracked": "PPY-70a8bd"
+    },
+    "knowledge relations list": {
+      "flags": [
+        "all"
+      ],
+      "reason": "These flags are accepted on the command line only and are not files of this machine (all lists relations of every state.) Work item A06 gives the connector the same inputs.",
+      "tracked": "PPY-70a8bd"
+    }
   }
- },
- "non_local_cli_flags": {
-  "knowledge proposals list": {
-   "flags": [
-    "all"
-   ],
-   "reason": "These flags are accepted on the command line only and are not files of this machine (all lists proposals of every state.) Work item A06 gives the connector the same inputs.",
-   "tracked": "PPY-70a8bd"
-  },
-  "knowledge relations list": {
-   "flags": [
-    "all"
-   ],
-   "reason": "These flags are accepted on the command line only and are not files of this machine (all lists relations of every state.) Work item A06 gives the connector the same inputs.",
-   "tracked": "PPY-70a8bd"
-  }
- }
 }
