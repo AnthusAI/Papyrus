@@ -781,6 +781,7 @@ Social announcements.
 | `papyrus announcements opportunities search --query VALUE [--reference VALUE] [--request-id VALUE]` | Run one X search; list the posts and their links. | editorial | MCP and CLI |
 | `papyrus announcements blocked list` | List the Stories that qualified and are waiting. | editorial | MCP and CLI |
 | `papyrus announcements explain [--story VALUE] [--delivery VALUE]` | Why a Story was or was not announced. | editorial | MCP and CLI |
+| `papyrus announcements missed list [--days N] [--quiet-hours N]` | List the Stories that met a rule and were never announced. | editorial | MCP and CLI |
 | `papyrus announcements hashtags list <story>` | List the hashtags a Story's announcement may use. | editorial | MCP and CLI |
 | `papyrus announcements versions list <delivery> [--version N] [--candidate VALUE]` | List a Delivery's versions and candidates. | editorial | MCP and CLI |
 | `papyrus announcements save-revision <delivery> [--replaces N] [--text VALUE] [--image-key VALUE] [--candidate]` | Save a Delivery's words as the next version. | editorial | MCP and CLI |

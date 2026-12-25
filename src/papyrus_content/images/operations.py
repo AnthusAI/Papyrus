@@ -985,6 +985,19 @@ ANNOUNCEMENT_OPERATIONS: tuple[Operation, ...] = (
         notes="Read from the sparse due index, so only a Delivery with something pending is listed; one that is already overdue is on `history`. Each line is the Delivery's own line "
               "with the Stories it announces and its words.",
     ),
+    Operation(
+        "announcements_missed", ("missed", "list"), "The Stories that meet an announcement rule and have no Delivery a day after they could be announced. Lists only: it wakes nothing and posts nothing.", "read",
+        obj({"days": whole("How far back to look, in days; 14 when left out.", minimum=1), "quietHours": whole("How long a Story may wait with no Delivery before it is listed, in hours; 24 when left out.", minimum=0)}),
+        record({"since": text("The start of the window."),
+                "missed": many(record({"story": text(), "title": text(), "stars": whole(minimum=0), "channel": text(), "words": text("The rule that matches and that nothing stops it."),
+                                       "becameAnnounceableAt": {"type": ["string", "null"]}, "command": text("The command that explains this Story.")},
+                                      ("story", "title", "channel", "words", "command")))}, ("since", "missed")), (),
+        (Example({}, {"since": "2026-12-11T00:00:00Z", "missed": [{"story": "slow-water", "title": "Slow water", "stars": 5, "channel": "x",
+                                                                   "words": "Matches rule 1, the rule for articles: 5 stars or more. Nothing stops it: it is announced on x when the announce agent next runs (soft review).",
+                                                                   "becameAnnounceableAt": "2026-12-14T09:00:00Z", "command": "papyrus announcements explain --story slow-water"}]}),), group="announcements",
+        notes="Reads the published head rows newest first from the head-stage index down to the window, then each Story's answer as `explain` gives it. A line is a Story and channel whose answer is still "
+              "would_announce after the quiet period: the cause can be a failed run, a wake that never arrived or a run that found nothing to do. Nothing is woken or posted.",
+    ),
 )
 
 OPERATIONS = OPERATIONS + ANNOUNCEMENT_OPERATIONS
