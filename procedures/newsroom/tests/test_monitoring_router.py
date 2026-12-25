@@ -3806,3 +3806,81 @@ def test_a_run_that_names_items_sends_only_those_and_leaves_the_hourly_cursor_al
     named = text_run(table, store, cyclotron, texts=texts, publication_id="anth-us", only_item_ids=frozenset({"hn-1"}), only_reference_ids=frozenset({"ref-3"}))
     assert named["counts"]["sent"] == 2 and sorted(body["payload"]["itemId"] for _, body in cyclotron.set_item_text_bodies) == ["hn-1", "hn-3"]
     assert not [key for key in table.items if key[1].startswith("ITEMTEXTCURSOR#")]
+
+# --- the feedback pass in an invocation of its own ---------------------------------------------------------------------------
+
+
+def two_votes():
+    return {"reference-anth-us-101": ref("accepted", "user:sub-1"), "reference-p-apyr-us-101": ref("rejected", "user:sub-2")}
+
+
+def scheduled_run(table, store, cyclotron, references, *, start_feedback, time_left=lambda: 600, now=5000):
+    config = validate_router_config(table.get_item({"pk": "MONITOR#hn", "sk": "CONFIG#router"})["Item"])
+    client = CyclotronClient(config, sign=lambda m, u, b: {}, http=cyclotron.http, sleep=lambda s: None, clock=lambda: 0)
+    return run_router(store, "hn", now=now, cyclotron=client, appsync=lambda e: FakeAppSync(references), deliver=Delivery(),
+                      start_feedback=start_feedback, time_left=time_left)
+
+
+def feedback_posts(cyclotron):
+    return [call for call in cyclotron.posts() if call[2]["operation"] == "feedback"]
+
+
+def test_a_scheduled_run_starts_feedback_once_in_its_own_invocation_and_does_not_send_votes_itself(table):
+    store, cyclotron = delivered_table(table)
+    started = []
+    result = scheduled_run(table, store, cyclotron, two_votes(), start_feedback=lambda: started.append(1))
+    assert started == [1] and result["feedback"] == {"status": "dispatched"} and feedback_posts(cyclotron) == []
+
+
+def test_a_route_pass_that_uses_all_its_time_still_leads_to_a_complete_feedback_pass(table):
+    store, cyclotron = delivered_table(table)
+    started = []
+    scheduled_run(table, store, cyclotron, two_votes(), start_feedback=lambda: started.append(1), time_left=lambda: 0)
+    assert started == [1] and feedback_posts(cyclotron) == []
+    config = validate_router_config(table.get_item({"pk": "MONITOR#hn", "sk": "CONFIG#router"})["Item"])
+    client = CyclotronClient(config, sign=lambda m, u, b: {}, http=cyclotron.http, sleep=lambda s: None, clock=lambda: 0)
+    own_invocation = run_router(store, "hn", now=5100, task="feedback", cyclotron=client, appsync=lambda e: FakeAppSync(two_votes()), deliver=Delivery(), time_left=lambda: 600)
+    assert own_invocation["feedback"]["sent"] == 2 and own_invocation["feedback"]["stoppedBy"] is None
+
+
+def test_feedback_is_started_even_when_the_route_pass_fails(table, monkeypatch):
+    store, cyclotron = delivered_table(table)
+    started = []
+    monkeypatch.setattr(mr.Router, "sweep", lambda self: (_ for _ in ()).throw(RuntimeError("route pass failed")))
+    with pytest.raises(RuntimeError):
+        scheduled_run(table, store, cyclotron, two_votes(), start_feedback=lambda: started.append(1))
+    assert started == [1]
+
+
+def test_when_the_start_fails_the_run_does_the_feedback_pass_itself_once(table):
+    store, cyclotron = delivered_table(table)
+
+    def refuse():
+        raise OSError("cannot invoke")
+
+    result = scheduled_run(table, store, cyclotron, two_votes(), start_feedback=refuse)
+    assert result["feedback"]["sent"] == 2 and len(feedback_posts(cyclotron)) == 2
+
+
+def test_a_run_by_hand_without_a_starter_does_the_feedback_pass_itself_as_before(table):
+    store, cyclotron = delivered_table(table)
+    result = scheduled_run(table, store, cyclotron, two_votes(), start_feedback=None)
+    assert result["feedback"]["sent"] == 2
+
+
+def test_two_feedback_passes_of_one_monitor_never_overlap(table):
+    store, cyclotron = delivered_table(table)
+    assert store.acquire_router_lock("hn", "another-pass", 5000, sk=mr.FEEDBACK_LOCK_SK)
+    config = validate_router_config(table.get_item({"pk": "MONITOR#hn", "sk": "CONFIG#router"})["Item"])
+    client = CyclotronClient(config, sign=lambda m, u, b: {}, http=cyclotron.http, sleep=lambda s: None, clock=lambda: 0)
+    second = run_router(store, "hn", now=5001, task="feedback", cyclotron=client, appsync=lambda e: FakeAppSync(two_votes()), deliver=Delivery())
+    assert second["status"] == "locked" and feedback_posts(cyclotron) == []
+    inline = scheduled_run(table, store, cyclotron, two_votes(), start_feedback=None, now=5002)
+    assert inline["feedback"] == {"status": "locked"} and feedback_posts(cyclotron) == []
+
+
+def test_the_feedback_pass_does_not_hold_the_route_lock(table):
+    store, cyclotron = delivered_table(table)
+    assert store.acquire_router_lock("hn", "feedback-pass", 5000, sk=mr.FEEDBACK_LOCK_SK)
+    result = scheduled_run(table, store, cyclotron, two_votes(), start_feedback=lambda: None, now=5001)
+    assert result["status"] != "locked"

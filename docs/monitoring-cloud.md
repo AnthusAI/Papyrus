@@ -606,8 +606,13 @@ publication. It runs on its own schedule `cron(7/15 * * * ? *)` (minutes 7, 22, 
 52), offset from the collector's `rate(15 minutes)`. Independent schedules keep the
 failure domains apart (a Cyclotron outage never touches collection, and collector
 code is not redeployed with the router); the cost is up to 15 minutes of latency.
-Feedback runs in the same invocation after routing (one lock, one schedule); a
-failed feedback pass never fails routing, and `{"task":"route"}`, `{"task":"collect"}` or `{"task":"feedback"}`
+A scheduled run starts feedback in an invocation of its own, before it routes: it invokes the router function asynchronously with `{"task": "feedback"}`
+(the self-invoke the fan-out tasks already use, so no schedule, permission or stack change), so a route pass that takes all of its time, fails or times out cannot
+starve the votes, and the feedback pass has its own full time budget. The pass has its own lock, `LOCK#feedback`, so two passes of one monitor never overlap and
+send a vote twice; a scheduled run that cannot start the invocation does the pass itself after routing (under the same lock), and a run by hand (`{"task": null}`
+from an operator, without a starter) does too, so a pass runs once per scheduled run. With the template's default `RouterReservedConcurrency` of 1 the new
+invocation waits (Lambda retries a throttled asynchronous call for up to `MaximumEventAgeInSeconds`, 900) until the route run has finished, then runs with its own
+600 seconds; with 2 or more it runs beside it. A failed feedback pass never fails routing, and `{"task":"route"}`, `{"task":"collect"}` or `{"task":"feedback"}`
 limits an operator-invoked run. [Automatic acceptance](#automatic-acceptance) is not part of a routing run: it has its own hourly schedules
 and runs once per publication. A second schedule runs `{"task":"collect"}` every 2 minutes as the safety net for jobs that
 were still running when the route run ended and whose Decision Ready bell never came ([post first, then collect](#post-first-then-collect);

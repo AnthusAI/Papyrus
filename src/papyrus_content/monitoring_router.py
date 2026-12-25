@@ -125,6 +125,7 @@ def in_decision_contract(body):
     return result
 ROUTER_CONFIG_SK = "CONFIG#router"
 ROUTER_LOCK_SK = "LOCK#router"
+FEEDBACK_LOCK_SK = "LOCK#feedback"   # the feedback pass has its own lock: the route pass never holds it, and two passes of one monitor never send a vote together
 MONITOR_STORIES_LOCK_PREFIX = "LOCK#monitor-stories#"   # one lock per publication for a monitor-stories run that names one
 CYCLOTRON_STATUS_LOCK_SK = "LOCK#cyclotron-status"   # its own lock: reading status never waits for, or holds up, a routing sweep
 CYCLOTRON_STATUS_ROW_PREFIX = "CYCLOTRONSTATUS#"
@@ -4010,6 +4011,30 @@ def run_cyclotron_status(store, config: dict, cyclotron: CyclotronClient, *, mon
     return {"status": "complete", "publications": results, "reports": reports}
 
 
+def feedback_dispatch(start_feedback: Callable[[], None], config: dict) -> bool:
+    """Start this monitor's feedback pass in an invocation of its own, before the route pass uses the run's time, so a route pass that takes all of it (or
+    fails or times out) cannot starve the votes. False when nothing needs starting (not live, or feedback is off) or the start failed: the run then does the
+    pass itself after routing."""
+    if config["mode"] != "live" or not config["feedback"]:
+        return False
+    try:
+        start_feedback()
+    except Exception as error:  # noqa: BLE001 - never fail the run; the pass then runs inline
+        print(json.dumps({"feedback": "dispatch_failed", "reason": short(error)}))
+        return False
+    return True
+
+
+def run_feedback_pass(store, router, *, monitor_id: str, owner: str, now: float) -> dict:
+    """The feedback pass inside a run that did not start it elsewhere, under the feedback lock so it cannot overlap one in an invocation of its own."""
+    if not store.acquire_router_lock(monitor_id, owner, now, sk=FEEDBACK_LOCK_SK):
+        return {"status": "locked"}
+    try:
+        return router.feedback()
+    finally:
+        store.release_router_lock(monitor_id, owner, sk=FEEDBACK_LOCK_SK)
+
+
 def run_router(store, monitor_id: str = "hn", *, now: float | None = None, owner: str | None = None,
                run_id: str | None = None, task: str | None = None, cyclotron: CyclotronClient | None = None,
                appsync: Callable[[str], Any] = make_appsync_client, deliver=deliver_reference,
@@ -4024,7 +4049,8 @@ def run_router(store, monitor_id: str = "hn", *, now: float | None = None, owner
                story_planner: Callable[..., dict] = plan_publication_stories, monitor_stories_spend: Any = None,
                job_id: str | None = None, plan_id: str | None = None, start_story_leads: Callable[[str], None] | None = None,
                dry_run: bool = False, limit: int | None = None,
-               item_ids: list[str] | None = None, reference_ids: list[str] | None = None) -> dict:
+               item_ids: list[str] | None = None, reference_ids: list[str] | None = None,
+               start_feedback: Callable[[], None] | None = None) -> dict:
     now = time.time() if now is None else now
     owner, run_id = owner or uuid.uuid4().hex, run_id or uuid.uuid4().hex
     raw = store.get_router_config(monitor_id)
@@ -4048,7 +4074,7 @@ def run_router(store, monitor_id: str = "hn", *, now: float | None = None, owner
             fan_out(pid)
         print(json.dumps({{"monitor-stories": "monitorStories", "research-assignments": "researchAssignments", "story-leads": "storyLeads"}.get(task, "autoAccept"): "fanned-out", "monitorId": monitor_id, "publications": started}))
         return {"monitorId": monitor_id, "runId": run_id, "status": "fanned-out", "publications": started}
-    lock_sk = CYCLOTRON_STATUS_LOCK_SK if task == "cyclotron-status" else ROUTER_LOCK_SK
+    lock_sk = CYCLOTRON_STATUS_LOCK_SK if task == "cyclotron-status" else FEEDBACK_LOCK_SK if task == "feedback" else ROUTER_LOCK_SK
     if task == "doorbell":
         # A Decision Ready bell delivers its one job. It takes no pass-wide lock, which a route pass or collector holds for minutes:
         # the route's own claim (Router.route_claim) is what keeps it from a pass working on the same route.
@@ -4126,9 +4152,12 @@ def run_router(store, monitor_id: str = "hn", *, now: float | None = None, owner
                         max_decisions=max_decisions, hold_override=hold_override, previewer=previewer,
                         story_transport=story_transport, story_drafter=story_drafter, embedding_key=embedding_key, suggest_queue=suggest_queue, predict=predict, story_queue=story_queue, story_planner=story_planner,
                         monitor_stories_spend=monitor_stories_spend, start_story_leads=start_story_leads)
+        feedback_dispatched = task is None and start_feedback is not None and feedback_dispatch(start_feedback, config)
         outcome = (router.selected_references(source_ids) if task == "email-references" else
                    {"status": "skipped"} if task in ("feedback", "auto-accept", "monitor-stories", "story-leads", "research-assignments", "suggest-unchecked") else router.collect() if task == "collect" else router.sweep())
-        feedback = {"status": "skipped"} if task in ("route", "collect", "email-references", "auto-accept", "monitor-stories", "story-leads", "research-assignments", "suggest-unchecked") else router.feedback()
+        feedback = ({"status": "skipped"} if task in ("route", "collect", "email-references", "auto-accept", "monitor-stories", "story-leads", "research-assignments", "suggest-unchecked")
+                    else {"status": "dispatched"} if feedback_dispatched
+                    else run_feedback_pass(store, router, monitor_id=monitor_id, owner=owner, now=now) if task is None else router.feedback())
         auto_accepted = router.auto_accept(publication_id) if task == "auto-accept" else {}   # its own task: the hourly schedule fans it out, one invocation per publication
         monitor_stories = router.monitor_stories(publication_id, plan_id) if task == "monitor-stories" else {}
         story_leads = router.story_leads(publication_id) if task == "story-leads" else {}
@@ -4423,6 +4452,7 @@ def handler(event, context):
                         item_ids=event.get("itemIds"), reference_ids=event.get("referenceIds"),
                         limit=event.get("limit") if isinstance(event.get("limit"), int) and event.get("limit") > 0 else None, monitor_stories_spend=monitor_stories_spend_for(store, event),
                         start_story_leads=lambda pid: invoke_self(context, {"task": "story-leads", "monitorId": str(event.get("monitorId") or "hn"), "publicationId": pid}),
+                        start_feedback=lambda: invoke_self(context, {"task": "feedback", "monitorId": str(event.get("monitorId") or "hn")}),
                         fan_out=lambda pid: invoke_self(context, {**event, "publicationId": pid}))   # only false lifts the hold, and only for this invocation
     print(json.dumps({k: v for k, v in result.items() if k != "errors"} | {"errors": result.get("errors", [])[:3]}))
     follow_ups = plan_follow_ups(result, str(event.get("monitorId") or "hn"))
