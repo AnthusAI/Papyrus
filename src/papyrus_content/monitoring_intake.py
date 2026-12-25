@@ -26,6 +26,9 @@ def _rule_text(rule) -> str:
     return " or ".join(reasons) if reasons else "matching the monitor's filters"
 
 
+IDENTITY_LISTING_FIELDS = "id corpusId versionState versionNumber lineageId sourceUri captureState curationStatus createdAt"
+
+
 class ReferenceListing:
     """Every Reference row of a backend, read once and kept for the deliveries of one run.
 
@@ -33,18 +36,37 @@ class ReferenceListing:
     each of a run's deliveries (25 to 40 of them on a web monitor) costs that many times the table. A run reads it once; a row the run creates or
     changes is put into the copy as it happens, so one delivery sees the previous one. A row another writer adds meanwhile is not seen until the next
     run, and the id of a Reference is its address, so a second write of the same address still fails on the conditional create and reuses the row.
+
+    Only the columns the identity gate reads are listed (``IDENTITY_LISTING_FIELDS``), and the gate's index is built once and kept up to date as rows are
+    remembered, so a table of thousands of rows is neither held whole nor indexed again for each delivery. A caller that needs a matched Reference's other
+    columns reads that one row.
     """
 
     def __init__(self, client) -> None:
-        self.client = client
+        self._client = weakref.ref(client)
         self._rows: list | None = None
+        self._identity_index: IdentityIndex | None = None
         self.reads = 0
+
+    @property
+    def client(self):
+        """The client the listing reads through, held weakly: ``listing_for`` keeps the listing in a table keyed weakly by that client, and a listing that held its own key
+        would keep the client, and every row it listed, for as long as the process lives."""
+        client = self._client()
+        if client is None:
+            raise ReferenceError("the client of this listing is gone")
+        return client
 
     def rows(self) -> list:
         if self._rows is None:
-            self._rows = list(self.client.list_records("Reference"))
+            self._rows = list(self.client.list_records("Reference", fields=IDENTITY_LISTING_FIELDS))
             self.reads += 1
         return self._rows
+
+    def identity_index(self) -> IdentityIndex:
+        if self._identity_index is None:
+            self._identity_index = IdentityIndex(self.rows())
+        return self._identity_index
 
     def remember(self, row: dict) -> None:
         """Put a row the run just created or changed into the copy, replacing the one with its id."""
@@ -52,9 +74,14 @@ class ReferenceListing:
             return
         for position, held in enumerate(self._rows):
             if held.get("id") == row.get("id"):
+                if self._identity_index is not None:
+                    self._identity_index.remove(held)
+                    self._identity_index.add(row)
                 self._rows[position] = row
                 return
         self._rows.append(row)
+        if self._identity_index is not None:
+            self._identity_index.add(row)
 
 
 _LISTINGS: "weakref.WeakKeyDictionary" = weakref.WeakKeyDictionary()
@@ -169,7 +196,7 @@ class ReferenceIntake:
             raise ValueError("Multiple canonical Reference lineages match; editorial resolution is required")
         identity_match = None
         if not matches and not reference_id:
-            gate = IdentityIndex(listing)
+            gate = self.listing.identity_index() if self.listing is not None else IdentityIndex(listing)
             identity_match = gate.existing_for({"sourceUri": item.canonical_url}, corpus_id=self.monitor.corpus_id) or next(
                 (found for alias in item.aliases if (found := gate.existing_for({"sourceUri": alias}, corpus_id=self.monitor.corpus_id))), None)
             if identity_match:
@@ -189,6 +216,8 @@ class ReferenceIntake:
                    "now": provenance["observedAt"], "actor": "papyrus-monitoring-worker"}
         if matches:
             reference = max(matches, key=lambda row: row.get("versionNumber") or 1)
+            if self.listing is not None and not reference_id:
+                reference = self.client.get_record("Reference", reference["id"]) or reference
         else:
             proposed = reference_record(source, context)["expected"]
             # The catalog factory builds an import intermediate. Canonical Reference

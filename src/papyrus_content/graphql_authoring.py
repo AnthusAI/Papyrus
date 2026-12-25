@@ -1305,12 +1305,12 @@ class PapyrusGraphQLAuthoringClient:
         print(f"papyrus: the data API at {host} has no {HEAD_STAGE_KEY_FIELD} yet (the deploy that adds the head stage index); stories are written "
               "without it. After that deploy, `papyrus stories backfill-head-index --apply` fills it in.", file=sys.stderr)
 
-    def list_records(self, model_name: str, *, page_size: int = 100) -> list[dict[str, Any]]:
-        """EVERY row of the model: a whole-table read that costs one request per ``page_size`` rows (100). Outside a named sweep (`request_meter.sweep`)
+    def list_records(self, model_name: str, *, page_size: int = 100, fields: str | None = None) -> list[dict[str, Any]]:
+        """EVERY row of the model (the columns in ``fields`` when given, else the model's whole selection): a whole-table read that costs one request per ``page_size`` rows (100). Outside a named sweep (`request_meter.sweep`)
         it is logged and counted as an unbounded list; read through an index (`list_by_index`, `index_many`) instead."""
         request_meter.note_unbounded_list(model_name)
         definition = LIST_DEFINITIONS[model_name]
-        query = _list_query(definition["field"], definition["fields"])
+        query = _list_query(definition["field"], fields or definition["fields"])
         items: list[dict[str, Any]] = []
         next_token = None
         while True:

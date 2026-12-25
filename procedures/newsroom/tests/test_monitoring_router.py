@@ -1604,7 +1604,7 @@ class LabAppSync:
         self.endpoint, self.corpus_id = endpoint, corpus_id
         self.rows, self.ops = {}, []
 
-    def list_records(self, model):
+    def list_records(self, model, fields=None):
         self.ops.append(("list", model))
         if model == "KnowledgeCorpus":
             return [{"id": self.corpus_id, "role": "canonical"}]
