@@ -1946,7 +1946,10 @@ def _download_slot(slot: dict[str, Any]) -> dict[str, Any]:
 
 def create_authoring_client(tenant_id: str | None = None, *, site_tenant: bool = True) -> tuple[PapyrusGraphQLAuthoringClient, dict[str, Any]]:
     refuse_guest_auth("this command")
-    return PapyrusGraphQLAuthoringClient(tenant_id=tenant_id, site_tenant=site_tenant), {}
+    from .agent_gate.door_client import for_environment
+
+    # A process an agent's wake started has a run context: its record writes go through the site's gated write door (agent_gate/door_client.py).
+    return for_environment(PapyrusGraphQLAuthoringClient(tenant_id=tenant_id, site_tenant=site_tenant)), {}
 
 
 def model_attachment_upload_variables(attachment: dict[str, Any]) -> dict[str, Any]:
