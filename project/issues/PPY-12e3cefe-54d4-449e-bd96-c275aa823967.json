@@ -58,10 +58,22 @@
         "model": "claude-sonnet-5-5",
         "name": "board-reconcile-2026-12-25"
       }
+    },
+    {
+      "id": "0949c873-01d2-4eeb-bf07-59881663a526",
+      "author": "unknown",
+      "text": "Plan, no changes made (2026-12-25): hygiene and agent policy on Threat Intelligence and Anth.us, which have no tenant.\n\n1. What PAPYRUS_TENANT_ID changes. Every function builds a tenant client: Item, PublishedItem, MediaAsset, PublishedMediaAsset and NewsroomSection get tenant-prefixed ids and index keys; about 55 more models get a tenantId, and lists go through the tenantId index, so every untenanted row becomes invisible to every reader. The site document starts publishing tenant_id, so the signed-in CLI and connector turn tenanted too. The runner sets the tenant for the agent's own child process and keys the policy by it.\n2. What would need stamping: all of those. The five prefixed models need `content adopt-tenant-data` (it re-keys each bare NewsroomSection by creating the prefixed row and deleting the bare one). The rest need `content backfill-tenant-id`. Row counts can't be read from the cloud. The M1 gets them from the read-only dry run of each command per site.\n3. Order that never hides content: none exists. Stamping hides a row from untenanted readers the moment it is written, and setting the variable hides unstamped rows from tenanted ones. There is no dual read. The window can be shortened (dry runs, stamp, set the variable and deploy right after), not removed. Undo is not built: the section re-key deletes the bare rows, and there is no reverse command.\n4. Better: let the policy and hygiene work on an untenanted dedicated stack. The site has one owner, so its policy can be keyed by the site's own id (the brand or publication id) with no tenant. Agent runs then write untenanted rows, which is what its readers list. Work: one resolver for \"who owns the policy\" used by the schedule check (it requires tenantId today), the runner's policy gate (UnlocatedPolicy when tenantId is missing), the budget, rung and listener commands (they refuse with no tenant), spend stop and unusual-cost. All shared logic, with a behaviour spec for each. About two PRs.\n5. Do the other agents run there today? By code, the runner needs tenantId and siteBucket on the wake, and a monitor agent gets them from its router publication entry, not from the site's variable. If the entry names a tenant, the run works but its child process writes rows stamped with that tenant, which an untenanted site's readers don't list. If it names none, every run fails with no_site_policy. I can't tell which from here. The M1 should read one recent ProcedureRun on each site (does it carry a tenantId?) and the router entry's tenantId.\n\nRecommendation: option 4. No live content is touched, the risk is in code that is tested first, and it keeps one owner per dedicated stack. Do not enable hygiene on those two sites until it and the item 5 check are done.\n",
+      "created_at": "2026-12-25T19:36:54.124887Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-sonnet-5-5",
+        "name": "board-reconcile-2026-12-25"
+      }
     }
   ],
   "created_at": "2026-12-24T05:36:56.784150Z",
-  "updated_at": "2026-12-25T15:24:45.214226Z",
+  "updated_at": "2026-12-25T19:36:54.140697Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
