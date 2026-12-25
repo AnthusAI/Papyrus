@@ -218,3 +218,22 @@ def test_the_site_reconcile_takes_the_deploy_site_and_needs_no_monitoring_table_
     with patched:
         result = schedules.reconcile_site(sqs, scheduler, [{"id": "hygiene"}], "anth-us", reader=None, endpoint=DEPLOY_SITE["appsyncEndpoint"], apply=False, deploy_site=DEPLOY_SITE)
     assert result["created"] == ["agent-hygiene"]
+
+
+UNTENANTED_DEPLOY_SITE = {"publicationId": "anth-us", "appsyncEndpoint": DEPLOY_SITE["appsyncEndpoint"], "siteBucket": "anth-us-bucket", "policyOwner": "anth-us"}
+
+
+def test_a_site_with_no_tenant_ticks_with_the_owner_it_names_and_no_tenant():
+    record, schedule, patched = _site_wide_sweep_row_with_no_router_publication()
+    with patched:
+        [entry] = schedules.desired_entries([{"id": "hygiene"}], schedules.names_for("anth-us"), publication_for=lambda _record: pytest.fail("no router was asked"),
+                                            deploy_site=UNTENANTED_DEPLOY_SITE, endpoint=DEPLOY_SITE["appsyncEndpoint"], **QUEUE_AND_ROLE).values()
+    request = agent_wakes.request_from_event({"Records": [{"eventSource": "aws:sqs", "body": entry["Target"]["Input"].replace(schedules.SCHEDULED_TIME, "2026-12-26T11:00:00Z")}]})
+    assert request.get("tenantId") is None and (request["policyOwner"], request["siteBucket"]) == ("anth-us", "anth-us-bucket")
+
+
+def test_a_site_that_names_neither_a_tenant_nor_an_owner_is_still_refused():
+    record, schedule, patched = _site_wide_sweep_row_with_no_router_publication()
+    with patched, pytest.raises(schedules.ScheduleError, match="policyOwner"):
+        schedules.desired_entries([{"id": "hygiene"}], schedules.names_for("anth-us"), publication_for=lambda _record: pytest.fail("no router was asked"),
+                                  deploy_site={key: value for key, value in UNTENANTED_DEPLOY_SITE.items() if key != "policyOwner"}, **QUEUE_AND_ROLE)

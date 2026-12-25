@@ -187,7 +187,9 @@ def desired_entries(rows: Iterable[dict[str, Any]], names: Names, *, publication
             publication = {**dict(deploy_site or {}), **publication_for(record)} if names_a_router_publication else dict(deploy_site or {})
             if endpoint and publication.get("appsyncEndpoint") != endpoint:
                 raise ScheduleError(f"{agent} belongs to another site: its router publication delivers to a different endpoint.")
-            missing = [field for field in ("appsyncEndpoint", "tenantId", "siteBucket") if not publication.get(field)]
+            missing = [field for field in ("appsyncEndpoint", "siteBucket") if not publication.get(field)]
+            if not publication.get("tenantId") and not publication.get("policyOwner"):
+                missing.insert(1, "tenantId (or, for a site with no tenant, policyOwner)")
             if missing:
                 raise ScheduleError(f"{agent}: neither the router publication {publication_id} nor the deploy names {', '.join(missing)}, so the runner would refuse every tick.")
             if list_id and not site_origin:

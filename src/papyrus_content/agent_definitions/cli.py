@@ -264,7 +264,10 @@ def _deploy_site(site: str, environment) -> dict[str, str]:
     facts = {"publicationId": site, "appsyncEndpoint": environment.get("PAPYRUS_GRAPHQL_ENDPOINT"), "tenantId": environment.get("PAPYRUS_TENANT_ID"),
              "siteBucket": storage_bucket_from_amplify_outputs(), "openaiKeyParameter": environment.get("PAPYRUS_OPENAI_KEY_PARAMETER"),
              "deployApp": environment.get("AWS_APP_ID"), "deployBranch": environment.get("AWS_BRANCH")}
-    return {name: str(value).strip() for name, value in facts.items() if value and str(value).strip()}
+    named = {name: str(value).strip() for name, value in facts.items() if value and str(value).strip()}
+    if "tenantId" not in named:
+        named["policyOwner"] = site
+    return named
 
 
 def listeners_command(argv: list[str], stdout: TextIO | None = None, client_factory=None, site_store_factory=None) -> int:
