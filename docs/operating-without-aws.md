@@ -57,7 +57,9 @@ What an editor or an editor's agent does should need `papyrus login` and nothing
 |---|---|---|
 | See what is paused | `papyrus procedures pauses list` | Existing CLI and hosted tools, sign-in only |
 | Merge a duplicate Concept, change a Concept's kind | `papyrus knowledge concepts merge`, `change-kind` | Existing CLI and hosted tools, sign-in only |
-| Raise or withdraw a review request, mark steering applied, set who is told, handle reader submissions | `papyrus reviews raise`, `withdraw`, `mark-applied`, `set-recipients`, `list-submissions`, `mark-submission-handled`, AWS credentials | Editorial lane with a server check (PPY-1f0e1e) |
+| Raise or withdraw a review request, mark steering applied, set who is told, list reader submissions | `papyrus reviews raise`, `withdraw`, `mark-applied`, `set-recipients`, `list-submissions`, AWS credentials | Editorial lane with a server check (PPY-1f0e1e) |
+| Mark a reader submission handled | `papyrus reviews mark-submission-handled` | Existing CLI and hosted tools, sign-in only, for editors and admins: the staff door writes it |
+| Apply a finished reporting packet to an Assignment | `papyrus assignments apply-reporting-packet` | Existing CLI and hosted tools, sign-in only, for editors and admins: the staff door writes the packet's Message |
 | Create or change an automation | `papyrus procedures create-automation`, `update-automation`, AWS credentials | Editorial lane with a server check (PPY-1f0e1e) |
 | Label a Reference, save one as a draft article, merge identifiers that name one work | `papyrus references add-label`, `remove-label`, `promote-to-article`, `merge-duplicate-identifiers`, AWS credentials | Editorial lane with a server check (PPY-1f0e1e) |
 | Send steering and corpus files to the site | `aws s3 cp` and `aws s3 sync` | New CLI over the upload slots (PPY-cdd930) |

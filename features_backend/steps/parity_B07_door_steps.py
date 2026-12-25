@@ -76,6 +76,12 @@ def step_door_editor(context, surface):
     _mark(context, Principal("staff", "edie@example.test"), surface, site_admin=False)
 
 
+@when("a B07 door account in no staff group marks the submission handled")
+def step_door_no_group(context):
+    context.b07_door_site.identity = person("rita")
+    _mark(context, Principal("staff", "rita@example.test"), "the hosted tools", site_admin=False)
+
+
 @then('the B07 door submission is handled by "{label}"')
 def step_door_handled(context, label):
     submission = context.b07_door_site.world.messages["form-1"]

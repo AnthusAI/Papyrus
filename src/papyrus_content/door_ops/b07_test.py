@@ -43,8 +43,14 @@ def test_the_caller_cannot_name_who_handled_it(world):
     assert world.updates == []
 
 
-def test_an_editor_is_refused_for_now(world):
-    assert mark(world, person("edie", "editor"))["error"] == "not_authorized"
+def test_an_editor_marks_it_handled_and_is_named_from_the_token(world):
+    assert mark(world, person("edie", "editor"))["ok"] is True
+    assert json.loads(world.updates[0]["metadata"])["handledBy"] == "edie@example.test"
+
+
+def test_an_account_in_no_staff_group_is_refused(world):
+    refusal = mark(world, person("rita"))
+    assert (refusal["error"], refusal["message"]) == ("not_authorized", "Only a site's editors and admins may use this door.")
     assert world.updates == []
 
 

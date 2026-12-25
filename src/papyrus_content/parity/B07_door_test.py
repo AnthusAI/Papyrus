@@ -15,6 +15,7 @@ from .audit import audit_captured
 
 WORDS = B07_door.MARK_HANDLED_WORDS
 ADMIN_PERSON = Principal("staff", "ada@example.test")
+EDITOR_PERSON = Principal("staff", "edie@example.test")
 ADMIN_AGENT = Principal("staff", "agent-1", is_agent=True, delegated_by="ada@example.test")
 OPERATOR = Principal("staff", "operator", is_operator=True)
 INSTRUCTION = {"onInstructionOf": "Ada", "quote": "Mark that one done"}
@@ -100,11 +101,8 @@ def test_a_dry_run_and_a_handled_submission_never_open_the_door():
     assert site.door_calls == []
 
 
-def test_an_agent_is_recorded_as_acting_for_the_person_and_quotes_the_instruction():
+def test_an_agent_is_recorded_as_acting_for_the_person_with_the_instruction_it_quotes():
     site = SiteWithTheRealStaffDoor()
-    with pytest.raises(InvalidArgument, match="quotes whose instruction"):
-        run(ADMIN_AGENT, site)
-    assert site.door_calls == []
     with audit_captured() as records:
         run(ADMIN_AGENT, site, **INSTRUCTION)
     started = next(record for key, record in site.world.records.items() if key.endswith("/started.json"))
@@ -112,13 +110,17 @@ def test_an_agent_is_recorded_as_acting_for_the_person_and_quotes_the_instructio
     assert (records[0]["person"], records[0]["agentSubject"], records[0]["outcome"]) == ("ada@example.test", "agent-1", "done")
 
 
-def test_an_editor_is_refused_before_the_door_and_by_the_door():
+@pytest.mark.parametrize("through", ["cli", None])
+def test_an_editor_marks_a_submission_handled_under_their_own_name(through):
     site = SiteWithTheRealStaffDoor(person("edie", "editor"))
-    with pytest.raises(ToolForbidden, match="admin group"):
-        run(ADMIN_PERSON, site, site_admin=False)
-    assert site.door_calls == []
-    with pytest.raises(ToolForbidden, match="admin"):
-        run(ADMIN_PERSON, site)
+    assert run(EDITOR_PERSON, site, through=through, site_admin=False)["exitCode"] == 0
+    assert handled_metadata(site)["handledBy"] == "edie@example.test" and site.direct_updates == []
+
+
+def test_an_account_in_no_staff_group_is_refused_in_plain_words():
+    site = SiteWithTheRealStaffDoor(person("rita"))
+    with pytest.raises(ToolForbidden, match="Only a site's editors and admins may use this door"):
+        run(Principal("staff", "rita@example.test"), site, site_admin=False)
     assert site.world.updates == []
 
 

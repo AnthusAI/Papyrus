@@ -74,5 +74,5 @@ papyrus reviews mark-submission-handled --message-id form-<id> --note "answered 
 
 A submission is a message from a person, so "handled" is recorded on that same Message: `reviews mark-submission-handled` sets its `status`
 to `handled` and keeps `handledAt`, `handledBy` and `handledNote` in its metadata. It writes no second Message (Messages come
-only from people). It needs an admin's sign-in (`papyrus login`) and no AWS credentials: the site's staff door makes the
+only from people). It needs an editor's or an admin's sign-in (`papyrus login`) and no AWS credentials: the site's staff door makes the
 change and records the signed-in person as `handledBy`. `list` hides handled submissions unless `--status handled|all`.

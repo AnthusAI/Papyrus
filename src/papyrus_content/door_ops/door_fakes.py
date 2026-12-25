@@ -1,4 +1,4 @@
-"""In-memory services for the doors' tests and Gherkin steps: a hold, a create-only audit store and a site API holding Messages, References and their attachments."""
+"""In-memory services for the doors' tests and Gherkin steps: a hold, a create-only audit store and a site API holding Assignments, Messages, References and their attachments."""
 from __future__ import annotations
 
 import copy
@@ -23,14 +23,23 @@ class DoorWorld:
     def __init__(self) -> None:
         self.hold: Any = {"held": False, "since": None}
         self.records: dict[str, dict[str, Any]] = {}
+        self.assignments: dict[str, dict[str, Any]] = {}
         self.messages: dict[str, dict[str, Any]] = {}
         self.references: dict[str, dict[str, Any]] = {}
         self.attachments: dict[str, dict[str, Any]] = {}
         self.attachment_writes: list[tuple[str, dict[str, Any]]] = []
+        self.created_messages: list[dict[str, Any]] = []
         self.updates: list[dict[str, Any]] = []
         self.logged: list[dict[str, Any]] = []
         self.record_failure: Exception | None = None
         self.concurrent_change = False
+
+    def add_assignment(self, assignment_id: str, **fields: Any) -> None:
+        self.assignments[assignment_id] = {"id": assignment_id, "assignmentTypeKey": "reporting.candidate", "queueKey": "reporting", "status": "open", **fields}
+
+    def add_reporting_packet(self, message_id: str, **fields: Any) -> None:
+        self.messages[message_id] = {"id": message_id, "messageKind": "reporting_context_packet", "messageDomain": "assignment_work", "status": "active",
+                                     "summary": "An earlier packet", "authorLabel": "ada@example.test", "updatedAt": "2026-12-01T00:00:00Z", **fields}
 
     def add_submission(self, message_id: str, **fields: Any) -> None:
         self.messages[message_id] = {"id": message_id, "messageKind": "form_submission", "status": "active", "summary": "A question", "content": "Hello",
@@ -53,10 +62,16 @@ class DoorWorld:
         self.records[key] = copy.deepcopy(record)
 
     def get_record(self, model: str, record_id: str) -> dict[str, Any] | None:
-        rows = {"Message": self.messages, "Reference": self.references, "ReferenceAttachment": self.attachments}[model]
+        rows = {"Assignment": self.assignments, "Message": self.messages, "Reference": self.references, "ReferenceAttachment": self.attachments}[model]
         return copy.deepcopy(rows.get(record_id))
 
     def create_record_if_absent(self, model: str, payload: dict[str, Any]) -> bool:
+        if model == "Message":
+            if self.concurrent_change or payload["id"] in self.messages:
+                return False
+            self.messages[payload["id"]] = copy.deepcopy(payload)
+            self.created_messages.append(copy.deepcopy(payload))
+            return True
         assert model == "ReferenceAttachment"
         if self.concurrent_change or payload["id"] in self.attachments:
             return False

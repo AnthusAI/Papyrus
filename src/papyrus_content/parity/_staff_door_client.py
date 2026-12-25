@@ -5,16 +5,20 @@ is acting for the person, and whose words it followed.
 """
 from __future__ import annotations
 
+import contextvars
 import json
 import uuid
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any, Mapping
+
+from .roles import INSTRUCTION_ARGUMENTS
 
 STAFF_OPERATION_MUTATION = """
 mutation RunStaffOperation($op: String!, $input: AWSJSON, $requestId: String!, $onInstructionOf: String, $quote: String, $actorKind: String) {
   staffOperation(op: $op, input: $input, requestId: $requestId, onInstructionOf: $onInstructionOf, quote: $quote, actorKind: $actorKind)
 }
 """
+OPTIONAL_INSTRUCTION = {name: {"type": "string", "minLength": 1} for name in INSTRUCTION_ARGUMENTS}
 FORBIDDEN_CODES = ("not_authorized", "person_required", "newsroom_on_hold")
 SIGNS_OF_A_BACKEND_WITHOUT_THE_DOOR = ("FieldUndefined", "Cannot query field", "Unknown field")
 
@@ -30,6 +34,38 @@ class DoorActor:
 
 def actor_of_call(principal: Any, arguments: Mapping[str, Any]) -> DoorActor:
     return DoorActor("agent" if getattr(principal, "is_agent", False) else "person", arguments.get("onInstructionOf"), arguments.get("quote"))
+
+
+_ACTOR_AT_THE_DOOR: contextvars.ContextVar[DoorActor | None] = contextvars.ContextVar("papyrus_actor_at_the_staff_door", default=None)
+
+
+def actor_at_the_door() -> DoorActor | None:
+    """Who the running verb asks the door for, or None when it runs with AWS credentials and writes directly."""
+    return _ACTOR_AT_THE_DOOR.get()
+
+
+def _runs_with_aws_credentials(staff: Any) -> bool:
+    from ..user_auth_mode import iam_requested
+
+    return getattr(staff, "through", None) == "cli" and iam_requested()
+
+
+def move_verb_through_the_staff_door(verb: Any, declaration: Any) -> Any:
+    """Move a wrapped verb whose function asks ``actor_at_the_door`` how to write. The door admits a person's token and never an AWS role, so AWS credentials on the command
+    line keep the direct write. An agent of an editor may say whose instruction it followed and quote it, and the door records both."""
+    from .adapter import move_wrapped_verb
+
+    move = move_wrapped_verb(verb, declaration)
+
+    def handler(staff, principal, **arguments):
+        token = _ACTOR_AT_THE_DOOR.set(None if _runs_with_aws_credentials(staff) else actor_of_call(principal, arguments))
+        try:
+            return move.handler(staff, principal, **arguments)
+        finally:
+            _ACTOR_AT_THE_DOOR.reset(token)
+
+    handler.plan = move.handler.plan
+    return replace(move, handler=handler, command=replace(move.command, optional={**move.command.optional, **OPTIONAL_INSTRUCTION}))
 
 
 def _refusal(code: str, message: str) -> Exception:

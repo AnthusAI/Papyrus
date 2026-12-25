@@ -125,6 +125,7 @@ OPERATIONS = (
         summary="Mark one public form submission handled, with an optional note.",
         handler=mark_submission_handled,
         input_rule={"messageId": TextField(required=True), "note": TextField(max_length=2000)},
+        least_role=EDITOR,
         tenant_safe=True,
         grants=(DeclaredGrant("appsync:GraphQL", "site-api:Query/getMessage"), DeclaredGrant("appsync:GraphQL", "site-api:Mutation/updateMessage")),
     ),
