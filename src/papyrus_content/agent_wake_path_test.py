@@ -71,3 +71,27 @@ def test_catch_up_never_sends_a_second_start_for_a_paid_agent_whose_quiet_window
         assert due == "2026-12-25T15:36:00Z" and pending["asked"] == wake_gate.quiet_timer_of(request)
     else:
         assert due is None and pending == {}
+
+
+MODEL_KEY_PARAMETER = "/amplify/shared/site/OPENAI_API_KEY"
+SITE_NAMING_A_MODEL_KEY = feed.Site(publication_id="site", appsync_endpoint="https://example.test/graphql", tenant_id="tenant-1", site_bucket="bucket-1",
+                                    openai_key_parameter=MODEL_KEY_PARAMETER)
+
+
+@pytest.mark.parametrize("definition, listened", [case for case in listened_changes() if case.values[0].data["paid"]])
+def test_a_paid_agents_quiet_timer_and_the_wake_it_sends_keep_the_model_key_the_feed_named(definition, listened):
+    from papyrus_content import follow_up_timers
+
+    request = next(request for request in feed.wakes_for(change_matching(listened), INDEX, SITE_NAMING_A_MODEL_KEY)
+                   if request["trigger"]["automationId"] == AUTOMATION_NAME_OF[definition.id])
+    held_gate = gate()
+    held_gate.release(request, lambda sent: None)
+    _kind, record_id, due_at, owner, base, waiting_for = held_gate.timers.set[0]
+    assert base["openaiKeyParameter"] == MODEL_KEY_PARAMETER
+    wake = follow_up_timers.follow_up_request(base, owner=owner, record_id=record_id, due_at=due_at, waiting_for=waiting_for)
+    assert wake["openaiKeyParameter"] == MODEL_KEY_PARAMETER and wake["siteBucket"] == "bucket-1"
+
+
+def test_a_site_that_names_no_model_key_makes_wakes_that_carry_none():
+    request = feed.wakes_for(change_matching(EVERY_DEFINITION_A_SITE_REGISTERS[0].data["wakes"]["changes"][0]), INDEX, SITE)[0]
+    assert "openaiKeyParameter" not in request
