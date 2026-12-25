@@ -136,6 +136,7 @@ def move_wrapped_verb(wrapped_verb: Verb, declaration: ParityDeclaration | None 
     def handler(staff, principal, **arguments):
         return run_wrapped(plan, staff, arguments)
 
+    handler.plan = plan
     return WrappedMove(wrapped_verb.words, declaration, command, moved_verb, handler_name, handler)
 
 

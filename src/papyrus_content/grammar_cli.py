@@ -202,7 +202,10 @@ def _principal(verb: Verb, choice, arguments: dict[str, Any]):
     # An editorial verb never takes an operator branch, so the CLI and the hosted tool give the same result; only the operator-only flags a verb lists
     # in cli_flags (checked against the operator schema) make the principal an operator's.
     uses_operator_flags = bool(arguments) and any(name in arguments for name in verb.cli_flags if name not in verb.local_inputs)
-    return Principal("staff", subject or "cli", is_operator=(operator and verb.lane != EDITORIAL) or uses_operator_flags)
+    from .command_registry import PARITY
+
+    operator_lane_is_kept = verb.lane != EDITORIAL or verb.words in PARITY.declarations
+    return Principal("staff", subject or "cli", is_operator=(operator and operator_lane_is_kept) or uses_operator_flags)
 
 
 def _site_host(choice) -> str:
@@ -378,7 +381,9 @@ def _run_verb(parsed: Run, args: list[str], tokens: list[str], *, enforce_root_g
     except Exception:   # noqa: BLE001 - a hint is advice; the result stands without it
         hints = []
     _print_result(verb, result, parsed.arguments, as_json, out, hints)
-    return 1 if isinstance(result, dict) and result.get("ok") is False else 0   # a check that found problems (figures check, figures render) exits 1
+    if isinstance(result, dict) and isinstance(result.get("exitCode"), int) and not isinstance(result.get("exitCode"), bool) and result["exitCode"]:
+        return result["exitCode"]
+    return 1 if isinstance(result, dict) and result.get("ok") is False else 0   # a check that found problems (figures check, figures render) exits 1; a moved verb keeps its own exit code
 
 
 def _refusal_hints(error: BaseException, verb: Verb, arguments: dict, principal) -> list[dict]:
