@@ -8,6 +8,7 @@ import { agentPolicySchemaDefinitions } from "../functions/agent-policy/schema";
 import { automationViewSchemaDefinitions } from "../functions/automation-view/schema";
 import { imageService } from "../functions/image-service/resource";
 import { imageServiceSchemaDefinitions } from "../functions/image-service/schema";
+import { staffOperationsSchemaDefinitions } from "../staff-operations/schema";
 import { proposalActionsSchemaDefinitions } from "../functions/proposal-actions/schema";
 import { messageActionsSchemaDefinitions } from "./message-actions";
 import { profileActionsSchemaDefinitions } from "./profile-actions";
@@ -3244,6 +3245,7 @@ const definitions = {
   ...automationViewSchemaDefinitions,
   ...announcementsSchemaDefinitions,
   ...agentPolicySchemaDefinitions,
+  ...staffOperationsSchemaDefinitions,
   ...imageServiceSchemaDefinitions,
   ...proposalActionsSchemaDefinitions,
   ...messageActionsSchemaDefinitions,
