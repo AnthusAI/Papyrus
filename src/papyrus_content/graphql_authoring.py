@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import contextlib
+import contextvars
 from concurrent.futures import ThreadPoolExecutor
 import json
 import os
@@ -1944,7 +1945,24 @@ def _download_slot(slot: dict[str, Any]) -> dict[str, Any]:
     return slot
 
 
+_CALLER_CLIENT: contextvars.ContextVar[Any] = contextvars.ContextVar("papyrus_caller_client", default=None)
+
+
+@contextlib.contextmanager
+def caller_client(client: Any):
+    """Within this context, ``create_authoring_client`` hands out ``client`` (the caller's own sign-in) and reads neither the environment nor any sign-in file.
+    The value lives in the context of the running thread or task, so two calls in one warm process never see each other's client."""
+    token = _CALLER_CLIENT.set(client)
+    try:
+        yield client
+    finally:
+        _CALLER_CLIENT.reset(token)
+
+
 def create_authoring_client(tenant_id: str | None = None, *, site_tenant: bool = True) -> tuple[PapyrusGraphQLAuthoringClient, dict[str, Any]]:
+    caller = _CALLER_CLIENT.get()
+    if caller is not None:
+        return caller, {}
     refuse_guest_auth("this command")
     from .agent_gate.door_client import for_environment
 

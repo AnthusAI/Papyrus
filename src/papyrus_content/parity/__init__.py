@@ -25,7 +25,7 @@ from .roles import (ADMIN, EDITOR, ParityDeclaration, ParityDeclarationError, co
                     role_of_caller)
 
 PARITY_PACKAGE = "papyrus_content.parity"
-SUPPORT_MODULES = frozenset({"roles", "audit"})
+SUPPORT_MODULES = frozenset({"roles", "audit", "adapter"})
 REQUIRED_NAMES = ("MOVED", "COMMANDS", "VERBS", "HANDLERS")
 INSTRUCTION_RULES = {"onInstructionOf": {"type": "string", "minLength": 1}, "quote": {"type": "string", "minLength": 1}}
 
