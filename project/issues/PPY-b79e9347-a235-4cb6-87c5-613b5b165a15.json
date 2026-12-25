@@ -1,0 +1,25 @@
+{
+  "id": "PPY-b79e9347-a235-4cb6-87c5-613b5b165a15",
+  "title": "The connector attaches a PDF to a Reference",
+  "type": "task",
+  "status": "in_progress",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": null,
+  "labels": [],
+  "dependencies": [
+    {
+      "target": "PPY-9f1a978c-bd25-4771-bbfd-6785384ee367",
+      "type": "relates-to"
+    }
+  ],
+  "comments": [],
+  "created_at": "2026-12-25T15:47:06.447862Z",
+  "updated_at": "2026-12-25T15:47:06.447862Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {},
+  "description": "Found 2026-12-25 on Machines on Machines: a long OpenAI report's PDF could not be attached through the connector, so the Reference kept text cut off at 45,589 characters. PPY-9f1a978c fixed the upload function only; no command used it.\n\nDone here: references uploads create (slot) and references attach-pdf (--upload on the connector, --file on the command line, --dry-run), through the editor's own upload and correctReferenceCapture, same 8 MB ceiling, editors only, tenant checked, unreadable PDFs deleted. files request --accept pdf --reference answers with the command. A thin capture's intake answer says to attach the PDF.\n\nStill open: the upload view (lib/mcp/views/upload.ts) does not draw PDFs; for the Mac session it needs a PDF mode for target.kind pdf: accept application/pdf, 8 MB limit, no credit fields, steps references uploads create, PUT, references attach-pdf --upload; PPY-1fe2e574 covers pasted text. Done when a real PDF is attached to the MoM Reference with the released connector."
+}

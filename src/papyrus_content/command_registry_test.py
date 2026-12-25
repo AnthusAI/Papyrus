@@ -868,6 +868,7 @@ DOMAIN_VERBS = {
     "coverage": "what the newsroom has already published or is drafting about a lead, found by keywords, shared References and topic clusters: a read that is neither a search of one field nor a list of one kind of record (PPY-1ef7bb)",
     "adopt": "make a candidate Concept an accepted one: neither create nor approve",
     "assemble": "make or refill one list's coming issue now, the assembler's own run: a draft Announcement and email Delivery filled from the Stories that qualify; neither a create nor an update of one record (PPY-dc5d9e)",
+    "attach-pdf": "store an uploaded PDF as an attachment of a Reference and replace its captured text with the PDF's text: neither a create of the attachment alone nor an update of the text",
     "request": "ask a person for a file the agent could not fetch: it reads and writes nothing",
     "apply": "put a chosen picture on a Story: it changes the Story, not the picture",
     "check-lenses": "run the four review lenses' checks on a Story's current version: neither a check of one thing nor a list of findings of one kind",

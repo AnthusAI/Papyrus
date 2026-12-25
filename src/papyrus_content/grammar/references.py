@@ -8,7 +8,7 @@ from ._wrapped import wrapped
 INSTRUCTION_HELP = ("When a person asked for this, --on-instruction-of names them and --quote gives their words: with both, the decision counts as that person's, so it teaches the Cyclotron. "
                     "Both are optional; without them an agent's decision on the hosted tools is its own and teaches nothing.")
 
-GROUP = Group("references", "Daily & Discovery", "Sources the newsroom has collected, to accept or reject.", ("Discover", "Curate", "Links", "Intake", "Text & metadata", "Classify & prove", "Maintain"), cli_migrated=True, sub_nouns={"text": "A Reference's captured text.", "concepts": "The Concepts a Reference is tagged with.", "related": "The References a Reference is linked to."})
+GROUP = Group("references", "Daily & Discovery", "Sources the newsroom has collected, to accept or reject.", ("Discover", "Curate", "Links", "Intake", "Text & metadata", "Classify & prove", "Maintain"), cli_migrated=True, sub_nouns={"text": "A Reference's captured text.", "concepts": "The Concepts a Reference is tagged with.", "related": "The References a Reference is linked to.", "uploads": "Upload addresses for a Reference's PDF."})
 
 VERBS: tuple[Verb, ...] = (
     Verb("references:show", "references", "show", "Discover", "Read one Reference with its version-id and revision.",
@@ -19,6 +19,19 @@ VERBS: tuple[Verb, ...] = (
          "Read the text the newsroom captured for a Reference, a slice at a time. --offset is where to start (default 0) and --length how many characters to return (1 to 50000, default 20000). "
          "The answer says the total length, whether the capture was cut short, and the offset to pass next. A Reference with no captured text says so.",
          ("papyrus references text show ref-123", "papyrus references text show ref-123 --offset 20000 --length 20000"), positionals=(ID,), sub_noun="text"),
+    Verb("references:uploads-create", "references", "create", "Text & metadata", "Ask for an upload address for a Reference's PDF.",
+         "Ask for a private upload address for one PDF of a Reference. Give the file's --filename, its length in --bytes (at most 8 MB) and its --sha256. The answer has the address, the headers to send "
+         "with it, and an upload id; the address is good for ten minutes and for exactly that length. PUT the file there, then run references attach-pdf --upload. On the command line, "
+         "references attach-pdf --file does all of this.",
+         ("papyrus references uploads create ref-123 --filename report.pdf --bytes 2097152 --sha256 0f3a0f3a0f3a0f3a0f3a0f3a0f3a0f3a0f3a0f3a0f3a0f3a0f3a0f3a0f3a0f3a",),
+         positionals=(ID,), flags={"byteSize": "bytes"}, sub_noun="uploads", sign_in_only=True),
+    Verb("references:attach-pdf", "references", "attach-pdf", "Text & metadata", "Attach a PDF to a Reference and use its full text.",
+         "Store a PDF as an attachment of the Reference and replace its captured text with the PDF's full text, read by the same extractor as the newsroom's Upload PDF button, with the same size limit "
+         "(8 MB), editors-only permission and tenant check. Give --upload, the upload id from references uploads create after you put the file to its address. On the command line, --file PATH "
+         "instead takes the PDF from this machine and does the whole thing in one command. --dry-run checks the file and the Reference and changes nothing. A file that is not a PDF, or has no "
+         "text (a scan), is refused and its upload deleted. Read the result with references text show.",
+         ("papyrus references attach-pdf ref-123 --upload reference-pdf-upload-...", "papyrus references attach-pdf ref-123 --file report.pdf", "papyrus references attach-pdf ref-123 --file report.pdf --dry-run"),
+         positionals=(ID,), flags={"dryRun": "dry-run"}, cli_flags={"file": "file"}, local_inputs=("file",), sign_in_only=True),
     Verb("references:create", "references", "create", "Curate", "Add a source by its address; it is approved at once.",
          "Add a web address as a Reference. A source added by hand is approved at once and never waits in the pending queue; --stars also rates it (1 to 5) and --section files it in a section (a title, slug or id). "
          "--title and --rationale are required: say what the source is and why it belongs. An address that is already a Reference is not added twice; if it was waiting for approval it is approved. "

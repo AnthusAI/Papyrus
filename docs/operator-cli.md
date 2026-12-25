@@ -351,6 +351,8 @@ Sources the newsroom has collected, to accept or reject.
 | --- | --- | --- | --- |
 | `papyrus references show <id>` | Read one Reference with its version-id and revision. | editorial | MCP and CLI |
 | `papyrus references text show <id> [--offset N] [--length N]` | Read a slice of a Reference's captured text. | editorial | MCP and CLI |
+| `papyrus references uploads create <id> --filename VALUE --bytes N --sha256 VALUE` | Ask for an upload address for a Reference's PDF. | editorial | MCP and CLI |
+| `papyrus references attach-pdf <id> [--upload VALUE] [--dry-run]` | Attach a PDF to a Reference and use its full text. | editorial | MCP and CLI |
 | `papyrus references create <url> --title VALUE --rationale VALUE [--stars N] [--section VALUE]` | Add a source by its address; it is approved at once. | editorial | MCP and CLI |
 | `papyrus references approve <id> --version-id VALUE --revision VALUE [--note VALUE] [--reason-code duplicate|low_quality|other|out_of_scope|policy_exclusion|provenance|unavailable] [--on-instruction-of VALUE] [--quote VALUE]` | Accept a Reference into the newsroom's sources. | editorial | MCP and CLI |
 | `papyrus references reject <id> --version-id VALUE --revision VALUE --note VALUE [--reason-code duplicate|low_quality|other|out_of_scope|policy_exclusion|provenance|unavailable] [--on-instruction-of VALUE] [--quote VALUE]` | Reject a Reference, with a reason. | editorial | MCP and CLI |
@@ -962,7 +964,7 @@ Ask a person for a file you could not fetch.
 
 | Command | What it does | Lane | Where |
 | --- | --- | --- | --- |
-| `papyrus files request --purpose VALUE --accept VALUE --image-type VALUE [--story VALUE] [--reference VALUE]` | Ask the person for a file you could not fetch. | editorial | MCP and CLI |
+| `papyrus files request --purpose VALUE --accept VALUE [--image-type VALUE] [--story VALUE] [--reference VALUE]` | Ask the person for a file you could not fetch. | editorial | MCP and CLI |
 <!-- /generated:commands:files -->
 
 ### sites
