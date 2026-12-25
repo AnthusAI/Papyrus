@@ -83,7 +83,9 @@ from .email_submission_authorization import (
 from .policy_location import policy_location
 from .cyclotron_contract_names import answer_says_binding_changed
 from .cyclotron_machine_answers import CriteriaPending, OperationNotAvailable, answer_says_criteria_are_pending, answer_says_operation_is_unknown
-from .cyclotron_rubric import (FAILED, NO_RUBRIC, UNCHANGED, doctrine_from_context, prime_rubric_for_publication, priming_is_switched_on, rubric_from_sources,
+from .cyclotron_rubric_writer import (MODEL as RUBRIC_MODEL, RESPONSIBILITY as RUBRIC_RESPONSIBILITY, ROW_PREFIX as RUBRIC_TEXT_ROW_PREFIX, RubricNotWritten, sources_bundle,
+                                      sources_fingerprint, write_with_model as write_rubric_with_model)
+from .cyclotron_rubric import (FAILED, NO_RUBRIC, UNCHANGED, doctrine_from_context, prime_rubric_for_publication, priming_is_switched_on,
                                rubric_row_sort_key, text_fingerprint)
 from .cyclotron_item_text import (DEFAULT_SENDS_PER_RUN, FAILED as TEXT_FAILED, ITEM_NOT_RECEIVED_DETAIL, ITEM_NOT_RECEIVED_STATUS, TEXT_FIELDS_DIFFER_DETAIL, ItemNotReceived, LabRefused, TextFieldsDiffer, item_text_row_sort_key,
                                   send_item_text, sending_is_switched_on as text_sending_is_switched_on)
@@ -3807,18 +3809,53 @@ def prime_rubric_through(cyclotron: CyclotronClient, publication_id: str):
     return send
 
 
-def write_rubric_from_site(publication: dict) -> str:
+def read_rubric_sources_from_site(publication: dict) -> dict:
+    """The site's mission, policies and enabled sections' guidance as the rubric writer sees them; empty when the site has no mission or policy."""
     from .editorial_context import resolve_editorial_context
     endpoint = publication["appsyncEndpoint"]
     pack = resolve_editorial_context(make_appsync_client(endpoint, None), endpoint=endpoint,
                                      publication_key=publication["corpusKey"], optional_publication_doctrine=True)
     rows = make_appsync_client(endpoint, publication.get("tenantId")).list_by_index("newsroomSectionsByEnabledStatus", "enabled")
     sections = sorted((row for row in rows if row.get("enabled") is not False), key=lambda row: (int(row.get("sortOrder") or 0), str(row["id"])))
-    return rubric_from_sources(doctrine=doctrine_from_context(pack), sections=sections)
+    return sources_bundle(doctrine_from_context(pack), sections)
+
+
+def stored_model_rubric_writer(store, monitor_id: str, *, now: float, read_sources: Callable[[dict], dict] = read_rubric_sources_from_site,
+                               transport_factory: Callable[[], Callable | None] = lambda: lambda_story_transport(),
+                               spend_factory: Callable[[], Any] | None = None) -> Callable[[dict], str]:
+    """The rubric of a publication: the stored one while the site's source texts are unchanged, otherwise one model call, checked, stored and counted against the site's budget.
+    Preview, send and the hourly pass all read this one saved text, so the request id stays the same until the sources change."""
+    def write(publication: dict) -> str:
+        bundle = read_sources(publication)
+        if not bundle:
+            return ""
+        fingerprint = sources_fingerprint(bundle)
+        row_key = RUBRIC_TEXT_ROW_PREFIX + publication["publicationId"]
+        row = store.get_any(monitor_id, row_key)
+        if row and row.get("sourceFingerprint") == fingerprint and row.get("rubric"):
+            return str(row["rubric"])
+        transport = transport_factory()
+        if transport is None:
+            raise RubricNotWritten("no model key is configured for the router, so no rubric was written")
+        from .monitor_stories_spend import MonitorStoriesSpend, RunSpend
+        spend = spend_factory() if spend_factory is not None else MonitorStoriesSpend.from_environment(store.table)
+        client = make_appsync_client(publication["appsyncEndpoint"], publication.get("tenantId"))
+        stop, site = spend.stop_before_paid_work(publication, client, RUBRIC_RESPONSIBILITY)
+        if stop is not None:
+            raise RubricNotWritten(f"paid work is stopped for this site ({stop.reason_code}): {stop.reason}")
+        rubric, usage = write_rubric_with_model(bundle, transport)
+        store.put_any(monitor_id, {"pk": pk(monitor_id), "sk": row_key, "sourceFingerprint": fingerprint, "rubric": rubric, "model": RUBRIC_MODEL,
+                                   "writtenAt": _iso(now), "costUsd": usage["costUsd"]})
+        try:
+            spend.count(client, site, RunSpend(f"rubric-{fingerprint[:12]}-{int(now)}", RUBRIC_RESPONSIBILITY, usage["costUsd"], usage["calls"], usage["unpricedCalls"]))
+        except Exception as error:  # noqa: BLE001 - the stored rubric stays; the failure to count is shown on the answer
+            LOG.error("rubric spend not counted: %s", type(error).__name__)
+        return rubric
+    return write
 
 
 def run_rubric_priming(store, config: dict, cyclotron: CyclotronClient, *, monitor_id: str, now: float,
-                       write_rubric: Callable[[dict], str] = write_rubric_from_site,
+                       write_rubric: Callable[[dict], str] | None = None,
                        switched_on: Callable[[], bool] | None = None,
                        time_left: Callable[[], float] = lambda: 1e9) -> dict:
     """The `cyclotron-status` task's second job: prime each publication's classifier with a rubric written from its own editorial texts.
@@ -3830,6 +3867,7 @@ def run_rubric_priming(store, config: dict, cyclotron: CyclotronClient, *, monit
     if config["mode"] != "live" or config["decisions"] != "cyclotron":
         return {"status": "skipped", "reason": "not a live Cyclotron monitor"}
     outcomes: dict = {}
+    write_rubric = write_rubric or stored_model_rubric_writer(store, monitor_id, now=now)
     for publication in config["publications"]:
         publication_id = publication["publicationId"]
         if not shared_switch_on and publication.get("primeCyclotronRubric") is not True:
@@ -3841,7 +3879,7 @@ def run_rubric_priming(store, config: dict, cyclotron: CyclotronClient, *, monit
         try:
             rubric = write_rubric(publication)
         except Exception as error:
-            outcomes[publication_id] = {"state": FAILED, "reason": f"rubric could not be written: {type(error).__name__}"}
+            outcomes[publication_id] = {"state": FAILED, "reason": f"rubric could not be written: {error if isinstance(error, RubricNotWritten) else type(error).__name__}"}
             continue
         row_key = rubric_row_sort_key(publication_id)
         outcome, new_row = prime_rubric_for_publication(
@@ -3854,14 +3892,17 @@ def run_rubric_priming(store, config: dict, cyclotron: CyclotronClient, *, monit
 
 
 def prepare_rubric_for_publication(store, config: dict, cyclotron: CyclotronClient | None, *, monitor_id: str, publication_id: str, send: bool, now: float,
-                                   write_rubric: Callable[[dict], str] = write_rubric_from_site) -> dict:
+                                   write_rubric: Callable[[dict], str] | None = None) -> dict:
     """One publication's rubric, by hand: without ``send`` the exact text that would go (no Cyclotron call at all), with ``send`` one `primeRubric` call that ignores the hourly switches.
     The publication is found in the monitor's own config, so the caller can only name one the monitor routes to."""
     publication = next((entry for entry in config["publications"] if entry["publicationId"] == publication_id), None)
     if publication is None:
         return {"error": f"monitor {monitor_id} does not route to {publication_id}"}
+    write_rubric = write_rubric or stored_model_rubric_writer(store, monitor_id, now=now)
     try:
         rubric = write_rubric(publication)
+    except RubricNotWritten as error:
+        return {"error": f"the rubric could not be written: {error}"}
     except Exception as error:
         return {"error": f"the rubric could not be written: {type(error).__name__}"}
     row_key = rubric_row_sort_key(publication_id)

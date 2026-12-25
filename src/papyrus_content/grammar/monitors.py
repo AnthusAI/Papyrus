@@ -38,7 +38,7 @@ VERBS: tuple[Verb, ...] = (
     Verb("monitors:disable", "monitors", "disable", "Operate", "Stop a monitor from running.", "Disables the monitor: it is skipped, even by a manual run, until it is enabled again.",
          ("papyrus monitors disable news-mom",), positionals=(RID,)),
     Verb("monitors:prime-rubric", "monitors", "prime-rubric", "Operate", "Show, or send, the rubric that primes your site's classifier.",
-         "Without --send it only shows: the exact text that would be sent to the classifier (written from your site's mission, policies and section guidance), its length in characters and its fingerprint, "
+         "Without --send it only shows: the exact text that would be sent to the classifier (written by a model from your site's mission, policies and section guidance, in its own words, and saved until those change; writing it costs a cent or two against the site's AI budget), its length in characters and its fingerprint, "
          "and whether it would be sent (not if the same text was already primed). It makes no Cyclotron call and changes nothing. With --send (a site admin's, with --reason) it sends that text for this one monitor and "
          "your site's publication, ignoring the hourly priming switch, and answers Cyclotron's outcome (filled, replaced, primed or hint) and revision. It never replaces a rubric a retrain wrote.",
          ("papyrus monitors prime-rubric web-machines-on-machines", 'papyrus monitors prime-rubric web-machines-on-machines --send --reason "first priming"'), positionals=(RID,)),

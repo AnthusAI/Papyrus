@@ -1,6 +1,6 @@
 from papyrus_content.cyclotron_machine_answers import CriteriaPending, OperationNotAvailable
 from papyrus_content.cyclotron_rubric import (FAILED, LEARNED, NO_RUBRIC, NOT_AVAILABLE, SENT, SWITCH_ENVIRONMENT_VARIABLE, UNCHANGED, doctrine_from_context,
-                                              prime_rubric_for_publication, priming_is_switched_on, rubric_from_sources, prime_rubric_request_body,
+                                              prime_rubric_for_publication, priming_is_switched_on, prime_rubric_request_body,
                                               text_fingerprint)
 
 PUBLICATION = {"publicationId": "example-site", "output": "example-site-relevance"}
@@ -29,37 +29,7 @@ def test_priming_is_off_unless_the_switch_is_turned_on():
     assert priming_is_switched_on({SWITCH_ENVIRONMENT_VARIABLE: "On"})
 
 
-def test_the_rubric_is_written_from_mission_policy_and_section_guidance_and_never_names_a_model_unless_one_is_given():
-    pack = {"entries": [{"scope": "publication", "kind": "mission", "text": "Synthetic mission."},
-                        {"scope": "publication", "kind": "policy", "text": "Synthetic policy one.\n\nSynthetic policy two."},
-                        {"scope": "section", "kind": "policy", "text": "ignored"}]}
-    sections = [{"id": "alpha", "title": "Alpha", "editorialMission": "Alpha mission.", "editorialPolicy": "Alpha policy.", "killCriteria": "Alpha kill."},
-                {"id": "beta", "title": "Beta", "editorialMission": "", "editorialPolicy": ""}]
-    rubric = rubric_from_sources(doctrine=doctrine_from_context(pack), sections=sections)
-    assert "Synthetic mission." in rubric and "Synthetic policy two." in rubric and "Category: Alpha" in rubric and "Reject when: Alpha kill." in rubric
-    assert "Beta" not in rubric
-    assert rubric_from_sources(doctrine=doctrine_from_context(pack), sections=[], write=lambda draft: f"  finished from {len(draft)}  ").startswith("finished from")
-
-
-NEWSROOM_WORDS = ("policy", "policies", "mission", "publication", "section", "story", "stories", "editor", "newsroom", "papyrus")
-
-
-def test_the_rubric_holds_only_classification_terms_around_the_sites_own_text_and_never_copies_policy_wording_in_labels():
-    pack = {"entries": [{"scope": "publication", "kind": "mission", "text": "Synthetic purpose text."},
-                        {"scope": "publication", "kind": "policy", "text": "Synthetic rule one.\n\nSynthetic rule two."}]}
-    sections = [{"id": "alpha", "title": "Alpha", "editorialMission": "Alpha purpose.", "editorialPolicy": "Alpha rule.",
-                 "assignmentGuidance": "Alpha guidance.", "killCriteria": "Alpha kill."}]
-    rubric = rubric_from_sources(doctrine=doctrine_from_context(pack), sections=sections)
-    own_text = ("Synthetic purpose text.", "Synthetic rule one.", "Synthetic rule two.", "Alpha", "Alpha purpose.", "Alpha rule.", "Alpha guidance.", "Alpha kill.")
-    scaffolding = rubric
-    for text in own_text:
-        scaffolding = scaffolding.replace(text, "")
-    assert not [word for word in NEWSROOM_WORDS if word in scaffolding.lower()]
-    assert {line.split(":")[0] for line in scaffolding.splitlines() if ":" in line} == {"Purpose", "Rules", "Categories", "Category", "Guidance", "Reject when"}
-
-
-def test_a_site_with_no_mission_or_policy_has_an_empty_rubric_and_nothing_is_sent():
-    assert rubric_from_sources(doctrine=[], sections=[{"id": "a", "title": "A", "editorialMission": "m", "editorialPolicy": "p"}]) == ""
+def test_a_site_with_no_rubric_sends_nothing():
     assert prime(rubric="", send=lambda body: 1 / 0) == ({"state": NO_RUBRIC}, None)
 
 

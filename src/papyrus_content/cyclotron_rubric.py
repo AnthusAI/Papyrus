@@ -49,35 +49,6 @@ def doctrine_from_context(context_pack: Mapping[str, Any]) -> list[dict[str, Any
             if entry.get("scope") == "publication" and entry.get("kind") in ("mission", "policy")]
 
 
-def rubric_from_sources(*, doctrine: Sequence[Mapping[str, Any]], sections: Sequence[Mapping[str, Any]],
-                        write: Callable[[str], str] | None = None) -> str:
-    """The first rubric from the site's own texts, in classification terms only (purpose, rules, categories, reject when); ``write`` may turn
-    that draft into a finished rubric. Empty when the site has no mission or policy. No newsroom word is added by Papyrus: only the site's own text varies."""
-    labels = {"mission": "Purpose", "policy": "Rules"}
-    parts = []
-    for kind in ("mission", "policy"):
-        lines = [line.strip() for entry in doctrine if entry.get("kind") == kind
-                 for line in (entry.get("body") or []) if isinstance(line, str) and line.strip()]
-        if lines:
-            parts.append(labels[kind] + ":\n" + "\n".join(f"- {line}" for line in lines))
-    if not parts:
-        return ""
-    category_blocks = [category_block(section) for section in sections if section.get("editorialMission") and section.get("editorialPolicy")]
-    if category_blocks:
-        parts.append("Categories:\n\n" + "\n\n".join(category_blocks))
-    draft = "\n\n".join(parts)
-    return (write(draft) if write is not None else draft).strip()
-
-
-def category_block(section: Mapping[str, Any]) -> str:
-    lines = [f"Category: {section['title']}", f"Purpose: {section['editorialMission']}", f"Rules: {section['editorialPolicy']}"]
-    if section.get("assignmentGuidance"):
-        lines.append(f"Guidance: {section['assignmentGuidance']}")
-    if section.get("killCriteria"):
-        lines.append(f"Reject when: {section['killCriteria']}")
-    return "\n".join(lines)
-
-
 def prime_rubric_request_body(contract_version: str, output: str, rubric: str) -> dict[str, Any]:
     identity = "\n".join((PRIME_RUBRIC_OPERATION, output, text_fingerprint(rubric)))
     return {"contractVersion": contract_version, "operation": PRIME_RUBRIC_OPERATION,

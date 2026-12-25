@@ -4055,6 +4055,95 @@ def test_the_narrow_handler_answers_for_the_one_publication_and_nothing_else(tab
     monkeypatch.setenv("TABLE_NAME", "unused")
     store, cyclotron = setup_router(table)
     monkeypatch.setattr(mr, "RouterStore", lambda _table: store)
-    monkeypatch.setattr(mr, "write_rubric_from_site", lambda publication: RUBRIC_WRITTEN_BY_TEST)
     assert mr.prime_rubric_handler({"monitorId": "hn"}, None) == {"error": "monitorId and publicationId are needed"}
     assert mr.prime_rubric_handler({"monitorId": "missing", "publicationId": "anth-us"}, None)["error"].startswith("there is no router config")
+
+
+class FakeRubricSpend:
+    def __init__(self, stop=None):
+        self.stop, self.counted = stop, []
+
+    def stop_before_paid_work(self, publication, client, responsibility):
+        self.responsibility = responsibility
+        return self.stop, ("site" if self.stop is None else None)
+
+    def count(self, client, site, spend):
+        self.counted.append(spend)
+
+
+class StopForTest:
+    reason_code, reason = "budget_reached", "the budget is reached"
+
+
+def stored_writer(table, store, monkeypatch, *, sources, answers, spend=None, transport_available=True):
+    monkeypatch.setattr(mr, "make_appsync_client", lambda endpoint, tenant=None: object())
+    calls = []
+
+    def transport(url, headers, payload):
+        calls.append(payload)
+        return {"status": "completed", "output_text": answers.pop(0), "usage": {"input_tokens": 1000, "output_tokens": 100}}
+    spend = spend or FakeRubricSpend()
+    writer = mr.stored_model_rubric_writer(store, "hn", now=6000, read_sources=lambda publication: sources(), transport_factory=lambda: transport if transport_available else None,
+                                           spend_factory=lambda: spend)
+    return writer, calls, spend
+
+
+SOURCES_FOR_TEST = {"purpose": ["Synthetic purpose about harbour lamps."], "rules": ["Prefer primary maintenance logs over rumours."]}
+REWRITTEN_FOR_TEST = "Relevant: items on how harbour lamps work or fail, with maintenance evidence.\nNot relevant: advertising."
+
+
+def test_the_model_writes_once_per_source_change_stores_the_text_and_counts_the_cost(table, monkeypatch):
+    store, cyclotron = setup_router(table)
+    sources = dict(SOURCES_FOR_TEST)
+    writer, calls, spend = stored_writer(table, store, monkeypatch, sources=lambda: sources, answers=[REWRITTEN_FOR_TEST, "Relevant: a second synthetic rubric about lamps."])
+    publication = {"publicationId": "anth-us", "appsyncEndpoint": "https://x"}
+    assert writer(publication) == REWRITTEN_FOR_TEST and writer(publication) == REWRITTEN_FOR_TEST and len(calls) == 1
+    assert len(spend.counted) == 1 and spend.counted[0].calls == 1 and spend.counted[0].cost_usd > 0 and spend.responsibility == "cyclotron_rubric"
+    assert table.items[("MONITOR#hn", "RUBRICTEXT#anth-us")]["rubric"] == REWRITTEN_FOR_TEST
+    sources["rules"] = ["A changed rule about lens cleaning."]
+    assert writer(publication) == "Relevant: a second synthetic rubric about lamps." and len(calls) == 2
+
+
+def test_a_site_with_no_texts_has_an_empty_rubric_and_costs_nothing(table, monkeypatch):
+    store, cyclotron = setup_router(table)
+    writer, calls, spend = stored_writer(table, store, monkeypatch, sources=lambda: {}, answers=[])
+    assert writer({"publicationId": "anth-us", "appsyncEndpoint": "https://x"}) == "" and calls == [] and spend.counted == []
+
+
+def test_a_budget_stop_a_missing_key_and_a_copied_answer_store_and_send_nothing(table, monkeypatch):
+    store, cyclotron = setup_router(table)
+    publication = {"publicationId": "anth-us", "appsyncEndpoint": "https://x"}
+    stopped, calls, _ = stored_writer(table, store, monkeypatch, sources=lambda: SOURCES_FOR_TEST, answers=[REWRITTEN_FOR_TEST], spend=FakeRubricSpend(StopForTest()))
+    with pytest.raises(mr.RubricNotWritten, match="budget"):
+        stopped(publication)
+    assert calls == []
+    keyless, _, _ = stored_writer(table, store, monkeypatch, sources=lambda: SOURCES_FOR_TEST, answers=[], transport_available=False)
+    with pytest.raises(mr.RubricNotWritten, match="no model key"):
+        keyless(publication)
+    copying, calls, spend = stored_writer(table, store, monkeypatch, sources=lambda: SOURCES_FOR_TEST, answers=["Relevant: Prefer primary maintenance logs over rumours."])
+    with pytest.raises(mr.RubricNotWritten, match="repeats wording"):
+        copying(publication)
+    assert ("MONITOR#hn", "RUBRICTEXT#anth-us") not in table.items and spend.counted == []
+
+
+def test_the_preview_and_the_send_use_the_same_saved_text_and_request_id(table, monkeypatch):
+    store, cyclotron = setup_router(table)
+    cyclotron.prime_rubric_answers["anth-us"] = (200, LAB_FILLED_ANSWER)
+    writer, calls, _ = stored_writer(table, store, monkeypatch, sources=lambda: SOURCES_FOR_TEST, answers=[REWRITTEN_FOR_TEST])
+    config = validate_router_config(table.get_item({"pk": "MONITOR#hn", "sk": "CONFIG#router"})["Item"])
+    client = CyclotronClient(config, sign=lambda m, u, b: {}, http=cyclotron.http, sleep=lambda s: None, clock=lambda: 0)
+    previewed = mr.prepare_rubric_for_publication(store, config, client, monitor_id="hn", publication_id="anth-us", send=False, now=6000, write_rubric=writer)
+    sent = mr.prepare_rubric_for_publication(store, config, client, monitor_id="hn", publication_id="anth-us", send=True, now=6001, write_rubric=writer)
+    assert previewed["rubric"] == REWRITTEN_FOR_TEST == cyclotron.prime_rubric_bodies[0][1]["payload"]["rubric"] and len(calls) == 1 and sent["state"] == "sent"
+
+
+def test_a_rubric_that_could_not_be_written_is_a_shown_preview_error_and_the_hourly_failure(table, monkeypatch):
+    store, cyclotron = setup_router(table)
+    cyclotron.prime_rubric_answers["anth-us"] = (200, LAB_FILLED_ANSWER)
+    keyless, _, _ = stored_writer(table, store, monkeypatch, sources=lambda: SOURCES_FOR_TEST, answers=[], transport_available=False)
+    config = validate_router_config(table.get_item({"pk": "MONITOR#hn", "sk": "CONFIG#router"})["Item"])
+    client = CyclotronClient(config, sign=lambda m, u, b: {}, http=cyclotron.http, sleep=lambda s: None, clock=lambda: 0)
+    answer = mr.prepare_rubric_for_publication(store, config, client, monitor_id="hn", publication_id="anth-us", send=False, now=6000, write_rubric=keyless)
+    assert "no model key" in answer["error"]
+    hourly = mr.run_rubric_priming(store, config, client, monitor_id="hn", now=6000, write_rubric=keyless, switched_on=lambda: True)
+    assert {outcome["state"] for outcome in hourly["publications"].values()} == {"failed"} and "no model key" in hourly["publications"]["anth-us"]["reason"]

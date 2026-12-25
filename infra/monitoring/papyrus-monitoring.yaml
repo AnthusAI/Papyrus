@@ -1323,6 +1323,7 @@ Resources:
           PAPYRUS_ROOT: /var/task
           PAPYRUS_RUNS_DIR: /tmp/.papyrus-runs
           PAPYRUS_GRAPHQL_AUTH: iam
+          ENRICHMENT_OPENAI_KEY_PARAMETER: !If [HasEnrichmentKey, !Ref EnrichmentOpenAiKeyParameter, !Ref AWS::NoValue]
 
   RouterEnrichmentStoragePolicy:
     Type: AWS::IAM::ManagedPolicy
