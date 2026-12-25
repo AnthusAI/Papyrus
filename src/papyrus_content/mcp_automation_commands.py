@@ -492,6 +492,12 @@ class StaffAutomationCommands:
     def monitor_disable(self, principal, *, id: str, reason: str | None = None, scope: str | None = None) -> dict:
         return self._monitor_change(principal, "disable", scope, {"id": id, "reason": reason})
 
+    def monitor_pause_site(self, principal, *, publication: str, monitor: str | None = None, dryRun: bool | None = None, reason: str | None = None, scope: str | None = None) -> dict:
+        return self._monitor_change(principal, "pause-site", scope, {"publication": publication, "monitor": monitor, "dryRun": dryRun, "reason": reason})
+
+    def monitor_resume_site(self, principal, *, publication: str, monitor: str | None = None, dryRun: bool | None = None, reason: str | None = None, scope: str | None = None) -> dict:
+        return self._monitor_change(principal, "resume-site", scope, {"publication": publication, "monitor": monitor, "dryRun": dryRun, "reason": reason})
+
     # --- assignments ---------------------------------------------------------------------------------------------------------------------------
 
     def assignment_apply_research_packet(self, principal, *, assignment: str, research: str, researchMode: str | None = None, dryRun: bool | None = None) -> dict:

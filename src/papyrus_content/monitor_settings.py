@@ -30,6 +30,7 @@ from .monitoring import SOURCE_TYPES
 ID_PATTERN = re.compile(r"^[a-z0-9][a-z0-9-]{0,62}$")
 EDITORS = {"editor", "admin"}
 OPS = ("create", "update", "enable", "disable", "run")
+SITE_DELIVERY_OPS = {"pause-site": True, "resume-site": False}
 SPEND_KEYS = ("binding", "xRead")
 HINTS = {
     "create": "The monitor is created disabled. Check it with `papyrus monitors show <id>`, then `papyrus monitors enable <id>`. Schedules stay off until Always-on is ready: run it by hand with `papyrus monitors run <id>`.",
@@ -37,6 +38,8 @@ HINTS = {
     "enable": "Enabling lets the monitor run when the shared schedule wakes it (the schedules are off until Always-on is ready) or when you run it by hand.",
     "run": "The run started in the background. Read `papyrus monitors status <id>` in a minute for its result; an X monitor's calls are counted against the site's X budget first.",
     "disable": "A disabled monitor is skipped, even by a manual run, until it is enabled again.",
+    "pause-site": "The router leaves this site out of the monitor from its next run. Nothing already stored is deleted: deliveries still waiting stay as they are and carry on when the site is resumed with `papyrus monitors resume`.",
+    "resume-site": "The router includes this site again from its next run, and carries on with the deliveries it was holding.",
 }
 
 
@@ -205,7 +208,13 @@ def change(roster: Roster, caller: Caller, request: Mapping, invoke=None) -> dic
                 raise MonitorSettingsError("forbidden", "This monitor does not route to your site, and a shared monitor's routing to a new site is added by an admin asking for the whole pipeline (--scope all).")
             if {"paused", "mode", "primeCyclotronRubric", "sendTextToCyclotron"} & set(routing) and not caller.admin:
                 raise MonitorSettingsError("forbidden", "A site's routing mode (dry-run or live) is set by a site admin. Pausing the monitor for your site is `monitors disable`.")
-            entry = _routing_entry({**(own or {}), **routing}, caller)
+            base = own
+            if caller.whole_pipeline:
+                named = routing.get("publicationId")
+                if not named:
+                    raise MonitorSettingsError("invalid", "With --scope all, --routing names the publication it changes (routing.publicationId), so no other site's entry is rewritten from yours.")
+                base = next((p for p in (router or {}).get("publications") or [] if p.get("publicationId") == named), None)
+            entry = _routing_entry({**(base or {}), **routing}, caller)
             publications = [p for p in (router or {}).get("publications") or [] if p.get("publicationId") != entry["publicationId"]] + [entry]
             roster.put(monitor_id, "CONFIG#router", {**{k: v for k, v in (router or {"enabled": False, "mode": "dry-run", "decisions": "cyclotron"}).items() if k not in ("pk", "sk")}, "publications": publications})
             changed.append("routing")
@@ -217,6 +226,52 @@ def change(roster: Roster, caller: Caller, request: Mapping, invoke=None) -> dic
         roster.register(monitor_id, updated["sourceType"], config.get("ownerPublication"))   # the roster row follows the record (one that was registered with no type is mended)
     _audit(roster, caller, monitor_id, op, before, updated, reason, changed)
     return {"monitor": _show(roster, monitor_id, caller), "changed": changed, "hint": HINTS[op]}
+
+
+def _site_delivery_plan(roster: Roster, caller: Caller, publication_id: str, monitor_id: str | None) -> list[dict]:
+    plans = []
+    for candidate in ([monitor_id] if monitor_id else roster.ids()):
+        router = roster.get(candidate, "CONFIG#router")
+        entries = (router or {}).get("publications") or []
+        position = next((n for n, entry in enumerate(entries) if entry.get("publicationId") == publication_id), None)
+        if position is None:
+            if monitor_id:
+                raise MonitorSettingsError("not_found", f"The monitor {monitor_id} does not route to {publication_id}.")
+            continue
+        entry = entries[position]
+        if not caller.whole_pipeline and entry.get("appsyncEndpoint") != caller.site_endpoint:
+            raise MonitorSettingsError("forbidden", f"{publication_id} is another site's. Changing another site's deliveries is an admin's, asking for the whole pipeline (--scope all).")
+        plans.append({"monitorId": candidate, "router": router, "position": position, "entry": entry})
+    if not plans:
+        raise MonitorSettingsError("not_found", f"No monitor routes to {publication_id}.")
+    return plans
+
+
+def set_site_deliveries(roster: Roster, caller: Caller, op: str, request: Mapping) -> dict:
+    """Pause or resume the deliveries of one named publication, on one named monitor or on every monitor that holds it. Only ``paused`` of that publication's routing entry changes: the entry is read first,
+    copied as stored with that one key set, and put back in its place in the monitor's list; every other entry and every other key of the router record stay exactly as they were. A site admin may do it for
+    their own site and an admin asking for the whole pipeline (``--scope all``) for any site, the same rights that changing a routing entry already needs. Every change is audited with who and why."""
+    paused = SITE_DELIVERY_OPS[op]
+    publication_id = str(request.get("publication") or "").strip()
+    if not publication_id:
+        raise MonitorSettingsError("invalid", "Name the publication (its publicationId).")
+    if not caller.admin:
+        raise MonitorSettingsError("forbidden", "Pausing or resuming a site's deliveries is a site admin's.")
+    dry_run, reason = request.get("dryRun") is True, str(request.get("reason") or "").strip()
+    if not dry_run and not reason:
+        raise MonitorSettingsError("invalid", "Say why (--reason): it is recorded with who made the change. A dry run needs none.")
+    plans = _site_delivery_plan(roster, caller, publication_id, str(request.get("monitor") or "").strip() or None)
+    outcomes = []
+    for plan in plans:
+        unchanged = plan["entry"].get("paused") is paused
+        outcomes.append({"monitor": plan["monitorId"], "was": "paused" if plan["entry"].get("paused") is True else "receiving", "state": "unchanged" if unchanged else ("would change" if dry_run else "changed")})
+        if unchanged or dry_run:
+            continue
+        publications = list(plan["router"].get("publications") or [])
+        publications[plan["position"]] = {**plan["entry"], "paused": paused}
+        roster.put(plan["monitorId"], "CONFIG#router", {**{k: v for k, v in plan["router"].items() if k not in ("pk", "sk")}, "publications": publications})
+        _audit(roster, caller, plan["monitorId"], op, plan["entry"], publications[plan["position"]], reason, ["routing.paused"])
+    return {"publication": publication_id, "paused": paused, "dryRun": dry_run, "monitors": outcomes, "changed": [o["monitor"] for o in outcomes if o["state"] == "changed"], "hint": HINTS[op]}
 
 
 def _run(roster: Roster, caller: Caller, monitor_id: str, config: Mapping, own: dict | None, request: Mapping, invoke) -> dict:
@@ -291,6 +346,8 @@ def handle(roster: Roster, caller: Caller, op: str, request: Mapping, invoke=Non
             return list_monitors(roster, caller)
         if op == "show":
             return show(roster, caller, str(request.get("id") or ""))
+        if op in SITE_DELIVERY_OPS:
+            return set_site_deliveries(roster, caller, op, request)
         return change(roster, caller, {**request, "op": op}, invoke)
     except MonitorSettingsError as error:
         return error.as_dict()
