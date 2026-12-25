@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "d7db100b-b095-4e78-8ca7-8df4403801c1",
+  "issue_id": "PPY-2ade6a5c-acb3-4453-97d4-617ed51156bf",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-25T15:26:53.796Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "5. Keep newsroom words on Papyrus's side of every payload",
+    "description": "Audit and move into one adapter: item origin value, the context_<publicationId> cluster text, output names <publication>-relevance, Section classifier ids section-fit-<id>. Names only, no meaning: Cyclotron's stored ids keep their bytes. Prove: a stored classifier id still resolves; replay shows the same decisions.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-be8bc5b7-9d36-42e1-bcc8-acf0a5aaab0c",
+    "labels": []
+  }
+}

@@ -30,7 +30,7 @@ KNOWLEDGE_COMMANDS = verb_words("knowledge proposals list", "knowledge proposals
                                 "knowledge sections unlink-concept", "knowledge relations list")
 #: The Reference writes follow the decision switch.
 REFERENCE_WRITES = verb_words("references create", "references clear-rating", "references set-section", "references concepts link", "references concepts unlink",
-                              "references related link")
+                              "references related link", "references uploads create", "references attach-pdf")
 #: Merging Concepts moves rows the editor's session cannot: it is a command-line operator action. Saving a Story from a body file and a folder of pictures reads files on the
 #: caller's machine, which a hosted tool has none of: there a picture comes in with images candidates create (an upload or an address) and goes on with images apply.
 COMMAND_LINE_ONLY = verb_words("stories save-revision-from-files")

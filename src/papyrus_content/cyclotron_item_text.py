@@ -10,7 +10,7 @@ import hashlib
 import os
 from typing import Any, Callable, Mapping
 
-from .cyclotron_policy import CRITERIA_PENDING, CriteriaPending, PolicyOperationNotAvailable
+from .cyclotron_machine_answers import CRITERIA_PENDING, CriteriaPending, OperationNotAvailable
 
 SWITCH_ENVIRONMENT_VARIABLE = "PAPYRUS_SEND_TEXT_TO_CYCLOTRON"
 SWITCH_ON_VALUES = ("1", "true", "on", "yes")
@@ -76,7 +76,7 @@ def send_item_text(*, item_id: str, text: str, stored_row: Mapping[str, Any] | N
         return {"state": WOULD_SEND, "characters": len(text)}, None
     try:
         answer = send(set_item_text_request_body(contract_version, item_id, text))
-    except PolicyOperationNotAvailable:
+    except OperationNotAvailable:
         return {"state": NOT_AVAILABLE}, None
     except ItemNotReceived:
         return {"state": ITEM_NOT_RECEIVED}, None

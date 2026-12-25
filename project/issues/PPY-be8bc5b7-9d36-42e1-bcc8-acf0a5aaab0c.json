@@ -1,0 +1,20 @@
+{
+  "id": "PPY-be8bc5b7-9d36-42e1-bcc8-acf0a5aaab0c",
+  "title": "Cyclotron boundary: Papyrus speaks only classification terms to Cyclotron",
+  "description": "Ryan, 2026-12-25: Cyclotron is about classification; Papyrus is one example of how to use it. Accepted boundary: Cyclotron's docs/general-decision-engine.md (2026-10-29). Each move below keeps live sites working while both sides change; the one that can change trained classifiers (question texts) comes last. Item field renames (source, text, title, summary) are off the plan: they could force new decisions and retraining; a neutral name, if ever wanted, is translated by the Papyrus adapter while the old field names keep being sent. Cyclotron has confirmed it keeps accepting, until our priming path has moved and is live on every site and then for one more release: contract cyclotron-publication/v1 beside cyclotron-decision/v1, /machine/publications routes, publicationId beside bindingId, the old editor feedback field, the decision_flywheel.publication_lab Python names, the 'publication binding changed' text, the X-Papyrus-Publication and X-Papyrus-Binding headers and /api/newsroom/curation/priming, and today's question texts.",
+  "type": "epic",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": null,
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-25T15:26:49.947665Z",
+  "updated_at": "2026-12-25T15:37:21.702595Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

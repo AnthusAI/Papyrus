@@ -1,7 +1,7 @@
 Feature: An agent that could not fetch a file asks the person for it
   When an agent cannot fetch a picture (behind a sign-in, on the person's computer, in a chat attachment) it runs files request instead of asking for a workaround. The command
   reads and writes nothing and takes no upload slot. In a host that draws the Papyrus app the result is the upload view; anywhere else the answer is the one line the person
-  runs on the command line. Only pictures are accepted so far.
+  runs on the command line. Pictures and PDFs are accepted so far.
 
   Scenario: A staff caller gets the upload view for a Story's picture
     Given an editor connected to a site with MCP
@@ -26,10 +26,20 @@ Feature: An agent that could not fetch a file asks the person for it
     Given an editor connected to a site with MCP
     When the editor runs "files request --purpose 'The meeting transcript' --accept text --story story-1 --image-type cover-illustration" on papyrus
     Then the answer refuses with "is not built yet"
-    When the editor runs "files request --purpose 'The filing' --accept pdf --story story-1 --image-type cover-illustration" on papyrus
-    Then the answer refuses with "is not built yet"
     When the editor runs "files request --purpose 'The filing' --accept image,text --story story-1 --image-type cover-illustration" on papyrus
     Then the answer refuses with "is not built yet"
+
+  Scenario: A PDF is asked for as an attachment of a Reference
+    Given an editor connected to a site with MCP
+    And the site would record any upload slot that is asked for
+    When the editor runs "files request --purpose 'The full OpenAI report' --accept pdf --reference ref-1" on papyrus
+    Then the text result holds the line "papyrus references attach-pdf ref-1 --file <path to the PDF>"
+    And no upload slot was taken
+
+  Scenario: A PDF is never asked for as a Story's picture
+    Given an editor connected to a site with MCP
+    When the editor runs "files request --purpose 'The filing' --accept pdf --story story-1" on papyrus
+    Then the answer refuses with "attached to a Reference"
 
   Scenario: The request must say what it is for and which Story or Reference
     Given an editor connected to a site with MCP

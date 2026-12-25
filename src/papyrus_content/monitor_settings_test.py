@@ -150,12 +150,120 @@ def test_the_first_change_to_a_record_with_no_type_writes_its_type_and_mends_the
     assert refused["error"] == "invalid" and any("nonsense is not a setting" in p for p in refused["problems"]) and not any("limit" in p for p in refused["problems"])
 
 
-def test_a_site_admin_flips_policy_sending_in_its_own_routing_entry_and_the_rest_of_the_entry_is_kept(roster):
+def test_a_site_admin_flips_rubric_priming_in_its_own_routing_entry_and_the_rest_of_the_entry_is_kept(roster):
     handle(roster, who(("admin",), scope="all"), "create", {"id": "hn", "sourceType": "hn-rss", "settings": {}})
     mine = {"publicationId": "mine", "site": "mine.example.test", "corpusId": "knowledge-corpus-mine", "criteriaSince": "3", "appsyncEndpoint": ENDPOINT}
     handle(roster, who(("admin",), scope="all"), "update", {"id": "hn", "routing": mine})
-    assert handle(roster, who(("editor",)), "update", {"id": "hn", "routing": {"sendPolicyToCyclotron": True}})["error"] == "forbidden"
-    turned_on = handle(roster, who(("admin",)), "update", {"id": "hn", "routing": {"sendPolicyToCyclotron": True}})
-    assert turned_on["monitor"]["routing"][0]["sendPolicyToCyclotron"] is True and turned_on["monitor"]["routing"][0]["criteriaSince"] == "3"
-    turned_off = handle(roster, who(("admin",)), "update", {"id": "hn", "routing": {"sendPolicyToCyclotron": False}})
-    assert turned_off["monitor"]["routing"][0]["sendPolicyToCyclotron"] is False and turned_off["monitor"]["routing"][0]["criteriaSince"] == "3"
+    assert handle(roster, who(("editor",)), "update", {"id": "hn", "routing": {"primeCyclotronRubric": True}})["error"] == "forbidden"
+    turned_on = handle(roster, who(("admin",)), "update", {"id": "hn", "routing": {"primeCyclotronRubric": True}})
+    assert turned_on["monitor"]["routing"][0]["primeCyclotronRubric"] is True and turned_on["monitor"]["routing"][0]["criteriaSince"] == "3"
+    turned_off = handle(roster, who(("admin",)), "update", {"id": "hn", "routing": {"primeCyclotronRubric": False}})
+    assert turned_off["monitor"]["routing"][0]["primeCyclotronRubric"] is False and turned_off["monitor"]["routing"][0]["criteriaSince"] == "3"
+
+
+SITES = {
+    "mine": {"publicationId": "mine", "site": "mine.example.test", "corpusId": "knowledge-corpus-mine", "appsyncEndpoint": ENDPOINT, "mode": "live", "weight": 2, "extra": {"a": [1, 2, {"b": None}]}},
+    "old": {"publicationId": "old", "site": "old.example.test", "corpusId": "knowledge-corpus-old", "appsyncEndpoint": OTHER, "mode": "live"},
+    "third": {"publicationId": "third", "site": "third.example.test", "corpusId": "knowledge-corpus-third", "appsyncEndpoint": "https://cccccccccccccccccccccccccc.appsync-api.us-east-1.amazonaws.com/graphql"},
+}
+
+
+def stored_router(roster, monitor_id):
+    return roster.get(monitor_id, "CONFIG#router")
+
+
+def routed(roster, *monitor_ids, sites=("mine", "old", "third")):
+    for monitor_id in monitor_ids:
+        roster.put(monitor_id, "CONFIG", {"sourceType": "hn-rss", "intervalSeconds": 3600, "enabled": True})
+        roster.register(monitor_id, "hn-rss", None)
+        roster.put(monitor_id, "CONFIG#router", {"enabled": True, "mode": "live", "decisions": "cyclotron", "publications": [dict(SITES[name]) for name in sites]})
+
+
+def test_pausing_a_site_changes_only_its_paused_flag_and_leaves_every_other_entry_exactly_as_stored(roster):
+    routed(roster, "m1", "m2")
+    before = {m: stored_router(roster, m) for m in ("m1", "m2")}
+    answer = handle(roster, who(("admin",), scope="all"), "pause-site", {"publication": "old", "reason": "the old site is gone"})
+    assert answer["changed"] == ["m1", "m2"] and answer["paused"] is True and answer["dryRun"] is False
+    for monitor_id in ("m1", "m2"):
+        after = stored_router(roster, monitor_id)
+        assert [p for p in after["publications"] if p["publicationId"] != "old"] == [p for p in before[monitor_id]["publications"] if p["publicationId"] != "old"]
+        assert [p["publicationId"] for p in after["publications"]] == ["mine", "old", "third"]
+        paused = next(p for p in after["publications"] if p["publicationId"] == "old")
+        assert paused == {**next(p for p in before[monitor_id]["publications"] if p["publicationId"] == "old"), "paused": True}
+        assert {k: v for k, v in after.items() if k != "publications"} == {k: v for k, v in before[monitor_id].items() if k != "publications"}
+
+
+def test_a_dry_run_lists_what_would_change_and_writes_nothing(roster):
+    routed(roster, "m1")
+    before = stored_router(roster, "m1")
+    answer = handle(roster, who(("admin",), scope="all"), "pause-site", {"publication": "old", "dryRun": True})
+    assert answer["dryRun"] is True and answer["monitors"] == [{"monitor": "m1", "was": "receiving", "state": "would change"}] and answer["changed"] == []
+    assert stored_router(roster, "m1") == before and not [i for i in roster.table.scan()["Items"] if i["sk"].startswith("AUDIT#")]
+
+
+def test_a_named_monitor_is_the_only_one_changed_and_a_repeat_changes_nothing(roster):
+    routed(roster, "m1", "m2")
+    handle(roster, who(("admin",), scope="all"), "pause-site", {"publication": "old", "monitor": "m1", "reason": "why"})
+    assert [p.get("paused") for p in stored_router(roster, "m1")["publications"]] == [None, True, None]
+    assert [p.get("paused") for p in stored_router(roster, "m2")["publications"]] == [None, None, None]
+    again = handle(roster, who(("admin",), scope="all"), "pause-site", {"publication": "old", "monitor": "m1", "reason": "why"})
+    assert again["changed"] == [] and again["monitors"][0]["state"] == "unchanged"
+
+
+def test_resume_sets_paused_back_and_the_change_is_audited_with_who_and_why(roster):
+    routed(roster, "m1")
+    handle(roster, who(("admin",), scope="all"), "pause-site", {"publication": "old", "reason": "the old site is gone"})
+    handle(roster, who(("admin",), scope="all"), "resume-site", {"publication": "old", "reason": "it is back"})
+    assert next(p for p in stored_router(roster, "m1")["publications"] if p["publicationId"] == "old")["paused"] is False
+    audit = sorted((i for i in roster.table.scan()["Items"] if i["sk"].startswith("AUDIT#")), key=lambda i: i["sk"])
+    assert [(a["op"], a["actor"], a["reason"], a["changed"]) for a in audit] == [("pause-site", "person", "the old site is gone", ["routing.paused"]), ("resume-site", "person", "it is back", ["routing.paused"])]
+
+
+def test_a_reason_is_needed_unless_it_is_a_dry_run(roster):
+    routed(roster, "m1")
+    assert handle(roster, who(("admin",), scope="all"), "pause-site", {"publication": "old"})["error"] == "invalid"
+    assert stored_router(roster, "m1")["publications"][1].get("paused") is None
+
+
+def test_only_an_admin_asking_for_the_whole_pipeline_changes_another_sites_deliveries(roster):
+    routed(roster, "m1")
+    before = stored_router(roster, "m1")
+    assert handle(roster, who(("editor",)), "pause-site", {"publication": "mine", "reason": "x"})["error"] == "forbidden"
+    refused = handle(roster, who(("admin",)), "pause-site", {"publication": "old", "reason": "x"})
+    assert refused["error"] == "forbidden" and "--scope all" in refused["message"]
+    assert stored_router(roster, "m1") == before
+    own = handle(roster, who(("admin",)), "pause-site", {"publication": "mine", "reason": "mine"})
+    assert own["changed"] == ["m1"]
+
+
+def test_a_publication_no_monitor_routes_to_is_not_found(roster):
+    routed(roster, "m1")
+    assert handle(roster, who(("admin",), scope="all"), "pause-site", {"publication": "nowhere", "reason": "x"})["error"] == "not_found"
+    assert handle(roster, who(("admin",), scope="all"), "pause-site", {"publication": "old", "monitor": "missing", "reason": "x"})["error"] == "not_found"
+
+
+def test_the_whole_pipeline_never_writes_the_callers_own_entry_under_another_sites_name(roster):
+    routed(roster, "m1")
+    before = stored_router(roster, "m1")
+    admin = who(("admin",), scope="all")
+    assert handle(roster, admin, "update", {"id": "m1", "routing": {"paused": True}})["error"] == "invalid"
+    assert stored_router(roster, "m1") == before
+    done = handle(roster, admin, "update", {"id": "m1", "routing": {"publicationId": "old", "paused": True}})
+    assert "error" not in done, done
+    after = stored_router(roster, "m1")
+    old = next(p for p in after["publications"] if p["publicationId"] == "old")
+    assert old["appsyncEndpoint"] == OTHER and old["site"] == "old.example.test" and old["corpusId"] == "knowledge-corpus-old" and old["paused"] is True
+    assert next(p for p in after["publications"] if p["publicationId"] == "mine") == before["publications"][0]
+
+
+def test_a_publication_with_no_stored_entry_gets_only_what_the_whole_pipeline_request_names(roster):
+    routed(roster, "m1", sites=("mine",))
+    before = stored_router(roster, "m1")
+    admin = who(("admin",), scope="all")
+    incomplete = handle(roster, admin, "update", {"id": "m1", "routing": {"publicationId": "old", "paused": True}})
+    assert incomplete["error"] == "invalid" and stored_router(roster, "m1") == before
+    whole = {"publicationId": "old", "site": "old.example.test", "corpusId": "knowledge-corpus-old", "appsyncEndpoint": OTHER}
+    assert "error" not in handle(roster, admin, "update", {"id": "m1", "routing": whole})
+    added = next(p for p in stored_router(roster, "m1")["publications"] if p["publicationId"] == "old")
+    assert all(added[key] == value for key, value in whole.items()) and "mode" not in added and "weight" not in added and "extra" not in added
+    assert stored_router(roster, "m1")["publications"][0] == before["publications"][0]

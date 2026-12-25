@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "9da66fa5-2801-4582-998a-7b3882073c0e",
+  "issue_id": "PPY-08401981-ac20-47e3-a423-6e5b5930ba03",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-25T15:26:52.272Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "3. Move the curation and priming path to the neutral contract",
+    "description": "monitoring_routing.py and curation_host.py check cyclotron-publication/v1 and send publicationId and X-Papyrus-Publication/X-Papyrus-Binding headers. Move to cyclotron-decision/v1, bindingId and neutral header names, accepting both answers until live everywhere. Prove: contract tests with both answer shapes; replay one decided item per site on a copy and compare label, version and fingerprint; unchanged.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-be8bc5b7-9d36-42e1-bcc8-acf0a5aaab0c",
+    "labels": []
+  }
+}
