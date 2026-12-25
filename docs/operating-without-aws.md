@@ -2,6 +2,8 @@
 
 An operator signs in with `papyrus login`. The site API holds narrow server-side permissions, checks staff groups and does the work. An AWS login on a person's machine is the exception, because it grants far more than any one task needs.
 
+The rule (Ryan): every feature works from both the CLI and the hosted MCP server, and none needs an AWS login. A command is declared once, in one file in `src/papyrus_content/parity/`, and is on both surfaces. The only lasting exceptions are `local` (works on this machine's files and reaches no AWS), `machine` (run by a job's own role, never by a person) and `break-glass` (the owner's decision); each needs a ledger entry with a written reason and a board item in `src/papyrus_content/data/cli_only/<ITEM>.json`. `move` and `delete` entries are temporary and their count may only go down. Moving a verb is adding one parity file and removing its ledger entry ([the parity brief](agent-briefs.md#parity-brief-moving-a-verb)); `scripts/parity_integrate.py` merges the work-item branches and does the shared bookkeeping.
+
 This page is the inventory behind epic PPY-2069d6. Each operation has one home:
 
 - **Existing CLI:** already works on the signed-in lane.
