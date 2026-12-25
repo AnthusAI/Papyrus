@@ -7,7 +7,7 @@ from behave import given, then, when
 
 from papyrus_content.command_runner import ToolForbidden
 from papyrus_content.door_ops import b05 as door_operation
-from papyrus_content.door_ops.b05_test import QueryOnlyLedger
+from papyrus_content.door_ops.b05_test import LEDGER_PARAMETER, QueryOnlyLedger, ledger_name
 from papyrus_content.door_ops.door_fakes import person
 from papyrus_content.knowledge_cloud import runs as direct_listing
 from papyrus_content.parity import B05
@@ -43,8 +43,9 @@ def _list(context, role, surface, publication="example"):
 def step_ledger(context):
     context.b05_runs_ledger = QueryOnlyLedger(two_runs())
     kept = {name: value for name, value in os.environ.items() if name not in SETTINGS_OF_ANOTHER_SITE}
-    _until_the_scenario_ends(context, mock.patch.dict(os.environ, {**kept, door_operation.LEDGER_TABLE_ENVIRONMENT_VARIABLE: "example-ledger",
+    _until_the_scenario_ends(context, mock.patch.dict(os.environ, {**kept, door_operation.LEDGER_PARAMETER_ENVIRONMENT_VARIABLE: LEDGER_PARAMETER,
                                                                    door_operation.LEDGER_PUBLICATION_ENVIRONMENT_VARIABLE: "example"}, clear=True))
+    _until_the_scenario_ends(context, mock.patch.object(door_operation, "published_ledger_table_name", lambda name: ledger_name("example")))
     _until_the_scenario_ends(context, mock.patch.object(door_operation, "run_ledger_table", lambda name: context.b05_runs_ledger))
     for name in ("client", "resource", "Session"):
         _until_the_scenario_ends(context, mock.patch.object(boto3, name, side_effect=AssertionError("A moved verb reached AWS.")))

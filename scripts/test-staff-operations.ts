@@ -12,9 +12,9 @@ import { Template } from "aws-cdk-lib/assertions";
 import { Code, Function as LambdaFunction, Runtime } from "aws-cdk-lib/aws-lambda";
 import { schema } from "../amplify/data/schema";
 import { lambdaEnvironmentBudgetErrors } from "../amplify/lambda-environment-budget";
-import { knowledgeRunStackName } from "../infra/scheduled-jobs/lib/knowledge-pipeline";
+import { knowledgeRunLedgerTableNameParameter, knowledgeRunStackName } from "../infra/scheduled-jobs/lib/knowledge-pipeline";
 import { DOOR_TIMEOUT_SECONDS } from "../amplify/staff-operations/resource";
-import { KNOWLEDGE_RUN_LEDGER_TABLE_ENV, knowledgeRunLedgerNamePrefix, resolveKnowledgeRunLedger, type KnowledgeRunLedger } from "../amplify/staff-operations/knowledge-run-ledger";
+import { knowledgeRunLedgerParameterName, knowledgeRunLedgerTableNamePattern, resolveKnowledgeRunLedger, type KnowledgeRunLedger } from "../amplify/staff-operations/knowledge-run-ledger";
 import { readDoorGrants, wireStaffOperations, type DoorGrant } from "../amplify/staff-operations/wire";
 
 const text = schema.transform().schema;
@@ -102,34 +102,49 @@ const timerReadOf = (stack: Stack) => ({
 
 const site = wired();
 assert.deepEqual(byAction(site.statementsOf("StaffDoor")), [packetFields, siteFields, previewFields, holdRead, monitorRowUpdate, thumbnailPut, auditPut("example-site"), timerReadOf(site.stack), monitoringTableNameRead],
-  "with no tenant and no ledger named, the staff door holds lines 1, 2, 3, 4, 5, 9, 11, 34 and 35 and nothing else");
+  "with no tenant and no known site ID, the staff door holds lines 1, 2, 3, 4, 5, 9, 11, 34 and 35 and nothing else");
 assert.deepEqual(byAction(site.statementsOf("AdminDoor")), [holdRead, auditPut("example-site")], "the admin door holds lines 12 and 13 and nothing else");
 assert.equal(site.environmentOf("StaffDoor").PAPYRUS_GRAPHQL_ENDPOINT, "https://example.test/graphql");
 assert.equal(site.environmentOf("AdminDoor").PAPYRUS_GRAPHQL_ENDPOINT, undefined, "the admin door is not told of an API it may not call");
 assert.equal(site.environmentOf("StaffDoor").PAPYRUS_TENANT_ID, undefined);
 assert.deepEqual(lambdaEnvironmentBudgetErrors(site.stack), []);
 
-const LEDGER_TABLE = `${knowledgeRunLedgerNamePrefix("example")}0A1B2C3D-1ABCDEF2GHIJ`;
-const ledgerQuery = { Action: "dynamodb:Query", Effect: "Allow", Resource: `arn:aws:dynamodb:us-east-1:123456789012:table/${LEDGER_TABLE}` };
-const siteWithLedger = wired({ knowledgeRunLedger: { tableName: LEDGER_TABLE, publication: "example" } });
+const ledgerQuery = { Action: "dynamodb:Query", Effect: "Allow", Resource: `arn:aws:dynamodb:us-east-1:123456789012:table/papyrus-scheduled-job-knowledge-run-example-JobLedgerTable*` };
+const LEDGER_PARAMETER = "/papyrus/example/knowledge-run/ledger-table-name";
+const ledgerNameRead = { Action: "ssm:GetParameter", Effect: "Allow", Resource: `arn:aws:ssm:us-east-1:123456789012:parameter${LEDGER_PARAMETER}` };
+const siteWithLedger = wired({ knowledgeRunLedger: { publication: "example" } });
 assert.deepEqual(byAction(siteWithLedger.statementsOf("StaffDoor")),
-  [packetFields, siteFields, previewFields, holdRead, ledgerQuery, monitorRowUpdate, thumbnailPut, auditPut("example-site"), timerReadOf(siteWithLedger.stack), monitoringTableNameRead], "a named ledger adds line 8, one action on one table");
+  [packetFields, siteFields, previewFields, holdRead, ledgerQuery, monitorRowUpdate, thumbnailPut, auditPut("example-site"), timerReadOf(siteWithLedger.stack), monitoringTableNameRead, ledgerNameRead], "a known site ID adds lines 8 and 36, the ledger and the parameter with its name");
 assert.deepEqual(byAction(siteWithLedger.statementsOf("AdminDoor")), [holdRead, auditPut("example-site")], "the admin door has no right on the ledger");
-assert.equal(siteWithLedger.environmentOf("StaffDoor").PAPYRUS_KNOWLEDGE_RUN_LEDGER_TABLE, LEDGER_TABLE);
+assert.equal(siteWithLedger.environmentOf("StaffDoor").PAPYRUS_KNOWLEDGE_RUN_LEDGER_PARAMETER, LEDGER_PARAMETER);
 assert.equal(siteWithLedger.environmentOf("StaffDoor").PAPYRUS_KNOWLEDGE_RUN_PUBLICATION, "example");
-assert.equal(siteWithLedger.environmentOf("AdminDoor").PAPYRUS_KNOWLEDGE_RUN_LEDGER_TABLE, undefined);
-assert.equal(site.environmentOf("StaffDoor").PAPYRUS_KNOWLEDGE_RUN_LEDGER_TABLE, undefined);
+assert.equal(siteWithLedger.environmentOf("AdminDoor").PAPYRUS_KNOWLEDGE_RUN_LEDGER_PARAMETER, undefined);
+assert.equal(site.environmentOf("StaffDoor").PAPYRUS_KNOWLEDGE_RUN_LEDGER_PARAMETER, undefined);
 assert.deepEqual(lambdaEnvironmentBudgetErrors(siteWithLedger.stack), []);
 
-const noSiteFile = os.tmpdir();
-const ledgerOf = (tableName?: string, siteId?: string) => resolveKnowledgeRunLedger({ [KNOWLEDGE_RUN_LEDGER_TABLE_ENV]: tableName, PAPYRUS_SITE_ID: siteId }, noSiteFile);
-assert.ok(LEDGER_TABLE.startsWith(`${knowledgeRunStackName("example")}-`), "the name is checked against the stack that makes the table");
-assert.deepEqual(ledgerOf(LEDGER_TABLE, "example"), { tableName: LEDGER_TABLE, publication: "example" });
-assert.equal(ledgerOf(undefined, "example"), undefined);
-assert.equal(ledgerOf(" ", "example"), undefined);
-for (const [tableName, siteId] of [[LEDGER_TABLE, "another"], [LEDGER_TABLE, "exam"], [LEDGER_TABLE, undefined], ["Item-api123-NONE", "example"], [`${LEDGER_TABLE}/index/*`, "example"], [`${knowledgeRunLedgerNamePrefix("example")}*`, "example"]]) {
-  assert.throws(() => ledgerOf(tableName, siteId), /PAPYRUS_KNOWLEDGE_RUN_LEDGER_TABLE/, `${tableName} for ${siteId}`);
+assert.doesNotMatch(JSON.stringify(Template.fromStack(siteWithLedger.stack).toJSON().Resources), /Fn::ImportValue|\{\{resolve:/, "the backend looks nothing of the ledger's stack up while it deploys");
+
+assert.equal(knowledgeRunLedgerParameterName("example"), knowledgeRunLedgerTableNameParameter("example"), "the door reads the parameter the ledger's stack publishes");
+assert.equal(knowledgeRunLedgerTableNamePattern("example"), `${knowledgeRunStackName("example")}-JobLedgerTable*`, "the right is on tables of the stack that makes the ledger");
+const ownLedgers = new RegExp(`^${knowledgeRunLedgerTableNamePattern("example").replace("*", ".*")}$`);
+for (const other of ["another", "exam", "example-two", "my-example"]) assert.doesNotMatch(`${knowledgeRunStackName(other)}-JobLedgerTable0A1B2C3D-1ABCDEF2GHIJ`, ownLedgers, `the right does not reach the ledger of ${other}`);
+
+/** IAM's resource wildcard: `*` stands for any run of characters, `?` for one, and everything else stands for itself. */
+function iamGlobMatches(pattern: string, value: string): boolean {
+  const escaped = pattern.replace(/[.+^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*").replace(/\?/g, ".");
+  return new RegExp(`^${escaped}$`).test(value);
 }
+const ledgerTableNameOf = (site: string) => `${knowledgeRunStackName(site)}-JobLedgerTable0A1B2C3D-1ABCDEF2GHIJ`;
+for (const [shorterSite, longerSite] of [["shipped", "shipped-news"], ["a", "a-b"], ["example", "example-two"]]) {
+  assert.ok(iamGlobMatches(knowledgeRunLedgerTableNamePattern(shorterSite), ledgerTableNameOf(shorterSite)), `the right of ${shorterSite} reaches its own ledger`);
+  assert.ok(iamGlobMatches(knowledgeRunLedgerTableNamePattern(longerSite), ledgerTableNameOf(longerSite)), `the right of ${longerSite} reaches its own ledger`);
+  assert.ok(!iamGlobMatches(knowledgeRunLedgerTableNamePattern(shorterSite), ledgerTableNameOf(longerSite)), `the right of ${shorterSite} does not reach the ledger of ${longerSite}, whose name starts with it`);
+  assert.ok(!iamGlobMatches(knowledgeRunLedgerTableNamePattern(longerSite), ledgerTableNameOf(shorterSite)), `the right of ${longerSite} does not reach the ledger of ${shorterSite}`);
+}
+
+const noSiteFile = os.tmpdir();
+assert.deepEqual(resolveKnowledgeRunLedger({ PAPYRUS_SITE_ID: "example" }, noSiteFile), { publication: "example" });
+for (const siteId of [undefined, " ", "exam*", "a/b", "Example"]) assert.equal(resolveKnowledgeRunLedger({ PAPYRUS_SITE_ID: siteId }, noSiteFile), undefined, `${siteId} gives no right and stops no deploy`);
 
 const tenantSite = wired({ tenantId: "alpha" });
 for (const id of ["StaffDoor", "AdminDoor"]) {
@@ -139,10 +154,10 @@ for (const id of ["StaffDoor", "AdminDoor"]) {
 
 assert.deepEqual(byAction(tenantSite.statementsOf("StaffDoor")), [packetFields, siteFields, previewFields, holdRead, monitorRowUpdate, listenerIndexRead, thumbnailPut, auditPut("alpha"), timerReadOf(tenantSite.stack), monitoringTableNameRead],
   "with a tenant the staff door also holds line 10, on its own tenant's listener index");
-const tenantSiteWithLedger = wired({ tenantId: "alpha", knowledgeRunLedger: { tableName: LEDGER_TABLE, publication: "example" } });
+const tenantSiteWithLedger = wired({ tenantId: "alpha", knowledgeRunLedger: { publication: "example" } });
 assert.deepEqual(byAction(tenantSiteWithLedger.statementsOf("StaffDoor")),
-  [packetFields, siteFields, previewFields, holdRead, ledgerQuery, monitorRowUpdate, listenerIndexRead, thumbnailPut, auditPut("alpha"), timerReadOf(tenantSiteWithLedger.stack), monitoringTableNameRead],
-  "with a tenant and a named ledger the staff door holds every staff line, 1, 2, 3, 4, 5, 8, 9, 10, 11, 34 and 35, and nothing else");
+  [packetFields, siteFields, previewFields, holdRead, ledgerQuery, monitorRowUpdate, listenerIndexRead, thumbnailPut, auditPut("alpha"), timerReadOf(tenantSiteWithLedger.stack), monitoringTableNameRead, ledgerNameRead],
+  "with a tenant and a known site ID the staff door holds every staff line, 1, 2, 3, 4, 5, 8, 9, 10, 11, 34, 35 and 36, and nothing else");
 assert.equal(site.environmentOf("StaffDoor").PAPYRUS_MONITORING_TABLE_NAME, undefined);
 const siteWithAMonitoringTable = wired({ monitoringTableName: "papyrus-monitoring-MonitoringTable-EXAMPLE" });
 assert.equal(siteWithAMonitoringTable.environmentOf("StaffDoor").PAPYRUS_MONITORING_TABLE_NAME, "papyrus-monitoring-MonitoringTable-EXAMPLE");
@@ -155,7 +170,7 @@ assert.throws(() => wired({ tenantId: "al*ha" }), /audit folder/);
 const backendSource = fs.readFileSync(new URL("../amplify/site-backend.ts", import.meta.url), "utf8");
 assert.match(backendSource, /if \(serverDoorsIncluded && tenancyMode !== "shared"\) \{\n\s+wireStaffOperations\(/, "a shared stack's doors are given no right");
 
-assert.deepEqual(readDoorGrants().map((grant) => grant.line).sort((left, right) => left - right), [1, 2, 3, 4, 5, 8, 9, 10, 11, 12, 13, 34, 35], "the approved lines and no other");
+assert.deepEqual(readDoorGrants().map((grant) => grant.line).sort((left, right) => left - right), [1, 2, 3, 4, 5, 8, 9, 10, 11, 12, 13, 34, 35, 36], "the approved lines and no other");
 const directory = fs.mkdtempSync(path.join(os.tmpdir(), "papyrus-door-grants-"));
 try {
   const file = path.join(directory, "X01.json");
@@ -181,6 +196,9 @@ try {
     { ...line, resources: ["knowledge-run-ledger"], action: "dynamodb:GetItem" },
     { ...line, resources: ["knowledge-run-ledger"], action: "dynamodb:PutItem" },
     { ...line, resources: ["item-table"], action: "dynamodb:Query" },
+    { ...line, resources: ["knowledge-run-ledger-name"], action: "ssm:PutParameter" },
+    { ...line, resources: ["knowledge-run-ledger-name"], action: "ssm:GetParametersByPath" },
+    { ...line, resources: ["knowledge-run-ledger"], action: "ssm:GetParameter" },
     { ...line, resources: [] },
     { ...line, operations: [] },
     { ...line, door: "side" },

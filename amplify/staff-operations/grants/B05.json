@@ -7,6 +7,13 @@
       "action": "dynamodb:Query",
       "resources": ["knowledge-run-ledger"],
       "operations": ["knowledge.runs"]
+    },
+    {
+      "line": 36,
+      "door": "staff",
+      "action": "ssm:GetParameter",
+      "resources": ["knowledge-run-ledger-name"],
+      "operations": ["knowledge.runs"]
     }
   ]
 }

@@ -279,7 +279,7 @@ def test_every_granted_right_is_declared_by_an_operation_and_every_declared_righ
 
 def test_the_approved_lines_are_the_only_grants():
     lines = sorted(grant["line"] for file in GRANTS.glob("*.json") for grant in json.loads(file.read_text())["grants"])
-    assert lines == [1, 2, 3, 4, 5, 8, 9, 10, 11, 12, 13, 34, 35]
+    assert lines == [1, 2, 3, 4, 5, 8, 9, 10, 11, 12, 13, 34, 35, 36]
 
 
 FUNCTION_PROBE = r'''
@@ -302,7 +302,8 @@ b07.read_page = lambda address: Exploration(True, address, metadata=PageMetadata
 b07.picture_type_at = lambda address: "image/png"
 import os
 from papyrus_content.door_ops import b05
-os.environ.update({"PAPYRUS_KNOWLEDGE_RUN_LEDGER_TABLE": "ledger", "PAPYRUS_KNOWLEDGE_RUN_PUBLICATION": "example-site"})
+os.environ.update({"PAPYRUS_KNOWLEDGE_RUN_LEDGER_PARAMETER": "/ledger-name", "PAPYRUS_KNOWLEDGE_RUN_PUBLICATION": "example-site"})
+b05.published_ledger_table_name = lambda name: "papyrus-scheduled-job-knowledge-run-example-site-JobLedgerTable0A1B2C3D-1ABCDEF2GHIJ"
 b05.run_ledger_table = lambda name: type("Ledger", (), {"query": lambda self, **condition: {"Items": []}})()
 world = DoorWorld()
 world.add_submission("form-1")
