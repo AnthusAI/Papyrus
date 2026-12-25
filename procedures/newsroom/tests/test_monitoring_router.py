@@ -766,7 +766,7 @@ class FakeAppSync:
         assert model == "Reference"
         return self.references.get(record_id)
 
-    def list_by_index(self, index, key):
+    def list_by_index(self, index, key, fields=None):
         """The References of the status named at the end of the key. Every publication sees all of them; a delivery row picks its own."""
         assert index == "referencesByCurationStatusKey"
         return [{"id": record_id, **record} for record_id, record in self.references.items() if record.get("curationStatus") == key.rsplit("#", 1)[1]]
@@ -1604,7 +1604,7 @@ class LabAppSync:
         self.endpoint, self.corpus_id = endpoint, corpus_id
         self.rows, self.ops = {}, []
 
-    def list_records(self, model):
+    def list_records(self, model, fields=None):
         self.ops.append(("list", model))
         if model == "KnowledgeCorpus":
             return [{"id": self.corpus_id, "role": "canonical"}]
@@ -1627,7 +1627,7 @@ class LabAppSync:
         json.dumps(payload)
         self.rows[(model, payload["id"])] = {**self.rows.get((model, payload["id"]), {}), **payload}   # an update changes only the fields it names
 
-    def list_by_index(self, index, key):
+    def list_by_index(self, index, key, fields=None):
         self.ops.append(("index", index))
         return [dict(r) for (m, _), r in self.rows.items() if m == "SemanticRelation" and r.get("subjectStateKey") == key]
 
@@ -3924,3 +3924,19 @@ def test_a_publication_whose_votes_cannot_be_read_makes_the_pass_partial_and_the
     client = CyclotronClient(config, sign=lambda m, u, b: {}, http=cyclotron.http, sleep=lambda s: None, clock=lambda: 0)
     feedback = run_router(store, "hn", now=5100, task="feedback", cyclotron=client, appsync=lambda e: UnreadableForOneSite(two_votes()), deliver=Delivery(), time_left=lambda: 600)["feedback"]
     assert feedback["status"] == "partial" and feedback["failed"] == 1 and feedback["skippedByReason"]["votes_unreadable"] == 1
+
+def test_the_feedback_pass_reads_only_the_vote_columns_of_the_corpus_not_whole_references(table):
+    store, cyclotron = delivered_table(table)
+    asked = []
+
+    class RecordingAppSync(FakeAppSync):
+        def list_by_index(self, index, key, fields=None):
+            asked.append(fields)
+            return super().list_by_index(index, key)
+
+    config = validate_router_config(table.get_item({"pk": "MONITOR#hn", "sk": "CONFIG#router"})["Item"])
+    client = CyclotronClient(config, sign=lambda m, u, b: {}, http=cyclotron.http, sleep=lambda s: None, clock=lambda: 0)
+    refs = {"reference-anth-us-101": ref("accepted", "user:s")}
+    run_router(store, "hn", now=5000, task="feedback", cyclotron=client, appsync=lambda e: RecordingAppSync(refs), deliver=Delivery())
+    assert asked and all(fields == mr.FEEDBACK_VOTE_FIELDS for fields in asked)
+    assert "discoveryDetails" not in mr.FEEDBACK_VOTE_FIELDS and "curationDelegation" in mr.FEEDBACK_VOTE_FIELDS

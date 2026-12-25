@@ -15,7 +15,7 @@ class Client:
         self.writes = []
         self.updates = []
 
-    def list_records(self, model):
+    def list_records(self, model, fields=None):
         if model == "KnowledgeCorpus":
             return [{"id": "knowledge-corpus-publication", "role": "canonical", "name": "Publication"}]
         return deepcopy(self.references)
@@ -190,10 +190,10 @@ class CountingClient(Client):
                             "corpusId": "knowledge-corpus-publication", "sourceUri": f"https://example.org/held/{n}", "curationStatus": "pending"}
                            for n in range(existing)]
 
-    def list_records(self, model):
+    def list_records(self, model, fields=None):
         if model == "Reference":
             self.requests += max(1, -(-len(self.references) // 100))
-        return super().list_records(model)
+        return super().list_records(model, fields)
 
 
 def deliveries(client, listing, count, tmp_path):
@@ -287,3 +287,32 @@ def test_a_tenant_publication_is_still_refused_on_another_endpoint(tmp_path):
     monitor = Monitor("hn", "publication", "knowledge-corpus-publication", "https://other.org/graphql", tmp_path / "state")
     with pytest.raises(ValueError, match="endpoint/tenant binding"):
         ReferenceIntake(client, monitor, auth_mode="iam", tenant_id="machines-on-machines")
+
+
+def test_a_listing_and_its_rows_are_freed_with_the_client_they_were_read_through():
+    import gc
+    import weakref
+
+    from papyrus_content.monitoring_intake import _LISTINGS, listing_for
+
+    client = CountingClient(50)
+    listing_for(client).rows()
+    watcher = weakref.ref(client)
+    del client
+    gc.collect()
+    assert watcher() is None and len(_LISTINGS) == 0
+
+
+def test_the_listing_asks_only_for_the_columns_the_identity_gate_reads():
+    from papyrus_content.monitoring_intake import IDENTITY_LISTING_FIELDS, ReferenceListing
+
+    asked = []
+
+    class Recording(CountingClient):
+        def list_records(self, model, fields=None):
+            asked.append(fields)
+            return super().list_records(model, fields)
+
+    client = Recording(3)
+    ReferenceListing(client).rows()
+    assert asked == [IDENTITY_LISTING_FIELDS] and "discoveryDetails" not in IDENTITY_LISTING_FIELDS

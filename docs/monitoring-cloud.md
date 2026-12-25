@@ -1277,7 +1277,7 @@ recording client. `updateReferenceAttachment` is there because a second HN item 
 existing URL re-points the shared source attachment. There are no deletes, and the only Reference updates are the automatic acceptance in `RouterAutoAcceptPolicy` and, when a delivery finds a Reference no monitor delivered yet, the three discovery fields (`listReferencesByCurationStatusKeyAndUpdatedAt`, `updateReference` per API), the daily [monitor stories](#monitor-stories-daily) read and file through `RouterMonitorStoriesPolicy`, `RouterMonitorStoriesSharedSitesPolicy` and `RouterMonitorStoriesDistinctivePolicy` (eleven fields on each of seven APIs, listed there), no wildcard resources, no admin. The provenance upload uses the
 presigned URL AppSync returns, so the role needs no S3 permission.
 
-Limits: Python 3.13 arm64, 512 MB, 600 s timeout, retry 0 on async invocation, dead-letter queue,
+Limits: Python 3.13 arm64, 1024 MB (raised from 512 after invocations hit the memory limit), 600 s timeout, retry 0 on async invocation, dead-letter queue,
 logs kept 30 days, reserved concurrency parameter `RouterReservedConcurrency` (0 where the
 account quota cannot reserve any; the table lease serializes runs anyway). Alarms:
 `papyrus-monitoring-router-errors` and `papyrus-monitoring-router-dead-letters`.
