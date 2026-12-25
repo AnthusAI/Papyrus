@@ -1,29 +1,23 @@
 {
- "item": "A19",
- "verbs": {
-  "references create-from-catalog": {
-   "category": "move",
-   "reason": "Not moved yet: work item A19 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
-   "lane": "cli",
-   "tracked": "PPY-70a8bd"
-  },
-  "references create-from-catalog-split": {
-   "category": "move",
-   "reason": "Not moved yet: work item A19 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
-   "lane": "operator-write",
-   "tracked": "PPY-70a8bd"
-  },
-  "system corpora enrich-references-in-batches": {
-   "category": "move",
-   "reason": "Not moved yet: work item A19 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
-   "lane": "cli",
-   "tracked": "PPY-70a8bd"
-  },
-  "system corpora register-catalog-in-batches": {
-   "category": "move",
-   "reason": "Not moved yet: work item A19 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
-   "lane": "cli",
-   "tracked": "PPY-70a8bd"
+  "item": "A19",
+  "verbs": {
+    "references create-from-catalog-split": {
+      "category": "move",
+      "reason": "Needs the local steering config for its research corpus key, builds a client of its own and writes scratch files in the temp folder, so it cannot run on the caller's token.",
+      "lane": "operator-write",
+      "tracked": "PPY-70a8bd"
+    },
+    "system corpora enrich-references-in-batches": {
+      "category": "move",
+      "reason": "Starts `poetry run papyrus references curate-recent` as a subprocess for each batch, which has its own sign-in and makes paid model calls the hosted tools hold no key for.",
+      "lane": "cli",
+      "tracked": "PPY-70a8bd"
+    },
+    "system corpora register-catalog-in-batches": {
+      "category": "move",
+      "reason": "Needs the local steering config, a local catalog path and run folder, and starts `poetry run papyrus references create-from-catalog` as a subprocess for each batch, which has its own sign-in.",
+      "lane": "cli",
+      "tracked": "PPY-70a8bd"
+    }
   }
- }
 }
