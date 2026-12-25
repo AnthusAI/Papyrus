@@ -613,6 +613,9 @@ export function defineSiteBackend(papyrusSite: PapyrusSite, options: DefineSiteB
   // Historical renditions are built from this site's stored originals. The projector can
   // distinguish a missing rendition from an existing object it lacks permission to read.
   contentActionsLambda.addToRolePolicy(new PolicyStatement({ actions: ["s3:GetObject"], resources: [mediaObjectArn] }));
+  // The gated write door (agentGatedWrite) reads the live agent policy, `tenants/<tenant>/site/agents/<version>.json`, before it makes an agent run's write. Read only: the policy
+  // is changed only through the agent-policy function.
+  contentActionsLambda.addToRolePolicy(new PolicyStatement({ actions: ["s3:GetObject"], resources: [`${storageBucket.bucketArn}/tenants/*/site/agents/*`] }));
   contentActionsLambda.addToRolePolicy(new PolicyStatement({
     actions: ["s3:ListBucket"], resources: [storageBucket.bucketArn],
     conditions: { StringLike: { "s3:prefix": ["media/*", "newsroom/spimes/media/*", "newsroom/spimes/snapshots/*"] } },

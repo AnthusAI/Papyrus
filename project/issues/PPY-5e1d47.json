@@ -34,10 +34,22 @@
         "model": "claude-sonnet-5-5",
         "name": "story-wait-thread"
       }
+    },
+    {
+      "id": "11620182-2a99-40be-a838-cb86493f8ebe",
+      "author": "unknown",
+      "text": "A new Story can wait up to 5 minutes behind a page refresh (PR 3128: a Story waiting 5 minutes or more outranks the refresh). Threshold stays as is; decide from the next timed Stories. PR 3151 puts back deferred refresh records that fell out of the queue.",
+      "created_at": "2026-12-25T20:44:06.107213Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-sonnet-5-5",
+        "name": "story-wait-thread"
+      }
     }
   ],
   "created_at": "2026-12-24T14:05:16.230729Z",
-  "updated_at": "2026-12-25T17:09:31.667726Z",
+  "updated_at": "2026-12-25T20:44:06.117220Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

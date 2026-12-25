@@ -164,8 +164,9 @@ def overdue_line(entry: Mapping[str, Any], time_zone: str, day: str) -> dict[str
 
 def needs_attention(attention_runs: Iterable[Mapping[str, Any]], overdue_entries: Iterable[Mapping[str, Any]], open_requests: Iterable[Mapping[str, Any]],
                     time_zone: str, day: str) -> list[dict[str, Any]]:
-    """Outcome unknown first, then failures, then Overdue records, then open flags, each oldest first."""
-    runs = [run for run in attention_runs if run_attention.needs_attention(run)]
+    """Outcome unknown first, then failures, then Overdue records, then open flags. Runs are newest first, so a failure that has just begun is read before the old ones;
+    Overdue records and flags are oldest first."""
+    runs = sorted((run for run in attention_runs if run_attention.needs_attention(run)), key=lambda run: str(run.get("dueAt") or ""), reverse=True)
     overdue = list(overdue_entries)
     listed_as_overdue = {entry["flagId"] for entry in overdue}
     flags = sorted((request for request in open_requests if request.get("mode") == "flag" and request["id"] not in listed_as_overdue),
@@ -313,9 +314,14 @@ def failure_cause(run: Mapping[str, Any]) -> str:
     return " ".join(text.split())[:300]
 
 
+def _reversed_text(timestamp: str) -> tuple[int, ...]:
+    return tuple(-ord(character) for character in timestamp)
+
+
 def failure_groups(attention_runs: Iterable[Mapping[str, Any]], time_zone: str, day: str) -> list[dict[str, Any]]:
     """The failed runs that still need a person, grouped by what failed and why (responsibility or procedure, outcome reason, cause), with how many, the first and the last
-    time, and the newest run to look at. Most-repeated first, so a broken agent that fails on every wake reads as one line with a count, not as pages of runs."""
+    time, and the newest run to look at. The group that failed most recently comes first, so a failure that has just begun is not buried under old repeated ones; a broken agent that
+    fails on every wake still reads as one line with a count, not as pages of runs."""
     found: dict[tuple[str, str, str], dict[str, Any]] = {}
     for run in attention_runs:
         if run.get("outcome") != "failed":
@@ -334,4 +340,4 @@ def failure_groups(attention_runs: Iterable[Mapping[str, Any]], time_zone: str, 
     for group in found.values():
         group["firstLocal"], group["lastLocal"] = local_time(group["firstAt"], time_zone, day), local_time(group["lastAt"], time_zone, day)
         group["command"] = f"papyrus procedures runs show {group['lastRunId']}"
-    return sorted(found.values(), key=lambda group: (-group["count"], str(group["title"]), group["cause"]))
+    return sorted(found.values(), key=lambda group: (_reversed_text(str(group["lastAt"] or "")), -group["count"], str(group["title"]), group["cause"]))
