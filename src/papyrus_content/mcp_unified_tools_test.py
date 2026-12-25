@@ -1,7 +1,7 @@
 import pytest
 
 from .command_grammar import parse_command, tokenize
-from .command_registry import GRAMMAR, REGISTRY, STAFF
+from .command_registry import GRAMMAR, PARITY, REGISTRY, STAFF
 from features_backend.fixtures.tool_session import call_tool
 from .command_runner import Principal, StaffReads, ToolForbidden, run_command
 from .mcp_tools import list_tools
@@ -102,7 +102,10 @@ def _example_run(verb):
     return parse_command(tokenize(verb.examples[0]), body="Story text" if verb.body else None)
 
 
-@pytest.mark.parametrize("verb", [verb for verb in GRAMMAR if verb.route and not verb.cli_function], ids=lambda verb: verb.words)   # a command-line command wraps a function (or has no registered command) and is never a hosted command
+VERBS_RUN_THROUGH_THE_PARITY_ADAPTER = frozenset(PARITY.declarations)   # their handlers answer {text, exitCode}; parity/A*_test.py proves both surfaces agree
+
+
+@pytest.mark.parametrize("verb", [verb for verb in GRAMMAR if verb.route and not verb.cli_function and verb.words not in VERBS_RUN_THROUGH_THE_PARITY_ADAPTER], ids=lambda verb: verb.words)   # a command-line command wraps a function (or has no registered command) and is never a hosted command
 def test_each_verb_calls_the_same_handler_with_the_same_arguments_through_the_tool_and_run_command(verb):
     if verb.lane != "editorial":   # references and knowledge (PPY-617c64, PPY-08bb30): an operator verb runs on the command line only
         pytest.skip("an operator verb is not offered over MCP")
@@ -178,7 +181,7 @@ def test_a_failure_from_the_site_carries_the_commands_usage_line():
 def test_tool_descriptions_stay_within_the_layer_0_budget():
     for tool in list_tools(PRINCIPAL, staff=Recorder()):
         if tool["name"] in ("papyrus", "papyrus_write"):
-            assert len(tool["description"].split()) <= 245, tool["name"]   # each group adds a summary to the description: 200 words fitted the first ten groups, the four visual and system groups add about 28, and files about 11
+            assert len(tool["description"].split()) <= 270, tool["name"]   # each group adds a summary to the description: 200 words fitted the first ten groups, the four visual and system groups add about 28, files about 11, and the session, editions and readers groups about 21
     papyrus = next(tool for tool in list_tools(PRINCIPAL, staff=Recorder()) if tool["name"] == "papyrus")
     assert "knowledge (Concepts, sections, doctrine and relations)" in papyrus["description"]
 
@@ -227,21 +230,27 @@ def test_system_read_runs_for_an_admin_on_papyrus_only():
     assert refused["error"]["code"] == "wrong_tool" and refused["error"]["message"] == "papyrus system config show reads. Run it with papyrus."
 
 
-def test_system_group_is_hidden_from_an_editors_help():
+def test_system_group_shows_an_editor_only_the_parity_verbs_declared_for_editors():
+    from .parity import EDITOR
+
     editor = Recorder()
     editor.site_admin = False
-    assert "  system " not in run(editor, "papyrus", command="help")["result"]["text"]
-    assert "system (" not in next(tool for tool in list_tools(PRINCIPAL, staff=editor) if tool["name"] == "papyrus")["description"]
-    assert run(editor, "papyrus", command="system --help")["error"]["code"] == "unavailable"
+    editor_system_verbs = {words for words, declaration in PARITY.declarations.items() if words.startswith("system ") and declaration.least_role == EDITOR}
+    text = run(editor, "papyrus", command="help")["result"]["text"]
+    description = next(tool for tool in list_tools(PRINCIPAL, staff=editor) if tool["name"] == "papyrus")["description"]
+    assert ("  system " in text) == bool(editor_system_verbs) == ("system (" in description)
+    assert run(editor, "papyrus", command="system deployments show")["error"]["code"] in ("forbidden", "unavailable")
+    assert not editor_system_verbs or run(editor, "papyrus", command="system --help")["ok"] is True
+    assert editor_system_verbs or run(editor, "papyrus", command="system --help")["error"]["code"] == "unavailable"
     admin = Recorder()
     assert "  system " in run(admin, "papyrus", command="help")["result"]["text"]
     text = run(admin, "papyrus", command="system --help")["result"]["text"]
-    assert "deployments show" in text and "pages rerender" not in text   # the operator commands are never offered over the tools
+    assert "deployments show" in text and "site copy" not in text   # the operator commands are never offered over the tools
 
 
 def test_operator_verbs_are_cli_only():
     staff = Recorder()
-    answer = run(staff, "papyrus_write", command="system pages rerender --all")
+    answer = run(staff, "papyrus_write", command="system site copy --all")
     assert answer["ok"] is False and answer["error"]["code"] == "unavailable"
     shown = run(staff, "papyrus", command="system site copy --help")["result"]   # its help says why it is not offered here (help_context.py)
     assert shown["context"][0]["code"] == "command_line_only"

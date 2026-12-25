@@ -1,0 +1,17 @@
+{
+ "item": "A09",
+ "verbs": {
+  "ideas choose-for-sections": {
+   "category": "move",
+   "reason": "Builds its own model client from a model key (openai_llm) and sends the section's ideas to that model, so it cannot run on the caller's token alone; it belongs with the model-calling verbs.",
+   "lane": "cli",
+   "tracked": "PPY-324fde"
+  },
+  "ideas write-digest": {
+   "category": "move",
+   "reason": "Saves the digest into the private ideas folder of whoever runs it (default ~/.papyrus/ideas/<publication>), a local store a hosted call has no counterpart for; it stays on the command line until the store lives on the site.",
+   "lane": "cli",
+   "tracked": "PPY-324fde"
+  }
+ }
+}

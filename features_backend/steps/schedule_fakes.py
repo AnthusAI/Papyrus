@@ -5,9 +5,11 @@ from __future__ import annotations
 import copy
 import hashlib
 import json
+import os
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
+from unittest import mock
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 for entry in (REPO_ROOT / "src", REPO_ROOT, REPO_ROOT / "procedures" / "newsroom" / "tests"):
@@ -15,7 +17,7 @@ for entry in (REPO_ROOT / "src", REPO_ROOT, REPO_ROOT / "procedures" / "newsroom
         sys.path.insert(0, str(entry))
 
 import test_procedure_runner as tpr  # noqa: E402
-from papyrus_content import follow_up_timers as fu  # noqa: E402
+from papyrus_content import env, follow_up_timers as fu  # noqa: E402
 from papyrus_content.agent_policy import AgentPolicyStore  # noqa: E402
 from papyrus_content.images.handlers import Caller  # noqa: E402
 from papyrus_content.site_store import SiteStore  # noqa: E402
@@ -27,6 +29,13 @@ KEY_PARAMETER = "/amplify/shared/app123/OPENAI_API_KEY"
 MONITOR = "hn"
 ADMIN = Caller(kind="person", subject="ada", is_admin=True)
 PROCEDURES = {"rate_items"}
+
+
+def deploy_environment(site, **more):
+    """What the site's build gives the deploy step: its endpoint, its tenant and its bucket."""
+    names = mock.patch.dict(os.environ, {"PAPYRUS_GRAPHQL_ENDPOINT": ENDPOINT, "PAPYRUS_TENANT_ID": site, **more})
+    bucket = mock.patch.object(env, "storage_bucket_from_amplify_outputs", lambda *_: f"{site}-site-bucket")
+    return names, bucket
 
 
 class MissingGroup(Exception):

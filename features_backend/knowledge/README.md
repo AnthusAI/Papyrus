@@ -95,4 +95,10 @@ Added by scripts/generate_feature_chapters.py. Move each entry into the group it
 <!-- generated:chapter-features -->
 - [An agent working for an editor makes a Concept, gives it a page and sees its tag on the live Story page, all over the connector](concept-management-connector.feature)
 - [A new Concept is checked for near-duplicates from the indexes](concept-fuzzy-duplicates.feature)
+- [Concept curation runs on the caller's own sign-in from the command line and the connector](parity-A06.feature)
+- [The section seed and doctrine verbs run on the caller's own sign-in from both surfaces](parity-A07.feature)
+- [Concept curation runs on the caller's own sign-in from the command line and the connector](parity-A06.feature)
+- [The section seed and doctrine verbs run on the caller's own sign-in from both surfaces](parity-A07.feature)
+- [Topic sets as drafts run on the caller's own sign-in from the command line and the connector](parity-A13.feature)
+- [The graph artifact reads and the classifier example export run on the caller's own sign-in from both surfaces](parity-A17.feature)
 <!-- /generated:chapter-features -->

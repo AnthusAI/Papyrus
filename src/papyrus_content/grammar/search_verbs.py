@@ -41,7 +41,7 @@ VERBS: tuple[Verb, ...] = (
          "List References newest first, read from the table indexes. " + REFERENCE_LIST_HELP + " --since takes today (from the start of the site's day), a date (2026-12-01) or a span (7d, 36h, 2w). " + PAGE_HELP
          + _REFERENCE_BACKEND_HELP,
          ("papyrus references list --since today", "papyrus references list --sort prediction --limit 10"),
-         cli_flags={"backend": "backend"}),
+         cli_flags={"backend": "backend"}, local_inputs=("backend",)),
     Verb("references:search", "references", "search", "Discover", "Find References by the words in any text field, best first.",
          "Find References by the words in their title, authors, address, summary or captured text, best first. " + _FOUND + _REFERENCE_HELP,
          ("papyrus references search agent memory --limit 10", 'papyrus references search "climate bill" --status accepted'),

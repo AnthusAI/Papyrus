@@ -75,6 +75,7 @@ class ServerJobTest(LockTableCase):
             mock.patch.object(handler, "create_authoring_client", return_value=(object(), {})),
             mock.patch.object(handler, "refresh_service", return_value=self.service),
             mock.patch.object(handler, "schedule_projection_task", side_effect=lambda task, reason: self.scheduled.append(task) or True),
+            mock.patch.object(handler, "RERENDER_QUIET_SECONDS", 0.0),
         ]
         for patcher in self.patches:
             patcher.start()
@@ -147,6 +148,42 @@ class ServerJobTest(LockTableCase):
         status = self.ask(operation="site_rerender_pages", jobStatus=True, jobKey=answer["jobKey"])["job"]
         self.assertEqual(status["state"], FAILED)
         self.assertIn("render ok=False, 3 pages written", status["error"])
+
+    def test_a_burst_of_requests_for_one_story_is_one_job_and_each_request_restarts_the_quiet_wait(self) -> None:
+        first = self.ask(**request(**{"async": True, "confirm": True}))
+        second = self.ask(**request(**{"async": True, "confirm": True}))
+        self.assertEqual(first["job"]["jobId"], second["job"]["jobId"])
+        self.assertTrue(second["job"]["joined"])
+        self.assertEqual(len(self.scheduled), 1)
+
+    def test_the_task_waits_until_no_request_has_come_for_the_quiet_time_and_not_longer_than_the_limit(self) -> None:
+        class Jobs:
+            def __init__(self):
+                self.now, self.updated_at = 100.0, 100.0
+
+            def clock(self):
+                return self.now
+
+            def status(self, key):
+                return {"jobId": "job-1", "updatedAt": self.updated_at}
+
+        jobs, slept = Jobs(), []
+
+        def sleep(seconds):
+            slept.append(round(seconds, 1))
+            jobs.now += seconds
+            if len(slept) == 1:
+                jobs.updated_at = jobs.now   # another request joined while it waited
+
+        with mock.patch.object(handler, "RERENDER_QUIET_SECONDS", 10.0):
+            handler.wait_for_quiet_before_rerender(jobs, "rerender#story#a#purge#", "job-1", sleep=sleep)
+        self.assertEqual(slept, [10.2, 10.2])
+        jobs.updated_at = jobs.now
+        slept.clear()
+        with mock.patch.object(handler, "RERENDER_QUIET_SECONDS", 10.0), mock.patch.object(handler, "RERENDER_QUIET_LIMIT_SECONDS", 25.0):
+            jobs.status = lambda key: {"jobId": "job-1", "updatedAt": jobs.now}   # requests never stop
+            handler.wait_for_quiet_before_rerender(jobs, "rerender#story#a#purge#", "job-1", sleep=sleep)
+        self.assertEqual(sum(slept), 25.0)
 
     def test_without_async_a_story_rerender_still_runs_inside_the_call(self) -> None:
         answer = self.ask(**request())

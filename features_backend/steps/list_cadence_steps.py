@@ -39,7 +39,8 @@ from papyrus_content.list_cadence.announce import Candidate, IssueNoteError, Per
 from papyrus_content.list_cadence.settings import ListSettingsError  # noqa: E402
 from papyrus_content.list_cadence.store import ListSettingsStore  # noqa: E402
 from papyrus_content.list_cadence.wake import ListWakeError, run_list, run_story_change, scheduled_time, write_note  # noqa: E402
-from schedule_fakes import MONITOR, FakeScheduler, FakeSqs, Reader, Site, WakeQueue  # noqa: E402
+from papyrus_content.site_runtime_record_fakes import ParameterStore  # noqa: E402
+from schedule_fakes import MONITOR, FakeScheduler, FakeSqs, Reader, Site, WakeQueue, deploy_environment  # noqa: E402
 
 ACCOUNT = "mom-sending"
 BY = "list-agent"
@@ -97,9 +98,10 @@ def draft(lists, candidates, notes=()):
 def reconcile(context):
     buffer = io.StringIO()
     context.writes_mark = context.scheduler.writes
-    with mock.patch.dict(os.environ, {"PAPYRUS_SITE_ORIGIN": "https://machines.example"}):   # the site's public address, which the deploy names for this step
+    names, bucket = deploy_environment(context.site_id, PAPYRUS_SITE_ORIGIN="https://machines.example")
+    with names, bucket:   # the site's public address, which the deploy names for this step
         code = agents_cli.schedules_command(["--site", context.site_id], buffer, client_factory=lambda: context.api, aws_factory=lambda: (context.sqs, context.scheduler),
-                                            reader_factory=lambda: context.reader, site_store_factory=lambda client: context.api.site_store)
+                                            reader_factory=lambda: context.reader, site_store_factory=lambda client: context.api.site_store, parameters_factory=ParameterStore)
     context.deploy_output, context.deploy_ok = buffer.getvalue(), code == 0
 
 

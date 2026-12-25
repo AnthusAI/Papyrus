@@ -60,4 +60,5 @@ Added by scripts/generate_feature_chapters.py. Move each entry into the group it
 - [A learned rule has no effect until an admin accepts it](learned-guidelines.feature)
 - [What the drafter learned can be seen, judged and undone](learned-undo.feature)
 - [A later edit against a learned rule proposes narrowing it](learned-contradiction.feature)
+- [The editorial policy verbs run on the caller's own sign-in from the command line and the hosted tools](parity-A10.feature)
 <!-- /generated:chapter-features -->

@@ -122,6 +122,12 @@ export function scopedBuildRoleStatements(stack: Stack, config: AmplifyAppShellS
       actions: ["sqs:GetQueueUrl"],
       resources: [`arn:${partition}:sqs:${region}:${account}:papyrus-${brandId}-agent-wakes.fifo`],
     }),
+    // `sync-schedules` writes where this site is for the shared procedure runner, which trusts this parameter and not a wake's message: this site's one parameter only.
+    new iam.PolicyStatement({
+      sid: "WriteThisSitesRuntimeRecord",
+      actions: ["ssm:GetParameter", "ssm:PutParameter"],
+      resources: [parameterArn(`/papyrus/sites/${brandId}/runtime`)],
+    }),
     new iam.PolicyStatement({ sid: "ListSchedules", actions: ["scheduler:ListSchedules"], resources: ["*"] }),
     new iam.PolicyStatement({
       sid: "SiteScheduleGroupEntries",

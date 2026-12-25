@@ -66,3 +66,14 @@ Old command names answer with their new name and run nothing.
 - [References, knowledge and editorial operator commands on the grammar](cli-references-knowledge-editorial-operator-verbs.feature)
 - [Ideas, editions, videos and readers on the grammar](cli-remaining-editorial-grammar.feature)
 - [Images, figures, guidelines and system on the grammar](cli-visuals-system-grammar.feature)
+
+## Not yet placed in the reading order
+
+Added by scripts/generate_feature_chapters.py. Move each entry into the group it belongs to, and say in your own words what it specifies.
+
+<!-- generated:chapter-features -->
+- [A wrapped command runs unchanged on the caller's own sign-in](parity-adapter.feature)
+- [A verb that moved onto the caller's token is one new file](parity-discovery.feature)
+- [The session and system reads run on the caller's own sign-in from the command line and the hosted tools](parity-A15.feature)
+- [The session and system reads run on the caller's own sign-in from the command line and the hosted tools](parity-A15.feature)
+<!-- /generated:chapter-features -->

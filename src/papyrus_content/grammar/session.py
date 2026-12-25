@@ -11,9 +11,9 @@ _STAGE = ("Session",)
 GROUPS: tuple[Group, ...] = (
     Group("login", "System & Navigation", "Sign in to a site with Google newsroom sign-in, in a browser.", _STAGE, cli_migrated=True),
     Group("logout", "System & Navigation", "Sign out of a site and remove its local session.", _STAGE, cli_migrated=True),
-    Group("whoami", "System & Navigation", "Show who you are signed in as on each site.", _STAGE, cli_migrated=True),
+    Group("whoami", "System & Navigation", "Who you are signed in as.", _STAGE, cli_migrated=True),
     Group("doctor", "System & Navigation", "Check the install, the sign-in and the site connection.", _STAGE, cli_migrated=True),
-    Group("links", "System & Navigation", "Console addresses of a Story, Reference, Concept, Assignment or review.", _STAGE, cli_migrated=True),
+    Group("links", "System & Navigation", "Console addresses of records.", _STAGE, cli_migrated=True),
 )
 
 

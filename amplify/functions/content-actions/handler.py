@@ -583,6 +583,8 @@ def refresh_site_pages_action(arguments: dict, who: str = "content-actions") -> 
             job, joined = jobs.request(key, None, queue=False)
             job_fields = {"jobKey": key, "job": {**job_answer(job), "joined": joined}}
             task.update({"jobKey": key, "jobId": job["jobId"]})
+        if job_fields.get("job", {}).get("joined") and jobs is not None:
+            jobs.touch(task["jobKey"], task["jobId"])   # asked again before the first request started: the one build waits for the asking to stop
         if not (job_fields.get("job", {}).get("joined") or schedule_projection_task(task, "page refresh")):
             if jobs is not None:
                 jobs.finish(task["jobKey"], task["jobId"], ok=False, outcome={"error": "the re-render could not be scheduled"})
@@ -1134,6 +1136,25 @@ def hand_on_item_pages(jobs) -> dict:
     return {"queued": True, "jobId": job.get("jobId")}
 
 
+RERENDER_QUIET_SECONDS = 10.0   # a request that joins a queued re-render restarts this wait, so a burst of saves of one Story becomes one build
+RERENDER_QUIET_LIMIT_SECONDS = 60.0   # however long the asking goes on
+
+
+def wait_for_quiet_before_rerender(jobs, key: str, job_id: str, *, sleep=None) -> None:
+    sleep = sleep or time.sleep
+    waited = 0.0
+    while waited < RERENDER_QUIET_LIMIT_SECONDS:
+        job = jobs.status(key) or {}
+        if job.get("jobId") != job_id:
+            return
+        quiet_for = jobs.clock() - float(job.get("updatedAt") or 0)
+        if quiet_for >= RERENDER_QUIET_SECONDS:
+            return
+        pause = min(RERENDER_QUIET_SECONDS - quiet_for + 0.2, RERENDER_QUIET_LIMIT_SECONDS - waited)
+        sleep(pause)
+        waited += pause
+
+
 def run_page_refresh_rerender_task(client, task: dict, lambda_context=None) -> dict:
     """A scheduled page re-render, with its job record kept up to date: running when it starts, done or failed (with the outcome) when it ends.
 
@@ -1147,6 +1168,7 @@ def run_page_refresh_rerender_task(client, task: dict, lambda_context=None) -> d
         current = jobs.status(key)
         if current is not None and current.get("jobId") == job_id and current.get("state") == DONE:
             return {"ok": True, "alreadyBuilt": True, "jobId": job_id}
+        wait_for_quiet_before_rerender(jobs, key, job_id)
         jobs.start(key, job_id)
     whole_site = task["scope"] == "all"
     task_started_at = time.monotonic()

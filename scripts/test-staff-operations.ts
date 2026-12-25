@@ -1,0 +1,115 @@
+/**
+ * The two server doors in the schema and the stack (amplify/staff-operations): who AppSync admits, and that each function's role holds the approved rights, line by line,
+ * and nothing else. Stories: features_backend/platform/parity-doors.feature. That each granted right is declared by an operation is checked in
+ * src/papyrus_content/door_ops/door_test.py.
+ */
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { App, Stack } from "aws-cdk-lib";
+import { Template } from "aws-cdk-lib/assertions";
+import { Code, Function as LambdaFunction, Runtime } from "aws-cdk-lib/aws-lambda";
+import { schema } from "../amplify/data/schema";
+import { lambdaEnvironmentBudgetErrors } from "../amplify/lambda-environment-budget";
+import { DOOR_TIMEOUT_SECONDS } from "../amplify/staff-operations/resource";
+import { readDoorGrants, wireStaffOperations, type DoorGrant } from "../amplify/staff-operations/wire";
+
+const text = schema.transform().schema;
+for (const [field, groups] of [["staffOperation", /groups: \["editor", ?"admin"\]/], ["adminOperation", /groups: \["admin"\]/]] as const) {
+  const declaration = new RegExp(`${field}\\([^)]*\\): AWSJSON[^\\n]*`).exec(text)?.[0] ?? "";
+  assert.ok(declaration, `the base schema defines ${field}`);
+  assert.match(declaration, groups);
+  assert.equal((declaration.match(/allow:/g) ?? []).length, 1, "one rule");
+  assert.ok(!/allow: public|allow: private|provider: apiKey|provider: iam|identityPool/.test(declaration), "no public, API-key, IAM or guest rule");
+  assert.match(declaration, /op: String!/);
+  assert.match(declaration, /requestId: String!/);
+  assert.ok(!/tenant/i.test(declaration), "the tenant is never an argument");
+}
+assert.ok(DOOR_TIMEOUT_SECONDS < 30, "the resolver finishes inside AppSync's 30 seconds");
+
+const schemaSource = fs.readFileSync(new URL("../amplify/data/schema.ts", import.meta.url), "utf8");
+const functionGrants = schemaSource.slice(schemaSource.indexOf("function functionGrants"), schemaSource.indexOf("export const schema"));
+assert.ok(!/staffOperations|adminOperations/.test(functionGrants), "no door is opened every model by a schema-level grant");
+
+const TABLE_ARN = "arn:aws:dynamodb:us-east-1:123456789012:table/Item-api123-NONE";
+const BUCKET_ARN = "arn:aws:s3:::example-media-bucket";
+
+function wired(options: { tenantId?: string; withItemTable?: boolean; grants?: DoorGrant[] } = {}) {
+  const stack = new Stack(new App(), "data", { env: { account: "123456789012", region: "us-east-1" } });
+  const door = (id: string) => new LambdaFunction(stack, id, { runtime: Runtime.PYTHON_3_12, handler: "handler.handler", code: Code.fromInline("def handler(e, c): pass") });
+  const backend = {
+    staffOperations: { resources: { lambda: door("StaffDoor") } },
+    adminOperations: { resources: { lambda: door("AdminDoor") } },
+    data: {
+      resources: {
+        tables: options.withItemTable === false ? {} : { Item: { tableArn: TABLE_ARN } },
+        graphqlApi: { apiId: "api123" },
+        cfnResources: { cfnGraphqlApi: { attrGraphQlUrl: "https://example.test/graphql" } },
+      },
+    },
+  };
+  const site = { brandId: "example-site", tenantId: options.tenantId ?? "", bucketName: "example-media-bucket", bucketArn: BUCKET_ARN };
+  if (options.grants) wireStaffOperations(backend, site, options.grants);
+  else wireStaffOperations(backend, site);
+  const template = Template.fromStack(stack);
+  const statementsOf = (id: string) => Object.entries(template.findResources("AWS::IAM::Policy")).filter(([name]) => name.startsWith(id))
+    .flatMap(([, policy]) => policy.Properties.PolicyDocument.Statement as Record<string, unknown>[]);
+  const environmentOf = (id: string) => (Object.entries(template.findResources("AWS::Lambda::Function")).find(([name]) => name.startsWith(id))![1].Properties.Environment?.Variables ?? {}) as Record<string, string>;
+  return { stack, statementsOf, environmentOf };
+}
+
+const holdRead = { Action: "dynamodb:GetResourcePolicy", Effect: "Allow", Resource: TABLE_ARN };
+const auditPut = (folder: string) => ({ Action: "s3:PutObject", Condition: { Null: { "s3:if-none-match": "false" } }, Effect: "Allow", Resource: `${BUCKET_ARN}/audit/operations/${folder}/*` });
+const siteFields = {
+  Action: "appsync:GraphQL",
+  Effect: "Allow",
+  Resource: ["Query/fields/getMessage", "Mutation/fields/updateMessage"].map((field) => `arn:aws:appsync:us-east-1:123456789012:apis/api123/types/${field}`),
+};
+const byAction = (statements: Record<string, unknown>[]) => [...statements].sort((left, right) => String(left.Action).localeCompare(String(right.Action)));
+
+const site = wired();
+assert.deepEqual(byAction(site.statementsOf("StaffDoor")), [siteFields, holdRead, auditPut("example-site")], "the staff door holds lines 1, 2 and 3 and nothing else");
+assert.deepEqual(byAction(site.statementsOf("AdminDoor")), [holdRead, auditPut("example-site")], "the admin door holds lines 12 and 13 and nothing else");
+assert.equal(site.environmentOf("StaffDoor").PAPYRUS_GRAPHQL_ENDPOINT, "https://example.test/graphql");
+assert.equal(site.environmentOf("AdminDoor").PAPYRUS_GRAPHQL_ENDPOINT, undefined, "the admin door is not told of an API it may not call");
+assert.equal(site.environmentOf("StaffDoor").PAPYRUS_TENANT_ID, undefined);
+assert.deepEqual(lambdaEnvironmentBudgetErrors(site.stack), []);
+
+const tenantSite = wired({ tenantId: "alpha" });
+for (const id of ["StaffDoor", "AdminDoor"]) {
+  assert.ok(byAction(tenantSite.statementsOf(id)).some((statement) => JSON.stringify(statement) === JSON.stringify(auditPut("alpha"))), "a tenant site's records are in its tenant's folder");
+  assert.equal(tenantSite.environmentOf(id).PAPYRUS_TENANT_ID, "alpha");
+}
+
+const firstDeploy = wired({ withItemTable: false });
+assert.deepEqual([...firstDeploy.statementsOf("StaffDoor"), ...firstDeploy.statementsOf("AdminDoor")], [], "with no Item table there is nothing to wire");
+assert.throws(() => wired({ tenantId: "al*ha" }), /audit folder/);
+
+const backendSource = fs.readFileSync(new URL("../amplify/site-backend.ts", import.meta.url), "utf8");
+assert.match(backendSource, /if \(tenancyMode !== "shared"\) \{\n\s+wireStaffOperations\(/, "a shared stack's doors are given no right");
+
+assert.deepEqual(readDoorGrants().map((grant) => grant.line).sort((left, right) => left - right), [1, 2, 3, 12, 13], "the approved lines and no other");
+const directory = fs.mkdtempSync(path.join(os.tmpdir(), "papyrus-door-grants-"));
+try {
+  const file = path.join(directory, "X01.json");
+  const line = { line: 99, door: "staff", action: "appsync:GraphQL", resources: ["site-api:Query/getMessage"], operations: ["x.y"] };
+  const reading = (grant: Record<string, unknown>, item = "X01") => { fs.writeFileSync(file, JSON.stringify({ item, grants: [grant] })); return () => readDoorGrants(directory); };
+  assert.equal(reading(line)().length, 1);
+  for (const refused of [
+    { ...line, resources: ["*"] },
+    { ...line, resources: ["site-api:Mutation/*"] },
+    { ...line, resources: ["arn:aws:s3:::example-media-bucket/*"], action: "s3:PutObject" },
+    { ...line, resources: ["audit-records"], action: "s3:DeleteObject" },
+    { ...line, resources: ["item-table"], action: "dynamodb:*" },
+    { ...line, resources: [] },
+    { ...line, operations: [] },
+    { ...line, door: "side" },
+    { ...line, note: "x" },
+  ]) assert.throws(reading(refused), /X01\.json/, JSON.stringify(refused));
+  assert.throws(reading(line, "X02"), /names its own work item/);
+} finally {
+  fs.rmSync(directory, { recursive: true, force: true });
+}
+
+console.log("staff operations: ok");

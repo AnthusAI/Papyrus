@@ -1,7 +1,7 @@
 """The ``papyrus today`` command: what needs a person today, what the agents did and what it cost."""
 from ..command_registry import Group, Verb
 
-GROUP = Group("today", "Daily & Discovery", "What needs a person today, what agents did, and what it cost.", ("Discover",), cli_migrated=True)
+GROUP = Group("today", "Daily & Discovery", "What needs a person today, and what it cost.", ("Discover",), cli_migrated=True)
 
 VERBS: tuple[Verb, ...] = (
     Verb("today:show", "today", "", "Discover", "What needs a person today, what the agents did and what it cost.",

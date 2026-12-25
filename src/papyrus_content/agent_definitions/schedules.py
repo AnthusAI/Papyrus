@@ -33,6 +33,7 @@ from .. import agent_wakes, wake_keys
 from .. import site_origin as public_origin
 from ..automations import read_record
 from ..policy_location import policy_location
+from ..site_runtime_record import SITE_FIELDS
 from .cron import CronError, scheduler_expression
 from .release import registered_schedules
 
@@ -158,10 +159,11 @@ def live_list_agents(rows: Iterable[dict[str, Any]], lists: Mapping[str, Mapping
 def desired_entries(rows: Iterable[dict[str, Any]], names: Names, *, publication_for: Callable[[dict], dict], queue_arn: str, role_arn: str,
                     endpoint: str | None = None, lists: Mapping[str, Mapping[str, Any]] | None = None,
                     site_origin: str | None = None, site_urls: Mapping[str, Any] | None = None, only_entry: str | None = None,
-                    as_if_enabled: bool = False, deploy_site: Mapping[str, Any] | None = None) -> dict[str, dict[str, Any]]:
+                    as_if_enabled: bool = False, deploy_site: Mapping[str, Any] | None = None, site_record: Mapping[str, Any] | None = None) -> dict[str, dict[str, Any]]:
     """The entry each live agent needs, by entry name, and, from ``lists`` (``list_cadence.schedule.wanted``), the entry each periodic list needs. Raises one
     ``ScheduleError`` naming every agent or list that cannot have one. With ``only_entry`` (an entry's name) only that entry is worked out, so a problem of another
-    entry, such as a list tick that needs the site's public address, does not stop it."""
+    entry, such as a list tick that needs the site's public address, does not stop it. ``site_record`` is the site's own record (site_runtime_record.py): a tick carries
+    what it says, because the runner refuses a wake that says anything else."""
     entries: dict[str, dict[str, Any]] = {}
     rows = list(rows)
     if as_if_enabled and not only_entry:
@@ -187,6 +189,7 @@ def desired_entries(rows: Iterable[dict[str, Any]], names: Names, *, publication
             publication = {**dict(deploy_site or {}), **publication_for(record)} if names_a_router_publication else dict(deploy_site or {})
             if endpoint and publication.get("appsyncEndpoint") != endpoint:
                 raise ScheduleError(f"{agent} belongs to another site: its router publication delivers to a different endpoint.")
+            publication = {**publication, **{field: value for field, value in (site_record or {}).items() if field in SITE_FIELDS}}
             missing = [field for field in ("appsyncEndpoint", "siteBucket") if not publication.get(field)]
             if not publication.get("tenantId") and not publication.get("policyOwner"):
                 missing.insert(1, "tenantId (or, for a site with no tenant, policyOwner)")
@@ -350,9 +353,17 @@ def router_publication(reader, config: dict) -> dict:
     return publication
 
 
+def router_publications_of_site(reader, rows: Iterable[dict[str, Any]], site: str) -> list[dict]:
+    """The router publications of this site on the monitors its automations name. None when the monitoring table is not connected to this account."""
+    configs = [(read_record(row).get("trigger") or {}).get("config") or {} for row in rows]
+    monitors = sorted({config["monitorId"] for config in configs if config.get("monitorId")}) if reader is not None else []
+    entries = [entry for monitor in monitors for entry in (reader.router_config(monitor) or {}).get("publications") or []]
+    return [entry for entry in entries if re.search("[A-Za-z0-9]", str(entry.get("publicationId") or "")) and agent_wakes.site_id(entry["publicationId"]) == agent_wakes.site_id(site)]
+
+
 def reconcile_site(sqs, scheduler, rows: Iterable[dict[str, Any]], site: str, *, reader, endpoint: str | None, apply: bool,
                    lists: Mapping[str, Mapping[str, Any]] | None = None, site_origin: str | None = None, site_urls: Mapping[str, Any] | None = None,
-                   only_entry: str | None = None, as_if_enabled: bool = False, deploy_site: Mapping[str, Any] | None = None) -> dict[str, Any]:
+                   only_entry: str | None = None, as_if_enabled: bool = False, deploy_site: Mapping[str, Any] | None = None, site_record: Mapping[str, Any] | None = None) -> dict[str, Any]:
     """Everything the deploy step does: find the site's queue, work out the entries from the records (and from the site's list settings, ``lists``), make the group agree.
     ``only_entry`` limits all of it to one entry of the group; with ``as_if_enabled`` (a preview only) the agent of that entry counts as switched on, so the answer says what
     switching it on would create, or what would refuse it."""
@@ -364,5 +375,5 @@ def reconcile_site(sqs, scheduler, rows: Iterable[dict[str, Any]], site: str, *,
     queue_arn, role_arn = queue_facts(sqs, names) if live else ("", "")
     desired = desired_entries(rows, names, publication_for=lambda record: router_publication(reader, record["trigger"]["config"]),
                               queue_arn=queue_arn, role_arn=role_arn, endpoint=endpoint, lists=lists, site_origin=site_origin, site_urls=site_urls,
-                              only_entry=only_entry, as_if_enabled=as_if_enabled, deploy_site=deploy_site)
+                              only_entry=only_entry, as_if_enabled=as_if_enabled, deploy_site=deploy_site, site_record=site_record)
     return reconcile(scheduler, names, desired, apply=apply, only_entry=only_entry)
