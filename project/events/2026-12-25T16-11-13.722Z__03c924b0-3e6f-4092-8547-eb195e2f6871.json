@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "event_id": "03c924b0-3e6f-4092-8547-eb195e2f6871",
+  "issue_id": "PPY-1b5f696f-3e10-42d6-a048-8beb23b62401",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-25T16:11:13.722Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "[B02] Definitions on the site: sync schedules, listeners, required procedures, register a procedure",
+    "description": "Plan: /mnt/project-files/cli-mcp-parity/plan-v2.md. Key B02, phase 2, kind group, parallel group P2.\n\nVerbs (4): procedures sync-schedules, procedures write-listeners, procedures seed-required, procedures register\n\nMay touch: src/papyrus_content/parity/B02.py; src/papyrus_content/parity/B02_test.py; src/papyrus_content/data/cli_only/B02.json; features_backend/agents/parity-B02.feature; features_backend/steps/parity_B02_steps.py; src/papyrus_content/door_ops/B02.py; amplify/staff-operations/grants/B02.json\nMust not touch: src/papyrus_content/command_registry.py; src/papyrus_content/command_runner.py; src/papyrus_content/grammar_cli.py; src/papyrus_content/mcp_tools.py; src/papyrus_content/hosted_commands.py; src/papyrus_content/registry_automation.py; src/papyrus_content/images/operations.py; src/papyrus_content/grammar/*.py (existing group modules); src/papyrus_content/data/cli_only/* of other items; amplify/data/schema.ts; amplify/data/resource.ts; amplify/site-backend.ts; amplify/functions/content-actions/handler.py; docs/operator-cli.md and every generated region; AGENTS.md; features_backend/*/README.md; project/ (the board); app/, components/, lib/ (web front end); the implementation modules of its verbs, except through a shim in its own parity file (a needed change is listed in the hand-off for the integrator)\n\nAcceptance: On a fake site that enforces the schema's group rules, with boto3 poisoned: each verb runs from the CLI signed in (no --auth iam) and from the papyrus/papyrus_write tool, both through run_command and the same function; the answer is the same on both; a caller below the stated role is refused with one plain message; the record of who acted names the person (and the agent, with onInstructionOf when given). The item's ledger file is deleted and cli_only_commands_test passes. The door operation checks the role again on the server, takes the tenant from the token's claims, writes an audit row, and its grants file lists only the actions and resources it uses (a synth test compares).\n\nRisk: sync-schedules creates and deletes EventBridge schedules: adminOperation only, limited to this site's schedule group, from the definitions the site's deploy registered (never from a folder sent by the caller). register stores code the runner executes: admin, person only.\nDepends on: GW3, GW4, GW5",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-fd60dc4e-c3c0-4d62-9dbb-83b760f61c2a",
+    "labels": [
+      "cli-mcp-parity",
+      "phase-2"
+    ]
+  }
+}

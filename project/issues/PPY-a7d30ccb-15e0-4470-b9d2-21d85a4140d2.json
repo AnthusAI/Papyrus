@@ -3,7 +3,7 @@
   "title": "Group 5: readers, guidelines, announcements, videos, figures, topics without AWS",
   "description": "Reader proposals, policy packs, app keys, video attach, design system publish, topic drafts.",
   "type": "task",
-  "status": "open",
+  "status": "closed",
   "priority": 3,
   "assignee": null,
   "creator": null,
@@ -12,10 +12,18 @@
     "cli-mcp-parity"
   ],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "f3b22d0d-7499-421c-882e-9648095e3da6",
+      "author": "unknown",
+      "text": "Replaced by the 59 work items of plan-v2 under PPY-fd60dc.",
+      "created_at": "2026-12-25T16:11:56.451100Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-25T15:41:49.164232Z",
-  "updated_at": "2026-12-25T15:41:49.164809Z",
-  "closed_at": null,
+  "updated_at": "2026-12-25T16:11:56.617481Z",
+  "closed_at": "2026-12-25T16:11:56.617219Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {}
