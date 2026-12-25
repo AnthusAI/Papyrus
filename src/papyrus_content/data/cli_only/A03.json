@@ -1,53 +1,11 @@
 {
- "item": "A03",
- "verbs": {
-  "references accept-linked": {
-   "category": "move",
-   "reason": "Not moved yet: work item A03 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
-   "lane": "cli",
-   "tracked": "PPY-70a8bd"
-  },
-  "references add-label": {
-   "category": "move",
-   "reason": "Not moved yet: work item A03 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
-   "lane": "operator-write",
-   "tracked": "PPY-70a8bd"
-  },
-  "references create-concept": {
-   "category": "move",
-   "reason": "Not moved yet: work item A03 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
-   "lane": "cli",
-   "tracked": "PPY-70a8bd"
-  },
-  "references list-labels": {
-   "category": "move",
-   "reason": "Not moved yet: work item A03 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
-   "lane": "operator-write",
-   "tracked": "PPY-70a8bd"
-  },
-  "references list-link-problems": {
-   "category": "move",
-   "reason": "Not moved yet: work item A03 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
-   "lane": "cli",
-   "tracked": "PPY-70a8bd"
-  },
-  "references promote-to-article": {
-   "category": "move",
-   "reason": "Not moved yet: work item A03 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
-   "lane": "operator-write",
-   "tracked": "PPY-70a8bd"
-  },
-  "references remove-label": {
-   "category": "move",
-   "reason": "Not moved yet: work item A03 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
-   "lane": "operator-write",
-   "tracked": "PPY-70a8bd"
-  },
-  "references suggest-links": {
-   "category": "move",
-   "reason": "Not moved yet: work item A03 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
-   "lane": "operator-write",
-   "tracked": "PPY-70a8bd"
+  "item": "A03",
+  "verbs": {
+    "references suggest-links": {
+      "category": "move",
+      "reason": "Not moved: its function builds its own S3 Vectors provider from AWS credentials and a vector index ARN, which a caller's site sign-in cannot supply. It needs a vector-search command on the site backend first.",
+      "lane": "operator-write",
+      "tracked": "PPY-70a8bd"
+    }
   }
- }
 }
