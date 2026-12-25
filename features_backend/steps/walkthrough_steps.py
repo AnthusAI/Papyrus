@@ -147,7 +147,7 @@ class Newsroom:
                           "responsibility": responsibility, "automationId": responsibility, "requestedAt": at, "finishedAt": at, "costUsd": 0.0, "output": output})
 
     def _environment(self, responsibility: str) -> dict:
-        policy = PolicyState(1, {"schemaVersion": 1, "agents": {responsibility: {"rung": self.rung}}})
+        policy = PolicyState(1, {"schemaVersion": 1, "agents": {responsibility: {"rung": self.rung}, "announce": {"rung": self.rung}}})
         return {**to_environment("run", responsibility, policy, None), "SITE_ORIGIN": self.origin, "SITE_URLS_JSON": '{"style": "clean"}'}
 
     def _state(self) -> ListState:
@@ -232,7 +232,7 @@ class Newsroom:
 def newsroom(context, name, moment, rung):
     lists = {}
     for row in context.table:
-        entry = {"name": row["name"], "cadence": row["cadence"], "rule": dict(RULE), "workingDocument": row["working document"], "template": "roundup", "agent": "assembler"}
+        entry = {"name": row["name"], "cadence": row["cadence"], "rule": dict(RULE), "workingDocument": row["working document"], "template": "roundup", "agent": "assembler", "rung": rung}
         if row["cadence"] in PERIODIC:
             day, _, time = row["sent"].rpartition(" ")
             entry.update(sendAt={"time": time, **({"day": day} if day else {})}, timeZone="America/New_York")
