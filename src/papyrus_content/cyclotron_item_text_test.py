@@ -1,6 +1,6 @@
 from papyrus_content.cyclotron_item_text import (FAILED, ITEM_NOT_RECEIVED, NO_TEXT, NOT_AVAILABLE, SENT, SWITCH_ENVIRONMENT_VARIABLE, UNCHANGED, WOULD_SEND,
                                                  ItemNotReceived, LabRefused, REFUSED, TEXT_FIELDS_DIFFER, TextFieldsDiffer, send_item_text, sending_is_switched_on, set_item_text_request_body, text_fingerprint)
-from papyrus_content.cyclotron_policy import CRITERIA_PENDING, CriteriaPending, PolicyOperationNotAvailable
+from papyrus_content.cyclotron_machine_answers import CRITERIA_PENDING, CriteriaPending, OperationNotAvailable
 
 SYNTHETIC_TEXT = "Synthetic title\nhttps://example.test/a\n\nA synthetic body."
 CONTRACT = "test-contract"
@@ -38,7 +38,7 @@ def test_the_labs_unchanged_answer_is_remembered_without_counting_as_a_send():
 
 def test_a_lab_without_the_operation_and_an_item_it_never_received_store_nothing():
     def unsupported(body):
-        raise PolicyOperationNotAvailable()
+        raise OperationNotAvailable()
     def unknown_item(body):
         raise ItemNotReceived()
     assert send_with(unsupported) == ({"state": NOT_AVAILABLE}, None)

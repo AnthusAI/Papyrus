@@ -203,7 +203,7 @@ def change(roster: Roster, caller: Caller, request: Mapping, invoke=None) -> dic
         if routing:
             if not caller.whole_pipeline and not own and not (config.get("ownerPublication") and routing.get("publicationId") == config["ownerPublication"]):
                 raise MonitorSettingsError("forbidden", "This monitor does not route to your site, and a shared monitor's routing to a new site is added by an admin asking for the whole pipeline (--scope all).")
-            if {"paused", "mode", "sendPolicyToCyclotron", "sendTextToCyclotron"} & set(routing) and not caller.admin:
+            if {"paused", "mode", "primeCyclotronRubric", "sendTextToCyclotron"} & set(routing) and not caller.admin:
                 raise MonitorSettingsError("forbidden", "A site's routing mode (dry-run or live) is set by a site admin. Pausing the monitor for your site is `monitors disable`.")
             entry = _routing_entry({**(own or {}), **routing}, caller)
             publications = [p for p in (router or {}).get("publications") or [] if p.get("publicationId") != entry["publicationId"]] + [entry]

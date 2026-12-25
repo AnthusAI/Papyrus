@@ -14,6 +14,7 @@ import yaml
 from papyrus_content import monitoring_router as mr
 from papyrus_content.monitoring_cloud import DynamoStore, run_collection
 from papyrus_content.monitoring_router import validate_router_publications
+from papyrus_content.cyclotron_rubric import text_fingerprint
 from papyrus_content.monitoring_router import (
     CyclotronClient, RouterStore, build_decide_request, request_id, run_router, validate_request,
     validate_router_config)
@@ -205,8 +206,8 @@ class FakeCyclotron:
         self.post_override, self.poll_override = {}, {}
         self.feedback_override = None
         self.status_answers = {}              # pub -> (status, body) for the read-only `status` operation; default is a fresh snapshot
-        self.set_policy_answers = {}          # pub -> (status, body) for `setPolicy`; the default is a lab that does not know the operation yet
-        self.set_policy_bodies = []
+        self.prime_rubric_answers = {}          # pub -> (status, body) for `primeRubric`; the default is a lab that does not know the operation yet
+        self.prime_rubric_bodies = []
         self.set_item_text_answers = {}       # pub -> (status, body) for `setItemText`; the default is a lab that does not know the operation yet
         self.set_item_text_bodies = []
         self.report_answers = {}              # pub -> (status, body) for the read-only `report` operation; default is a fresh report
@@ -281,9 +282,9 @@ class FakeCyclotron:
                 return self.status_answers.get(pub) or (200, status_answer(pub))
             if data["operation"] == "report":
                 return self.report_answers.get(pub) or (200, report_answer(pub))
-            if data["operation"] == "setPolicy":
-                self.set_policy_bodies.append((pub, data))
-                return self.set_policy_answers.get(pub) or (400, {"detail": "publication contract with a machine request id required"})
+            if data["operation"] == "primeRubric":
+                self.prime_rubric_bodies.append((pub, data))
+                return self.prime_rubric_answers.get(pub) or (400, {"detail": "publication contract with a machine request id required"})
             if data["operation"] == "setItemText":
                 self.set_item_text_bodies.append((pub, data))
                 return self.set_item_text_answers.get(pub) or (400, {"detail": "publication contract with a machine request id required"})
@@ -3568,96 +3569,141 @@ def test_the_router_config_lists_the_publications_that_read_cluster_context():
         validate_router_config(raw)
 
 
-# --- sending each site's written policy to its classifier ------------------------------------------------------------------
+# --- priming each site's classifier with a rubric written from its editorial texts -----------------------------------------------
 
-POLICY_SENT_BY_TEST = "Synthetic policy text for tests."
+RUBRIC_WRITTEN_BY_TEST = "Synthetic rubric for tests."
+RUBRIC_IN_USE_BY_TEST = "Include practical security news."
 
 
-def policy_run(table, store, cyclotron, *, texts=None, switched_on=True, now=6000, monitor_id="hn"):
+def priming_run(table, store, cyclotron, *, rubrics=None, in_use=None, switched_on=True, now=6000, monitor_id="hn"):
     config = validate_router_config(table.get_item({"pk": "MONITOR#hn", "sk": "CONFIG#router"})["Item"])
     client = CyclotronClient(config, sign=lambda m, u, b: {}, http=cyclotron.http, sleep=lambda s: None, clock=lambda: 0)
-    return mr.run_policy_send(store, config, client, monitor_id=monitor_id, now=now,
-                              read_policy_text=lambda publication: (texts or {}).get(publication["publicationId"], POLICY_SENT_BY_TEST),
-                              switched_on=lambda: switched_on)
+    return mr.run_rubric_priming(store, config, client, monitor_id=monitor_id, now=now,
+                                 write_rubric=lambda publication: (rubrics or {}).get(publication["publicationId"], RUBRIC_WRITTEN_BY_TEST),
+                                 read_rubric_in_use=lambda c, publication: (in_use or {}).get(publication["publicationId"], ""),
+                                 switched_on=lambda: switched_on)
 
 
-def test_nothing_is_sent_while_the_shared_switch_is_off(table):
-    store, cyclotron = setup_router(table)
-    assert policy_run(table, store, cyclotron, switched_on=False) == {"status": "disabled"}
-    assert cyclotron.set_policy_bodies == []
-
-
-def test_a_sites_own_routing_entry_switch_sends_only_that_sites_policy(table):
-    store, cyclotron = setup_router(table)
+def lab_accepts_rubrics(cyclotron):
     for publication_id in PUBS:
-        cyclotron.set_policy_answers[publication_id] = (200, {"revision": 1, "status": "saved"})
+        cyclotron.prime_rubric_answers[publication_id] = (200, {"revision": 4, "status": "saved"})
+
+
+def test_nothing_is_sent_while_the_switch_is_off(table):
+    store, cyclotron = setup_router(table)
+    assert priming_run(table, store, cyclotron, switched_on=False) == {"status": "disabled"}
+    assert cyclotron.prime_rubric_bodies == []
+
+
+def test_a_sites_own_routing_entry_switch_primes_only_that_site(table):
+    store, cyclotron = setup_router(table)
+    lab_accepts_rubrics(cyclotron)
     config = validate_router_config(table.get_item({"pk": "MONITOR#hn", "sk": "CONFIG#router"})["Item"])
-    assert all("sendPolicyToCyclotron" not in publication for publication in config["publications"])
+    assert all("primeCyclotronRubric" not in publication for publication in config["publications"])
     client = CyclotronClient(config, sign=lambda m, u, b: {}, http=cyclotron.http, sleep=lambda s: None, clock=lambda: 0)
-    read = lambda publication: POLICY_SENT_BY_TEST
-    assert mr.run_policy_send(store, config, client, monitor_id="hn", now=1, read_policy_text=read, switched_on=lambda: False) == {"status": "disabled"}
-    config["publications"][0]["sendPolicyToCyclotron"] = True
-    result = mr.run_policy_send(store, config, client, monitor_id="hn", now=1, read_policy_text=read, switched_on=lambda: False)
+    options = dict(monitor_id="hn", now=1, write_rubric=lambda p: RUBRIC_WRITTEN_BY_TEST, read_rubric_in_use=lambda c, p: "", switched_on=lambda: False)
+    assert mr.run_rubric_priming(store, config, client, **options) == {"status": "disabled"}
+    config["publications"][0]["primeCyclotronRubric"] = True
+    result = mr.run_rubric_priming(store, config, client, **options)
     states = {pub: outcome["state"] for pub, outcome in result["publications"].items()}
     assert states[config["publications"][0]["publicationId"]] == "sent" and list(states.values()).count("disabled") == len(PUBS) - 1
 
 
-def test_the_routing_entry_switch_survives_validation_and_must_be_true_or_false():
+def test_the_routing_entry_switch_survives_validation_and_the_old_policy_switch_is_gone():
     entry = {"publicationId": "example-site", "site": "example.test", "appsyncEndpoint": "https://abc.appsync-api.us-east-1.amazonaws.com/graphql"}
-    assert validate_router_publications({"publications": [{**entry, "sendPolicyToCyclotron": True}]})[0]["sendPolicyToCyclotron"] is True
-    assert validate_router_publications({"publications": [{**entry, "sendPolicyToCyclotron": False}]})[0]["sendPolicyToCyclotron"] is False
-    assert "sendPolicyToCyclotron" not in validate_router_publications({"publications": [entry]})[0]
-    with pytest.raises(ValueError, match="sendPolicyToCyclotron must be true or false"):
-        validate_router_publications({"publications": [{**entry, "sendPolicyToCyclotron": "yes"}]})
+    assert validate_router_publications({"publications": [{**entry, "primeCyclotronRubric": True}]})[0]["primeCyclotronRubric"] is True
+    assert validate_router_publications({"publications": [{**entry, "primeCyclotronRubric": False}]})[0]["primeCyclotronRubric"] is False
+    assert "primeCyclotronRubric" not in validate_router_publications({"publications": [entry]})[0]
+    assert "sendPolicyToCyclotron" not in validate_router_publications({"publications": [{**entry, "sendPolicyToCyclotron": True}]})[0]
+    with pytest.raises(ValueError, match="primeCyclotronRubric must be true or false"):
+        validate_router_publications({"publications": [{**entry, "primeCyclotronRubric": "yes"}]})
 
 
 def test_a_lab_without_the_operation_is_not_available_yet_and_leaves_no_record_or_failure(table):
     store, cyclotron = setup_router(table)
-    result = policy_run(table, store, cyclotron)
+    result = priming_run(table, store, cyclotron)
     assert {outcome["state"] for outcome in result["publications"].values()} == {"not_available"}
-    assert not [key for key in table.items if key[1].startswith("POLICY#")]
+    assert not [key for key in table.items if key[1].startswith("RUBRIC#")]
+
+
+def test_an_empty_live_rubric_is_primed_once_and_not_sent_again_until_the_written_rubric_changes(table):
+    store, cyclotron = setup_router(table)
+    lab_accepts_rubrics(cyclotron)
+    first = priming_run(table, store, cyclotron)
+    assert {outcome["state"] for outcome in first["publications"].values()} == {"sent"}
+    for pub, body in cyclotron.prime_rubric_bodies:
+        assert body["payload"] == {"output": f"{pub}-relevance", "rubric": RUBRIC_WRITTEN_BY_TEST, "expectedFingerprint": None}
+    primed = {pub: RUBRIC_WRITTEN_BY_TEST for pub in PUBS}
+    again = priming_run(table, store, cyclotron, in_use=primed, now=7000)
+    assert {outcome["state"] for outcome in again["publications"].values()} == {"unchanged"} and len(cyclotron.prime_rubric_bodies) == len(PUBS)
+    changed = priming_run(table, store, cyclotron, in_use=primed, rubrics={pub: "A changed synthetic rubric." for pub in PUBS}, now=8000)
+    assert {outcome["state"] for outcome in changed["publications"].values()} == {"sent"} and len(cyclotron.prime_rubric_bodies) == 2 * len(PUBS)
+    assert cyclotron.prime_rubric_bodies[-1][1]["payload"]["expectedFingerprint"] == text_fingerprint(RUBRIC_WRITTEN_BY_TEST)
+
+
+def test_a_rubric_the_votes_have_improved_is_never_replaced(table):
+    store, cyclotron = setup_router(table)
+    lab_accepts_rubrics(cyclotron)
+    priming_run(table, store, cyclotron)
+    sent_before = len(cyclotron.prime_rubric_bodies)
+    learned = priming_run(table, store, cyclotron, in_use={pub: "A rubric the votes improved." for pub in PUBS},
+                          rubrics={pub: "A changed synthetic rubric." for pub in PUBS}, now=7000)
+    assert {outcome["state"] for outcome in learned["publications"].values()} == {"rubric_learned"} and len(cyclotron.prime_rubric_bodies) == sent_before
+
+
+def test_a_rubric_already_in_use_that_papyrus_never_primed_is_left_alone(table):
+    store, cyclotron = setup_router(table)
+    lab_accepts_rubrics(cyclotron)
+    result = priming_run(table, store, cyclotron, in_use={pub: RUBRIC_IN_USE_BY_TEST for pub in PUBS})
+    assert {outcome["state"] for outcome in result["publications"].values()} == {"rubric_learned"} and cyclotron.prime_rubric_bodies == []
+
+
+def test_the_lab_refusing_a_learned_rubric_is_shown_as_learned_and_not_a_failure(table):
+    store, cyclotron = setup_router(table)
+    cyclotron.prime_rubric_answers["anth-us"] = (200, {"status": "refused_learned", "revision": 9})
+    assert priming_run(table, store, cyclotron)["publications"]["anth-us"] == {"state": "rubric_learned"}
+
+
+def test_a_failed_send_is_shown_kept_for_retry_and_never_marks_the_rubric_as_primed(table):
+    store, cyclotron = setup_router(table)
+    cyclotron.prime_rubric_answers["anth-us"] = (503, {"detail": "busy"})
+    first = priming_run(table, store, cyclotron)
+    assert first["publications"]["anth-us"]["state"] == "failed" and "503" in first["publications"]["anth-us"]["reason"]
+    row = table.items[("MONITOR#hn", "RUBRIC#anth-us")]
+    assert "primedFingerprint" not in row and row["lastFailureAt"]
+    cyclotron.prime_rubric_answers["anth-us"] = (200, {"revision": 2, "status": "saved"})
+    assert priming_run(table, store, cyclotron, now=7000)["publications"]["anth-us"]["state"] == "sent"
 
 
 def test_any_other_400_is_a_failure_and_not_a_missing_operation(table):
     store, cyclotron = setup_router(table)
-    cyclotron.set_policy_answers["anth-us"] = (400, {"detail": "policy is not valid"})
-    outcome = policy_run(table, store, cyclotron)["publications"]["anth-us"]
-    assert outcome["state"] == "failed" and "policy is not valid" in outcome["reason"]
+    cyclotron.prime_rubric_answers["anth-us"] = (400, {"detail": "rubric is not valid"})
+    outcome = priming_run(table, store, cyclotron)["publications"]["anth-us"]
+    assert outcome["state"] == "failed" and "rubric is not valid" in outcome["reason"]
 
 
-def test_each_sites_policy_is_sent_once_to_its_own_output_and_not_again_until_it_changes(table):
+def test_an_empty_rubric_is_never_sent_and_an_unreadable_live_rubric_sends_nothing(table):
     store, cyclotron = setup_router(table)
-    for publication_id in PUBS:
-        cyclotron.set_policy_answers[publication_id] = (200, {"revision": 4})
-    first = policy_run(table, store, cyclotron)
-    assert {outcome["state"] for outcome in first["publications"].values()} == {"sent"}
-    assert sorted(pub for pub, _ in cyclotron.set_policy_bodies) == sorted(PUBS)
-    for pub, body in cyclotron.set_policy_bodies:
-        assert body["payload"] == {"output": f"{pub}-relevance", "policy": POLICY_SENT_BY_TEST}
-    again = policy_run(table, store, cyclotron, now=7000)
-    assert {outcome["state"] for outcome in again["publications"].values()} == {"unchanged"} and len(cyclotron.set_policy_bodies) == len(PUBS)
-    changed = policy_run(table, store, cyclotron, now=8000, texts={pub: "A changed synthetic policy." for pub in PUBS})
-    assert {outcome["state"] for outcome in changed["publications"].values()} == {"sent"} and len(cyclotron.set_policy_bodies) == 2 * len(PUBS)
+    lab_accepts_rubrics(cyclotron)
+    assert priming_run(table, store, cyclotron, rubrics={"anth-us": ""})["publications"]["anth-us"]["state"] == "no_rubric"
+    config = validate_router_config(table.get_item({"pk": "MONITOR#hn", "sk": "CONFIG#router"})["Item"])
+    client = CyclotronClient(config, sign=lambda m, u, b: {}, http=cyclotron.http, sleep=lambda s: None, clock=lambda: 0)
+    sent_before = len(cyclotron.prime_rubric_bodies)
+    result = mr.run_rubric_priming(store, config, client, monitor_id="hn", now=9000, write_rubric=lambda p: RUBRIC_WRITTEN_BY_TEST,
+                                   read_rubric_in_use=lambda c, p: None, switched_on=lambda: True)
+    assert {outcome["state"] for outcome in result["publications"].values()} == {"failed"} and len(cyclotron.prime_rubric_bodies) == sent_before
 
 
-def test_a_failed_send_is_shown_kept_for_retry_and_never_marks_the_policy_as_sent(table):
+def test_a_rubric_send_names_pending_criteria_apart_from_a_failure_and_retries_next_run(table):
     store, cyclotron = setup_router(table)
-    cyclotron.set_policy_answers["anth-us"] = (503, {"detail": "busy"})
-    first = policy_run(table, store, cyclotron)
-    assert first["publications"]["anth-us"]["state"] == "failed" and "503" in first["publications"]["anth-us"]["reason"]
-    row = table.items[("MONITOR#hn", "POLICY#anth-us")]
-    assert "fingerprint" not in row and row["lastFailureAt"]
-    cyclotron.set_policy_answers["anth-us"] = (200, {"revision": 2})
-    assert policy_run(table, store, cyclotron, now=7000)["publications"]["anth-us"]["state"] == "sent"
-
-
-def test_an_empty_policy_is_never_sent_and_an_unreadable_one_fails_only_its_own_site(table):
-    store, cyclotron = setup_router(table)
-    for publication_id in PUBS:
-        cyclotron.set_policy_answers[publication_id] = (200, {"revision": 1})
-    result = policy_run(table, store, cyclotron, texts={"anth-us": ""})
-    assert result["publications"]["anth-us"]["state"] == "no_policy"
-    assert all(pub != "anth-us" for pub, _ in cyclotron.set_policy_bodies) and len(cyclotron.set_policy_bodies) == len(PUBS) - 1
+    cyclotron.prime_rubric_answers["anth-us"] = (409, {"detail": "publication criteria are pending"})
+    first = priming_run(table, store, cyclotron)
+    assert first["publications"]["anth-us"] == {"state": "criteria_pending"} and ("MONITOR#hn", "RUBRIC#anth-us") not in table.items
+    cyclotron.prime_rubric_answers["anth-us"] = (409, {"detail": "something else"})
+    other = priming_run(table, store, cyclotron, now=6500)
+    assert other["publications"]["anth-us"]["state"] == "failed" and "409" in other["publications"]["anth-us"]["reason"]
+    cyclotron.prime_rubric_answers["anth-us"] = (200, {"revision": 2, "status": "saved"})
+    assert priming_run(table, store, cyclotron, now=7000)["publications"]["anth-us"]["state"] == "sent"
 
 
 # --- sending fuller captured text of delivered References ---------------------------------------------------------------------
@@ -3751,18 +3797,6 @@ def test_pending_criteria_or_different_text_fields_stop_the_publication_and_are_
         assert ("MONITOR#hn", "ITEMTEXTCURSOR#anth-us") not in table.items or not table.items[("MONITOR#hn", "ITEMTEXTCURSOR#anth-us")].get("after")
     cyclotron.set_item_text_answers["anth-us"] = (200, {"status": "saved", "itemRevision": 2})
     assert text_run(table, store, cyclotron, texts=texts, publication_id="anth-us", now=7000)["counts"]["sent"] == 3
-
-
-def test_a_policy_send_names_pending_criteria_apart_from_a_failure_and_retries_next_run(table):
-    store, cyclotron = setup_router(table)
-    cyclotron.set_policy_answers["anth-us"] = (409, {"detail": "publication criteria are pending"})
-    first = policy_run(table, store, cyclotron)
-    assert first["publications"]["anth-us"] == {"state": "criteria_pending"} and ("MONITOR#hn", "POLICY#anth-us") not in table.items
-    cyclotron.set_policy_answers["anth-us"] = (409, {"detail": "something else"})
-    other = policy_run(table, store, cyclotron, now=6500)
-    assert other["publications"]["anth-us"]["state"] == "failed" and "409" in other["publications"]["anth-us"]["reason"]
-    cyclotron.set_policy_answers["anth-us"] = (200, {"revision": 2})
-    assert policy_run(table, store, cyclotron, now=7000)["publications"]["anth-us"]["state"] == "sent"
 
 
 def test_a_reference_with_no_text_is_not_sent_and_the_routing_switch_must_be_true_or_false():
