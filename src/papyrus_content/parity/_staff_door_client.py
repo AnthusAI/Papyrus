@@ -79,6 +79,7 @@ def _refusal(code: str, message: str) -> Exception:
         return InvalidArgument(message)
     error = ToolError(message)
     error.code = "unavailable"
+    error.door_code = code
     return error
 
 

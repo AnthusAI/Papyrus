@@ -279,7 +279,7 @@ def test_every_granted_right_is_declared_by_an_operation_and_every_declared_righ
 
 def test_the_approved_lines_are_the_only_grants():
     lines = sorted(grant["line"] for file in GRANTS.glob("*.json") for grant in json.loads(file.read_text())["grants"])
-    assert lines == [1, 2, 3, 4, 5, 8, 9, 10, 11, 12, 13, 34]
+    assert lines == [1, 2, 3, 4, 5, 8, 9, 10, 11, 12, 13, 34, 35]
 
 
 FUNCTION_PROBE = r'''

@@ -7,15 +7,16 @@ from unittest import mock
 import boto3
 from behave import given, then, when
 
-from papyrus_content.command_runner import Principal, ToolForbidden
+from papyrus_content.command_runner import Principal, ToolError, ToolForbidden
 from papyrus_content.door_ops import b01
+from papyrus_content.door_ops.door_fakes import AccountWithAMonitoringTable
 from papyrus_content.parity.B01_door import CATCH_UP_WORDS, SKIP_TRIGGER_WORDS
 from papyrus_content.parity.fixtures_for_tests._skip_and_catch_up_site import SETTINGS, SkipAndCatchUpSite
 from papyrus_content.spend_ledger_test import FakeLedgerTable
 
 SURFACES = {"the command line": "cli", "the hosted tools": None}
 GROUPS = {"editor": ("editor",), "admin": ("admin",), "account with no group": ()}
-SETTINGS_OF_ANOTHER_SITE = ("PAPYRUS_GRAPHQL_AUTH", "PAPYRUS_TENANCY_MODE", "PAPYRUS_SINGLE_PUBLICATION_BACKEND")
+SETTINGS_OF_ANOTHER_SITE = ("PAPYRUS_GRAPHQL_AUTH", "PAPYRUS_TENANCY_MODE", "PAPYRUS_SINGLE_PUBLICATION_BACKEND", b01.MONITORING_TABLE_ENVIRONMENT_VARIABLE)
 PERSON = Principal("staff", "edie@example.test")
 AGENT = Principal("staff", "agent-1", is_agent=True, delegated_by="edie@example.test")
 
@@ -23,7 +24,7 @@ AGENT = Principal("staff", "agent-1", is_agent=True, delegated_by="edie@example.
 def _skip(context, principal, surface):
     try:
         context.b01_skip_site.run(SKIP_TRIGGER_WORDS, principal, through=SURFACES[surface])
-    except ToolForbidden as error:
+    except (ToolError, ToolForbidden) as error:
         context.b01_skip_refusal = str(error)
 
 
@@ -46,6 +47,17 @@ def step_skip_budget_spent(context):
     decision = SimpleNamespace(paid=True, responsibility="finish", state=SimpleNamespace(document={"site": {"budget": {"amountUsd": 0, "period": "month"}}}))
     site.starter = b01.CatchUpStarter(lambda agent, story: [{"wakeKey": "finish|story-1|story-1-v1|stage_entered.review", "tenantId": "alpha"}], lambda wake: decision,
                                       FakeLedgerTable(), site.sent.append)
+
+
+@given("the B01 skip account names its monitoring table in the monitoring stack's parameter")
+def step_skip_account_names_table(context):
+    site = context.b01_skip_site
+    site.account = AccountWithAMonitoringTable({"/papyrus/monitoring/table-name": "papyrus-monitoring-MonitoringTable-EXAMPLE"}, rows=site.table)
+
+
+@given("the B01 skip account has no monitoring table")
+def step_skip_account_without_table(context):
+    context.b01_skip_site.account = AccountWithAMonitoringTable({}, rows=context.b01_skip_site.table)
 
 
 @when("the B01 skip caller skips the waiting item from {surface}")
@@ -74,6 +86,12 @@ def step_skip_item_skipped(context, label):
     assert (context.b01_skip_item["status"], context.b01_skip_item["skippedBy"]) == ("skipped", label), context.b01_skip_item
 
 
+@then('the B01 skip door read only the parameter "{name}"')
+def step_skip_parameter_read(context, name):
+    account = context.b01_skip_site.account
+    assert account.parameters_read == [name] and account.tables_opened == ["papyrus-monitoring-MonitoringTable-EXAMPLE"], account.parameters_read
+
+
 @then('the B01 skip call is refused saying "{words}"')
 def step_skip_refused(context, words):
     assert context.b01_skip_refusal and words in context.b01_skip_refusal, context.b01_skip_refusal
@@ -94,4 +112,11 @@ def step_skip_answer_lists(context):
 def step_skip_answer_refuses(context, words):
     answer = context.b01_skip_answer
     assert answer["exitCode"] == 2 and words in json.loads(answer["text"])["error"]["message"], answer
+    assert context.b01_skip_site.sent == []
+
+
+@then('the B01 skip answer exits with 1, saying "{words}", and nothing was started')
+def step_skip_answer_exits_with_1(context, words):
+    answer = context.b01_skip_answer
+    assert answer["exitCode"] == 1 and words in json.loads(answer["text"])["error"]["message"], answer
     assert context.b01_skip_site.sent == []

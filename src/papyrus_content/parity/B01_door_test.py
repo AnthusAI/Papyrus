@@ -131,9 +131,15 @@ def test_a_pending_quiet_window_is_reported_and_nothing_is_started():
     assert (wake["waitingForQuietWindowUntil"], wake["sent"], site.sent) == ("2026-12-25T15:36:00Z", False, [])
 
 
-def test_a_send_says_that_the_door_may_not_start_agents_yet():
-    answer = SkipAndCatchUpSite("editor").run(CATCH_UP_WORDS, PERSON, send=True)
-    assert answer["exitCode"] == 2 and "Nothing was started" in caught_up(answer)["error"]["message"]
+@pytest.mark.parametrize("group", ["editor", "admin"])
+@pytest.mark.parametrize("through", ["cli", None])
+def test_a_send_on_a_sign_in_says_it_is_not_available_yet_and_exits_with_1(group, through):
+    site = SkipAndCatchUpSite(group)
+    answer = site.run(CATCH_UP_WORDS, PERSON, through=through, send=True)
+    assert answer["exitCode"] == 1 and site.sent == []
+    assert caught_up(answer)["error"]["message"] == (
+        "Sending is not available on your sign-in yet; use the dry run to see the plan, then ask an operator or an admin with AWS access to send it with "
+        "`papyrus --auth iam procedures catch-up ... --send`. Nothing was started.")
 
 
 def test_a_paid_send_is_refused_when_the_budget_is_spent_and_sent_when_it_is_not():

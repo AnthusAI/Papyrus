@@ -7,11 +7,13 @@ from types import SimpleNamespace
 from typing import Any
 from unittest import mock
 
+import boto3
+
 from ...automations import run_entry
 from ...command_runner import StaffReads, run_command
 from ...door_ops import b01
 from ...door_ops.door import STAFF_DOOR, run_door
-from ...door_ops.door_fakes import SITE, DoorWorld, MonitorRows, door_event, person
+from ...door_ops.door_fakes import SITE, AccountWithAMonitoringTable, DoorWorld, MonitorRows, door_event, person
 from ...operator_errors import GraphQLRequestError
 from ...tenant_context import build_event_tenant_context
 from ..B01_door import CATCH_UP_WORDS, SKIP_TRIGGER_WORDS
@@ -39,6 +41,7 @@ class SkipAndCatchUpSite:
         self.automation = {"id": "finish", "enabled": True, "definitionId": "finish", "definition": json.dumps(DEFINITION)}
         self.pending: str | None = None
         self.starter: b01.CatchUpStarter | None = None
+        self.account: AccountWithAMonitoringTable | None = None
         self.sent: list[dict[str, Any]] = []
         self.door_operations: list[dict[str, Any]] = []
 
@@ -78,7 +81,11 @@ class SkipAndCatchUpSite:
     def connected(self) -> ExitStack:
         """The door's own reads and its start, over this site instead of AWS."""
         stack = ExitStack()
-        stack.enter_context(mock.patch.object(b01, "monitoring_table", lambda: self.table))
+        if self.account is None:
+            stack.enter_context(mock.patch.object(b01, "monitoring_table", lambda: self.table))
+        else:
+            stack.enter_context(mock.patch.object(boto3, "client", self.account.client))
+            stack.enter_context(mock.patch.object(boto3, "resource", self.account.resource))
         stack.enter_context(mock.patch.object(b01, "read_site_object", lambda key: json.dumps(LISTENERS).encode()))
         stack.enter_context(mock.patch.object(b01, "site_schedules", lambda publication: SimpleNamespace(due_at=lambda name: self.pending)))
         stack.enter_context(mock.patch.object(b01, "connected_starter", lambda call: self.starter))

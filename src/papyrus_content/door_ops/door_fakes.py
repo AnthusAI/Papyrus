@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import copy
 import json
+from types import SimpleNamespace
 from typing import Any
 
 from ..appsync_event import amplify_function_event, user_pool_identity
@@ -128,6 +129,35 @@ class MonitorRows:
             name, _, value = assignment.partition(" = ")
             row[names.get(name, name)] = values[value]
         return {"Attributes": before}
+
+
+class AccountWithAMonitoringTable:
+    """boto3 as the skip uses it: the account's parameters and its monitoring table. It keeps every parameter asked for and every table opened."""
+
+    def __init__(self, parameters: dict[str, str], *, rows: MonitorRows | None = None, refusal_code: str = "ParameterNotFound") -> None:
+        self.parameters, self.refusal_code, self.rows = parameters, refusal_code, rows if rows is not None else MonitorRows()
+        self.parameters_read: list[str] = []
+        self.tables_opened: list[str] = []
+
+    def client(self, service: str) -> SimpleNamespace:
+        assert service == "ssm"
+        return SimpleNamespace(get_parameter=self._get_parameter)
+
+    def resource(self, service: str) -> SimpleNamespace:
+        assert service == "dynamodb"
+        return SimpleNamespace(Table=self._open_table)
+
+    def _get_parameter(self, Name: str) -> dict[str, Any]:
+        from botocore.exceptions import ClientError
+
+        self.parameters_read.append(Name)
+        if Name not in self.parameters:
+            raise ClientError({"Error": {"Code": self.refusal_code, "Message": "refused"}}, "GetParameter")
+        return {"Parameter": {"Value": self.parameters[Name]}}
+
+    def _open_table(self, name: str) -> MonitorRows:
+        self.tables_opened.append(name)
+        return self.rows
 
 
 def door_event(door: str, operation: str, input_fields: Any, *, identity: Any, request_id: str = "request-0001", **arguments: Any) -> dict[str, Any]:

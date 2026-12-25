@@ -5,7 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { FOLLOW_UP_ENTRY_PREFIX, scheduleNames } from "../agents/schedule-group";
-import { monitoringViewTableArns } from "../functions/monitoring-view/wire";
+import { monitoringViewParameterArn, monitoringViewTableArns } from "../functions/monitoring-view/wire";
 import { connectToSiteApi } from "../site-api-access";
 import type { KnowledgeRunLedger } from "./knowledge-run-ledger";
 
@@ -22,6 +22,7 @@ const ITEM_TABLE = "item-table";
 const AUDIT_RECORDS = "audit-records";
 const REFERENCE_THUMBNAILS = "reference-thumbnails";
 const MONITOR_ROWS = "monitor-rows";
+const MONITORING_TABLE_NAME = "monitoring-table-name";
 const LISTENER_INDEX = "listener-index";
 const FOLLOW_UP_TIMERS = "follow-up-timers";
 const MONITOR_ROW_KEYS = ["MONITOR#*"];
@@ -33,6 +34,7 @@ function actionOf(resource: string): string | undefined {
   if (resource === ITEM_TABLE) return "dynamodb:GetResourcePolicy";
   if (resource === AUDIT_RECORDS || resource === REFERENCE_THUMBNAILS) return "s3:PutObject";
   if (resource === MONITOR_ROWS) return "dynamodb:UpdateItem";
+  if (resource === MONITORING_TABLE_NAME) return "ssm:GetParameter";
   if (resource === LISTENER_INDEX) return "s3:GetObject";
   if (resource === FOLLOW_UP_TIMERS) return "scheduler:GetSchedule";
   if (resource === KNOWLEDGE_RUN_LEDGER) return "dynamodb:Query";
@@ -66,8 +68,8 @@ export type DoorSite = { brandId: string; tenantId: string; bucketName: string; 
  * Environment and IAM for both doors of a dedicated site. The audit records are create-only: the role may put an object under the site's own folder only with an
  * `If-None-Match` header, so it cannot replace a record, and it can neither read nor delete one. The staff door may also put, and overwrite, a Reference's thumbnail in the
  * media folder of those copies, with no right to read, list or delete there. It may update, and not read, a monitor's row in the monitoring table (its code names
- * only this site's publication), read the site's listener index when the site has a tenant, and read the site's follow-up timers. It may not read the parameter that holds the
- * monitoring table's name, so the build passes the name (`PAPYRUS_MONITORING_TABLE_NAME`). It may query the site's own knowledge run ledger when the site names one, and holds
+ * only this site's publication), read the site's listener index when the site has a tenant, and read the site's follow-up timers. The monitoring
+ * stack names its own table, so the door reads the name when it runs, from the one parameter that stack writes, and may read no other parameter. It may query the site's own knowledge run ledger when the site names one, and holds
  * no right on any ledger when it does not. A first deploy leaves the Item table out; the doors then have nothing to
  * read the hold from and answer that they are not available. A shared stack is not wired: its one role would need every tenant's audit folder, which is not an approved right.
  */
@@ -87,6 +89,7 @@ export function wireStaffOperations(backend: any, site: DoorSite, grants: DoorGr
       if (resource === AUDIT_RECORDS) return `${site.bucketArn}/audit/operations/${auditFolder}/*`;
       if (resource === REFERENCE_THUMBNAILS) return `${site.bucketArn}/media/assets/reference-thumbnails/*`;
       if (resource === MONITOR_ROWS) return monitoringViewTableArns(stack.region, stack.account)[0];
+      if (resource === MONITORING_TABLE_NAME) return monitoringViewParameterArn(stack.region, stack.account);
       if (resource === LISTENER_INDEX) return `${site.bucketArn}/tenants/${site.tenantId}/site/listeners/*`;
       if (resource === FOLLOW_UP_TIMERS) return `arn:${stack.partition}:scheduler:${stack.region}:${stack.account}:schedule/${scheduleNames(site.brandId).group}/${FOLLOW_UP_ENTRY_PREFIX}*`;
       if (resource === KNOWLEDGE_RUN_LEDGER) return `arn:aws:dynamodb:${stack.region}:${stack.account}:table/${site.knowledgeRunLedger!.tableName}`;

@@ -90,6 +90,7 @@ const monitorRowUpdate = {
   Effect: "Allow",
   Resource: "arn:aws:dynamodb:us-east-1:123456789012:table/papyrus-monitoring-MonitoringTable-*",
 };
+const monitoringTableNameRead = { Action: "ssm:GetParameter", Effect: "Allow", Resource: "arn:aws:ssm:us-east-1:123456789012:parameter/papyrus/monitoring/table-name" };
 const listenerIndexRead = { Action: "s3:GetObject", Effect: "Allow", Resource: `${BUCKET_ARN}/tenants/alpha/site/listeners/*` };
 const byAction = (statements: Record<string, unknown>[]) => [...statements].sort((left, right) => String(left.Action).localeCompare(String(right.Action)));
 
@@ -100,8 +101,8 @@ const timerReadOf = (stack: Stack) => ({
 });
 
 const site = wired();
-assert.deepEqual(byAction(site.statementsOf("StaffDoor")), [packetFields, siteFields, previewFields, holdRead, monitorRowUpdate, thumbnailPut, auditPut("example-site"), timerReadOf(site.stack)],
-  "with no tenant and no ledger named, the staff door holds lines 1, 2, 3, 4, 5, 9, 11 and 34 and nothing else");
+assert.deepEqual(byAction(site.statementsOf("StaffDoor")), [packetFields, siteFields, previewFields, holdRead, monitorRowUpdate, thumbnailPut, auditPut("example-site"), timerReadOf(site.stack), monitoringTableNameRead],
+  "with no tenant and no ledger named, the staff door holds lines 1, 2, 3, 4, 5, 9, 11, 34 and 35 and nothing else");
 assert.deepEqual(byAction(site.statementsOf("AdminDoor")), [holdRead, auditPut("example-site")], "the admin door holds lines 12 and 13 and nothing else");
 assert.equal(site.environmentOf("StaffDoor").PAPYRUS_GRAPHQL_ENDPOINT, "https://example.test/graphql");
 assert.equal(site.environmentOf("AdminDoor").PAPYRUS_GRAPHQL_ENDPOINT, undefined, "the admin door is not told of an API it may not call");
@@ -112,7 +113,7 @@ const LEDGER_TABLE = `${knowledgeRunLedgerNamePrefix("example")}0A1B2C3D-1ABCDEF
 const ledgerQuery = { Action: "dynamodb:Query", Effect: "Allow", Resource: `arn:aws:dynamodb:us-east-1:123456789012:table/${LEDGER_TABLE}` };
 const siteWithLedger = wired({ knowledgeRunLedger: { tableName: LEDGER_TABLE, publication: "example" } });
 assert.deepEqual(byAction(siteWithLedger.statementsOf("StaffDoor")),
-  [packetFields, siteFields, previewFields, holdRead, ledgerQuery, monitorRowUpdate, thumbnailPut, auditPut("example-site"), timerReadOf(siteWithLedger.stack)], "a named ledger adds line 8, one action on one table");
+  [packetFields, siteFields, previewFields, holdRead, ledgerQuery, monitorRowUpdate, thumbnailPut, auditPut("example-site"), timerReadOf(siteWithLedger.stack), monitoringTableNameRead], "a named ledger adds line 8, one action on one table");
 assert.deepEqual(byAction(siteWithLedger.statementsOf("AdminDoor")), [holdRead, auditPut("example-site")], "the admin door has no right on the ledger");
 assert.equal(siteWithLedger.environmentOf("StaffDoor").PAPYRUS_KNOWLEDGE_RUN_LEDGER_TABLE, LEDGER_TABLE);
 assert.equal(siteWithLedger.environmentOf("StaffDoor").PAPYRUS_KNOWLEDGE_RUN_PUBLICATION, "example");
@@ -136,12 +137,12 @@ for (const id of ["StaffDoor", "AdminDoor"]) {
   assert.equal(tenantSite.environmentOf(id).PAPYRUS_TENANT_ID, "alpha");
 }
 
-assert.deepEqual(byAction(tenantSite.statementsOf("StaffDoor")), [packetFields, siteFields, previewFields, holdRead, monitorRowUpdate, listenerIndexRead, thumbnailPut, auditPut("alpha"), timerReadOf(tenantSite.stack)],
+assert.deepEqual(byAction(tenantSite.statementsOf("StaffDoor")), [packetFields, siteFields, previewFields, holdRead, monitorRowUpdate, listenerIndexRead, thumbnailPut, auditPut("alpha"), timerReadOf(tenantSite.stack), monitoringTableNameRead],
   "with a tenant the staff door also holds line 10, on its own tenant's listener index");
 const tenantSiteWithLedger = wired({ tenantId: "alpha", knowledgeRunLedger: { tableName: LEDGER_TABLE, publication: "example" } });
 assert.deepEqual(byAction(tenantSiteWithLedger.statementsOf("StaffDoor")),
-  [packetFields, siteFields, previewFields, holdRead, ledgerQuery, monitorRowUpdate, listenerIndexRead, thumbnailPut, auditPut("alpha"), timerReadOf(tenantSiteWithLedger.stack)],
-  "with a tenant and a named ledger the staff door holds every staff line, 1, 2, 3, 4, 5, 8, 9, 10, 11 and 34, and nothing else");
+  [packetFields, siteFields, previewFields, holdRead, ledgerQuery, monitorRowUpdate, listenerIndexRead, thumbnailPut, auditPut("alpha"), timerReadOf(tenantSiteWithLedger.stack), monitoringTableNameRead],
+  "with a tenant and a named ledger the staff door holds every staff line, 1, 2, 3, 4, 5, 8, 9, 10, 11, 34 and 35, and nothing else");
 assert.equal(site.environmentOf("StaffDoor").PAPYRUS_MONITORING_TABLE_NAME, undefined);
 const siteWithAMonitoringTable = wired({ monitoringTableName: "papyrus-monitoring-MonitoringTable-EXAMPLE" });
 assert.equal(siteWithAMonitoringTable.environmentOf("StaffDoor").PAPYRUS_MONITORING_TABLE_NAME, "papyrus-monitoring-MonitoringTable-EXAMPLE");
@@ -154,7 +155,7 @@ assert.throws(() => wired({ tenantId: "al*ha" }), /audit folder/);
 const backendSource = fs.readFileSync(new URL("../amplify/site-backend.ts", import.meta.url), "utf8");
 assert.match(backendSource, /if \(serverDoorsIncluded && tenancyMode !== "shared"\) \{\n\s+wireStaffOperations\(/, "a shared stack's doors are given no right");
 
-assert.deepEqual(readDoorGrants().map((grant) => grant.line).sort((left, right) => left - right), [1, 2, 3, 4, 5, 8, 9, 10, 11, 12, 13, 34], "the approved lines and no other");
+assert.deepEqual(readDoorGrants().map((grant) => grant.line).sort((left, right) => left - right), [1, 2, 3, 4, 5, 8, 9, 10, 11, 12, 13, 34, 35], "the approved lines and no other");
 const directory = fs.mkdtempSync(path.join(os.tmpdir(), "papyrus-door-grants-"));
 try {
   const file = path.join(directory, "X01.json");
@@ -171,6 +172,9 @@ try {
     { ...line, resources: ["reference-thumbnails"], action: "s3:GetObject" },
     { ...line, resources: ["monitor-rows"], action: "dynamodb:PutItem" },
     { ...line, resources: ["monitor-rows"], action: "dynamodb:DeleteItem" },
+    { ...line, resources: ["monitoring-table-name"], action: "ssm:PutParameter" },
+    { ...line, resources: ["monitoring-table-name"], action: "ssm:GetParametersByPath" },
+    { ...line, resources: ["/papyrus/monitoring/table-name"], action: "ssm:GetParameter" },
     { ...line, resources: ["listener-index"], action: "s3:PutObject" },
     { ...line, resources: ["follow-up-timers"], action: "scheduler:DeleteSchedule" },
     { ...line, resources: ["media/*"], action: "s3:PutObject" },

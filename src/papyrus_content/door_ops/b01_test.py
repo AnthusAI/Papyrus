@@ -6,12 +6,13 @@ from datetime import datetime, timezone
 from decimal import Decimal
 from types import SimpleNamespace
 
+import boto3
 import pytest
 
 from papyrus_content import spend_ledger
 from papyrus_content.door_ops import b01
 from papyrus_content.door_ops.door import STAFF_DOOR, run_door
-from papyrus_content.door_ops.door_fakes import RUNNER_IDENTITY, SITE, DoorWorld, MonitorRows, door_event, person, set_shared_stack
+from papyrus_content.door_ops.door_fakes import RUNNER_IDENTITY, SITE, AccountWithAMonitoringTable, DoorWorld, MonitorRows, door_event, person, set_shared_stack
 from papyrus_content.spend_ledger_test import FakeLedgerTable
 from papyrus_content.tenant_context import build_event_tenant_context
 
@@ -94,12 +95,54 @@ def test_no_operation_runs_on_a_shared_stack():
     assert all(not operation.tenant_safe for operation in b01.OPERATIONS)
 
 
-def test_a_site_not_told_the_tables_name_says_so(rows, monkeypatch):
-    monkeypatch.undo()
+@pytest.fixture()
+def account_with(monkeypatch):
+    def connect(parameters, **options):
+        account = AccountWithAMonitoringTable(parameters, **options)
+        monkeypatch.setattr(boto3, "client", account.client)
+        monkeypatch.setattr(boto3, "resource", account.resource)
+        return account
+
     monkeypatch.setenv("PAPYRUS_DOOR_SITE_ID", SITE)
+    monkeypatch.setenv("PAPYRUS_TENANT_ID", "alpha")
     monkeypatch.delenv(b01.MONITORING_TABLE_ENVIRONMENT_VARIABLE, raising=False)
+    set_shared_stack(monkeypatch, False)
+    return connect
+
+
+@pytest.mark.parametrize("identity", [EDITOR_PERSON, ADMIN_PERSON])
+def test_the_tables_name_is_read_from_the_monitoring_stacks_parameter_and_no_other_is_read(account_with, identity):
+    account = account_with({"/papyrus/monitoring/table-name": "papyrus-monitoring-MonitoringTable-EXAMPLE"})
+    row = account.rows.add("1-A", "deferred")
+    assert ask("trigger.skip", SKIP, identity)["result"]["to"] == "skipped" and row["status"] == "skipped"
+    assert account.parameters_read == ["/papyrus/monitoring/table-name"] and account.tables_opened == ["papyrus-monitoring-MonitoringTable-EXAMPLE"]
+
+
+def test_a_name_the_build_gave_is_used_and_no_parameter_is_read(account_with, monkeypatch):
+    account = account_with({})
+    account.rows.add("1-A", "deferred")
+    monkeypatch.setenv(b01.MONITORING_TABLE_ENVIRONMENT_VARIABLE, "papyrus-monitoring-MonitoringTable-GIVEN")
+    assert ask("trigger.skip", SKIP)["ok"] is True
+    assert (account.parameters_read, account.tables_opened) == ([], ["papyrus-monitoring-MonitoringTable-GIVEN"])
+
+
+def test_an_account_with_no_monitoring_table_is_refused_in_plain_words(account_with):
+    account = account_with({"/papyrus/another/parameter": "x"})
     answer = ask("trigger.skip", SKIP)
-    assert answer["error"] == "not_available" and "name of the monitoring table" in answer["message"]
+    assert answer["error"] == "not_available" and "no monitoring table" in answer["message"] and "nothing was skipped" in answer["message"]
+    assert account.parameters_read == ["/papyrus/monitoring/table-name"] and account.tables_opened == []
+
+
+def test_a_parameter_that_cannot_be_read_is_not_reported_as_a_missing_table(account_with):
+    account = account_with({}, refusal_code="AccessDeniedException")
+    answer = ask("trigger.skip", SKIP)
+    assert answer["ok"] is False and answer["error"] != "not_available" and account.tables_opened == []
+
+
+def test_a_person_with_no_group_is_refused_before_any_parameter_is_read(account_with):
+    account = account_with({"/papyrus/monitoring/table-name": "papyrus-monitoring-MonitoringTable-EXAMPLE"})
+    assert ask("trigger.skip", SKIP, NOBODY)["error"] == "not_authorized"
+    assert (account.parameters_read, account.tables_opened) == ([], [])
 
 
 def test_the_listener_index_is_read_by_its_version_in_the_sites_own_folder(rows, monkeypatch):
@@ -127,7 +170,7 @@ def test_a_pending_quiet_window_is_read_from_the_sites_own_group_by_a_follow_up_
 
 def test_starting_is_refused_in_plain_words_until_the_door_may_start_agents(rows):
     answer = ask("catch_up.start", START)
-    assert answer["error"] == "not_available" and "Nothing was started" in answer["message"] and "--auth iam" in answer["message"]
+    assert answer["error"] == "not_available" and answer["message"].startswith("Sending is not available on your sign-in yet") and "--auth iam" in answer["message"]
 
 
 class Starter:

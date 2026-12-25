@@ -18,6 +18,20 @@ Feature: Editors skip a waiting item and catch an agent up on their own sign-in
     When a B01 skip agent skips the waiting item
     Then the B01 skip item is skipped by "agent: agent-1, for edie@example.test"
 
+  Scenario: The door finds the monitoring table with no setting on the site
+    Given a B01 skip site signed in as an editor
+    And the B01 skip account names its monitoring table in the monitoring stack's parameter
+    When the B01 skip caller skips the waiting item from the hosted tools
+    Then the B01 skip item is skipped by "person: edie@example.test"
+    And the B01 skip door read only the parameter "/papyrus/monitoring/table-name"
+
+  Scenario: An account with no monitoring table is told so
+    Given a B01 skip site signed in as an editor
+    And the B01 skip account has no monitoring table
+    When the B01 skip caller skips the waiting item from the hosted tools
+    Then the B01 skip call is refused saying "no monitoring table"
+    And the B01 skip item still waits
+
   Scenario: An account with no group is refused
     Given a B01 skip site signed in as an account with no group
     When the B01 skip caller skips the waiting item from the hosted tools
@@ -43,4 +57,4 @@ Feature: Editors skip a waiting item and catch an agent up on their own sign-in
   Scenario: Sending is refused in plain words while the door may not start agents
     Given a B01 skip site signed in as an editor
     When the B01 skip caller sends the agent what it missed
-    Then the B01 skip answer refuses, saying "Nothing was started", and nothing was started
+    Then the B01 skip answer exits with 1, saying "Sending is not available on your sign-in yet", and nothing was started

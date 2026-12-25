@@ -2,7 +2,7 @@
 
 ``trigger.skip`` changes one row and only its status, reason and who skipped it. The row's key is built here from the site's own publication, so a row of another publication
 cannot be named, and the write holds only while the row exists and still waits. The function may update a row and not read one, so which row it is comes from the caller, who
-sees the site's rows through ``automationOverview``.
+sees the site's rows through ``automationOverview``. The monitoring stack names its table and writes the name to one parameter, which the function may read and no other.
 
 Catching up reads two things here, and the caller's token reads the rest: the site's listener index, and whether a paid agent's quiet window is already pending for the Story.
 
@@ -31,6 +31,7 @@ LISTENERS_OPERATION = "catch_up.listeners"
 QUIET_WINDOW_OPERATION = "catch_up.quiet_window"
 START_OPERATION = "catch_up.start"
 MONITORING_TABLE_ENVIRONMENT_VARIABLE = "PAPYRUS_MONITORING_TABLE_NAME"
+MONITORING_TABLE_PARAMETER = "/papyrus/monitoring/table-name"
 PLAIN_KEY = re.compile(r"[a-z0-9][a-z0-9._-]{0,127}")
 VERSION_NUMBER = re.compile(r"[1-9][0-9]{0,8}")
 
@@ -41,11 +42,23 @@ def plain_key(call: DoorCall, name: str) -> str:
     return call.input[name]
 
 
+def monitoring_table_name_from_the_parameter() -> str | None:
+    import boto3
+    from botocore.exceptions import ClientError
+
+    try:
+        return boto3.client("ssm").get_parameter(Name=MONITORING_TABLE_PARAMETER)["Parameter"]["Value"]
+    except ClientError as error:
+        if error.response["Error"]["Code"] == "ParameterNotFound":
+            return None
+        raise
+
+
 def monitoring_table() -> Any:
-    name = os.environ.get(MONITORING_TABLE_ENVIRONMENT_VARIABLE)
+    name = os.environ.get(MONITORING_TABLE_ENVIRONMENT_VARIABLE) or monitoring_table_name_from_the_parameter()
     if not name:
-        raise DoorRefusal("not_available", "This site's backend was not told the name of the monitoring table, so nothing was skipped. "
-                                           f"An operator sets {MONITORING_TABLE_ENVIRONMENT_VARIABLE} for the site's build and deploys it.")
+        raise DoorRefusal("not_available", "This site's AWS account has no monitoring table, so nothing was skipped. "
+                                           f"The monitoring stack writes the name of its table to the parameter {MONITORING_TABLE_PARAMETER}, and that parameter is not there.")
     import boto3
 
     return boto3.resource("dynamodb").Table(name)
@@ -192,8 +205,8 @@ def start_catch_up(call: DoorCall) -> dict[str, Any]:
     require_own_publication(call)
     starter = connected_starter(call)
     if starter is None:
-        raise DoorRefusal("not_available", "This site's staff door cannot start agents yet: it has no right to check the budget or to use the agents' wake queue. Nothing was started. "
-                                           "Leave out --send to see what the agent missed; an operator can send it with --auth iam.")
+        raise DoorRefusal("not_available", "Sending is not available on your sign-in yet; use the dry run to see the plan, then ask an operator or an admin with AWS access to send it with "
+                                           "`papyrus --auth iam procedures catch-up ... --send`. Nothing was started.")
     wakes = starter.missed_wakes(call.input["agent"], call.input["storyId"])
     refuse_what_the_budget_does_not_cover(starter, wakes, call.context.tenant_id)
     for wake in wakes:
@@ -210,7 +223,7 @@ OPERATIONS = (
         input_rule={"monitorId": TextField(required=True, max_length=64), "procedureKey": TextField(required=True, max_length=128), "sourceId": TextField(required=True, max_length=500),
                     "reason": TextField(required=True, max_length=2000), "agent": TextField()},
         least_role=EDITOR,
-        grants=(DeclaredGrant("dynamodb:UpdateItem", "monitor-rows"),),
+        grants=(DeclaredGrant("dynamodb:UpdateItem", "monitor-rows"), DeclaredGrant("ssm:GetParameter", "monitoring-table-name")),
     ),
     DoorOperation(
         name=LISTENERS_OPERATION,

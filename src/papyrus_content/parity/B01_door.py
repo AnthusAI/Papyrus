@@ -6,7 +6,7 @@ Each verb runs its existing command. This module gives the command what it used 
   older row is named with ``--procedure``.
 * ``catch-up`` reads the Story, the agent and its runs with the caller's token, and the listener index and a pending quiet window through the door. Only an admin's token can
   read which version of the index is live; for an editor the same index is built from the definitions registered on the site's agents, as the deploy builds it.
-* ``catch-up --send`` asks the door to start the agent. The door works out the wakes again and checks the budget; this module sends none.
+* ``catch-up --send`` asks the door to start the agent. The door works out the wakes again and checks the budget; this module sends none. Until the door may start agents, it says so and the command exits with 1.
 
 The least role is editor, and the door checks the token again. With AWS credentials on the command line both commands run directly, as before.
 """
@@ -27,6 +27,7 @@ from .roles import EDITOR, ParityDeclaration
 
 SKIP_TRIGGER_WORDS = "procedures skip-trigger"
 CATCH_UP_WORDS = "procedures catch-up"
+SENDING_IS_NOT_AVAILABLE_EXIT_CODE = 1
 
 
 @dataclass(frozen=True)
@@ -109,6 +110,8 @@ class SiteAtTheStaffDoor:
         except NotFound as refusal:
             raise CatchUpError("not_found", str(refusal)) from None
         except ToolError as refusal:
+            if operation == START_OPERATION and getattr(refusal, "door_code", None) == "not_available":
+                raise CatchUpError("constraint_conflict", str(refusal), SENDING_IS_NOT_AVAILABLE_EXIT_CODE) from None
             raise CatchUpError("constraint_conflict", str(refusal)) from None
 
     def router_config(self, _monitor: str) -> dict[str, Any]:
